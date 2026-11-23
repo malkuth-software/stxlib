@@ -206,6 +206,13 @@ fails = [{ failure = "not_found", when = "nothing has that name" }]
 engine = { invoke = "::stxlib::inspect(::stxlib_ic::inputs::scratch_file(slot), static_cast<stxlib::LinkMode>(links))", draws = { links = "u8" }, ranges = { links = "[0, 1]" }, result_type = "stxlib::FileInformation" }
 
 [[call]]
+name = "identify"
+kind = "free"
+thread = "any"
+declarations = ["[[nodiscard]] OperationResult<FileIdentity> identify(const Path& path) noexcept;"]
+fails = [{ failure = "not_found", when = "nothing has that name" }]
+
+[[call]]
 name = "create_directory"
 kind = "free"
 thread = "any"

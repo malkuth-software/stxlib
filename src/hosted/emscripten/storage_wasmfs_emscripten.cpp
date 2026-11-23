@@ -146,4 +146,10 @@ OperationStatus persist_on_page_hide() noexcept {
     return OperationStatus::success();
 }
 
+// WasmFS mounts no IndexedDB volume: OPFS is written in place, memory never
+// persists. Nothing to queue.
+OperationStatus request_persist() noexcept {
+    return OperationStatus::success();
+}
+
 } // namespace stxlib::web_backend

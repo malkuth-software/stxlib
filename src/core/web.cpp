@@ -92,4 +92,15 @@ OperationStatus persist_web_storage_on_page_hide() noexcept {
 #endif
 }
 
+OperationStatus request_web_storage_persist() noexcept {
+    const Operation operation = "stxlib.web.request_persist";
+    if (!capability_supported(Capability::web_storage)) return unsupported(operation);
+#if defined(__EMSCRIPTEN__)
+    const OperationStatus result = web_backend::request_persist();
+    return result;
+#else
+    return unsupported(operation);
+#endif
+}
+
 } // namespace stxlib

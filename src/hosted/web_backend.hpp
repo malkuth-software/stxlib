@@ -103,5 +103,7 @@ enum class FlushRule : u8 {
 [[nodiscard]] OperationStatus restore() noexcept;
 [[nodiscard]] OperationStatus persist() noexcept;
 [[nodiscard]] OperationStatus persist_on_page_hide() noexcept;
+// request_web_storage_persist (web.hpp): queues the persist, never waits.
+[[nodiscard]] OperationStatus request_persist() noexcept;
 
 } // namespace stxlib::web_backend

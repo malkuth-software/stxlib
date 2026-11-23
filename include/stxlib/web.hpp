@@ -115,4 +115,19 @@ enum class StorageKind : u8 {
 // Capability::web_storage is false or the runtime has no page (Node).
 [[nodiscard]] OperationStatus persist_web_storage_on_page_hide() noexcept;
 
+// From any thread: asks for one persist of every indexed_db volume, started
+// on the main browser thread's event loop once the calls running there
+// return, and does not wait. Requests made before it starts are one
+// persist; a request made while one runs starts one more after it, so the
+// last change is always included. Each persist is ordered, as
+// persist_web_storage's. This is how a change reaches IndexedDB soon after
+// it is made on a volume mounted without IDBFS's autoPersist (a page
+// shell's own persisted home directory), and stxlib::settings asks for one
+// after each change to its folder (settings.hpp). A persist that fails is
+// reported on the browser's console; nothing waits for its outcome. Does
+// nothing more where the build's file system has no indexed_db volumes
+// (WasmFS: OPFS is written in place). Failures: unsupported where
+// Capability::web_storage is false.
+[[nodiscard]] OperationStatus request_web_storage_persist() noexcept;
+
 } // namespace stxlib

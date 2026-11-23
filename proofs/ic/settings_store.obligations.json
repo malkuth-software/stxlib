@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "component": "stxlib::settings::Store",
+  "generated_by": "tools/ic_declarations.py",
+  "declaration": {
+    "path": "include/stxlib/settings_store.ic.toml",
+    "sha256": "7bc1994bdd489cf5a028f0abcec10f8af73adbbd6f5b14c0902c384803c796ac"
+  },
+  "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
+  "obligations": [
+    {
+      "id": "stxlib.settings.store.save.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "save in empty: requirement, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state empty is !state_.present() (the declaration's represents)",
+        "STXLIB_REQUIRE (a check that ends the process or does nothing)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.settings.store.save.outside.empty"
+        ],
+        "file": "tests/ic/blocks/settings_store.blocks.json",
+        "what": "the misuse block drives save in empty and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/settings_store.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/settings.cpp": "54c22051c700f7e5c727f6dddbbf05c29b3a7ae9269913fb6dd0f59670c76c19"
+      }
+    },
+    {
+      "id": "stxlib.settings.store.reload_if_changed.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "reload_if_changed in empty: requirement, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state empty is !state_.present() (the declaration's represents)",
+        "STXLIB_REQUIRE (a check that ends the process or does nothing)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.settings.store.reload_if_changed.outside.empty"
+        ],
+        "file": "tests/ic/blocks/settings_store.blocks.json",
+        "what": "the misuse block drives reload_if_changed in empty and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/settings_store.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/settings.cpp": "54c22051c700f7e5c727f6dddbbf05c29b3a7ae9269913fb6dd0f59670c76c19"
+      }
+    },
+    {
+      "id": "stxlib.settings.store.finish.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "finish in empty: requirement, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state empty is !state_.present() (the declaration's represents)",
+        "STXLIB_REQUIRE (a check that ends the process or does nothing)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.settings.store.finish.outside.empty"
+        ],
+        "file": "tests/ic/blocks/settings_store.blocks.json",
+        "what": "the misuse block drives finish in empty and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/settings_store.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/settings.cpp": "54c22051c700f7e5c727f6dddbbf05c29b3a7ae9269913fb6dd0f59670c76c19"
+      }
+    },
+    {
+      "id": "stxlib.settings.store.resolve.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "resolve in empty: requirement, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state empty is !state_.present() (the declaration's represents)",
+        "STXLIB_REQUIRE (a check that ends the process or does nothing)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.settings.store.resolve.outside.empty"
+        ],
+        "file": "tests/ic/blocks/settings_store.blocks.json",
+        "what": "the misuse block drives resolve in empty and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/settings_store.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/settings.cpp": "54c22051c700f7e5c727f6dddbbf05c29b3a7ae9269913fb6dd0f59670c76c19"
+      }
+    }
+  ]
+}

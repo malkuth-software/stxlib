@@ -156,6 +156,8 @@ void web_storage_elsewhere() {
     CHECK(restored.failed() && (*restored.error()).kind() == stxlib::ErrorKind::unsupported);
     const stxlib::OperationStatus hidden = stxlib::persist_web_storage_on_page_hide();
     CHECK(hidden.failed() && (*hidden.error()).kind() == stxlib::ErrorKind::unsupported);
+    const stxlib::OperationStatus requested = stxlib::request_web_storage_persist();
+    CHECK(requested.failed() && (*requested.error()).kind() == stxlib::ErrorKind::unsupported);
     CHECK(stxlib::web_storage_durability(stxlib::StorageKind::indexed_db) == stxlib::Durability::ordered);
 #endif
 }

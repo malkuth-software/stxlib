@@ -9,6 +9,7 @@
 #include "context.blocks.inc"
 #include "fft_plan32.blocks.inc"
 #include "fft_plan64.blocks.inc"
+#include "file_lock.blocks.inc"
 #include "files.blocks.inc"
 #include "frozen_map.blocks.inc"
 #include "frozen_text_map.blocks.inc"
@@ -19,6 +20,8 @@
 #include "memory.blocks.inc"
 #include "mutex.blocks.inc"
 #include "recursive_mutex.blocks.inc"
+#include "settings_schema.blocks.inc"
+#include "settings_store.blocks.inc"
 #include "stop_callback.blocks.inc"
 #include "stop_source.blocks.inc"
 #include "stop_token.blocks.inc"
@@ -44,6 +47,7 @@ inline constexpr const ::stxlib_ic::Component* components[] = {
     &context::component,
     &fft_plan32::component,
     &fft_plan64::component,
+    &file_lock::component,
     &files::component,
     &frozen_map::component,
     &frozen_text_map::component,
@@ -54,6 +58,8 @@ inline constexpr const ::stxlib_ic::Component* components[] = {
     &memory::component,
     &mutex::component,
     &recursive_mutex::component,
+    &settings_schema::component,
+    &settings_store::component,
     &stop_callback::component,
     &stop_source::component,
     &stop_token::component,
