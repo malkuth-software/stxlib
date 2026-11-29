@@ -11,10 +11,19 @@ all ended as expected (a run expected to pass printed the check's passing
 text and exited 0; a run expected to fail did neither) while those hashes
 are current, exactly as it merges deductions.
 
-A run "passes" when it exits 0 and its output holds the check's
-passing_text; anything else (a failed assertion, a race, a crash, a missing
-tool) "fails". A broken variant is expected to fail, so a missing tool can
-never discharge a check: its passing runs fail.
+A run ends as one of three:
+  pass   it exited 0 and its output holds the check's passing_text;
+  fail   its output holds one of the check's failing_text (the tool's own
+         report of a violation, such as GenMC's "Verification
+         unsuccesful"), whatever its exit status;
+  error  anything else: a usage error, an unknown option, a crash, a
+         missing tool, a timeout.
+An error matches no expectation, so a broken variant expected to fail is
+satisfied only by the tool finding the violation, never by the tool not
+running. A check with no failing_text cannot have a run expected to fail.
+
+Standard library only; Python 3.11 or later (tomllib, as
+tools/ic_declarations.py).
 
 Usage:
   python3 -B tools/ic_record_run.py --config tools/ic/project.toml record [--spec FILE] [--only ID]
@@ -31,7 +40,12 @@ import json
 from pathlib import Path
 import subprocess
 import sys
-import tomllib
+
+if sys.version_info < (3, 11):
+    print('ic_record_run: needs Python 3.11 or later (tomllib); this is ' + sys.version.split()[0], file=sys.stderr)
+    sys.exit(2)
+
+import tomllib  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ic_declarations as ic  # noqa: E402
@@ -41,15 +55,24 @@ def file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes().replace(b'\r\n', b'\n')).hexdigest()
 
 
-def run_one(root: Path, command: list[str], passing_text: str) -> tuple[str, str]:
-    """What the run ended as (pass or fail) and its last line of output."""
+def ended_as(returncode: int, output: str, passing_text: str, failing_text: list[str]) -> str:
+    """pass, fail or error (the module's docstring)."""
+    if returncode == 0 and passing_text and passing_text in output:
+        return 'pass'
+    if any(text and text in output for text in failing_text):
+        return 'fail'
+    return 'error'
+
+
+def run_one(root: Path, command: list[str], passing_text: str, failing_text: list[str]) -> tuple[str, str]:
+    """What the run ended as (pass, fail or error) and its last line of output."""
     try:
         result = subprocess.run(command, cwd=root, capture_output=True, text=True, check=False, timeout=3600)
     except (OSError, subprocess.TimeoutExpired) as error:
-        return 'fail', str(error)
+        return 'error', str(error)[:300]
     output = (result.stdout + result.stderr).strip()
     last = output.splitlines()[-1] if output else ''
-    ended = 'pass' if result.returncode == 0 and passing_text in output else 'fail'
+    ended = ended_as(result.returncode, output, passing_text, failing_text)
     return ended, last[:300]
 
 
@@ -90,10 +113,15 @@ def main(argv: list[str]) -> int:
             continue
         declaration = ic.load_declaration(root, str(check['declaration']))
         sources = {str(name): file_hash(root / str(name)) for name in check.get('sources', [])}
+        passing_text = str(check.get('passing_text', ''))
+        failing_text = [str(text) for text in check.get('failing_text', [])]
+        if any(run.get('expect') == 'fail' for run in check.get('runs', [])) and not failing_text:
+            print(f'ic_record_run: {identifier} expects a run to fail but names no failing_text', file=sys.stderr)
+            return 2
         runs: list[dict[str, object]] = []
         for run in check.get('runs', []):
             command = [str(part) for part in run['command']]
-            ended, last = run_one(root, command, str(check.get('passing_text', '')))
+            ended, last = run_one(root, command, passing_text, failing_text)
             runs.append({'command': ' '.join(command), 'expect': run['expect'], 'ended': ended, 'last_line': last})
             print(f"{'ok  ' if ended == run['expect'] else 'BAD '} {identifier}: {' '.join(command)} -> {ended} "
                   f"(expected {run['expect']})", flush=True)

@@ -29,7 +29,16 @@
 //
 // One page of one bitmap word. Scenarios (-DSCENARIO=n):
 //   1  the owner abandons its page while two threads release its two live
-//      blocks: the page must be freed exactly once, after both releases;
+//      blocks: the page must be freed exactly once, after both releases,
+//      and end as "no page". Its count may end off by the releases that
+//      announced late: a releaser that read "owned, nothing pending" may
+//      subtract its unit after the owner merged its bit and freed the page
+//      (page.hpp: "a release announces to a page that was freed"). The
+//      count is a hint nothing trusts; what must hold is that such a late
+//      announcement leaves the owner field at "no page", so no thread
+//      claims or frees the page again, and that each releaser announces at
+//      most once (GenMC 0.20.0 found the late announcement, 2026-11-29,
+//      when this scenario still asserted the whole state was 0);
 //   2  the owner collects while two threads release, then (after they
 //      finish) looks at the state as the fast path does: every release
 //      must be merged (the store-buffering case the seq_cst test exists
@@ -40,13 +49,13 @@
 // of the remote word relaxed, and -DBROKEN_NO_ANNOUNCE drops the
 // announcement; each must fail scenario 2 or 1 respectively.
 //
-// Run (GenMC 0.10 or later; the integrator's command, from the
-// repository root):
-//   for s in 1 2 3; do genmc -DSCENARIO=$s proofs/genmc/stx_minmallocpp_ownership.c || exit 1; done
-//   ! genmc -DSCENARIO=2 -DBROKEN_RELAXED_TEST proofs/genmc/stx_minmallocpp_ownership.c
-//   ! genmc -DSCENARIO=1 -DBROKEN_NO_ANNOUNCE proofs/genmc/stx_minmallocpp_ownership.c
-// Each run reports "No errors were detected" and the number of complete
-// executions explored; the broken ones report the failed assertion.
+// Run (GenMC 0.20; the compiler's arguments follow "--"), as
+// tools/ic/model_checks.toml does through tools/ic_record_run.py:
+//   genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_ownership.c
+// and likewise for scenarios 2 and 3 and the two broken variants. Each
+// passing run reports "No errors were detected" and the number of complete
+// executions explored; the broken ones report the failed assertion and
+// "Verification unsuccesful" (GenMC's spelling).
 
 #include <assert.h>
 #include <pthread.h>
@@ -185,7 +194,12 @@ int main(void) {
     assert(count_of(atomic_load(&state)) == 1);
 #else
     assert(atomic_load(&freed) == 1);
-    assert(atomic_load(&state) == OWNER_NONE);
+    uint64_t final_state = atomic_load(&state);
+    assert(owner_of(final_state) == OWNER_NONE);
+    // Late announcements, each one count unit below 0 (mod 2^16): at most
+    // one per releaser.
+    uint64_t late = (UINT64_C(0x10000) - count_of(final_state)) & UINT64_C(0xffff);
+    assert(late <= 2);
 #endif
     return 0;
 }
