@@ -742,6 +742,10 @@ else()
 endif()
 option(STXLIB_MATH_DISPATCH "Build the x86-64 v128 and avx2_fma math variants and select at run time"
     ${STXLIB_MATH_DISPATCH_DEFAULT})
+# CRC-32C (include/stxlib/crc32c.hpp): on, the hardware path is compiled and
+# chosen at run time from what the CPU has; off (GUI.Forms' high-integrity
+# build), the path is fixed at build time by the compiler's target.
+option(STXLIB_CRC32C_DISPATCH "Detect the CRC-32C instructions at run time" ON)
 # The kernels' bit-identical results need floating-point contraction off.
 # Every target here has it (stxlib_fp_options above); the math targets name
 # it again so that a change to the directory option cannot reach them
@@ -758,6 +762,7 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/conv/kernels_scalar.cpp
     src/algorithms/conv/kernels_v128.cpp
     src/algorithms/conv/line_field.cpp
+    src/algorithms/crc32c.cpp
     src/algorithms/conv/transfer.cpp
     src/algorithms/case_folding.cpp
     src/algorithms/textlayout/analysis.cpp
@@ -844,6 +849,9 @@ target_link_libraries(stxlib_algorithms PUBLIC stxlib_boundary)
 # (state.hpp, layout 9), so this target has STXLIB_SHADOW as the boundary does.
 target_compile_definitions(stxlib_algorithms PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>)
 target_compile_options(stxlib_algorithms PRIVATE ${stxlib_math_options})
+if(STXLIB_CRC32C_DISPATCH)
+    set_property(SOURCE src/algorithms/crc32c.cpp APPEND PROPERTY COMPILE_DEFINITIONS STXLIB_CRC32C_DISPATCH=1)
+endif()
 if(STXLIB_MATH_DISPATCH)
     target_compile_definitions(stxlib_algorithms PRIVATE STXLIB_MATH_VARIANT=v128 STXLIB_MATH_DISPATCH_X86=1)
     # The avx2_fma variant: the same kernel sources and private options, its
@@ -1143,7 +1151,7 @@ if(STXLIB_TESTS)
     add_test(NAME stxlib_surface_tests COMMAND stxlib_surface_tests)
 
     # stxlib::algorithms.
-    foreach(test_name IN ITEMS calendar conv frozen_map hash numeric_text precedence random simd syntax)
+    foreach(test_name IN ITEMS calendar conv crc32c frozen_map hash numeric_text precedence random simd syntax)
         add_executable(stxlib_${test_name}_tests tests/${test_name}_tests.cpp)
         target_link_libraries(stxlib_${test_name}_tests PRIVATE stxlib::algorithms)
         # core/checked.hpp (the modular marker) for the tests' own generators.
