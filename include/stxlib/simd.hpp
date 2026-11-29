@@ -70,6 +70,19 @@ struct Features final {
     //   the build's target, so nothing in STXlib chooses by it.
     // False on every other architecture.
     bool lse{false};
+    // x86-64's SSE4.2 (CPUID leaf 1, ECX bit 20), for its crc32 instruction
+    // (crc32c.hpp). Not a SIMD tier. False on every other architecture.
+    bool sse42{false};
+    // arm64's CRC32 instructions (FEAT_CRC32, CRC32CB and the rest; crc32c.hpp).
+    // Not a SIMD tier. Optional in Armv8.0, required from Armv8.1. How it is
+    // known differs by host, as for lse:
+    // - Linux and FreeBSD: read from ID_AA64ISAR0_EL1 (CRC32, bits 19:16),
+    //   which the kernel emulates for user space;
+    // - Apple: true; every Apple arm64 CPU has it;
+    // - Windows and the rest: true when the build targets it (the compiler
+    //   defines __ARM_FEATURE_CRC32); otherwise false, meaning "not detected".
+    // False on every other architecture.
+    bool crc32{false};
 };
 
 // What this CPU and operating system support (CPUID and XGETBV on x86-64;

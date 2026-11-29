@@ -12,7 +12,8 @@
 // Linux and FreeBSD, from the detection of STXlib's outline-atomics helpers
 // (hosted/outline_atomics_backend.hpp): an mrs of ID_AA64ISAR0_EL1, which
 // the kernel emulates, so it too is an instruction; the helpers keep the
-// result, so it is read once per module rather than on each call.
+// result, so it is read once per module rather than on each call. The
+// SSE4.2 and arm64 CRC32 flags (for crc32c.hpp) are read the same ways.
 
 #include "stxlib/simd.hpp"
 
@@ -37,6 +38,7 @@ namespace {
 // CPUID leaf 1, ECX and EDX bits; leaf 7 subleaf 0, EBX bit.
 constexpr unsigned int leaf1_edx_sse2 = 1U << 26U;
 constexpr unsigned int leaf1_ecx_fma = 1U << 12U;
+constexpr unsigned int leaf1_ecx_sse42 = 1U << 20U;
 constexpr unsigned int leaf1_ecx_osxsave = 1U << 27U;
 constexpr unsigned int leaf1_ecx_avx = 1U << 28U;
 constexpr unsigned int leaf7_ebx_avx2 = 1U << 5U;
@@ -60,6 +62,7 @@ Features detect() noexcept {
     unsigned int edx = 0;
     if (__get_cpuid(1U, &eax, &ebx, &ecx, &edx) == 0) return features;
     features.sse2 = (edx & leaf1_edx_sse2) != 0U;
+    features.sse42 = (ecx & leaf1_ecx_sse42) != 0U;
     const bool osxsave = (ecx & leaf1_ecx_osxsave) != 0U;
     const bool avx_state = osxsave && (read_xcr0() & xcr0_sse_and_avx) == xcr0_sse_and_avx;
     features.avx = avx_state && (ecx & leaf1_ecx_avx) != 0U;
@@ -87,6 +90,25 @@ bool arm64_lse() noexcept {
 #endif
     return result;
 }
+
+// Features::crc32, host by host as simd.hpp states it.
+bool arm64_crc32() noexcept {
+#if defined(__APPLE__) || defined(__ARM_FEATURE_CRC32)
+    const bool result = true;
+#elif (defined(__linux__) || defined(__FreeBSD__)) && defined(__aarch64__)
+    // ID_AA64ISAR0_EL1, CRC32 field (bits 19:16): 1 when the instructions
+    // exist. An instruction the kernel emulates (Linux 4.11, FreeBSD 12.0),
+    // as for the LSE read of the outline-atomics helpers.
+    u64 isar0 = 0;
+    __asm__ volatile("mrs %0, ID_AA64ISAR0_EL1" : "=r"(isar0));
+    constexpr u64 crc32_shift = 16U;
+    constexpr u64 field_mask = 0xFU;
+    const bool result = ((isar0 >> crc32_shift) & field_mask) != 0U;
+#else
+    const bool result = false;
+#endif
+    return result;
+}
 #endif
 
 Features detect() noexcept {
@@ -95,6 +117,7 @@ Features detect() noexcept {
     // Advanced SIMD is part of the AArch64 baseline.
     features.neon = true;
     features.lse = arm64_lse();
+    features.crc32 = arm64_crc32();
 #endif
 #if defined(__wasm_simd128__)
     // Clang defines __wasm_simd128__ under -msimd128
