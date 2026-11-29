@@ -25,6 +25,14 @@ public:
         held.unlock();
         return result;
     }
+    // A deferred lock: named unlocked, then taken (the analysis follows it
+    // from deferred, which excludes the mutex, through lock to the
+    // destructor's release).
+    void add_deferred() noexcept {
+        stxlib::UniqueLock held = stxlib::UniqueLock::deferred(mutex_);
+        held.lock();
+        count_ = count_ + 1;
+    }
     void add_twice() noexcept {
         const stxlib::ScopedLock held(mutex_);
         add_locked();
@@ -68,6 +76,7 @@ int stxlib_thread_safety_gate_uses() {
     Counter counter;
     counter.add();
     counter.add_twice();
+    counter.add_deferred();
     static_cast<void>(counter.try_add());
     Reentrant reentrant;
     reentrant.add();

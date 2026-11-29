@@ -221,9 +221,11 @@ public:
     // Locks `mutex`: the locked state.
     // ic: Returns UniqueLock in locked.
     explicit UniqueLock(Mutex& mutex) noexcept STXLIB_ACQUIRE(mutex) : mutex_(&mutex), owns_(true) { mutex.lock(); }
-    // Names `mutex` without taking it: the unlocked state.
+    // Names `mutex` without taking it: the unlocked state. The caller does
+    // not hold `mutex` (marked so: the analysis then follows the returned
+    // lock as naming it, not held, through lock and the destructor).
     // ic: Returns UniqueLock in unlocked, owned by the caller.
-    [[nodiscard]] static UniqueLock deferred(Mutex& mutex) noexcept {
+    [[nodiscard]] static UniqueLock deferred(Mutex& mutex) noexcept STXLIB_EXCLUDES(mutex) {
         UniqueLock result(&mutex);
         return result;
     }
@@ -302,7 +304,13 @@ public:
 
 private:
     friend class ConditionVariable;
-    explicit UniqueLock(Mutex* const mutex) noexcept : mutex_(mutex), owns_(false) {}
+    // The unlocked state, for deferred. Marked as excluding `mutex` so the
+    // analysis follows the object as a deferred lock (Clang's scoped
+    // capability built by a constructor with locks_excluded: it names the
+    // mutex, not held). Unmarked, the object would hold nothing the
+    // analysis knows, and its destructor (which releases the lock's own
+    // capability) would release a mutex that was never acquired.
+    explicit UniqueLock(Mutex* const mutex) noexcept STXLIB_EXCLUDES(mutex) : mutex_(mutex), owns_(false) {}
     // owns_ is true only while mutex_ is not null; every member keeps it so.
     Mutex* mutex_{nullptr};
     bool owns_{false};

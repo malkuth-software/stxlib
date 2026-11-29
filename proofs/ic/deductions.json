@@ -3312,9 +3312,9 @@
     {
       "id": "stxlib.uniquelock.lock.outside.empty",
       "declaration": "include/stxlib/unique_lock.ic.toml",
-      "declaration_sha256": "57959024bd0baddaf08579738e270e38bc7596922f9d294fdcfbe41e506aa120",
+      "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "24c34263d4f29857a35fda732b459db9885b3677df6729abd0d896c60d85e133"
+        "include/stxlib/threads.hpp": "591bbb8159cc918c77ac4bb43e767f3b5467cbd215c9ee2874d8456bf59fd9c1"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3327,16 +3327,16 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "STXLIB_EARLY_EXIT_LOCK::lock read at include/stxlib/threads.hpp:260 in the state empty (mutex_ == nullptr && !owns_)",
+        "STXLIB_EARLY_EXIT_LOCK::lock read at include/stxlib/threads.hpp:262 in the state empty (mutex_ == nullptr && !owns_)",
         "path 1: the process ends (a requirement)"
       ]
     },
     {
       "id": "stxlib.uniquelock.lock.outside.locked",
       "declaration": "include/stxlib/unique_lock.ic.toml",
-      "declaration_sha256": "57959024bd0baddaf08579738e270e38bc7596922f9d294fdcfbe41e506aa120",
+      "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "24c34263d4f29857a35fda732b459db9885b3677df6729abd0d896c60d85e133"
+        "include/stxlib/threads.hpp": "591bbb8159cc918c77ac4bb43e767f3b5467cbd215c9ee2874d8456bf59fd9c1"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3349,16 +3349,16 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "STXLIB_EARLY_EXIT_LOCK::lock read at include/stxlib/threads.hpp:260 in the state locked (mutex_ != nullptr && owns_)",
+        "STXLIB_EARLY_EXIT_LOCK::lock read at include/stxlib/threads.hpp:262 in the state locked (mutex_ != nullptr && owns_)",
         "path 1: the process ends (a requirement)"
       ]
     },
     {
       "id": "stxlib.uniquelock.lock.moves",
       "declaration": "include/stxlib/unique_lock.ic.toml",
-      "declaration_sha256": "57959024bd0baddaf08579738e270e38bc7596922f9d294fdcfbe41e506aa120",
+      "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "24c34263d4f29857a35fda732b459db9885b3677df6729abd0d896c60d85e133"
+        "include/stxlib/threads.hpp": "591bbb8159cc918c77ac4bb43e767f3b5467cbd215c9ee2874d8456bf59fd9c1"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3378,9 +3378,9 @@
     {
       "id": "stxlib.uniquelock.try_lock.outside.empty",
       "declaration": "include/stxlib/unique_lock.ic.toml",
-      "declaration_sha256": "57959024bd0baddaf08579738e270e38bc7596922f9d294fdcfbe41e506aa120",
+      "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "24c34263d4f29857a35fda732b459db9885b3677df6729abd0d896c60d85e133"
+        "include/stxlib/threads.hpp": "591bbb8159cc918c77ac4bb43e767f3b5467cbd215c9ee2874d8456bf59fd9c1"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3393,16 +3393,16 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "STXLIB_EARLY_EXIT_LOCK::try_lock read at include/stxlib/threads.hpp:269 in the state empty (mutex_ == nullptr && !owns_)",
+        "STXLIB_EARLY_EXIT_LOCK::try_lock read at include/stxlib/threads.hpp:271 in the state empty (mutex_ == nullptr && !owns_)",
         "path 1: the process ends (a requirement)"
       ]
     },
     {
       "id": "stxlib.uniquelock.try_lock.outside.locked",
       "declaration": "include/stxlib/unique_lock.ic.toml",
-      "declaration_sha256": "57959024bd0baddaf08579738e270e38bc7596922f9d294fdcfbe41e506aa120",
+      "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "24c34263d4f29857a35fda732b459db9885b3677df6729abd0d896c60d85e133"
+        "include/stxlib/threads.hpp": "591bbb8159cc918c77ac4bb43e767f3b5467cbd215c9ee2874d8456bf59fd9c1"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3415,16 +3415,16 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "STXLIB_EARLY_EXIT_LOCK::try_lock read at include/stxlib/threads.hpp:269 in the state locked (mutex_ != nullptr && owns_)",
+        "STXLIB_EARLY_EXIT_LOCK::try_lock read at include/stxlib/threads.hpp:271 in the state locked (mutex_ != nullptr && owns_)",
         "path 1: the process ends (a requirement)"
       ]
     },
     {
       "id": "stxlib.uniquelock.try_lock.moves",
       "declaration": "include/stxlib/unique_lock.ic.toml",
-      "declaration_sha256": "57959024bd0baddaf08579738e270e38bc7596922f9d294fdcfbe41e506aa120",
+      "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "24c34263d4f29857a35fda732b459db9885b3677df6729abd0d896c60d85e133"
+        "include/stxlib/threads.hpp": "591bbb8159cc918c77ac4bb43e767f3b5467cbd215c9ee2874d8456bf59fd9c1"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3444,9 +3444,9 @@
     {
       "id": "stxlib.uniquelock.unlock.outside.empty",
       "declaration": "include/stxlib/unique_lock.ic.toml",
-      "declaration_sha256": "57959024bd0baddaf08579738e270e38bc7596922f9d294fdcfbe41e506aa120",
+      "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "24c34263d4f29857a35fda732b459db9885b3677df6729abd0d896c60d85e133"
+        "include/stxlib/threads.hpp": "591bbb8159cc918c77ac4bb43e767f3b5467cbd215c9ee2874d8456bf59fd9c1"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3459,16 +3459,16 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "STXLIB_EARLY_EXIT_LOCK::unlock read at include/stxlib/threads.hpp:279 in the state empty (mutex_ == nullptr && !owns_)",
+        "STXLIB_EARLY_EXIT_LOCK::unlock read at include/stxlib/threads.hpp:281 in the state empty (mutex_ == nullptr && !owns_)",
         "path 1: the process ends (a requirement)"
       ]
     },
     {
       "id": "stxlib.uniquelock.unlock.outside.unlocked",
       "declaration": "include/stxlib/unique_lock.ic.toml",
-      "declaration_sha256": "57959024bd0baddaf08579738e270e38bc7596922f9d294fdcfbe41e506aa120",
+      "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "24c34263d4f29857a35fda732b459db9885b3677df6729abd0d896c60d85e133"
+        "include/stxlib/threads.hpp": "591bbb8159cc918c77ac4bb43e767f3b5467cbd215c9ee2874d8456bf59fd9c1"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3481,16 +3481,16 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "STXLIB_EARLY_EXIT_LOCK::unlock read at include/stxlib/threads.hpp:279 in the state unlocked (mutex_ != nullptr && !owns_)",
+        "STXLIB_EARLY_EXIT_LOCK::unlock read at include/stxlib/threads.hpp:281 in the state unlocked (mutex_ != nullptr && !owns_)",
         "path 1: the process ends (a requirement)"
       ]
     },
     {
       "id": "stxlib.uniquelock.unlock.moves",
       "declaration": "include/stxlib/unique_lock.ic.toml",
-      "declaration_sha256": "57959024bd0baddaf08579738e270e38bc7596922f9d294fdcfbe41e506aa120",
+      "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "24c34263d4f29857a35fda732b459db9885b3677df6729abd0d896c60d85e133"
+        "include/stxlib/threads.hpp": "591bbb8159cc918c77ac4bb43e767f3b5467cbd215c9ee2874d8456bf59fd9c1"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3510,9 +3510,9 @@
     {
       "id": "stxlib.uniquelock.release.moves",
       "declaration": "include/stxlib/unique_lock.ic.toml",
-      "declaration_sha256": "57959024bd0baddaf08579738e270e38bc7596922f9d294fdcfbe41e506aa120",
+      "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "24c34263d4f29857a35fda732b459db9885b3677df6729abd0d896c60d85e133"
+        "include/stxlib/threads.hpp": "591bbb8159cc918c77ac4bb43e767f3b5467cbd215c9ee2874d8456bf59fd9c1"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
