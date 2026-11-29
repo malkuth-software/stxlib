@@ -317,6 +317,10 @@ OperationStatus AtomicPool::run(const View<PoolTask> tasks) noexcept {
     return OperationStatus::success();
 }
 
+// begin takes run_lock and wait releases it (a batch spans the two calls),
+// which the thread-safety analysis cannot follow across functions; the
+// owner check in wait and the IC declaration of AtomicPool keep the pair.
+STXLIB_LOCK_STATE_FUNCTION
 OperationStatus AtomicPool::begin(const View<PoolTask> tasks) noexcept {
     const Operation operation = "stxlib.thread_pool.begin";
     if (state_ == nullptr) return OperationStatus::failure(refusal(PoolFailure::empty_pool, operation));
@@ -344,6 +348,7 @@ OperationStatus AtomicPool::begin(const View<PoolTask> tasks) noexcept {
     return OperationStatus::success();
 }
 
+STXLIB_LOCK_STATE_FUNCTION
 OperationStatus AtomicPool::wait() noexcept {
     const Operation operation = "stxlib.thread_pool.wait";
     if (state_ == nullptr) return OperationStatus::failure(refusal(PoolFailure::empty_pool, operation));

@@ -985,7 +985,13 @@ endif()
 # ---- tests ------------------------------------------------------------------
 if(STXLIB_TESTS)
     enable_testing()
+    # The tests drive the lock primitives outside the analysis' rules on
+    # purpose (death tests, the IC engine's blocks), so they compile without
+    # it; the gate is the library's (STXC F1).
     set(stxlib_test_warnings ${stxlib_warnings} ${stxlib_frame_pointers})
+    if(STXLIB_THREAD_SAFETY)
+        list(APPEND stxlib_test_warnings -Wno-thread-safety)
+    endif()
 
     # Emscripten: every test runs under Node (CMAKE_CROSSCOMPILING_EMULATOR,
     # cmake/emscripten.cmake) and is linked with EXIT_RUNTIME, so main's

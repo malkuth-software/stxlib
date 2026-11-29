@@ -2800,7 +2800,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2818,7 +2818,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2836,7 +2836,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2854,7 +2854,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2872,7 +2872,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2890,7 +2890,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2908,7 +2908,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2918,7 +2918,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/thread_pool.cpp:325"
+        "guard at src/core/thread_pool.cpp:329"
       ]
     },
     {
@@ -2926,7 +2926,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2937,7 +2937,7 @@
         "a check that ends the process changes nothing a caller observes when it returns; an output parameter is not the object"
       ],
       "steps": [
-        "guard at src/core/thread_pool.cpp:325",
+        "guard at src/core/thread_pool.cpp:329",
         "check_not_batch_owner precedes the guard: it only reads, returns or ends the process (read from its body)"
       ]
     },
@@ -2946,7 +2946,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2964,7 +2964,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2982,7 +2982,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3005,7 +3005,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3029,7 +3029,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3043,7 +3043,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "AtomicPool::begin read at src/core/thread_pool.cpp:320 in the state empty (state_ == nullptr)",
+        "AtomicPool::begin read at src/core/thread_pool.cpp:324 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument, PoolFailure::empty_pool"
       ]
     },
@@ -3052,7 +3052,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3067,7 +3067,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "AtomicPool::begin read at src/core/thread_pool.cpp:320 in the state open (state_ != nullptr && (*state_).batch_open && (*state_).batch_owner == current_thread().value())",
+        "AtomicPool::begin read at src/core/thread_pool.cpp:324 in the state open (state_ != nullptr && (*state_).batch_open && (*state_).batch_owner == current_thread().value())",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3076,7 +3076,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3105,7 +3105,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3119,7 +3119,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "AtomicPool::wait read at src/core/thread_pool.cpp:347 in the state empty (state_ == nullptr)",
+        "AtomicPool::wait read at src/core/thread_pool.cpp:352 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument, PoolFailure::empty_pool"
       ]
     },
@@ -3128,7 +3128,7 @@
       "declaration": "include/stxlib/thread_pool.ic.toml",
       "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
       "sources": {
-        "src/core/thread_pool.cpp": "6c2d9e7c0f569cfc29a49cc49422eb53d2458c0ff51ce3f464c5284fa3343feb"
+        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
