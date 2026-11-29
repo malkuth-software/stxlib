@@ -80,6 +80,7 @@
 #include "stxlib/identity.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/result.hpp"
+#include "stxlib/thread_safety.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib {
@@ -140,6 +141,14 @@ inline constexpr usize maximum_thread_stack_bytes = 1073741824; // 1 GiB
 
 class ConditionVariable;
 
+// The lock types' capability marks (thread_safety.hpp; on these forward
+// declarations, inherited by the definitions below).
+class STXLIB_CAPABILITY("mutex") Mutex;
+class STXLIB_SCOPED_CAPABILITY ScopedLock;
+class STXLIB_SCOPED_CAPABILITY UniqueLock;
+class STXLIB_CAPABILITY("recursive mutex") RecursiveMutex;
+class STXLIB_SCOPED_CAPABILITY RecursiveLock;
+
 // A non-recursive mutual-exclusion lock. Locking it twice on one thread, or
 // unlocking it from a thread that does not hold it, is a defect (D11,
 // above), trapped in check builds. Prefer ScopedLock.
@@ -154,10 +163,13 @@ public:
     Mutex(Mutex&&) = delete;
     Mutex& operator=(Mutex&&) = delete;
 
+    STXLIB_LOCK_FUNCTION
     // ic: Admitted in free; then held. In held: requirement, unchanged.
     void lock() noexcept;
+    STXLIB_TRY_LOCK_FUNCTION
     // ic: Admitted in free; then held. In held: requirement, unchanged.
     [[nodiscard]] bool try_lock() noexcept;
+    STXLIB_UNLOCK_FUNCTION
     // ic: Admitted in held; then free. In free: requirement, unchanged.
     void unlock() noexcept;
 
@@ -173,8 +185,8 @@ private:
 // reacquires it, and it is held again when the wait returns.
 class STXLIB_EARLY_EXIT_LOCK ScopedLock final {
 public:
-    explicit ScopedLock(Mutex& mutex) noexcept : mutex_(mutex) { mutex_.lock(); }
-    ~ScopedLock() { mutex_.unlock(); }
+    explicit ScopedLock(Mutex& mutex) noexcept STXLIB_ACQUIRE(mutex) : mutex_(mutex) { mutex_.lock(); }
+    ~ScopedLock() STXLIB_RELEASE() { mutex_.unlock(); }
     ScopedLock(const ScopedLock&) = delete;
     ScopedLock& operator=(const ScopedLock&) = delete;
     ScopedLock(ScopedLock&&) = delete;
@@ -208,25 +220,28 @@ public:
     UniqueLock() noexcept = default;
     // Locks `mutex`: the locked state.
     // ic: Returns UniqueLock in locked.
-    explicit UniqueLock(Mutex& mutex) noexcept : mutex_(&mutex), owns_(true) { mutex.lock(); }
+    explicit UniqueLock(Mutex& mutex) noexcept STXLIB_ACQUIRE(mutex) : mutex_(&mutex), owns_(true) { mutex.lock(); }
     // Names `mutex` without taking it: the unlocked state.
     // ic: Returns UniqueLock in unlocked, owned by the caller.
     [[nodiscard]] static UniqueLock deferred(Mutex& mutex) noexcept {
         UniqueLock result(&mutex);
         return result;
     }
+    STXLIB_UNLOCK_FUNCTION
     ~UniqueLock() {
         if (owns_) (*mutex_).unlock();
     }
     UniqueLock(const UniqueLock&) = delete;
     UniqueLock& operator=(const UniqueLock&) = delete;
     // Moving transfers the mutex and its state; the source is left empty.
+    STXLIB_LOCK_STATE_FUNCTION
     // ic: Transfers the mutex and its state from other to the new lock.
     UniqueLock(UniqueLock&& other) noexcept : mutex_(other.mutex_), owns_(other.owns_) {
         other.mutex_ = nullptr;
         other.owns_ = false;
     }
     // Unlocks this lock's own mutex first when it holds it.
+    STXLIB_LOCK_STATE_FUNCTION
     // ic: Transfers the mutex and its state from other to this lock.
     UniqueLock& operator=(UniqueLock&& other) noexcept {
         if (this == &other) return *this;
@@ -240,6 +255,7 @@ public:
     }
 
     // unlocked -> locked.
+    STXLIB_LOCK_FUNCTION
     // ic: Admitted in unlocked; then locked. In empty, locked: requirement, unchanged.
     void lock() noexcept {
         STXLIB_REQUIRE(mutex_ != nullptr, "UniqueLock::lock on an empty lock");
@@ -248,6 +264,7 @@ public:
         owns_ = true;
     }
     // unlocked -> locked when the mutex was free; true then.
+    STXLIB_TRY_LOCK_FUNCTION
     // ic: Admitted in unlocked; then locked. In empty, locked: requirement, unchanged. Returns bool.
     [[nodiscard]] bool try_lock() noexcept {
         STXLIB_REQUIRE(mutex_ != nullptr, "UniqueLock::try_lock on an empty lock");
@@ -257,6 +274,7 @@ public:
         return result;
     }
     // locked -> unlocked.
+    STXLIB_UNLOCK_FUNCTION
     // ic: Admitted in locked; then unlocked. In empty, unlocked: requirement, unchanged.
     void unlock() noexcept {
         STXLIB_REQUIRE(owns_, "UniqueLock::unlock while it does not hold its mutex");
@@ -266,6 +284,7 @@ public:
     // Any state -> empty, without unlocking: returns the mutex (null when
     // empty), which the caller now unlocks itself if owns() was true. Read
     // owns() first.
+    STXLIB_LOCK_STATE_FUNCTION
     // ic: Admitted in any state; then empty. Returns Mutex*. Transfers the duty to unlock a held mutex from this lock
     // ic: to caller.
     [[nodiscard]] Mutex* release() noexcept {
@@ -316,11 +335,14 @@ public:
     RecursiveMutex(RecursiveMutex&&) = delete;
     RecursiveMutex& operator=(RecursiveMutex&&) = delete;
 
+    STXLIB_LOCK_FUNCTION
     // ic: Admitted in any state; then held.
     void lock() noexcept;
     // Succeeds at once for the holder; for another thread, when it is free.
+    STXLIB_TRY_LOCK_FUNCTION
     // ic: Admitted in any state; then held. Returns bool.
     [[nodiscard]] bool try_lock() noexcept;
+    STXLIB_UNLOCK_FUNCTION
     // ic: Admitted in held. In free: requirement, unchanged.
     void unlock() noexcept;
     // True when the calling thread holds it.
@@ -342,8 +364,8 @@ private:
 // Holds a RecursiveMutex for its own lifetime (one level of it).
 class STXLIB_EARLY_EXIT_LOCK RecursiveLock final {
 public:
-    explicit RecursiveLock(RecursiveMutex& mutex) noexcept : mutex_(mutex) { mutex_.lock(); }
-    ~RecursiveLock() { mutex_.unlock(); }
+    explicit RecursiveLock(RecursiveMutex& mutex) noexcept STXLIB_ACQUIRE(mutex) : mutex_(mutex) { mutex_.lock(); }
+    ~RecursiveLock() STXLIB_RELEASE() { mutex_.unlock(); }
     RecursiveLock(const RecursiveLock&) = delete;
     RecursiveLock& operator=(const RecursiveLock&) = delete;
     RecursiveLock(RecursiveLock&&) = delete;
@@ -400,12 +422,12 @@ class STXLIB_EARLY_EXIT_LOCK MultiLock final {
 
 public:
     template <typename... Lockables>
-    explicit MultiLock(Lockables&... mutexes) noexcept : ordered_{&mutexes...} {
+    explicit MultiLock(Lockables&... mutexes) noexcept STXLIB_NO_THREAD_SAFETY_ANALYSIS : ordered_{&mutexes...} {
         static_assert(sizeof...(Lockables) == lock_count, "MultiLock: name exactly lock_count mutexes");
         order_by_address();
         for (usize index = 0; index < lock_count; ++index) (*ordered_[index]).lock();
     }
-    ~MultiLock() {
+    ~MultiLock() STXLIB_NO_THREAD_SAFETY_ANALYSIS {
         for (usize index = lock_count; index > 0; --index) (*ordered_[index - 1]).unlock();
     }
     MultiLock(const MultiLock&) = delete;

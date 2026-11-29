@@ -130,6 +130,22 @@ stxlib_switch_condition(STXLIB_LOCK_CHECKS stxlib_lock_checks_on)
 set(STXLIB_EXCEPTION_RECORDER src/core/exception_shadow.cpp)
 
 set(stxlib_warnings -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+# The thread-safety gate (STXC F1; include/stxlib/thread_safety.hpp): under
+# Clang every STXlib target is analysed, and an access to guarded data
+# without its lock, or a lock taken and not released, fails the build.
+# -Wthread-safety-beta is left out (its checks change between releases).
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    set(stxlib_thread_safety_default ON)
+else()
+    set(stxlib_thread_safety_default OFF)
+endif()
+option(STXLIB_THREAD_SAFETY "Compile with Clang's thread-safety analysis as errors" ${stxlib_thread_safety_default})
+if(STXLIB_THREAD_SAFETY)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        message(FATAL_ERROR "STXLIB_THREAD_SAFETY needs Clang (the analysis is Clang's)")
+    endif()
+    list(APPEND stxlib_warnings -Wthread-safety -Werror=thread-safety)
+endif()
 # The floating-point discipline (house style "Floating point", rule 1;
 # planning/stages/A1-float-discipline.md, F1 = 1, 2026-11-13): no
 # contraction and no fast-math in any STXlib target, libraries and tests
@@ -1235,6 +1251,18 @@ if(STXLIB_TESTS)
                         --objects ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/stxlib_stx_minmallocpp_fixed_checked.dir
                         ${stxlib_stx_minmallocpp_sanitized})
         endif()
+    endif()
+
+    # The thread-safety gate's own check (STXC F1): the uses compile under
+    # the gate's flags, the misuses do not.
+    if(STXLIB_THREAD_SAFETY AND NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        set(stxlib_thread_safety_compile ${CMAKE_CXX_COMPILER} -std=c++20 -fsyntax-only -Wthread-safety
+            -Werror=thread-safety -I${CMAKE_CURRENT_SOURCE_DIR}/include
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/thread_safety_gate_tests.cpp)
+        add_test(NAME stxlib_thread_safety_gate COMMAND ${stxlib_thread_safety_compile})
+        add_test(NAME stxlib_thread_safety_gate_refuses
+            COMMAND ${stxlib_thread_safety_compile} -DSTXLIB_THREAD_SAFETY_MISUSE)
+        set_tests_properties(stxlib_thread_safety_gate_refuses PROPERTIES WILL_FAIL TRUE)
     endif()
 
     # The display surface's pure parts (core/surface_*.hpp) and its public
