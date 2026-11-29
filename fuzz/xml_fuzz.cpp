@@ -121,7 +121,7 @@ std::uint64_t next_random(std::uint64_t& state) {
 } // namespace
 
 int main() {
-    const std::array<std::string_view, 3> seeds{
+    const std::array<std::string_view, 4> seeds{
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
         "<dock_layout format=\"2\" application_version=\"1\">\n"
         "  <main_site>\n"
@@ -133,7 +133,9 @@ int main() {
         "</dock_layout>\n",
         "<r a='&lt;&#65;&#x1F600;'>\n <!-- c -->\n <e>caf\xC3\xA9 &amp;</e><f/>\n</r>",
         "<?xml-stylesheet href=\"a\"?><!DOCTYPE svg [<!ENTITY e \"x\"><!-- [ ] -->]>"
-        "<svg><style><![CDATA[a<b]]></style><text>Hi <tspan>there</tspan>!</text></svg>"};
+        "<svg><style><![CDATA[a<b]]></style><text>Hi <tspan>there</tspan>!</text></svg>",
+        "<?xml version=\"1.1\"?><!DOCTYPE svg [<!ENTITY ns \"http://e/\"><!ENTITY sp \"&#160;\">]>"
+        "<svg xmlns=\"&ns;\"><t>a&sp;&ns;</t></svg>"};
     std::uint64_t state = 0x6a09e667f3bcc909ULL;
     for (usize run = 0; run < 100000; ++run) {
         const std::uint64_t run_draw = next_random(state);

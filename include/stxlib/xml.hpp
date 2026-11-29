@@ -22,13 +22,27 @@
 //   child elements is indentation and is dropped.
 // - lenient, for documents written by other programs (SVG): the strict
 //   subset plus exactly these five relaxations, each bounded:
-//   1. one DOCTYPE in the prolog is skipped, not interpreted. Its internal
-//      subset is passed over by a flat state machine (quoted literals,
-//      comments and processing instructions inside it are honoured) and
-//      nothing it declares takes effect: a reference to an entity it
-//      declares is still unknown_entity. The whole DOCTYPE counts against
-//      maximum_value_bytes. A second DOCTYPE, or one after the root
-//      element starts, is doctype_refused;
+//   1. one DOCTYPE in the prolog is read but not interpreted, except for
+//      internal general entities. Its internal subset is passed over by a
+//      flat state machine (quoted literals, comments and processing
+//      instructions inside it are honoured); element, attribute-list and
+//      notation declarations have no effect. An internal general entity
+//      (<!ENTITY name "value">, as Illustrator writes for its namespace
+//      URIs) is expanded where it is referenced, in text and attribute
+//      values, as plain text: its value is decoded once when declared
+//      (character references decoded, nothing else), and a value holding
+//      '<', '%' or a reference to any named entity is entity_refused, so
+//      expansion never nests. A parameter entity (<!ENTITY % ...>), an
+//      external entity (SYSTEM or PUBLIC) and an unparsed one (NDATA) are
+//      entity_refused; so is a declaration past declared_entity_ceiling.
+//      The first declaration of a name binds; the five predefined names
+//      keep their meaning. Every expansion counts against
+//      Limits::maximum_expansion_bytes for the whole document
+//      (expansion_limit_exceeded past it), and the expanded text still
+//      counts against maximum_value_bytes per value or text node, so an
+//      entity bomb cannot grow the document. The whole DOCTYPE counts
+//      against maximum_value_bytes. A second DOCTYPE, or one after the
+//      root element starts, is doctype_refused;
 //   2. processing instructions are skipped wherever a comment may appear
 //      (prolog, content, epilogue). Each counts against
 //      maximum_value_bytes; the target "xml" (in any case) outside the
@@ -41,7 +55,8 @@
 //   5. the declaration's encoding label is read but not checked (TinyXML-2
 //      and LunaSVG read every SVG as UTF-8 whatever it declares). The
 //      bytes must still be UTF-8: a document that is not is invalid_utf8
-//      at its first bad byte, whatever its label says.
+//      at its first bad byte, whatever its label says. Version "1.1" is
+//      accepted and read by the XML 1.0 rules above.
 //   Everything else is as strict: the same limits, UTF-8, the same entity
 //   rules, the same refusals.
 //
@@ -104,6 +119,13 @@ enum class Error : u8 {
     // Writer only: a call out of order (an attribute after content, an end
     // with no open element, a second root, finishing with elements open).
     writer_misuse = 27,
+    // Lenient reader only (relaxation 1): an entity declaration it does not
+    // take (parameter, external or unparsed; a value with '<', '%' or a
+    // named reference; more than declared_entity_ceiling).
+    entity_refused = 28,
+    // Lenient reader only: entity expansions passed
+    // Limits::maximum_expansion_bytes.
+    expansion_limit_exceeded = 29,
 };
 
 // A stable lower-case name ("unknown_entity"), for messages. A value
@@ -141,7 +163,15 @@ struct Limits final {
     // Bounds one attribute value, one text node, one comment, and in
     // lenient mode one DOCTYPE and one processing instruction.
     usize maximum_value_bytes{static_cast<usize>(64) * 1024};
+    // Lenient mode only: the bytes all entity expansions in one document
+    // may add, together. The reader's arena grows by this much once a
+    // DOCTYPE declares an entity, never otherwise.
+    usize maximum_expansion_bytes{static_cast<usize>(64) * 1024};
 };
+
+// The most internal general entities one lenient DOCTYPE may declare; each
+// reference is looked up among them.
+inline constexpr u32 declared_entity_ceiling = 64;
 
 // The largest maximum_depth accepted; a deeper limit (or zero) is refused
 // with Error::invalid_limits. The reader's and the writer's frame storage

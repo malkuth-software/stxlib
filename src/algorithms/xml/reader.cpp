@@ -12,7 +12,10 @@
 // values and text never exceed the input: a reference decodes to fewer
 // bytes than it is written in, a CR LF pair becomes one LF, and every
 // other byte is copied at most once. End-tag names are compared, not
-// copied. Then it is cut to what was used.
+// copied. Then it is cut to what was used. The one exception is lenient
+// entity expansion: once a DOCTYPE declares an entity, the arena grows by
+// Limits::maximum_expansion_bytes, and the expansions together never add
+// more than that, so the arena still never runs past its size.
 //
 // Text runs. The character data of the open element accumulates at the
 // arena's end from the frame's run_start: text, references and (lenient)
@@ -114,6 +117,15 @@ private:
         u32 last_child{0};
         usize run_start{0};
         bool has_element_child{false};
+    };
+
+    // One internal general entity a lenient DOCTYPE declared: its name in
+    // the input and its decoded value in entity_text_.
+    struct DeclaredEntity final {
+        usize name_offset{0};
+        usize name_count{0};
+        usize value_offset{0};
+        usize value_count{0};
     };
 
     // Lines and columns are computed only when a diagnostic is reported, by
@@ -267,7 +279,10 @@ private:
         usize start = 0;
         usize count = 0;
         if (!read_declaration_value("version", start, count)) return false;
-        if (!value_is(start, count, "1.0")) return fail(Error::invalid_declaration, offset_);
+        // Lenient relaxation 5 (xml.hpp): "1.1" is read by the 1.0 rules.
+        const bool version_known =
+            value_is(start, count, "1.0") || (lenient() && value_is(start, count, "1.1"));
+        if (!version_known) return fail(Error::invalid_declaration, offset_);
         bool spaced = skip_space();
         if (spaced && looking_at("encoding")) {
             const usize encoding_offset = offset_;
@@ -313,7 +328,8 @@ private:
             case DoctypeState::outside:
                 if (byte == '>') {
                     ++offset_;
-                    return true;
+                    const bool ready = make_room_for_expansions();
+                    return ready;
                 }
                 if (byte == '<') return fail(Error::syntax_error, offset_);
                 if (byte == '"') state = DoctypeState::outside_double_quote;
@@ -327,6 +343,11 @@ private:
                 if (byte == '\'') state = DoctypeState::outside;
                 break;
             case DoctypeState::subset:
+                if (looking_at("<!ENTITY")) {
+                    if (!read_entity_declaration()) return false;
+                    // Checked against the DOCTYPE's bound at the loop's top.
+                    continue;
+                }
                 if (looking_at("<!--")) {
                     state = DoctypeState::subset_comment;
                     step = 4;
@@ -370,6 +391,150 @@ private:
             offset_ += step;
         }
         return fail(Error::unexpected_end, offset_);
+    }
+
+    // Once the DOCTYPE has declared an entity, the arena grows by the
+    // document's expansion budget (header comment).
+    bool make_room_for_expansions() noexcept {
+        if (entity_count_ == 0U) return true;
+        const usize budget = limits_.maximum_expansion_bytes;
+        if (budget > usize_max - count_) return fail(Error::invalid_limits, 0);
+        if (document_.arena_.resize(count_ + budget).failed()) return fail(Error::out_of_memory, offset_);
+        return true;
+    }
+
+    // An XML Name at offset_, at most maximum_name_bytes; leaves offset_
+    // after it and returns its byte count (zero when none starts there).
+    // `name_failed` is set when the name is too long.
+    usize scan_name(bool& name_failed) noexcept {
+        name_failed = false;
+        const usize name_start = offset_;
+        while (!at_end()) {
+            const DecodedCharacter decoded = decode_utf8(bytes_, count_, offset_);
+            if (decoded.length == 0U) break;
+            const bool first = offset_ == name_start;
+            const bool allowed = first ? is_name_start(decoded.scalar) : is_name_character(decoded.scalar);
+            if (!allowed) break;
+            if (offset_ - name_start + decoded.length > limits_.maximum_name_bytes) {
+                name_failed = true;
+                return 0;
+            }
+            offset_ += decoded.length;
+        }
+        const usize result = offset_ - name_start;
+        return result;
+    }
+
+    // The declared entity named bytes_[name_start, +name_count), or
+    // entity_count_ when there is none.
+    [[nodiscard]] u32 find_entity(const usize name_start, const usize name_count) const noexcept {
+        for (u32 index = 0; index < entity_count_; ++index) {
+            const DeclaredEntity& entity = entities_[index];
+            if (entity.name_count != name_count) continue;
+            bool same = true;
+            for (usize byte = 0; byte < name_count; ++byte) {
+                if (bytes_[entity.name_offset + byte] != bytes_[name_start + byte]) {
+                    same = false;
+                    break;
+                }
+            }
+            if (same) return index;
+        }
+        return entity_count_;
+    }
+
+    // Lenient only: one entity declaration at "<!ENTITY" inside the
+    // internal subset (xml.hpp, relaxation 1). An internal general entity
+    // is recorded with its value decoded into entity_text_; everything
+    // else is entity_refused. Leaves offset_ after its '>'.
+    bool read_entity_declaration() noexcept {
+        const usize start = offset_;
+        offset_ += 8;
+        if (!skip_space()) {
+            if (at_end()) return fail(Error::unexpected_end, offset_);
+            return fail(Error::syntax_error, offset_);
+        }
+        if (at_end()) return fail(Error::unexpected_end, offset_);
+        if (bytes_[offset_] == '%') return fail(Error::entity_refused, start);
+        const usize name_start = offset_;
+        bool name_failed = false;
+        const usize name_count = scan_name(name_failed);
+        if (name_failed) return fail(Error::name_too_long, name_start);
+        if (name_count == 0U) return fail(Error::invalid_name, name_start);
+        if (!skip_space()) {
+            if (at_end()) return fail(Error::unexpected_end, offset_);
+            return fail(Error::syntax_error, offset_);
+        }
+        if (at_end()) return fail(Error::unexpected_end, offset_);
+        const char quote = bytes_[offset_];
+        // SYSTEM or PUBLIC: an external entity, never fetched.
+        if (quote != '"' && quote != '\'') return fail(Error::entity_refused, start);
+        ++offset_;
+        const usize value_offset = entity_text_.count();
+        while (true) {
+            if (at_end()) return fail(Error::unexpected_end, offset_);
+            const char byte = bytes_[offset_];
+            if (byte == quote) {
+                ++offset_;
+                break;
+            }
+            if (byte == '<' || byte == '%') return fail(Error::entity_refused, offset_);
+            if (byte == '&') {
+                const usize reference = offset_;
+                ++offset_;
+                // A named reference would nest expansions: refused.
+                if (at_end() || bytes_[offset_] != '#') return fail(Error::entity_refused, reference);
+                u32 scalar = 0;
+                if (!parse_character_reference(reference, scalar)) return false;
+                char encoded[4] = {};
+                const usize written = encode_utf8(scalar, encoded);
+                for (usize index = 0; index < written; ++index) {
+                    if (entity_text_.push_copy(encoded[index]).failed()) return fail(Error::out_of_memory, reference);
+                }
+                continue;
+            }
+            const DecodedCharacter decoded = decode_utf8(bytes_, count_, offset_);
+            if (decoded.length == 0U) return fail(Error::invalid_utf8, offset_);
+            if (!is_xml_character(decoded.scalar)) return fail(Error::invalid_character, offset_);
+            for (usize index = 0; index < decoded.length; ++index) {
+                if (entity_text_.push_copy(bytes_[offset_ + index]).failed()) {
+                    return fail(Error::out_of_memory, offset_);
+                }
+            }
+            offset_ += decoded.length;
+        }
+        skip_space();
+        if (at_end()) return fail(Error::unexpected_end, offset_);
+        // NDATA (an unparsed entity) or anything else before '>'.
+        if (bytes_[offset_] != '>') return fail(Error::entity_refused, start);
+        ++offset_;
+        if (find_entity(name_start, name_count) != entity_count_) return true;
+        if (entity_count_ == declared_entity_ceiling) return fail(Error::entity_refused, start);
+        DeclaredEntity& entity = entities_[entity_count_];
+        entity.name_offset = name_start;
+        entity.name_count = name_count;
+        entity.value_offset = value_offset;
+        entity.value_count = entity_text_.count() - value_offset;
+        ++entity_count_;
+        return true;
+    }
+
+    // Lenient only: appends a declared entity's value at a reference,
+    // within the document's expansion budget. In an attribute value a
+    // tab, CR or LF in it becomes a space, as a literal one would.
+    bool expand_entity(const u32 index, const usize reference, const bool in_attribute) noexcept {
+        const DeclaredEntity& entity = entities_[index];
+        if (entity.value_count > limits_.maximum_expansion_bytes - expanded_bytes_) {
+            return fail(Error::expansion_limit_exceeded, reference);
+        }
+        expanded_bytes_ += entity.value_count;
+        const char* const value = entity_text_.begin() + entity.value_offset;
+        for (usize byte = 0; byte < entity.value_count; ++byte) {
+            const char character = value[byte];
+            const bool spacing = character == '\t' || character == '\r' || character == '\n';
+            append_byte((in_attribute && spacing) ? ' ' : character);
+        }
+        return true;
     }
 
     // Lenient only: skips one processing instruction at "<?" (header
@@ -528,14 +693,18 @@ private:
     }
 
     // Reads an entity or character reference at '&' and appends its value
-    // to the arena.
-    bool read_reference() noexcept {
+    // to the arena. `in_attribute` says whether it is in an attribute value.
+    bool read_reference(const bool in_attribute) noexcept {
         const usize start = offset_;
         ++offset_;
         if (at_end()) return fail(Error::unexpected_end, offset_);
         if (bytes_[offset_] == '#') {
             const bool character = read_character_reference(start);
             return character;
+        }
+        if (lenient()) {
+            const bool named = read_lenient_reference(start, in_attribute);
+            return named;
         }
         const usize name_start = offset_;
         while (!at_end() && offset_ - name_start <= maximum_entity_name_bytes) {
@@ -569,7 +738,52 @@ private:
         return true;
     }
 
+    // Lenient only: a named reference after '&' at `start`: a predefined
+    // entity, or one the DOCTYPE declared (relaxation 1), whose name may be
+    // any XML Name.
+    bool read_lenient_reference(const usize start, const bool in_attribute) noexcept {
+        const usize name_start = offset_;
+        bool name_failed = false;
+        const usize name_count = scan_name(name_failed);
+        if (name_failed) return fail(Error::name_too_long, name_start);
+        if (at_end()) return fail(Error::unexpected_end, offset_);
+        if (name_count == 0U || bytes_[offset_] != ';') {
+            if (name_count == 0U) return fail(Error::syntax_error, start);
+            return fail(Error::unknown_entity, start);
+        }
+        ++offset_;
+        if (value_is(name_start, name_count, "amp")) {
+            append_byte('&');
+        } else if (value_is(name_start, name_count, "lt")) {
+            append_byte('<');
+        } else if (value_is(name_start, name_count, "gt")) {
+            append_byte('>');
+        } else if (value_is(name_start, name_count, "apos")) {
+            append_byte('\'');
+        } else if (value_is(name_start, name_count, "quot")) {
+            append_byte('"');
+        } else {
+            const u32 index = find_entity(name_start, name_count);
+            if (index == entity_count_) return fail(Error::unknown_entity, start);
+            const bool expanded = expand_entity(index, start, in_attribute);
+            return expanded;
+        }
+        return true;
+    }
+
     bool read_character_reference(const usize start) noexcept {
+        u32 value = 0;
+        if (!parse_character_reference(start, value)) return false;
+        // A reference is at least four bytes ("&#9;") and its UTF-8 at most
+        // four, so the arena never runs ahead of the input.
+        const usize written = encode_utf8(value, arena() + arena_used_);
+        arena_used_ += written;
+        return true;
+    }
+
+    // A character reference at `start` ("&#"; offset_ at the '#'): leaves
+    // offset_ after its ';' and its scalar in `value`.
+    bool parse_character_reference(const usize start, u32& result) noexcept {
         ++offset_;
         u32 base = 10;
         if (!at_end() && bytes_[offset_] == 'x') {
@@ -603,10 +817,7 @@ private:
         if (digits == 0U || bytes_[offset_] != ';') return fail(Error::invalid_character_reference, start);
         ++offset_;
         if (overflow || !is_xml_character(value)) return fail(Error::invalid_character_reference, start);
-        // A reference is at least four bytes ("&#9;") and its UTF-8 at most
-        // four, so the arena never runs ahead of the input.
-        const usize written = encode_utf8(value, arena() + arena_used_);
-        arena_used_ += written;
+        result = value;
         return true;
     }
 
@@ -630,7 +841,7 @@ private:
             }
             if (byte == '<') return fail(Error::syntax_error, offset_);
             if (byte == '&') {
-                if (!read_reference()) return false;
+                if (!read_reference(true)) return false;
                 continue;
             }
             if (byte == '\r') {
@@ -914,7 +1125,7 @@ private:
             const char byte = bytes_[offset_];
             bool read = false;
             if (byte == '&') {
-                read = read_reference();
+                read = read_reference(false);
                 if (read && run_bytes(open_.last_element()) > limits_.maximum_value_bytes) {
                     return fail(Error::value_too_long, offset_);
                 }
@@ -953,6 +1164,12 @@ private:
     usize error_offset_{0};
     bool seen_doctype_{false};
     Vector<Frame> open_{};
+    // Lenient entities (relaxation 1): names in the input, decoded values
+    // in entity_text_, and the bytes expanded so far.
+    DeclaredEntity entities_[declared_entity_ceiling]{};
+    u32 entity_count_{0};
+    Vector<char> entity_text_{};
+    usize expanded_bytes_{0};
 };
 
 ReadResult read(const View<char> utf8, const Limits& limits, const ReadMode mode) noexcept {

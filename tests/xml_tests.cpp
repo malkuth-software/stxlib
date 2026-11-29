@@ -530,6 +530,85 @@ const char* const lenient_svg =
     "</svg>\n"
     "<?trailing?>\n";
 
+// Relaxation 1's entities: Illustrator's namespace entities expand, and
+// nothing nests, reaches outside the document or grows past its budget.
+void lenient_entities() {
+    const std::string_view illustrator =
+        "<?xml version=\"1.1\" encoding=\"utf-8\"?>\n"
+        "<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd\" [\n"
+        "\t<!ENTITY ns_svg \"http://www.w3.org/2000/svg\">\n"
+        "\t<!ENTITY ns_xlink \"http://www.w3.org/1999/xlink\">\n"
+        "\t<!ENTITY nbsp \"&#160;\">\n"
+        "\t<!ENTITY ns_svg \"ignored: the first declaration binds\">\n"
+        "]>\n"
+        "<svg version=\"1.1\" xmlns=\"&ns_svg;\" xmlns:xlink=\"&ns_xlink;\"><text>a&nbsp;b &amp; &ns_svg;</text></svg>";
+    const ReadResult result = read_text(illustrator, Limits{}, ReadMode::lenient);
+    CHECK(result.succeeded());
+    if (result.succeeded()) {
+        const Document& document = *result.document();
+        const NodeRef root = document.root();
+        const Optional<TextView> xmlns = document.find_attribute(root, "xmlns");
+        CHECK(xmlns.present() && text_of(*xmlns.value()) == "http://www.w3.org/2000/svg");
+        const Optional<TextView> xlink = document.find_attribute(root, "xmlns:xlink");
+        CHECK(xlink.present() && text_of(*xlink.value()) == "http://www.w3.org/1999/xlink");
+        usize count = 0;
+        const std::array<NodeRef, 8> children = element_children(document, root, count);
+        CHECK(count == 1);
+        CHECK(element_text(document, children[0]) == "a\xC2\xA0" "b & http://www.w3.org/2000/svg");
+    }
+    require_error("<?xml version=\"1.1\"?><a/>", Error::invalid_declaration, "strict refuses version 1.1");
+    CHECK(reads("<?xml version=\"1.1\"?><a/>", Limits{}, ReadMode::lenient));
+    require_error("<!DOCTYPE a [<!ENTITY e \"x\">]><a>&f;</a>", Error::unknown_entity, "undeclared entity", Limits{},
+                  ReadMode::lenient);
+    // Nothing nests: a value naming any entity is refused when declared, so
+    // the classic bomb never starts.
+    require_error("<!DOCTYPE a [<!ENTITY a \"lol\"><!ENTITY b \"&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;\">"
+                  "<!ENTITY c \"&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;\">]><a>&c;</a>",
+                  Error::entity_refused, "nested entity bomb", Limits{}, ReadMode::lenient);
+    require_error("<!DOCTYPE a [<!ENTITY b \"&amp;\">]><a/>", Error::entity_refused, "predefined reference in a value",
+                  Limits{}, ReadMode::lenient);
+    require_error("<!DOCTYPE a [<!ENTITY % p \"x\">]><a/>", Error::entity_refused, "parameter entity", Limits{},
+                  ReadMode::lenient);
+    require_error("<!DOCTYPE a [<!ENTITY e SYSTEM \"file:///etc/passwd\">]><a>&e;</a>", Error::entity_refused,
+                  "external entity", Limits{}, ReadMode::lenient);
+    require_error("<!DOCTYPE a [<!ENTITY e \"x\" NDATA gif>]><a/>", Error::entity_refused, "unparsed entity",
+                  Limits{}, ReadMode::lenient);
+    require_error("<!DOCTYPE a [<!ENTITY e \"<b/>\">]><a/>", Error::entity_refused, "markup in a value", Limits{},
+                  ReadMode::lenient);
+    require_error("<!DOCTYPE a [<!ENTITY e \"%p;\">]><a/>", Error::entity_refused, "parameter reference in a value",
+                  Limits{}, ReadMode::lenient);
+    require_error("<!DOCTYPE a [<!ENTITY e \"x>]><a/>", Error::unexpected_end, "open entity value", Limits{},
+                  ReadMode::lenient);
+    std::string many = "<!DOCTYPE a [";
+    for (usize index = 0; index <= stxlib::xml::declared_entity_ceiling; ++index) {
+        many += "<!ENTITY e" + std::to_string(index) + " \"x\">";
+    }
+    many += "]><a/>";
+    require_error(many, Error::entity_refused, "more entities than the ceiling", Limits{}, ReadMode::lenient);
+    // The expansion budget is for the whole document, text and attributes.
+    Limits budget{};
+    budget.maximum_expansion_bytes = 12;
+    const std::string_view six = "<!DOCTYPE a [<!ENTITY s \"abcdef\">]>";
+    CHECK(reads(std::string(six) + "<a v=\"&s;\">&s;</a>", budget, ReadMode::lenient));
+    require_error(std::string(six) + "<a v=\"&s;\">&s;<b>&s;</b></a>", Error::expansion_limit_exceeded,
+                  "expansion over the budget", budget, ReadMode::lenient);
+    // An expansion still counts against the value it lands in.
+    Limits value{};
+    value.maximum_value_bytes = 64;
+    require_error(std::string(six) + "<a>&s;&s;&s;&s;&s;&s;&s;&s;&s;&s;&s;</a>", Error::value_too_long,
+                  "expansion over one value", value, ReadMode::lenient);
+    // A tab or line end in a value becomes a space inside an attribute.
+    const ReadResult spaced =
+        read_text("<!DOCTYPE a [<!ENTITY t \"x&#9;y\">]><a v=\"&t;\">&t;</a>", Limits{}, ReadMode::lenient);
+    CHECK(spaced.succeeded());
+    if (spaced.succeeded()) {
+        const Document& document = *spaced.document();
+        const Optional<TextView> attribute = document.find_attribute(document.root(), "v");
+        CHECK(attribute.present() && text_of(*attribute.value()) == "x y");
+        CHECK(element_text(document, document.root()) == "x\ty");
+    }
+}
+
 void lenient() {
     require_error(lenient_svg, Error::processing_instruction_refused, "strict refuses the SVG");
     const ReadResult result = read_text(lenient_svg, Limits{}, ReadMode::lenient);
@@ -552,9 +631,10 @@ void lenient() {
         CHECK(first.present() && document.kind(*first.value()) == NodeKind::text &&
               text_of(document.text(*first.value())) == "Hi ");
     }
-    // Entities the DOCTYPE declares never take effect.
-    require_error("<!DOCTYPE a [<!ENTITY e \"x\">]><a>&e;</a>", Error::unknown_entity, "declared entity", Limits{},
-                  ReadMode::lenient);
+    // Internal general entities the DOCTYPE declares expand as plain text;
+    // strict mode still refuses the DOCTYPE.
+    require_error("<!DOCTYPE a [<!ENTITY e \"x\">]><a>&e;</a>", Error::doctype_refused, "strict DOCTYPE");
+    lenient_entities();
     require_error("<!DOCTYPE a><!DOCTYPE a><a/>", Error::doctype_refused, "second DOCTYPE", Limits{},
                   ReadMode::lenient);
     require_error("<a><!DOCTYPE b></a>", Error::doctype_refused, "DOCTYPE in content", Limits{}, ReadMode::lenient);

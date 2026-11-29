@@ -36,6 +36,8 @@ TextView error_name(const Error error) noexcept {
     case Error::mixed_content: return "mixed_content";
     case Error::out_of_memory: return "out_of_memory";
     case Error::writer_misuse: return "writer_misuse";
+    case Error::entity_refused: return "entity_refused";
+    case Error::expansion_limit_exceeded: return "expansion_limit_exceeded";
     }
     return "unknown";
 }
