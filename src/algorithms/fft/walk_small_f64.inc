@@ -3,8 +3,11 @@
 // P is the tier's straight-line policy (walk_lanes.inc, WalkPolicies<T>::S). fwd writes interleaved
 // (re, im); mag writes the N/2 + 1 magnitudes; inv reads interleaved bins. C is the plan's twiddle table:
 // C[2a] = cos(2 pi a / N), C[2a + 1] = sin(2 pi a / N), a = 0 .. N/8.
+// Every memory access below was checked against its buffer's extent by the generator (its extent proof);
+// each kernel's static_assert binds the lane width that proof assumed to the policy's P::L.
 template <typename P>
 inline void small_fwd_f64_16(const typename P::t* const x, typename P::t* const X, const typename P::t* const C) noexcept {
+    static_assert(P::L == 2, "small_fwd_f64_16: the generator proved its accesses for 2 lanes");
     using V = typename P::v;
     using T = typename P::t;
     const V v1 = walk_get<P>(x + 0);
@@ -27,8 +30,8 @@ inline void small_fwd_f64_16(const typename P::t* const x, typename P::t* const 
     const V v18 = P::sub(v15, v16);
     const V v19 = P::sub(v2, v6);
     const V v20 = P::sub(v4, v8);
-    { T a[4]{}; P::st(a, v11); P::st(a + 2, v17); const T s0 = a[0] + a[2], s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[16] = walk_flush<T>(s0 - s1); X[17] = static_cast<T>(0); X[8] = walk_flush<T>(a[0] - a[2]); X[9] = walk_flush<T>(a[3] - a[1]); }
-    { T c[4]{}; P::st(c, v12); P::st(c + 2, v18); const T rr = C[4] * (c[1] - c[3]), ii = C[4] * (c[1] + c[3]); X[4] = walk_flush<T>(c[0] + rr); X[5] = walk_flush<T>(-(c[2] + ii)); X[12] = walk_flush<T>(c[0] - rr); X[13] = walk_flush<T>(c[2] - ii); }
+    { T a[4]{}; P::st(a, v11); P::st(a + 2, v17); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[16] = walk_flush<T>(s0 - s1); X[17] = static_cast<T>(0); X[8] = walk_flush<T>(a[0] - a[2]); X[9] = walk_flush<T>(a[3] - a[1]); }
+    { T c[4]{}; P::st(c, v12); P::st(c + 2, v18); const T rr = C[4] * (c[1] - c[3]); const T ii = C[4] * (c[1] + c[3]); X[4] = walk_flush<T>(c[0] + rr); X[5] = walk_flush<T>(-(c[2] + ii)); X[12] = walk_flush<T>(c[0] - rr); X[13] = walk_flush<T>(c[2] - ii); }
     const V v21 = P::mul(P::set1(C[4]), P::sub(v19, v20));
     const V v22 = P::mul(P::set1(C[4]), P::add(v19, v20));
     const V v23 = P::add(v13, v21);
@@ -52,6 +55,7 @@ inline void small_fwd_f64_16(const typename P::t* const x, typename P::t* const 
 }
 template <typename P>
 inline void small_mag_f64_16(const typename P::t* const x, typename P::t* const X, const typename P::t* const C) noexcept {
+    static_assert(P::L == 2, "small_mag_f64_16: the generator proved its accesses for 2 lanes");
     using V = typename P::v;
     using T = typename P::t;
     const V v1 = walk_get<P>(x + 0);
@@ -74,8 +78,8 @@ inline void small_mag_f64_16(const typename P::t* const x, typename P::t* const 
     const V v18 = P::sub(v15, v16);
     const V v19 = P::sub(v2, v6);
     const V v20 = P::sub(v4, v8);
-    { T a[4]{}; P::st(a, v11); P::st(a + 2, v17); const T s0 = a[0] + a[2], s1 = a[1] + a[3], d0 = a[0] - a[2], d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[8] = walk_flush<T>(std::fabs(s0 - s1)); X[4] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
-    { T c[4]{}; P::st(c, v12); P::st(c + 2, v18); const T rr = C[4] * (c[1] - c[3]), ii = C[4] * (c[1] + c[3]), p = c[0] + rr, q = c[2] + ii, u = c[0] - rr, w = c[2] - ii; X[2] = walk_flush<T>(std::sqrt(p * p + q * q)); X[6] = walk_flush<T>(std::sqrt(u * u + w * w)); }
+    { T a[4]{}; P::st(a, v11); P::st(a + 2, v17); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; const T d0 = a[0] - a[2]; const T d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[8] = walk_flush<T>(std::fabs(s0 - s1)); X[4] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
+    { T c[4]{}; P::st(c, v12); P::st(c + 2, v18); const T rr = C[4] * (c[1] - c[3]); const T ii = C[4] * (c[1] + c[3]); const T p = c[0] + rr; const T q = c[2] + ii; const T u = c[0] - rr; const T w = c[2] - ii; X[2] = walk_flush<T>(std::sqrt(p * p + q * q)); X[6] = walk_flush<T>(std::sqrt(u * u + w * w)); }
     const V v21 = P::mul(P::set1(C[4]), P::sub(v19, v20));
     const V v22 = P::mul(P::set1(C[4]), P::add(v19, v20));
     const V v23 = P::add(v13, v21);
@@ -100,10 +104,11 @@ inline void small_mag_f64_16(const typename P::t* const x, typename P::t* const 
 }
 template <typename P>
 inline void small_inv_f64_16(const typename P::t* const X, typename P::t* const y, const typename P::t* const C) noexcept {
+    static_assert(P::L == 2, "small_inv_f64_16: the generator proved its accesses for 2 lanes");
     using V = typename P::v;
     using T = typename P::t;
-    T dc[4]{}; { const T o0 = walk_flush<T>(X[0]), o1 = walk_flush<T>(X[16]), o2 = walk_flush<T>(X[8]), o3 = -walk_flush<T>(X[9]), su = static_cast<T>(0.25) * (o0 + o1), di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
-    T ny[4]{}; { const T o0 = walk_flush<T>(X[4]), o1 = -walk_flush<T>(X[5]), o2 = walk_flush<T>(X[12]), o3 = -walk_flush<T>(X[13]), r2 = o0 - o2, i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[4]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[4]) * (i2 - r2); }
+    T dc[4]{}; { const T o0 = walk_flush<T>(X[0]); const T o1 = walk_flush<T>(X[16]); const T o2 = walk_flush<T>(X[8]); const T o3 = -walk_flush<T>(X[9]); const T su = static_cast<T>(0.25) * (o0 + o1); const T di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
+    T ny[4]{}; { const T o0 = walk_flush<T>(X[4]); const T o1 = -walk_flush<T>(X[5]); const T o2 = walk_flush<T>(X[12]); const T o3 = -walk_flush<T>(X[13]); const T r2 = o0 - o2; const T i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[4]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[4]) * (i2 - r2); }
     const V v1 = P::ld(dc);
     const V v2 = P::ld(dc + 2);
     const V v3 = P::ld(ny);
@@ -157,6 +162,7 @@ inline void small_inv_f64_16(const typename P::t* const X, typename P::t* const 
 }
 template <typename P>
 inline void small_fwd_f64_32(const typename P::t* const x, typename P::t* const X, const typename P::t* const C) noexcept {
+    static_assert(P::L == 2, "small_fwd_f64_32: the generator proved its accesses for 2 lanes");
     using V = typename P::v;
     using T = typename P::t;
     const V v1 = walk_get<P>(x + 0);
@@ -215,8 +221,8 @@ inline void small_fwd_f64_32(const typename P::t* const x, typename P::t* const 
     const V v54 = P::add(v28, v52);
     const V v55 = P::sub(v20, v51);
     const V v56 = P::sub(v52, v28);
-    { T a[4]{}; P::st(a, v35); P::st(a + 2, v41); const T s0 = a[0] + a[2], s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[32] = walk_flush<T>(s0 - s1); X[33] = static_cast<T>(0); X[16] = walk_flush<T>(a[0] - a[2]); X[17] = walk_flush<T>(a[3] - a[1]); }
-    { T c[4]{}; P::st(c, v36); P::st(c + 2, v42); const T rr = C[8] * (c[1] - c[3]), ii = C[8] * (c[1] + c[3]); X[8] = walk_flush<T>(c[0] + rr); X[9] = walk_flush<T>(-(c[2] + ii)); X[24] = walk_flush<T>(c[0] - rr); X[25] = walk_flush<T>(c[2] - ii); }
+    { T a[4]{}; P::st(a, v35); P::st(a + 2, v41); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[32] = walk_flush<T>(s0 - s1); X[33] = static_cast<T>(0); X[16] = walk_flush<T>(a[0] - a[2]); X[17] = walk_flush<T>(a[3] - a[1]); }
+    { T c[4]{}; P::st(c, v36); P::st(c + 2, v42); const T rr = C[8] * (c[1] - c[3]); const T ii = C[8] * (c[1] + c[3]); X[8] = walk_flush<T>(c[0] + rr); X[9] = walk_flush<T>(-(c[2] + ii)); X[24] = walk_flush<T>(c[0] - rr); X[25] = walk_flush<T>(c[2] - ii); }
     const V v57 = P::fms(P::mul(P::set1(C[4]), v53), P::set1(C[5]), v54);
     const V v58 = P::fma(P::mul(P::set1(C[5]), v53), P::set1(C[4]), v54);
     const V v59 = P::add(v47, v57);
@@ -280,6 +286,7 @@ inline void small_fwd_f64_32(const typename P::t* const x, typename P::t* const 
 }
 template <typename P>
 inline void small_mag_f64_32(const typename P::t* const x, typename P::t* const X, const typename P::t* const C) noexcept {
+    static_assert(P::L == 2, "small_mag_f64_32: the generator proved its accesses for 2 lanes");
     using V = typename P::v;
     using T = typename P::t;
     const V v1 = walk_get<P>(x + 0);
@@ -338,8 +345,8 @@ inline void small_mag_f64_32(const typename P::t* const x, typename P::t* const 
     const V v54 = P::add(v28, v52);
     const V v55 = P::sub(v20, v51);
     const V v56 = P::sub(v52, v28);
-    { T a[4]{}; P::st(a, v35); P::st(a + 2, v41); const T s0 = a[0] + a[2], s1 = a[1] + a[3], d0 = a[0] - a[2], d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[16] = walk_flush<T>(std::fabs(s0 - s1)); X[8] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
-    { T c[4]{}; P::st(c, v36); P::st(c + 2, v42); const T rr = C[8] * (c[1] - c[3]), ii = C[8] * (c[1] + c[3]), p = c[0] + rr, q = c[2] + ii, u = c[0] - rr, w = c[2] - ii; X[4] = walk_flush<T>(std::sqrt(p * p + q * q)); X[12] = walk_flush<T>(std::sqrt(u * u + w * w)); }
+    { T a[4]{}; P::st(a, v35); P::st(a + 2, v41); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; const T d0 = a[0] - a[2]; const T d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[16] = walk_flush<T>(std::fabs(s0 - s1)); X[8] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
+    { T c[4]{}; P::st(c, v36); P::st(c + 2, v42); const T rr = C[8] * (c[1] - c[3]); const T ii = C[8] * (c[1] + c[3]); const T p = c[0] + rr; const T q = c[2] + ii; const T u = c[0] - rr; const T w = c[2] - ii; X[4] = walk_flush<T>(std::sqrt(p * p + q * q)); X[12] = walk_flush<T>(std::sqrt(u * u + w * w)); }
     const V v57 = P::fms(P::mul(P::set1(C[4]), v53), P::set1(C[5]), v54);
     const V v58 = P::fma(P::mul(P::set1(C[5]), v53), P::set1(C[4]), v54);
     const V v59 = P::add(v47, v57);
@@ -406,10 +413,11 @@ inline void small_mag_f64_32(const typename P::t* const x, typename P::t* const 
 }
 template <typename P>
 inline void small_inv_f64_32(const typename P::t* const X, typename P::t* const y, const typename P::t* const C) noexcept {
+    static_assert(P::L == 2, "small_inv_f64_32: the generator proved its accesses for 2 lanes");
     using V = typename P::v;
     using T = typename P::t;
-    T dc[4]{}; { const T o0 = walk_flush<T>(X[0]), o1 = walk_flush<T>(X[32]), o2 = walk_flush<T>(X[16]), o3 = -walk_flush<T>(X[17]), su = static_cast<T>(0.25) * (o0 + o1), di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
-    T ny[4]{}; { const T o0 = walk_flush<T>(X[8]), o1 = -walk_flush<T>(X[9]), o2 = walk_flush<T>(X[24]), o3 = -walk_flush<T>(X[25]), r2 = o0 - o2, i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[8]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[8]) * (i2 - r2); }
+    T dc[4]{}; { const T o0 = walk_flush<T>(X[0]); const T o1 = walk_flush<T>(X[32]); const T o2 = walk_flush<T>(X[16]); const T o3 = -walk_flush<T>(X[17]); const T su = static_cast<T>(0.25) * (o0 + o1); const T di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
+    T ny[4]{}; { const T o0 = walk_flush<T>(X[8]); const T o1 = -walk_flush<T>(X[9]); const T o2 = walk_flush<T>(X[24]); const T o3 = -walk_flush<T>(X[25]); const T r2 = o0 - o2; const T i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[8]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[8]) * (i2 - r2); }
     const V v1 = P::ld(dc);
     const V v2 = P::ld(dc + 2);
     const V v3 = P::ld(ny);
@@ -551,6 +559,7 @@ inline void small_inv_f64_32(const typename P::t* const X, typename P::t* const 
 }
 template <typename P>
 inline void small_fwd_f64_64(const typename P::t* const x, typename P::t* const X, const typename P::t* const C) noexcept {
+    static_assert(P::L == 2, "small_fwd_f64_64: the generator proved its accesses for 2 lanes");
     using V = typename P::v;
     using T = typename P::t;
     const V v1 = walk_get<P>(x + 0);
@@ -705,8 +714,8 @@ inline void small_fwd_f64_64(const typename P::t* const x, typename P::t* const 
     const V v150 = P::add(v100, v148);
     const V v151 = P::sub(v99, v147);
     const V v152 = P::sub(v148, v100);
-    { T a[4]{}; P::st(a, v113); P::st(a + 2, v115); const T s0 = a[0] + a[2], s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[64] = walk_flush<T>(s0 - s1); X[65] = static_cast<T>(0); X[32] = walk_flush<T>(a[0] - a[2]); X[33] = walk_flush<T>(a[3] - a[1]); }
-    { T c[4]{}; P::st(c, v114); P::st(c + 2, v116); const T rr = C[16] * (c[1] - c[3]), ii = C[16] * (c[1] + c[3]); X[16] = walk_flush<T>(c[0] + rr); X[17] = walk_flush<T>(-(c[2] + ii)); X[48] = walk_flush<T>(c[0] - rr); X[49] = walk_flush<T>(c[2] - ii); }
+    { T a[4]{}; P::st(a, v113); P::st(a + 2, v115); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[64] = walk_flush<T>(s0 - s1); X[65] = static_cast<T>(0); X[32] = walk_flush<T>(a[0] - a[2]); X[33] = walk_flush<T>(a[3] - a[1]); }
+    { T c[4]{}; P::st(c, v114); P::st(c + 2, v116); const T rr = C[16] * (c[1] - c[3]); const T ii = C[16] * (c[1] + c[3]); X[16] = walk_flush<T>(c[0] + rr); X[17] = walk_flush<T>(-(c[2] + ii)); X[48] = walk_flush<T>(c[0] - rr); X[49] = walk_flush<T>(c[2] - ii); }
     const V v153 = P::fms(P::mul(P::set1(C[4]), v125), P::set1(C[5]), v126);
     const V v154 = P::fma(P::mul(P::set1(C[5]), v125), P::set1(C[4]), v126);
     const V v155 = P::add(v119, v153);
@@ -850,6 +859,7 @@ inline void small_fwd_f64_64(const typename P::t* const x, typename P::t* const 
 }
 template <typename P>
 inline void small_mag_f64_64(const typename P::t* const x, typename P::t* const X, const typename P::t* const C) noexcept {
+    static_assert(P::L == 2, "small_mag_f64_64: the generator proved its accesses for 2 lanes");
     using V = typename P::v;
     using T = typename P::t;
     const V v1 = walk_get<P>(x + 0);
@@ -1004,8 +1014,8 @@ inline void small_mag_f64_64(const typename P::t* const x, typename P::t* const 
     const V v150 = P::add(v100, v148);
     const V v151 = P::sub(v99, v147);
     const V v152 = P::sub(v148, v100);
-    { T a[4]{}; P::st(a, v113); P::st(a + 2, v115); const T s0 = a[0] + a[2], s1 = a[1] + a[3], d0 = a[0] - a[2], d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[32] = walk_flush<T>(std::fabs(s0 - s1)); X[16] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
-    { T c[4]{}; P::st(c, v114); P::st(c + 2, v116); const T rr = C[16] * (c[1] - c[3]), ii = C[16] * (c[1] + c[3]), p = c[0] + rr, q = c[2] + ii, u = c[0] - rr, w = c[2] - ii; X[8] = walk_flush<T>(std::sqrt(p * p + q * q)); X[24] = walk_flush<T>(std::sqrt(u * u + w * w)); }
+    { T a[4]{}; P::st(a, v113); P::st(a + 2, v115); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; const T d0 = a[0] - a[2]; const T d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[32] = walk_flush<T>(std::fabs(s0 - s1)); X[16] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
+    { T c[4]{}; P::st(c, v114); P::st(c + 2, v116); const T rr = C[16] * (c[1] - c[3]); const T ii = C[16] * (c[1] + c[3]); const T p = c[0] + rr; const T q = c[2] + ii; const T u = c[0] - rr; const T w = c[2] - ii; X[8] = walk_flush<T>(std::sqrt(p * p + q * q)); X[24] = walk_flush<T>(std::sqrt(u * u + w * w)); }
     const V v153 = P::fms(P::mul(P::set1(C[4]), v125), P::set1(C[5]), v126);
     const V v154 = P::fma(P::mul(P::set1(C[5]), v125), P::set1(C[4]), v126);
     const V v155 = P::add(v119, v153);
@@ -1156,10 +1166,11 @@ inline void small_mag_f64_64(const typename P::t* const x, typename P::t* const 
 }
 template <typename P>
 inline void small_inv_f64_64(const typename P::t* const X, typename P::t* const y, const typename P::t* const C) noexcept {
+    static_assert(P::L == 2, "small_inv_f64_64: the generator proved its accesses for 2 lanes");
     using V = typename P::v;
     using T = typename P::t;
-    T dc[4]{}; { const T o0 = walk_flush<T>(X[0]), o1 = walk_flush<T>(X[64]), o2 = walk_flush<T>(X[32]), o3 = -walk_flush<T>(X[33]), su = static_cast<T>(0.25) * (o0 + o1), di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
-    T ny[4]{}; { const T o0 = walk_flush<T>(X[16]), o1 = -walk_flush<T>(X[17]), o2 = walk_flush<T>(X[48]), o3 = -walk_flush<T>(X[49]), r2 = o0 - o2, i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[16]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[16]) * (i2 - r2); }
+    T dc[4]{}; { const T o0 = walk_flush<T>(X[0]); const T o1 = walk_flush<T>(X[64]); const T o2 = walk_flush<T>(X[32]); const T o3 = -walk_flush<T>(X[33]); const T su = static_cast<T>(0.25) * (o0 + o1); const T di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
+    T ny[4]{}; { const T o0 = walk_flush<T>(X[16]); const T o1 = -walk_flush<T>(X[17]); const T o2 = walk_flush<T>(X[48]); const T o3 = -walk_flush<T>(X[49]); const T r2 = o0 - o2; const T i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[16]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[16]) * (i2 - r2); }
     const V v1 = P::ld(dc);
     const V v2 = P::ld(dc + 2);
     const V v3 = P::ld(ny);
@@ -1501,6 +1512,7 @@ inline void small_inv_f64_64(const typename P::t* const X, typename P::t* const 
 }
 template <typename P>
 inline void small_fwd_f64_128(const typename P::t* const x, typename P::t* const X, const typename P::t* const C) noexcept {
+    static_assert(P::L == 2, "small_fwd_f64_128: the generator proved its accesses for 2 lanes");
     using V = typename P::v;
     using T = typename P::t;
     const V v1 = walk_get<P>(x + 0);
@@ -1895,8 +1907,8 @@ inline void small_fwd_f64_128(const typename P::t* const x, typename P::t* const
     const V v390 = P::add(v252, v388);
     const V v391 = P::sub(v251, v387);
     const V v392 = P::sub(v388, v252);
-    { T a[4]{}; P::st(a, v305); P::st(a + 2, v307); const T s0 = a[0] + a[2], s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[128] = walk_flush<T>(s0 - s1); X[129] = static_cast<T>(0); X[64] = walk_flush<T>(a[0] - a[2]); X[65] = walk_flush<T>(a[3] - a[1]); }
-    { T c[4]{}; P::st(c, v306); P::st(c + 2, v308); const T rr = C[32] * (c[1] - c[3]), ii = C[32] * (c[1] + c[3]); X[32] = walk_flush<T>(c[0] + rr); X[33] = walk_flush<T>(-(c[2] + ii)); X[96] = walk_flush<T>(c[0] - rr); X[97] = walk_flush<T>(c[2] - ii); }
+    { T a[4]{}; P::st(a, v305); P::st(a + 2, v307); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[128] = walk_flush<T>(s0 - s1); X[129] = static_cast<T>(0); X[64] = walk_flush<T>(a[0] - a[2]); X[65] = walk_flush<T>(a[3] - a[1]); }
+    { T c[4]{}; P::st(c, v306); P::st(c + 2, v308); const T rr = C[32] * (c[1] - c[3]); const T ii = C[32] * (c[1] + c[3]); X[32] = walk_flush<T>(c[0] + rr); X[33] = walk_flush<T>(-(c[2] + ii)); X[96] = walk_flush<T>(c[0] - rr); X[97] = walk_flush<T>(c[2] - ii); }
     const V v393 = P::fms(P::mul(P::set1(C[4]), v317), P::set1(C[5]), v318);
     const V v394 = P::fma(P::mul(P::set1(C[5]), v317), P::set1(C[4]), v318);
     const V v395 = P::add(v311, v393);
@@ -2200,6 +2212,7 @@ inline void small_fwd_f64_128(const typename P::t* const x, typename P::t* const
 }
 template <typename P>
 inline void small_mag_f64_128(const typename P::t* const x, typename P::t* const X, const typename P::t* const C) noexcept {
+    static_assert(P::L == 2, "small_mag_f64_128: the generator proved its accesses for 2 lanes");
     using V = typename P::v;
     using T = typename P::t;
     const V v1 = walk_get<P>(x + 0);
@@ -2594,8 +2607,8 @@ inline void small_mag_f64_128(const typename P::t* const x, typename P::t* const
     const V v390 = P::add(v252, v388);
     const V v391 = P::sub(v251, v387);
     const V v392 = P::sub(v388, v252);
-    { T a[4]{}; P::st(a, v305); P::st(a + 2, v307); const T s0 = a[0] + a[2], s1 = a[1] + a[3], d0 = a[0] - a[2], d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[64] = walk_flush<T>(std::fabs(s0 - s1)); X[32] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
-    { T c[4]{}; P::st(c, v306); P::st(c + 2, v308); const T rr = C[32] * (c[1] - c[3]), ii = C[32] * (c[1] + c[3]), p = c[0] + rr, q = c[2] + ii, u = c[0] - rr, w = c[2] - ii; X[16] = walk_flush<T>(std::sqrt(p * p + q * q)); X[48] = walk_flush<T>(std::sqrt(u * u + w * w)); }
+    { T a[4]{}; P::st(a, v305); P::st(a + 2, v307); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; const T d0 = a[0] - a[2]; const T d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[64] = walk_flush<T>(std::fabs(s0 - s1)); X[32] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
+    { T c[4]{}; P::st(c, v306); P::st(c + 2, v308); const T rr = C[32] * (c[1] - c[3]); const T ii = C[32] * (c[1] + c[3]); const T p = c[0] + rr; const T q = c[2] + ii; const T u = c[0] - rr; const T w = c[2] - ii; X[16] = walk_flush<T>(std::sqrt(p * p + q * q)); X[48] = walk_flush<T>(std::sqrt(u * u + w * w)); }
     const V v393 = P::fms(P::mul(P::set1(C[4]), v317), P::set1(C[5]), v318);
     const V v394 = P::fma(P::mul(P::set1(C[5]), v317), P::set1(C[4]), v318);
     const V v395 = P::add(v311, v393);
@@ -2914,10 +2927,11 @@ inline void small_mag_f64_128(const typename P::t* const x, typename P::t* const
 }
 template <typename P>
 inline void small_inv_f64_128(const typename P::t* const X, typename P::t* const y, const typename P::t* const C) noexcept {
+    static_assert(P::L == 2, "small_inv_f64_128: the generator proved its accesses for 2 lanes");
     using V = typename P::v;
     using T = typename P::t;
-    T dc[4]{}; { const T o0 = walk_flush<T>(X[0]), o1 = walk_flush<T>(X[128]), o2 = walk_flush<T>(X[64]), o3 = -walk_flush<T>(X[65]), su = static_cast<T>(0.25) * (o0 + o1), di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
-    T ny[4]{}; { const T o0 = walk_flush<T>(X[32]), o1 = -walk_flush<T>(X[33]), o2 = walk_flush<T>(X[96]), o3 = -walk_flush<T>(X[97]), r2 = o0 - o2, i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[32]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[32]) * (i2 - r2); }
+    T dc[4]{}; { const T o0 = walk_flush<T>(X[0]); const T o1 = walk_flush<T>(X[128]); const T o2 = walk_flush<T>(X[64]); const T o3 = -walk_flush<T>(X[65]); const T su = static_cast<T>(0.25) * (o0 + o1); const T di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
+    T ny[4]{}; { const T o0 = walk_flush<T>(X[32]); const T o1 = -walk_flush<T>(X[33]); const T o2 = walk_flush<T>(X[96]); const T o3 = -walk_flush<T>(X[97]); const T r2 = o0 - o2; const T i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[32]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[32]) * (i2 - r2); }
     const V v1 = P::ld(dc);
     const V v2 = P::ld(dc + 2);
     const V v3 = P::ld(ny);

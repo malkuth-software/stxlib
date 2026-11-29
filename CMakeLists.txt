@@ -2085,6 +2085,14 @@ if(STXLIB_TESTS)
         add_test(NAME stxlib_ic_declarations_tool
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_ic_declarations_tests.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
+        # The FFT straight-line kernels' extent proof (STXC C1): the generated
+        # files are the generator's current output, which it emits only after
+        # proving every access within its extent; and every planted miss is
+        # refused.
+        add_test(NAME stxlib_fft_walk_generator
+            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/fft/gen_walk_small.py --check)
+        add_test(NAME stxlib_fft_walk_generator_self_test
+            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/fft/gen_walk_small.py --self-test)
         # The deductions (IC4, tools/ic_deduce.py): current against the
         # declarations and the sources they read.
         add_test(NAME stxlib_ic_deductions
