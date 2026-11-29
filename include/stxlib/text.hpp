@@ -12,6 +12,7 @@
 
 #include "stxlib/buffer.hpp"
 #include "stxlib/error.hpp"
+#include "stxlib/fallible_copy.hpp"
 #include "stxlib/result.hpp"
 #include "stxlib/text_view.hpp"
 #include "stxlib/types.hpp"
@@ -156,5 +157,17 @@ private:
 
 static_assert(sizeof(Utf8String) == 2 * sizeof(usize) + 16,
               "Utf8String's layout: count, capacity and 16 inline bytes (32 bytes on 64-bit targets, 24 on wasm32)");
+
+// Utf8String's reported copy is its named copy(): out_of_memory (or
+// limit_exceeded) instead of the ordinary copy's fail_fast. Optional<Utf8String>::clone()
+// goes through it.
+template <>
+struct FallibleCopy<Utf8String> {
+    static constexpr bool declared = true;
+    [[nodiscard]] static OperationResult<Utf8String> copy(const Utf8String& source) noexcept {
+        OperationResult<Utf8String> result = source.copy();
+        return result;
+    }
+};
 
 } // namespace stxlib

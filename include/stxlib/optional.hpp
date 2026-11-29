@@ -24,6 +24,18 @@
 // trivially copyable (so a Vector of it relocates by memcpy and a record
 // holding it stays plain data) when Value is.
 //
+// clone(): the copy whose failure is reported (owner, 2026-11-27: "I would
+// rather add a .clone() operation"). The ordinary copy above keeps its
+// noexcept rule: for a Value from the owned vocabulary (Utf8String, Vector)
+// it fails fast when the allocator refuses (decision 2026-11-16-vocabulary-
+// copy). clone() copies through FallibleCopy<Value> (fallible_copy.hpp) when
+// Value has declared one, and returns that copy's failure record unchanged;
+// otherwise through the nothrow copy constructor, which cannot report and
+// so always succeeds. A Value with neither (its copy can throw and it has
+// declared no fallible copy) cannot be cloned; naming clone() on it does
+// not compile. An absent optional clones to an absent one without calling
+// anything of Value's.
+//
 // Comparison: operator== is true when both are absent, or both present with
 // equal values by Value's operator== (IEEE equality for floating point: a
 // present NaN is unequal to everything, +0 equals -0).
@@ -34,9 +46,14 @@
 // construction completes (copy, move, of, set) and cleared before the
 // destructor runs (reset, take, set, assignment), so the flag never claims
 // a value that is not live; value_or and operator== change nothing.
+// clone() calls FallibleCopy<Value>::copy or the copy constructor on a value
+// it only reads, and builds its result only from what that call returned:
+// form 1, nothing of this optional's changes.
 
 #include "stxlib/detail/construct.hpp"
+#include "stxlib/fallible_copy.hpp"
 #include "stxlib/require.hpp"
+#include "stxlib/result.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib {
@@ -169,6 +186,29 @@ public:
         Value result(static_cast<Value&&>(storage_.value));
         reset();
         return result;
+    }
+
+    // A copy of this optional, its failure reported (see "clone()" above).
+    // Fails with whatever FallibleCopy<Value>::copy fails with (for the
+    // owned vocabulary: out_of_memory, or limit_exceeded when the size is
+    // not representable); this optional is unchanged either way. Returns an
+    // Optional owned by the caller: absent when this one is absent.
+    [[nodiscard]] OperationResult<Optional> clone() const noexcept
+        // Checked where clone() is named, not where Optional<Value> is: a
+        // FallibleCopy specialization declared after the type stays legal.
+        requires(FallibleCopy<Value>::declared || copyable)
+    {
+        if (!present_) return OperationResult<Optional>::success(Optional());
+        if constexpr (FallibleCopy<Value>::declared) {
+            OperationResult<Value> copied = FallibleCopy<Value>::copy(storage_.value);
+            if (copied.failed()) return OperationResult<Optional>::failure(*copied.error());
+            Optional made(PresentTag{}, static_cast<OperationResult<Value>&&>(copied).take_value());
+            return OperationResult<Optional>::success(static_cast<Optional&&>(made));
+        } else {
+            Value copied(storage_.value);
+            Optional made(PresentTag{}, static_cast<Value&&>(copied));
+            return OperationResult<Optional>::success(static_cast<Optional&&>(made));
+        }
     }
 
     // ---- changes (none can fail) ------------------------------------------
