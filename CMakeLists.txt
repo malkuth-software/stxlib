@@ -1157,6 +1157,20 @@ if(STXLIB_TESTS)
         target_link_libraries(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE Threads::Threads
             $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
         add_test(NAME stxlib_stx_minmallocpp_fixed_region COMMAND stxlib_stx_minmallocpp_fixed_region_tests)
+        # Its leaves (tools/object_surface/stx_minmallocpp_fixed.toml): no
+        # munmap or VirtualFree, and the one mmap or VirtualAlloc is the
+        # block's reservation, so nothing maps memory after start-up.
+        add_library(stxlib_stx_minmallocpp_fixed_checked OBJECT ${stxlib_stx_minmallocpp_fixed_sources})
+        target_include_directories(stxlib_stx_minmallocpp_fixed_checked PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_features(stxlib_stx_minmallocpp_fixed_checked PRIVATE cxx_std_20)
+        target_compile_options(stxlib_stx_minmallocpp_fixed_checked PRIVATE ${stxlib_warnings} ${stxlib_frame_pointers}
+            -fno-exceptions)
+        target_compile_definitions(stxlib_stx_minmallocpp_fixed_checked PRIVATE STXLIB_STX_MINMALLOCPP_CHECKS
+            STXLIB_MINMALLOCPP_FIXED_REGION=1 STXLIB_MINMALLOCPP_FIXED_PLACEMENT=2
+            STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL)
+        set_target_properties(stxlib_stx_minmallocpp_fixed_checked PROPERTIES
+            CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON POSITION_INDEPENDENT_CODE ON)
     endif()
 
     add_executable(stxlib_stx_minmallocpp_direct_tests tests/stx_minmallocpp_direct_tests.cpp
@@ -1213,6 +1227,14 @@ if(STXLIB_TESTS)
                     --nm ${CMAKE_NM} --family ${stxlib_stx_minmallocpp_family}
                     --objects ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/stxlib_stx_minmallocpp_checked.dir
                     ${stxlib_stx_minmallocpp_sanitized})
+        if(TARGET stxlib_stx_minmallocpp_fixed_checked)
+            add_test(NAME stxlib_stx_minmallocpp_fixed_surface
+                COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_object_surface.py
+                        --config ${CMAKE_CURRENT_SOURCE_DIR}/tools/object_surface/stx_minmallocpp_fixed.toml
+                        --nm ${CMAKE_NM} --family ${stxlib_stx_minmallocpp_family}
+                        --objects ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/stxlib_stx_minmallocpp_fixed_checked.dir
+                        ${stxlib_stx_minmallocpp_sanitized})
+        endif()
     endif()
 
     # The display surface's pure parts (core/surface_*.hpp) and its public
