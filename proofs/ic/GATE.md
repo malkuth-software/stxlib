@@ -30,7 +30,7 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 | stxlib::Thread | 4 | 5 of 5 | 6 + 4 | 2 of 2 | 10 of 8 | 0 / 0 | 0 | 8 / 8 |
 | stxlib::UniqueLock | 6 | 7 of 11 | 8 + 6 | 3 of 3 | 18 of 15 | 0 / 0 | 0 | 10 / 10 |
 | stxlib::Vector | 9 | 22 of 22 | 23 + 10 | 1 of 1 | 23 of 22 | 0 / 0 | 0 | 10 / 10 |
-| stxlib::stx_minmallocpp | 1 | 3 of 4 | 4 + 3 | not run | not run | not run | not run | 27 / 28 (1 open, covered by blocks or tests) |
+| stxlib::stx_minmallocpp | 1 | 3 of 4 | 4 + 3 | not run | not run | not run | not run | 27 / 29 (1 open, covered by blocks or tests) |
 
 ## Calls the engine does not drive
 

@@ -9,10 +9,11 @@
 //   esbmc proofs/esbmc/stx_minmallocpp.cpp --std c++20 -I include -I src \
 //     --function <harness>
 //
-// Not covered here, and not yet proved anywhere: the ownership protocol
-// (heap.cpp: release, collect, abandon, claim across threads), the free-run
-// index's invariants (region.cpp), and the page bitmap operations against a
-// set model. proofs/REPORT.md lists them.
+// Not covered here: the ownership protocol under weak memory
+// (proofs/genmc/stx_minmallocpp_ownership.c), the page bitmap against a set
+// model (proofs/esbmc/stx_minmallocpp_bitmap.cpp), and the free-run index's
+// invariants (region.cpp; not yet proved anywhere). proofs/REPORT.md lists
+// them.
 
 #include "state/stx_minmallocpp/region.hpp"
 
