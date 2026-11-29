@@ -2,7 +2,9 @@
 
 // Proof-only: std::atomic_ref for ESBMC, whose C++ atomics model (ESBMC 8.6)
 // has no atomic_ref. Included by the ESBMC harnesses before the library's
-// headers, and only when __ESBMC__ is defined; never by a build.
+// headers; empty unless STXLIB_PROOF_ESBMC is defined (the harness
+// commands pass -DSTXLIB_PROOF_ESBMC; ESBMC 8.6 does not predefine
+// __ESBMC__ for C++). Never included by a build.
 //
 // The harnesses that include region.hpp are single-threaded (the
 // arithmetic of proofs/esbmc/stx_minmallocpp.cpp), so the operations are
@@ -12,7 +14,7 @@
 // is here: load and store with an explicit order. A use of anything else
 // fails to parse, which is the signal to add it here.
 
-#if defined(__ESBMC__)
+#if defined(STXLIB_PROOF_ESBMC)
 
 #include <atomic>
 
