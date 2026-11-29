@@ -1091,7 +1091,7 @@ void plain_forward64(const PlanState& plan, const double* const input, Complex64
     if (plan.engines.forward == Engine::dit) {
         (*plan.kernels).dit_forward64(plan.dit, source, output, scratch);
     } else {
-        (*plan.kernels).dif_forward64(plan.dif, source, output, scratch, reinterpret_cast<Complex64*>(scratch + n));
+        (*plan.kernels).dif_forward64(plan.dif, source, output, scratch, complex_in_reals(scratch + n));
     }
     flush_outputs(output, n / 2 + 1);
 }
@@ -1159,12 +1159,12 @@ void plain_magnitude64(const PlanState& plan, const double* const input, double*
         return; // the PSFT flushes as it loads and stores (walk_lanes.inc)
     }
     const double* const source = flushed_reals(static_cast<void*>(work), input, n);
-    Complex64* const spectrum = reinterpret_cast<Complex64*>(scratch + 2 * n + 2);
+    Complex64* const spectrum = complex_in_reals(scratch + 2 * n + 2);
     if (plan.engines.forward == Engine::dit) {
         (*plan.kernels).dit_forward64(plan.dit, source, spectrum, scratch);
     } else {
         (*plan.kernels).dif_forward64(plan.dif, source, spectrum, scratch,
-                                      reinterpret_cast<Complex64*>(scratch + n));
+                                      complex_in_reals(scratch + n));
     }
     for (usize k = 0; k < bins; ++k) {
         const Complex64& value = spectrum[k];
@@ -1183,7 +1183,7 @@ void plain_magnitude32(const PlanState& plan, const float* const input, float* c
         return; // the PSFT flushes as it loads and stores (walk_lanes.inc)
     }
     const float* const source = flushed_reals(static_cast<void*>(work), input, n);
-    Complex32* const spectrum = reinterpret_cast<Complex32*>(scratch + 2 * n + 2);
+    Complex32* const spectrum = complex_in_reals(scratch + 2 * n + 2);
     if (plan.engines.forward == Engine::dit) {
         (*plan.kernels).dit_forward32(plan.dit, source, spectrum, scratch);
     } else {

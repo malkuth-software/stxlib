@@ -12,6 +12,8 @@
 // record is the plan's description, the buffer's contents are the
 // transform's scratch.
 
+#include "algorithms/fft/complex_reals.hpp"
+
 #include "stxlib/fft.hpp"
 #include "stxlib/result.hpp"
 #include "stxlib/simd.hpp"

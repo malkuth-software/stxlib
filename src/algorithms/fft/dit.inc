@@ -891,7 +891,7 @@ private:
             // V4F/V2 buffer roles this way removes the full-array copy the old
             // ordering needed (it left the merged V2 data in output, which the
             // terminal must also write).
-            float* v4f_scratch = reinterpret_cast<float*>(output);
+            float* v4f_scratch = reals_of(output);
             compute_vwork_v4f(input, v4f_scratch);
             const int s = n_ >> 1;
             const int stage = ilog2_pow2(s) - 2;
