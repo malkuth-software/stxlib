@@ -1,0 +1,686 @@
+{
+  "schema": 1,
+  "component": "stxlib::io::detail::StreamLife",
+  "generated_by": "tools/ic_declarations.py",
+  "declaration": {
+    "path": "src/core/io/stream_life.ic.toml",
+    "sha256": "12967bbae83afa37c5b2b16b6506582fa0f1fbbea78d2bdc4b29e0823ffbc86b"
+  },
+  "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
+  "obligations": [
+    {
+      "id": "stxlib.io.detail.streamlife.adopt.moves",
+      "kind": "transition",
+      "statement": "adopt succeeding in free leaves the object in open.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state free is state_ == LifeState::free (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.adopt.free"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the legal blocks drive adopt and observe the state after it through state"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.adopt.outside.open",
+      "kind": "typestate-refusal",
+      "statement": "adopt in open: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state open is state_ == LifeState::open (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.adopt.outside.open"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives adopt in open and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.adopt.outside.closing",
+      "kind": "typestate-refusal",
+      "statement": "adopt in closing: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state closing is state_ == LifeState::closing (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.adopt.outside.closing"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives adopt in closing and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.adopt.outside.debt_owed",
+      "kind": "typestate-refusal",
+      "statement": "adopt in debt_owed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state debt_owed is state_ == LifeState::debt_owed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.adopt.outside.debt_owed"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives adopt in debt_owed and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.adopt.outside.retired",
+      "kind": "typestate-refusal",
+      "statement": "adopt in retired: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state retired is state_ == LifeState::retired (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.adopt.outside.retired"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives adopt in retired and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.request_close.moves",
+      "kind": "transition",
+      "statement": "request_close succeeding in open leaves the object in closing.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state open is state_ == LifeState::open (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.request_close.open"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the legal blocks drive request_close and observe the state after it through state"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.request_close.outside.free",
+      "kind": "typestate-refusal",
+      "statement": "request_close in free: returns Step::ignored, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state free is state_ == LifeState::free (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.request_close.outside.free"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives request_close in free and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.request_close.outside.closing",
+      "kind": "typestate-refusal",
+      "statement": "request_close in closing: returns Step::ignored, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state closing is state_ == LifeState::closing (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.request_close.outside.closing"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives request_close in closing and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.request_close.outside.debt_owed",
+      "kind": "typestate-refusal",
+      "statement": "request_close in debt_owed: returns Step::ignored, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state debt_owed is state_ == LifeState::debt_owed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.request_close.outside.debt_owed"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives request_close in debt_owed and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.request_close.outside.retired",
+      "kind": "typestate-refusal",
+      "statement": "request_close in retired: returns Step::ignored, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state retired is state_ == LifeState::retired (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.request_close.outside.retired"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives request_close in retired and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.closed.moves",
+      "kind": "transition",
+      "statement": "closed succeeding in closing leaves the object in debt_owed.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state closing is state_ == LifeState::closing (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.closed.closing"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the legal blocks drive closed and observe the state after it through state"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.closed.outside.free",
+      "kind": "typestate-refusal",
+      "statement": "closed in free: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state free is state_ == LifeState::free (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.closed.outside.free"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives closed in free and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.closed.outside.open",
+      "kind": "typestate-refusal",
+      "statement": "closed in open: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state open is state_ == LifeState::open (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.closed.outside.open"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives closed in open and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.closed.outside.debt_owed",
+      "kind": "typestate-refusal",
+      "statement": "closed in debt_owed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state debt_owed is state_ == LifeState::debt_owed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.closed.outside.debt_owed"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives closed in debt_owed and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.closed.outside.retired",
+      "kind": "typestate-refusal",
+      "statement": "closed in retired: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state retired is state_ == LifeState::retired (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.closed.outside.retired"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives closed in retired and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.debt_paid.moves",
+      "kind": "transition",
+      "statement": "debt_paid succeeding in debt_owed leaves the object in free.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state debt_owed is state_ == LifeState::debt_owed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.debt_paid.debt_owed"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the legal blocks drive debt_paid and observe the state after it through state"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.debt_paid.outside.free",
+      "kind": "typestate-refusal",
+      "statement": "debt_paid in free: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state free is state_ == LifeState::free (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.debt_paid.outside.free"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives debt_paid in free and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.debt_paid.outside.open",
+      "kind": "typestate-refusal",
+      "statement": "debt_paid in open: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state open is state_ == LifeState::open (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.debt_paid.outside.open"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives debt_paid in open and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.debt_paid.outside.closing",
+      "kind": "typestate-refusal",
+      "statement": "debt_paid in closing: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state closing is state_ == LifeState::closing (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.debt_paid.outside.closing"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives debt_paid in closing and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.debt_paid.outside.retired",
+      "kind": "typestate-refusal",
+      "statement": "debt_paid in retired: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state retired is state_ == LifeState::retired (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.debt_paid.outside.retired"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives debt_paid in retired and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.exhausted.moves",
+      "kind": "transition",
+      "statement": "exhausted succeeding in debt_owed leaves the object in retired.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state debt_owed is state_ == LifeState::debt_owed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.exhausted.debt_owed"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the legal blocks drive exhausted and observe the state after it through state"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.exhausted.outside.free",
+      "kind": "typestate-refusal",
+      "statement": "exhausted in free: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state free is state_ == LifeState::free (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.exhausted.outside.free"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives exhausted in free and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.exhausted.outside.open",
+      "kind": "typestate-refusal",
+      "statement": "exhausted in open: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state open is state_ == LifeState::open (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.exhausted.outside.open"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives exhausted in open and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.exhausted.outside.closing",
+      "kind": "typestate-refusal",
+      "statement": "exhausted in closing: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state closing is state_ == LifeState::closing (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.exhausted.outside.closing"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives exhausted in closing and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.exhausted.outside.retired",
+      "kind": "typestate-refusal",
+      "statement": "exhausted in retired: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state retired is state_ == LifeState::retired (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.detail.streamlife.exhausted.outside.retired"
+        ],
+        "file": "tests/ic/blocks/stream_life.blocks.json",
+        "what": "the misuse block drives exhausted in retired and checks the refusal and that nothing changed"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.cancel_race_weak_memory",
+      "kind": "stated",
+      "statement": "Under every execution the C11 memory model allows, a close request (a sequentially consistent fetch_or of the closing mask, then the posted flag's exchange and the backend wake) is never lost by a waiter that decides to sleep (store posted 0, re-check the masks), is acted on once however often it is sent, is not undone by a later readable edge, and a close racing a lent Windows record's packet frees the slot exactly once, never before the packet arrives.",
+      "level": "none",
+      "tool": null,
+      "premises": [
+        "the model's steps are the code's (post_fact, serve_pass, sleep_or_poll, begin_close and take_returned in src/core/io.cpp)",
+        "the kernel's wait is modelled as a count of wakes delivered and taken; IOCP delivers exactly one packet for an operation that started (Microsoft's documentation of CancelIoEx and I/O completion ports; confirmed on the builder by tests/io_windows_probe.cpp)"
+      ],
+      "status": "open",
+      "method": "GenMC (RC11) over proofs/genmc/stxlib_io_cancel.c, a model of Loop::close, the waiter's harvest and its sleep decision, and the Windows close of a stream whose probe is lent, in two scenarios, with three deliberately broken variants that must fail (posted cleared after the re-check; the store-buffering case with relaxed accesses; the record taken as returned when the cancel is issued).",
+      "covered_by": {
+        "mechanism": "model check",
+        "file": "tools/ic/model_checks.toml",
+        "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
+      },
+      "not_deduced": "stated in words only (no given and shows)"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "component": "stxlib::io::Stopping",
+  "generated_by": "tools/ic_declarations.py",
+  "declaration": {
+    "path": "include/stxlib/io_stopping.ic.toml",
+    "sha256": "05363171bdc39d24df0dfd3d8a2ba4236ade079d9e6a00b67d1c9ecb158e477f"
+  },
+  "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
+  "obligations": [
+    {
+      "id": "stxlib.io.stopping.join.moves",
+      "kind": "transition",
+      "statement": "join succeeding in pending leaves the object in empty.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.stopping.join.pending"
+        ],
+        "file": "tests/ic/blocks/io_stopping.blocks.json",
+        "what": "the legal blocks drive join and follow empty in the engine's model; no query observes the state"
+      },
+      "not_deduced": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.stopping.join.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "join in empty: returns JoinResult::not_joinable, changing nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.stopping.join.outside.empty"
+        ],
+        "file": "tests/ic/blocks/io_stopping.blocks.json",
+        "what": "the misuse block drives join in empty and checks the refusal and that nothing changed"
+      },
+      "not_deduced": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    }
+  ]
+}

@@ -1,0 +1,47 @@
+{
+  "schema": 1,
+  "component": "stxlib::io::Stopping",
+  "declaration": "include/stxlib/io_stopping.ic.toml",
+  "generated_by": "tools/ic_declarations.py",
+  "status": "stub: the block bodies are phase IC2 (the engine); each block says what its body must do",
+  "states": [
+    "empty",
+    "pending"
+  ],
+  "initial": "empty",
+  "state_query": null,
+  "blocks": [
+    {
+      "name": "stxlib.io.stopping.join.pending",
+      "mode": "legal",
+      "call": "join",
+      "kind": "member",
+      "thread": "owner",
+      "state": "pending",
+      "moves": "empty",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::Stopping",
+          "state": "pending"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "JoinResult"
+      }
+    },
+    {
+      "name": "stxlib.io.stopping.join.outside.empty",
+      "mode": "misuse",
+      "call": "join",
+      "state": "empty",
+      "expect": {
+        "kind": "value",
+        "value": "JoinResult::not_joinable"
+      },
+      "leaves": "unchanged"
+    }
+  ]
+}

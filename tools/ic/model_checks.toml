@@ -50,3 +50,63 @@ runs = [
   { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_NO_ANNOUNCE", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "fail",
     failing_text = "Assertion violation: atomic_load(&freed) == 1" },
 ]
+
+[[check]]
+id = "stxlib.io.detail.lane.protocol_weak_memory"
+declaration = "src/core/io/lane.ic.toml"
+tool = "GenMC"
+level = "model-checked"
+method = "GenMC (RC11) over proofs/genmc/stxlib_io_lanes.c: two scenarios pass, three broken variants fail."
+premises = [
+  "the model's steps are the code's (each names the function of src/core/io.cpp it copies)",
+  "two lanes, two producers and four messages show every ordering of the protocol's operations on one stream",
+  "GenMC explores every execution RC11 allows for the model's bounded loops; executions cut by __VERIFIER_assume (a claim that finds no lane, a ticket never published) are not errors",
+]
+sources = [
+  "proofs/genmc/stxlib_io_lanes.c",
+  "src/core/io.cpp",
+  "src/core/io/io_state.hpp",
+]
+passing_text = "No errors were detected"
+failing_status = 42
+failing_text = "Assertion violation"
+runs = [
+  { command = ["genmc", "--", "-DSCENARIO=1", "proofs/genmc/stxlib_io_lanes.c"], expect = "pass" },
+  { command = ["genmc", "--", "-DSCENARIO=2", "proofs/genmc/stxlib_io_lanes.c"], expect = "pass" },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_PUBLISH", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail",
+    failing_text = ["Assertion violation: payload == length", "Assertion violation: atomic_load_explicit(&lane_state[lane], memory_order_relaxed) == LANE_PUBLISHED", "Assertion violation: payload > last[id]"] },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_FREE_EARLY", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail",
+    failing_text = ["Assertion violation: payload == length", "Assertion violation: payload > last[id]"] },
+  { command = ["genmc", "--", "-DSCENARIO=2", "-DBROKEN_PLAIN_CLOSE", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail",
+    failing_text = "Assertion violation: (old & bit) == 0" },
+]
+
+[[check]]
+id = "stxlib.io.detail.streamlife.cancel_race_weak_memory"
+declaration = "src/core/io/stream_life.ic.toml"
+tool = "GenMC"
+level = "model-checked"
+method = "GenMC (RC11) over proofs/genmc/stxlib_io_cancel.c: two scenarios pass, three broken variants fail."
+premises = [
+  "the model's steps are the code's (post_fact, serve_pass, sleep_or_poll, begin_close and take_returned in src/core/io.cpp)",
+  "the kernel's wait is a count of wakes delivered and taken; IOCP delivers exactly one packet per started operation",
+  "GenMC explores every execution RC11 allows for the model's bounded loops",
+]
+sources = [
+  "proofs/genmc/stxlib_io_cancel.c",
+  "src/core/io.cpp",
+  "src/core/io/io_machines.hpp",
+]
+passing_text = "No errors were detected"
+failing_status = 42
+failing_text = "Assertion violation"
+runs = [
+  { command = ["genmc", "--", "-DSCENARIO=1", "proofs/genmc/stxlib_io_cancel.c"], expect = "pass" },
+  { command = ["genmc", "--", "-DSCENARIO=2", "proofs/genmc/stxlib_io_cancel.c"], expect = "pass" },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_POST_AFTER_RECHECK", "proofs/genmc/stxlib_io_cancel.c"], expect = "fail",
+    failing_text = "Assertion violation: lost_wake == 0" },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_SLEEP", "proofs/genmc/stxlib_io_cancel.c"], expect = "fail",
+    failing_text = "Assertion violation: lost_wake == 0" },
+  { command = ["genmc", "--", "-DSCENARIO=2", "-DBROKEN_RELEASE_ON_CANCEL", "proofs/genmc/stxlib_io_cancel.c"], expect = "fail",
+    failing_text = "Assertion violation: packet_taken" },
+]

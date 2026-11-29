@@ -1,0 +1,485 @@
+#pragma once
+
+// The I/O layer: byte streams over pipes and sockets, served by one waiter
+// per loop (docs/dev/io_layer.md, which is normative; the owner's rulings
+// of 2026-11-29 behind it).
+//
+// Shape:
+//   - a Loop owns a fixed table of streams and listeners, every receive
+//     window and every send lane, all allocated by create and never after;
+//   - one thread at a time serves the loop (serve or run): LoopThread's
+//     dedicated thread on every OS, or a headless program's main thread;
+//   - producers on any thread claim lanes, encode in place and publish; the
+//     waiter writes published lanes in ticket order with one gathered write;
+//   - received messages go to the stream's events on the waiter, as a view
+//     (Delivery::in_place) or as a grant a consumer on any thread retires
+//     (Delivery::granted);
+//   - nothing in the layer waits on a peer, a producer or a consumer: a full
+//     lane pool is SendResult::would_block, a full receive window pauses
+//     reads, a full kernel buffer waits for the writable edge.
+//
+// Each stream is a declared state machine (src/core/io/*.ic.toml; the state
+// tables are section 13 of the spec): LifeState, ReceiveState and SendState
+// below are its states.
+//
+// Handles are the host's (descriptors on POSIX hosts, HANDLE or SOCKET
+// values on Windows), carried as i64; no platform type crosses this header.
+// Every call is noexcept; events must return (no longjmp, no unwinding).
+
+#include "stxlib/error.hpp"
+#include "stxlib/result.hpp"
+#include "stxlib/text_view.hpp"
+#include "stxlib/threads.hpp"
+#include "stxlib/types.hpp"
+#include "stxlib/view.hpp"
+
+namespace stxlib::io {
+
+// The limits create checks LoopLimits against.
+inline constexpr u32 maximum_streams = 4096;
+inline constexpr u32 maximum_listeners = 64;
+// Lanes per stream: the gate word's free mask holds 16 bits.
+inline constexpr u32 maximum_lanes = 16;
+inline constexpr usize minimum_lane_bytes = 64;
+inline constexpr usize maximum_lane_bytes = static_cast<usize>(1) << 24;
+inline constexpr usize minimum_window_bytes = 256;
+inline constexpr usize maximum_window_bytes = static_cast<usize>(1) << 30;
+
+// A stream's identity: its slot and a generation that is never reused.
+// Non-owning: the loop owns the stream.
+struct StreamId final {
+    u32 slot{u32_max};
+    u32 generation{0};
+
+    [[nodiscard]] constexpr bool present() const noexcept { return slot != u32_max; }
+};
+
+// A listener's identity, as StreamId.
+struct ListenerId final {
+    u32 slot{u32_max};
+    u32 generation{0};
+
+    [[nodiscard]] constexpr bool present() const noexcept { return slot != u32_max; }
+};
+
+// What a loop holds, fixed when it is created. Memory: streams times
+// (receive_window_bytes + lanes * lane_bytes), plus small records.
+struct LoopLimits final {
+    u32 streams{64};
+    u32 listeners{4};
+    u32 lanes{8};
+    usize lane_bytes{8 * 1024};
+    usize receive_window_bytes{64 * 1024};
+};
+
+enum class Framing : u8 {
+    bytes = 0,           // each read's new bytes are one message
+    newline = 1,         // '\n'-terminated; the message excludes it and a trailing '\r'
+    length_prefixed = 2, // a 4-byte little-endian length, then that many bytes
+};
+
+enum class Delivery : u8 {
+    in_place = 0, // the message's view is valid until the event returns
+    granted = 1,  // the view is valid until the consumer retires its grant
+};
+
+enum class Directions : u8 {
+    both = 0,
+    receive_only = 1,
+    send_only = 2,
+};
+
+enum class HandleKind : u8 {
+    socket = 0, // POSIX: a stream socket; Windows: a connected TCP SOCKET made overlapped
+    pipe = 1,   // POSIX: a pipe or FIFO end; Windows: a byte-mode named pipe opened overlapped
+};
+
+struct StreamOptions final {
+    Framing framing{Framing::newline};
+    Delivery delivery{Delivery::in_place};
+    Directions directions{Directions::both};
+    // The longest message; 0 means the receive window less one byte. A
+    // longer message ends the stream with StreamEnd::oversized.
+    usize message_limit{0};
+    // Reads resume once retires have freed this much; 0 means a quarter of
+    // the window.
+    usize resume_room_bytes{0};
+    // When the peer ends its sending, close the stream (flush mode).
+    bool close_on_peer_end{true};
+};
+
+// A received message. In Delivery::granted, bytes stays valid until
+// retire(grant()); in Delivery::in_place, until the event returns.
+struct Grant final {
+    StreamId stream{};
+    u64 begin{0}; // the stream's byte count at the message's first byte
+    u64 end{0};   // and past its framing (the newline, the next header)
+};
+
+struct Message final {
+    Grant grant{};
+    View<Byte> bytes{};
+};
+
+// Why a stream ended. One state; the host's code exists only for failed.
+class StreamEnd final {
+public:
+    enum class Reason : u8 {
+        peer_closed = 0,
+        closed = 1, // our close
+        stopped = 2,
+        oversized = 3,
+        protocol_violation = 4,
+        failed = 5,
+    };
+
+    [[nodiscard]] static constexpr StreamEnd peer_closed() noexcept { return StreamEnd(Reason::peer_closed); }
+    [[nodiscard]] static constexpr StreamEnd closed() noexcept { return StreamEnd(Reason::closed); }
+    [[nodiscard]] static constexpr StreamEnd stopped() noexcept { return StreamEnd(Reason::stopped); }
+    [[nodiscard]] static constexpr StreamEnd oversized() noexcept { return StreamEnd(Reason::oversized); }
+    [[nodiscard]] static constexpr StreamEnd protocol_violation() noexcept {
+        return StreamEnd(Reason::protocol_violation);
+    }
+    [[nodiscard]] static constexpr StreamEnd failed(const ForeignCode code) noexcept {
+        StreamEnd result(Reason::failed);
+        result.code_ = code;
+        return result;
+    }
+
+    [[nodiscard]] constexpr Reason reason() const noexcept { return reason_; }
+    // The host's code, or null in any other state. Borrowed from this value.
+    [[nodiscard]] constexpr const ForeignCode* failure() const& noexcept {
+        if (reason_ != Reason::failed) return nullptr;
+        return &code_;
+    }
+    const ForeignCode* failure() const&& = delete;
+
+private:
+    constexpr explicit StreamEnd(const Reason end_reason) noexcept : reason_(end_reason) {}
+
+    Reason reason_;
+    ForeignCode code_{};
+};
+
+// A stream's events: a non-owning delegate (house style, section 5), called
+// on the waiter with no layer lock held. Any may be null.
+struct StreamEvents final {
+    void* context{nullptr};
+    void (*message)(void* context, const Message& message) noexcept{nullptr};
+    // Lanes came free after a claim was refused with would_block.
+    void (*writable)(void* context, StreamId stream) noexcept{nullptr};
+    // Once per stream, when its handle is closed.
+    void (*ended)(void* context, StreamId stream, const StreamEnd& end) noexcept{nullptr};
+};
+
+struct ListenerEvents final {
+    void* context{nullptr};
+    // A connection became `stream`, with the listener's stream options and
+    // events.
+    void (*accepted)(void* context, ListenerId listener, StreamId stream) noexcept{nullptr};
+    void (*ended)(void* context, ListenerId listener, const StreamEnd& end) noexcept{nullptr};
+};
+
+struct ListenerOptions final {
+    StreamOptions stream{};
+    StreamEvents stream_events{};
+    ListenerEvents events{};
+};
+
+// A stream's states (the declarations in src/core/io/ hold the
+// transitions).
+enum class LifeState : u8 {
+    free = 0,
+    open = 1,
+    closing = 2,
+    debt_owed = 3, // closed; waiting for claimed lanes, held grants, lent records
+    retired = 4,   // the generation is exhausted; the slot is never reused
+};
+
+enum class ReceiveState : u8 {
+    closed = 0,
+    armed = 1,      // waiting for a readable edge
+    ready = 2,      // reading until would-block
+    full = 3,       // the window is full: reads paused (WOULD_BLOCK as a state)
+    probe_lent = 4, // Windows: a zero-byte probe holds the receive record
+    read_lent = 5,  // Windows: a read pended and holds the record and a window range
+    cancelling = 6, // closed while lent: waiting for the record's packet
+    ended = 7,      // the peer closed its sending
+    failed = 8,
+};
+
+enum class SendState : u8 {
+    closed = 0,
+    idle = 1,       // nothing published
+    pending = 2,    // published tickets to write
+    blocked = 3,    // the kernel buffer is full: waiting for the writable edge
+    write_lent = 4, // Windows: a write pended and holds the send record and a lane range
+    cancelling = 5, // closed while lent: waiting for the record's packet
+    ended = 6,      // the peer is gone
+    failed = 7,
+};
+
+// What a claim or a publish did. Never partial.
+enum class SendResult : u8 {
+    accepted = 0,
+    would_block = 1,       // too few free lanes: nothing claimed; writable follows when lanes free
+    refused_closed = 2,    // the stream is closing or closed, or does not send
+    refused_stale = 3,     // the StreamId names no live stream
+    refused_oversized = 4, // the message needs more lanes than the stream has
+};
+
+enum class CloseResult : u8 {
+    accepted = 0,
+    already_closing = 1,
+    refused_stale = 2,
+};
+
+enum class CloseMode : u8 {
+    discard = 0, // drop what is published but unwritten
+    flush = 1,   // write it while the peer takes it, then close
+};
+
+enum class Wait : u8 {
+    block = 0, // sleep until an event or a wake
+    poll = 1,  // harvest what is ready, never sleep
+};
+
+// The UI hook (spec section 3.3): post is called on the waiter at most once
+// per pass, when an event asked for the UI and the UI has taken the last
+// post. It must not block.
+struct UiWake final {
+    void* context{nullptr};
+    void (*post)(void* context) noexcept{nullptr};
+};
+
+// Progress for an outside hang detector (spec section 9). Counters only
+// grow; the last two are gauges.
+struct LoopProgress final {
+    u64 passes{0};
+    u64 wakes{0};
+    u64 events{0};
+    u64 system_calls{0};
+    u64 bytes_received{0};
+    u64 bytes_sent{0};
+    u64 messages_received{0};
+    u64 messages_sent{0};
+    u64 send_refusals{0};
+    u64 receive_pauses{0};
+    u64 stale_completions{0};
+    u64 protocol_violations{0};
+    u64 refused_connections{0};
+    u32 streams_open{0};
+    u32 debts_owed{0};
+};
+
+struct StreamProgress final {
+    LifeState life{LifeState::free};
+    ReceiveState receive{ReceiveState::closed};
+    SendState send{SendState::closed};
+    u32 free_lanes{0};
+    u64 bytes_received{0};
+    u64 bytes_sent{0};
+    u64 messages_received{0};
+    u64 messages_sent{0};
+};
+
+struct StreamPair final {
+    StreamId first{};
+    StreamId second{};
+};
+
+struct LoopState;
+
+// The lanes of one message, claimed and not yet published. Any thread; one
+// thread at a time. Its destructor publishes what was written, or an empty
+// message, so its ticket never holds back the stream. A claim borrows its
+// loop: it must end before the loop is destroyed.
+class LaneClaim final {
+public:
+    LaneClaim() noexcept = default;
+    ~LaneClaim();
+    LaneClaim(const LaneClaim&) = delete;
+    LaneClaim& operator=(const LaneClaim&) = delete;
+    LaneClaim(LaneClaim&& other) noexcept;
+    LaneClaim& operator=(LaneClaim&&) = delete;
+
+    // accepted while claimed or published; otherwise why the claim was
+    // refused.
+    [[nodiscard]] SendResult result() const noexcept { return result_; }
+    [[nodiscard]] bool claimed() const noexcept { return state_ != nullptr; }
+    // Bytes the segments hold together: segment_count() * lane_bytes.
+    [[nodiscard]] usize capacity() const noexcept;
+    [[nodiscard]] u32 segment_count() const noexcept;
+    // The claimed lanes in order; a message continues from one segment into
+    // the next. Requirement: claimed() and index < segment_count().
+    // Borrowed from the loop until publish.
+    [[nodiscard]] MutableView<Byte> segment(u32 index) & noexcept;
+    MutableView<Byte> segment(u32 index) && = delete;
+    // Publishes the first `written` bytes as one message. Requirement:
+    // claimed() and written <= capacity(). accepted, or refused_closed when
+    // the stream stopped accepting meanwhile (the message is discarded).
+    // The claim is empty afterwards.
+    [[nodiscard]] SendResult publish(usize written) noexcept;
+
+private:
+    friend class Loop;
+
+    LoopState* state_{nullptr};
+    u64 ticket_{0};
+    u32 slot_{0};
+    u32 lanes_{0}; // the claimed lanes' mask
+    SendResult result_{SendResult::refused_stale};
+};
+
+class Loop final {
+public:
+    // Failures: invalid_argument (HostCode::invalid_value) for limits out
+    // of range; limit_exceeded when the sizes overflow; out_of_memory;
+    // unsupported where the host has no backend (Emscripten);
+    // foreign_failure with the host's code when the poller cannot be made.
+    [[nodiscard]] static OperationResult<Loop> create(const LoopLimits& limits) noexcept;
+
+    Loop() noexcept = default;
+    // Requirement: not being served, no LaneClaim alive and no grant held.
+    ~Loop();
+    Loop(const Loop&) = delete;
+    Loop& operator=(const Loop&) = delete;
+    Loop(Loop&& other) noexcept : state_(other.state_) { other.state_ = nullptr; }
+    Loop& operator=(Loop&&) = delete;
+
+    [[nodiscard]] bool is_open() const noexcept { return state_ != nullptr; }
+
+    // ---- The waiter (one thread at a time) ----
+
+    // One pass: waits (Wait::block) until an event or a wake, then serves
+    // every stream with something to do. Returns the streams served.
+    [[nodiscard]] OperationResult<u32> serve(Wait wait) noexcept;
+    // Serves until stop(), then closes every stream and listener and returns
+    // once none is open and no record is lent to the host.
+    [[nodiscard]] OperationStatus run() noexcept;
+    // The epoll or kqueue descriptor a host may wait on before
+    // serve(Wait::poll); -1 for the poll fallback and Windows.
+    [[nodiscard]] i64 wait_handle() const noexcept;
+    // Before serving.
+    void set_ui_wake(const UiWake& hook) noexcept;
+    // From an event: post to the UI at the end of this pass.
+    void request_ui_wake() noexcept;
+
+    // ---- Any thread ----
+
+    void wake() noexcept;
+    // Sticky; run() then shuts down.
+    void stop() noexcept;
+    // The UI, before it drains what the post announced.
+    void ui_wake_taken() noexcept;
+    [[nodiscard]] LoopProgress progress() const noexcept;
+    // One stream's state; refused (false) for a stale identity.
+    [[nodiscard]] bool stream_progress(StreamId stream, StreamProgress& progress) const noexcept;
+
+    // Takes a host handle the caller gives up. Failures: limit_exceeded
+    // (HostCode::table_full) when no slot is free; invalid_argument for
+    // options out of range; foreign_failure with the host's code when the
+    // handle cannot be made non-blocking or registered (the handle is then
+    // closed).
+    [[nodiscard]] OperationResult<StreamId> adopt(i64 handle, HandleKind kind, const StreamOptions& options,
+                                                  const StreamEvents& events) noexcept;
+    // Two connected streams in this loop: a socket pair on POSIX, the two
+    // ends of a fresh named pipe on Windows.
+    [[nodiscard]] OperationResult<StreamPair> open_pair(const StreamOptions& first_options,
+                                                        const StreamEvents& first_events,
+                                                        const StreamOptions& second_options,
+                                                        const StreamEvents& second_events) noexcept;
+    // A local endpoint: an AF_UNIX socket path on POSIX, a pipe name
+    // (\\.\pipe\<name>) on Windows. connect_local never waits: a busy
+    // endpoint fails with limit_exceeded (HostCode::busy).
+    [[nodiscard]] OperationResult<StreamId> connect_local(TextView name, const StreamOptions& options,
+                                                          const StreamEvents& events) noexcept;
+    [[nodiscard]] OperationResult<ListenerId> listen_local(TextView name, const ListenerOptions& options) noexcept;
+    [[nodiscard]] CloseResult close_listener(ListenerId listener) noexcept;
+
+    // Lanes for a message of `bytes` (at least one lane). Never waits.
+    [[nodiscard]] LaneClaim claim(StreamId stream, usize bytes) noexcept;
+    // claim, copy, publish.
+    [[nodiscard]] SendResult send(StreamId stream, View<Byte> bytes) noexcept;
+    // Sticky; never waits. ended follows once the handle is closed.
+    [[nodiscard]] CloseResult close(StreamId stream, CloseMode mode) noexcept;
+    // Returns a grant (Delivery::granted). Each grant exactly once, in the
+    // order delivered.
+    void retire(const Grant& grant) noexcept;
+
+private:
+    friend class LoopThread;
+    friend class Stopping;
+
+    LoopState* state_{nullptr};
+};
+
+class Stopping;
+
+// The dedicated I/O thread and its loop. Joining is reachable only through
+// stop(): the type has no join of its own, and Stopping is made only by
+// stop(), so the stop is always delivered before the wait.
+// ic: stxlib::io::LoopThread: generated from include/stxlib/io_loop_thread.ic.toml by tools/ic_declarations.py; edit
+// ic: the declaration, not these lines. States: empty (initial), running. Observed by running(): empty false, running
+// ic: true. Thread: owner, unless a call says otherwise.
+class LoopThread final {
+public:
+    // Failures: Loop::create's, and Thread::start's.
+    // ic: Fails any (Loop::create's failures), unchanged; limit_exceeded (the host refuses the thread), unchanged.
+    // ic: Thread: any. Returns LoopThread in running, owned by the caller.
+    [[nodiscard]] static OperationResult<LoopThread> start(const LoopLimits& limits, const UiWake& ui_wake) noexcept;
+
+    LoopThread() noexcept = default;
+    // stop().join() while running.
+    ~LoopThread();
+    LoopThread(const LoopThread&) = delete;
+    LoopThread& operator=(const LoopThread&) = delete;
+    LoopThread(LoopThread&& other) noexcept;
+    LoopThread& operator=(LoopThread&&) = delete;
+
+    // ic: Returns bool.
+    [[nodiscard]] bool running() const noexcept { return loop_.is_open(); }
+    // The loop, for any-thread calls. Requirement: running().
+    // ic: Admitted in running. In empty: requirement, unchanged. Returns a borrow of the object.
+    [[nodiscard]] Loop& loop() & noexcept;
+    Loop& loop() && = delete;
+    // Delivers the stop (sticky) and hands the thread and the loop to the
+    // returned Stopping. Requirement: running().
+    // ic: Admitted in running; then empty. In empty: requirement, unchanged. Returns Stopping, owned by the caller.
+    [[nodiscard]] Stopping stop() noexcept;
+
+private:
+    LoopThread(Loop&& loop, Thread&& thread) noexcept;
+
+    Loop loop_{};
+    Thread thread_{};
+};
+
+// A stopped loop's thread, still to be joined. Joined by join() or by its
+// destructor; the loop is destroyed after the thread has returned.
+// ic: stxlib::io::Stopping: generated from include/stxlib/io_stopping.ic.toml by tools/ic_declarations.py; edit the
+// ic: declaration, not these lines. States: empty (initial), pending. Thread: owner, unless a call says otherwise.
+class Stopping final {
+public:
+    Stopping() noexcept = default;
+    ~Stopping();
+    Stopping(const Stopping&) = delete;
+    Stopping& operator=(const Stopping&) = delete;
+    Stopping(Stopping&& other) noexcept;
+    Stopping& operator=(Stopping&&) = delete;
+
+    // Waits for the thread's run to return (it does once every stream is
+    // closed and every lent record returned), then destroys the loop.
+    // ic: Admitted in pending; then empty. In empty: returns JoinResult::not_joinable, unchanged. Returns JoinResult.
+    [[nodiscard]] JoinResult join() noexcept;
+
+private:
+    friend class LoopThread;
+
+    Stopping(Loop&& loop, Thread&& thread) noexcept;
+
+    Loop loop_{};
+    Thread thread_{};
+};
+
+} // namespace stxlib::io

@@ -1,0 +1,149 @@
+{
+  "schema": 1,
+  "component": "stxlib::io::LoopThread",
+  "declaration": "include/stxlib/io_loop_thread.ic.toml",
+  "generated_by": "tools/ic_declarations.py",
+  "status": "stub: the block bodies are phase IC2 (the engine); each block says what its body must do",
+  "states": [
+    "empty",
+    "running"
+  ],
+  "initial": "empty",
+  "state_query": "running",
+  "blocks": [
+    {
+      "name": "stxlib.io.loopthread.start",
+      "mode": "legal",
+      "call": "start",
+      "kind": "static",
+      "thread": "any",
+      "state": null,
+      "moves": null,
+      "inputs": [],
+      "requires": [],
+      "fails": [
+        {
+          "failure": "any",
+          "when": "Loop::create's failures",
+          "leaves": "unchanged"
+        },
+        {
+          "failure": "limit_exceeded",
+          "when": "the host refuses the thread",
+          "leaves": "unchanged"
+        }
+      ],
+      "returns": {
+        "type": "LoopThread",
+        "state": "running",
+        "owns": "caller"
+      }
+    },
+    {
+      "name": "stxlib.io.loopthread.running.empty",
+      "mode": "legal",
+      "call": "running",
+      "kind": "member",
+      "thread": "owner",
+      "state": "empty",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::LoopThread",
+          "state": "empty"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "bool"
+      }
+    },
+    {
+      "name": "stxlib.io.loopthread.running.running",
+      "mode": "legal",
+      "call": "running",
+      "kind": "member",
+      "thread": "owner",
+      "state": "running",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::LoopThread",
+          "state": "running"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "bool"
+      }
+    },
+    {
+      "name": "stxlib.io.loopthread.loop.running",
+      "mode": "legal",
+      "call": "loop",
+      "kind": "member",
+      "thread": "owner",
+      "state": "running",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::LoopThread",
+          "state": "running"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Loop&",
+        "borrows": "self"
+      }
+    },
+    {
+      "name": "stxlib.io.loopthread.loop.outside.empty",
+      "mode": "misuse",
+      "call": "loop",
+      "state": "empty",
+      "expect": {
+        "kind": "requirement"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loopthread.stop.running",
+      "mode": "legal",
+      "call": "stop",
+      "kind": "member",
+      "thread": "owner",
+      "state": "running",
+      "moves": "empty",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::LoopThread",
+          "state": "running"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Stopping",
+        "owns": "caller"
+      }
+    },
+    {
+      "name": "stxlib.io.loopthread.stop.outside.empty",
+      "mode": "misuse",
+      "call": "stop",
+      "state": "empty",
+      "expect": {
+        "kind": "requirement"
+      },
+      "leaves": "unchanged"
+    }
+  ]
+}

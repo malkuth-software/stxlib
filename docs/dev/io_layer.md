@@ -382,4 +382,207 @@ the GenMC models are `proofs/genmc/stxlib_io_lanes.c` and
 
 ## 13. State tables
 
-(Added with the declarations.)
+Every machine is total: each cell of each table below is defined.
+
+- **bold** state: the event moves the machine there (`Step::moved`).
+- `i`: ignored, with nothing changed, for the reason the event's row gives
+  (a fact that means nothing in that state, or a sticky request already
+  acted on) (`Step::ignored`).
+- `O`: owed. A lent Windows record must come back first; the caller issues
+  `cancel_lent` and the record's packet later brings `lent_returned`
+  (`Step::owed`).
+- `V`: violation. The pair cannot happen in a correct loop; it goes to the
+  one fallback: the stream fails with `StreamEnd::protocol_violation`, the
+  loop counts it in `protocol_violations`, and the close follows
+  (`Step::violation`).
+
+Stale completions never reach a machine: a packet whose record's
+generation is not the slot's is refused and counted before (§4). A stale
+`StreamId` never reaches one either: every any-thread call checks the
+generation in the gate word (§5.1).
+
+The declarations are `src/core/io/stream_life.ic.toml`,
+`stream_receive.ic.toml`, `stream_send.ic.toml`, `lane.ic.toml` and
+`listener.ic.toml` (the machines in `src/core/io/io_machines.hpp`), and
+`include/stxlib/io_loop.ic.toml`, `io_loop_thread.ic.toml` and
+`io_stopping.ic.toml` for the public types. `tests/io_machines_tests.cpp`
+drives every cell of the five tables; `tools/ic_deduce.py` reads every
+transition and refusal of them from the code (all discharged).
+
+### The stream as a product
+
+A stream is one record holding `StreamLife`, `ReceiveDirection` and
+`SendDirection` (states 5 x 9 x 8). The generator has no product states,
+so they are three declarations; the product's invariants are kept by
+`src/core/io.cpp` and checked by `check_stream` in check builds:
+
+| Life | Receive | Send |
+|---|---|---|
+| `free`, `retired` | `closed` | `closed` |
+| `open` | anything but `cancelling` | anything but `cancelling` |
+| `closing` | `closed` (flush stops reading), or any before the close is acted on | any but `cancelling` |
+| `debt_owed` | `closed` or `cancelling` | `closed` or `cancelling` |
+
+The product's own transitions, all made by the waiter in `serve_stream`:
+
+| Product event | Steps |
+|---|---|
+| adopt | life `adopt`; receive `start` unless send-only; send `start` unless receive-only |
+| close acted on | life `request_close`; receive `close` (if owed: `cancel_lent` and `CancelIoEx`); in discard mode, or once send is `idle`, `ended` or `failed`: send `close` (if owed: `cancel_lent`), published tickets discarded (lanes `discard`), handle closed, `ended` raised, life `closed` |
+| debt paid | gate's free mask full, `retired` word equal to the delivered end, no record lent: life `debt_paid` (or `exhausted` at `u32_max`), the generation advances in the gate, the slot's bit returns to the free-slot mask |
+| receive ended | with `close_on_peer_end`: close acted on, flush mode |
+| send ended or failed | close acted on, discard mode |
+| violation | `protocol_violations` counted; close acted on, discard mode, `StreamEnd::protocol_violation` |
+
+### Stream lifecycle (`StreamLife`, 5 states, 5 events)
+
+| State | Meaning |
+|---|---|
+| `free` | unused; generation g |
+| `open` | adopted; both directions live |
+| `closing` | close asked; flushing (flush mode) |
+| `debt_owed` | handle closed; claimed lanes, held grants or lent records still out |
+| `retired` | generation exhausted; never reused |
+
+| Event (cause) | `free` | `open` | `closing` | `debt_owed` | `retired` |
+|---|---|---|---|---|---|
+| `adopt` (a slot was taken for a handle) | **open** | V | V | V | V |
+| `request_close` (close, peer end with close_on_peer_end, a failure, or stop) | i | **closing** | i | i | i |
+| `closed` (flushed or discarded; directions closed or cancelling; handle closed) | V | V | **debt_owed** | V | V |
+| `debt_paid` (every lane free, every grant retired, nothing lent; generation advances) | V | V | V | **free** | V |
+| `exhausted` (as debt_paid when the generation is u32_max) | V | V | V | **retired** | V |
+
+### Receive direction (`ReceiveDirection`, 9 states, 13 events)
+
+| State | Meaning |
+|---|---|
+| `closed` | not open (or send-only) |
+| `armed` | waiting for a readable edge |
+| `ready` | reading until would-block |
+| `full` | window full: reads paused (WOULD_BLOCK as a state) |
+| `probe_lent` | Windows: zero-byte probe holds the receive record |
+| `read_lent` | Windows: a read pended; record and window range lent |
+| `cancelling` | closed while lent; waiting for the packet |
+| `ended` | peer closed its sending |
+| `failed` | host error, code kept |
+
+| Event (cause) | `closed` | `armed` | `ready` | `full` | `probe_lent` | `read_lent` | `cancelling` | `ended` | `failed` |
+|---|---|---|---|---|---|---|---|---|---|
+| `start` (the stream opened) | **ready** | V | V | V | V | V | V | V | V |
+| `edge` (readable edge (epoll, kqueue, poll)) | i | **ready** | **ready** | i | V | V | i | i | i |
+| `would_block` (EAGAIN or WSAEWOULDBLOCK) | V | V | **armed** | V | V | V | V | V | V |
+| `window_full` (no room and no compaction possible) | V | V | **full** | V | V | V | V | V | V |
+| `room_returned` (retires freed the resume room) | i | i | i | **ready** | i | i | i | i | i |
+| `probe_issued` (Windows: nothing to read; zero-byte read pended) | V | V | **probe_lent** | V | V | V | V | V | V |
+| `read_pended` (Windows: a Peek-sized read pended) | V | V | **read_lent** | V | V | V | V | V | V |
+| `lent_completed` (Windows: the lent record's packet) | V | V | V | V | **ready** | **ready** | V | V | V |
+| `peer_ended` (read of 0, ERROR_BROKEN_PIPE) | V | V | **ended** | V | **ended** | **ended** | V | V | V |
+| `host_failed` (any other host error) | V | V | **failed** | V | **failed** | **failed** | V | V | V |
+| `close` (the stream closes) | i | **closed** | **closed** | **closed** | O | O | i | **closed** | **closed** |
+| `cancel_lent` (CancelIoEx issued for the lent record) | V | V | V | V | **cancelling** | **cancelling** | V | V | V |
+| `lent_returned` (the cancelled record's packet) | V | V | V | V | V | V | **closed** | V | V |
+
+### Send direction (`SendDirection`, 8 states, 12 events)
+
+| State | Meaning |
+|---|---|
+| `closed` | not open (or receive-only) |
+| `idle` | nothing published |
+| `pending` | published tickets to write |
+| `blocked` | kernel buffer full: waiting for the writable edge (WOULD_BLOCK as a state) |
+| `write_lent` | Windows: a write pended; record and lane range lent |
+| `cancelling` | closed while lent; waiting for the packet |
+| `ended` | peer gone |
+| `failed` | host error, code kept |
+
+| Event (cause) | `closed` | `idle` | `pending` | `blocked` | `write_lent` | `cancelling` | `ended` | `failed` |
+|---|---|---|---|---|---|---|---|---|
+| `start` (the stream opened) | **idle** | V | V | V | V | V | V | V |
+| `published` (the backlog bit: a ticket was published) | i | **pending** | i | i | i | i | i | i |
+| `edge` (writable edge) | i | i | i | **pending** | i | i | i | i |
+| `drained` (every published ticket written) | V | V | **idle** | V | V | V | V | V |
+| `would_block` (a write took less than offered (EAGAIN)) | V | V | **blocked** | V | V | V | V | V |
+| `write_pended` (Windows: a write pended) | V | V | **write_lent** | V | V | V | V | V |
+| `lent_completed` (Windows: the lent write's packet) | V | V | V | V | **pending** | V | V | V |
+| `peer_gone` (EPIPE, ERROR_NO_DATA, ERROR_BROKEN_PIPE) | V | V | **ended** | V | **ended** | V | V | V |
+| `host_failed` (any other host error) | V | V | **failed** | V | **failed** | V | V | V |
+| `close` (the stream closes) | i | **closed** | **closed** | **closed** | O | i | **closed** | **closed** |
+| `cancel_lent` (CancelIoEx issued for the lent write) | V | V | V | V | **cancelling** | V | V | V |
+| `lent_returned` (the cancelled write's packet) | V | V | V | V | V | **closed** | V | V |
+
+### Send lane (`Lane`, 4 states, 7 events)
+
+| State | Meaning |
+|---|---|
+| `free` | its bit is set in the gate word |
+| `claimed` | a producer encodes into it |
+| `published` | the waiter's, to write |
+| `lent` | Windows: in a pending write |
+
+| Event (cause) | `free` | `claimed` | `published` | `lent` |
+|---|---|---|---|---|
+| `claim` (the producer's compare-exchange took the bit) | **claimed** | V | V | V |
+| `publish` (the producer published a message using it) | V | **published** | V | V |
+| `release_unused` (the producer gives back a lane its message did not need) | V | **free** | V | V |
+| `lend` (Windows: a pending write holds its bytes) | V | V | **lent** | V |
+| `returned` (Windows: the pending write's packet) | V | V | V | **published** |
+| `written` (its part of the message was written) | V | V | **free** | V |
+| `discard` (the stream closed before it was written) | V | V | **free** | V |
+
+### Listener (`ListenerMachine`, 5 states, 7 events)
+
+| State | Meaning |
+|---|---|
+| `closed` | unused |
+| `listening` | POSIX: registered for readable; Windows: between instances |
+| `accept_lent` | Windows: ConnectNamedPipe holds the accept record |
+| `cancelling` | closed while lent; waiting for the packet |
+| `failed` | host error |
+
+| Event (cause) | `closed` | `listening` | `accept_lent` | `cancelling` | `failed` |
+|---|---|---|---|---|---|
+| `start` (the listener opened) | **listening** | V | V | V | V |
+| `accept_issued` (Windows: ConnectNamedPipe pended) | V | **accept_lent** | V | V | V |
+| `accept_completed` (Windows: its packet, or ERROR_PIPE_CONNECTED) | V | V | **listening** | V | V |
+| `host_failed` (a host error) | V | **failed** | **failed** | V | V |
+| `close` (the listener closes) | i | **closed** | O | i | **closed** |
+| `cancel_lent` (CancelIoEx issued for the accept record) | V | V | **cancelling** | V | V |
+| `lent_returned` (the cancelled record's packet) | V | V | V | **closed** | V |
+
+
+### Loop, LoopThread and Stopping
+
+| Type | States | Calls and refusals |
+|---|---|---|
+| `Loop` | `empty` (default, moved from), `live` | `create` refuses limits out of range (`invalid_argument`, `HostCode::invalid_value`, five predicates in `io_loop_ic_checks.hpp`); every other call on `empty` is a requirement; a stale identity is the call's own refusal (`refused_stale`) |
+| `LoopThread` | `empty`, `running` | `start` makes `running`; `loop()` and `stop()` require `running`; `stop()` moves to `empty` and returns a pending `Stopping` |
+| `Stopping` | `empty`, `pending` | `join()` in `pending` joins, destroys the loop, moves to `empty`; in `empty` it returns `JoinResult::not_joinable` |
+
+### State counts
+
+| Machine | States | Events | Cells |
+|---|---|---|---|
+| `StreamLife` | 5 | 5 | 25 |
+| `ReceiveDirection` | 9 | 13 | 117 |
+| `SendDirection` | 8 | 12 | 96 |
+| `Lane` | 4 | 7 | 28 |
+| `ListenerMachine` | 5 | 7 | 35 |
+| `LoopThread` | 2 | 2 (plus `start`) | 4 |
+| `Stopping` | 2 | 1 | 2 |
+
+### What GenMC checks
+
+- `proofs/genmc/stxlib_io_lanes.c` (lane protocol): every message is
+  gathered once, in ticket order, with the bytes its producer wrote
+  (`payload == length`); each producer's messages keep their order; a claim
+  only ever takes a free lane; no lane is returned twice
+  (`(old & bit) == 0`); every lane is free at the end; a close clears only
+  the accepting bit. Broken variants (relaxed ring store, lane returned
+  before it is read, close by load and store) must fail.
+- `proofs/genmc/stxlib_io_cancel.c` (close against the waiter): no lost
+  wake (`lost_wake == 0`); a close is acted on once however often sent; a
+  readable edge after the close does not reopen receive; a close racing a
+  lent probe's packet frees the slot exactly once, with the generation
+  advanced once, never before the packet (`packet_taken`). Broken variants
+  (posted cleared after the re-check, relaxed sleep decision, record taken
+  as returned at cancel) must fail.

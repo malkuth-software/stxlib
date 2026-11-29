@@ -1,0 +1,111 @@
+# The send lane state machine of the I/O layer (docs/dev/io_layer.md, section 13),
+# the IC declaration of stxlib::io::detail::Lane (src/core/io/io_machines.hpp;
+# template_harness docs/ic_declarations.md; STXlib's project file is
+# tools/ic/project.toml). Edit this file, then run
+#   python3 -B tools/ic_deduce.py generate --config tools/ic/project.toml
+#   python3 -B tools/ic_declarations.py generate --config tools/ic/project.toml
+#
+# Every event is total: in its admitting states it moves; in every other
+# state it returns Step::ignored (the event means nothing there), Step::owed
+# (a lent record must come back first) or Step::violation (the pair cannot
+# happen in a correct loop; the caller fails the stream with
+# StreamEnd::protocol_violation, the one fallback). tests/io_machines_tests.cpp
+# drives every pair against the same table.
+
+schema = 1
+component = "Lane"
+namespace = "stxlib::io::detail"
+header = "src/core/io/io_machines.hpp"
+anchor = "class Lane final {"
+keys = { manifest = "stxlib::io::detail::Lane" }
+thread = "owner"
+states = ["free", "claimed", "published", "lent"]
+initial = "free"
+state_query = { call = "state", observes = { free = "LaneState::free", claimed = "LaneState::claimed", published = "LaneState::published", lent = "LaneState::lent" } }
+
+# The states as conditions over the machine's one member.
+[represents]
+states = { free = "state_ == LaneState::free", claimed = "state_ == LaneState::claimed", published = "state_ == LaneState::published", lent = "state_ == LaneState::lent" }
+succeeds = { claim = "result == Step::moved", publish = "result == Step::moved", release_unused = "result == Step::moved", lend = "result == Step::moved", returned = "result == Step::moved", written = "result == Step::moved", discard = "result == Step::moved" }
+
+[[call]]
+name = "state"
+declarations = ["[[nodiscard]] LaneState state() const noexcept {"]
+returns = { type = "LaneState" }
+
+# the producer's compare-exchange took the bit
+[[call]]
+name = "claim"
+declarations = ["[[nodiscard]] Step claim() noexcept {"]
+in = ["free"]
+moves = "claimed"
+outside = { claimed = "value:Step::violation", published = "value:Step::violation", lent = "value:Step::violation" }
+returns = { type = "Step" }
+
+# the producer published a message using it
+[[call]]
+name = "publish"
+declarations = ["[[nodiscard]] Step publish() noexcept {"]
+in = ["claimed"]
+moves = "published"
+outside = { free = "value:Step::violation", published = "value:Step::violation", lent = "value:Step::violation" }
+returns = { type = "Step" }
+
+# the producer gives back a lane its message did not need
+[[call]]
+name = "release_unused"
+declarations = ["[[nodiscard]] Step release_unused() noexcept {"]
+in = ["claimed"]
+moves = "free"
+outside = { free = "value:Step::violation", published = "value:Step::violation", lent = "value:Step::violation" }
+returns = { type = "Step" }
+
+# Windows: a pending write holds its bytes
+[[call]]
+name = "lend"
+declarations = ["[[nodiscard]] Step lend() noexcept {"]
+in = ["published"]
+moves = "lent"
+outside = { free = "value:Step::violation", claimed = "value:Step::violation", lent = "value:Step::violation" }
+returns = { type = "Step" }
+
+# Windows: the pending write's packet
+[[call]]
+name = "returned"
+declarations = ["[[nodiscard]] Step returned() noexcept {"]
+in = ["lent"]
+moves = "published"
+outside = { free = "value:Step::violation", claimed = "value:Step::violation", published = "value:Step::violation" }
+returns = { type = "Step" }
+
+# its part of the message was written
+[[call]]
+name = "written"
+declarations = ["[[nodiscard]] Step written() noexcept {"]
+in = ["published"]
+moves = "free"
+outside = { free = "value:Step::violation", claimed = "value:Step::violation", lent = "value:Step::violation" }
+returns = { type = "Step" }
+
+# the stream closed before it was written
+[[call]]
+name = "discard"
+declarations = ["[[nodiscard]] Step discard() noexcept {"]
+in = ["published"]
+moves = "free"
+outside = { free = "value:Step::violation", claimed = "value:Step::violation", lent = "value:Step::violation" }
+returns = { type = "Step" }
+
+# The lane's cross-thread handoff (the producer owns it from claim to
+# publish, the waiter from publish to free) is a property of every
+# weak-memory execution: GenMC's to decide, discharged by the runs
+# tools/ic_record_run.py records (model_check).
+[[obligation]]
+id = "protocol_weak_memory"
+statement = "Under every execution the C11 memory model allows, the lane protocol (claim by compare-exchange of the gate word, ticket by fetch_add, publish by a release store of the ring entry, gather by an acquire load, retire by a release fetch_or) gathers every message once, in ticket order, with the bytes its producer wrote; never hands out a lane that is not free; never returns a lane twice; and a close that clears the accepting bit never loses or resurrects a lane."
+method = "GenMC (RC11) over proofs/genmc/stxlib_io_lanes.c, a step-for-step model of claim_lanes, LaneClaim::publish, gather_send and retire_written with each operation's memory order, in two scenarios (two producers reusing two lanes against the waiter; two producers against a close), and three deliberately broken variants that must fail (a relaxed ring store; a lane returned before it is read; a close by load and store)."
+model_check = "tools/ic/model_checks.toml"
+premises = [
+  "the model's steps are the code's (each names the function it copies; a change to the lane protocol in src/core/io.cpp changes the model)",
+  "two lanes, two producers and four messages show every ordering of the protocol's operations on one stream's gate word and ticket ring (the operations on one stream touch only that stream's gate, counter and ring)",
+]

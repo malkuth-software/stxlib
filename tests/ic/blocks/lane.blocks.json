@@ -1,0 +1,479 @@
+{
+  "schema": 1,
+  "component": "stxlib::io::detail::Lane",
+  "declaration": "src/core/io/lane.ic.toml",
+  "generated_by": "tools/ic_declarations.py",
+  "status": "stub: the block bodies are phase IC2 (the engine); each block says what its body must do",
+  "states": [
+    "free",
+    "claimed",
+    "published",
+    "lent"
+  ],
+  "initial": "free",
+  "state_query": "state",
+  "blocks": [
+    {
+      "name": "stxlib.io.detail.lane.state.free",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "free",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::Lane",
+          "state": "free"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "LaneState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.lane.state.claimed",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "claimed",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::Lane",
+          "state": "claimed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "LaneState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.lane.state.published",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "published",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::Lane",
+          "state": "published"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "LaneState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.lane.state.lent",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "lent",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::Lane",
+          "state": "lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "LaneState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.lane.claim.free",
+      "mode": "legal",
+      "call": "claim",
+      "kind": "member",
+      "thread": "owner",
+      "state": "free",
+      "moves": "claimed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::Lane",
+          "state": "free"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.lane.claim.outside.claimed",
+      "mode": "misuse",
+      "call": "claim",
+      "state": "claimed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.claim.outside.published",
+      "mode": "misuse",
+      "call": "claim",
+      "state": "published",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.claim.outside.lent",
+      "mode": "misuse",
+      "call": "claim",
+      "state": "lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.publish.claimed",
+      "mode": "legal",
+      "call": "publish",
+      "kind": "member",
+      "thread": "owner",
+      "state": "claimed",
+      "moves": "published",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::Lane",
+          "state": "claimed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.lane.publish.outside.free",
+      "mode": "misuse",
+      "call": "publish",
+      "state": "free",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.publish.outside.published",
+      "mode": "misuse",
+      "call": "publish",
+      "state": "published",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.publish.outside.lent",
+      "mode": "misuse",
+      "call": "publish",
+      "state": "lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.release_unused.claimed",
+      "mode": "legal",
+      "call": "release_unused",
+      "kind": "member",
+      "thread": "owner",
+      "state": "claimed",
+      "moves": "free",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::Lane",
+          "state": "claimed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.lane.release_unused.outside.free",
+      "mode": "misuse",
+      "call": "release_unused",
+      "state": "free",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.release_unused.outside.published",
+      "mode": "misuse",
+      "call": "release_unused",
+      "state": "published",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.release_unused.outside.lent",
+      "mode": "misuse",
+      "call": "release_unused",
+      "state": "lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.lend.published",
+      "mode": "legal",
+      "call": "lend",
+      "kind": "member",
+      "thread": "owner",
+      "state": "published",
+      "moves": "lent",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::Lane",
+          "state": "published"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.lane.lend.outside.free",
+      "mode": "misuse",
+      "call": "lend",
+      "state": "free",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.lend.outside.claimed",
+      "mode": "misuse",
+      "call": "lend",
+      "state": "claimed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.lend.outside.lent",
+      "mode": "misuse",
+      "call": "lend",
+      "state": "lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.returned.lent",
+      "mode": "legal",
+      "call": "returned",
+      "kind": "member",
+      "thread": "owner",
+      "state": "lent",
+      "moves": "published",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::Lane",
+          "state": "lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.lane.returned.outside.free",
+      "mode": "misuse",
+      "call": "returned",
+      "state": "free",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.returned.outside.claimed",
+      "mode": "misuse",
+      "call": "returned",
+      "state": "claimed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.returned.outside.published",
+      "mode": "misuse",
+      "call": "returned",
+      "state": "published",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.written.published",
+      "mode": "legal",
+      "call": "written",
+      "kind": "member",
+      "thread": "owner",
+      "state": "published",
+      "moves": "free",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::Lane",
+          "state": "published"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.lane.written.outside.free",
+      "mode": "misuse",
+      "call": "written",
+      "state": "free",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.written.outside.claimed",
+      "mode": "misuse",
+      "call": "written",
+      "state": "claimed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.written.outside.lent",
+      "mode": "misuse",
+      "call": "written",
+      "state": "lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.discard.published",
+      "mode": "legal",
+      "call": "discard",
+      "kind": "member",
+      "thread": "owner",
+      "state": "published",
+      "moves": "free",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::Lane",
+          "state": "published"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.lane.discard.outside.free",
+      "mode": "misuse",
+      "call": "discard",
+      "state": "free",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.discard.outside.claimed",
+      "mode": "misuse",
+      "call": "discard",
+      "state": "claimed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.lane.discard.outside.lent",
+      "mode": "misuse",
+      "call": "discard",
+      "state": "lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+# The stream lifecycle state machine of the I/O layer (docs/dev/io_layer.md, section 13),
+# the IC declaration of stxlib::io::detail::StreamLife (src/core/io/io_machines.hpp;
+# template_harness docs/ic_declarations.md; STXlib's project file is
+# tools/ic/project.toml). Edit this file, then run
+#   python3 -B tools/ic_deduce.py generate --config tools/ic/project.toml
+#   python3 -B tools/ic_declarations.py generate --config tools/ic/project.toml
+#
+# Every event is total: in its admitting states it moves; in every other
+# state it returns Step::ignored (the event means nothing there), Step::owed
+# (a lent record must come back first) or Step::violation (the pair cannot
+# happen in a correct loop; the caller fails the stream with
+# StreamEnd::protocol_violation, the one fallback). tests/io_machines_tests.cpp
+# drives every pair against the same table.
+
+schema = 1
+component = "StreamLife"
+namespace = "stxlib::io::detail"
+header = "src/core/io/io_machines.hpp"
+anchor = "class StreamLife final {"
+keys = { manifest = "stxlib::io::detail::StreamLife" }
+thread = "owner"
+states = ["free", "open", "closing", "debt_owed", "retired"]
+initial = "free"
+state_query = { call = "state", observes = { free = "LifeState::free", open = "LifeState::open", closing = "LifeState::closing", debt_owed = "LifeState::debt_owed", retired = "LifeState::retired" } }
+
+# The states as conditions over the machine's one member.
+[represents]
+states = { free = "state_ == LifeState::free", open = "state_ == LifeState::open", closing = "state_ == LifeState::closing", debt_owed = "state_ == LifeState::debt_owed", retired = "state_ == LifeState::retired" }
+succeeds = { adopt = "result == Step::moved", request_close = "result == Step::moved", closed = "result == Step::moved", debt_paid = "result == Step::moved", exhausted = "result == Step::moved" }
+
+[[call]]
+name = "state"
+declarations = ["[[nodiscard]] LifeState state() const noexcept {"]
+returns = { type = "LifeState" }
+
+# a slot was taken for a handle
+[[call]]
+name = "adopt"
+declarations = ["[[nodiscard]] Step adopt() noexcept {"]
+in = ["free"]
+moves = "open"
+outside = { open = "value:Step::violation", closing = "value:Step::violation", debt_owed = "value:Step::violation", retired = "value:Step::violation" }
+returns = { type = "Step" }
+
+# close, peer end with close_on_peer_end, a failure, or stop
+[[call]]
+name = "request_close"
+declarations = ["[[nodiscard]] Step request_close() noexcept {"]
+in = ["open"]
+moves = "closing"
+outside = { free = "value:Step::ignored", closing = "value:Step::ignored", debt_owed = "value:Step::ignored", retired = "value:Step::ignored" }
+returns = { type = "Step" }
+
+# flushed or discarded; directions closed or cancelling; handle closed
+[[call]]
+name = "closed"
+declarations = ["[[nodiscard]] Step closed() noexcept {"]
+in = ["closing"]
+moves = "debt_owed"
+outside = { free = "value:Step::violation", open = "value:Step::violation", debt_owed = "value:Step::violation", retired = "value:Step::violation" }
+returns = { type = "Step" }
+
+# every lane free, every grant retired, nothing lent; generation advances
+[[call]]
+name = "debt_paid"
+declarations = ["[[nodiscard]] Step debt_paid() noexcept {"]
+in = ["debt_owed"]
+moves = "free"
+outside = { free = "value:Step::violation", open = "value:Step::violation", closing = "value:Step::violation", retired = "value:Step::violation" }
+returns = { type = "Step" }
+
+# as debt_paid when the generation is u32_max
+[[call]]
+name = "exhausted"
+declarations = ["[[nodiscard]] Step exhausted() noexcept {"]
+in = ["debt_owed"]
+moves = "retired"
+outside = { free = "value:Step::violation", open = "value:Step::violation", closing = "value:Step::violation", retired = "value:Step::violation" }
+returns = { type = "Step" }
+
+# The close request's delivery to the waiter, and its race with a Windows
+# completion, are properties of every weak-memory execution: GenMC's to
+# decide, discharged by the runs tools/ic_record_run.py records.
+[[obligation]]
+id = "cancel_race_weak_memory"
+statement = "Under every execution the C11 memory model allows, a close request (a sequentially consistent fetch_or of the closing mask, then the posted flag's exchange and the backend wake) is never lost by a waiter that decides to sleep (store posted 0, re-check the masks), is acted on once however often it is sent, is not undone by a later readable edge, and a close racing a lent Windows record's packet frees the slot exactly once, never before the packet arrives."
+method = "GenMC (RC11) over proofs/genmc/stxlib_io_cancel.c, a model of Loop::close, the waiter's harvest and its sleep decision, and the Windows close of a stream whose probe is lent, in two scenarios, with three deliberately broken variants that must fail (posted cleared after the re-check; the store-buffering case with relaxed accesses; the record taken as returned when the cancel is issued)."
+model_check = "tools/ic/model_checks.toml"
+premises = [
+  "the model's steps are the code's (post_fact, serve_pass, sleep_or_poll, begin_close and take_returned in src/core/io.cpp)",
+  "the kernel's wait is modelled as a count of wakes delivered and taken; IOCP delivers exactly one packet for an operation that started (Microsoft's documentation of CancelIoEx and I/O completion ports; confirmed on the builder by tests/io_windows_probe.cpp)",
+]
