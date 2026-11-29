@@ -38,6 +38,9 @@ const Pair* c = (const Pair*)context;
 std::uintptr_t d = (uintptr_t)pointer;
 unsigned char* e = (unsigned char *) &value;
 if (x) return (Thing*)p;
+Built* f = static_cast<Built*>(static_cast<void*>(bytes + offset));
+const Pair* g = static_cast<const Pair*>(static_cast<void const*>(raw));
+const Pair* h = static_cast < const Pair * > ( static_cast < const volatile void * > (raw));
 """
 
 NOT_CASTS: str = """
@@ -55,6 +58,8 @@ int multiply = (a) * b;
 const char raw[] = R"x((char*)p reinterpret_cast<int*>(q))x";
 int separated = 1'000'000;
 static_cast<void*>(pointer);
+void* kept = static_cast<void*>(static_cast<void*>(pointer));
+const Pair* through_variable = static_cast<const Pair*>(context);
 """
 
 
@@ -62,9 +67,10 @@ class CastTextTests(unittest.TestCase):
     def test_raw_casts_found(self) -> None:
         found = check_casts.casts_in(RAW, "a.cpp")
         lines: list[int] = sorted(cast.line for cast in found)
-        self.assertEqual(lines, [2, 3, 4, 5, 6, 7, 8])
+        self.assertEqual(lines, [2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
         kinds: set[str] = {cast.kind for cast in found}
-        self.assertEqual(kinds, {"reinterpret_cast", "C-style pointer cast", "C-style address cast"})
+        self.assertEqual(kinds, {"reinterpret_cast", "C-style pointer cast", "C-style address cast",
+                                 "static_cast through void*"})
 
     def test_other_text_is_not_a_cast(self) -> None:
         self.assertEqual(check_casts.casts_in(NOT_CASTS, "b.cpp"), [])

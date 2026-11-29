@@ -72,7 +72,7 @@ namespace {
     if (alignment <= block_alignment && size != 0 && size <= largest_class_bytes && std::has_single_bit(alignment)) {
         const usize class_index = class_of(size);
         ClassEntry& entry = heap.entries[class_index];
-        std::atomic<u64>& cell = *entry.word;
+        TableWord<u64>& cell = *entry.word;
         const u64 word = cell.load(std::memory_order_relaxed);
         if (word != 0) {
             void* const block = take_from(entry, cell, word);
@@ -117,7 +117,7 @@ namespace {
     if (!block_starts_at(scaled, page.divide_magic) || index >= page.capacity) return Release::refused;
     const usize word = static_cast<usize>(index / word_bits);
     const u64 bit = static_cast<u64>(1) << (index % word_bits);
-    std::atomic<u64>& free_cell = free_words(base, head)[word];
+    TableWord<u64>& free_cell = free_words(base, head)[word];
     STX_MINMALLOCPP_STEP();
     const u64 state = page.state.load(std::memory_order_relaxed);
     if (state != heap.clean_state) {
@@ -176,7 +176,7 @@ namespace {
     if (!block_starts_at(scaled, page.divide_magic) || index >= page.capacity) return Release::refused;
     const usize word = static_cast<usize>(index / word_bits);
     const u64 bit = static_cast<u64>(1) << (index % word_bits);
-    std::atomic<u64>& free_cell = free_words(base, head)[word];
+    TableWord<u64>& free_cell = free_words(base, head)[word];
     STX_MINMALLOCPP_STEP();
     // One test: the page is mine and nothing is pending.
     if (page.state.load(std::memory_order_relaxed) != heap.clean_state) {

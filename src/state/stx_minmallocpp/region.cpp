@@ -17,6 +17,9 @@ namespace {
 
 // ---- the run tables of one region --------------------------------------------------
 
+// Plain integers, created where the host maps them (page.hpp, "The host
+// hands these tables over"); add_region marks where their lifetimes begin.
+
 [[nodiscard]] u16* run_lengths(const uptr base) noexcept {
     u16* const result = reinterpret_cast<u16*>(base + run_length_slice * slice_bytes);
     return result;
@@ -174,6 +177,11 @@ void coalesce_and_insert(const uptr base, const usize slice, const usize count) 
     const usize remote_length = static_cast<usize>(ceiling_to_page(remote_first + count * words_bytes) - remote_start);
     if (!os::commit(reinterpret_cast<void*>(free_start), free_length)) return false;
     if (!os::commit(reinterpret_cast<void*>(remote_start), remote_length)) return false;
+    // The units have no committed data, so no page uses their words: new
+    // ones, or ones a freed page left zero. The host-page rounding beyond
+    // them (a neighbour's words) is left alone.
+    begin_table_lifetimes<TableWord<u64>>(free_first, count * unit_slices * page_words);
+    begin_table_lifetimes<TableWord<u64>>(remote_first, count * unit_slices * page_words);
     const bool data = os::commit(reinterpret_cast<void*>(base + unit * unit_bytes), count * unit_bytes);
     return data;
 }
@@ -252,6 +260,12 @@ void set_unit_committed(RegionHeader& header, const usize unit, const bool commi
     // The header's lifetime begins here (region.hpp, RegionHeader).
     RegionHeader& header = *::new (static_cast<void*>(reserved)) RegionHeader{};
     static_assert(header_slice == 0, "the header is the region's first slice");
+    // The eager tables' objects, in the zero pages just committed (page.hpp).
+    begin_table_lifetimes<TableWord<u32>>(base + slice_head_slice * slice_bytes, region_slices);
+    begin_table_lifetimes<u16>(base + run_length_slice * slice_bytes, region_slices);
+    begin_table_lifetimes<u32>(base + run_next_slice * slice_bytes, region_slices);
+    begin_table_lifetimes<u32>(base + run_previous_slice * slice_bytes, region_slices);
+    begin_table_lifetimes<PageMeta>(base + page_meta_slice * slice_bytes, region_slices);
     header.index = static_cast<u32>(structure.region_count);
     structure.region_bases[structure.region_count] = base;
     structure.region_count = structure.region_count + 1;

@@ -24,11 +24,17 @@
 //
 // The host hands these tables over as zero pages. Zero is the empty value
 // of every table (not a page; no owner; on no list; no run; no free
-// block), so a new region needs no initialising pass. Assumption, stated
-// once (proofs/REPORT.md): zero pages from the host are read as objects of
-// the table types holding zero. The atomics' sizes and lock-freedom are
-// checked below; that their zero representation is the value zero is part
-// of the assumption.
+// block), so a new region needs no initialising pass. The tables' types
+// are implicit-lifetime (STXC B5): plain integers, TableWord (a plain
+// integer reached through std::atomic_ref) and PageMeta (an aggregate of
+// those, with no default member initialisers), each checked below. Their
+// objects are created implicitly in the storage the host maps (P0593's
+// treatment of the host's mapping calls), holding the bytes there, which
+// are zero; where the library has std::start_lifetime_as_array,
+// begin_table_lifetimes says so at each place a table's storage first
+// appears (region.cpp), at no cost. Assumption, stated once
+// (proofs/REPORT.md): the zero representation of these integers and
+// pointers is the value zero and the null pointer.
 //
 // A page's blocks. Block i of a page is at area + i * block_bytes, where
 // area is the page's first slice's start. Its state is two bits, both
@@ -89,6 +95,8 @@
 
 #include <atomic>
 #include <bit>
+#include <memory>
+#include <type_traits>
 
 namespace stxlib::stx_minmallocpp {
 
@@ -102,6 +110,84 @@ static_assert(std::atomic<u32>::is_always_lock_free && std::atomic<u64>::is_alwa
                   std::atomic<uptr>::is_always_lock_free,
               "stx_minmallocpp: atomics are lock free");
 #endif
+
+// ---- table words ------------------------------------------------------------------
+
+// A word of a region table that more than one thread reaches: a plain
+// integer, so the tables are implicit-lifetime and need no constructor run
+// over them (an array of std::atomic would need one per element, dirtying
+// every table page of a new region: about 1.3 MiB). Every access goes
+// through std::atomic_ref, with std::atomic's member names, so the
+// protocol reads as it did. Copying one is never done.
+template <typename Value>
+struct TableWord final {
+#if !defined(STXLIB_PROOF_ESBMC)
+    static_assert(std::atomic_ref<Value>::is_always_lock_free, "stx_minmallocpp: a table word is lock free");
+#endif
+    Value value;
+
+    [[nodiscard]] Value load(const std::memory_order order = std::memory_order_seq_cst) const noexcept {
+        // atomic_ref<const Value> is C++26; a load writes nothing.
+        const std::atomic_ref<Value> cell(const_cast<Value&>(value));
+        const Value result = cell.load(order);
+        return result;
+    }
+    void store(const Value desired, const std::memory_order order = std::memory_order_seq_cst) noexcept {
+        const std::atomic_ref<Value> cell(value);
+        cell.store(desired, order);
+    }
+    Value exchange(const Value desired, const std::memory_order order = std::memory_order_seq_cst) noexcept {
+        const std::atomic_ref<Value> cell(value);
+        const Value result = cell.exchange(desired, order);
+        return result;
+    }
+    Value fetch_or(const Value bits, const std::memory_order order = std::memory_order_seq_cst) noexcept {
+        const std::atomic_ref<Value> cell(value);
+        const Value result = cell.fetch_or(bits, order);
+        return result;
+    }
+    Value fetch_sub(const Value amount, const std::memory_order order = std::memory_order_seq_cst) noexcept {
+        const std::atomic_ref<Value> cell(value);
+        const Value result = cell.fetch_sub(amount, order);
+        return result;
+    }
+    bool compare_exchange_strong(Value& expected, const Value desired,
+                                 const std::memory_order order = std::memory_order_seq_cst) noexcept {
+        const std::atomic_ref<Value> cell(value);
+        const bool result = cell.compare_exchange_strong(expected, desired, order);
+        return result;
+    }
+};
+
+static_assert(sizeof(TableWord<u32>) == sizeof(u32) && sizeof(TableWord<u64>) == sizeof(u64) &&
+                  alignof(TableWord<u64>) == alignof(u64),
+              "stx_minmallocpp: a table word is its integer");
+static_assert(std::is_trivially_default_constructible_v<TableWord<u64>> &&
+                  std::is_trivially_destructible_v<TableWord<u64>>,
+              "stx_minmallocpp: a table word is implicit-lifetime");
+#if !defined(STXLIB_PROOF_ESBMC)
+static_assert(std::atomic_ref<u32>::is_always_lock_free && std::atomic_ref<u64>::is_always_lock_free &&
+                  std::atomic_ref<u64>::required_alignment <= alignof(u64) &&
+                  std::atomic_ref<u32>::required_alignment <= alignof(u32),
+              "stx_minmallocpp: a table word is a lock-free atomic in place");
+#endif
+
+// Says that the `count` objects of an implicit-lifetime table type at
+// `address`, in storage the host has just mapped or committed and nothing
+// uses yet, begin their lifetimes holding the bytes there. With
+// std::start_lifetime_as_array this is that call, which compiles to
+// nothing; without it the host's mapping is what creates them (above).
+template <typename Object>
+inline void begin_table_lifetimes(const uptr address, const usize count) noexcept {
+    static_assert(std::is_trivially_default_constructible_v<Object> && std::is_trivially_destructible_v<Object>,
+                  "stx_minmallocpp: a table type is implicit-lifetime");
+#if defined(__cpp_lib_start_lifetime_as)
+    static_cast<void>(std::start_lifetime_as_array<Object>(reinterpret_cast<void*>(address), count));
+#else
+    static_cast<void>(address);
+    static_cast<void>(count);
+#endif
+}
 
 // ---- checks ------------------------------------------------------------------------
 
@@ -224,32 +310,37 @@ static_assert(page_blocks_limit <= pending_base, "an owned page's count cannot r
 
 // ---- PageMeta ------------------------------------------------------------------------
 
+// No default member initialisers: PageMeta is implicit-lifetime, its
+// objects created in the zero pages of the region's table (above). A value
+// built in code is value-initialised (`PageMeta{}`), which zeroes it.
 struct alignas(64) PageMeta final {
-    std::atomic<u64> state{0};
+    TableWord<u64> state;
     // The block size, and ceil(2^42 / block_bytes) (1 for a page of one
     // block, which starts the page).
-    u64 block_bytes{0};
-    u64 divide_magic{0};
+    u64 block_bytes;
+    u64 divide_magic;
     // Blocks in the page, and how many of them are live as far as the owner
     // has merged.
-    u32 capacity{0};
-    u32 live{0};
+    u32 capacity;
+    u32 live;
     // Bit w clear: free word w is zero. A set bit promises nothing.
-    u64 summary{0};
+    u64 summary;
     // The page's length in slices.
-    u32 slices{0};
+    u32 slices;
     // The size class, or singleton_class.
-    u16 class_index{0};
+    u16 class_index;
     // Bitmap words in use, 1 to 64.
-    u8 words{0};
+    u8 words;
     // 0: on no abandoned list. Otherwise 1 + the class whose list holds it.
-    u8 listed_in{0};
+    u8 listed_in;
     // The page's neighbours on the one list it is on.
-    PageMeta* next{nullptr};
-    PageMeta* previous{nullptr};
+    PageMeta* next;
+    PageMeta* previous;
 };
 
 static_assert(sizeof(PageMeta) == 64 && alignof(PageMeta) == 64, "stx_minmallocpp: PageMeta is one cache line");
+static_assert(std::is_trivially_default_constructible_v<PageMeta> && std::is_trivially_destructible_v<PageMeta>,
+              "stx_minmallocpp: PageMeta is implicit-lifetime");
 
 // ---- the region's tables -----------------------------------------------------------
 
@@ -293,8 +384,10 @@ static_assert(wide_addresses || (free_words_slice == 6 && remote_words_slice == 
     return result;
 }
 
-[[nodiscard]] inline std::atomic<u32>* slice_heads(const uptr base) noexcept {
-    std::atomic<u32>* const result = reinterpret_cast<std::atomic<u32>*>(base + slice_head_slice * slice_bytes);
+// The tables' objects exist where the host mapped them (above); these
+// name them from the region's address.
+[[nodiscard]] inline TableWord<u32>* slice_heads(const uptr base) noexcept {
+    TableWord<u32>* const result = reinterpret_cast<TableWord<u32>*>(base + slice_head_slice * slice_bytes);
     return result;
 }
 
@@ -305,15 +398,15 @@ static_assert(wide_addresses || (free_words_slice == 6 && remote_words_slice == 
 
 // The 64 free words, and the 64 remote words, of the page whose first slice
 // is `head`.
-[[nodiscard]] inline std::atomic<u64>* free_words(const uptr base, const usize head) noexcept {
+[[nodiscard]] inline TableWord<u64>* free_words(const uptr base, const usize head) noexcept {
     const uptr address = base + free_words_slice * slice_bytes + head * page_words * sizeof(u64);
-    std::atomic<u64>* const result = reinterpret_cast<std::atomic<u64>*>(address);
+    TableWord<u64>* const result = reinterpret_cast<TableWord<u64>*>(address);
     return result;
 }
 
-[[nodiscard]] inline std::atomic<u64>* remote_words(const uptr base, const usize head) noexcept {
+[[nodiscard]] inline TableWord<u64>* remote_words(const uptr base, const usize head) noexcept {
     const uptr address = base + remote_words_slice * slice_bytes + head * page_words * sizeof(u64);
-    std::atomic<u64>* const result = reinterpret_cast<std::atomic<u64>*>(address);
+    TableWord<u64>* const result = reinterpret_cast<TableWord<u64>*>(address);
     return result;
 }
 
@@ -394,7 +487,7 @@ enum class Integrity : u32 {
 // For the checks; the owner only.
 [[nodiscard]] inline bool page_whole(const PageMeta& page) noexcept {
     const PagePlace place = place_of(page);
-    const std::atomic<u64>* const free_cells = free_words(place.base, place.head);
+    const TableWord<u64>* const free_cells = free_words(place.base, place.head);
     usize free_blocks = 0;
     bool covered = true;
     for (usize word = 0; word < page.words; ++word) {
@@ -426,8 +519,8 @@ inline void collect(PageMeta& page, const u64 owner) noexcept {
     STX_MINMALLOCPP_STEP();
     page.state.store(owned_state(owner));
     const PagePlace place = place_of(page);
-    std::atomic<u64>* const free_cells = free_words(place.base, place.head);
-    std::atomic<u64>* const remote_cells = remote_words(place.base, place.head);
+    TableWord<u64>* const free_cells = free_words(place.base, place.head);
+    TableWord<u64>* const remote_cells = remote_words(place.base, place.head);
     const usize words = page.words;
     for (usize word = 0; word < words; ++word) {
         STX_MINMALLOCPP_STEP();
@@ -451,7 +544,7 @@ inline void collect(PageMeta& page, const u64 owner) noexcept {
 // word that is always zero, so the fast path falls to the slow path with no
 // test of its own, and a page nobody writes (the fast path writes a page
 // only after it found a non-zero word).
-inline constinit std::atomic<u64> empty_word{0};
+inline constinit TableWord<u64> empty_word{0};
 inline constinit PageMeta empty_page{};
 
 } // namespace stxlib::stx_minmallocpp

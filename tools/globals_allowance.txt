@@ -35,6 +35,10 @@ src/state/stx_minmallocpp/heap.cpp unbound_heap
 src/state/stx_minmallocpp/heap.cpp ended_heap
 src/state/stx_minmallocpp/heap.cpp orphan_heap
 src/state/stx_minmallocpp/heap.cpp orphan_lock
+# empty_word was a std::atomic<u64> (an admitted kind); since STXC B5 it is a
+# TableWord<u64>, the same atomic reached through std::atomic_ref, and is
+# never written (page.hpp).
+src/state/stx_minmallocpp/page.hpp empty_word
 src/state/stx_minmallocpp/page.hpp empty_page
 src/state/stx_minmallocpp/region.cpp directory
 src/state/stx_minmallocpp/region.cpp structure

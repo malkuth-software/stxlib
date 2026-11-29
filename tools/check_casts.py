@@ -2,9 +2,11 @@
 """The cast zone gate (STXC B2, gate G1): no raw pointer cast outside its zones.
 
 The rule (ledger B2, the owner's "mechanical, including the gate, not
-hand-audited"): a raw `reinterpret_cast`, a C-style cast to a pointer type
-and a C-style cast to an address integer (`uintptr_t`, `intptr_t`) appear
-only in three places:
+hand-audited"): a raw `reinterpret_cast`, a C-style cast to a pointer type,
+a C-style cast to an address integer (`uintptr_t`, `intptr_t`) and a
+`static_cast` to an object pointer through `void*` or `const void*`
+(`static_cast<T*>(static_cast<void*>(p))`, the same reinterpretation
+spelled twice) appear only in three places:
 
 - the cast helpers (STXlib's include/stxlib/casts.hpp: byte_view,
   address_value, storage_as, first_member_of, FunctionHandle), whose
@@ -50,6 +52,12 @@ SOURCE_SUFFIXES: frozenset[str] = frozenset({".c", ".cc", ".cpp", ".cxx", ".h", 
 
 # `reinterpret_cast<` in any spelling of whitespace.
 REINTERPRET: re.Pattern[str] = re.compile(r"\breinterpret_cast\s*<")
+# static_cast<T*>(static_cast<void*>(p)), with any cv on either void, and
+# T not void (a cast to void* alone reinterprets nothing).
+THROUGH_VOID: re.Pattern[str] = re.compile(
+    r"\bstatic_cast\s*<(?P<target>[^<>;()]*\*)\s*>\s*\(\s*static_cast\s*<\s*"
+    r"(?:(?:const|volatile)\s+)*void\s*(?:(?:const|volatile)\s*)*\*\s*(?:const\s*)?>")
+VOID_TARGET: re.Pattern[str] = re.compile(r"^\s*(?:(?:const|volatile)\s+)*void\s*(?:(?:const|volatile)\s*)*\*\s*$")
 # A C-style cast to an address integer: (uintptr_t), (std::intptr_t) ...
 ADDRESS_INTEGER: re.Pattern[str] = re.compile(r"\(\s*(?:::)?(?:std\s*::\s*)?u?intptr_t\s*\)\s*[\w(&*]")
 # A parenthesised pointer type: optional cv, a (qualified, possibly
@@ -250,6 +258,11 @@ def casts_in(text: str, relative: str) -> list[Cast]:
     for match in REINTERPRET.finditer(clean):
         line: int = _line_of(clean, match.start())
         found.append(Cast(relative, line, "reinterpret_cast", text.splitlines()[line - 1].strip()))
+    for match in THROUGH_VOID.finditer(clean):
+        if VOID_TARGET.match(match.group("target")):
+            continue
+        line = _line_of(clean, match.start())
+        found.append(Cast(relative, line, "static_cast through void*", text.splitlines()[line - 1].strip()))
     for match in ADDRESS_INTEGER.finditer(clean):
         line = _line_of(clean, match.start())
         found.append(Cast(relative, line, "C-style address cast", text.splitlines()[line - 1].strip()))

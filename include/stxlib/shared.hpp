@@ -47,6 +47,7 @@
 // the owners' joint observer count held: the block leaks, every count
 // stays truthful.
 
+#include "stxlib/casts.hpp"
 #include "stxlib/detail/construct.hpp"
 #include "stxlib/detail/vocabulary_allocation.hpp"
 #include "stxlib/error.hpp"
@@ -81,9 +82,10 @@ inline constexpr usize shared_object_offset =
 
 template <typename Built>
 [[nodiscard]] Built* shared_object_of(SharedHeader* const header) noexcept {
-    Byte* const bytes = static_cast<Byte*>(static_cast<void*>(header));
-    Built* const object = static_cast<Built*>(static_cast<void*>(bytes + shared_object_offset<Built>));
-    Built* const result = __builtin_launder(object);
+    // The block is allocated at least alignof(Built)-aligned and the
+    // offset is a multiple of it (Shared::make below); storage_as launders.
+    Byte* const bytes = stxlib::byte_view<Byte>(header);
+    Built* const result = stxlib::storage_as<Built, alignof(Built)>(bytes + shared_object_offset<Built>);
     return result;
 }
 
