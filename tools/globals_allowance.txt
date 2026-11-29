@@ -1,0 +1,40 @@
+# The globals gate's allowance (tools/check_globals.py; STXC F4): mutable
+# globals not yet in one of the gate's kinds. Shrink-only: a run fails on a
+# line that no longer matches a finding. Most are the allocator's and the
+# state's own structures, guarded by their own spin locks (heap.cpp's Lock,
+# state.cpp's flag locks) or written before threads start; each leaves the
+# list when its lock type carries the capability marks (thread_safety.hpp)
+# and the field its GUARDED_BY, or it gets its before-threads flag.
+# The Windows startup objects are the C runtime's ABI names and layouts.
+src/hosted/emscripten/minmallocpp_os_emscripten.cpp space
+src/hosted/fixed_region/minmallocpp_os_fixed.cpp block
+src/hosted/freebsd/surface_freebsd.cpp surface_state
+src/hosted/posix/minmallocpp_os_posix.cpp exit_key
+src/hosted/posix/minmallocpp_os_posix.cpp ended_mark
+src/hosted/posix/thread_exit_posix.cpp key
+src/hosted/posix/thread_exit_posix.cpp ended_mark
+src/hosted/windows/msvc_runtime/exception_ptr.cpp bad_alloc_block
+src/hosted/windows/msvc_runtime/runtime_state.cpp slots
+src/hosted/windows_msvc_startup/exit_table.cpp module_exit_table
+src/hosted/windows_msvc_startup/exit_table.cpp module_quick_exit_table
+src/hosted/windows_msvc_startup/sections.cpp current_image_kind
+src/hosted/windows_msvc_startup/security_cookie.cpp __security_cookie
+src/hosted/windows_msvc_startup/security_cookie.cpp __security_cookie_complement
+src/hosted/windows_msvc_startup/thread_safe_statics.cpp guard_lock
+src/hosted/windows_msvc_startup/thread_safe_statics.cpp guard_completed
+src/hosted/windows_msvc_startup/thread_safe_statics.cpp global_epoch
+src/hosted/windows_msvc_startup/tls.cpp _tls_index
+src/hosted/windows_msvc_startup/tls.cpp thread_destructors
+src/state/allocator.cpp registry
+src/state/allocator.cpp registry_end
+src/state/state.cpp process_state_instance
+src/state/state.cpp stxlib_debugger_anchor
+src/state/state.cpp types
+src/state/state.cpp registry_head
+src/state/stx_minmallocpp/heap.cpp unbound_heap
+src/state/stx_minmallocpp/heap.cpp ended_heap
+src/state/stx_minmallocpp/heap.cpp orphan_heap
+src/state/stx_minmallocpp/heap.cpp orphan_lock
+src/state/stx_minmallocpp/page.hpp empty_page
+src/state/stx_minmallocpp/region.cpp directory
+src/state/stx_minmallocpp/region.cpp structure

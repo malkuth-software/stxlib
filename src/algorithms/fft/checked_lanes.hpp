@@ -61,6 +61,7 @@ struct CheckedExtents final {
     // see that its transforms were checked at all).
     u64 checks{0};
 };
+static_assert(__is_trivially_destructible(CheckedExtents), "a thread_local record (tools/check_globals.py)");
 
 // The calling thread's extents. Checked builds only: a thread_local,
 // trivially destructible record, outside stxlib_state because it exists only
