@@ -1060,7 +1060,7 @@ if(STXLIB_TESTS)
     if(stxlib_web_tests)
         list(APPEND stxlib_boundary_tests emscripten)
     else()
-        list(APPEND stxlib_boundary_tests children images pages_wake debugger_anchor pipes)
+        list(APPEND stxlib_boundary_tests children images pages_wake debugger_anchor pipes io io_machines)
     endif()
     foreach(test_name IN LISTS stxlib_boundary_tests)
         add_executable(stxlib_${test_name}_tests tests/${test_name}_tests.cpp)
@@ -1077,6 +1077,9 @@ if(STXLIB_TESTS)
     # state's module through state.hpp and, on ELF and Mach-O, finds it with
     # dladdr.
     if(NOT stxlib_web_tests)
+        # io_machines_tests drives the I/O layer's machines
+        # (src/core/io/io_machines.hpp), every cell of the spec's tables.
+        target_include_directories(stxlib_io_machines_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_include_directories(stxlib_debugger_anchor_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_link_libraries(stxlib_debugger_anchor_tests PRIVATE ${CMAKE_DL_LIBS})
         # state.hpp's layout key carries the build type (STXLIB_SHADOW), as
