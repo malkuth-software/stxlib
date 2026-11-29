@@ -178,6 +178,8 @@ def declared_name(statement: str) -> str | None:
             or re.search(r'\b(?:operator|typedef|using)\b', text):
         return None
     head = re.split(r'=|\{', text, maxsplit=1)[0]
+    if re.search(r'[|+/%^!~]|(?<!-)-(?!>)', head):
+        return None  # an expression (the other side of an #if read as a statement), not a declaration
     if '(' in head:
         # A function declaration, or a function pointer (`T (*name)(...)`)
         # whose `(*` is the first parenthesis (not one in a parameter list).
