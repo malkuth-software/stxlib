@@ -1,7 +1,7 @@
 // Tests of stxlib::xml (include/stxlib/xml.hpp), moved with the reader and
 // writer from GUI.Forms' tests/xml_tests.cpp (J8): conformance, the strict
 // refusals, truncation, positions, every limit, the writer's documented
-// form and refusals, the lenient mode's four relaxations and its bounds, the
+// form and refusals, the lenient mode's five relaxations and its bounds, the
 // compact mixed-content writer, the recorded locations, deep trees at the
 // depth ceiling, and a seeded mutation run in both modes (no crash, a
 // position never past the input, and every accepted document writes and
@@ -573,6 +573,14 @@ void lenient() {
                   ReadMode::lenient);
     require_error("<a>&nbsp;</a>", Error::unknown_entity, "lenient keeps the entity rules", Limits{},
                   ReadMode::lenient);
+    // Relaxation 5: the encoding label is not checked, the bytes still are.
+    CHECK(reads("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a>x</a>", Limits{}, ReadMode::lenient));
+    require_error("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a>caf\xE9</a>", Error::invalid_utf8,
+                  "Latin-1 bytes under a Latin-1 label", Limits{}, ReadMode::lenient);
+    require_error("<?xml version=\"1.1\" encoding=\"ISO-8859-1\"?><a/>", Error::invalid_declaration,
+                  "lenient keeps the version check", Limits{}, ReadMode::lenient);
+    require_error(std::string_view("\xFE\xFF\x00<\x00" "a\x00/\x00>", 10), Error::unsupported_encoding,
+                  "lenient refuses a UTF-16 mark", Limits{}, ReadMode::lenient);
 
     Limits values{};
     values.maximum_value_bytes = 16;

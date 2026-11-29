@@ -272,7 +272,9 @@ private:
         if (spaced && looking_at("encoding")) {
             const usize encoding_offset = offset_;
             if (!read_declaration_value("encoding", start, count)) return false;
-            if (!equal_ignoring_ascii_case(bytes_ + start, count, "utf-8")) {
+            // Lenient relaxation 5 (xml.hpp): the label is not checked, and
+            // the bytes are validated as UTF-8 regardless.
+            if (!lenient() && !equal_ignoring_ascii_case(bytes_ + start, count, "utf-8")) {
                 return fail(Error::unsupported_encoding, encoding_offset);
             }
             spaced = skip_space();

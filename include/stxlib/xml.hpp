@@ -21,7 +21,7 @@
 //   or character data, never both ("mixed content"); whitespace between
 //   child elements is indentation and is dropped.
 // - lenient, for documents written by other programs (SVG): the strict
-//   subset plus exactly these four relaxations, each bounded:
+//   subset plus exactly these five relaxations, each bounded:
 //   1. one DOCTYPE in the prolog is skipped, not interpreted. Its internal
 //      subset is passed over by a flat state machine (quoted literals,
 //      comments and processing instructions inside it are honoured) and
@@ -37,7 +37,11 @@
 //      beside them, line ends normalized as in text;
 //   4. mixed content is kept: text beside child elements, whitespace
 //      included, is a text node in document order. Each text node counts
-//      against maximum_value_bytes.
+//      against maximum_value_bytes;
+//   5. the declaration's encoding label is read but not checked (TinyXML-2
+//      and LunaSVG read every SVG as UTF-8 whatever it declares). The
+//      bytes must still be UTF-8: a document that is not is invalid_utf8
+//      at its first bad byte, whatever its label says.
 //   Everything else is as strict: the same limits, UTF-8, the same entity
 //   rules, the same refusals.
 //
