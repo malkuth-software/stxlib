@@ -3,7 +3,8 @@
 # that holds it, the sources whose hashes the record keeps (a change to any
 # reopens the obligation), and its runs: a command, whether it must pass or
 # fail (a deliberately broken variant, showing the checker sees), and the
-# text a passing run prints.
+# text a passing run prints and the texts one of which a failing run
+# prints. The compiler's arguments follow "--" (GenMC 0.20).
 #
 #   python3 -B tools/ic_record_run.py --config tools/ic/project.toml record
 #   python3 -B tools/ic_declarations.py generate --config tools/ic/project.toml
@@ -31,10 +32,13 @@ sources = [
   "src/state/stx_minmallocpp/page.hpp",
 ]
 passing_text = "No errors were detected"
+# GenMC's own report of a violation (its spelling, 0.20.0). A run expected
+# to fail must print it: a usage error or a crash prints neither text.
+failing_text = ["Verification unsuccesful", "Verification unsuccessful"]
 runs = [
-  { command = ["genmc", "-DSCENARIO=1", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "pass" },
-  { command = ["genmc", "-DSCENARIO=2", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "pass" },
-  { command = ["genmc", "-DSCENARIO=3", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "pass" },
-  { command = ["genmc", "-DSCENARIO=2", "-DBROKEN_RELAXED_TEST", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "fail" },
-  { command = ["genmc", "-DSCENARIO=1", "-DBROKEN_NO_ANNOUNCE", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "fail" },
+  { command = ["genmc", "--", "-DSCENARIO=1", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "pass" },
+  { command = ["genmc", "--", "-DSCENARIO=2", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "pass" },
+  { command = ["genmc", "--", "-DSCENARIO=3", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "pass" },
+  { command = ["genmc", "--", "-DSCENARIO=2", "-DBROKEN_RELAXED_TEST", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "fail" },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_NO_ANNOUNCE", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "fail" },
 ]

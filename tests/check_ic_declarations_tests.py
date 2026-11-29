@@ -57,7 +57,13 @@ Properties:
       is not discharged, a transition that does not write its state is not,
       a loop that writes a state member and an opaque call given a state
       member stop it, and the Mutex's requirements hold only in the build
-      that checks them.
+      that checks them;
+  I16 a recorded model-checker run (tools/ic_record_run.py) ends as fail
+      only on the tool's own report of a violation: a usage error, a crash
+      or a missing tool ends as error, which matches no expectation, so a
+      broken variant cannot be satisfied by the tool not running; and every
+      check in tools/ic/model_checks.toml that expects a failure names that
+      report, and passes GenMC's compiler arguments after "--" (GenMC 0.20).
 """
 
 import importlib.util
@@ -65,6 +71,7 @@ import io
 import pathlib
 import re
 import sys
+import tomllib
 from contextlib import redirect_stdout
 
 failures: list[str] = []
@@ -388,6 +395,34 @@ def typestate_reading(tool, root: pathlib.Path, declarations: list) -> None:
     check(not outcome.held, 'I15 without the lock checks lock in held is not a refusal')
 
 
+def model_check_runs(root: pathlib.Path) -> None:
+    path = root / 'tools' / 'ic_record_run.py'
+    spec = importlib.util.spec_from_file_location('ic_record_run', path)
+    recorder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(recorder)
+    passing = 'No errors were detected'
+    failing = ['Verification unsuccesful']
+    check(recorder.ended_as(0, passing + '\nNumber of complete executions explored: 152', passing, failing) == 'pass',
+          'I16 a clean run passes')
+    check(recorder.ended_as(42, 'Assertion violation: x\n*** Verification unsuccesful.', passing, failing) == 'fail',
+          'I16 the tool\'s violation report fails')
+    check(recorder.ended_as(1, 'genmc: Unknown command line argument \'-DSCENARIO=1\'', passing, failing) == 'error',
+          'I16 a usage error is an error, not a failure')
+    check(recorder.ended_as(0, '', passing, failing) == 'error', 'I16 a run that prints nothing is an error')
+    check(recorder.ended_as(-11, 'Segmentation fault', passing, failing) == 'error', 'I16 a crash is an error')
+    spec_text = (root / 'tools' / 'ic' / 'model_checks.toml').read_text(encoding='utf-8')
+    loaded = tomllib.loads(spec_text)
+    for item in loaded.get('check', []):
+        runs = item.get('runs', [])
+        if any(run.get('expect') == 'fail' for run in runs):
+            check(bool(item.get('failing_text')), 'I16 ' + str(item.get('id')) + ' names its failing_text')
+        for run in runs:
+            command = run.get('command', [])
+            if command and command[0] == 'genmc':
+                check(len(command) > 1 and command[1] == '--',
+                      'I16 ' + ' '.join(command) + ' passes the compiler arguments after --')
+
+
 def gate_file(root: pathlib.Path, declarations: list) -> None:
     text = (root / 'proofs' / 'ic' / 'GATE.md').read_text(encoding='utf-8')
     for declaration in declarations:
@@ -414,6 +449,7 @@ def main() -> int:
     page_invariant(tool, root, declarations)
     typestate_reading(tool, root, declarations)
     gate_file(root, declarations)
+    model_check_runs(root)
     for label in failures:
         print('FAILED: ' + label)
     print(f'IC declaration tests: {cases - len(failures)} of {cases} passed')
