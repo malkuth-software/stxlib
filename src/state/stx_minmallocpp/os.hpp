@@ -5,7 +5,9 @@
 // hook. Implemented once per host family under src/hosted/
 // (posix/minmallocpp_os_posix.cpp, windows/minmallocpp_os_windows.cpp; on
 // Emscripten the POSIX file without the address space, which
-// emscripten/minmallocpp_os_emscripten.cpp gives over linear memory), the
+// emscripten/minmallocpp_os_emscripten.cpp gives over linear memory; with
+// STXLIB_MINMALLOCPP_FIXED_REGION, every family's file without the address
+// space, which fixed_region/minmallocpp_os_fixed.cpp gives from one block), the
 // only places that name a host interface (AGENTS.md, "Hard boundaries").
 //
 // Early exit (AGENTS.md; the owner, 2026-11-15: "allocators must not
@@ -105,6 +107,22 @@ void mark_thread_ended() noexcept;
 [[nodiscard]] bool process_ending() noexcept;
 #else
 [[nodiscard]] inline bool process_ending() noexcept { return false; }
+#endif
+
+#if defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+// The fixed-region backend's own calls (src/hosted/fixed_region/
+// minmallocpp_os_fixed.cpp, STXC G1), which then provides reserve, commit,
+// decommit and release above in place of the family's file.
+//
+// The bytes committed now, and the most the block ever commits (the build's
+// STXLIB_MINMALLOCPP_FIXED_BYTES): commit refuses past it.
+[[nodiscard]] usize fixed_region_committed() noexcept;
+[[nodiscard]] usize fixed_region_budget() noexcept;
+// The bytes a block given by main must hold (main placement only).
+[[nodiscard]] usize fixed_region_span() noexcept;
+// Main placement: the block, given once before the first allocation; false
+// in any other placement, when given twice or when too small.
+[[nodiscard]] bool give_fixed_region_block(void* memory, usize bytes) noexcept;
 #endif
 
 } // namespace stxlib::stx_minmallocpp::os

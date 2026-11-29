@@ -307,6 +307,42 @@ message(STATUS "STXlib allocator backend: ${STXLIB_ALLOCATOR}")
 if(STXLIB_ALLOCATOR STREQUAL "host" AND STXLIB_ALLOCATION_TAGS STREQUAL "AUTO")
     set(stxlib_tags_on "1")
 endif()
+# The fixed-region backend (STXC G1; src/hosted/fixed_region/
+# minmallocpp_os_fixed.cpp): every allocation from one block sized at build
+# time, the allocator refusing once it is full. OFF keeps the host's address
+# space. static: the block in the image's static storage; main: given by
+# the program from main's frame (stxlib/fixed_region.hpp) before its first
+# allocation; reserved: one host reservation at start-up, never another.
+# static and main need regions of at most 64 MiB (32-bit and wasm32 today);
+# reserved works everywhere but Emscripten.
+set(STXLIB_MINMALLOCPP_FIXED_REGION OFF CACHE STRING "stx_minmallocpp fixed-region backend: OFF, static, main or reserved")
+set_property(CACHE STXLIB_MINMALLOCPP_FIXED_REGION PROPERTY STRINGS OFF static main reserved)
+set(STXLIB_MINMALLOCPP_FIXED_BYTES 268435456 CACHE STRING "The fixed region's size in bytes (a multiple of 4096)")
+if(NOT STXLIB_MINMALLOCPP_FIXED_REGION MATCHES "^(OFF|static|main|reserved)$")
+    message(FATAL_ERROR "STXLIB_MINMALLOCPP_FIXED_REGION must be OFF, static, main or reserved")
+endif()
+if(NOT STXLIB_MINMALLOCPP_FIXED_BYTES MATCHES "^[0-9]+$")
+    message(FATAL_ERROR "STXLIB_MINMALLOCPP_FIXED_BYTES must be a decimal byte count")
+endif()
+set(stxlib_fixed_region_definitions)
+if(NOT STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "OFF")
+    if(NOT STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
+        message(FATAL_ERROR "STXLIB_MINMALLOCPP_FIXED_REGION needs STXLIB_ALLOCATOR=stx_minmallocpp")
+    endif()
+    if(STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "reserved" AND STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        message(FATAL_ERROR "STXLIB_MINMALLOCPP_FIXED_REGION=reserved has no host reservation on Emscripten; use static")
+    endif()
+    set(stxlib_fixed_region_placement 0)
+    if(STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "main")
+        set(stxlib_fixed_region_placement 1)
+    elseif(STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "reserved")
+        set(stxlib_fixed_region_placement 2)
+    endif()
+    set(stxlib_fixed_region_definitions STXLIB_MINMALLOCPP_FIXED_REGION=1
+        STXLIB_MINMALLOCPP_FIXED_PLACEMENT=${stxlib_fixed_region_placement}
+        STXLIB_MINMALLOCPP_FIXED_BYTES=${STXLIB_MINMALLOCPP_FIXED_BYTES}ULL)
+    message(STATUS "STXlib allocator: fixed region, ${STXLIB_MINMALLOCPP_FIXED_REGION}, ${STXLIB_MINMALLOCPP_FIXED_BYTES} bytes")
+endif()
 if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
     # Its own allocator calls replace src/state/allocator.cpp: it needs no
     # tag header and no registry (src/state/stx_minmallocpp/state_calls.cpp).
@@ -323,8 +359,11 @@ if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
         list(APPEND STXLIB_STATE_SOURCES src/hosted/posix/minmallocpp_os_posix.cpp)
     endif()
     # Emscripten: the POSIX layer's page size, yield, stop and thread-exit
-    # hook, with its address space over linear memory.
-    if(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+    # hook, with its address space over linear memory. The fixed region
+    # replaces either address space with its block.
+    if(NOT STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "OFF")
+        list(APPEND STXLIB_STATE_SOURCES src/hosted/fixed_region/minmallocpp_os_fixed.cpp)
+    elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
         list(APPEND STXLIB_STATE_SOURCES src/hosted/emscripten/minmallocpp_os_emscripten.cpp)
     endif()
 else()
@@ -351,6 +390,9 @@ else()
     add_library(stxlib_state STATIC ${STXLIB_STATE_SOURCES})
 endif()
 add_library(stxlib::state ALIAS stxlib_state)
+if(stxlib_fixed_region_definitions)
+    target_compile_definitions(stxlib_state PUBLIC ${stxlib_fixed_region_definitions})
+endif()
 if(stxlib_outline_atomics)
     target_sources(stxlib_state PRIVATE $<TARGET_OBJECTS:stxlib_outline_atomics>)
 endif()
@@ -1087,6 +1129,34 @@ if(STXLIB_TESTS)
             STXLIB_STX_MINMALLOCPP_CHECKS STXLIB_STX_MINMALLOCPP_INTERLEAVE)
         target_link_libraries(stxlib_stx_minmallocpp_interleave PRIVATE Threads::Threads $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
         add_test(NAME stxlib_stx_minmallocpp_interleave COMMAND stxlib_stx_minmallocpp_interleave 2)
+    endif()
+
+    # The fixed-region backend (STXC G1) in every configuration: the
+    # allocator's sources with the backend, one host reservation at
+    # start-up and a 64 MiB budget, and the test that fills it.
+    if(NOT STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        set(stxlib_stx_minmallocpp_fixed_sources
+            src/state/stx_minmallocpp/allocator.cpp
+            src/state/stx_minmallocpp/heap.cpp
+            src/state/stx_minmallocpp/region.cpp
+            src/hosted/fixed_region/minmallocpp_os_fixed.cpp)
+        if(WIN32)
+            list(APPEND stxlib_stx_minmallocpp_fixed_sources src/hosted/windows/minmallocpp_os_windows.cpp)
+        else()
+            list(APPEND stxlib_stx_minmallocpp_fixed_sources src/hosted/posix/minmallocpp_os_posix.cpp)
+        endif()
+        add_executable(stxlib_stx_minmallocpp_fixed_region_tests tests/stx_minmallocpp_fixed_region_tests.cpp
+            ${stxlib_stx_minmallocpp_fixed_sources})
+        target_include_directories(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+        target_compile_features(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE cxx_std_20)
+        target_compile_options(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE ${stxlib_test_warnings})
+        target_compile_definitions(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE STXLIB_STX_MINMALLOCPP_CHECKS
+            STXLIB_MINMALLOCPP_FIXED_REGION=1 STXLIB_MINMALLOCPP_FIXED_PLACEMENT=2
+            STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL)
+        target_link_libraries(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE Threads::Threads
+            $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
+        add_test(NAME stxlib_stx_minmallocpp_fixed_region COMMAND stxlib_stx_minmallocpp_fixed_region_tests)
     endif()
 
     add_executable(stxlib_stx_minmallocpp_direct_tests tests/stx_minmallocpp_direct_tests.cpp
