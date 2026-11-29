@@ -117,20 +117,57 @@
       "id": "stxlib.stx_minmallocpp.ownership_weak_memory",
       "kind": "stated",
       "statement": "Under every execution the C11 memory model allows, the ownership protocol (release_remote, collect, abandon, claim, free_released) loses no release, frees a page exactly once when its last block comes back, never reaches an integrity stop, and has no data race on the owner's plain fields.",
-      "level": "none",
-      "tool": null,
+      "level": "model-checked",
+      "tool": "GenMC",
       "premises": [
-        "the model's steps are the code's (each names the line it copies; a change to heap.cpp or page.hpp's protocol changes the model)",
-        "one page of one bitmap word and two releasing threads show every ordering of the protocol's operations on a page (the protocol's operations on one page touch only that page's state, free and remote words)"
+        "the model's steps are the code's (each names the line of heap.cpp or page.hpp it copies)",
+        "one page of one bitmap word and two releasing threads show every ordering of the protocol's operations on a page",
+        "GenMC explores every execution RC11 allows for the model's bounded loops"
       ],
-      "status": "open",
-      "method": "GenMC (RC11) over proofs/genmc/stx_minmallocpp_ownership.c, a step-for-step model of the protocol with each operation's memory order, in three scenarios (abandon racing two releases; collect racing two releases, the store-buffering case; abandon with a block kept live), and two deliberately broken variants that must fail (a relaxed remote test in collect; no announcement).",
+      "status": "discharged",
+      "method": "GenMC (RC11) over proofs/genmc/stx_minmallocpp_ownership.c: three scenarios pass, two broken variants fail.",
       "covered_by": {
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
       },
-      "not_deduced": "stated in words only (no given and shows)"
+      "proved_against": {
+        "proofs/genmc/stx_minmallocpp_ownership.c": "4ace14826c29b35a221afa9962aa482fd118b4ea83b54bfa890995178a1ed482",
+        "src/state/stx_minmallocpp/heap.cpp": "577d947cd67d30df71b4cc10782b4f35b2fe3b6522b51dc9947a3479d77502e4",
+        "src/state/stx_minmallocpp/page.hpp": "25208151d89d0902b53bf4acef1c8f4dabdcc2dce686661925097b9585598f8b"
+      },
+      "runs": [
+        {
+          "command": "genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_ownership.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=2 proofs/genmc/stx_minmallocpp_ownership.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=3 proofs/genmc/stx_minmallocpp_ownership.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=2 -DBROKEN_RELAXED_TEST proofs/genmc/stx_minmallocpp_ownership.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=1 -DBROKEN_NO_ANNOUNCE proofs/genmc/stx_minmallocpp_ownership.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        }
+      ]
     },
     {
       "id": "stxlib.stx_minmallocpp.bit_made_free",
