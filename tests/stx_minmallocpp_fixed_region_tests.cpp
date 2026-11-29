@@ -15,7 +15,6 @@
 //       and a commit past the budget is refused with nothing changed.
 
 #include "state/stx_minmallocpp/allocator.hpp"
-#include "state/stx_minmallocpp/layout.hpp"
 #include "state/stx_minmallocpp/os.hpp"
 #include "test_support.hpp"
 
@@ -95,12 +94,18 @@ void small_blocks_fill_and_refuse() {
 void backend_directly() {
     // R4 and the commit budget, through os.hpp itself: a run of the block's
     // address space, committed, written, decommitted and committed again.
-    const usize run = stxlib::stx_minmallocpp::region_bytes;
-    void* const reserved = os::reserve(run, run);
+    // The run is granule-aligned and just past the budget, not a region: the
+    // block spans the budget's regions plus one region of alignment slack
+    // (minmallocpp_os_fixed.cpp), so with a 64 MiB budget it holds one
+    // region-aligned region, which the allocator's own region took in the
+    // tests above. The rest of the span (a region's worth, split around
+    // that region) holds this run.
+    const usize piece = usize{1} << 16;
+    const usize run = os::fixed_region_budget() + 2 * piece;
+    void* const reserved = os::reserve(run, 4096);
     CHECK(reserved != nullptr);
     if (reserved == nullptr) return;
     const usize before = os::fixed_region_committed();
-    const usize piece = usize{1} << 16;
     CHECK(os::commit(reserved, piece));
     CHECK(os::fixed_region_committed() == before + piece);
     CHECK(os::commit(reserved, piece)); // committed again: no charge
@@ -116,10 +121,9 @@ void backend_directly() {
     os::decommit(reserved, piece);
     // A commit past the budget is refused and changes nothing.
     const usize past = os::fixed_region_budget() + piece;
-    if (past <= run) {
-        CHECK(!os::commit(reserved, past));
-        CHECK(os::fixed_region_committed() == before);
-    }
+    CHECK(past <= run);
+    CHECK(!os::commit(reserved, past));
+    CHECK(os::fixed_region_committed() == before);
     os::release(reserved, run);
     CHECK(os::fixed_region_committed() == before);
 }

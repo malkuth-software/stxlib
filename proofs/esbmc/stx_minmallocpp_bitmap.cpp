@@ -36,8 +36,10 @@
 // arithmetic depends on a word's index except through `word`), so two
 // words show every carry between words; the default bounds are 2 and 8.
 //
-// Run (from the repository root; the integrator's command):
+// Run (ESBMC 8.6, from the repository root; Clang's resource include gives
+// ESBMC the stdarg.h it lacks on macOS):
 //   esbmc proofs/esbmc/stx_minmallocpp_bitmap.cpp --std c++20 -I include -I src \
+//     -I $(clang -print-resource-dir)/include \
 //     --function harness_page_bitmap --unwind 70 --no-unwinding-assertions
 //   (--unwind covers the 64-bit popcount and lowest-bit loops below and
 //   bound_steps; no unwinding assertion fails because every loop's bound is

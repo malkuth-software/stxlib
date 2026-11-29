@@ -109,7 +109,7 @@
       "proved_against": {
         "src/state/stx_minmallocpp/allocator.cpp": "c4f58914f3aedd79e74c92e1c74474bc44351d0a694162c929c476827633ee40",
         "src/state/stx_minmallocpp/heap.cpp": "577d947cd67d30df71b4cc10782b4f35b2fe3b6522b51dc9947a3479d77502e4",
-        "src/state/stx_minmallocpp/page.hpp": "25208151d89d0902b53bf4acef1c8f4dabdcc2dce686661925097b9585598f8b",
+        "src/state/stx_minmallocpp/page.hpp": "45c27fe7048f7ecf864811ccb4dc4cdfb2db08a4085fc045c3b18dc06443e1c1",
         "src/state/stx_minmallocpp/heap.hpp": "3e228fa79f5d892b5ee97a756fc0522aee91210188d17f4c5add096d29f78fbf"
       }
     },
@@ -546,7 +546,7 @@
         "src/state/stx_minmallocpp/page.hpp: free_cells[word].store(known | released, std::memory_order_relaxed);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/page.hpp": "25208151d89d0902b53bf4acef1c8f4dabdcc2dce686661925097b9585598f8b"
+        "src/state/stx_minmallocpp/page.hpp": "45c27fe7048f7ecf864811ccb4dc4cdfb2db08a4085fc045c3b18dc06443e1c1"
       }
     },
     {
@@ -568,7 +568,7 @@
         "src/state/stx_minmallocpp/page.hpp: page.summary = page.summary | (static_cast<u64>(1) << word);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/page.hpp": "25208151d89d0902b53bf4acef1c8f4dabdcc2dce686661925097b9585598f8b"
+        "src/state/stx_minmallocpp/page.hpp": "45c27fe7048f7ecf864811ccb4dc4cdfb2db08a4085fc045c3b18dc06443e1c1"
       }
     },
     {
@@ -601,7 +601,7 @@
         "src/state/stx_minmallocpp/page.hpp: page.live = page.live - count;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/page.hpp": "25208151d89d0902b53bf4acef1c8f4dabdcc2dce686661925097b9585598f8b"
+        "src/state/stx_minmallocpp/page.hpp": "45c27fe7048f7ecf864811ccb4dc4cdfb2db08a4085fc045c3b18dc06443e1c1"
       }
     },
     {
@@ -687,8 +687,8 @@
       ],
       "proved_against": {
         "src/state/stx_minmallocpp/allocator.cpp": "c4f58914f3aedd79e74c92e1c74474bc44351d0a694162c929c476827633ee40",
-        "src/state/stx_minmallocpp/region.hpp": "131977209ade29b7c8e4c3e8a2886e05bb2693d03cfe4d953efefe522426981a",
-        "src/state/stx_minmallocpp/page.hpp": "25208151d89d0902b53bf4acef1c8f4dabdcc2dce686661925097b9585598f8b",
+        "src/state/stx_minmallocpp/region.hpp": "96e906d41d08855c2a4cc33db598c1740ca61442f08fc2e3beaa5f6d217af836",
+        "src/state/stx_minmallocpp/page.hpp": "45c27fe7048f7ecf864811ccb4dc4cdfb2db08a4085fc045c3b18dc06443e1c1",
         "src/state/stx_minmallocpp/heap.cpp": "577d947cd67d30df71b4cc10782b4f35b2fe3b6522b51dc9947a3479d77502e4",
         "src/state/stx_minmallocpp/region.cpp": "3b4d1d1c1fee450377f4e1d041d7a460fa7b3e3239e9118aa93aa3de692840d4"
       }
@@ -778,7 +778,7 @@
         "src/state/stx_minmallocpp/page.hpp: page.live = page.live - count;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/page.hpp": "25208151d89d0902b53bf4acef1c8f4dabdcc2dce686661925097b9585598f8b"
+        "src/state/stx_minmallocpp/page.hpp": "45c27fe7048f7ecf864811ccb4dc4cdfb2db08a4085fc045c3b18dc06443e1c1"
       }
     },
     {
