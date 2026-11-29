@@ -32,17 +32,15 @@
           "name": "mode",
           "type": "u8",
           "bounded_by": [
-            "mode <= 2",
-            "power_of_two(requested) and (requested >= 4 or (mode == 1 and requested >= 2))",
-            "mode != 2"
+            "mode <= 1",
+            "power_of_two(requested) and (requested >= 4 or (mode == 1 and requested >= 2))"
           ]
         }
       ],
       "requires": [
-        "mode <= 2",
+        "mode <= 1",
         "requested <= max_size",
-        "power_of_two(requested) and (requested >= 4 or (mode == 1 and requested >= 2))",
-        "mode != 2"
+        "power_of_two(requested) and (requested >= 4 or (mode == 1 and requested >= 2))"
       ],
       "fails": [
         {
@@ -61,7 +59,7 @@
       "name": "stxlib.fft.plan32.make.misuse.make_mode",
       "mode": "misuse",
       "call": "make",
-      "violates": "mode <= 2",
+      "violates": "mode <= 1",
       "expect": {
         "kind": "failure",
         "failure": "invalid_argument"
@@ -87,17 +85,6 @@
       "expect": {
         "kind": "failure",
         "failure": "invalid_argument"
-      },
-      "leaves": "unchanged"
-    },
-    {
-      "name": "stxlib.fft.plan32.make.misuse.make_float32_mode",
-      "mode": "misuse",
-      "call": "make",
-      "violates": "mode != 2",
-      "expect": {
-        "kind": "failure",
-        "failure": "unsupported"
       },
       "leaves": "unchanged"
     },

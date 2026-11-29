@@ -4,7 +4,7 @@
 //
 // Properties checked:
 //   F1  against a direct O(N^2) DFT for every power-of-two size up to 4096:
-//       plain and dip against X[k] = sum x[n] e^(-2 pi i k n/N), shifted
+//       plain against X[k] = sum x[n] e^(-2 pi i k n/N), shifted
 //       against the direct half-bin sum H[k] = sum x[n] e^(-2 pi i (k+1/2) n/N)
 //       (the sum itself, never a modulated FFT); the relative L2 error is
 //       measured, printed in units of the precision's epsilon, and bounded;
@@ -18,9 +18,10 @@
 //       plain mode's PSFT only within its exact family (a fused tier is
 //       held by tests/fft_walk_tests.cpp's frozen hashes);
 //       the plan made by make() runs simd::selected_level();
-//   F7  plain and dip agree on large sizes (the same bins by two kernels);
-//   F8  refusals: sizes, the dip mode in float32, counts, overlap, the
-//       empty and moved-from plan; nothing is written on a refusal;
+//   F7  (retired with Mode::dip, STXC C4: it compared plain with dip);
+//   F8  refusals: sizes, a mode value outside Mode (2, which was dip, and
+//       7), counts, overlap, the empty and moved-from plan; nothing is
+//       written on a refusal;
 //   F9  the subnormal rule: a subnormal input is read as zero of its sign
 //       (the same values as the input with zeros there, and the caller's
 //       input untouched), and a subnormal result is zero of its sign;
@@ -230,7 +231,6 @@ struct ReferenceBin final {
 
 [[nodiscard]] const char* mode_name(const Mode mode) noexcept {
     if (mode == Mode::shifted) return "shifted";
-    if (mode == Mode::dip) return "dip";
     return "plain";
 }
 
@@ -321,7 +321,6 @@ struct ReferenceBin final {
 struct Worst final {
     double plain64{0.0};
     double shifted64{0.0};
-    double dip64{0.0};
     double plain32{0.0};
     double shifted32{0.0};
 };
@@ -335,7 +334,6 @@ void note(const Mode mode, const bool single, const double epsilons) {
     Worst& record = worst();
     double* slot = &record.plain64;
     if (mode == Mode::shifted) slot = single ? &record.shifted32 : &record.shifted64;
-    if (mode == Mode::dip) slot = &record.dip64;
     if (mode == Mode::plain && single) slot = &record.plain32;
     if (epsilons > *slot) *slot = epsilons;
 }
@@ -358,7 +356,6 @@ void against_direct_sum(const Mode mode, const usize smallest) {
         CHECK(error64 <= bound);
         if (error64 > bound) std::printf("  %s float64 N=%zu: %.3f eps\n", mode_name(mode), n, error64);
 
-        if (mode == Mode::dip) continue;
         // float32 against the reference of the float-rounded input.
         const std::vector<float> xf = rounded_signal(x);
         std::vector<double> xr(n);
@@ -384,8 +381,7 @@ void large_bins(const Mode mode) {
         Plan64 plan = plan64(n, mode);
         const std::vector<Complex64> got = forward64(plan, x);
         const usize bins = bins_of(mode, n);
-        // The first, the last, and spread interior bins (DIP's comb pairs
-        // land in different subtrees).
+        // The first, the last, and spread interior bins.
         const usize picks[8] = {0, 1, 2, bins / 3, bins / 2, (2 * bins) / 3 + 1, bins - 2, bins - 1};
         long double error = 0.0L;
         long double norm = 0.0L;
@@ -427,7 +423,7 @@ void large_bins(const Mode mode) {
     for (usize k = 0; k < spectrum.size(); ++k) {
         const Wide magnitude =
             add(square(static_cast<double>(spectrum[k].re)), square(static_cast<double>(spectrum[k].im)));
-        // plain and dip: X[0] and X[N/2] once, the interior twice (the
+        // plain: X[0] and X[N/2] once, the interior twice (the
         // other half is their conjugates); shifted: every bin twice.
         const bool once = mode != Mode::shifted && (k == 0 || k == n / 2);
         energy = add(energy, once ? magnitude : add(magnitude, magnitude));
@@ -463,7 +459,6 @@ void round_trip_and_parseval(const Mode mode, const usize smallest) {
         const double defect = energy_defect(spectrum_energy(mode, widened(spectrum), n), signal_energy);
         CHECK(defect / epsilon64 <= 4.0 * bound);
 
-        if (mode == Mode::dip) continue;
         const std::vector<float> xf = rounded_signal(x);
         const Wide signal_energy32 = signal_energy_of(xf);
         Plan32 narrow = plan32(n, mode);
@@ -486,10 +481,10 @@ void round_trip_and_parseval(const Mode mode, const usize smallest) {
 
 void exact_cases() {
     for (usize n = 4; n <= 1024; n <<= 1) {
-        // An impulse at 0: every plain and dip bin is 1, every half bin 1.
+        // An impulse at 0: every plain bin is 1, every half bin 1.
         std::vector<double> impulse(n, 0.0);
         impulse[0] = 1.0;
-        const Mode modes[3] = {Mode::plain, Mode::shifted, Mode::dip};
+        const Mode modes[2] = {Mode::plain, Mode::shifted};
         for (const Mode mode : modes) {
             Plan64 plan = plan64(n, mode);
             const std::vector<Complex64> spectrum = forward64(plan, impulse);
@@ -497,17 +492,14 @@ void exact_cases() {
             for (const Complex64 bin : spectrum) ones = ones && bin.re == 1.0 && bin.im == 0.0;
             CHECK(ones);
         }
-        // A constant: plain and dip put N in X[0] and nothing elsewhere.
+        // A constant: plain puts N in X[0] and nothing elsewhere.
         const std::vector<double> constant(n, 1.0);
-        const Mode ordinary[2] = {Mode::plain, Mode::dip};
-        for (const Mode mode : ordinary) {
-            Plan64 plan = plan64(n, mode);
-            const std::vector<Complex64> spectrum = forward64(plan, constant);
-            CHECK(spectrum[0].re == static_cast<double>(n) && spectrum[0].im == 0.0);
-            double rest = 0.0;
-            for (usize k = 1; k < spectrum.size(); ++k) rest = rest + std::fabs(spectrum[k].re) + std::fabs(spectrum[k].im);
-            CHECK(rest <= static_cast<double>(n) * log2_of(n) * epsilon64);
-        }
+        Plan64 plan = plan64(n, Mode::plain);
+        const std::vector<Complex64> spectrum = forward64(plan, constant);
+        CHECK(spectrum[0].re == static_cast<double>(n) && spectrum[0].im == 0.0);
+        double rest = 0.0;
+        for (usize k = 1; k < spectrum.size(); ++k) rest = rest + std::fabs(spectrum[k].re) + std::fabs(spectrum[k].im);
+        CHECK(rest <= static_cast<double>(n) * log2_of(n) * epsilon64);
     }
 }
 
@@ -570,7 +562,6 @@ void tiers_agree(const Mode mode, const usize smallest) {
             const std::vector<Complex64> got = forward64(tier, x);
             CHECK(same64(got, want));
             CHECK(same_samples(inverse64(tier, want), inverse64(reference, want)));
-            if (mode == Mode::dip) continue;
             const std::vector<float> xf = rounded_signal(x);
             Plan32 reference32 = plan32_at(n, mode, Level::scalar);
             Plan32 tier32 = plan32_at(n, mode, level);
@@ -589,20 +580,6 @@ void make_runs_the_selected_level() {
 }
 
 // ---------------------------------------------------------------------------
-// F7: plain and dip agree on large sizes.
-// ---------------------------------------------------------------------------
-
-void plain_and_dip_agree() {
-    for (usize n = usize{1} << 12; n <= (usize{1} << 20); n <<= 2) {
-        const std::vector<double> x = random_signal(n, n + 99);
-        Plan64 plain = plan64(n, Mode::plain);
-        Plan64 dip = plan64(n, Mode::dip);
-        const double difference = relative_l2(widened(forward64(dip, x)), widened(forward64(plain, x))) / epsilon64;
-        CHECK(difference <= 2.0 * (log2_of(n) + 2.0));
-    }
-}
-
-// ---------------------------------------------------------------------------
 // F8: refusals.
 // ---------------------------------------------------------------------------
 
@@ -613,15 +590,17 @@ void plain_and_dip_agree() {
 void refusals() {
     CHECK(refused_with(Plan64::make(0, Mode::plain), stxlib::ErrorKind::invalid_argument));
     CHECK(refused_with(Plan64::make(2, Mode::plain), stxlib::ErrorKind::invalid_argument));
-    CHECK(refused_with(Plan64::make(2, Mode::dip), stxlib::ErrorKind::invalid_argument));
     CHECK(refused_with(Plan64::make(1, Mode::shifted), stxlib::ErrorKind::invalid_argument));
     CHECK(refused_with(Plan64::make(96, Mode::plain), stxlib::ErrorKind::invalid_argument));
     CHECK(refused_with(Plan64::make(stxlib::fft::max_size * 2, Mode::plain), stxlib::ErrorKind::limit_exceeded));
     CHECK(refused_with(Plan64::make(64, static_cast<Mode>(7)), stxlib::ErrorKind::invalid_argument));
     CHECK(Plan64::make(2, Mode::shifted).succeeded());
+    // 2 was Mode::dip (deleted, STXC C4): both precisions refuse it as a
+    // value outside Mode.
+    CHECK(refused_with(Plan64::make(64, static_cast<Mode>(2)), stxlib::ErrorKind::invalid_argument));
     {
-        OperationResult<Plan32> made = Plan32::make(64, Mode::dip);
-        CHECK(made.failed() && (*made.error()).kind() == stxlib::ErrorKind::unsupported);
+        OperationResult<Plan32> made = Plan32::make(64, static_cast<Mode>(2));
+        CHECK(made.failed() && (*made.error()).kind() == stxlib::ErrorKind::invalid_argument);
     }
 
     Plan64 plan = plan64(16, Mode::plain);
@@ -783,10 +762,10 @@ void subnormal_inputs32(const Mode mode) {
 void subnormal_rule() {
     // An impulse of 2^-1022 * 2^-4 is read as zero, so every bin is zero.
     // A subnormal result from normal inputs: x[0] = 2^-1022 (1 + 2^-52),
-    // x[1] = -2^-1022 makes bin 0 (plain, dip) the exact sum 2^-1074,
+    // x[1] = -2^-1022 makes bin 0 (plain) the exact sum 2^-1074,
     // which comes back as zero; bin N/2, x[0] - x[1], stays normal. (Bin 1
     // is subnormal too: x[0] - x[1] cos(pi/32) and x[1] sin(pi/32).)
-    const Mode modes[3] = {Mode::plain, Mode::shifted, Mode::dip};
+    const Mode modes[2] = {Mode::plain, Mode::shifted};
     for (const Mode mode : modes) {
         std::vector<double> x(64, 0.0);
         x[0] = DBL_MIN / 16.0;
@@ -969,23 +948,18 @@ int main() {
     make_runs_the_selected_level();
     against_direct_sum(Mode::plain, 4);
     against_direct_sum(Mode::shifted, 2);
-    against_direct_sum(Mode::dip, 4);
     large_bins(Mode::plain);
     large_bins(Mode::shifted);
-    large_bins(Mode::dip);
     round_trip_and_parseval(Mode::plain, 4);
     round_trip_and_parseval(Mode::shifted, 2);
-    round_trip_and_parseval(Mode::dip, 4);
     tiers_agree(Mode::plain, 4);
     tiers_agree(Mode::shifted, 2);
-    tiers_agree(Mode::dip, 4);
-    plain_and_dip_agree();
     dit_engine_choice();
     dit_against_direct_sum();
     dit_round_trip_and_parseval();
     dit_tiers_agree();
     const Worst& record = worst();
-    std::printf("worst relative L2 error in epsilons: plain64 %.3f shifted64 %.3f dip64 %.3f plain32 %.3f shifted32 %.3f\n",
-                record.plain64, record.shifted64, record.dip64, record.plain32, record.shifted32);
+    std::printf("worst relative L2 error in epsilons: plain64 %.3f shifted64 %.3f plain32 %.3f shifted32 %.3f\n",
+                record.plain64, record.shifted64, record.plain32, record.shifted32);
     return stxlib_tests::finish("stx_fft");
 }

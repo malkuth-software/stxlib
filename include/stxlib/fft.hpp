@@ -29,18 +29,12 @@
 //            butterflies (no modulation of the input). N >= 2. N/2 bins
 //              H[k] = sum_n x[n] e^(-2 pi i (k + 1/2) n / N),  k = 0 .. N/2 - 1;
 //            the other half is H[N-1-k] = conj H[k].
-//   dip      BFFT's DIP kernel (diagonal in packets): the same bins as plain,
-//            computed by an in-place walk of the Bruun diagonal tree whose
-//            subtree (d, E) holds exactly the bins j E + d and j E - d, so a
-//            pair of harmonic combs of spacing E is one subtree. It is
-//            exposed as a transform only; nothing selects combs yet.
-//            float64 only (BFFT has no float32 DIP): Plan32 refuses it.
 //
 // Scale: no transform divides by N. irfft undoes rfft exactly in exact
 // arithmetic, for every mode: irfft(rfft(x)) = x, so irfft of a spectrum S
-// is (1/N) times the plain inverse sum (for plain and dip, each interior bin
-// counted with its conjugate). irfft ignores the imaginary parts of plain's
-// and dip's X[0] and X[N/2].
+// is (1/N) times the plain inverse sum (for plain, each interior bin counted
+// with its conjugate). irfft ignores the imaginary parts of plain's X[0] and
+// X[N/2].
 //
 // Floating point (docs/CODE_STYLE_APPENDIX.md, A1): no contraction. The
 // PSFT has two builds of one source, A1 rule 1's one exception: the exact
@@ -74,7 +68,6 @@ namespace stxlib::fft {
 enum class Mode : u8 {
     plain = 0,
     shifted = 1,
-    dip = 2,
 };
 
 // A complex value as the transforms read and write it: the real part, then
@@ -106,10 +99,10 @@ public:
     constexpr Plan64() noexcept = default;
 
     // A plan for `size` real samples. Fails with invalid_argument when size
-    // is not a power of two or is below the mode's minimum (4 for plain and
-    // dip, 2 for shifted), limit_exceeded above max_size, out_of_memory when
+    // is not a power of two or is below the mode's minimum (4 for plain, 2
+    // for shifted), limit_exceeded above max_size, out_of_memory when
     // the allocator refuses. The plan's SIMD tier is simd::selected_level().
-    // ic: Requires mode <= 2, else failure invalid_argument, unchanged. Requires requested <= max_size, else failure
+    // ic: Requires mode <= 1, else failure invalid_argument, unchanged. Requires requested <= max_size, else failure
     // ic: limit_exceeded, unchanged. Requires power_of_two(requested) and (requested >= 4 or (mode == 1 and requested
     // ic: >= 2)), else failure invalid_argument, unchanged. Fails out_of_memory (the plan's state or tables),
     // ic: unchanged. Thread: any. Returns Plan64 in ready, owned by the caller.
@@ -125,7 +118,7 @@ public:
     [[nodiscard]] bool empty() const noexcept;
     // 0 for the empty plan.
     [[nodiscard]] usize size() const noexcept;
-    // Complex values of a spectrum: N/2 + 1 (plain, dip), N/2 (shifted);
+    // Complex values of a spectrum: N/2 + 1 (plain), N/2 (shifted);
     // 0 for the empty plan.
     [[nodiscard]] usize bins() const noexcept;
     // plain for the empty plan.
@@ -183,8 +176,7 @@ private:
     detail::PlanState* state_{nullptr};
 };
 
-// A float32 plan: as Plan64, with float samples and Complex32 bins. make
-// fails with unsupported for Mode::dip.
+// A float32 plan: as Plan64, with float samples and Complex32 bins.
 // ic: stxlib::fft::Plan32: generated from include/stxlib/fft_plan32.ic.toml by tools/ic_declarations.py; edit the
 // ic: declaration, not these lines. States: empty (initial), ready. Observed by empty(): empty true, ready false.
 // ic: Thread: owner, unless a call says otherwise.
@@ -192,11 +184,10 @@ class Plan32 final {
 public:
     constexpr Plan32() noexcept = default;
 
-    // ic: Requires mode <= 2, else failure invalid_argument, unchanged. Requires requested <= max_size, else failure
+    // ic: Requires mode <= 1, else failure invalid_argument, unchanged. Requires requested <= max_size, else failure
     // ic: limit_exceeded, unchanged. Requires power_of_two(requested) and (requested >= 4 or (mode == 1 and requested
-    // ic: >= 2)), else failure invalid_argument, unchanged. Requires mode != 2, else failure unsupported, unchanged.
-    // ic: Fails out_of_memory (the plan's state or tables), unchanged. Thread: any. Returns Plan32 in ready, owned by
-    // ic: the caller.
+    // ic: >= 2)), else failure invalid_argument, unchanged. Fails out_of_memory (the plan's state or tables),
+    // ic: unchanged. Thread: any. Returns Plan32 in ready, owned by the caller.
     [[nodiscard]] static OperationResult<Plan32> make(usize size, Mode mode) noexcept;
 
     Plan32(Plan32&& other) noexcept;

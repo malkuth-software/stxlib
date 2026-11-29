@@ -1,7 +1,7 @@
 // stx_fft's plans (include/stxlib/fft.hpp): validation, the tables of the
-// four kernels, and the calls into the SIMD tier the plan was made for.
+// three kernels, and the calls into the SIMD tier the plan was made for.
 //
-// Tables. BFFT computes its twiddles with libm (BODFT, DIP, DIT) or a
+// Tables. BFFT computes its twiddles with libm (BODFT, DIT) or a
 // half-angle sqrt recurrence (DIF). Here every one comes from STXlib's
 // half-turn functions (stxlib/math.hpp: sincospi, cospi; owner,
 // 2026-11-22), whose arguments are exact here: each angle is a rational
@@ -9,8 +9,7 @@
 // half-turns is an exact double and the value is the half-turn function's
 // (within 0.5002 ulp). float tables are the double values rounded to float,
 // as BFFT rounds its own. The index tables (DIF's IDX, KINV, native order
-// and op schedules, DIT's bit reversal, BODFT's digit reversal, DIP's
-// boundary permutations) are BFFT's constructions, copied.
+// and op schedules, DIT's bit reversal, BODFT's digit reversal) are BFFT's constructions, copied.
 //
 // Engines. The plain mode has three kernels: the PSFT (walk.inc,
 // walk_plan.cpp) and BFFT's DIF and DIT. A plan runs the ones engine_policy
@@ -689,81 +688,8 @@ void bodft_perm(i32* const perm, const i32 base, const i32 stride, const i32 cou
     return true;
 }
 
-// ---------------------------------------------------------------------------
-// DIP tables (BFFT bruun_dip_kernel.hpp, reset).
-// ---------------------------------------------------------------------------
-
-// BFFT's build_tperm. Universal within-subtree boundary permutations:
-// T_w[rank] = tree position of the rank-th smallest leaf bin, identical for
-// every subtree of row width w. The leaves of a subtree are m*e + s*d with
-// (m, s) path-only: lo child keeps (m, s), the hi child at depth j maps to
-// (2^j - m, -s). Ascending-bin rank of (m, s) is closed-form: 0 for m == 0,
-// else 2m - 1 + (s > 0). Depth log2 w <= 12.
-void dip_tperm(i32* const table, i32& pos, const i32 m, const i32 s, const i32 j, const i32 w) noexcept {
-    if (w == 1) {
-        const i32 rank = (m == 0) ? 0 : (2 * m - 1 + (s > 0 ? 1 : 0));
-        table[rank] = pos;
-        pos = pos + 1;
-        return;
-    }
-    const i32 w2 = w >> 1;
-    dip_tperm(table, pos, m, s, j + 1, w2);
-    dip_tperm(table, pos, (1 << j) - m, -s, j + 1, w2);
-}
-
-[[nodiscard]] bool build_dip(PlanState& state, const i32 n) noexcept {
-    DipTables& tables = state.dip;
-    const i32 half = n >> 1;
-    const usize entries = static_cast<usize>(half) + 1;
-    tables.n = n;
-    tables.half = half;
-
-    // [ cos : half + 1 | sin : half + 1 | cs : 2 (half + 1) ]
-    double* const trig = static_cast<double*>(take_block(state, 4 * entries, sizeof(double)));
-    i32* const tperm = static_cast<i32*>(take_block(state, 2 * static_cast<usize>(dip_egress_width) - 1, sizeof(i32)));
-    double* const work = static_cast<double*>(take_block(state, static_cast<usize>(n), sizeof(double)));
-    if (trig == nullptr || tperm == nullptr || work == nullptr) return false;
-    double* const cos_table = trig;
-    double* const sin_table = trig + entries;
-    double* const cs = trig + 2 * entries;
-
-    // theta = 2 pi k / N: in half-turns 2k / N, exact.
-    for (i32 k = 0; k <= half; ++k) {
-        math::sincospi(static_cast<double>(2 * k) / static_cast<double>(n), sin_table[k], cos_table[k]);
-    }
-    // BFFT: enforce quarter-wave symmetry bit-exactly on the cell range
-    // [0, n/4]: sibling spans (d, 2e) and (e-d, 2e) have complementary
-    // angles whose table indices sum to exactly n/4, so with
-    // sin_[k] == cos_[n/4 - k] by construction the mirror twiddle sharing
-    // (one load + swap serves both siblings) is bit-identical to loading
-    // both.
-    const i32 quarter = n >> 2;
-    for (i32 k = 0; 2 * k <= quarter; ++k) {
-        sin_table[quarter - k] = cos_table[k];
-        cos_table[quarter - k] = sin_table[k];
-    }
-    // Interleaved copy for the paired-lane leaf cells: one vector load
-    // yields [c, s] instead of two scalar loads.
-    for (i32 k = 0; k <= half; ++k) {
-        cs[2 * k] = cos_table[k];
-        cs[2 * k + 1] = sin_table[k];
-    }
-    // T_w at offset w - 1, w = 1, 2, 4 .. dip_egress_width.
-    for (i32 w = 1; w <= dip_egress_width; w <<= 1) {
-        i32 pos = 0;
-        dip_tperm(tperm + (w - 1), pos, 0, 1, 0, w);
-    }
-    tables.cos = cos_table;
-    tables.sin = sin_table;
-    tables.cs = cs;
-    tables.tperm = tperm;
-    tables.work = work;
-    return true;
-}
-
 // make's clauses, as include/stxlib/fft_plan64.ic.toml and fft_plan32.ic.toml
-// state them (the generated checks; the float32 plan's own differ only in
-// refusing dip).
+// state them (the generated checks).
 [[nodiscard]] bool mode_admitted(const u8 mode, const bool float64) noexcept {
     const bool result = float64 ? ::stxlib::detail::ic::fft_plan64::admits_make_mode(mode)
                                 : ::stxlib::detail::ic::fft_plan32::admits_make_mode(mode);
@@ -791,7 +717,7 @@ void dip_tperm(i32* const table, i32& pos, const i32 m, const i32 s, const i32 j
     const bool float64 = precision == Precision::float64;
     if (!mode_admitted(mode_value, float64)) {
         failure = ErrorRecord::make(ErrorKind::invalid_argument, "stxlib.fft.make",
-                                    ErrorDetail{.message = "the mode is not plain, shifted or dip"});
+                                    ErrorDetail{.message = "the mode is not plain or shifted"});
         return nullptr;
     }
     if (!size_within_limit(size, float64)) {
@@ -802,11 +728,6 @@ void dip_tperm(i32* const table, i32& pos, const i32 m, const i32 s, const i32 j
     if (!size_shaped(size, mode_value, float64)) {
         failure = ErrorRecord::make(ErrorKind::invalid_argument, "stxlib.fft.make",
                                     ErrorDetail{.message = "the size is not a power of two at least the mode's minimum"});
-        return nullptr;
-    }
-    if (!float64 && !::stxlib::detail::ic::fft_plan32::admits_make_float32_mode(mode_value)) {
-        failure = ErrorRecord::make(ErrorKind::unsupported, "stxlib.fft.make",
-                                    ErrorDetail{.message = "the dip mode is float64 only"});
         return nullptr;
     }
     const WalkTier tier = walk.automatic_tier ? walk_tier_for(level) : walk.tier;
@@ -838,7 +759,6 @@ void dip_tperm(i32* const table, i32& pos, const i32 m, const i32 s, const i32 j
         if (built && runs(plan.engines, Engine::walk)) built = build_walk(plan, n, float64, walk);
     }
     if (mode == Mode::shifted) built = build_bodft(plan, n, precision);
-    if (mode == Mode::dip) built = build_dip(plan, n);
     if (built && mode != Mode::plain) {
         const usize element = precision == Precision::float32 ? sizeof(float) : sizeof(double);
         plan.staging = take_block(plan, size + 2, element);
@@ -1454,7 +1374,6 @@ OperationStatus Plan64::rfft(const View<double> input, const MutableView<Complex
     }
     const double* const source = detail::flushed_inputs(plan, input.data(), input.count());
     if (plan.mode == Mode::shifted) kernels.bodft_forward64(plan.bodft, source, output.data());
-    if (plan.mode == Mode::dip) kernels.dip_forward64(plan.dip, source, output.data());
     detail::flush_outputs(output.data(), output.count());
     return OperationStatus::success();
 }
@@ -1471,7 +1390,6 @@ OperationStatus Plan64::irfft(const View<Complex64> input, const MutableView<dou
     }
     const Complex64* const source = detail::flushed_inputs(plan, input.data(), input.count());
     if (plan.mode == Mode::shifted) kernels.bodft_inverse64(plan.bodft, source, output.data());
-    if (plan.mode == Mode::dip) kernels.dip_inverse64(plan.dip, source, output.data());
     detail::flush_outputs(output.data(), output.count());
     return OperationStatus::success();
 }

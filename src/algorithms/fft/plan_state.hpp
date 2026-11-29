@@ -133,19 +133,6 @@ struct BodftTables final {
     Complex32* scratch32{nullptr};
 };
 
-// DIP's width of the egress permutation tables (BFFT's kEgressW).
-inline constexpr i32 dip_egress_width = 4096;
-
-struct DipTables final {
-    i32 n{0};
-    i32 half{0};
-    const double* cos{nullptr};   // [N/2 + 1]: cos(2 pi k / N), quarter-wave symmetric
-    const double* sin{nullptr};   // [N/2 + 1]
-    const double* cs{nullptr};    // [N + 2]: interleaved [cos, sin]
-    const i32* tperm{nullptr};    // [2 * dip_egress_width - 1]: T_w at offset w - 1
-    double* work{nullptr};        // [N]
-};
-
 // One SIMD tier's kernels (kernels_scalar.cpp, kernels_v128.cpp,
 // kernels_avx2_fma.cpp). Each reads its tables, the input and its work
 // buffer, and writes only the work buffer and the output; requirements
@@ -164,8 +151,6 @@ struct Kernels final {
     void (*bodft_inverse64)(const BodftTables&, const Complex64*, double*) noexcept = nullptr;
     void (*bodft_forward32)(const BodftTables&, const float*, Complex32*) noexcept = nullptr;
     void (*bodft_inverse32)(const BodftTables&, const Complex32*, float*) noexcept = nullptr;
-    void (*dip_forward64)(const DipTables&, const double*, Complex64*) noexcept = nullptr;
-    void (*dip_inverse64)(const DipTables&, const Complex64*, double*) noexcept = nullptr;
     void (*dit_forward64)(const DitTables&, const double*, Complex64*, double*) noexcept = nullptr;
     void (*dit_inverse64)(const DitTables&, const Complex64*, double*, double*) noexcept = nullptr;
     void (*dit_forward32)(const DitTables&, const float*, Complex32*, float*) noexcept = nullptr;
@@ -441,7 +426,6 @@ struct PlanState final {
     DifTables dif{};
     DitTables dit{};
     BodftTables bodft{};
-    DipTables dip{};
     WalkTables walk{};
     WalkTier walk_tier{WalkTier::exact_portable};
     const WalkKernels* walk_kernels{nullptr};
