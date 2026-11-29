@@ -2488,7 +2488,7 @@
       "declaration": "include/stxlib/memory.ic.toml",
       "declaration_sha256": "1e08840e900772dce9f8edca12e756c760e3e7107cd514fdb139332cd077decd",
       "sources": {
-        "src/state/allocator.cpp": "4f062e19aa685715d1824ee9e67a9fe59311b5b49141f713bdd600274909d84f"
+        "src/state/allocator.cpp": "eb30dfc7391598cb68b32eeb9ef47f9d8c86183a23bb25c75cfe8941cee09ae4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2498,8 +2498,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/state/allocator.cpp:315",
-        "guard at src/state/allocator.cpp:365"
+        "guard at src/state/allocator.cpp:338",
+        "guard at src/state/allocator.cpp:388"
       ]
     },
     {
@@ -2507,7 +2507,7 @@
       "declaration": "include/stxlib/memory.ic.toml",
       "declaration_sha256": "1e08840e900772dce9f8edca12e756c760e3e7107cd514fdb139332cd077decd",
       "sources": {
-        "src/state/allocator.cpp": "4f062e19aa685715d1824ee9e67a9fe59311b5b49141f713bdd600274909d84f"
+        "src/state/allocator.cpp": "eb30dfc7391598cb68b32eeb9ef47f9d8c86183a23bb25c75cfe8941cee09ae4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2517,8 +2517,8 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/state/allocator.cpp:315",
-        "guard at src/state/allocator.cpp:365"
+        "guard at src/state/allocator.cpp:338",
+        "guard at src/state/allocator.cpp:388"
       ]
     },
     {

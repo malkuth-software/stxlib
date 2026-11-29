@@ -2004,6 +2004,14 @@ if(STXLIB_TESTS)
         target_compile_options(stxlib_allocator_two_module_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_allocator_two_module_tests COMMAND stxlib_allocator_two_module_tests)
 
+        # The first tagged allocation on eight threads at once
+        # (tests/allocator_first_draw_tests.cpp): the per-process tag value
+        # is drawn once, by a compare-exchange TSan can see.
+        add_executable(stxlib_allocator_first_draw_tests tests/allocator_first_draw_tests.cpp)
+        target_link_libraries(stxlib_allocator_first_draw_tests PRIVATE stxlib::boundary Threads::Threads)
+        target_compile_options(stxlib_allocator_first_draw_tests PRIVATE ${stxlib_test_warnings})
+        add_test(NAME stxlib_allocator_first_draw_tests COMMAND stxlib_allocator_first_draw_tests)
+
         # A module's unload (tests/allocator_unload_tests.cpp): a library
         # holding its own static stxlib_state is dlopened, allocates, and is
         # dlclosed; under LSan a registry table left behind fails the test.
