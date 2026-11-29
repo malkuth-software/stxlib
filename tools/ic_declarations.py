@@ -1667,8 +1667,10 @@ def open_obligation(identifier: str, kind: str, statement: str, evidence: str) -
     return record
 
 
-def outputs_of(project: Project, declarations: list[Declaration]) -> dict[str, str]:
-    """Every generated file's path and text."""
+def outputs_of(project: Project, declarations: list[Declaration],
+               stale_deductions: list[str] | None = None) -> dict[str, str]:
+    """Every generated file's path and text. A file a deduction was proved against an older text of is
+    added to stale_deductions, when given (see deduced())."""
     outputs: dict[str, str] = {}
     by_header: dict[str, list[Declaration]] = {}
     declaration: Declaration
@@ -1685,7 +1687,7 @@ def outputs_of(project: Project, declarations: list[Declaration]) -> dict[str, s
             outputs[declaration.checks.path] = checks_text(project, declaration)
         outputs[project.blocks + '/' + declaration.identifier + '.blocks.json'] = blocks_text(project, declaration)
         outputs[project.obligations + '/' + declaration.identifier + '.obligations.json'] = \
-            deduced(project, declaration, obligations_text(project, declaration))
+            deduced(project, declaration, obligations_text(project, declaration), stale_deductions)
     outputs[project.manifest_column] = column_text(project, declarations)
     engine_files: dict[str, str]
     summaries: list[EngineSummary]
@@ -1703,11 +1705,14 @@ def outputs_of(project: Project, declarations: list[Declaration]) -> dict[str, s
     return outputs
 
 
-def deduced(project: Project, declaration: Declaration, text: str) -> str:
+def deduced(project: Project, declaration: Declaration, text: str,
+            stale_deductions: list[str] | None = None) -> str:
     """The obligations with the deductions merged: an obligation the deducer (tools/ic_deduce.py, the IC
     study's phase IC4) discharged against this declaration's text and the named sources' current text is
     recorded as discharged, with its level, tool, premises and the hashes it was proved against; any other
-    stays open. A deduction whose hashes no longer match is ignored, so a changed source reopens it.
+    stays open. A deduction whose hashes no longer match is ignored, so a changed source reopens it; the
+    obligation then says why (not_deduced: proved against an older text, run ic_deduce first) and the
+    files are added to stale_deductions, when given, so a regeneration run in the wrong order is told.
     A recorded model-checker run (the project's model_checks, written by tools/ic_record_run.py) discharges
     the same way, and only when every one of its runs ended as it was expected to."""
     loaded_deductions: object = {}
@@ -1744,11 +1749,24 @@ def deduced(project: Project, declaration: Declaration, text: str) -> str:
         found: dict[str, object] | None = by_id.get(str(item.get('id')))
         if str(item.get('id')) in reasons and item.get('status') == 'open':
             item['not_deduced'] = reasons[str(item.get('id'))]
-        if found is None or found.get('declaration_sha256') != declaration_hash:
+        if found is None:
+            continue
+        if found.get('declaration_sha256') != declaration_hash:
+            item['not_deduced'] = older_text_reason([declaration.path], {declaration.path: found.get('declaration_sha256')})
+            if stale_deductions is not None and declaration.path not in stale_deductions:
+                stale_deductions.append(declaration.path)
             continue
         item.pop('not_deduced', None)
         hashes: object = found.get('sources', {})
-        if not isinstance(hashes, dict) or not sources_current(project.root, hashes):
+        if not isinstance(hashes, dict):
+            continue
+        older: list[str] = stale_sources(project.root, hashes)
+        if older:
+            item['not_deduced'] = older_text_reason(older, hashes)
+            name: str
+            for name in older:
+                if stale_deductions is not None and name not in stale_deductions:
+                    stale_deductions.append(name)
             continue
         item['status'] = 'discharged'
         item['level'] = found.get('level', 'deduced')
@@ -1789,16 +1807,25 @@ def model_check_records(project: Project) -> list[dict[str, object]]:
     return found
 
 
-def sources_current(root: Path, hashes: dict[object, object]) -> bool:
+def older_text_reason(names: list[str], hashes: dict[object, object]) -> str:
+    """Why an obligation a deduction discharged is open again: the deduction was proved against an older
+    text of the named files (hashes as recorded, shortened)."""
+    proved: list[str] = [name + ' (hash ' + str(hashes.get(name, ''))[:12] + '...)' for name in names]
+    reason: str = 'deduction proved against an older source: ' + ', '.join(proved) + '; run ic_deduce first'
+    return reason
+
+
+def stale_sources(root: Path, hashes: dict[object, object]) -> list[str]:
+    """The named files whose current text (line endings normalised) is not the one hashed, or that are gone."""
+    older: list[str] = []
     name: object
     for name in hashes:
         file: Path = root / str(name)
-        if not file.is_file():
-            return False
         # Line endings normalised: a Windows checkout may hold the sources with CRLF.
-        if hashlib.sha256(file.read_bytes().replace(b'\r\n', b'\n')).hexdigest() != hashes[name]:
-            return False
-    return True
+        if not file.is_file() or \
+                hashlib.sha256(file.read_bytes().replace(b'\r\n', b'\n')).hexdigest() != hashes[name]:
+            older.append(str(name))
+    return older
 
 
 def unused_predicates(project: Project, declarations: list[Declaration], outputs: dict[str, str]) -> list[str]:
@@ -3408,9 +3435,10 @@ def run(command: str, config: Path, root: Path) -> int:
     declarations, errors = loaded(project)
     outputs: dict[str, str] = {}
     unused: list[str] = []
+    stale_deductions: list[str] = []
     if not errors:
         try:
-            outputs = outputs_of(project, declarations)
+            outputs = outputs_of(project, declarations, stale_deductions)
             unused = unused_predicates(project, declarations, outputs)
         except (DeclarationError, OSError) as error:
             errors.append(str(error))
@@ -3446,6 +3474,9 @@ def run(command: str, config: Path, root: Path) -> int:
     finding: str
     for finding in unused:
         print('UNUSED ' + finding)
+    if stale_deductions:
+        print('WARNING deductions proved against an older text of ' + ', '.join(sorted(stale_deductions)) +
+              '; their obligations stay open: run ic_deduce generate, then this tool', file=sys.stderr)
     if stale or unused:
         print('SUMMARY ' + str(len(stale)) + ' stale, ' + str(len(unused)) + ' unused')
         return 1

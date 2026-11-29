@@ -67,6 +67,12 @@ Properties:
       tools/ic/model_checks.toml that expects a failure names the assertion
       it must trip, GenMC's checks require its status 42, and GenMC's
       compiler arguments follow "--" (GenMC 0.20).
+  I17 a deduction proved against an older text of a source does not
+      discharge, and says so: the obligation names the file and tells to
+      run ic_deduce first, and a run warns once on stderr naming the stale
+      files (a regeneration run in the wrong order reopened nine Vector
+      entry checks silently, 2026-11-29); with the recorded hashes current
+      nothing is stale and nothing is warned.
 """
 
 import importlib.util
@@ -75,7 +81,7 @@ import pathlib
 import re
 import sys
 import tomllib
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 
 failures: list[str] = []
 cases: int = 0
@@ -441,6 +447,53 @@ def model_check_runs(root: pathlib.Path) -> None:
                       'I16 ' + ' '.join(command) + ' passes the compiler arguments after --')
 
 
+def stale_deductions(tool, root: pathlib.Path, declarations: list) -> None:
+    import dataclasses
+    import json
+    import tempfile
+    config = root / 'tools' / 'ic' / 'project.toml'
+    project = tool.load_project(config, root)
+    vector = [item for item in declarations if item.path.endswith('/vector.ic.toml')][0]
+    source = 'include/stxlib/vector.hpp'
+    errors = io.StringIO()
+    with redirect_stderr(errors), redirect_stdout(io.StringIO()):
+        current = []
+        text = tool.deduced(project, vector, tool.obligations_text(project, vector), current)
+        tool.run('check', config, root)
+    check(not current, 'I17 with the recorded hashes current no deduction is stale: ' + ', '.join(current))
+    check('WARNING' not in errors.getvalue(), 'I17 a current run warns nothing: ' + errors.getvalue().strip())
+    statuses = {item['id']: item for item in json.loads(text)['obligations']}
+    identity = 'stxlib.vector.element.requires.element_index'
+    check(statuses[identity]['status'] == 'discharged', 'I17 ' + identity + ' is discharged against the current text')
+    document = json.loads((root / 'proofs' / 'ic' / 'deductions.json').read_text(encoding='utf-8'))
+    for record in document['deductions']:
+        if source in record.get('sources', {}):
+            record['sources'][source] = '0' * 64
+    with tempfile.TemporaryDirectory() as directory:
+        older = pathlib.Path(directory) / 'deductions.json'
+        older.write_text(json.dumps(document), encoding='utf-8')
+        aged = dataclasses.replace(project, deductions=str(older))
+        stale = []
+        text = tool.deduced(aged, vector, tool.obligations_text(aged, vector), stale)
+        check(stale == [source], 'I17 the stale source is reported: ' + ', '.join(stale))
+        item = json.loads(text)['obligations']
+        item = [entry for entry in item if entry['id'] == identity][0]
+        reason = item.get('not_deduced', '')
+        check(item['status'] == 'open', 'I17 a deduction against an older text does not discharge')
+        check('older source' in reason and source in reason and 'run ic_deduce first' in reason,
+              'I17 the open obligation says why: ' + reason)
+        aged_config = pathlib.Path(directory) / 'project.toml'
+        aged_config.write_text(re.sub(r'(?m)^deductions = .*$', 'deductions = ' + json.dumps(str(older)),
+                                      config.read_text(encoding='utf-8')), encoding='utf-8')
+        errors = io.StringIO()
+        with redirect_stderr(errors), redirect_stdout(io.StringIO()):
+            status = tool.run('check', aged_config, root)
+        warnings = [line for line in errors.getvalue().splitlines() if line.startswith('WARNING')]
+        check(status == 1, 'I17 a check against older deductions finds the obligations file stale')
+        check(len(warnings) == 1 and source in warnings[0] and 'ic_deduce' in warnings[0],
+              'I17 one stderr warning names the stale file: ' + errors.getvalue().strip())
+
+
 def gate_file(root: pathlib.Path, declarations: list) -> None:
     text = (root / 'proofs' / 'ic' / 'GATE.md').read_text(encoding='utf-8')
     for declaration in declarations:
@@ -466,6 +519,7 @@ def main() -> int:
     source_following(root)
     page_invariant(tool, root, declarations)
     typestate_reading(tool, root, declarations)
+    stale_deductions(tool, root, declarations)
     gate_file(root, declarations)
     model_check_runs(root)
     for label in failures:
