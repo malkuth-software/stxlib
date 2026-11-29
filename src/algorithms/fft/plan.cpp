@@ -96,16 +96,38 @@ void* take_plan_block(PlanState& state, const usize count, const usize size) noe
     if (state.block_count == plan_block_capacity) return nullptr;
     if (count == 0 || count > usize_max / size) return nullptr;
     const usize bytes = count * size;
-    void* const block = memory::allocate(bytes, block_alignment);
+    // The checked-lane build leaves unregistered guard bytes after the block.
+    const usize guard = checked_lanes ? checked_guard_bytes : 0;
+    if (checked_lanes && bytes > usize_max - guard) return nullptr;
+    void* const block = memory::allocate(bytes + guard, block_alignment);
     if (block == nullptr) return nullptr;
-    __builtin_memset(block, 0, bytes);
+    __builtin_memset(block, 0, bytes + guard);
     state.blocks[state.block_count] = block;
+#if STXLIB_FFT_CHECKED_LANES_ON
+    state.block_bytes[state.block_count] = bytes;
+#endif
     state.bytes = state.bytes + bytes;
     state.block_count = state.block_count + 1;
     return block;
 }
 
 namespace {
+
+// The checked-lane build's extents for one transform (checked_lanes.hpp):
+// input, output, the caller's workspace (null when the plan's own) and every
+// block of the plan. Compiled out of the release build.
+void register_transform(CheckedExtentScope& extents, const PlanState& plan, const void* const input,
+                        const usize input_bytes, const void* const output, const usize output_bytes,
+                        const void* const work, const usize work_bytes) noexcept {
+    extents.add(input, input_bytes);
+    extents.add(output, output_bytes);
+    extents.add(work, work_bytes);
+#if STXLIB_FFT_CHECKED_LANES_ON
+    for (usize index = 0; index < plan.block_count; ++index) extents.add(plan.blocks[index], plan.block_bytes[index]);
+#else
+    static_cast<void>(plan);
+#endif
+}
 
 [[nodiscard]] void* take_block(PlanState& state, const usize count, const usize size) noexcept {
     void* const block = take_plan_block(state, count, size);
@@ -1367,6 +1389,9 @@ OperationStatus Plan64::rfft(const View<double> input, const MutableView<Complex
                                                           output.count(), sizeof(Complex64), output.data(), true, true);
     if (refusal != detail::Refusal::none) return OperationStatus::failure(detail::refused(refusal));
     const detail::PlanState& plan = *state_;
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), nullptr, 0);
     const detail::Kernels& kernels = *plan.kernels;
     if (plan.mode == Mode::plain) {
         detail::plain_forward64(plan, input.data(), output.data(), static_cast<double*>(plan.workspace));
@@ -1383,6 +1408,9 @@ OperationStatus Plan64::irfft(const View<Complex64> input, const MutableView<dou
                                                           output.count(), sizeof(double), output.data(), false, true);
     if (refusal != detail::Refusal::none) return OperationStatus::failure(detail::refused(refusal));
     const detail::PlanState& plan = *state_;
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), nullptr, 0);
     const detail::Kernels& kernels = *plan.kernels;
     if (plan.mode == Mode::plain) {
         detail::plain_inverse64(plan, input.data(), output.data(), static_cast<double*>(plan.workspace));
@@ -1412,6 +1440,9 @@ OperationStatus Plan64::magnitude(const View<double> input, const MutableView<do
                         output.count() * sizeof(double))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), nullptr, 0);
     detail::plain_magnitude64(plan, input.data(), output.data(), static_cast<double*>(plan.workspace));
     return OperationStatus::success();
 }
@@ -1442,6 +1473,9 @@ OperationStatus Plan64::rfft_with_work(const View<double> input, const MutableVi
                               input.count() * sizeof(double), output.data(), output.count() * sizeof(Complex64))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::work_overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), work.data(), work.count() * sizeof(*work.data()));
     detail::plain_forward64(plan, input.data(), output.data(), work.data());
     return OperationStatus::success();
 }
@@ -1472,6 +1506,9 @@ OperationStatus Plan64::irfft_with_work(const View<Complex64> input, const Mutab
                               input.count() * sizeof(Complex64), output.data(), output.count() * sizeof(double))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::work_overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), work.data(), work.count() * sizeof(*work.data()));
     detail::plain_inverse64(plan, input.data(), output.data(), work.data());
     return OperationStatus::success();
 }
@@ -1502,6 +1539,9 @@ OperationStatus Plan64::magnitude_with_work(const View<double> input, const Muta
                               input.count() * sizeof(double), output.data(), output.count() * sizeof(double))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::work_overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), work.data(), work.count() * sizeof(*work.data()));
     detail::plain_magnitude64(plan, input.data(), output.data(), work.data());
     return OperationStatus::success();
 }
@@ -1545,6 +1585,9 @@ OperationStatus Plan32::rfft(const View<float> input, const MutableView<Complex3
                                                           false);
     if (refusal != detail::Refusal::none) return OperationStatus::failure(detail::refused(refusal));
     const detail::PlanState& plan = *state_;
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), nullptr, 0);
     const detail::Kernels& kernels = *plan.kernels;
     if (plan.mode == Mode::plain) {
         detail::plain_forward32(plan, input.data(), output.data(), static_cast<float*>(plan.workspace));
@@ -1561,6 +1604,9 @@ OperationStatus Plan32::irfft(const View<Complex32> input, const MutableView<flo
                                                           output.count(), sizeof(float), output.data(), false, false);
     if (refusal != detail::Refusal::none) return OperationStatus::failure(detail::refused(refusal));
     const detail::PlanState& plan = *state_;
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), nullptr, 0);
     const detail::Kernels& kernels = *plan.kernels;
     if (plan.mode == Mode::plain) {
         detail::plain_inverse32(plan, input.data(), output.data(), static_cast<float*>(plan.workspace));
@@ -1590,6 +1636,9 @@ OperationStatus Plan32::magnitude(const View<float> input, const MutableView<flo
                         output.count() * sizeof(float))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), nullptr, 0);
     detail::plain_magnitude32(plan, input.data(), output.data(), static_cast<float*>(plan.workspace));
     return OperationStatus::success();
 }
@@ -1620,6 +1669,9 @@ OperationStatus Plan32::rfft_with_work(const View<float> input, const MutableVie
                               input.count() * sizeof(float), output.data(), output.count() * sizeof(Complex32))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::work_overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), work.data(), work.count() * sizeof(*work.data()));
     detail::plain_forward32(plan, input.data(), output.data(), work.data());
     return OperationStatus::success();
 }
@@ -1650,6 +1702,9 @@ OperationStatus Plan32::irfft_with_work(const View<Complex32> input, const Mutab
                               input.count() * sizeof(Complex32), output.data(), output.count() * sizeof(float))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::work_overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), work.data(), work.count() * sizeof(*work.data()));
     detail::plain_inverse32(plan, input.data(), output.data(), work.data());
     return OperationStatus::success();
 }
@@ -1680,6 +1735,9 @@ OperationStatus Plan32::magnitude_with_work(const View<float> input, const Mutab
                               input.count() * sizeof(float), output.data(), output.count() * sizeof(float))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::work_overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), work.data(), work.count() * sizeof(*work.data()));
     detail::plain_magnitude32(plan, input.data(), output.data(), work.data());
     return OperationStatus::success();
 }

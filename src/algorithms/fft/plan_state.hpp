@@ -12,6 +12,7 @@
 // record is the plan's description, the buffer's contents are the
 // transform's scratch.
 
+#include "algorithms/fft/checked_lanes.hpp"
 #include "algorithms/fft/complex_reals.hpp"
 
 #include "stxlib/fft.hpp"
@@ -401,6 +402,7 @@ struct WalkOptions final {
 
 // The most blocks one plan owns (tables and workspace).
 inline constexpr usize plan_block_capacity = 48;
+static_assert(checked_extent_capacity >= plan_block_capacity + 3 + 8, "room for the checked-lane extents");
 
 // The plain mode's two kernels, BFFT's DIF and DIT. Both compute the same
 // bins (each within its own rounding), so a plan may run either in either
@@ -448,6 +450,10 @@ struct PlanState final {
     // destroy_plan_state; unused entries are null.
     void* blocks[plan_block_capacity]{};
     usize block_count{0};
+#if STXLIB_FFT_CHECKED_LANES_ON
+    // Each block's bytes, for the checked-lane extents (checked_lanes.hpp).
+    usize block_bytes[plan_block_capacity]{};
+#endif
     // The bytes those blocks hold (the plan's footprint, PlanAccess::bytes).
     usize bytes{0};
 };

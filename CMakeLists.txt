@@ -827,6 +827,17 @@ if(stxlib_outline_atomics)
     target_sources(stxlib_algorithms PRIVATE $<TARGET_OBJECTS:stxlib_outline_atomics>)
 endif()
 add_library(stxlib::algorithms ALIAS stxlib_algorithms)
+# The checked-lane configuration (STXC C2, src/algorithms/fft/checked_lanes.hpp):
+# every FFT lane load and store checks its bytes against the extents the
+# plan set up, and the library and the run are built with address sanitizer
+# so the scalar subscripts are checked over the same exhaustive domain. A test
+# configuration only: never install or link such a build into a program.
+option(STXLIB_FFT_CHECKED_LANES "Build the FFT with checked lane helpers and run tests/fft_checked_lanes_tests.cpp" OFF)
+if(STXLIB_FFT_CHECKED_LANES)
+    target_compile_definitions(stxlib_algorithms PUBLIC STXLIB_FFT_CHECKED_LANES=1)
+    target_compile_options(stxlib_algorithms PUBLIC -fsanitize=address -fno-omit-frame-pointer)
+    target_link_options(stxlib_algorithms PUBLIC -fsanitize=address)
+endif()
 target_include_directories(stxlib_algorithms
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -1771,6 +1782,18 @@ if(STXLIB_TESTS)
         target_compile_definitions(stxlib_fft_bench PRIVATE STXLIB_FFT_BENCH_BFFT=1)
         target_include_directories(stxlib_fft_bench SYSTEM PRIVATE
             ${STXLIB_BFFT_ORACLE_DIR}/src ${STXLIB_BFFT_ORACLE_DIR}/include)
+    endif()
+    # The exhaustive checked-lane run (STXC C2): only in the checked-lane
+    # configuration, where it must pass; proofs/REPORT.md "stx_fft lane
+    # extents" carries the argument above its cap.
+    if(STXLIB_FFT_CHECKED_LANES)
+        add_executable(stxlib_fft_checked_lanes_tests tests/fft_checked_lanes_tests.cpp)
+        target_link_libraries(stxlib_fft_checked_lanes_tests PRIVATE stxlib::algorithms)
+        target_include_directories(stxlib_fft_checked_lanes_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_options(stxlib_fft_checked_lanes_tests PRIVATE ${stxlib_test_warnings})
+        add_test(NAME stxlib_fft_checked_lanes COMMAND stxlib_fft_checked_lanes_tests)
+        set_tests_properties(stxlib_fft_checked_lanes PROPERTIES TIMEOUT 3600)
     endif()
 
     # The thread pool against the C original it ports (tests/reference/,

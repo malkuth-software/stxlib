@@ -20,8 +20,8 @@ inline void small_fwd_f32_16(const typename P::t* const x, typename P::t* const 
     const V v8 = P::sub(v5, v6);
     const V v9 = P::sub(v1, v3);
     const V v10 = P::sub(v2, v4);
-    { T a[4]{}; P::st(a, v7); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[16] = walk_flush<T>(s0 - s1); X[17] = static_cast<T>(0); X[8] = walk_flush<T>(a[0] - a[2]); X[9] = walk_flush<T>(a[3] - a[1]); }
-    { T c[4]{}; P::st(c, v8); const T rr = C[4] * (c[1] - c[3]); const T ii = C[4] * (c[1] + c[3]); X[4] = walk_flush<T>(c[0] + rr); X[5] = walk_flush<T>(-(c[2] + ii)); X[12] = walk_flush<T>(c[0] - rr); X[13] = walk_flush<T>(c[2] - ii); }
+    { T a[4]{}; const CheckedLocalExtent extent_a(a); P::st(a, v7); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[16] = walk_flush<T>(s0 - s1); X[17] = static_cast<T>(0); X[8] = walk_flush<T>(a[0] - a[2]); X[9] = walk_flush<T>(a[3] - a[1]); }
+    { T c[4]{}; const CheckedLocalExtent extent_c(c); P::st(c, v8); const T rr = C[4] * (c[1] - c[3]); const T ii = C[4] * (c[1] + c[3]); X[4] = walk_flush<T>(c[0] + rr); X[5] = walk_flush<T>(-(c[2] + ii)); X[12] = walk_flush<T>(c[0] - rr); X[13] = walk_flush<T>(c[2] - ii); }
     const V v11 = P::cat_lo(v9, v9);
     const V v12 = P::cat_hi(v9, v9);
     const V v13 = P::cat_lo(v10, v10);
@@ -66,8 +66,8 @@ inline void small_mag_f32_16(const typename P::t* const x, typename P::t* const 
     const V v8 = P::sub(v5, v6);
     const V v9 = P::sub(v1, v3);
     const V v10 = P::sub(v2, v4);
-    { T a[4]{}; P::st(a, v7); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; const T d0 = a[0] - a[2]; const T d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[8] = walk_flush<T>(std::fabs(s0 - s1)); X[4] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
-    { T c[4]{}; P::st(c, v8); const T rr = C[4] * (c[1] - c[3]); const T ii = C[4] * (c[1] + c[3]); const T p = c[0] + rr; const T q = c[2] + ii; const T u = c[0] - rr; const T w = c[2] - ii; X[2] = walk_flush<T>(std::sqrt(p * p + q * q)); X[6] = walk_flush<T>(std::sqrt(u * u + w * w)); }
+    { T a[4]{}; const CheckedLocalExtent extent_a(a); P::st(a, v7); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; const T d0 = a[0] - a[2]; const T d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[8] = walk_flush<T>(std::fabs(s0 - s1)); X[4] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
+    { T c[4]{}; const CheckedLocalExtent extent_c(c); P::st(c, v8); const T rr = C[4] * (c[1] - c[3]); const T ii = C[4] * (c[1] + c[3]); const T p = c[0] + rr; const T q = c[2] + ii; const T u = c[0] - rr; const T w = c[2] - ii; X[2] = walk_flush<T>(std::sqrt(p * p + q * q)); X[6] = walk_flush<T>(std::sqrt(u * u + w * w)); }
     const V v11 = P::cat_lo(v9, v9);
     const V v12 = P::cat_hi(v9, v9);
     const V v13 = P::cat_lo(v10, v10);
@@ -102,8 +102,8 @@ inline void small_inv_f32_16(const typename P::t* const X, typename P::t* const 
     static_assert(P::L == 4, "small_inv_f32_16: the generator proved its accesses for 4 lanes");
     using V = typename P::v;
     using T = typename P::t;
-    T dc[4]{}; { const T o0 = walk_flush<T>(X[0]); const T o1 = walk_flush<T>(X[16]); const T o2 = walk_flush<T>(X[8]); const T o3 = -walk_flush<T>(X[9]); const T su = static_cast<T>(0.25) * (o0 + o1); const T di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
-    T ny[4]{}; { const T o0 = walk_flush<T>(X[4]); const T o1 = -walk_flush<T>(X[5]); const T o2 = walk_flush<T>(X[12]); const T o3 = -walk_flush<T>(X[13]); const T r2 = o0 - o2; const T i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[4]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[4]) * (i2 - r2); }
+    T dc[4]{}; const CheckedLocalExtent extent_dc(dc); { const T o0 = walk_flush<T>(X[0]); const T o1 = walk_flush<T>(X[16]); const T o2 = walk_flush<T>(X[8]); const T o3 = -walk_flush<T>(X[9]); const T su = static_cast<T>(0.25) * (o0 + o1); const T di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
+    T ny[4]{}; const CheckedLocalExtent extent_ny(ny); { const T o0 = walk_flush<T>(X[4]); const T o1 = -walk_flush<T>(X[5]); const T o2 = walk_flush<T>(X[12]); const T o3 = -walk_flush<T>(X[13]); const T r2 = o0 - o2; const T i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[4]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[4]) * (i2 - r2); }
     const V v1 = P::ld(dc);
     const V v2 = P::ld(ny);
     const V v3 = walk_get2<P>(X + 2, X + 6);
@@ -180,8 +180,8 @@ inline void small_fwd_f32_32(const typename P::t* const x, typename P::t* const 
     const V v26 = P::add(v14, v24);
     const V v27 = P::sub(v10, v23);
     const V v28 = P::sub(v24, v14);
-    { T a[4]{}; P::st(a, v19); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[32] = walk_flush<T>(s0 - s1); X[33] = static_cast<T>(0); X[16] = walk_flush<T>(a[0] - a[2]); X[17] = walk_flush<T>(a[3] - a[1]); }
-    { T c[4]{}; P::st(c, v20); const T rr = C[8] * (c[1] - c[3]); const T ii = C[8] * (c[1] + c[3]); X[8] = walk_flush<T>(c[0] + rr); X[9] = walk_flush<T>(-(c[2] + ii)); X[24] = walk_flush<T>(c[0] - rr); X[25] = walk_flush<T>(c[2] - ii); }
+    { T a[4]{}; const CheckedLocalExtent extent_a(a); P::st(a, v19); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[32] = walk_flush<T>(s0 - s1); X[33] = static_cast<T>(0); X[16] = walk_flush<T>(a[0] - a[2]); X[17] = walk_flush<T>(a[3] - a[1]); }
+    { T c[4]{}; const CheckedLocalExtent extent_c(c); P::st(c, v20); const T rr = C[8] * (c[1] - c[3]); const T ii = C[8] * (c[1] + c[3]); X[8] = walk_flush<T>(c[0] + rr); X[9] = walk_flush<T>(-(c[2] + ii)); X[24] = walk_flush<T>(c[0] - rr); X[25] = walk_flush<T>(c[2] - ii); }
     const V v29 = P::cat_lo(v25, v21);
     const V v30 = P::cat_hi(v25, v21);
     const V v31 = P::cat_lo(v26, v22);
@@ -274,8 +274,8 @@ inline void small_mag_f32_32(const typename P::t* const x, typename P::t* const 
     const V v26 = P::add(v14, v24);
     const V v27 = P::sub(v10, v23);
     const V v28 = P::sub(v24, v14);
-    { T a[4]{}; P::st(a, v19); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; const T d0 = a[0] - a[2]; const T d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[16] = walk_flush<T>(std::fabs(s0 - s1)); X[8] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
-    { T c[4]{}; P::st(c, v20); const T rr = C[8] * (c[1] - c[3]); const T ii = C[8] * (c[1] + c[3]); const T p = c[0] + rr; const T q = c[2] + ii; const T u = c[0] - rr; const T w = c[2] - ii; X[4] = walk_flush<T>(std::sqrt(p * p + q * q)); X[12] = walk_flush<T>(std::sqrt(u * u + w * w)); }
+    { T a[4]{}; const CheckedLocalExtent extent_a(a); P::st(a, v19); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; const T d0 = a[0] - a[2]; const T d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[16] = walk_flush<T>(std::fabs(s0 - s1)); X[8] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
+    { T c[4]{}; const CheckedLocalExtent extent_c(c); P::st(c, v20); const T rr = C[8] * (c[1] - c[3]); const T ii = C[8] * (c[1] + c[3]); const T p = c[0] + rr; const T q = c[2] + ii; const T u = c[0] - rr; const T w = c[2] - ii; X[4] = walk_flush<T>(std::sqrt(p * p + q * q)); X[12] = walk_flush<T>(std::sqrt(u * u + w * w)); }
     const V v29 = P::cat_lo(v25, v21);
     const V v30 = P::cat_hi(v25, v21);
     const V v31 = P::cat_lo(v26, v22);
@@ -338,8 +338,8 @@ inline void small_inv_f32_32(const typename P::t* const X, typename P::t* const 
     static_assert(P::L == 4, "small_inv_f32_32: the generator proved its accesses for 4 lanes");
     using V = typename P::v;
     using T = typename P::t;
-    T dc[4]{}; { const T o0 = walk_flush<T>(X[0]); const T o1 = walk_flush<T>(X[32]); const T o2 = walk_flush<T>(X[16]); const T o3 = -walk_flush<T>(X[17]); const T su = static_cast<T>(0.25) * (o0 + o1); const T di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
-    T ny[4]{}; { const T o0 = walk_flush<T>(X[8]); const T o1 = -walk_flush<T>(X[9]); const T o2 = walk_flush<T>(X[24]); const T o3 = -walk_flush<T>(X[25]); const T r2 = o0 - o2; const T i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[8]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[8]) * (i2 - r2); }
+    T dc[4]{}; const CheckedLocalExtent extent_dc(dc); { const T o0 = walk_flush<T>(X[0]); const T o1 = walk_flush<T>(X[32]); const T o2 = walk_flush<T>(X[16]); const T o3 = -walk_flush<T>(X[17]); const T su = static_cast<T>(0.25) * (o0 + o1); const T di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
+    T ny[4]{}; const CheckedLocalExtent extent_ny(ny); { const T o0 = walk_flush<T>(X[8]); const T o1 = -walk_flush<T>(X[9]); const T o2 = walk_flush<T>(X[24]); const T o3 = -walk_flush<T>(X[25]); const T r2 = o0 - o2; const T i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[8]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[8]) * (i2 - r2); }
     const V v1 = P::ld(dc);
     const V v2 = P::ld(ny);
     const V v3 = walk_get2<P>(X + 2, X + 14);
@@ -514,8 +514,8 @@ inline void small_fwd_f32_64(const typename P::t* const x, typename P::t* const 
     const V v74 = P::add(v50, v72);
     const V v75 = P::sub(v49, v71);
     const V v76 = P::sub(v72, v50);
-    { T a[4]{}; P::st(a, v57); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[64] = walk_flush<T>(s0 - s1); X[65] = static_cast<T>(0); X[32] = walk_flush<T>(a[0] - a[2]); X[33] = walk_flush<T>(a[3] - a[1]); }
-    { T c[4]{}; P::st(c, v58); const T rr = C[16] * (c[1] - c[3]); const T ii = C[16] * (c[1] + c[3]); X[16] = walk_flush<T>(c[0] + rr); X[17] = walk_flush<T>(-(c[2] + ii)); X[48] = walk_flush<T>(c[0] - rr); X[49] = walk_flush<T>(c[2] - ii); }
+    { T a[4]{}; const CheckedLocalExtent extent_a(a); P::st(a, v57); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[64] = walk_flush<T>(s0 - s1); X[65] = static_cast<T>(0); X[32] = walk_flush<T>(a[0] - a[2]); X[33] = walk_flush<T>(a[3] - a[1]); }
+    { T c[4]{}; const CheckedLocalExtent extent_c(c); P::st(c, v58); const T rr = C[16] * (c[1] - c[3]); const T ii = C[16] * (c[1] + c[3]); X[16] = walk_flush<T>(c[0] + rr); X[17] = walk_flush<T>(-(c[2] + ii)); X[48] = walk_flush<T>(c[0] - rr); X[49] = walk_flush<T>(c[2] - ii); }
     const V v77 = P::cat_lo(v61, v67);
     const V v78 = P::cat_hi(v61, v67);
     const V v79 = P::cat_lo(v62, v68);
@@ -716,8 +716,8 @@ inline void small_mag_f32_64(const typename P::t* const x, typename P::t* const 
     const V v74 = P::add(v50, v72);
     const V v75 = P::sub(v49, v71);
     const V v76 = P::sub(v72, v50);
-    { T a[4]{}; P::st(a, v57); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; const T d0 = a[0] - a[2]; const T d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[32] = walk_flush<T>(std::fabs(s0 - s1)); X[16] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
-    { T c[4]{}; P::st(c, v58); const T rr = C[16] * (c[1] - c[3]); const T ii = C[16] * (c[1] + c[3]); const T p = c[0] + rr; const T q = c[2] + ii; const T u = c[0] - rr; const T w = c[2] - ii; X[8] = walk_flush<T>(std::sqrt(p * p + q * q)); X[24] = walk_flush<T>(std::sqrt(u * u + w * w)); }
+    { T a[4]{}; const CheckedLocalExtent extent_a(a); P::st(a, v57); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; const T d0 = a[0] - a[2]; const T d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[32] = walk_flush<T>(std::fabs(s0 - s1)); X[16] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
+    { T c[4]{}; const CheckedLocalExtent extent_c(c); P::st(c, v58); const T rr = C[16] * (c[1] - c[3]); const T ii = C[16] * (c[1] + c[3]); const T p = c[0] + rr; const T q = c[2] + ii; const T u = c[0] - rr; const T w = c[2] - ii; X[8] = walk_flush<T>(std::sqrt(p * p + q * q)); X[24] = walk_flush<T>(std::sqrt(u * u + w * w)); }
     const V v77 = P::cat_lo(v61, v67);
     const V v78 = P::cat_hi(v61, v67);
     const V v79 = P::cat_lo(v62, v68);
@@ -836,8 +836,8 @@ inline void small_inv_f32_64(const typename P::t* const X, typename P::t* const 
     static_assert(P::L == 4, "small_inv_f32_64: the generator proved its accesses for 4 lanes");
     using V = typename P::v;
     using T = typename P::t;
-    T dc[4]{}; { const T o0 = walk_flush<T>(X[0]); const T o1 = walk_flush<T>(X[64]); const T o2 = walk_flush<T>(X[32]); const T o3 = -walk_flush<T>(X[33]); const T su = static_cast<T>(0.25) * (o0 + o1); const T di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
-    T ny[4]{}; { const T o0 = walk_flush<T>(X[16]); const T o1 = -walk_flush<T>(X[17]); const T o2 = walk_flush<T>(X[48]); const T o3 = -walk_flush<T>(X[49]); const T r2 = o0 - o2; const T i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[16]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[16]) * (i2 - r2); }
+    T dc[4]{}; const CheckedLocalExtent extent_dc(dc); { const T o0 = walk_flush<T>(X[0]); const T o1 = walk_flush<T>(X[64]); const T o2 = walk_flush<T>(X[32]); const T o3 = -walk_flush<T>(X[33]); const T su = static_cast<T>(0.25) * (o0 + o1); const T di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
+    T ny[4]{}; const CheckedLocalExtent extent_ny(ny); { const T o0 = walk_flush<T>(X[16]); const T o1 = -walk_flush<T>(X[17]); const T o2 = walk_flush<T>(X[48]); const T o3 = -walk_flush<T>(X[49]); const T r2 = o0 - o2; const T i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[16]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[16]) * (i2 - r2); }
     const V v1 = P::ld(dc);
     const V v2 = P::ld(ny);
     const V v3 = walk_get2<P>(X + 2, X + 30);
@@ -1244,8 +1244,8 @@ inline void small_fwd_f32_128(const typename P::t* const x, typename P::t* const
     const V v194 = P::add(v124, v192);
     const V v195 = P::sub(v123, v191);
     const V v196 = P::sub(v192, v124);
-    { T a[4]{}; P::st(a, v153); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[128] = walk_flush<T>(s0 - s1); X[129] = static_cast<T>(0); X[64] = walk_flush<T>(a[0] - a[2]); X[65] = walk_flush<T>(a[3] - a[1]); }
-    { T c[4]{}; P::st(c, v154); const T rr = C[32] * (c[1] - c[3]); const T ii = C[32] * (c[1] + c[3]); X[32] = walk_flush<T>(c[0] + rr); X[33] = walk_flush<T>(-(c[2] + ii)); X[96] = walk_flush<T>(c[0] - rr); X[97] = walk_flush<T>(c[2] - ii); }
+    { T a[4]{}; const CheckedLocalExtent extent_a(a); P::st(a, v153); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[128] = walk_flush<T>(s0 - s1); X[129] = static_cast<T>(0); X[64] = walk_flush<T>(a[0] - a[2]); X[65] = walk_flush<T>(a[3] - a[1]); }
+    { T c[4]{}; const CheckedLocalExtent extent_c(c); P::st(c, v154); const T rr = C[32] * (c[1] - c[3]); const T ii = C[32] * (c[1] + c[3]); X[32] = walk_flush<T>(c[0] + rr); X[33] = walk_flush<T>(-(c[2] + ii)); X[96] = walk_flush<T>(c[0] - rr); X[97] = walk_flush<T>(c[2] - ii); }
     const V v197 = P::cat_lo(v157, v163);
     const V v198 = P::cat_hi(v157, v163);
     const V v199 = P::cat_lo(v158, v164);
@@ -1686,8 +1686,8 @@ inline void small_mag_f32_128(const typename P::t* const x, typename P::t* const
     const V v194 = P::add(v124, v192);
     const V v195 = P::sub(v123, v191);
     const V v196 = P::sub(v192, v124);
-    { T a[4]{}; P::st(a, v153); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; const T d0 = a[0] - a[2]; const T d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[64] = walk_flush<T>(std::fabs(s0 - s1)); X[32] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
-    { T c[4]{}; P::st(c, v154); const T rr = C[32] * (c[1] - c[3]); const T ii = C[32] * (c[1] + c[3]); const T p = c[0] + rr; const T q = c[2] + ii; const T u = c[0] - rr; const T w = c[2] - ii; X[16] = walk_flush<T>(std::sqrt(p * p + q * q)); X[48] = walk_flush<T>(std::sqrt(u * u + w * w)); }
+    { T a[4]{}; const CheckedLocalExtent extent_a(a); P::st(a, v153); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; const T d0 = a[0] - a[2]; const T d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[64] = walk_flush<T>(std::fabs(s0 - s1)); X[32] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
+    { T c[4]{}; const CheckedLocalExtent extent_c(c); P::st(c, v154); const T rr = C[32] * (c[1] - c[3]); const T ii = C[32] * (c[1] + c[3]); const T p = c[0] + rr; const T q = c[2] + ii; const T u = c[0] - rr; const T w = c[2] - ii; X[16] = walk_flush<T>(std::sqrt(p * p + q * q)); X[48] = walk_flush<T>(std::sqrt(u * u + w * w)); }
     const V v197 = P::cat_lo(v157, v163);
     const V v198 = P::cat_hi(v157, v163);
     const V v199 = P::cat_lo(v158, v164);
@@ -1918,8 +1918,8 @@ inline void small_inv_f32_128(const typename P::t* const X, typename P::t* const
     static_assert(P::L == 4, "small_inv_f32_128: the generator proved its accesses for 4 lanes");
     using V = typename P::v;
     using T = typename P::t;
-    T dc[4]{}; { const T o0 = walk_flush<T>(X[0]); const T o1 = walk_flush<T>(X[128]); const T o2 = walk_flush<T>(X[64]); const T o3 = -walk_flush<T>(X[65]); const T su = static_cast<T>(0.25) * (o0 + o1); const T di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
-    T ny[4]{}; { const T o0 = walk_flush<T>(X[32]); const T o1 = -walk_flush<T>(X[33]); const T o2 = walk_flush<T>(X[96]); const T o3 = -walk_flush<T>(X[97]); const T r2 = o0 - o2; const T i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[32]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[32]) * (i2 - r2); }
+    T dc[4]{}; const CheckedLocalExtent extent_dc(dc); { const T o0 = walk_flush<T>(X[0]); const T o1 = walk_flush<T>(X[128]); const T o2 = walk_flush<T>(X[64]); const T o3 = -walk_flush<T>(X[65]); const T su = static_cast<T>(0.25) * (o0 + o1); const T di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
+    T ny[4]{}; const CheckedLocalExtent extent_ny(ny); { const T o0 = walk_flush<T>(X[32]); const T o1 = -walk_flush<T>(X[33]); const T o2 = walk_flush<T>(X[96]); const T o3 = -walk_flush<T>(X[97]); const T r2 = o0 - o2; const T i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[32]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[32]) * (i2 - r2); }
     const V v1 = P::ld(dc);
     const V v2 = P::ld(ny);
     const V v3 = walk_get2<P>(X + 2, X + 62);
@@ -2862,8 +2862,8 @@ inline void small_fwd_f32_256(const typename P::t* const x, typename P::t* const
     const V v482 = P::add(v468, v476);
     const V v483 = P::sub(v467, v475);
     const V v484 = P::sub(v476, v468);
-    { T a[4]{}; P::st(a, v307); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[256] = walk_flush<T>(s0 - s1); X[257] = static_cast<T>(0); X[128] = walk_flush<T>(a[0] - a[2]); X[129] = walk_flush<T>(a[3] - a[1]); }
-    { T c[4]{}; P::st(c, v308); const T rr = C[64] * (c[1] - c[3]); const T ii = C[64] * (c[1] + c[3]); X[64] = walk_flush<T>(c[0] + rr); X[65] = walk_flush<T>(-(c[2] + ii)); X[192] = walk_flush<T>(c[0] - rr); X[193] = walk_flush<T>(c[2] - ii); }
+    { T a[4]{}; const CheckedLocalExtent extent_a(a); P::st(a, v307); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[256] = walk_flush<T>(s0 - s1); X[257] = static_cast<T>(0); X[128] = walk_flush<T>(a[0] - a[2]); X[129] = walk_flush<T>(a[3] - a[1]); }
+    { T c[4]{}; const CheckedLocalExtent extent_c(c); P::st(c, v308); const T rr = C[64] * (c[1] - c[3]); const T ii = C[64] * (c[1] + c[3]); X[64] = walk_flush<T>(c[0] + rr); X[65] = walk_flush<T>(-(c[2] + ii)); X[192] = walk_flush<T>(c[0] - rr); X[193] = walk_flush<T>(c[2] - ii); }
     const V v485 = P::cat_lo(v333, v357);
     const V v486 = P::cat_hi(v333, v357);
     const V v487 = P::cat_lo(v334, v358);
@@ -3832,8 +3832,8 @@ inline void small_mag_f32_256(const typename P::t* const x, typename P::t* const
     const V v482 = P::add(v468, v476);
     const V v483 = P::sub(v467, v475);
     const V v484 = P::sub(v476, v468);
-    { T a[4]{}; P::st(a, v307); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; const T d0 = a[0] - a[2]; const T d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[128] = walk_flush<T>(std::fabs(s0 - s1)); X[64] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
-    { T c[4]{}; P::st(c, v308); const T rr = C[64] * (c[1] - c[3]); const T ii = C[64] * (c[1] + c[3]); const T p = c[0] + rr; const T q = c[2] + ii; const T u = c[0] - rr; const T w = c[2] - ii; X[32] = walk_flush<T>(std::sqrt(p * p + q * q)); X[96] = walk_flush<T>(std::sqrt(u * u + w * w)); }
+    { T a[4]{}; const CheckedLocalExtent extent_a(a); P::st(a, v307); const T s0 = a[0] + a[2]; const T s1 = a[1] + a[3]; const T d0 = a[0] - a[2]; const T d1 = a[1] - a[3]; X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[128] = walk_flush<T>(std::fabs(s0 - s1)); X[64] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }
+    { T c[4]{}; const CheckedLocalExtent extent_c(c); P::st(c, v308); const T rr = C[64] * (c[1] - c[3]); const T ii = C[64] * (c[1] + c[3]); const T p = c[0] + rr; const T q = c[2] + ii; const T u = c[0] - rr; const T w = c[2] - ii; X[32] = walk_flush<T>(std::sqrt(p * p + q * q)); X[96] = walk_flush<T>(std::sqrt(u * u + w * w)); }
     const V v485 = P::cat_lo(v333, v357);
     const V v486 = P::cat_hi(v333, v357);
     const V v487 = P::cat_lo(v334, v358);
@@ -4288,8 +4288,8 @@ inline void small_inv_f32_256(const typename P::t* const X, typename P::t* const
     static_assert(P::L == 4, "small_inv_f32_256: the generator proved its accesses for 4 lanes");
     using V = typename P::v;
     using T = typename P::t;
-    T dc[4]{}; { const T o0 = walk_flush<T>(X[0]); const T o1 = walk_flush<T>(X[256]); const T o2 = walk_flush<T>(X[128]); const T o3 = -walk_flush<T>(X[129]); const T su = static_cast<T>(0.25) * (o0 + o1); const T di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
-    T ny[4]{}; { const T o0 = walk_flush<T>(X[64]); const T o1 = -walk_flush<T>(X[65]); const T o2 = walk_flush<T>(X[192]); const T o3 = -walk_flush<T>(X[193]); const T r2 = o0 - o2; const T i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[64]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[64]) * (i2 - r2); }
+    T dc[4]{}; const CheckedLocalExtent extent_dc(dc); { const T o0 = walk_flush<T>(X[0]); const T o1 = walk_flush<T>(X[256]); const T o2 = walk_flush<T>(X[128]); const T o3 = -walk_flush<T>(X[129]); const T su = static_cast<T>(0.25) * (o0 + o1); const T di = static_cast<T>(0.25) * (o0 - o1); dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }
+    T ny[4]{}; const CheckedLocalExtent extent_ny(ny); { const T o0 = walk_flush<T>(X[64]); const T o1 = -walk_flush<T>(X[65]); const T o2 = walk_flush<T>(X[192]); const T o3 = -walk_flush<T>(X[193]); const T r2 = o0 - o2; const T i2 = o1 + o3; ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = (static_cast<T>(0.5) * C[64]) * (i2 + r2); ny[3] = (static_cast<T>(0.5) * C[64]) * (i2 - r2); }
     const V v1 = P::ld(dc);
     const V v2 = P::ld(ny);
     const V v3 = walk_get2<P>(X + 2, X + 126);

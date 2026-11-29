@@ -51,11 +51,13 @@ struct PlainPolicy {
     using t = T;
     static constexpr u32 L = Count;
     [[nodiscard]] static v ld(const T* const p) noexcept {
+        check_lane_extent(p, L * sizeof(*p));
         v r{};
         for (u32 k = 0; k < Count; ++k) r.lane[k] = p[k];
         return r;
     }
     static void st(T* const p, const v a) noexcept {
+        check_lane_extent(p, L * sizeof(*p));
         for (u32 k = 0; k < Count; ++k) p[k] = a.lane[k];
     }
     [[nodiscard]] static v flush(const v a) noexcept {
@@ -113,7 +115,7 @@ struct PlainPolicy {
         }
         return r;
     }
-    static void stl(T* const p, const v a, const int lane) noexcept { p[0] = a.lane[lane]; }
+    static void stl(T* const p, const v a, const int lane) noexcept { check_lane_extent(p, 1 * sizeof(*p)); p[0] = a.lane[lane]; }
 };
 
 // Two lanes: the terminal's and float64's straight-line policy.
@@ -122,7 +124,7 @@ struct PlainPair final : PlainPolicy<T, 2> {
     using v = PlainLanes<T, 2>;
     using t = T;
     [[nodiscard]] static v swap(const v a) noexcept { return v{{a.lane[1], a.lane[0]}}; }
-    [[nodiscard]] static v ld2s(const T* const a, const T* const b) noexcept { return v{{*a, *b}}; }
+    [[nodiscard]] static v ld2s(const T* const a, const T* const b) noexcept { check_lane_extent(a, 1 * sizeof(*a)); check_lane_extent(b, 1 * sizeof(*b)); return v{{*a, *b}}; }
     [[nodiscard]] static v set2(const T a, const T b) noexcept { return v{{a, b}}; }
 };
 
@@ -139,12 +141,14 @@ struct PlainQuad final : PlainPolicy<float, 4> {
     }
     [[nodiscard]] static v cat_lo(const v a, const v b) noexcept { return v{{a.lane[0], a.lane[1], b.lane[0], b.lane[1]}}; }
     [[nodiscard]] static v cat_hi(const v a, const v b) noexcept { return v{{a.lane[2], a.lane[3], b.lane[2], b.lane[3]}}; }
-    [[nodiscard]] static v ld2(const float* const p, const float* const q) noexcept { return v{{p[0], p[1], q[0], q[1]}}; }
+    [[nodiscard]] static v ld2(const float* const p, const float* const q) noexcept { check_lane_extent(p, 2 * sizeof(*p)); check_lane_extent(q, 2 * sizeof(*q)); return v{{p[0], p[1], q[0], q[1]}}; }
     static void st_lo(float* const p, const v a) noexcept {
+        check_lane_extent(p, 2 * sizeof(*p));
         p[0] = a.lane[0];
         p[1] = a.lane[1];
     }
     static void st_hi(float* const p, const v a) noexcept {
+        check_lane_extent(p, 2 * sizeof(*p));
         p[0] = a.lane[2];
         p[1] = a.lane[3];
     }
@@ -185,8 +189,8 @@ struct NeonD2 {
     using v = float64x2_t;
     using t = double;
     static constexpr u32 L = 2;
-    [[nodiscard]] static v ld(const double* const p) noexcept { return vld1q_f64(p); }
-    static void st(double* const p, const v a) noexcept { vst1q_f64(p, a); }
+    [[nodiscard]] static v ld(const double* const p) noexcept { check_lane_extent(p, L * sizeof(*p)); return vld1q_f64(p); }
+    static void st(double* const p, const v a) noexcept { check_lane_extent(p, L * sizeof(*p)); vst1q_f64(p, a); }
     [[nodiscard]] static v flush(const v a) noexcept {
         const uint64x2_t small = vcagtq_f64(vdupq_n_f64(0x1p-1022), a);
         const uint64x2_t magnitude = vdupq_n_u64(0x7fffffffffffffffULL);
@@ -207,6 +211,7 @@ struct NeonD2 {
     [[nodiscard]] static v zip2(const v a, const v b) noexcept { return vzip2q_f64(a, b); }
     [[nodiscard]] static v swap(const v a) noexcept { return vextq_f64(a, a, 1); }
     static void stl(double* const p, const v a, const int lane) noexcept {
+        check_lane_extent(p, 1 * sizeof(*p));
         if (lane == 0) {
             vst1q_lane_f64(p, a, 0);
         } else {
@@ -215,6 +220,7 @@ struct NeonD2 {
     }
     [[nodiscard]] static v sqrt(const v a) noexcept { return vsqrtq_f64(a); }
     [[nodiscard]] static v ld2s(const double* const a, const double* const b) noexcept {
+        check_lane_extent(a, 1 * sizeof(*a)); check_lane_extent(b, 1 * sizeof(*b));
         return vcombine_f64(vld1_f64(a), vld1_f64(b));
     }
     [[nodiscard]] static v set2(const double a, const double b) noexcept {
@@ -227,8 +233,8 @@ struct NeonF4 {
     using v = float32x4_t;
     using t = float;
     static constexpr u32 L = 4;
-    [[nodiscard]] static v ld(const float* const p) noexcept { return vld1q_f32(p); }
-    static void st(float* const p, const v a) noexcept { vst1q_f32(p, a); }
+    [[nodiscard]] static v ld(const float* const p) noexcept { check_lane_extent(p, L * sizeof(*p)); return vld1q_f32(p); }
+    static void st(float* const p, const v a) noexcept { check_lane_extent(p, L * sizeof(*p)); vst1q_f32(p, a); }
     [[nodiscard]] static v flush(const v a) noexcept {
         const uint32x4_t small = vcagtq_f32(vdupq_n_f32(0x1p-126F), a);
         const uint32x4_t magnitude = vdupq_n_u32(0x7fffffffU);
@@ -261,11 +267,13 @@ struct NeonF4 {
         return vcombine_f32(vget_high_f32(a), vget_high_f32(b));
     }
     [[nodiscard]] static v ld2(const float* const p, const float* const q) noexcept {
+        check_lane_extent(p, 2 * sizeof(*p)); check_lane_extent(q, 2 * sizeof(*q));
         return vcombine_f32(vld1_f32(p), vld1_f32(q));
     }
-    static void st_lo(float* const p, const v a) noexcept { vst1_f32(p, vget_low_f32(a)); }
-    static void st_hi(float* const p, const v a) noexcept { vst1_f32(p, vget_high_f32(a)); }
+    static void st_lo(float* const p, const v a) noexcept { check_lane_extent(p, 2 * sizeof(*p)); vst1_f32(p, vget_low_f32(a)); }
+    static void st_hi(float* const p, const v a) noexcept { check_lane_extent(p, 2 * sizeof(*p)); vst1_f32(p, vget_high_f32(a)); }
     static void stl(float* const p, const v a, const int lane) noexcept {
+        check_lane_extent(p, 1 * sizeof(*p));
         switch (lane) {
         case 0:
             vst1q_lane_f32(p, a, 0);
@@ -287,8 +295,8 @@ struct NeonF2 {
     using v = float32x2_t;
     using t = float;
     static constexpr u32 L = 2;
-    [[nodiscard]] static v ld(const float* const p) noexcept { return vld1_f32(p); }
-    static void st(float* const p, const v a) noexcept { vst1_f32(p, a); }
+    [[nodiscard]] static v ld(const float* const p) noexcept { check_lane_extent(p, L * sizeof(*p)); return vld1_f32(p); }
+    static void st(float* const p, const v a) noexcept { check_lane_extent(p, L * sizeof(*p)); vst1_f32(p, a); }
     [[nodiscard]] static v flush(const v a) noexcept {
         const uint32x2_t small = vcagt_f32(vdup_n_f32(0x1p-126F), a);
         const uint32x2_t magnitude = vdup_n_u32(0x7fffffffU);
@@ -309,6 +317,7 @@ struct NeonF2 {
     [[nodiscard]] static v zip2(const v a, const v b) noexcept { return vzip2_f32(a, b); }
     [[nodiscard]] static v swap(const v a) noexcept { return vrev64_f32(a); }
     static void stl(float* const p, const v a, const int lane) noexcept {
+        check_lane_extent(p, 1 * sizeof(*p));
         if (lane == 0) {
             vst1_lane_f32(p, a, 0);
         } else {
@@ -355,8 +364,8 @@ struct SseD2 {
     using v = __m128d;
     using t = double;
     static constexpr u32 L = 2;
-    [[nodiscard]] static v ld(const double* const p) noexcept { return _mm_loadu_pd(p); }
-    static void st(double* const p, const v a) noexcept { _mm_storeu_pd(p, a); }
+    [[nodiscard]] static v ld(const double* const p) noexcept { check_lane_extent(p, L * sizeof(*p)); return _mm_loadu_pd(p); }
+    static void st(double* const p, const v a) noexcept { check_lane_extent(p, L * sizeof(*p)); _mm_storeu_pd(p, a); }
     [[nodiscard]] static v flush(const v a) noexcept {
         const v magnitude = _mm_castsi128_pd(_mm_set1_epi64x(0x7fffffffffffffffLL));
         const v small = _mm_cmplt_pd(_mm_and_pd(a, magnitude), _mm_set1_pd(0x1p-1022));
@@ -377,6 +386,7 @@ struct SseD2 {
     [[nodiscard]] static v zip2(const v a, const v b) noexcept { return _mm_unpackhi_pd(a, b); }
     [[nodiscard]] static v swap(const v a) noexcept { return _mm_shuffle_pd(a, a, 1); }
     static void stl(double* const p, const v a, const int lane) noexcept {
+        check_lane_extent(p, 1 * sizeof(*p));
         if (lane == 0) {
             _mm_storel_pd(p, a);
         } else {
@@ -384,7 +394,7 @@ struct SseD2 {
         }
     }
     [[nodiscard]] static v sqrt(const v a) noexcept { return _mm_sqrt_pd(a); }
-    [[nodiscard]] static v ld2s(const double* const a, const double* const b) noexcept { return _mm_set_pd(*b, *a); }
+    [[nodiscard]] static v ld2s(const double* const a, const double* const b) noexcept { check_lane_extent(a, 1 * sizeof(*a)); check_lane_extent(b, 1 * sizeof(*b)); return _mm_set_pd(*b, *a); }
     [[nodiscard]] static v set2(const double a, const double b) noexcept { return _mm_set_pd(b, a); }
 };
 
@@ -392,8 +402,8 @@ struct SseF4 {
     using v = __m128;
     using t = float;
     static constexpr u32 L = 4;
-    [[nodiscard]] static v ld(const float* const p) noexcept { return _mm_loadu_ps(p); }
-    static void st(float* const p, const v a) noexcept { _mm_storeu_ps(p, a); }
+    [[nodiscard]] static v ld(const float* const p) noexcept { check_lane_extent(p, L * sizeof(*p)); return _mm_loadu_ps(p); }
+    static void st(float* const p, const v a) noexcept { check_lane_extent(p, L * sizeof(*p)); _mm_storeu_ps(p, a); }
     [[nodiscard]] static v flush(const v a) noexcept {
         const v magnitude = _mm_castsi128_ps(_mm_set1_epi32(0x7fffffff));
         const v small = _mm_cmplt_ps(_mm_and_ps(a, magnitude), _mm_set1_ps(0x1p-126F));
@@ -430,13 +440,15 @@ struct SseF4 {
     [[nodiscard]] static v cat_lo(const v a, const v b) noexcept { return _mm_movelh_ps(a, b); }
     [[nodiscard]] static v cat_hi(const v a, const v b) noexcept { return _mm_movehl_ps(b, a); }
     [[nodiscard]] static v ld2(const float* const p, const float* const q) noexcept {
+        check_lane_extent(p, 2 * sizeof(*p)); check_lane_extent(q, 2 * sizeof(*q));
         const v low = _mm_castpd_ps(_mm_load_sd(reinterpret_cast<const double*>(p)));
         const v high = _mm_castpd_ps(_mm_load_sd(reinterpret_cast<const double*>(q)));
         return _mm_movelh_ps(low, high);
     }
-    static void st_lo(float* const p, const v a) noexcept { _mm_storel_pi(reinterpret_cast<__m64*>(p), a); }
-    static void st_hi(float* const p, const v a) noexcept { _mm_storeh_pi(reinterpret_cast<__m64*>(p), a); }
+    static void st_lo(float* const p, const v a) noexcept { check_lane_extent(p, 2 * sizeof(*p)); _mm_storel_pi(reinterpret_cast<__m64*>(p), a); }
+    static void st_hi(float* const p, const v a) noexcept { check_lane_extent(p, 2 * sizeof(*p)); _mm_storeh_pi(reinterpret_cast<__m64*>(p), a); }
     static void stl(float* const p, const v a, const int lane) noexcept {
+        check_lane_extent(p, 1 * sizeof(*p));
         switch (lane) {
         case 0:
             _mm_store_ss(p, a);
@@ -461,9 +473,10 @@ struct SseF2 {
     using t = float;
     static constexpr u32 L = 2;
     [[nodiscard]] static v ld(const float* const p) noexcept {
+        check_lane_extent(p, L * sizeof(*p));
         return _mm_castpd_ps(_mm_load_sd(reinterpret_cast<const double*>(p)));
     }
-    static void st(float* const p, const v a) noexcept { _mm_storel_pi(reinterpret_cast<__m64*>(p), a); }
+    static void st(float* const p, const v a) noexcept { check_lane_extent(p, L * sizeof(*p)); _mm_storel_pi(reinterpret_cast<__m64*>(p), a); }
     [[nodiscard]] static v flush(const v a) noexcept {
         const v magnitude = _mm_castsi128_ps(_mm_set1_epi32(0x7fffffff));
         const v small = _mm_cmplt_ps(_mm_and_ps(a, magnitude), _mm_set1_ps(0x1p-126F));
@@ -487,6 +500,7 @@ struct SseF2 {
     }
     [[nodiscard]] static v swap(const v a) noexcept { return _mm_shuffle_ps(a, a, _MM_SHUFFLE(3, 2, 0, 1)); }
     static void stl(float* const p, const v a, const int lane) noexcept {
+        check_lane_extent(p, 1 * sizeof(*p));
         if (lane == 0) {
             _mm_store_ss(p, a);
         } else {
@@ -525,8 +539,8 @@ struct WasmD2 {
     using v = v128_t;
     using t = double;
     static constexpr u32 L = 2;
-    [[nodiscard]] static v ld(const double* const p) noexcept { return wasm_v128_load(p); }
-    static void st(double* const p, const v a) noexcept { wasm_v128_store(p, a); }
+    [[nodiscard]] static v ld(const double* const p) noexcept { check_lane_extent(p, L * sizeof(*p)); return wasm_v128_load(p); }
+    static void st(double* const p, const v a) noexcept { check_lane_extent(p, L * sizeof(*p)); wasm_v128_store(p, a); }
     [[nodiscard]] static v flush(const v a) noexcept {
         const v small = wasm_f64x2_lt(wasm_f64x2_abs(a), wasm_f64x2_splat(0x1p-1022));
         return wasm_v128_andnot(a, wasm_v128_and(small, wasm_i64x2_splat(0x7fffffffffffffffLL)));
@@ -542,6 +556,7 @@ struct WasmD2 {
     [[nodiscard]] static v zip2(const v a, const v b) noexcept { return wasm_i64x2_shuffle(a, b, 1, 3); }
     [[nodiscard]] static v swap(const v a) noexcept { return wasm_i64x2_shuffle(a, a, 1, 0); }
     static void stl(double* const p, const v a, const int lane) noexcept {
+        check_lane_extent(p, 1 * sizeof(*p));
         if (lane == 0) {
             *p = wasm_f64x2_extract_lane(a, 0);
         } else {
@@ -549,7 +564,7 @@ struct WasmD2 {
         }
     }
     [[nodiscard]] static v sqrt(const v a) noexcept { return wasm_f64x2_sqrt(a); }
-    [[nodiscard]] static v ld2s(const double* const a, const double* const b) noexcept { return wasm_f64x2_make(*a, *b); }
+    [[nodiscard]] static v ld2s(const double* const a, const double* const b) noexcept { check_lane_extent(a, 1 * sizeof(*a)); check_lane_extent(b, 1 * sizeof(*b)); return wasm_f64x2_make(*a, *b); }
     [[nodiscard]] static v set2(const double a, const double b) noexcept { return wasm_f64x2_make(a, b); }
 };
 
@@ -557,8 +572,8 @@ struct WasmF4 {
     using v = v128_t;
     using t = float;
     static constexpr u32 L = 4;
-    [[nodiscard]] static v ld(const float* const p) noexcept { return wasm_v128_load(p); }
-    static void st(float* const p, const v a) noexcept { wasm_v128_store(p, a); }
+    [[nodiscard]] static v ld(const float* const p) noexcept { check_lane_extent(p, L * sizeof(*p)); return wasm_v128_load(p); }
+    static void st(float* const p, const v a) noexcept { check_lane_extent(p, L * sizeof(*p)); wasm_v128_store(p, a); }
     [[nodiscard]] static v flush(const v a) noexcept {
         const v small = wasm_f32x4_lt(wasm_f32x4_abs(a), wasm_f32x4_splat(0x1p-126F));
         return wasm_v128_andnot(a, wasm_v128_and(small, wasm_i32x4_splat(0x7fffffff)));
@@ -583,17 +598,21 @@ struct WasmF4 {
     [[nodiscard]] static v cat_lo(const v a, const v b) noexcept { return wasm_i64x2_shuffle(a, b, 0, 2); }
     [[nodiscard]] static v cat_hi(const v a, const v b) noexcept { return wasm_i64x2_shuffle(a, b, 1, 3); }
     [[nodiscard]] static v ld2(const float* const p, const float* const q) noexcept {
+        check_lane_extent(p, 2 * sizeof(*p)); check_lane_extent(q, 2 * sizeof(*q));
         return wasm_f32x4_make(p[0], p[1], q[0], q[1]);
     }
     static void st_lo(float* const p, const v a) noexcept {
+        check_lane_extent(p, 2 * sizeof(*p));
         p[0] = wasm_f32x4_extract_lane(a, 0);
         p[1] = wasm_f32x4_extract_lane(a, 1);
     }
     static void st_hi(float* const p, const v a) noexcept {
+        check_lane_extent(p, 2 * sizeof(*p));
         p[0] = wasm_f32x4_extract_lane(a, 2);
         p[1] = wasm_f32x4_extract_lane(a, 3);
     }
     static void stl(float* const p, const v a, const int lane) noexcept {
+        check_lane_extent(p, 1 * sizeof(*p));
         switch (lane) {
         case 0:
             *p = wasm_f32x4_extract_lane(a, 0);

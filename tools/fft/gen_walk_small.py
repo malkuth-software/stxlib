@@ -49,6 +49,11 @@ class Emit:
         return "P::set4(" + ", ".join(self.val(i, scale) for i in (a, b, c, d)) + ")"
 
 
+def local4(name):
+    """A local array of four reals, registered as a checked-lane extent (STXC C2; free in a release build)."""
+    return f"T {name}[4]{{}}; const CheckedLocalExtent extent_{name}({name});"
+
+
 def decls(*pairs):
     """One `const T name = value;` per declarator (STXC D1: one declarator per declaration)."""
     return " ".join(f"const T {name} = {value};" for name, value in pairs)
@@ -184,11 +189,11 @@ def forward(m, L=2, mag=False):
     nb = row(m, t0, top >> 1)
     k8 = quarter >> 1
     if L == 2:
-        dcv = f"T a[4]{{}}; P::st(a, {st[0]}); P::st(a + 2, {st[2]});"
-        nyv = f"T c[4]{{}}; P::st(c, {st[nb]}); P::st(c + 2, {st[nb + 2]});"
+        dcv = local4("a") + f" P::st(a, {st[0]}); P::st(a + 2, {st[2]});"
+        nyv = local4("c") + f" P::st(c, {st[nb]}); P::st(c + 2, {st[nb + 2]});"
     else:
-        dcv = f"T a[4]{{}}; P::st(a, {st[0]});"
-        nyv = f"T c[4]{{}}; P::st(c, {st[nb]});"
+        dcv = local4("a") + f" P::st(a, {st[0]});"
+        nyv = local4("c") + f" P::st(c, {st[nb]});"
     # rows 0 and N/8: a = (a, b, c, e) of the row
     if mag:
         e.raw(f"{{ {dcv} " + decls(("s0", "a[0] + a[2]"), ("s1", "a[1] + a[3]"), ("d0", "a[0] - a[2]"), ("d1", "a[1] - a[3]")) + " "
@@ -287,13 +292,13 @@ def inverse(m, L=2):
     add = lambda a, b: e.new(f"P::add({a}, {b})")
     sub = lambda a, b: e.new(f"P::sub({a}, {b})")
     st = {}
-    e.raw(f"T dc[4]{{}}; {{ " + decls(("o0", "walk_flush<T>(X[0])"), ("o1", f"walk_flush<T>(X[{2*half}])"), ("o2", f"walk_flush<T>(X[{2*quarter}])"),
+    e.raw(local4("dc") + " { " + decls(("o0", "walk_flush<T>(X[0])"), ("o1", f"walk_flush<T>(X[{2*half}])"), ("o2", f"walk_flush<T>(X[{2*quarter}])"),
                                      ("o3", f"-walk_flush<T>(X[{2*quarter+1}])"), ("su", "static_cast<T>(0.25) * (o0 + o1)"),
                                      ("di", "static_cast<T>(0.25) * (o0 - o1)")) + " "
           f"dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }}")
     k8 = quarter >> 1
     kh = 'static_cast<T>(0.5) * C[HALFQ]'
-    e.raw(f"T ny[4]{{}}; {{ " + decls(("o0", f"walk_flush<T>(X[{2*k8}])"), ("o1", f"-walk_flush<T>(X[{2*k8+1}])"),
+    e.raw(local4("ny") + " { " + decls(("o0", f"walk_flush<T>(X[{2*k8}])"), ("o1", f"-walk_flush<T>(X[{2*k8+1}])"),
                                      ("o2", f"walk_flush<T>(X[{2*(quarter+k8)}])"), ("o3", f"-walk_flush<T>(X[{2*(quarter+k8)+1}])"),
                                      ("r2", "o0 - o2"), ("i2", "o1 + o3")) + " "
           f"ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = ({kh}) * (i2 + r2); ny[3] = ({kh}) * (i2 - r2); }}")
@@ -453,7 +458,8 @@ def pruned(lines):
 #   X  (inv input)        N + 2 reals      read only
 #   y  (inv output)       N reals          written, each element exactly once
 #   C  (twiddle table)    N/4 + 2 reals    read only (walk_plan.cpp, build_walk_of: 2 (N/8 + 1))
-#   locals `T name[K]{}`  K reals          read and written
+#   locals `T name[K]{}`  K reals          read and written; each registered for the checked-lane run
+#                                          (`const CheckedLocalExtent extent_name(name);`, STXC C2)
 # An access is an offset and a width: L reals for walk_get, walk_put, P::ld
 # and P::st (L is the policy's lane count, bound to P::L by the static_assert
 # each kernel opens with), L/2 for walk_put_lo/hi and for each half of
@@ -468,7 +474,7 @@ class ExtentError(Exception):
     pass
 
 
-LOCAL = re.compile(r"\bT (\w+)\[(\d+)\]\{\}")
+LOCAL = re.compile(r"\bT (\w+)\[(\d+)\]\{\};(?: const CheckedLocalExtent extent_(\w+)\((\w+)\);)?")
 
 
 def access_forms(lanes):
@@ -524,6 +530,8 @@ def check_kernel(label, kind, n, lanes, body):
             raise ExtentError(f"{label}: more than one declarator in a declaration: {line.strip()}")
         rest = line
         for m in LOCAL.finditer(rest):
+            if m.group(3) != m.group(1) or m.group(4) != m.group(1):
+                raise ExtentError(f"{label}: local `{m.group(1)}` not registered as a checked-lane extent: {line.strip()}")
             locals_[m.group(1)] = int(m.group(2))
         rest = LOCAL.sub("@", rest)
         for m in PUTL.finditer(rest):
@@ -600,6 +608,7 @@ def self_test():
         "duplicate store": (["    walk_put<P>(y + 0, v1);"] * 2, "inv", 16, 2),
         "missing store": (good, "inv", 16, 2),
         "two declarators": (["    { const T s0 = C[0], s1 = C[1]; }"], "fwd", 16, 2),
+        "unregistered local": (["    { T a[4]{}; P::st(a, v1); }"], "fwd", 16, 2),
     }
     failures = 0
     for name, (body, kind, n, lanes) in planted.items():
