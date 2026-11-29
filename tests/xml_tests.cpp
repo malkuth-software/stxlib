@@ -577,7 +577,8 @@ void lenient_entities() {
                   ReadMode::lenient);
     require_error("<!DOCTYPE a [<!ENTITY e \"%p;\">]><a/>", Error::entity_refused, "parameter reference in a value",
                   Limits{}, ReadMode::lenient);
-    require_error("<!DOCTYPE a [<!ENTITY e \"x>]><a/>", Error::unexpected_end, "open entity value", Limits{},
+    // No '<' after the open quote: one would be refused as markup before the end.
+    require_error("<!DOCTYPE a [<!ENTITY e \"x>]>", Error::unexpected_end, "open entity value", Limits{},
                   ReadMode::lenient);
     std::string many = "<!DOCTYPE a [";
     for (usize index = 0; index <= stxlib::xml::declared_entity_ceiling; ++index) {
@@ -657,8 +658,9 @@ void lenient() {
     CHECK(reads("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a>x</a>", Limits{}, ReadMode::lenient));
     require_error("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a>caf\xE9</a>", Error::invalid_utf8,
                   "Latin-1 bytes under a Latin-1 label", Limits{}, ReadMode::lenient);
-    require_error("<?xml version=\"1.1\" encoding=\"ISO-8859-1\"?><a/>", Error::invalid_declaration,
-                  "lenient keeps the version check", Limits{}, ReadMode::lenient);
+    CHECK(reads("<?xml version=\"1.1\" encoding=\"ISO-8859-1\"?><a/>", Limits{}, ReadMode::lenient));
+    require_error("<?xml version=\"2.0\" encoding=\"ISO-8859-1\"?><a/>", Error::invalid_declaration,
+                  "lenient refuses versions other than 1.0 and 1.1", Limits{}, ReadMode::lenient);
     require_error(std::string_view("\xFE\xFF\x00<\x00" "a\x00/\x00>", 10), Error::unsupported_encoding,
                   "lenient refuses a UTF-16 mark", Limits{}, ReadMode::lenient);
 
