@@ -464,6 +464,7 @@ set(STXLIB_BOUNDARY_SOURCES
     src/core/fail_fast.cpp
     src/core/files.cpp
     src/core/images.cpp
+    src/core/io.cpp
     src/core/known_directories.cpp
     src/core/library.cpp
     src/core/local_time.cpp
@@ -624,6 +625,27 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
 else()
     list(APPEND STXLIB_BOUNDARY_SOURCES ${STXLIB_HOSTED_POSIX_SOURCES} ${STXLIB_HOSTED_LINUX_SOURCES})
 endif()
+# The I/O layer's backend (io.hpp; docs/dev/io_layer.md, section 4): IOCP
+# on Windows, none yet on Emscripten (Loop::create answers unsupported), and
+# on the POSIX hosts the shared handle calls (posix/io_posix.cpp) with one
+# poller: epoll on Linux, kqueue on macOS and FreeBSD, or poll with
+# STXLIB_IO_POLL, which CI builds on Linux and macOS so the fallback stays
+# tested.
+option(STXLIB_IO_POLL "Build the I/O layer's poll fallback instead of epoll or kqueue (POSIX hosts)" OFF)
+if(STXLIB_HOST_FAMILY STREQUAL "windows")
+    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/windows/io_windows.cpp)
+elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/emscripten/io_emscripten.cpp)
+else()
+    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/io_posix.cpp)
+    if(STXLIB_IO_POLL)
+        list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/io_poll.cpp)
+    elseif(STXLIB_HOST_FAMILY STREQUAL "macos" OR STXLIB_HOST_FAMILY STREQUAL "freebsd")
+        list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/kqueue/io_kqueue.cpp)
+    else()
+        list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/linux/io_epoll.cpp)
+    endif()
+endif()
 # The display surface (surface.hpp): FreeBSD's framebuffer, terminal and
 # evdev where the family is FreeBSD's (phase II, the appliance); every
 # other family reports it unsupported.
@@ -686,7 +708,9 @@ if(STXLIB_HOST_FAMILY STREQUAL "windows")
     # in the API set api-ms-win-core-synch-l1-2-0, whose import library is
     # synchronization (mingw-w64's libsynchronization.a, the SDK's
     # Synchronization.lib); kernel32's import library does not carry them.
-    target_link_libraries(stxlib_boundary PUBLIC bcrypt shell32 ole32 kernel32 mincore synchronization)
+    # recv, WSARecv, WSASend and ioctlsocket (io_windows.cpp, the I/O
+    # layer's adopted TCP sockets) are ws2_32's.
+    target_link_libraries(stxlib_boundary PUBLIC bcrypt shell32 ole32 kernel32 mincore synchronization ws2_32)
 elseif(STXLIB_HOST_FAMILY STREQUAL "glibc")
     # dlopen, dlsym, dladdr and dl_iterate_phdr (library_posix.cpp,
     # image_regions_elf.cpp): libc itself from glibc 2.34; CMAKE_DL_LIBS

@@ -856,6 +856,60 @@
       "declaration": "include/stxlib/glyph_store.ic.toml"
     },
     {
+      "type": "stxlib::io::Loop",
+      "member": "adopt",
+      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "claim",
+      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "close",
+      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "create",
+      "constraints": "Requires streams in [1, maximum_streams], else failure invalid_argument (invalid_value), unchanged. Requires listeners <= maximum_listeners, else failure invalid_argument (invalid_value), unchanged. Requires lanes in [1, maximum_lanes], else failure invalid_argument (invalid_value), unchanged. Requires lane_bytes in [minimum_lane_bytes, maximum_lane_bytes], else failure invalid_argument (invalid_value), unchanged. Requires window_bytes in [minimum_window_bytes, maximum_window_bytes], else failure invalid_argument (invalid_value), unchanged. Fails limit_exceeded (the sizes overflow), unchanged; out_of_memory (the loop's one block), unchanged; unsupported (the host has no backend (Emscripten)), unchanged; foreign_failure (the poller or its waker cannot be made), unchanged. Returns Loop in live, owned by the caller.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "is_open",
+      "constraints": "Returns bool.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "retire",
+      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "run",
+      "constraints": "Admitted in live. In empty: requirement, unchanged. Fails foreign_failure (the backend's wait fails), unchanged. Thread: owner.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "send",
+      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "serve",
+      "constraints": "Admitted in live. In empty: requirement, unchanged. Fails foreign_failure (the backend's wait fails), unchanged. Thread: owner.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
       "type": "stxlib::io::LoopThread",
       "member": "loop",
       "constraints": "Admitted in running. In empty: requirement, unchanged. Returns a borrow of the object.",

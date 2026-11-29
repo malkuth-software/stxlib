@@ -1,0 +1,265 @@
+{
+  "schema": 1,
+  "component": "stxlib::io::Loop",
+  "generated_by": "tools/ic_declarations.py",
+  "declaration": {
+    "path": "include/stxlib/io_loop.ic.toml",
+    "sha256": "6d57ceadcb16d4073e7c22d649c7e823b827058d1f224827f6287bf2a0491a04"
+  },
+  "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
+  "obligations": [
+    {
+      "id": "stxlib.io.loop.create.requires.create_streams",
+      "kind": "entry-check",
+      "statement": "create runs only when streams in [1, maximum_streams]; otherwise failure invalid_argument (invalid_value), unchanged.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the generated predicate is the clause (tools/ic_declarations.py writes both from one text)",
+        "the guard's arguments are the declared parameters (as read at each site)"
+      ],
+      "status": "discharged",
+      "evidence": "generated check stxlib::detail::ic::io_loop::admits_create_streams, called in src/core/io.cpp",
+      "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
+      "proved_against": {
+        "src/core/io.cpp": "156f97b765bf7d6236394828bc2f1643a6adbfe5bc0267c4d5627a89f09ae679"
+      }
+    },
+    {
+      "id": "stxlib.io.loop.create.refusal.create_streams",
+      "kind": "refusal-leaves",
+      "statement": "Unless streams in [1, maximum_streams], create changes nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "a const local's initializer changes nothing observable (it reads)",
+        "an earlier guard's refusal path ends in a return"
+      ],
+      "status": "discharged",
+      "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
+      "proved_against": {
+        "src/core/io.cpp": "156f97b765bf7d6236394828bc2f1643a6adbfe5bc0267c4d5627a89f09ae679"
+      }
+    },
+    {
+      "id": "stxlib.io.loop.create.requires.create_listeners",
+      "kind": "entry-check",
+      "statement": "create runs only when listeners <= maximum_listeners; otherwise failure invalid_argument (invalid_value), unchanged.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "evidence": "generated check stxlib::detail::ic::io_loop::admits_create_listeners, called in src/core/io.cpp",
+      "not_deduced": "src/core/io.cpp:1311: not a guard, nor a selector helper that returns the predicate"
+    },
+    {
+      "id": "stxlib.io.loop.create.refusal.create_listeners",
+      "kind": "refusal-leaves",
+      "statement": "Unless listeners <= maximum_listeners, create changes nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "not_deduced": "its entry check is not discharged"
+    },
+    {
+      "id": "stxlib.io.loop.create.requires.create_lanes",
+      "kind": "entry-check",
+      "statement": "create runs only when lanes in [1, maximum_lanes]; otherwise failure invalid_argument (invalid_value), unchanged.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "evidence": "generated check stxlib::detail::ic::io_loop::admits_create_lanes, called in src/core/io.cpp",
+      "not_deduced": "src/core/io.cpp:1312: not a guard, nor a selector helper that returns the predicate"
+    },
+    {
+      "id": "stxlib.io.loop.create.refusal.create_lanes",
+      "kind": "refusal-leaves",
+      "statement": "Unless lanes in [1, maximum_lanes], create changes nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "not_deduced": "its entry check is not discharged"
+    },
+    {
+      "id": "stxlib.io.loop.create.requires.create_lane_bytes",
+      "kind": "entry-check",
+      "statement": "create runs only when lane_bytes in [minimum_lane_bytes, maximum_lane_bytes]; otherwise failure invalid_argument (invalid_value), unchanged.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "evidence": "generated check stxlib::detail::ic::io_loop::admits_create_lane_bytes, called in src/core/io.cpp",
+      "not_deduced": "src/core/io.cpp:1313: not a guard, nor a selector helper that returns the predicate"
+    },
+    {
+      "id": "stxlib.io.loop.create.refusal.create_lane_bytes",
+      "kind": "refusal-leaves",
+      "statement": "Unless lane_bytes in [minimum_lane_bytes, maximum_lane_bytes], create changes nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "not_deduced": "its entry check is not discharged"
+    },
+    {
+      "id": "stxlib.io.loop.create.requires.create_window",
+      "kind": "entry-check",
+      "statement": "create runs only when window_bytes in [minimum_window_bytes, maximum_window_bytes]; otherwise failure invalid_argument (invalid_value), unchanged.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "evidence": "generated check stxlib::detail::ic::io_loop::admits_create_window, called in src/core/io.cpp",
+      "not_deduced": "src/core/io.cpp:1314: not a guard, nor a selector helper that returns the predicate"
+    },
+    {
+      "id": "stxlib.io.loop.create.refusal.create_window",
+      "kind": "refusal-leaves",
+      "statement": "Unless window_bytes in [minimum_window_bytes, maximum_window_bytes], create changes nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "not_deduced": "its entry check is not discharged"
+    },
+    {
+      "id": "stxlib.io.loop.serve.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "serve in empty: requirement, changing nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.loop.serve.outside.empty"
+        ],
+        "file": "tests/ic/blocks/io_loop.blocks.json",
+        "what": "the misuse block drives serve in empty and checks the refusal and that nothing changed"
+      },
+      "not_deduced": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loop.run.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "run in empty: requirement, changing nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.loop.run.outside.empty"
+        ],
+        "file": "tests/ic/blocks/io_loop.blocks.json",
+        "what": "the misuse block drives run in empty and checks the refusal and that nothing changed"
+      },
+      "not_deduced": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loop.adopt.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "adopt in empty: requirement, changing nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.loop.adopt.outside.empty"
+        ],
+        "file": "tests/ic/blocks/io_loop.blocks.json",
+        "what": "the misuse block drives adopt in empty and checks the refusal and that nothing changed"
+      },
+      "not_deduced": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loop.claim.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "claim in empty: requirement, changing nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.loop.claim.outside.empty"
+        ],
+        "file": "tests/ic/blocks/io_loop.blocks.json",
+        "what": "the misuse block drives claim in empty and checks the refusal and that nothing changed"
+      },
+      "not_deduced": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loop.send.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "send in empty: requirement, changing nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.loop.send.outside.empty"
+        ],
+        "file": "tests/ic/blocks/io_loop.blocks.json",
+        "what": "the misuse block drives send in empty and checks the refusal and that nothing changed"
+      },
+      "not_deduced": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loop.close.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "close in empty: requirement, changing nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.loop.close.outside.empty"
+        ],
+        "file": "tests/ic/blocks/io_loop.blocks.json",
+        "what": "the misuse block drives close in empty and checks the refusal and that nothing changed"
+      },
+      "not_deduced": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loop.retire.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "retire in empty: requirement, changing nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.loop.retire.outside.empty"
+        ],
+        "file": "tests/ic/blocks/io_loop.blocks.json",
+        "what": "the misuse block drives retire in empty and checks the refusal and that nothing changed"
+      },
+      "not_deduced": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loop.identity",
+      "kind": "identity",
+      "statement": "A stale identity (StreamId: a slot and a generation never reused) is refused: returns SendResult::refused_stale, changing nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "not_deduced": "a stale identity here is an address, not a state of an object (no represents table): that every address no live block starts at is refused needs the release path's tests read as one condition equal to that, which the deducer does not do"
+    }
+  ]
+}

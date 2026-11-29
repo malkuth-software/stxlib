@@ -20,6 +20,7 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 | stxlib::FrozenMap | 2 | 7 of 7 | 8 + 2 | 1 of 1 | 8 of 7 | 0 / 0 | 0 | 2 / 2 |
 | stxlib::FrozenTextMap | 2 | 7 of 7 | 8 + 2 | 1 of 1 | 8 of 7 | 0 / 0 | 0 | 2 / 2 |
 | stxlib::glyphs::GlyphStore | 3 | 7 of 7 | 8 + 3 | 2 of 2 | 14 of 12 | 0 / 0 | 0 | 6 / 6 |
+| stxlib::io::Loop | 12 | 0 of 9 | 0 + 0 | not driven | not driven | not run | not run | 2 / 18 (7 open, covered by blocks or tests) |
 | stxlib::io::LoopThread | 2 | 0 of 4 | 0 + 0 | not driven | not driven | not run | not run | 0 / 3 (3 open, covered by blocks or tests) |
 | stxlib::io::Stopping | 1 | 0 of 1 | 0 + 0 | not driven | not driven | not run | not run | 0 / 2 (2 open, covered by blocks or tests) |
 | stxlib::memory | 1 | 4 of 4 | 5 + 1 | 1 of 1 | 5 of 4 | 0 / 0 | 0 | 2 / 3 (1 open, covered by blocks or tests) |
@@ -51,6 +52,7 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 - stxlib::File rename: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.
 - stxlib::File copy_file: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.
 - stxlib::File list_directory: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.
+- stxlib::io::Loop (every call): no [engine] table.
 - stxlib::io::LoopThread (every call): no [engine] table.
 - stxlib::io::Stopping (every call): no [engine] table.
 - stxlib::RecursiveMutex unlock: the state after it depends on the depth the thread holds, which no query reports (only the last unlock frees it); tests/locks_tests.cpp and the death case recursive_foreign_unlock cover it.

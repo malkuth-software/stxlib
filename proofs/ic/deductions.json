@@ -2484,6 +2484,42 @@
       ]
     },
     {
+      "id": "stxlib.io.loop.create.requires.create_streams",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "declaration_sha256": "6d57ceadcb16d4073e7c22d649c7e823b827058d1f224827f6287bf2a0491a04",
+      "sources": {
+        "src/core/io.cpp": "156f97b765bf7d6236394828bc2f1643a6adbfe5bc0267c4d5627a89f09ae679"
+      },
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
+      "premises": [
+        "the generated predicate is the clause (tools/ic_declarations.py writes both from one text)",
+        "the guard's arguments are the declared parameters (as read at each site)"
+      ],
+      "steps": [
+        "guard at src/core/io.cpp:1418 (through the selector limits_admitted (src/core/io.cpp:1310))"
+      ]
+    },
+    {
+      "id": "stxlib.io.loop.create.refusal.create_streams",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "declaration_sha256": "6d57ceadcb16d4073e7c22d649c7e823b827058d1f224827f6287bf2a0491a04",
+      "sources": {
+        "src/core/io.cpp": "156f97b765bf7d6236394828bc2f1643a6adbfe5bc0267c4d5627a89f09ae679"
+      },
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
+      "premises": [
+        "a const local's initializer changes nothing observable (it reads)",
+        "an earlier guard's refusal path ends in a return"
+      ],
+      "steps": [
+        "guard at src/core/io.cpp:1418"
+      ]
+    },
+    {
       "id": "stxlib.memory.allocate.requires.allocate",
       "declaration": "include/stxlib/memory.ic.toml",
       "declaration_sha256": "1e08840e900772dce9f8edca12e756c760e3e7107cd514fdb139332cd077decd",
@@ -10277,6 +10313,86 @@
       "id": "stxlib.file.read_at.outside.appending",
       "declaration": "include/stxlib/files.ic.toml",
       "why": "no refusal in the code before file_backend::read_at(...): the declared refusal would be the host's, from inside that call, which the deducer does not read"
+    },
+    {
+      "id": "stxlib.io.loop.create.requires.create_listeners",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "src/core/io.cpp:1311: not a guard, nor a selector helper that returns the predicate"
+    },
+    {
+      "id": "stxlib.io.loop.create.refusal.create_listeners",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "its entry check is not discharged"
+    },
+    {
+      "id": "stxlib.io.loop.create.requires.create_lanes",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "src/core/io.cpp:1312: not a guard, nor a selector helper that returns the predicate"
+    },
+    {
+      "id": "stxlib.io.loop.create.refusal.create_lanes",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "its entry check is not discharged"
+    },
+    {
+      "id": "stxlib.io.loop.create.requires.create_lane_bytes",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "src/core/io.cpp:1313: not a guard, nor a selector helper that returns the predicate"
+    },
+    {
+      "id": "stxlib.io.loop.create.refusal.create_lane_bytes",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "its entry check is not discharged"
+    },
+    {
+      "id": "stxlib.io.loop.create.requires.create_window",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "src/core/io.cpp:1314: not a guard, nor a selector helper that returns the predicate"
+    },
+    {
+      "id": "stxlib.io.loop.create.refusal.create_window",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "its entry check is not discharged"
+    },
+    {
+      "id": "stxlib.io.loop.serve.outside.empty",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loop.run.outside.empty",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loop.adopt.outside.empty",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loop.claim.outside.empty",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loop.send.outside.empty",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loop.close.outside.empty",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loop.retire.outside.empty",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loop.identity",
+      "declaration": "include/stxlib/io_loop.ic.toml",
+      "why": "a stale identity here is an address, not a state of an object (no represents table): that every address no live block starts at is refused needs the release path's tests read as one condition equal to that, which the deducer does not do"
     },
     {
       "id": "stxlib.io.loopthread.loop.outside.empty",

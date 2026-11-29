@@ -331,12 +331,24 @@ private:
     SendResult result_{SendResult::refused_stale};
 };
 
+// ic: stxlib::io::Loop: generated from include/stxlib/io_loop.ic.toml by tools/ic_declarations.py; edit the
+// ic: declaration, not these lines. States: empty (initial), live. Observed by is_open(): empty false, live true.
+// ic: Thread: any, unless a call says otherwise. Identity: StreamId: a slot and a generation never reused; a stale one:
+// ic: returns SendResult::refused_stale, unchanged.
 class Loop final {
 public:
     // Failures: invalid_argument (HostCode::invalid_value) for limits out
     // of range; limit_exceeded when the sizes overflow; out_of_memory;
     // unsupported where the host has no backend (Emscripten);
     // foreign_failure with the host's code when the poller cannot be made.
+    // ic: Requires streams in [1, maximum_streams], else failure invalid_argument (invalid_value), unchanged. Requires
+    // ic: listeners <= maximum_listeners, else failure invalid_argument (invalid_value), unchanged. Requires lanes in
+    // ic: [1, maximum_lanes], else failure invalid_argument (invalid_value), unchanged. Requires lane_bytes in
+    // ic: [minimum_lane_bytes, maximum_lane_bytes], else failure invalid_argument (invalid_value), unchanged. Requires
+    // ic: window_bytes in [minimum_window_bytes, maximum_window_bytes], else failure invalid_argument (invalid_value),
+    // ic: unchanged. Fails limit_exceeded (the sizes overflow), unchanged; out_of_memory (the loop's one block),
+    // ic: unchanged; unsupported (the host has no backend (Emscripten)), unchanged; foreign_failure (the poller or its
+    // ic: waker cannot be made), unchanged. Returns Loop in live, owned by the caller.
     [[nodiscard]] static OperationResult<Loop> create(const LoopLimits& limits) noexcept;
 
     Loop() noexcept = default;
@@ -347,15 +359,20 @@ public:
     Loop(Loop&& other) noexcept : state_(other.state_) { other.state_ = nullptr; }
     Loop& operator=(Loop&&) = delete;
 
+    // ic: Returns bool.
     [[nodiscard]] bool is_open() const noexcept { return state_ != nullptr; }
 
     // ---- The waiter (one thread at a time) ----
 
     // One pass: waits (Wait::block) until an event or a wake, then serves
     // every stream with something to do. Returns the streams served.
+    // ic: Admitted in live. In empty: requirement, unchanged. Fails foreign_failure (the backend's wait fails),
+    // ic: unchanged. Thread: owner.
     [[nodiscard]] OperationResult<u32> serve(Wait wait) noexcept;
     // Serves until stop(), then closes every stream and listener and returns
     // once none is open and no record is lent to the host.
+    // ic: Admitted in live. In empty: requirement, unchanged. Fails foreign_failure (the backend's wait fails),
+    // ic: unchanged. Thread: owner.
     [[nodiscard]] OperationStatus run() noexcept;
     // The epoll or kqueue descriptor a host may wait on before
     // serve(Wait::poll); -1 for the poll fallback and Windows.
@@ -381,6 +398,7 @@ public:
     // options out of range; foreign_failure with the host's code when the
     // handle cannot be made non-blocking or registered (the handle is then
     // closed).
+    // ic: Admitted in live. In empty: requirement, unchanged.
     [[nodiscard]] OperationResult<StreamId> adopt(i64 handle, HandleKind kind, const StreamOptions& options,
                                                   const StreamEvents& events) noexcept;
     // Two connected streams in this loop: a socket pair on POSIX, the two
@@ -398,13 +416,17 @@ public:
     [[nodiscard]] CloseResult close_listener(ListenerId listener) noexcept;
 
     // Lanes for a message of `bytes` (at least one lane). Never waits.
+    // ic: Admitted in live. In empty: requirement, unchanged.
     [[nodiscard]] LaneClaim claim(StreamId stream, usize bytes) noexcept;
     // claim, copy, publish.
+    // ic: Admitted in live. In empty: requirement, unchanged.
     [[nodiscard]] SendResult send(StreamId stream, View<Byte> bytes) noexcept;
     // Sticky; never waits. ended follows once the handle is closed.
+    // ic: Admitted in live. In empty: requirement, unchanged.
     [[nodiscard]] CloseResult close(StreamId stream, CloseMode mode) noexcept;
     // Returns a grant (Delivery::granted). Each grant exactly once, in the
     // order delivered.
+    // ic: Admitted in live. In empty: requirement, unchanged.
     void retire(const Grant& grant) noexcept;
 
 private:

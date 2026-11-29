@@ -33,7 +33,7 @@ declared events, and never waits on a peer, a producer or a consumer.
 
 | Type | Owns | Notes |
 |---|---|---|
-| `Loop` | the `LoopState`: one allocation made by `create`, holding the stream and listener records, every receive window, every lane slab, the mask words and the backend's per-slot records | move-only; `~Loop` requires no running serve, no outstanding `LaneClaim` and no held grant (a check that ends the process, never a use after free) |
+| `Loop` | the `LoopState`: one allocation made by `create`, holding the stream and listener records, every receive window, every lane slab, the mask words and the backend's per-slot records | move-only; `~Loop` requires no running serve, no outstanding `LaneClaim` and no held grant (a check that ends the process, never a use after free); a loop destroyed with streams still open runs the stop itself first (built choice), so its `ended` events run inside the destructor |
 | `LoopThread` | a `Loop` and the `Thread` that serves it | made by `start`; `stop()` moves both into a `Stopping` |
 | `Stopping` | the same `Loop` and `Thread`, after the stop was delivered | `join()` joins the thread, then destroys the loop; the only path to a join |
 | `StreamId`, `ListenerId` | nothing | a slot and a generation; a stale one is refused, never reused (§5.1) |
@@ -57,8 +57,14 @@ allocates nothing after start-up.
   `Loop::serve` on its main thread instead, or put `wait_handle()` (epoll or
   kqueue) in its own wait and call `serve(Wait::poll)`.
 - **Any thread** may call `claim`, `send`, `LaneClaim::publish`, `close`,
-  `retire`, `wake`, `stop`, `progress`, `stream_progress` and
-  `ui_wake_taken`. None of them waits.
+  `retire`, `wake`, `stop`, `progress`, `stream_progress`,
+  `ui_wake_taken`, and the handle calls `adopt`, `open_pair`,
+  `connect_local`, `listen_local` and `close_listener`. None of them waits.
+  A handle call takes a free slot with one compare-exchange on the
+  free-slot mask, fills the record, publishes it with a release store of
+  the gate and the slot's bit in the `adopted` mask, and wakes; the waiter
+  takes the slot at its next harvest (built choice: GUI.Forms adopts from
+  its own thread while `LoopThread` serves).
 - **Events** run on the waiter, with no layer lock held. They may call any
   any-thread operation, including `close` of their own stream and `send`.
   They must return (no longjmp, no unwinding) and must not wait on another
@@ -91,7 +97,9 @@ mask; if any is non-zero it stores `posted = 1` and does not sleep. After
 its sleep it stores `posted = 1`. So while the waiter is awake no wake
 system call is made (an event that publishes a reply costs none), and a
 fact stored while it decides to sleep is either seen by the re-read or
-followed by a wake. GenMC checks it (`proofs/genmc/stxlib_io_cancel.c`,
+followed by a wake. `Loop::wake`, which brings no other fact, stores the
+`woken` word first, and the re-read includes it; so does a stop the waiter
+has not yet acted on. GenMC checks it (`proofs/genmc/stxlib_io_cancel.c`,
 scenario 1).
 
 ### 3.3 The UI hook (GUI.Forms' part comes later)
@@ -114,8 +122,8 @@ operations. GUI.Forms provides `post` per host:
 ## 4. Backends
 
 Chosen when STXlib is built: Linux epoll; macOS and FreeBSD kqueue; `poll`
-where `STXLIB_IO_POLL` is set (any POSIX host; CI builds it on Linux and
-macOS so the fallback stays tested); Windows IOCP; Emscripten `unsupported`
+where `STXLIB_IO_POLL` is set (any POSIX host; CI is to build it on Linux and
+macOS so the fallback stays tested, an integrator step not yet in `ci.yml`); Windows IOCP; Emscripten `unsupported`
 (its completion-shaped edges come later and fit as producers, §7).
 
 | | epoll | kqueue | poll | IOCP |
@@ -140,7 +148,8 @@ wake. A harvest takes at most 64 events and only ORs bits.
   `read_lent`, declared. Send: an overlapped `WriteFile` of the head lane's
   remaining bytes, one at a time (a pipe write takes one buffer); immediate
   success continues with the next lane, a pend lends that range
-  (`write_lent`) until its packet.
+  (`write_lent`) until its packet. A Windows write never comes back short:
+  IOCP has no writable edge, so what is not taken at once is lent.
 - *TCP sockets* (`adopt` of a connected `SOCKET` made with
   `WSA_FLAG_OVERLAPPED`; set non-blocking with `FIONBIO`): receive with
   `recv` until `WSAEWOULDBLOCK`, then a zero-byte overlapped `WSARecv` as
@@ -148,7 +157,15 @@ wake. A harvest takes at most 64 events and only ORs bits.
   `WSAEWOULDBLOCK` an overlapped `WSASend` of the remainder (`write_lent`).
 - *Listener*: a named-pipe instance with an overlapped `ConnectNamedPipe`
   (the accept record lent); on its packet, or `ERROR_PIPE_CONNECTED`, the
-  instance becomes a stream and a fresh instance is armed.
+  instance becomes a stream and a fresh instance is armed. A handle is
+  associated with one port once for its life, so every handle's completion
+  key is 0 and a packet is told apart by its `OVERLAPPED`, the first member
+  of the record that issued it; the instance keeps its association when it
+  becomes a stream.
+- *`open_pair`*: a server instance named from the process id, the loop's
+  address and a counter, made with `FILE_FLAG_FIRST_PIPE_INSTANCE` and one
+  instance, then the client end; the pair is refused unless
+  `GetNamedPipeClientProcessId` is this process.
 - A packet's result is read with `GetOverlappedResult(..., FALSE)`, which
   does not wait. A packet whose record's generation is not the slot's is
   stale: counted, never applied.
@@ -158,7 +175,12 @@ wake. A harvest takes at most 64 events and only ORs bits.
 **POSIX.** Every handle is non-blocking and close-on-exec. `Loop::create`
 calls `ignore_broken_pipes` (events.hpp), so a write to a closed peer is
 `EPIPE`, never a signal. `listen_local` and `connect_local` are AF_UNIX
-stream sockets; `open_pair` is `socketpair`. TCP sockets are adopted.
+stream sockets; `open_pair` is `socketpair`. TCP sockets are adopted. A
+listener removes the socket path it made when it closes; an existing path
+is refused (`limit_exceeded`, `HostCode::busy`), never removed. An accept
+that finds the process out of descriptors leaves the connection queued and
+keeps listening. epoll removes a handle's registration before it is closed
+(a duplicate held elsewhere would keep it alive).
 
 ## 5. Streams
 
@@ -185,11 +207,12 @@ byte it has not looked at, so each byte is looked at once.
   body is waited for). A message longer than `message_limit` ends the
   stream with `StreamEnd::oversized`; nothing grows.
 - **Delivery** is fixed per stream (`StreamOptions::delivery`):
-  - `inline`: `message` gets a view valid until it returns; `head` moves at
-    once.
-  - `granted`: `message` gets a `Grant`; the consumer, on any thread, reads
-    `Loop::granted(grant)` and calls `retire(grant)` exactly once per grant,
-    in delivery order. `retire` stores the grant's end in the stream's
+  - `in_place`: `message` gets a view valid until it returns; `head` moves
+    at once.
+  - `granted`: `message` gets the view and its `Grant`; the consumer, on
+    any thread, reads the view until it calls `retire(grant)`, exactly once
+    per grant, in delivery order. A granted stream with no `message` event
+    consumes each message at once. `retire` stores the grant's end in the stream's
     `retired` word (release) and sets the stream's bit in the `retired`
     mask; the waiter moves `head` from it.
 - **Compaction** (copying `[head, tail)` to the start) happens only when no
@@ -208,13 +231,20 @@ byte it has not looked at, so each byte is looked at once.
 Each stream has `lanes` lanes (1 to 16, fixed at `create`), each
 `lane_bytes` long, in one slab.
 
-- **The gate word** (64 bits, one per stream): bit 63 *accepting*, bits
-  16..47 the generation, bits 0..15 the free lanes.
+- **The gate word** (64 bits, one per stream): bit 63 *accepting*, bit 62
+  *discard* (a discard close was asked), bit 61 *sends* (the stream has a
+  send direction), bit 59 *taken* (the slot holds a stream: set by adopt,
+  cleared when the debt is paid, so an identity of a free slot is stale),
+  bits 16..47 the generation, bits 0..15 the free lanes.
 - **Claim** (`Loop::claim(stream, bytes)`, any thread): `k` lanes for
   `bytes` (`ceil(bytes / lane_bytes)`, at least 1). Load the gate; refuse
   `refused_stale` on a generation mismatch, `refused_closed` without
   *accepting*, `refused_oversized` when `k > lanes`, `would_block` when
-  fewer than `k` lanes are free (and mark the stream *starved*). Otherwise
+  fewer than `k` lanes are free. Before it answers `would_block` the claim
+  marks the stream *starved* (sequentially consistent) and loads the gate
+  again: either that load sees lanes the waiter freed, or the waiter's
+  exchange of *starved* after its `fetch_or` sees the mark and raises
+  `writable`. A refusal never loses its wake. Otherwise
   pick the `k` lowest free bits (`x & -x`, `k` times) and compare-exchange
   the gate from what was loaded to it without them; on failure, decide again
   from the value returned. One compare-exchange decides generation,
@@ -231,7 +261,8 @@ Each stream has `lanes` lanes (1 to 16, fixed at `create`), each
   `ring[t & 15] = (t << 16) | used_mask` is stored with release; then the
   stream's bit in the `backlog` mask, and the wake (§3.2). Publishing zero
   bytes is legal and publishes an empty ticket, which is how an abandoned
-  claim keeps the order.
+  claim keeps the order; an empty ticket keeps its lowest lane until the
+  waiter walks it, so every outstanding ticket holds a lane (below).
 - **Gather** (waiter): from `send_next`, load `ring[t & 15]` with acquire;
   while its ticket is `t`, append its lanes to the gather list (at most 16
   segments) and move to `t + 1`. Then one `writev` (POSIX), one `WSASend`
@@ -315,9 +346,10 @@ one word per fact:
 
 | Mask | Written by | Meaning |
 |---|---|---|
-| `readable`, `writable` | the harvest (waiter only) | an edge or a packet |
+| `readable`, `writable` | the harvest (waiter only) | an edge or a packet; the waiter also keeps a bit set for a stream it cut short |
 | `paused` | the waiter | receive is `full` |
-| `live` | the waiter | the slot is `open` or `closing` |
+| `live` | the waiter | the slot is taken: `open`, `closing` or `debt_owed` |
+| `adopted` | handle calls (atomic), taken at harvest | a slot to make live |
 | `backlog` | producers (atomic `fetch_or`), taken by `exchange` at harvest | published tickets |
 | `retired` | consumers (atomic), taken at harvest | grants returned |
 | `closing` | `close` (atomic), taken at harvest | a close to act on |
@@ -326,11 +358,16 @@ one word per fact:
 The pass computes, a word at a time:
 `read_now = readable & ~paused & live`,
 `write_now = (writable | backlog_taken) & live`,
-`run = read_now | write_now | retired_taken | closing_taken | returned | debt`,
+`run = (read_now | write_now | retired_taken | closing_taken | returned) & live`,
 then walks `run` with `ctz` and `x &= x - 1`, starting at the rotating
 cursor (the stream after the last one served last pass), so no stream is
 always first. The per-stream task decides on states, never per byte. The
 state between passes is the mask words and the cursor.
+
+The shared bits only make a stream run: what they announce is read from
+the ring, the `retired` word and the gate, so a bit taken before its slot
+was live loses nothing. A debt is checked whenever its stream runs; each
+payment (a publish, a retire, a packet) brings a bit that runs it.
 
 ## 9. Progress counters (ruling 4)
 
@@ -414,13 +451,14 @@ transition and refusal of them from the code (all discharged).
 A stream is one record holding `StreamLife`, `ReceiveDirection` and
 `SendDirection` (states 5 x 9 x 8). The generator has no product states,
 so they are three declarations; the product's invariants are kept by
-`src/core/io.cpp` and checked by `check_stream` in check builds:
+`src/core/io.cpp` and checked by `check_stream` after each stream's task
+(a requirement, never compiled out: `require.hpp`):
 
 | Life | Receive | Send |
 |---|---|---|
 | `free`, `retired` | `closed` | `closed` |
 | `open` | anything but `cancelling` | anything but `cancelling` |
-| `closing` | `closed` (flush stops reading), or any before the close is acted on | any but `cancelling` |
+| `closing` | `closed` or `cancelling` (both modes stop reading when the close is acted on) | any but `cancelling` |
 | `debt_owed` | `closed` or `cancelling` | `closed` or `cancelling` |
 
 The product's own transitions, all made by the waiter in `serve_stream`:
