@@ -61,9 +61,12 @@ Properties:
   I16 a recorded model-checker run (tools/ic_record_run.py) ends as fail
       only on the tool's own report of a violation: a usage error, a crash
       or a missing tool ends as error, which matches no expectation, so a
-      broken variant cannot be satisfied by the tool not running; and every
-      check in tools/ic/model_checks.toml that expects a failure names that
-      report, and passes GenMC's compiler arguments after "--" (GenMC 0.20).
+      broken variant cannot be satisfied by the tool not running, by a
+      different assertion than the one named, or by another exit status
+      than the check's failing_status; and every run in
+      tools/ic/model_checks.toml that expects a failure names the assertion
+      it must trip, GenMC's checks require its status 42, and GenMC's
+      compiler arguments follow "--" (GenMC 0.20).
 """
 
 import importlib.util
@@ -401,21 +404,36 @@ def model_check_runs(root: pathlib.Path) -> None:
     recorder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(recorder)
     passing = 'No errors were detected'
-    failing = ['Verification unsuccesful']
-    check(recorder.ended_as(0, passing + '\nNumber of complete executions explored: 152', passing, failing) == 'pass',
+    generic = ['Assertion violation']
+    named = ['Assertion violation: live == 0']
+    tripped = 'Assertion violation: live == 0\n*** Estimation unsuccessful.'
+    check(recorder.ended_as(0, passing + '\nNumber of complete executions explored: 152', passing, named, 42) == 'pass',
           'I16 a clean run passes')
-    check(recorder.ended_as(42, 'Assertion violation: x\n*** Verification unsuccesful.', passing, failing) == 'fail',
-          'I16 the tool\'s violation report fails')
-    check(recorder.ended_as(1, 'genmc: Unknown command line argument \'-DSCENARIO=1\'', passing, failing) == 'error',
+    check(recorder.ended_as(42, tripped, passing, named, 42) == 'fail', 'I16 the named assertion with status 42 fails')
+    check(recorder.ended_as(42, tripped, passing, generic, 42) == 'fail', 'I16 any assertion fails on the generic text')
+    check(recorder.ended_as(42, 'Assertion violation: atomic_load(&freed) == 1\n*** Estimation unsuccessful.',
+                            passing, named, 42) == 'error', 'I16 another assertion than the named one is an error')
+    check(recorder.ended_as(1, tripped, passing, named, 42) == 'error',
+          'I16 the named assertion with another exit status is an error')
+    check(recorder.ended_as(1, tripped, passing, named) == 'fail', 'I16 without a failing_status any status may fail')
+    usage = 'genmc: Unknown command line argument \'-DSCENARIO=1\''
+    check(recorder.ended_as(1, usage, passing, generic, 42) == 'error',
           'I16 a usage error is an error, not a failure')
-    check(recorder.ended_as(0, '', passing, failing) == 'error', 'I16 a run that prints nothing is an error')
-    check(recorder.ended_as(-11, 'Segmentation fault', passing, failing) == 'error', 'I16 a crash is an error')
+    check(recorder.ended_as(0, '', passing, generic, 42) == 'error', 'I16 a run that prints nothing is an error')
+    check(recorder.ended_as(-11, 'Segmentation fault', passing, generic, 42) == 'error', 'I16 a crash is an error')
+    check(recorder.texts_of('a') == ['a'] and recorder.texts_of(['a', 'b']) == ['a', 'b']
+          and recorder.texts_of(None) == [],
+          'I16 a failing_text is a string or a list')
     spec_text = (root / 'tools' / 'ic' / 'model_checks.toml').read_text(encoding='utf-8')
     loaded = tomllib.loads(spec_text)
     for item in loaded.get('check', []):
         runs = item.get('runs', [])
-        if any(run.get('expect') == 'fail' for run in runs):
-            check(bool(item.get('failing_text')), 'I16 ' + str(item.get('id')) + ' names its failing_text')
+        for run in runs:
+            if run.get('expect') == 'fail':
+                check(str(run.get('failing_text', '')).startswith('Assertion violation: '),
+                      'I16 ' + ' '.join(run.get('command', [])) + ' names the assertion it must trip')
+        if any(run.get('expect') == 'fail' for run in runs) and item.get('tool') == 'GenMC':
+            check(item.get('failing_status') == 42, 'I16 ' + str(item.get('id')) + ' requires GenMC\'s status 42')
         for run in runs:
             command = run.get('command', [])
             if command and command[0] == 'genmc':
