@@ -887,7 +887,13 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/syntax/engine.cpp
     src/algorithms/syntax/languages.cpp
     src/algorithms/syntax/markup.cpp
-    src/algorithms/voting.cpp)
+    src/algorithms/voting.cpp
+    # stxlib::xml (include/stxlib/xml.hpp): the bounded XML reader and
+    # writer, moved from GUI.Forms in 1.0.7 (J8).
+    src/algorithms/xml/characters.cpp
+    src/algorithms/xml/document.cpp
+    src/algorithms/xml/reader.cpp
+    src/algorithms/xml/writer.cpp)
 add_library(stxlib_algorithms STATIC ${STXLIB_ALGORITHMS_SOURCES})
 if(stxlib_outline_atomics)
     target_sources(stxlib_algorithms PRIVATE $<TARGET_OBJECTS:stxlib_outline_atomics>)
@@ -1291,7 +1297,7 @@ if(STXLIB_TESTS)
     add_test(NAME stxlib_surface_tests COMMAND stxlib_surface_tests)
 
     # stxlib::algorithms.
-    foreach(test_name IN ITEMS calendar conv crc32c frozen_map hash numeric_text precedence random simd syntax)
+    foreach(test_name IN ITEMS calendar conv crc32c frozen_map hash numeric_text precedence random simd syntax xml)
         add_executable(stxlib_${test_name}_tests tests/${test_name}_tests.cpp)
         target_link_libraries(stxlib_${test_name}_tests PRIVATE stxlib::algorithms)
         # core/checked.hpp (the modular marker) for the tests' own generators.
@@ -1299,6 +1305,24 @@ if(STXLIB_TESTS)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
     endforeach()
+    set_tests_properties(stxlib_xml_tests PROPERTIES TIMEOUT 300)
+    # stxlib::xml's round-trip fuzz entry (fuzz/xml_fuzz.cpp, moved from
+    # GUI.Forms' tests repository with the reader, J8): in every build as a
+    # standalone run over seeded bit flips, and under libFuzzer with
+    # STXLIB_XML_FUZZ (Clang only, off by default).
+    add_executable(stxlib_xml_fuzz_standalone fuzz/xml_fuzz.cpp)
+    target_link_libraries(stxlib_xml_fuzz_standalone PRIVATE stxlib::algorithms)
+    target_compile_definitions(stxlib_xml_fuzz_standalone PRIVATE STXLIB_XML_FUZZ_STANDALONE)
+    target_compile_options(stxlib_xml_fuzz_standalone PRIVATE ${stxlib_test_warnings})
+    add_test(NAME stxlib_xml_fuzz_standalone COMMAND stxlib_xml_fuzz_standalone)
+    set_tests_properties(stxlib_xml_fuzz_standalone PROPERTIES TIMEOUT 600)
+    option(STXLIB_XML_FUZZ "Build stxlib::xml's libFuzzer driver (Clang)" OFF)
+    if(STXLIB_XML_FUZZ)
+        add_executable(stxlib_xml_fuzz fuzz/xml_fuzz.cpp)
+        target_link_libraries(stxlib_xml_fuzz PRIVATE stxlib::algorithms)
+        target_compile_options(stxlib_xml_fuzz PRIVATE ${stxlib_test_warnings} -fsanitize=fuzzer)
+        target_link_options(stxlib_xml_fuzz PRIVATE -fsanitize=fuzzer)
+    endif()
     # stxlib::mcp: JSON reading and writing, and the server driven by a fake
     # client over pipes (tests/mcp_tests.cpp). Pipes are not a page's, so
     # neither is built for the web.
