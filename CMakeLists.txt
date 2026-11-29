@@ -1112,6 +1112,19 @@ if(STXLIB_TESTS)
         target_compile_definitions(stxlib_memory_tests PRIVATE STXLIB_EXPECT_STX_MINMALLOCPP)
     endif()
 
+    # The Windows host facts the I/O layer's IOCP backend stands on: zero-byte
+    # overlapped reads on a pipe and a TCP socket, CancelIoEx on them, and a
+    # server pipe instance closed without DisconnectNamedPipe
+    # (tests/io_windows_probe.cpp). Host API only, no STXlib; one PASS or FAIL
+    # line per probe.
+    if(STXLIB_HOST_FAMILY STREQUAL "windows")
+        add_executable(stxlib_io_windows_probe tests/io_windows_probe.cpp)
+        target_compile_features(stxlib_io_windows_probe PRIVATE cxx_std_20)
+        target_compile_options(stxlib_io_windows_probe PRIVATE ${stxlib_test_warnings})
+        target_link_libraries(stxlib_io_windows_probe PRIVATE ws2_32 kernel32)
+        add_test(NAME stxlib_io_windows_probe COMMAND stxlib_io_windows_probe)
+    endif()
+
     # A benchmark of stxlib::memory beside the host's malloc
     # (tests/memory_bench.cpp). Not a test: built, never run by ctest.
     add_executable(stxlib_memory_bench tests/memory_bench.cpp)
