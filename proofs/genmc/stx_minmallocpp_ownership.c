@@ -54,8 +54,10 @@
 //   genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_ownership.c
 // and likewise for scenarios 2 and 3 and the two broken variants. Each
 // passing run reports "No errors were detected" and the number of complete
-// executions explored; the broken ones report the failed assertion and
-// "Verification unsuccesful" (GenMC's spelling).
+// executions explored; the broken ones exit with status 42 and report
+// the assertion they trip ("Assertion violation: live == 0" for
+// BROKEN_RELAXED_TEST, "Assertion violation: atomic_load(&freed) == 1"
+// for BROKEN_NO_ANNOUNCE).
 
 #include <assert.h>
 #include <pthread.h>

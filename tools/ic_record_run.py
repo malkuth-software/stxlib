@@ -13,14 +13,19 @@ are current, exactly as it merges deductions.
 
 A run ends as one of three:
   pass   it exited 0 and its output holds the check's passing_text;
-  fail   its output holds one of the check's failing_text (the tool's own
-         report of a violation, such as GenMC's "Verification
-         unsuccesful"), whatever its exit status;
+  fail   it exited with the check's failing_status (when the check names
+         one) and its output holds one of the run's failing_text: the
+         tool's own report of the violation the broken variant exists to
+         show, such as GenMC's "Assertion violation: live == 0". A run's
+         own failing_text (a string or a list) replaces the check's, so a
+         broken variant can name the one assertion it must trip;
   error  anything else: a usage error, an unknown option, a crash, a
-         missing tool, a timeout.
+         missing tool, a timeout, a different violation than the one
+         named, or the right text with another exit status.
 An error matches no expectation, so a broken variant expected to fail is
-satisfied only by the tool finding the violation, never by the tool not
-running. A check with no failing_text cannot have a run expected to fail.
+satisfied only by the tool finding that violation, never by the tool not
+running. A run expected to fail with no failing_text (its own or the
+check's) is a usage error.
 
 Standard library only; Python 3.11 or later (tomllib, as
 tools/ic_declarations.py).
@@ -55,16 +60,28 @@ def file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes().replace(b'\r\n', b'\n')).hexdigest()
 
 
-def ended_as(returncode: int, output: str, passing_text: str, failing_text: list[str]) -> str:
+def ended_as(returncode: int, output: str, passing_text: str, failing_text: list[str],
+             failing_status: int | None = None) -> str:
     """pass, fail or error (the module's docstring)."""
     if returncode == 0 and passing_text and passing_text in output:
         return 'pass'
-    if any(text and text in output for text in failing_text):
+    status_matches = failing_status is None or returncode == failing_status
+    if status_matches and any(text and text in output for text in failing_text):
         return 'fail'
     return 'error'
 
 
-def run_one(root: Path, command: list[str], passing_text: str, failing_text: list[str]) -> tuple[str, str]:
+def texts_of(value: object) -> list[str]:
+    """A failing_text value, a string or a list of strings, as a list."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, list):
+        return [str(item) for item in value]
+    return []
+
+
+def run_one(root: Path, command: list[str], passing_text: str, failing_text: list[str],
+            failing_status: int | None) -> tuple[str, str]:
     """What the run ended as (pass, fail or error) and its last line of output."""
     try:
         result = subprocess.run(command, cwd=root, capture_output=True, text=True, check=False, timeout=3600)
@@ -72,7 +89,7 @@ def run_one(root: Path, command: list[str], passing_text: str, failing_text: lis
         return 'error', str(error)[:300]
     output = (result.stdout + result.stderr).strip()
     last = output.splitlines()[-1] if output else ''
-    ended = ended_as(result.returncode, output, passing_text, failing_text)
+    ended = ended_as(result.returncode, output, passing_text, failing_text, failing_status)
     return ended, last[:300]
 
 
@@ -114,14 +131,19 @@ def main(argv: list[str]) -> int:
         declaration = ic.load_declaration(root, str(check['declaration']))
         sources = {str(name): file_hash(root / str(name)) for name in check.get('sources', [])}
         passing_text = str(check.get('passing_text', ''))
-        failing_text = [str(text) for text in check.get('failing_text', [])]
-        if any(run.get('expect') == 'fail' for run in check.get('runs', [])) and not failing_text:
-            print(f'ic_record_run: {identifier} expects a run to fail but names no failing_text', file=sys.stderr)
-            return 2
+        check_failing = texts_of(check.get('failing_text', []))
+        status_value = check.get('failing_status')
+        failing_status = int(status_value) if isinstance(status_value, int) else None
+        for run in check.get('runs', []):
+            if run.get('expect') == 'fail' and not (texts_of(run.get('failing_text')) or check_failing):
+                print(f"ic_record_run: {identifier}: {' '.join(str(part) for part in run['command'])} expects a "
+                      'failure but names no failing_text', file=sys.stderr)
+                return 2
         runs: list[dict[str, object]] = []
         for run in check.get('runs', []):
             command = [str(part) for part in run['command']]
-            ended, last = run_one(root, command, passing_text, failing_text)
+            failing_text = texts_of(run.get('failing_text')) or check_failing
+            ended, last = run_one(root, command, passing_text, failing_text, failing_status)
             runs.append({'command': ' '.join(command), 'expect': run['expect'], 'ended': ended, 'last_line': last})
             print(f"{'ok  ' if ended == run['expect'] else 'BAD '} {identifier}: {' '.join(command)} -> {ended} "
                   f"(expected {run['expect']})", flush=True)
