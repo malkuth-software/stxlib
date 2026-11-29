@@ -371,6 +371,23 @@ int optional_take() {
     return 0;
 }
 
+// A record whose copy throws std::bad_alloc: Optional's guarded copy
+// (TEMPORARY, optional.hpp) fails fast with out_of_memory.
+struct ExhaustedCopy final {
+    int value{};
+    ExhaustedCopy() noexcept = default;
+    ExhaustedCopy(const ExhaustedCopy&) { throw std::bad_alloc(); }
+    ExhaustedCopy(ExhaustedCopy&&) noexcept = default;
+    ~ExhaustedCopy() = default;
+};
+
+int optional_guarded_copy() {
+    const stxlib::Optional<ExhaustedCopy> held = stxlib::Optional<ExhaustedCopy>::of(ExhaustedCopy());
+    const stxlib::Optional<ExhaustedCopy> copied = held;
+    std::printf("survived %d\n", copied.present() ? 1 : 0);
+    return 0;
+}
+
 int shared_dereference() {
     const stxlib::Shared<int> empty;
     const int value = *empty;
@@ -604,6 +621,7 @@ int main(const int argc, char** const argv) {
     if (std::strcmp(name, "check_or_fail_fast") == 0) return check_or_fail_fast();
     if (std::strcmp(name, "vector_index") == 0) return vector_index();
     if (std::strcmp(name, "optional_take") == 0) return optional_take();
+    if (std::strcmp(name, "optional_guarded_copy") == 0) return optional_guarded_copy();
     if (std::strcmp(name, "shared_dereference") == 0) return shared_dereference();
     if (std::strcmp(name, "callback_frames") == 0) return callback_frames();
     if (std::strcmp(name, "callback_frame_texts") == 0) return callback_frame_texts();

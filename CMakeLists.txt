@@ -1889,6 +1889,7 @@ if(STXLIB_TESTS)
             "take_failed_value|stxlib: requirement failed: OperationResult::take_value on a failure"
             "vector_index|stxlib: requirement failed: Vector: index out of range"
             "optional_take|stxlib: requirement failed: Optional::take on an absent value"
+            "optional_guarded_copy|stxlib: fail fast: stxlib\\.optional\\.copy: out_of_memory"
             "shared_dereference|stxlib: requirement failed: Shared: dereference of an empty owner"
             "take_or_fail_fast|stxlib: fail fast: stxlib\\.tests\\.take: not_found.*no such row"
             "check_or_fail_fast|stxlib: fail fast: stxlib\\.tests\\.check: limit_exceeded.*too many rows"
