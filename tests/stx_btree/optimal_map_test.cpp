@@ -285,7 +285,7 @@ void check_packing(SplitMix64& random) {
         const std::size_t key_count = static_cast<std::size_t>(random.below(13));
         const bool skewed = (trial & 1) != 0;
         const OwnedWeights weights = random_weights(key_count, random, skewed);
-        const TreeConstruction construction = (trial % 3 == 0) ? TreeConstruction::weight_balanced : TreeConstruction::knuth;
+        const TreeConstruction construction = (trial % 3 == 0) ? TreeConstruction::bottom_up : TreeConstruction::knuth;
         const SearchTree tree = take(OptimalTreeBuilder::build(weights.view(), construction));
         std::size_t capacity = 0;
         for (capacity = 1; capacity <= 4; capacity += 1) {
@@ -427,15 +427,10 @@ void check_u64_maps(SplitMix64& random) {
             const std::vector<std::uint64_t> absent = u64_absent(keys, random);
             const bool skewed = (checked & 1) != 0;
             const OwnedWeights weights = random_weights(keys.size(), random, skewed);
-            check_map(keys, absent, weights, TreeConstruction::weight_balanced, "u64 weight_balanced");
             check_map(keys, absent, weights, TreeConstruction::balanced, "u64 balanced");
             check_map(keys, absent, weights, TreeConstruction::bottom_up, "u64 bottom_up");
             if (keys.size() <= 5000) {
                 check_map(keys, absent, weights, TreeConstruction::knuth, "u64 knuth");
-                check_map(keys, absent, weights, TreeConstruction::knuth_scattered, "u64 knuth_scattered");
-                OwnedWeights gaps_only = weights;
-                gaps_only.keys.assign(weights.keys.size(), 0);
-                check_map(keys, absent, gaps_only, TreeConstruction::garsia_wachs, "u64 garsia_wachs");
             }
             checked += 1;
         }
@@ -501,7 +496,7 @@ void check_string_map(SplitMix64& random) {
     }
     const OwnedWeights weights = random_weights(keys.size(), random, true);
     check_map(keys, filtered, weights, TreeConstruction::knuth, "string knuth");
-    check_map(keys, filtered, weights, TreeConstruction::weight_balanced, "string balanced");
+    check_map(keys, filtered, weights, TreeConstruction::balanced, "string balanced");
     std::printf("string map: %zu keys, %zu absent\n", keys.size(), filtered.size());
 }
 

@@ -214,9 +214,9 @@ evidence, not proof.
 
 | Module | Property | Status | Evidence |
 |---|---|---|---|
-| `src/algorithms/stx_btree/optimal_tree.hpp` (knuth, knuth_scattered, garsia_wachs) | the returned tree is a search tree, its cost is the reported cost, and that cost is optimal; both Knuth layouts give the same tree | exhaustive for n <= 8 (every tree enumerated, 8 weight families, 6 trials each), and against the cubic recurrence for 9 <= n < 149 (sampled); larger n against Knuth only, as in stx_auxlib | `tests/stx_btree/optimal_tree_test.cpp` |
-| `src/algorithms/stx_btree/optimal_tree.hpp` (balanced, bottom_up, weight_balanced) | a valid search tree whose cost is at least the optimum; balanced exact on constant weights | tested on the same instances, not proved | `tests/stx_btree/optimal_tree_test.cpp` |
-| `src/algorithms/stx_btree/optimal_tree.hpp` (refusals) | malformed weights, and garsia_wachs on key weights, give invalid_argument | tested | `tests/stx_btree/optimal_tree_test.cpp` (`check_edges`) |
+| `src/algorithms/stx_btree/optimal_tree.hpp` (knuth) | the returned tree is a search tree, its cost is the reported cost, and that cost is optimal | exhaustive for n <= 8 (every tree enumerated, 8 weight families, 6 trials each), and against the cubic recurrence for 9 <= n < 149 (sampled); larger n against Knuth only, as in stx_auxlib | `tests/stx_btree/optimal_tree_test.cpp` |
+| `src/algorithms/stx_btree/optimal_tree.hpp` (balanced, bottom_up) | a valid search tree whose cost is at least the optimum; balanced exact on constant weights | tested on the same instances, not proved | `tests/stx_btree/optimal_tree_test.cpp` |
+| `src/algorithms/stx_btree/optimal_tree.hpp` (refusals) | malformed weights give invalid_argument | tested | `tests/stx_btree/optimal_tree_test.cpp` (`check_edges`) |
 | `src/algorithms/stx_btree/optimal_tree.hpp` (exhaustion) | storage that cannot be had gives out_of_memory with no tree | not tested: no allocation fault injection reaches memory::allocate here | none |
 
 ## stxlib::algorithms, batch 3c12 (stx_btree's tree packing and static optimal map)
