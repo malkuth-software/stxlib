@@ -4,6 +4,11 @@
 // any other caller describe a document by calls instead of building one
 // tree type first.
 //
+// Part of the bounded core (core.hpp): this file writes into the block a
+// bounded writer was given and names no allocator call. The Utf8String
+// form's appends and its frame table go through detail::WriterHost, whose
+// calls live in allocating.cpp.
+//
 // Layout, per open element (Frame):
 // - a block element is written on its own line: indented by its depth
 //   (indent_spaces per level below the root), and followed by LF;
@@ -19,6 +24,8 @@
 
 #include "algorithms/xml/characters.hpp"
 #include "stxlib/xml.hpp"
+
+#include <new>
 
 namespace stxlib::xml {
 
@@ -38,11 +45,54 @@ constexpr usize spaces_count = sizeof(spaces) - 1U;
 
 } // namespace
 
-Writer::Writer(Utf8String& output, const WriteOptions& options, const Limits& limits) noexcept
-    : output_(output), options_(options), limits_(limits), start_count_(output.count()) {}
+Writer::Writer(void* const memory, const usize bytes, const WriteOptions& options, const Limits& limits) noexcept
+    : options_(options), limits_(limits) {
+    // Invalid limits are begin()'s invalid_limits, reported first.
+    if (limits.maximum_depth == 0U || limits.maximum_depth > depth_ceiling) return;
+    const usize frame_bytes = writer_frame_bytes(limits.maximum_depth);
+    // An address's alignment is read from its integer value (types.hpp:
+    // uptr holds an address).
+    const uptr address = reinterpret_cast<uptr>(memory);
+    if (memory == nullptr || address % storage_alignment != 0U || bytes < frame_bytes) {
+        fail(Error::storage_not_ready);
+        return;
+    }
+    unsigned char* const base = static_cast<unsigned char*>(memory);
+    frames_ = static_cast<detail::WriterFrame*>(static_cast<void*>(base));
+    frame_capacity_ = limits.maximum_depth;
+    buffer_ = static_cast<char*>(static_cast<void*>(base + frame_bytes));
+    buffer_capacity_ = bytes - frame_bytes;
+}
+
+Writer::~Writer() {
+    if (host_ != nullptr && frames_ != nullptr) (*host_).release_frames(frames_);
+}
 
 void Writer::fail(const Error error) noexcept {
     if (failure_ == Error::none) failure_ = error;
+}
+
+detail::WriterFrame& Writer::top_frame() noexcept {
+    detail::WriterFrame& result = frames_[frame_count_ - 1U];
+    return result;
+}
+
+usize Writer::output_count() const noexcept {
+    if (string_ != nullptr) return (*string_).count();
+    return buffer_count_;
+}
+
+const char* Writer::output_data() const noexcept {
+    if (string_ != nullptr) return (*host_).data(*string_);
+    return buffer_;
+}
+
+TextView Writer::output() const& noexcept {
+    const usize count = output_count() - start_count_;
+    if (count == 0U) return TextView();
+    // Everything written is validated UTF-8 or ASCII markup, in whole pieces.
+    const TextView result = stxlib::detail::TextViewAccess::adopt_validated(output_data() + start_count_, count);
+    return result;
 }
 
 // Checks the limits and writes the declaration on the first call; false
@@ -55,8 +105,10 @@ bool Writer::begin() noexcept {
         fail(Error::invalid_limits);
         return false;
     }
-    if (frames_.reserve(limits_.maximum_depth).failed()) {
-        fail(Error::out_of_memory);
+    // The frame table: given with the block, or allocated by the
+    // Utf8String form's constructor (a refusal there is kept already).
+    if (frames_ == nullptr || frame_capacity_ < limits_.maximum_depth) {
+        fail(Error::storage_not_ready);
         return false;
     }
     if (options_.declaration) append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
@@ -65,21 +117,59 @@ bool Writer::begin() noexcept {
 }
 
 void Writer::append(const TextView piece) noexcept {
-    if (failure_ != Error::none) return;
-    if (output_.append(piece).failed()) fail(Error::out_of_memory);
+    append_bytes(piece.data(), piece.count());
 }
 
 // Requirement: bytes[0, count) is well-formed UTF-8 (validated by the
-// caller, or ASCII markup).
+// caller, or ASCII markup). A piece goes whole or not at all: the bounded
+// form checks the room first and refuses with output_storage_exceeded.
 void Writer::append_bytes(const char* const bytes, const usize count) noexcept {
-    if (count == 0U) return;
-    append(stxlib::detail::TextViewAccess::adopt_validated(bytes, count));
+    if (failure_ != Error::none || count == 0U) return;
+    if (string_ != nullptr) {
+        if (!(*host_).append(*string_, bytes, count)) fail(Error::out_of_memory);
+        return;
+    }
+    if (count > buffer_capacity_ - buffer_count_) {
+        fail(Error::output_storage_exceeded);
+        return;
+    }
+    char* const destination = buffer_ + buffer_count_;
+    for (usize index = 0; index < count; ++index) destination[index] = bytes[index];
+    buffer_count_ += count;
 }
 
 TextView Writer::output_text(const usize offset, const usize count) const noexcept {
-    const TextView whole = output_.view();
-    const TextView result = stxlib::detail::TextViewAccess::adopt_validated(whole.data() + offset, count);
+    const TextView result = stxlib::detail::TextViewAccess::adopt_validated(output_data() + offset, count);
     return result;
+}
+
+// Whether the open start tag already has an attribute named `name`, read
+// back from the output itself: since the tag's name, everything written is
+// ` name="value"` pairs, and an escaped value holds no '"' (append_escaped)
+// and a name no '=', so the pairs are found exactly. Linear in the tag, as
+// the reader's own duplicate check is in the attributes read.
+bool Writer::attribute_written(const View<char> name) const noexcept {
+    const detail::WriterFrame& frame = frames_[frame_count_ - 1U];
+    const char* const data = output_data();
+    const usize end = output_count();
+    usize position = frame.name_offset + frame.name_count;
+    while (position < end) {
+        // The space before the name.
+        ++position;
+        const usize name_start = position;
+        while (position < end && data[position] != '=') ++position;
+        const usize name_count = position - name_start;
+        bool same = name_count == name.count();
+        for (usize index = 0; same && index < name_count; ++index) {
+            if (data[name_start + index] != name.data()[index]) same = false;
+        }
+        if (same) return true;
+        // '=' and the opening quote, the value, the closing quote.
+        position += 2U;
+        while (position < end && data[position] != '"') ++position;
+        ++position;
+    }
+    return false;
 }
 
 // Character data escapes '>' as well as '<' and '&', so "]]>" can never
@@ -132,7 +222,7 @@ void Writer::indent(const usize depth) noexcept {
         return;
     }
     usize remaining = levels * width;
-    const usize written = output_.count() - start_count_;
+    const usize written = output_count() - start_count_;
     if (written > limits_.maximum_input_bytes || remaining > limits_.maximum_input_bytes - written) {
         fail(Error::input_too_large);
         return;
@@ -150,7 +240,7 @@ void Writer::start_element(const View<char> name) noexcept {
         fail(Error::writer_misuse);
         return;
     }
-    const usize depth = frames_.count() + 1U;
+    const usize depth = static_cast<usize>(frame_count_) + 1U;
     if (depth > limits_.maximum_depth) {
         fail(Error::depth_exceeded);
         return;
@@ -167,8 +257,8 @@ void Writer::start_element(const View<char> name) noexcept {
     }
     const bool compact = options_.allow_mixed_content && options_.indent_spaces == 0U;
     bool inline_self = compact;
-    if (!frames_.empty()) {
-        Frame& parent = frames_.last_element();
+    if (frame_count_ != 0U) {
+        detail::WriterFrame& parent = top_frame();
         if (parent.has_text && !options_.allow_mixed_content) {
             fail(Error::mixed_content);
             return;
@@ -182,27 +272,29 @@ void Writer::start_element(const View<char> name) noexcept {
         parent.run_bytes = 0;
         inline_self = parent.inline_children;
     }
-    attribute_names_.clear();
     if (!inline_self) indent(depth);
     append("<");
-    const usize name_offset = output_.count();
+    const usize name_offset = output_count();
     append_bytes(name.data(), name.count());
-    Frame frame{};
+    if (failure_ != Error::none) return;
+    detail::WriterFrame frame{};
     frame.name_offset = name_offset;
     frame.name_count = name.count();
     frame.inline_self = inline_self;
     frame.inline_children = compact || inline_self;
-    // Reserved to maximum_depth in begin(), and the depth is checked above.
-    if (frames_.push(static_cast<Frame&&>(frame)).failed()) fail(Error::out_of_memory);
+    // The table holds maximum_depth (begin()), and the depth is checked
+    // above.
+    ::new (static_cast<void*>(frames_ + frame_count_)) detail::WriterFrame(frame);
+    ++frame_count_;
 }
 
 void Writer::attribute(const View<char> name, const View<char> value) noexcept {
     if (!begin()) return;
-    if (frames_.empty() || !frames_.last_element().tag_open) {
+    if (frame_count_ == 0U || !top_frame().tag_open) {
         fail(Error::writer_misuse);
         return;
     }
-    Frame& frame = frames_.last_element();
+    detail::WriterFrame& frame = top_frame();
     if (frame.attribute_count >= limits_.maximum_attributes_per_element) {
         fail(Error::attribute_limit_exceeded);
         return;
@@ -221,18 +313,12 @@ void Writer::attribute(const View<char> name, const View<char> value) noexcept {
         fail(value_error);
         return;
     }
-    const TextView wanted = stxlib::detail::TextViewAccess::adopt_validated(name.data(), name.count());
-    for (const WrittenName& written : attribute_names_) {
-        if (output_text(written.offset, written.count) == wanted) {
-            fail(Error::duplicate_attribute);
-            return;
-        }
+    if (attribute_written(name)) {
+        fail(Error::duplicate_attribute);
+        return;
     }
     append(" ");
-    const WrittenName written{.offset = output_.count(), .count = name.count()};
     append_bytes(name.data(), name.count());
-    WrittenName recorded = written;
-    if (attribute_names_.push(static_cast<WrittenName&&>(recorded)).failed()) fail(Error::out_of_memory);
     append("=\"");
     append_escaped(value, true);
     append("\"");
@@ -242,11 +328,11 @@ void Writer::attribute(const View<char> name, const View<char> value) noexcept {
 void Writer::text(const View<char> characters) noexcept {
     if (!begin()) return;
     if (characters.empty()) return;
-    if (frames_.empty()) {
+    if (frame_count_ == 0U) {
         fail(Error::writer_misuse);
         return;
     }
-    Frame& frame = frames_.last_element();
+    detail::WriterFrame& frame = top_frame();
     if (frame.has_child && !options_.allow_mixed_content) {
         fail(Error::mixed_content);
         return;
@@ -274,12 +360,13 @@ void Writer::text(const View<char> characters) noexcept {
 
 void Writer::end_element() noexcept {
     if (!begin()) return;
-    if (frames_.empty()) {
+    if (frame_count_ == 0U) {
         fail(Error::writer_misuse);
         return;
     }
-    const usize depth = frames_.count();
-    const Frame frame = frames_.take_last();
+    const usize depth = frame_count_;
+    const detail::WriterFrame frame = top_frame();
+    --frame_count_;
     if (frame.tag_open) {
         append("/>");
     } else {
@@ -289,66 +376,34 @@ void Writer::end_element() noexcept {
         append(">");
     }
     if (!frame.inline_self) append("\n");
-    attribute_names_.clear();
-    if (frames_.empty()) {
+    if (frame_count_ == 0U) {
         root_closed_ = true;
         return;
     }
-    Frame& parent = frames_.last_element();
+    detail::WriterFrame& parent = top_frame();
     parent.ends_with_block_child = !frame.inline_self;
 }
 
 void Writer::copy(const Document& document, const NodeRef element) noexcept {
     if (!begin()) return;
-    // One open element of the copy and the next of its content nodes to
-    // write (0: none left; the root is never a child, so 0 is free).
-    struct CopyStep final {
-        u32 element{0};
-        u32 next{0};
-    };
-    Vector<CopyStep> steps{};
-    // The writer refuses depth past maximum_depth, so the steps never
-    // exceed it; one reservation covers the walk.
-    if (steps.reserve(limits_.maximum_depth).failed()) {
-        fail(Error::out_of_memory);
-        return;
-    }
-    NodeRef opening = element;
-    bool open_next = true;
+    // The walk keeps no storage, and the writer's frames are bounded by
+    // maximum_depth, so a deeper document is depth_exceeded here.
+    Walk walk(document, element);
     while (failure_ == Error::none) {
-        if (open_next) {
-            open_next = false;
-            start_element(view_of(document.name(opening)));
-            const usize attributes = document.attribute_count(opening);
+        const WalkStep step = walk.next();
+        if (step.event == WalkEvent::finished) return;
+        if (step.event == WalkEvent::start_element) {
+            start_element(view_of(document.name(step.node)));
+            const usize attributes = document.attribute_count(step.node);
             for (usize index = 0; index < attributes; ++index) {
-                attribute(view_of(document.attribute_name(opening, index)),
-                          view_of(document.attribute_value(opening, index)));
+                attribute(view_of(document.attribute_name(step.node, index)),
+                          view_of(document.attribute_value(step.node, index)));
             }
-            const Optional<NodeRef> first = document.first_child(opening);
-            CopyStep step{};
-            step.element = opening.index;
-            step.next = first.present() ? (*first.value()).index : 0U;
-            if (steps.count() >= limits_.maximum_depth || steps.push(static_cast<CopyStep&&>(step)).failed()) {
-                fail(Error::out_of_memory);
-            }
-            continue;
-        }
-        if (steps.empty()) return;
-        CopyStep& top = steps.last_element();
-        if (top.next == 0U) {
+        } else if (step.event == WalkEvent::text) {
+            text(view_of(document.text(step.node)));
+        } else {
             end_element();
-            steps.remove_last();
-            continue;
         }
-        const NodeRef child{top.next};
-        const Optional<NodeRef> following = document.next_sibling(child);
-        top.next = following.present() ? (*following.value()).index : 0U;
-        if (document.is_element(child)) {
-            opening = child;
-            open_next = true;
-            continue;
-        }
-        text(view_of(document.text(child)));
     }
 }
 
@@ -358,7 +413,7 @@ Error Writer::finish() noexcept {
         fail(Error::writer_misuse);
         return failure_;
     }
-    const usize written = output_.count() - start_count_;
+    const usize written = output_count() - start_count_;
     if (written > limits_.maximum_input_bytes) fail(Error::input_too_large);
     return failure_;
 }

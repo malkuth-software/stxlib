@@ -813,6 +813,31 @@ option(STXLIB_CRC32C_DISPATCH "Detect the CRC-32C instructions at run time" ON)
 # unnoticed.
 set(stxlib_math_options ${stxlib_fp_options})
 
+# stxlib::xml (include/stxlib/xml.hpp): the bounded XML reader and writer,
+# moved from GUI.Forms in 1.0.7 (J8). These files are its bounded core
+# (src/algorithms/xml/core.hpp): they name no allocator call, which the
+# ctest stxlib_xml_bounded_surface proves on their objects.
+set(STXLIB_XML_BOUNDED_SOURCES
+    src/algorithms/xml/characters.cpp
+    src/algorithms/xml/document.cpp
+    src/algorithms/xml/reader.cpp
+    src/algorithms/xml/storage.cpp
+    src/algorithms/xml/writer.cpp)
+# Hardened builds read and write XML only into fixed storage (the owner,
+# 2026-11-29: "the xml implementation would need to have its own memory and
+# be pre-allocated and never use more than that"). ON leaves read() and the
+# Utf8String writer out of the library and out of xml.hpp, so a call to
+# them is a compile error, not a run-time refusal. It follows the
+# fixed-region allocator (STXC G1), the build that allocates nothing after
+# start-up, and is on by default there; it may be set on its own.
+if(NOT STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "OFF")
+    set(stxlib_xml_bounded_only_default ON)
+else()
+    set(stxlib_xml_bounded_only_default OFF)
+endif()
+option(STXLIB_XML_BOUNDED_ONLY "stxlib::xml declares only its bounded forms (Storage, the bounded Writer)"
+    ${stxlib_xml_bounded_only_default})
+
 set(STXLIB_ALGORITHMS_SOURCES
     ${STXLIB_MATH_SOURCES}
     src/algorithms/calendar.cpp
@@ -888,13 +913,18 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/syntax/languages.cpp
     src/algorithms/syntax/markup.cpp
     src/algorithms/voting.cpp
-    # stxlib::xml (include/stxlib/xml.hpp): the bounded XML reader and
-    # writer, moved from GUI.Forms in 1.0.7 (J8).
-    src/algorithms/xml/characters.cpp
-    src/algorithms/xml/document.cpp
-    src/algorithms/xml/reader.cpp
-    src/algorithms/xml/writer.cpp)
+    ${STXLIB_XML_BOUNDED_SOURCES})
+# stxlib::xml's allocating forms (read(), the Utf8String writer), left out
+# of a bounded-only build (below).
+if(NOT STXLIB_XML_BOUNDED_ONLY)
+    list(APPEND STXLIB_ALGORITHMS_SOURCES src/algorithms/xml/allocating.cpp)
+endif()
 add_library(stxlib_algorithms STATIC ${STXLIB_ALGORITHMS_SOURCES})
+if(STXLIB_XML_BOUNDED_ONLY)
+    # Public: every consumer sees the bounded-only header (xml.hpp), so a
+    # call to read() or the Utf8String writer does not compile anywhere.
+    target_compile_definitions(stxlib_algorithms PUBLIC STXLIB_XML_BOUNDED_ONLY=1)
+endif()
 if(stxlib_outline_atomics)
     target_sources(stxlib_algorithms PRIVATE $<TARGET_OBJECTS:stxlib_outline_atomics>)
 endif()
@@ -1297,7 +1327,14 @@ if(STXLIB_TESTS)
     add_test(NAME stxlib_surface_tests COMMAND stxlib_surface_tests)
 
     # stxlib::algorithms.
-    foreach(test_name IN ITEMS calendar conv crc32c frozen_map hash numeric_text precedence random simd syntax xml)
+    # xml_tests use read() and the Utf8String writer, which a bounded-only
+    # build does not have; xml_bounded_tests run in every build.
+    set(stxlib_algorithms_test_names calendar conv crc32c frozen_map hash numeric_text precedence random simd syntax
+        xml_bounded)
+    if(NOT STXLIB_XML_BOUNDED_ONLY)
+        list(APPEND stxlib_algorithms_test_names xml)
+    endif()
+    foreach(test_name IN LISTS stxlib_algorithms_test_names)
         add_executable(stxlib_${test_name}_tests tests/${test_name}_tests.cpp)
         target_link_libraries(stxlib_${test_name}_tests PRIVATE stxlib::algorithms)
         # core/checked.hpp (the modular marker) for the tests' own generators.
@@ -1305,23 +1342,69 @@ if(STXLIB_TESTS)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
     endforeach()
-    set_tests_properties(stxlib_xml_tests PROPERTIES TIMEOUT 300)
+    if(NOT STXLIB_XML_BOUNDED_ONLY)
+        set_tests_properties(stxlib_xml_tests PROPERTIES TIMEOUT 300)
+    endif()
+    # A bounded-only consumer cannot name the allocating forms: the uses
+    # compile with the define, the misuses (read(), the Utf8String writer)
+    # do not (tests/xml_bounded_refusal_tests.cpp).
+    if(NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        set(stxlib_xml_bounded_compile ${CMAKE_CXX_COMPILER} -std=c++20 -fsyntax-only -DSTXLIB_XML_BOUNDED_ONLY=1
+            -I${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/tests/xml_bounded_refusal_tests.cpp)
+        add_test(NAME stxlib_xml_bounded_only_uses COMMAND ${stxlib_xml_bounded_compile})
+        add_test(NAME stxlib_xml_bounded_only_refuses_read
+            COMMAND ${stxlib_xml_bounded_compile} -DSTXLIB_XML_REFUSAL_READ)
+        add_test(NAME stxlib_xml_bounded_only_refuses_string_writer
+            COMMAND ${stxlib_xml_bounded_compile} -DSTXLIB_XML_REFUSAL_STRING_WRITER)
+        set_tests_properties(stxlib_xml_bounded_only_refuses_read stxlib_xml_bounded_only_refuses_string_writer
+            PROPERTIES WILL_FAIL TRUE)
+    endif()
+    # The bounded core's leaves (tools/object_surface/xml_bounded.toml): its
+    # objects, built bounded-only, leave undefined nothing but STXlib's
+    # requirement report and the compiler's helpers, so no path in them can
+    # reach the allocator (Itanium names: the posix family only).
+    add_library(stxlib_xml_bounded_checked OBJECT ${STXLIB_XML_BOUNDED_SOURCES})
+    target_include_directories(stxlib_xml_bounded_checked PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_features(stxlib_xml_bounded_checked PRIVATE cxx_std_20)
+    target_compile_options(stxlib_xml_bounded_checked PRIVATE ${stxlib_warnings} -fno-exceptions
+        ${stxlib_frame_pointers})
+    target_compile_definitions(stxlib_xml_bounded_checked PRIVATE STXLIB_XML_BOUNDED_ONLY=1)
+    set_target_properties(stxlib_xml_bounded_checked PROPERTIES
+        CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON POSITION_INDEPENDENT_CODE ON)
+    find_package(Python3 COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND AND CMAKE_NM AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles" AND NOT WIN32
+       AND NOT STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        set(stxlib_xml_bounded_sanitized)
+        if(stxlib_sanitized)
+            set(stxlib_xml_bounded_sanitized --sanitized)
+        endif()
+        add_test(NAME stxlib_xml_bounded_surface
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_object_surface.py
+                    --config ${CMAKE_CURRENT_SOURCE_DIR}/tools/object_surface/xml_bounded.toml
+                    --nm ${CMAKE_NM} --family posix
+                    --objects ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/stxlib_xml_bounded_checked.dir
+                    ${stxlib_xml_bounded_sanitized})
+    endif()
     # stxlib::xml's round-trip fuzz entry (fuzz/xml_fuzz.cpp, moved from
     # GUI.Forms' tests repository with the reader, J8): in every build as a
     # standalone run over seeded bit flips, and under libFuzzer with
     # STXLIB_XML_FUZZ (Clang only, off by default).
-    add_executable(stxlib_xml_fuzz_standalone fuzz/xml_fuzz.cpp)
-    target_link_libraries(stxlib_xml_fuzz_standalone PRIVATE stxlib::algorithms)
-    target_compile_definitions(stxlib_xml_fuzz_standalone PRIVATE STXLIB_XML_FUZZ_STANDALONE)
-    target_compile_options(stxlib_xml_fuzz_standalone PRIVATE ${stxlib_test_warnings})
-    add_test(NAME stxlib_xml_fuzz_standalone COMMAND stxlib_xml_fuzz_standalone)
-    set_tests_properties(stxlib_xml_fuzz_standalone PROPERTIES TIMEOUT 600)
+    # It reads with read(), so a bounded-only build has none.
     option(STXLIB_XML_FUZZ "Build stxlib::xml's libFuzzer driver (Clang)" OFF)
-    if(STXLIB_XML_FUZZ)
-        add_executable(stxlib_xml_fuzz fuzz/xml_fuzz.cpp)
-        target_link_libraries(stxlib_xml_fuzz PRIVATE stxlib::algorithms)
-        target_compile_options(stxlib_xml_fuzz PRIVATE ${stxlib_test_warnings} -fsanitize=fuzzer)
-        target_link_options(stxlib_xml_fuzz PRIVATE -fsanitize=fuzzer)
+    if(NOT STXLIB_XML_BOUNDED_ONLY)
+        add_executable(stxlib_xml_fuzz_standalone fuzz/xml_fuzz.cpp)
+        target_link_libraries(stxlib_xml_fuzz_standalone PRIVATE stxlib::algorithms)
+        target_compile_definitions(stxlib_xml_fuzz_standalone PRIVATE STXLIB_XML_FUZZ_STANDALONE)
+        target_compile_options(stxlib_xml_fuzz_standalone PRIVATE ${stxlib_test_warnings})
+        add_test(NAME stxlib_xml_fuzz_standalone COMMAND stxlib_xml_fuzz_standalone)
+        set_tests_properties(stxlib_xml_fuzz_standalone PROPERTIES TIMEOUT 600)
+        if(STXLIB_XML_FUZZ)
+            add_executable(stxlib_xml_fuzz fuzz/xml_fuzz.cpp)
+            target_link_libraries(stxlib_xml_fuzz PRIVATE stxlib::algorithms)
+            target_compile_options(stxlib_xml_fuzz PRIVATE ${stxlib_test_warnings} -fsanitize=fuzzer)
+            target_link_options(stxlib_xml_fuzz PRIVATE -fsanitize=fuzzer)
+        endif()
     endif()
     # stxlib::mcp: JSON reading and writing, and the server driven by a fake
     # client over pipes (tests/mcp_tests.cpp). Pipes are not a page's, so
@@ -2058,7 +2141,7 @@ if(STXLIB_TESTS)
     # Must-end cases, one process each.
     if(STXLIB_EXCEPTIONS)
         add_executable(stxlib_death_tests tests/death_tests.cpp)
-        target_link_libraries(stxlib_death_tests PRIVATE stxlib::boundary Threads::Threads)
+        target_link_libraries(stxlib_death_tests PRIVATE stxlib::boundary stxlib::algorithms Threads::Threads)
         target_compile_options(stxlib_death_tests PRIVATE ${stxlib_test_warnings})
         set(stxlib_death_cases
             "callback_throw|stxlib: fail fast: stxlib\\.tests\\.callback: internal_failure.*client callback failed"
@@ -2078,6 +2161,7 @@ if(STXLIB_TESTS)
             "atomic_load_order|stxlib: requirement failed: AtomicWord::load: not a load order"
             "stop_callback_null|stxlib: requirement failed: StopCallback: a callback needs a function"
             "view_index|stxlib: requirement failed: View: index out of range"
+            "xml_stale_document|stxlib: requirement failed: xml::Document: its storage has read again or been reset"
             "take_failed_value|stxlib: requirement failed: OperationResult::take_value on a failure"
             "vector_index|stxlib: requirement failed: Vector: index out of range"
             "optional_take|stxlib: requirement failed: Optional::take on an absent value"

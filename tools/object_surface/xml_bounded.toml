@@ -1,0 +1,65 @@
+# The object surface of stxlib::xml's bounded core (include/stxlib/xml.hpp,
+# src/algorithms/xml/core.hpp): reader.cpp, document.cpp, writer.cpp,
+# storage.cpp and characters.cpp, built with STXLIB_XML_BOUNDED_ONLY. The
+# live copy, read by the ctest stxlib_xml_bounded_surface.
+#
+# The statement it proves: parsing into a Storage and writing into a
+# bounded Writer allocate nothing. These objects leave undefined only
+# STXlib's requirement report (and, if the compiler keeps them out of line,
+# Optional's guarded copy helpers) and the compiler's own helpers. No
+# stxlib::memory call, no malloc, no operator new, no Utf8String or Vector
+# member is a leaf, so no path in them can reach an allocator. The
+# allocating forms live in allocating.cpp, which is not among these
+# objects; they reach the core only through function pointers it is handed
+# (TableGrowth, WriterHost), which a bounded read or write never receives.
+#
+# Itanium names, so the posix family only (Linux, the BSDs, macOS); the
+# Windows MSVC names of the same functions differ.
+
+[component]
+name = "xml_bounded"
+
+[objects]
+# CMake keeps a target's objects in <build>/CMakeFiles/<target>.dir.
+targets = ["stxlib_xml_bounded_checked"]
+
+[families.posix]
+# stxlib::detail::requirement_failed(const char*, const char*, int): every
+# query checks its NodeRef, so every scan sees it.
+must_see = "_ZN6stxlib6detail18requirement_failedEPKcS2_i"
+allowed = [
+  { symbol = "_ZN6stxlib6detail18requirement_failedEPKcS2_i", reason = "STXlib's requirement report (require.hpp; src/core/require.cpp, which allocates nothing)" },
+  { pattern = "ZN6stxlib6detail21optional_guarded_copy*", reason = "Optional's copy of a value, should the compiler not fold it for TextView or NodeRef (optional.hpp; src/core/optional_copy.cpp)" },
+  { pattern = "ZN6stxlib6detail22optional_guarded_clone*", reason = "Optional's fallible copy, as above (optional.hpp)" },
+  # Linux and FreeBSD aarch64: an atomic read-modify-write would call an
+  # outline-atomics helper; the core has none today, and STXlib defines
+  # them all (src/hosted/elf/outline_atomics_aarch64.cpp).
+  { pattern = "aarch64_*", reason = "STXlib's outline-atomics helpers (outline_atomics_aarch64.cpp)" },
+]
+
+[toolchain]
+# Calls a compiler emits on its own, on every family.
+allowed = [
+  { symbol = "memset", reason = "the compiler lowers zeroing loops and large stores to it" },
+  { symbol = "memcpy", reason = "the compiler lowers aggregate copies to it" },
+  { symbol = "memmove", reason = "the compiler lowers overlapping copies to it" },
+  { symbol = "bzero", reason = "Apple's compiler lowers zeroing to it" },
+  { symbol = "stack_chk_fail", reason = "stack protector failure exit" },
+  { symbol = "stack_chk_guard", reason = "stack protector canary" },
+  { symbol = "GLOBAL_OFFSET_TABLE_", reason = "ELF position-independent code base" },
+]
+
+[sanitized]
+# Only with --sanitized: the instrumentation's runtime entries.
+allowed = [
+  { pattern = "asan_*", reason = "AddressSanitizer runtime" },
+  { pattern = "lsan_*", reason = "LeakSanitizer runtime" },
+  { pattern = "msan_*", reason = "MemorySanitizer runtime" },
+  { pattern = "tsan_*", reason = "ThreadSanitizer runtime" },
+  { pattern = "ubsan_*", reason = "UndefinedBehaviorSanitizer runtime" },
+  { pattern = "sanitizer_*", reason = "the sanitizers' common runtime" },
+  { symbol = "cxa_atexit", reason = "the instrumented globals register their teardown" },
+  { symbol = "dso_handle", reason = "the instrumented globals name their module" },
+  { symbol = "start_asan_globals", reason = "AddressSanitizer's globals section start" },
+  { symbol = "stop_asan_globals", reason = "AddressSanitizer's globals section end" },
+]
