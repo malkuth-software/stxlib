@@ -55,7 +55,7 @@ returns = { type = "UniqueLock", state = "locked" }
 [[call]]
 name = "deferred"
 kind = "static"
-declarations = ["[[nodiscard]] static UniqueLock deferred(Mutex& mutex) noexcept {"]
+declarations = ["[[nodiscard]] static UniqueLock deferred(Mutex& mutex) noexcept STXLIB_EXCLUDES(mutex) {"]
 returns = { type = "UniqueLock", state = "unlocked", owns = "caller" }
 engine = { invoke = "Object::deferred(::stxlib_ic::inputs::slot_mutex(slot))", into = true }
 
