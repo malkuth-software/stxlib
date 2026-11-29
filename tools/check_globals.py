@@ -174,7 +174,8 @@ def declared_name(statement: str) -> str | None:
     text = re.sub(r'\b[A-Z][A-Z0-9_]*(?:\s*\([^()]*\))?', lambda m: ' ' if m.group(0).isupper() or '(' in m.group(0)
                   else m.group(0), text)
     text = ' '.join(text.replace('__extension__', ' ').split())
-    if not text or KEYWORD_START.match(text) or re.search(r'\b(?:operator|typedef|using)\b', text):
+    if not text or text.startswith(('@', '-', '+')) or KEYWORD_START.match(text) \
+            or re.search(r'\b(?:operator|typedef|using)\b', text):
         return None
     head = re.split(r'=|\{', text, maxsplit=1)[0]
     if '(' in head:
