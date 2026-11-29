@@ -21,7 +21,7 @@
 // same inputs, prints stx_fft's best engine at that tier against BFFT's
 // best kernel per size, precision and direction, and ends with the engine
 // table for engine_policy (plan.cpp): the faster engine per size and tier.
-// The shifted and dip modes are timed once each, beside BFFT's forward.
+// The shifted mode is timed once, beside BFFT's forward.
 //
 //   stxlib_fft_bench [repetitions] walk
 //
@@ -50,7 +50,6 @@
 #if defined(STXLIB_FFT_BENCH_BFFT)
 #include "detail/bodft_kernel.hpp"
 #include "detail/bruun_dif_kernel.hpp"
-#include "detail/bruun_dip_kernel.hpp"
 #include "detail/bruun_dit_kernel.hpp"
 #endif
 
@@ -345,28 +344,9 @@ private:
     std::vector<bruun::complex_t> output_;
 };
 
-class BfftDip64 final : public Job {
-public:
-    BfftDip64(const usize n, const std::vector<double>& input) : input_(input), output_(n / 2 + 1), work_(n) {
-        const bool ready = kernel_.init(static_cast<int>(n));
-        (void)ready;
-    }
-    void run() override { kernel_.forward_standard(input_.data(), output_.data(), work_.data()); }
-
-private:
-    bruun::DIP_RFFT_kernel kernel_;
-    const std::vector<double>& input_;
-    std::vector<bruun::complex_t> output_;
-    std::vector<double> work_;
-};
-
 [[nodiscard]] double time_bfft64(const Mode mode, const usize n, const std::vector<double>& x, const int repetitions) {
     if (mode == Mode::shifted) {
         BfftShifted64 job(n, x);
-        return time_job(job, repetitions);
-    }
-    if (mode == Mode::dip) {
-        BfftDip64 job(n, x);
         return time_job(job, repetitions);
     }
     BfftPlain64 job(n, x);
@@ -376,7 +356,6 @@ private:
 
 [[nodiscard]] const char* mode_name(const Mode mode) {
     if (mode == Mode::shifted) return "shifted";
-    if (mode == Mode::dip) return "dip";
     return "plain";
 }
 
@@ -614,7 +593,6 @@ void bench_mode(const Mode mode, const int repetitions) {
             std::printf("%-8s f64 %-13.*s N=%-8zu rfft %12.1f ns (%6.3f ns/NlogN)  irfft %12.1f ns (%6.3f)\n",
                         mode_name(mode), static_cast<int>(name.count()), name.data(), n, forward_ns,
                         forward_ns / scale, inverse_ns, inverse_ns / scale);
-            if (mode == Mode::dip) continue;
             OperationResult<Plan32> made32 = PlanAccess::make32(n, mode, level);
             if (!made32.succeeded()) continue;
             Plan32 plan32 = static_cast<OperationResult<Plan32>&&>(made32).take_value();
@@ -960,6 +938,5 @@ int main(const int argument_count, char** const arguments) {
     }
     bench_plain(repetitions);
     bench_mode(Mode::shifted, repetitions);
-    bench_mode(Mode::dip, repetitions);
     return 0;
 }

@@ -6,14 +6,15 @@ FFT library (falseywinchnet/bfft, MIT), at commit
 direction of 2026-11-22 (projects `tracks/stxlib/stx_fft.md`): copy, do not
 change BFFT; three modes, each its own kernel. On 2026-11-22 the owner
 asked for BFFT's speed: the rest of the DIF engine and the DIT kernel came
-over then (branch `claude/fft-speed`).
+over then (branch `claude/fft-speed`). On 2026-11-28 the dip mode and its
+kernel (`dip.inc`, from `src/detail/bruun_dip_kernel.hpp`) were deleted
+(owner: it is available in BFFT already; STXC C4).
 
 | STXlib file | BFFT file (at `edf5f01`) | What came over |
 |---|---|---|
 | `dif.inc` | `src/detail/bruun_dif_kernel.hpp` | the streaming kernels, the residue engine for both precisions, the float64 fused-scatter forward into the native order with BFFT's two-phase policy, and the op schedules; vector128 bodies of the float64 residue codelets added (BFFT has AVX2 and the scalar ladder only) |
 | `dit.inc` | `src/detail/bruun_dit_kernel.hpp` | the mirrored-lane walk in the normalised basis (BFFT's live `forward_simd`, `inverse_simd` and the float32 forms), run at every tier |
 | `bodft.inc` | `src/detail/bodft_kernel.hpp` | the whole kernel (combines, leaves, schedule); the plan's tables moved to `plan.cpp` |
-| `dip.inc` | `src/detail/bruun_dip_kernel.hpp` | the whole kernel (walk, cells, seeds, tails, egress); the tables moved to `plan.cpp` |
 | `lanes.inc` | `src/detail/bruun_simd_backend.hpp`, `src/detail/bodft_kernel.hpp` | the vector macros as functions, without the fused ones (the benchmark-only fused variant restores them), and scalar V2/V4F lanes for DIT at the scalar tier |
 | `plan.cpp` | the four kernels' table construction, `src/bfft.cpp`, `src/bodft.cpp` | index tables, permutations, the native order and the schedules copied (BFFT's lambdas as functions); every twiddle recomputed with STXlib's `sincospi`/`cospi` |
 

@@ -72,7 +72,7 @@ constexpr u32 key_being_made = 1;
 constexpr u32 key_made = 2;
 constexpr u32 key_refused = 3;
 
-#if !defined(__EMSCRIPTEN__)
+#if !defined(__EMSCRIPTEN__) && !defined(STXLIB_MINMALLOCPP_FIXED_REGION)
 // What a reservation is mapped with: no access now, readable and writable
 // later where the host wants that said up front.
 #if defined(PROT_MAX)
@@ -128,7 +128,7 @@ usize page_bytes() noexcept {
     return result;
 }
 
-#if !defined(__EMSCRIPTEN__)
+#if !defined(__EMSCRIPTEN__) && !defined(STXLIB_MINMALLOCPP_FIXED_REGION)
 void* reserve(const usize bytes, const usize alignment) noexcept {
     if (bytes > usize_max - alignment) return nullptr;
     const usize span = bytes + alignment;

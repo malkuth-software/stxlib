@@ -4,14 +4,14 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "include/stxlib/fft_plan64.ic.toml",
-    "sha256": "cd3d73116b46aade268e214fbbc26d25bf3e542881cf79ae28bd5b88092dd8e8"
+    "sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
     {
       "id": "stxlib.fft.plan64.make.requires.make_mode",
       "kind": "entry-check",
-      "statement": "make runs only when mode <= 2; otherwise failure invalid_argument, unchanged.",
+      "statement": "make runs only when mode <= 1; otherwise failure invalid_argument, unchanged.",
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
       "premises": [
@@ -23,13 +23,13 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_make_mode, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
       "id": "stxlib.fft.plan64.make.refusal.make_mode",
       "kind": "refusal-leaves",
-      "statement": "Unless mode <= 2, make changes nothing observable.",
+      "statement": "Unless mode <= 1, make changes nothing observable.",
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
       "premises": [
@@ -39,7 +39,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -57,7 +57,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_make_size_limit, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -73,7 +73,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -91,7 +91,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_make_size_shape, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -107,7 +107,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -126,7 +126,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_rfft_input, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -142,7 +142,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -161,7 +161,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_rfft_output, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -177,7 +177,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -204,7 +204,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -223,7 +223,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_irfft_input, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -239,7 +239,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -258,7 +258,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_irfft_output, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -274,7 +274,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -301,7 +301,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -318,7 +318,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_magnitude_input, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -334,7 +334,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -351,7 +351,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_magnitude_output, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -367,7 +367,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -394,7 +394,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -411,7 +411,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_work_rfft_input, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -427,7 +427,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -444,7 +444,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_work_rfft_output, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -460,7 +460,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -477,7 +477,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_work_rfft_work, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -493,7 +493,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -520,7 +520,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -537,7 +537,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_work_irfft_input, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -553,7 +553,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -570,7 +570,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_work_irfft_output, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -586,7 +586,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -603,7 +603,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_work_irfft_work, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -619,7 +619,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -646,7 +646,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -663,7 +663,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_work_magnitude_input, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -679,7 +679,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -696,7 +696,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_work_magnitude_output, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -712,7 +712,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -729,7 +729,7 @@
       "evidence": "generated check stxlib::detail::ic::fft_plan64::admits_work_magnitude_work, called in src/algorithms/fft/plan.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -745,7 +745,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     },
     {
@@ -772,7 +772,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/algorithms/fft/plan.cpp": "7e8970adf8b4a0c6364df6ce4102cda7de47465109407633009891464af3cb5e"
+        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
       }
     }
   ]

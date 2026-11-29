@@ -1,0 +1,40 @@
+# The model-checker runs that discharge IC obligations (STXC F2), read by
+# tools/ic_record_run.py. Each check names its obligation, the declaration
+# that holds it, the sources whose hashes the record keeps (a change to any
+# reopens the obligation), and its runs: a command, whether it must pass or
+# fail (a deliberately broken variant, showing the checker sees), and the
+# text a passing run prints.
+#
+#   python3 -B tools/ic_record_run.py --config tools/ic/project.toml record
+#   python3 -B tools/ic_declarations.py generate --config tools/ic/project.toml
+#
+# record runs every check and rewrites proofs/ic/model_checks.json with what
+# each run ended as; a check whose runs did not all end as expected is
+# recorded too, and stays open.
+
+schema = 1
+
+[[check]]
+id = "stxlib.stx_minmallocpp.ownership_weak_memory"
+declaration = "src/state/stx_minmallocpp/allocator.ic.toml"
+tool = "GenMC"
+level = "model-checked"
+method = "GenMC (RC11) over proofs/genmc/stx_minmallocpp_ownership.c: three scenarios pass, two broken variants fail."
+premises = [
+  "the model's steps are the code's (each names the line of heap.cpp or page.hpp it copies)",
+  "one page of one bitmap word and two releasing threads show every ordering of the protocol's operations on a page",
+  "GenMC explores every execution RC11 allows for the model's bounded loops",
+]
+sources = [
+  "proofs/genmc/stx_minmallocpp_ownership.c",
+  "src/state/stx_minmallocpp/heap.cpp",
+  "src/state/stx_minmallocpp/page.hpp",
+]
+passing_text = "No errors were detected"
+runs = [
+  { command = ["genmc", "-DSCENARIO=1", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "pass" },
+  { command = ["genmc", "-DSCENARIO=2", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "pass" },
+  { command = ["genmc", "-DSCENARIO=3", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "pass" },
+  { command = ["genmc", "-DSCENARIO=2", "-DBROKEN_RELAXED_TEST", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "fail" },
+  { command = ["genmc", "-DSCENARIO=1", "-DBROKEN_NO_ANNOUNCE", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "fail" },
+]

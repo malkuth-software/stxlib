@@ -132,6 +132,22 @@ stxlib_switch_condition(STXLIB_LOCK_CHECKS stxlib_lock_checks_on)
 set(STXLIB_EXCEPTION_RECORDER src/core/exception_shadow.cpp src/core/optional_copy.cpp)
 
 set(stxlib_warnings -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
+# The thread-safety gate (STXC F1; include/stxlib/thread_safety.hpp): under
+# Clang every STXlib target is analysed, and an access to guarded data
+# without its lock, or a lock taken and not released, fails the build.
+# -Wthread-safety-beta is left out (its checks change between releases).
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    set(stxlib_thread_safety_default ON)
+else()
+    set(stxlib_thread_safety_default OFF)
+endif()
+option(STXLIB_THREAD_SAFETY "Compile with Clang's thread-safety analysis as errors" ${stxlib_thread_safety_default})
+if(STXLIB_THREAD_SAFETY)
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        message(FATAL_ERROR "STXLIB_THREAD_SAFETY needs Clang (the analysis is Clang's)")
+    endif()
+    list(APPEND stxlib_warnings -Wthread-safety -Werror=thread-safety)
+endif()
 # The floating-point discipline (house style "Floating point", rule 1;
 # planning/stages/A1-float-discipline.md, F1 = 1, 2026-11-13): no
 # contraction and no fast-math in any STXlib target, libraries and tests
@@ -309,6 +325,42 @@ message(STATUS "STXlib allocator backend: ${STXLIB_ALLOCATOR}")
 if(STXLIB_ALLOCATOR STREQUAL "host" AND STXLIB_ALLOCATION_TAGS STREQUAL "AUTO")
     set(stxlib_tags_on "1")
 endif()
+# The fixed-region backend (STXC G1; src/hosted/fixed_region/
+# minmallocpp_os_fixed.cpp): every allocation from one block sized at build
+# time, the allocator refusing once it is full. OFF keeps the host's address
+# space. static: the block in the image's static storage; main: given by
+# the program from main's frame (stxlib/fixed_region.hpp) before its first
+# allocation; reserved: one host reservation at start-up, never another.
+# static and main need regions of at most 64 MiB (32-bit and wasm32 today);
+# reserved works everywhere but Emscripten.
+set(STXLIB_MINMALLOCPP_FIXED_REGION OFF CACHE STRING "stx_minmallocpp fixed-region backend: OFF, static, main or reserved")
+set_property(CACHE STXLIB_MINMALLOCPP_FIXED_REGION PROPERTY STRINGS OFF static main reserved)
+set(STXLIB_MINMALLOCPP_FIXED_BYTES 268435456 CACHE STRING "The fixed region's size in bytes (a multiple of 4096)")
+if(NOT STXLIB_MINMALLOCPP_FIXED_REGION MATCHES "^(OFF|static|main|reserved)$")
+    message(FATAL_ERROR "STXLIB_MINMALLOCPP_FIXED_REGION must be OFF, static, main or reserved")
+endif()
+if(NOT STXLIB_MINMALLOCPP_FIXED_BYTES MATCHES "^[0-9]+$")
+    message(FATAL_ERROR "STXLIB_MINMALLOCPP_FIXED_BYTES must be a decimal byte count")
+endif()
+set(stxlib_fixed_region_definitions)
+if(NOT STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "OFF")
+    if(NOT STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
+        message(FATAL_ERROR "STXLIB_MINMALLOCPP_FIXED_REGION needs STXLIB_ALLOCATOR=stx_minmallocpp")
+    endif()
+    if(STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "reserved" AND STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        message(FATAL_ERROR "STXLIB_MINMALLOCPP_FIXED_REGION=reserved has no host reservation on Emscripten; use static")
+    endif()
+    set(stxlib_fixed_region_placement 0)
+    if(STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "main")
+        set(stxlib_fixed_region_placement 1)
+    elseif(STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "reserved")
+        set(stxlib_fixed_region_placement 2)
+    endif()
+    set(stxlib_fixed_region_definitions STXLIB_MINMALLOCPP_FIXED_REGION=1
+        STXLIB_MINMALLOCPP_FIXED_PLACEMENT=${stxlib_fixed_region_placement}
+        STXLIB_MINMALLOCPP_FIXED_BYTES=${STXLIB_MINMALLOCPP_FIXED_BYTES}ULL)
+    message(STATUS "STXlib allocator: fixed region, ${STXLIB_MINMALLOCPP_FIXED_REGION}, ${STXLIB_MINMALLOCPP_FIXED_BYTES} bytes")
+endif()
 if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
     # Its own allocator calls replace src/state/allocator.cpp: it needs no
     # tag header and no registry (src/state/stx_minmallocpp/state_calls.cpp).
@@ -325,8 +377,11 @@ if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
         list(APPEND STXLIB_STATE_SOURCES src/hosted/posix/minmallocpp_os_posix.cpp)
     endif()
     # Emscripten: the POSIX layer's page size, yield, stop and thread-exit
-    # hook, with its address space over linear memory.
-    if(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+    # hook, with its address space over linear memory. The fixed region
+    # replaces either address space with its block.
+    if(NOT STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "OFF")
+        list(APPEND STXLIB_STATE_SOURCES src/hosted/fixed_region/minmallocpp_os_fixed.cpp)
+    elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
         list(APPEND STXLIB_STATE_SOURCES src/hosted/emscripten/minmallocpp_os_emscripten.cpp)
     endif()
 else()
@@ -353,6 +408,9 @@ else()
     add_library(stxlib_state STATIC ${STXLIB_STATE_SOURCES})
 endif()
 add_library(stxlib::state ALIAS stxlib_state)
+if(stxlib_fixed_region_definitions)
+    target_compile_definitions(stxlib_state PUBLIC ${stxlib_fixed_region_definitions})
+endif()
 if(stxlib_outline_atomics)
     target_sources(stxlib_state PRIVATE $<TARGET_OBJECTS:stxlib_outline_atomics>)
 endif()
@@ -830,6 +888,17 @@ if(stxlib_outline_atomics)
     target_sources(stxlib_algorithms PRIVATE $<TARGET_OBJECTS:stxlib_outline_atomics>)
 endif()
 add_library(stxlib::algorithms ALIAS stxlib_algorithms)
+# The checked-lane configuration (STXC C2, src/algorithms/fft/checked_lanes.hpp):
+# every FFT lane load and store checks its bytes against the extents the
+# plan set up, and the library and the run are built with address sanitizer
+# so the scalar subscripts are checked over the same exhaustive domain. A test
+# configuration only: never install or link such a build into a program.
+option(STXLIB_FFT_CHECKED_LANES "Build the FFT with checked lane helpers and run tests/fft_checked_lanes_tests.cpp" OFF)
+if(STXLIB_FFT_CHECKED_LANES)
+    target_compile_definitions(stxlib_algorithms PUBLIC STXLIB_FFT_CHECKED_LANES=1)
+    target_compile_options(stxlib_algorithms PUBLIC -fsanitize=address -fno-omit-frame-pointer)
+    target_link_options(stxlib_algorithms PUBLIC -fsanitize=address)
+endif()
 target_include_directories(stxlib_algorithms
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -919,7 +988,13 @@ endif()
 # ---- tests ------------------------------------------------------------------
 if(STXLIB_TESTS)
     enable_testing()
+    # The tests drive the lock primitives outside the analysis' rules on
+    # purpose (death tests, the IC engine's blocks), so they compile without
+    # it; the gate is the library's (STXC F1).
     set(stxlib_test_warnings ${stxlib_warnings} ${stxlib_frame_pointers})
+    if(STXLIB_THREAD_SAFETY)
+        list(APPEND stxlib_test_warnings -Wno-thread-safety)
+    endif()
 
     # Emscripten: every test runs under Node (CMAKE_CROSSCOMPILING_EMULATOR,
     # cmake/emscripten.cmake) and is linked with EXIT_RUNTIME, so main's
@@ -1081,6 +1156,48 @@ if(STXLIB_TESTS)
         add_test(NAME stxlib_stx_minmallocpp_interleave COMMAND stxlib_stx_minmallocpp_interleave 2)
     endif()
 
+    # The fixed-region backend (STXC G1) in every configuration: the
+    # allocator's sources with the backend, one host reservation at
+    # start-up and a 64 MiB budget, and the test that fills it.
+    if(NOT STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        set(stxlib_stx_minmallocpp_fixed_sources
+            src/state/stx_minmallocpp/allocator.cpp
+            src/state/stx_minmallocpp/heap.cpp
+            src/state/stx_minmallocpp/region.cpp
+            src/hosted/fixed_region/minmallocpp_os_fixed.cpp)
+        if(WIN32)
+            list(APPEND stxlib_stx_minmallocpp_fixed_sources src/hosted/windows/minmallocpp_os_windows.cpp)
+        else()
+            list(APPEND stxlib_stx_minmallocpp_fixed_sources src/hosted/posix/minmallocpp_os_posix.cpp)
+        endif()
+        add_executable(stxlib_stx_minmallocpp_fixed_region_tests tests/stx_minmallocpp_fixed_region_tests.cpp
+            ${stxlib_stx_minmallocpp_fixed_sources})
+        target_include_directories(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+        target_compile_features(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE cxx_std_20)
+        target_compile_options(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE ${stxlib_test_warnings})
+        target_compile_definitions(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE STXLIB_STX_MINMALLOCPP_CHECKS
+            STXLIB_MINMALLOCPP_FIXED_REGION=1 STXLIB_MINMALLOCPP_FIXED_PLACEMENT=2
+            STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL)
+        target_link_libraries(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE Threads::Threads
+            $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
+        add_test(NAME stxlib_stx_minmallocpp_fixed_region COMMAND stxlib_stx_minmallocpp_fixed_region_tests)
+        # Its leaves (tools/object_surface/stx_minmallocpp_fixed.toml): no
+        # munmap or VirtualFree, and the one mmap or VirtualAlloc is the
+        # block's reservation, so nothing maps memory after start-up.
+        add_library(stxlib_stx_minmallocpp_fixed_checked OBJECT ${stxlib_stx_minmallocpp_fixed_sources})
+        target_include_directories(stxlib_stx_minmallocpp_fixed_checked PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_features(stxlib_stx_minmallocpp_fixed_checked PRIVATE cxx_std_20)
+        target_compile_options(stxlib_stx_minmallocpp_fixed_checked PRIVATE ${stxlib_warnings} ${stxlib_frame_pointers}
+            -fno-exceptions)
+        target_compile_definitions(stxlib_stx_minmallocpp_fixed_checked PRIVATE STXLIB_STX_MINMALLOCPP_CHECKS
+            STXLIB_MINMALLOCPP_FIXED_REGION=1 STXLIB_MINMALLOCPP_FIXED_PLACEMENT=2
+            STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL)
+        set_target_properties(stxlib_stx_minmallocpp_fixed_checked PROPERTIES
+            CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON POSITION_INDEPENDENT_CODE ON)
+    endif()
+
     add_executable(stxlib_stx_minmallocpp_direct_tests tests/stx_minmallocpp_direct_tests.cpp
         $<TARGET_OBJECTS:stxlib_stx_minmallocpp_checked>)
     target_include_directories(stxlib_stx_minmallocpp_direct_tests PRIVATE
@@ -1135,6 +1252,26 @@ if(STXLIB_TESTS)
                     --nm ${CMAKE_NM} --family ${stxlib_stx_minmallocpp_family}
                     --objects ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/stxlib_stx_minmallocpp_checked.dir
                     ${stxlib_stx_minmallocpp_sanitized})
+        if(TARGET stxlib_stx_minmallocpp_fixed_checked)
+            add_test(NAME stxlib_stx_minmallocpp_fixed_surface
+                COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_object_surface.py
+                        --config ${CMAKE_CURRENT_SOURCE_DIR}/tools/object_surface/stx_minmallocpp_fixed.toml
+                        --nm ${CMAKE_NM} --family ${stxlib_stx_minmallocpp_family}
+                        --objects ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/stxlib_stx_minmallocpp_fixed_checked.dir
+                        ${stxlib_stx_minmallocpp_sanitized})
+        endif()
+    endif()
+
+    # The thread-safety gate's own check (STXC F1): the uses compile under
+    # the gate's flags, the misuses do not.
+    if(STXLIB_THREAD_SAFETY AND NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        set(stxlib_thread_safety_compile ${CMAKE_CXX_COMPILER} -std=c++20 -fsyntax-only -Wthread-safety
+            -Werror=thread-safety -I${CMAKE_CURRENT_SOURCE_DIR}/include
+            ${CMAKE_CURRENT_SOURCE_DIR}/tests/thread_safety_gate_tests.cpp)
+        add_test(NAME stxlib_thread_safety_gate COMMAND ${stxlib_thread_safety_compile})
+        add_test(NAME stxlib_thread_safety_gate_refuses
+            COMMAND ${stxlib_thread_safety_compile} -DSTXLIB_THREAD_SAFETY_MISUSE)
+        set_tests_properties(stxlib_thread_safety_gate_refuses PROPERTIES WILL_FAIL TRUE)
     endif()
 
     # The display surface's pure parts (core/surface_*.hpp) and its public
@@ -1775,6 +1912,18 @@ if(STXLIB_TESTS)
         target_include_directories(stxlib_fft_bench SYSTEM PRIVATE
             ${STXLIB_BFFT_ORACLE_DIR}/src ${STXLIB_BFFT_ORACLE_DIR}/include)
     endif()
+    # The exhaustive checked-lane run (STXC C2): only in the checked-lane
+    # configuration, where it must pass; proofs/REPORT.md "stx_fft lane
+    # extents" carries the argument above its cap.
+    if(STXLIB_FFT_CHECKED_LANES)
+        add_executable(stxlib_fft_checked_lanes_tests tests/fft_checked_lanes_tests.cpp)
+        target_link_libraries(stxlib_fft_checked_lanes_tests PRIVATE stxlib::algorithms)
+        target_include_directories(stxlib_fft_checked_lanes_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_options(stxlib_fft_checked_lanes_tests PRIVATE ${stxlib_test_warnings})
+        add_test(NAME stxlib_fft_checked_lanes COMMAND stxlib_fft_checked_lanes_tests)
+        set_tests_properties(stxlib_fft_checked_lanes PROPERTIES TIMEOUT 3600)
+    endif()
 
     # The thread pool against the C original it ports (tests/reference/,
     # PROVENANCE.md): one conformance source, written against the
@@ -2049,6 +2198,16 @@ if(STXLIB_TESTS)
                     # rules forbid using; declaring them is their purpose.
                     --exclude src/hosted/windows/crt/*
                     ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        # The globals gate (STXC F4; tools/check_globals.py, shrink-only
+        # allowance tools/globals_allowance.txt) and its own tests.
+        add_test(NAME stxlib_globals
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_globals.py
+                    --root ${CMAKE_CURRENT_SOURCE_DIR}
+                    --allowance ${CMAKE_CURRENT_SOURCE_DIR}/tools/globals_allowance.txt
+                    --exclude src/hosted/windows/crt/*
+                    ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        add_test(NAME stxlib_globals_self_test
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_globals_tests.py)
         add_test(NAME stxlib_case_folding_table
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_case_folding.py --check
                     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/unicode-18.0.0/CaseFolding.txt
@@ -2089,6 +2248,18 @@ if(STXLIB_TESTS)
         add_test(NAME stxlib_ic_declarations_tool
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_ic_declarations_tests.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
+        # Recorded model-checker runs discharge only when every run ended as
+        # expected and the hashes are current (STXC F2; tools/ic_record_run.py).
+        add_test(NAME stxlib_ic_model_checks
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/ic_model_checks_tests.py)
+        # The FFT straight-line kernels' extent proof (STXC C1): the generated
+        # files are the generator's current output, which it emits only after
+        # proving every access within its extent; and every planted miss is
+        # refused.
+        add_test(NAME stxlib_fft_walk_generator
+            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/fft/gen_walk_small.py --check)
+        add_test(NAME stxlib_fft_walk_generator_self_test
+            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/fft/gen_walk_small.py --self-test)
         # The deductions (IC4, tools/ic_deduce.py): current against the
         # declarations and the sources they read.
         add_test(NAME stxlib_ic_deductions

@@ -67,7 +67,9 @@ namespace stxlib::stx_minmallocpp::os {
 
 namespace {
 
+#if !defined(STXLIB_MINMALLOCPP_FIXED_REGION)
 constexpr u32 reserve_attempts = 8;
+#endif
 
 // RtlDllShutdownInProgress: BOOLEAN NTAPI (void), declared here because no
 // SDK header does.
@@ -111,6 +113,9 @@ usize page_bytes() noexcept {
     return result;
 }
 
+// With STXLIB_MINMALLOCPP_FIXED_REGION the address space comes from the
+// fixed block (src/hosted/fixed_region/minmallocpp_os_fixed.cpp) instead.
+#if !defined(STXLIB_MINMALLOCPP_FIXED_REGION)
 void* reserve(const usize bytes, const usize alignment) noexcept {
     if (bytes > usize_max - alignment) return nullptr;
     for (u32 attempt = 0; attempt < reserve_attempts; ++attempt) {
@@ -138,6 +143,7 @@ void release(void* const address, const usize bytes) noexcept {
     static_cast<void>(bytes);
     static_cast<void>(::VirtualFree(address, 0, MEM_RELEASE));
 }
+#endif
 
 void yield() noexcept { static_cast<void>(::SwitchToThread()); }
 

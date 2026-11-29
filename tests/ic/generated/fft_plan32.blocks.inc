@@ -90,7 +90,7 @@ inline ::stxlib_ic::Outcome legal_make(::stxlib_ic::Step& step, ObjectHolder& ho
     stxlib::u64 mode_low = 0ULL;
     stxlib::u64 mode_high = 0xffULL;
     bool mode_open = true;
-    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(2), false);
+    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(1), false);
     mode_open = mode_open && ::stxlib_ic::tighten_low(mode_low, static_cast<stxlib::u64>(0), false);
     mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(1), false);
     if (!mode_open || mode_low > mode_high) return step.bail("Plan32::make, legal: no admitted value of mode");
@@ -104,7 +104,6 @@ inline ::stxlib_ic::Outcome legal_make(::stxlib_ic::Step& step, ObjectHolder& ho
     if (!::stxlib::detail::ic::fft_plan32::admits_make_mode(v_mode)) return step.bail("Plan32::make, legal: the draw misses make_mode");
     if (!::stxlib::detail::ic::fft_plan32::admits_make_size_limit(v_requested)) return step.bail("Plan32::make, legal: the draw misses make_size_limit");
     if (!::stxlib::detail::ic::fft_plan32::admits_make_size_shape(v_requested, v_mode)) return step.bail("Plan32::make, legal: the draw misses make_size_shape");
-    if (!::stxlib::detail::ic::fft_plan32::admits_make_float32_mode(v_mode)) return step.bail("Plan32::make, legal: the draw misses make_float32_mode");
     step.line().text("::stxlib_ic::adopt(").holder(step.slot).text(", Object::make(").unsigned_value(static_cast<stxlib::u64>(v_requested)).text(", static_cast<::stxlib::fft::Mode>(").unsigned_value(static_cast<stxlib::u64>(v_mode)).text(")));").end();
     stxlib::OperationResult<Object> made = Object::make(v_requested, static_cast<::stxlib::fft::Mode>(v_mode));
     if (made.failed()) return step.failed(*made.error(), ::stxlib_ic::kind_bit(stxlib::ErrorKind::out_of_memory), true, step.before.state);
@@ -136,7 +135,7 @@ inline ::stxlib_ic::Outcome misuse_make_make_mode(::stxlib_ic::Step& step, Objec
     stxlib::u64 mode_low = 0ULL;
     stxlib::u64 mode_high = 0xffULL;
     bool mode_open = true;
-    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(2), false);
+    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(1), false);
     stxlib::u64 mode_drawn = 0;
     if (!step.draw.outside(mode_low, mode_high, 0xffULL, mode_drawn)) return step.bail("Plan32::make, misuse of make_mode: every value of mode is admitted");
     const stxlib::u8 v_mode = static_cast<stxlib::u8>(mode_drawn);
@@ -148,7 +147,6 @@ inline ::stxlib_ic::Outcome misuse_make_make_mode(::stxlib_ic::Step& step, Objec
     if (::stxlib::detail::ic::fft_plan32::admits_make_mode(v_mode)) return step.bail("Plan32::make, misuse of make_mode: make_mode holds");
     if (!::stxlib::detail::ic::fft_plan32::admits_make_size_limit(v_requested)) return step.bail("Plan32::make, misuse of make_mode: make_size_limit fails too");
     if (!::stxlib::detail::ic::fft_plan32::admits_make_size_shape(v_requested, v_mode)) return step.bail("Plan32::make, misuse of make_mode: make_size_shape fails too");
-    if (!::stxlib::detail::ic::fft_plan32::admits_make_float32_mode(v_mode)) return step.bail("Plan32::make, misuse of make_mode: make_float32_mode fails too");
     step.line().text("CHECK(::stxlib_ic::refused(Object::make(").unsigned_value(static_cast<stxlib::u64>(v_requested)).text(", static_cast<::stxlib::fft::Mode>(").unsigned_value(static_cast<stxlib::u64>(v_mode)).text("))));").end();
     stxlib::OperationResult<Object> made = Object::make(v_requested, static_cast<::stxlib::fft::Mode>(v_mode));
     if (made.succeeded()) return step.defect(::stxlib_ic::DefectKind::misuse_accepted, "Plan32::make, misuse of make_mode succeeded");
@@ -171,7 +169,7 @@ inline ::stxlib_ic::Outcome misuse_make_make_size_limit(::stxlib_ic::Step& step,
     stxlib::u64 mode_low = 0ULL;
     stxlib::u64 mode_high = 0xffULL;
     bool mode_open = true;
-    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(2), false);
+    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(1), false);
     mode_open = mode_open && ::stxlib_ic::tighten_low(mode_low, static_cast<stxlib::u64>(0), false);
     mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(1), false);
     if (!mode_open || mode_low > mode_high) return step.bail("Plan32::make, misuse of make_size_limit: no admitted value of mode");
@@ -185,7 +183,6 @@ inline ::stxlib_ic::Outcome misuse_make_make_size_limit(::stxlib_ic::Step& step,
     if (!::stxlib::detail::ic::fft_plan32::admits_make_mode(v_mode)) return step.bail("Plan32::make, misuse of make_size_limit: make_mode fails too");
     if (::stxlib::detail::ic::fft_plan32::admits_make_size_limit(v_requested)) return step.bail("Plan32::make, misuse of make_size_limit: make_size_limit holds");
     if (!::stxlib::detail::ic::fft_plan32::admits_make_size_shape(v_requested, v_mode)) return step.bail("Plan32::make, misuse of make_size_limit: make_size_shape fails too");
-    if (!::stxlib::detail::ic::fft_plan32::admits_make_float32_mode(v_mode)) return step.bail("Plan32::make, misuse of make_size_limit: make_float32_mode fails too");
     step.line().text("CHECK(::stxlib_ic::refused(Object::make(").unsigned_value(static_cast<stxlib::u64>(v_requested)).text(", static_cast<::stxlib::fft::Mode>(").unsigned_value(static_cast<stxlib::u64>(v_mode)).text("))));").end();
     stxlib::OperationResult<Object> made = Object::make(v_requested, static_cast<::stxlib::fft::Mode>(v_mode));
     if (made.succeeded()) return step.defect(::stxlib_ic::DefectKind::misuse_accepted, "Plan32::make, misuse of make_size_limit succeeded");
@@ -206,7 +203,7 @@ inline ::stxlib_ic::Outcome misuse_make_make_size_shape(::stxlib_ic::Step& step,
     stxlib::u64 mode_low = 0ULL;
     stxlib::u64 mode_high = 0xffULL;
     bool mode_open = true;
-    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(2), false);
+    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(1), false);
     mode_open = mode_open && ::stxlib_ic::tighten_low(mode_low, static_cast<stxlib::u64>(0), false);
     mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(1), false);
     if (!mode_open || mode_low > mode_high) return step.bail("Plan32::make, misuse of make_size_shape: no admitted value of mode");
@@ -220,46 +217,10 @@ inline ::stxlib_ic::Outcome misuse_make_make_size_shape(::stxlib_ic::Step& step,
     if (!::stxlib::detail::ic::fft_plan32::admits_make_mode(v_mode)) return step.bail("Plan32::make, misuse of make_size_shape: make_mode fails too");
     if (!::stxlib::detail::ic::fft_plan32::admits_make_size_limit(v_requested)) return step.bail("Plan32::make, misuse of make_size_shape: make_size_limit fails too");
     if (::stxlib::detail::ic::fft_plan32::admits_make_size_shape(v_requested, v_mode)) return step.bail("Plan32::make, misuse of make_size_shape: make_size_shape holds");
-    if (!::stxlib::detail::ic::fft_plan32::admits_make_float32_mode(v_mode)) return step.bail("Plan32::make, misuse of make_size_shape: make_float32_mode fails too");
     step.line().text("CHECK(::stxlib_ic::refused(Object::make(").unsigned_value(static_cast<stxlib::u64>(v_requested)).text(", static_cast<::stxlib::fft::Mode>(").unsigned_value(static_cast<stxlib::u64>(v_mode)).text("))));").end();
     stxlib::OperationResult<Object> made = Object::make(v_requested, static_cast<::stxlib::fft::Mode>(v_mode));
     if (made.succeeded()) return step.defect(::stxlib_ic::DefectKind::misuse_accepted, "Plan32::make, misuse of make_size_shape succeeded");
     return step.refused(*made.error(), ::stxlib_ic::kind_bit(stxlib::ErrorKind::invalid_argument), 0U, false);
-}
-
-// Plan32::make, misuse of make_float32_mode.
-inline ::stxlib_ic::Outcome misuse_make_make_float32_mode(::stxlib_ic::Step& step, ObjectHolder& holder) noexcept {
-    static_cast<void>(holder);
-    stxlib::u64 requested_low = 0ULL;
-    stxlib::u64 requested_high = static_cast<stxlib::u64>(~stxlib::usize{0});
-    bool requested_open = true;
-    requested_open = requested_open && ::stxlib_ic::tighten_high(requested_high, static_cast<stxlib::u64>(::stxlib::fft::max_size), false);
-    requested_open = requested_open && ::stxlib_ic::tighten_low(requested_low, static_cast<stxlib::u64>(2), false);
-    requested_open = requested_open && ::stxlib_ic::tighten_high(requested_high, static_cast<stxlib::u64>(4096), false);
-    if (!requested_open || requested_low > requested_high) return step.bail("Plan32::make, misuse of make_float32_mode: no admitted value of requested");
-    const stxlib::u64 requested_drawn = step.draw.power_of_two(requested_low, requested_high);
-    const stxlib::usize v_requested = static_cast<stxlib::usize>(requested_drawn);
-    static_cast<void>(requested_low);
-    static_cast<void>(requested_high);
-    static_cast<void>(requested_open);
-    stxlib::u64 mode_low = 0ULL;
-    stxlib::u64 mode_high = 0xffULL;
-    bool mode_open = true;
-    const stxlib::u64 mode_drawn = static_cast<stxlib::u64>(2);
-    const stxlib::u8 v_mode = static_cast<stxlib::u8>(mode_drawn);
-    static_cast<void>(mode_low);
-    static_cast<void>(mode_high);
-    static_cast<void>(mode_open);
-    static_cast<void>(v_requested);
-    static_cast<void>(v_mode);
-    if (!::stxlib::detail::ic::fft_plan32::admits_make_mode(v_mode)) return step.bail("Plan32::make, misuse of make_float32_mode: make_mode fails too");
-    if (!::stxlib::detail::ic::fft_plan32::admits_make_size_limit(v_requested)) return step.bail("Plan32::make, misuse of make_float32_mode: make_size_limit fails too");
-    if (!::stxlib::detail::ic::fft_plan32::admits_make_size_shape(v_requested, v_mode)) return step.bail("Plan32::make, misuse of make_float32_mode: make_size_shape fails too");
-    if (::stxlib::detail::ic::fft_plan32::admits_make_float32_mode(v_mode)) return step.bail("Plan32::make, misuse of make_float32_mode: make_float32_mode holds");
-    step.line().text("CHECK(::stxlib_ic::refused(Object::make(").unsigned_value(static_cast<stxlib::u64>(v_requested)).text(", static_cast<::stxlib::fft::Mode>(").unsigned_value(static_cast<stxlib::u64>(v_mode)).text("))));").end();
-    stxlib::OperationResult<Object> made = Object::make(v_requested, static_cast<::stxlib::fft::Mode>(v_mode));
-    if (made.succeeded()) return step.defect(::stxlib_ic::DefectKind::misuse_accepted, "Plan32::make, misuse of make_float32_mode succeeded");
-    return step.refused(*made.error(), ::stxlib_ic::kind_bit(stxlib::ErrorKind::unsupported), 0U, false);
 }
 
 // Plan32::empty, legal.
@@ -1718,68 +1679,66 @@ inline ::stxlib_ic::Outcome run(void* const storage, const stxlib::usize block, 
     case 4U:
         return misuse_make_make_size_shape(step, holder);
     case 5U:
-        return misuse_make_make_float32_mode(step, holder);
-    case 6U:
         return legal_empty(step, holder);
-    case 7U:
+    case 6U:
         return legal_size(step, holder);
-    case 8U:
+    case 7U:
         return legal_bins(step, holder);
-    case 9U:
+    case 8U:
         return legal_rfft(step, holder);
-    case 10U:
+    case 9U:
         return misuse_rfft_rfft_input(step, holder);
-    case 11U:
+    case 10U:
         return misuse_rfft_rfft_output(step, holder);
-    case 12U:
+    case 11U:
         return outside_rfft_empty(step, holder);
-    case 13U:
+    case 12U:
         return legal_irfft(step, holder);
-    case 14U:
+    case 13U:
         return misuse_irfft_irfft_input(step, holder);
-    case 15U:
+    case 14U:
         return misuse_irfft_irfft_output(step, holder);
-    case 16U:
+    case 15U:
         return outside_irfft_empty(step, holder);
-    case 17U:
+    case 16U:
         return legal_magnitude(step, holder);
-    case 18U:
+    case 17U:
         return misuse_magnitude_magnitude_input(step, holder);
-    case 19U:
+    case 18U:
         return misuse_magnitude_magnitude_output(step, holder);
-    case 20U:
+    case 19U:
         return outside_magnitude_empty(step, holder);
-    case 21U:
+    case 20U:
         return legal_work_size(step, holder);
-    case 22U:
+    case 21U:
         return legal_rfft_with_work(step, holder);
-    case 23U:
+    case 22U:
         return misuse_rfft_with_work_work_rfft_input(step, holder);
-    case 24U:
+    case 23U:
         return misuse_rfft_with_work_work_rfft_output(step, holder);
-    case 25U:
+    case 24U:
         return misuse_rfft_with_work_work_rfft_work(step, holder);
-    case 26U:
+    case 25U:
         return outside_rfft_with_work_empty(step, holder);
-    case 27U:
+    case 26U:
         return legal_irfft_with_work(step, holder);
-    case 28U:
+    case 27U:
         return misuse_irfft_with_work_work_irfft_input(step, holder);
-    case 29U:
+    case 28U:
         return misuse_irfft_with_work_work_irfft_output(step, holder);
-    case 30U:
+    case 29U:
         return misuse_irfft_with_work_work_irfft_work(step, holder);
-    case 31U:
+    case 30U:
         return outside_irfft_with_work_empty(step, holder);
-    case 32U:
+    case 31U:
         return legal_magnitude_with_work(step, holder);
-    case 33U:
+    case 32U:
         return misuse_magnitude_with_work_work_magnitude_input(step, holder);
-    case 34U:
+    case 33U:
         return misuse_magnitude_with_work_work_magnitude_output(step, holder);
-    case 35U:
+    case 34U:
         return misuse_magnitude_with_work_work_magnitude_work(step, holder);
-    case 36U:
+    case 35U:
         return outside_magnitude_with_work_empty(step, holder);
     default:
         return ::stxlib_ic::Outcome::skipped;
@@ -1792,7 +1751,6 @@ inline constexpr ::stxlib_ic::BlockInfo blocks[] = {
     {"misuse_make_make_mode", 0U, ::stxlib_ic::BlockMode::misuse, 0x3U, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::failure},
     {"misuse_make_make_size_limit", 0U, ::stxlib_ic::BlockMode::misuse, 0x3U, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::failure},
     {"misuse_make_make_size_shape", 0U, ::stxlib_ic::BlockMode::misuse, 0x3U, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::failure},
-    {"misuse_make_make_float32_mode", 0U, ::stxlib_ic::BlockMode::misuse, 0x3U, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::failure},
     {"legal_empty", 1U, ::stxlib_ic::BlockMode::legal, 0x3U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
     {"legal_size", 2U, ::stxlib_ic::BlockMode::legal, 0x3U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
     {"legal_bins", 3U, ::stxlib_ic::BlockMode::legal, 0x3U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
@@ -1859,7 +1817,7 @@ inline constexpr ::stxlib_ic::Component component{
     0U,
     12U,
     call_names,
-    37U,
+    36U,
     blocks,
     &create,
     &destroy,

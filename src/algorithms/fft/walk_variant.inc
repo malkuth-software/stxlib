@@ -199,12 +199,10 @@ void small_inverse32(const WalkTables& tables, const float* const X, float* cons
 }
 
 // Complex64 and Complex32 are (re, im) with no padding (fft.hpp), so a
-// spectrum is 2 (N/2 + 1) reals in a row.
-static_assert(sizeof(Complex64) == 2 * sizeof(double), "Complex64 is two doubles");
-static_assert(sizeof(Complex32) == 2 * sizeof(float), "Complex32 is two floats");
+// spectrum is 2 (N/2 + 1) reals in a row (complex_reals.hpp, reals_of).
 
 void forward64(const WalkTables& tables, const double* const x, Complex64* const X, double* const work) noexcept {
-    double* const out = reinterpret_cast<double*>(X);
+    double* const out = reals_of(X);
     if (tables.straight_line) {
         small_forward64(tables, x, out);
         return;
@@ -213,7 +211,7 @@ void forward64(const WalkTables& tables, const double* const x, Complex64* const
 }
 
 void inverse64(const WalkTables& tables, const Complex64* const X, double* const y, double* const work) noexcept {
-    const double* const in = reinterpret_cast<const double*>(X);
+    const double* const in = reals_of(X);
     if (tables.straight_line) {
         small_inverse64(tables, in, y);
         return;
@@ -230,7 +228,7 @@ void magnitude64(const WalkTables& tables, const double* const x, double* const 
 }
 
 void forward32(const WalkTables& tables, const float* const x, Complex32* const X, float* const work) noexcept {
-    float* const out = reinterpret_cast<float*>(X);
+    float* const out = reals_of(X);
     if (tables.straight_line) {
         small_forward32(tables, x, out);
         return;
@@ -239,7 +237,7 @@ void forward32(const WalkTables& tables, const float* const x, Complex32* const 
 }
 
 void inverse32(const WalkTables& tables, const Complex32* const X, float* const y, float* const work) noexcept {
-    const float* const in = reinterpret_cast<const float*>(X);
+    const float* const in = reals_of(X);
     if (tables.straight_line) {
         small_inverse32(tables, in, y);
         return;

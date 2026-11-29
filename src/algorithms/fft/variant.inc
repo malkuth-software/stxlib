@@ -2,7 +2,7 @@
 // and kernels_avx2_fma.cpp each define STXLIB_FFT_LEVEL (BFFT's BRUUN_LEVEL:
 // 0 scalar, 1 SSE2 or NEON, 2 AVX2) and STXLIB_FFT_VARIANT (the namespace),
 // then include this file, which compiles the four kernels for that tier
-// (DIF, DIT, BODFT, DIP) into namespace
+// (DIF, DIT, BODFT) into namespace
 // stxlib::fft::detail::STXLIB_FFT_VARIANT and defines its Kernels table
 // (plan_state.hpp).
 //
@@ -88,8 +88,6 @@ inline unsigned ctz_u32(unsigned x) noexcept { return static_cast<unsigned>(std:
 
 #include "bodft.inc"
 
-#include "dip.inc"
-
 #include "dit.inc"
 
 void dif_forward64(const DifTables& tables, const double* input, Complex64* output, double* work,
@@ -136,16 +134,6 @@ void bodft_inverse32(const BodftTables& tables, const Complex32* input, float* o
     kernel.inverse(input, output);
 }
 
-void dip_forward64(const DipTables& tables, const double* input, Complex64* output) noexcept {
-    const DipKernel kernel(tables);
-    kernel.forward_standard(input, output, tables.work);
-}
-
-void dip_inverse64(const DipTables& tables, const Complex64* input, double* output) noexcept {
-    const DipKernel kernel(tables);
-    kernel.inverse_standard(input, output, tables.work);
-}
-
 void dit_forward64(const DitTables& tables, const double* input, Complex64* output, double* work) noexcept {
     const DitKernel kernel(tables);
     kernel.forward64(input, output, work);
@@ -177,8 +165,6 @@ const Kernels kernels = {
     .bodft_inverse64 = &bodft_inverse64,
     .bodft_forward32 = &bodft_forward32,
     .bodft_inverse32 = &bodft_inverse32,
-    .dip_forward64 = &dip_forward64,
-    .dip_inverse64 = &dip_inverse64,
     .dit_forward64 = &dit_forward64,
     .dit_inverse64 = &dit_inverse64,
     .dit_forward32 = &dit_forward32,

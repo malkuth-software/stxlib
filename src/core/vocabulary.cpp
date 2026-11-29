@@ -17,6 +17,7 @@ struct RefusalSwitch final {
     u64 granted{0};
     u64 released{0};
 };
+static_assert(__is_trivially_destructible(RefusalSwitch), "a thread_local record (tools/check_globals.py)");
 
 thread_local RefusalSwitch refusal_switch{};
 

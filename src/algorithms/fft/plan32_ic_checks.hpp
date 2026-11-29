@@ -9,9 +9,9 @@
 
 namespace stxlib::detail::ic::fft_plan32 {
 
-// Plan32::make: mode <= 2; else failure invalid_argument.
+// Plan32::make: mode <= 1; else failure invalid_argument.
 [[nodiscard]] constexpr bool admits_make_mode(const u8 mode) noexcept {
-    const bool result = mode <= 2;
+    const bool result = mode <= 1;
     return result;
 }
 
@@ -26,12 +26,6 @@ namespace stxlib::detail::ic::fft_plan32 {
 [[nodiscard]] constexpr bool admits_make_size_shape(const usize requested, const u8 mode) noexcept {
     const bool result = (requested != 0 && (requested & (requested - 1)) == 0)
                      && ((requested >= 4) || ((mode == 1) && (requested >= 2)));
-    return result;
-}
-
-// Plan32::make: mode != 2; else failure unsupported.
-[[nodiscard]] constexpr bool admits_make_float32_mode(const u8 mode) noexcept {
-    const bool result = mode != 2;
     return result;
 }
 

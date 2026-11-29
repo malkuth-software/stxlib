@@ -9,9 +9,9 @@
 
 namespace stxlib::detail::ic::fft_plan64 {
 
-// Plan64::make: mode <= 2; else failure invalid_argument.
+// Plan64::make: mode <= 1; else failure invalid_argument.
 [[nodiscard]] constexpr bool admits_make_mode(const u8 mode) noexcept {
-    const bool result = mode <= 2;
+    const bool result = mode <= 1;
     return result;
 }
 
