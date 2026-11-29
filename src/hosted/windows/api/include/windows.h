@@ -19,6 +19,7 @@
 #include "winnls.h"
 #include "winreg.h"
 #include "wincon.h"
+#include "wincontypes.h"
 #include "consoleapi.h"
 #include "consoleapi2.h"
 #include "consoleapi3.h"

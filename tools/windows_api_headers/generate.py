@@ -127,13 +127,18 @@ CXX_KEYWORDS = {
 # unless the interface comes from one of these files.
 INT_IDL_STEMS = {'uiautomationcore', 'uiautomationclient', 'uiautomationcoreapi'}
 
+# windows.h's members: wincontypes.h is there because the SDK's wincon.h
+# includes it (Learn: KEY_EVENT_RECORD and INPUT_RECORD, "WinConTypes.h (via
+# WinCon.h, include Windows.h)"); without it KEY_EVENT, WINDOW_BUFFER_SIZE_EVENT
+# and the control-key flags were unreachable from windows.h (SwiftEdit's
+# console terminal, swiftedit#12).
 # Umbrella headers: what an SDK-named header that has no metadata file of
 # its own (or that pulls in others) includes. From Microsoft Learn's
 # per-function "Header" lines, "X.h (include Y.h)", read 2026-11-17, and
 # "Using the Windows Headers" for WIN32_LEAN_AND_MEAN.
 WINDOWS_H_MEMBERS = [
     'sdkddkver', 'winapifamily', 'shared', 'minwindef', 'windef', 'winnt', 'winerror', 'minwinbase',
-    'winbase', 'wingdi', 'winuser', 'winnls', 'winreg', 'wincon', 'consoleapi', 'consoleapi2',
+    'winbase', 'wingdi', 'winuser', 'winnls', 'winreg', 'wincon', 'wincontypes', 'consoleapi', 'consoleapi2',
     'consoleapi3', 'processthreadsapi', 'processenv', 'synchapi', 'fileapi', 'handleapi', 'memoryapi',
     'libloaderapi', 'errhandlingapi', 'sysinfoapi', 'heapapi', 'debugapi', 'profileapi', 'ioapiset',
     'jobapi', 'jobapi2', 'namedpipeapi', 'threadpoolapiset', 'threadpoollegacyapiset', 'timezoneapi',
@@ -177,6 +182,9 @@ UMBRELLA_MEMBERS = {
     # timeBeginPeriod, "timeapi.h (include Windows.h)"; waveOutOpen, "mmeapi.h
     # (include Windows.h)").
     'winver': ['verrsrc'],
+    # The SDK's wincon.h includes wincontypes.h (Learn: INPUT_RECORD,
+    # "WinConTypes.h (via WinCon.h, include Windows.h)").
+    'wincon': ['wincontypes'],
     'mmsystem': ['mmsyscom', 'mciapi', 'mmiscapi', 'mmiscapi2', 'playsoundapi', 'mmeapi', 'timeapi', 'joystickapi'],
     # The SDK's winsock2.h includes ws2def.h (Learn: AF_UNIX and SOCKADDR,
     # "ws2def.h (include Winsock2.h)").
@@ -187,7 +195,7 @@ UMBRELLA_MEMBERS = {
 # SDK has it (coordinator, 2026-11-24: verrsrc.h's VS_* and VFT_* names in
 # resource scripts were missing because coverage started from functions).
 WHOLE_STEMS = ['afunix', 'cderr', 'dlgs', 'mcx', 'mmsyscom', 'mmsystem', 'nb30', 'rpc', 'stralign', 'verrsrc', 'wincon',
-               'windef', 'winperf', 'ws2def']
+               'wincontypes', 'windef', 'winperf', 'ws2def']
 # Constants emitted under #ifndef: those a program may set before including
 # the header, as the SDK lets it (psapi.h: PSAPI_VERSION 1 names the psapi.dll
 # entries, 2 the kernel32 K32 ones), and the C library's SEEK_* origins, which
