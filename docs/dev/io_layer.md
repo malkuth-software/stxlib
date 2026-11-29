@@ -624,3 +624,25 @@ The product's own transitions, all made by the waiter in `serve_stream`:
   advanced once, never before the packet (`packet_taken`). Broken variants
   (posted cleared after the re-check, relaxed sleep decision, record taken
   as returned at cancel) must fail.
+
+## 14. Measuring it
+
+`bench/io/io_bench.cpp` (target `stxlib_io_bench`; built, never run by
+ctest) runs today's path, a `PipeReader` and a `PipeWriter` on blocking
+threads, and then the layer, two `LoopThread`s joined by a local endpoint,
+and prints one row each:
+
+- the headline, an MCP-sized round trip (a 200-byte request, a 1024-byte
+  reply, newline-framed, one in flight) at p50, p99 and p99.9;
+- system calls, wakeups and context switches per message, and CPU time per
+  round trip;
+- bandwidth over a 256 MiB one-way stream of 8 KiB writes, and CPU time
+  per MB;
+- idle wakeups and context switches per second with the connections open.
+
+The last line is the residual, `residual io_layer-pipes`: each figure of
+the layer's row less today's (negative where the layer costs less). The
+layer's system calls are its own count (section 9) plus its returned
+waits; today's are counted where the bench calls `read` and `write_all`.
+Context switches and CPU time are the process's (getrusage; Windows counts
+no switches per process, so "n/a" there).

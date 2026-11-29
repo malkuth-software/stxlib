@@ -1131,6 +1131,17 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_memory_bench PRIVATE stxlib::boundary Threads::Threads)
     target_compile_options(stxlib_memory_bench PRIVATE ${stxlib_test_warnings})
 
+    # A benchmark of the I/O layer beside today's PipeReader and PipeWriter
+    # path: MCP-sized round-trip latency (the headline), bandwidth, system
+    # calls, wakeups and context switches per message, CPU per MB, idle
+    # wakeups, and the residual (bench/io/io_bench.cpp; docs/dev/io_layer.md,
+    # section 14). Not a test: built, never run by ctest.
+    if(NOT stxlib_web_tests)
+        add_executable(stxlib_io_bench bench/io/io_bench.cpp)
+        target_link_libraries(stxlib_io_bench PRIVATE stxlib::boundary Threads::Threads)
+        target_compile_options(stxlib_io_bench PRIVATE ${stxlib_test_warnings})
+    endif()
+
     # stx_minmallocpp. Its arithmetic (size classes, the alignment rule, the
     # block index, the free-run lists) is in headers and is checked
     # exhaustively in every configuration. Its behaviour is tested with the
