@@ -5,7 +5,6 @@
 #define STXWIN_WINCONTYPES_H
 
 #include "stxwin_supplement.h"
-#include "stxwin_types_more.h"
 
 #define ALTNUMPAD_BIT 67108864
 #define CAPSLOCK_ON 128
