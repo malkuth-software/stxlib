@@ -7,12 +7,13 @@
 // include gives ESBMC the stdarg.h it lacks on macOS):
 //
 //   esbmc proofs/esbmc/stx_minmallocpp.cpp --std c++20 -I include -I src \
-//     -I $(clang -print-resource-dir)/include --function <harness>
+//     -I $(clang -print-resource-dir)/include -DSTXLIB_PROOF_ESBMC \
+//     --function <harness> --unwind 70 --no-unwinding-assertions
 //
 // ESBMC's atomics model lacks std::atomic_ref and is_always_lock_free:
 // the shim below supplies atomic_ref (single-threaded, which these
 // harnesses are), and page.hpp and region.hpp leave out their lock-free
-// static_asserts under __ESBMC__ (every real build checks them).
+// static_asserts under STXLIB_PROOF_ESBMC (every real build checks them).
 //
 // Not covered here: the ownership protocol under weak memory
 // (proofs/genmc/stx_minmallocpp_ownership.c), the page bitmap against a set
