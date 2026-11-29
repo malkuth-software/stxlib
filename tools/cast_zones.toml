@@ -1,0 +1,47 @@
+# The cast zone gate's configuration for STXlib (tools/check_casts.py, STXC
+# B2 gate G1; the script is GUI.Forms' tools/check_casts.py, the same file).
+# ctest runs it as stxlib_cast_zones:
+#   python3 -I tools/check_casts.py check --config tools/cast_zones.toml
+# Outside the zones every pointer reinterpretation goes through the helpers
+# (include/stxlib/casts.hpp).
+format = 1
+root = ".."
+scanned = ["include", "src", "runtime", "appliance", "tools"]
+excluded = ["third_party"]
+helpers = ["include/stxlib/casts.hpp"]
+# The host surface: the interface modules, the appliance's own runtime and
+# kernel shim (the only places that call the host or the kernel, AGENTS.md),
+# and the loaded-library symbol, whose type is the foreign declaration's.
+host = [
+    "src/hosted",
+    "runtime",
+    "appliance",
+    "include/stxlib/library.hpp",
+]
+# The allocator zone: stx_minmallocpp and the state's host-allocator backend.
+allocator = [
+    "src/state/stx_minmallocpp",
+    "src/state/allocator.cpp",
+    "src/state/state.cpp",
+]
+
+# Shrink-only. Each entry is converted by its own item.
+[allowance]
+# The FFT kernels' SIMD and complex-as-array views: STXC C3 (member access
+# for Complex64/Complex32) and gate G4 (the generator's extent proof and the
+# checked-lane run) own them.
+"src/algorithms/fft/bodft.inc" = 48
+"src/algorithms/fft/walk_lanes.inc" = 6
+"src/algorithms/fft/plan.cpp" = 5
+"src/algorithms/fft/complex_reals.hpp" = 2
+# stx_btree's page storage: every object access is placement-new'd and
+# laundered already; the move to storage_as needs each Shape offset's
+# alignment stated as a constant, with the allocator proofs (F3).
+"src/algorithms/stx_btree/bbtree_map.hpp" = 1
+"src/algorithms/stx_btree/detail/batch.hpp" = 3
+"src/algorithms/stx_btree/detail/latched_tree.hpp" = 3
+"src/algorithms/stx_btree/detail/node.hpp" = 14
+"src/algorithms/stx_btree/detail/tree_algorithms.hpp" = 4
+# TrampolineHandle::as_context: an integer handle carried in a foreign
+# void* context, never dereferenced (smell S4, provenance; reviewed).
+"include/stxlib/trampoline.hpp" = 1

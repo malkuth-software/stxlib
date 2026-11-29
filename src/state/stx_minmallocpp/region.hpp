@@ -45,6 +45,8 @@
 
 #include "state/stx_minmallocpp/page.hpp"
 
+#include <new>
+
 namespace stxlib::stx_minmallocpp {
 
 struct Heap;
@@ -92,8 +94,10 @@ inline void set_directory_cell(const usize index, const u32 value) noexcept {
 inline constexpr usize region_capacity = 1024; // 1 TiB of regions (32-bit: the directory's 32 cells bound it first)
 inline constexpr u32 idle_unit_limit = 8;
 
-// Slice 0 of a region. It is never constructed: zero pages from the host
-// are its initial value, which is what the initialisers below say.
+// Slice 0 of a region. add_region constructs it (placement new, so its
+// lifetime begins; STXC B5) in the slice the host has just committed; the
+// initialisers below write the zeros the fresh pages already hold, on a
+// page add_region writes anyway.
 struct RegionHeader final {
     // Allocated slices in each unit, 0 to 16.
     u8 unit_used[region_units]{};
@@ -107,8 +111,10 @@ struct RegionHeader final {
 
 static_assert(sizeof(RegionHeader) <= slice_bytes, "the region header fits its slice");
 
+// The region's header, constructed by add_region; laundered, so it names
+// that object and not the region's bytes.
 [[nodiscard]] inline RegionHeader& header_of(const uptr base) noexcept {
-    RegionHeader* const header = reinterpret_cast<RegionHeader*>(base + header_slice * slice_bytes);
+    RegionHeader* const header = std::launder(reinterpret_cast<RegionHeader*>(base + header_slice * slice_bytes));
     return *header;
 }
 

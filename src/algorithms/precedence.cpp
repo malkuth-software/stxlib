@@ -13,6 +13,7 @@
 // out_of_memory.
 
 #include "stxlib/precedence.hpp"
+#include "stxlib/casts.hpp"
 
 #include "stxlib/entropy.hpp"
 
@@ -41,7 +42,7 @@ public:
     // The tag's bytes and its NUL terminator, as stx_auxlib hashed them.
     template <usize Count>
     explicit Input(const char (&tag)[Count]) noexcept {
-        hasher_.update(View<Byte>(reinterpret_cast<const Byte*>(tag), Count));
+        hasher_.update(View<Byte>(stxlib::byte_view<const Byte>(&tag[0]), Count));
     }
     void digest(const hash::Digest& value) noexcept { hasher_.update(View<Byte>(value.bytes)); }
     void u32_field(const u32 value) noexcept {

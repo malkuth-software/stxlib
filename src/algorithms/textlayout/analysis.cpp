@@ -56,6 +56,7 @@
 // tests/textlayout_bidi_tests.cpp compares the two exactly.
 
 #include "stxlib/textlayout.hpp"
+#include "stxlib/casts.hpp"
 
 #include "algorithms/textlayout/line_break_kernel.hpp"
 #include "algorithms/textlayout/properties.hpp"
@@ -1357,7 +1358,7 @@ OperationStatus analyse_paragraph(const TextView text, const usize offset, const
         return OperationStatus::failure(ErrorRecord::make(ErrorKind::out_of_range,
                                                           "stxlib.textlayout.analyse_paragraph"));
     }
-    const unsigned char* const bytes = reinterpret_cast<const unsigned char*>(text.data());
+    const unsigned char* const bytes = stxlib::byte_view<const unsigned char>(text.data());
     if ((bytes[offset] & 0xc0u) == 0x80u) {
         return OperationStatus::failure(ErrorRecord::make(ErrorKind::invalid_argument,
                                                           "stxlib.textlayout.analyse_paragraph"));

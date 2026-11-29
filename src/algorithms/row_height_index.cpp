@@ -8,6 +8,7 @@
 #include "stxlib/row_height_index.hpp"
 
 #include "algorithms/stx_btree/row_height_index.hpp"
+#include "stxlib/casts.hpp"
 #include "stxlib/error.hpp"
 #include "stxlib/memory.hpp"
 #include "stxlib/require.hpp"
@@ -94,7 +95,7 @@ RowHeightIndex::Cursor::Cursor() noexcept {
 }
 
 void RowHeightIndex::settle(Cursor& cursor) noexcept {
-    const TreeCursor& path = *std::launder(reinterpret_cast<const TreeCursor*>(cursor.path_));
+    const TreeCursor& path = *stxlib::storage_as<const TreeCursor, 8>(&cursor.path_[0]);
     cursor.row_ = static_cast<u64>(path.row().value);
     cursor.top_ = static_cast<i64>(path.top().value);
     cursor.height_ = static_cast<i64>(path.height().value);
@@ -249,25 +250,25 @@ OperationStatus RowHeightIndex::coarsen(const u64 row, const u64 rows) noexcept 
 // ---- cursors ----------------------------------------------------------------
 
 void RowHeightIndex::seek_row(Cursor& cursor, const u64 row) const noexcept {
-    TreeCursor& path = *std::launder(reinterpret_cast<TreeCursor*>(cursor.path_));
+    TreeCursor& path = *stxlib::storage_as<TreeCursor, 8>(&cursor.path_[0]);
     const_index_of(tree_).seek_row(path, row_index(row));
     settle(cursor);
 }
 
 void RowHeightIndex::seek_offset(Cursor& cursor, const i64 offset) const noexcept {
-    TreeCursor& path = *std::launder(reinterpret_cast<TreeCursor*>(cursor.path_));
+    TreeCursor& path = *stxlib::storage_as<TreeCursor, 8>(&cursor.path_[0]);
     const_index_of(tree_).seek_offset(path, units(offset));
     settle(cursor);
 }
 
 void RowHeightIndex::seek_offset_from(Cursor& cursor, const i64 offset) const noexcept {
-    TreeCursor& path = *std::launder(reinterpret_cast<TreeCursor*>(cursor.path_));
+    TreeCursor& path = *stxlib::storage_as<TreeCursor, 8>(&cursor.path_[0]);
     const_index_of(tree_).seek_offset_from(path, units(offset));
     settle(cursor);
 }
 
 void RowHeightIndex::advance(Cursor& cursor) const noexcept {
-    TreeCursor& path = *std::launder(reinterpret_cast<TreeCursor*>(cursor.path_));
+    TreeCursor& path = *stxlib::storage_as<TreeCursor, 8>(&cursor.path_[0]);
     const_index_of(tree_).advance(path);
     settle(cursor);
 }

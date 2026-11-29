@@ -249,7 +249,9 @@ void set_unit_committed(RegionHeader& header, const usize unit, const bool commi
         os::release(reserved, region_bytes);
         return false;
     }
-    RegionHeader& header = header_of(base);
+    // The header's lifetime begins here (region.hpp, RegionHeader).
+    RegionHeader& header = *::new (static_cast<void*>(reserved)) RegionHeader{};
+    static_assert(header_slice == 0, "the header is the region's first slice");
     header.index = static_cast<u32>(structure.region_count);
     structure.region_bases[structure.region_count] = base;
     structure.region_count = structure.region_count + 1;
