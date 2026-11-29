@@ -372,7 +372,7 @@ int optional_take() {
 }
 
 // A record whose copy throws std::bad_alloc: Optional's guarded copy
-// (TEMPORARY, optional.hpp) fails fast with out_of_memory.
+// (optional.hpp, src/core/optional_copy.cpp) fails fast with out_of_memory.
 struct ExhaustedCopy final {
     int value{};
     ExhaustedCopy() noexcept = default;

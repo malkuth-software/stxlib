@@ -124,10 +124,12 @@ stxlib_switch_condition(STXLIB_LOCK_CHECKS stxlib_lock_checks_on)
 
 # STXlib's own code is built without exceptions in every build (AGENTS.md:
 # release builds of everything ours use no exceptions; for STXlib from the
-# start). The one exception is src/core/exception_shadow.cpp, which records
-# exceptions for gates instantiated in consumers built with them, and only
+# start). The exceptions are src/core/exception_shadow.cpp, which records
+# exceptions for gates instantiated in consumers built with them, and
+# src/core/optional_copy.cpp, Optional's guarded copy (one guard for every
+# consumer, so optional.hpp has no exception-dependent branch), and only
 # while STXLIB_EXCEPTIONS is ON (below).
-set(STXLIB_EXCEPTION_RECORDER src/core/exception_shadow.cpp)
+set(STXLIB_EXCEPTION_RECORDER src/core/exception_shadow.cpp src/core/optional_copy.cpp)
 
 set(stxlib_warnings -Wall -Wextra -Wpedantic -Wconversion -Wshadow)
 # The floating-point discipline (house style "Floating point", rule 1;
@@ -408,6 +410,7 @@ set(STXLIB_BOUNDARY_SOURCES
     src/core/library.cpp
     src/core/local_time.cpp
     src/core/memory.cpp
+    src/core/optional_copy.cpp
     src/core/path.cpp
     src/core/pipes.cpp
     src/core/process.cpp
@@ -2133,7 +2136,8 @@ if(STXLIB_TESTS)
             endforeach()
             set(stxlib_exception_allowed)
             if(STXLIB_EXCEPTIONS)
-                set(stxlib_exception_allowed --allow exception_shadow.cpp --allow current_exception.cpp)
+                set(stxlib_exception_allowed --allow exception_shadow.cpp --allow optional_copy.cpp
+                    --allow current_exception.cpp)
             endif()
             add_test(NAME stxlib_no_exception_symbols
                 COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_no_exceptions.py

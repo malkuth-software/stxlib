@@ -788,10 +788,9 @@ void optional_from_inside_its_value() {
 // ---- Optional::clone --------------------------------------------------------
 
 // A value whose ordinary copy may throw (it is not noexcept); it declares a
-// reported copy, which fails on request (refuse_next_copy). Without
-// exceptions Optional of it has no copy constructor; with them it has the
-// guarded one (TEMPORARY, optional.hpp), and clone() still uses the
-// declaration.
+// reported copy, which fails on request (refuse_next_copy). Optional of it
+// copies through the guarded copy (optional.hpp), and clone() still uses
+// the declaration.
 struct ReportedCopy final {
     int value;
     explicit ReportedCopy(const int initial) noexcept : value(initial) {}
@@ -844,18 +843,15 @@ static_assert(clone_compiles<Tracked>, "a nothrow-copyable value clones");
 static_assert(clone_compiles<stxlib::Utf8String>, "Utf8String declares its reported copy");
 static_assert(clone_compiles<stxlib::Vector<int>>, "Vector declares its reported copy");
 static_assert(clone_compiles<ReportedCopy>, "a declared reported copy clones");
-#if defined(__cpp_exceptions)
-// The guarded copy (TEMPORARY, decision 2026-11-28-optional-guarded-copy).
+// The guarded copy (decision 2026-11-28-optional-guarded-copy): the same
+// in every build, with or without exceptions.
 static_assert(clone_compiles<UndeclaredCopy>, "a throwing copy clones through the guarded copy");
 static_assert(__is_nothrow_constructible(stxlib::Optional<UndeclaredCopy>, const stxlib::Optional<UndeclaredCopy>&),
               "a throwing-copy value gives a noexcept guarded copy");
 static_assert(__is_nothrow_assignable(stxlib::Optional<UndeclaredCopy>&, const stxlib::Optional<UndeclaredCopy>&),
               "and a noexcept guarded copy assignment");
-#else
-static_assert(!clone_compiles<UndeclaredCopy>, "a throwing copy with nothing declared does not clone");
-static_assert(!__is_constructible(stxlib::Optional<ReportedCopy>, const stxlib::Optional<ReportedCopy>&),
-              "clone() does not give a throwing-copy value an ordinary copy");
-#endif
+static_assert(__is_nothrow_constructible(stxlib::Optional<ReportedCopy>, const stxlib::Optional<ReportedCopy>&),
+              "a value with a declared reported copy also copies through the guard");
 
 void optional_clone() {
     const long long live_before = ledger.live;
@@ -920,8 +916,49 @@ void optional_clone() {
     std::printf("optional: clone of absent, trivial, tracked, Utf8String, Vector and declared values\n");
 }
 
+// ---- Optional's guarded copy ------------------------------------------------
+
+int may_throw_copies = 0;
+
+// A record whose copy is not noexcept (as one holding std::vector or
+// std::string), without throwing, so the guard runs in every build.
+struct MayThrowCopy final {
+    int value{};
+    explicit MayThrowCopy(const int initial) noexcept : value(initial) {}
+    MayThrowCopy(const MayThrowCopy& other) : value(other.value) { may_throw_copies = may_throw_copies + 1; }
+    MayThrowCopy(MayThrowCopy&& other) noexcept : value(other.value) {}
+    MayThrowCopy& operator=(const MayThrowCopy&) = delete;
+    MayThrowCopy& operator=(MayThrowCopy&&) = delete;
+    ~MayThrowCopy() = default;
+    bool operator==(const MayThrowCopy& other) const noexcept { return value == other.value; }
+};
+
+void optional_guarded_copy_succeeds() {
+    // Copy, assignment, value_or and clone, each through the guard compiled
+    // in STXlib (src/core/optional_copy.cpp).
+    const stxlib::Optional<MayThrowCopy> held = stxlib::Optional<MayThrowCopy>::of(MayThrowCopy(5));
+    const int before = may_throw_copies;
+    const stxlib::Optional<MayThrowCopy> copied = held;
+    CHECK(copied == held && may_throw_copies == before + 1);
+    stxlib::Optional<MayThrowCopy> assigned = stxlib::Optional<MayThrowCopy>::of(MayThrowCopy(1));
+    assigned = held;
+    CHECK(assigned == held && may_throw_copies == before + 2);
+    const stxlib::Optional<MayThrowCopy> nothing;
+    assigned = nothing;
+    CHECK(assigned.absent() && may_throw_copies == before + 2);
+    const MayThrowCopy read = held.value_or(MayThrowCopy(9));
+    const MayThrowCopy fallen_back = nothing.value_or(MayThrowCopy(9));
+    CHECK(read.value == 5 && fallen_back.value == 9);
+    stxlib::OperationResult<stxlib::Optional<MayThrowCopy>> cloned = held.clone();
+    CHECK(cloned.succeeded() && *cloned.value() == held);
+    stxlib::OperationResult<stxlib::Optional<MayThrowCopy>> nothing_cloned = nothing.clone();
+    CHECK(nothing_cloned.succeeded() && (*nothing_cloned.value()).absent());
+    std::printf("optional: guarded copy, assignment, value_or and clone succeed\n");
+}
+
 #if defined(__cpp_exceptions)
-// ---- Optional's guarded copy (TEMPORARY) -----------------------------------
+// The reporting half, which needs a copy that throws (built only where
+// tests have exceptions; the header is the same either way).
 
 // What GuardedCopy's next copy throws.
 enum class CopyThrow : stxlib::u8 { nothing, bad_alloc, runtime_error };
@@ -953,7 +990,7 @@ static_assert(__is_nothrow_constructible(stxlib::Optional<GuardedCopy>, const st
               "Optional of it copies noexcept");
 
 void optional_guarded_copy() {
-    // The ordinary copy, assignment and value_or go through the gate and
+    // The ordinary copy, assignment and value_or go through the guard and
     // succeed when Value's copy does.
     const stxlib::Optional<GuardedCopy> held = stxlib::Optional<GuardedCopy>::of(GuardedCopy(5));
     const stxlib::Optional<GuardedCopy> copied = held;
@@ -1474,6 +1511,7 @@ int main(const int argc, char** const argv) {
     vector_from_inside_an_element();
     optional_from_inside_its_value();
     optional_clone();
+    optional_guarded_copy_succeeds();
 #if defined(__cpp_exceptions)
     optional_guarded_copy();
 #endif
