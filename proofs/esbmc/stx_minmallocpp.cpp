@@ -3,11 +3,16 @@
 // exhaustively by tests/stx_minmallocpp_tests.cpp; these state it for the
 // solver, over the whole domain, with no loop to unwind.
 //
-// Not yet run. Intended command (the pinned ESBMC of notes
-// planning/VERIFICATION_PROGRAMME.md, from the repository root):
+// Command (ESBMC 8.6, from the repository root; Clang's resource
+// include gives ESBMC the stdarg.h it lacks on macOS):
 //
 //   esbmc proofs/esbmc/stx_minmallocpp.cpp --std c++20 -I include -I src \
-//     --function <harness>
+//     -I $(clang -print-resource-dir)/include --function <harness>
+//
+// ESBMC's atomics model lacks std::atomic_ref and is_always_lock_free:
+// the shim below supplies atomic_ref (single-threaded, which these
+// harnesses are), and page.hpp and region.hpp leave out their lock-free
+// static_asserts under __ESBMC__ (every real build checks them).
 //
 // Not covered here: the ownership protocol under weak memory
 // (proofs/genmc/stx_minmallocpp_ownership.c), the page bitmap against a set
@@ -15,6 +20,7 @@
 // invariants (region.cpp; not yet proved anywhere). proofs/REPORT.md lists
 // them.
 
+#include "esbmc_atomic_ref.hpp"
 #include "state/stx_minmallocpp/region.hpp"
 
 extern "C" unsigned long long __VERIFIER_nondet_ulonglong(void);

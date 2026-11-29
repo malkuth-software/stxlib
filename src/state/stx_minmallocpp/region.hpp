@@ -67,8 +67,13 @@ inline constexpr u32 cell_huge_first = 2;
 // set).
 extern constinit u32 directory[directory_cells];
 
+// ESBMC's atomics model has no atomic_ref; its harnesses use a
+// single-threaded shim (proofs/esbmc/esbmc_atomic_ref.hpp) without these
+// members. Every real build still checks them.
+#if !defined(__ESBMC__)
 static_assert(std::atomic_ref<u32>::is_always_lock_free && std::atomic_ref<u32>::required_alignment <= alignof(u32),
               "stx_minmallocpp: a directory cell is a lock-free atomic in place");
+#endif
 
 [[nodiscard]] inline u32 directory_cell(const usize index) noexcept {
     const std::atomic_ref<u32> cell(directory[index]);

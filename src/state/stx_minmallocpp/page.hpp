@@ -94,9 +94,13 @@ namespace stxlib::stx_minmallocpp {
 
 static_assert(sizeof(std::atomic<u32>) == sizeof(u32) && sizeof(std::atomic<u64>) == sizeof(u64),
               "stx_minmallocpp: atomics have the integer's size");
+// ESBMC's atomics model has no is_always_lock_free (proofs/esbmc); every
+// real build still checks it.
+#if !defined(__ESBMC__)
 static_assert(std::atomic<u32>::is_always_lock_free && std::atomic<u64>::is_always_lock_free &&
                   std::atomic<uptr>::is_always_lock_free,
               "stx_minmallocpp: atomics are lock free");
+#endif
 
 // ---- checks ------------------------------------------------------------------------
 
