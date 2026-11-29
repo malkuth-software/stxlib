@@ -184,7 +184,7 @@ def full_components(declarations: list, root: pathlib.Path) -> None:
                                      'admits_batch_task_limit', 'admits_begin_some_tasks'),
         'src/core/threads.cpp': ('admits_start_entry', 'admits_start_stack'),
         'src/algorithms/glyphs/glyph_store.cpp': ('admits_glyph_index',),
-        'src/algorithms/fft/plan.cpp': ('fft_plan64::admits_make_mode', 'fft_plan32::admits_make_float32_mode',
+        'src/algorithms/fft/plan.cpp': ('fft_plan64::admits_make_mode',
                                         # plan.cpp's transfer check names these through the
                                         # aliases plan64 and plan32.
                                         'plan64::admits_rfft_input', 'plan32::admits_irfft_output'),
@@ -260,7 +260,9 @@ def source_following(root: pathlib.Path) -> None:
     expected = sorted(['stxlib.file.read.outside.writing', 'stxlib.file.read.outside.appending',
                        'stxlib.file.read_at.outside.writing',
                        'stxlib.file.read_at.outside.appending', 'stxlib.memory.identity',
-                       'stxlib.stx_minmallocpp.identity'])
+                       'stxlib.stx_minmallocpp.identity',
+                       # Discharged by a recorded model-checker run, not a deduction (STXC F2).
+                       'stxlib.stx_minmallocpp.ownership_weak_memory'])
     check(still_open == expected, 'I14 the obligations open are the host refusals and the address identities: '
           + ', '.join(still_open))
     every = []

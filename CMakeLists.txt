@@ -2244,6 +2244,10 @@ if(STXLIB_TESTS)
         add_test(NAME stxlib_ic_declarations_tool
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_ic_declarations_tests.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
+        # Recorded model-checker runs discharge only when every run ended as
+        # expected and the hashes are current (STXC F2; tools/ic_record_run.py).
+        add_test(NAME stxlib_ic_model_checks
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/ic_model_checks_tests.py)
         # The FFT straight-line kernels' extent proof (STXC C1): the generated
         # files are the generator's current output, which it emits only after
         # proving every access within its extent; and every planted miss is
