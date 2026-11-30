@@ -29,7 +29,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -40,8 +40,8 @@
         "the switches read at the callers decide which declaration's predicate a shared guard evaluates (callers named by their class and call)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:740 (through the selector mode_admitted (src/algorithms/fft/plan.cpp:716))",
-        "PlanAccess::make32 (src/algorithms/fft/plan.cpp:1285) calls make_state with float64 = false"
+        "guard at src/algorithms/fft/plan.cpp:742 (through the selector mode_admitted (src/algorithms/fft/plan.cpp:718))",
+        "PlanAccess::make32 (src/algorithms/fft/plan.cpp:1287) calls make_state with float64 = false"
       ]
     },
     {
@@ -49,7 +49,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -59,7 +59,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:740"
+        "guard at src/algorithms/fft/plan.cpp:742"
       ]
     },
     {
@@ -67,7 +67,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -78,8 +78,8 @@
         "the switches read at the callers decide which declaration's predicate a shared guard evaluates (callers named by their class and call)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:745 (through the selector size_within_limit (src/algorithms/fft/plan.cpp:722))",
-        "PlanAccess::make32 (src/algorithms/fft/plan.cpp:1285) calls make_state with float64 = false"
+        "guard at src/algorithms/fft/plan.cpp:747 (through the selector size_within_limit (src/algorithms/fft/plan.cpp:724))",
+        "PlanAccess::make32 (src/algorithms/fft/plan.cpp:1287) calls make_state with float64 = false"
       ]
     },
     {
@@ -87,7 +87,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -97,7 +97,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:745"
+        "guard at src/algorithms/fft/plan.cpp:747"
       ]
     },
     {
@@ -105,7 +105,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -116,8 +116,8 @@
         "the switches read at the callers decide which declaration's predicate a shared guard evaluates (callers named by their class and call)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:750 (through the selector size_shaped (src/algorithms/fft/plan.cpp:728))",
-        "PlanAccess::make32 (src/algorithms/fft/plan.cpp:1285) calls make_state with float64 = false"
+        "guard at src/algorithms/fft/plan.cpp:752 (through the selector size_shaped (src/algorithms/fft/plan.cpp:730))",
+        "PlanAccess::make32 (src/algorithms/fft/plan.cpp:1287) calls make_state with float64 = false"
       ]
     },
     {
@@ -125,7 +125,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -135,7 +135,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:750"
+        "guard at src/algorithms/fft/plan.cpp:752"
       ]
     },
     {
@@ -143,7 +143,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -155,9 +155,9 @@
         "the switches read at the callers decide which declaration's predicate a shared guard evaluates (callers named by their class and call)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:965 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:870))",
-        "Plan32::rfft (src/algorithms/fft/plan.cpp:1583) calls transform_refusal with float64 = false, forward = true",
-        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:837)",
+        "guard at src/algorithms/fft/plan.cpp:967 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:872))",
+        "Plan32::rfft (src/algorithms/fft/plan.cpp:1585) calls transform_refusal with float64 = false, forward = true",
+        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:839)",
         "transform_refusal returns it; each of its 4 callers returns refused of it when it is not the none status"
       ]
     },
@@ -166,7 +166,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -176,11 +176,11 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:965",
-        "guard at src/algorithms/fft/plan.cpp:1388",
-        "guard at src/algorithms/fft/plan.cpp:1407",
-        "guard at src/algorithms/fft/plan.cpp:1583",
-        "guard at src/algorithms/fft/plan.cpp:1603"
+        "guard at src/algorithms/fft/plan.cpp:967",
+        "guard at src/algorithms/fft/plan.cpp:1390",
+        "guard at src/algorithms/fft/plan.cpp:1409",
+        "guard at src/algorithms/fft/plan.cpp:1585",
+        "guard at src/algorithms/fft/plan.cpp:1605"
       ]
     },
     {
@@ -188,7 +188,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -200,9 +200,9 @@
         "the switches read at the callers decide which declaration's predicate a shared guard evaluates (callers named by their class and call)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:966 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:874))",
-        "Plan32::rfft (src/algorithms/fft/plan.cpp:1583) calls transform_refusal with float64 = false, forward = true",
-        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:840)",
+        "guard at src/algorithms/fft/plan.cpp:968 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:876))",
+        "Plan32::rfft (src/algorithms/fft/plan.cpp:1585) calls transform_refusal with float64 = false, forward = true",
+        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:842)",
         "transform_refusal returns it; each of its 4 callers returns refused of it when it is not the none status"
       ]
     },
@@ -211,7 +211,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -221,11 +221,11 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:966",
-        "guard at src/algorithms/fft/plan.cpp:1388",
-        "guard at src/algorithms/fft/plan.cpp:1407",
-        "guard at src/algorithms/fft/plan.cpp:1583",
-        "guard at src/algorithms/fft/plan.cpp:1603"
+        "guard at src/algorithms/fft/plan.cpp:968",
+        "guard at src/algorithms/fft/plan.cpp:1390",
+        "guard at src/algorithms/fft/plan.cpp:1409",
+        "guard at src/algorithms/fft/plan.cpp:1585",
+        "guard at src/algorithms/fft/plan.cpp:1605"
       ]
     },
     {
@@ -233,7 +233,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -245,9 +245,9 @@
         "the switches read at the callers decide which declaration's predicate a shared guard evaluates (callers named by their class and call)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:965 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:878))",
-        "Plan32::irfft (src/algorithms/fft/plan.cpp:1603) calls transform_refusal with float64 = false, forward = false",
-        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:837)",
+        "guard at src/algorithms/fft/plan.cpp:967 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:880))",
+        "Plan32::irfft (src/algorithms/fft/plan.cpp:1605) calls transform_refusal with float64 = false, forward = false",
+        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:839)",
         "transform_refusal returns it; each of its 4 callers returns refused of it when it is not the none status"
       ]
     },
@@ -256,7 +256,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -266,11 +266,11 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:965",
-        "guard at src/algorithms/fft/plan.cpp:1388",
-        "guard at src/algorithms/fft/plan.cpp:1407",
-        "guard at src/algorithms/fft/plan.cpp:1583",
-        "guard at src/algorithms/fft/plan.cpp:1603"
+        "guard at src/algorithms/fft/plan.cpp:967",
+        "guard at src/algorithms/fft/plan.cpp:1390",
+        "guard at src/algorithms/fft/plan.cpp:1409",
+        "guard at src/algorithms/fft/plan.cpp:1585",
+        "guard at src/algorithms/fft/plan.cpp:1605"
       ]
     },
     {
@@ -278,7 +278,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -290,9 +290,9 @@
         "the switches read at the callers decide which declaration's predicate a shared guard evaluates (callers named by their class and call)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:966 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:881))",
-        "Plan32::irfft (src/algorithms/fft/plan.cpp:1603) calls transform_refusal with float64 = false, forward = false",
-        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:840)",
+        "guard at src/algorithms/fft/plan.cpp:968 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:883))",
+        "Plan32::irfft (src/algorithms/fft/plan.cpp:1605) calls transform_refusal with float64 = false, forward = false",
+        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:842)",
         "transform_refusal returns it; each of its 4 callers returns refused of it when it is not the none status"
       ]
     },
@@ -301,7 +301,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -311,11 +311,11 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:966",
-        "guard at src/algorithms/fft/plan.cpp:1388",
-        "guard at src/algorithms/fft/plan.cpp:1407",
-        "guard at src/algorithms/fft/plan.cpp:1583",
-        "guard at src/algorithms/fft/plan.cpp:1603"
+        "guard at src/algorithms/fft/plan.cpp:968",
+        "guard at src/algorithms/fft/plan.cpp:1390",
+        "guard at src/algorithms/fft/plan.cpp:1409",
+        "guard at src/algorithms/fft/plan.cpp:1585",
+        "guard at src/algorithms/fft/plan.cpp:1605"
       ]
     },
     {
@@ -323,7 +323,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -333,8 +333,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1626 (through the selector magnitude_admitted (src/algorithms/fft/plan.cpp:892))",
-        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:837)"
+        "guard at src/algorithms/fft/plan.cpp:1628 (through the selector magnitude_admitted (src/algorithms/fft/plan.cpp:894))",
+        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:839)"
       ]
     },
     {
@@ -342,7 +342,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -352,7 +352,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1626"
+        "guard at src/algorithms/fft/plan.cpp:1628"
       ]
     },
     {
@@ -360,7 +360,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -370,8 +370,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1630 (through the selector magnitude_admitted (src/algorithms/fft/plan.cpp:895))",
-        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:840)"
+        "guard at src/algorithms/fft/plan.cpp:1632 (through the selector magnitude_admitted (src/algorithms/fft/plan.cpp:897))",
+        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:842)"
       ]
     },
     {
@@ -379,7 +379,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -389,7 +389,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1630"
+        "guard at src/algorithms/fft/plan.cpp:1632"
       ]
     },
     {
@@ -397,7 +397,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -407,8 +407,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1651 (through the selector rfft_work_admitted (src/algorithms/fft/plan.cpp:907))",
-        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:837)"
+        "guard at src/algorithms/fft/plan.cpp:1653 (through the selector rfft_work_admitted (src/algorithms/fft/plan.cpp:909))",
+        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:839)"
       ]
     },
     {
@@ -416,7 +416,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -426,7 +426,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1651"
+        "guard at src/algorithms/fft/plan.cpp:1653"
       ]
     },
     {
@@ -434,7 +434,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -444,8 +444,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1655 (through the selector rfft_work_admitted (src/algorithms/fft/plan.cpp:911))",
-        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:840)"
+        "guard at src/algorithms/fft/plan.cpp:1657 (through the selector rfft_work_admitted (src/algorithms/fft/plan.cpp:913))",
+        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:842)"
       ]
     },
     {
@@ -453,7 +453,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -463,7 +463,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1655"
+        "guard at src/algorithms/fft/plan.cpp:1657"
       ]
     },
     {
@@ -471,7 +471,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -481,8 +481,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1660 (through the selector rfft_work_admitted (src/algorithms/fft/plan.cpp:914))",
-        "Refusal::work_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:846)"
+        "guard at src/algorithms/fft/plan.cpp:1662 (through the selector rfft_work_admitted (src/algorithms/fft/plan.cpp:916))",
+        "Refusal::work_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:848)"
       ]
     },
     {
@@ -490,7 +490,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -500,7 +500,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1660"
+        "guard at src/algorithms/fft/plan.cpp:1662"
       ]
     },
     {
@@ -508,7 +508,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -518,8 +518,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1684 (through the selector irfft_work_admitted (src/algorithms/fft/plan.cpp:926))",
-        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:837)"
+        "guard at src/algorithms/fft/plan.cpp:1686 (through the selector irfft_work_admitted (src/algorithms/fft/plan.cpp:928))",
+        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:839)"
       ]
     },
     {
@@ -527,7 +527,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -537,7 +537,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1684"
+        "guard at src/algorithms/fft/plan.cpp:1686"
       ]
     },
     {
@@ -545,7 +545,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -555,8 +555,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1688 (through the selector irfft_work_admitted (src/algorithms/fft/plan.cpp:930))",
-        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:840)"
+        "guard at src/algorithms/fft/plan.cpp:1690 (through the selector irfft_work_admitted (src/algorithms/fft/plan.cpp:932))",
+        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:842)"
       ]
     },
     {
@@ -564,7 +564,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -574,7 +574,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1688"
+        "guard at src/algorithms/fft/plan.cpp:1690"
       ]
     },
     {
@@ -582,7 +582,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -592,8 +592,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1693 (through the selector irfft_work_admitted (src/algorithms/fft/plan.cpp:933))",
-        "Refusal::work_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:846)"
+        "guard at src/algorithms/fft/plan.cpp:1695 (through the selector irfft_work_admitted (src/algorithms/fft/plan.cpp:935))",
+        "Refusal::work_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:848)"
       ]
     },
     {
@@ -601,7 +601,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -611,7 +611,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1693"
+        "guard at src/algorithms/fft/plan.cpp:1695"
       ]
     },
     {
@@ -619,7 +619,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -629,8 +629,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1717 (through the selector magnitude_work_admitted (src/algorithms/fft/plan.cpp:945))",
-        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:837)"
+        "guard at src/algorithms/fft/plan.cpp:1719 (through the selector magnitude_work_admitted (src/algorithms/fft/plan.cpp:947))",
+        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:839)"
       ]
     },
     {
@@ -638,7 +638,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -648,7 +648,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1717"
+        "guard at src/algorithms/fft/plan.cpp:1719"
       ]
     },
     {
@@ -656,7 +656,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -666,8 +666,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1721 (through the selector magnitude_work_admitted (src/algorithms/fft/plan.cpp:949))",
-        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:840)"
+        "guard at src/algorithms/fft/plan.cpp:1723 (through the selector magnitude_work_admitted (src/algorithms/fft/plan.cpp:951))",
+        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:842)"
       ]
     },
     {
@@ -675,7 +675,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -685,7 +685,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1721"
+        "guard at src/algorithms/fft/plan.cpp:1723"
       ]
     },
     {
@@ -693,7 +693,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -703,8 +703,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1726 (through the selector magnitude_work_admitted (src/algorithms/fft/plan.cpp:952))",
-        "Refusal::work_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:846)"
+        "guard at src/algorithms/fft/plan.cpp:1728 (through the selector magnitude_work_admitted (src/algorithms/fft/plan.cpp:954))",
+        "Refusal::work_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:848)"
       ]
     },
     {
@@ -712,7 +712,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -722,7 +722,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1726"
+        "guard at src/algorithms/fft/plan.cpp:1728"
       ]
     },
     {
@@ -730,7 +730,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -742,7 +742,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Plan32::rfft read at src/algorithms/fft/plan.cpp:1582 in the state empty (state_ == nullptr)",
+        "Plan32::rfft read at src/algorithms/fft/plan.cpp:1584 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument"
       ]
     },
@@ -751,7 +751,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -763,7 +763,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Plan32::irfft read at src/algorithms/fft/plan.cpp:1602 in the state empty (state_ == nullptr)",
+        "Plan32::irfft read at src/algorithms/fft/plan.cpp:1604 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument"
       ]
     },
@@ -772,7 +772,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -784,7 +784,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Plan32::magnitude read at src/algorithms/fft/plan.cpp:1623 in the state empty (state_ == nullptr)",
+        "Plan32::magnitude read at src/algorithms/fft/plan.cpp:1625 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument"
       ]
     },
@@ -793,7 +793,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -805,7 +805,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Plan32::rfft_with_work read at src/algorithms/fft/plan.cpp:1646 in the state empty (state_ == nullptr)",
+        "Plan32::rfft_with_work read at src/algorithms/fft/plan.cpp:1648 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument"
       ]
     },
@@ -814,7 +814,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -826,7 +826,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Plan32::irfft_with_work read at src/algorithms/fft/plan.cpp:1679 in the state empty (state_ == nullptr)",
+        "Plan32::irfft_with_work read at src/algorithms/fft/plan.cpp:1681 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument"
       ]
     },
@@ -835,7 +835,7 @@
       "declaration": "include/stxlib/fft_plan32.ic.toml",
       "declaration_sha256": "955a5f2dbd4d141252b724ffdc56f21d5a6aae25f7d1f47aa78bc72f267cd5f1",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -847,7 +847,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Plan32::magnitude_with_work read at src/algorithms/fft/plan.cpp:1712 in the state empty (state_ == nullptr)",
+        "Plan32::magnitude_with_work read at src/algorithms/fft/plan.cpp:1714 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument"
       ]
     },
@@ -856,7 +856,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -867,8 +867,8 @@
         "the switches read at the callers decide which declaration's predicate a shared guard evaluates (callers named by their class and call)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:740 (through the selector mode_admitted (src/algorithms/fft/plan.cpp:716))",
-        "PlanAccess::make64 (src/algorithms/fft/plan.cpp:1270) calls make_state with float64 = true"
+        "guard at src/algorithms/fft/plan.cpp:742 (through the selector mode_admitted (src/algorithms/fft/plan.cpp:718))",
+        "PlanAccess::make64 (src/algorithms/fft/plan.cpp:1272) calls make_state with float64 = true"
       ]
     },
     {
@@ -876,7 +876,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -886,7 +886,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:740"
+        "guard at src/algorithms/fft/plan.cpp:742"
       ]
     },
     {
@@ -894,7 +894,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -905,8 +905,8 @@
         "the switches read at the callers decide which declaration's predicate a shared guard evaluates (callers named by their class and call)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:745 (through the selector size_within_limit (src/algorithms/fft/plan.cpp:722))",
-        "PlanAccess::make64 (src/algorithms/fft/plan.cpp:1270) calls make_state with float64 = true"
+        "guard at src/algorithms/fft/plan.cpp:747 (through the selector size_within_limit (src/algorithms/fft/plan.cpp:724))",
+        "PlanAccess::make64 (src/algorithms/fft/plan.cpp:1272) calls make_state with float64 = true"
       ]
     },
     {
@@ -914,7 +914,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -924,7 +924,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:745"
+        "guard at src/algorithms/fft/plan.cpp:747"
       ]
     },
     {
@@ -932,7 +932,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -943,8 +943,8 @@
         "the switches read at the callers decide which declaration's predicate a shared guard evaluates (callers named by their class and call)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:750 (through the selector size_shaped (src/algorithms/fft/plan.cpp:728))",
-        "PlanAccess::make64 (src/algorithms/fft/plan.cpp:1270) calls make_state with float64 = true"
+        "guard at src/algorithms/fft/plan.cpp:752 (through the selector size_shaped (src/algorithms/fft/plan.cpp:730))",
+        "PlanAccess::make64 (src/algorithms/fft/plan.cpp:1272) calls make_state with float64 = true"
       ]
     },
     {
@@ -952,7 +952,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -962,7 +962,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:750"
+        "guard at src/algorithms/fft/plan.cpp:752"
       ]
     },
     {
@@ -970,7 +970,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -982,9 +982,9 @@
         "the switches read at the callers decide which declaration's predicate a shared guard evaluates (callers named by their class and call)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:965 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:870))",
-        "Plan64::rfft (src/algorithms/fft/plan.cpp:1388) calls transform_refusal with float64 = true, forward = true",
-        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:837)",
+        "guard at src/algorithms/fft/plan.cpp:967 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:872))",
+        "Plan64::rfft (src/algorithms/fft/plan.cpp:1390) calls transform_refusal with float64 = true, forward = true",
+        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:839)",
         "transform_refusal returns it; each of its 4 callers returns refused of it when it is not the none status"
       ]
     },
@@ -993,7 +993,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1003,11 +1003,11 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:965",
-        "guard at src/algorithms/fft/plan.cpp:1388",
-        "guard at src/algorithms/fft/plan.cpp:1407",
-        "guard at src/algorithms/fft/plan.cpp:1583",
-        "guard at src/algorithms/fft/plan.cpp:1603"
+        "guard at src/algorithms/fft/plan.cpp:967",
+        "guard at src/algorithms/fft/plan.cpp:1390",
+        "guard at src/algorithms/fft/plan.cpp:1409",
+        "guard at src/algorithms/fft/plan.cpp:1585",
+        "guard at src/algorithms/fft/plan.cpp:1605"
       ]
     },
     {
@@ -1015,7 +1015,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1027,9 +1027,9 @@
         "the switches read at the callers decide which declaration's predicate a shared guard evaluates (callers named by their class and call)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:966 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:874))",
-        "Plan64::rfft (src/algorithms/fft/plan.cpp:1388) calls transform_refusal with float64 = true, forward = true",
-        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:840)",
+        "guard at src/algorithms/fft/plan.cpp:968 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:876))",
+        "Plan64::rfft (src/algorithms/fft/plan.cpp:1390) calls transform_refusal with float64 = true, forward = true",
+        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:842)",
         "transform_refusal returns it; each of its 4 callers returns refused of it when it is not the none status"
       ]
     },
@@ -1038,7 +1038,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1048,11 +1048,11 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:966",
-        "guard at src/algorithms/fft/plan.cpp:1388",
-        "guard at src/algorithms/fft/plan.cpp:1407",
-        "guard at src/algorithms/fft/plan.cpp:1583",
-        "guard at src/algorithms/fft/plan.cpp:1603"
+        "guard at src/algorithms/fft/plan.cpp:968",
+        "guard at src/algorithms/fft/plan.cpp:1390",
+        "guard at src/algorithms/fft/plan.cpp:1409",
+        "guard at src/algorithms/fft/plan.cpp:1585",
+        "guard at src/algorithms/fft/plan.cpp:1605"
       ]
     },
     {
@@ -1060,7 +1060,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1072,9 +1072,9 @@
         "the switches read at the callers decide which declaration's predicate a shared guard evaluates (callers named by their class and call)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:965 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:878))",
-        "Plan64::irfft (src/algorithms/fft/plan.cpp:1407) calls transform_refusal with float64 = true, forward = false",
-        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:837)",
+        "guard at src/algorithms/fft/plan.cpp:967 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:880))",
+        "Plan64::irfft (src/algorithms/fft/plan.cpp:1409) calls transform_refusal with float64 = true, forward = false",
+        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:839)",
         "transform_refusal returns it; each of its 4 callers returns refused of it when it is not the none status"
       ]
     },
@@ -1083,7 +1083,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1093,11 +1093,11 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:965",
-        "guard at src/algorithms/fft/plan.cpp:1388",
-        "guard at src/algorithms/fft/plan.cpp:1407",
-        "guard at src/algorithms/fft/plan.cpp:1583",
-        "guard at src/algorithms/fft/plan.cpp:1603"
+        "guard at src/algorithms/fft/plan.cpp:967",
+        "guard at src/algorithms/fft/plan.cpp:1390",
+        "guard at src/algorithms/fft/plan.cpp:1409",
+        "guard at src/algorithms/fft/plan.cpp:1585",
+        "guard at src/algorithms/fft/plan.cpp:1605"
       ]
     },
     {
@@ -1105,7 +1105,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1117,9 +1117,9 @@
         "the switches read at the callers decide which declaration's predicate a shared guard evaluates (callers named by their class and call)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:966 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:881))",
-        "Plan64::irfft (src/algorithms/fft/plan.cpp:1407) calls transform_refusal with float64 = true, forward = false",
-        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:840)",
+        "guard at src/algorithms/fft/plan.cpp:968 (through the selector counts_admitted (src/algorithms/fft/plan.cpp:883))",
+        "Plan64::irfft (src/algorithms/fft/plan.cpp:1409) calls transform_refusal with float64 = true, forward = false",
+        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:842)",
         "transform_refusal returns it; each of its 4 callers returns refused of it when it is not the none status"
       ]
     },
@@ -1128,7 +1128,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1138,11 +1138,11 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:966",
-        "guard at src/algorithms/fft/plan.cpp:1388",
-        "guard at src/algorithms/fft/plan.cpp:1407",
-        "guard at src/algorithms/fft/plan.cpp:1583",
-        "guard at src/algorithms/fft/plan.cpp:1603"
+        "guard at src/algorithms/fft/plan.cpp:968",
+        "guard at src/algorithms/fft/plan.cpp:1390",
+        "guard at src/algorithms/fft/plan.cpp:1409",
+        "guard at src/algorithms/fft/plan.cpp:1585",
+        "guard at src/algorithms/fft/plan.cpp:1605"
       ]
     },
     {
@@ -1150,7 +1150,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1160,8 +1160,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1430 (through the selector magnitude_admitted (src/algorithms/fft/plan.cpp:892))",
-        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:837)"
+        "guard at src/algorithms/fft/plan.cpp:1432 (through the selector magnitude_admitted (src/algorithms/fft/plan.cpp:894))",
+        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:839)"
       ]
     },
     {
@@ -1169,7 +1169,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1179,7 +1179,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1430"
+        "guard at src/algorithms/fft/plan.cpp:1432"
       ]
     },
     {
@@ -1187,7 +1187,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1197,8 +1197,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1434 (through the selector magnitude_admitted (src/algorithms/fft/plan.cpp:895))",
-        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:840)"
+        "guard at src/algorithms/fft/plan.cpp:1436 (through the selector magnitude_admitted (src/algorithms/fft/plan.cpp:897))",
+        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:842)"
       ]
     },
     {
@@ -1206,7 +1206,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1216,7 +1216,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1434"
+        "guard at src/algorithms/fft/plan.cpp:1436"
       ]
     },
     {
@@ -1224,7 +1224,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1234,8 +1234,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1455 (through the selector rfft_work_admitted (src/algorithms/fft/plan.cpp:907))",
-        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:837)"
+        "guard at src/algorithms/fft/plan.cpp:1457 (through the selector rfft_work_admitted (src/algorithms/fft/plan.cpp:909))",
+        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:839)"
       ]
     },
     {
@@ -1243,7 +1243,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1253,7 +1253,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1455"
+        "guard at src/algorithms/fft/plan.cpp:1457"
       ]
     },
     {
@@ -1261,7 +1261,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1271,8 +1271,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1459 (through the selector rfft_work_admitted (src/algorithms/fft/plan.cpp:911))",
-        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:840)"
+        "guard at src/algorithms/fft/plan.cpp:1461 (through the selector rfft_work_admitted (src/algorithms/fft/plan.cpp:913))",
+        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:842)"
       ]
     },
     {
@@ -1280,7 +1280,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1290,7 +1290,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1459"
+        "guard at src/algorithms/fft/plan.cpp:1461"
       ]
     },
     {
@@ -1298,7 +1298,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1308,8 +1308,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1464 (through the selector rfft_work_admitted (src/algorithms/fft/plan.cpp:914))",
-        "Refusal::work_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:846)"
+        "guard at src/algorithms/fft/plan.cpp:1466 (through the selector rfft_work_admitted (src/algorithms/fft/plan.cpp:916))",
+        "Refusal::work_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:848)"
       ]
     },
     {
@@ -1317,7 +1317,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1327,7 +1327,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1464"
+        "guard at src/algorithms/fft/plan.cpp:1466"
       ]
     },
     {
@@ -1335,7 +1335,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1345,8 +1345,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1488 (through the selector irfft_work_admitted (src/algorithms/fft/plan.cpp:926))",
-        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:837)"
+        "guard at src/algorithms/fft/plan.cpp:1490 (through the selector irfft_work_admitted (src/algorithms/fft/plan.cpp:928))",
+        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:839)"
       ]
     },
     {
@@ -1354,7 +1354,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1364,7 +1364,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1488"
+        "guard at src/algorithms/fft/plan.cpp:1490"
       ]
     },
     {
@@ -1372,7 +1372,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1382,8 +1382,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1492 (through the selector irfft_work_admitted (src/algorithms/fft/plan.cpp:930))",
-        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:840)"
+        "guard at src/algorithms/fft/plan.cpp:1494 (through the selector irfft_work_admitted (src/algorithms/fft/plan.cpp:932))",
+        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:842)"
       ]
     },
     {
@@ -1391,7 +1391,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1401,7 +1401,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1492"
+        "guard at src/algorithms/fft/plan.cpp:1494"
       ]
     },
     {
@@ -1409,7 +1409,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1419,8 +1419,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1497 (through the selector irfft_work_admitted (src/algorithms/fft/plan.cpp:933))",
-        "Refusal::work_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:846)"
+        "guard at src/algorithms/fft/plan.cpp:1499 (through the selector irfft_work_admitted (src/algorithms/fft/plan.cpp:935))",
+        "Refusal::work_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:848)"
       ]
     },
     {
@@ -1428,7 +1428,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1438,7 +1438,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1497"
+        "guard at src/algorithms/fft/plan.cpp:1499"
       ]
     },
     {
@@ -1446,7 +1446,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1456,8 +1456,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1521 (through the selector magnitude_work_admitted (src/algorithms/fft/plan.cpp:945))",
-        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:837)"
+        "guard at src/algorithms/fft/plan.cpp:1523 (through the selector magnitude_work_admitted (src/algorithms/fft/plan.cpp:947))",
+        "Refusal::input_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:839)"
       ]
     },
     {
@@ -1465,7 +1465,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1475,7 +1475,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1521"
+        "guard at src/algorithms/fft/plan.cpp:1523"
       ]
     },
     {
@@ -1483,7 +1483,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1493,8 +1493,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1525 (through the selector magnitude_work_admitted (src/algorithms/fft/plan.cpp:949))",
-        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:840)"
+        "guard at src/algorithms/fft/plan.cpp:1527 (through the selector magnitude_work_admitted (src/algorithms/fft/plan.cpp:951))",
+        "Refusal::output_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:842)"
       ]
     },
     {
@@ -1502,7 +1502,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1512,7 +1512,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1525"
+        "guard at src/algorithms/fft/plan.cpp:1527"
       ]
     },
     {
@@ -1520,7 +1520,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1530,8 +1530,8 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1530 (through the selector magnitude_work_admitted (src/algorithms/fft/plan.cpp:952))",
-        "Refusal::work_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:846)"
+        "guard at src/algorithms/fft/plan.cpp:1532 (through the selector magnitude_work_admitted (src/algorithms/fft/plan.cpp:954))",
+        "Refusal::work_count maps to failure invalid_argument in refused (src/algorithms/fft/plan.cpp:848)"
       ]
     },
     {
@@ -1539,7 +1539,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1549,7 +1549,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/algorithms/fft/plan.cpp:1530"
+        "guard at src/algorithms/fft/plan.cpp:1532"
       ]
     },
     {
@@ -1557,7 +1557,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1569,7 +1569,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Plan64::rfft read at src/algorithms/fft/plan.cpp:1387 in the state empty (state_ == nullptr)",
+        "Plan64::rfft read at src/algorithms/fft/plan.cpp:1389 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument"
       ]
     },
@@ -1578,7 +1578,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1590,7 +1590,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Plan64::irfft read at src/algorithms/fft/plan.cpp:1406 in the state empty (state_ == nullptr)",
+        "Plan64::irfft read at src/algorithms/fft/plan.cpp:1408 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument"
       ]
     },
@@ -1599,7 +1599,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1611,7 +1611,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Plan64::magnitude read at src/algorithms/fft/plan.cpp:1427 in the state empty (state_ == nullptr)",
+        "Plan64::magnitude read at src/algorithms/fft/plan.cpp:1429 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument"
       ]
     },
@@ -1620,7 +1620,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1632,7 +1632,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Plan64::rfft_with_work read at src/algorithms/fft/plan.cpp:1450 in the state empty (state_ == nullptr)",
+        "Plan64::rfft_with_work read at src/algorithms/fft/plan.cpp:1452 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument"
       ]
     },
@@ -1641,7 +1641,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1653,7 +1653,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Plan64::irfft_with_work read at src/algorithms/fft/plan.cpp:1483 in the state empty (state_ == nullptr)",
+        "Plan64::irfft_with_work read at src/algorithms/fft/plan.cpp:1485 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument"
       ]
     },
@@ -1662,7 +1662,7 @@
       "declaration": "include/stxlib/fft_plan64.ic.toml",
       "declaration_sha256": "fbf81c1255b2abec188baab5667e491cb5f681743eaa344a2e102b6c20d8132d",
       "sources": {
-        "src/algorithms/fft/plan.cpp": "919fff114a87e5b6c5b6d4b1fab557be6412cd94cc6275e0f9ea9b1f088f076f"
+        "src/algorithms/fft/plan.cpp": "f7acb3fdca22ac451799caf083c96dd5545ff15e4e4b754eb577b196238a0dc4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1674,7 +1674,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Plan64::magnitude_with_work read at src/algorithms/fft/plan.cpp:1516 in the state empty (state_ == nullptr)",
+        "Plan64::magnitude_with_work read at src/algorithms/fft/plan.cpp:1518 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument"
       ]
     },

@@ -31,20 +31,50 @@
       "id": "stxlib.context.wake_never_lost",
       "kind": "stated",
       "statement": "Under every execution the C11 memory model allows, a waiter that registers its wake with a context and each ancestor before it looks at what it waits on and checks done() never blocks for good once the context or an ancestor has ended: either its check sees the end, or cancel's walk of the waiters (under the waiter lock, after the end is stored) calls its wake; the wakes run for the first end only, and never after the waiter has unregistered.",
-      "level": "none",
-      "tool": null,
+      "level": "model-checked",
+      "tool": "GenMC",
       "premises": [
-        "the model's steps are the code's (Context::cancel, ContextWaiter's constructor and destructor, select_receivable and ChannelNotifier in src/core/channels.cpp)",
-        "a condition-variable wake (a channel's, read_output's) takes the variable's mutex before it notifies and its predicate reads done(), which is stronger than the notifier's count the model uses"
+        "the model's steps are the code's (Context::cancel, ContextWaiter, select_receivable and ChannelNotifier in src/core/channels.cpp)",
+        "GenMC explores every execution RC11 allows for the model's bounded threads"
       ],
-      "status": "open",
-      "method": "GenMC (RC11) over proofs/genmc/stxlib_context_wake.c, a model of Context::cancel, ContextWaiter and select_receivable's notifier, in two scenarios (one context cancelled twice; a parent cancelled under a waiting child), with two deliberately broken variants that must fail (the waiter checks before it registers; cancel looks at the registration without the waiter lock, the store-buffer shape the lock rules out). A waiter in the model leaves its block only when it sees the signal count move, as ChannelNotifier::wait does; a waiter still blocked stays registered.",
+      "status": "discharged",
+      "method": "GenMC (RC11) over proofs/genmc/stxlib_context_wake.c: two scenarios pass, two broken variants fail (check before register; cancel's unlocked look at the registration, the store-buffer shape).",
       "covered_by": {
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
       },
-      "not_deduced": "stated in words only (no given and shows)"
+      "proved_against": {
+        "proofs/genmc/stxlib_context_wake.c": "bffa2e2769ebbe81c9566e5b2460cd0a569bb7695e9652ed0b713217df69a26d",
+        "src/core/channels.cpp": "e68dcc931f186e045899744755b66bc8b003229c6771f6199765894d21a3e38e",
+        "include/stxlib/channels.hpp": "d86252d97a9dd7d61f7e67beddef9e97750df3da6ef84b928d8d250f48bcb8cf"
+      },
+      "runs": [
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_context_wake.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.01s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_context_wake.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.01s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_CHECK_BEFORE_REGISTER proofs/genmc/stxlib_context_wake.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.02s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_UNLOCKED_REGISTERED_CHECK proofs/genmc/stxlib_context_wake.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.01s"
+        }
+      ]
     }
   ]
 }
