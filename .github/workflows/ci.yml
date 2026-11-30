@@ -55,6 +55,73 @@ env:
   CMAKE_C_COMPILER_LAUNCHER: ccache
   CMAKE_CXX_COMPILER_LAUNCHER: ccache
 jobs:
+  # The push to main repeats nothing the merged pull request's run did (owner,
+  # 2026-11-30: "it runs once on the actual merge and once on the pr. so it is
+  # actually excess work"). A pull request records the tree it checked out
+  # (tools/ci_main_coverage.py write) and hands each build leg's compiler cache
+  # on as an artifact (stxlib-ccache-<leg>, the working set that leg used). A
+  # push to main whose tree an older pull request run of this workflow built,
+  # when that whole run completed with success (never a cancelled, failed or
+  # unfinished one) and still holds every leg's cache, skips every job below:
+  # none publishes anything, and main's only output, its compiler caches
+  # (main's cache scope, the one every pull request restores from), is saved
+  # by main-cache from the pull request's caches under the keys main's own
+  # legs save. Any other event, and any failed lookup, runs in full; the pull
+  # request's run stays the gate before a merge.
+  coverage:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      covered: ${{ steps.lookup.outputs.covered }}
+      producer-run: ${{ steps.lookup.outputs.producer-run }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the coverage lookup
+        run: python3 -B -m unittest discover -s tools -p test_ci_main_coverage.py
+      - name: Record the tree this run checks
+        id: record
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: python3 -B tools/ci_main_coverage.py write --kind stxlib-ci --out .ci/tree-receipt
+      - uses: actions/upload-artifact@v5
+        if: steps.record.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: ${{ steps.record.outputs.artifact }}
+          path: .ci/tree-receipt/receipt.json
+          include-hidden-files: true
+          retention-days: 30
+      - name: Find the merged pull request's run of this tree
+        id: lookup
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python3 -B tools/ci_main_coverage.py lookup --kind stxlib-ci --workflow .github/workflows/ci.yml
+          --job "linux-glibc (debug)"
+          --job "linux-glibc (no-exceptions)"
+          --job "linux-glibc (asan)"
+          --job "linux-glibc (tsan-1)"
+          --job "linux-glibc (tsan-2)"
+          --job "census"
+          --job "windows-api-headers"
+          --job "linux-musl"
+          --job "linux-aarch64"
+          --job "windows (debug)"
+          --job "windows (plain)"
+          --needs-artifact stxlib-ccache-linux-glibc-debug
+          --needs-artifact stxlib-ccache-linux-glibc-no-exceptions
+          --needs-artifact stxlib-ccache-linux-glibc-asan
+          --needs-artifact stxlib-ccache-linux-glibc-tsan-1
+          --needs-artifact stxlib-ccache-linux-glibc-tsan-2
+          --needs-artifact stxlib-ccache-linux-musl
+          --needs-artifact stxlib-ccache-linux-aarch64
+          --needs-artifact stxlib-ccache-windows-debug
+          --needs-artifact stxlib-ccache-windows-plain
+
   linux-glibc:
     # One leg per tree, side by side (STXlib CI budget, owner 2026-11-29: a
     # run within 30 minutes, no test over a minute). Until then one job built
@@ -80,6 +147,8 @@ jobs:
     #   took 34 minutes in one job (run 46323266735).
     # Each leg has its own compiler cache.
     name: linux-glibc (${{ matrix.leg }})
+    needs: coverage
+    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -144,6 +213,7 @@ jobs:
       - name: Configure and build
         run: |
           ccache --zero-stats
+          echo "STXLIB_BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
           libcxx=-stdlib=libc++
           case '${{ matrix.leg }}' in
             debug)
@@ -202,8 +272,30 @@ jobs:
         with:
           path: .ccache
           key: ccache-v2-linux-glibc-${{ matrix.cache }}-${{ github.sha }}-${{ github.run_attempt }}-${{ matrix.leg }}
+      # A pull request hands this leg's compiler cache to the push to main that
+      # merges its tree (the coverage job): only the entries this job compiled or
+      # hit (ccache refreshes an entry's time on a hit), without stats, locks and
+      # temporary files. That push saves it into main's cache scope (main-cache).
+      - name: Hand this leg's compiler cache to main
+        if: success() && github.event_name == 'pull_request'
+        continue-on-error: true
+        id: hand
+        run: |
+          ccache --evict-older-than "$(( $(date +%s) - STXLIB_BUILD_START + 60 ))s"
+          tar -cf stxlib-ccache.tar --exclude=stats --exclude='*.lock' --exclude=tmp .ccache
+          echo "$(tar -tf stxlib-ccache.tar | wc -l) entries handed to main"
+      - uses: actions/upload-artifact@v5
+        if: steps.hand.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: stxlib-ccache-linux-glibc-${{ matrix.leg }}
+          path: stxlib-ccache.tar
+          compression-level: 0
+          retention-days: 3
 
   census:
+    needs: coverage
+    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
     # The construct census of every STXlib source and header (proofs/b1/
     # tools/census.py --tree; B1.md section 5.3, census-3 rules): the
     # house-style distance of the code itself, recorded at every change
@@ -245,6 +337,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
   windows-api-headers:
+    needs: coverage
+    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
     # The generated Windows API headers (tools/windows_api_headers/README.md):
     # the generator's unit tests, then generate.py --check, which reproduces
     # src/hosted/windows/api from the pinned windows-rs metadata byte for byte
@@ -290,6 +384,8 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
   linux-musl:
+    needs: coverage
+    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
     # Plain (Release) and Debug in an Alpine container, with libc++, LLVM's
     # unwinder and compiler-rt, as Alpine 3.24 packages them (main, all
     # 22.1.3-r0, pkgs.alpinelinux.org: libc++, libc++-dev, libc++-static,
@@ -324,7 +420,9 @@ jobs:
           key: ccache-v2-linux-musl-${{ github.sha }}-${{ github.run_attempt }}
           restore-keys: ccache-v2-linux-musl-
       - name: Zero the compiler cache statistics
-        run: ccache --zero-stats
+        run: |
+          ccache --zero-stats
+          echo "STXLIB_BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
       - name: Plain
         id: plain
         if: ${{ !cancelled() }}
@@ -355,8 +453,27 @@ jobs:
         with:
           path: .ccache
           key: ccache-v2-linux-musl-${{ github.sha }}-${{ github.run_attempt }}
+      # Handed to the push to main that merges this tree (the coverage job).
+      - name: Hand this leg's compiler cache to main
+        if: success() && github.event_name == 'pull_request'
+        continue-on-error: true
+        id: hand
+        run: |
+          ccache --evict-older-than "$(( $(date +%s) - STXLIB_BUILD_START + 60 ))s"
+          tar -cf stxlib-ccache.tar --exclude=stats --exclude='*.lock' --exclude=tmp .ccache
+          echo "$(tar -tf stxlib-ccache.tar | wc -l) entries handed to main"
+      - uses: actions/upload-artifact@v5
+        if: steps.hand.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: stxlib-ccache-linux-musl
+          path: stxlib-ccache.tar
+          compression-level: 0
+          retention-days: 3
 
   linux-aarch64:
+    needs: coverage
+    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
     # Linux on arm64 (owner, 2026-11-22; projects tracks/stxlib/
     # own_outline_atomics.md): the one CI host where the compilers call
     # outline-atomics helpers, which STXlib defines itself
@@ -405,6 +522,7 @@ jobs:
         # follow the configuration.
         run: |
           ccache --zero-stats
+          echo "STXLIB_BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
           cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug \
             "-DCMAKE_C_FLAGS_DEBUG=-g -O1" "-DCMAKE_CXX_FLAGS_DEBUG=-g -O1" \
             "-DCMAKE_CXX_FLAGS=$LIBCXX" "-DCMAKE_EXE_LINKER_FLAGS=$LIBCXX" "-DCMAKE_SHARED_LINKER_FLAGS=$LIBCXX"
@@ -441,6 +559,23 @@ jobs:
         with:
           path: .ccache
           key: ccache-v2-linux-aarch64-${{ github.sha }}-${{ github.run_attempt }}
+      # Handed to the push to main that merges this tree (the coverage job).
+      - name: Hand this leg's compiler cache to main
+        if: success() && github.event_name == 'pull_request'
+        continue-on-error: true
+        id: hand
+        run: |
+          ccache --evict-older-than "$(( $(date +%s) - STXLIB_BUILD_START + 60 ))s"
+          tar -cf stxlib-ccache.tar --exclude=stats --exclude='*.lock' --exclude=tmp .ccache
+          echo "$(tar -tf stxlib-ccache.tar | wc -l) entries handed to main"
+      - uses: actions/upload-artifact@v5
+        if: steps.hand.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: stxlib-ccache-linux-aarch64
+          path: stxlib-ccache.tar
+          compression-level: 0
+          retention-days: 3
 
   windows:
     # MSYS2 CLANG64 with libc++ linked statically into every module (-static),
@@ -450,6 +585,8 @@ jobs:
     # Two-module case 2 (a library gate over an executable throw) runs in the
     # Debug leg: its output says which kind Windows reports.
     name: windows (${{ matrix.tree }})
+    needs: coverage
+    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
     runs-on: windows-2025
     # The Debug tests alone took 22 minutes on a slow runner (run 45008874456).
     timeout-minutes: 80
@@ -497,6 +634,7 @@ jobs:
       - name: Configure and build
         run: |
           ccache --zero-stats
+          echo "STXLIB_BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
             "-DCMAKE_C_FLAGS_DEBUG=-g -O1" "-DCMAKE_CXX_FLAGS_DEBUG=-g -O1" \
             -DCMAKE_EXE_LINKER_FLAGS=-static -DCMAKE_SHARED_LINKER_FLAGS=-static
@@ -517,3 +655,125 @@ jobs:
         with:
           path: .ccache
           key: ccache-v2-windows-${{ matrix.tree }}-${{ github.sha }}-${{ github.run_attempt }}
+      # Handed to the push to main that merges this tree (the coverage job).
+      - name: Hand this leg's compiler cache to main
+        if: success() && github.event_name == 'pull_request'
+        continue-on-error: true
+        id: hand
+        run: |
+          ccache --evict-older-than "$(( $(date +%s) - STXLIB_BUILD_START + 60 ))s"
+          tar -cf stxlib-ccache.tar --exclude=stats --exclude='*.lock' --exclude=tmp .ccache
+          echo "$(tar -tf stxlib-ccache.tar | wc -l) entries handed to main"
+      - uses: actions/upload-artifact@v5
+        if: steps.hand.outcome == 'success'
+        continue-on-error: true
+        with:
+          name: stxlib-ccache-windows-${{ matrix.tree }}
+          path: stxlib-ccache.tar
+          compression-level: 0
+          retention-days: 3
+
+  main-cache:
+    # A push to main the coverage job found covered builds nothing: each leg's
+    # compiler cache, handed on by the pull request's run of this same tree,
+    # is saved into main's cache scope under the key that leg's own build
+    # would have saved (prefix, this commit, this attempt, suffix), so every
+    # pull request after it restores a cache as warm as a full run of main's
+    # would leave. Each entry is saved on the host family its build restores
+    # on (actions/cache's version names Windows apart); linux-aarch64's is
+    # saved from an x64 runner, which gives the same version. The Alpine
+    # leg's cache is saved in its own container (main-cache-musl).
+    name: main-cache (${{ matrix.entry }})
+    needs: coverage
+    if: needs.coverage.outputs.covered == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - entry: linux-glibc-debug
+            runner: ubuntu-24.04
+            prefix: ccache-v2-linux-glibc-debug-
+            suffix: '-debug'
+          - entry: linux-glibc-no-exceptions
+            runner: ubuntu-24.04
+            prefix: ccache-v2-linux-glibc-no-exceptions-
+            suffix: '-no-exceptions'
+          - entry: linux-glibc-asan
+            runner: ubuntu-24.04
+            prefix: ccache-v2-linux-glibc-asan-
+            suffix: '-asan'
+          - entry: linux-glibc-tsan-1
+            runner: ubuntu-24.04
+            prefix: ccache-v2-linux-glibc-tsan-
+            suffix: '-tsan-1'
+          - entry: linux-glibc-tsan-2
+            runner: ubuntu-24.04
+            prefix: ccache-v2-linux-glibc-tsan-
+            suffix: '-tsan-2'
+          - entry: linux-aarch64
+            runner: ubuntu-24.04
+            prefix: ccache-v2-linux-aarch64-
+            suffix: ''
+          - entry: windows-debug
+            runner: windows-2025
+            prefix: ccache-v2-windows-debug-
+            suffix: ''
+          - entry: windows-plain
+            runner: windows-2025
+            prefix: ccache-v2-windows-plain-
+            suffix: ''
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.coverage.outputs.producer-run }}
+          name: stxlib-ccache-${{ matrix.entry }}
+          path: .ci/handed
+      - name: Unpack the pull request's compiler cache
+        run: |
+          tar -xf .ci/handed/stxlib-ccache.tar
+          rm -rf .ci/handed
+          echo "$(find .ccache -type f | wc -l) compiler cache files for main's scope"
+      - uses: actions/cache/save@v6
+        with:
+          path: .ccache
+          key: ${{ matrix.prefix }}${{ github.sha }}-${{ github.run_attempt }}${{ matrix.suffix }}
+
+  main-cache-musl:
+    # main-cache for linux-musl, in the same Alpine container with the same
+    # tar (and, as there, no zstd), so actions/cache gives the entry the
+    # version linux-musl's restore looks for.
+    needs: coverage
+    if: needs.coverage.outputs.covered == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    container: alpine:3.24
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Install tar as linux-musl does
+        run: apk add --no-cache tar
+      - uses: actions/download-artifact@v6
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.coverage.outputs.producer-run }}
+          name: stxlib-ccache-linux-musl
+          path: .ci/handed
+      - name: Unpack the pull request's compiler cache
+        run: |
+          tar -xf .ci/handed/stxlib-ccache.tar
+          rm -rf .ci/handed
+          echo "$(find .ccache -type f | wc -l) compiler cache files for main's scope"
+      - uses: actions/cache/save@v6
+        with:
+          path: .ccache
+          key: ccache-v2-linux-musl-${{ github.sha }}-${{ github.run_attempt }}
