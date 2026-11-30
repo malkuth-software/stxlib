@@ -21,16 +21,25 @@ states = ["live", "ended"]
 initial = "live"
 state_query = { call = "done", observes = { live = "false", ended = "true" } }
 
+# The block engine's view (tests/ic/engine): a fresh root context by
+# default construction (no deadline, no parent).
+[engine]
+object = "stxlib::Context"
+includes = ["stxlib/channels.hpp"]
+make = "default"
+
 [[call]]
 name = "cancel"
 declarations = ["void cancel(ContextEnd reason = ContextEnd::cancelled) noexcept;"]
 in = ["live", "ended"]
 moves = "ended"
+engine = { invoke = "object.cancel(::stxlib::ContextEnd::cancelled)" }
 
 [[call]]
 name = "done"
 declarations = ["[[nodiscard]] bool done() const noexcept { return end() != ContextEnd::live; }"]
 returns = { type = "bool" }
+engine = { invoke = "object.done()", result_type = "bool" }
 
 # The wake's delivery is a property of every weak-memory execution: GenMC's
 # to decide, discharged by the runs tools/ic_record_run.py records.
