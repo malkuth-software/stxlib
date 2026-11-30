@@ -394,6 +394,7 @@ void shut_down(detail::ServerState& state) noexcept {
             state.edge_draining = drain;
         }
         if (drain) {
+            detail::bump(state.counters.edge_drains);
             // stxc-wait: peer the client reads the last replies; abort() interrupts the drain
             (*own_edge).drain();
             ScopedLock lock(state.end_mutex);
@@ -1286,6 +1287,7 @@ ServerCounters Server::counters() const noexcept {
     result.argument_failures = __atomic_load_n(&live.argument_failures, __ATOMIC_RELAXED);
     result.output_schema_failures = __atomic_load_n(&live.output_schema_failures, __ATOMIC_RELAXED);
     result.cancellations = __atomic_load_n(&live.cancellations, __ATOMIC_RELAXED);
+    result.edge_drains = __atomic_load_n(&live.edge_drains, __ATOMIC_RELAXED);
     return result;
 }
 

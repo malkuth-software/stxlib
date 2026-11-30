@@ -507,6 +507,7 @@ struct ServerCounters final {
     u64 argument_failures{0};      // tool arguments that failed the input schema
     u64 output_schema_failures{0}; // structured results that failed the output schema
     u64 cancellations{0};
+    u64 edge_drains{0};            // wait() began draining start(PipeReader, PipeWriter)'s own edge; abort() ends it
 };
 
 namespace detail {
