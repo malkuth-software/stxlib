@@ -450,13 +450,6 @@ void source_writable(void* const context, const StreamId stream) noexcept {
     source_send(*static_cast<LayerSource*>(context));
 }
 
-bool start_loop(LoopThread& thread) {
-    OperationResult<LoopThread> started = LoopThread::start(LoopLimits{}, UiWake{});
-    if (started.failed()) return false;
-    thread = static_cast<OperationResult<LoopThread>&&>(started).take_value();
-    return true;
-}
-
 // A name for this process's endpoint `index`, in `name`; its text in
 // `text`.
 bool endpoint_name(char (&name)[128], const u32 index, TextView& text) {
@@ -495,9 +488,12 @@ u64 loop_calls(const LoopProgress& progress) {
 }
 
 void layer_rows(Row& row) {
-    LoopThread client_thread;
-    LoopThread server_thread;
-    if (!start_loop(client_thread) || !start_loop(server_thread)) return;
+    // LoopThread moves by construction only (its move assignment is deleted).
+    OperationResult<LoopThread> client_started = LoopThread::start(LoopLimits{}, UiWake{});
+    OperationResult<LoopThread> server_started = LoopThread::start(LoopLimits{}, UiWake{});
+    if (client_started.failed() || server_started.failed()) return;
+    LoopThread client_thread = static_cast<OperationResult<LoopThread>&&>(client_started).take_value();
+    LoopThread server_thread = static_cast<OperationResult<LoopThread>&&>(server_started).take_value();
     Loop& client_loop = client_thread.loop();
     Loop& server_loop = server_thread.loop();
     std::vector<i64> samples;

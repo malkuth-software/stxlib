@@ -422,8 +422,10 @@ void walk() {
     CHECK(skipping.next().node.index == 3U);
     // Parents.
     CHECK(!document.parent(document.root()).present());
-    CHECK((*document.parent(NodeRef{2}).value()).index == 1U);
-    CHECK((*document.parent(NodeRef{3}).value()).index == 0U);
+    const stxlib::Optional<NodeRef> parent_of_text = document.parent(NodeRef{2});
+    const stxlib::Optional<NodeRef> parent_of_b = document.parent(NodeRef{3});
+    CHECK(parent_of_text.present() && (*parent_of_text.value()).index == 1U);
+    CHECK(parent_of_b.present() && (*parent_of_b.value()).index == 0U);
     CHECK(document.kind(NodeRef{2}) == NodeKind::text);
 }
 

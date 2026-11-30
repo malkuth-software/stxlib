@@ -12,6 +12,7 @@
 
 #include "stxlib/io.hpp"
 
+#include "stxlib/capabilities.hpp"
 #include "stxlib/clocks.hpp"
 #include "stxlib/process.hpp"
 #include "stxlib/text.hpp"
