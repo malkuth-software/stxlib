@@ -811,6 +811,34 @@ controls, 520 differ, each by one 32nd of a level (stx_conv's are binary64
 values rounded to a 32nd; these are the exact values rounded).
 Nothing of stx_conv is compiled or linked.
 
+### stxlib::conv::Surface: stx_conv's plot surface (2026-11-29)
+
+`src/algorithms/conv/surface_kernel.hpp` and `surface.cpp`, with the
+`Surface` section of `include/stxlib/conv.hpp`, are first party: a
+restatement in STXlib's rules of stx_conv's 2D surface (malkuth-software/stx,
+`stx_conv/`, at `7d6eef6`, last changed at `be99d4b`; the same licence as
+STXlib's, by the same holder), made so GUI.Forms' Plot3DView and stx's
+stx_raster3d could leave stx_conv with their pictures unchanged (STXC J9).
+
+| stx_conv file | SHA-256 | What was taken |
+|---|---|---|
+| `src/detail/surface_kernel.hpp` | `32a87f33a0801a2c84a23aa8259d3826aa1ea6c8cc3802d10210918904702952` | all of it: the jets, the seams, the end closures, the bubble limiters, the cell and its evaluation |
+| `src/surface.cpp` | `70fee415dc27aa9313a391de9b196f0648b910f876e1394c23761717ff978d8e` | all of it: the shape checks, the compile and the evaluations |
+| `include/stx_conv/surface.hpp` | `3768031dfb38f2bb28d7e369c9fe6bb13f72b24cc927eb42ffdb254696159936` | the shape, the sample and the class, in STXlib's types |
+
+The formulas are the same and in the same order, so every value and both
+derivatives are the same bits (stx's `stx_raster3d_surface_parity` compares
+them); std::floor, isfinite and fabs became exact equivalents, std::span a
+reference to an array, and the status codes STXlib's `OperationResult`.
+
+The bubble. The owner's note on moving consumers to stxlib::conv
+(2026-11-23) set the condition: "The bubble stays out until something truly
+needs it." The coordinator (2026-11-29), applying that condition, judged
+Plot3DView to meet it: its height surfaces use the continuous bubble, and
+dropping it would change the plots. So `Surface` carries the three bubble
+modes of stx_conv. The owner has not ruled on this case. The bubble flag of
+the image `Field` stays refused: no image path needs it.
+
 ### pow(double): the reciprocal grid (STXlib's own change, 2026-11-22)
 
 Today's pow(double) kernel (`src/algorithms/math/pow.cpp`, `pow_positive`)
