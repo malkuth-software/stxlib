@@ -216,7 +216,7 @@ void install_child_signal(void* const context) noexcept {
     child_pipe_write.store(static_cast<u32>(ends[1]) + 1, MemoryOrder::release);
     struct sigaction action{};
     action.sa_handler = &on_child_signal;
-    static_cast<void>(::sigemptyset(&action.sa_mask));
+    static_cast<void>(sigemptyset(&action.sa_mask));  // unqualified: a macro on macOS
     action.sa_flags = SA_RESTART | SA_NOCLDSTOP;
     if (::sigaction(SIGCHLD, &action, nullptr) != 0) {
         child_pipe_read.store(0, MemoryOrder::release);

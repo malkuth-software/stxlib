@@ -62,6 +62,7 @@ using stxlib::Optional;
 using stxlib::StopSignal;
 using stxlib::TextView;
 using stxlib::Thread;
+using stxlib::i64;
 using stxlib::u32;
 using stxlib::u64;
 using stxlib::usize;
