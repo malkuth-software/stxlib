@@ -23,6 +23,7 @@
 // `<a>text</a>`, or `<a>` LF, the children one level deeper, `</a>` LF.
 
 #include "algorithms/xml/characters.hpp"
+#include "stxlib/casts.hpp"
 #include "stxlib/xml.hpp"
 
 #include <new>
@@ -50,17 +51,20 @@ Writer::Writer(void* const memory, const usize bytes, const WriteOptions& option
     // Invalid limits are begin()'s invalid_limits, reported first.
     if (limits.maximum_depth == 0U || limits.maximum_depth > depth_ceiling) return;
     const usize frame_bytes = writer_frame_bytes(limits.maximum_depth);
-    // An address's alignment is read from its integer value (types.hpp:
-    // uptr holds an address).
-    const uptr address = reinterpret_cast<uptr>(memory);
-    if (memory == nullptr || address % storage_alignment != 0U || bytes < frame_bytes) {
+    if (memory == nullptr || address_value(memory) % storage_alignment != 0U || bytes < frame_bytes) {
         fail(Error::storage_not_ready);
         return;
     }
+    // The frame table is created at the block's start, which is aligned to
+    // storage_alignment (a multiple of alignof(WriterFrame)), as an array
+    // of maximum_depth frames; the text follows at frame_bytes, a multiple
+    // of storage_alignment, as bytes of the block written as char.
+    static_assert(storage_alignment % alignof(detail::WriterFrame) == 0U, "the block is aligned for frames");
     unsigned char* const base = static_cast<unsigned char*>(memory);
-    frames_ = static_cast<detail::WriterFrame*>(static_cast<void*>(base));
+    ::new (static_cast<void*>(base)) detail::WriterFrame[limits.maximum_depth]();
+    frames_ = storage_as<detail::WriterFrame, storage_alignment>(base);
     frame_capacity_ = limits.maximum_depth;
-    buffer_ = static_cast<char*>(static_cast<void*>(base + frame_bytes));
+    buffer_ = byte_view<char>(base + frame_bytes);
     buffer_capacity_ = bytes - frame_bytes;
 }
 
