@@ -5,7 +5,12 @@
 // writer is refused, never blocked, B2); close with a claim or a grant out
 // (debt_owed); receive backpressure; oversized messages; the peer's end;
 // close from an event; stop; the UI hook; wake; N producers keeping their
-// order; LoopThread; local listeners; and on Windows the close debt state.
+// order; LoopThread; local listeners; reads in rounds (a stream stays open
+// across reads with idle passes between, which on Windows is a probe lent
+// again after each read); and on Windows the close debt state.
+//
+// Every events context is declared before its Loop: ~Loop raises the ended
+// events of the streams still open (io.hpp, StreamEvents).
 //
 // Every pump is bounded: a broken loop fails a check, it does not hang the
 // test (except wake_returns, whose serve(Wait::block) is the property).
@@ -229,9 +234,9 @@ void create_refusals() {
 // ---- Framing ----
 
 void newline_round_trip() {
-    Loop loop = make_loop(LoopLimits{});
     Inbox first;
     Inbox second;
+    Loop loop = make_loop(LoopLimits{});
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
     CHECK(loop.send(pair.first, bytes_of("one\ntwo\r\nthr")) == SendResult::accepted);
     CHECK(loop.send(pair.first, bytes_of("ee\n")) == SendResult::accepted);
@@ -255,9 +260,11 @@ void newline_round_trip() {
 }
 
 void other_framings() {
-    Loop loop = make_loop(LoopLimits{});
     Inbox first;
     Inbox second;
+    Inbox third;
+    Inbox fourth;
+    Loop loop = make_loop(LoopLimits{});
     StreamOptions prefixed;
     prefixed.framing = Framing::length_prefixed;
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, prefixed, second);
@@ -271,8 +278,6 @@ void other_framings() {
     CHECK(same_text(second, 0, "hello"));
     CHECK(second.grants[0].begin == 0 && second.grants[0].end == 9);
 
-    Inbox third;
-    Inbox fourth;
     StreamOptions raw;
     raw.framing = Framing::bytes;
     const StreamPair bytes_pair = make_pair(loop, StreamOptions{}, third, raw, fourth);
@@ -286,6 +291,10 @@ void other_framings() {
 // ---- Identities ----
 
 void identities() {
+    Inbox first;
+    Inbox second;
+    Inbox third;
+    Inbox fourth;
     Loop loop = make_loop(LoopLimits{});
     const StreamId nothing{};
     StreamProgress progress;
@@ -294,8 +303,6 @@ void identities() {
     CHECK(!loop.stream_progress(nothing, progress));
     const StreamId never{0, 0};
     CHECK(loop.close(never, CloseMode::discard) == CloseResult::refused_stale);
-    Inbox first;
-    Inbox second;
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
     const StreamId forged{pair.first.slot, pair.first.generation + 1};
     CHECK(loop.send(forged, bytes_of("x\n")) == SendResult::refused_stale);
@@ -310,8 +317,6 @@ void identities() {
     CHECK(loop.close(pair.first, CloseMode::discard) == CloseResult::refused_stale);
     CHECK(loop.claim(pair.first, 4).result() == SendResult::refused_stale);
     // A freed slot comes back with the next generation, never the old one.
-    Inbox third;
-    Inbox fourth;
     const StreamPair again = make_pair(loop, StreamOptions{}, third, StreamOptions{}, fourth);
     CHECK(again.first.slot != pair.first.slot || again.first.generation == pair.first.generation + 1);
     CHECK(again.second.slot != pair.first.slot || again.second.generation == pair.first.generation + 1);
@@ -323,9 +328,9 @@ void lanes_and_refusals() {
     LoopLimits limits;
     limits.lanes = 2;
     limits.lane_bytes = 64;
-    Loop loop = make_loop(limits);
     Inbox first;
     Inbox second;
+    Loop loop = make_loop(limits);
     StreamOptions receive_only;
     receive_only.directions = Directions::receive_only;
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, receive_only, second);
@@ -369,9 +374,9 @@ void lanes_and_refusals() {
 // ---- Close ----
 
 void flush_close_delivers() {
-    Loop loop = make_loop(LoopLimits{});
     Inbox first;
     Inbox second;
+    Loop loop = make_loop(LoopLimits{});
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
     CHECK(loop.send(pair.first, bytes_of("a\nb\n")) == SendResult::accepted);
     CHECK(loop.close(pair.first, CloseMode::flush) == CloseResult::accepted);
@@ -387,9 +392,9 @@ void flush_close_delivers() {
 // B2: the peer never reads. Every send answers at once; once the kernel and
 // the lanes are full the answer is would_block, never a wait.
 void peer_never_reads() {
-    Loop loop = make_loop(LoopLimits{});
     Inbox first;
     Inbox second;
+    Loop loop = make_loop(LoopLimits{});
     StreamOptions mute;
     mute.directions = Directions::send_only;
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, mute, second);
@@ -421,9 +426,9 @@ void peer_never_reads() {
 }
 
 void claim_debt() {
-    Loop loop = make_loop(LoopLimits{});
     Inbox first;
     Inbox second;
+    Loop loop = make_loop(LoopLimits{});
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
     LaneClaim held = loop.claim(pair.first, 10);
     CHECK(held.claimed());
@@ -444,9 +449,9 @@ void backpressure_and_grant_debt() {
     limits.receive_window_bytes = 256;
     // Ten sends before any pass hold one lane each until written.
     limits.lanes = 16;
-    Loop loop = make_loop(limits);
     Inbox first;
     Inbox second;
+    Loop loop = make_loop(limits);
     StreamOptions granted;
     granted.delivery = Delivery::granted;
     granted.resume_room_bytes = 64;
@@ -487,9 +492,13 @@ void backpressure_and_grant_debt() {
 }
 
 void oversized_messages() {
-    Loop loop = make_loop(LoopLimits{});
     Inbox first;
     Inbox second;
+    Inbox third;
+    Inbox fourth;
+    Inbox fifth;
+    Inbox sixth;
+    Loop loop = make_loop(LoopLimits{});
     StreamOptions small;
     small.message_limit = 8;
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, small, second);
@@ -499,8 +508,6 @@ void oversized_messages() {
     CHECK(same_text(second, 0, "01234567"));
     CHECK(second.count == 1 && second.reason == StreamEnd::Reason::oversized);
 
-    Inbox third;
-    Inbox fourth;
     StreamOptions prefixed;
     prefixed.framing = Framing::length_prefixed;
     prefixed.message_limit = 100;
@@ -513,24 +520,22 @@ void oversized_messages() {
     // Options the window cannot hold are refused.
     StreamOptions too_long;
     too_long.message_limit = LoopLimits{}.receive_window_bytes;
-    Inbox fifth;
-    Inbox sixth;
     const OperationResult<StreamPair> refused =
         loop.open_pair(too_long, events_of(fifth), StreamOptions{}, events_of(sixth));
     CHECK(refused.failed() && (*refused.error()).kind() == ErrorKind::invalid_argument);
 }
 
 void peer_end() {
-    Loop loop = make_loop(LoopLimits{});
     Inbox first;
     Inbox second;
+    Inbox third;
+    Inbox fourth;
+    Loop loop = make_loop(LoopLimits{});
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
     CHECK(loop.close(pair.first, CloseMode::discard) == CloseResult::accepted);
     CHECK(pump(loop, &inbox_ended, &second));
     CHECK(second.reason == StreamEnd::Reason::peer_closed);
 
-    Inbox third;
-    Inbox fourth;
     StreamOptions stays;
     stays.close_on_peer_end = false;
     const StreamPair kept = make_pair(loop, StreamOptions{}, third, stays, fourth);
@@ -543,9 +548,9 @@ void peer_end() {
 }
 
 void close_from_event() {
-    Loop loop = make_loop(LoopLimits{});
     Inbox first;
     Inbox second;
+    Loop loop = make_loop(LoopLimits{});
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
     second.close_on_message = true;
     CHECK(loop.send(pair.first, bytes_of("bye\nmore\n")) == SendResult::accepted);
@@ -555,9 +560,9 @@ void close_from_event() {
 }
 
 void stop_closes_everything() {
-    Loop loop = make_loop(LoopLimits{});
     Inbox first;
     Inbox second;
+    Loop loop = make_loop(LoopLimits{});
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
     CHECK(pair.first.present());
     loop.stop();
@@ -576,11 +581,11 @@ struct Posts final {
 void count_post(void* const context) noexcept { (*static_cast<Posts*>(context)).count += 1; }
 
 void ui_wake_hook() {
-    Loop loop = make_loop(LoopLimits{});
     Posts posts;
-    loop.set_ui_wake(UiWake{&posts, &count_post});
     Inbox first;
     Inbox second;
+    Loop loop = make_loop(LoopLimits{});
+    loop.set_ui_wake(UiWake{&posts, &count_post});
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
     second.request_ui = true;
     CHECK(loop.send(pair.first, bytes_of("1\n")) == SendResult::accepted);
@@ -663,9 +668,9 @@ bool order_done(const void* const context) {
 }
 
 void producers_keep_order() {
-    Loop loop = make_loop(LoopLimits{});
     Inbox first;
     Order order;
+    Loop loop = make_loop(LoopLimits{});
     first.loop = &loop;
     const StreamEvents ordered{&order, &check_order, nullptr, nullptr};
     OperationResult<StreamPair> made = loop.open_pair(StreamOptions{}, events_of(first), StreamOptions{}, ordered);
@@ -712,12 +717,12 @@ void seen_ended(void* const context, const StreamId stream, const StreamEnd& end
 }
 
 void loop_thread() {
+    Seen seen;
     OperationResult<LoopThread> started = LoopThread::start(LoopLimits{}, UiWake{});
     CHECK(started.succeeded());
     if (started.failed()) return;
     LoopThread thread = static_cast<OperationResult<LoopThread>&&>(started).take_value();
     CHECK(thread.running());
-    Seen seen;
     const StreamEvents events{&seen, &seen_message, nullptr, &seen_ended};
     OperationResult<StreamPair> made = thread.loop().open_pair(StreamOptions{}, events, StreamOptions{}, events);
     CHECK(made.succeeded());
@@ -777,6 +782,10 @@ bool listener_gone(const void* const context) {
 }
 
 void local_listener() {
+    Accepts accepts;
+    Inbox served;
+    Inbox client;
+    Inbox nobody;
     Loop loop = make_loop(LoopLimits{});
     char name[96];
 #if defined(_WIN32)
@@ -789,8 +798,6 @@ void local_listener() {
     const OperationResult<TextView> text = stxlib::validate_utf8(name, static_cast<usize>(length));
     CHECK(text.succeeded());
     if (text.failed()) return;
-    Accepts accepts;
-    Inbox served;
     served.loop = &loop;
     ListenerOptions options;
     options.stream_events = events_of(served);
@@ -799,7 +806,6 @@ void local_listener() {
     CHECK(listening.succeeded());
     if (listening.failed()) return;
     const ListenerId listener = *listening.value();
-    Inbox client;
     client.loop = &loop;
     OperationResult<StreamId> connected = loop.connect_local(*text.value(), StreamOptions{}, events_of(client));
     CHECK(connected.succeeded());
@@ -821,18 +827,51 @@ void local_listener() {
     // The accepted stream outlives its listener.
     CHECK(progress_of(loop, accepts.stream).life == LifeState::open);
     // Nobody listens there now.
-    Inbox nobody;
     const OperationResult<StreamId> refused = loop.connect_local(*text.value(), StreamOptions{}, events_of(nobody));
     CHECK(refused.failed());
+}
+
+// ---- Reads in rounds ----
+
+// Each round's message is read, then the loop idles. On Windows the read
+// that delivers a round lends the receive record to the next probe in the
+// same pass; the readable bit that pass was given must not outlive it (an
+// edge in probe_lent is a violation, and the stream used to end with
+// protocol_violation in the round after its first read).
+void reads_in_rounds() {
+    Inbox first;
+    Inbox second;
+    Loop loop = make_loop(LoopLimits{});
+    const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
+    const char* const lines[] = {"round 1\n", "round 2\n", "round 3\n", "round 4\n"};
+    u32 round = 0;
+    for (const char* const line : lines) {
+        round += 1;
+        CHECK(loop.send(pair.first, bytes_of(line)) == SendResult::accepted);
+        second.wanted = round;
+        CHECK(pump(loop, &inbox_done, &second));
+        CHECK(!second.ended && second.count == round);
+        pump_passes_only(loop, 16);
+        CHECK(!second.ended && !first.ended);
+        const StreamProgress progress = progress_of(loop, pair.second);
+        CHECK(progress.life == LifeState::open && progress.messages_received == round);
+    }
+    CHECK(same_text(second, 0, "round 1") && same_text(second, 3, "round 4"));
+    CHECK(loop.progress().protocol_violations == 0);
+    // The peer's end still arrives through the probe lent last.
+    CHECK(loop.close(pair.first, CloseMode::discard) == CloseResult::accepted);
+    CHECK(pump(loop, &inbox_ended, &second));
+    CHECK(second.reason == StreamEnd::Reason::peer_closed);
+    CHECK(loop.progress().protocol_violations == 0);
 }
 
 // ---- Windows: the close debt ----
 
 void windows_close_debt() {
 #if defined(_WIN32)
-    Loop loop = make_loop(LoopLimits{});
     Inbox first;
     Inbox second;
+    Loop loop = make_loop(LoopLimits{});
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
     pump_passes_only(loop, 16);
     // Nothing to read: the receive record is lent to a zero-byte probe.
@@ -872,6 +911,7 @@ int main() {
     producers_keep_order();
     loop_thread();
     local_listener();
+    reads_in_rounds();
     windows_close_debt();
     return stxlib_tests::finish("io");
 }

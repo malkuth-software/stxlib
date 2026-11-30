@@ -867,7 +867,6 @@ void take_returned(LoopState& state, StreamRecord& record, const u32 slot) noexc
 // retired word and the gate, so a bit taken before the slot was live loses
 // nothing.
 struct Facts final {
-    bool readable{false};
     bool writable{false};
     bool returned{false};
 };
@@ -891,7 +890,15 @@ void serve_stream(LoopState& state, const u32 slot, const Facts facts) noexcept 
             record.close_mode = CloseMode::discard;
         }
     }
-    if (facts.readable) {
+    // The readable bit is read here, after the packets and the retires were
+    // taken, not when the pass built its run mask: take_returned and
+    // advance_head set it as they move receive to ready, and receive_pass
+    // below acts on that at once. Read before them, the bit would outlive
+    // this call; on Windows receive_pass has by then lent the record to the
+    // next probe, and the next pass's edge in probe_lent is a violation
+    // (the stream ended with protocol_violation after its second read).
+    // Consumed here, the bit is set on Windows only while receive is ready.
+    if ((state.readable[word] & bit) != 0 && (state.paused[word] & bit) == 0) {
         state.readable[word] &= ~bit;
         note(state, record, record.receive.edge());
     }
@@ -1184,7 +1191,6 @@ void publish_counters(LoopState& state) noexcept {
             const u32 slot = word * 64 + index;
             const u64 bit = static_cast<u64>(1) << index;
             Facts facts;
-            facts.readable = (state.readable[word] & bit) != 0 && (state.paused[word] & bit) == 0;
             facts.writable = (state.writable[word] & bit) != 0;
             facts.returned = (state.returned[word] & bit) != 0;
             serve_stream(state, slot, facts);
