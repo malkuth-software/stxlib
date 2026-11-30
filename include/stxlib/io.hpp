@@ -631,6 +631,16 @@ public:
     // Ends both threads' waits, joins them, closes the edge's ends
     // (discarding) and the handles still open. Does nothing when not
     // running. The streams input() and output() end as their peers close.
+    // The output's last bytes, then stop(): ends the reader's wait at once,
+    // waits for the writer to write everything the output stream was sent
+    // (it ends early when the output breaks), then stops. For a process
+    // about to exit, whose output's reader must see every byte (the attach
+    // bridge after the program closed): a reader that never reads holds
+    // this wait, which only stop() from another thread ends. Call it with
+    // the output stream closed (flushing) or its loop stopped, so the
+    // writer sees the end; while the loop's state exists, before its
+    // destruction. Does nothing when not running.
+    void finish() noexcept;
     void stop() noexcept;
 
     struct State;

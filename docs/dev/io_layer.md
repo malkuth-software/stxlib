@@ -749,6 +749,15 @@ poller. `BlockingEdge` gives the loop two ordinary streams in its place:
     sequentially consistent, so the loop ends once the host honours the
     cancel (one pass for pipes and files). A console read's cancellation is
     not confirmed at a pin (risk).
+- **Finish.** `finish()` is `stop()` for a process about to exit whose
+  output's reader must get every byte (the attach bridge after the program
+  closed): it ends the reader's wait at once (the same cancel), then joins
+  the writer, which ends when it has written everything the output stream
+  was sent and the stream's end arrived (the caller closed it flushing, or
+  stopped the loop), or when the output broke; then `stop()`. A reader of
+  the output that never reads holds that join, which only `stop()` from
+  another thread ends: the one wait here its owner's own thread cannot end,
+  registered with the wait rule (`stxc-wait: drain`).
 - **Lifetime.** The state block is shared by `stop()` and the two far
   ends' `ended` events and freed by the last, so `stop()` never needs the
   loop served. It must run while the loop is open (before

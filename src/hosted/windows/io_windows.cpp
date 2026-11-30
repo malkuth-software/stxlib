@@ -191,9 +191,10 @@ void close_kind(const i64 handle, const HandleKind kind) noexcept {
 }
 
 // "\\.\pipe\" and name as UTF-16 into units[0, name_units), NUL-terminated,
-// or false when it does not fit, is empty, is not UTF-8 or holds a
-// backslash. A name that already starts with "\\.\pipe\" is taken
-// without it.
+// or false when it does not fit, is empty, is not UTF-8 or starts with a
+// backslash (a backslash inside it is the pipe namespace's own character,
+// as in "<id>\in"). A name that already starts with "\\.\pipe\" is
+// taken without it.
 [[nodiscard]] bool pipe_name(const TextView given, wchar_t* const units) noexcept {
     const wchar_t prefix[] = L"\\\\.\\pipe\\";
     const usize prefix_units = sizeof(prefix) / sizeof(prefix[0]) - 1;
@@ -206,7 +207,7 @@ void close_kind(const i64 handle, const HandleKind kind) noexcept {
         count -= narrow_units;
     }
     if (count == 0 || count > 200) return false;
-    if (std::memchr(data, '\\', count) != nullptr) return false;
+    if (data[0] == '\\') return false;
     if (std::memchr(data, 0, count) != nullptr) return false;
     std::memcpy(units, prefix, prefix_units * sizeof(wchar_t));
     const int room = static_cast<int>(name_units - prefix_units - 1);

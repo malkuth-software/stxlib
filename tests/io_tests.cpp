@@ -1176,6 +1176,27 @@ void blocking_edge_stops_blocked_calls() {
     CHECK(nothing.failed() && (*nothing.error()).kind() == ErrorKind::invalid_argument);
 }
 
+// finish(): the reader's wait (nobody writes the input) ends at once, and
+// the writer writes everything the output stream was sent before the
+// handle closes, so a bridge about to exit loses no byte.
+void blocking_edge_finish() {
+    EdgeRig rig;
+    if (!make_rig(rig)) return;
+    Loop& loop = rig.thread.loop();
+    for (u32 index = 0; index < 8; ++index) {
+        CHECK(loop.send(rig.edge.output(), bytes_of("line of output\n")) == SendResult::accepted);
+    }
+    CHECK(loop.close(rig.edge.output(), CloseMode::flush) == CloseResult::accepted);
+    rig.edge.finish();
+    CHECK(!rig.edge.running());
+    Byte got[256]{};
+    bool end_seen = false;
+    const usize have = read_some(rig.out.reader, got, sizeof got, sizeof got, end_seen);
+    CHECK(end_seen && have == 8 * 15);
+    Stopping stopping = rig.thread.stop();
+    CHECK(stopping.join() == JoinResult::joined);
+}
+
 // ---- Windows: the close debt ----
 
 void windows_close_debt() {
@@ -1227,6 +1248,7 @@ int main() {
     reads_in_rounds();
     blocking_edge();
     blocking_edge_stops_blocked_calls();
+    blocking_edge_finish();
     windows_close_debt();
     return stxlib_tests::finish("io");
 }

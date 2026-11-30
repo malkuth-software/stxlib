@@ -58,6 +58,7 @@ struct BlockingEdge::State final {
     ConditionVariable changed{};
     // Under mutex.
     bool stopping{false};
+    bool input_stopping{false}; // finish(): the reader ends, the writer drains
     bool in_writable{false};
     bool far_out_ended{false};
     bool writer_done{false}; // arrivals are retired at once
@@ -140,7 +141,7 @@ void out_ended(void* const context, const StreamId stream, const StreamEnd& end)
 
 bool in_ready(const void* const context) noexcept {
     const State& state = *static_cast<const State*>(context);
-    return state.stopping || state.in_writable;
+    return state.stopping || state.input_stopping || state.in_writable;
 }
 
 void reader_entry(const StopSignal& stop, void* const context) noexcept {
@@ -153,7 +154,7 @@ void reader_entry(const StopSignal& stop, void* const context) noexcept {
     for (;;) {
         {
             ScopedLock lock(state.mutex);
-            if (state.stopping) return;
+            if (state.stopping || state.input_stopping) return;
             state.in_writable = false;
         }
         LaneClaim claim = (*state.loop).claim(state.far_in, 1);
@@ -372,6 +373,21 @@ StreamId BlockingEdge::input() const noexcept {
 StreamId BlockingEdge::output() const noexcept {
     STXLIB_REQUIRE(state_ != nullptr, "BlockingEdge::output on a stopped edge");
     return (*state_).near_out;
+}
+
+void BlockingEdge::finish() noexcept {
+    if (state_ == nullptr) return;
+    State& state = *state_;
+    {
+        ScopedLock lock(state.mutex);
+        state.input_stopping = true;
+        state.changed.notify_all();
+    }
+    blocking::cancel(state.in_call);
+    static_cast<void>(state.reader.join());
+    // stxc-wait: drain the writer ends when everything it holds is written or the output breaks; stop() ends it
+    static_cast<void>(state.writer.join());
+    stop();
 }
 
 void BlockingEdge::stop() noexcept {
