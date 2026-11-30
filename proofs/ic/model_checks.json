@@ -6,10 +6,10 @@
     {
       "id": "stxlib.io.detail.lane.protocol_weak_memory",
       "declaration": "src/core/io/lane.ic.toml",
-      "declaration_sha256": "edfa4f5d14b110ece59d047498a25766b1fb4f8635f37ba023d30a84f420c636",
+      "declaration_sha256": "ba969a91353ea0d650764bdfd085cc35e15ccf3db0f77ca16c2a8c06967f7d89",
       "sources": {
-        "proofs/genmc/stxlib_io_lanes.c": "f0d512a5bbb28d1a753100e9d53976a1aae58004b956aaf092829b791ced7262",
-        "src/core/io.cpp": "dab0293dd1fe0077cfeffe656c12daaf7cbc76c30d4871d4717d2cf3de7060a3",
+        "proofs/genmc/stxlib_io_lanes.c": "e781f1b5b0aa5ad7b732ebda9dd51c17e635bbfdfcdf25881a7df13990de1d9b",
+        "src/core/io.cpp": "f601c4a56ba99271966772f9b9564ac5cac03a5dc98a75a7207e97a9af5fd004",
         "src/core/io/io_state.hpp": "358acbf8a2b88fc18899e26c0fa752b6623871910357808d6bba9b3598d7c797"
       },
       "level": "model-checked",
@@ -26,42 +26,42 @@
           "command": "genmc -- -DSCENARIO=1 proofs/genmc/stxlib_io_lanes.c",
           "expect": "pass",
           "ended": "error",
-          "last_line": "ERROR: Tried to execute an unknown external function: __VERIFIER_assume"
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
         },
         {
           "command": "genmc -- -DSCENARIO=2 proofs/genmc/stxlib_io_lanes.c",
           "expect": "pass",
-          "ended": "error",
-          "last_line": "ERROR: Tried to execute an unknown external function: __VERIFIER_assume"
+          "ended": "pass",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
         },
         {
           "command": "genmc -- -DSCENARIO=1 -DBROKEN_RELAXED_PUBLISH proofs/genmc/stxlib_io_lanes.c",
           "expect": "fail",
-          "ended": "error",
-          "last_line": "ERROR: Tried to execute an unknown external function: __VERIFIER_assume"
+          "ended": "fail",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
         },
         {
           "command": "genmc -- -DSCENARIO=1 -DBROKEN_FREE_EARLY proofs/genmc/stxlib_io_lanes.c",
           "expect": "fail",
-          "ended": "error",
-          "last_line": "ERROR: Tried to execute an unknown external function: __VERIFIER_assume"
+          "ended": "fail",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
         },
         {
           "command": "genmc -- -DSCENARIO=2 -DBROKEN_PLAIN_CLOSE proofs/genmc/stxlib_io_lanes.c",
           "expect": "fail",
-          "ended": "error",
-          "last_line": "ERROR: Tried to execute an unknown external function: __VERIFIER_assume"
+          "ended": "fail",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
         }
       ]
     },
     {
       "id": "stxlib.io.detail.streamlife.cancel_race_weak_memory",
       "declaration": "src/core/io/stream_life.ic.toml",
-      "declaration_sha256": "12967bbae83afa37c5b2b16b6506582fa0f1fbbea78d2bdc4b29e0823ffbc86b",
+      "declaration_sha256": "fd22a41e208eae23e06735a5d117c9f8183537752b8cc8a88c6832f1cf49dbbd",
       "sources": {
         "proofs/genmc/stxlib_io_cancel.c": "d5cd05933594f54b157445c22ca49050325097c84d3e9f8ecddd296d5134634e",
-        "src/core/io.cpp": "dab0293dd1fe0077cfeffe656c12daaf7cbc76c30d4871d4717d2cf3de7060a3",
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io.cpp": "f601c4a56ba99271966772f9b9564ac5cac03a5dc98a75a7207e97a9af5fd004",
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       },
       "level": "model-checked",
       "tool": "GenMC",
