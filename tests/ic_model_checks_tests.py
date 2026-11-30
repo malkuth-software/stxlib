@@ -33,7 +33,9 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         (root / 'model.c').write_text('int main(void) { return 0; }\n', encoding='utf-8')
-        source_hash = hashlib.sha256((root / 'model.c').read_bytes()).hexdigest()
+        # Hashed as tools/ic_record_run.py records it, line endings normalised: write_text gives CRLF on
+        # Windows, and the merge (ic_declarations.stale_sources) compares against the LF text.
+        source_hash = hashlib.sha256((root / 'model.c').read_bytes().replace(b'\r\n', b'\n')).hexdigest()
         declaration = FakeDeclaration('d.ic.toml', 'schema = 1\n')
         declaration_hash = hashlib.sha256(declaration.text.encode('utf-8')).hexdigest()
 

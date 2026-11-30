@@ -52,6 +52,17 @@
 // nothing inside it calls back into the allocator. Early exit: memset,
 // mprotect, mmap and VirtualAlloc cannot unwind (os.hpp).
 
+// The census (proofs/b1/tools/census.py, STXLIB_CENSUS) parses every file
+// of the tree with no build's options, so it reads this one as a build with
+// the backend would compile it: the reserved placement, the one that works
+// on 64-bit hosts (above), and CMake's default size. Before the includes,
+// so that os.hpp declares the backend's own calls.
+#if defined(STXLIB_CENSUS) && !defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+#define STXLIB_MINMALLOCPP_FIXED_REGION 1
+#define STXLIB_MINMALLOCPP_FIXED_PLACEMENT 2
+#define STXLIB_MINMALLOCPP_FIXED_BYTES 268435456ULL
+#endif
+
 #include "state/stx_minmallocpp/layout.hpp"
 #include "state/stx_minmallocpp/os.hpp"
 #include "stxlib/fixed_region.hpp"
