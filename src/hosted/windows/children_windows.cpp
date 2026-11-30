@@ -486,37 +486,8 @@ OperationStatus Child::kill() noexcept {
     return OperationStatus::success();
 }
 
-OperationResult<Buffer<Byte>> Child::read_output(const usize limit) noexcept {
-    const Operation operation = "stxlib.children.read_output";
-    if (output_ == none) return OperationResult<Buffer<Byte>>::failure(children_detail::invalid_state(operation));
-    const HANDLE pipe = handle_of(output_);
-    Growable<Byte> output;
-    bool over_limit = false;
-    Byte chunk[4096]{};
-    DWORD failed_error = 0;
-    bool exhausted = false;
-    for (;;) {
-        DWORD count = 0;
-        if (!ReadFile(pipe, chunk, static_cast<DWORD>(sizeof chunk), &count, nullptr)) {
-            const DWORD error = GetLastError();
-            if (error != ERROR_BROKEN_PIPE) failed_error = error;
-            break;
-        }
-        if (count == 0) break;
-        if (!children_detail::keep_output(chunk, static_cast<usize>(count), limit, output, over_limit)) {
-            exhausted = true;
-            break;
-        }
-    }
-    output_ = none; // let go before closing (AGENTS.md, rule 1)
-    (void)CloseHandle(pipe);
-    if (failed_error != 0) return OperationResult<Buffer<Byte>>::failure(record_of_error(failed_error, operation));
-    if (exhausted) {
-        return OperationResult<Buffer<Byte>>::failure(host_failure::record(ErrorKind::out_of_memory, operation,
-                                                                           HostCode::none));
-    }
-    OperationResult<Buffer<Byte>> result = children_detail::finish_output(output, over_limit, operation);
-    return result;
-}
+// Child::read_output is the families' shared part (core/children.cpp): the
+// read end goes to an io::BlockingEdge.
+
 
 } // namespace stxlib

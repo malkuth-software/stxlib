@@ -1,12 +1,16 @@
 // The host-independent parts of child processes (include/stxlib/children.hpp):
 // request validation, moving a Child, and the captured-output helpers both
-// family modules use. Ported from stx_auxlib's src/hosted/children_common.cpp
+// family modules use, and read_output, whose pipe an io::BlockingEdge reads. Ported from stx_auxlib's src/hosted/children_common.cpp
 // at b6e330a.
 
 #include "stxlib/children.hpp"
 
 #include "core/host_failure.hpp"
 #include "hosted/children_common.hpp"
+#include "stxlib/channels.hpp"
+#include "stxlib/io.hpp"
+#include "stxlib/pipes.hpp"
+#include "stxlib/threads.hpp"
 
 namespace stxlib {
 
@@ -67,6 +71,50 @@ OperationResult<Buffer<Byte>> finish_output(Growable<Byte>& output, const bool o
 
 } // namespace children_detail
 
+namespace {
+
+// read_output's state: the edge's input stream delivers into `output` on
+// the loop's thread; the caller waits for the stream's end.
+struct OutputRead final {
+    Mutex mutex{};
+    ConditionVariable changed{};
+    Growable<Byte> output{};
+    usize limit{0};
+    bool over_limit{false};
+    bool exhausted{false};
+    bool ended{false};
+    bool failed{false};
+};
+
+io::Take output_message(void* const context, const io::Message& message) noexcept {
+    OutputRead& read = *static_cast<OutputRead*>(context);
+    ScopedLock lock(read.mutex);
+    if (!read.exhausted &&
+        !children_detail::keep_output(message.bytes.data(), message.bytes.count(), read.limit, read.output,
+                                      read.over_limit)) {
+        read.exhausted = true;
+    }
+    return io::Take::taken;
+}
+
+void output_ended(void* const context, const io::StreamId stream, const io::StreamEnd& end) noexcept {
+    static_cast<void>(stream);
+    OutputRead& read = *static_cast<OutputRead*>(context);
+    {
+        ScopedLock lock(read.mutex);
+        read.ended = true;
+        read.failed = end.reason() == io::StreamEnd::Reason::failed;
+    }
+    read.changed.notify_all();
+}
+
+bool output_done(const void* const context) noexcept {
+    return (*static_cast<const OutputRead*>(context)).ended;
+}
+
+} // namespace
+
+
 Child::~Child() { release(); }
 
 Child::Child(Child&& other) noexcept : process_(other.process_), output_(other.output_), phase_(other.phase_) {
@@ -85,6 +133,83 @@ Child& Child::operator=(Child&& other) noexcept {
     other.output_ = none;
     other.phase_ = Phase::empty;
     return *this;
+}
+
+OperationResult<Buffer<Byte>> Child::read_output(const usize limit) noexcept {
+    // A context that never ends: the read lasts until the pipe's end.
+    const Context never;
+    OperationResult<Buffer<Byte>> result = read_output(limit, never);
+    return result;
+}
+
+OperationResult<Buffer<Byte>> Child::read_output(const usize limit, const Context& context) noexcept {
+    const Operation operation = "stxlib.children.read_output";
+    if (output_ == none) return OperationResult<Buffer<Byte>>::failure(children_detail::invalid_state(operation));
+    const i64 pipe = output_;
+    output_ = none; // let go before handing it on (AGENTS.md, rule 1)
+    // Declared before the loop, so it outlives the loop's last event.
+    OutputRead read;
+    read.limit = limit;
+    io::LoopLimits limits;
+    limits.streams = 2; // the edge's input pair
+    limits.listeners = 0;
+    limits.lanes = 1;
+    limits.lane_bytes = io::minimum_lane_bytes;
+    OperationResult<io::LoopThread> started = io::LoopThread::start(limits, io::UiWake{});
+    if (started.failed()) {
+        // The pipe is closed here: a PipeReader owns and closes it.
+        static_cast<void>(PipeReader::adopt(pipe));
+        return OperationResult<Buffer<Byte>>::failure(*started.error());
+    }
+    io::LoopThread thread = static_cast<OperationResult<io::LoopThread>&&>(started).take_value();
+    io::StreamOptions options;
+    options.framing = io::Framing::bytes;
+    options.delivery = io::Delivery::in_place;
+    io::StreamEvents events;
+    events.context = &read;
+    events.message = &output_message;
+    events.ended = &output_ended;
+    // The edge owns the pipe from here, and closes it on failure.
+    OperationResult<io::BlockingEdge> edge_made =
+        io::BlockingEdge::start(thread.loop(), pipe, options, events, -1, io::StreamOptions(), io::StreamEvents());
+    if (edge_made.failed()) {
+        io::Stopping stopping = thread.stop();
+        // stxc-wait: join stop then join: the loop's stop bit, set just above
+        static_cast<void>(stopping.join());
+        return OperationResult<Buffer<Byte>>::failure(*edge_made.error());
+    }
+    io::BlockingEdge edge = static_cast<OperationResult<io::BlockingEdge>&&>(edge_made).take_value();
+    bool cancelled = false;
+    for (;;) {
+        ScopedLock lock(read.mutex);
+        if (read.ended) break;
+        if (context.done()) {
+            cancelled = true;
+            break;
+        }
+        // stxc-wait: worker-idle slices of context_poll_interval; the pipe's end or the caller's context ends it
+        static_cast<void>(read.changed.wait_for(lock, &output_done, &read, context_poll_interval));
+    }
+    // Stop, then join: the edge's reader first (it closes the pipe), then
+    // the loop, whose shutdown delivers the stream's last events.
+    edge.stop();
+    io::Stopping stopping = thread.stop();
+    // stxc-wait: join stop then join: the loop's stop bit, set just above
+    static_cast<void>(stopping.join());
+    if (cancelled) {
+        return OperationResult<Buffer<Byte>>::failure(
+            host_failure::record(ErrorKind::interrupted, operation, HostCode::none));
+    }
+    if (read.failed) {
+        return OperationResult<Buffer<Byte>>::failure(
+            host_failure::record(ErrorKind::io_failure, operation, HostCode::none));
+    }
+    if (read.exhausted) {
+        return OperationResult<Buffer<Byte>>::failure(
+            host_failure::record(ErrorKind::out_of_memory, operation, HostCode::none));
+    }
+    OperationResult<Buffer<Byte>> result = children_detail::finish_output(read.output, read.over_limit, operation);
+    return result;
 }
 
 } // namespace stxlib

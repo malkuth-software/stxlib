@@ -764,7 +764,12 @@ poller. `BlockingEdge` gives the loop two ordinary streams in its place:
   `LoopThread::stop()` or the loop's destruction); `Loop::run` delivers the
   far ends' `ended` events as it shuts down.
 - Callers: MCP over `PipeReader`/`PipeWriter` (`Server::start`), the attach
-  bridge's standard streams, child-process stdio and the console.
+  bridge's standard streams, and `Child::read_output`, whose captured pipe
+  an edge reads on a loop of the call's own; the overload with a `Context`
+  ends the read when the context ends, so a grandchild holding the pipe
+  holds only a caller who chose none. `PipeReader::read`,
+  `PipeWriter::write_all` and the console's standard streams are still
+  direct (the baseline's `legacy-io` lines).
 
 ## 16. The wait rule (STXC-CONC-W)
 

@@ -11,6 +11,8 @@
 //   descriptor <n>        prints whether descriptor n is open (POSIX)
 //   relay                 starts "echo relayed" with ChildStreams::inherit
 //                         and exits with 0 when it ran and exited with 0
+// read_output's read is an io::BlockingEdge's: a context ends it while the
+// child holds the pipe open.
 // The desktop functions are checked only for what they refuse, so the tests
 // never open a browser or a file manager.
 //
@@ -20,6 +22,7 @@
 // writes standard output in binary mode.
 
 #include "stxlib/capabilities.hpp"
+#include "stxlib/channels.hpp"
 #include "stxlib/children.hpp"
 #include "stxlib/clocks.hpp"
 #include "stxlib/desktop.hpp"
@@ -198,6 +201,24 @@ void child_output_and_status() {
     // A detached child (its own session) still starts, exits and is waited for.
     Child detached = start_self({"exit", "5"}, ChildStreams::discard, true);
     CHECK(exited_with(detached.wait(Duration::seconds(30)), 5));
+    // The read is the io layer's (an io::BlockingEdge): a context ends it
+    // while the child keeps its output open (it sleeps ten seconds), well
+    // before the child would close the pipe.
+    Child sleeper = start_self({"sleep"}, ChildStreams::capture);
+    stxlib::Context reading(stxlib::IntervalTime::now().after(Duration::milliseconds(200)));
+    const stxlib::IntervalTime read_started = stxlib::IntervalTime::now();
+    const OperationResult<Buffer<Byte>> cut = sleeper.read_output(4096, reading);
+    CHECK(kind_of(cut) == ErrorKind::interrupted);
+    CHECK(stxlib::IntervalTime::now() < read_started.after(Duration::seconds(5)));
+    CHECK(code_of(sleeper.read_output(16)) == HostCode::invalid_state);
+    CHECK(sleeper.kill().succeeded());
+    CHECK(sleeper.wait(Duration::seconds(30)).succeeded());
+    // A context that does not end changes nothing.
+    Child echoed_once = start_self({"echo", "once"}, ChildStreams::capture);
+    const stxlib::Context patient;
+    const OperationResult<Buffer<Byte>> whole = echoed_once.read_output(64, patient);
+    CHECK(whole.succeeded() && (*whole.value()).count() == 5);
+    CHECK(exited_with(echoed_once.wait(Duration::seconds(30)), 0));
     Child no_capture = start_self({"exit", "0"}, ChildStreams::discard);
     CHECK(code_of(no_capture.read_output(16)) == HostCode::invalid_state);
     CHECK(no_capture.wait(Duration::seconds(30)).succeeded());
