@@ -483,7 +483,10 @@ def stale_deductions(tool, root: pathlib.Path, declarations: list) -> None:
         check('older source' in reason and source in reason and 'run ic_deduce first' in reason,
               'I17 the open obligation says why: ' + reason)
         aged_config = pathlib.Path(directory) / 'project.toml'
-        aged_config.write_text(re.sub(r'(?m)^deductions = .*$', 'deductions = ' + json.dumps(str(older)),
+        # The line is given through a function: as a replacement string re.sub would read the backslashes
+        # of a Windows path (json.dumps doubles them) as escapes, leaving TOML a \U it cannot parse.
+        line = 'deductions = ' + json.dumps(str(older))
+        aged_config.write_text(re.sub(r'(?m)^deductions = .*$', lambda _: line,
                                       config.read_text(encoding='utf-8')), encoding='utf-8')
         errors = io.StringIO()
         with redirect_stderr(errors), redirect_stdout(io.StringIO()):

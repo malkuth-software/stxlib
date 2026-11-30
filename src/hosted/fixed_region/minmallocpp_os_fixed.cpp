@@ -27,9 +27,9 @@
 // coordinator (2026-11-28 report, decision G1).
 //
 // How memory stays bounded. The block's address space is handed out by
-// reserve as region-aligned runs from a free list (sorted, merged, as the
-// Emscripten layer keeps its own). Memory is the commit budget: commit
-// counts the 4 KiB granules of its range not yet committed (a bitmap over
+// reserve as runs from a free list (sorted, merged, as the Emscripten layer
+// keeps its own). Memory is the commit budget: commit counts the 4 KiB
+// granules of its range not yet committed (a bitmap over
 // the block, since region.cpp commits ranges partly committed already) and
 // refuses, changing nothing, when they would take the committed total past
 // STXLIB_MINMALLOCPP_FIXED_BYTES. The allocator turns that refusal into a
@@ -38,6 +38,19 @@
 // failure; ledger B3 F4). Decommit zeroes the range (os.hpp promises that a
 // later commit reads zero) and returns its granules to the budget; the
 // memory stays the block's. Release returns the run to the free list.
+//
+// Where a reservation goes. The block's regions sit in its region zone: the
+// whole regions from the first region boundary in the block, as many as
+// the budget needs. What lies outside the zone, before and after it, is
+// one region's worth in all, and a reservation smaller than a region (the
+// heap table, heap.cpp's ensure_started, reserved before any region) is
+// put there first, in whichever side holds it; one at least does, since
+// the table is far smaller than half a region. Taking the first fit
+// instead put the table at the block's start, and when the block began
+// just below a region boundary the table crossed it and pushed the zone a
+// whole region on, past the block's end: every region reservation was
+// refused and so every allocation (linux-musl CI 46323266735, where the
+// host's mmap happened to return such an address; any host can).
 //
 // Page protection: placement 2 commits with the host's protection change,
 // so reserved but uncommitted pages fault as in the default backend;
@@ -51,6 +64,17 @@
 // bitmap and the counters. It is taken around no other lock's call, and
 // nothing inside it calls back into the allocator. Early exit: memset,
 // mprotect, mmap and VirtualAlloc cannot unwind (os.hpp).
+
+// The census (proofs/b1/tools/census.py, STXLIB_CENSUS) parses every file
+// of the tree with no build's options, so it reads this one as a build with
+// the backend would compile it: the reserved placement, the one that works
+// on 64-bit hosts (above), and CMake's default size. Before the includes,
+// so that os.hpp declares the backend's own calls.
+#if defined(STXLIB_CENSUS) && !defined(STXLIB_MINMALLOCPP_FIXED_REGION)
+#define STXLIB_MINMALLOCPP_FIXED_REGION 1
+#define STXLIB_MINMALLOCPP_FIXED_PLACEMENT 2
+#define STXLIB_MINMALLOCPP_FIXED_BYTES 268435456ULL
+#endif
 
 #include "state/stx_minmallocpp/layout.hpp"
 #include "state/stx_minmallocpp/os.hpp"
@@ -108,8 +132,20 @@ static_assert(placement == Placement::reserved || region_bytes <= (usize{1} << 2
 // regions, plus one region of slack for alignment. For placement 2 this is
 // address space only; for 0 and 1 it is memory, so their budget is the
 // whole span.
-inline constexpr usize span_bytes = ((budget_bytes + region_bytes - 1) / region_bytes + 1) * region_bytes;
+inline constexpr usize zone_regions = (budget_bytes + region_bytes - 1) / region_bytes;
+inline constexpr usize span_bytes = (zone_regions + 1) * region_bytes;
 inline constexpr usize granule_count = span_bytes / granule_bytes;
+// What placement 2 asks the host for. The test build
+// STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS (CMake target
+// stxlib_stx_minmallocpp_fixed_worst_tests) reserves two regions more and
+// puts the block's start one granule below a region boundary inside it,
+// the address that left a first-fit heap table in the region zone's way
+// (the file comment, "Where a reservation goes").
+#if STXLIB_MINMALLOCPP_FIXED_PLACEMENT == 2 && defined(STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
+inline constexpr usize reservation_bytes = span_bytes + 2 * region_bytes;
+#elif STXLIB_MINMALLOCPP_FIXED_PLACEMENT == 2
+inline constexpr usize reservation_bytes = span_bytes;
+#endif
 inline constexpr usize bitmap_words = (granule_count + 63) / 64;
 
 // A run of the block not in use: [begin, end).
@@ -125,6 +161,9 @@ struct Block final {
     bool ready{false};
     uptr begin{0};
     uptr end{0};
+    // The region zone (above): [zone_begin, zone_end).
+    uptr zone_begin{0};
+    uptr zone_end{0};
     usize committed{0};
     FreeRange ranges[free_capacity]{};
     usize count{0};
@@ -187,6 +226,17 @@ void give_range(const uptr begin, const uptr end) noexcept {
     block.count = block.count + 1;
 }
 
+// Takes [begin, begin + span_bytes) as the block: its bounds, its region
+// zone and its one free range. Under the lock.
+void set_up_block(const uptr begin) noexcept {
+    block.begin = begin;
+    block.end = begin + span_bytes;
+    block.zone_begin = aligned_at_or_after(begin, region_bytes);
+    block.zone_end = block.zone_begin + zone_regions * region_bytes;
+    give_range(block.begin, block.end);
+    block.ready = true;
+}
+
 // The block's address space, set up once: from static storage, from the
 // block main gave, or from the one host reservation. False when there is
 // none (main has not given its block, or the host refused). Under the lock.
@@ -197,20 +247,22 @@ void give_range(const uptr begin, const uptr end) noexcept {
     begin = reinterpret_cast<uptr>(static_cast<unsigned char*>(storage));
 #elif STXLIB_MINMALLOCPP_FIXED_PLACEMENT == 2
 #if defined(_WIN32)
-    void* const reserved = ::VirtualAlloc(nullptr, span_bytes, MEM_RESERVE, PAGE_NOACCESS);
+    void* const reserved = ::VirtualAlloc(nullptr, reservation_bytes, MEM_RESERVE, PAGE_NOACCESS);
 #else
-    void* reserved = ::mmap(nullptr, span_bytes, PROT_NONE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    void* reserved = ::mmap(nullptr, reservation_bytes, PROT_NONE, MAP_PRIVATE | MAP_ANON, -1, 0);
     if (reserved == MAP_FAILED) reserved = nullptr;
 #endif
     if (reserved == nullptr) return false;
     begin = reinterpret_cast<uptr>(reserved);
+#if defined(STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
+    // The test's worst case (reservation_bytes): the block begins one
+    // granule below a region boundary, inside the larger reservation.
+    begin = aligned_at_or_after(begin + region_bytes, region_bytes) - granule_bytes;
+#endif
 #else
     return false; // placement 1: give_fixed_region sets the block up
 #endif
-    block.begin = begin;
-    block.end = begin + span_bytes;
-    give_range(block.begin, block.end);
-    block.ready = true;
+    set_up_block(begin);
     return true;
 }
 
@@ -256,6 +308,25 @@ void mark_granule(const usize granule, const bool committed) noexcept {
 #endif
 }
 
+// Where in `range`, at or after `from`, `bytes` aligned to `alignment`
+// fit; 0 when they do not.
+[[nodiscard]] uptr fit_in(const FreeRange range, const uptr from, const usize bytes, const usize alignment) noexcept {
+    const uptr aligned = aligned_at_or_after(from, alignment);
+    if (aligned == 0 || aligned < range.begin || aligned > range.end || range.end - aligned < bytes) return 0;
+    return aligned;
+}
+
+// Where in `range` a reservation smaller than a region fits outside the
+// region zone (above); 0 when it does not.
+[[nodiscard]] uptr fit_outside_zone(const FreeRange range, const usize bytes, const usize alignment) noexcept {
+    const uptr before = fit_in(range, range.begin, bytes, alignment);
+    if (before != 0 && (before >= block.zone_end || (before <= block.zone_begin && block.zone_begin - before >= bytes))) {
+        return before;
+    }
+    const uptr after = fit_in(range, range.begin > block.zone_end ? range.begin : block.zone_end, bytes, alignment);
+    return after;
+}
+
 } // namespace
 
 void* reserve(const usize bytes, const usize alignment) noexcept {
@@ -264,15 +335,21 @@ void* reserve(const usize bytes, const usize alignment) noexcept {
     {
         const BlockLock scope;
         if (!block_ready()) return nullptr;
-        for (usize index = 0; index < block.count; ++index) {
-            const FreeRange range = block.ranges[index];
-            const uptr aligned = aligned_at_or_after(range.begin, alignment);
-            if (aligned == 0 || aligned > range.end || range.end - aligned < bytes) continue;
-            remove_range(index);
-            give_range(range.begin, aligned);
-            give_range(aligned + bytes, range.end);
-            start = aligned;
-            break;
+        // Outside the zone first for what is smaller than a region, then
+        // the first fit anywhere.
+        const bool small = alignment < region_bytes && bytes < region_bytes;
+        for (usize pass = small ? 0 : 1; pass < 2 && start == 0; ++pass) {
+            for (usize index = 0; index < block.count; ++index) {
+                const FreeRange range = block.ranges[index];
+                const uptr found = pass == 0 ? fit_outside_zone(range, bytes, alignment)
+                                             : fit_in(range, range.begin, bytes, alignment);
+                if (found == 0) continue;
+                remove_range(index);
+                give_range(range.begin, found);
+                give_range(found + bytes, range.end);
+                start = found;
+                break;
+            }
         }
     }
     void* const result = reinterpret_cast<void*>(start);
@@ -345,10 +422,7 @@ bool give_fixed_region_block(void* const memory, const usize bytes) noexcept {
         const uptr begin = aligned_at_or_after(reinterpret_cast<uptr>(memory), granule_bytes);
         if (begin == 0) return false;
         std::memset(reinterpret_cast<void*>(begin), 0, span_bytes);
-        block.begin = begin;
-        block.end = block.begin + span_bytes;
-        give_range(block.begin, block.end);
-        block.ready = true;
+        set_up_block(begin);
         return true;
     }
 }
