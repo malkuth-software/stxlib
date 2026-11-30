@@ -884,8 +884,13 @@ struct Sink final {
         if (du != 0.0) {
             const double lo = greatest(0.0, ceil_of(least(a.x, b.x)));
             const double hi = least(static_cast<double>(cells_u), floor_of(greatest(a.x, b.x)));
-            for (double k = lo; k <= hi && nt + 1 < 64; k = k + 1.0) {
-                const double t = (k - a.x) / du;
+            // An integer counter (STXC D1, CERT FLP30-C): inside the test, lo and
+            // hi are whole numbers in [0, cells_u], so the conversions are exact
+            // and k takes the same values the double counter took.
+            const usize first = lo <= hi ? static_cast<usize>(lo) : 1U;
+            const usize last = lo <= hi ? static_cast<usize>(hi) : 0U;
+            for (usize k = first; k <= last && nt + 1 < 64; ++k) {
+                const double t = (static_cast<double>(k) - a.x) / du;
                 if (t > 0.0 && t < 1.0) {
                     ts[nt] = t;
                     nt = nt + 1;
@@ -895,8 +900,13 @@ struct Sink final {
         {
             const double lo = greatest(0.0, ceil_of(least(a.y, b.y)));
             const double hi = least(static_cast<double>(cells_v), floor_of(greatest(a.y, b.y)));
-            for (double k = lo; k <= hi && nt + 1 < 64; k = k + 1.0) {
-                const double t = (k - a.y) / dv;
+            // An integer counter (STXC D1, CERT FLP30-C): inside the test, lo and
+            // hi are whole numbers in [0, cells_v], so the conversions are exact
+            // and k takes the same values the double counter took.
+            const usize first = lo <= hi ? static_cast<usize>(lo) : 1U;
+            const usize last = lo <= hi ? static_cast<usize>(hi) : 0U;
+            for (usize k = first; k <= last && nt + 1 < 64; ++k) {
+                const double t = (static_cast<double>(k) - a.y) / dv;
                 if (t > 0.0 && t < 1.0) {
                     ts[nt] = t;
                     nt = nt + 1;

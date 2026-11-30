@@ -150,7 +150,12 @@ jobs:
     needs: coverage
     if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    # 50, the owner's line (never raised). Measured since the split into legs:
+    # 22 min at most (asan, run 46353911235), tsan legs 7 to 14 (46368254799,
+    # 46360089641). The debug leg's full-tree STXC passes on a push are new in
+    # rollup 2 and not yet measured; if they push the leg past 50, they move
+    # to a job of their own.
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -501,7 +506,8 @@ jobs:
     # the last step prints them in full. GitHub's arm64 runners have LSE, so
     # the LSE path runs here; the loop runs in every mode the test forces.
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    # 50, the owner's line. Measured: 4 to 8 min (46368254799, 46360089641).
+    timeout-minutes: 50
     env:
       CC: clang-22
       CXX: clang++-22
@@ -604,8 +610,11 @@ jobs:
     needs: coverage
     if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
     runs-on: windows-2025
-    # The Debug tests alone took 22 minutes on a slow runner (run 45008874456).
-    timeout-minutes: 80
+    # 50, the owner's line. Before the split into trees the Debug tests alone
+    # took 22 minutes on a slow runner (run 45008874456) and the one job 55
+    # (45511902963); since the split each tree takes 3 to 9 (46368254799,
+    # 46353911235).
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:

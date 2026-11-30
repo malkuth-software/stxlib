@@ -12,7 +12,8 @@ with the expected set. Properties:
   G3  host-only rules are silent under --host-path and fire elsewhere;
   G4  a suppression on the line or alone on the line above allows the named
       rules only; one without a reason or naming no rule is a finding;
-  G5  STXlib's own rules fire under --profile stxlib only;
+  G5  STXlib's own rules fire under --profile stxlib only, among them the
+      STXC D1 float-loop-counter and bare-termination rules;
   G6  the lock-free rule: an atomic type without an assert anywhere in the
       tree fires once, an assert in another file covers it, and pointers
       share one assert;
@@ -153,6 +154,26 @@ def main() -> int:
     expect(tool, 'G5 stxlib profile', {'d.cpp': own}, ['--profile', 'stxlib'],
            {('d.cpp', 1, 'streams'), ('d.cpp', 2, 'streams'), ('d.cpp', 3, 'assert'), ('d.cpp', 4, 'format'),
             ('d.cpp', 5, 'recursive-mutex'), ('d.cpp', 6, 'locale-use')})
+
+    # STXC D1, mirroring GUI.Forms: float loop counters and bare termination
+    # (stxlib profile only); a range-for over doubles, an integer counter, a
+    # member named abort or terminate, and a suppressed site do not fire.
+    discipline = ('for (double x = 0.0; x < 1.0; x += 0.1) {}\n'
+                  'for (const float y{0.0f}; y < 1.0f;) {}\n'
+                  'for (double v : values) {}\n'
+                  'for (usize k = 0; k < n; ++k) {}\n'
+                  'std::abort();\n'
+                  '::terminate();\n'
+                  '_Exit(1);\n'
+                  'std::quick_exit(2);\n'
+                  'frame.abort(); surface->terminate();\n'
+                  '// std-rules: allow(bare-termination) the sanctioned end, for a reason\n'
+                  'std::abort();\n')
+    expect(tool, 'G5 discipline rules, consumer profile', {'g.cpp': discipline}, [], set())
+    expect(tool, 'G5 discipline rules, stxlib profile', {'g.cpp': discipline}, ['--profile', 'stxlib'],
+           {('g.cpp', 1, 'float-loop-counter'), ('g.cpp', 2, 'float-loop-counter'),
+            ('g.cpp', 5, 'bare-termination'), ('g.cpp', 6, 'bare-termination'),
+            ('g.cpp', 7, 'bare-termination'), ('g.cpp', 8, 'bare-termination')})
 
     uses = 'std::atomic<u32> count;\nstd::atomic<std::uint32_t> other;\nstd::atomic<Node*> head;\n' \
            'std::atomic_ref<std::uint16_t> field(x);\nstd::atomic<bool> flag;\n'

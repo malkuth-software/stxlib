@@ -56,6 +56,7 @@ void end_process_abnormally() noexcept {
 #if defined(_WIN32)
     __fastfail(7U); // FAST_FAIL_FATAL_APP_EXIT
 #elif defined(__EMSCRIPTEN__)
+    // std-rules: allow(bare-termination) fail_fast's own end of the process (host.hpp), after its report
     std::abort();
 #else
     struct sigaction default_action{};

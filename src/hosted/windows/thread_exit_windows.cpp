@@ -166,6 +166,7 @@ void refuse_layout(const char* const message) noexcept {
         DWORD written = 0;
         static_cast<void>(::WriteFile(error, message, static_cast<DWORD>(std::strlen(message)), &written, nullptr));
     }
+    // std-rules: allow(bare-termination) a state layout mismatch: fail_fast reads the thread state that is wrong here; the message is written above (state.hpp)
     std::abort();
 }
 
