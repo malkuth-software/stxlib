@@ -52,6 +52,17 @@ TextView error_name(const Error error) noexcept {
     return "unknown";
 }
 
+TextView set_up_name(const SetUp answer) noexcept {
+    switch (answer) {
+    case SetUp::accepted: return "accepted";
+    case SetUp::refused_invalid_limits: return "refused_invalid_limits";
+    case SetUp::refused_too_small: return "refused_too_small";
+    case SetUp::refused_misaligned: return "refused_misaligned";
+    case SetUp::refused_already_set_up: return "refused_already_set_up";
+    }
+    return "unknown";
+}
+
 // ---- the document -----------------------------------------------------------
 
 Document::Document(const detail::DocumentTables& tables, const Storage* const lender, const u64 generation,
