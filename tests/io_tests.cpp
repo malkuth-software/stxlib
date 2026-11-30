@@ -1291,15 +1291,24 @@ void watch_job_events() {
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
     pump_passes_only(loop, 4);
     const StreamId stale{pair.first.slot, pair.first.generation + 1};
-    const OperationStatus refused = loop.watch_job(stale, -1);
+    const OperationStatus refused = loop.watch_job(stale, 4);
     CHECK(refused.failed());
     if (refused.failed()) CHECK((*refused.error()).kind() == ErrorKind::invalid_argument);
+    // No handle (0) and the process's own pseudo-handle (-1) are refused on
+    // every host, before the host is asked.
+    const stxlib::i64 no_jobs[] = {0, -1};
+    for (const stxlib::i64 no_job : no_jobs) {
+        const OperationStatus no_handle = loop.watch_job(pair.first, no_job);
+        CHECK(no_handle.failed());
+        if (no_handle.failed()) CHECK((*no_handle.error()).kind() == ErrorKind::invalid_argument);
+    }
 #if defined(_WIN32)
     windows_job_exit(loop, pair.first, first);
     // The other stream heard nothing.
     CHECK(second.process_exits == 0);
 #else
-    const OperationStatus unsupported = loop.watch_job(pair.first, -1);
+    // Any value that could be a handle reaches the host, which has no jobs.
+    const OperationStatus unsupported = loop.watch_job(pair.first, 4);
     CHECK(unsupported.failed());
     if (unsupported.failed()) CHECK((*unsupported.error()).kind() == ErrorKind::unsupported);
     CHECK(first.process_exits == 0);

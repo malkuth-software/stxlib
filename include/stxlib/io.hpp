@@ -517,10 +517,15 @@ public:
     // after this call): a job that is already empty sends nothing. The host
     // does not promise delivery of these messages, so a consumer treats the
     // event as a prompt to look at its process, and still learns of the end
-    // from the stream or its own bound. Failures: unsupported on other
-    // hosts; invalid_argument (HostCode::invalid_value) for a stale stream;
-    // foreign_failure with the host's code when the job refuses the port.
-    // ic: Admitted in live. In empty: requirement, unchanged.
+    // from the stream or its own bound. Failures: invalid_argument
+    // (HostCode::invalid_value) for a stale stream or a job below 1 (no
+    // handle; -1 is the process's own pseudo-handle), on every host;
+    // unsupported on other hosts; foreign_failure with the host's code when
+    // the job refuses the port.
+    // ic: Admitted in live. In empty: requirement, unchanged. Fails invalid_argument (the stream is stale, or job is
+    // ic: below 1 (no handle; -1 is the process's own pseudo-handle)), unchanged; unsupported (every host but Windows),
+    // ic: unchanged; foreign_failure (the job refuses the port (not a job, or associated with a port already)),
+    // ic: unchanged.
     [[nodiscard]] OperationStatus watch_job(StreamId stream, i64 job) noexcept;
     // POSIX: makes the exit of child process `process` (a pid) an event of
     // `stream` (StreamEvents::process_exited), so a waiter learns of it
@@ -538,7 +543,10 @@ public:
     // (HostCode::invalid_value) for a stale stream or a pid below 1;
     // limit_exceeded (HostCode::busy) when the stream watches a process
     // already; foreign_failure with the host's code otherwise.
-    // ic: Admitted in live. In empty: requirement, unchanged.
+    // ic: Admitted in live. In empty: requirement, unchanged. Fails invalid_argument (the stream is stale, the pid is
+    // ic: below 1, or kqueue finds the process gone), unchanged; limit_exceeded (the stream watches a process already),
+    // ic: unchanged; unsupported (Windows, Emscripten, and the poll fallback without a pidfd), unchanged;
+    // ic: foreign_failure (the host refuses the watch), unchanged.
     [[nodiscard]] OperationStatus watch_process(StreamId stream, i64 process) noexcept;
 
 private:

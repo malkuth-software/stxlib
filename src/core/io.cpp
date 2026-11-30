@@ -1919,7 +1919,9 @@ OperationStatus Loop::watch_job(const StreamId stream, const i64 job) noexcept {
     STXLIB_REQUIRE(state_ != nullptr, "Loop::watch_job on an empty loop");
     LoopState& state = *state_;
     const Operation operation = "stxlib.io.watch_job";
-    bool live = stream.slot < state.limits.streams;
+    // A job handle is above 0 on every host that has jobs: 0 is no handle,
+    // and -1 is the process's own pseudo-handle, never a job.
+    bool live = stream.slot < state.limits.streams && job > 0;
     if (live) {
         const u64 gate = load_acquire(state.streams[stream.slot].gate);
         live = (gate & detail::gate_taken) != 0 && detail::gate_generation(gate) == stream.generation;

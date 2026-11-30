@@ -137,6 +137,11 @@ name = "watch_job"
 declarations = ["[[nodiscard]] OperationStatus watch_job(StreamId stream, i64 job) noexcept;"]
 in = ["live"]
 outside = { empty = "requirement" }
+fails = [
+  { failure = "invalid_argument", when = "the stream is stale, or job is below 1 (no handle; -1 is the process's own pseudo-handle)" },
+  { failure = "unsupported", when = "every host but Windows" },
+  { failure = "foreign_failure", when = "the job refuses the port (not a job, or associated with a port already)" },
+]
 engine = { invoke = "object.watch_job(::stxlib::io::StreamId{}, -1)" }
 
 [[call]]
@@ -144,4 +149,10 @@ name = "watch_process"
 declarations = ["[[nodiscard]] OperationStatus watch_process(StreamId stream, i64 process) noexcept;"]
 in = ["live"]
 outside = { empty = "requirement" }
+fails = [
+  { failure = "invalid_argument", when = "the stream is stale, the pid is below 1, or kqueue finds the process gone" },
+  { failure = "limit_exceeded", when = "the stream watches a process already" },
+  { failure = "unsupported", when = "Windows, Emscripten, and the poll fallback without a pidfd" },
+  { failure = "foreign_failure", when = "the host refuses the watch" },
+]
 engine = { invoke = "object.watch_process(::stxlib::io::StreamId{}, -1)" }

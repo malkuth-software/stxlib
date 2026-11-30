@@ -762,7 +762,7 @@ inline ::stxlib_ic::Outcome legal_watch_job(::stxlib_ic::Step& step, ObjectHolde
     static_cast<void>(object);
     step.line().text("static_cast<void>(").object(step.slot).text(".watch_job(::stxlib::io::StreamId{}, -1));").end();
     const stxlib::OperationStatus status = object.watch_job(::stxlib::io::StreamId{}, -1);
-    if (status.failed()) return step.failed(*status.error(), 0U, true, step.before.state);
+    if (status.failed()) return step.failed(*status.error(), ::stxlib_ic::kind_bit(stxlib::ErrorKind::invalid_argument) | ::stxlib_ic::kind_bit(stxlib::ErrorKind::unsupported) | ::stxlib_ic::kind_bit(stxlib::ErrorKind::foreign_failure), true, step.before.state);
     return ::stxlib_ic::Outcome::completed;
 }
 
@@ -800,7 +800,7 @@ inline ::stxlib_ic::Outcome legal_watch_process(::stxlib_ic::Step& step, ObjectH
     static_cast<void>(object);
     step.line().text("static_cast<void>(").object(step.slot).text(".watch_process(::stxlib::io::StreamId{}, -1));").end();
     const stxlib::OperationStatus status = object.watch_process(::stxlib::io::StreamId{}, -1);
-    if (status.failed()) return step.failed(*status.error(), 0U, true, step.before.state);
+    if (status.failed()) return step.failed(*status.error(), ::stxlib_ic::kind_bit(stxlib::ErrorKind::invalid_argument) | ::stxlib_ic::kind_bit(stxlib::ErrorKind::limit_exceeded) | ::stxlib_ic::kind_bit(stxlib::ErrorKind::unsupported) | ::stxlib_ic::kind_bit(stxlib::ErrorKind::foreign_failure), true, step.before.state);
     return ::stxlib_ic::Outcome::completed;
 }
 
