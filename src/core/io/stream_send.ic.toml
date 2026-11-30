@@ -1,0 +1,142 @@
+# The send direction state machine of the I/O layer (docs/dev/io_layer.md, section 13),
+# the IC declaration of stxlib::io::detail::SendDirection (src/core/io/io_machines.hpp;
+# template_harness docs/ic_declarations.md; STXlib's project file is
+# tools/ic/project.toml). Edit this file, then run
+#   python3 -B tools/ic_deduce.py generate --config tools/ic/project.toml
+#   python3 -B tools/ic_declarations.py generate --config tools/ic/project.toml
+#
+# Every event is total: in its admitting states it moves; in every other
+# state it returns Step::ignored (the event means nothing there), Step::owed
+# (a lent record must come back first) or Step::violation (the pair cannot
+# happen in a correct loop; the caller fails the stream with
+# StreamEnd::protocol_violation, the one fallback). tests/io_machines_tests.cpp
+# drives every pair against the same table.
+
+schema = 1
+component = "SendDirection"
+namespace = "stxlib::io::detail"
+header = "src/core/io/io_machines.hpp"
+anchor = "class SendDirection final {"
+keys = { manifest = "stxlib::io::detail::SendDirection" }
+thread = "owner"
+states = ["closed", "idle", "pending", "blocked", "write_lent", "cancelling", "ended", "failed"]
+initial = "closed"
+state_query = { call = "state", observes = { closed = "SendState::closed", idle = "SendState::idle", pending = "SendState::pending", blocked = "SendState::blocked", write_lent = "SendState::write_lent", cancelling = "SendState::cancelling", ended = "SendState::ended", failed = "SendState::failed" } }
+
+# The states as conditions over the machine's one member.
+[represents]
+states = { closed = "state_ == SendState::closed", idle = "state_ == SendState::idle", pending = "state_ == SendState::pending", blocked = "state_ == SendState::blocked", write_lent = "state_ == SendState::write_lent", cancelling = "state_ == SendState::cancelling", ended = "state_ == SendState::ended", failed = "state_ == SendState::failed" }
+succeeds = { start = "result == Step::moved", published = "result == Step::moved", edge = "result == Step::moved", drained = "result == Step::moved", would_block = "result == Step::moved", write_pended = "result == Step::moved", lent_completed = "result == Step::moved", peer_gone = "result == Step::moved", host_failed = "result == Step::moved", close = "result == Step::moved", cancel_lent = "result == Step::moved", lent_returned = "result == Step::moved" }
+
+[[call]]
+name = "state"
+declarations = ["[[nodiscard]] SendState state() const noexcept {"]
+returns = { type = "SendState" }
+
+# the stream opened
+[[call]]
+name = "start"
+declarations = ["[[nodiscard]] Step start() noexcept {"]
+in = ["closed"]
+moves = "idle"
+outside = { idle = "value:Step::violation", pending = "value:Step::violation", blocked = "value:Step::violation", write_lent = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# the backlog bit: a ticket was published
+[[call]]
+name = "published"
+declarations = ["[[nodiscard]] Step published() noexcept {"]
+in = ["idle"]
+moves = "pending"
+outside = { closed = "value:Step::ignored", pending = "value:Step::ignored", blocked = "value:Step::ignored", write_lent = "value:Step::ignored", cancelling = "value:Step::ignored", ended = "value:Step::ignored", failed = "value:Step::ignored" }
+returns = { type = "Step" }
+
+# writable edge
+[[call]]
+name = "edge"
+declarations = ["[[nodiscard]] Step edge() noexcept {"]
+in = ["blocked"]
+moves = "pending"
+outside = { closed = "value:Step::ignored", idle = "value:Step::ignored", pending = "value:Step::ignored", write_lent = "value:Step::ignored", cancelling = "value:Step::ignored", ended = "value:Step::ignored", failed = "value:Step::ignored" }
+returns = { type = "Step" }
+
+# every published ticket written
+[[call]]
+name = "drained"
+declarations = ["[[nodiscard]] Step drained() noexcept {"]
+in = ["pending"]
+moves = "idle"
+outside = { closed = "value:Step::violation", idle = "value:Step::violation", blocked = "value:Step::violation", write_lent = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# a write took less than offered (EAGAIN)
+[[call]]
+name = "would_block"
+declarations = ["[[nodiscard]] Step would_block() noexcept {"]
+in = ["pending"]
+moves = "blocked"
+outside = { closed = "value:Step::violation", idle = "value:Step::violation", blocked = "value:Step::violation", write_lent = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# Windows: a write pended
+[[call]]
+name = "write_pended"
+declarations = ["[[nodiscard]] Step write_pended() noexcept {"]
+in = ["pending"]
+moves = "write_lent"
+outside = { closed = "value:Step::violation", idle = "value:Step::violation", blocked = "value:Step::violation", write_lent = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# Windows: the lent write's packet
+[[call]]
+name = "lent_completed"
+declarations = ["[[nodiscard]] Step lent_completed() noexcept {"]
+in = ["write_lent"]
+moves = "pending"
+outside = { closed = "value:Step::violation", idle = "value:Step::violation", pending = "value:Step::violation", blocked = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# EPIPE, ERROR_NO_DATA, ERROR_BROKEN_PIPE
+[[call]]
+name = "peer_gone"
+declarations = ["[[nodiscard]] Step peer_gone() noexcept {"]
+in = ["pending", "write_lent"]
+moves = "ended"
+outside = { closed = "value:Step::violation", idle = "value:Step::violation", blocked = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# any other host error
+[[call]]
+name = "host_failed"
+declarations = ["[[nodiscard]] Step host_failed() noexcept {"]
+in = ["pending", "write_lent"]
+moves = "failed"
+outside = { closed = "value:Step::violation", idle = "value:Step::violation", blocked = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# the stream closes
+[[call]]
+name = "close"
+declarations = ["[[nodiscard]] Step close() noexcept {"]
+in = ["idle", "pending", "blocked", "ended", "failed"]
+moves = "closed"
+outside = { closed = "value:Step::ignored", write_lent = "value:Step::owed", cancelling = "value:Step::ignored" }
+returns = { type = "Step" }
+
+# CancelIoEx issued for the lent write
+[[call]]
+name = "cancel_lent"
+declarations = ["[[nodiscard]] Step cancel_lent() noexcept {"]
+in = ["write_lent"]
+moves = "cancelling"
+outside = { closed = "value:Step::violation", idle = "value:Step::violation", pending = "value:Step::violation", blocked = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# the cancelled write's packet
+[[call]]
+name = "lent_returned"
+declarations = ["[[nodiscard]] Step lent_returned() noexcept {"]
+in = ["cancelling"]
+moves = "closed"
+outside = { closed = "value:Step::violation", idle = "value:Step::violation", pending = "value:Step::violation", blocked = "value:Step::violation", write_lent = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }

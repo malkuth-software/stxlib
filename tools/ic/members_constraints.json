@@ -856,6 +856,384 @@
       "declaration": "include/stxlib/glyph_store.ic.toml"
     },
     {
+      "type": "stxlib::io::Loop",
+      "member": "adopt",
+      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "claim",
+      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "close",
+      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "create",
+      "constraints": "Requires streams in [1, maximum_streams], else failure invalid_argument (invalid_value), unchanged. Requires listeners <= maximum_listeners, else failure invalid_argument (invalid_value), unchanged. Requires lanes in [1, maximum_lanes], else failure invalid_argument (invalid_value), unchanged. Requires lane_bytes in [minimum_lane_bytes, maximum_lane_bytes], else failure invalid_argument (invalid_value), unchanged. Requires window_bytes in [minimum_window_bytes, maximum_window_bytes], else failure invalid_argument (invalid_value), unchanged. Fails limit_exceeded (the sizes overflow), unchanged; out_of_memory (the loop's one block), unchanged; unsupported (the host has no backend (Emscripten)), unchanged; foreign_failure (the poller or its waker cannot be made), unchanged. Returns Loop in live, owned by the caller.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "is_open",
+      "constraints": "Returns bool.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "retire",
+      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "run",
+      "constraints": "Admitted in live. In empty: requirement, unchanged. Fails foreign_failure (the backend's wait fails), unchanged. Thread: owner.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "send",
+      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "serve",
+      "constraints": "Admitted in live. In empty: requirement, unchanged. Fails foreign_failure (the backend's wait fails), unchanged. Thread: owner.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::LoopThread",
+      "member": "loop",
+      "constraints": "Admitted in running. In empty: requirement, unchanged. Returns a borrow of the object.",
+      "declaration": "include/stxlib/io_loop_thread.ic.toml"
+    },
+    {
+      "type": "stxlib::io::LoopThread",
+      "member": "running",
+      "constraints": "Returns bool.",
+      "declaration": "include/stxlib/io_loop_thread.ic.toml"
+    },
+    {
+      "type": "stxlib::io::LoopThread",
+      "member": "start",
+      "constraints": "Fails any (Loop::create's failures), unchanged; limit_exceeded (the host refuses the thread), unchanged. Thread: any. Returns LoopThread in running, owned by the caller.",
+      "declaration": "include/stxlib/io_loop_thread.ic.toml"
+    },
+    {
+      "type": "stxlib::io::LoopThread",
+      "member": "stop",
+      "constraints": "Admitted in running; then empty. In empty: requirement, unchanged. Returns Stopping, owned by the caller.",
+      "declaration": "include/stxlib/io_loop_thread.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Stopping",
+      "member": "join",
+      "constraints": "Admitted in pending; then empty. In empty: returns JoinResult::not_joinable, unchanged. Returns JoinResult.",
+      "declaration": "include/stxlib/io_stopping.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::Lane",
+      "member": "claim",
+      "constraints": "Admitted in free; then claimed. In claimed, published, lent: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/lane.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::Lane",
+      "member": "discard",
+      "constraints": "Admitted in published; then free. In free, claimed, lent: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/lane.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::Lane",
+      "member": "lend",
+      "constraints": "Admitted in published; then lent. In free, claimed, lent: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/lane.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::Lane",
+      "member": "publish",
+      "constraints": "Admitted in claimed; then published. In free, published, lent: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/lane.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::Lane",
+      "member": "release_unused",
+      "constraints": "Admitted in claimed; then free. In free, published, lent: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/lane.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::Lane",
+      "member": "returned",
+      "constraints": "Admitted in lent; then published. In free, claimed, published: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/lane.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::Lane",
+      "member": "state",
+      "constraints": "Returns LaneState.",
+      "declaration": "src/core/io/lane.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::Lane",
+      "member": "written",
+      "constraints": "Admitted in published; then free. In free, claimed, lent: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/lane.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ListenerMachine",
+      "member": "accept_completed",
+      "constraints": "Admitted in accept_lent; then listening. In closed, listening, cancelling, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/listener.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ListenerMachine",
+      "member": "accept_issued",
+      "constraints": "Admitted in listening; then accept_lent. In closed, accept_lent, cancelling, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/listener.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ListenerMachine",
+      "member": "cancel_lent",
+      "constraints": "Admitted in accept_lent; then cancelling. In closed, listening, cancelling, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/listener.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ListenerMachine",
+      "member": "close",
+      "constraints": "Admitted in listening, failed; then closed. In closed, cancelling: returns Step::ignored, unchanged. In accept_lent: returns Step::owed, unchanged. Returns Step.",
+      "declaration": "src/core/io/listener.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ListenerMachine",
+      "member": "host_failed",
+      "constraints": "Admitted in listening, accept_lent; then failed. In closed, cancelling, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/listener.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ListenerMachine",
+      "member": "lent_returned",
+      "constraints": "Admitted in cancelling; then closed. In closed, listening, accept_lent, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/listener.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ListenerMachine",
+      "member": "start",
+      "constraints": "Admitted in closed; then listening. In listening, accept_lent, cancelling, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/listener.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ListenerMachine",
+      "member": "state",
+      "constraints": "Returns ListenerState.",
+      "declaration": "src/core/io/listener.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ReceiveDirection",
+      "member": "cancel_lent",
+      "constraints": "Admitted in probe_lent, read_lent; then cancelling. In closed, armed, ready, full, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_receive.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ReceiveDirection",
+      "member": "close",
+      "constraints": "Admitted in armed, ready, full, ended, failed; then closed. In closed, cancelling: returns Step::ignored, unchanged. In probe_lent, read_lent: returns Step::owed, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_receive.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ReceiveDirection",
+      "member": "edge",
+      "constraints": "Admitted in armed, ready; then ready. In closed, full, cancelling, ended, failed: returns Step::ignored, unchanged. In probe_lent, read_lent: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_receive.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ReceiveDirection",
+      "member": "host_failed",
+      "constraints": "Admitted in ready, probe_lent, read_lent; then failed. In closed, armed, full, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_receive.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ReceiveDirection",
+      "member": "lent_completed",
+      "constraints": "Admitted in probe_lent, read_lent; then ready. In closed, armed, ready, full, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_receive.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ReceiveDirection",
+      "member": "lent_returned",
+      "constraints": "Admitted in cancelling; then closed. In closed, armed, ready, full, probe_lent, read_lent, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_receive.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ReceiveDirection",
+      "member": "peer_ended",
+      "constraints": "Admitted in ready, probe_lent, read_lent; then ended. In closed, armed, full, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_receive.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ReceiveDirection",
+      "member": "probe_issued",
+      "constraints": "Admitted in ready; then probe_lent. In closed, armed, full, probe_lent, read_lent, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_receive.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ReceiveDirection",
+      "member": "read_pended",
+      "constraints": "Admitted in ready; then read_lent. In closed, armed, full, probe_lent, read_lent, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_receive.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ReceiveDirection",
+      "member": "room_returned",
+      "constraints": "Admitted in full; then ready. In closed, armed, ready, probe_lent, read_lent, cancelling, ended, failed: returns Step::ignored, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_receive.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ReceiveDirection",
+      "member": "start",
+      "constraints": "Admitted in closed; then ready. In armed, ready, full, probe_lent, read_lent, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_receive.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ReceiveDirection",
+      "member": "state",
+      "constraints": "Returns ReceiveState.",
+      "declaration": "src/core/io/stream_receive.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ReceiveDirection",
+      "member": "window_full",
+      "constraints": "Admitted in ready; then full. In closed, armed, full, probe_lent, read_lent, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_receive.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::ReceiveDirection",
+      "member": "would_block",
+      "constraints": "Admitted in ready; then armed. In closed, armed, full, probe_lent, read_lent, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_receive.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::SendDirection",
+      "member": "cancel_lent",
+      "constraints": "Admitted in write_lent; then cancelling. In closed, idle, pending, blocked, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_send.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::SendDirection",
+      "member": "close",
+      "constraints": "Admitted in idle, pending, blocked, ended, failed; then closed. In closed, cancelling: returns Step::ignored, unchanged. In write_lent: returns Step::owed, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_send.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::SendDirection",
+      "member": "drained",
+      "constraints": "Admitted in pending; then idle. In closed, idle, blocked, write_lent, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_send.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::SendDirection",
+      "member": "edge",
+      "constraints": "Admitted in blocked; then pending. In closed, idle, pending, write_lent, cancelling, ended, failed: returns Step::ignored, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_send.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::SendDirection",
+      "member": "host_failed",
+      "constraints": "Admitted in pending, write_lent; then failed. In closed, idle, blocked, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_send.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::SendDirection",
+      "member": "lent_completed",
+      "constraints": "Admitted in write_lent; then pending. In closed, idle, pending, blocked, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_send.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::SendDirection",
+      "member": "lent_returned",
+      "constraints": "Admitted in cancelling; then closed. In closed, idle, pending, blocked, write_lent, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_send.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::SendDirection",
+      "member": "peer_gone",
+      "constraints": "Admitted in pending, write_lent; then ended. In closed, idle, blocked, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_send.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::SendDirection",
+      "member": "published",
+      "constraints": "Admitted in idle; then pending. In closed, pending, blocked, write_lent, cancelling, ended, failed: returns Step::ignored, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_send.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::SendDirection",
+      "member": "start",
+      "constraints": "Admitted in closed; then idle. In idle, pending, blocked, write_lent, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_send.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::SendDirection",
+      "member": "state",
+      "constraints": "Returns SendState.",
+      "declaration": "src/core/io/stream_send.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::SendDirection",
+      "member": "would_block",
+      "constraints": "Admitted in pending; then blocked. In closed, idle, blocked, write_lent, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_send.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::SendDirection",
+      "member": "write_pended",
+      "constraints": "Admitted in pending; then write_lent. In closed, idle, blocked, write_lent, cancelling, ended, failed: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_send.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::StreamLife",
+      "member": "adopt",
+      "constraints": "Admitted in free; then open. In open, closing, debt_owed, retired: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_life.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::StreamLife",
+      "member": "closed",
+      "constraints": "Admitted in closing; then debt_owed. In free, open, debt_owed, retired: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_life.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::StreamLife",
+      "member": "debt_paid",
+      "constraints": "Admitted in debt_owed; then free. In free, open, closing, retired: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_life.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::StreamLife",
+      "member": "exhausted",
+      "constraints": "Admitted in debt_owed; then retired. In free, open, closing, retired: returns Step::violation, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_life.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::StreamLife",
+      "member": "request_close",
+      "constraints": "Admitted in open; then closing. In free, closing, debt_owed, retired: returns Step::ignored, unchanged. Returns Step.",
+      "declaration": "src/core/io/stream_life.ic.toml"
+    },
+    {
+      "type": "stxlib::io::detail::StreamLife",
+      "member": "state",
+      "constraints": "Returns LifeState.",
+      "declaration": "src/core/io/stream_life.ic.toml"
+    },
+    {
       "type": "stxlib::memory",
       "member": "allocate",
       "constraints": "Requires power_of_two(alignment), else returns null, unchanged. Fails exhausted (memory is exhausted, or the size is not representable with the alignment's bookkeeping: a null result), unchanged. Returns void*, owned by the caller.",

@@ -464,6 +464,7 @@ set(STXLIB_BOUNDARY_SOURCES
     src/core/fail_fast.cpp
     src/core/files.cpp
     src/core/images.cpp
+    src/core/io.cpp
     src/core/known_directories.cpp
     src/core/library.cpp
     src/core/local_time.cpp
@@ -624,6 +625,27 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
 else()
     list(APPEND STXLIB_BOUNDARY_SOURCES ${STXLIB_HOSTED_POSIX_SOURCES} ${STXLIB_HOSTED_LINUX_SOURCES})
 endif()
+# The I/O layer's backend (io.hpp; docs/dev/io_layer.md, section 4): IOCP
+# on Windows, none yet on Emscripten (Loop::create answers unsupported), and
+# on the POSIX hosts the shared handle calls (posix/io_posix.cpp) with one
+# poller: epoll on Linux, kqueue on macOS and FreeBSD, or poll with
+# STXLIB_IO_POLL, which CI builds on Linux and macOS so the fallback stays
+# tested.
+option(STXLIB_IO_POLL "Build the I/O layer's poll fallback instead of epoll or kqueue (POSIX hosts)" OFF)
+if(STXLIB_HOST_FAMILY STREQUAL "windows")
+    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/windows/io_windows.cpp)
+elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/emscripten/io_emscripten.cpp)
+else()
+    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/io_posix.cpp)
+    if(STXLIB_IO_POLL)
+        list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/io_poll.cpp)
+    elseif(STXLIB_HOST_FAMILY STREQUAL "macos" OR STXLIB_HOST_FAMILY STREQUAL "freebsd")
+        list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/kqueue/io_kqueue.cpp)
+    else()
+        list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/linux/io_epoll.cpp)
+    endif()
+endif()
 # The display surface (surface.hpp): FreeBSD's framebuffer, terminal and
 # evdev where the family is FreeBSD's (phase II, the appliance); every
 # other family reports it unsupported.
@@ -686,7 +708,9 @@ if(STXLIB_HOST_FAMILY STREQUAL "windows")
     # in the API set api-ms-win-core-synch-l1-2-0, whose import library is
     # synchronization (mingw-w64's libsynchronization.a, the SDK's
     # Synchronization.lib); kernel32's import library does not carry them.
-    target_link_libraries(stxlib_boundary PUBLIC bcrypt shell32 ole32 kernel32 mincore synchronization)
+    # recv, WSARecv, WSASend and ioctlsocket (io_windows.cpp, the I/O
+    # layer's adopted TCP sockets) are ws2_32's.
+    target_link_libraries(stxlib_boundary PUBLIC bcrypt shell32 ole32 kernel32 mincore synchronization ws2_32)
 elseif(STXLIB_HOST_FAMILY STREQUAL "glibc")
     # dlopen, dlsym, dladdr and dl_iterate_phdr (library_posix.cpp,
     # image_regions_elf.cpp): libc itself from glibc 2.34; CMAKE_DL_LIBS
@@ -1036,7 +1060,7 @@ if(STXLIB_TESTS)
     if(stxlib_web_tests)
         list(APPEND stxlib_boundary_tests emscripten)
     else()
-        list(APPEND stxlib_boundary_tests children images pages_wake debugger_anchor pipes)
+        list(APPEND stxlib_boundary_tests children images pages_wake debugger_anchor pipes io io_machines)
     endif()
     foreach(test_name IN LISTS stxlib_boundary_tests)
         add_executable(stxlib_${test_name}_tests tests/${test_name}_tests.cpp)
@@ -1053,6 +1077,9 @@ if(STXLIB_TESTS)
     # state's module through state.hpp and, on ELF and Mach-O, finds it with
     # dladdr.
     if(NOT stxlib_web_tests)
+        # io_machines_tests drives the I/O layer's machines
+        # (src/core/io/io_machines.hpp), every cell of the spec's tables.
+        target_include_directories(stxlib_io_machines_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_include_directories(stxlib_debugger_anchor_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_link_libraries(stxlib_debugger_anchor_tests PRIVATE ${CMAKE_DL_LIBS})
         # state.hpp's layout key carries the build type (STXLIB_SHADOW), as
@@ -1085,11 +1112,35 @@ if(STXLIB_TESTS)
         target_compile_definitions(stxlib_memory_tests PRIVATE STXLIB_EXPECT_STX_MINMALLOCPP)
     endif()
 
+    # The Windows host facts the I/O layer's IOCP backend stands on: zero-byte
+    # overlapped reads on a pipe and a TCP socket, CancelIoEx on them, and a
+    # server pipe instance closed without DisconnectNamedPipe
+    # (tests/io_windows_probe.cpp). Host API only, no STXlib; one PASS or FAIL
+    # line per probe.
+    if(STXLIB_HOST_FAMILY STREQUAL "windows")
+        add_executable(stxlib_io_windows_probe tests/io_windows_probe.cpp)
+        target_compile_features(stxlib_io_windows_probe PRIVATE cxx_std_20)
+        target_compile_options(stxlib_io_windows_probe PRIVATE ${stxlib_test_warnings})
+        target_link_libraries(stxlib_io_windows_probe PRIVATE ws2_32 kernel32)
+        add_test(NAME stxlib_io_windows_probe COMMAND stxlib_io_windows_probe)
+    endif()
+
     # A benchmark of stxlib::memory beside the host's malloc
     # (tests/memory_bench.cpp). Not a test: built, never run by ctest.
     add_executable(stxlib_memory_bench tests/memory_bench.cpp)
     target_link_libraries(stxlib_memory_bench PRIVATE stxlib::boundary Threads::Threads)
     target_compile_options(stxlib_memory_bench PRIVATE ${stxlib_test_warnings})
+
+    # A benchmark of the I/O layer beside today's PipeReader and PipeWriter
+    # path: MCP-sized round-trip latency (the headline), bandwidth, system
+    # calls, wakeups and context switches per message, CPU per MB, idle
+    # wakeups, and the residual (bench/io/io_bench.cpp; docs/dev/io_layer.md,
+    # section 14). Not a test: built, never run by ctest.
+    if(NOT stxlib_web_tests)
+        add_executable(stxlib_io_bench bench/io/io_bench.cpp)
+        target_link_libraries(stxlib_io_bench PRIVATE stxlib::boundary Threads::Threads)
+        target_compile_options(stxlib_io_bench PRIVATE ${stxlib_test_warnings})
+    endif()
 
     # stx_minmallocpp. Its arithmetic (size classes, the alignment rule, the
     # block index, the free-run lists) is in headers and is checked

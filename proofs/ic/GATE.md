@@ -20,6 +20,9 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 | stxlib::FrozenMap | 2 | 7 of 7 | 8 + 2 | 1 of 1 | 8 of 7 | 0 / 0 | 0 | 2 / 2 |
 | stxlib::FrozenTextMap | 2 | 7 of 7 | 8 + 2 | 1 of 1 | 8 of 7 | 0 / 0 | 0 | 2 / 2 |
 | stxlib::glyphs::GlyphStore | 3 | 7 of 7 | 8 + 3 | 2 of 2 | 14 of 12 | 0 / 0 | 0 | 6 / 6 |
+| stxlib::io::Loop | 12 | 0 of 9 | 0 + 0 | not driven | not driven | not run | not run | 2 / 18 (7 open, covered by blocks or tests) |
+| stxlib::io::LoopThread | 2 | 0 of 4 | 0 + 0 | not driven | not driven | not run | not run | 0 / 3 (3 open, covered by blocks or tests) |
+| stxlib::io::Stopping | 1 | 0 of 1 | 0 + 0 | not driven | not driven | not run | not run | 0 / 2 (2 open, covered by blocks or tests) |
 | stxlib::memory | 1 | 4 of 4 | 5 + 1 | 1 of 1 | 5 of 4 | 0 / 0 | 0 | 2 / 3 (1 open, covered by blocks or tests) |
 | stxlib::Mutex | 3 | 3 of 3 | 4 + 3 | 2 of 2 | 5 of 3 | 0 / 0 | 0 | 6 / 6 |
 | stxlib::RecursiveMutex | 1 | 3 of 4 | 4 + 0 | 2 of 2 | 8 of 6 | 0 / 0 | 0 | 3 / 3 |
@@ -30,6 +33,11 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 | stxlib::Thread | 4 | 5 of 5 | 6 + 4 | 2 of 2 | 10 of 8 | 0 / 0 | 0 | 8 / 8 |
 | stxlib::UniqueLock | 6 | 7 of 11 | 8 + 6 | 3 of 3 | 18 of 15 | 0 / 0 | 0 | 10 / 10 |
 | stxlib::Vector | 9 | 22 of 22 | 23 + 10 | 1 of 1 | 23 of 22 | 0 / 0 | 0 | 10 / 10 |
+| stxlib::io::detail::Lane | 21 | 0 of 8 | 0 + 0 | not driven | not driven | not run | not run | 28 / 29 (1 open, covered by blocks or tests) |
+| stxlib::io::detail::ListenerMachine | 26 | 0 of 8 | 0 + 0 | not driven | not driven | not run | not run | 33 / 33 |
+| stxlib::io::detail::StreamLife | 20 | 0 of 6 | 0 + 0 | not driven | not driven | not run | not run | 25 / 26 (1 open, covered by blocks or tests) |
+| stxlib::io::detail::ReceiveDirection | 93 | 0 of 14 | 0 + 0 | not driven | not driven | not run | not run | 106 / 106 |
+| stxlib::io::detail::SendDirection | 78 | 0 of 13 | 0 + 0 | not driven | not driven | not run | not run | 90 / 90 |
 | stxlib::stx_minmallocpp | 1 | 3 of 4 | 4 + 3 | not run | not run | not run | not run | 28 / 29 (1 open, covered by blocks or tests) |
 
 ## Calls the engine does not drive
@@ -44,6 +52,9 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 - stxlib::File rename: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.
 - stxlib::File copy_file: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.
 - stxlib::File list_directory: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.
+- stxlib::io::Loop (every call): no [engine] table.
+- stxlib::io::LoopThread (every call): no [engine] table.
+- stxlib::io::Stopping (every call): no [engine] table.
 - stxlib::RecursiveMutex unlock: the state after it depends on the depth the thread holds, which no query reports (only the last unlock frees it); tests/locks_tests.cpp and the death case recursive_foreign_unlock cover it.
 - stxlib::StopSource StopSource: arguments the engine does not draw (no engine.invoke).
 - stxlib::StopToken StopToken: arguments the engine does not draw (no engine.invoke).
@@ -52,6 +63,11 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 - stxlib::UniqueLock UniqueLock: arguments the engine does not draw (no engine.invoke).
 - stxlib::UniqueLock UniqueLock: arguments the engine does not draw (no engine.invoke).
 - stxlib::UniqueLock operator=: arguments the engine does not draw (no engine.invoke).
+- stxlib::io::detail::Lane (every call): no [engine] table.
+- stxlib::io::detail::ListenerMachine (every call): no [engine] table.
+- stxlib::io::detail::StreamLife (every call): no [engine] table.
+- stxlib::io::detail::ReceiveDirection (every call): no [engine] table.
+- stxlib::io::detail::SendDirection (every call): no [engine] table.
 - stxlib::stx_minmallocpp end_thread: ends the calling thread's allocator state, which the engine's own thread still uses.
 
 ## Defects the run found

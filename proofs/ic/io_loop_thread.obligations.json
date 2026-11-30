@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "component": "stxlib::io::LoopThread",
+  "generated_by": "tools/ic_declarations.py",
+  "declaration": {
+    "path": "include/stxlib/io_loop_thread.ic.toml",
+    "sha256": "57ba7c93577ea40bfb6b1776d2506ef782babc437829583ede949d5d96d9c029"
+  },
+  "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
+  "obligations": [
+    {
+      "id": "stxlib.io.loopthread.loop.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "loop in empty: requirement, changing nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.loopthread.loop.outside.empty"
+        ],
+        "file": "tests/ic/blocks/io_loop_thread.blocks.json",
+        "what": "the misuse block drives loop in empty and checks the refusal and that nothing changed"
+      },
+      "not_deduced": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loopthread.stop.moves",
+      "kind": "transition",
+      "statement": "stop succeeding in running leaves the object in empty.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.loopthread.stop.running"
+        ],
+        "file": "tests/ic/blocks/io_loop_thread.blocks.json",
+        "what": "the legal blocks drive stop and observe the state after it through running"
+      },
+      "not_deduced": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.io.loopthread.stop.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "stop in empty: requirement, changing nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.io.loopthread.stop.outside.empty"
+        ],
+        "file": "tests/ic/blocks/io_loop_thread.blocks.json",
+        "what": "the misuse block drives stop in empty and checks the refusal and that nothing changed"
+      },
+      "not_deduced": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    }
+  ]
+}

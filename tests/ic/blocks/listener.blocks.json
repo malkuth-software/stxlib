@@ -1,0 +1,598 @@
+{
+  "schema": 1,
+  "component": "stxlib::io::detail::ListenerMachine",
+  "declaration": "src/core/io/listener.ic.toml",
+  "generated_by": "tools/ic_declarations.py",
+  "status": "stub: the block bodies are phase IC2 (the engine); each block says what its body must do",
+  "states": [
+    "closed",
+    "listening",
+    "accept_lent",
+    "cancelling",
+    "failed"
+  ],
+  "initial": "closed",
+  "state_query": "state",
+  "blocks": [
+    {
+      "name": "stxlib.io.detail.listenermachine.state.closed",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "closed",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ListenerMachine",
+          "state": "closed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "ListenerState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.state.listening",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "listening",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ListenerMachine",
+          "state": "listening"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "ListenerState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.state.accept_lent",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "accept_lent",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ListenerMachine",
+          "state": "accept_lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "ListenerState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.state.cancelling",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "cancelling",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ListenerMachine",
+          "state": "cancelling"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "ListenerState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.state.failed",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "failed",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ListenerMachine",
+          "state": "failed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "ListenerState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.start.closed",
+      "mode": "legal",
+      "call": "start",
+      "kind": "member",
+      "thread": "owner",
+      "state": "closed",
+      "moves": "listening",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ListenerMachine",
+          "state": "closed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.start.outside.listening",
+      "mode": "misuse",
+      "call": "start",
+      "state": "listening",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.start.outside.accept_lent",
+      "mode": "misuse",
+      "call": "start",
+      "state": "accept_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.start.outside.cancelling",
+      "mode": "misuse",
+      "call": "start",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.start.outside.failed",
+      "mode": "misuse",
+      "call": "start",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.accept_issued.listening",
+      "mode": "legal",
+      "call": "accept_issued",
+      "kind": "member",
+      "thread": "owner",
+      "state": "listening",
+      "moves": "accept_lent",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ListenerMachine",
+          "state": "listening"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.accept_issued.outside.closed",
+      "mode": "misuse",
+      "call": "accept_issued",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.accept_issued.outside.accept_lent",
+      "mode": "misuse",
+      "call": "accept_issued",
+      "state": "accept_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.accept_issued.outside.cancelling",
+      "mode": "misuse",
+      "call": "accept_issued",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.accept_issued.outside.failed",
+      "mode": "misuse",
+      "call": "accept_issued",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.accept_completed.accept_lent",
+      "mode": "legal",
+      "call": "accept_completed",
+      "kind": "member",
+      "thread": "owner",
+      "state": "accept_lent",
+      "moves": "listening",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ListenerMachine",
+          "state": "accept_lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.accept_completed.outside.closed",
+      "mode": "misuse",
+      "call": "accept_completed",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.accept_completed.outside.listening",
+      "mode": "misuse",
+      "call": "accept_completed",
+      "state": "listening",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.accept_completed.outside.cancelling",
+      "mode": "misuse",
+      "call": "accept_completed",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.accept_completed.outside.failed",
+      "mode": "misuse",
+      "call": "accept_completed",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.host_failed.listening",
+      "mode": "legal",
+      "call": "host_failed",
+      "kind": "member",
+      "thread": "owner",
+      "state": "listening",
+      "moves": "failed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ListenerMachine",
+          "state": "listening"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.host_failed.accept_lent",
+      "mode": "legal",
+      "call": "host_failed",
+      "kind": "member",
+      "thread": "owner",
+      "state": "accept_lent",
+      "moves": "failed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ListenerMachine",
+          "state": "accept_lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.host_failed.outside.closed",
+      "mode": "misuse",
+      "call": "host_failed",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.host_failed.outside.cancelling",
+      "mode": "misuse",
+      "call": "host_failed",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.host_failed.outside.failed",
+      "mode": "misuse",
+      "call": "host_failed",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.close.listening",
+      "mode": "legal",
+      "call": "close",
+      "kind": "member",
+      "thread": "owner",
+      "state": "listening",
+      "moves": "closed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ListenerMachine",
+          "state": "listening"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.close.failed",
+      "mode": "legal",
+      "call": "close",
+      "kind": "member",
+      "thread": "owner",
+      "state": "failed",
+      "moves": "closed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ListenerMachine",
+          "state": "failed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.close.outside.closed",
+      "mode": "misuse",
+      "call": "close",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.close.outside.accept_lent",
+      "mode": "misuse",
+      "call": "close",
+      "state": "accept_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::owed"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.close.outside.cancelling",
+      "mode": "misuse",
+      "call": "close",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.cancel_lent.accept_lent",
+      "mode": "legal",
+      "call": "cancel_lent",
+      "kind": "member",
+      "thread": "owner",
+      "state": "accept_lent",
+      "moves": "cancelling",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ListenerMachine",
+          "state": "accept_lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.cancel_lent.outside.closed",
+      "mode": "misuse",
+      "call": "cancel_lent",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.cancel_lent.outside.listening",
+      "mode": "misuse",
+      "call": "cancel_lent",
+      "state": "listening",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.cancel_lent.outside.cancelling",
+      "mode": "misuse",
+      "call": "cancel_lent",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.cancel_lent.outside.failed",
+      "mode": "misuse",
+      "call": "cancel_lent",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.lent_returned.cancelling",
+      "mode": "legal",
+      "call": "lent_returned",
+      "kind": "member",
+      "thread": "owner",
+      "state": "cancelling",
+      "moves": "closed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ListenerMachine",
+          "state": "cancelling"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.lent_returned.outside.closed",
+      "mode": "misuse",
+      "call": "lent_returned",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.lent_returned.outside.listening",
+      "mode": "misuse",
+      "call": "lent_returned",
+      "state": "listening",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.lent_returned.outside.accept_lent",
+      "mode": "misuse",
+      "call": "lent_returned",
+      "state": "accept_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.listenermachine.lent_returned.outside.failed",
+      "mode": "misuse",
+      "call": "lent_returned",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    }
+  ]
+}

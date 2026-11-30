@@ -1,0 +1,108 @@
+# Behavioural constraints of stxlib::io::Loop (io.hpp), the IC declaration
+# (template_harness docs/ic_declarations.md; STXlib's project file is
+# tools/ic/project.toml). Edit this file, then run
+#   python3 -B tools/ic_deduce.py generate --config tools/ic/project.toml
+#   python3 -B tools/ic_declarations.py generate --config tools/ic/project.toml
+#
+# The loop's own states are only empty and live; its streams are the
+# machines in src/core/io/*.ic.toml (spec section 13). A stale StreamId is
+# the call's own refusal (SendResult::refused_stale, CloseResult::
+# refused_stale), checked in the same atomic step that acts (spec 5.1).
+
+schema = 1
+component = "Loop"
+namespace = "stxlib::io"
+header = "include/stxlib/io.hpp"
+anchor = "class Loop final {"
+keys = { manifest = "stxlib::io::Loop" }
+thread = "any"
+states = ["empty", "live"]
+initial = "empty"
+state_query = { call = "is_open", observes = { empty = "false", live = "true" } }
+identity = { kind = "StreamId: a slot and a generation never reused", stale = "value:SendResult::refused_stale" }
+
+[constants]
+maximum_streams = { cpp = "::stxlib::io::maximum_streams", type = "u32" }
+maximum_listeners = { cpp = "::stxlib::io::maximum_listeners", type = "u32" }
+maximum_lanes = { cpp = "::stxlib::io::maximum_lanes", type = "u32" }
+minimum_lane_bytes = { cpp = "::stxlib::io::minimum_lane_bytes", type = "usize" }
+maximum_lane_bytes = { cpp = "::stxlib::io::maximum_lane_bytes", type = "usize" }
+minimum_window_bytes = { cpp = "::stxlib::io::minimum_window_bytes", type = "usize" }
+maximum_window_bytes = { cpp = "::stxlib::io::maximum_window_bytes", type = "usize" }
+
+[checks]
+path = "src/core/io/io_loop_ic_checks.hpp"
+namespace = "stxlib::detail::ic::io_loop"
+includes = ["stxlib/io.hpp", "stxlib/types.hpp"]
+used_in = ["src/core/io.cpp"]
+
+[[call]]
+name = "create"
+kind = "static"
+declarations = ["[[nodiscard]] static OperationResult<Loop> create(const LoopLimits& limits) noexcept;"]
+parameters = { streams = "u32", listeners = "u32", lanes = "u32", lane_bytes = "usize", window_bytes = "usize" }
+requires = [
+  { holds = "streams in [1, maximum_streams]", refuses = "failure:invalid_argument:invalid_value", check = "create_streams" },
+  { holds = "listeners <= maximum_listeners", refuses = "failure:invalid_argument:invalid_value", check = "create_listeners" },
+  { holds = "lanes in [1, maximum_lanes]", refuses = "failure:invalid_argument:invalid_value", check = "create_lanes" },
+  { holds = "lane_bytes in [minimum_lane_bytes, maximum_lane_bytes]", refuses = "failure:invalid_argument:invalid_value", check = "create_lane_bytes" },
+  { holds = "window_bytes in [minimum_window_bytes, maximum_window_bytes]", refuses = "failure:invalid_argument:invalid_value", check = "create_window" },
+]
+fails = [
+  { failure = "limit_exceeded", when = "the sizes overflow" },
+  { failure = "out_of_memory", when = "the loop's one block" },
+  { failure = "unsupported", when = "the host has no backend (Emscripten)" },
+  { failure = "foreign_failure", when = "the poller or its waker cannot be made" },
+]
+returns = { type = "Loop", state = "live", owns = "caller" }
+
+[[call]]
+name = "is_open"
+declarations = ["[[nodiscard]] bool is_open() const noexcept { return state_ != nullptr; }"]
+returns = { type = "bool" }
+
+[[call]]
+name = "serve"
+thread = "owner"
+declarations = ["[[nodiscard]] OperationResult<u32> serve(Wait wait) noexcept;"]
+in = ["live"]
+outside = { empty = "requirement" }
+fails = [{ failure = "foreign_failure", when = "the backend's wait fails" }]
+
+[[call]]
+name = "run"
+thread = "owner"
+declarations = ["[[nodiscard]] OperationStatus run() noexcept;"]
+in = ["live"]
+outside = { empty = "requirement" }
+fails = [{ failure = "foreign_failure", when = "the backend's wait fails" }]
+
+[[call]]
+name = "adopt"
+declarations = ["[[nodiscard]] OperationResult<StreamId> adopt(i64 handle, HandleKind kind, const StreamOptions& options,"]
+in = ["live"]
+outside = { empty = "requirement" }
+
+[[call]]
+name = "claim"
+declarations = ["[[nodiscard]] LaneClaim claim(StreamId stream, usize bytes) noexcept;"]
+in = ["live"]
+outside = { empty = "requirement" }
+
+[[call]]
+name = "send"
+declarations = ["[[nodiscard]] SendResult send(StreamId stream, View<Byte> bytes) noexcept;"]
+in = ["live"]
+outside = { empty = "requirement" }
+
+[[call]]
+name = "close"
+declarations = ["[[nodiscard]] CloseResult close(StreamId stream, CloseMode mode) noexcept;"]
+in = ["live"]
+outside = { empty = "requirement" }
+
+[[call]]
+name = "retire"
+declarations = ["void retire(const Grant& grant) noexcept;"]
+in = ["live"]
+outside = { empty = "requirement" }

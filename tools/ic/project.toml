@@ -5,7 +5,7 @@
 # The ctest stxlib_ic_declarations runs the check.
 
 schema = 1
-declarations = ["include/stxlib/*.ic.toml", "src/state/stx_minmallocpp/*.ic.toml"]
+declarations = ["include/stxlib/*.ic.toml", "src/state/stx_minmallocpp/*.ic.toml", "src/core/io/*.ic.toml"]
 manifest_column = "tools/ic/members_constraints.json"
 blocks = "tests/ic/blocks"
 obligations = "proofs/ic"

@@ -1,0 +1,1738 @@
+{
+  "schema": 1,
+  "component": "stxlib::io::detail::ReceiveDirection",
+  "declaration": "src/core/io/stream_receive.ic.toml",
+  "generated_by": "tools/ic_declarations.py",
+  "status": "stub: the block bodies are phase IC2 (the engine); each block says what its body must do",
+  "states": [
+    "closed",
+    "armed",
+    "ready",
+    "full",
+    "probe_lent",
+    "read_lent",
+    "cancelling",
+    "ended",
+    "failed"
+  ],
+  "initial": "closed",
+  "state_query": "state",
+  "blocks": [
+    {
+      "name": "stxlib.io.detail.receivedirection.state.closed",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "closed",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "closed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "ReceiveState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.state.armed",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "armed",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "armed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "ReceiveState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.state.ready",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "ready",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "ready"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "ReceiveState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.state.full",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "full",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "full"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "ReceiveState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.state.probe_lent",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "probe_lent",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "probe_lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "ReceiveState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.state.read_lent",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "read_lent",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "read_lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "ReceiveState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.state.cancelling",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "cancelling",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "cancelling"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "ReceiveState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.state.ended",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "ended",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "ended"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "ReceiveState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.state.failed",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "failed",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "failed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "ReceiveState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.start.closed",
+      "mode": "legal",
+      "call": "start",
+      "kind": "member",
+      "thread": "owner",
+      "state": "closed",
+      "moves": "ready",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "closed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.start.outside.armed",
+      "mode": "misuse",
+      "call": "start",
+      "state": "armed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.start.outside.ready",
+      "mode": "misuse",
+      "call": "start",
+      "state": "ready",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.start.outside.full",
+      "mode": "misuse",
+      "call": "start",
+      "state": "full",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.start.outside.probe_lent",
+      "mode": "misuse",
+      "call": "start",
+      "state": "probe_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.start.outside.read_lent",
+      "mode": "misuse",
+      "call": "start",
+      "state": "read_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.start.outside.cancelling",
+      "mode": "misuse",
+      "call": "start",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.start.outside.ended",
+      "mode": "misuse",
+      "call": "start",
+      "state": "ended",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.start.outside.failed",
+      "mode": "misuse",
+      "call": "start",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.edge.armed",
+      "mode": "legal",
+      "call": "edge",
+      "kind": "member",
+      "thread": "owner",
+      "state": "armed",
+      "moves": "ready",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "armed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.edge.ready",
+      "mode": "legal",
+      "call": "edge",
+      "kind": "member",
+      "thread": "owner",
+      "state": "ready",
+      "moves": "ready",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "ready"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.edge.outside.closed",
+      "mode": "misuse",
+      "call": "edge",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.edge.outside.full",
+      "mode": "misuse",
+      "call": "edge",
+      "state": "full",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.edge.outside.probe_lent",
+      "mode": "misuse",
+      "call": "edge",
+      "state": "probe_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.edge.outside.read_lent",
+      "mode": "misuse",
+      "call": "edge",
+      "state": "read_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.edge.outside.cancelling",
+      "mode": "misuse",
+      "call": "edge",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.edge.outside.ended",
+      "mode": "misuse",
+      "call": "edge",
+      "state": "ended",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.edge.outside.failed",
+      "mode": "misuse",
+      "call": "edge",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.would_block.ready",
+      "mode": "legal",
+      "call": "would_block",
+      "kind": "member",
+      "thread": "owner",
+      "state": "ready",
+      "moves": "armed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "ready"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.would_block.outside.closed",
+      "mode": "misuse",
+      "call": "would_block",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.would_block.outside.armed",
+      "mode": "misuse",
+      "call": "would_block",
+      "state": "armed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.would_block.outside.full",
+      "mode": "misuse",
+      "call": "would_block",
+      "state": "full",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.would_block.outside.probe_lent",
+      "mode": "misuse",
+      "call": "would_block",
+      "state": "probe_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.would_block.outside.read_lent",
+      "mode": "misuse",
+      "call": "would_block",
+      "state": "read_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.would_block.outside.cancelling",
+      "mode": "misuse",
+      "call": "would_block",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.would_block.outside.ended",
+      "mode": "misuse",
+      "call": "would_block",
+      "state": "ended",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.would_block.outside.failed",
+      "mode": "misuse",
+      "call": "would_block",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.window_full.ready",
+      "mode": "legal",
+      "call": "window_full",
+      "kind": "member",
+      "thread": "owner",
+      "state": "ready",
+      "moves": "full",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "ready"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.window_full.outside.closed",
+      "mode": "misuse",
+      "call": "window_full",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.window_full.outside.armed",
+      "mode": "misuse",
+      "call": "window_full",
+      "state": "armed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.window_full.outside.full",
+      "mode": "misuse",
+      "call": "window_full",
+      "state": "full",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.window_full.outside.probe_lent",
+      "mode": "misuse",
+      "call": "window_full",
+      "state": "probe_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.window_full.outside.read_lent",
+      "mode": "misuse",
+      "call": "window_full",
+      "state": "read_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.window_full.outside.cancelling",
+      "mode": "misuse",
+      "call": "window_full",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.window_full.outside.ended",
+      "mode": "misuse",
+      "call": "window_full",
+      "state": "ended",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.window_full.outside.failed",
+      "mode": "misuse",
+      "call": "window_full",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.room_returned.full",
+      "mode": "legal",
+      "call": "room_returned",
+      "kind": "member",
+      "thread": "owner",
+      "state": "full",
+      "moves": "ready",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "full"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.room_returned.outside.closed",
+      "mode": "misuse",
+      "call": "room_returned",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.room_returned.outside.armed",
+      "mode": "misuse",
+      "call": "room_returned",
+      "state": "armed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.room_returned.outside.ready",
+      "mode": "misuse",
+      "call": "room_returned",
+      "state": "ready",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.room_returned.outside.probe_lent",
+      "mode": "misuse",
+      "call": "room_returned",
+      "state": "probe_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.room_returned.outside.read_lent",
+      "mode": "misuse",
+      "call": "room_returned",
+      "state": "read_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.room_returned.outside.cancelling",
+      "mode": "misuse",
+      "call": "room_returned",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.room_returned.outside.ended",
+      "mode": "misuse",
+      "call": "room_returned",
+      "state": "ended",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.room_returned.outside.failed",
+      "mode": "misuse",
+      "call": "room_returned",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.probe_issued.ready",
+      "mode": "legal",
+      "call": "probe_issued",
+      "kind": "member",
+      "thread": "owner",
+      "state": "ready",
+      "moves": "probe_lent",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "ready"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.probe_issued.outside.closed",
+      "mode": "misuse",
+      "call": "probe_issued",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.probe_issued.outside.armed",
+      "mode": "misuse",
+      "call": "probe_issued",
+      "state": "armed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.probe_issued.outside.full",
+      "mode": "misuse",
+      "call": "probe_issued",
+      "state": "full",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.probe_issued.outside.probe_lent",
+      "mode": "misuse",
+      "call": "probe_issued",
+      "state": "probe_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.probe_issued.outside.read_lent",
+      "mode": "misuse",
+      "call": "probe_issued",
+      "state": "read_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.probe_issued.outside.cancelling",
+      "mode": "misuse",
+      "call": "probe_issued",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.probe_issued.outside.ended",
+      "mode": "misuse",
+      "call": "probe_issued",
+      "state": "ended",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.probe_issued.outside.failed",
+      "mode": "misuse",
+      "call": "probe_issued",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.read_pended.ready",
+      "mode": "legal",
+      "call": "read_pended",
+      "kind": "member",
+      "thread": "owner",
+      "state": "ready",
+      "moves": "read_lent",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "ready"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.read_pended.outside.closed",
+      "mode": "misuse",
+      "call": "read_pended",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.read_pended.outside.armed",
+      "mode": "misuse",
+      "call": "read_pended",
+      "state": "armed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.read_pended.outside.full",
+      "mode": "misuse",
+      "call": "read_pended",
+      "state": "full",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.read_pended.outside.probe_lent",
+      "mode": "misuse",
+      "call": "read_pended",
+      "state": "probe_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.read_pended.outside.read_lent",
+      "mode": "misuse",
+      "call": "read_pended",
+      "state": "read_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.read_pended.outside.cancelling",
+      "mode": "misuse",
+      "call": "read_pended",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.read_pended.outside.ended",
+      "mode": "misuse",
+      "call": "read_pended",
+      "state": "ended",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.read_pended.outside.failed",
+      "mode": "misuse",
+      "call": "read_pended",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_completed.probe_lent",
+      "mode": "legal",
+      "call": "lent_completed",
+      "kind": "member",
+      "thread": "owner",
+      "state": "probe_lent",
+      "moves": "ready",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "probe_lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_completed.read_lent",
+      "mode": "legal",
+      "call": "lent_completed",
+      "kind": "member",
+      "thread": "owner",
+      "state": "read_lent",
+      "moves": "ready",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "read_lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_completed.outside.closed",
+      "mode": "misuse",
+      "call": "lent_completed",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_completed.outside.armed",
+      "mode": "misuse",
+      "call": "lent_completed",
+      "state": "armed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_completed.outside.ready",
+      "mode": "misuse",
+      "call": "lent_completed",
+      "state": "ready",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_completed.outside.full",
+      "mode": "misuse",
+      "call": "lent_completed",
+      "state": "full",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_completed.outside.cancelling",
+      "mode": "misuse",
+      "call": "lent_completed",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_completed.outside.ended",
+      "mode": "misuse",
+      "call": "lent_completed",
+      "state": "ended",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_completed.outside.failed",
+      "mode": "misuse",
+      "call": "lent_completed",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.peer_ended.ready",
+      "mode": "legal",
+      "call": "peer_ended",
+      "kind": "member",
+      "thread": "owner",
+      "state": "ready",
+      "moves": "ended",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "ready"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.peer_ended.probe_lent",
+      "mode": "legal",
+      "call": "peer_ended",
+      "kind": "member",
+      "thread": "owner",
+      "state": "probe_lent",
+      "moves": "ended",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "probe_lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.peer_ended.read_lent",
+      "mode": "legal",
+      "call": "peer_ended",
+      "kind": "member",
+      "thread": "owner",
+      "state": "read_lent",
+      "moves": "ended",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "read_lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.peer_ended.outside.closed",
+      "mode": "misuse",
+      "call": "peer_ended",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.peer_ended.outside.armed",
+      "mode": "misuse",
+      "call": "peer_ended",
+      "state": "armed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.peer_ended.outside.full",
+      "mode": "misuse",
+      "call": "peer_ended",
+      "state": "full",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.peer_ended.outside.cancelling",
+      "mode": "misuse",
+      "call": "peer_ended",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.peer_ended.outside.ended",
+      "mode": "misuse",
+      "call": "peer_ended",
+      "state": "ended",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.peer_ended.outside.failed",
+      "mode": "misuse",
+      "call": "peer_ended",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.host_failed.ready",
+      "mode": "legal",
+      "call": "host_failed",
+      "kind": "member",
+      "thread": "owner",
+      "state": "ready",
+      "moves": "failed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "ready"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.host_failed.probe_lent",
+      "mode": "legal",
+      "call": "host_failed",
+      "kind": "member",
+      "thread": "owner",
+      "state": "probe_lent",
+      "moves": "failed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "probe_lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.host_failed.read_lent",
+      "mode": "legal",
+      "call": "host_failed",
+      "kind": "member",
+      "thread": "owner",
+      "state": "read_lent",
+      "moves": "failed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "read_lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.host_failed.outside.closed",
+      "mode": "misuse",
+      "call": "host_failed",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.host_failed.outside.armed",
+      "mode": "misuse",
+      "call": "host_failed",
+      "state": "armed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.host_failed.outside.full",
+      "mode": "misuse",
+      "call": "host_failed",
+      "state": "full",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.host_failed.outside.cancelling",
+      "mode": "misuse",
+      "call": "host_failed",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.host_failed.outside.ended",
+      "mode": "misuse",
+      "call": "host_failed",
+      "state": "ended",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.host_failed.outside.failed",
+      "mode": "misuse",
+      "call": "host_failed",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.close.armed",
+      "mode": "legal",
+      "call": "close",
+      "kind": "member",
+      "thread": "owner",
+      "state": "armed",
+      "moves": "closed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "armed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.close.ready",
+      "mode": "legal",
+      "call": "close",
+      "kind": "member",
+      "thread": "owner",
+      "state": "ready",
+      "moves": "closed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "ready"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.close.full",
+      "mode": "legal",
+      "call": "close",
+      "kind": "member",
+      "thread": "owner",
+      "state": "full",
+      "moves": "closed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "full"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.close.ended",
+      "mode": "legal",
+      "call": "close",
+      "kind": "member",
+      "thread": "owner",
+      "state": "ended",
+      "moves": "closed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "ended"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.close.failed",
+      "mode": "legal",
+      "call": "close",
+      "kind": "member",
+      "thread": "owner",
+      "state": "failed",
+      "moves": "closed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "failed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.close.outside.closed",
+      "mode": "misuse",
+      "call": "close",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.close.outside.probe_lent",
+      "mode": "misuse",
+      "call": "close",
+      "state": "probe_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::owed"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.close.outside.read_lent",
+      "mode": "misuse",
+      "call": "close",
+      "state": "read_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::owed"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.close.outside.cancelling",
+      "mode": "misuse",
+      "call": "close",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.cancel_lent.probe_lent",
+      "mode": "legal",
+      "call": "cancel_lent",
+      "kind": "member",
+      "thread": "owner",
+      "state": "probe_lent",
+      "moves": "cancelling",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "probe_lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.cancel_lent.read_lent",
+      "mode": "legal",
+      "call": "cancel_lent",
+      "kind": "member",
+      "thread": "owner",
+      "state": "read_lent",
+      "moves": "cancelling",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "read_lent"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.cancel_lent.outside.closed",
+      "mode": "misuse",
+      "call": "cancel_lent",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.cancel_lent.outside.armed",
+      "mode": "misuse",
+      "call": "cancel_lent",
+      "state": "armed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.cancel_lent.outside.ready",
+      "mode": "misuse",
+      "call": "cancel_lent",
+      "state": "ready",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.cancel_lent.outside.full",
+      "mode": "misuse",
+      "call": "cancel_lent",
+      "state": "full",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.cancel_lent.outside.cancelling",
+      "mode": "misuse",
+      "call": "cancel_lent",
+      "state": "cancelling",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.cancel_lent.outside.ended",
+      "mode": "misuse",
+      "call": "cancel_lent",
+      "state": "ended",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.cancel_lent.outside.failed",
+      "mode": "misuse",
+      "call": "cancel_lent",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_returned.cancelling",
+      "mode": "legal",
+      "call": "lent_returned",
+      "kind": "member",
+      "thread": "owner",
+      "state": "cancelling",
+      "moves": "closed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::ReceiveDirection",
+          "state": "cancelling"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_returned.outside.closed",
+      "mode": "misuse",
+      "call": "lent_returned",
+      "state": "closed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_returned.outside.armed",
+      "mode": "misuse",
+      "call": "lent_returned",
+      "state": "armed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_returned.outside.ready",
+      "mode": "misuse",
+      "call": "lent_returned",
+      "state": "ready",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_returned.outside.full",
+      "mode": "misuse",
+      "call": "lent_returned",
+      "state": "full",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_returned.outside.probe_lent",
+      "mode": "misuse",
+      "call": "lent_returned",
+      "state": "probe_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_returned.outside.read_lent",
+      "mode": "misuse",
+      "call": "lent_returned",
+      "state": "read_lent",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_returned.outside.ended",
+      "mode": "misuse",
+      "call": "lent_returned",
+      "state": "ended",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.receivedirection.lent_returned.outside.failed",
+      "mode": "misuse",
+      "call": "lent_returned",
+      "state": "failed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    }
+  ]
+}

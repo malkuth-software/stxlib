@@ -1,0 +1,448 @@
+{
+  "schema": 1,
+  "component": "stxlib::io::detail::StreamLife",
+  "declaration": "src/core/io/stream_life.ic.toml",
+  "generated_by": "tools/ic_declarations.py",
+  "status": "stub: the block bodies are phase IC2 (the engine); each block says what its body must do",
+  "states": [
+    "free",
+    "open",
+    "closing",
+    "debt_owed",
+    "retired"
+  ],
+  "initial": "free",
+  "state_query": "state",
+  "blocks": [
+    {
+      "name": "stxlib.io.detail.streamlife.state.free",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "free",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::StreamLife",
+          "state": "free"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "LifeState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.state.open",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "open",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::StreamLife",
+          "state": "open"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "LifeState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.state.closing",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "closing",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::StreamLife",
+          "state": "closing"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "LifeState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.state.debt_owed",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "debt_owed",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::StreamLife",
+          "state": "debt_owed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "LifeState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.state.retired",
+      "mode": "legal",
+      "call": "state",
+      "kind": "member",
+      "thread": "owner",
+      "state": "retired",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::StreamLife",
+          "state": "retired"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "LifeState"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.adopt.free",
+      "mode": "legal",
+      "call": "adopt",
+      "kind": "member",
+      "thread": "owner",
+      "state": "free",
+      "moves": "open",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::StreamLife",
+          "state": "free"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.adopt.outside.open",
+      "mode": "misuse",
+      "call": "adopt",
+      "state": "open",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.adopt.outside.closing",
+      "mode": "misuse",
+      "call": "adopt",
+      "state": "closing",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.adopt.outside.debt_owed",
+      "mode": "misuse",
+      "call": "adopt",
+      "state": "debt_owed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.adopt.outside.retired",
+      "mode": "misuse",
+      "call": "adopt",
+      "state": "retired",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.request_close.open",
+      "mode": "legal",
+      "call": "request_close",
+      "kind": "member",
+      "thread": "owner",
+      "state": "open",
+      "moves": "closing",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::StreamLife",
+          "state": "open"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.request_close.outside.free",
+      "mode": "misuse",
+      "call": "request_close",
+      "state": "free",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.request_close.outside.closing",
+      "mode": "misuse",
+      "call": "request_close",
+      "state": "closing",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.request_close.outside.debt_owed",
+      "mode": "misuse",
+      "call": "request_close",
+      "state": "debt_owed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.request_close.outside.retired",
+      "mode": "misuse",
+      "call": "request_close",
+      "state": "retired",
+      "expect": {
+        "kind": "value",
+        "value": "Step::ignored"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.closed.closing",
+      "mode": "legal",
+      "call": "closed",
+      "kind": "member",
+      "thread": "owner",
+      "state": "closing",
+      "moves": "debt_owed",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::StreamLife",
+          "state": "closing"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.closed.outside.free",
+      "mode": "misuse",
+      "call": "closed",
+      "state": "free",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.closed.outside.open",
+      "mode": "misuse",
+      "call": "closed",
+      "state": "open",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.closed.outside.debt_owed",
+      "mode": "misuse",
+      "call": "closed",
+      "state": "debt_owed",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.closed.outside.retired",
+      "mode": "misuse",
+      "call": "closed",
+      "state": "retired",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.debt_paid.debt_owed",
+      "mode": "legal",
+      "call": "debt_paid",
+      "kind": "member",
+      "thread": "owner",
+      "state": "debt_owed",
+      "moves": "free",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::StreamLife",
+          "state": "debt_owed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.debt_paid.outside.free",
+      "mode": "misuse",
+      "call": "debt_paid",
+      "state": "free",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.debt_paid.outside.open",
+      "mode": "misuse",
+      "call": "debt_paid",
+      "state": "open",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.debt_paid.outside.closing",
+      "mode": "misuse",
+      "call": "debt_paid",
+      "state": "closing",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.debt_paid.outside.retired",
+      "mode": "misuse",
+      "call": "debt_paid",
+      "state": "retired",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.exhausted.debt_owed",
+      "mode": "legal",
+      "call": "exhausted",
+      "kind": "member",
+      "thread": "owner",
+      "state": "debt_owed",
+      "moves": "retired",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::detail::StreamLife",
+          "state": "debt_owed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Step"
+      }
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.exhausted.outside.free",
+      "mode": "misuse",
+      "call": "exhausted",
+      "state": "free",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.exhausted.outside.open",
+      "mode": "misuse",
+      "call": "exhausted",
+      "state": "open",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.exhausted.outside.closing",
+      "mode": "misuse",
+      "call": "exhausted",
+      "state": "closing",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.detail.streamlife.exhausted.outside.retired",
+      "mode": "misuse",
+      "call": "exhausted",
+      "state": "retired",
+      "expect": {
+        "kind": "value",
+        "value": "Step::violation"
+      },
+      "leaves": "unchanged"
+    }
+  ]
+}
