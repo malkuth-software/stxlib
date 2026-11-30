@@ -136,6 +136,15 @@ OperationStatus install_fail_fast_reporter(const FailFastReporter reporter) noex
     return OperationStatus::success();
 }
 
+void write_fail_fast_report(const TextView text) noexcept {
+    // write(2) is a cancellation point; held off for the write, as
+    // write_stack_trace does (fail_fast has turned it off for good already
+    // when a reporter calls this).
+    const int cancellation = host::cancellation_off();
+    host::write_standard_error(text.data(), text.count());
+    host::restore_cancellation(cancellation);
+}
+
 void fail_fast(const ErrorRecord& record) noexcept {
     // The report writes, and the reporter may block: with cancellation on,
     // a cancellation point there would unwind this thread out of fail_fast,

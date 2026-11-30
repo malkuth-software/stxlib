@@ -2282,6 +2282,7 @@ if(STXLIB_TESTS)
             "reporter_contract|reporter: console.*reporter: classified 1, message 300, frames 2, kind 3, type (named|none), console ok"
             "reporter_opens_frame|stxlib: requirement failed: a fail-fast reporter opened a shadow frame"
             "reporter_nested|reporter entered.*stxlib: fail fast: stxlib\\.tests\\.callback: internal_failure"
+            "reporter_locks_held|reporter: wrote past the held locks"
             "foreign_free|ANY"
             "foreign_delete|ANY"
             "gate_cancelled|stxlib: fail fast: stxlib\\.tests\\.cancel: interrupted.*thread cancellation or pthread_exit"
@@ -2305,6 +2306,9 @@ if(STXLIB_TESTS)
                     "-DEXPECT=${case_expect}"
                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/death_check.cmake)
         endforeach()
+        # A report that blocks hangs rather than fails; the case ends in well
+        # under a second when it finishes.
+        set_tests_properties(stxlib_death_reporter_locks_held PROPERTIES TIMEOUT 30)
     endif()
 
     # The stack and address calls inside a fail-fast reporter with allocation

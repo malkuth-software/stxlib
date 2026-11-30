@@ -59,6 +59,11 @@
 //                          requirement (development builds, else skipped)
 //   reporter_nested        a reporter that fails fast gets STXlib's own
 //                          report, and is not called again
+//   reporter_locks_held    the report finishes while another thread holds
+//                          C stderr's lock and a SIGABRT handler would
+//                          block: write_fail_fast_report writes raw, and
+//                          the end runs no handler (POSIX hosts, else
+//                          skipped)
 //   foreign_free           free() of a block from memory::allocate ends the
 //                          process (the host allocator's own check; ported
 //                          from stx_auxlib tests/ownership_death_tests.cpp)
@@ -84,6 +89,7 @@
 #include "stxlib/boundary.hpp"
 #include "stxlib/xml.hpp"
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -102,6 +108,8 @@
 #include <windows.h>
 #else
 #include <pthread.h>
+#include <sched.h>
+#include <signal.h>
 #include <sys/mman.h>
 #include <unistd.h>
 #endif
@@ -567,6 +575,47 @@ int reporter_nested() {
     return 0;
 }
 
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+std::atomic<bool> stderr_held{false};
+
+void* hold_stderr(void*) {
+    ::flockfile(stderr);
+    stderr_held.store(true, std::memory_order_release);
+    for (;;) static_cast<void>(::pause());
+    return nullptr;
+}
+
+void blocking_abort_handler(int) {
+    for (;;) static_cast<void>(::pause());
+}
+
+void raw_reporter(void*, const stxlib::ErrorRecord&) noexcept {
+    stxlib::write_fail_fast_report("reporter: wrote past the held locks\n");
+}
+#endif
+
+int reporter_locks_held() {
+#if defined(_WIN32) || defined(__EMSCRIPTEN__)
+    std::puts("skipped: POSIX stream locks and signals");
+    return 0;
+#else
+    struct sigaction blocking{};
+    blocking.sa_handler = blocking_abort_handler;
+    static_cast<void>(::sigemptyset(&blocking.sa_mask));
+    if (::sigaction(SIGABRT, &blocking, nullptr) != 0) return 2;
+    pthread_t holder{};
+    if (::pthread_create(&holder, nullptr, hold_stderr, nullptr) != 0) return 3;
+    while (!stderr_held.load(std::memory_order_acquire)) static_cast<void>(::sched_yield());
+    const stxlib::OperationStatus installed =
+        stxlib::install_fail_fast_reporter(stxlib::FailFastReporter{raw_reporter, nullptr});
+    if (installed.failed()) return 4;
+    const stxlib::ErrorRecord record = stxlib::ErrorRecord::make(
+        stxlib::ErrorKind::internal_failure, "stxlib.tests.locks_held",
+        stxlib::ErrorDetail{.message = "the report must finish"});
+    stxlib::fail_fast(record);
+#endif
+}
+
 bool skipped_for_foreign_free() {
 #if defined(STXLIB_TESTS_UNDER_TSAN)
     std::puts("skipped: ThreadSanitizer does not check foreign pointers in free (tsan_mman.cpp:238-245)");
@@ -661,6 +710,7 @@ int main(const int argc, char** const argv) {
     if (std::strcmp(name, "reporter_contract") == 0) return reporter_contract();
     if (std::strcmp(name, "reporter_opens_frame") == 0) return reporter_opens_frame();
     if (std::strcmp(name, "reporter_nested") == 0) return reporter_nested();
+    if (std::strcmp(name, "reporter_locks_held") == 0) return reporter_locks_held();
     if (std::strcmp(name, "foreign_free") == 0) return foreign_free();
     if (std::strcmp(name, "foreign_delete") == 0) return foreign_delete();
     if (std::strcmp(name, "gate_cancelled") == 0) return gate_cancelled();

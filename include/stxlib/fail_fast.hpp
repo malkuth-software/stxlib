@@ -21,9 +21,11 @@
 //   record's shadow record is still readable there.
 // - It may call: read_shadow (with record.shadow()), read_shadow_stack,
 //   exception_type_for_display (which allocates and frees one block),
-//   write_console and write_console_line (STXlib never fails fast while a
-//   thread holds the console's output lock, so these cannot deadlock on
-//   their own thread), capture_stack_trace and write_stack_trace
+//   write_fail_fast_report (below; the reporter's way to write: it takes
+//   no lock and flushes no C stream, so it finishes while another thread
+//   holds the console's output lock or a C stream's lock, where
+//   write_console and write_console_line, which take the one and flush
+//   the other, would wait), capture_stack_trace and write_stack_trace
 //   (stack_trace.hpp) and describe_address (images.hpp), which allocate
 //   nothing in STXlib's code and take no STXlib lock (those headers state
 //   what the host's unwinder and loader do beneath them),
@@ -45,6 +47,7 @@
 
 #include "stxlib/error.hpp"
 #include "stxlib/result.hpp"
+#include "stxlib/text_view.hpp"
 
 namespace stxlib {
 
@@ -63,7 +66,19 @@ struct FailFastReporter final {
 [[nodiscard]] OperationStatus install_fail_fast_reporter(FailFastReporter reporter) noexcept;
 
 // Reports `record` and ends the process abnormally. Allocates nothing.
+// The report is written with raw host writes (write(2) on descriptor 2,
+// WriteFile on the error handle) and the end raises no handler that could
+// wait: SIGABRT at its default action on POSIX hosts, __fastfail on
+// Windows (std::abort under Emscripten, which traps).
 [[noreturn]] void fail_fast(const ErrorRecord& record) noexcept;
+
+// Writes `text` to standard error for a fail-fast report, as STXlib's own
+// report does: raw host writes (write(2) on descriptor 2, retried when
+// interrupted or partial; WriteFile on the error handle), with no STXlib
+// console lock, no C stream flush and no allocation, so it finishes
+// whatever lock another thread holds. A whole line passed in one call is
+// one host write. A failed write is ignored: the process is ending.
+void write_fail_fast_report(TextView text) noexcept;
 
 // For a site that states it cannot handle a failure (survey D8's
 // recommendation: "fail-fast only where a site states it cannot handle
