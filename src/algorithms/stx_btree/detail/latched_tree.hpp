@@ -481,18 +481,24 @@ public:
         return kind == PageKind::leaf ? free_leaves : free_internals;
     }
 
-    // Null when the allocator refuses.
+    // Null when the allocator refuses. A fresh page's latch word is
+    // constructed here, unlocked at version 0 (NodeLatch::of; STXC B5),
+    // and lives as long as the page.
     [[nodiscard]] std::byte* allocate_page(PageKind kind) noexcept {
+        void* page = nullptr;
         if (kind == PageKind::leaf) {
-            void* page = page_allocator.allocate_page(kind, Shape::leaf.page_bytes, Shape::leaf.page_alignment);
-            return static_cast<std::byte*>(page);
+            page = page_allocator.allocate_page(kind, Shape::leaf.page_bytes, Shape::leaf.page_alignment);
+        } else if (kind == PageKind::internal) {
+            page = page_allocator.allocate_page(kind, Shape::internal.page_bytes, Shape::internal.page_alignment);
+        } else {
+            page = page_allocator.allocate_page(kind, Shape::root.page_bytes, Shape::root.page_alignment);
         }
-        if (kind == PageKind::internal) {
-            void* page = page_allocator.allocate_page(kind, Shape::internal.page_bytes, Shape::internal.page_alignment);
-            return static_cast<std::byte*>(page);
+        if (page == nullptr) {
+            return nullptr;
         }
-        void* page = page_allocator.allocate_page(kind, Shape::root.page_bytes, Shape::root.page_alignment);
-        return static_cast<std::byte*>(page);
+        std::byte* const bytes = static_cast<std::byte*>(page);
+        ::new (static_cast<void*>(bytes + latch_word_offset)) std::uint64_t(0);
+        return bytes;
     }
 
     void deallocate_page(PageKind kind, std::byte* page) noexcept {

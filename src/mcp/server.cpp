@@ -6,6 +6,7 @@
 
 #include "core/host_failure.hpp"
 #include "stxlib/detail/construct.hpp"
+#include "stxlib/casts.hpp"
 #include "stxlib/memory.hpp"
 #include "stxlib/require.hpp"
 
@@ -142,7 +143,7 @@ void reader_entry(const StopSignal& stop, void* const context) noexcept {
                     record.bytes.clear();
                     record.oversized = true;
                 } else {
-                    const View<char> piece(reinterpret_cast<const char*>(chunk + run), length);
+                    const View<char> piece(stxlib::byte_view<const char>(chunk + run), length);
                     const OperationStatus appended = record.bytes.append_copies(piece);
                     if (appended.failed()) {
                         record.bytes.clear();
@@ -169,7 +170,7 @@ void write_record(detail::ServerState& state, detail::OutRecord& record, bool& h
         if (record.line.append("\n").failed()) return;
     }
     const TextView text = record.line.view();
-    const View<Byte> bytes(reinterpret_cast<const Byte*>(text.data()), text.count());
+    const View<Byte> bytes(stxlib::byte_view<const Byte>(text.data()), text.count());
     const OperationStatus written = state.output.write_all(bytes);
     if (written.failed()) {
         healthy = false;

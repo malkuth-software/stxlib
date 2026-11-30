@@ -12,11 +12,13 @@
 // page's included, so a version is never seen twice.
 
 #include "algorithms/stx_btree/detail/inlining.hpp"
+#include "stxlib/casts.hpp"
 #include "stxlib/threads.hpp"
 
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 
 namespace stxlib::stx_btree::detail {
 
@@ -71,8 +73,11 @@ public:
 
     std::uint64_t* word = nullptr;
 
+    // The latch word LatchedTree::allocate_page constructed at byte 8 of a
+    // fresh page (STXC B5), which lives as long as the page: a freed page
+    // keeps it (D54). Laundered, so it names that word.
     [[nodiscard]] static NodeLatch of(std::byte* page) noexcept {
-        return NodeLatch{reinterpret_cast<std::uint64_t*>(page + 8)};
+        return NodeLatch{stxlib::storage_as<std::uint64_t, alignof(std::uint64_t)>(page + 8)};
     }
 
     [[nodiscard]] std::atomic_ref<std::uint64_t> atomic() const noexcept {
@@ -197,10 +202,14 @@ class FreeList final {
 public:
     static constexpr std::size_t link_offset = 16;
 
+    // The link is copied in and out as bytes (STXC B5): the slots it
+    // overwrites are trivially copyable objects whose bytes it borrows, so
+    // no pointer object needs to be created there, and initialising the
+    // page again assigns the slots as before.
     void push(std::byte* page) noexcept {
         lock();
         std::byte* const top_page = top.load(std::memory_order_relaxed);
-        *reinterpret_cast<std::byte**>(page + link_offset) = top_page;
+        std::memcpy(page + link_offset, &top_page, sizeof(top_page));
         top.store(page, std::memory_order_relaxed);
         unlock();
     }
@@ -212,7 +221,8 @@ public:
         lock();
         std::byte* const page = top.load(std::memory_order_relaxed);
         if (page != nullptr) {
-            std::byte* const next = *reinterpret_cast<std::byte**>(page + link_offset);
+            std::byte* next = nullptr;
+            std::memcpy(&next, page + link_offset, sizeof(next));
             top.store(next, std::memory_order_relaxed);
         }
         unlock();

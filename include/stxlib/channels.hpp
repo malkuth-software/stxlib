@@ -38,6 +38,7 @@
 // successful send until the receive that moves it out; records left in a
 // channel are destroyed with it.
 
+#include "stxlib/casts.hpp"
 #include "stxlib/clocks.hpp"
 #include "stxlib/detail/construct.hpp"
 #include "stxlib/require.hpp"
@@ -308,13 +309,15 @@ public:
     }
 
 private:
+    // The live record in slot `index` (laundered: it names the record
+    // placed there, not the storage's bytes).
     [[nodiscard]] Record* slot_at(const usize index) noexcept {
-        Record* const result = reinterpret_cast<Record*>(storage_ + index * sizeof(Record));
+        Record* const result = storage_as(storage_, index);
         return result;
     }
     // Under the lock, with room.
     void place(Record& record) noexcept STXLIB_REQUIRES(mutex_) {
-        detail::construct<Record>(slot_at(write_slot()), static_cast<Record&&>(record));
+        detail::construct<Record>(storage_slot(storage_, write_slot()), static_cast<Record&&>(record));
         note_sent();
     }
     // Under the lock, with a record.
@@ -348,7 +351,7 @@ private:
 
     // Capacity records' raw storage; slot i is live while it lies in the
     // ring [head, head + count) modulo Capacity.
-    alignas(Record) unsigned char storage_[Capacity * sizeof(Record)];
+    StorageFor<Record, Capacity> storage_;
 };
 
 // ---- select -----------------------------------------------------------------

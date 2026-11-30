@@ -34,7 +34,7 @@ public:
     std::byte* page = nullptr;
 
     [[nodiscard]] std::uint8_t* shared_length_byte() const noexcept {
-        return reinterpret_cast<std::uint8_t*>(page + Shape::root.shared_prefix_offset);
+        return stxlib::byte_view<std::uint8_t>(page + Shape::root.shared_prefix_offset);
     }
     [[nodiscard]] std::uint8_t* shared_bytes() const noexcept {
         return shared_length_byte() + 1;

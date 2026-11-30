@@ -76,6 +76,7 @@
 // name.
 
 #include "stxlib/detail/early_exit.hpp"
+#include "stxlib/casts.hpp"
 #include "stxlib/clocks.hpp"
 #include "stxlib/identity.hpp"
 #include "stxlib/require.hpp"
@@ -449,9 +450,9 @@ private:
     void order_by_address() noexcept {
         for (usize index = 1; index < lock_count; ++index) {
             Lockable* const moving = ordered_[index];
-            const uptr address = reinterpret_cast<uptr>(moving);
+            const uptr address = address_value(moving);
             usize slot = index;
-            while (slot > 0 && reinterpret_cast<uptr>(ordered_[slot - 1]) > address) {
+            while (slot > 0 && address_value(ordered_[slot - 1]) > address) {
                 ordered_[slot] = ordered_[slot - 1];
                 slot = slot - 1;
             }

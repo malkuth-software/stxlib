@@ -50,6 +50,7 @@
 
 #include "stxlib/detail/cancellation.hpp"
 #include "stxlib/detail/early_exit.hpp"
+#include "stxlib/casts.hpp"
 #include "stxlib/error.hpp"
 #include "stxlib/gate.hpp"
 #include "stxlib/result.hpp"
@@ -88,7 +89,7 @@ public:
     }
     [[nodiscard]] static TrampolineHandle from_context(const void* const context) noexcept {
         TrampolineHandle result;
-        result.value_ = static_cast<u64>(reinterpret_cast<uptr>(context));
+        result.value_ = static_cast<u64>(address_value(context));
         return result;
     }
     [[nodiscard]] static constexpr TrampolineHandle from_value(const u64 packed_value) noexcept {

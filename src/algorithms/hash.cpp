@@ -6,6 +6,7 @@
 // std::byte).
 
 #include "stxlib/hash.hpp"
+#include "stxlib/casts.hpp"
 
 #include "core/checked.hpp"
 
@@ -81,7 +82,7 @@ Blake2s::Blake2s(const View<Byte> key) noexcept {
 Blake2s::~Blake2s() {
     secure_erase(MutableView<Byte>(key_));
     secure_erase(MutableView<Byte>(buffer_));
-    secure_erase(MutableView<Byte>(reinterpret_cast<Byte*>(state_), sizeof(state_)));
+    secure_erase(MutableView<Byte>(stxlib::byte_view<Byte>(&state_[0]), sizeof(state_)));
 }
 
 // Parameter block word 0: digest length 32, key length, fanout 1, depth 1.

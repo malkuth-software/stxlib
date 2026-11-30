@@ -1029,7 +1029,7 @@ if(STXLIB_TESTS)
 
     set(stxlib_boundary_tests vocabulary memory platform path files threads thread_pool local_time rounding
                                owned_vocabulary owned_text ascii_search heap transcode thread_records channels
-                               atomic_word stop_token locks)
+                               atomic_word stop_token locks casts)
     if(STXLIB_EXCEPTIONS)
         list(APPEND stxlib_boundary_tests gate trampoline shadow)
     endif()
@@ -2248,6 +2248,23 @@ if(STXLIB_TESTS)
                     ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
         add_test(NAME stxlib_globals_self_test
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_globals_tests.py)
+        # The cast zone gate (STXC B2 G1; tools/check_casts.py, GUI.Forms'
+        # script, zones and shrink-only allowance in tools/cast_zones.toml):
+        # outside the host surface and the allocator zone, pointer
+        # reinterpretation goes through include/stxlib/casts.hpp. And its
+        # own tests.
+        add_test(NAME stxlib_cast_zones
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_casts.py check
+                    --config ${CMAKE_CURRENT_SOURCE_DIR}/tools/cast_zones.toml)
+        add_test(NAME stxlib_cast_zones_self_test
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_casts_tests.py)
+        # STXC B4: the cast smell triggers S1-S5; only a smell missing from
+        # tools/cast_smells_baseline.txt fails.
+        add_test(NAME stxlib_cast_smells
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/cast_smells.py check
+                    --config ${CMAKE_CURRENT_SOURCE_DIR}/tools/cast_zones.toml)
+        add_test(NAME stxlib_cast_smells_self_test
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/cast_smells_tests.py)
         add_test(NAME stxlib_case_folding_table
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_case_folding.py --check
                     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/unicode-18.0.0/CaseFolding.txt

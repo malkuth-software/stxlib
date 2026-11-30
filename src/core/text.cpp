@@ -1,6 +1,7 @@
 // validate_utf8 and Utf8String (include/stxlib/text.hpp).
 
 #include "stxlib/text.hpp"
+#include "stxlib/casts.hpp"
 
 #include "stxlib/detail/utf8.hpp"
 #include "stxlib/detail/vocabulary_allocation.hpp"
@@ -63,8 +64,8 @@ bool continues_sequence(const char byte) noexcept {
 // True when `pointer` lies in [first, first + count). Compared as addresses,
 // since the two may belong to different objects.
 bool points_into(const char* const pointer, const char* const first, const usize count) noexcept {
-    const uptr address = reinterpret_cast<uptr>(pointer);
-    const uptr start = reinterpret_cast<uptr>(first);
+    const uptr address = stxlib::address_value(pointer);
+    const uptr start = stxlib::address_value(first);
     const bool result = address >= start && address - start < count;
     return result;
 }
