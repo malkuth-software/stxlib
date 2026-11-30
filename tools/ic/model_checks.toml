@@ -109,7 +109,7 @@ id = "stxlib.context.wake_never_lost"
 declaration = "include/stxlib/context.ic.toml"
 tool = "GenMC"
 level = "model-checked"
-method = "GenMC (RC11) over proofs/genmc/stxlib_context_wake.c: two scenarios pass, one broken variant fails."
+method = "GenMC (RC11) over proofs/genmc/stxlib_context_wake.c: two scenarios pass, two broken variants fail (check before register; cancel's unlocked look at the registration, the store-buffer shape)."
 premises = [
   "the model's steps are the code's (Context::cancel, ContextWaiter, select_receivable and ChannelNotifier in src/core/channels.cpp)",
   "GenMC explores every execution RC11 allows for the model's bounded threads",
@@ -123,7 +123,8 @@ passing_text = "No errors were detected"
 failing_status = 42
 failing_text = "Assertion violation"
 runs = [
-  { command = ["genmc", "--", "-DSCENARIO=1", "proofs/genmc/stxlib_context_wake.c"], expect = "pass" },
-  { command = ["genmc", "--", "-DSCENARIO=2", "proofs/genmc/stxlib_context_wake.c"], expect = "pass" },
-  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_CHECK_BEFORE_REGISTER", "proofs/genmc/stxlib_context_wake.c"], expect = "fail", failing_text = "Assertion violation: lost_wake == 0" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=1", "proofs/genmc/stxlib_context_wake.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=2", "proofs/genmc/stxlib_context_wake.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=1", "-DBROKEN_CHECK_BEFORE_REGISTER", "proofs/genmc/stxlib_context_wake.c"], expect = "fail", failing_text = "Assertion violation: lost_wake == 0" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=1", "-DBROKEN_UNLOCKED_REGISTERED_CHECK", "proofs/genmc/stxlib_context_wake.c"], expect = "fail", failing_text = "Assertion violation: lost_wake == 0" },
 ]

@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "include/stxlib/context.ic.toml",
-    "sha256": "6bf0df28981ad2a11a8d1ccba34e4d1fefbd9010dd4f2cf17e20df82b456f082"
+    "sha256": "c8af766dc66aa954e72aa4d9de72e17b068ce540780c3789c8f1cdcfb7cbe6ba"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -38,7 +38,7 @@
         "a condition-variable wake (a channel's, read_output's) takes the variable's mutex before it notifies and its predicate reads done(), which is stronger than the notifier's count the model uses"
       ],
       "status": "open",
-      "method": "GenMC (RC11) over proofs/genmc/stxlib_context_wake.c, a model of Context::cancel, ContextWaiter and select_receivable's notifier, in two scenarios (one context cancelled twice; a parent cancelled under a waiting child), with one deliberately broken variant that must fail (the waiter checks before it registers).",
+      "method": "GenMC (RC11) over proofs/genmc/stxlib_context_wake.c, a model of Context::cancel, ContextWaiter and select_receivable's notifier, in two scenarios (one context cancelled twice; a parent cancelled under a waiting child), with two deliberately broken variants that must fail (the waiter checks before it registers; cancel looks at the registration without the waiter lock, the store-buffer shape the lock rules out). A waiter in the model leaves its block only when it sees the signal count move, as ChannelNotifier::wait does; a waiter still blocked stays registered.",
       "covered_by": {
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
