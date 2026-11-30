@@ -680,6 +680,19 @@ public:
     // writer sees the end; while the loop's state exists, before its
     // destruction. Does nothing when not running.
     void finish() noexcept;
+    // finish() without its stop(): the reader ends, the writer writes
+    // everything the output stream was sent (or ends early when the output
+    // breaks or interrupt() comes), and both threads are joined; the edge
+    // stays running until stop(). For an owner whose escalation runs on
+    // another thread (an MCP server's wait() and abort()). Same
+    // requirements as finish().
+    void drain() noexcept;
+    // Ends a drain() in progress on another thread at once: both threads
+    // stop as in stop(), and what the writer has not written is retired
+    // unwritten. Any thread, while drain() runs or before it; never while
+    // stop(), finish() or the destructor runs on another thread (the
+    // caller keeps the edge alive across the call). Requirement: running().
+    void interrupt() noexcept;
     void stop() noexcept;
 
     struct State;

@@ -381,9 +381,26 @@ void shut_down(detail::ServerState& state) noexcept {
         }
     }
     // The server's own loop: the edge first (it closes its ends while the
-    // loop is open), then the loop, stopped and joined.
+    // loop is open), then the loop, stopped and joined. The output stream's
+    // end above means the edge has the bytes, not that it wrote them: the
+    // edge drains (its writer writes every reply the client reads) unless
+    // abort() came, and abort() during the drain interrupts it.
     io::BlockingEdge* const own_edge = state.own_edge.value();
-    if (own_edge != nullptr) (*own_edge).stop();
+    if (own_edge != nullptr) {
+        bool drain = false;
+        {
+            ScopedLock lock(state.end_mutex);
+            drain = !state.abort_requested;
+            state.edge_draining = drain;
+        }
+        if (drain) {
+            // stxc-wait: peer the client reads the last replies; abort() interrupts the drain
+            (*own_edge).drain();
+            ScopedLock lock(state.end_mutex);
+            state.edge_draining = false;
+        }
+        (*own_edge).stop();
+    }
     io::LoopThread* const own_loop = state.own_loop.value();
     if (own_loop != nullptr && (*own_loop).running()) {
         io::Stopping stopping = (*own_loop).stop();
@@ -1208,6 +1225,12 @@ void Server::abort() noexcept {
     ScopedLock lock((*state_).end_mutex);
     (*state_).abort_requested = true;
     (*state_).end_changed.notify_all();
+    // wait() is draining the own edge's writer: ended at once. Under the
+    // lock, so the edge is not stopped meanwhile.
+    if ((*state_).edge_draining) {
+        io::BlockingEdge* const own_edge = (*state_).own_edge.value();
+        if (own_edge != nullptr) (*own_edge).interrupt();
+    }
 }
 
 bool Server::output_backed_up() const noexcept {

@@ -376,6 +376,11 @@ StreamId BlockingEdge::output() const noexcept {
 }
 
 void BlockingEdge::finish() noexcept {
+    drain();
+    stop();
+}
+
+void BlockingEdge::drain() noexcept {
     if (state_ == nullptr) return;
     State& state = *state_;
     {
@@ -386,9 +391,22 @@ void BlockingEdge::finish() noexcept {
     blocking::cancel(state.in_call);
     // stxc-wait: join stop then join: input_stopping and the cancel end the reader's waits
     static_cast<void>(state.reader.join());
-    // stxc-wait: drain the writer ends when everything it holds is written or the output breaks; stop() ends it
+    // stxc-wait: drain the writer ends when everything it holds is written or the output breaks; interrupt() or stop() ends it
     static_cast<void>(state.writer.join());
-    stop();
+}
+
+void BlockingEdge::interrupt() noexcept {
+    STXLIB_REQUIRE(state_ != nullptr, "BlockingEdge::interrupt on a stopped edge");
+    State& state = *state_;
+    {
+        ScopedLock lock(state.mutex);
+        state.stopping = true;
+        state.changed.notify_all();
+    }
+    // Sticky, and safe beside the threads' own calls; stop() closes the
+    // calls only after both threads are joined.
+    blocking::cancel(state.in_call);
+    blocking::cancel(state.out_call);
 }
 
 void BlockingEdge::stop() noexcept {
