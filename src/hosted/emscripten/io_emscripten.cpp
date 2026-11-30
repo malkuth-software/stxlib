@@ -7,6 +7,7 @@
 #include "core/host_failure.hpp"
 #include "core/io/io_state.hpp"
 #include "hosted/io_backend.hpp"
+#include "hosted/io_blocking.hpp"
 
 namespace stxlib::io::backend {
 
@@ -107,6 +108,14 @@ AcceptStep accept(LoopState& loop, const u32 listener) noexcept {
     return result;
 }
 
+PeerCheck check_peer(LoopState& loop, const u32 listener, const i64 handle) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(listener);
+    static_cast<void>(handle);
+    const PeerCheck result;
+    return result;
+}
+
 AcceptReturned take_accept_returned(LoopState& loop, const u32 listener) noexcept {
     static_cast<void>(loop);
     static_cast<void>(listener);
@@ -143,3 +152,39 @@ void close_raw(LoopState& loop, const i64 handle, const HandleKind kind) noexcep
 }
 
 } // namespace stxlib::io::backend
+
+namespace stxlib::io::blocking {
+
+// A page has no inherited handles; Loop::create fails first, so these are
+// never reached.
+OperationStatus open(Call& call, const i64 handle) noexcept {
+    call.handle = handle;
+    return host_failure::failed(ErrorKind::unsupported, "stxlib.io.blocking_edge", HostCode::none);
+}
+
+OperationStatus bind_thread(Call& call) noexcept {
+    static_cast<void>(call);
+    return host_failure::failed(ErrorKind::unsupported, "stxlib.io.blocking_edge", HostCode::none);
+}
+
+Step read(Call& call, const MutableView<Byte> into) noexcept {
+    static_cast<void>(call);
+    static_cast<void>(into);
+    const Step result;
+    return result;
+}
+
+Step write(Call& call, const View<Byte> bytes) noexcept {
+    static_cast<void>(call);
+    static_cast<void>(bytes);
+    const Step result;
+    return result;
+}
+
+void cancel(Call& call) noexcept { __atomic_store_n(&call.cancelled, 1u, __ATOMIC_SEQ_CST); }
+
+void close_handle(Call& call) noexcept { call.handle = -1; }
+
+void close(Call& call) noexcept { static_cast<void>(call); }
+
+} // namespace stxlib::io::blocking

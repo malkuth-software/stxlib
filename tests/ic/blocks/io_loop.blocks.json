@@ -407,6 +407,35 @@
         "kind": "requirement"
       },
       "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.resume.live",
+      "mode": "legal",
+      "call": "resume",
+      "kind": "member",
+      "thread": "any",
+      "state": "live",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::Loop",
+          "state": "live"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.io.loop.resume.outside.empty",
+      "mode": "misuse",
+      "call": "resume",
+      "state": "empty",
+      "expect": {
+        "kind": "requirement"
+      },
+      "leaves": "unchanged"
     }
   ]
 }

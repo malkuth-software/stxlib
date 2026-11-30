@@ -97,6 +97,7 @@ struct alignas(64) StreamRecord final {
 
     // ---- shared: consumers ----
     alignas(64) u64 retired_end{0}; // the end of the last retired grant (release)
+    u32 resume_requested{0};        // 1 after Loop::resume; the waiter takes it (held streams only)
 
     // ---- shared: mirrors for stream_progress (relaxed) ----
     u32 states{0}; // life | receive << 8 | send << 16
@@ -114,6 +115,9 @@ struct alignas(64) StreamRecord final {
     bool end_known{false};  // end holds the reason the stream will end with
     bool ended_raised{false};
     bool violated{false};   // a machine answered Step::violation this pass
+    bool held{false};       // a consumer answered Take::would_block: receive is full until resume
+    bool skipping{false};   // Oversized::skip: the rest of an oversized line is being dropped
+    bool receive_end_raised{false};
     i64 handle{-1};
     u32 generation{0};
     StreamOptions options{};

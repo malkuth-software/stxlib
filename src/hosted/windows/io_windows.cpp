@@ -33,6 +33,15 @@
 // made with FILE_FLAG_FIRST_PIPE_INSTANCE (never someone else's pipe) and
 // one instance; the server checks GetNamedPipeClientProcessId is ours, so a
 // process that raced in is refused.
+//
+// The user's own (section 4): every instance carries a protected DACL with
+// one entry, GENERIC_ALL for the process token's user SID, built at open
+// into the loop's record (no allocation). An accepted client is checked
+// again (GetNamedPipeClientProcessId, its process token's user, EqualSid),
+// and connect_local checks its server the same way
+// (GetNamedPipeServerProcessId), so a squatted name gets nothing: it can
+// deny service, never read or write as us. A process whose token cannot be
+// read counts as another user's.
 
 #include "stxlib/capabilities.hpp"
 
@@ -82,9 +91,18 @@ struct TokenRecord final {
 
 // The loop's own record, after the tokens': the handle accept handed out
 // last (already associated with the port), and open_pair's counter.
+// A token user's SID, read into fixed room (TOKEN_USER and the SID it
+// points into).
+constexpr usize user_bytes = sizeof(TOKEN_USER) + SECURITY_MAX_SID_SIZE;
+constexpr usize acl_bytes = sizeof(ACL) + sizeof(ACCESS_ALLOWED_ACE) + SECURITY_MAX_SID_SIZE;
+
 struct LoopRecord final {
     HANDLE accepted;
     u64 pair_counter;
+    SECURITY_ATTRIBUTES attributes;
+    SECURITY_DESCRIPTOR descriptor;
+    alignas(8) Byte user[user_bytes];
+    alignas(8) Byte acl[acl_bytes];
 };
 
 ForeignCode error_code(const DWORD error) noexcept {
@@ -174,27 +192,84 @@ void close_kind(const i64 handle, const HandleKind kind) noexcept {
 
 // "\\.\pipe\" and name as UTF-16 into units[0, name_units), NUL-terminated,
 // or false when it does not fit, is empty, is not UTF-8 or holds a
-// backslash.
-[[nodiscard]] bool pipe_name(const TextView name, wchar_t* const units) noexcept {
+// backslash. A name that already starts with "\\.\pipe\" is taken
+// without it.
+[[nodiscard]] bool pipe_name(const TextView given, wchar_t* const units) noexcept {
     const wchar_t prefix[] = L"\\\\.\\pipe\\";
     const usize prefix_units = sizeof(prefix) / sizeof(prefix[0]) - 1;
-    if (name.count() == 0 || name.count() > 200) return false;
-    if (std::memchr(name.data(), '\\', name.count()) != nullptr) return false;
-    if (std::memchr(name.data(), 0, name.count()) != nullptr) return false;
+    const char narrow_prefix[] = "\\\\.\\pipe\\";
+    const usize narrow_units = sizeof(narrow_prefix) - 1;
+    const char* data = given.data();
+    usize count = given.count();
+    if (count > narrow_units && std::memcmp(data, narrow_prefix, narrow_units) == 0) {
+        data += narrow_units;
+        count -= narrow_units;
+    }
+    if (count == 0 || count > 200) return false;
+    if (std::memchr(data, '\\', count) != nullptr) return false;
+    if (std::memchr(data, 0, count) != nullptr) return false;
     std::memcpy(units, prefix, prefix_units * sizeof(wchar_t));
     const int room = static_cast<int>(name_units - prefix_units - 1);
-    const int made = ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, name.data(), static_cast<int>(name.count()),
+    const int made = ::MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, data, static_cast<int>(count),
                                            units + prefix_units, room);
     if (made <= 0) return false;
     units[prefix_units + static_cast<usize>(made)] = 0;
     return true;
 }
 
-// A server instance, overlapped, byte mode, local clients only.
-[[nodiscard]] HANDLE pipe_instance(const wchar_t* const name, const bool first, const DWORD instances) noexcept {
+// The user SID of process's token into room (user_bytes), or null when the
+// token cannot be read.
+[[nodiscard]] PSID token_user(const HANDLE process, Byte* const room) noexcept {
+    HANDLE token = nullptr;
+    if (::OpenProcessToken(process, TOKEN_QUERY, &token) == FALSE) return nullptr;
+    DWORD length = 0;
+    const BOOL read = ::GetTokenInformation(token, TokenUser, room, static_cast<DWORD>(user_bytes), &length);
+    static_cast<void>(::CloseHandle(token));
+    if (read == FALSE) return nullptr;
+    const PSID result = (*reinterpret_cast<TOKEN_USER*>(room)).User.Sid;
+    return result;
+}
+
+// Whether process id runs as the user whose SID is own; false when its
+// token cannot be read.
+[[nodiscard]] bool same_user(const ULONG process_id, const PSID own) noexcept {
+    if (process_id == ::GetCurrentProcessId()) return true;
+    const HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, process_id);
+    if (process == nullptr) return false;
+    alignas(8) Byte room[user_bytes];
+    const PSID user = token_user(process, room);
+    static_cast<void>(::CloseHandle(process));
+    const bool result = user != nullptr && ::EqualSid(user, own) != FALSE;
+    return result;
+}
+
+// The protected one-entry DACL (GENERIC_ALL for this process's user) in the
+// loop's record; 0 or the host's error.
+[[nodiscard]] DWORD build_security(LoopRecord& own) noexcept {
+    const PSID user = token_user(::GetCurrentProcess(), own.user);
+    if (user == nullptr) return ::GetLastError();
+    ACL* const acl = reinterpret_cast<ACL*>(own.acl);
+    if (::InitializeAcl(acl, static_cast<DWORD>(acl_bytes), ACL_REVISION) == FALSE ||
+        ::AddAccessAllowedAce(acl, ACL_REVISION, GENERIC_ALL, user) == FALSE ||
+        ::InitializeSecurityDescriptor(&own.descriptor, SECURITY_DESCRIPTOR_REVISION) == FALSE ||
+        ::SetSecurityDescriptorDacl(&own.descriptor, TRUE, acl, FALSE) == FALSE ||
+        ::SetSecurityDescriptorControl(&own.descriptor, SE_DACL_PROTECTED, SE_DACL_PROTECTED) == FALSE) {
+        return ::GetLastError();
+    }
+    own.attributes.nLength = sizeof own.attributes;
+    own.attributes.lpSecurityDescriptor = &own.descriptor;
+    own.attributes.bInheritHandle = FALSE;
+    return 0;
+}
+
+// A server instance, overlapped, byte mode, local clients only, this
+// user's only.
+[[nodiscard]] HANDLE pipe_instance(LoopRecord& own, const wchar_t* const name, const bool first,
+                                   const DWORD instances) noexcept {
     const DWORD open_mode = PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0);
     const DWORD pipe_mode = PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS;
-    const HANDLE result = ::CreateNamedPipeW(name, open_mode, pipe_mode, instances, 64 * 1024, 64 * 1024, 0, nullptr);
+    const HANDLE result =
+        ::CreateNamedPipeW(name, open_mode, pipe_mode, instances, 64 * 1024, 64 * 1024, 0, &own.attributes);
     return result;
 }
 
@@ -224,6 +299,11 @@ OperationStatus open(LoopState& loop) noexcept {
     if (port == nullptr) {
         return host_failure::failed(ErrorKind::foreign_failure, "stxlib.io.create", HostCode::none,
                                     error_code(::GetLastError()));
+    }
+    const DWORD error = build_security(loop_record(loop));
+    if (error != 0) {
+        static_cast<void>(::CloseHandle(port));
+        return host_failure::failed(ErrorKind::foreign_failure, "stxlib.io.create", HostCode::none, error_code(error));
     }
     loop.poller.handle = value_of(port);
     return OperationStatus::success();
@@ -522,7 +602,7 @@ OperationStatus listen(LoopState& loop, const u32 listener, const TextView name)
     if (!pipe_name(name, units)) {
         return host_failure::failed(ErrorKind::invalid_argument, operation, HostCode::invalid_value);
     }
-    const HANDLE instance = pipe_instance(units, true, PIPE_UNLIMITED_INSTANCES);
+    const HANDLE instance = pipe_instance(loop_record(loop), units, true, PIPE_UNLIMITED_INSTANCES);
     if (instance == INVALID_HANDLE_VALUE) {
         const DWORD error = ::GetLastError();
         const bool taken = error == ERROR_ACCESS_DENIED || error == ERROR_PIPE_BUSY;
@@ -556,7 +636,8 @@ AcceptStep accept(LoopState& loop, const u32 listener) noexcept {
         return result;
     }
     if (record.instance == nullptr) {
-        const HANDLE instance = pipe_instance(listener_name(loop, listener), false, PIPE_UNLIMITED_INSTANCES);
+        const HANDLE instance =
+            pipe_instance(loop_record(loop), listener_name(loop, listener), false, PIPE_UNLIMITED_INSTANCES);
         if (instance == INVALID_HANDLE_VALUE) {
             result.kind = AcceptStep::Kind::failed;
             result.code = error_code(::GetLastError());
@@ -608,6 +689,17 @@ AcceptReturned take_accept_returned(LoopState& loop, const u32 listener) noexcep
     return result;
 }
 
+PeerCheck check_peer(LoopState& loop, const u32 listener, const i64 handle) noexcept {
+    static_cast<void>(listener);
+    PeerCheck result;
+    ULONG process = 0;
+    if (::GetNamedPipeClientProcessId(handle_of(handle), &process) == FALSE) return result;
+    result.process = static_cast<i64>(process);
+    const PSID own = (*reinterpret_cast<TOKEN_USER*>(loop_record(loop).user)).User.Sid;
+    result.verdict = same_user(process, own) ? PeerCheck::Verdict::same_user : PeerCheck::Verdict::other_user;
+    return result;
+}
+
 void cancel_accept(LoopState& loop, const u32 listener) noexcept {
     TokenRecord& record = token_record(loop, loop.limits.streams + listener);
     if (record.receive.lent != 0) static_cast<void>(::CancelIoEx(record.receive.handle, &record.receive.overlapped));
@@ -643,6 +735,15 @@ OperationResult<i64> connect_local(const TextView name) noexcept {
         return OperationResult<i64>::failure(
             host_failure::record(ErrorKind::foreign_failure, operation, HostCode::none, error_code(error)));
     }
+    // The user's own: a server of another user (a squatter) hears nothing.
+    alignas(8) Byte room[user_bytes];
+    const PSID own = token_user(::GetCurrentProcess(), room);
+    ULONG server = 0;
+    if (own == nullptr || ::GetNamedPipeServerProcessId(client, &server) == FALSE || !same_user(server, own)) {
+        static_cast<void>(::CloseHandle(client));
+        return OperationResult<i64>::failure(
+            host_failure::record(ErrorKind::permission_denied, operation, HostCode::none));
+    }
     return OperationResult<i64>::success(value_of(client));
 }
 
@@ -669,7 +770,7 @@ OperationResult<HandlePair> open_pair(LoopState& loop) noexcept {
             }
         }
         units[at] = 0;
-        const HANDLE server = pipe_instance(units, true, 1);
+        const HANDLE server = pipe_instance(own, units, true, 1);
         if (server == INVALID_HANDLE_VALUE) {
             const DWORD error = ::GetLastError();
             if (error == ERROR_ACCESS_DENIED || error == ERROR_PIPE_BUSY) continue;

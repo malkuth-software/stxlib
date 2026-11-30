@@ -887,6 +887,12 @@
     },
     {
       "type": "stxlib::io::Loop",
+      "member": "resume",
+      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
       "member": "retire",
       "constraints": "Admitted in live. In empty: requirement, unchanged.",
       "declaration": "include/stxlib/io_loop.ic.toml"

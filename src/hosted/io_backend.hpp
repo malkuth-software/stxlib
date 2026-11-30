@@ -129,8 +129,10 @@ STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_CANCEL void close_handle(LoopState& 
 
 // ---- Listeners and local endpoints ----
 
-// A listening endpoint on token streams + listener. Failures:
-// invalid_argument (a name too long), foreign_failure with the host's code.
+// A listening endpoint on token streams + listener, open to this user only
+// (POSIX: mode 0600 before listen; Windows: a DACL naming the user's SID).
+// Failures: invalid_argument (a name too long), foreign_failure with the
+// host's code.
 [[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN OperationStatus listen(LoopState& loop, u32 listener, TextView name) noexcept;
 
 struct AcceptStep final {
@@ -159,8 +161,23 @@ STXLIB_EARLY_EXIT_FOREIGN void cancel_accept(LoopState& loop, u32 listener) noex
 // Closes the listening handle (POSIX: and removes the socket path it made).
 STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_CANCEL void close_listener(LoopState& loop, u32 listener) noexcept;
 
+// Who connected to a listener (section 4, "The user's own"): read before
+// the handle becomes a stream. process is 0 when the host does not say.
+struct PeerCheck final {
+    enum class Verdict : u8 {
+        same_user = 0,
+        other_user = 1,
+        unknown_user = 2, // the host would not say; refused like another user
+    };
+    Verdict verdict{Verdict::unknown_user};
+    i64 process{0};
+};
+[[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN PeerCheck check_peer(LoopState& loop, u32 listener, i64 handle) noexcept;
+
 // A connected handle to a local endpoint; the caller attaches it. Never
-// waits: a busy endpoint fails with limit_exceeded (HostCode::busy).
+// waits: a busy endpoint fails with limit_exceeded (HostCode::busy). An
+// endpoint served by another user fails with permission_denied, and the
+// handle is closed unwritten.
 [[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_CANCEL OperationResult<i64> connect_local(
     TextView name) noexcept;
 

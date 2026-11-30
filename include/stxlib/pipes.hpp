@@ -95,6 +95,13 @@ public:
 
     // The handle, for a wait that watches it (wake.hpp). -1 when closed.
     [[nodiscard]] i64 native_handle() const noexcept { return handle_; }
+    // Gives the handle up to the caller (an io::BlockingEdge, say), who then
+    // owns it; this end is closed afterwards. -1 when closed.
+    [[nodiscard]] i64 release() noexcept {
+        const i64 result = handle_;
+        handle_ = closed;
+        return result;
+    }
 
     // Adopts a host handle the caller owns and gives up (the end of a pipe
     // made elsewhere). Requirement: handle is not -1.
@@ -133,6 +140,12 @@ public:
     void close() noexcept;
 
     [[nodiscard]] i64 native_handle() const noexcept { return handle_; }
+    // Gives the handle up to the caller, as PipeReader::release.
+    [[nodiscard]] i64 release() noexcept {
+        const i64 result = handle_;
+        handle_ = closed;
+        return result;
+    }
 
     // Adopts a host handle the caller owns and gives up. Requirement:
     // handle is not -1.

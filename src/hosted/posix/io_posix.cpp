@@ -13,7 +13,13 @@
 //     between could inherit the descriptor (as wake_posix.cpp notes);
 //   - a non-blocking AF_UNIX connect never waits: a full backlog is EAGAIN
 //     (Linux) or ECONNREFUSED; EINPROGRESS is taken as connected-to-be, and
-//     the stream's first write waits for the writable edge like any other.
+//     the stream's first write waits for the writable edge like any other;
+//   - fchmod on a socket does nothing on Linux, so the path's mode is set
+//     with chmod between bind and listen: no connection is taken before
+//     the mode holds (a connect before listen is refused);
+//   - the peer's user: SO_PEERCRED (Linux, with its pid) and getpeereid
+//     (macOS, FreeBSD); macOS gives the pid with LOCAL_PEERPID. Both read
+//     the credentials fixed at connect, never the peer's current ones.
 
 #include "hosted/posix/io_posix.hpp"
 
@@ -28,6 +34,8 @@
 
 #include <fcntl.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 #include <sys/uio.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -104,6 +112,32 @@ void close_descriptor(const int descriptor) noexcept {
 #else
     const int result = ::socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
     return result;
+#endif
+}
+
+// The user at the other end of a connected local socket, and its process
+// when the host says (0 otherwise). False when the host would not say.
+[[nodiscard]] bool peer_of(const int descriptor, uid_t& user, i64& process) noexcept {
+    process = 0;
+#if defined(__linux__)
+    ucred credentials{};
+    socklen_t length = sizeof credentials;
+    if (::getsockopt(descriptor, SOL_SOCKET, SO_PEERCRED, &credentials, &length) != 0 ||
+        length != sizeof credentials) {
+        return false;
+    }
+    user = credentials.uid;
+    process = static_cast<i64>(credentials.pid);
+    return true;
+#else
+    gid_t group = 0;
+    if (::getpeereid(descriptor, &user, &group) != 0) return false;
+#if defined(__APPLE__) && defined(LOCAL_PEERPID)
+    pid_t pid = 0;
+    socklen_t length = sizeof pid;
+    if (::getsockopt(descriptor, SOL_LOCAL, LOCAL_PEERPID, &pid, &length) == 0) process = static_cast<i64>(pid);
+#endif
+    return true;
 #endif
 }
 
@@ -218,13 +252,19 @@ OperationStatus listen(LoopState& loop, const u32 listener, const TextView name)
         const int error = errno;
         return host_failure::failed(kind_of(error), operation, HostCode::none, posix::errno_code(error));
     }
-    if (::bind(descriptor, reinterpret_cast<const sockaddr*>(&address), sizeof address) != 0 ||
-        ::listen(descriptor, SOMAXCONN) != 0) {
+    if (::bind(descriptor, reinterpret_cast<const sockaddr*>(&address), sizeof address) != 0) {
         const int error = errno;
         close_descriptor(descriptor);
         const ErrorKind kind = error == EADDRINUSE ? ErrorKind::limit_exceeded : kind_of(error);
         const HostCode code = error == EADDRINUSE ? HostCode::busy : HostCode::none;
         return host_failure::failed(kind, operation, code, posix::errno_code(error));
+    }
+    // This user's only, before anyone can connect.
+    if (::chmod(address.sun_path, S_IRUSR | S_IWUSR) != 0 || ::listen(descriptor, SOMAXCONN) != 0) {
+        const int error = errno;
+        close_descriptor(descriptor);
+        static_cast<void>(::unlink(address.sun_path));
+        return host_failure::failed(kind_of(error), operation, HostCode::none, posix::errno_code(error));
     }
     const u32 token = loop.limits.streams + listener;
     const OperationStatus watched = posix::watch(loop, token, descriptor);
@@ -271,6 +311,16 @@ AcceptStep accept(LoopState& loop, const u32 listener) noexcept {
     }
 }
 
+PeerCheck check_peer(LoopState& loop, const u32 listener, const i64 handle) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(listener);
+    PeerCheck result;
+    uid_t user = 0;
+    if (!peer_of(descriptor_of(handle), user, result.process)) return result;
+    result.verdict = user == ::geteuid() ? PeerCheck::Verdict::same_user : PeerCheck::Verdict::other_user;
+    return result;
+}
+
 AcceptReturned take_accept_returned(LoopState& loop, const u32 listener) noexcept {
     static_cast<void>(loop);
     static_cast<void>(listener);
@@ -313,14 +363,27 @@ OperationResult<i64> connect_local(const TextView name) noexcept {
         if (::connect(descriptor, reinterpret_cast<const sockaddr*>(&address), sizeof address) == 0) break;
         const int error = errno;
         if (error == EINTR) continue;
-        if (error == EINPROGRESS) break;
         close_descriptor(descriptor);
+        // Not connected yet: its server's user cannot be read, and waiting
+        // for it is not ours to do; the caller tries again like a busy one.
+        if (error == EINPROGRESS) {
+            return OperationResult<i64>::failure(host_failure::record(ErrorKind::limit_exceeded, operation,
+                                                                      HostCode::busy, posix::errno_code(error)));
+        }
         if (error == EAGAIN || error == EWOULDBLOCK) {
             return OperationResult<i64>::failure(host_failure::record(ErrorKind::limit_exceeded, operation,
                                                                       HostCode::busy, posix::errno_code(error)));
         }
         return OperationResult<i64>::failure(
             host_failure::record(kind_of(error), operation, HostCode::none, posix::errno_code(error)));
+    }
+    // The user's own (section 4): a server of another user hears nothing.
+    uid_t user = 0;
+    i64 process = 0;
+    if (!peer_of(descriptor, user, process) || user != ::geteuid()) {
+        close_descriptor(descriptor);
+        return OperationResult<i64>::failure(
+            host_failure::record(ErrorKind::permission_denied, operation, HostCode::none));
     }
     return OperationResult<i64>::success(static_cast<i64>(descriptor));
 }

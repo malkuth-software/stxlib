@@ -124,3 +124,10 @@ declarations = ["void retire(const Grant& grant) noexcept;"]
 in = ["live"]
 outside = { empty = "requirement" }
 engine = { invoke = "object.retire(::stxlib::io::Grant{})" }
+
+[[call]]
+name = "resume"
+declarations = ["void resume(StreamId stream) noexcept;"]
+in = ["live"]
+outside = { empty = "requirement" }
+engine = { invoke = "object.resume(::stxlib::io::StreamId{})" }
