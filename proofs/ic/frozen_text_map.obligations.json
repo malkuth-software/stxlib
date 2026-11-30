@@ -23,7 +23,7 @@
       "evidence": "generated check stxlib::detail::ic::frozen_text_map::admits_key_index, called in src/algorithms/frozen_map.cpp",
       "method": "source structure: each call of the predicate guards the declared refusal",
       "proved_against": {
-        "src/algorithms/frozen_map.cpp": "a1b976602bedbcc198275cf0e459c079f425acc088b0040728df4c6b035ec8cc"
+        "src/algorithms/frozen_map.cpp": "87940f17cac61ea6dda34ff46fe67a4c784e0065bb10eb5615033eed8454d96c"
       }
     },
     {
@@ -41,7 +41,7 @@
       "evidence": "generated check stxlib::detail::ic::frozen_text_map::admits_value_index, called in src/algorithms/frozen_map.cpp",
       "method": "source structure: each call of the predicate guards the declared refusal",
       "proved_against": {
-        "src/algorithms/frozen_map.cpp": "a1b976602bedbcc198275cf0e459c079f425acc088b0040728df4c6b035ec8cc"
+        "src/algorithms/frozen_map.cpp": "87940f17cac61ea6dda34ff46fe67a4c784e0065bb10eb5615033eed8454d96c"
       }
     }
   ]

@@ -4,13 +4,115 @@
   "record": "each check holds while its declaration and sources hash as recorded and every run ended as expected; tools/ic_declarations.py merges it into the obligation then, and only then",
   "checks": [
     {
+      "id": "stxlib.io.detail.lane.protocol_weak_memory",
+      "declaration": "src/core/io/lane.ic.toml",
+      "declaration_sha256": "edfa4f5d14b110ece59d047498a25766b1fb4f8635f37ba023d30a84f420c636",
+      "sources": {
+        "proofs/genmc/stxlib_io_lanes.c": "f0d512a5bbb28d1a753100e9d53976a1aae58004b956aaf092829b791ced7262",
+        "src/core/io.cpp": "dab0293dd1fe0077cfeffe656c12daaf7cbc76c30d4871d4717d2cf3de7060a3",
+        "src/core/io/io_state.hpp": "358acbf8a2b88fc18899e26c0fa752b6623871910357808d6bba9b3598d7c797"
+      },
+      "level": "model-checked",
+      "tool": "GenMC",
+      "method": "GenMC (RC11) over proofs/genmc/stxlib_io_lanes.c: two scenarios pass, three broken variants fail.",
+      "premises": [
+        "the model's steps are the code's (each names the function of src/core/io.cpp it copies)",
+        "two lanes, two producers and four messages show every ordering of the protocol's operations on one stream",
+        "GenMC explores every execution RC11 allows for the model's bounded loops; executions cut by __VERIFIER_assume (a claim that finds no lane, a ticket never published) are not errors"
+      ],
+      "recorded": "2026-11-29",
+      "runs": [
+        {
+          "command": "genmc -- -DSCENARIO=1 proofs/genmc/stxlib_io_lanes.c",
+          "expect": "pass",
+          "ended": "error",
+          "last_line": "ERROR: Tried to execute an unknown external function: __VERIFIER_assume"
+        },
+        {
+          "command": "genmc -- -DSCENARIO=2 proofs/genmc/stxlib_io_lanes.c",
+          "expect": "pass",
+          "ended": "error",
+          "last_line": "ERROR: Tried to execute an unknown external function: __VERIFIER_assume"
+        },
+        {
+          "command": "genmc -- -DSCENARIO=1 -DBROKEN_RELAXED_PUBLISH proofs/genmc/stxlib_io_lanes.c",
+          "expect": "fail",
+          "ended": "error",
+          "last_line": "ERROR: Tried to execute an unknown external function: __VERIFIER_assume"
+        },
+        {
+          "command": "genmc -- -DSCENARIO=1 -DBROKEN_FREE_EARLY proofs/genmc/stxlib_io_lanes.c",
+          "expect": "fail",
+          "ended": "error",
+          "last_line": "ERROR: Tried to execute an unknown external function: __VERIFIER_assume"
+        },
+        {
+          "command": "genmc -- -DSCENARIO=2 -DBROKEN_PLAIN_CLOSE proofs/genmc/stxlib_io_lanes.c",
+          "expect": "fail",
+          "ended": "error",
+          "last_line": "ERROR: Tried to execute an unknown external function: __VERIFIER_assume"
+        }
+      ]
+    },
+    {
+      "id": "stxlib.io.detail.streamlife.cancel_race_weak_memory",
+      "declaration": "src/core/io/stream_life.ic.toml",
+      "declaration_sha256": "12967bbae83afa37c5b2b16b6506582fa0f1fbbea78d2bdc4b29e0823ffbc86b",
+      "sources": {
+        "proofs/genmc/stxlib_io_cancel.c": "d5cd05933594f54b157445c22ca49050325097c84d3e9f8ecddd296d5134634e",
+        "src/core/io.cpp": "dab0293dd1fe0077cfeffe656c12daaf7cbc76c30d4871d4717d2cf3de7060a3",
+        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+      },
+      "level": "model-checked",
+      "tool": "GenMC",
+      "method": "GenMC (RC11) over proofs/genmc/stxlib_io_cancel.c: two scenarios pass, three broken variants fail.",
+      "premises": [
+        "the model's steps are the code's (post_fact, serve_pass, sleep_or_poll, begin_close and take_returned in src/core/io.cpp)",
+        "the kernel's wait is a count of wakes delivered and taken; IOCP delivers exactly one packet per started operation",
+        "GenMC explores every execution RC11 allows for the model's bounded loops"
+      ],
+      "recorded": "2026-11-29",
+      "runs": [
+        {
+          "command": "genmc -- -DSCENARIO=1 proofs/genmc/stxlib_io_cancel.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=2 proofs/genmc/stxlib_io_cancel.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=1 -DBROKEN_POST_AFTER_RECHECK proofs/genmc/stxlib_io_cancel.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=1 -DBROKEN_RELAXED_SLEEP proofs/genmc/stxlib_io_cancel.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=2 -DBROKEN_RELEASE_ON_CANCEL proofs/genmc/stxlib_io_cancel.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
+        }
+      ]
+    },
+    {
       "id": "stxlib.stx_minmallocpp.ownership_weak_memory",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
       "declaration_sha256": "6512741b2ff571d85652fcce11d316a95ec90ebdad9aaa7ff260ccaac0dccaf0",
       "sources": {
         "proofs/genmc/stx_minmallocpp_ownership.c": "4ace14826c29b35a221afa9962aa482fd118b4ea83b54bfa890995178a1ed482",
-        "src/state/stx_minmallocpp/heap.cpp": "577d947cd67d30df71b4cc10782b4f35b2fe3b6522b51dc9947a3479d77502e4",
-        "src/state/stx_minmallocpp/page.hpp": "92faa739fa9813e38e80b8535ddad3a2d7a53f7329af4865b9601b8a5e224cc0"
+        "src/state/stx_minmallocpp/heap.cpp": "b0db720f8deb42a772694473526b266f5ec540f1643905f7447e993a371c0092",
+        "src/state/stx_minmallocpp/page.hpp": "99447bd741052fbcfe149d34df39b44c11c401d8567d45b4b252a45b0a898816"
       },
       "level": "model-checked",
       "tool": "GenMC",

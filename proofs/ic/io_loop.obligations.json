@@ -22,7 +22,7 @@
       "evidence": "generated check stxlib::detail::ic::io_loop::admits_create_streams, called in src/core/io.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/io.cpp": "156f97b765bf7d6236394828bc2f1643a6adbfe5bc0267c4d5627a89f09ae679"
+        "src/core/io.cpp": "dab0293dd1fe0077cfeffe656c12daaf7cbc76c30d4871d4717d2cf3de7060a3"
       }
     },
     {
@@ -38,7 +38,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/io.cpp": "156f97b765bf7d6236394828bc2f1643a6adbfe5bc0267c4d5627a89f09ae679"
+        "src/core/io.cpp": "dab0293dd1fe0077cfeffe656c12daaf7cbc76c30d4871d4717d2cf3de7060a3"
       }
     },
     {

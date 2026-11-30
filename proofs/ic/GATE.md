@@ -35,7 +35,7 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 | stxlib::Vector | 9 | 22 of 22 | 23 + 10 | 1 of 1 | 23 of 22 | 0 / 0 | 0 | 10 / 10 |
 | stxlib::io::detail::Lane | 21 | 0 of 8 | 0 + 0 | not driven | not driven | not run | not run | 28 / 29 (1 open, covered by blocks or tests) |
 | stxlib::io::detail::ListenerMachine | 26 | 0 of 8 | 0 + 0 | not driven | not driven | not run | not run | 33 / 33 |
-| stxlib::io::detail::StreamLife | 20 | 0 of 6 | 0 + 0 | not driven | not driven | not run | not run | 25 / 26 (1 open, covered by blocks or tests) |
+| stxlib::io::detail::StreamLife | 20 | 0 of 6 | 0 + 0 | not driven | not driven | not run | not run | 26 / 26 |
 | stxlib::io::detail::ReceiveDirection | 93 | 0 of 14 | 0 + 0 | not driven | not driven | not run | not run | 106 / 106 |
 | stxlib::io::detail::SendDirection | 78 | 0 of 13 | 0 + 0 | not driven | not driven | not run | not run | 90 / 90 |
 | stxlib::stx_minmallocpp | 1 | 3 of 4 | 4 + 3 | not run | not run | not run | not run | 28 / 29 (1 open, covered by blocks or tests) |
