@@ -243,11 +243,12 @@ void newline_round_trip() {
     CHECK(same_text(second, 2, "three"));
     // Grants chain: each message's begin is the last one's end.
     CHECK(second.grants[0].begin == 0 && second.grants[1].begin == second.grants[0].end);
-    CHECK(second.grants[2].end == 16);
+    // 12 bytes, then 3: the '\r' and the newlines count on the wire.
+    CHECK(second.grants[2].end == 15);
     const StreamProgress sent = progress_of(loop, pair.first);
-    CHECK(sent.messages_sent == 2 && sent.bytes_sent == 16);
+    CHECK(sent.messages_sent == 2 && sent.bytes_sent == 15);
     const StreamProgress received = progress_of(loop, pair.second);
-    CHECK(received.messages_received == 3 && received.bytes_received == 16);
+    CHECK(received.messages_received == 3 && received.bytes_received == 15);
     CHECK(received.life == LifeState::open && sent.send == SendState::idle);
     const LoopProgress progress = loop.progress();
     CHECK(progress.passes > 0 && progress.messages_received >= 3 && progress.streams_open == 2);
@@ -441,6 +442,8 @@ void claim_debt() {
 void backpressure_and_grant_debt() {
     LoopLimits limits;
     limits.receive_window_bytes = 256;
+    // Ten sends before any pass hold one lane each until written.
+    limits.lanes = 16;
     Loop loop = make_loop(limits);
     Inbox first;
     Inbox second;
@@ -466,6 +469,9 @@ void backpressure_and_grant_debt() {
         pump_passes_only(loop, 64);
     }
     CHECK(second.count == 10);
+    // Each round retires before it pumps, so the pass that delivered the
+    // tenth message left at least that grant out.
+    CHECK(retired < second.count);
     while (retired + 1 < second.count) {
         loop.retire(second.grants[retired]);
         retired += 1;
