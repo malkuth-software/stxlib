@@ -45,8 +45,6 @@ runs = [
   { command = ["genmc", "--", "-DSCENARIO=1", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "pass" },
   { command = ["genmc", "--", "-DSCENARIO=2", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "pass" },
   { command = ["genmc", "--", "-DSCENARIO=3", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "pass" },
-  { command = ["genmc", "--", "-DSCENARIO=2", "-DBROKEN_RELAXED_TEST", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "fail",
-    failing_text = "Assertion violation: live == 0" },
-  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_NO_ANNOUNCE", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "fail",
-    failing_text = "Assertion violation: atomic_load(&freed) == 1" },
+  { command = ["genmc", "--", "-DSCENARIO=2", "-DBROKEN_RELAXED_TEST", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "fail", failing_text = "Assertion violation: live == 0" },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_NO_ANNOUNCE", "proofs/genmc/stx_minmallocpp_ownership.c"], expect = "fail", failing_text = "Assertion violation: atomic_load(&freed) == 1" },
 ]
