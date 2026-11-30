@@ -1168,6 +1168,20 @@ if(STXLIB_TESTS)
         add_test(NAME stxlib_io_windows_probe COMMAND stxlib_io_windows_probe)
     endif()
 
+    # The host C library's stream lock on stderr held by another thread:
+    # _lock_file/_unlock_file on Windows (STXlib's stdio.h and ucrtbase.def),
+    # flockfile/funlockfile elsewhere (tests/stream_lock_tests.cpp). Host C
+    # library only, no STXlib. A lock never released hangs: the timeout ends
+    # it; the case takes about 0.1 s.
+    if(NOT stxlib_web_tests)
+        add_executable(stxlib_stream_lock_tests tests/stream_lock_tests.cpp)
+        target_compile_features(stxlib_stream_lock_tests PRIVATE cxx_std_20)
+        target_compile_options(stxlib_stream_lock_tests PRIVATE ${stxlib_test_warnings})
+        target_link_libraries(stxlib_stream_lock_tests PRIVATE Threads::Threads)
+        add_test(NAME stxlib_stream_lock_tests COMMAND stxlib_stream_lock_tests)
+        set_tests_properties(stxlib_stream_lock_tests PROPERTIES TIMEOUT 30)
+    endif()
+
     # A benchmark of stxlib::memory beside the host's malloc
     # (tests/memory_bench.cpp). Not a test: built, never run by ctest.
     add_executable(stxlib_memory_bench tests/memory_bench.cpp)

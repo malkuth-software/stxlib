@@ -18,7 +18,7 @@ library is used.
   `stxlib_crt_common.h` (the target check, the linkage macros and the shared
   types).
 - `ucrtbase.def`: the import list, `LIBRARY ucrtbase.dll` and one name per
-  imported function (795), then the POSIX names (99) as aliases of the
+  imported function (804), then the POSIX names (99) as aliases of the
   underscore exports (`open == _open`): `llvm-dlltool` makes each a weak
   alias, so a call to `open` imports `_open`. Make the import library with
   `llvm-dlltool -m i386:x86-64 -d ucrtbase.def -l ucrtbase.lib` or

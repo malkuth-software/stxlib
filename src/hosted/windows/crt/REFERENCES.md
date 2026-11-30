@@ -47,7 +47,7 @@ Names, signatures and stated values. Page `ms.date` where it was read:
   `_beginthreadex`, `_aligned_malloc` and family, `_msize`, `_callnewh`,
   `_create_locale`, `_free_locale`, `_configthreadlocale`, the `_l` locale
   forms, `_strdup`, `_putenv_s`, `_wgetenv`, `rand_s`, `_set_abort_behavior`,
-  `_get_osfhandle`, `_setmode`, `_fseeki64`/`_ftelli64`, `_time64` and the
+  `_get_osfhandle`, `_setmode`, `_lock_file`/`_unlock_file`, `_fseeki64`/`_ftelli64`, `_time64` and the
   other 64-bit time functions, `gmtime_s`/`localtime_s` (result first),
   `_wassert`, `strerror_s`, `_snprintf`/`_snwprintf` (the exact-fit and
   truncation results), "errno, _doserrno, _sys_errlist, and _sys_nerr"
