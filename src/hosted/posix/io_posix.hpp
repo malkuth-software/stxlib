@@ -28,6 +28,9 @@ inline constexpr usize listener_path_bytes = 112;
 [[nodiscard]] ForeignCode errno_code(int error) noexcept;
 // Non-blocking and close-on-exec; false with errno set.
 [[nodiscard]] bool set_flags(int descriptor) noexcept;
+// A pipe whose ends are close-on-exec from creation where the host has
+// pipe2 (not macOS, where set_flags marks them next); false with errno set.
+[[nodiscard]] bool open_cloexec_pipe(int (&ends)[2]) noexcept;
 
 // ---- Defined by the poller module ----
 

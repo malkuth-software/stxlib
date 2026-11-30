@@ -90,7 +90,7 @@ void create_records(LoopState& loop) noexcept {
 }
 
 [[nodiscard]] bool open_wake_pipe(int (&ends)[2]) noexcept {
-    if (::pipe(ends) != 0) return false;
+    if (!posix::open_cloexec_pipe(ends)) return false;
     if (!posix::set_flags(ends[0]) || !posix::set_flags(ends[1])) {
         const int error = errno;
         static_cast<void>(::close(ends[0]));

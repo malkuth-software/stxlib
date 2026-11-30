@@ -78,6 +78,17 @@ ForeignCode errno_code(const int error) noexcept {
     return result;
 }
 
+bool open_cloexec_pipe(int (&ends)[2]) noexcept {
+#if defined(__APPLE__)
+    // No pipe2: set_flags marks both ends next. Every spawner here passes
+    // POSIX_SPAWN_CLOEXEC_DEFAULT, so the gap reaches no child of ours.
+    const bool result = ::pipe(ends) == 0;
+#else
+    const bool result = ::pipe2(ends, O_CLOEXEC) == 0;
+#endif
+    return result;
+}
+
 bool set_flags(const int descriptor) noexcept {
     const int status = ::fcntl(descriptor, F_GETFL);
     if (status < 0) return false;
@@ -206,7 +217,7 @@ void install_child_signal(void* const context) noexcept {
     if (::sigaction(SIGCHLD, nullptr, &previous) != 0) return;
     if ((previous.sa_flags & SA_SIGINFO) != 0 || previous.sa_handler != SIG_DFL) return;
     int ends[2] = {-1, -1};
-    if (::pipe(ends) != 0) return;
+    if (!posix::open_cloexec_pipe(ends)) return;
     if (!posix::set_flags(ends[0]) || !posix::set_flags(ends[1])) {
         static_cast<void>(::close(ends[0]));
         static_cast<void>(::close(ends[1]));
