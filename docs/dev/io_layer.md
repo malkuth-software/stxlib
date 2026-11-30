@@ -33,7 +33,7 @@ declared events, and never waits on a peer, a producer or a consumer.
 
 | Type | Owns | Notes |
 |---|---|---|
-| `Loop` | the `LoopState`: one allocation made by `create`, holding the stream and listener records, every receive window, every lane slab, the mask words and the backend's per-slot records | move-only; `~Loop` requires no running serve, no outstanding `LaneClaim` and no held grant (a check that ends the process, never a use after free); a loop destroyed with streams still open runs the stop itself first (built choice), so its `ended` events run inside the destructor |
+| `Loop` | the `LoopState`: one allocation made by `create`, holding the stream and listener records, every receive window, every lane slab, the mask words and the backend's per-slot records | move-only; `~Loop` requires no running serve, no outstanding `LaneClaim` and no held grant (a check that ends the process, never a use after free); a loop destroyed with streams still open runs the stop itself first (built choice), so its `ended` events run inside the destructor: every events context must outlive the loop (declared before it). No event runs after `serve`, `run`, `~Loop` or `Stopping::join` has returned; `close` and `stop` only ask, and their `ended` events follow on the waiter |
 | `LoopThread` | a `Loop` and the `Thread` that serves it | made by `start`; `stop()` moves both into a `Stopping` |
 | `Stopping` | the same `Loop` and `Thread`, after the stop was delivered | `join()` joins the thread, then destroys the loop; the only path to a join |
 | `StreamId`, `ListenerId` | nothing | a slot and a generation; a stale one is refused, never reused (§5.1) |
@@ -351,7 +351,7 @@ one word per fact:
 
 | Mask | Written by | Meaning |
 |---|---|---|
-| `readable`, `writable` | the harvest (waiter only) | an edge or a packet; the waiter also keeps a bit set for a stream it cut short |
+| `readable`, `writable` | the harvest (waiter only) | an edge or a packet; the waiter also keeps a bit set for a stream it cut short. The stream's task reads and clears `readable` after it has taken the packets and the retires (which set it as they move receive to `ready`), just before it reads, so on Windows the bit is set only while receive is `ready`, never while a record is lent |
 | `paused` | the waiter | receive is `full` |
 | `live` | the waiter | the slot is taken: `open`, `closing` or `debt_owed` |
 | `adopted` | handle calls (atomic), taken at harvest | a slot to make live |

@@ -163,6 +163,14 @@ private:
 
 // A stream's events: a non-owning delegate (house style, section 5), called
 // on the waiter with no layer lock held. Any may be null.
+//
+// Lifetime: the loop borrows context for as long as the stream may still
+// raise an event. Events run only inside serve, run and ~Loop (and on a
+// LoopThread's thread until Stopping::join returns); none runs after those
+// return. close and stop never wait, so the ended event follows them on the
+// waiter; and ~Loop closes the streams still open and raises their ended
+// events itself. A context must therefore outlive its loop: declare it
+// before the Loop, or end the loop (stop, then run or join) first.
 struct StreamEvents final {
     void* context{nullptr};
     void (*message)(void* context, const Message& message) noexcept{nullptr};
@@ -353,6 +361,9 @@ public:
 
     Loop() noexcept = default;
     // Requirement: not being served, no LaneClaim alive and no grant held.
+    // Streams and listeners still open are stopped first, so their ended
+    // events run inside the destructor (their contexts must still be
+    // alive); none runs after it returns.
     ~Loop();
     Loop(const Loop&) = delete;
     Loop& operator=(const Loop&) = delete;
