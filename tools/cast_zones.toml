@@ -33,7 +33,6 @@ allocator = [
 "src/algorithms/fft/bodft.inc" = 48
 "src/algorithms/fft/walk_lanes.inc" = 6
 "src/algorithms/fft/plan.cpp" = 5
-"src/algorithms/fft/complex_reals.hpp" = 2
 # stx_btree's page storage: every object access is placement-new'd and
 # laundered already; the move to storage_as needs each Shape offset's
 # alignment stated as a constant, with the allocator proofs (F3).
