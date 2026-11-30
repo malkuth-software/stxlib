@@ -23,6 +23,7 @@
 
 #include "stxlib/capabilities.hpp"
 #include "stxlib/clocks.hpp"
+#include "stxlib/optional.hpp"
 #include "stxlib/process.hpp"
 #include "stxlib/text.hpp"
 #include "stxlib/threads.hpp"
@@ -57,6 +58,7 @@ using stxlib::JoinResult;
 using stxlib::MutableView;
 using stxlib::OperationResult;
 using stxlib::OperationStatus;
+using stxlib::Optional;
 using stxlib::StopSignal;
 using stxlib::TextView;
 using stxlib::Thread;
@@ -598,9 +600,11 @@ void peer_end() {
 // ---- Pushback: a consumer refuses, receive holds, resume redelivers ----
 
 void pushback() {
-    Loop loop = make_loop(LoopLimits{});
     Inbox first;
     Inbox second;
+    Inbox third;
+    Inbox fourth;
+    Loop loop = make_loop(LoopLimits{});
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
     second.refuse = 1;
     CHECK(loop.send(pair.first, bytes_of("one\ntwo\n")) == SendResult::accepted);
@@ -629,8 +633,6 @@ void pushback() {
     loop.resume(StreamId{pair.second.slot, pair.second.generation + 1});
 
     // Bytes framing and granted delivery hold the same way.
-    Inbox third;
-    Inbox fourth;
     StreamOptions raw;
     raw.framing = Framing::bytes;
     raw.delivery = Delivery::granted;
@@ -655,9 +657,11 @@ void pushback() {
 // ---- Oversized::skip: an over-long line is dropped, the stream goes on ----
 
 void oversized_skip() {
-    Loop loop = make_loop(LoopLimits{});
     Inbox first;
     Inbox second;
+    Inbox third;
+    Inbox fourth;
+    Loop loop = make_loop(LoopLimits{});
     StreamOptions skips;
     skips.message_limit = 8;
     skips.oversized = Oversized::skip;
@@ -694,8 +698,6 @@ void oversized_skip() {
     StreamOptions wrong;
     wrong.framing = Framing::bytes;
     wrong.oversized = Oversized::skip;
-    Inbox third;
-    Inbox fourth;
     const OperationResult<StreamPair> refused =
         loop.open_pair(wrong, events_of(third), StreamOptions{}, events_of(fourth));
     CHECK(refused.failed() && (*refused.error()).kind() == ErrorKind::invalid_argument);
@@ -1094,12 +1096,20 @@ usize read_some(stxlib::PipeReader& reader, Byte* const into, const usize room, 
     return have;
 }
 
+// The inbox is declared before the loop thread (~LoopThread raises the
+// ended events of the streams still open), and the edge after it (the edge
+// stops while the loop is open). LoopThread and BlockingEdge move by
+// construction only, so make_rig builds each in place (Optional::set).
 struct EdgeRig final {
     stxlib::PipePair in{};
     stxlib::PipePair out{};
-    LoopThread thread{};
     EdgeInbox inbox{};
-    BlockingEdge edge{};
+    Optional<LoopThread> started_thread{};
+    Optional<BlockingEdge> started_edge{};
+
+    // Requirement: make_rig succeeded.
+    LoopThread& thread() { return *started_thread.value(); }
+    BlockingEdge& edge() { return *started_edge.value(); }
 };
 
 // Pipes, a loop thread and an edge over the pipes' far ends; false when
@@ -1113,46 +1123,46 @@ bool make_rig(EdgeRig& rig) {
     OperationResult<LoopThread> started = LoopThread::start(LoopLimits{}, UiWake{});
     CHECK(started.succeeded());
     if (started.failed()) return false;
-    rig.thread = static_cast<OperationResult<LoopThread>&&>(started).take_value();
+    rig.started_thread.set(static_cast<OperationResult<LoopThread>&&>(started).take_value());
     StreamOptions bytes_options;
     bytes_options.framing = Framing::bytes;
     const StreamEvents events{&rig.inbox, &edge_message, nullptr, &edge_ended, nullptr};
     OperationResult<BlockingEdge> made =
-        BlockingEdge::start(rig.thread.loop(), rig.in.reader.release(), bytes_options, events,
+        BlockingEdge::start(rig.thread().loop(), rig.in.reader.release(), bytes_options, events,
                             rig.out.writer.release(), StreamOptions{}, StreamEvents{});
     CHECK(made.succeeded());
     if (made.failed()) return false;
-    rig.edge = static_cast<OperationResult<BlockingEdge>&&>(made).take_value();
+    rig.started_edge.set(static_cast<OperationResult<BlockingEdge>&&>(made).take_value());
     return true;
 }
 
 void blocking_edge() {
     EdgeRig rig;
     if (!make_rig(rig)) return;
-    Loop& loop = rig.thread.loop();
-    CHECK(rig.edge.running() && rig.edge.input().present() && rig.edge.output().present());
+    Loop& loop = rig.thread().loop();
+    CHECK(rig.edge().running() && rig.edge().input().present() && rig.edge().output().present());
     // In: written to the inherited handle, received on the stream.
     CHECK(rig.in.writer.write_all(bytes_of("hello\n")).succeeded());
     CHECK(wait_for_text(rig.inbox, "hello\n"));
     // Out: sent on the stream, read from the inherited handle.
-    CHECK(loop.send(rig.edge.output(), bytes_of("world\n")) == SendResult::accepted);
+    CHECK(loop.send(rig.edge().output(), bytes_of("world\n")) == SendResult::accepted);
     Byte got[16]{};
     bool end_seen = false;
     usize have = read_some(rig.out.reader, got, sizeof got, 6, end_seen);
     CHECK(have == 6 && std::memcmp(got, "world\n", 6) == 0 && !end_seen);
     // Closing the output stream flushing closes the handle: its reader sees
     // the end after every byte.
-    CHECK(loop.send(rig.edge.output(), bytes_of("bye")) == SendResult::accepted);
-    CHECK(loop.close(rig.edge.output(), CloseMode::flush) == CloseResult::accepted);
+    CHECK(loop.send(rig.edge().output(), bytes_of("bye")) == SendResult::accepted);
+    CHECK(loop.close(rig.edge().output(), CloseMode::flush) == CloseResult::accepted);
     have = read_some(rig.out.reader, got, sizeof got, sizeof got, end_seen);
     CHECK(end_seen && have == 3 && std::memcmp(got, "bye", 3) == 0);
     // The input's end reaches the stream as its peer's end.
     rig.in.writer.close();
     CHECK(wait_for_flag(rig.inbox.ended));
-    rig.edge.stop();
-    CHECK(!rig.edge.running());
-    rig.edge.stop();
-    Stopping stopping = rig.thread.stop();
+    rig.edge().stop();
+    CHECK(!rig.edge().running());
+    rig.edge().stop();
+    Stopping stopping = rig.thread().stop();
     CHECK(stopping.join() == JoinResult::joined);
 }
 
@@ -1161,14 +1171,14 @@ void blocking_edge() {
 void blocking_edge_stops_blocked_calls() {
     EdgeRig rig;
     if (!make_rig(rig)) return;
-    Loop& loop = rig.thread.loop();
+    Loop& loop = rig.thread().loop();
     // Fill the output pipe: the writer blocks in its write, then the ring
     // and the lanes fill and the stream refuses.
     static Byte chunk[16 * 1024];
     std::memset(chunk, 'x', sizeof chunk);
     u32 refusals = 0;
     for (u32 attempt = 0; attempt < 4096 && refusals < 64; ++attempt) {
-        if (loop.send(rig.edge.output(), View<Byte>(chunk, sizeof chunk)) == SendResult::would_block) {
+        if (loop.send(rig.edge().output(), View<Byte>(chunk, sizeof chunk)) == SendResult::would_block) {
             refusals += 1;
             stxlib::sleep_for(Duration::milliseconds(1));
         }
@@ -1176,9 +1186,9 @@ void blocking_edge_stops_blocked_calls() {
     CHECK(refusals == 64);
     // The reader is blocked too: nothing was written to the input.
     stxlib::sleep_for(Duration::milliseconds(20));
-    rig.edge.stop();
-    CHECK(!rig.edge.running());
-    Stopping stopping = rig.thread.stop();
+    rig.edge().stop();
+    CHECK(!rig.edge().running());
+    Stopping stopping = rig.thread().stop();
     CHECK(stopping.join() == JoinResult::joined);
     // The edge closed both handles: the input's writer finds its reader
     // gone, and the output's reader reads what was written, then the end.
@@ -1207,18 +1217,18 @@ void blocking_edge_stops_blocked_calls() {
 void blocking_edge_finish() {
     EdgeRig rig;
     if (!make_rig(rig)) return;
-    Loop& loop = rig.thread.loop();
+    Loop& loop = rig.thread().loop();
     for (u32 index = 0; index < 8; ++index) {
-        CHECK(loop.send(rig.edge.output(), bytes_of("line of output\n")) == SendResult::accepted);
+        CHECK(loop.send(rig.edge().output(), bytes_of("line of output\n")) == SendResult::accepted);
     }
-    CHECK(loop.close(rig.edge.output(), CloseMode::flush) == CloseResult::accepted);
-    rig.edge.finish();
-    CHECK(!rig.edge.running());
+    CHECK(loop.close(rig.edge().output(), CloseMode::flush) == CloseResult::accepted);
+    rig.edge().finish();
+    CHECK(!rig.edge().running());
     Byte got[256]{};
     bool end_seen = false;
     const usize have = read_some(rig.out.reader, got, sizeof got, sizeof got, end_seen);
     CHECK(end_seen && have == 8 * 15);
-    Stopping stopping = rig.thread.stop();
+    Stopping stopping = rig.thread().stop();
     CHECK(stopping.join() == JoinResult::joined);
 }
 
@@ -1275,9 +1285,9 @@ void windows_job_exit(Loop& loop, const StreamId stream, const Inbox& inbox) {
 #endif
 
 void watch_job_events() {
-    Loop loop = make_loop(LoopLimits{});
     Inbox first;
     Inbox second;
+    Loop loop = make_loop(LoopLimits{});
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
     pump_passes_only(loop, 4);
     const StreamId stale{pair.first.slot, pair.first.generation + 1};
@@ -1353,9 +1363,9 @@ void posix_process_exit(Loop& loop, const StreamId stream, const Inbox& inbox) {
 #endif
 
 void watch_process_events() {
-    Loop loop = make_loop(LoopLimits{});
     Inbox first;
     Inbox second;
+    Loop loop = make_loop(LoopLimits{});
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
     pump_passes_only(loop, 4);
     const StreamId stale{pair.first.slot, pair.first.generation + 1};

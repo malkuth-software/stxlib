@@ -281,9 +281,10 @@ struct ServerState final {
     io::StreamId input{};
     io::StreamId output{};
     // start(PipeReader, PipeWriter): the server's own loop and the blocking
-    // edge over the pipes. Torn down by wait(), edge first.
-    io::LoopThread own_loop{};
-    io::BlockingEdge own_edge{};
+    // edge over the pipes. Torn down by wait(), edge first. Optional because
+    // neither type is assignable: start builds each in place (set()).
+    Optional<io::LoopThread> own_loop{};
+    Optional<io::BlockingEdge> own_edge{};
     // Atomic: 1 once start has set the transport.
     u8 transport_ready{0};
     // Atomic: the ThreadIdentity value of the thread in a stream event, so

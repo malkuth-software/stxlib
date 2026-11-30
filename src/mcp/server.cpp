@@ -143,7 +143,7 @@ io::Take input_message(void* const context, const io::Message& message) noexcept
     // An empty line is no message.
     if (!message.oversized && message.bytes.empty()) return io::Take::taken;
     detail::bump(state.counters.messages_read);
-    const View<char> line(reinterpret_cast<const char*>(message.bytes.data()), message.bytes.count());
+    const View<char> line(stxlib::byte_view<const char>(message.bytes.data()), message.bytes.count());
     detail::handle_message(state, line, message.oversized);
     detail::pump(state);
     return io::Take::taken;
@@ -270,7 +270,7 @@ void drain(detail::ServerState& state) noexcept {
         for (u32 index = 0; index < claim.segment_count() && copied < count; ++index) {
             const MutableView<Byte> segment = claim.segment(index);
             const usize part = count - copied < segment.count() ? count - copied : segment.count();
-            const Byte* const from = reinterpret_cast<const Byte*>(text.data()) + state.current_offset + copied;
+            const Byte* const from = stxlib::byte_view<const Byte>(text.data()) + state.current_offset + copied;
             for (usize at = 0; at < part; ++at) segment.data()[at] = from[at];
             copied += part;
         }
@@ -382,9 +382,11 @@ void shut_down(detail::ServerState& state) noexcept {
     }
     // The server's own loop: the edge first (it closes its ends while the
     // loop is open), then the loop, stopped and joined.
-    state.own_edge.stop();
-    if (state.own_loop.running()) {
-        io::Stopping stopping = state.own_loop.stop();
+    io::BlockingEdge* const own_edge = state.own_edge.value();
+    if (own_edge != nullptr) (*own_edge).stop();
+    io::LoopThread* const own_loop = state.own_loop.value();
+    if (own_loop != nullptr && (*own_loop).running()) {
+        io::Stopping stopping = (*own_loop).stop();
         // stxc-wait: join stop then join: the own loop's stop bit, set just above
         static_cast<void>(stopping.join());
     }
@@ -1153,24 +1155,28 @@ OperationStatus Server::start(PipeReader&& input, PipeWriter&& output) noexcept 
         roll_back(state);
         return made.status();
     }
-    state.own_loop = static_cast<OperationResult<io::LoopThread>&&>(made).take_value();
+    // LoopThread and BlockingEdge move by construction only: each is built
+    // in place in its Optional (set() move-constructs), never assigned.
+    state.own_loop.set(static_cast<OperationResult<io::LoopThread>&&>(made).take_value());
+    io::Loop& own_loop = (*state.own_loop.value()).loop();
     OperationStatus status = start_handlers(state);
     if (status.succeeded()) {
         const io::StreamEvents events = stream_events();
         OperationResult<io::BlockingEdge> edge =
-            io::BlockingEdge::start(state.own_loop.loop(), taken_input.release(), stream_options(state.options), events,
+            io::BlockingEdge::start(own_loop, taken_input.release(), stream_options(state.options), events,
                                     taken_output.release(), io::StreamOptions{}, events);
         if (edge.failed()) {
             status = edge.status();
         } else {
-            state.own_edge = static_cast<OperationResult<io::BlockingEdge>&&>(edge).take_value();
+            state.own_edge.set(static_cast<OperationResult<io::BlockingEdge>&&>(edge).take_value());
         }
     }
     if (status.failed()) {
         roll_back(state);
         return status;
     }
-    open_transport(state, state.own_loop.loop(), state.own_edge.input(), state.own_edge.output());
+    const io::BlockingEdge& own_edge = *state.own_edge.value();
+    open_transport(state, own_loop, own_edge.input(), own_edge.output());
     return OperationStatus::success();
 }
 

@@ -880,12 +880,14 @@ void server_on_own_loop() {
     bind_everything(server, fixture);
     stxlib::io::LoopLimits limits;
     limits.receive_window_bytes = stxlib::mcp::stream_window_bytes(options);
+    // The client's events context outlives the loop thread (~LoopThread
+    // raises the ended events of the streams still open).
+    LoopClient client;
     OperationResult<stxlib::io::LoopThread> made = stxlib::io::LoopThread::start(limits, stxlib::io::UiWake{});
     CHECK(made.succeeded());
     if (made.failed()) return;
     stxlib::io::LoopThread thread = static_cast<OperationResult<stxlib::io::LoopThread>&&>(made).take_value();
     stxlib::io::Loop& loop = thread.loop();
-    LoopClient client;
     const stxlib::io::StreamEvents client_events{&client, &loop_client_message, nullptr, &loop_client_ended, nullptr};
     OperationResult<stxlib::io::StreamPair> pair = loop.open_pair(stxlib::mcp::stream_options(options),
                                                                   server.stream_events(), stxlib::io::StreamOptions{},
@@ -970,12 +972,14 @@ void stop_with_queued_replies(const bool reads) {
     bind_everything(server, fixture);
     stxlib::io::LoopLimits limits;
     limits.receive_window_bytes = stxlib::mcp::stream_window_bytes(options);
+    // The client's events context outlives the loop thread (~LoopThread
+    // raises the ended events of the streams still open).
+    HeldClient client;
     OperationResult<stxlib::io::LoopThread> made = stxlib::io::LoopThread::start(limits, stxlib::io::UiWake{});
     CHECK(made.succeeded());
     if (made.failed()) return;
     stxlib::io::LoopThread thread = static_cast<OperationResult<stxlib::io::LoopThread>&&>(made).take_value();
     stxlib::io::Loop& loop = thread.loop();
-    HeldClient client;
     const stxlib::io::StreamEvents client_events{&client, &held_client_message, nullptr, nullptr, nullptr};
     OperationResult<stxlib::io::StreamPair> pair = loop.open_pair(stxlib::mcp::stream_options(options),
                                                                   server.stream_events(), stxlib::io::StreamOptions{},
