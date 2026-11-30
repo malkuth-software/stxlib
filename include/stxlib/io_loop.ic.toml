@@ -131,3 +131,10 @@ declarations = ["void resume(StreamId stream) noexcept;"]
 in = ["live"]
 outside = { empty = "requirement" }
 engine = { invoke = "object.resume(::stxlib::io::StreamId{})" }
+
+[[call]]
+name = "watch_job"
+declarations = ["[[nodiscard]] OperationStatus watch_job(StreamId stream, i64 job) noexcept;"]
+in = ["live"]
+outside = { empty = "requirement" }
+engine = { invoke = "object.watch_job(::stxlib::io::StreamId{}, -1)" }

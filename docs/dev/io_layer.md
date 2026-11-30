@@ -179,6 +179,23 @@ wake. A harvest takes at most 64 events and only ORs bits.
   stale: counted, never applied.
 - TCP listening on Windows needs `AcceptEx`, which the documented headers
   reach only through a runtime pointer; it is left out (§11).
+- *Process exits* (`Loop::watch_job`, migration 2026-11-29): a job object
+  is associated with the port (`JobObjectAssociateCompletionPortInformation`)
+  under a key holding the stream's slot plus one and its generation, never
+  0, so the harvest tells a job's packet from the I/O packets and the wake
+  by its key before it reads the `OVERLAPPED` (which for a job message is a
+  process ID). `JOB_OBJECT_MSG_EXIT_PROCESS` and
+  `JOB_OBJECT_MSG_ABNORMAL_EXIT_PROCESS` mark the slot returned with
+  `job_exited`, and the stream's `process_exited` event follows in that
+  pass; other job messages are dropped, and a key whose generation is not
+  the slot's is stale. A waiter so learns of a child's exit without
+  looking. The host does not promise delivery of job messages, so a
+  consumer takes the event as a prompt to look at its process and still
+  learns of the end from the stream or its own bound. Associate the job
+  while a process of it runs (start it suspended, resume it after
+  `watch_job`): an empty job sends nothing. Other hosts answer
+  `unsupported`; a POSIX child's exit reaches a waiter through the end of
+  its stream.
 
 **POSIX.** Every handle is non-blocking and close-on-exec. `Loop::create`
 calls `ignore_broken_pipes` (events.hpp), so a write to a closed peer is
@@ -767,9 +784,13 @@ poller. `BlockingEdge` gives the loop two ordinary streams in its place:
   bridge's standard streams, and `Child::read_output`, whose captured pipe
   an edge reads on a loop of the call's own; the overload with a `Context`
   ends the read when the context ends, so a grandchild holding the pipe
-  holds only a caller who chose none. `PipeReader::read`,
-  `PipeWriter::write_all` and the console's standard streams are still
-  direct (the baseline's `legacy-io` lines).
+  holds only a caller who chose none.
+- Direct by ruling (2026-11-29), not migrated: `PipeReader::read` and
+  `PipeWriter::write_all` are the test and tool peer, whose blocked call
+  the other end ends (the baseline's `peer` lines); a caller that must stop
+  hands the handle to an edge. The console's standard streams are written
+  directly as `fail_fast`'s last word (`runtime`); `read_console_line`
+  moves later.
 
 ## 16. The wait rule (STXC-CONC-W)
 

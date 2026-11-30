@@ -436,6 +436,35 @@
         "kind": "requirement"
       },
       "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.watch_job.live",
+      "mode": "legal",
+      "call": "watch_job",
+      "kind": "member",
+      "thread": "any",
+      "state": "live",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::Loop",
+          "state": "live"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.io.loop.watch_job.outside.empty",
+      "mode": "misuse",
+      "call": "watch_job",
+      "state": "empty",
+      "expect": {
+        "kind": "requirement"
+      },
+      "leaves": "unchanged"
     }
   ]
 }

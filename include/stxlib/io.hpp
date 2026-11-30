@@ -214,6 +214,9 @@ struct StreamEvents final {
     // Once, when the peer ended its sending and close_on_peer_end is false;
     // the stream stays open for sending until it is closed.
     void (*receive_ended)(void* context, StreamId stream) noexcept{nullptr};
+    // Windows: a process of the job given to Loop::watch_job exited (one
+    // event may stand for several exits in a pass). Not after ended.
+    void (*process_exited)(void* context, StreamId stream) noexcept{nullptr};
 };
 
 // Why a listener refused a connection (it was closed unread).
@@ -501,6 +504,22 @@ public:
     // again at once); never waits; a stale identity does nothing.
     // ic: Admitted in live. In empty: requirement, unchanged.
     void resume(StreamId stream) noexcept;
+    // Windows: makes the exits of `job`'s processes events of `stream`
+    // (StreamEvents::process_exited), delivered through the loop's
+    // completion port (JOBOBJECT_ASSOCIATE_COMPLETION_PORT; the job's
+    // JOB_OBJECT_MSG_EXIT_PROCESS and JOB_OBJECT_MSG_ABNORMAL_EXIT_PROCESS
+    // messages), so a waiter learns of an exit without looking. `job` is a
+    // job object handle the caller keeps; a job is associated with one port
+    // for its life, so once per job. Associate it while one of its
+    // processes is still running (start the process suspended and resume it
+    // after this call): a job that is already empty sends nothing. The host
+    // does not promise delivery of these messages, so a consumer treats the
+    // event as a prompt to look at its process, and still learns of the end
+    // from the stream or its own bound. Failures: unsupported on other
+    // hosts; invalid_argument (HostCode::invalid_value) for a stale stream;
+    // foreign_failure with the host's code when the job refuses the port.
+    // ic: Admitted in live. In empty: requirement, unchanged.
+    [[nodiscard]] OperationStatus watch_job(StreamId stream, i64 job) noexcept;
 
 private:
     friend class LoopThread;

@@ -118,9 +118,16 @@ struct Returned final {
     bool send_peer_gone{false};    // the send error means the peer is gone
     bool receive_cancelled{false}; // the record came back from a cancel
     bool send_cancelled{false};
+    bool job_exited{false};        // Windows: a process of the watched job exited
 };
 
 [[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN Returned take_returned(LoopState& loop, u32 slot) noexcept;
+// Windows: associates `job` with the port under a key naming `slot` at
+// `generation`; its exit messages then mark the slot returned with
+// job_exited. Any thread, on a live stream; touches no waiter state.
+// Elsewhere unsupported.
+[[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN OperationStatus watch_job(LoopState& loop, u32 slot, u32 generation,
+                                                                i64 job) noexcept;
 // Windows: CancelIoEx on the lent receive or send record. Elsewhere nothing.
 STXLIB_EARLY_EXIT_FOREIGN void cancel(LoopState& loop, u32 slot, bool receive, bool send) noexcept;
 // Closes the slot's handle (deregistering it). A Windows record still lent

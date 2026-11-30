@@ -922,6 +922,10 @@ void return_lent_lanes(LoopState& state, StreamRecord& record) noexcept {
 
 void take_returned(LoopState& state, StreamRecord& record, const u32 slot) noexcept {
     const backend::Returned packet = backend::take_returned(state, slot);
+    if (packet.job_exited && !record.ended_raised && record.events.process_exited != nullptr) {
+        STXLIB_EARLY_EXIT_WHOLE("the packet is taken and nothing of the stream changed; no lock exists in the loop");
+        record.events.process_exited(record.events.context, stream_id(record, slot));
+    }
     if (packet.receive) {
         const ReceiveState receive = record.receive.state();
         if (receive == ReceiveState::cancelling) {
@@ -1905,6 +1909,23 @@ void Loop::resume(const StreamId stream) noexcept {
     store_word(record.resume_requested, 1);
     fetch_or_fact(state.retired[mask_word(stream.slot)], mask_bit(stream.slot));
     post_fact(state);
+}
+
+OperationStatus Loop::watch_job(const StreamId stream, const i64 job) noexcept {
+    STXLIB_REQUIRE(state_ != nullptr, "Loop::watch_job on an empty loop");
+    LoopState& state = *state_;
+    const Operation operation = "stxlib.io.watch_job";
+    bool live = stream.slot < state.limits.streams;
+    if (live) {
+        const u64 gate = load_acquire(state.streams[stream.slot].gate);
+        live = (gate & detail::gate_taken) != 0 && detail::gate_generation(gate) == stream.generation;
+    }
+    if (!live) {
+        return OperationStatus::failure(
+            host_failure::record(ErrorKind::invalid_argument, operation, HostCode::invalid_value));
+    }
+    const OperationStatus watched = backend::watch_job(state, stream.slot, stream.generation, job);
+    return watched;
 }
 
 // ---- LoopThread and Stopping ----

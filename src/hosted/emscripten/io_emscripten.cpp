@@ -81,6 +81,14 @@ Returned take_returned(LoopState& loop, const u32 slot) noexcept {
     return result;
 }
 
+OperationStatus watch_job(LoopState& loop, const u32 slot, const u32 generation, const i64 job) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(slot);
+    static_cast<void>(generation);
+    static_cast<void>(job);
+    return OperationStatus::failure(unsupported_record("stxlib.io.watch_job"));
+}
+
 void cancel(LoopState& loop, const u32 slot, const bool receive, const bool send) noexcept {
     static_cast<void>(loop);
     static_cast<void>(slot);

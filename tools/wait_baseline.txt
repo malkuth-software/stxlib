@@ -24,18 +24,18 @@ src/core/threads.cpp join 1 join finish_thread: request_stop, then join (coopera
 src/hosted/freebsd/surface_freebsd.cpp posix-io 2 host-idle the console surface's idle poll (sweep: exempt)
 src/hosted/linux/cache_linux.cpp posix-io 2 disk local disk and procfs I/O (sweep: pass; a FIFO opened as a File would be a peer)
 src/hosted/linux/process_linux.cpp posix-io 1 disk local disk and procfs I/O (sweep: pass; a FIFO opened as a File would be a peer)
-src/hosted/posix/console_posix.cpp posix-io 5 legacy-io the console's standard streams; a live reader that never reads holds a write (sweep T); moves to a BlockingEdge (rollup 2 step 6)
+src/hosted/posix/console_posix.cpp posix-io 5 runtime the console's standard streams, written directly as fail_fast's last word and the runtime's own diagnostics (ruling 2026-11-29: they stay direct; read_console_line moves later)
 src/hosted/posix/file_posix.cpp posix-io 6 disk local disk and procfs I/O (sweep: pass; a FIFO opened as a File would be a peer)
 src/hosted/posix/local_time_posix.cpp posix-io 2 disk local disk and procfs I/O (sweep: pass; a FIFO opened as a File would be a peer)
-src/hosted/posix/pipes_posix.cpp posix-io 2 legacy-io PipeReader/PipeWriter over inherited synchronous handles; BlockingEdge is their adapter, callers move to it (rollup 2 step 6)
+src/hosted/posix/pipes_posix.cpp posix-io 2 peer PipeReader/PipeWriter, the test and tool peer over inherited synchronous handles: a caller that must stop uses a BlockingEdge (ruling 2026-11-29); the peer ends a blocked call by closing its end
 src/hosted/posix/stack_bounds_posix.cpp posix-io 1 disk local disk and procfs I/O (sweep: pass; a FIFO opened as a File would be a peer)
 src/hosted/posix/thread_exit_posix.cpp posix-io 1 disk local disk and procfs I/O (sweep: pass; a FIFO opened as a File would be a peer)
 src/hosted/posix/threads_posix.cpp pthread-wait 2 runtime the threads backend itself, or the static-initialisation guard: the mechanism under Thread::join and ConditionVariable
 src/hosted/posix/wake_posix.cpp posix-io 2 worker-idle the wake pipe is non-blocking; the waiter's poll holds a sticky flag
-src/hosted/windows/console_windows.cpp win-sync-io 3 legacy-io the console's standard streams; a live reader that never reads holds a write (sweep T); moves to a BlockingEdge (rollup 2 step 6)
+src/hosted/windows/console_windows.cpp win-sync-io 3 runtime the console's standard streams, written directly as fail_fast's last word and the runtime's own diagnostics (ruling 2026-11-29: they stay direct; read_console_line moves later)
 src/hosted/windows/file_windows.cpp win-flush-pipe 1 disk local disk and procfs I/O (sweep: pass; a FIFO opened as a File would be a peer)
 src/hosted/windows/file_windows.cpp win-sync-io 2 disk local disk and procfs I/O (sweep: pass; a FIFO opened as a File would be a peer)
-src/hosted/windows/pipes_windows.cpp win-sync-io 2 legacy-io PipeReader/PipeWriter over inherited synchronous handles; BlockingEdge is their adapter, callers move to it (rollup 2 step 6)
+src/hosted/windows/pipes_windows.cpp win-sync-io 2 peer PipeReader/PipeWriter, the test and tool peer over inherited synchronous handles: a caller that must stop uses a BlockingEdge (ruling 2026-11-29); the peer ends a blocked call by closing its end
 src/hosted/windows/thread_exit_windows.cpp win-sync-io 1 disk local disk and procfs I/O (sweep: pass; a FIFO opened as a File would be a peer)
 src/hosted/windows/threads_windows.cpp win-infinite-wait 3 runtime the threads backend itself, or the static-initialisation guard: the mechanism under Thread::join and ConditionVariable
 src/hosted/windows_msvc_startup/thread_safe_statics.cpp win-infinite-wait 1 runtime the threads backend itself, or the static-initialisation guard: the mechanism under Thread::join and ConditionVariable

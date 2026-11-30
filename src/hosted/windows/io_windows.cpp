@@ -23,7 +23,14 @@
 //   - a handle can be associated with one completion port once, for its
 //     life; packets here are told apart by their OVERLAPPED's record, so the
 //     completion key is always 0 and a listener's instance keeps its
-//     association when it becomes a stream.
+//     association when it becomes a stream;
+//   - a job object associated with a port (SetInformationJobObject,
+//     JobObjectAssociateCompletionPortInformation) posts its messages with
+//     the key it was given, the message in the byte count and a process ID
+//     in the OVERLAPPED pointer; delivery is not promised (Loop::watch_job).
+//     A watched job's key names its stream's slot and generation and is
+//     never 0, so it is told from the I/O packets and the wake before the
+//     OVERLAPPED is read.
 //
 // Writes never come back short: the core waits for a writable edge after a
 // short write, and IOCP has none, so a pipe write repeats until the whole
@@ -87,6 +94,7 @@ struct TokenRecord final {
     Pending send;
     HANDLE instance; // a listener's pipe instance waiting for a client
     u8 connected;    // the instance has a client
+    u8 job_exited;   // a process of the watched job exited; take_returned has not said so
 };
 
 // The loop's own record, after the tokens': the handle accept handed out
@@ -104,6 +112,17 @@ struct LoopRecord final {
     alignas(8) Byte user[user_bytes];
     alignas(8) Byte acl[acl_bytes];
 };
+
+// A watched job's completion key: the slot plus one (never 0) and the
+// generation above it.
+static_assert(sizeof(ULONG_PTR) == sizeof(u64), "stxlib::io: job keys need a 64-bit completion key");
+constexpr u32 job_key_generation_shift = 32;
+
+[[nodiscard]] ULONG_PTR job_key(const u32 slot, const u32 generation) noexcept {
+    const u64 key = (static_cast<u64>(generation) << job_key_generation_shift) | (static_cast<u64>(slot) + 1);
+    const ULONG_PTR result = static_cast<ULONG_PTR>(key);
+    return result;
+}
 
 ForeignCode error_code(const DWORD error) noexcept {
     const ForeignCode result = ForeignCode::of(ForeignFamily::windows_last_error, static_cast<i64>(error));
@@ -274,6 +293,27 @@ void close_kind(const i64 handle, const HandleKind kind) noexcept {
     return result;
 }
 
+// A watched job's message: an exit marks its stream returned with
+// job_exited, unless the stream it named has gone (counted as stale). Other
+// messages (a new process, a limit) are not the loop's.
+void note_job_message(LoopState& loop, const ULONG_PTR key, const DWORD message) noexcept {
+    if (message != JOB_OBJECT_MSG_EXIT_PROCESS && message != JOB_OBJECT_MSG_ABNORMAL_EXIT_PROCESS) return;
+    const u64 value = static_cast<u64>(key);
+    const u64 slot_plus_one = value & 0xffffffffu;
+    const u32 generation = static_cast<u32>(value >> job_key_generation_shift);
+    if (slot_plus_one == 0 || slot_plus_one > loop.limits.streams) {
+        loop.counters.stale_completions += 1;
+        return;
+    }
+    const u32 slot = static_cast<u32>(slot_plus_one - 1);
+    if (loop.streams[slot].generation != generation) {
+        loop.counters.stale_completions += 1;
+        return;
+    }
+    token_record(loop, slot).job_exited = 1;
+    loop.returned[mask_word(slot)] |= mask_bit(slot);
+}
+
 // Associates handle with the port in skip mode; 0 or the host's error.
 [[nodiscard]] DWORD associate(const LoopState& loop, const HANDLE handle) noexcept {
     if (::CreateIoCompletionPort(handle, port_of(loop), 0, 0) == nullptr) return ::GetLastError();
@@ -328,6 +368,10 @@ OperationResult<u32> wait(LoopState& loop, const bool block) noexcept {
     }
     const u32 streams = loop.limits.streams;
     for (ULONG index = 0; index < count; ++index) {
+        if (entries[index].lpCompletionKey != 0) {
+            note_job_message(loop, entries[index].lpCompletionKey, entries[index].dwNumberOfBytesTransferred);
+            continue;
+        }
         OVERLAPPED* const overlapped = entries[index].lpOverlapped;
         if (overlapped == nullptr) continue; // the wake
         Pending& pending = *reinterpret_cast<Pending*>(overlapped);
@@ -385,6 +429,7 @@ OperationStatus attach(LoopState& loop, const u32 slot, const i64 handle, const 
     record.receive.done = 0;
     record.send.lent = 0;
     record.send.done = 0;
+    record.job_exited = 0;
     return OperationStatus::success();
 }
 
@@ -577,7 +622,23 @@ Returned take_returned(LoopState& loop, const u32 slot) noexcept {
         result.send_peer_gone = means_peer_end(error);
         if (error != 0 && !result.send_peer_gone) result.send_code = error_code(error);
     }
+    if (record.job_exited != 0) {
+        record.job_exited = 0;
+        result.job_exited = true;
+    }
     return result;
+}
+
+OperationStatus watch_job(LoopState& loop, const u32 slot, const u32 generation, const i64 job) noexcept {
+    JOBOBJECT_ASSOCIATE_COMPLETION_PORT association{};
+    association.CompletionKey = reinterpret_cast<PVOID>(job_key(slot, generation));
+    association.CompletionPort = port_of(loop);
+    if (::SetInformationJobObject(handle_of(job), JobObjectAssociateCompletionPortInformation, &association,
+                                  sizeof(association)) == FALSE) {
+        return host_failure::failed(ErrorKind::foreign_failure, "stxlib.io.watch_job", HostCode::none,
+                                    error_code(::GetLastError()));
+    }
+    return OperationStatus::success();
 }
 
 void cancel(LoopState& loop, const u32 slot, const bool receive, const bool send) noexcept {

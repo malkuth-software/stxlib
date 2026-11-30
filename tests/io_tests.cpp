@@ -7,7 +7,10 @@
 // close from an event; stop; the UI hook; wake; N producers keeping their
 // order; LoopThread; local listeners; reads in rounds (a stream stays open
 // across reads with idle passes between, which on Windows is a probe lent
-// again after each read); and on Windows the close debt state.
+// again after each read); watch_job (a stale stream refused everywhere,
+// unsupported off Windows, and on Windows a job's process exit arriving as
+// an event through the completion port); and on Windows the close debt
+// state.
 //
 // Every events context is declared before its Loop: ~Loop raises the ended
 // events of the streams still open (io.hpp, StreamEvents).
@@ -27,7 +30,19 @@
 #include "test_support.hpp"
 
 #include <cstdio>
+#include <cstdint>
 #include <cstring>
+#include <cwchar>
+
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
 
 namespace {
 
@@ -38,6 +53,7 @@ using stxlib::HostCode;
 using stxlib::JoinResult;
 using stxlib::MutableView;
 using stxlib::OperationResult;
+using stxlib::OperationStatus;
 using stxlib::StopSignal;
 using stxlib::TextView;
 using stxlib::Thread;
@@ -103,6 +119,7 @@ struct Inbox final {
     u32 refused{0};
     u32 oversized{0};     // Oversized::skip marks seen
     u32 receive_ended{0};
+    u32 process_exits{0}; // StreamEvents::process_exited (watch_job)
 };
 
 Take on_message(void* const context, const Message& message) noexcept {
@@ -145,8 +162,13 @@ void on_receive_ended(void* const context, const StreamId stream) noexcept {
     (*static_cast<Inbox*>(context)).receive_ended += 1;
 }
 
+void on_process_exited(void* const context, const StreamId stream) noexcept {
+    static_cast<void>(stream);
+    (*static_cast<Inbox*>(context)).process_exits += 1;
+}
+
 StreamEvents events_of(Inbox& inbox) {
-    const StreamEvents result{&inbox, &on_message, &on_writable, &on_ended, &on_receive_ended};
+    const StreamEvents result{&inbox, &on_message, &on_writable, &on_ended, &on_receive_ended, &on_process_exited};
     return result;
 }
 
@@ -1197,6 +1219,84 @@ void blocking_edge_finish() {
     CHECK(stopping.join() == JoinResult::joined);
 }
 
+// ---- Process exits as events (Loop::watch_job) ----
+
+// The Windows half: a suspended cmd.exe that exits at once, in a job
+// watched by the stream. The loop is served with Wait::block, so the exit
+// must arrive as a packet on the port: nothing else wakes the loop. Bounded
+// in passes (a job's other messages also end a pass), never in time.
+#if defined(_WIN32)
+constexpr u32 exit_passes = 64;
+
+void windows_job_exit(Loop& loop, const StreamId stream, const Inbox& inbox) {
+    const HANDLE job = ::CreateJobObjectW(nullptr, nullptr);
+    CHECK(job != nullptr);
+    if (job == nullptr) return;
+    wchar_t application[MAX_PATH + 16]{};
+    const UINT folder = ::GetSystemDirectoryW(application, MAX_PATH);
+    CHECK(folder != 0 && folder < MAX_PATH);
+    if (folder == 0 || folder >= MAX_PATH) {
+        static_cast<void>(::CloseHandle(job));
+        return;
+    }
+    static_cast<void>(std::wcscat(application, L"\\cmd.exe"));
+    wchar_t command_line[] = L"cmd.exe /d /c exit 0";
+    STARTUPINFOW startup{};
+    startup.cb = sizeof(startup);
+    PROCESS_INFORMATION started{};
+    const BOOL made = ::CreateProcessW(application, command_line, nullptr, nullptr, FALSE,
+                                       CREATE_SUSPENDED | CREATE_NO_WINDOW, nullptr, nullptr, &startup, &started);
+    CHECK(made != FALSE);
+    if (made == FALSE) {
+        static_cast<void>(::CloseHandle(job));
+        return;
+    }
+    CHECK(::AssignProcessToJobObject(job, started.hProcess) != FALSE);
+    const i64 job_value = static_cast<i64>(reinterpret_cast<std::uintptr_t>(job));
+    const OperationStatus watched = loop.watch_job(stream, job_value);
+    CHECK(watched.succeeded());
+    // Once per job: a second port, or the same one again, is refused.
+    CHECK(loop.watch_job(stream, job_value).failed());
+    CHECK(::ResumeThread(started.hThread) != static_cast<DWORD>(-1));
+    for (u32 pass = 0; pass < exit_passes && inbox.process_exits == 0; ++pass) {
+        const OperationResult<u32> served = loop.serve(Wait::block);
+        CHECK(served.succeeded());
+        if (served.failed()) break;
+    }
+    CHECK(inbox.process_exits >= 1);
+    CHECK(::WaitForSingleObject(started.hProcess, 0) == WAIT_OBJECT_0);
+    static_cast<void>(::CloseHandle(started.hThread));
+    static_cast<void>(::CloseHandle(started.hProcess));
+    static_cast<void>(::CloseHandle(job));
+}
+#endif
+
+void watch_job_events() {
+    Loop loop = make_loop(LoopLimits{});
+    Inbox first;
+    Inbox second;
+    const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
+    pump_passes_only(loop, 4);
+    const StreamId stale{pair.first.slot, pair.first.generation + 1};
+    const OperationStatus refused = loop.watch_job(stale, -1);
+    CHECK(refused.failed());
+    if (refused.failed()) CHECK((*refused.error()).kind() == ErrorKind::invalid_argument);
+#if defined(_WIN32)
+    windows_job_exit(loop, pair.first, first);
+    // The other stream heard nothing.
+    CHECK(second.process_exits == 0);
+#else
+    const OperationStatus unsupported = loop.watch_job(pair.first, -1);
+    CHECK(unsupported.failed());
+    if (unsupported.failed()) CHECK((*unsupported.error()).kind() == ErrorKind::unsupported);
+    CHECK(first.process_exits == 0);
+#endif
+    CHECK(loop.close(pair.first, CloseMode::discard) == CloseResult::accepted);
+    CHECK(loop.close(pair.second, CloseMode::discard) == CloseResult::accepted);
+    CHECK(pump(loop, &inbox_ended, &first));
+    CHECK(pump(loop, &inbox_ended, &second));
+}
+
 // ---- Windows: the close debt ----
 
 void windows_close_debt() {
@@ -1249,6 +1349,7 @@ int main() {
     blocking_edge();
     blocking_edge_stops_blocked_calls();
     blocking_edge_finish();
+    watch_job_events();
     windows_close_debt();
     return stxlib_tests::finish("io");
 }

@@ -916,6 +916,12 @@
       "declaration": "include/stxlib/io_loop.ic.toml"
     },
     {
+      "type": "stxlib::io::Loop",
+      "member": "watch_job",
+      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
       "type": "stxlib::io::LoopThread",
       "member": "loop",
       "constraints": "Admitted in running. In empty: requirement, unchanged. Returns a borrow of the object.",

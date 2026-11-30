@@ -281,7 +281,7 @@ StreamOptions with_directions(const StreamOptions& options, const Directions dir
         StreamOptions far;
         far.framing = Framing::bytes;
         far.directions = Directions::send_only;
-        const StreamEvents far_events{&state, nullptr, &in_writable, &in_ended, nullptr};
+        const StreamEvents far_events{&state, nullptr, &in_writable, &in_ended, nullptr, nullptr};
         // Counted first: the ended event may come as soon as the pair exists.
         __atomic_add_fetch(&state.refs, 1u, __ATOMIC_ACQ_REL);
         OperationResult<StreamPair> made =
@@ -298,7 +298,7 @@ StreamOptions with_directions(const StreamOptions& options, const Directions dir
         far.framing = Framing::bytes;
         far.delivery = Delivery::granted;
         far.directions = Directions::receive_only;
-        const StreamEvents far_events{&state, &out_message, nullptr, &out_ended, nullptr};
+        const StreamEvents far_events{&state, &out_message, nullptr, &out_ended, nullptr, nullptr};
         __atomic_add_fetch(&state.refs, 1u, __ATOMIC_ACQ_REL);
         OperationResult<StreamPair> made =
             loop.open_pair(with_directions(output_options, Directions::send_only), output_events, far, far_events);
