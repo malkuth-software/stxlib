@@ -1043,37 +1043,65 @@ void abort_ends_a_stalled_flush() { stop_with_queued_replies(false); }
 
 // ---- abort() during the own edge's final drain -------------------------------------------------
 
-// Polls the server's counters (progress, not time) until `done`, at most
-// 10 s; false at the bound.
-bool wait_for_counters(Server& server, bool (*done)(const stxlib::mcp::ServerCounters&)) {
-    const IntervalTime limit = IntervalTime::now().after(Duration::seconds(10));
+// Waits on the server's progress until `done`, with no bound of its own
+// (the wait rule: a hang is the test watchdog's and ctest's to end). The
+// first time it has to wait it says on what, so a hang names its step.
+void wait_for_counters(Server& server, bool (*done)(const stxlib::mcp::ServerCounters&), const char* const what) {
+    bool told = false;
     while (!done(server.counters())) {
-        if (!(IntervalTime::now() < limit)) return false;
+        if (!told) {
+            std::fprintf(stderr, "mcp_tests: waiting for %s\n", what);
+            told = true;
+        }
+        // The poll's pace, not a bound: the loop ends only on progress.
         stxlib::sleep_for(Duration::milliseconds(1));
     }
-    return true;
 }
 
 bool one_reply_sent(const stxlib::mcp::ServerCounters& counters) { return counters.replies_sent >= 1; }
 
 bool drain_begun(const stxlib::mcp::ServerCounters& counters) { return counters.edge_drains >= 1; }
 
-// start(PipeReader, PipeWriter): a reply larger than any host's pipe
-// buffer (64 KiB) is published, then the client ends its input and never
-// reads. wait() flushes the output stream into the edge, then drains the
-// edge, whose writer is blocked on the full pipe. abort() from this
-// thread interrupts the drain: wait() returns, and no event comes after.
+// The reply's size, from the limits the path is built with, so the drain
+// always starts with its writer blocked:
+// - above the largest pipe buffer of any host (64 KiB: Linux's default 16
+//   pages, macOS's big pipe, the 65536 stxlib's Windows pipes ask for), so
+//   the writer cannot finish while nobody reads;
+// - small enough that what the pipe does not take fits the edge before
+//   the server's output stream ends: the server's own lanes (8 x 32 KiB)
+//   and the stream window (message_limit plus slack) hold the whole reply,
+//   and the edge's writer queue (32 deliveries) holds what is past the
+//   pipe even when the pipe takes only 16 KiB (macOS's smallest) and each
+//   delivery is one 8 KiB socket buffer (macOS's AF_UNIX default, the
+//   smallest of the hosts): (96 - 16) / 8 = 10 deliveries, under 32.
+// The echo writes the text twice (structured and as a text item).
+constexpr usize drain_text_bytes = 48 * 1024;
+constexpr usize drain_reply_floor = 2 * drain_text_bytes;
+constexpr usize largest_pipe_buffer = 64 * 1024;
+constexpr usize smallest_pipe_buffer = 16 * 1024;
+constexpr usize smallest_socket_buffer = 8 * 1024;
+constexpr usize edge_queue_entries = 32;
+constexpr usize drain_message_limit = 1024 * 1024;
+static_assert(drain_reply_floor > largest_pipe_buffer, "the pipe cannot take the whole reply");
+static_assert((drain_reply_floor + 4096 - smallest_pipe_buffer) / smallest_socket_buffer + 2 < edge_queue_entries,
+              "what the pipe does not take fits the edge's writer queue");
+static_assert(drain_reply_floor + 4096 < 8 * 32 * 1024 && drain_reply_floor + 4096 < drain_message_limit,
+              "the reply fits the server's lanes, its message limit and the stream window");
+
+// start(PipeReader, PipeWriter): one reply larger than any pipe buffer is
+// published, then the client ends its input and never reads. wait()
+// flushes the output stream into the edge, then drains the edge, whose
+// writer is blocked on the full pipe. abort() from this thread interrupts
+// the drain: wait() returns, and no event comes after.
 void abort_interrupts_the_final_drain() {
     Fixture fixture;
     Client client;
-    if (!open_client(client, fixture, 1024 * 1024)) return;
-    // Echoed at least once: well past the pipe's buffer, well inside the
-    // message limit, the stream window and the output lanes.
-    const std::string text(160 * 1024, 'x');
+    if (!open_client(client, fixture, drain_message_limit)) return;
+    const std::string text(drain_text_bytes, 'x');
     send_line(client, modern("1", "tools/call", R"("name":"echo","arguments":{"text":")" + text + R"("})"));
     // The reply is published whole before the input ends, so the end
     // cannot cancel the call.
-    CHECK(wait_for_counters(client.server, &one_reply_sent));
+    wait_for_counters(client.server, &one_reply_sent, "the large reply to be published");
     client.to_server.close();
     WaitCall call;
     call.server = &client.server;
@@ -1082,8 +1110,7 @@ void abort_interrupts_the_final_drain() {
     if (started.failed()) return;
     stxlib::Thread waiter = static_cast<OperationResult<stxlib::Thread>&&>(started).take_value();
     // The drain has begun, and cannot end by itself: nobody reads the pipe.
-    const bool draining = wait_for_counters(client.server, &drain_begun);
-    CHECK(draining);
+    wait_for_counters(client.server, &drain_begun, "wait() to begin draining the edge");
     CHECK(!call.returned.load());
     client.server.abort();
     CHECK(waiter.join() == stxlib::JoinResult::joined);
