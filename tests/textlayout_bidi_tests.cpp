@@ -282,18 +282,24 @@ struct Outcome final {
     std::vector<usize> order;     // code units in visual order
 };
 
-Outcome run_library(const std::vector<u32>& input, const text::BaseDirection direction) {
-    Outcome outcome;
-    text::Paragraph paragraph;
+// Into a paragraph, a line and an outcome that may hold an earlier
+// analysis: the paragraph and line are analysed into again, as a caller
+// reuses them (their storage kept, not zeroed), and the outcome is cleared.
+void run_library_into(const std::vector<u32>& input, const text::BaseDirection direction, text::Paragraph& paragraph,
+                      text::Line& line, Outcome& outcome) {
+    outcome.ok = false;
+    outcome.base_level = 0;
+    outcome.levels.clear();
+    outcome.line_levels.clear();
+    outcome.order.clear();
     const stxlib::OperationStatus analysed =
         text::analyse_paragraph(View<u32>(input.data(), input.size()), 0, direction, paragraph);
-    if (analysed.failed() || paragraph.length() != input.size()) return outcome;
+    if (analysed.failed() || paragraph.length() != input.size()) return;
     outcome.base_level = paragraph.base_level();
     const View<u8> levels = paragraph.levels();
     for (usize index = 0; index < levels.count(); ++index) outcome.levels.push_back(levels[index]);
-    text::Line line;
     const stxlib::OperationStatus lined = text::analyse_line(paragraph, 0, input.size(), line);
-    if (lined.failed()) return outcome;
+    if (lined.failed()) return;
     const View<u8> line_levels = line.levels();
     for (usize index = 0; index < line_levels.count(); ++index) outcome.line_levels.push_back(line_levels[index]);
     const View<text::BidiRun> runs = line.runs();
@@ -301,14 +307,22 @@ Outcome run_library(const std::vector<u32>& input, const text::BaseDirection dir
     for (usize index = 0; index < runs.count(); ++index) {
         const text::BidiRun& run = runs[index];
         covered = covered + run.length;
-        if (index > 0 && run.level == runs[index - 1].level) return outcome;
+        if (index > 0 && run.level == runs[index - 1].level) return;
         for (u32 unit = 0; unit < run.length; ++unit) {
             const u32 position = (run.level & 1u) != 0 ? run.offset + run.length - 1 - unit : run.offset + unit;
-            if (line_levels[position] != run.level) return outcome;
+            if (line_levels[position] != run.level) return;
             outcome.order.push_back(position);
         }
     }
     outcome.ok = covered == input.size();
+}
+
+// With a new paragraph and line (B2, B3).
+Outcome run_library(const std::vector<u32>& input, const text::BaseDirection direction) {
+    Outcome outcome;
+    text::Paragraph paragraph;
+    text::Line line;
+    run_library_into(input, direction, paragraph, line, outcome);
     return outcome;
 }
 
@@ -445,7 +459,28 @@ std::uint64_t differing = 0;
 
 std::uint64_t skipped_paragraphs = 0;
 
-void compare(const Data& data, const std::vector<u32>& input) {
+// What one B4 comparison reuses from the last (STXlib CI budget: a new
+// paragraph, line and outcome per comparison is a dozen allocations, dear
+// under the sanitizers, over 30 million comparisons): the library's
+// paragraph and line, analysed into again as a caller would, and the
+// vectors.
+struct Workspace final {
+    text::Paragraph paragraph;
+    text::Line line;
+    Outcome outcome;
+    std::vector<int> classes;
+    std::vector<ref::Bracket> brackets;
+};
+
+// The reference's answer at one paragraph level: resolved levels, the
+// line's levels (L1) and its visual order (L2).
+struct Expected final {
+    ref::Result result;
+    std::vector<int> line;
+    std::vector<std::size_t> order;
+};
+
+void compare(const Data& data, const std::vector<u32>& input, Workspace& workspace) {
     // One paragraph per comparison: a separator only at the end (the
     // splitting itself is B5's).
     for (usize index = 0; index + 1 < input.size(); ++index) {
@@ -454,22 +489,36 @@ void compare(const Data& data, const std::vector<u32>& input) {
             return;
         }
     }
-    std::vector<int> classes;
-    std::vector<ref::Bracket> brackets;
+    std::vector<int>& classes = workspace.classes;
+    std::vector<ref::Bracket>& brackets = workspace.brackets;
+    classes.clear();
+    brackets.clear();
     for (const u32 value : input) {
         classes.push_back(data.classes[value]);
         brackets.push_back(reference_bracket(data, value));
     }
+    // The reference past P3 reads only the paragraph level
+    // (ref::resolve_at_level), so it runs once at each level and the
+    // automatic directions take the one their P2/P3 gives: the four
+    // directions are compared as before, at half the reference's work.
+    Expected expected[2];
+    for (int level = 0; level < 2; ++level) {
+        expected[level].result = ref::resolve_at_level(classes, brackets, level);
+        expected[level].line = ref::line_levels(expected[level].result, classes, 0, classes.size());
+        expected[level].order = ref::visual_order(expected[level].line);
+    }
     for (int direction = 0; direction < 4; ++direction) {
         compared = compared + 1;
-        const Outcome outcome = run_library(input, direction_of(direction));
-        const ref::Result expected = ref::resolve(classes, brackets, direction);
-        bool same = outcome.ok && outcome.base_level == expected.base_level && outcome.levels == expected.levels;
+        const Outcome& outcome = workspace.outcome;
+        run_library_into(input, direction_of(direction), workspace.paragraph, workspace.line, workspace.outcome);
+        const Expected& wanted = expected[ref::paragraph_level(classes, direction)];
+        bool same = outcome.ok && outcome.base_level == wanted.result.base_level &&
+                    outcome.levels == wanted.result.levels;
         if (same) {
-            const std::vector<int> line = ref::line_levels(expected, classes, 0, classes.size());
-            const std::vector<std::size_t> order = ref::visual_order(line);
-            same = outcome.line_levels == line && outcome.order.size() == order.size();
-            for (usize index = 0; same && index < order.size(); ++index) same = outcome.order[index] == order[index];
+            same = outcome.line_levels == wanted.line && outcome.order.size() == wanted.order.size();
+            for (usize index = 0; same && index < wanted.order.size(); ++index) {
+                same = outcome.order[index] == wanted.order[index];
+            }
         }
         if (!same) {
             differing = differing + 1;
@@ -478,14 +527,14 @@ void compare(const Data& data, const std::vector<u32>& input) {
     }
 }
 
-void exhaustive(const Data& data, const int longest) {
+void exhaustive(const Data& data, const int longest, Workspace& workspace) {
     std::vector<u32> input;
     for (int length = 1; length <= longest; ++length) {
         std::vector<int> digits(static_cast<usize>(length), 0);
         while (true) {
             input.clear();
             for (const int digit : digits) input.push_back(representative[digit]);
-            compare(data, input);
+            compare(data, input, workspace);
             int place = length - 1;
             while (place >= 0 && digits[static_cast<usize>(place)] == 22) {
                 digits[static_cast<usize>(place)] = 0;
@@ -504,7 +553,7 @@ constexpr u32 bracket_alphabet[] = {0x0028, 0x0029, 0x005b, 0x005d, 0x2329, 0x30
 
 // The sequences are numbered in enumeration order across every length; the
 // shard compares those it owns (tests/shard.hpp), the whole set without one.
-void exhaustive_brackets(const Data& data, const int longest, const stxlib_tests::Shard& shard) {
+void exhaustive_brackets(const Data& data, const int longest, const stxlib_tests::Shard& shard, Workspace& workspace) {
     const int letters = static_cast<int>(sizeof bracket_alphabet / sizeof bracket_alphabet[0]);
     std::vector<u32> input;
     unsigned long long ordinal = 0;
@@ -514,7 +563,7 @@ void exhaustive_brackets(const Data& data, const int longest, const stxlib_tests
             if (shard.owns(ordinal)) {
                 input.clear();
                 for (const int digit : digits) input.push_back(bracket_alphabet[digit]);
-                compare(data, input);
+                compare(data, input, workspace);
             }
             ordinal = ordinal + 1;
             int place = length - 1;
@@ -550,7 +599,7 @@ constexpr u32 random_alphabet[] = {
     0x3008, 0x232a, 0x202a, 0x202b, 0x202c, 0x202d, 0x202e, 0x2066, 0x2067, 0x2068, 0x2069, 0x10fffd,
 };
 
-void random_sequences(const Data& data, const int count, Random& random) {
+void random_sequences(const Data& data, const int count, Random& random, Workspace& workspace) {
     const u32 letters = static_cast<u32>(sizeof random_alphabet / sizeof random_alphabet[0]);
     std::vector<u32> input;
     for (int index = 0; index < count; ++index) {
@@ -564,7 +613,7 @@ void random_sequences(const Data& data, const int count, Random& random) {
             }
             input.push_back(random_alphabet[random.next(letters)]);
         }
-        compare(data, input);
+        compare(data, input, workspace);
     }
 }
 
@@ -760,6 +809,7 @@ int main(const int argc, char** const argv) {
     CHECK(data.read);
     if (!data.read) return stxlib_tests::finish("stxlib_textlayout_bidi_tests");
     const bool all = part == Part::all;
+    Workspace workspace;
     if (all || part == Part::tables) lookups(data);
     if (all || part == Part::conformance) {
         if (conformance.empty()) {
@@ -769,12 +819,12 @@ int main(const int argc, char** const argv) {
             bidi_character_test(conformance);
         }
     }
-    if (all || part == Part::classes) exhaustive(data, longest);
+    if (all || part == Part::classes) exhaustive(data, longest, workspace);
     const std::uint64_t after_classes = compared;
-    if (all || part == Part::brackets) exhaustive_brackets(data, 6, shard);
+    if (all || part == Part::brackets) exhaustive_brackets(data, 6, shard, workspace);
     const std::uint64_t after_brackets = compared;
     Random random;
-    if (all || part == Part::random) random_sequences(data, random_count, random);
+    if (all || part == Part::random) random_sequences(data, random_count, random, workspace);
     CHECK(differing == 0);
     std::printf("B4: %llu sequences with a separator before the end left to B5\n",
                 static_cast<unsigned long long>(skipped_paragraphs));

@@ -104,23 +104,25 @@ inline bool neutral(const int c) {
 
 } // namespace detail
 
-inline Result resolve(const std::vector<int>& original, const std::vector<Bracket>& brackets, const int direction) {
+// P2, P3: the paragraph level for the direction.
+inline int paragraph_level(const std::vector<int>& original, const int direction) {
+    using namespace detail;
+    if (direction == 3) return 1;
+    if (direction == 2) return 0;
+    const int strong = first_strong(original, matching_pdi(original), 0, original.size());
+    const int result = strong == 1 ? 1 : (strong == 0 ? 0 : (direction == 1 ? 1 : 0));
+    return result;
+}
+
+// The rest of the algorithm at a paragraph level (0 or 1): what follows
+// P3 reads only the level, so resolve(original, brackets, direction) is
+// resolve_at_level(original, brackets, paragraph_level(original, direction)).
+inline Result resolve_at_level(const std::vector<int>& original, const std::vector<Bracket>& brackets, const int base) {
     using namespace detail;
     const std::size_t n = original.size();
     Result result;
     result.levels.assign(n, 0);
     const std::vector<long> match = matching_pdi(original);
-
-    // P2, P3.
-    int base = 0;
-    if (direction == 3) {
-        base = 1;
-    } else if (direction == 2) {
-        base = 0;
-    } else {
-        const int strong = first_strong(original, match, 0, n);
-        base = strong == 1 ? 1 : (strong == 0 ? 0 : (direction == 1 ? 1 : 0));
-    }
     result.base_level = base;
 
     // X1 to X8.
@@ -432,6 +434,11 @@ inline Result resolve(const std::vector<int>& original, const std::vector<Bracke
         }
         result.levels[i] = value < 0 ? base : value;
     }
+    return result;
+}
+
+inline Result resolve(const std::vector<int>& original, const std::vector<Bracket>& brackets, const int direction) {
+    const Result result = resolve_at_level(original, brackets, paragraph_level(original, direction));
     return result;
 }
 

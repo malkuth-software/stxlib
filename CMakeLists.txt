@@ -1779,16 +1779,20 @@ if(STXLIB_TESTS)
         target_include_directories(stxlib_textlayout_bidi_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
         target_compile_options(stxlib_textlayout_bidi_tests PRIVATE ${stxlib_test_warnings})
         # In parts (tests/textlayout_bidi_tests.cpp, --part), the bracket
-        # sequences to length 6 (about 7.5 million) in eight shards: one
+        # sequences to length 6 (about 7.5 million) in 24 shards: one
         # process took 1100 to 1500 s in the Debug trees and 1069 s under TSan
-        # (STXlib CI, 2026-11-29). The parts run every property of the whole.
+        # (STXlib CI, 2026-11-29), and eight shards took 165 to 170 s each
+        # under ASan (rollup-1, 2026-11-30). Each comparison now reuses the
+        # library's paragraph and line and runs the reference once per
+        # paragraph level, about half the work; 24 shards keep each well
+        # under the 60 s test budget. The parts run every property of the whole.
         set(stxlib_bidi_command stxlib_textlayout_bidi_tests ${CMAKE_CURRENT_SOURCE_DIR}/third_party/unicode-18.0.0
             ${STXLIB_UNICODE_TEST_DATA})
         add_test(NAME stxlib_textlayout_bidi_tests COMMAND ${stxlib_bidi_command} --part tables)
         foreach(part IN ITEMS conformance classes random)
             add_test(NAME stxlib_textlayout_bidi_${part} COMMAND ${stxlib_bidi_command} --part ${part})
         endforeach()
-        stxlib_add_shards(stxlib_textlayout_bidi_brackets 8 ${stxlib_bidi_command} --part brackets)
+        stxlib_add_shards(stxlib_textlayout_bidi_brackets 24 ${stxlib_bidi_command} --part brackets)
         add_executable(stxlib_textlayout_tests tests/textlayout_tests.cpp)
         target_link_libraries(stxlib_textlayout_tests PRIVATE stxlib::algorithms)
         target_include_directories(stxlib_textlayout_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests
