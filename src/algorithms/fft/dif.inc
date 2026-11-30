@@ -1609,6 +1609,9 @@ private:
         forward_residues_inplace_f32(v);
     }
 
+    // The residue inverse of the segment (v, q, m): its four quarters, then
+    // the node. q quarters each level, from at most N / 8.
+    // recursion-bound: radix4_depth_limit; stack 256 bytes per level
     void rec_inv_res_f32(float* __restrict v, int q, int m) const {
         if (q >= 16) {
             const int qq = q >> 2;

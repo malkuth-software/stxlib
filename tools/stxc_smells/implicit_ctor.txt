@@ -1,0 +1,11 @@
+# STXC E5 baseline: constructors callable with one argument and not explicit
+# (tools/check_stxc_smells.py implicit_ctor). Each is implicit on purpose; the verdict says why.
+# <path> | <key> | <verdict>; a TODO verdict still fails.
+include/stxlib/error.hpp | consteval Operation(const char (&name)[Count]) noexcept : name_(name) {} | literal: consteval and implicit, so a string literal is checked as an operation name wherever one is expected (as TextView's)
+include/stxlib/path.hpp | constexpr PathText(const TextView text) noexcept : bytes_(text.data()), count_(text.count()) {} | same-text: Unicode text is path text, with no change of meaning (stated at the declaration)
+include/stxlib/path.hpp | consteval PathText(const char (&literal)[Count]) noexcept : PathText(TextView(literal)) {} | literal: consteval and implicit, so a string literal is checked as TextView checks it
+include/stxlib/shared.hpp | Shared(const Shared<Other>& other) noexcept : object_(other.object_), header_(other.header_) { | upcast: an owner of a derived (or less const) type converts, as std::shared_ptr's converting constructor; constrained by PointerConverts
+include/stxlib/shared.hpp | Shared(Shared<Other>&& other) noexcept : object_(other.object_), header_(other.header_) { | upcast: an owner of a derived (or less const) type converts, as std::shared_ptr's converting constructor; constrained by PointerConverts
+include/stxlib/shared.hpp | Weak(const Shared<Other>& owner) noexcept : object_(owner.object_), header_(owner.header_) { | upcast: an observer is made from an owner, as std::weak_ptr from std::shared_ptr; constrained by PointerConverts
+include/stxlib/text_view.hpp | consteval TextView(const char (&literal)[Count]) noexcept : bytes_(literal), count_(Count - 1) { | literal: consteval and implicit, so a literal is checked as well-formed UTF-8 at compile time wherever a TextView is expected (stated at the declaration)
+include/stxlib/unique.hpp | Unique(Unique<Other>&& other) noexcept | upcast: an owner of a derived (or less const) type converts, as std::unique_ptr's converting constructor; constrained by PointerConverts

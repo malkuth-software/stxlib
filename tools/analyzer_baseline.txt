@@ -1,0 +1,11 @@
+# The analyser baseline (STXC F6; GUI.Forms' tools/check_analyzer.py format and gate): findings of
+# the path-sensitive analyser (clang-analyzer-*) proved false, each with the reason.
+# <path> | <check> | <line text, spaces collapsed[, #n]> | <verdict>; a TODO verdict fails.
+# Triage of the K1 audit run (2026-11-29): 10 STXlib findings. Fixed on claude/stxc-leftovers:
+# hinter_fit's two dead stores, and file_posix's three StdCLibraryFunctions in the tree removal (the
+# directory descriptor is the one fdopendir was given, not dirfd's answer).
+src/algorithms/markdown/inlines.cpp | clang-analyzer-deadcode.DeadStores | u32 closer_end = opener_end; | init: the search loop assigns closer_end before every read
+src/algorithms/markdown/inlines.cpp | clang-analyzer-security.ArrayBound | if (last_closers[length - 1] >= block_end || (reached_end && last_closers[length - 1] < opener_end)) return false; | contract: find_code_span is called only at a backtick (the caller tests ch == '`'), so the run length is at least 1, and at most code_span_longest (tested above)
+src/algorithms/textlayout/analysis.cpp | clang-analyzer-deadcode.DeadStores | u32 last = work.run_last[current]; | init: the loop assigns last before its first read
+src/core/wtf8.hpp | clang-analyzer-security.ArrayBound | value = (value << 6) | (static_cast<u8>(bytes[index + offset]) & 0x3fU); | contract: decode is called only with a length sequence_length or utf8_sequence_length accepted, and both answer 0 when count - index is shorter than the sequence
+src/hosted/posix/file_posix.cpp | clang-analyzer-unix.StdCLibraryFunctions | if (::fstatat(::dirfd(stream.get()), entry_name, &described, AT_SYMLINK_NOFOLLOW) == 0) { | contract: the stream was opened by opendir, so dirfd answers its descriptor; -1 is for streams with none

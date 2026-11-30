@@ -1,0 +1,7 @@
+# STXC E1 baseline: call-graph cycles whose recursion is re-entry, not a walk over runtime-shaped
+# data (tools/check_stxc_smells.py recursion). Every other cycle's functions carry a
+# `recursion-bound:` line naming the enforced limit and the stack per level. STXlib's stack
+# figures are upper estimates read from the frames (arguments, locals, saved registers, arm64
+# -O3), not yet -fstack-usage measurements; the integrator's first build replaces them.
+# <path> | <key> | <verdict>; a TODO verdict still fails.
+tools/stxc_smells/recursion_cycles.txt | cycle stxlib::detail::requirement_failed > stxlib::detail::literal_is_not_utf8 | not-at-run-time: TextView's literal constructor is consteval, so its call to literal_is_not_utf8 happens only during constant evaluation, where the call is the compile error; requirement_failed builds its TextView literals at compile time and never re-enters

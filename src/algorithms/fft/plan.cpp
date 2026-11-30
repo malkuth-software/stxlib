@@ -340,6 +340,7 @@ struct NativeScratch final {
 // pops (the node, then its children base, base + q, base + 2q, base + 3q):
 // writes the ops of the segment (base, q, m) from ops[count] when ops is
 // not null; returns the new count either way.
+// recursion-bound: radix4_depth_limit; stack 64 bytes per level
 [[nodiscard]] u32 append_segment(DifOp* const ops, u32 count, const u32 base, const i32 q, const i32 m) noexcept {
     const DifOpKind kind = q >= 16 ? DifOpKind::norm2 : (q == 8 ? DifOpKind::codelet_q8 : DifOpKind::codelet_d3);
     if (ops != nullptr) {
@@ -604,6 +605,7 @@ constexpr usize scratch_alignment = 64;
 
 // BFFT's gen_perm: the radix-4 digit reversal, the order in which the
 // leaves consume input samples. Depth at most log4 N (15).
+// recursion-bound: radix4_depth_limit; stack 64 bytes per level
 void bodft_perm(i32* const perm, const i32 base, const i32 stride, const i32 count, i32& index) noexcept {
     if (count == 2) {
         perm[index] = base;
