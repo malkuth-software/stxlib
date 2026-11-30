@@ -49,10 +49,14 @@ Properties:
       lemma for a word a cited write changes, leaves it open;
   I14 every obligation in proofs/ic is discharged or names what covers it
       (the engine's blocks or tests) and why the deducer does not reach it,
-      and the obligations still open are exactly the five refusals that are
-      the host's (File), the two identities that are addresses, the
-      model-checked obligations and the I/O layer's four that the readers
-      do not reach (each listed with what covers it);
+      and every obligation the deducer leaves open belongs to one of four
+      kinds, each told by what the deducer says of it: a refusal that is
+      the host's (File's reads in writing or appending, which must stay
+      open), an identity that is an address (memory's and the allocator's,
+      which must stay open), a stated obligation a model check in
+      tools/ic/model_checks.toml covers (every such check's obligation is
+      open to the deducer), or one of the few the readers do not reach,
+      each listed with what covers it;
   I15 the typestate reader (tools/ic_typestate.py) is sound on what it
       reads: a state's condition decides a guard (equality's laws: terms
       equal to distinct constants are unequal), a refusal that writes first
@@ -224,7 +228,12 @@ def engine_tables(tool, root: pathlib.Path, declarations: list) -> None:
     if project.engine is None:
         return
     _, summaries = tool.engine_outputs(project, declarations)
+    components = {summary.component for summary in summaries}
+    check(len(components) == len(declarations), 'I8 every declaration has an engine summary')
     for summary in summaries:
+        if summary.component == 'stxlib::Context':
+            skipped = {name for name, _ in summary.skipped}
+            check('cancel' not in skipped and '*' not in skipped, 'I8 stxlib::Context drives cancel')
         check(summary.legal_blocks > 0, 'I8 ' + summary.component + ' has engine blocks')
         check(summary.driven > 0, 'I8 ' + summary.component + ' drives a call')
         for name, reason in summary.skipped:
@@ -274,28 +283,51 @@ def source_following(root: pathlib.Path) -> None:
     deducer = load_deducer(root)
     import json
     document = json.loads((root / 'proofs' / 'ic' / 'deductions.json').read_text(encoding='utf-8'))
-    still_open = sorted(item['id'] for item in document['open'])
-    expected = sorted(['stxlib.file.read.outside.writing', 'stxlib.file.read.outside.appending',
-                       'stxlib.file.read_at.outside.writing',
-                       'stxlib.file.read_at.outside.appending', 'stxlib.memory.identity',
-                       'stxlib.stx_minmallocpp.identity',
-                       # Discharged by a recorded model-checker run, not a deduction (STXC F2).
-                       'stxlib.stx_minmallocpp.ownership_weak_memory',
-                       'stxlib.io.detail.lane.protocol_weak_memory',
-                       'stxlib.io.detail.streamlife.cancel_race_weak_memory',
-                       # The I/O layer's StreamId is a slot and a generation, not a state of the Loop: covered by
-                       # tests/io_tests.cpp identities (the declaration's identity.tested).
-                       'stxlib.io.loop.identity',
-                       # The typestate reader does not parse a ref-qualified definition (Loop& loop() &): covered
-                       # by the engine's misuse block for LoopThread::loop in empty.
-                       'stxlib.io.loopthread.loop.outside.empty',
-                       # The reader does not enter a move constructor, so it cannot see the moved-from loop_
-                       # become empty: covered by the engine's legal blocks for stop and join, which compare the
-                       # state after each (LoopThread::running; Stopping's join in empty answers not_joinable).
-                       'stxlib.io.loopthread.stop.moves',
-                       'stxlib.io.stopping.join.moves'])
-    check(still_open == expected, 'I14 the obligations open are the host refusals and the address identities: '
-          + ', '.join(still_open))
+    opened = {item['id']: item for item in document['open']}
+    # The host's refusals: File's reads refuse a handle opened for writing or
+    # appending from inside the host call, which the deducer does not read.
+    host_refusals = {'stxlib.file.read.outside.writing', 'stxlib.file.read.outside.appending',
+                     'stxlib.file.read_at.outside.writing', 'stxlib.file.read_at.outside.appending'}
+    # The identities that are addresses: a stale one is an address no live
+    # block starts at, not a state of an object.
+    address_identities = {'stxlib.memory.identity', 'stxlib.stx_minmallocpp.identity'}
+    # Discharged by a recorded model-checker run, not a deduction (STXC F2).
+    model_checked = {item['id'] for item in tomllib.loads(
+        (root / 'tools' / 'ic' / 'model_checks.toml').read_text(encoding='utf-8')).get('check', [])}
+    # What the readers do not reach, each covered elsewhere.
+    reader_limits = {
+        # The I/O layer's StreamId is a slot and a generation, not a state of the Loop: covered by
+        # tests/io_tests.cpp identities (the declaration's identity.tested).
+        'stxlib.io.loop.identity',
+        # The typestate reader does not parse a ref-qualified definition (Loop& loop() &): covered by the
+        # engine's misuse block for LoopThread::loop in empty.
+        'stxlib.io.loopthread.loop.outside.empty',
+        # The reader does not enter a move constructor, so it cannot see the moved-from loop_ become empty:
+        # covered by the engine's legal blocks for stop and join, which compare the state after each
+        # (LoopThread::running; Stopping's join in empty answers not_joinable).
+        'stxlib.io.loopthread.stop.moves',
+        'stxlib.io.stopping.join.moves',
+        # Context declares no represents table (its end is an atomic and a chain of parents): covered by the
+        # engine's legal blocks for cancel, which observe the state after it through done.
+        'stxlib.context.cancel.moves',
+    }
+    for name in sorted(host_refusals):
+        item = opened.get(name)
+        check(item is not None and item.get('declaration') == 'include/stxlib/files.ic.toml'
+              and 'the declared refusal would be the host\'s' in item.get('why', ''),
+              'I14 ' + name + ' stays open as the host\'s refusal')
+    for name in sorted(address_identities):
+        item = opened.get(name)
+        check(item is not None and 'a stale identity here is an address' in item.get('why', ''),
+              'I14 ' + name + ' stays open as an address identity')
+    for name in sorted(model_checked):
+        item = opened.get(name)
+        check(item is not None and item.get('why') == 'stated in words only (no given and shows)',
+              'I14 ' + name + ' is a stated obligation the deducer leaves to its model check')
+    known = host_refusals | address_identities | model_checked | reader_limits
+    for name in sorted(opened):
+        check(name in known, 'I14 ' + name + ' is open but is no host refusal, address identity, model-checked '
+              'obligation or listed reader limit: ' + opened[name].get('why', ''))
     every = []
     for path in sorted((root / 'proofs' / 'ic').glob('*.obligations.json')):
         every.extend(json.loads(path.read_text(encoding='utf-8'))['obligations'])
@@ -458,8 +490,16 @@ def model_check_runs(root: pathlib.Path) -> None:
         for run in runs:
             command = run.get('command', [])
             if command and command[0] == 'genmc':
-                check(len(command) > 1 and command[1] == '--',
-                      'I16 ' + ' '.join(command) + ' passes the compiler arguments after --')
+                # GenMC's own options (each --name) come before --, the
+                # compiler's after it, ending with the model's source.
+                separator = command.index('--') if '--' in command else 0
+                options = command[1:separator]
+                arguments = command[separator + 1:] if separator else []
+                check(separator > 0 and all(option.startswith('--') for option in options),
+                      'I16 ' + ' '.join(command) + ' gives GenMC only its own options before --')
+                check(bool(arguments) and arguments[-1].endswith('.c') and (root / arguments[-1]).is_file()
+                      and all(argument.startswith('-D') or argument.startswith('-I') for argument in arguments[:-1]),
+                      'I16 ' + ' '.join(command) + ' passes the compiler arguments and the model after --')
 
 
 def stale_deductions(tool, root: pathlib.Path, declarations: list) -> None:
