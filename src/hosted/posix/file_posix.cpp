@@ -663,7 +663,10 @@ Outcome remove_tree(const char* const name, const usize depth_limit, const usize
             return from_errno(error);
         }
         TreeStream stream(opened);
-        const int directory = ::dirfd(stream.get());
+        // The stream reads through `current` (fdopendir keeps the
+        // descriptor, which dirfd would answer); dirfd's -1 is for streams
+        // with none, which the analyser cannot rule out (STXC F6).
+        const int directory = current;
         int child = -1;
         bool again = false;
         for (;;) {

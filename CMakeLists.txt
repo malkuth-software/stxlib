@@ -2498,6 +2498,15 @@ if(STXLIB_TESTS)
                     src include runtime)
         add_test(NAME stxlib_wait_rules_self_test
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_wait_rules_tests.py)
+        # STXC group E: the smell triggers (tools/check_stxc_smells.py, GUI.Forms'
+        # script; scope and reviewed verdicts in tools/stxc_smells/): recursion
+        # bounds (E1), raw new (E3), implicit constructors (E5), dynamic_cast
+        # (E6). Only a new smell, a TODO verdict or a stale line fails.
+        add_test(NAME stxlib_stxc_smells
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_stxc_smells.py
+                    --root ${CMAKE_CURRENT_SOURCE_DIR})
+        add_test(NAME stxlib_stxc_smells_self_test
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_stxc_smells_tests.py)
         add_test(NAME stxlib_case_folding_table
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_case_folding.py --check
                     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/unicode-18.0.0/CaseFolding.txt

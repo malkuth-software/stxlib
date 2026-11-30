@@ -121,6 +121,12 @@ struct BodftLevel32 final {
 
 inline constexpr i32 bodft_levels = 32;
 
+// The deepest radix-4 recursion a plan makes (append_segment, bodft_perm,
+// DifKernel's rec_inv_res_f32): each level quarters its size, and a plan's
+// size is at most max_size = 4^15 (make refuses more with limit_exceeded).
+inline constexpr i32 radix4_depth_limit = 15;
+static_assert(usize{1} << (2 * radix4_depth_limit) == max_size, "radix4_depth_limit is log4(max_size)");
+
 struct BodftTables final {
     i32 n{0};
     i32 leafsize{0};   // 4 when log2 N is even, else 2

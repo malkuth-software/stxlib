@@ -1,0 +1,3 @@
+# STXC E6 baseline: dynamic_cast (tools/check_stxc_smells.py dynamic_cast). `dispatch:` a
+# polymorphic downcast at a dispatch boundary. <path> | <key> | <verdict>; a TODO verdict still fails.
+include/stxlib/shared.hpp | To* const object = dynamic_cast<To*>(from.object_); | dispatch: dynamic_shared_cast is std::dynamic_pointer_cast's counterpart; the caller asks which class an owner holds

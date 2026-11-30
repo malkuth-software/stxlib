@@ -1,0 +1,6 @@
+{
+  "repository": "stxlib",
+  "roots": ["src", "include"],
+  "skipped_parts": ["/third_party/", "/src/hosted/windows/crt/"],
+  "detectors": ["recursion", "raw_new", "implicit_ctor", "dynamic_cast"]
+}

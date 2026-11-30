@@ -448,6 +448,12 @@ private:
         detail::Array<ChainVisit> chain_visits;
     };
 
+    // The deepest bottom_up_build recursion: keys are counted below 2^31
+    // (validate refuses more than maximum_search_keys).
+    static constexpr std::size_t maximum_bottom_up_depth = 32;
+    static_assert(maximum_search_keys < (static_cast<std::size_t>(1) << (maximum_bottom_up_depth - 1)),
+                  "bottom_up_build's depth bound must cover maximum_search_keys");
+
     // How a bottom-up build ended.
     enum class BuildOutcome : std::uint8_t {
         built,
@@ -460,10 +466,11 @@ private:
     }
 
     // Builds keys [first, end) and writes the root (no_key when empty).
-    // Recursion over halves: the depth is at most ceil(log2(n)) + 1, 32 for
-    // n <= maximum_search_keys (< 2^31), each level one frame of six
-    // arguments and two locals (house style section 1: the bound is fixed by
-    // the key index's type, not by the weights).
+    // Recursion over halves: the depth is at most floor(log2(n)) + 1, so
+    // maximum_bottom_up_depth for n <= maximum_search_keys (< 2^31), each
+    // level one frame of six arguments and two locals (house style section
+    // 1: the bound is fixed by the key index's type, not by the weights).
+    // recursion-bound: maximum_bottom_up_depth; stack 256 bytes per level
     [[nodiscard]] static BuildOutcome bottom_up_build(const SearchWeights& weights, BottomUpState& state,
                                                       std::size_t first, std::size_t end, KeyIndex* root) noexcept {
         if (first == end) {
