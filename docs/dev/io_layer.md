@@ -779,6 +779,13 @@ poller. `BlockingEdge` gives the loop two ordinary streams in its place:
   and every grant is retired), the writer closes the output handle so its
   reader sees the end. A write failure closes the far end discarding; the
   near end's sends then fail, and what is queued is retired unwritten.
+  The ring counts deliveries, not bytes: how much it holds depends on how
+  the host splits the far end's reads (each socket read is one delivery),
+  so its byte capacity is the host's. stxlib_mcp_tests'
+  abort_interrupts_the_final_drain asserts against it with an 8 KiB minimum
+  delivery (macOS's AF_UNIX default). A queue counted in bytes would match
+  the owner's "window over slack" rule better; a candidate after the
+  restructure (not changed in rollup 2).
 - **Stop, then join.** `stop()` sets the stop, cancels both calls, joins
   both threads, closes the far ends discarding and closes the handles still
   open. Every wait of the two threads is ended by that cancel:
