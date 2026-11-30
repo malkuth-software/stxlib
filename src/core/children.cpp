@@ -153,8 +153,10 @@ OperationResult<Buffer<Byte>> Child::read_output(const usize limit, const Contex
     io::LoopLimits limits;
     limits.streams = 2; // the edge's input pair
     limits.listeners = 0;
-    limits.lanes = 1;
-    limits.lane_bytes = io::minimum_lane_bytes;
+    // The edge's reader reads into one lane at a time: 4 KiB, as the
+    // direct read did.
+    limits.lanes = 2;
+    limits.lane_bytes = 4096;
     OperationResult<io::LoopThread> started = io::LoopThread::start(limits, io::UiWake{});
     if (started.failed()) {
         // The pipe is closed here: a PipeReader owns and closes it.
