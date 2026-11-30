@@ -8,7 +8,7 @@
       "declaration": "src/core/io/lane.ic.toml",
       "declaration_sha256": "ba969a91353ea0d650764bdfd085cc35e15ccf3db0f77ca16c2a8c06967f7d89",
       "sources": {
-        "proofs/genmc/stxlib_io_lanes.c": "e781f1b5b0aa5ad7b732ebda9dd51c17e635bbfdfcdf25881a7df13990de1d9b",
+        "proofs/genmc/stxlib_io_lanes.c": "b3f96cc34a610134d68f154463bd69c31840e34f1e26f08a85852adda1c0f376",
         "src/core/io.cpp": "f601c4a56ba99271966772f9b9564ac5cac03a5dc98a75a7207e97a9af5fd004",
         "src/core/io/io_state.hpp": "358acbf8a2b88fc18899e26c0fa752b6623871910357808d6bba9b3598d7c797"
       },
@@ -18,14 +18,14 @@
       "premises": [
         "the model's steps are the code's (each names the function of src/core/io.cpp it copies)",
         "two lanes, two producers and four messages show every ordering of the protocol's operations on one stream",
-        "GenMC explores every execution RC11 allows for the model's bounded loops; executions cut by __VERIFIER_assume (a claim that finds no lane, a ticket never published) are not errors"
+        "GenMC explores every execution RC11 allows for the model's bounded loops; the model has no assume: as in the code, a claim that finds no lane is refused and the waiter stops at the first unpublished ticket, and main gathers the rest after the joins"
       ],
       "recorded": "2026-11-29",
       "runs": [
         {
           "command": "genmc -- -DSCENARIO=1 proofs/genmc/stxlib_io_lanes.c",
           "expect": "pass",
-          "ended": "error",
+          "ended": "fail",
           "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
         },
         {
