@@ -59,6 +59,7 @@
 #include "stxlib/types.hpp"
 #include "stxlib/view.hpp"
 
+#include "algorithms/fft/complex_reals.hpp"
 #include "algorithms/fft/plan_state.hpp"
 #include "core/checked.hpp"
 #include "test_support.hpp"
@@ -936,6 +937,26 @@ void dit_tiers_agree() {
     }
 }
 
+// STXC C3: a spectrum kept in a buffer of reals is made of records, not
+// cast to them. complex_in_reals keeps the bytes (start_lifetime_as_array,
+// or memmove onto itself), returns the first of `count` records at the
+// region's address, and reals_of reads them back in the same place.
+void spectrum_in_reals() {
+    std::vector<double> reals64{1.0, -2.0, 3.5, 0.25, 7.0, -0.0};
+    double* const first64 = reals64.data();
+    Complex64* const values64 = stxlib::fft::detail::complex_in_reals(first64, 3);
+    CHECK(static_cast<void*>(values64) == static_cast<void*>(first64));
+    CHECK(values64[0].re == 1.0 && values64[0].im == -2.0);
+    CHECK(values64[1].re == 3.5 && values64[1].im == 0.25);
+    CHECK(values64[2].re == 7.0 && std::signbit(values64[2].im));
+    CHECK(stxlib::fft::detail::reals_of(values64) == first64);
+    std::vector<float> reals32{0.5F, 1.5F, -4.0F, 8.0F};
+    float* const first32 = reals32.data();
+    Complex32* const values32 = stxlib::fft::detail::complex_in_reals(first32, 2);
+    CHECK(static_cast<void*>(values32) == static_cast<void*>(first32));
+    CHECK(values32[0].re == 0.5F && values32[0].im == 1.5F && values32[1].re == -4.0F && values32[1].im == 8.0F);
+}
+
 } // namespace
 
 int main() {
@@ -943,6 +964,7 @@ int main() {
     std::printf("stx_fft tests: selected level %.*s, long double %d significand bits\n",
                 static_cast<int>(level.count()), level.data(), LDBL_MANT_DIG);
     refusals();
+    spectrum_in_reals();
     exact_cases();
     subnormal_rule();
     make_runs_the_selected_level();
