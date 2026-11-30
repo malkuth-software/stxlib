@@ -13,19 +13,26 @@
 //     up as a failed assertion rather than only as a race report); write the
 //     ticket's length slot; release store of the ring entry
 //     (ticket << 16 | lane mask).
-//   gather and retire (gather_send, retire_written): acquire load of the
-//     ring entry for the next ticket; when its ticket matches, read the
-//     lane's payload; mark the lane free; release fetch_or of the lane's bit
-//     into the gate.
+//   gather and retire (ticket_ready, gather_send, retire_written): acquire
+//     load of the ring entry for the next ticket; when its ticket matches,
+//     acquire load again and read the lane's payload; mark the lane free;
+//     release fetch_or of the lane's bit into the gate.
+// Neither side ever waits, in the code or here: a claim that finds no free
+// lane after its attempts is refused (would_block), and the waiter stops at
+// the first ticket not yet published and gathers it on a later pass. The
+// model has no assume: an assume-blocked read would make GenMC 0.20 check
+// it by in-place revisiting, which models a wait the code does not have.
 //   close (Loop::close): compare-exchange of the gate that clears only the
 //     accepting bit.
 //
 // Scenarios (-DSCENARIO=n):
-//   1  two producers send two messages each over two lanes while the waiter
-//      gathers them: lanes are reused under contention. Every message is
-//      gathered once, in ticket order, with the bytes its producer wrote;
-//      each producer's messages keep their order; no lane is claimed while
-//      it is not free; at the end every lane is free again.
+//   1  two producers each try two messages over two lanes while the waiter
+//      gathers what is published; main, after the joins, gathers the rest
+//      (the waiter's later pass). A second claim reuses a lane the waiter
+//      freed. Every published message is gathered once, in ticket order,
+//      with the bytes its producer wrote; each producer's messages keep
+//      their order; no lane is claimed while it is not free; at the end
+//      every lane is free again and every ticket was gathered.
 //   2  two producers each try one message while a closer closes the
 //      stream; the waiter (main, after the joins) gathers what was
 //      published. A claim succeeds only on an accepting gate, no lane is
@@ -62,11 +69,6 @@
 #define SCENARIO 1
 #endif
 
-// GenMC's runtime header: __VERIFIER_assume, whose failing executions are
-// not explored (a producer that never finds a free lane, a waiter waiting
-// for a ticket that is never published). It is a macro over GenMC's
-// internal call, so it must come from the header, not a declaration.
-#include <genmc.h>
 
 // The gate word's layout (src/core/io/io_state.hpp).
 #define ACCEPTING (UINT64_C(1) << 63)
@@ -131,10 +133,9 @@ static void publish(uint64_t bit, uint64_t ticket, uint32_t payload) {
 
 // One message: claim (the lane must have been free), take a ticket,
 // encode, publish. Returns the ticket, or 0 when the claim was refused.
-static uint64_t send_one(uint32_t payload, int must_succeed) {
+static uint64_t send_one(uint32_t payload) {
     uint64_t bit = 0;
     int claimed = claim(GENERATION, &bit);
-    if (must_succeed) __VERIFIER_assume(claimed == CLAIM_OK);
     if (claimed != CLAIM_OK) return 0;
     int lane = lane_of(bit);
     assert(atomic_load_explicit(&lane_state[lane], memory_order_relaxed) == LANE_FREE);
@@ -144,12 +145,17 @@ static uint64_t send_one(uint32_t payload, int must_succeed) {
     return ticket;
 }
 
-// gather_send and retire_written for the ticket `ticket`, which must be
-// published (assumed: the waiter waits for its edge). Returns the
-// producer-and-sequence byte of the payload.
+// ticket_ready: the ticket's ring entry is published.
+static __attribute__((unused)) int ticket_ready(uint64_t ticket) {
+    uint64_t entry = atomic_load_explicit(&ring[ticket & (RING - 1)], memory_order_acquire);
+    return (entry >> 16) == ticket;
+}
+
+// gather_send and retire_written for the ticket `ticket`, which
+// ticket_ready has seen published. Returns the producer-and-sequence byte
+// of the payload.
 static uint32_t gather_one(uint64_t ticket) {
     uint64_t entry = atomic_load_explicit(&ring[ticket & (RING - 1)], memory_order_acquire);
-    __VERIFIER_assume((entry >> 16) == ticket);
     uint64_t bit = entry & FREE_MASK;
     int lane = lane_of(bit);
     uint32_t state = atomic_load_explicit(&lane_state[lane], memory_order_relaxed);
@@ -159,7 +165,8 @@ static uint32_t gather_one(uint64_t ticket) {
 #endif
     uint32_t length = atomic_load_explicit(&ring_length[ticket & (RING - 1)], memory_order_relaxed);
     uint32_t payload = atomic_load_explicit(&lane_payload[lane], memory_order_relaxed);
-    int message_intact = state == LANE_PUBLISHED && payload == length && (payload >> 8) == ticket;
+    int message_intact = (entry >> 16) == ticket && state == LANE_PUBLISHED && payload == length &&
+                         (payload >> 8) == ticket;
     assert(message_intact);
 #ifndef BROKEN_FREE_EARLY
     atomic_store_explicit(&lane_state[lane], LANE_FREE, memory_order_relaxed);
@@ -173,21 +180,33 @@ static uint32_t gather_one(uint64_t ticket) {
 
 #if SCENARIO == 1
 
+// The gatherer's progress, handed from the waiter thread to main by the
+// join (plain: only one thread at a time touches them).
+static uint64_t next_to_gather = 1;
+static uint32_t last_of[2];
+
+// Gathers `ticket` and checks its producer's order.
+static void gather_in_order(uint64_t ticket) {
+    uint32_t payload = gather_one(ticket);
+    uint32_t id = payload / 16 - 1;
+    assert(id < 2);
+    assert(payload > last_of[id]); // each producer's messages keep their order
+    last_of[id] = payload;
+}
+
 static void* producer(void* argument) {
     uint32_t id = (uint32_t)(uintptr_t)argument;
-    for (uint32_t sequence = 0; sequence < 2; ++sequence) send_one(PAYLOAD(id, sequence), 1);
+    for (uint32_t sequence = 0; sequence < 2; ++sequence) send_one(PAYLOAD(id, sequence));
     return 0;
 }
 
+// One pass: gathers published tickets in order, stopping at the first not
+// yet published.
 static void* waiter(void* argument) {
     (void)argument;
-    uint32_t last[2] = {0, 0};
-    for (uint64_t ticket = 1; ticket <= 4; ++ticket) {
-        uint32_t payload = gather_one(ticket);
-        uint32_t id = payload / 16 - 1;
-        assert(id < 2);
-        assert(payload > last[id]); // each producer's messages keep their order
-        last[id] = payload;
+    while (next_to_gather <= 4 && ticket_ready(next_to_gather)) {
+        gather_in_order(next_to_gather);
+        next_to_gather += 1;
     }
     return 0;
 }
@@ -200,8 +219,13 @@ int main(void) {
     pthread_create(&threads[1], 0, producer, (void*)(uintptr_t)1);
     pthread_create(&threads[2], 0, waiter, 0);
     for (int index = 0; index < 3; ++index) pthread_join(threads[index], 0);
+    // The waiter's later pass: every ticket taken is published by now.
+    uint64_t published = atomic_load(&next_ticket) - 1;
+    while (next_to_gather <= published) {
+        gather_in_order(next_to_gather);
+        next_to_gather += 1;
+    }
     assert((atomic_load(&gate) & FREE_MASK) == ALL_FREE);
-    assert(atomic_load(&next_ticket) == 5);
     return 0;
 }
 
@@ -211,7 +235,7 @@ static _Atomic uint64_t tickets_taken[2];
 
 static void* producer(void* argument) {
     uint32_t id = (uint32_t)(uintptr_t)argument;
-    uint64_t ticket = send_one(PAYLOAD(id, 0), 0);
+    uint64_t ticket = send_one(PAYLOAD(id, 0));
     atomic_store_explicit(&tickets_taken[id], ticket, memory_order_relaxed);
     return 0;
 }

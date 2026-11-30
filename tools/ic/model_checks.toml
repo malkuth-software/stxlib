@@ -58,7 +58,7 @@ method = "GenMC (RC11) over proofs/genmc/stxlib_io_lanes.c: two scenarios pass, 
 premises = [
   "the model's steps are the code's (each names the function of src/core/io.cpp it copies)",
   "two lanes, two producers and four messages show every ordering of the protocol's operations on one stream",
-  "GenMC explores every execution RC11 allows for the model's bounded loops; executions cut by __VERIFIER_assume (a claim that finds no lane, a ticket never published) are not errors",
+  "GenMC explores every execution RC11 allows for the model's bounded loops; the model has no assume: as in the code, a claim that finds no lane is refused and the waiter stops at the first unpublished ticket, and main gathers the rest after the joins",
 ]
 sources = [
   "proofs/genmc/stxlib_io_lanes.c",
