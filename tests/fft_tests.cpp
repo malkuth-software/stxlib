@@ -61,6 +61,7 @@
 
 #include "algorithms/fft/plan_state.hpp"
 #include "core/checked.hpp"
+#include "forced_level.hpp"
 #include "test_support.hpp"
 
 #include <cfloat>
@@ -939,6 +940,7 @@ void dit_tiers_agree() {
 } // namespace
 
 int main() {
+    if (stxlib_tests::forced_level_repeats_unforced_run()) return stxlib_tests::skip_status;
     const stxlib::TextView level = stxlib::simd::level_name(stxlib::simd::selected_level());
     std::printf("stx_fft tests: selected level %.*s, long double %d significand bits\n",
                 static_cast<int>(level.count()), level.data(), LDBL_MANT_DIG);

@@ -31,11 +31,20 @@
 // why these lengths exercise every transition, but that argument is not
 // itself checked here: longer inputs are tested, not proved.
 //
+// Sharding (`--shard K/N`, tests/shard.hpp; STXlib CI budget, 2026-11-29):
+// each property's outer loop is numbered (N1 by its first byte, N2 by its
+// first token, N3 by its single unit and by its first unit of a pair) and a
+// run checks the items whose number is K modulo N. Every item has one
+// residue, so the N runs ctest registers check the whole domain above, each
+// item once; without the argument one run checks it all.
+//
 // The reference decodes UTF-8 by the Unicode Standard's section 3.9 (D92)
 // arithmetic, as tests/utf8_exhaustive.cpp does, and encodes WTF-8 by the
 // WTF-8 text's definition, independently of src/core/wtf8.hpp.
 
 #include "stxlib/path.hpp"
+
+#include "shard.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -175,13 +184,15 @@ void check_posix_name(const std::string& bytes) {
     expect(same, "N1 round trip");
 }
 
-void check_posix_names() {
+void check_posix_names(const stxlib_tests::Shard& shard) {
     std::vector<unsigned char> alphabet;
     for (unsigned byte = 1; byte <= 255; ++byte) {
         if (byte != '/') alphabet.push_back(static_cast<unsigned char>(byte));
     }
     std::string bytes;
-    for (const unsigned char first : alphabet) {
+    for (usize item = 0; item < alphabet.size(); ++item) {
+        if (!shard.owns(item)) continue;
+        const unsigned char first = alphabet[item];
         bytes.assign(1, static_cast<char>(first));
         check_posix_name(bytes);
         for (const unsigned char second : alphabet) {
@@ -248,7 +259,7 @@ void check_text(const std::vector<std::uint32_t>& code_points) {
     expect(back.succeeded() && *back.value() == *parsed.value(), "N2 injective");
 }
 
-void check_texts() {
+void check_texts(const stxlib_tests::Shard& shard) {
     std::vector<std::uint32_t> tokens;
     for (std::uint32_t character = 1; character < 0x80u; ++character) {
         // '.' alone and ".." normalize to themselves; '/' separates; ':' and
@@ -260,7 +271,9 @@ void check_texts() {
                                     0x800u,  0xfffdu, 0xffffu, 0x10000u, 0x10ffffu, 0xe9u};
     for (const std::uint32_t other : others) tokens.push_back(other);
     std::vector<std::uint32_t> code_points;
-    for (const std::uint32_t first : tokens) {
+    for (usize item = 0; item < tokens.size(); ++item) {
+        if (!shard.owns(item)) continue;
+        const std::uint32_t first = tokens[item];
         code_points.assign(1, first);
         check_text(code_points);
         for (const std::uint32_t second : tokens) {
@@ -295,10 +308,10 @@ void check_units(const std::vector<u16>& units) {
     expect(stored.succeeded() && *stored.value() == path, "N4 parse_wtf8");
 }
 
-void check_windows_names() {
+void check_windows_names(const stxlib_tests::Shard& shard) {
     std::vector<u16> units(1);
     for (std::uint32_t unit = 1; unit <= 0xffffu; ++unit) {
-        if (unit == '/' || unit == '\\' || unit == ':') continue;
+        if (unit == '/' || unit == '\\' || unit == ':' || !shard.owns(unit)) continue;
         units[0] = static_cast<u16>(unit);
         check_units(units);
     }
@@ -307,7 +320,9 @@ void check_windows_names() {
     const u16 others[] = {'a', '.', 0x7f, 0x80, 0x7ff, 0x800, 0xfffd, 0xffff};
     for (const u16 other : others) alphabet.push_back(other);
     units.resize(2);
-    for (const u16 first : alphabet) {
+    for (usize item = 0; item < alphabet.size(); ++item) {
+        if (!shard.owns(item)) continue;
+        const u16 first = alphabet[item];
         for (const u16 second : alphabet) {
             units[0] = first;
             units[1] = second;
@@ -318,13 +333,18 @@ void check_windows_names() {
 
 } // namespace
 
-int main() {
-    check_posix_names();
-    check_texts();
-    check_windows_names();
-    std::printf("path names exhaustive: %llu POSIX names, %llu texts, %llu unit sequences, %llu comparisons, "
+int main(const int argc, char** const argv) {
+    stxlib_tests::Shard shard;
+    if (!stxlib_tests::shard_from_arguments(argc, argv, shard)) {
+        std::fprintf(stderr, "usage: stxlib_path_names_exhaustive [--shard K/N]\n");
+        return 2;
+    }
+    check_posix_names(shard);
+    check_texts(shard);
+    check_windows_names(shard);
+    std::printf("path names exhaustive, shard %llu/%llu: %llu POSIX names, %llu texts, %llu unit sequences, %llu comparisons, "
                 "%llu mismatches\n",
-                static_cast<unsigned long long>(posix_names), static_cast<unsigned long long>(texts),
+                shard.index, shard.count, static_cast<unsigned long long>(posix_names), static_cast<unsigned long long>(texts),
                 static_cast<unsigned long long>(unit_sequences), static_cast<unsigned long long>(comparisons),
                 static_cast<unsigned long long>(mismatches));
     const int status = mismatches == 0 ? 0 : 1;

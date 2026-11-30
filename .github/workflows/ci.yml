@@ -1,8 +1,15 @@
 # STXlib CI (owner, 2026-11-13: "Add CI"; notes decisions/2026-11-13-survey-round-4.md).
 # Modelled on GUI.Forms' native.yml and native-platform.yml, much reduced:
-# one job per platform, each building its modes one after another, plus the
-# census and Windows API headers jobs (no build), so a run costs seven jobs. The M4 integrator covers macOS (seven builds per fold);
-# CI covers the platforms the M4 does not host.
+# one job (or one leg per tree) per platform, plus the census and Windows API
+# headers jobs (no build). The M4 integrator covers macOS (seven builds per
+# fold); CI covers the platforms the M4 does not host.
+# Budget (owner, 2026-11-29): "30 minutes is the budget. if it goes over 50
+# minutes this is a problem. if any test goes over 1 minute this is a
+# problem." Every tree's ctest runs through tools/ci_ctest.py: as many tests
+# at once as the runner has processors, a default per-test timeout of 60 s
+# times the tree's multiplier (kept in that file only), and a warning naming
+# each test over 60 s. Long trees run as legs side by side, and the long
+# enumeration tests run as shards and sections (CMakeLists.txt).
 #
 # Toolchain pin: LLVM 22.1.8 (the product pin, FORWARD_PROGRAMME section 4).
 # What each runner can give, and the deviation it carries:
@@ -42,24 +49,60 @@ concurrency:
   cancel-in-progress: true
 env:
   CCACHE_COMPILERCHECK: content
-  CCACHE_MAXSIZE: 300M
+  # Per job and tree since 2026-11-29; the shared caches sat at 99.6% of
+  # 300M (run 46323266735), evicting what the next tree needed.
+  CCACHE_MAXSIZE: 500M
   CMAKE_C_COMPILER_LAUNCHER: ccache
   CMAKE_CXX_COMPILER_LAUNCHER: ccache
 jobs:
   linux-glibc:
-    # Debug (shadowing and allocation tags on), no exceptions, ASan+UBSan and
-    # the static-state unload check, with libc++ (the Linux profile's C++
-    # library), then the advisory clang-tidy. TSan is its own job
-    # (linux-glibc-tsan) since run 45343326038 (2026-11-24) was cancelled at
-    # 90 minutes in TSan, 47 of 163 done, every test passed so far.
+    # One leg per tree, side by side (STXlib CI budget, owner 2026-11-29: a
+    # run within 30 minutes, no test over a minute). Until then one job built
+    # Debug, no exceptions, ASan+UBSan and the unload check one after another
+    # and PR #14's run spent 48 minutes in Debug's ctest alone.
+    # - debug: Debug (shadowing, allocation tags and lock checks on: they
+    #   follow the configuration, not the optimization level) at -O1, with
+    #   libc++ (the Linux profile's C++ library), the bit-identity lines and
+    #   the advisory clang-tidy. -O1 because the Debug trees ran the
+    #   enumeration tests 15 to 25 times slower than Release; the
+    #   floating-point discipline (-ffp-contract=off on every target,
+    #   CMakeLists.txt) keeps results independent of the optimization level,
+    #   and the ASan tree (RelWithDebInfo, shadowing on) already runs every
+    #   test optimized.
+    # - no-exceptions: STXlib for a process with no exceptions anywhere
+    #   (STXLIB_EXCEPTIONS OFF; notes planning/stages/A3-no-exceptions.md):
+    #   every target built with -fno-exceptions, checked at configure time and
+    #   on the objects (stxlib_no_exception_symbols); tests that throw are
+    #   left out.
+    # - asan: ASan+UBSan, then the static-state unload check under LSan.
+    # - tsan-1, tsan-2: TSan with libc++ (RelWithDebInfo), each leg running
+    #   every other test of the same build (ctest -I start,,2), since TSan
+    #   took 34 minutes in one job (run 46323266735).
+    # Each leg has its own compiler cache.
+    name: linux-glibc (${{ matrix.leg }})
     runs-on: ubuntu-24.04
-    # 60 (was 40): since 2026-11-17 the job has needed about 41 minutes
-    # (TSan alone about 15, stxlib_textlayout_bidi_tests 9 of them) and was
-    # cancelled with three TSan tests left, every test passed so far.
-    # Run 45003504714 (2026-11-22) was cancelled at 60 minutes in TSan,
-    # 127 of 130 done, every test passed: the four font and exhaustive tests
-    # take 3 to 4 minutes each under TSan. 90 leaves room.
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - leg: debug
+            cache: debug
+            kind: debug
+          - leg: no-exceptions
+            cache: no-exceptions
+            kind: plain
+          - leg: asan
+            cache: asan
+            kind: asan
+          - leg: tsan-1
+            cache: tsan
+            kind: tsan
+            select: -I 1,,2
+          - leg: tsan-2
+            cache: tsan
+            kind: tsan
+            select: -I 2,,2
     env:
       CC: clang-22
       CXX: clang++-22
@@ -76,7 +119,9 @@ jobs:
           sudo apt-get update
           # llvm-22 for llvm-symbolizer: TSan's suppressions match function
           # names, and unsymbolized stacks match none (CI 43504193172).
-          sudo apt-get install -y --no-install-recommends clang-22 clang-tidy-22 lld-22 llvm-22 \
+          tidy=
+          if [ '${{ matrix.leg }}' = debug ]; then tidy=clang-tidy-22; fi
+          sudo apt-get install -y --no-install-recommends clang-22 $tidy lld-22 llvm-22 \
             libc++-22-dev libc++abi-22-dev libclang-rt-22-dev ninja-build ccache
           echo /usr/lib/llvm-22/bin >> "$GITHUB_PATH"
       - name: Compiler
@@ -84,112 +129,79 @@ jobs:
           clang++-22 --version | head -1
           clang++-22 --version | head -1 | grep -q ' 22\.1\.8' || echo "::warning::LLVM is not 22.1.8 on linux-glibc: $(clang++-22 --version | head -1)"
           command -v llvm-symbolizer
-      - uses: actions/cache@v6
+      # Restored and saved as separate steps so a failing run still saves
+      # what it compiled (actions/cache saves only after a successful job).
+      - uses: actions/cache/restore@v6
         with:
           path: .ccache
-          key: ccache-v1-linux-glibc-${{ github.sha }}
-          restore-keys: ccache-v1-linux-glibc-
-      - name: Debug
+          key: ccache-v2-linux-glibc-${{ matrix.cache }}-${{ github.sha }}-${{ github.run_attempt }}-${{ matrix.leg }}
+          restore-keys: ccache-v2-linux-glibc-${{ matrix.cache }}-
+      # Newer runner kernels use more mmap randomisation bits than older TSan
+      # runtimes accept; 28 is what they expect.
+      - name: Allow TSan's memory layout
+        if: matrix.cache == 'tsan'
+        run: sudo sysctl vm.mmap_rnd_bits=28
+      - name: Configure and build
         run: |
-          cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-            -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXE_LINKER_FLAGS=-stdlib=libc++ -DCMAKE_SHARED_LINKER_FLAGS=-stdlib=libc++
-          cmake --build build-debug --parallel 4
-          ctest --test-dir build-debug --output-on-failure --parallel 3 --timeout 1800
+          ccache --zero-stats
+          libcxx=-stdlib=libc++
+          case '${{ matrix.leg }}' in
+            debug)
+              cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+                "-DCMAKE_C_FLAGS_DEBUG=-g -O1" "-DCMAKE_CXX_FLAGS_DEBUG=-g -O1" \
+                -DCMAKE_CXX_FLAGS=$libcxx -DCMAKE_EXE_LINKER_FLAGS=$libcxx -DCMAKE_SHARED_LINKER_FLAGS=$libcxx ;;
+            no-exceptions)
+              cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTXLIB_EXCEPTIONS=OFF \
+                -DCMAKE_CXX_FLAGS=$libcxx -DCMAKE_EXE_LINKER_FLAGS=$libcxx -DCMAKE_SHARED_LINKER_FLAGS=$libcxx ;;
+            asan)
+              c="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g"
+              flags="$libcxx $c"
+              cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+                "-DCMAKE_C_FLAGS=$c" "-DCMAKE_CXX_FLAGS=$flags" "-DCMAKE_EXE_LINKER_FLAGS=$flags" \
+                "-DCMAKE_SHARED_LINKER_FLAGS=$flags" ;;
+            tsan-*)
+              c="-fsanitize=thread -fno-omit-frame-pointer -g"
+              flags="$libcxx $c"
+              cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+                "-DCMAKE_C_FLAGS=$c" "-DCMAKE_CXX_FLAGS=$flags" "-DCMAKE_EXE_LINKER_FLAGS=$flags" \
+                "-DCMAKE_SHARED_LINKER_FLAGS=$flags" ;;
+          esac
+          cmake --build build --parallel 4
+      - name: Test
+        run: python3 -I tools/ci_ctest.py build ${{ matrix.kind }} ${{ matrix.select }}
       - name: Bit identity (this host's lines)
-        if: always()
-        run: ctest --test-dir build-debug -R '^stxlib_bit_identity' -V --timeout 600
-      # STXlib for a process with no exceptions anywhere (STXLIB_EXCEPTIONS
-      # OFF; notes planning/stages/A3-no-exceptions.md): every target built
-      # with -fno-exceptions, checked at configure time and on the objects
-      # (stxlib_no_exception_symbols); tests that throw are left out.
-      - name: No exceptions (Release)
-        run: |
-          cmake -S . -B build-no-exceptions -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTXLIB_EXCEPTIONS=OFF \
-            -DCMAKE_CXX_FLAGS=-stdlib=libc++ -DCMAKE_EXE_LINKER_FLAGS=-stdlib=libc++ -DCMAKE_SHARED_LINKER_FLAGS=-stdlib=libc++
-          cmake --build build-no-exceptions --parallel 4
-          ctest --test-dir build-no-exceptions --output-on-failure --parallel 3 --timeout 1800
-      - name: ASan+UBSan
-        run: |
-          flags="-stdlib=libc++ -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g"
-          cmake -S . -B build-asan-ubsan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-            "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g" \
-            "-DCMAKE_CXX_FLAGS=$flags" "-DCMAKE_EXE_LINKER_FLAGS=$flags" "-DCMAKE_SHARED_LINKER_FLAGS=$flags"
-          cmake --build build-asan-ubsan --parallel 4
-          ctest --test-dir build-asan-ubsan --output-on-failure --parallel 3 --timeout 1800
+        if: ${{ !cancelled() && matrix.leg == 'debug' }}
+        run: ctest --test-dir build -R '^stxlib_bit_identity' -V --timeout 60
       - name: Module unload under LSan (static state)
         # GUI.Forms links stxlib_state statically into each module; a
         # dlclosed module must leave nothing for LSan to report
         # (tests/allocator_unload_tests.cpp; the registry table leaked
         # until 2026-11-24). Only the unload test is built.
+        if: ${{ !cancelled() && matrix.leg == 'asan' }}
         run: |
-          flags="-stdlib=libc++ -fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g"
+          c="-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g"
+          flags="-stdlib=libc++ $c"
           cmake -S . -B build-unload -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DSTXLIB_STATE_SHARED=OFF \
-            "-DCMAKE_C_FLAGS=-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer -g" \
-            "-DCMAKE_CXX_FLAGS=$flags" "-DCMAKE_EXE_LINKER_FLAGS=$flags" "-DCMAKE_SHARED_LINKER_FLAGS=$flags" \
-            "-DCMAKE_MODULE_LINKER_FLAGS=$flags"
+            "-DCMAKE_C_FLAGS=$c" "-DCMAKE_CXX_FLAGS=$flags" "-DCMAKE_EXE_LINKER_FLAGS=$flags" \
+            "-DCMAKE_SHARED_LINKER_FLAGS=$flags" "-DCMAKE_MODULE_LINKER_FLAGS=$flags"
           cmake --build build-unload --parallel 4 --target stxlib_allocator_unload_tests
-          ctest --test-dir build-unload -R '^stxlib_allocator_unload_tests$' -V --no-tests=error --timeout 600
+          ctest --test-dir build-unload -R '^stxlib_allocator_unload_tests$' -V --no-tests=error --timeout 180
       # Advisory only (.clang-tidy): reported, never failing the job.
       - name: clang-tidy (advisory, misc-const-correctness)
-        if: always()
+        if: ${{ !cancelled() && matrix.leg == 'debug' }}
         continue-on-error: true
         run: |
-          run-clang-tidy-22 -p build-debug -j 4 -quiet "$PWD/(src|tests)/" > clang-tidy.log 2>&1 || true
+          run-clang-tidy-22 -p build -j 4 -quiet "$PWD/(src|tests)/" > clang-tidy.log 2>&1 || true
           echo "findings: $(grep -c 'warning:' clang-tidy.log) warnings, $(grep -c 'error:' clang-tidy.log) errors"
           grep -E 'warning:|error:' clang-tidy.log | sed "s|$PWD/||" | sort -u | head -60
       - name: Compiler cache statistics
         if: always()
         run: ccache --show-stats
-
-  linux-glibc-tsan:
-    # TSan with libc++ (RelWithDebInfo), split from linux-glibc on
-    # 2026-11-24 so neither job nears its timeout.
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    env:
-      CC: clang-22
-      CXX: clang++-22
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_BASEDIR: ${{ github.workspace }}
-    steps:
-      - uses: actions/checkout@v7
-      - name: Install LLVM 22 from apt.llvm.org
-        run: |
-          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key -o "$RUNNER_TEMP/llvm-key.asc"
-          sudo install -m 0644 "$RUNNER_TEMP/llvm-key.asc" /usr/share/keyrings/apt-llvm.asc
-          echo 'deb [signed-by=/usr/share/keyrings/apt-llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-22 main' \
-            | sudo tee /etc/apt/sources.list.d/llvm-22.list
-          sudo apt-get update
-          # llvm-22 for llvm-symbolizer: TSan's suppressions match function
-          # names, and unsymbolized stacks match none (CI 43504193172).
-          sudo apt-get install -y --no-install-recommends clang-22 lld-22 llvm-22 \
-            libc++-22-dev libc++abi-22-dev libclang-rt-22-dev ninja-build ccache
-          echo /usr/lib/llvm-22/bin >> "$GITHUB_PATH"
-      - name: Compiler
-        run: |
-          clang++-22 --version | head -1
-          clang++-22 --version | head -1 | grep -q ' 22\.1\.8' || echo "::warning::LLVM is not 22.1.8 on linux-glibc-tsan: $(clang++-22 --version | head -1)"
-          command -v llvm-symbolizer
-      - uses: actions/cache@v6
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
         with:
           path: .ccache
-          key: ccache-v1-linux-glibc-tsan-${{ github.sha }}
-          restore-keys: ccache-v1-linux-glibc-tsan-
-      # Newer runner kernels use more mmap randomisation bits than older TSan
-      # runtimes accept; 28 is what they expect.
-      - name: Allow TSan's memory layout
-        run: sudo sysctl vm.mmap_rnd_bits=28
-      - name: TSan
-        run: |
-          flags="-stdlib=libc++ -fsanitize=thread -fno-omit-frame-pointer -g"
-          cmake -S . -B build-tsan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
-            "-DCMAKE_C_FLAGS=-fsanitize=thread -fno-omit-frame-pointer -g" \
-            "-DCMAKE_CXX_FLAGS=$flags" "-DCMAKE_EXE_LINKER_FLAGS=$flags" "-DCMAKE_SHARED_LINKER_FLAGS=$flags"
-          cmake --build build-tsan --parallel 4
-          ctest --test-dir build-tsan --output-on-failure --parallel 3 --timeout 1800
-      - name: Compiler cache statistics
-        if: always()
-        run: ccache --show-stats
+          key: ccache-v2-linux-glibc-${{ matrix.cache }}-${{ github.sha }}-${{ github.run_attempt }}-${{ matrix.leg }}
 
   census:
     # The construct census of every STXlib source and header (proofs/b1/
@@ -304,11 +316,15 @@ jobs:
         run: |
           clang++ --version | head -1
           clang++ --version | head -1 | grep -q ' 22\.1\.8' || echo "::warning::LLVM is not 22.1.8 on linux-musl: $(clang++ --version | head -1)"
-      - uses: actions/cache@v6
+      # Restored and saved as separate steps so a failing run still saves
+      # what it compiled.
+      - uses: actions/cache/restore@v6
         with:
           path: .ccache
-          key: ccache-v1-linux-musl-${{ github.sha }}
-          restore-keys: ccache-v1-linux-musl-
+          key: ccache-v2-linux-musl-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: ccache-v2-linux-musl-
+      - name: Zero the compiler cache statistics
+        run: ccache --zero-stats
       - name: Plain
         id: plain
         if: ${{ !cancelled() }}
@@ -316,20 +332,29 @@ jobs:
           cmake -S . -B build-plain -G Ninja -DCMAKE_BUILD_TYPE=Release \
             -DCMAKE_CXX_FLAGS=-stdlib=libc++ "-DCMAKE_EXE_LINKER_FLAGS=$LINK" "-DCMAKE_SHARED_LINKER_FLAGS=$LINK"
           cmake --build build-plain --parallel 4
-          ctest --test-dir build-plain --output-on-failure --parallel 3 --timeout 1800
+          python3 -I tools/ci_ctest.py build-plain plain
       - name: Bit identity (this host's lines)
         # Needs build-plain; when Plain did not run, this step has nothing to read.
         if: ${{ !cancelled() && steps.plain.outcome != 'skipped' }}
-        run: ctest --test-dir build-plain -R '^stxlib_bit_identity' -V --timeout 600
+        run: ctest --test-dir build-plain -R '^stxlib_bit_identity' -V --timeout 60
       - name: Debug
+        # At -O1, as linux-glibc (debug) gives the reason; the Debug checks
+        # follow the configuration.
+        if: ${{ !cancelled() }}
         run: |
           cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            "-DCMAKE_C_FLAGS_DEBUG=-g -O1" "-DCMAKE_CXX_FLAGS_DEBUG=-g -O1" \
             -DCMAKE_CXX_FLAGS=-stdlib=libc++ "-DCMAKE_EXE_LINKER_FLAGS=$LINK" "-DCMAKE_SHARED_LINKER_FLAGS=$LINK"
           cmake --build build-debug --parallel 4
-          ctest --test-dir build-debug --output-on-failure --parallel 3 --timeout 1800
+          python3 -I tools/ci_ctest.py build-debug debug
       - name: Compiler cache statistics
         if: always()
         run: ccache --show-stats
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: .ccache
+          key: ccache-v2-linux-musl-${{ github.sha }}-${{ github.run_attempt }}
 
   linux-aarch64:
     # Linux on arm64 (owner, 2026-11-22; projects tracks/stxlib/
@@ -368,17 +393,23 @@ jobs:
           clang++-22 --version | head -1 | grep -q ' 22\.1\.8' || echo "::warning::LLVM is not 22.1.8 on linux-aarch64: $(clang++-22 --version | head -1)"
           uname -m
           grep -m1 -o -w atomics /proc/cpuinfo || echo "no LSE reported in /proc/cpuinfo"
-      - uses: actions/cache@v6
+      # Restored and saved as separate steps so a failing run still saves
+      # what it compiled.
+      - uses: actions/cache/restore@v6
         with:
           path: .ccache
-          key: ccache-v1-linux-aarch64-${{ github.sha }}
-          restore-keys: ccache-v1-linux-aarch64-
+          key: ccache-v2-linux-aarch64-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: ccache-v2-linux-aarch64-
       - name: Debug
+        # At -O1, as linux-glibc (debug) gives the reason; the Debug checks
+        # follow the configuration.
         run: |
+          ccache --zero-stats
           cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+            "-DCMAKE_C_FLAGS_DEBUG=-g -O1" "-DCMAKE_CXX_FLAGS_DEBUG=-g -O1" \
             "-DCMAKE_CXX_FLAGS=$LIBCXX" "-DCMAKE_EXE_LINKER_FLAGS=$LIBCXX" "-DCMAKE_SHARED_LINKER_FLAGS=$LIBCXX"
           cmake --build build-debug --parallel 4
-          ctest --test-dir build-debug --output-on-failure --parallel 3 --timeout 1800
+          python3 -I tools/ci_ctest.py build-debug debug
       - name: Plain
         id: plain
         if: ${{ !cancelled() }}
@@ -386,13 +417,13 @@ jobs:
           cmake -S . -B build-plain -G Ninja -DCMAKE_BUILD_TYPE=Release \
             "-DCMAKE_CXX_FLAGS=$LIBCXX" "-DCMAKE_EXE_LINKER_FLAGS=$LIBCXX" "-DCMAKE_SHARED_LINKER_FLAGS=$LIBCXX"
           cmake --build build-plain --parallel 4
-          ctest --test-dir build-plain --output-on-failure --parallel 3 --timeout 1800
+          python3 -I tools/ci_ctest.py build-plain plain
       - name: Surface and outline-atomics checks (full output)
         if: ${{ !cancelled() && steps.plain.outcome != 'skipped' }}
-        run: ctest --test-dir build-plain -R 'surface|outline_atomics' -V --timeout 600
+        run: ctest --test-dir build-plain -R 'surface|outline_atomics' -V --timeout 60
       - name: Bit identity (this host's lines)
         if: ${{ !cancelled() && steps.plain.outcome != 'skipped' }}
-        run: ctest --test-dir build-plain -R '^stxlib_bit_identity' -V --timeout 600
+        run: ctest --test-dir build-plain -R '^stxlib_bit_identity' -V --timeout 60
       - name: Install and consume
         # Install STXlib as stx does and build a find_package consumer
         # (tests/install_consume). stx's CI failed here on 196f639: the
@@ -405,15 +436,33 @@ jobs:
       - name: Compiler cache statistics
         if: always()
         run: ccache --show-stats
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: .ccache
+          key: ccache-v2-linux-aarch64-${{ github.sha }}-${{ github.run_attempt }}
 
   windows:
     # MSYS2 CLANG64 with libc++ linked statically into every module (-static),
-    # as GUI.Forms builds; Debug and plain. Two-module case 2 (a library gate
-    # over an executable throw) runs here for the first time: its output says
-    # which kind Windows reports.
+    # as GUI.Forms builds; one leg per tree, side by side (STXlib CI budget,
+    # 2026-11-29: the two trees one after another took 59 minutes in run
+    # 46323266735). Debug at -O1, as linux-glibc (debug) gives the reason.
+    # Two-module case 2 (a library gate over an executable throw) runs in the
+    # Debug leg: its output says which kind Windows reports.
+    name: windows (${{ matrix.tree }})
     runs-on: windows-2025
     # The Debug tests alone took 22 minutes on a slow runner (run 45008874456).
     timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - tree: debug
+            kind: debug
+            type: Debug
+          - tree: plain
+            kind: plain
+            type: Release
     defaults:
       run:
         shell: msys2 {0}
@@ -438,32 +487,33 @@ jobs:
         run: |
           echo "CCACHE_DIR=$(cygpath -m "$PWD/.ccache")" >> "$GITHUB_ENV"
           echo "CCACHE_BASEDIR=$(cygpath -m "$PWD")" >> "$GITHUB_ENV"
-      - uses: actions/cache@v6
+      # Restored and saved as separate steps so a failing run still saves
+      # what it compiled.
+      - uses: actions/cache/restore@v6
         with:
           path: .ccache
-          key: ccache-v1-windows-${{ github.sha }}
-          restore-keys: ccache-v1-windows-
-      - name: Debug
+          key: ccache-v2-windows-${{ matrix.tree }}-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: ccache-v2-windows-${{ matrix.tree }}-
+      - name: Configure and build
         run: |
-          cmake -S . -B build-debug -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+          ccache --zero-stats
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+            "-DCMAKE_C_FLAGS_DEBUG=-g -O1" "-DCMAKE_CXX_FLAGS_DEBUG=-g -O1" \
             -DCMAKE_EXE_LINKER_FLAGS=-static -DCMAKE_SHARED_LINKER_FLAGS=-static
-          cmake --build build-debug --parallel 4
-          ctest --test-dir build-debug --output-on-failure --parallel 3 --timeout 1800
+          cmake --build build --parallel 4
+      - name: Test
+        run: python3 -I tools/ci_ctest.py build ${{ matrix.kind }}
       - name: Two-module case 2 (the Windows result)
-        if: always()
-        run: ctest --test-dir build-debug -R '^stxlib_two_module_tests$' -V | grep -i -E 'case 2|kind|invalid_argument|foreign_exception' | head -20 || true
-      - name: Plain
-        id: plain
-        if: ${{ !cancelled() }}
-        run: |
-          cmake -S . -B build-plain -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-            -DCMAKE_EXE_LINKER_FLAGS=-static -DCMAKE_SHARED_LINKER_FLAGS=-static
-          cmake --build build-plain --parallel 4
-          ctest --test-dir build-plain --output-on-failure --parallel 3 --timeout 1800
+        if: ${{ !cancelled() && matrix.tree == 'debug' }}
+        run: ctest --test-dir build -R '^stxlib_two_module_tests$' -V | grep -i -E 'case 2|kind|invalid_argument|foreign_exception' | head -20 || true
       - name: Bit identity (this host's lines)
-        # Needs build-plain; when Plain did not run, this step has nothing to read.
-        if: ${{ !cancelled() && steps.plain.outcome != 'skipped' }}
-        run: ctest --test-dir build-plain -R '^stxlib_bit_identity' -V --timeout 600
+        if: ${{ !cancelled() && matrix.tree == 'plain' }}
+        run: ctest --test-dir build -R '^stxlib_bit_identity' -V --timeout 60
       - name: Compiler cache statistics
         if: always()
         run: ccache --show-stats
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: .ccache
+          key: ccache-v2-windows-${{ matrix.tree }}-${{ github.sha }}-${{ github.run_attempt }}

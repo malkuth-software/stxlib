@@ -119,6 +119,17 @@ function(stxlib_switch_condition name out)
     endif()
 endfunction()
 stxlib_switch_condition(STXLIB_SHADOW stxlib_shadow_on)
+
+# The N parts of an enumeration test, side by side under ctest (STXlib CI
+# budget, owner 2026-11-29: no test over a minute): <name>_0 to <name>_<N-1>,
+# each running the command with `--shard K/N` (tests/shard.hpp). The parts
+# partition the domain, so the proof holds when all N pass.
+function(stxlib_add_shards name count)
+    math(EXPR last "${count} - 1")
+    foreach(shard RANGE ${last})
+        add_test(NAME ${name}_${shard} COMMAND ${ARGN} --shard ${shard}/${count})
+    endforeach()
+endfunction()
 stxlib_switch_condition(STXLIB_ALLOCATION_TAGS stxlib_tags_on)
 stxlib_switch_condition(STXLIB_LOCK_CHECKS stxlib_lock_checks_on)
 
@@ -1303,7 +1314,10 @@ if(STXLIB_TESTS)
         # core/checked.hpp (the modular marker) for the tests' own generators.
         target_include_directories(stxlib_${test_name}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
-        add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
+        # conv runs as sections (below).
+        if(NOT test_name STREQUAL "conv")
+            add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
+        endif()
     endforeach()
     set_tests_properties(stxlib_xml_tests PROPERTIES TIMEOUT 300)
     # stxlib::xml's round-trip fuzz entry (fuzz/xml_fuzz.cpp, moved from
@@ -1367,11 +1381,29 @@ if(STXLIB_TESTS)
     add_executable(stxlib_syntax_show tests/syntax_show.cpp)
     target_link_libraries(stxlib_syntax_show PRIVATE stxlib::algorithms)
     target_compile_options(stxlib_syntax_show PRIVATE ${stxlib_test_warnings})
-    # stxlib::conv on every SIMD tier this machine runs: the same frozen digests
-    # (tests/conv_tests.cpp) through each forced level.
-    foreach(level IN ITEMS scalar vector128 avx2_fma)
-        add_test(NAME stxlib_conv_tests_${level} COMMAND stxlib_conv_tests)
-        set_tests_properties(stxlib_conv_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}")
+    # stxlib::conv (tests/conv_tests.cpp), one ctest per section, at the
+    # machine's level (stxlib_conv_<section>) and on every SIMD tier this
+    # machine runs: the same frozen digests through each forced level
+    # (stxlib_conv_<section>_<level>). A forced level at or above the
+    # machine's repeats the unforced run and is skipped (tests/
+    # forced_level.hpp). k1_tiers_identical runs every tier itself against
+    # the scalar one, whatever level is selected, so it runs once.
+    # stxlib_conv_tests_sections checks this list against the test's table.
+    # One process ran them all until 2026-11-29: 15 to 26 minutes per level
+    # in the Debug trees.
+    set(stxlib_conv_sections field_matches_reference k1_tiers_identical previews_match_field axis_canon
+        affine_and_mesh_canon projective_canon local_recompile longer_axis_first regional_axis_canon line_field
+        refusals digest_outputs composited_affine)
+    add_test(NAME stxlib_conv_tests_sections COMMAND stxlib_conv_tests --sections ${stxlib_conv_sections})
+    foreach(section IN LISTS stxlib_conv_sections)
+        add_test(NAME stxlib_conv_${section} COMMAND stxlib_conv_tests ${section})
+        if(NOT section STREQUAL "k1_tiers_identical")
+            foreach(level IN ITEMS scalar vector128 avx2_fma)
+                add_test(NAME stxlib_conv_${section}_${level} COMMAND stxlib_conv_tests ${section})
+                set_tests_properties(stxlib_conv_${section}_${level} PROPERTIES
+                    ENVIRONMENT "STX_SIMD_LEVEL=${level}" SKIP_RETURN_CODE 77)
+            endforeach()
+        endif()
     endforeach()
     # stxlib::glyphs: the coverage mask against exact areas (tests/
     # glyph_mask_tests.cpp).
@@ -1596,13 +1628,17 @@ if(STXLIB_TESTS)
         target_link_libraries(stxlib_textlayout_bidi_tests PRIVATE stxlib::algorithms)
         target_include_directories(stxlib_textlayout_bidi_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
         target_compile_options(stxlib_textlayout_bidi_tests PRIVATE ${stxlib_test_warnings})
-        add_test(NAME stxlib_textlayout_bidi_tests
-            COMMAND stxlib_textlayout_bidi_tests ${CMAKE_CURRENT_SOURCE_DIR}/third_party/unicode-18.0.0 ${STXLIB_UNICODE_TEST_DATA})
-        # Slow unoptimized: about 7.5 million bracket sequences to length 6.
-        # Windows Debug took 564 s on one CI run and over 1200 s on a runner
-        # twice as slow (run 45008874456), Linux Debug 1027 s, so the limit
-        # leaves room for a slow runner.
-        set_tests_properties(stxlib_textlayout_bidi_tests PROPERTIES TIMEOUT 2700)
+        # In parts (tests/textlayout_bidi_tests.cpp, --part), the bracket
+        # sequences to length 6 (about 7.5 million) in eight shards: one
+        # process took 1100 to 1500 s in the Debug trees and 1069 s under TSan
+        # (STXlib CI, 2026-11-29). The parts run every property of the whole.
+        set(stxlib_bidi_command stxlib_textlayout_bidi_tests ${CMAKE_CURRENT_SOURCE_DIR}/third_party/unicode-18.0.0
+            ${STXLIB_UNICODE_TEST_DATA})
+        add_test(NAME stxlib_textlayout_bidi_tests COMMAND ${stxlib_bidi_command} --part tables)
+        foreach(part IN ITEMS conformance classes random)
+            add_test(NAME stxlib_textlayout_bidi_${part} COMMAND ${stxlib_bidi_command} --part ${part})
+        endforeach()
+        stxlib_add_shards(stxlib_textlayout_bidi_brackets 8 ${stxlib_bidi_command} --part brackets)
         add_executable(stxlib_textlayout_tests tests/textlayout_tests.cpp)
         target_link_libraries(stxlib_textlayout_tests PRIVATE stxlib::algorithms)
         target_include_directories(stxlib_textlayout_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests
@@ -1750,11 +1786,14 @@ if(STXLIB_TESTS)
             add_test(NAME ${math_test} COMMAND ${math_test})
         endforeach()
         # Every variant on this machine: the forced levels run the same frozen
-        # hashes through v128 and, where the CPU has it, avx2_fma.
+        # hashes through v128 and, where the CPU has it, avx2_fma. A forced
+        # level at or above the machine's repeats stxlib_math_tests and is
+        # skipped (tests/forced_level.hpp), as for fft, fft_walk and conv.
         if(STXLIB_MATH_DISPATCH)
             foreach(level IN ITEMS scalar vector128 avx2_fma)
                 add_test(NAME stxlib_math_tests_${level} COMMAND stxlib_math_tests)
-                set_tests_properties(stxlib_math_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}")
+                set_tests_properties(stxlib_math_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}"
+                    SKIP_RETURN_CODE 77)
             endforeach()
         endif()
     endif()
@@ -1894,7 +1933,8 @@ if(STXLIB_TESTS)
     add_test(NAME stxlib_fft_tests COMMAND stxlib_fft_tests)
     foreach(level IN ITEMS scalar vector128 avx2_fma)
         add_test(NAME stxlib_fft_tests_${level} COMMAND stxlib_fft_tests)
-        set_tests_properties(stxlib_fft_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}")
+        set_tests_properties(stxlib_fft_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}"
+            SKIP_RETURN_CODE 77)
     endforeach()
     # The PSFT, the plain mode's kernel from N = 16 (tests/fft_walk_tests.cpp):
     # every size to 2^20 against a long-double DFT, round trip and magnitude,
@@ -1908,7 +1948,8 @@ if(STXLIB_TESTS)
     add_test(NAME stxlib_fft_walk_tests COMMAND stxlib_fft_walk_tests)
     foreach(level IN ITEMS scalar vector128)
         add_test(NAME stxlib_fft_walk_tests_${level} COMMAND stxlib_fft_walk_tests)
-        set_tests_properties(stxlib_fft_walk_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}")
+        set_tests_properties(stxlib_fft_walk_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}"
+            SKIP_RETURN_CODE 77)
     endforeach()
     # The benchmark beside BFFT's (tests/fft_bench.cpp), for the integrator
     # to run by hand; not a ctest.
@@ -2195,8 +2236,9 @@ if(STXLIB_TESTS)
     add_executable(stxlib_path_names_exhaustive tests/path_names_exhaustive.cpp)
     target_link_libraries(stxlib_path_names_exhaustive PRIVATE stxlib::boundary)
     target_compile_options(stxlib_path_names_exhaustive PRIVATE ${stxlib_test_warnings})
-    add_test(NAME stxlib_path_names_exhaustive COMMAND stxlib_path_names_exhaustive)
-    set_tests_properties(stxlib_path_names_exhaustive PROPERTIES TIMEOUT 1200)
+    # Four shards (tests/shard.hpp): one process took 62 to 78 s in the Debug
+    # trees and 180 s under TSan (STXlib CI, 2026-11-29).
+    stxlib_add_shards(stxlib_path_names_exhaustive 4 stxlib_path_names_exhaustive)
 
     # The positive control of stxlib_no_exception_symbols (below): one
     # object compiled with exceptions on purpose, which must show references
@@ -2220,8 +2262,10 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_platform_rest_exhaustive PRIVATE stxlib::boundary)
     target_include_directories(stxlib_platform_rest_exhaustive PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_platform_rest_exhaustive PRIVATE ${stxlib_test_warnings})
-    add_test(NAME stxlib_platform_rest_exhaustive COMMAND stxlib_platform_rest_exhaustive)
-    set_tests_properties(stxlib_platform_rest_exhaustive PROPERTIES TIMEOUT 1200)
+    # Two shards (tests/shard.hpp), W2's quotings made once: one process took
+    # 22 to 55 s in the Debug trees and 34 s under TSan (STXlib CI,
+    # 2026-11-29).
+    stxlib_add_shards(stxlib_platform_rest_exhaustive 2 stxlib_platform_rest_exhaustive)
 
     # The public-header boundary (AGENTS.md): no std:: name, no angle include.
     find_package(Python3 COMPONENTS Interpreter)
@@ -2263,6 +2307,11 @@ if(STXLIB_TESTS)
         # Its whole-text reading against the line-by-line reading it replaced.
         add_test(NAME stxlib_std_rules_reading
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_std_rules_reading_tests.py
+                    ${CMAKE_CURRENT_SOURCE_DIR})
+        # The CI ctest runner's own tests (tools/ci_ctest.py: the per-test
+        # watchdog and its multipliers; no ctest run).
+        add_test(NAME stxlib_ci_ctest_tool
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/ci_ctest_tests.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
         # The glyph surface check's own tests (no nm).
         add_test(NAME stxlib_glyphs_surface_tool

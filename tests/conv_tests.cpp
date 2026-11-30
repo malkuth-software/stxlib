@@ -10,7 +10,7 @@
 // - Axis canon: a constant source maps to itself; small cases against a direct quadrature of
 //   the field through Field::evaluate.
 // - A digest of preview and canon outputs, frozen, so each forced SIMD level (ctest
-//   stxlib_conv_tests_<level>) must give the same bytes.
+//   stxlib_conv_digest_outputs_<level>) must give the same bytes.
 
 #include "stxlib/conv.hpp"
 #include "stxlib/simd.hpp"
@@ -20,6 +20,7 @@
 #include "algorithms/conv/line.hpp"
 
 #include "core/checked.hpp"
+#include "forced_level.hpp"
 #include "test_support.hpp"
 
 #include <chrono>
@@ -1578,24 +1579,87 @@ void composited_affine() {
     }
 }
 
+// The sections the default run checks, in order. ctest runs each as its own
+// test (stxlib_conv_<section>, and per forced level), so no one run holds
+// them all (STXlib CI budget, 2026-11-29); stxlib_conv_tests_sections checks
+// CMakeLists.txt's list against this table, so a section missing there fails
+// instead of going unrun.
+namespace {
+
+struct Section final {
+    const char* name;
+    void (*run)();
+};
+
+constexpr Section sections[] = {
+    {"field_matches_reference", field_matches_reference},
+    {"k1_tiers_identical", k1_tiers_identical},
+    {"previews_match_field", previews_match_field},
+    {"axis_canon", axis_canon},
+    {"affine_and_mesh_canon", affine_and_mesh_canon},
+    {"projective_canon", projective_canon},
+    {"local_recompile", local_recompile},
+    {"longer_axis_first", longer_axis_first},
+    {"regional_axis_canon", regional_axis_canon},
+    {"line_field", line_field},
+    {"refusals", refusals},
+    {"digest_outputs", digest_outputs},
+    {"composited_affine", composited_affine},
+};
+
+constexpr usize section_count = sizeof sections / sizeof sections[0];
+
+const Section* section_named(const char* const name) {
+    for (const Section& section : sections) {
+        if (std::strcmp(section.name, name) == 0) return &section;
+    }
+    return nullptr;
+}
+
+// `--sections NAME...`: the names are exactly the table's, in its order.
+int check_section_list(const int argc, char** const argv) {
+    const usize given = static_cast<usize>(argc - 2);
+    bool same = given == section_count;
+    for (usize index = 0; same && index < given; ++index) same = std::strcmp(argv[index + 2], sections[index].name) == 0;
+    if (!same) {
+        std::fprintf(stderr, "CMakeLists.txt's conv sections differ from conv_tests.cpp's table:");
+        for (const Section& section : sections) std::fprintf(stderr, " %s", section.name);
+        std::fprintf(stderr, "\n");
+    }
+    CHECK(same);
+    return stxlib_tests::finish("stxlib conv sections");
+}
+
+} // namespace
+
+// Arguments: [--timing] [SECTION...] runs the named sections (every section
+// when none is named), or --sections NAME... checks the section list.
 // timing() and fused_experiment() are measurements, run only with --timing:
 // in a Debug build under ctest their canon rotations alone ran past the
 // 30-minute limit (STXlib CI after checkpoint stx4, 2026-11-23).
 int main(int argc, char** argv) {
-    const bool timed = argc > 1 && std::strcmp(argv[1], "--timing") == 0;
-    field_matches_reference();
-    k1_tiers_identical();
-    previews_match_field();
-    axis_canon();
-    affine_and_mesh_canon();
-    projective_canon();
-    local_recompile();
-    longer_axis_first();
-    regional_axis_canon();
-    line_field();
-    refusals();
-    digest_outputs();
-    composited_affine();
+    if (argc > 1 && std::strcmp(argv[1], "--sections") == 0) return check_section_list(argc, argv);
+    if (stxlib_tests::forced_level_repeats_unforced_run()) return stxlib_tests::skip_status;
+    bool timed = false;
+    usize named = 0;
+    for (int index = 1; index < argc; ++index) {
+        if (std::strcmp(argv[index], "--timing") == 0) {
+            timed = true;
+            continue;
+        }
+        const Section* const section = section_named(argv[index]);
+        if (section == nullptr) {
+            std::fprintf(stderr, "stxlib_conv_tests: no section %s\n", argv[index]);
+            return 2;
+        }
+        const Section& chosen = *section;
+        named = named + 1;
+        std::printf("section %s\n", chosen.name);
+        chosen.run();
+    }
+    if (named == 0) {
+        for (const Section& section : sections) section.run();
+    }
     if (timed) {
         timing();
         fused_experiment();
