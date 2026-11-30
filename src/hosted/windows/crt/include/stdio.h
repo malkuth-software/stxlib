@@ -157,6 +157,14 @@ _STXLIB_UCRT int __cdecl feof(FILE* stream);
 _STXLIB_UCRT int __cdecl ferror(FILE* stream);
 _STXLIB_UCRT void __cdecl perror(const char* message);
 
+/* Learn, "_lock_file", "_unlock_file": the stream's own lock, the one the
+ * stdio functions take on each call, so a thread that holds it keeps other
+ * threads' calls on that stream waiting until it unlocks (POSIX's flockfile
+ * and funlockfile). The underlying file is not locked. Each _lock_file is
+ * matched by an _unlock_file on the same thread. */
+_STXLIB_UCRT void __cdecl _lock_file(FILE* stream);
+_STXLIB_UCRT void __cdecl _unlock_file(FILE* stream);
+
 /* Operations on files (C17 7.21.4). */
 _STXLIB_UCRT int __cdecl remove(const char* path);
 _STXLIB_UCRT int __cdecl rename(const char* old_path, const char* new_path);

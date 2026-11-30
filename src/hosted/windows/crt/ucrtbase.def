@@ -206,6 +206,7 @@ EXPORTS
     _lfind_s
     _localtime64
     _localtime64_s
+    _lock_file
     _locking
     _lsearch
     _lsearch_s
@@ -316,6 +317,7 @@ EXPORTS
     _ungetch
     _ungetwch
     _unlink
+    _unlock_file
     _utime32
     _utime64
     _waccess
