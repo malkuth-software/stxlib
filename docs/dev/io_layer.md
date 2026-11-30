@@ -249,8 +249,13 @@ Each stream has `lanes` lanes (1 to 16, fixed at `create`), each
   the gate from what was loaded to it without them; on failure, decide again
   from the value returned. One compare-exchange decides generation,
   acceptance and the lanes at once, so a claim can never land in a closed
-  or reused stream. Then one `fetch_add` on the stream's ticket counter
-  gives the order ticket (tickets start at 1 and never wrap: 48 bits).
+  or reused stream. Then one `fetch_add` (acq_rel) on the stream's ticket
+  counter gives the order ticket (tickets start at 1 and never wrap: 48
+  bits). Its order keeps a ring slot's laps in order: ticket `t + 16` is
+  stored into `t`'s slot only after `t`'s own store, since some ticket in
+  between claimed a lane that gathering `t` freed (16 lanes at most), and
+  every later `fetch_add` happens after that one. A relaxed counter would
+  let `t`'s store land last and erase `t + 16` (GenMC found it).
 - **Encode in place.** The producer writes into `LaneClaim::segment(i)`
   (the claimed lanes in ascending index; a message longer than a lane
   continues in the next segment). It never waits between claiming and
@@ -616,10 +621,12 @@ The product's own transitions, all made by the waiter in `serve_stream`:
   ticket and matches its slot's length); each producer's messages keep
   their order; a claim only ever takes a free lane; no lane is returned
   twice (`(old & bit) == 0`); every lane is free at the end; a close clears
-  only the accepting bit. Each broken variant must trip its one named
+  only the accepting bit; a ticket taken is always seen published
+  (`published_entry`). Each broken variant must trip its one named
   assertion: a relaxed ring store and a lane returned before it is read
-  trip `message_intact`; a close by load and store trips
-  `(old & bit) == 0` (tools/ic/model_checks.toml).
+  trip `message_intact`; a relaxed ticket counter trips `published_entry`;
+  a close by load and store trips `(old & bit) == 0`
+  (tools/ic/model_checks.toml).
 - `proofs/genmc/stxlib_io_cancel.c` (close against the waiter): no lost
   wake (`lost_wake == 0`); a close is acted on once however often sent; a
   readable edge after the close does not reopen receive; a close racing a

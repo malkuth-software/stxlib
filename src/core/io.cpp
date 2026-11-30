@@ -17,6 +17,7 @@
 
 #include "stxlib/io.hpp"
 
+#include "stxlib/casts.hpp"
 #include "stxlib/detail/early_exit.hpp"
 #include "stxlib/events.hpp"
 #include "stxlib/memory.hpp"
@@ -358,7 +359,13 @@ void return_free_slot(LoopState& state, const u32 slot) noexcept {
             break;
         }
     }
-    ticket = __atomic_fetch_add(&record.next_ticket, static_cast<u64>(1), __ATOMIC_RELAXED);
+    // acq_rel, not relaxed: it orders a ring slot's laps. Ticket t + 16 is
+    // stored into t's slot only after t's own store (some ticket in between
+    // claimed a lane that gathering t freed, and every later fetch_add
+    // happens after its); relaxed, t's store could land last and erase
+    // t + 16, which the waiter would then wait for forever
+    // (proofs/genmc/stxlib_io_lanes.c, BROKEN_RELAXED_TICKET).
+    ticket = __atomic_fetch_add(&record.next_ticket, static_cast<u64>(1), __ATOMIC_ACQ_REL);
     u64 rest = lanes;
     while (rest != 0) {
         require_moved(record.lanes[lowest_index(rest)].claim());
@@ -1280,8 +1287,10 @@ struct Layout final {
 };
 
 // Offsets of each part, every product checked; false when they overflow.
+// The loop's mask arrays (readable through free_slots), words each.
+constexpr usize mask_arrays = 10;
+
 [[nodiscard]] bool layout_of(const LoopLimits& limits, const u32 words, Layout& layout) noexcept {
-    constexpr usize mask_arrays = 10;
     usize at = sizeof(LoopState);
     bool fits = round_size(at);
     layout.streams = at;
@@ -1444,24 +1453,33 @@ OperationResult<Loop> Loop::create(const LoopLimits& limits) noexcept {
     (*state).tokens = limits.streams + limits.listeners;
     (*state).all_lanes = (static_cast<u64>(1) << limits.lanes) - 1;
     (*state).block_bytes = layout.total;
-    (*state).streams = reinterpret_cast<StreamRecord*>(block + layout.streams);
-    (*state).listeners = reinterpret_cast<ListenerRecord*>(block + layout.listeners);
-    u64* const masks = reinterpret_cast<u64*>(block + layout.masks);
+    // Every part of the block is 64-aligned (round_size; the block itself
+    // is allocated at 64). Each record and mask word is created in place
+    // first, then reached through storage_as (stxlib/casts.hpp).
+    for (usize index = 0; index < mask_arrays * words; ++index) {
+        static_cast<void>(::new (static_cast<void*>(block + layout.masks + index * sizeof(u64))) u64{0});
+    }
+    u64* const masks = storage_as<u64, 64>(block + layout.masks);
     u64** const arrays[] = {&(*state).readable, &(*state).writable, &(*state).paused,   &(*state).live,
                             &(*state).returned, &(*state).backlog,  &(*state).retired,  &(*state).closing,
                             &(*state).adopted,  &(*state).free_slots};
-    for (usize array = 0; array < sizeof(arrays) / sizeof(arrays[0]); ++array) *arrays[array] = masks + array * words;
+    static_assert(sizeof(arrays) / sizeof(arrays[0]) == mask_arrays, "one mask array per pointer");
+    for (usize array = 0; array < mask_arrays; ++array) *arrays[array] = masks + array * words;
     for (u32 slot = 0; slot < limits.streams; ++slot) {
-        StreamRecord* const record = ::new (static_cast<void*>((*state).streams + slot)) StreamRecord();
+        Byte* const place = block + layout.streams + static_cast<usize>(slot) * sizeof(StreamRecord);
+        StreamRecord* const record = ::new (static_cast<void*>(place)) StreamRecord();
         (*record).window = block + layout.windows + static_cast<usize>(slot) * layout.window_stride;
         (*record).slab = block + layout.lanes + static_cast<usize>(slot) * layout.lane_stride;
         (*record).gate = detail::gate_with_generation(0) | (*state).all_lanes;
         (*state).free_slots[mask_word(slot)] |= mask_bit(slot);
     }
+    (*state).streams = storage_as<StreamRecord, 64>(block + layout.streams);
     for (u32 listener = 0; listener < limits.listeners; ++listener) {
-        static_cast<void>(::new (static_cast<void*>((*state).listeners + listener)) ListenerRecord());
+        Byte* const place = block + layout.listeners + static_cast<usize>(listener) * sizeof(ListenerRecord);
+        static_cast<void>(::new (static_cast<void*>(place)) ListenerRecord());
         (*state).listener_free |= static_cast<u64>(1) << listener;
     }
+    (*state).listeners = limits.listeners == 0 ? nullptr : storage_as<ListenerRecord, 64>(block + layout.listeners);
     (*state).backend_records = block + layout.backend;
     // A write to a closed peer is EPIPE, never a signal (section 4, POSIX).
     ignore_broken_pipes();

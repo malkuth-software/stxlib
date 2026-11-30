@@ -54,7 +54,7 @@ id = "stxlib.io.detail.lane.protocol_weak_memory"
 declaration = "src/core/io/lane.ic.toml"
 tool = "GenMC"
 level = "model-checked"
-method = "GenMC (RC11) over proofs/genmc/stxlib_io_lanes.c: two scenarios pass, three broken variants fail."
+method = "GenMC (RC11) over proofs/genmc/stxlib_io_lanes.c: two scenarios pass, four broken variants fail."
 premises = [
   "the model's steps are the code's (each names the function of src/core/io.cpp it copies)",
   "two lanes, two producers and four messages show every ordering of the protocol's operations on one stream",
@@ -73,6 +73,7 @@ runs = [
   { command = ["genmc", "--", "-DSCENARIO=2", "proofs/genmc/stxlib_io_lanes.c"], expect = "pass" },
   { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_PUBLISH", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail", failing_text = "Assertion violation: message_intact" },
   { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_FREE_EARLY", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail", failing_text = "Assertion violation: message_intact" },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_TICKET", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail", failing_text = "Assertion violation: published_entry" },
   { command = ["genmc", "--", "-DSCENARIO=2", "-DBROKEN_PLAIN_CLOSE", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail", failing_text = "Assertion violation: (old & bit) == 0" },
 ]
 

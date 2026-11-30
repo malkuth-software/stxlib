@@ -43,11 +43,6 @@ usize listener_bytes(const u32 listeners) noexcept {
     return result;
 }
 
-Byte* poller_records(LoopState& loop) noexcept {
-    Byte* const result = loop.backend_records + listener_bytes(loop.limits.listeners);
-    return result;
-}
-
 ForeignCode errno_code(const int error) noexcept {
     const ForeignCode result = ForeignCode::of(ForeignFamily::posix_errno, static_cast<i64>(error));
     return result;

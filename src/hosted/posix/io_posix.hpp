@@ -5,8 +5,8 @@
 // kqueue, poll) defines for them.
 //
 // Records: the POSIX handle calls keep each listener's socket path at the
-// start of LoopState::backend_records; the poller's own records follow, at
-// poller_records.
+// start of LoopState::backend_records (listener_bytes of them); a poller's
+// own records follow (io_poll.cpp's, at the next 64-byte boundary).
 
 #include "stxlib/detail/early_exit.hpp"
 #include "stxlib/error.hpp"
@@ -25,7 +25,6 @@ namespace posix {
 inline constexpr usize listener_path_bytes = 112;
 
 [[nodiscard]] usize listener_bytes(u32 listeners) noexcept;
-[[nodiscard]] Byte* poller_records(LoopState& loop) noexcept;
 [[nodiscard]] ForeignCode errno_code(int error) noexcept;
 // Non-blocking and close-on-exec; false with errno set.
 [[nodiscard]] bool set_flags(int descriptor) noexcept;
