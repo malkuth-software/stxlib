@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "component": "stxlib::Context",
+  "generated_by": "tools/ic_declarations.py",
+  "declaration": {
+    "path": "include/stxlib/context.ic.toml",
+    "sha256": "6bf0df28981ad2a11a8d1ccba34e4d1fefbd9010dd4f2cf17e20df82b456f082"
+  },
+  "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
+  "obligations": [
+    {
+      "id": "stxlib.context.cancel.moves",
+      "kind": "transition",
+      "statement": "cancel succeeding in live, ended leaves the object in ended.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "blocks": [
+          "stxlib.context.cancel.live",
+          "stxlib.context.cancel.ended"
+        ],
+        "file": "tests/ic/blocks/context.blocks.json",
+        "what": "the legal blocks drive cancel and observe the state after it through done"
+      },
+      "not_deduced": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
+    },
+    {
+      "id": "stxlib.context.wake_never_lost",
+      "kind": "stated",
+      "statement": "Under every execution the C11 memory model allows, a waiter that registers its wake with a context and each ancestor before it looks at what it waits on and checks done() never blocks for good once the context or an ancestor has ended: either its check sees the end, or cancel's walk of the waiters (under the waiter lock, after the end is stored) calls its wake; the wakes run for the first end only, and never after the waiter has unregistered.",
+      "level": "none",
+      "tool": null,
+      "premises": [
+        "the model's steps are the code's (Context::cancel, ContextWaiter's constructor and destructor, select_receivable and ChannelNotifier in src/core/channels.cpp)",
+        "a condition-variable wake (a channel's, read_output's) takes the variable's mutex before it notifies and its predicate reads done(), which is stronger than the notifier's count the model uses"
+      ],
+      "status": "open",
+      "method": "GenMC (RC11) over proofs/genmc/stxlib_context_wake.c, a model of Context::cancel, ContextWaiter and select_receivable's notifier, in two scenarios (one context cancelled twice; a parent cancelled under a waiting child), with one deliberately broken variant that must fail (the waiter checks before it registers).",
+      "covered_by": {
+        "mechanism": "model check",
+        "file": "tools/ic/model_checks.toml",
+        "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
+      },
+      "not_deduced": "stated in words only (no given and shows)"
+    }
+  ]
+}

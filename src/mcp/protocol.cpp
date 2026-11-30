@@ -344,11 +344,13 @@ bool register_call(ServerState& state, const Shared<CallRecord>& call) noexcept 
     return true;
 }
 
-// Queues a registered call to the handler tasks; a call refused because
-// serving ended is dropped (no reply: the server is shutting down).
+// Queues a registered call to the handler tasks; never waits (the event
+// thread): calls holds call_capacity >= request_limit, and a registered
+// call holds an in-flight slot. A call refused because the channel closed
+// (shutting down) is dropped, with no reply.
 void enqueue(ServerState& state, Shared<CallRecord>& call) noexcept {
     const usize slot = (*call).slot;
-    if (state.calls.send(call, state.serving) != ChannelStatus::delivered) release_slot(state, slot);
+    if (state.calls.try_send(call) != ChannelStatus::delivered) release_slot(state, slot);
 }
 
 // A new call record carrying what every queued request needs.
@@ -1026,13 +1028,15 @@ void handle_request(ServerState& state, JsonDocument& document, const JsonRef ro
     if (listing) call_finished(state, RequestKind::listing, method);
 }
 
-void handle_message(ServerState& state, InboxRecord& record) noexcept {
-    if (record.oversized) {
+} // namespace
+
+void handle_message(ServerState& state, const View<char> line, const bool oversized) noexcept {
+    if (oversized) {
         bump(state.counters.oversized_messages);
         send_rpc_error(state, TextView(), RpcError::invalid_request, "the message exceeds the message limit");
         return;
     }
-    OperationResult<TextView> text = validate_utf8(record.bytes.begin(), record.bytes.count());
+    OperationResult<TextView> text = validate_utf8(line.data(), line.count());
     if (text.failed()) {
         send_rpc_error(state, TextView(), RpcError::parse_error, "the message is not UTF-8");
         return;
@@ -1082,6 +1086,8 @@ void handle_message(ServerState& state, InboxRecord& record) noexcept {
     }
     handle_request(state, document, root, id_json.view(), method_copy.view());
 }
+
+namespace {
 
 // ---- results of queued calls --------------------------------------------------------------
 
@@ -1226,29 +1232,6 @@ void notify_one(ServerState& state, const TextView method, const TextView subscr
 }
 
 } // namespace
-
-// ---- the dispatcher ------------------------------------------------------------------------
-
-void dispatch_entry(const StopSignal& stop, void* const context) noexcept {
-    static_cast<void>(stop);
-    ServerState& state = *static_cast<ServerState*>(context);
-    ReaderLink& link = *state.link;
-    InboxRecord record;
-    for (;;) {
-        const ChannelStatus status = link.inbox.receive(record, state.serving);
-        if (status == ChannelStatus::ended) break;
-        if (status == ChannelStatus::closed) {
-            const u8 end = __atomic_load_n(&link.end, __ATOMIC_ACQUIRE);
-            note_end(state, end == static_cast<u8>(InputEnd::failed) ? ServeEnd::input_failed : ServeEnd::input_ended);
-            if (state.events.input_ended != nullptr) state.events.input_ended(state.events.context);
-            break;
-        }
-        bump(state.counters.messages_read);
-        handle_message(state, record);
-        record.bytes.clear();
-        record.oversized = false;
-    }
-}
 
 // ---- queued calls ------------------------------------------------------------------------------
 

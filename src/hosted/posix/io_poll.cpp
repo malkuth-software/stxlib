@@ -8,7 +8,9 @@
 // for POLLOUT only while send is blocked, so a ready descriptor the core is
 // not waiting on never spins the loop. Listeners ask for POLLIN while
 // listening. Host facts (POSIX.1-2024 poll; unconfirmed at a pin): POLLHUP
-// and POLLERR are reported whatever was asked.
+// and POLLERR are reported whatever was asked. A watched process's pidfd
+// (Linux) asks for POLLIN until it is noted and closed; without a pidfd the
+// poll fallback answers watch_process unsupported.
 
 #include "hosted/posix/io_posix.hpp"
 
@@ -44,8 +46,9 @@ static_assert(record_alignment % alignof(pollfd) == 0 && record_alignment % alig
     return result;
 }
 
+// Every stream, its watched process's pidfd, every listener, the wake.
 [[nodiscard]] usize entry_count(const u32 streams, const u32 listeners) noexcept {
-    const usize result = static_cast<usize>(streams) + listeners + 1;
+    const usize result = static_cast<usize>(streams) * 2 + listeners + 1;
     return result;
 }
 
@@ -115,6 +118,43 @@ void unwatch(LoopState& loop, const u32 token, const int descriptor) noexcept {
     static_cast<void>(descriptor);
 }
 
+ProcessWatch watch_process(LoopState& loop, const u32 slot, const u32 generation, const i64 process) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(slot);
+    static_cast<void>(generation);
+    ProcessWatch result;
+    const int pidfd = open_pidfd(process);
+    if (pidfd < 0) {
+        const int error = errno;
+        if (error == ENOSYS) {
+            result.kind = ProcessWatch::Kind::unsupported;
+        } else if (error == ESRCH) {
+            result.kind = ProcessWatch::Kind::gone;
+        } else {
+            result.kind = ProcessWatch::Kind::failed;
+            result.error = error;
+        }
+        return result;
+    }
+    // The wait reads the stream's process_handle each time; nothing to
+    // register.
+    result.kind = ProcessWatch::Kind::watched;
+    result.handle = static_cast<i64>(pidfd);
+    return result;
+}
+
+void unwatch_process(LoopState& loop, const i64 handle, const i64 process) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(handle);
+    static_cast<void>(process);
+}
+
+bool watch_child_pipe(LoopState& loop, const int read_end) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(read_end);
+    return false;
+}
+
 } // namespace posix
 
 namespace backend {
@@ -159,6 +199,13 @@ OperationResult<u32> wait(LoopState& loop, const bool block) noexcept {
             const u32 slot = word * 64 + static_cast<u32>(__builtin_ctzll(live));
             live &= live - 1;
             const StreamRecord& record = loop.streams[slot];
+            const i64 pidfd = __atomic_load_n(&record.process_handle, __ATOMIC_SEQ_CST);
+            if (pidfd >= 0) {
+                // Tokens past the wake's are watched processes.
+                records.entries[used] = pollfd{descriptor_of(pidfd), POLLIN, 0};
+                records.tokens[used] = loop.tokens + 1 + slot;
+                used += 1;
+            }
             if (record.handle < 0) continue;
             short wanted = 0;
             if (record.receive.state() == ReceiveState::armed) wanted |= POLLIN;
@@ -188,6 +235,11 @@ OperationResult<u32> wait(LoopState& loop, const bool block) noexcept {
         const short got = records.entries[index].revents;
         if (got == 0) continue;
         const u32 token = records.tokens[index];
+        if (token > loop.tokens) {
+            const u32 slot = token - loop.tokens - 1;
+            posix::note_process_exit(loop, slot, loop.streams[slot].generation);
+            continue;
+        }
         if (token == loop.tokens) {
             Byte drained[64];
             while (::read(descriptor_of(loop.poller.wake_read), drained, sizeof drained) > 0) {

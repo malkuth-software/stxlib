@@ -14,13 +14,14 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 |---|---|---|---|---|---|---|---|---|
 | stxlib::AtomicWord | 0 | 4 of 8 | 5 + 0 | 1 of 1 | 5 of 4 | 0 / 0 | 0 | 0 / 0 |
 | stxlib::Buffer | 1 | 6 of 6 | 7 + 1 | 1 of 1 | 7 of 6 | 0 / 0 | 0 | 1 / 1 |
+| stxlib::Context | 0 | 0 of 2 | 0 + 0 | not driven | not driven | not run | not run | 0 / 2 (2 open, covered by blocks or tests) |
 | stxlib::fft::Plan32 | 24 | 11 of 11 | 12 + 24 | 2 of 2 | 12 of 16 | 0 / 0 | 0 | 42 / 42 |
 | stxlib::fft::Plan64 | 24 | 11 of 11 | 12 + 24 | 2 of 2 | 12 of 16 | 0 / 0 | 0 | 42 / 42 |
 | stxlib::File | 25 | 17 of 23 | 18 + 26 | 4 of 4 | 58 of 46 | 0 / 0 | 0 | 27 / 31 (4 open, covered by blocks or tests) |
 | stxlib::FrozenMap | 2 | 7 of 7 | 8 + 2 | 1 of 1 | 8 of 7 | 0 / 0 | 0 | 2 / 2 |
 | stxlib::FrozenTextMap | 2 | 7 of 7 | 8 + 2 | 1 of 1 | 8 of 7 | 0 / 0 | 0 | 2 / 2 |
 | stxlib::glyphs::GlyphStore | 3 | 7 of 7 | 8 + 3 | 2 of 2 | 14 of 12 | 0 / 0 | 0 | 6 / 6 |
-| stxlib::io::Loop | 12 | 6 of 9 | 7 + 9 | not run | not run | not run | not run | 17 / 18 (1 open, covered by blocks or tests) |
+| stxlib::io::Loop | 15 | 9 of 12 | 10 + 12 | not run | not run | not run | not run | 20 / 21 (1 open, covered by blocks or tests) |
 | stxlib::io::LoopThread | 2 | 3 of 4 | 4 + 2 | not run | not run | not run | not run | 1 / 3 (2 open, covered by blocks or tests) |
 | stxlib::io::Stopping | 1 | 1 of 1 | 2 + 1 | not run | not run | not run | not run | 1 / 2 (1 open, covered by blocks or tests) |
 | stxlib::memory | 1 | 4 of 4 | 5 + 1 | 1 of 1 | 5 of 4 | 0 / 0 | 0 | 2 / 3 (1 open, covered by blocks or tests) |
@@ -33,9 +34,9 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 | stxlib::Thread | 4 | 5 of 5 | 6 + 4 | 2 of 2 | 10 of 8 | 0 / 0 | 0 | 8 / 8 |
 | stxlib::UniqueLock | 6 | 7 of 11 | 8 + 6 | 3 of 3 | 18 of 15 | 0 / 0 | 0 | 10 / 10 |
 | stxlib::Vector | 9 | 22 of 22 | 23 + 10 | 1 of 1 | 23 of 22 | 0 / 0 | 0 | 10 / 10 |
-| stxlib::io::detail::Lane | 21 | 8 of 8 | 9 + 21 | not run | not run | not run | not run | 29 / 29 |
+| stxlib::io::detail::Lane | 21 | 8 of 8 | 9 + 21 | not run | not run | not run | not run | 28 / 29 (1 open, covered by blocks or tests) |
 | stxlib::io::detail::ListenerMachine | 26 | 8 of 8 | 9 + 26 | not run | not run | not run | not run | 33 / 33 |
-| stxlib::io::detail::StreamLife | 20 | 6 of 6 | 7 + 20 | not run | not run | not run | not run | 26 / 26 |
+| stxlib::io::detail::StreamLife | 20 | 6 of 6 | 7 + 20 | not run | not run | not run | not run | 25 / 26 (1 open, covered by blocks or tests) |
 | stxlib::io::detail::ReceiveDirection | 93 | 14 of 14 | 15 + 93 | not run | not run | not run | not run | 106 / 106 |
 | stxlib::io::detail::SendDirection | 78 | 13 of 13 | 14 + 78 | not run | not run | not run | not run | 90 / 90 |
 | stxlib::stx_minmallocpp | 1 | 3 of 4 | 4 + 3 | not run | not run | not run | not run | 28 / 29 (1 open, covered by blocks or tests) |
@@ -46,6 +47,7 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 - stxlib::AtomicWord wait: it blocks until another thread changes the word, and the engine has one thread; tests/atomic_word_tests.cpp covers it.
 - stxlib::AtomicWord wait_until: a timed wait for a change no other thread makes: each block would wait out its interval; tests/atomic_word_tests.cpp covers it.
 - stxlib::AtomicWord wait_for: a timed wait for a change no other thread makes: each block would wait out its interval; tests/atomic_word_tests.cpp covers it.
+- stxlib::Context (every call): no [engine] table.
 - stxlib::File create_directory: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.
 - stxlib::File create_directories: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.
 - stxlib::File remove_tree: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.

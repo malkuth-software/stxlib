@@ -1,12 +1,14 @@
 // Contexts, channel cores, select and task groups (include/stxlib/channels.hpp).
 //
-// Waits. A channel wait sleeps on its condition variable with a deadline:
-// the context's deadline when nothing can cancel it sooner, otherwise at
-// most context_poll_interval ahead, so a cancellation (a flag) is noticed
-// within one slice (the header's "Waiting for a context"). Every wait
-// re-checks its condition under the lock before sleeping (threads.hpp's
-// predicate rule), so a send or close between the check and the sleep is
-// never missed.
+// Waits. A channel wait with a context registered the channel's wake with
+// it (ContextWaiter) before it took the lock, and its predicate reads the
+// context: the wake notifies under the channel's mutex, so an end that
+// comes between the predicate's look and the sleep is not missed. The
+// context's deadline, when the chain has one, is the wait's timeout;
+// without one the wait has none (the header's "Waiting for a context").
+// Every wait re-checks its condition under the lock before sleeping
+// (threads.hpp's predicate rule), so a send or close between the check and
+// the sleep is never missed.
 
 #include "stxlib/channels.hpp"
 
@@ -14,20 +16,27 @@ namespace stxlib {
 
 namespace {
 
-// The earliest of a context's deadline and the next poll slice: the moment a
-// wait wakes to look at the context again. With no context, never.
-IntervalTime next_look(const Context* const context) noexcept {
-    if (context == nullptr) return IntervalTime::from_nanoseconds(i64_max);
-    const IntervalTime slice = IntervalTime::now().after(context_poll_interval);
-    const IntervalTime deadline = (*context).deadline();
-    const IntervalTime result = deadline < slice ? deadline : slice;
-    return result;
-}
+constexpr i64 no_deadline = i64_max;
 
 bool context_ended(const Context* const context) noexcept {
     if (context == nullptr) return false;
     const bool result = (*context).done();
     return result;
+}
+
+// Waits on `condition` until `predicate` holds, or until the context's
+// deadline when its chain has one (the caller's policy, not a look).
+void wait_bounded(ConditionVariable& condition, ScopedLock& lock, const WaitPredicate predicate,
+                  const void* const state, const Context* const context) noexcept {
+    const IntervalTime deadline =
+        context != nullptr ? (*context).deadline() : IntervalTime::from_nanoseconds(no_deadline);
+    if (deadline.count_nanoseconds() == no_deadline) {
+        // stxc-wait: peer a send, a receive, a close or the context's wake ends it
+        condition.wait(lock, predicate, state);
+    } else {
+        // stxc-wait: peer bounded by the context's deadline; a send, a receive, a close or its wake ends it sooner
+        static_cast<void>(condition.wait_until(lock, predicate, state, deadline));
+    }
 }
 
 } // namespace
@@ -46,12 +55,27 @@ Context::Context(const ChildTag, const Context& parent) noexcept
     STXLIB_REQUIRE(parent.depth_ + 1 < context_depth_limit, "Context: the chain of parents is too deep");
 }
 
+Context::~Context() {
+    const ScopedLock lock(waiters_mutex_);
+    STXLIB_REQUIRE(waiters_ == nullptr, "Context: destroyed while a waiter is registered with it");
+}
+
 void Context::cancel(const ContextEnd reason) noexcept {
     STXLIB_REQUIRE(reason != ContextEnd::live, "Context::cancel: a context cannot be cancelled into live");
     u8 expected = static_cast<u8>(ContextEnd::live);
-    // The first end is kept: the exchange succeeds only from live.
-    static_cast<void>(__atomic_compare_exchange_n(&reason_, &expected, static_cast<u8>(reason), false,
-                                                  __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE));
+    // The first end is kept: the exchange succeeds only from live. It is
+    // stored before the waiter lock is taken, and a waiter registers under
+    // that lock before it checks: either this walk finds the waiter, or the
+    // waiter's check, ordered after this store by the lock, sees the end
+    // (proofs/genmc/stxlib_context_wake.c).
+    const bool ended = __atomic_compare_exchange_n(&reason_, &expected, static_cast<u8>(reason), false,
+                                                   __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+    if (!ended) return;
+    const ScopedLock lock(waiters_mutex_);
+    for (const detail::ContextWaitLink* link = waiters_; link != nullptr; link = (*link).next) {
+        const ContextWake& wake = *(*link).wake;
+        wake.wake(wake.target);
+    }
 }
 
 ContextEnd Context::end() const noexcept {
@@ -79,6 +103,42 @@ IntervalTime Context::deadline() const noexcept {
         link = (*link).parent_;
     }
     return earliest;
+}
+
+// ---- ContextWaiter -------------------------------------------------------------
+
+ContextWaiter::ContextWaiter(const Context* const context, const ContextWake wake) noexcept : wake_(wake) {
+    if (context == nullptr) return;
+    STXLIB_REQUIRE(wake.wake != nullptr, "ContextWaiter: a wake without a function");
+    const Context* link = context;
+    for (u32 step = 0; step < context_depth_limit && link != nullptr; ++step) {
+        detail::ContextWaitLink& node = links_[count_];
+        node.wake = &wake_;
+        {
+            const ScopedLock lock((*link).waiters_mutex_);
+            node.previous = nullptr;
+            node.next = (*link).waiters_;
+            if (node.next != nullptr) (*node.next).previous = &node;
+            (*link).waiters_ = &node;
+        }
+        contexts_[count_] = link;
+        count_ = count_ + 1;
+        link = (*link).parent_;
+    }
+}
+
+ContextWaiter::~ContextWaiter() {
+    for (u32 index = 0; index < count_; ++index) {
+        const Context& context = *contexts_[index];
+        detail::ContextWaitLink& node = links_[index];
+        const ScopedLock lock(context.waiters_mutex_);
+        if (node.previous != nullptr) {
+            (*node.previous).next = node.next;
+        } else {
+            context.waiters_ = node.next;
+        }
+        if (node.next != nullptr) (*node.next).previous = node.previous;
+    }
 }
 
 // ---- ChannelNotifier -------------------------------------------------------------
@@ -115,8 +175,16 @@ u64 ChannelNotifier::signals() noexcept {
 void ChannelNotifier::wait(const u64 seen, const IntervalTime until) noexcept {
     ScopedLock lock(mutex_);
     const NotifierWait wait_state{&signals_, seen};
-    static_cast<void>(signalled_.wait_until(lock, &notifier_signalled, &wait_state, until));
+    if (until.count_nanoseconds() == no_deadline) {
+        // stxc-wait: peer a watched channel's send or close, or the context's wake, signals it
+        signalled_.wait(lock, &notifier_signalled, &wait_state);
+    } else {
+        // stxc-wait: peer bounded by the select's deadline; a signal ends it sooner
+        static_cast<void>(signalled_.wait_until(lock, &notifier_signalled, &wait_state, until));
+    }
 }
+
+void ChannelNotifier::signal_wake(void* const notifier) noexcept { (*static_cast<ChannelNotifier*>(notifier)).signal(); }
 
 // ---- ChannelCore -------------------------------------------------------------------
 
@@ -126,22 +194,24 @@ struct RoomWait final {
     const usize* count;
     usize capacity;
     const bool* closed;
+    const Context* context;
 };
 
-bool room_or_closed(const void* const context) noexcept {
-    const RoomWait& wait = *static_cast<const RoomWait*>(context);
-    const bool result = *wait.closed || *wait.count < wait.capacity;
+bool room_or_closed(const void* const state) noexcept {
+    const RoomWait& wait = *static_cast<const RoomWait*>(state);
+    const bool result = *wait.closed || *wait.count < wait.capacity || context_ended(wait.context);
     return result;
 }
 
 struct RecordWait final {
     const usize* count;
     const bool* closed;
+    const Context* context;
 };
 
-bool record_or_closed(const void* const context) noexcept {
-    const RecordWait& wait = *static_cast<const RecordWait*>(context);
-    const bool result = *wait.closed || *wait.count != 0;
+bool record_or_closed(const void* const state) noexcept {
+    const RecordWait& wait = *static_cast<const RecordWait*>(state);
+    const bool result = *wait.closed || *wait.count != 0 || context_ended(wait.context);
     return result;
 }
 
@@ -163,31 +233,35 @@ void ChannelCore::note_received() noexcept {
 }
 
 ChannelStatus ChannelCore::wait_for_room(ScopedLock& lock, const Context* const context) noexcept {
-    const RoomWait wait{&count_, capacity_, &closed_};
+    const RoomWait wait{&count_, capacity_, &closed_, context};
     for (;;) {
         if (closed_) return ChannelStatus::closed;
         if (count_ < capacity_) return ChannelStatus::delivered;
         if (context_ended(context)) return ChannelStatus::ended;
-        if (context == nullptr) {
-            not_full_.wait(lock, &room_or_closed, &wait);
-        } else {
-            static_cast<void>(not_full_.wait_until(lock, &room_or_closed, &wait, next_look(context)));
-        }
+        wait_bounded(not_full_, lock, &room_or_closed, &wait, context);
     }
 }
 
 ChannelStatus ChannelCore::wait_for_record(ScopedLock& lock, const Context* const context) noexcept {
-    const RecordWait wait{&count_, &closed_};
+    const RecordWait wait{&count_, &closed_, context};
     for (;;) {
         if (count_ != 0) return ChannelStatus::delivered;
         if (closed_) return ChannelStatus::closed;
         if (context_ended(context)) return ChannelStatus::ended;
-        if (context == nullptr) {
-            not_empty_.wait(lock, &record_or_closed, &wait);
-        } else {
-            static_cast<void>(not_empty_.wait_until(lock, &record_or_closed, &wait, next_look(context)));
-        }
+        wait_bounded(not_empty_, lock, &record_or_closed, &wait, context);
     }
+}
+
+void ChannelCore::wake_for_context(void* const channel) noexcept {
+    ChannelCore& core = *static_cast<ChannelCore*>(channel);
+    {
+        // Taken and released before the notification: a waiter that read the
+        // context under the lock is asleep by now (the header's "Waiting for
+        // a context").
+        const ScopedLock lock(core.mutex_);
+    }
+    core.not_empty_.notify_all();
+    core.not_full_.notify_all();
 }
 
 void ChannelCore::wake_receivers() noexcept {
@@ -299,6 +373,8 @@ SelectResult select_receivable(const View<ChannelCore*> channels, const Context&
     ChannelNotifier notifier;
     SelectAttachment attachment(channels, notifier);
     if (!attachment.attach_all()) return SelectResult::too_many_selects();
+    // Before the first look: an end after it signals the notifier.
+    const ContextWaiter waiter(&context, ContextWake{&notifier, &ChannelNotifier::signal_wake});
     for (;;) {
         // Read the signal count before looking, so a send after the look
         // is a signal the wait sees.
@@ -307,7 +383,7 @@ SelectResult select_receivable(const View<ChannelCore*> channels, const Context&
             if ((*channels[index]).receivable()) return SelectResult::ready(index);
         }
         if (context.done()) return SelectResult::ended();
-        notifier.wait(seen, next_look(&context));
+        notifier.wait(seen, context.deadline());
     }
 }
 

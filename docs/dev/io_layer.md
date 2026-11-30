@@ -22,6 +22,14 @@ transport path; MCP round-trip latency as the headline benchmark; and
 turned the rulings into the brief this was built from; the coder chose the
 shapes not named there, each marked "built choice" below.
 
+The migration (2026-11-29) added what its callers need, under the same
+rulings and the owner's later ones (named pipes, never AF_UNIX, on
+Windows; the attach endpoint's per-user security kept): consumer
+pushback (`Take`, `resume`), `Oversized::skip`, `receive_ended`, the
+user's-own checks on both ends of a local endpoint, and the blocking edge
+(§15). The coordinator's brief named the callers and the order; the shapes
+are the coder's.
+
 ## 1. What it is
 
 One `Loop` owns a fixed table of streams and listeners, a poller, and every
@@ -171,6 +179,49 @@ wake. A harvest takes at most 64 events and only ORs bits.
   stale: counted, never applied.
 - TCP listening on Windows needs `AcceptEx`, which the documented headers
   reach only through a runtime pointer; it is left out (§11).
+- *Process exits* (`Loop::watch_job`, migration 2026-11-29): a job object
+  is associated with the port (`JobObjectAssociateCompletionPortInformation`)
+  under a key holding the stream's slot plus one and its generation, never
+  0, so the harvest tells a job's packet from the I/O packets and the wake
+  by its key before it reads the `OVERLAPPED` (which for a job message is a
+  process ID). `JOB_OBJECT_MSG_EXIT_PROCESS` and
+  `JOB_OBJECT_MSG_ABNORMAL_EXIT_PROCESS` mark the slot returned with
+  `job_exited`, and the stream's `process_exited` event follows in that
+  pass; other job messages are dropped, and a key whose generation is not
+  the slot's is stale. A waiter so learns of a child's exit without
+  looking. The host does not promise delivery of job messages, so a
+  consumer takes the event as a prompt to look at its process and still
+  learns of the end from the stream or its own bound. Associate the job
+  while a process of it runs (start it suspended, resume it after
+  `watch_job`): an empty job sends nothing. Other hosts answer
+  `unsupported`; POSIX hosts watch a process by its ID instead
+  (`watch_process`, below).
+- *Process exits on POSIX* (`Loop::watch_process(stream, pid)`, migration
+  2026-11-29, replacing a 2 ms `waitpid(WNOHANG)` poll in GUI.Forms'
+  `ChildProcess::wait_for`): the exit of one child of this process becomes
+  the stream's `process_exited`, once, as `watch_job` does on Windows.
+  The watch never reaps: the caller reaps with one `waitpid` after the
+  event, so the status stays the caller's. One process per stream
+  (`limit_exceeded`, `busy`); the watch ends when the stream closes.
+  - Linux: `pidfd_open` (raw syscall, kernel 5.3), registered with epoll
+    or poll under a key holding slot, generation and kind; readable means
+    exited. Without it (`ENOSYS`), epoll falls back to a `SIGCHLD`
+    self-pipe: the loop installs a handler only while `SIGCHLD` is at its
+    default (never chaining a program's own handler; otherwise
+    `unsupported`). The handler writes a byte (errno saved); the harvest
+    drains the pipe and checks each watched pid with
+    `waitid(P_PID, WEXITED | WNOHANG | WNOWAIT)`, which leaves the zombie
+    for the caller's reap.
+  - macOS and FreeBSD: kqueue `EVFILT_PROC` with `NOTE_EXIT` (one-shot).
+    A process that is already gone (`ESRCH`, including a zombie on some
+    kernels) is refused as `invalid_state`: the caller reaps at once.
+  - The poll backend without a pidfd (macOS's poll fallback) and the
+    Windows and Emscripten hosts answer `unsupported`; the caller then
+    learns of the exit through its stream's end or its own bound.
+  - Residual races (without a build to test them): a `watch_process` that
+    races the stream's close from another thread may leave the pidfd to
+    the close's take-back; the poll backend may read a pidfd being closed
+    by take-back, which it treats as stale.
 
 **POSIX.** Every handle is non-blocking and close-on-exec. `Loop::create`
 calls `ignore_broken_pipes` (events.hpp), so a write to a closed peer is
@@ -181,6 +232,31 @@ is refused (`limit_exceeded`, `HostCode::busy`), never removed. An accept
 that finds the process out of descriptors leaves the connection queued and
 keeps listening. epoll removes a handle's registration before it is closed
 (a duplicate held elsewhere would keep it alive).
+
+**The user's own (migration, 2026-11-29).** A local endpoint is this user's
+only, on every host, and both ends check:
+- *Listening.* POSIX: the socket path is `chmod 0600` between `bind` and
+  `listen` (fchmod does nothing on a Linux socket), so no connection is
+  taken before the mode holds. Windows: every pipe instance carries a
+  protected DACL with one entry, `GENERIC_ALL` for the process token's user
+  SID, built into the loop's record at `create` (no allocation), and
+  `PIPE_REJECT_REMOTE_CLIENTS`.
+- *Accepting.* Before an accepted handle becomes a stream, the peer's user
+  is read: `SO_PEERCRED` (Linux, with the pid), `getpeereid` (macOS and
+  FreeBSD; macOS gives the pid with `LOCAL_PEERPID`), or on Windows
+  `GetNamedPipeClientProcessId`, then that process's token user, compared
+  with `EqualSid`. Another user's connection, or one whose user the host
+  will not say, is closed unread, counted in `refused_connections`, and
+  `ListenerEvents::refused` says why. `accepted` carries the peer's process
+  id (0 where the host does not say).
+- *Connecting.* `connect_local` reads the server's user the same way
+  (`getpeereid`/`SO_PEERCRED`; `GetNamedPipeServerProcessId` on Windows) and
+  refuses another user's endpoint with `permission_denied`, the handle closed
+  unwritten. A name squatted by another user can deny service; it never
+  reads or writes as us. A POSIX connect that answers `EINPROGRESS` cannot
+  be checked yet and fails as busy (AF_UNIX connects complete at once on
+  the hosts we build).
+- Windows pipe names are taken with or without the `\\.\pipe\` prefix.
 
 ## 5. Streams
 
@@ -205,7 +281,13 @@ byte it has not looked at, so each byte is looked at once.
   (each read's new bytes), `length_prefixed` (a 4-byte little-endian length,
   then the payload; the length is checked against `message_limit` before the
   body is waited for). A message longer than `message_limit` ends the
-  stream with `StreamEnd::oversized`; nothing grows.
+  stream with `StreamEnd::oversized`; nothing grows. With
+  `Oversized::skip` (newline framing, in-place delivery only) an over-long
+  line is dropped instead: one `Message` with `oversized` set and no bytes
+  says so as soon as the line is known too long, the rest of the line is
+  dropped as it arrives (`skipping`, head moving with it), and the stream
+  goes on after its newline. MCP answers such a line with -32600 and keeps
+  serving.
 - **Delivery** is fixed per stream (`StreamOptions::delivery`):
   - `in_place`: `message` gets a view valid until it returns; `head` moves
     at once.
@@ -225,6 +307,22 @@ byte it has not looked at, so each byte is looked at once.
   anywhere blocks on a peer.
 - **Budget.** A pass reads at most one window per stream; a stream cut
   short keeps its `readable` bit and the next wait polls.
+- **Pushback (migration, 2026-11-29).** `message` returns `Take`. A consumer
+  that cannot take a message now (its queue is full, its worker has not
+  decided yet) answers `Take::would_block`: nothing moves (`delivered_end`
+  stays, no grant exists), receive moves to `full` with the stream's `held`
+  flag and `paused` bit, and no read is issued, so the kernel buffer fills
+  and the peer slows, as with a full window. `Loop::resume(stream)` (any
+  thread) stores `resume_requested` and sets the stream's `retired` mask bit
+  (the waiter reads the request where it reads retires); the waiter then
+  clears `held`, notes `room_returned` and frames again from the refused
+  message, which is delivered first. The request is sticky, so a resume
+  that races ahead of its refusal is not lost: the consumer is asked again
+  at once. A held stream never resumes on window room alone. Closing a held
+  stream ends it as usual.
+- **Receive end without close.** With `close_on_peer_end` false, the peer's
+  end raises `receive_ended` once; the stream stays open for sending until
+  it is closed (MCP answers what is in flight, then closes).
 
 ### 5.3 Send: lanes (ruling 6)
 
@@ -321,11 +419,12 @@ ends send and closes the stream in `discard` mode.
 ## 6. Listeners and the loop's own lifecycle
 
 - `listen_local(path, options)` makes a listener (AF_UNIX on POSIX; a
-  named-pipe server on Windows, path `\\.\pipe\<name>`). Each accepted
-  connection becomes a stream with the listener's stream options and
-  events, then `accepted` is raised. With no free stream slot the
-  connection is refused (closed at once) and counted; the listener keeps
-  listening.
+  named-pipe server on Windows, path `\\.\pipe\<name>`), this user's only
+  (§4, "The user's own"). Each accepted connection of this user becomes a
+  stream with the listener's stream options and events, then `accepted` is
+  raised with the peer's process id. Another user's connection, or one
+  arriving with no free stream slot, is refused (closed at once), counted,
+  and `refused` says why; the listener keeps listening.
 - `Loop::stop()` (any thread) sets the sticky stop bit and wakes. `run`
   then closes every stream (`discard`, `StreamEnd::stopped`) and listener
   and returns when no slot is open or closing and no record is lent to the
@@ -407,11 +506,10 @@ an `ErrorRecord` (kind and host code).
 - **TCP listening on Windows** (`AcceptEx`, see §4) and TCP `connect`
   everywhere: TCP streams are adopted. AF_UNIX on Windows (named pipes
   replace it, ruling 2).
-- **The blocking adaptor** for inherited synchronous handles (Windows stdin)
-  and file reads on a pool: they are edges (§7) and arrive with the
-  migration that needs them (MCP stdio).
-- **Callers.** No MCP, attach, door or hosted code moves in this version;
-  migration follows v1 §11's order.
+- **File reads on a pool**: an edge (§7) for the caller that needs one. The
+  blocking edge for inherited synchronous handles is §15.
+- **Callers** move in the migration (v1 §11's order): the attach bridge,
+  MCP, attach and the door, hosted content, child stdio and the console.
 - **A two-level mask** for tables of thousands of streams; `maximum_streams`
   is 4096 and a pass costs one word per 64 slots.
 
@@ -656,3 +754,107 @@ layer's system calls are its own count (section 9) plus its returned
 waits; today's are counted where the bench calls `read` and `write_all`.
 Context switches and CPU time are the process's (getrusage; Windows counts
 no switches per process, so "n/a" there).
+
+## 15. The blocking edge (migration, 2026-11-29)
+
+A handle a process inherits (its standard streams; a child's anonymous
+pipes on Windows; a console) is synchronous and may be shared with other
+processes, so it cannot be made non-blocking or registered with the
+poller. `BlockingEdge` gives the loop two ordinary streams in its place:
+
+- `start(loop, input, input_options, input_events, output, output_options,
+  output_events)`. Each direction is an `open_pair`: the caller's near end
+  (`input()` receive-only, `output()` send-only) and the edge's far end.
+  Either handle may be -1. The edge owns both handles.
+- **Reader thread.** Claims one lane on the far input, reads into it with
+  one blocking call, publishes what came. A refused claim waits on the
+  edge's condition for the far end's `writable` (or `ended`) event or the
+  stop. At the input's end it closes the far end flushing, so the near end
+  sees every byte, then the peer's end.
+- **Writer thread.** The far output receives with bytes framing and granted
+  delivery; its `message` event queues the grant in a ring of 32 and wakes
+  the writer, which writes the bytes wholly, then retires the grant. A full
+  ring answers `Take::would_block` (§5.2) and the writer resumes the stream
+  as it frees room. When the far end ends (the caller closed `output()`
+  and every grant is retired), the writer closes the output handle so its
+  reader sees the end. A write failure closes the far end discarding; the
+  near end's sends then fail, and what is queued is retired unwritten.
+- **Stop, then join.** `stop()` sets the stop, cancels both calls, joins
+  both threads, closes the far ends discarding and closes the handles still
+  open. Every wait of the two threads is ended by that cancel:
+  - POSIX: each call first polls its handle and a wake pipe; cancel writes
+    the wake byte. Writes are at most `PIPE_BUF`, which a pipe that reported
+    `POLLOUT` takes without waiting. The handle's flags are never changed.
+  - Windows: synchronous `ReadFile`/`WriteFile` with libuv's handshake. The
+    thread marks `in_call`, checks `cancelled`, calls, clears `in_call`;
+    the canceller sets `cancelled`, then repeats `CancelSynchronousIo` on
+    the thread's duplicated handle while `in_call` is marked. Both sides are
+    sequentially consistent, so the loop ends once the host honours the
+    cancel (one pass for pipes and files). A console read's cancellation is
+    not confirmed at a pin (risk).
+- **Finish.** `finish()` is `stop()` for a process about to exit whose
+  output's reader must get every byte (the attach bridge after the program
+  closed): it ends the reader's wait at once (the same cancel), then joins
+  the writer, which ends when it has written everything the output stream
+  was sent and the stream's end arrived (the caller closed it flushing, or
+  stopped the loop), or when the output broke; then `stop()`. A reader of
+  the output that never reads holds that join, which only `stop()` from
+  another thread ends: the one wait here its owner's own thread cannot end,
+  registered with the wait rule (`stxc-wait: drain`).
+- **Lifetime.** The state block is shared by `stop()` and the two far
+  ends' `ended` events and freed by the last, so `stop()` never needs the
+  loop served. It must run while the loop is open (before
+  `LoopThread::stop()` or the loop's destruction); `Loop::run` delivers the
+  far ends' `ended` events as it shuts down.
+- Callers: MCP over `PipeReader`/`PipeWriter` (`Server::start`), the attach
+  bridge's standard streams, and `Child::read_output`, whose captured pipe
+  an edge reads on a loop of the call's own; the overload with a `Context`
+  ends the read when the context ends, so a grandchild holding the pipe
+  holds only a caller who chose none. It blocks on the read's condition
+  with the context's deadline as its timeout (none when the context has
+  none), and the context's cancel wakes it through a `ContextWaiter`
+  (channels.hpp): no 10 ms slices.
+- Direct by ruling (2026-11-29), not migrated: `PipeReader::read` and
+  `PipeWriter::write_all` are the test and tool peer, whose blocked call
+  the other end ends (the baseline's `peer` lines); a caller that must stop
+  hands the handle to an edge. The console's standard streams are written
+  directly as `fail_fast`'s last word (`runtime`); `read_console_line`
+  moves later.
+
+- *Waits bounded by a Context* (migration 2026-11-29, STXlib 1.1): a
+  context wakes its waiters. A waiter registers a `ContextWake` on the
+  context and each ancestor (`ContextWaiter`) before it checks `done()`
+  and blocks; the first `cancel` calls every registered wake under the
+  context's waiter lock. The end is sticky and read after registering,
+  so no wake is lost (GenMC: `proofs/genmc/stxlib_context_wake.c`, with
+  the broken order that checks first). Channel sends and receives,
+  `select_receivable` and `Child::read_output` block on their own event
+  plus that wake; the deadline, where a caller set one, is the wait's
+  timeout. `context_poll_interval` is no longer used.
+
+## 16. The wait rule (STXC-CONC-W)
+
+The I/O migration's gate (`tools/check_wait_rules.py`, in STXlib and
+GUI.Forms alike; redrafted 2026-11-29 from the blocking-wait sweep's
+section 4):
+
+1. Every blocking wait can be ended by its owner: the stop reaches the
+   layer that blocks (never queued behind the operation it stops), is
+   sticky and read before blocking, and a stopped result ends the wait.
+2. Lifetimes are structured: stop, then join. Abandoning a thread is the
+   registered exception.
+3. No thread waits on its own waker (section 3).
+4. No raw blocking I/O call outside this layer's backends
+   (`src/hosted/*/io_*.cpp`): a pipe, socket, FIFO or child stream is a
+   Loop's stream, or a BlockingEdge's when the handle is inherited and
+   synchronous.
+
+The lint finds the blocking primitives (synchronous `ReadFile`/`WriteFile`,
+`INFINITE` waits, `GetOverlappedResult(..., TRUE)`, `FlushFileBuffers`,
+`ConnectNamedPipe` without `OVERLAPPED`, POSIX descriptor calls, `waitpid`
+without `WNOHANG`, pthread joins and waits, dispatch waits for ever,
+`dispatch_sync`, `waitUntilDone:YES`, `CFRunLoopRun`, `XNextEvent`,
+`SendMessage`, `getaddrinfo`, host modal loops, Xlib round trips,
+`WaitForVBlank`, every `join()`) and fails on each one that carries no
+`// stxc-wait: <class> <reason>` and is not in the shrink-only baseline
+(`tools/wait_baseline.txt`). It runs as the `stxlib_wait_rules` test.

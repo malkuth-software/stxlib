@@ -86,6 +86,7 @@ using stxlib::io::Message;
 using stxlib::io::SendResult;
 using stxlib::io::Stopping;
 using stxlib::io::StreamEvents;
+using stxlib::io::Take;
 using stxlib::io::StreamId;
 using stxlib::io::StreamOptions;
 using stxlib::io::UiWake;
@@ -374,16 +375,17 @@ void send_request(LayerClient& client, const StreamId stream) {
     }
 }
 
-void client_reply(void* const context, const Message& message) noexcept {
+Take client_reply(void* const context, const Message& message) noexcept {
     LayerClient& client = *static_cast<LayerClient*>(context);
     const i64 elapsed = now_ns() - client.started;
     if (client.replies >= warm_up) (*client.samples).push_back(elapsed);
     client.replies += 1;
     if (client.replies == warm_up + round_trips) {
         finish(client.done);
-        return;
+        return Take::taken;
     }
     send_request(client, message.grant.stream);
+    return Take::taken;
 }
 
 // The server's side; its events run on the server loop's thread.
@@ -399,21 +401,23 @@ struct LayerServer final {
     std::atomic<u32> streamed{0};
 };
 
-void server_request(void* const context, const Message& message) noexcept {
+Take server_request(void* const context, const Message& message) noexcept {
     LayerServer& server = *static_cast<LayerServer*>(context);
     if ((*server.loop).send(message.grant.stream, View<Byte>(server.reply, reply_bytes)) != SendResult::accepted) {
         server.failed.store(true, std::memory_order_relaxed);
         finish(*server.client_done);
     }
+    return Take::taken;
 }
 
-void server_bytes(void* const context, const Message& message) noexcept {
+Take server_bytes(void* const context, const Message& message) noexcept {
     LayerServer& server = *static_cast<LayerServer*>(context);
     server.received += message.bytes.count();
     if (server.received >= stream_bytes && server.finished_ns == 0) {
         server.finished_ns = now_ns();
         finish(server.streamed);
     }
+    return Take::taken;
 }
 
 // The stream's sender: it sends until the lanes run out, then again from

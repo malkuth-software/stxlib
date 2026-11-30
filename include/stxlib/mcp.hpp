@@ -7,8 +7,10 @@
 //
 // What it is:
 // - JSON-RPC 2.0, one message per line (newline-delimited, no embedded line
-//   breaks), over a PipeReader and a PipeWriter (pipes.hpp): the stdio
-//   transport. Nothing else: no sockets, no HTTP, no attaching (ruling 1.8).
+//   breaks), over two streams of the STXlib I/O layer (io.hpp): a
+//   PipeReader and a PipeWriter (pipes.hpp, the stdio transport, served by
+//   the server's own loop through a BlockingEdge), or streams of a loop the
+//   program owns (GUI.Forms' attach connections). No HTTP.
 // - A dispatcher in rpclib's manner: bind_tool(ToolSpec, handler, binding).
 //   The spec declares the tool's name, text, input schema, optional output
 //   schema and annotations. Arguments are validated against the schema
@@ -18,9 +20,13 @@
 //   lambdas.
 // - MCP's tools, resources (and templates), prompts, progress, cancellation
 //   and change notifications.
-// - Tasks and channels (channels.hpp): a reader task, a pool of handler
-//   tasks and a writer task, joined by bounded channels; closing them is how
-//   shutdown spreads.
+// - Tasks and channels (channels.hpp): the input's message event parses and
+//   dispatches on the loop's thread, a pool of handler tasks runs calls,
+//   and replies reach the output through the loop's lanes, never by a
+//   blocking write: a client that stops reading meets backpressure (the
+//   input pauses, notifications drop their oldest). stop() ends serving
+//   and flushes what is queued while the client reads; abort() (program
+//   exit, a forced stop, the destructor) discards it and closes at once.
 // - Failures as results: a malformed message is a JSON-RPC error and the
 //   stream goes on; a tool's failure is a tool result marked isError with a
 //   named code and a hint (study 7.5); nothing throws.
@@ -46,8 +52,10 @@
 // a handler that needs a GUI thread sends it work and waits on the
 // request's context (study 6.2, "one owner per state"). Notifications
 // (notify_*) are safe from any thread. ServerEvents callbacks are called on
-// the reader or handler tasks with no lock of the server held, and must
-// return promptly; they may call notify_*.
+// the thread serving the loop (the stream events: input_ended, and
+// client_seen and the request events of listings) or on the handler tasks,
+// with no lock of the server held, and must return promptly and never
+// wait; they may call notify_*.
 //
 // Strings in specs are copied at bind: a spec's TextViews need only last
 // for the call.
@@ -58,6 +66,7 @@
 
 #include "stxlib/channels.hpp"
 #include "stxlib/clocks.hpp"
+#include "stxlib/io.hpp"
 #include "stxlib/json.hpp"
 #include "stxlib/optional.hpp"
 #include "stxlib/pipes.hpp"
@@ -504,6 +513,15 @@ namespace detail {
 struct ServerState;
 } // namespace detail
 
+// The options an MCP stream is made with in a loop the program owns:
+// newline framing, in-place delivery, options.message_limit, over-long
+// lines skipped (answered -32600, the stream goes on), and the input kept
+// open for replies after the client's end (receive_ended).
+[[nodiscard]] io::StreamOptions stream_options(const ServerOptions& options) noexcept;
+// The receive window (io::LoopLimits::receive_window_bytes) such a stream
+// needs: message_limit and a little slack.
+[[nodiscard]] usize stream_window_bytes(const ServerOptions& options) noexcept;
+
 // One MCP server over one pair of pipes. Move-only; destruction stops it
 // and waits (stop then wait).
 class Server final {
@@ -544,24 +562,51 @@ public:
 
     // ---- serving ----
 
-    // Starts the reader, handler and writer tasks on `input` and `output`
-    // (taken), and returns. Failures: invalid_argument with
-    // HostCode::invalid_state when started already; a closed end; the
-    // tasks' start failures (nothing is left running then).
+    // Starts serving `input` and `output` (taken): the server's own loop
+    // thread, a BlockingEdge over the two pipes, and the handler tasks; then
+    // returns. Failures: invalid_argument with HostCode::invalid_state when
+    // started already; a closed end; the loop's, the edge's and the tasks'
+    // start failures (nothing is left running then).
     [[nodiscard]] OperationStatus start(PipeReader&& input, PipeWriter&& output) noexcept;
+    // Serves two streams of a loop the caller owns and serves (the same
+    // stream twice for a connection), made with stream_options and a window
+    // of stream_window_bytes, whose events the caller routes to
+    // stream_events() (or made with those events directly). Messages that
+    // arrive before start wait in the window (pushback). Requirement: the
+    // loop stays open until wait() has returned. Failures: as the other
+    // start, and invalid_argument for an absent stream.
+    [[nodiscard]] OperationStatus start(io::Loop& loop, io::StreamId input, io::StreamId output) noexcept;
+    // The stream events of this server (context: the server's state).
+    // Requirement: not empty.
+    [[nodiscard]] io::StreamEvents stream_events() const noexcept;
 
     // Blocks until serving ends (the input ends or fails, the output fails,
     // or stop()), then shuts down in order: in-flight requests' contexts end
     // (shut_down), the handler tasks finish their calls and are joined,
-    // open subscriptions get their closing response, the writer sends what
-    // is queued and closes the output. A reader still blocked on an input
-    // that has not ended is abandoned (it owns its own state and ends with
-    // the input or the process). Returns why serving ended; a second call
-    // returns the same at once. Not started: stopped.
+    // open subscriptions get their closing response, what is queued is
+    // sent, and the output is closed after it. The flush lasts for as long
+    // as the client keeps reading, after stop() as after the input's end;
+    // there is no timer. A client that stops reading shows as
+    // output_backed_up(), and the program decides: abort() turns the flush
+    // into a discard and closes at once. Every wait here is ended by
+    // abort(). Then the server's own loop, if any, is stopped and joined.
+    // Returns why serving ended; a second call returns the same at once.
+    // Not started: stopped.
     [[nodiscard]] ServeEnd wait() noexcept;
 
-    // Asks serving to end; wait() does the rest. Any thread; any time.
+    // Asks serving to end: no new request is read and no new notification
+    // is queued; wait() flushes what was queued while the client reads.
+    // Any thread; any time.
     void stop() noexcept;
+    // stop(), and the flush ends at once: what is queued is discarded and
+    // the output closed. For program exit and a forced stop; the destructor
+    // calls it. Any thread; any time.
+    void abort() noexcept;
+    // Whether output waits on the client: bytes published to the output
+    // stream are not yet written (the stream's backpressure). A client that
+    // stays backed up after stop() is not reading; the program may abort().
+    // Any thread.
+    [[nodiscard]] bool output_backed_up() const noexcept;
 
     // ---- notifications (any thread) ----
 

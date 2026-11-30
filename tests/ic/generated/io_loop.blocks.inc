@@ -20,7 +20,7 @@ inline constexpr stxlib::usize slot_count = 2;
 inline constexpr const char* term_names[] = {""};
 inline constexpr const char* term_reads[] = {""};
 inline constexpr const char* state_names[] = {"empty", "live"};
-inline constexpr const char* call_names[] = {"create", "is_open", "serve", "run", "adopt", "claim", "send", "close", "retire", "make"};
+inline constexpr const char* call_names[] = {"create", "is_open", "serve", "run", "adopt", "claim", "send", "close", "retire", "resume", "watch_job", "watch_process", "make"};
 
 struct Slots final {
     ObjectHolder holders[slot_count]{};
@@ -718,6 +718,119 @@ inline ::stxlib_ic::Outcome outside_retire_empty(::stxlib_ic::Step& step, Object
     return step.requirement(&outside_retire_empty_call, &context, "");
 }
 
+// Loop::resume, legal.
+inline ::stxlib_ic::Outcome legal_resume(::stxlib_ic::Step& step, ObjectHolder& holder) noexcept {
+    static_cast<void>(holder);
+    Object& object = *holder.get();
+    static_cast<void>(object);
+    step.line().text("static_cast<void>(").object(step.slot).text(".resume(::stxlib::io::StreamId{}));").end();
+    static_cast<void>(object.resume(::stxlib::io::StreamId{}));
+    return ::stxlib_ic::Outcome::completed;
+}
+
+struct outside_resume_empty_context final {
+    ObjectHolder* holder{nullptr};
+    stxlib::usize slot{0};
+};
+
+inline void outside_resume_empty_call(void* const raw) noexcept {
+    outside_resume_empty_context& context = *static_cast<outside_resume_empty_context*>(raw);
+    ObjectHolder& holder = *context.holder;
+    static_cast<void>(holder);
+    const stxlib::usize slot = context.slot;
+    static_cast<void>(slot);
+    Object& object = *holder.get();
+    static_cast<void>(object.resume(::stxlib::io::StreamId{}));
+}
+
+// Loop::resume in empty.
+inline ::stxlib_ic::Outcome outside_resume_empty(::stxlib_ic::Step& step, ObjectHolder& holder) noexcept {
+    static_cast<void>(holder);
+    Object& object = *holder.get();
+    static_cast<void>(object);
+    step.line().text("// stops the process as declared: ").object(step.slot).text(".resume(::stxlib::io::StreamId{})").end();
+    outside_resume_empty_context context{};
+    context.holder = &holder;
+    context.slot = step.slot;
+    return step.requirement(&outside_resume_empty_call, &context, "");
+}
+
+// Loop::watch_job, legal.
+inline ::stxlib_ic::Outcome legal_watch_job(::stxlib_ic::Step& step, ObjectHolder& holder) noexcept {
+    static_cast<void>(holder);
+    Object& object = *holder.get();
+    static_cast<void>(object);
+    step.line().text("static_cast<void>(").object(step.slot).text(".watch_job(::stxlib::io::StreamId{}, -1));").end();
+    const stxlib::OperationStatus status = object.watch_job(::stxlib::io::StreamId{}, -1);
+    if (status.failed()) return step.failed(*status.error(), 0U, true, step.before.state);
+    return ::stxlib_ic::Outcome::completed;
+}
+
+struct outside_watch_job_empty_context final {
+    ObjectHolder* holder{nullptr};
+    stxlib::usize slot{0};
+};
+
+inline void outside_watch_job_empty_call(void* const raw) noexcept {
+    outside_watch_job_empty_context& context = *static_cast<outside_watch_job_empty_context*>(raw);
+    ObjectHolder& holder = *context.holder;
+    static_cast<void>(holder);
+    const stxlib::usize slot = context.slot;
+    static_cast<void>(slot);
+    Object& object = *holder.get();
+    static_cast<void>(object.watch_job(::stxlib::io::StreamId{}, -1));
+}
+
+// Loop::watch_job in empty.
+inline ::stxlib_ic::Outcome outside_watch_job_empty(::stxlib_ic::Step& step, ObjectHolder& holder) noexcept {
+    static_cast<void>(holder);
+    Object& object = *holder.get();
+    static_cast<void>(object);
+    step.line().text("// stops the process as declared: ").object(step.slot).text(".watch_job(::stxlib::io::StreamId{}, -1)").end();
+    outside_watch_job_empty_context context{};
+    context.holder = &holder;
+    context.slot = step.slot;
+    return step.requirement(&outside_watch_job_empty_call, &context, "");
+}
+
+// Loop::watch_process, legal.
+inline ::stxlib_ic::Outcome legal_watch_process(::stxlib_ic::Step& step, ObjectHolder& holder) noexcept {
+    static_cast<void>(holder);
+    Object& object = *holder.get();
+    static_cast<void>(object);
+    step.line().text("static_cast<void>(").object(step.slot).text(".watch_process(::stxlib::io::StreamId{}, -1));").end();
+    const stxlib::OperationStatus status = object.watch_process(::stxlib::io::StreamId{}, -1);
+    if (status.failed()) return step.failed(*status.error(), 0U, true, step.before.state);
+    return ::stxlib_ic::Outcome::completed;
+}
+
+struct outside_watch_process_empty_context final {
+    ObjectHolder* holder{nullptr};
+    stxlib::usize slot{0};
+};
+
+inline void outside_watch_process_empty_call(void* const raw) noexcept {
+    outside_watch_process_empty_context& context = *static_cast<outside_watch_process_empty_context*>(raw);
+    ObjectHolder& holder = *context.holder;
+    static_cast<void>(holder);
+    const stxlib::usize slot = context.slot;
+    static_cast<void>(slot);
+    Object& object = *holder.get();
+    static_cast<void>(object.watch_process(::stxlib::io::StreamId{}, -1));
+}
+
+// Loop::watch_process in empty.
+inline ::stxlib_ic::Outcome outside_watch_process_empty(::stxlib_ic::Step& step, ObjectHolder& holder) noexcept {
+    static_cast<void>(holder);
+    Object& object = *holder.get();
+    static_cast<void>(object);
+    step.line().text("// stops the process as declared: ").object(step.slot).text(".watch_process(::stxlib::io::StreamId{}, -1)").end();
+    outside_watch_process_empty_context context{};
+    context.holder = &holder;
+    context.slot = step.slot;
+    return step.requirement(&outside_watch_process_empty_call, &context, "");
+}
+
 inline ::stxlib_ic::Outcome run(void* const storage, const stxlib::usize block, ::stxlib_ic::Step& step) noexcept {
     Slots& slots = *static_cast<Slots*>(storage);
     ObjectHolder& holder = slots.holders[step.slot];
@@ -754,13 +867,25 @@ inline ::stxlib_ic::Outcome run(void* const storage, const stxlib::usize block, 
         return legal_retire(step, holder);
     case 15U:
         return outside_retire_empty(step, holder);
+    case 16U:
+        return legal_resume(step, holder);
+    case 17U:
+        return outside_resume_empty(step, holder);
+    case 18U:
+        return legal_watch_job(step, holder);
+    case 19U:
+        return outside_watch_job_empty(step, holder);
+    case 20U:
+        return legal_watch_process(step, holder);
+    case 21U:
+        return outside_watch_process_empty(step, holder);
     default:
         return ::stxlib_ic::Outcome::skipped;
     }
 }
 
 inline constexpr ::stxlib_ic::BlockInfo blocks[] = {
-    {"legal_make", 9U, ::stxlib_ic::BlockMode::legal, 0x3U, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::none},
+    {"legal_make", 12U, ::stxlib_ic::BlockMode::legal, 0x3U, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::none},
     {"legal_create", 0U, ::stxlib_ic::BlockMode::legal, 0x3U, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::none},
     {"misuse_create_create_streams", 0U, ::stxlib_ic::BlockMode::misuse, 0x3U, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::failure},
     {"misuse_create_create_listeners", 0U, ::stxlib_ic::BlockMode::misuse, 0x3U, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::failure},
@@ -776,6 +901,12 @@ inline constexpr ::stxlib_ic::BlockInfo blocks[] = {
     {"outside_close_empty", 7U, ::stxlib_ic::BlockMode::outside, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::stops},
     {"legal_retire", 8U, ::stxlib_ic::BlockMode::legal, 0x2U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
     {"outside_retire_empty", 8U, ::stxlib_ic::BlockMode::outside, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::stops},
+    {"legal_resume", 9U, ::stxlib_ic::BlockMode::legal, 0x2U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
+    {"outside_resume_empty", 9U, ::stxlib_ic::BlockMode::outside, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::stops},
+    {"legal_watch_job", 10U, ::stxlib_ic::BlockMode::legal, 0x2U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
+    {"outside_watch_job_empty", 10U, ::stxlib_ic::BlockMode::outside, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::stops},
+    {"legal_watch_process", 11U, ::stxlib_ic::BlockMode::legal, 0x2U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
+    {"outside_watch_process_empty", 11U, ::stxlib_ic::BlockMode::outside, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::stops},
 };
 
 inline void* create() noexcept { return ::stxlib_ic::create_slots<Slots>(); }
@@ -809,9 +940,9 @@ inline constexpr ::stxlib_ic::Component component{
     2U,
     state_names,
     0U,
-    10U,
+    13U,
     call_names,
-    16U,
+    22U,
     blocks,
     &create,
     &destroy,

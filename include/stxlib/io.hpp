@@ -13,10 +13,19 @@
 //     waiter writes published lanes in ticket order with one gathered write;
 //   - received messages go to the stream's events on the waiter, as a view
 //     (Delivery::in_place) or as a grant a consumer on any thread retires
-//     (Delivery::granted);
+//     (Delivery::granted); a consumer that cannot take a message now answers
+//     Take::would_block, which leaves it in the window and pauses receive
+//     until the consumer calls resume;
 //   - nothing in the layer waits on a peer, a producer or a consumer: a full
 //     lane pool is SendResult::would_block, a full receive window pauses
-//     reads, a full kernel buffer waits for the writable edge.
+//     reads, a full kernel buffer waits for the writable edge;
+//   - local endpoints (listen_local, connect_local) are the user's own: the
+//     endpoint admits only the same user's processes, and a client connects
+//     only to the same user's endpoint (section 4);
+//   - handles the loop cannot wait on (Windows synchronous handles, POSIX
+//     terminals and files) come in through a BlockingEdge: one thread per
+//     direction makes the host call, and its owner cancels the call before
+//     it joins the thread.
 //
 // Each stream is a declared state machine (src/core/io/*.ic.toml; the state
 // tables are section 13 of the spec): LifeState, ReceiveState and SendState
@@ -94,6 +103,13 @@ enum class HandleKind : u8 {
     pipe = 1,   // POSIX: a pipe or FIFO end; Windows: a byte-mode named pipe opened overlapped
 };
 
+// What a newline-framed, in-place stream does with a line longer than its
+// message limit.
+enum class Oversized : u8 {
+    end_stream = 0, // the stream ends with StreamEnd::oversized
+    skip = 1,       // the line's bytes are dropped and one Message with oversized set says so
+};
+
 struct StreamOptions final {
     Framing framing{Framing::newline};
     Delivery delivery{Delivery::in_place};
@@ -105,7 +121,12 @@ struct StreamOptions final {
     // the window.
     usize resume_room_bytes{0};
     // When the peer ends its sending, close the stream (flush mode).
+    // Otherwise the stream stays open for sending and receive_ended says
+    // that the peer ended.
     bool close_on_peer_end{true};
+    // Oversized::skip requires Framing::newline and Delivery::in_place
+    // (create and adopt refuse it otherwise: invalid_argument).
+    Oversized oversized{Oversized::end_stream};
 };
 
 // A received message. In Delivery::granted, bytes stays valid until
@@ -119,6 +140,17 @@ struct Grant final {
 struct Message final {
     Grant grant{};
     View<Byte> bytes{};
+    // Oversized::skip: a line past the message limit was dropped; bytes is
+    // empty.
+    bool oversized{false};
+};
+
+// A consumer's answer to a message.
+enum class Take : u8 {
+    taken = 0,       // consumed (in_place) or granted (granted)
+    would_block = 1, // not now: the message stays in the window, receive
+                     // pauses (ReceiveState::full) and the same message is
+                     // delivered again after Loop::resume
 };
 
 // Why a stream ended. One state; the host's code exists only for failed.
@@ -173,19 +205,38 @@ private:
 // before the Loop, or end the loop (stop, then run or join) first.
 struct StreamEvents final {
     void* context{nullptr};
-    void (*message)(void* context, const Message& message) noexcept{nullptr};
+    Take (*message)(void* context, const Message& message) noexcept{nullptr};
     // Lanes came free after a claim was refused with would_block.
     void (*writable)(void* context, StreamId stream) noexcept{nullptr};
-    // Once per stream, when its handle is closed.
+    // Once per stream, when its handle is closed. No event of the stream
+    // follows it.
     void (*ended)(void* context, StreamId stream, const StreamEnd& end) noexcept{nullptr};
+    // Once, when the peer ended its sending and close_on_peer_end is false;
+    // the stream stays open for sending until it is closed.
+    void (*receive_ended)(void* context, StreamId stream) noexcept{nullptr};
+    // A watched process exited: a process of the job given to
+    // Loop::watch_job (Windows; one event may stand for several exits in a
+    // pass), or the process given to Loop::watch_process (POSIX). Not after
+    // ended.
+    void (*process_exited)(void* context, StreamId stream) noexcept{nullptr};
+};
+
+// Why a listener refused a connection (it was closed unread).
+enum class PeerRefusal : u8 {
+    other_user = 0,   // the host named another user
+    unknown_user = 1, // the host did not say who connected
+    no_slot = 2,      // no stream slot was free
 };
 
 struct ListenerEvents final {
     void* context{nullptr};
     // A connection became `stream`, with the listener's stream options and
-    // events.
-    void (*accepted)(void* context, ListenerId listener, StreamId stream) noexcept{nullptr};
+    // events. `peer_process` is the connecting process's ID when the host
+    // says (SO_PEERCRED, LOCAL_PEERPID, GetNamedPipeClientProcessId), else 0.
+    void (*accepted)(void* context, ListenerId listener, StreamId stream, i64 peer_process) noexcept{nullptr};
     void (*ended)(void* context, ListenerId listener, const StreamEnd& end) noexcept{nullptr};
+    // A connection was closed unread (counted in refused_connections).
+    void (*refused)(void* context, ListenerId listener, PeerRefusal why) noexcept{nullptr};
 };
 
 struct ListenerOptions final {
@@ -419,8 +470,18 @@ public:
                                                         const StreamOptions& second_options,
                                                         const StreamEvents& second_events) noexcept;
     // A local endpoint: an AF_UNIX socket path on POSIX, a pipe name
-    // (\\.\pipe\<name>) on Windows. connect_local never waits: a busy
-    // endpoint fails with limit_exceeded (HostCode::busy).
+    // (<name> or \\.\pipe\<name>) on Windows. connect_local never waits:
+    // a busy endpoint fails with limit_exceeded (HostCode::busy).
+    //
+    // The user's own (section 4): listen_local makes the endpoint reachable
+    // by this user only (POSIX: the socket file is 0600 before it listens;
+    // Windows: each pipe instance has a protected DACL granting only the
+    // process's token user, and refuses remote clients), and every accepted
+    // peer's user is read from the host and compared with ours: another
+    // user's connection, or one whose user the host does not say, is closed
+    // unread and ListenerEvents::refused says why. connect_local refuses an
+    // endpoint served by another user (permission_denied): a client never
+    // talks to an impostor that took the name first.
     [[nodiscard]] OperationResult<StreamId> connect_local(TextView name, const StreamOptions& options,
                                                           const StreamEvents& events) noexcept;
     [[nodiscard]] OperationResult<ListenerId> listen_local(TextView name, const ListenerOptions& options) noexcept;
@@ -439,6 +500,46 @@ public:
     // order delivered.
     // ic: Admitted in live. In empty: requirement, unchanged.
     void retire(const Grant& grant) noexcept;
+    // Delivers again the message a consumer answered Take::would_block,
+    // and resumes receive. Sticky until the waiter acts on it, so a resume
+    // that races ahead of its refusal is not lost (the consumer is asked
+    // again at once); never waits; a stale identity does nothing.
+    // ic: Admitted in live. In empty: requirement, unchanged.
+    void resume(StreamId stream) noexcept;
+    // Windows: makes the exits of `job`'s processes events of `stream`
+    // (StreamEvents::process_exited), delivered through the loop's
+    // completion port (JOBOBJECT_ASSOCIATE_COMPLETION_PORT; the job's
+    // JOB_OBJECT_MSG_EXIT_PROCESS and JOB_OBJECT_MSG_ABNORMAL_EXIT_PROCESS
+    // messages), so a waiter learns of an exit without looking. `job` is a
+    // job object handle the caller keeps; a job is associated with one port
+    // for its life, so once per job. Associate it while one of its
+    // processes is still running (start the process suspended and resume it
+    // after this call): a job that is already empty sends nothing. The host
+    // does not promise delivery of these messages, so a consumer treats the
+    // event as a prompt to look at its process, and still learns of the end
+    // from the stream or its own bound. Failures: unsupported on other
+    // hosts; invalid_argument (HostCode::invalid_value) for a stale stream;
+    // foreign_failure with the host's code when the job refuses the port.
+    // ic: Admitted in live. In empty: requirement, unchanged.
+    [[nodiscard]] OperationStatus watch_job(StreamId stream, i64 job) noexcept;
+    // POSIX: makes the exit of child process `process` (a pid) an event of
+    // `stream` (StreamEvents::process_exited), so a waiter learns of it
+    // without looking: a pidfd (pidfd_open) in the poller on Linux, with a
+    // SIGCHLD self-pipe where the kernel has no pidfd (epoll only); kqueue's
+    // EVFILT_PROC with NOTE_EXIT on macOS and FreeBSD. Nothing is reaped:
+    // after the event the caller reaps the child with one waitpid. A child
+    // that already exited still raises the event (pidfd, signal fallback);
+    // kqueue refuses one that is gone (invalid_argument, HostCode::
+    // invalid_state), and the caller then reaps it at once. One process per
+    // stream; the watch ends with the stream's handle, so a stream that
+    // must hear the exit after its peer's end sets close_on_peer_end to
+    // false. Failures: unsupported on Windows (use watch_job), Emscripten
+    // and the poll fallback without a pidfd; invalid_argument
+    // (HostCode::invalid_value) for a stale stream or a pid below 1;
+    // limit_exceeded (HostCode::busy) when the stream watches a process
+    // already; foreign_failure with the host's code otherwise.
+    // ic: Admitted in live. In empty: requirement, unchanged.
+    [[nodiscard]] OperationStatus watch_process(StreamId stream, i64 process) noexcept;
 
 private:
     friend class LoopThread;
@@ -514,6 +615,78 @@ private:
 
     Loop loop_{};
     Thread thread_{};
+};
+
+// ---- The blocking edge (section 15) ----
+
+// Synchronous handles a process inherits (its standard streams, a child's
+// pipes on Windows, a console) cannot be made non-blocking without
+// changing them for every process that shares them. A BlockingEdge serves
+// one input handle and one output handle with a thread each, and gives
+// the loop two ordinary streams in their place:
+//   - input(): receive-only; bytes read from the input handle arrive as
+//     messages with the caller's options and events;
+//   - output(): send-only; messages sent on it are written to the output
+//     handle in order, each wholly.
+// Either handle may be -1 (that direction is absent and its StreamId is
+// empty). The edge owns both handles: the output is closed once output()
+// is closed and everything sent before was written, so its reader sees
+// the end; the input is closed by stop().
+//
+// Every wait of the two threads can be ended by stop(): a POSIX thread
+// waits in poll on its handle and a wake pipe; a Windows thread is in a
+// synchronous ReadFile or WriteFile that stop() ends with
+// CancelSynchronousIo, retried until the call has returned. stop() then
+// joins both threads and closes the edge's own ends discarding; it never
+// needs the loop served. The edge's state is freed by the last of stop()
+// and its two ends' ended events (Loop::run delivers them as it shuts
+// down). Requirement: stop() (or the destructor) runs while the loop is
+// open, before LoopThread::stop() or the loop's destruction. Any thread;
+// one thread at a time.
+class BlockingEdge final {
+public:
+    // Failures: invalid_argument (HostCode::empty_request) when both
+    // handles are -1; Loop::open_pair's (options out of range among them);
+    // Thread::start's; out_of_memory. On failure both handles are closed,
+    // and a near end already made is closed too (its ended event comes).
+    [[nodiscard]] static OperationResult<BlockingEdge> start(Loop& loop, i64 input,
+                                                             const StreamOptions& input_options,
+                                                             const StreamEvents& input_events, i64 output,
+                                                             const StreamOptions& output_options,
+                                                             const StreamEvents& output_events) noexcept;
+
+    BlockingEdge() noexcept = default;
+    // stop().
+    ~BlockingEdge();
+    BlockingEdge(const BlockingEdge&) = delete;
+    BlockingEdge& operator=(const BlockingEdge&) = delete;
+    BlockingEdge(BlockingEdge&& other) noexcept : state_(other.state_) { other.state_ = nullptr; }
+    BlockingEdge& operator=(BlockingEdge&&) = delete;
+
+    [[nodiscard]] bool running() const noexcept { return state_ != nullptr; }
+    // The loop's ends. Requirement: running().
+    [[nodiscard]] StreamId input() const noexcept;
+    [[nodiscard]] StreamId output() const noexcept;
+    // Ends both threads' waits, joins them, closes the edge's ends
+    // (discarding) and the handles still open. Does nothing when not
+    // running. The streams input() and output() end as their peers close.
+    // The output's last bytes, then stop(): ends the reader's wait at once,
+    // waits for the writer to write everything the output stream was sent
+    // (it ends early when the output breaks), then stops. For a process
+    // about to exit, whose output's reader must see every byte (the attach
+    // bridge after the program closed): a reader that never reads holds
+    // this wait, which only stop() from another thread ends. Call it with
+    // the output stream closed (flushing) or its loop stopped, so the
+    // writer sees the end; while the loop's state exists, before its
+    // destruction. Does nothing when not running.
+    void finish() noexcept;
+    void stop() noexcept;
+
+    struct State;
+
+private:
+    explicit BlockingEdge(State* const state) noexcept : state_(state) {}
+    State* state_{nullptr};
 };
 
 } // namespace stxlib::io

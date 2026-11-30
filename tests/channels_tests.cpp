@@ -1,7 +1,10 @@
 // Tests of contexts, channels, select and task groups
 // (include/stxlib/channels.hpp): bounds and order, close, the try forms,
 // dropping the oldest, waits that end with their context (cancel, deadline,
-// a parent's end), select across channels, and task groups that join.
+// a parent's end), select across channels, and task groups that join. Since
+// the I/O migration a context wakes its waits (ContextWaiter) instead of
+// their slicing: a wait on a context with no deadline ends only by that
+// wake, so each *_at_cancel case would hang without it.
 
 #include "stxlib/channels.hpp"
 #include "stxlib/clocks.hpp"
@@ -18,6 +21,8 @@ using stxlib::ChannelCore;
 using stxlib::ChannelStatus;
 using stxlib::Context;
 using stxlib::ContextEnd;
+using stxlib::ContextWaiter;
+using stxlib::ContextWake;
 using stxlib::Duration;
 using stxlib::IntervalTime;
 using stxlib::SelectResult;
@@ -140,6 +145,72 @@ void receive_ends_at_cancel() {
     CHECK(group.count() == 0);
 }
 
+// A wake that counts its calls.
+void count_wake(void* const target) noexcept { (*static_cast<std::atomic<u32>*>(target)).fetch_add(1); }
+
+void context_waiter_wakes() {
+    std::atomic<u32> wakes{0};
+    Context root;
+    const Context child(Context::ChildTag{}, root);
+    {
+        const ContextWaiter waiter(&child, ContextWake{&wakes, &count_wake});
+        // A parent's end wakes a waiter registered on its child, once.
+        root.cancel(ContextEnd::shut_down);
+        CHECK(wakes.load() == 1);
+        root.cancel(ContextEnd::cancelled);
+        CHECK(wakes.load() == 1);
+    }
+    Context other;
+    {
+        const ContextWaiter waiter(&other, ContextWake{&wakes, &count_wake});
+    }
+    // Unregistered: never called again.
+    other.cancel();
+    CHECK(wakes.load() == 1);
+    // A null context registers nothing.
+    const ContextWaiter nothing(nullptr, ContextWake{&wakes, &count_wake});
+    CHECK(wakes.load() == 1);
+}
+
+struct CancelParentLater final {
+    Context* parent;
+};
+
+void cancel_parent_after_a_moment(const StopSignal& stop, void* const address) noexcept {
+    static_cast<void>(stop);
+    stxlib::sleep_for(Duration::milliseconds(20));
+    (*(*static_cast<CancelParentLater*>(address)).parent).cancel(ContextEnd::shut_down);
+}
+
+void send_ends_at_a_parents_cancel() {
+    Channel<int, 1> channel;
+    int value = 1;
+    CHECK(channel.try_send(value) == ChannelStatus::delivered);
+    Context parent;
+    const Context child(Context::ChildTag{}, parent);
+    CancelParentLater later{&parent};
+    TaskGroup group;
+    CHECK(group.start(&cancel_parent_after_a_moment, &later).succeeded());
+    value = 2;
+    CHECK(channel.send(value, child) == ChannelStatus::ended);
+    CHECK(child.end() == ContextEnd::shut_down);
+    group.join();
+}
+
+void select_ends_at_cancel() {
+    Channel<int, 1> first;
+    Channel<int, 1> second;
+    ChannelCore* both[2] = {&first, &second};
+    Context context;
+    CancelLater later{&context};
+    TaskGroup group;
+    CHECK(group.start(&cancel_after_a_moment, &later).succeeded());
+    const SelectResult result = stxlib::select_receivable(View<ChannelCore*>(both), context);
+    CHECK(result.ready_index() == nullptr);
+    CHECK(later.fired.load());
+    group.join();
+}
+
 struct Producer final {
     Channel<int, 4>* channel;
     int first;
@@ -259,6 +330,9 @@ int main() {
     context_ends();
     receive_ends_at_deadline();
     receive_ends_at_cancel();
+    context_waiter_wakes();
+    send_ends_at_a_parents_cancel();
+    select_ends_at_cancel();
     blocking_handoff();
     select_finds_the_ready_one();
     select_wakes_on_send();

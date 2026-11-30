@@ -444,37 +444,8 @@ OperationStatus Child::kill() noexcept {
     return OperationStatus::success();
 }
 
-OperationResult<Buffer<Byte>> Child::read_output(const usize limit) noexcept {
-    const Operation operation = "stxlib.children.read_output";
-    if (output_ == none) return OperationResult<Buffer<Byte>>::failure(children_detail::invalid_state(operation));
-    const int descriptor = static_cast<int>(output_);
-    Growable<Byte> output;
-    bool over_limit = false;
-    Byte chunk[4096]{};
-    int failed_errno = 0;
-    bool exhausted = false;
-    for (;;) {
-        const ssize_t count = ::read(descriptor, chunk, sizeof chunk);
-        if (count < 0) {
-            if (errno == EINTR) continue;
-            failed_errno = errno;
-            break;
-        }
-        if (count == 0) break;
-        if (!children_detail::keep_output(chunk, static_cast<usize>(count), limit, output, over_limit)) {
-            exhausted = true;
-            break;
-        }
-    }
-    output_ = none; // let go before closing (AGENTS.md, rule 1)
-    (void)::close(descriptor);
-    if (failed_errno != 0) return OperationResult<Buffer<Byte>>::failure(record_of_errno(failed_errno, operation));
-    if (exhausted) {
-        return OperationResult<Buffer<Byte>>::failure(host_failure::record(ErrorKind::out_of_memory, operation,
-                                                                           HostCode::none));
-    }
-    OperationResult<Buffer<Byte>> result = children_detail::finish_output(output, over_limit, operation);
-    return result;
-}
+// Child::read_output is the families' shared part (core/children.cpp): the
+// read end goes to an io::BlockingEdge.
+
 
 } // namespace stxlib

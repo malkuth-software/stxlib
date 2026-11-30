@@ -476,6 +476,7 @@ set(STXLIB_BOUNDARY_SOURCES
     src/core/files.cpp
     src/core/images.cpp
     src/core/io.cpp
+    src/core/io_blocking.cpp
     src/core/known_directories.cpp
     src/core/library.cpp
     src/core/local_time.cpp
@@ -641,14 +642,15 @@ endif()
 # on the POSIX hosts the shared handle calls (posix/io_posix.cpp) with one
 # poller: epoll on Linux, kqueue on macOS and FreeBSD, or poll with
 # STXLIB_IO_POLL, which CI builds on Linux and macOS so the fallback stays
-# tested.
+# tested. The blocking edge's thread calls (io_blocking_*.cpp, section 15)
+# sit beside each host's handle calls.
 option(STXLIB_IO_POLL "Build the I/O layer's poll fallback instead of epoll or kqueue (POSIX hosts)" OFF)
 if(STXLIB_HOST_FAMILY STREQUAL "windows")
-    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/windows/io_windows.cpp)
+    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/windows/io_windows.cpp src/hosted/windows/io_blocking_windows.cpp)
 elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/emscripten/io_emscripten.cpp)
 else()
-    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/io_posix.cpp)
+    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/io_posix.cpp src/hosted/posix/io_blocking_posix.cpp)
     if(STXLIB_IO_POLL)
         list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/io_poll.cpp)
     elseif(STXLIB_HOST_FAMILY STREQUAL "macos" OR STXLIB_HOST_FAMILY STREQUAL "freebsd")
@@ -721,7 +723,7 @@ if(STXLIB_HOST_FAMILY STREQUAL "windows")
     # Synchronization.lib); kernel32's import library does not carry them.
     # recv, WSARecv, WSASend and ioctlsocket (io_windows.cpp, the I/O
     # layer's adopted TCP sockets) are ws2_32's.
-    target_link_libraries(stxlib_boundary PUBLIC bcrypt shell32 ole32 kernel32 mincore synchronization ws2_32)
+    target_link_libraries(stxlib_boundary PUBLIC bcrypt shell32 ole32 kernel32 mincore synchronization ws2_32 advapi32)
 elseif(STXLIB_HOST_FAMILY STREQUAL "glibc")
     # dlopen, dlsym, dladdr and dl_iterate_phdr (library_posix.cpp,
     # image_regions_elf.cpp): libc itself from glibc 2.34; CMAKE_DL_LIBS
@@ -2468,6 +2470,20 @@ if(STXLIB_TESTS)
                     --config ${CMAKE_CURRENT_SOURCE_DIR}/tools/cast_zones.toml)
         add_test(NAME stxlib_cast_smells_self_test
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/cast_smells_tests.py)
+        # The wait-rule gate (STXC-CONC-W; tools/check_wait_rules.py, shrink-only
+        # baseline tools/wait_baseline.txt): every blocking wait can be ended
+        # by its owner, and no raw blocking I/O outside the io layer's
+        # backends. Its own tests beside it.
+        add_test(NAME stxlib_wait_rules
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_wait_rules.py
+                    --root ${CMAKE_CURRENT_SOURCE_DIR}
+                    --baseline tools/wait_baseline.txt
+                    --exclude src/hosted/*/io_*.cpp --exclude src/hosted/io_*.hpp
+                    --exclude src/hosted/windows/crt/* --exclude src/hosted/windows/api/include/*
+                    --exclude runtime/*/test/*
+                    src include runtime)
+        add_test(NAME stxlib_wait_rules_self_test
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_wait_rules_tests.py)
         add_test(NAME stxlib_case_folding_table
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_case_folding.py --check
                     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/unicode-18.0.0/CaseFolding.txt

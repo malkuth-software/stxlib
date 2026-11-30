@@ -23,7 +23,12 @@ constexpr TextView legacy_versions[legacy_protocol_version_count] = {"2025-11-25
 
 constexpr TextView default_input_schema = R"({"type":"object","additionalProperties":false})";
 
-constexpr usize reader_chunk_bytes = 8 * 1024;
+// start(PipeReader, PipeWriter)'s own loop: the edge's four streams, lanes
+// for the output, and a window that holds a whole message.
+constexpr u32 own_streams = 4;
+constexpr u32 own_lanes = 8;
+constexpr usize own_lane_bytes = 32 * 1024;
+constexpr usize window_slack_bytes = 1024;
 
 // The longest prefix of `text` of at most `capacity` bytes that ends at a
 // whole UTF-8 sequence.
@@ -76,155 +81,6 @@ bool valid_tool_name(const TextView name) noexcept {
     return true;
 }
 
-// ---- the reader task ---------------------------------------------------------------
-
-// The reader's start block: hands the thread its own reference to the link.
-struct ReaderStart final {
-    Shared<detail::ReaderLink> link{};
-};
-
-void finish_reader(detail::ReaderLink& link, const detail::InputEnd end) noexcept {
-    __atomic_store_n(&link.end, static_cast<u8>(end), __ATOMIC_RELEASE);
-    link.inbox.close();
-}
-
-// Sends a framed line; false when the inbox is closed (serving ended).
-bool deliver(detail::ReaderLink& link, detail::InboxRecord& record) noexcept {
-    const ChannelStatus status = link.inbox.send(record);
-    record.bytes.clear();
-    record.oversized = false;
-    const bool result = status == ChannelStatus::delivered;
-    return result;
-}
-
-// Ends the current line: drops a trailing carriage return, skips an empty
-// line, delivers the rest.
-bool end_line(detail::ReaderLink& link, detail::InboxRecord& record) noexcept {
-    if (!record.oversized && record.bytes.count() > 0 && record.bytes[record.bytes.count() - 1] == '\r') {
-        record.bytes.remove_last();
-    }
-    if (!record.oversized && record.bytes.empty()) return true;
-    const bool result = deliver(link, record);
-    return result;
-}
-
-void reader_entry(const StopSignal& stop, void* const context) noexcept {
-    static_cast<void>(stop);
-    ReaderStart* const start = static_cast<ReaderStart*>(context);
-    Shared<detail::ReaderLink> held = static_cast<Shared<detail::ReaderLink>&&>((*start).link);
-    ::stxlib::detail::destroy(start);
-    memory::release(start);
-    detail::ReaderLink& link = *held;
-    Byte chunk[reader_chunk_bytes];
-    detail::InboxRecord record;
-    detail::InputEnd end = detail::InputEnd::ended;
-    bool open = true;
-    while (open) {
-        OperationResult<PipeRead> got = link.input.read(MutableView<Byte>(chunk));
-        if (got.failed()) {
-            end = detail::InputEnd::failed;
-            break;
-        }
-        const PipeRead& read = *got.value();
-        if (read.is_end()) {
-            // A last line without its line break is still a message.
-            if (record.oversized || !record.bytes.empty()) static_cast<void>(end_line(link, record));
-            break;
-        }
-        const usize count = *read.byte_count();
-        usize run = 0;
-        for (usize index = 0; index <= count && open; ++index) {
-            const bool at_break = index < count && chunk[index] == '\n';
-            if (index < count && !at_break) continue;
-            // The bytes from run to index belong to the current line.
-            const usize length = index - run;
-            if (!record.oversized && length > 0) {
-                if (record.bytes.count() + length > link.message_limit) {
-                    record.bytes.clear();
-                    record.oversized = true;
-                } else {
-                    const View<char> piece(stxlib::byte_view<const char>(chunk + run), length);
-                    const OperationStatus appended = record.bytes.append_copies(piece);
-                    if (appended.failed()) {
-                        record.bytes.clear();
-                        record.oversized = true;
-                    }
-                }
-            }
-            if (at_break) open = end_line(link, record);
-            run = index + 1;
-        }
-    }
-    if (open) finish_reader(link, end);
-    __atomic_store_n(&link.finished, 1, __ATOMIC_RELEASE);
-}
-
-// ---- the writer task -----------------------------------------------------------------
-
-void write_record(detail::ServerState& state, detail::OutRecord& record, bool& healthy) noexcept {
-    if (!healthy) {
-        if (record.response) detail::bump(state.counters.replies_discarded);
-        return;
-    }
-    if (record.line.empty() || record.line.view().data()[record.line.count() - 1] != '\n') {
-        if (record.line.append("\n").failed()) return;
-    }
-    const TextView text = record.line.view();
-    const View<Byte> bytes(stxlib::byte_view<const Byte>(text.data()), text.count());
-    const OperationStatus written = state.output.write_all(bytes);
-    if (written.failed()) {
-        healthy = false;
-        detail::note_end(state, ServeEnd::output_failed);
-        state.serving.cancel(ContextEnd::shut_down);
-        return;
-    }
-    if (record.response) {
-        detail::bump(state.counters.replies_sent);
-    } else {
-        detail::bump(state.counters.notifications_sent);
-    }
-}
-
-void writer_entry(const StopSignal& stop, void* const context) noexcept {
-    static_cast<void>(stop);
-    detail::ServerState& state = *static_cast<detail::ServerState*>(context);
-    // The writer outlives serving's end (it sends the closing responses),
-    // so it waits on a context of its own that never ends; the channels'
-    // closing is what ends it.
-    const Context forever;
-    bool healthy = true;
-    bool replies_open = true;
-    bool notices_open = true;
-    detail::OutRecord record;
-    while (replies_open || notices_open) {
-        ChannelCore* active[2]{};
-        usize active_count = 0;
-        if (replies_open) {
-            active[active_count] = &state.replies;
-            active_count = active_count + 1;
-        }
-        if (notices_open) {
-            active[active_count] = &state.notices;
-            active_count = active_count + 1;
-        }
-        const SelectResult selected = select_receivable(View<ChannelCore*>(active, active_count), forever);
-        const usize* const ready = selected.ready_index();
-        if (ready == nullptr) break; // never: the context does not end, and two attachments fit
-        const bool from_replies = active[*ready] == &state.replies;
-        const ChannelStatus status = from_replies ? state.replies.try_receive(record) : state.notices.try_receive(record);
-        if (status == ChannelStatus::delivered) {
-            write_record(state, record, healthy);
-        } else if (status == ChannelStatus::closed) {
-            if (from_replies) {
-                replies_open = false;
-            } else {
-                notices_open = false;
-            }
-        }
-    }
-    state.output.close();
-}
-
 // ---- the handler tasks ----------------------------------------------------------------
 
 void handler_entry(const StopSignal& stop, void* const context) noexcept {
@@ -238,28 +94,302 @@ void handler_entry(const StopSignal& stop, void* const context) noexcept {
     }
 }
 
-// The shutdown sequence of wait() (also start's rollback): every step
-// tolerates tasks that never started.
-void shut_down(detail::ServerState& state) noexcept {
-    static_cast<void>(state.dispatcher.join());
-    detail::note_end(state, ServeEnd::stopped);
-    state.serving.cancel(ContextEnd::shut_down);
-    state.calls.close();
-    state.handlers.join();
-    detail::close_subscriptions(state);
-    state.replies.close();
-    state.notices.close();
-    static_cast<void>(state.writer.join());
-    if (state.link.present()) {
-        detail::ReaderLink& link = *state.link;
-        link.inbox.close();
-        if (__atomic_load_n(&link.finished, __ATOMIC_ACQUIRE) != 0) {
-            static_cast<void>(state.reader.join());
-        } else {
-            static_cast<void>(state.reader.abandon());
+// ---- the transport (server_state.hpp, "Streams, tasks and channels") ---------------------
+
+bool on_event_thread(const detail::ServerState& state) noexcept {
+    const u64 here = current_thread().value();
+    const bool result = __atomic_load_n(&state.event_thread, __ATOMIC_ACQUIRE) == here;
+    return result;
+}
+
+void mark_event_thread(detail::ServerState& state) noexcept {
+    __atomic_store_n(&state.event_thread, current_thread().value(), __ATOMIC_RELEASE);
+}
+
+// The input ended or failed: told once, on whichever thread saw it.
+void tell_input_end(detail::ServerState& state, const ServeEnd reason) noexcept {
+    detail::note_end(state, reason);
+    {
+        ScopedLock lock(state.end_mutex);
+        state.input_done = true;
+        state.end_changed.notify_all();
+    }
+    if (__atomic_exchange_n(&state.input_end_told, 1, __ATOMIC_ACQ_REL) != 0) return;
+    if (state.events.input_ended != nullptr) state.events.input_ended(state.events.context);
+}
+
+// Whether quick has room for a message's lines (an answer and a notice).
+bool quick_has_room(detail::ServerState& state) noexcept {
+    const bool result = state.quick.count() + 2 <= detail::quick_capacity;
+    return result;
+}
+
+io::Take input_message(void* const context, const io::Message& message) noexcept {
+    detail::ServerState& state = *static_cast<detail::ServerState*>(context);
+    mark_event_thread(state);
+    if (__atomic_load_n(&state.shutting_down, __ATOMIC_ACQUIRE) != 0 || state.serving.done()) {
+        return io::Take::taken; // serving ended: nothing more is read
+    }
+    const bool ready = __atomic_load_n(&state.transport_ready, __ATOMIC_ACQUIRE) != 0;
+    if (!ready || !quick_has_room(state)) {
+        // Pushback: the message waits in the window. The flag first, then
+        // the re-check, so a pump that drained meanwhile is not missed:
+        // whoever takes the flag back resumes (or proceeds).
+        __atomic_store_n(&state.input_held, 1, __ATOMIC_RELEASE);
+        const bool now_ready = __atomic_load_n(&state.transport_ready, __ATOMIC_ACQUIRE) != 0;
+        if (!now_ready || !quick_has_room(state)) return io::Take::would_block;
+        if (__atomic_exchange_n(&state.input_held, 0, __ATOMIC_ACQ_REL) == 0) return io::Take::would_block;
+    }
+    // An empty line is no message.
+    if (!message.oversized && message.bytes.empty()) return io::Take::taken;
+    detail::bump(state.counters.messages_read);
+    const View<char> line(stxlib::byte_view<const char>(message.bytes.data()), message.bytes.count());
+    detail::handle_message(state, line, message.oversized);
+    detail::pump(state);
+    return io::Take::taken;
+}
+
+void output_writable(void* const context, const io::StreamId stream) noexcept {
+    static_cast<void>(stream);
+    detail::ServerState& state = *static_cast<detail::ServerState*>(context);
+    mark_event_thread(state);
+    detail::pump(state);
+}
+
+void input_receive_ended(void* const context, const io::StreamId stream) noexcept {
+    static_cast<void>(stream);
+    detail::ServerState& state = *static_cast<detail::ServerState*>(context);
+    mark_event_thread(state);
+    tell_input_end(state, ServeEnd::input_ended);
+}
+
+void stream_ended(void* const context, const io::StreamId stream, const io::StreamEnd& end) noexcept {
+    detail::ServerState& state = *static_cast<detail::ServerState*>(context);
+    mark_event_thread(state);
+    const bool is_input = stream.slot == state.input.slot && stream.generation == state.input.generation;
+    const bool is_output = stream.slot == state.output.slot && stream.generation == state.output.generation;
+    const io::StreamEnd::Reason reason = end.reason();
+    if (is_input && reason != io::StreamEnd::Reason::closed) {
+        const ServeEnd why = reason == io::StreamEnd::Reason::peer_closed ? ServeEnd::input_ended
+                             : reason == io::StreamEnd::Reason::stopped  ? ServeEnd::stopped
+                             : is_output                                 ? ServeEnd::output_failed
+                                                                         : ServeEnd::input_failed;
+        tell_input_end(state, why);
+    }
+    if (is_output && !is_input && reason != io::StreamEnd::Reason::closed) {
+        detail::note_end(state, reason == io::StreamEnd::Reason::stopped ? ServeEnd::stopped : ServeEnd::output_failed);
+    }
+    ScopedLock lock(state.end_mutex);
+    if (is_input) state.input_gone = true;
+    if (is_output) {
+        state.output_gone = true;
+        state.output_broken = true;
+    }
+    state.end_changed.notify_all();
+}
+
+// The next queued line: quick, then replies, then notices.
+bool take_next(detail::ServerState& state, detail::OutRecord& record) noexcept {
+    if (state.quick.try_receive(record) == ChannelStatus::delivered) return true;
+    if (state.replies.try_receive(record) == ChannelStatus::delivered) return true;
+    const bool result = state.notices.try_receive(record) == ChannelStatus::delivered;
+    return result;
+}
+
+void count_sent(detail::ServerState& state, const detail::OutRecord& record) noexcept {
+    if (record.response) {
+        detail::bump(state.counters.replies_sent);
+    } else {
+        detail::bump(state.counters.notifications_sent);
+    }
+}
+
+void discard_current(detail::ServerState& state) noexcept {
+    if (state.current.response) detail::bump(state.counters.replies_discarded);
+    state.current = detail::OutRecord();
+    state.has_current = false;
+}
+
+// Claims lanes for up to `wanted` bytes, halving on refused_oversized (the
+// output's loop has fewer lanes than the line needs) and remembering the
+// largest claim accepted.
+io::LaneClaim claim_up_to(detail::ServerState& state, const usize wanted) noexcept {
+    usize asking = state.chunk_limit != 0 && wanted > state.chunk_limit ? state.chunk_limit : wanted;
+    for (;;) {
+        io::LaneClaim claim = (*state.loop).claim(state.output, asking);
+        if (claim.result() != io::SendResult::refused_oversized || asking == 1) return claim;
+        asking = asking / 2;
+        state.chunk_limit = asking;
+    }
+}
+
+// The running pump's work: what is queued, into the output, until the
+// lanes refuse or nothing is left.
+void drain(detail::ServerState& state) noexcept {
+    for (;;) {
+        if (!state.has_current) {
+            if (!take_next(state, state.current)) break;
+            state.has_current = true;
+            state.current_offset = 0;
+            const Utf8String& line = state.current.line;
+            if (line.empty() || line.view().data()[line.count() - 1] != '\n') {
+                if (state.current.line.append("\n").failed()) {
+                    discard_current(state);
+                    continue;
+                }
+            }
+        }
+        bool broken = false;
+        {
+            ScopedLock lock(state.end_mutex);
+            broken = state.output_broken;
+        }
+        if (broken) {
+            discard_current(state);
+            continue;
+        }
+        const TextView text = state.current.line.view();
+        const usize remaining = text.count() - state.current_offset;
+        io::LaneClaim claim = claim_up_to(state, remaining);
+        const io::SendResult claimed = claim.result();
+        if (claimed == io::SendResult::would_block) return; // the writable event pumps again
+        if (claimed != io::SendResult::accepted) {
+            {
+                ScopedLock lock(state.end_mutex);
+                state.output_broken = true;
+                state.end_changed.notify_all();
+            }
+            detail::note_end(state, ServeEnd::output_failed);
+            state.serving.cancel(ContextEnd::shut_down);
+            discard_current(state);
+            continue;
+        }
+        const usize room = claim.capacity();
+        const usize count = remaining < room ? remaining : room;
+        usize copied = 0;
+        for (u32 index = 0; index < claim.segment_count() && copied < count; ++index) {
+            const MutableView<Byte> segment = claim.segment(index);
+            const usize part = count - copied < segment.count() ? count - copied : segment.count();
+            const Byte* const from = stxlib::byte_view<const Byte>(text.data()) + state.current_offset + copied;
+            for (usize at = 0; at < part; ++at) segment.data()[at] = from[at];
+            copied += part;
+        }
+        if (claim.publish(count) != io::SendResult::accepted) {
+            {
+                ScopedLock lock(state.end_mutex);
+                state.output_broken = true;
+                state.end_changed.notify_all();
+            }
+            discard_current(state);
+            continue;
+        }
+        state.current_offset += count;
+        if (state.current_offset == text.count()) {
+            count_sent(state, state.current);
+            state.current = detail::OutRecord();
+            state.has_current = false;
         }
     }
-    state.output.close();
+    // quick has room again: a held input goes on.
+    if (__atomic_exchange_n(&state.input_held, 0, __ATOMIC_ACQ_REL) != 0 &&
+        __atomic_load_n(&state.transport_ready, __ATOMIC_ACQUIRE) != 0) {
+        (*state.loop).resume(state.input);
+    }
+    if (__atomic_load_n(&state.shutting_down, __ATOMIC_ACQUIRE) != 0) {
+        ScopedLock lock(state.end_mutex);
+        state.all_sent = true;
+        state.end_changed.notify_all();
+    }
+}
+
+// wait()'s predicates (under end_mutex).
+bool serving_ended(const void* const context) noexcept {
+    const detail::ServerState& state = *static_cast<const detail::ServerState*>(context);
+    return state.stop_requested || state.input_done || state.output_broken || state.serving.done();
+}
+
+bool flushed_or_aborted(const void* const context) noexcept {
+    const detail::ServerState& state = *static_cast<const detail::ServerState*>(context);
+    return state.abort_requested || state.all_sent || state.output_broken;
+}
+
+bool streams_gone(const void* const context) noexcept {
+    const detail::ServerState& state = *static_cast<const detail::ServerState*>(context);
+    return state.input_gone && state.output_gone;
+}
+
+bool streams_gone_or_aborted(const void* const context) noexcept {
+    const detail::ServerState& state = *static_cast<const detail::ServerState*>(context);
+    return (state.input_gone && state.output_gone) || state.abort_requested;
+}
+
+// The shutdown sequence of wait() (also start's rollback); every step
+// tolerates what never started. What was queued is flushed for as long as
+// the client reads (after stop() as after the input's end); abort() ends
+// the flush at once, discarding. Every wait in it is ended by abort() or
+// by the loop's own progress: no deadline, no abandoned thread.
+void shut_down(detail::ServerState& state) noexcept {
+    {
+        // Until the input ends, the output fails or stop(): stream events
+        // and stop() notify.
+        ScopedLock lock(state.end_mutex);
+        state.end_changed.wait(lock, &serving_ended, &state);
+    }
+    detail::note_end(state, ServeEnd::stopped);
+    __atomic_store_n(&state.shutting_down, 1, __ATOMIC_RELEASE);
+    state.serving.cancel(ContextEnd::shut_down);
+    state.calls.close();
+    // Handlers' waits end with the serving context; the joins are bounded
+    // by the calls they finish.
+    // stxc-wait: join stop then join: the serving context's cancel ends every handler's wait
+    state.handlers.join();
+    const bool transport = __atomic_load_n(&state.transport_ready, __ATOMIC_ACQUIRE) != 0;
+    if (transport) {
+        detail::close_subscriptions(state);
+        state.replies.close();
+        state.notices.close();
+        state.quick.close();
+        detail::pump(state);
+        bool aborted = false;
+        {
+            // Until the pump has published everything (the writable event
+            // pumps on the loop's thread), the output broke, or abort().
+            ScopedLock lock(state.end_mutex);
+            // stxc-wait: peer the client takes the output; abort() ends it (program exit, forced stop)
+            state.end_changed.wait(lock, &flushed_or_aborted, &state);
+            aborted = state.abort_requested;
+        }
+        io::Loop& loop = *state.loop;
+        static_cast<void>(loop.close(state.output, aborted ? io::CloseMode::discard : io::CloseMode::flush));
+        if (state.input.slot != state.output.slot || state.input.generation != state.output.generation) {
+            static_cast<void>(loop.close(state.input, io::CloseMode::discard));
+        }
+        bool upgraded = aborted;
+        for (;;) {
+            // A flush to a client that stopped reading lasts until abort(),
+            // which turns it into a discard.
+            ScopedLock lock(state.end_mutex);
+            if (upgraded) {
+                state.end_changed.wait(lock, &streams_gone, &state);
+                break;
+            }
+            // stxc-wait: peer the client takes the flushed output; abort() turns it into a discard
+            state.end_changed.wait(lock, &streams_gone_or_aborted, &state);
+            if (state.input_gone && state.output_gone) break;
+            upgraded = true;
+            static_cast<void>(loop.close(state.output, io::CloseMode::discard));
+        }
+    }
+    // The server's own loop: the edge first (it closes its ends while the
+    // loop is open), then the loop, stopped and joined.
+    io::BlockingEdge* const own_edge = state.own_edge.value();
+    if (own_edge != nullptr) (*own_edge).stop();
+    io::LoopThread* const own_loop = state.own_loop.value();
+    if (own_loop != nullptr && (*own_loop).running()) {
+        io::Stopping stopping = (*own_loop).stop();
+        // stxc-wait: join stop then join: the own loop's stop bit, set just above
+        static_cast<void>(stopping.join());
+    }
 }
 
 void release_state(detail::ServerState* const state) noexcept {
@@ -560,7 +690,12 @@ void send_reply(ServerState& state, Utf8String& line, const bool response) noexc
     OutRecord record;
     record.line = static_cast<Utf8String&&>(line);
     record.response = response;
-    if (state.replies.send(record) != ChannelStatus::delivered && response) bump(state.counters.replies_discarded);
+    // The event thread never waits, nor does shutdown (the pump runs only
+    // when asked): quick. A handler waits for room until serving ends.
+    const bool quick = on_event_thread(state) || __atomic_load_n(&state.shutting_down, __ATOMIC_ACQUIRE) != 0;
+    const ChannelStatus status = quick ? state.quick.try_send(record) : state.replies.send(record, state.serving);
+    if (status != ChannelStatus::delivered && response) bump(state.counters.replies_discarded);
+    pump(state);
 }
 
 void send_notice(ServerState& state, Utf8String& line) noexcept {
@@ -569,6 +704,21 @@ void send_notice(ServerState& state, Utf8String& line) noexcept {
     bool dropped = false;
     const ChannelStatus status = state.notices.send_dropping_oldest(record, dropped);
     if (status == ChannelStatus::delivered && dropped) bump(state.counters.notifications_dropped);
+    pump(state);
+}
+
+// The combiner: whoever raises the count from 0 runs the pump and drains
+// until no request is left; everyone else leaves a request and returns.
+void pump(ServerState& state) noexcept {
+    if (__atomic_load_n(&state.transport_ready, __ATOMIC_ACQUIRE) == 0) return;
+    if (__atomic_fetch_add(&state.pump_requests, 1u, __ATOMIC_ACQ_REL) != 0) return;
+    u32 owned = 1;
+    for (;;) {
+        drain(state);
+        const u32 left = __atomic_sub_fetch(&state.pump_requests, owned, __ATOMIC_ACQ_REL);
+        if (left == 0) return;
+        owned = left;
+    }
 }
 
 void release_slot(ServerState& state, const usize slot) noexcept {
@@ -633,7 +783,8 @@ OperationResult<Server> Server::create(const ServerIdentity& identity, const Ser
 
 Server::~Server() {
     if (state_ == nullptr) return;
-    stop();
+    // Destruction is a forced stop: nothing waits on the client.
+    abort();
     static_cast<void>(wait());
     release_state(state_);
     state_ = nullptr;
@@ -642,7 +793,7 @@ Server::~Server() {
 Server& Server::operator=(Server&& other) noexcept {
     if (this == &other) return *this;
     if (state_ != nullptr) {
-        stop();
+        abort();
         static_cast<void>(wait());
         release_state(state_);
     }
@@ -900,6 +1051,90 @@ OperationStatus Server::unbind_prompt(const TextView name) noexcept {
     return OperationStatus::success();
 }
 
+io::StreamOptions stream_options(const ServerOptions& options) noexcept {
+    io::StreamOptions result;
+    result.framing = io::Framing::newline;
+    result.delivery = io::Delivery::in_place;
+    result.message_limit = options.message_limit;
+    result.oversized = io::Oversized::skip;
+    // The input's end is the client's shutdown signal; replies in flight
+    // are still sent.
+    result.close_on_peer_end = false;
+    return result;
+}
+
+usize stream_window_bytes(const ServerOptions& options) noexcept {
+    const usize result = options.message_limit + window_slack_bytes;
+    return result;
+}
+
+namespace {
+
+// Starts the handler tasks; on failure nothing is left running.
+OperationStatus start_handlers(detail::ServerState& state) noexcept {
+    OperationStatus status = OperationStatus::success();
+    for (usize index = 0; index < state.options.handler_tasks && status.succeeded(); ++index) {
+        status = state.handlers.start(&handler_entry, &state);
+    }
+    return status;
+}
+
+// Claims the one start; false when started already.
+bool claim_start(detail::ServerState& state) noexcept {
+    u8 expected = 0;
+    const bool result =
+        __atomic_compare_exchange_n(&state.started, &expected, 1, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE);
+    return result;
+}
+
+// A failed start: what started is shut down; wait() then returns at once.
+void roll_back(detail::ServerState& state) noexcept {
+    detail::note_end(state, ServeEnd::stopped);
+    {
+        ScopedLock lock(state.end_mutex);
+        state.stop_requested = true;
+    }
+    state.serving.cancel(ContextEnd::shut_down);
+    shut_down(state);
+    __atomic_store_n(&state.waited, 1, __ATOMIC_RELEASE);
+}
+
+// The transport is set: the pump may run, and a message the input held for
+// it is delivered.
+void open_transport(detail::ServerState& state, io::Loop& loop, const io::StreamId input,
+                    const io::StreamId output) noexcept {
+    state.loop = &loop;
+    state.input = input;
+    state.output = output;
+    __atomic_store_n(&state.transport_ready, 1, __ATOMIC_RELEASE);
+    __atomic_store_n(&state.input_held, 0, __ATOMIC_RELEASE);
+    loop.resume(input);
+}
+
+} // namespace
+
+io::StreamEvents Server::stream_events() const noexcept {
+    STXLIB_REQUIRE(state_ != nullptr, "Server::stream_events: an empty server");
+    const io::StreamEvents result{state_, &input_message, &output_writable, &stream_ended, &input_receive_ended};
+    return result;
+}
+
+OperationStatus Server::start(io::Loop& loop, const io::StreamId input, const io::StreamId output) noexcept {
+    STXLIB_REQUIRE(state_ != nullptr, "Server::start: an empty server");
+    detail::ServerState& state = *state_;
+    if (!input.present() || !output.present()) {
+        return OperationStatus::failure(invalid(start_operation, "the input or the output stream is absent"));
+    }
+    if (!claim_start(state)) return host_failure::failed(ErrorKind::invalid_argument, start_operation, HostCode::invalid_state);
+    const OperationStatus status = start_handlers(state);
+    if (status.failed()) {
+        roll_back(state);
+        return status;
+    }
+    open_transport(state, loop, input, output);
+    return OperationStatus::success();
+}
+
 OperationStatus Server::start(PipeReader&& input, PipeWriter&& output) noexcept {
     STXLIB_REQUIRE(state_ != nullptr, "Server::start: an empty server");
     detail::ServerState& state = *state_;
@@ -908,66 +1143,41 @@ OperationStatus Server::start(PipeReader&& input, PipeWriter&& output) noexcept 
     if (!taken_input.is_open() || !taken_output.is_open()) {
         return OperationStatus::failure(invalid(start_operation, "the input or the output is closed"));
     }
-    u8 expected = 0;
-    if (!__atomic_compare_exchange_n(&state.started, &expected, 1, false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) {
-        return host_failure::failed(ErrorKind::invalid_argument, start_operation, HostCode::invalid_state);
-    }
-    OperationResult<Shared<detail::ReaderLink>> made = Shared<detail::ReaderLink>::make();
+    if (!claim_start(state)) return host_failure::failed(ErrorKind::invalid_argument, start_operation, HostCode::invalid_state);
+    io::LoopLimits limits;
+    limits.streams = own_streams;
+    limits.listeners = 0;
+    limits.lanes = own_lanes;
+    limits.lane_bytes = own_lane_bytes;
+    limits.receive_window_bytes = stream_window_bytes(state.options);
+    OperationResult<io::LoopThread> made = io::LoopThread::start(limits, io::UiWake{});
     if (made.failed()) {
-        __atomic_store_n(&state.waited, 1, __ATOMIC_RELEASE);
-        detail::note_end(state, ServeEnd::stopped);
+        roll_back(state);
         return made.status();
     }
-    state.link = static_cast<OperationResult<Shared<detail::ReaderLink>>&&>(made).take_value();
-    (*state.link).input = static_cast<PipeReader&&>(taken_input);
-    (*state.link).message_limit = state.options.message_limit;
-    state.output = static_cast<PipeWriter&&>(taken_output);
-
-    OperationStatus status = OperationStatus::success();
-    {
-        OperationResult<Thread> writer = Thread::start(&writer_entry, &state);
-        if (writer.failed()) {
-            status = writer.status();
-        } else {
-            state.writer = static_cast<OperationResult<Thread>&&>(writer).take_value();
-        }
-    }
-    for (usize index = 0; index < state.options.handler_tasks && status.succeeded(); ++index) {
-        status = state.handlers.start(&handler_entry, &state);
-    }
+    // LoopThread and BlockingEdge move by construction only: each is built
+    // in place in its Optional (set() move-constructs), never assigned.
+    state.own_loop.set(static_cast<OperationResult<io::LoopThread>&&>(made).take_value());
+    io::Loop& own_loop = (*state.own_loop.value()).loop();
+    OperationStatus status = start_handlers(state);
     if (status.succeeded()) {
-        OperationResult<Thread> dispatcher = Thread::start(&detail::dispatch_entry, &state);
-        if (dispatcher.failed()) {
-            status = dispatcher.status();
+        const io::StreamEvents events = stream_events();
+        OperationResult<io::BlockingEdge> edge =
+            io::BlockingEdge::start(own_loop, taken_input.release(), stream_options(state.options), events,
+                                    taken_output.release(), io::StreamOptions{}, events);
+        if (edge.failed()) {
+            status = edge.status();
         } else {
-            state.dispatcher = static_cast<OperationResult<Thread>&&>(dispatcher).take_value();
-        }
-    }
-    if (status.succeeded()) {
-        void* const block = memory::allocate(sizeof(ReaderStart), alignof(ReaderStart));
-        if (block == nullptr) {
-            status = OperationStatus::failure(ErrorRecord::make(ErrorKind::out_of_memory, start_operation));
-        } else {
-            ReaderStart* const reader_start = ::stxlib::detail::construct<ReaderStart>(block);
-            (*reader_start).link = state.link;
-            OperationResult<Thread> reader = Thread::start(&reader_entry, reader_start);
-            if (reader.failed()) {
-                ::stxlib::detail::destroy(reader_start);
-                memory::release(reader_start);
-                status = reader.status();
-            } else {
-                state.reader = static_cast<OperationResult<Thread>&&>(reader).take_value();
-            }
+            state.own_edge.set(static_cast<OperationResult<io::BlockingEdge>&&>(edge).take_value());
         }
     }
     if (status.failed()) {
-        // Nothing is left running: the shutdown sequence joins what started.
-        detail::note_end(state, ServeEnd::stopped);
-        state.serving.cancel(ContextEnd::shut_down);
-        shut_down(state);
-        __atomic_store_n(&state.waited, 1, __ATOMIC_RELEASE);
+        roll_back(state);
+        return status;
     }
-    return status;
+    const io::BlockingEdge& own_edge = *state.own_edge.value();
+    open_transport(state, own_loop, own_edge.input(), own_edge.output());
+    return OperationStatus::success();
 }
 
 ServeEnd Server::wait() noexcept {
@@ -987,26 +1197,46 @@ void Server::stop() noexcept {
     if (state_ == nullptr) return;
     detail::note_end(*state_, ServeEnd::stopped);
     (*state_).serving.cancel(ContextEnd::shut_down);
+    ScopedLock lock((*state_).end_mutex);
+    (*state_).stop_requested = true;
+    (*state_).end_changed.notify_all();
+}
+
+void Server::abort() noexcept {
+    if (state_ == nullptr) return;
+    stop();
+    ScopedLock lock((*state_).end_mutex);
+    (*state_).abort_requested = true;
+    (*state_).end_changed.notify_all();
+}
+
+bool Server::output_backed_up() const noexcept {
+    if (state_ == nullptr || __atomic_load_n(&(*state_).transport_ready, __ATOMIC_ACQUIRE) == 0) return false;
+    io::StreamProgress progress;
+    if (!(*(*state_).loop).stream_progress((*state_).output, progress)) return false;
+    const bool result = progress.send == io::SendState::pending || progress.send == io::SendState::blocked ||
+                        progress.send == io::SendState::write_lent;
+    return result;
 }
 
 void Server::notify_tools_changed() noexcept {
-    if (state_ != nullptr) detail::broadcast_list_changed(*state_, detail::ListKind::tools);
+    if (state_ != nullptr && !(*state_).serving.done()) detail::broadcast_list_changed(*state_, detail::ListKind::tools);
 }
 
 void Server::notify_prompts_changed() noexcept {
-    if (state_ != nullptr) detail::broadcast_list_changed(*state_, detail::ListKind::prompts);
+    if (state_ != nullptr && !(*state_).serving.done()) detail::broadcast_list_changed(*state_, detail::ListKind::prompts);
 }
 
 void Server::notify_resources_changed() noexcept {
-    if (state_ != nullptr) detail::broadcast_list_changed(*state_, detail::ListKind::resources);
+    if (state_ != nullptr && !(*state_).serving.done()) detail::broadcast_list_changed(*state_, detail::ListKind::resources);
 }
 
 void Server::notify_resource_updated(const TextView uri) noexcept {
-    if (state_ != nullptr) detail::broadcast_resource_updated(*state_, uri);
+    if (state_ != nullptr && !(*state_).serving.done()) detail::broadcast_resource_updated(*state_, uri);
 }
 
 void Server::log(const LogLevel level, const TextView text) noexcept {
-    if (state_ != nullptr) detail::broadcast_log(*state_, level, text);
+    if (state_ != nullptr && !(*state_).serving.done()) detail::broadcast_log(*state_, level, text);
 }
 
 ClientIdentity Server::client() const noexcept {

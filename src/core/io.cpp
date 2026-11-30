@@ -219,6 +219,13 @@ struct StreamSizes final {
     if (static_cast<u8>(options.framing) > static_cast<u8>(Framing::length_prefixed)) return false;
     if (static_cast<u8>(options.delivery) > static_cast<u8>(Delivery::granted)) return false;
     if (static_cast<u8>(options.directions) > static_cast<u8>(Directions::send_only)) return false;
+    if (static_cast<u8>(options.oversized) > static_cast<u8>(Oversized::skip)) return false;
+    // Skipping drops bytes as they arrive, which only an in-place newline
+    // stream can do without a grant to account for them.
+    if (options.oversized == Oversized::skip &&
+        (options.framing != Framing::newline || options.delivery != Delivery::in_place)) {
+        return false;
+    }
     const usize window = state.limits.receive_window_bytes;
     // The framing a message carries beside its payload must fit too.
     const usize framing_bytes = options.framing == Framing::length_prefixed ? 4 : 1;
@@ -277,6 +284,11 @@ void return_free_slot(LoopState& state, const u32 slot) noexcept {
     record.end_known = false;
     record.ended_raised = false;
     record.violated = false;
+    record.held = false;
+    record.skipping = false;
+    record.receive_end_raised = false;
+    record.process_exited = false;
+    record.process_noted = false;
     record.handle = handle;
     record.options = options;
     record.events = events;
@@ -291,6 +303,7 @@ void return_free_slot(LoopState& state, const u32 slot) noexcept {
     record.send_offset = 0;
     record.lent_through = 0;
     store_relaxed(record.retired_end, 0);
+    store_word(record.resume_requested, 0);
     store_relaxed(record.starved, 0);
     store_relaxed(record.bytes_received, 0);
     store_relaxed(record.bytes_sent, 0);
@@ -457,6 +470,7 @@ void discard_published(LoopState& state, StreamRecord& record) noexcept {
 // Flushed or discarded: send closes, the handle closes, ended is raised.
 void finish_close(LoopState& state, StreamRecord& record, const u32 slot) noexcept {
     close_send(state, record, slot);
+    backend::forget_process(state, slot);
     backend::close_handle(state, slot);
     record.handle = -1;
     note(state, record, record.life.closed());
@@ -514,60 +528,132 @@ void pay_debt(LoopState& state, StreamRecord& record, const u32 slot) noexcept {
     return result;
 }
 
-void deliver(LoopState& state, StreamRecord& record, const u32 slot, const u64 begin, const u64 payload,
-             const usize length, const u64 end) noexcept {
+// Delivers one message; false when its consumer answered Take::would_block
+// (nothing moved: the caller holds receive, section 5.2, "Pushback").
+[[nodiscard]] bool deliver(LoopState& state, StreamRecord& record, const u32 slot, const u64 begin, const u64 payload,
+                           const usize length, const u64 end, const bool oversized) noexcept {
+    const u64 before = record.delivered_end;
     record.delivered_end = end;
-    state.counters.messages_received += 1;
-    add_relaxed(record.messages_received, 1);
     const bool consumed_now = record.options.delivery == Delivery::in_place || record.events.message == nullptr;
+    Take take = Take::taken;
     if (record.events.message != nullptr) {
         const Message message{Grant{stream_id(record, slot), begin, end},
-                              View<Byte>(record.window + (payload - record.base), length)};
+                              View<Byte>(record.window + (payload - record.base), length), oversized};
         STXLIB_EARLY_EXIT_WHOLE("delivered_end has moved past the message; no lock exists in the loop");
-        record.events.message(record.events.context, message);
+        take = record.events.message(record.events.context, message);
     }
+    if (take != Take::taken) {
+        // Refused: the message is still the next to deliver, and no grant
+        // of it exists (the consumer took none).
+        record.delivered_end = before;
+        return false;
+    }
+    state.counters.messages_received += 1;
+    add_relaxed(record.messages_received, 1);
     if (consumed_now) record.head = end;
+    return true;
+}
+
+// A consumer answered Take::would_block: receive moves to full and stays
+// there until Loop::resume (advance_head). Only from ready: framing runs
+// only while receive is ready.
+void hold_receive(LoopState& state, StreamRecord& record, const u32 slot) noexcept {
+    record.held = true;
+    note(state, record, record.receive.window_full());
+    state.paused[mask_word(slot)] |= mask_bit(slot);
+    state.counters.receive_pauses += 1;
 }
 
 void end_oversized(LoopState& state, StreamRecord& record, const u32 slot) noexcept {
     begin_close(state, record, slot, CloseMode::discard, StreamEnd::oversized());
 }
 
+// Oversized::skip: says that [begin, end) was dropped; false when the
+// consumer refused the mark (receive is then held).
+[[nodiscard]] bool deliver_oversized(LoopState& state, StreamRecord& record, const u32 slot, const u64 begin,
+                                     const u64 end) noexcept {
+    const bool result = deliver(state, record, slot, begin, end, 0, end, true);
+    if (result) record.scan = end;
+    return result;
+}
+
 // Frames the bytes read since the last call: one function per kind, each
-// byte looked at once.
+// byte looked at once (a message its consumer refused is looked at again
+// from its newline when it is resumed).
 void frame(LoopState& state, StreamRecord& record, const u32 slot) noexcept {
     switch (record.options.framing) {
     case Framing::bytes:
         if (record.tail > record.delivered_end) {
             const u64 begin = record.delivered_end;
-            deliver(state, record, slot, begin, begin, static_cast<usize>(record.tail - begin), record.tail);
+            if (!deliver(state, record, slot, begin, begin, static_cast<usize>(record.tail - begin), record.tail,
+                         false)) {
+                hold_receive(state, record, slot);
+            }
         }
         break;
-    case Framing::newline:
+    case Framing::newline: {
+        const bool skips = record.options.oversized == Oversized::skip;
         while (record.scan < record.tail && record.life.state() == LifeState::open) {
             const Byte* const from = record.window + (record.scan - record.base);
             const void* const found = std::memchr(from, '\n', static_cast<usize>(record.tail - record.scan));
             if (found == nullptr) {
                 record.scan = record.tail;
+                // The rest of an oversized line goes as it arrives (in
+                // place only, so head moves with it).
+                if (record.skipping) {
+                    record.delivered_end = record.tail;
+                    record.head = record.tail;
+                }
                 break;
             }
             const u64 newline = record.base + static_cast<u64>(static_cast<const Byte*>(found) - record.window);
+            if (record.skipping) {
+                record.skipping = false;
+                record.scan = newline + 1;
+                record.delivered_end = newline + 1;
+                record.head = newline + 1;
+                continue;
+            }
             const u64 begin = record.delivered_end;
             u64 payload_end = newline;
             if (payload_end > begin && record.window[payload_end - 1 - record.base] == '\r') payload_end -= 1;
             if (payload_end - begin > record.message_limit) {
-                end_oversized(state, record, slot);
-                return;
+                if (!skips) {
+                    end_oversized(state, record, slot);
+                    return;
+                }
+                if (!deliver_oversized(state, record, slot, begin, newline + 1)) {
+                    record.scan = newline;
+                    hold_receive(state, record, slot);
+                    return;
+                }
+                continue;
             }
             record.scan = newline + 1;
-            deliver(state, record, slot, begin, begin, static_cast<usize>(payload_end - begin), newline + 1);
+            if (!deliver(state, record, slot, begin, begin, static_cast<usize>(payload_end - begin), newline + 1,
+                         false)) {
+                // Looked at again from its newline once resumed.
+                record.scan = newline;
+                hold_receive(state, record, slot);
+                return;
+            }
         }
         // An unterminated line longer than the limit (a trailing '\r'
         // aside) can never become a message.
-        if (record.tail - record.delivered_end > static_cast<u64>(record.message_limit) + 1) {
-            end_oversized(state, record, slot);
+        if (!record.skipping && record.life.state() == LifeState::open &&
+            record.tail - record.delivered_end > static_cast<u64>(record.message_limit) + 1) {
+            if (!skips) {
+                end_oversized(state, record, slot);
+                break;
+            }
+            if (!deliver_oversized(state, record, slot, record.delivered_end, record.tail)) {
+                hold_receive(state, record, slot);
+                break;
+            }
+            record.skipping = true;
         }
         break;
+    }
     case Framing::length_prefixed:
         while (record.tail - record.delivered_end >= 4 && record.life.state() == LifeState::open) {
             const Byte* const header = record.window + (record.delivered_end - record.base);
@@ -579,7 +665,11 @@ void frame(LoopState& state, StreamRecord& record, const u32 slot) noexcept {
             }
             if (record.tail - record.delivered_end < 4 + length) break;
             const u64 begin = record.delivered_end;
-            deliver(state, record, slot, begin, begin + 4, static_cast<usize>(length), begin + 4 + length);
+            if (!deliver(state, record, slot, begin, begin + 4, static_cast<usize>(length), begin + 4 + length,
+                         false)) {
+                hold_receive(state, record, slot);
+                return;
+            }
         }
         break;
     default:
@@ -591,7 +681,14 @@ void on_peer_end(LoopState& state, StreamRecord& record, const u32 slot) noexcep
     note(state, record, record.receive.peer_ended());
     if (record.options.close_on_peer_end) {
         begin_close(state, record, slot, CloseMode::flush, StreamEnd::peer_closed());
+        return;
     }
+    // The stream stays open for sending; its consumer is told once.
+    if (record.receive_end_raised) return;
+    record.receive_end_raised = true;
+    if (record.events.receive_ended == nullptr) return;
+    STXLIB_EARLY_EXIT_WHOLE("receive is ended and marked raised; no lock exists in the loop");
+    record.events.receive_ended(record.events.context, stream_id(record, slot));
 }
 
 void on_receive_failure(LoopState& state, StreamRecord& record, const u32 slot, const ForeignCode code) noexcept {
@@ -659,6 +756,17 @@ void advance_head(LoopState& state, StreamRecord& record, const u32 slot) noexce
         record.head = end;
     }
     if (record.receive.state() != ReceiveState::full) return;
+    if (record.held) {
+        // Pushback (section 5.2): only the consumer's resume ends it; the
+        // message it refused is framed again first.
+        if (exchange_word(record.resume_requested, 0) == 0) return;
+        record.held = false;
+        note(state, record, record.receive.room_returned());
+        state.paused[mask_word(slot)] &= ~mask_bit(slot);
+        state.readable[mask_word(slot)] |= mask_bit(slot);
+        if (record.life.state() == LifeState::open) frame(state, record, slot);
+        return;
+    }
     const usize window = state.limits.receive_window_bytes;
     if (record.head != record.delivered_end) return;
     if (window - static_cast<usize>(record.tail - record.head) < record.resume_room) return;
@@ -813,10 +921,15 @@ void return_lent_lanes(LoopState& state, StreamRecord& record) noexcept {
     record.lent_through = 0;
 }
 
-// ---- Windows packets (the readiness backends never set returned) ----
+// ---- Windows packets, and process exits on every host (the readiness
+// backends set returned only for a watched process's exit) ----
 
 void take_returned(LoopState& state, StreamRecord& record, const u32 slot) noexcept {
     const backend::Returned packet = backend::take_returned(state, slot);
+    if (packet.job_exited && !record.ended_raised && record.events.process_exited != nullptr) {
+        STXLIB_EARLY_EXIT_WHOLE("the packet is taken and nothing of the stream changed; no lock exists in the loop");
+        record.events.process_exited(record.events.context, stream_id(record, slot));
+    }
     if (packet.receive) {
         const ReceiveState receive = record.receive.state();
         if (receive == ReceiveState::cancelling) {
@@ -945,6 +1058,13 @@ void raise_listener_ended(ListenerRecord& record, const u32 listener, const Stre
     record.options.events.ended(record.options.events.context, id, end);
 }
 
+void raise_refused(ListenerRecord& record, const u32 listener, const PeerRefusal why) noexcept {
+    if (record.options.events.refused == nullptr) return;
+    const ListenerId id{listener, record.generation};
+    STXLIB_EARLY_EXIT_WHOLE("the refused handle is closed and counted; no lock exists in the loop");
+    record.options.events.refused(record.options.events.context, id, why);
+}
+
 void free_listener(LoopState& state, ListenerRecord& record, const u32 listener) noexcept {
     if (record.machine.state() != detail::ListenerState::closed || !record.open) return;
     record.open = false;
@@ -1009,17 +1129,29 @@ void serve_listener(LoopState& state, const u32 listener, const bool ready, cons
         state.counters.system_calls += 1;
         switch (step.kind) {
         case backend::AcceptStep::Kind::accepted: {
+            // The user's own (section 4): the peer's user is read before
+            // anything is, and another user's connection is closed unread.
+            const backend::PeerCheck peer = backend::check_peer(state, listener, step.handle);
+            if (peer.verdict != backend::PeerCheck::Verdict::same_user) {
+                backend::close_raw(state, step.handle, backend::local_kind());
+                state.counters.refused_connections += 1;
+                raise_refused(record, listener,
+                              peer.verdict == backend::PeerCheck::Verdict::other_user ? PeerRefusal::other_user
+                                                                                     : PeerRefusal::unknown_user);
+                break;
+            }
             OperationResult<StreamId> stream =
                 adopt_handle(state, step.handle, backend::local_kind(), record.options.stream,
                              record.options.stream_events, "stxlib.io.accept");
             if (stream.failed()) {
                 state.counters.refused_connections += 1;
+                raise_refused(record, listener, PeerRefusal::no_slot);
                 break;
             }
             if (record.options.events.accepted != nullptr) {
                 const ListenerId id{listener, record.generation};
                 STXLIB_EARLY_EXIT_WHOLE("the stream is adopted and published; no lock exists in the loop");
-                record.options.events.accepted(record.options.events.context, id, *stream.value());
+                record.options.events.accepted(record.options.events.context, id, *stream.value(), peer.process);
             }
             break;
         }
@@ -1768,6 +1900,55 @@ void Loop::retire(const Grant& grant) noexcept {
     post_fact(state);
 }
 
+void Loop::resume(const StreamId stream) noexcept {
+    STXLIB_REQUIRE(state_ != nullptr, "Loop::resume on an empty loop");
+    LoopState& state = *state_;
+    if (stream.slot >= state.limits.streams) return;
+    StreamRecord& record = state.streams[stream.slot];
+    const u64 gate = load_acquire(record.gate);
+    if ((gate & detail::gate_taken) == 0 || detail::gate_generation(gate) != stream.generation) return;
+    // The request first, then the bit that makes the stream run (the retired
+    // mask: the waiter reads the request in advance_head, as it reads
+    // retired_end), then the wake (section 3.2).
+    store_word(record.resume_requested, 1);
+    fetch_or_fact(state.retired[mask_word(stream.slot)], mask_bit(stream.slot));
+    post_fact(state);
+}
+
+OperationStatus Loop::watch_job(const StreamId stream, const i64 job) noexcept {
+    STXLIB_REQUIRE(state_ != nullptr, "Loop::watch_job on an empty loop");
+    LoopState& state = *state_;
+    const Operation operation = "stxlib.io.watch_job";
+    bool live = stream.slot < state.limits.streams;
+    if (live) {
+        const u64 gate = load_acquire(state.streams[stream.slot].gate);
+        live = (gate & detail::gate_taken) != 0 && detail::gate_generation(gate) == stream.generation;
+    }
+    if (!live) {
+        return OperationStatus::failure(
+            host_failure::record(ErrorKind::invalid_argument, operation, HostCode::invalid_value));
+    }
+    const OperationStatus watched = backend::watch_job(state, stream.slot, stream.generation, job);
+    return watched;
+}
+
+OperationStatus Loop::watch_process(const StreamId stream, const i64 process) noexcept {
+    STXLIB_REQUIRE(state_ != nullptr, "Loop::watch_process on an empty loop");
+    LoopState& state = *state_;
+    const Operation operation = "stxlib.io.watch_process";
+    bool live = stream.slot < state.limits.streams && process > 0;
+    if (live) {
+        const u64 gate = load_acquire(state.streams[stream.slot].gate);
+        live = (gate & detail::gate_taken) != 0 && detail::gate_generation(gate) == stream.generation;
+    }
+    if (!live) {
+        return OperationStatus::failure(
+            host_failure::record(ErrorKind::invalid_argument, operation, HostCode::invalid_value));
+    }
+    const OperationStatus watched = backend::watch_process(state, stream.slot, stream.generation, process);
+    return watched;
+}
+
 // ---- LoopThread and Stopping ----
 
 OperationResult<LoopThread> LoopThread::start(const LoopLimits& limits, const UiWake& ui_wake) noexcept {
@@ -1791,6 +1972,7 @@ LoopThread::LoopThread(LoopThread&& other) noexcept
 LoopThread::~LoopThread() {
     if (!loop_.is_open()) return;
     Stopping stopping = stop();
+    // stxc-wait: join stop then join: stop() set the sticky stop bit; run closes every stream and returns
     static_cast<void>(stopping.join());
 }
 
@@ -1819,6 +2001,7 @@ Stopping::~Stopping() {
 
 JoinResult Stopping::join() noexcept {
     if (loop_.state_ == nullptr) return ::stxlib::JoinResult::not_joinable;
+    // stxc-wait: join stop then join: LoopThread::stop set the stop bit before this Stopping was made
     const JoinResult result = thread_.join();
     // The thread's run has returned: the loop is destroyed on this thread.
     const Loop finished(static_cast<Loop&&>(loop_));
