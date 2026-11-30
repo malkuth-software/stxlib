@@ -1152,6 +1152,19 @@ rule this changed. That rule's 18.0.0 form (LB12a no longer excepting BA)
 is therefore inferred from the conformance file and unconfirmed against
 the text of UAX #14 18.0.0.
 
+### libc++ 22.1.8's `__config_site` for the Windows target (2026-11-30)
+
+`tools/windows_libcxx/__config_site` (Apache-2.0 WITH LLVM-exception; its
+LLVM notice is kept) is Homebrew llvm@22 22.1.8's
+`include/c++/v1/__config_site` (SHA-256
+`3ac5af56abfebec68f3ddc02f17f2312687441a5c3e0b11a450ef51480902413`), the file
+libc++'s CMake writes from `__config_site.in`, with four values set as
+`build_libcxx.sh`'s configuration sets them: `_LIBCPP_DISABLE_VISIBILITY_ANNOTATIONS`
+defined, `_LIBCPP_HAS_VENDOR_AVAILABILITY_ANNOTATIONS 0`, `_LIBCPP_NO_VCRUNTIME`
+defined, and `_LIBCPP_PSTL_BACKEND_STD_THREAD` in place of
+`_LIBCPP_PSTL_BACKEND_LIBDISPATCH` (`tools/windows_libcxx/README.md`). Used
+only to compile the Windows sources with `-fsyntax-only` on a Mac.
+
 ## Windows API metadata (third party, MIT OR Apache-2.0)
 
 `src/hosted/windows/api/` (except the hand-written `stxwin_*.h`) is
