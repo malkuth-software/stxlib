@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "src/core/io/stream_receive.ic.toml",
-    "sha256": "aa7f74d8fb7b21cc79a8b0de97eef1eacb3a62b20a1b0a3f26742210a9b31049"
+    "sha256": "96d938f57ca7d6d795536a27da49efdc93fc6cd50d17007ec788485c04d375b6"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -23,16 +23,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.start.closed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the legal blocks drive start and observe the state after it through state"
+        "what": "the legal blocks drive start and observe the state after it through state",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -49,16 +50,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.start.outside.armed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives start in armed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives start in armed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -75,16 +77,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.start.outside.ready"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives start in ready and checks the refusal and that nothing changed"
+        "what": "the misuse block drives start in ready and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -101,16 +104,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.start.outside.full"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives start in full and checks the refusal and that nothing changed"
+        "what": "the misuse block drives start in full and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -127,16 +131,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.start.outside.probe_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives start in probe_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives start in probe_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -153,16 +158,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.start.outside.read_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives start in read_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives start in read_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -179,16 +185,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.start.outside.cancelling"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives start in cancelling and checks the refusal and that nothing changed"
+        "what": "the misuse block drives start in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -205,16 +212,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.start.outside.ended"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives start in ended and checks the refusal and that nothing changed"
+        "what": "the misuse block drives start in ended and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -231,16 +239,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.start.outside.failed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives start in failed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives start in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -259,17 +268,18 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.edge.armed",
           "stxlib.io.detail.receivedirection.edge.ready"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the legal blocks drive edge and observe the state after it through state"
+        "what": "the legal blocks drive edge and observe the state after it through state",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -286,16 +296,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.edge.outside.closed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives edge in closed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives edge in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -312,16 +323,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.edge.outside.full"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives edge in full and checks the refusal and that nothing changed"
+        "what": "the misuse block drives edge in full and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -338,16 +350,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.edge.outside.probe_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives edge in probe_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives edge in probe_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -364,16 +377,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.edge.outside.read_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives edge in read_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives edge in read_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -390,16 +404,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.edge.outside.cancelling"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives edge in cancelling and checks the refusal and that nothing changed"
+        "what": "the misuse block drives edge in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -416,16 +431,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.edge.outside.ended"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives edge in ended and checks the refusal and that nothing changed"
+        "what": "the misuse block drives edge in ended and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -442,16 +458,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.edge.outside.failed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives edge in failed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives edge in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -469,16 +486,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.would_block.ready"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the legal blocks drive would_block and observe the state after it through state"
+        "what": "the legal blocks drive would_block and observe the state after it through state",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -495,16 +513,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.would_block.outside.closed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives would_block in closed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives would_block in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -521,16 +540,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.would_block.outside.armed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives would_block in armed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives would_block in armed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -547,16 +567,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.would_block.outside.full"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives would_block in full and checks the refusal and that nothing changed"
+        "what": "the misuse block drives would_block in full and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -573,16 +594,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.would_block.outside.probe_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives would_block in probe_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives would_block in probe_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -599,16 +621,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.would_block.outside.read_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives would_block in read_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives would_block in read_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -625,16 +648,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.would_block.outside.cancelling"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives would_block in cancelling and checks the refusal and that nothing changed"
+        "what": "the misuse block drives would_block in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -651,16 +675,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.would_block.outside.ended"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives would_block in ended and checks the refusal and that nothing changed"
+        "what": "the misuse block drives would_block in ended and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -677,16 +702,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.would_block.outside.failed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives would_block in failed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives would_block in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -704,16 +730,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.window_full.ready"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the legal blocks drive window_full and observe the state after it through state"
+        "what": "the legal blocks drive window_full and observe the state after it through state",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -730,16 +757,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.window_full.outside.closed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives window_full in closed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives window_full in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -756,16 +784,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.window_full.outside.armed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives window_full in armed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives window_full in armed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -782,16 +811,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.window_full.outside.full"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives window_full in full and checks the refusal and that nothing changed"
+        "what": "the misuse block drives window_full in full and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -808,16 +838,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.window_full.outside.probe_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives window_full in probe_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives window_full in probe_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -834,16 +865,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.window_full.outside.read_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives window_full in read_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives window_full in read_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -860,16 +892,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.window_full.outside.cancelling"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives window_full in cancelling and checks the refusal and that nothing changed"
+        "what": "the misuse block drives window_full in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -886,16 +919,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.window_full.outside.ended"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives window_full in ended and checks the refusal and that nothing changed"
+        "what": "the misuse block drives window_full in ended and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -912,16 +946,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.window_full.outside.failed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives window_full in failed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives window_full in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -939,16 +974,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.room_returned.full"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the legal blocks drive room_returned and observe the state after it through state"
+        "what": "the legal blocks drive room_returned and observe the state after it through state",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -965,16 +1001,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.room_returned.outside.closed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives room_returned in closed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives room_returned in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -991,16 +1028,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.room_returned.outside.armed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives room_returned in armed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives room_returned in armed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1017,16 +1055,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.room_returned.outside.ready"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives room_returned in ready and checks the refusal and that nothing changed"
+        "what": "the misuse block drives room_returned in ready and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1043,16 +1082,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.room_returned.outside.probe_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives room_returned in probe_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives room_returned in probe_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1069,16 +1109,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.room_returned.outside.read_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives room_returned in read_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives room_returned in read_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1095,16 +1136,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.room_returned.outside.cancelling"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives room_returned in cancelling and checks the refusal and that nothing changed"
+        "what": "the misuse block drives room_returned in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1121,16 +1163,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.room_returned.outside.ended"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives room_returned in ended and checks the refusal and that nothing changed"
+        "what": "the misuse block drives room_returned in ended and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1147,16 +1190,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.room_returned.outside.failed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives room_returned in failed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives room_returned in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1174,16 +1218,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.probe_issued.ready"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the legal blocks drive probe_issued and observe the state after it through state"
+        "what": "the legal blocks drive probe_issued and observe the state after it through state",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1200,16 +1245,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.probe_issued.outside.closed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives probe_issued in closed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives probe_issued in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1226,16 +1272,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.probe_issued.outside.armed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives probe_issued in armed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives probe_issued in armed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1252,16 +1299,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.probe_issued.outside.full"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives probe_issued in full and checks the refusal and that nothing changed"
+        "what": "the misuse block drives probe_issued in full and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1278,16 +1326,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.probe_issued.outside.probe_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives probe_issued in probe_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives probe_issued in probe_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1304,16 +1353,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.probe_issued.outside.read_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives probe_issued in read_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives probe_issued in read_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1330,16 +1380,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.probe_issued.outside.cancelling"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives probe_issued in cancelling and checks the refusal and that nothing changed"
+        "what": "the misuse block drives probe_issued in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1356,16 +1407,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.probe_issued.outside.ended"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives probe_issued in ended and checks the refusal and that nothing changed"
+        "what": "the misuse block drives probe_issued in ended and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1382,16 +1434,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.probe_issued.outside.failed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives probe_issued in failed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives probe_issued in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1409,16 +1462,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.read_pended.ready"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the legal blocks drive read_pended and observe the state after it through state"
+        "what": "the legal blocks drive read_pended and observe the state after it through state",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1435,16 +1489,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.read_pended.outside.closed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives read_pended in closed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives read_pended in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1461,16 +1516,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.read_pended.outside.armed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives read_pended in armed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives read_pended in armed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1487,16 +1543,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.read_pended.outside.full"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives read_pended in full and checks the refusal and that nothing changed"
+        "what": "the misuse block drives read_pended in full and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1513,16 +1570,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.read_pended.outside.probe_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives read_pended in probe_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives read_pended in probe_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1539,16 +1597,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.read_pended.outside.read_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives read_pended in read_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives read_pended in read_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1565,16 +1624,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.read_pended.outside.cancelling"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives read_pended in cancelling and checks the refusal and that nothing changed"
+        "what": "the misuse block drives read_pended in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1591,16 +1651,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.read_pended.outside.ended"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives read_pended in ended and checks the refusal and that nothing changed"
+        "what": "the misuse block drives read_pended in ended and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1617,16 +1678,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.read_pended.outside.failed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives read_pended in failed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives read_pended in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1645,17 +1707,18 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_completed.probe_lent",
           "stxlib.io.detail.receivedirection.lent_completed.read_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the legal blocks drive lent_completed and observe the state after it through state"
+        "what": "the legal blocks drive lent_completed and observe the state after it through state",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1672,16 +1735,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_completed.outside.closed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives lent_completed in closed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives lent_completed in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1698,16 +1762,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_completed.outside.armed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives lent_completed in armed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives lent_completed in armed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1724,16 +1789,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_completed.outside.ready"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives lent_completed in ready and checks the refusal and that nothing changed"
+        "what": "the misuse block drives lent_completed in ready and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1750,16 +1816,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_completed.outside.full"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives lent_completed in full and checks the refusal and that nothing changed"
+        "what": "the misuse block drives lent_completed in full and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1776,16 +1843,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_completed.outside.cancelling"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives lent_completed in cancelling and checks the refusal and that nothing changed"
+        "what": "the misuse block drives lent_completed in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1802,16 +1870,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_completed.outside.ended"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives lent_completed in ended and checks the refusal and that nothing changed"
+        "what": "the misuse block drives lent_completed in ended and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1828,16 +1897,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_completed.outside.failed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives lent_completed in failed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives lent_completed in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1857,18 +1927,19 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.peer_ended.ready",
           "stxlib.io.detail.receivedirection.peer_ended.probe_lent",
           "stxlib.io.detail.receivedirection.peer_ended.read_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the legal blocks drive peer_ended and observe the state after it through state"
+        "what": "the legal blocks drive peer_ended and observe the state after it through state",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1885,16 +1956,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.peer_ended.outside.closed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives peer_ended in closed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives peer_ended in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1911,16 +1983,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.peer_ended.outside.armed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives peer_ended in armed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives peer_ended in armed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1937,16 +2010,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.peer_ended.outside.full"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives peer_ended in full and checks the refusal and that nothing changed"
+        "what": "the misuse block drives peer_ended in full and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1963,16 +2037,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.peer_ended.outside.cancelling"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives peer_ended in cancelling and checks the refusal and that nothing changed"
+        "what": "the misuse block drives peer_ended in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -1989,16 +2064,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.peer_ended.outside.ended"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives peer_ended in ended and checks the refusal and that nothing changed"
+        "what": "the misuse block drives peer_ended in ended and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2015,16 +2091,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.peer_ended.outside.failed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives peer_ended in failed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives peer_ended in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2044,18 +2121,19 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.host_failed.ready",
           "stxlib.io.detail.receivedirection.host_failed.probe_lent",
           "stxlib.io.detail.receivedirection.host_failed.read_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the legal blocks drive host_failed and observe the state after it through state"
+        "what": "the legal blocks drive host_failed and observe the state after it through state",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2072,16 +2150,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.host_failed.outside.closed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives host_failed in closed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives host_failed in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2098,16 +2177,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.host_failed.outside.armed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives host_failed in armed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives host_failed in armed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2124,16 +2204,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.host_failed.outside.full"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives host_failed in full and checks the refusal and that nothing changed"
+        "what": "the misuse block drives host_failed in full and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2150,16 +2231,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.host_failed.outside.cancelling"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives host_failed in cancelling and checks the refusal and that nothing changed"
+        "what": "the misuse block drives host_failed in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2176,16 +2258,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.host_failed.outside.ended"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives host_failed in ended and checks the refusal and that nothing changed"
+        "what": "the misuse block drives host_failed in ended and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2202,16 +2285,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.host_failed.outside.failed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives host_failed in failed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives host_failed in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2233,7 +2317,7 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.close.armed",
           "stxlib.io.detail.receivedirection.close.ready",
@@ -2242,11 +2326,12 @@
           "stxlib.io.detail.receivedirection.close.failed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the legal blocks drive close and observe the state after it through state"
+        "what": "the legal blocks drive close and observe the state after it through state",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2263,16 +2348,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.close.outside.closed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives close in closed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives close in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2289,16 +2375,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.close.outside.probe_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives close in probe_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives close in probe_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2315,16 +2402,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.close.outside.read_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives close in read_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives close in read_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2341,16 +2429,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.close.outside.cancelling"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives close in cancelling and checks the refusal and that nothing changed"
+        "what": "the misuse block drives close in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2369,17 +2458,18 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.cancel_lent.probe_lent",
           "stxlib.io.detail.receivedirection.cancel_lent.read_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the legal blocks drive cancel_lent and observe the state after it through state"
+        "what": "the legal blocks drive cancel_lent and observe the state after it through state",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2396,16 +2486,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.cancel_lent.outside.closed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives cancel_lent in closed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives cancel_lent in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2422,16 +2513,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.cancel_lent.outside.armed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives cancel_lent in armed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives cancel_lent in armed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2448,16 +2540,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.cancel_lent.outside.ready"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives cancel_lent in ready and checks the refusal and that nothing changed"
+        "what": "the misuse block drives cancel_lent in ready and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2474,16 +2567,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.cancel_lent.outside.full"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives cancel_lent in full and checks the refusal and that nothing changed"
+        "what": "the misuse block drives cancel_lent in full and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2500,16 +2594,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.cancel_lent.outside.cancelling"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives cancel_lent in cancelling and checks the refusal and that nothing changed"
+        "what": "the misuse block drives cancel_lent in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2526,16 +2621,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.cancel_lent.outside.ended"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives cancel_lent in ended and checks the refusal and that nothing changed"
+        "what": "the misuse block drives cancel_lent in ended and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2552,16 +2648,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.cancel_lent.outside.failed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives cancel_lent in failed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives cancel_lent in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2579,16 +2676,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_returned.cancelling"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the legal blocks drive lent_returned and observe the state after it through state"
+        "what": "the legal blocks drive lent_returned and observe the state after it through state",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2605,16 +2703,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_returned.outside.closed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives lent_returned in closed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives lent_returned in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2631,16 +2730,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_returned.outside.armed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives lent_returned in armed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives lent_returned in armed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2657,16 +2757,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_returned.outside.ready"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives lent_returned in ready and checks the refusal and that nothing changed"
+        "what": "the misuse block drives lent_returned in ready and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2683,16 +2784,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_returned.outside.full"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives lent_returned in full and checks the refusal and that nothing changed"
+        "what": "the misuse block drives lent_returned in full and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2709,16 +2811,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_returned.outside.probe_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives lent_returned in probe_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives lent_returned in probe_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2735,16 +2838,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_returned.outside.read_lent"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives lent_returned in read_lent and checks the refusal and that nothing changed"
+        "what": "the misuse block drives lent_returned in read_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2761,16 +2865,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_returned.outside.ended"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives lent_returned in ended and checks the refusal and that nothing changed"
+        "what": "the misuse block drives lent_returned in ended and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     },
     {
@@ -2787,16 +2892,17 @@
       ],
       "status": "discharged",
       "covered_by": {
-        "mechanism": "engine blocks (stubs: the declaration has no [engine] table, so none runs)",
+        "mechanism": "engine blocks",
         "blocks": [
           "stxlib.io.detail.receivedirection.lent_returned.outside.failed"
         ],
         "file": "tests/ic/blocks/stream_receive.blocks.json",
-        "what": "the misuse block drives lent_returned in failed and checks the refusal and that nothing changed"
+        "what": "the misuse block drives lent_returned in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/stream_receive.blocks.inc"
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "bda5674181a99040a270264a58ae2f7aae32abced3df6a948b5803902f873703"
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       }
     }
   ]

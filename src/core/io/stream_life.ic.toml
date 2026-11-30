@@ -21,12 +21,18 @@ keys = { manifest = "stxlib::io::detail::StreamLife" }
 thread = "owner"
 states = ["free", "open", "closing", "debt_owed", "retired"]
 initial = "free"
-state_query = { call = "state", observes = { free = "LifeState::free", open = "LifeState::open", closing = "LifeState::closing", debt_owed = "LifeState::debt_owed", retired = "LifeState::retired" } }
+state_query = { call = "state", observes = { free = "::stxlib::io::LifeState::free", open = "::stxlib::io::LifeState::open", closing = "::stxlib::io::LifeState::closing", debt_owed = "::stxlib::io::LifeState::debt_owed", retired = "::stxlib::io::LifeState::retired" } }
 
 # The states as conditions over the machine's one member.
 [represents]
 states = { free = "state_ == LifeState::free", open = "state_ == LifeState::open", closing = "state_ == LifeState::closing", debt_owed = "state_ == LifeState::debt_owed", retired = "state_ == LifeState::retired" }
 succeeds = { adopt = "result == Step::moved", request_close = "result == Step::moved", closed = "result == Step::moved", debt_paid = "result == Step::moved", exhausted = "result == Step::moved" }
+
+# The block engine's view (tests/ic/engine): a fresh StreamLife by default construction.
+[engine]
+object = "stxlib::io::detail::StreamLife"
+includes = ["core/io/io_machines.hpp"]
+make = "default"
 
 [[call]]
 name = "state"

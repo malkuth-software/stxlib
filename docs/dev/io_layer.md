@@ -612,11 +612,14 @@ The product's own transitions, all made by the waiter in `serve_stream`:
 
 - `proofs/genmc/stxlib_io_lanes.c` (lane protocol): every message is
   gathered once, in ticket order, with the bytes its producer wrote
-  (`payload == length`); each producer's messages keep their order; a claim
-  only ever takes a free lane; no lane is returned twice
-  (`(old & bit) == 0`); every lane is free at the end; a close clears only
-  the accepting bit. Broken variants (relaxed ring store, lane returned
-  before it is read, close by load and store) must fail.
+  (`message_intact`: the lane is published, the payload carries its own
+  ticket and matches its slot's length); each producer's messages keep
+  their order; a claim only ever takes a free lane; no lane is returned
+  twice (`(old & bit) == 0`); every lane is free at the end; a close clears
+  only the accepting bit. Each broken variant must trip its one named
+  assertion: a relaxed ring store and a lane returned before it is read
+  trip `message_intact`; a close by load and store trips
+  `(old & bit) == 0` (tools/ic/model_checks.toml).
 - `proofs/genmc/stxlib_io_cancel.c` (close against the waiter): no lost
   wake (`lost_wake == 0`); a close is acted on once however often sent; a
   readable edge after the close does not reopen receive; a close racing a

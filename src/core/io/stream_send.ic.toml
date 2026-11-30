@@ -21,12 +21,18 @@ keys = { manifest = "stxlib::io::detail::SendDirection" }
 thread = "owner"
 states = ["closed", "idle", "pending", "blocked", "write_lent", "cancelling", "ended", "failed"]
 initial = "closed"
-state_query = { call = "state", observes = { closed = "SendState::closed", idle = "SendState::idle", pending = "SendState::pending", blocked = "SendState::blocked", write_lent = "SendState::write_lent", cancelling = "SendState::cancelling", ended = "SendState::ended", failed = "SendState::failed" } }
+state_query = { call = "state", observes = { closed = "::stxlib::io::SendState::closed", idle = "::stxlib::io::SendState::idle", pending = "::stxlib::io::SendState::pending", blocked = "::stxlib::io::SendState::blocked", write_lent = "::stxlib::io::SendState::write_lent", cancelling = "::stxlib::io::SendState::cancelling", ended = "::stxlib::io::SendState::ended", failed = "::stxlib::io::SendState::failed" } }
 
 # The states as conditions over the machine's one member.
 [represents]
 states = { closed = "state_ == SendState::closed", idle = "state_ == SendState::idle", pending = "state_ == SendState::pending", blocked = "state_ == SendState::blocked", write_lent = "state_ == SendState::write_lent", cancelling = "state_ == SendState::cancelling", ended = "state_ == SendState::ended", failed = "state_ == SendState::failed" }
 succeeds = { start = "result == Step::moved", published = "result == Step::moved", edge = "result == Step::moved", drained = "result == Step::moved", would_block = "result == Step::moved", write_pended = "result == Step::moved", lent_completed = "result == Step::moved", peer_gone = "result == Step::moved", host_failed = "result == Step::moved", close = "result == Step::moved", cancel_lent = "result == Step::moved", lent_returned = "result == Step::moved" }
+
+# The block engine's view (tests/ic/engine): a fresh SendDirection by default construction.
+[engine]
+object = "stxlib::io::detail::SendDirection"
+includes = ["core/io/io_machines.hpp"]
+make = "default"
 
 [[call]]
 name = "state"

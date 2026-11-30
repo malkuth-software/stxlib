@@ -39,7 +39,7 @@
       "state": "empty",
       "expect": {
         "kind": "value",
-        "value": "JoinResult::not_joinable"
+        "value": "::stxlib::JoinResult::not_joinable"
       },
       "leaves": "unchanged"
     }
