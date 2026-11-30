@@ -1306,15 +1306,6 @@ struct Layout final {
     return fits;
 }
 
-[[nodiscard]] bool limits_admitted(const LoopLimits& limits) noexcept {
-    const bool result = ::stxlib::detail::ic::io_loop::admits_create_streams(limits.streams) &&
-                        ::stxlib::detail::ic::io_loop::admits_create_listeners(limits.listeners) &&
-                        ::stxlib::detail::ic::io_loop::admits_create_lanes(limits.lanes) &&
-                        ::stxlib::detail::ic::io_loop::admits_create_lane_bytes(limits.lane_bytes) &&
-                        ::stxlib::detail::ic::io_loop::admits_create_window(limits.receive_window_bytes);
-    return result;
-}
-
 // Closes everything a loop still holds before its block is released: the
 // shutdown run while a slot is open or a record lent, then the debts that
 // need no host (published claims).
@@ -1415,7 +1406,23 @@ SendResult LaneClaim::publish(const usize written) noexcept {
 
 OperationResult<Loop> Loop::create(const LoopLimits& limits) noexcept {
     const Operation operation = "stxlib.io.create";
-    if (!limits_admitted(limits)) {
+    if (!::stxlib::detail::ic::io_loop::admits_create_streams(limits.streams)) {
+        return OperationResult<Loop>::failure(
+            host_failure::record(ErrorKind::invalid_argument, operation, HostCode::invalid_value));
+    }
+    if (!::stxlib::detail::ic::io_loop::admits_create_listeners(limits.listeners)) {
+        return OperationResult<Loop>::failure(
+            host_failure::record(ErrorKind::invalid_argument, operation, HostCode::invalid_value));
+    }
+    if (!::stxlib::detail::ic::io_loop::admits_create_lanes(limits.lanes)) {
+        return OperationResult<Loop>::failure(
+            host_failure::record(ErrorKind::invalid_argument, operation, HostCode::invalid_value));
+    }
+    if (!::stxlib::detail::ic::io_loop::admits_create_lane_bytes(limits.lane_bytes)) {
+        return OperationResult<Loop>::failure(
+            host_failure::record(ErrorKind::invalid_argument, operation, HostCode::invalid_value));
+    }
+    if (!::stxlib::detail::ic::io_loop::admits_create_window(limits.receive_window_bytes)) {
         return OperationResult<Loop>::failure(
             host_failure::record(ErrorKind::invalid_argument, operation, HostCode::invalid_value));
     }
@@ -1764,14 +1771,15 @@ LoopThread::~LoopThread() {
 }
 
 Loop& LoopThread::loop() & noexcept {
-    STXLIB_REQUIRE(loop_.is_open(), "LoopThread::loop on an empty LoopThread");
+    STXLIB_REQUIRE(loop_.state_ != nullptr, "LoopThread::loop on an empty LoopThread");
     return loop_;
 }
 
 Stopping LoopThread::stop() noexcept {
-    STXLIB_REQUIRE(loop_.is_open(), "LoopThread::stop on an empty LoopThread");
-    loop_.stop();
+    STXLIB_REQUIRE(loop_.state_ != nullptr, "LoopThread::stop on an empty LoopThread");
+    // The stop is delivered through the Stopping, which now holds the loop.
     Stopping result(static_cast<Loop&&>(loop_), static_cast<Thread&&>(thread_));
+    result.loop_.stop();
     return result;
 }
 
@@ -1786,11 +1794,10 @@ Stopping::~Stopping() {
 }
 
 JoinResult Stopping::join() noexcept {
-    if (!loop_.is_open()) return JoinResult::not_joinable;
+    if (loop_.state_ == nullptr) return ::stxlib::JoinResult::not_joinable;
     const JoinResult result = thread_.join();
     // The thread's run has returned: the loop is destroyed on this thread.
     const Loop finished(static_cast<Loop&&>(loop_));
-    static_cast<void>(finished);
     return result;
 }
 

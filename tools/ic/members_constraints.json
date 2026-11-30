@@ -936,7 +936,7 @@
     {
       "type": "stxlib::io::Stopping",
       "member": "join",
-      "constraints": "Admitted in pending; then empty. In empty: returns JoinResult::not_joinable, unchanged. Returns JoinResult.",
+      "constraints": "Admitted in pending; then empty. In empty: returns ::stxlib::JoinResult::not_joinable, unchanged. Returns JoinResult.",
       "declaration": "include/stxlib/io_stopping.ic.toml"
     },
     {

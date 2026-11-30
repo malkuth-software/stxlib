@@ -71,8 +71,8 @@ failing_text = "Assertion violation"
 runs = [
   { command = ["genmc", "--", "-DSCENARIO=1", "proofs/genmc/stxlib_io_lanes.c"], expect = "pass" },
   { command = ["genmc", "--", "-DSCENARIO=2", "proofs/genmc/stxlib_io_lanes.c"], expect = "pass" },
-  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_PUBLISH", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail", failing_text = ["Assertion violation: payload == length", "Assertion violation: atomic_load_explicit(&lane_state[lane], memory_order_relaxed) == LANE_PUBLISHED", "Assertion violation: payload > last[id]"] },
-  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_FREE_EARLY", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail", failing_text = ["Assertion violation: payload == length", "Assertion violation: payload > last[id]"] },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_PUBLISH", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail", failing_text = "Assertion violation: message_intact" },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_FREE_EARLY", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail", failing_text = "Assertion violation: message_intact" },
   { command = ["genmc", "--", "-DSCENARIO=2", "-DBROKEN_PLAIN_CLOSE", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail", failing_text = "Assertion violation: (old & bit) == 0" },
 ]
 

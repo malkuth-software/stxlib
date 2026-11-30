@@ -21,12 +21,18 @@ keys = { manifest = "stxlib::io::detail::ListenerMachine" }
 thread = "owner"
 states = ["closed", "listening", "accept_lent", "cancelling", "failed"]
 initial = "closed"
-state_query = { call = "state", observes = { closed = "ListenerState::closed", listening = "ListenerState::listening", accept_lent = "ListenerState::accept_lent", cancelling = "ListenerState::cancelling", failed = "ListenerState::failed" } }
+state_query = { call = "state", observes = { closed = "::stxlib::io::detail::ListenerState::closed", listening = "::stxlib::io::detail::ListenerState::listening", accept_lent = "::stxlib::io::detail::ListenerState::accept_lent", cancelling = "::stxlib::io::detail::ListenerState::cancelling", failed = "::stxlib::io::detail::ListenerState::failed" } }
 
 # The states as conditions over the machine's one member.
 [represents]
 states = { closed = "state_ == ListenerState::closed", listening = "state_ == ListenerState::listening", accept_lent = "state_ == ListenerState::accept_lent", cancelling = "state_ == ListenerState::cancelling", failed = "state_ == ListenerState::failed" }
 succeeds = { start = "result == Step::moved", accept_issued = "result == Step::moved", accept_completed = "result == Step::moved", host_failed = "result == Step::moved", close = "result == Step::moved", cancel_lent = "result == Step::moved", lent_returned = "result == Step::moved" }
+
+# The block engine's view (tests/ic/engine): a fresh ListenerMachine by default construction.
+[engine]
+object = "stxlib::io::detail::ListenerMachine"
+includes = ["core/io/io_machines.hpp"]
+make = "default"
 
 [[call]]
 name = "state"

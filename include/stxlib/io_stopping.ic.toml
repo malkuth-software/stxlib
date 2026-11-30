@@ -19,10 +19,22 @@ thread = "owner"
 states = ["empty", "pending"]
 initial = "empty"
 
+# The states as conditions over the members (Stopping is Loop's friend).
+[represents]
+states = { empty = "loop_.state_ == nullptr", pending = "loop_.state_ != nullptr" }
+sources = ["src/core/io.cpp", "include/stxlib/io.hpp"]
+
+# The block engine's view (tests/ic/engine): a fresh Stopping by default construction.
+[engine]
+object = "stxlib::io::Stopping"
+includes = ["stxlib/io.hpp"]
+make = "default"
+
 [[call]]
 name = "join"
 declarations = ["[[nodiscard]] JoinResult join() noexcept;"]
 in = ["pending"]
 moves = "empty"
-outside = { empty = "value:JoinResult::not_joinable" }
+outside = { empty = "value:::stxlib::JoinResult::not_joinable" }
 returns = { type = "JoinResult" }
+engine = { result_type = "::stxlib::JoinResult" }

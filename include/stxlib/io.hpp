@@ -492,7 +492,8 @@ public:
 
     // Waits for the thread's run to return (it does once every stream is
     // closed and every lent record returned), then destroys the loop.
-    // ic: Admitted in pending; then empty. In empty: returns JoinResult::not_joinable, unchanged. Returns JoinResult.
+    // ic: Admitted in pending; then empty. In empty: returns ::stxlib::JoinResult::not_joinable, unchanged. Returns
+    // ic: JoinResult.
     [[nodiscard]] JoinResult join() noexcept;
 
 private:

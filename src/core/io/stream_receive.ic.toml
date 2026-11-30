@@ -21,12 +21,18 @@ keys = { manifest = "stxlib::io::detail::ReceiveDirection" }
 thread = "owner"
 states = ["closed", "armed", "ready", "full", "probe_lent", "read_lent", "cancelling", "ended", "failed"]
 initial = "closed"
-state_query = { call = "state", observes = { closed = "ReceiveState::closed", armed = "ReceiveState::armed", ready = "ReceiveState::ready", full = "ReceiveState::full", probe_lent = "ReceiveState::probe_lent", read_lent = "ReceiveState::read_lent", cancelling = "ReceiveState::cancelling", ended = "ReceiveState::ended", failed = "ReceiveState::failed" } }
+state_query = { call = "state", observes = { closed = "::stxlib::io::ReceiveState::closed", armed = "::stxlib::io::ReceiveState::armed", ready = "::stxlib::io::ReceiveState::ready", full = "::stxlib::io::ReceiveState::full", probe_lent = "::stxlib::io::ReceiveState::probe_lent", read_lent = "::stxlib::io::ReceiveState::read_lent", cancelling = "::stxlib::io::ReceiveState::cancelling", ended = "::stxlib::io::ReceiveState::ended", failed = "::stxlib::io::ReceiveState::failed" } }
 
 # The states as conditions over the machine's one member.
 [represents]
 states = { closed = "state_ == ReceiveState::closed", armed = "state_ == ReceiveState::armed", ready = "state_ == ReceiveState::ready", full = "state_ == ReceiveState::full", probe_lent = "state_ == ReceiveState::probe_lent", read_lent = "state_ == ReceiveState::read_lent", cancelling = "state_ == ReceiveState::cancelling", ended = "state_ == ReceiveState::ended", failed = "state_ == ReceiveState::failed" }
 succeeds = { start = "result == Step::moved", edge = "result == Step::moved", would_block = "result == Step::moved", window_full = "result == Step::moved", room_returned = "result == Step::moved", probe_issued = "result == Step::moved", read_pended = "result == Step::moved", lent_completed = "result == Step::moved", peer_ended = "result == Step::moved", host_failed = "result == Step::moved", close = "result == Step::moved", cancel_lent = "result == Step::moved", lent_returned = "result == Step::moved" }
+
+# The block engine's view (tests/ic/engine): a fresh ReceiveDirection by default construction.
+[engine]
+object = "stxlib::io::detail::ReceiveDirection"
+includes = ["core/io/io_machines.hpp"]
+make = "default"
 
 [[call]]
 name = "state"

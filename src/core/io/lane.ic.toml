@@ -21,12 +21,18 @@ keys = { manifest = "stxlib::io::detail::Lane" }
 thread = "owner"
 states = ["free", "claimed", "published", "lent"]
 initial = "free"
-state_query = { call = "state", observes = { free = "LaneState::free", claimed = "LaneState::claimed", published = "LaneState::published", lent = "LaneState::lent" } }
+state_query = { call = "state", observes = { free = "::stxlib::io::detail::LaneState::free", claimed = "::stxlib::io::detail::LaneState::claimed", published = "::stxlib::io::detail::LaneState::published", lent = "::stxlib::io::detail::LaneState::lent" } }
 
 # The states as conditions over the machine's one member.
 [represents]
 states = { free = "state_ == LaneState::free", claimed = "state_ == LaneState::claimed", published = "state_ == LaneState::published", lent = "state_ == LaneState::lent" }
 succeeds = { claim = "result == Step::moved", publish = "result == Step::moved", release_unused = "result == Step::moved", lend = "result == Step::moved", returned = "result == Step::moved", written = "result == Step::moved", discard = "result == Step::moved" }
+
+# The block engine's view (tests/ic/engine): a fresh Lane by default construction.
+[engine]
+object = "stxlib::io::detail::Lane"
+includes = ["core/io/io_machines.hpp"]
+make = "default"
 
 [[call]]
 name = "state"

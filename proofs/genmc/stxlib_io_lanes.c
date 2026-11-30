@@ -30,12 +30,19 @@
 //      stream; the waiter (main, after the joins) gathers what was
 //      published. A claim succeeds only on an accepting gate, no lane is
 //      returned twice, and every lane is free at the end.
+// A gathered message is intact when its lane is published, its payload
+// carries its own ticket (the payload is ticket << 8 | producer and
+// sequence) and its ring slot's length matches: one assertion,
+// message_intact, so a stale read of any of the three trips that one and
+// no other.
 // The checker is shown to see:
 //   -DBROKEN_RELAXED_PUBLISH  the ring entry is stored relaxed: the waiter
 //                             can see the ticket before the payload
-//                             (scenario 1: "payload == length");
-//   -DBROKEN_FREE_EARLY       the waiter returns the lane before it reads
-//                             the payload (scenario 1: "payload == length");
+//                             (scenario 1: "message_intact");
+//   -DBROKEN_FREE_EARLY       the waiter returns the lane after reading its
+//                             state but before reading the payload, so a
+//                             producer reuses it under the read
+//                             (scenario 1: "message_intact");
 //   -DBROKEN_PLAIN_CLOSE      the close is a load and a store, not a
 //                             compare-exchange, and can resurrect a claimed
 //                             lane (scenario 2: "(old & bit) == 0").
@@ -55,10 +62,11 @@
 #define SCENARIO 1
 #endif
 
-// GenMC's assume: executions where it fails are not explored (a producer
-// that never finds a free lane, a waiter waiting for a ticket that is
-// never published).
-extern void __VERIFIER_assume(int);
+// GenMC's runtime header: __VERIFIER_assume, whose failing executions are
+// not explored (a producer that never finds a free lane, a waiter waiting
+// for a ticket that is never published). It is a macro over GenMC's
+// internal call, so it must come from the header, not a declaration.
+#include <genmc.h>
 
 // The gate word's layout (src/core/io/io_state.hpp).
 #define ACCEPTING (UINT64_C(1) << 63)
@@ -132,31 +140,33 @@ static uint64_t send_one(uint32_t payload, int must_succeed) {
     assert(atomic_load_explicit(&lane_state[lane], memory_order_relaxed) == LANE_FREE);
     atomic_store_explicit(&lane_state[lane], LANE_CLAIMED, memory_order_relaxed);
     uint64_t ticket = atomic_fetch_add_explicit(&next_ticket, 1, memory_order_relaxed);
-    publish(bit, ticket, payload);
+    publish(bit, ticket, (uint32_t)(ticket << 8) | payload);
     return ticket;
 }
 
 // gather_send and retire_written for the ticket `ticket`, which must be
-// published (assumed: the waiter waits for its edge).
+// published (assumed: the waiter waits for its edge). Returns the
+// producer-and-sequence byte of the payload.
 static uint32_t gather_one(uint64_t ticket) {
     uint64_t entry = atomic_load_explicit(&ring[ticket & (RING - 1)], memory_order_acquire);
     __VERIFIER_assume((entry >> 16) == ticket);
     uint64_t bit = entry & FREE_MASK;
     int lane = lane_of(bit);
+    uint32_t state = atomic_load_explicit(&lane_state[lane], memory_order_relaxed);
 #ifdef BROKEN_FREE_EARLY
     atomic_store_explicit(&lane_state[lane], LANE_FREE, memory_order_relaxed);
     atomic_fetch_or_explicit(&gate, bit, memory_order_release);
 #endif
     uint32_t length = atomic_load_explicit(&ring_length[ticket & (RING - 1)], memory_order_relaxed);
     uint32_t payload = atomic_load_explicit(&lane_payload[lane], memory_order_relaxed);
-    assert(payload == length);
+    int message_intact = state == LANE_PUBLISHED && payload == length && (payload >> 8) == ticket;
+    assert(message_intact);
 #ifndef BROKEN_FREE_EARLY
-    assert(atomic_load_explicit(&lane_state[lane], memory_order_relaxed) == LANE_PUBLISHED);
     atomic_store_explicit(&lane_state[lane], LANE_FREE, memory_order_relaxed);
     uint64_t old = atomic_fetch_or_explicit(&gate, bit, memory_order_release);
     assert((old & bit) == 0);
 #endif
-    return payload;
+    return payload & 0xff;
 }
 
 #define PAYLOAD(producer, sequence) ((uint32_t)(((producer) + 1) * 16 + (sequence) + 1))

@@ -50,7 +50,9 @@ Properties:
   I14 every obligation in proofs/ic is discharged or names what covers it
       (the engine's blocks or tests) and why the deducer does not reach it,
       and the obligations still open are exactly the five refusals that are
-      the host's (File) and the two identities that are addresses;
+      the host's (File), the two identities that are addresses, the
+      model-checked obligations and the I/O layer's four that the readers
+      do not reach (each listed with what covers it);
   I15 the typestate reader (tools/ic_typestate.py) is sound on what it
       reads: a state's condition decides a guard (equality's laws: terms
       equal to distinct constants are unequal), a refusal that writes first
@@ -278,7 +280,20 @@ def source_following(root: pathlib.Path) -> None:
                        'stxlib.file.read_at.outside.appending', 'stxlib.memory.identity',
                        'stxlib.stx_minmallocpp.identity',
                        # Discharged by a recorded model-checker run, not a deduction (STXC F2).
-                       'stxlib.stx_minmallocpp.ownership_weak_memory'])
+                       'stxlib.stx_minmallocpp.ownership_weak_memory',
+                       'stxlib.io.detail.lane.protocol_weak_memory',
+                       'stxlib.io.detail.streamlife.cancel_race_weak_memory',
+                       # The I/O layer's StreamId is a slot and a generation, not a state of the Loop: covered by
+                       # tests/io_tests.cpp identities (the declaration's identity.tested).
+                       'stxlib.io.loop.identity',
+                       # The typestate reader does not parse a ref-qualified definition (Loop& loop() &): covered
+                       # by the engine's misuse block for LoopThread::loop in empty.
+                       'stxlib.io.loopthread.loop.outside.empty',
+                       # The reader does not enter a move constructor, so it cannot see the moved-from loop_
+                       # become empty: covered by the engine's legal blocks for stop and join, which compare the
+                       # state after each (LoopThread::running; Stopping's join in empty answers not_joinable).
+                       'stxlib.io.loopthread.stop.moves',
+                       'stxlib.io.stopping.join.moves'])
     check(still_open == expected, 'I14 the obligations open are the host refusals and the address identities: '
           + ', '.join(still_open))
     every = []

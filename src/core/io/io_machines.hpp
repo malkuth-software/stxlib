@@ -58,8 +58,9 @@ enum class ListenerState : u8 {
 
 // ic: stxlib::io::detail::StreamLife: generated from src/core/io/stream_life.ic.toml by tools/ic_declarations.py; edit
 // ic: the declaration, not these lines. States: free (initial), open, closing, debt_owed, retired. Observed by state():
-// ic: free LifeState::free, open LifeState::open, closing LifeState::closing, debt_owed LifeState::debt_owed, retired
-// ic: LifeState::retired. Thread: owner, unless a call says otherwise.
+// ic: free ::stxlib::io::LifeState::free, open ::stxlib::io::LifeState::open, closing ::stxlib::io::LifeState::closing,
+// ic: debt_owed ::stxlib::io::LifeState::debt_owed, retired ::stxlib::io::LifeState::retired. Thread: owner, unless a
+// ic: call says otherwise.
 class StreamLife final {
 public:
     // ic: Returns LifeState.
@@ -125,10 +126,12 @@ private:
 
 // ic: stxlib::io::detail::ReceiveDirection: generated from src/core/io/stream_receive.ic.toml by
 // ic: tools/ic_declarations.py; edit the declaration, not these lines. States: closed (initial), armed, ready, full,
-// ic: probe_lent, read_lent, cancelling, ended, failed. Observed by state(): closed ReceiveState::closed, armed
-// ic: ReceiveState::armed, ready ReceiveState::ready, full ReceiveState::full, probe_lent ReceiveState::probe_lent,
-// ic: read_lent ReceiveState::read_lent, cancelling ReceiveState::cancelling, ended ReceiveState::ended, failed
-// ic: ReceiveState::failed. Thread: owner, unless a call says otherwise.
+// ic: probe_lent, read_lent, cancelling, ended, failed. Observed by state(): closed ::stxlib::io::ReceiveState::closed,
+// ic: armed ::stxlib::io::ReceiveState::armed, ready ::stxlib::io::ReceiveState::ready, full
+// ic: ::stxlib::io::ReceiveState::full, probe_lent ::stxlib::io::ReceiveState::probe_lent, read_lent
+// ic: ::stxlib::io::ReceiveState::read_lent, cancelling ::stxlib::io::ReceiveState::cancelling, ended
+// ic: ::stxlib::io::ReceiveState::ended, failed ::stxlib::io::ReceiveState::failed. Thread: owner, unless a call says
+// ic: otherwise.
 class ReceiveDirection final {
 public:
     // ic: Returns ReceiveState.
@@ -287,9 +290,11 @@ private:
 
 // ic: stxlib::io::detail::SendDirection: generated from src/core/io/stream_send.ic.toml by tools/ic_declarations.py;
 // ic: edit the declaration, not these lines. States: closed (initial), idle, pending, blocked, write_lent, cancelling,
-// ic: ended, failed. Observed by state(): closed SendState::closed, idle SendState::idle, pending SendState::pending,
-// ic: blocked SendState::blocked, write_lent SendState::write_lent, cancelling SendState::cancelling, ended
-// ic: SendState::ended, failed SendState::failed. Thread: owner, unless a call says otherwise.
+// ic: ended, failed. Observed by state(): closed ::stxlib::io::SendState::closed, idle ::stxlib::io::SendState::idle,
+// ic: pending ::stxlib::io::SendState::pending, blocked ::stxlib::io::SendState::blocked, write_lent
+// ic: ::stxlib::io::SendState::write_lent, cancelling ::stxlib::io::SendState::cancelling, ended
+// ic: ::stxlib::io::SendState::ended, failed ::stxlib::io::SendState::failed. Thread: owner, unless a call says
+// ic: otherwise.
 class SendDirection final {
 public:
     // ic: Returns SendState.
@@ -430,8 +435,9 @@ private:
 
 // ic: stxlib::io::detail::Lane: generated from src/core/io/lane.ic.toml by tools/ic_declarations.py; edit the
 // ic: declaration, not these lines. States: free (initial), claimed, published, lent. Observed by state(): free
-// ic: LaneState::free, claimed LaneState::claimed, published LaneState::published, lent LaneState::lent. Thread: owner,
-// ic: unless a call says otherwise.
+// ic: ::stxlib::io::detail::LaneState::free, claimed ::stxlib::io::detail::LaneState::claimed, published
+// ic: ::stxlib::io::detail::LaneState::published, lent ::stxlib::io::detail::LaneState::lent. Thread: owner, unless a
+// ic: call says otherwise.
 class Lane final {
 public:
     // ic: Returns LaneState.
@@ -516,9 +522,10 @@ private:
 
 // ic: stxlib::io::detail::ListenerMachine: generated from src/core/io/listener.ic.toml by tools/ic_declarations.py;
 // ic: edit the declaration, not these lines. States: closed (initial), listening, accept_lent, cancelling, failed.
-// ic: Observed by state(): closed ListenerState::closed, listening ListenerState::listening, accept_lent
-// ic: ListenerState::accept_lent, cancelling ListenerState::cancelling, failed ListenerState::failed. Thread: owner,
-// ic: unless a call says otherwise.
+// ic: Observed by state(): closed ::stxlib::io::detail::ListenerState::closed, listening
+// ic: ::stxlib::io::detail::ListenerState::listening, accept_lent ::stxlib::io::detail::ListenerState::accept_lent,
+// ic: cancelling ::stxlib::io::detail::ListenerState::cancelling, failed ::stxlib::io::detail::ListenerState::failed.
+// ic: Thread: owner, unless a call says otherwise.
 class ListenerMachine final {
 public:
     // ic: Returns ListenerState.

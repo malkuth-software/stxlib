@@ -19,6 +19,17 @@ states = ["empty", "running"]
 initial = "empty"
 state_query = { call = "running", observes = { empty = "false", running = "true" } }
 
+# The states as conditions over the members (LoopThread is Loop's friend).
+[represents]
+states = { empty = "loop_.state_ == nullptr", running = "loop_.state_ != nullptr" }
+sources = ["src/core/io.cpp", "include/stxlib/io.hpp"]
+
+# The block engine's view (tests/ic/engine): a fresh LoopThread by default construction.
+[engine]
+object = "stxlib::io::LoopThread"
+includes = ["stxlib/io.hpp"]
+make = "default"
+
 [[call]]
 name = "start"
 kind = "static"
@@ -29,6 +40,7 @@ fails = [
   { failure = "limit_exceeded", when = "the host refuses the thread" },
 ]
 returns = { type = "LoopThread", state = "running", owns = "caller" }
+engine = { invoke = "Object::start(::stxlib::io::LoopLimits{2, 0, 1, 64, 256}, ::stxlib::io::UiWake{})", into = true }
 
 [[call]]
 name = "running"

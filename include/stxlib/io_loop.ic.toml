@@ -19,7 +19,11 @@ thread = "any"
 states = ["empty", "live"]
 initial = "empty"
 state_query = { call = "is_open", observes = { empty = "false", live = "true" } }
-identity = { kind = "StreamId: a slot and a generation never reused", stale = "value:SendResult::refused_stale" }
+identity = { kind = "StreamId: a slot and a generation never reused", stale = "value:SendResult::refused_stale", tested = ["tests/io_tests.cpp: identities (a closed stream's StreamId, a slot out of range and a reused slot's old generation are refused by send, claim, close and stream_progress, and change nothing)"] }
+
+# The states as conditions over the loop's one member.
+[represents]
+states = { empty = "state_ == nullptr", live = "state_ != nullptr" }
 
 [constants]
 maximum_streams = { cpp = "::stxlib::io::maximum_streams", type = "u32" }
@@ -35,6 +39,12 @@ path = "src/core/io/io_loop_ic_checks.hpp"
 namespace = "stxlib::detail::ic::io_loop"
 includes = ["stxlib/io.hpp", "stxlib/types.hpp"]
 used_in = ["src/core/io.cpp"]
+
+# The block engine's view (tests/ic/engine): a fresh Loop by default construction.
+[engine]
+object = "stxlib::io::Loop"
+includes = ["stxlib/io.hpp"]
+make = "default"
 
 [[call]]
 name = "create"
@@ -55,6 +65,7 @@ fails = [
   { failure = "foreign_failure", when = "the poller or its waker cannot be made" },
 ]
 returns = { type = "Loop", state = "live", owns = "caller" }
+engine = { invoke = "Object::create(::stxlib::io::LoopLimits{streams, listeners, lanes, lane_bytes, window_bytes})", into = true, ranges = { streams = "[1, 4]", listeners = "[0, 2]", lanes = "[1, 4]", lane_bytes = "[64, 1024]", window_bytes = "[256, 4096]" } }
 
 [[call]]
 name = "is_open"
@@ -68,6 +79,7 @@ declarations = ["[[nodiscard]] OperationResult<u32> serve(Wait wait) noexcept;"]
 in = ["live"]
 outside = { empty = "requirement" }
 fails = [{ failure = "foreign_failure", when = "the backend's wait fails" }]
+engine = { invoke = "object.serve(::stxlib::io::Wait::poll)" }
 
 [[call]]
 name = "run"
@@ -76,33 +88,39 @@ declarations = ["[[nodiscard]] OperationStatus run() noexcept;"]
 in = ["live"]
 outside = { empty = "requirement" }
 fails = [{ failure = "foreign_failure", when = "the backend's wait fails" }]
+engine = { skip = "it serves until another thread calls stop(), and the engine has one thread; tests/io_tests.cpp loop_thread and stop_closes_everything cover it" }
 
 [[call]]
 name = "adopt"
 declarations = ["[[nodiscard]] OperationResult<StreamId> adopt(i64 handle, HandleKind kind, const StreamOptions& options,"]
 in = ["live"]
 outside = { empty = "requirement" }
+engine = { skip = "it takes a host handle the engine would have to open and give up; tests/io_tests.cpp identities, lanes_and_refusals and local_listener cover it" }
 
 [[call]]
 name = "claim"
 declarations = ["[[nodiscard]] LaneClaim claim(StreamId stream, usize bytes) noexcept;"]
 in = ["live"]
 outside = { empty = "requirement" }
+engine = { skip = "a LaneClaim borrows the loop and must end before it, which a block's result does not; tests/io_tests.cpp lanes_and_refusals, claim_debt and producers_keep_order cover it" }
 
 [[call]]
 name = "send"
 declarations = ["[[nodiscard]] SendResult send(StreamId stream, View<Byte> bytes) noexcept;"]
 in = ["live"]
 outside = { empty = "requirement" }
+engine = { invoke = "object.send(::stxlib::io::StreamId{}, ::stxlib::View<::stxlib::Byte>())", result_type = "::stxlib::io::SendResult", expect = ["result == ::stxlib::io::SendResult::refused_stale"] }
 
 [[call]]
 name = "close"
 declarations = ["[[nodiscard]] CloseResult close(StreamId stream, CloseMode mode) noexcept;"]
 in = ["live"]
 outside = { empty = "requirement" }
+engine = { invoke = "object.close(::stxlib::io::StreamId{}, ::stxlib::io::CloseMode::flush)", result_type = "::stxlib::io::CloseResult", expect = ["result == ::stxlib::io::CloseResult::refused_stale"] }
 
 [[call]]
 name = "retire"
 declarations = ["void retire(const Grant& grant) noexcept;"]
 in = ["live"]
 outside = { empty = "requirement" }
+engine = { invoke = "object.retire(::stxlib::io::Grant{})" }

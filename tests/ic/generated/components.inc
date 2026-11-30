@@ -11,6 +11,9 @@
 #include "frozen_map.blocks.inc"
 #include "frozen_text_map.blocks.inc"
 #include "glyph_store.blocks.inc"
+#include "io_loop.blocks.inc"
+#include "io_loop_thread.blocks.inc"
+#include "io_stopping.blocks.inc"
 #include "memory.blocks.inc"
 #include "mutex.blocks.inc"
 #include "recursive_mutex.blocks.inc"
@@ -21,6 +24,11 @@
 #include "threads.blocks.inc"
 #include "unique_lock.blocks.inc"
 #include "vector.blocks.inc"
+#include "lane.blocks.inc"
+#include "listener.blocks.inc"
+#include "stream_life.blocks.inc"
+#include "stream_receive.blocks.inc"
+#include "stream_send.blocks.inc"
 #if defined(STXLIB_IC_ALLOCATOR)
 #include "allocator.blocks.inc"
 #endif
@@ -36,6 +44,9 @@ inline constexpr const ::stxlib_ic::Component* components[] = {
     &frozen_map::component,
     &frozen_text_map::component,
     &glyph_store::component,
+    &io_loop::component,
+    &io_loop_thread::component,
+    &io_stopping::component,
     &memory::component,
     &mutex::component,
     &recursive_mutex::component,
@@ -46,6 +57,11 @@ inline constexpr const ::stxlib_ic::Component* components[] = {
     &threads::component,
     &unique_lock::component,
     &vector::component,
+    &lane::component,
+    &listener::component,
+    &stream_life::component,
+    &stream_receive::component,
+    &stream_send::component,
 #if defined(STXLIB_IC_ALLOCATOR)
     &allocator::component,
 #endif
