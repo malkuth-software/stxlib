@@ -317,6 +317,9 @@ struct ServerState final {
     bool input_gone{false};     // the input stream's ended event came
     bool output_gone{false};    // the output stream's ended event came
     bool all_sent{false};       // shutting down and the pump found nothing left
+    // shut_down is draining own_edge (its writer writes the last replies);
+    // abort() interrupts it while this holds.
+    bool edge_draining{false};
     // Atomic: events.input_ended was called.
     u8 input_end_told{0};
 

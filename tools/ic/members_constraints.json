@@ -930,13 +930,13 @@
     {
       "type": "stxlib::io::Loop",
       "member": "watch_job",
-      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "constraints": "Admitted in live. In empty: requirement, unchanged. Fails invalid_argument (the stream is stale, or job is below 1 (no handle; -1 is the process's own pseudo-handle)), unchanged; unsupported (every host but Windows), unchanged; foreign_failure (the job refuses the port (not a job, or associated with a port already)), unchanged.",
       "declaration": "include/stxlib/io_loop.ic.toml"
     },
     {
       "type": "stxlib::io::Loop",
       "member": "watch_process",
-      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "constraints": "Admitted in live. In empty: requirement, unchanged. Fails invalid_argument (the stream is stale, the pid is below 1, or kqueue finds the process gone), unchanged; limit_exceeded (the stream watches a process already), unchanged; unsupported (Windows, Emscripten, and the poll fallback without a pidfd), unchanged; foreign_failure (the host refuses the watch), unchanged.",
       "declaration": "include/stxlib/io_loop.ic.toml"
     },
     {

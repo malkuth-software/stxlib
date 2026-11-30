@@ -800,7 +800,14 @@ poller. `BlockingEdge` gives the loop two ordinary streams in its place:
   stopped the loop), or when the output broke; then `stop()`. A reader of
   the output that never reads holds that join, which only `stop()` from
   another thread ends: the one wait here its owner's own thread cannot end,
-  registered with the wait rule (`stxc-wait: drain`).
+  registered with the wait rule (`stxc-wait: drain`). `drain()` is
+  `finish()` without the `stop()`, for an owner whose escalation runs on
+  another thread: `interrupt()` from that thread ends the drain as `stop()`
+  would (both threads cancelled, the rest retired unwritten), and the
+  owner then calls `stop()` itself. The MCP server's own edge drains this
+  way after its output stream's flushing close (the near end's `ended`
+  arrives once the far end has the bytes, not once they are written), and
+  `abort()` interrupts it.
 - **Lifetime.** The state block is shared by `stop()` and the two far
   ends' `ended` events and freed by the last, so `stop()` never needs the
   loop served. It must run while the loop is open (before
