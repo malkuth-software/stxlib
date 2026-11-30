@@ -1,0 +1,54 @@
+# The STXC sweeping passes' configuration for STXlib (audit D1 and D2;
+# tools/stxc_passes/README.md). stxc_passes.py, rewrite/ and the tests are
+# GUI.Forms' tools/stxc_passes, the same files; this configuration and the
+# baselines are STXlib's own. ctest runs the text passes
+# (stxlib_stxc_passes_text); CI's linux-glibc job runs every gate.
+format = 1
+root = "../.."
+scanned = ["include", "src", "runtime", "appliance", "tools"]
+excluded = ["third_party", "tools/stxc_passes"]
+tool_build = ".build/stxc-rewrite"
+
+[zones]
+# The host surface (tools/cast_zones.toml's): the interface modules, the
+# appliance's own runtime and kernel shim, and the loaded-library symbol.
+host = ["src/hosted", "runtime", "appliance", "include/stxlib/library.hpp"]
+# Generated files (those whose first lines say so are generated too).
+generated = ["src/algorithms/fft/walk_small_f32.inc", "src/algorithms/fft/walk_small_f64.inc"]
+# The FFT kernels whose accesses C1 (the generator's extent proof) and C2
+# (the exhaustive checked-lane run) prove: D1 exempts them from the
+# initialisation and one-declarator gates.
+kernels = [
+    "src/algorithms/fft/lanes.inc",
+    "src/algorithms/fft/walk_lanes.inc",
+    "src/algorithms/fft/dit.inc",
+    "src/algorithms/fft/dif.inc",
+    "src/algorithms/fft/bodft.inc",
+    "src/algorithms/fft/walk.inc",
+    "src/algorithms/fft/walk_small_f32.inc",
+    "src/algorithms/fft/walk_small_f64.inc",
+]
+c_language = ["*.h", "*.c", "*.m"]
+
+# D2: STXlib's own fixed-width names (include/stxlib/types.hpp), bare
+# inside namespace stxlib and qualified outside it. They are exact: i64 is
+# long long and u64 unsigned long long on every target, so long long has a
+# spelling here. long and unsigned long (LP64 against LLP64) have none.
+[spelling]
+"int" = "i32"
+"unsigned int" = "u32"
+"short" = "i16"
+"unsigned short" = "u16"
+"long long" = "i64"
+"unsigned long long" = "u64"
+"size" = "usize"
+alias_namespace = "stxlib"
+
+
+[[pass]]
+id = "cctype"
+item = "D1"
+kind = "text"
+rules = ["cctype"]
+what = "no <cctype>: its functions follow the C locale and are undefined for a negative char; use stxlib/ascii.hpp"
+exempt = ["generated", "src/hosted/windows/crt"]

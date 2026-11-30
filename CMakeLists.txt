@@ -2248,6 +2248,16 @@ if(STXLIB_TESTS)
                     ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
         add_test(NAME stxlib_globals_self_test
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_globals_tests.py)
+        # The STXC sweeping passes (tools/stxc_passes/README.md, audit D1
+        # and D2): the driver's unit tests and the text passes, which need no
+        # build (Python 3.11, tomllib). The clang passes run in CI's
+        # linux-glibc job on the Debug build's compile_commands.json.
+        add_test(NAME stxlib_stxc_passes_tests
+            COMMAND ${Python3_EXECUTABLE} -I -B -m unittest discover
+                    -s ${CMAKE_CURRENT_SOURCE_DIR}/tools/stxc_passes -p test_stxc_passes.py)
+        add_test(NAME stxlib_stxc_passes_text
+            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/stxc_passes/stxc_passes.py
+                    check --text-only)
         add_test(NAME stxlib_case_folding_table
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_case_folding.py --check
                     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/unicode-18.0.0/CaseFolding.txt
