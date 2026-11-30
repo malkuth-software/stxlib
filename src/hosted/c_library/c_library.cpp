@@ -60,11 +60,11 @@ void end_process_abnormally() noexcept {
 #else
     struct sigaction default_action{};
     default_action.sa_handler = SIG_DFL;
-    static_cast<void>(::sigemptyset(&default_action.sa_mask));
+    static_cast<void>(sigemptyset(&default_action.sa_mask));
     static_cast<void>(::sigaction(SIGABRT, &default_action, nullptr));
     sigset_t abort_only{};
-    static_cast<void>(::sigemptyset(&abort_only));
-    static_cast<void>(::sigaddset(&abort_only, SIGABRT));
+    static_cast<void>(sigemptyset(&abort_only));
+    static_cast<void>(sigaddset(&abort_only, SIGABRT));
     static_cast<void>(::pthread_sigmask(SIG_UNBLOCK, &abort_only, nullptr));
     static_cast<void>(::raise(SIGABRT));
     __builtin_trap();

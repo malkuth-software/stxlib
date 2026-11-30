@@ -601,7 +601,7 @@ int reporter_locks_held() {
 #else
     struct sigaction blocking{};
     blocking.sa_handler = blocking_abort_handler;
-    static_cast<void>(::sigemptyset(&blocking.sa_mask));
+    static_cast<void>(sigemptyset(&blocking.sa_mask));
     if (::sigaction(SIGABRT, &blocking, nullptr) != 0) return 2;
     pthread_t holder{};
     if (::pthread_create(&holder, nullptr, hold_stderr, nullptr) != 0) return 3;
