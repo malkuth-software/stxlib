@@ -35,6 +35,8 @@
 //   stop_callback_null     a StopCallback without a function is a failed
 //                          requirement
 //   view_index             an out-of-range index is a failed requirement
+//   xml_stale_document     a query on a document a Storage lent before its
+//                          next read is a failed requirement (xml.hpp)
 //   take_failed_value      take_value on a failure is a failed requirement
 //   take_or_fail_fast      take_or_fail_fast on a failure fails fast with
 //                          the result's record (A3 prep)
@@ -80,6 +82,7 @@
 // stays proved in the other five modes (proofs/REPORT.md).
 
 #include "stxlib/boundary.hpp"
+#include "stxlib/xml.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -323,6 +326,35 @@ int view_index() {
     const stxlib::View<int> view(numbers);
     const int beyond = view[3];
     std::printf("survived %d\n", beyond);
+    return 0;
+}
+
+int xml_stale_document() {
+    constexpr stxlib::xml::StorageLimits limits{
+        .maximum_nodes = 4, .maximum_attributes = 0, .maximum_arena_bytes = 64, .maximum_depth = 4,
+        .maximum_entity_bytes = 0, .locations = false};
+    static stxlib::xml::StorageBlock<stxlib::xml::storage_bytes(limits)> block{};
+    stxlib::xml::Storage storage{};
+    if (storage.set_up(block.bytes, sizeof(block.bytes), limits) != stxlib::xml::SetUp::accepted) {
+        std::puts("set-up refused");
+        return 0;
+    }
+    stxlib::xml::Limits read_limits{};
+    read_limits.maximum_depth = 4;
+    const char first_text[] = "<a/>";
+    const stxlib::xml::ReadResult first =
+        storage.read(stxlib::View<char>(first_text, 4), read_limits, stxlib::xml::ReadMode::strict);
+    const stxlib::xml::Document* const document = first.document();
+    if (document == nullptr) {
+        std::puts("first read refused");
+        return 0;
+    }
+    const char second_text[] = "<b/>";
+    const stxlib::xml::ReadResult second =
+        storage.read(stxlib::View<char>(second_text, 4), read_limits, stxlib::xml::ReadMode::strict);
+    static_cast<void>(second);
+    const stxlib::usize count = (*document).node_count();
+    std::printf("survived %zu\n", static_cast<std::size_t>(count));
     return 0;
 }
 
@@ -616,6 +648,7 @@ int main(const int argc, char** const argv) {
     if (std::strcmp(name, "atomic_load_order") == 0) return atomic_load_order();
     if (std::strcmp(name, "stop_callback_null") == 0) return stop_callback_null();
     if (std::strcmp(name, "view_index") == 0) return view_index();
+    if (std::strcmp(name, "xml_stale_document") == 0) return xml_stale_document();
     if (std::strcmp(name, "take_failed_value") == 0) return take_failed_value();
     if (std::strcmp(name, "take_or_fail_fast") == 0) return take_or_fail_fast();
     if (std::strcmp(name, "check_or_fail_fast") == 0) return check_or_fail_fast();

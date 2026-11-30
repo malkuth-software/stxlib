@@ -8,14 +8,18 @@
 // next_sibling, the frame remembering the last child so linking is
 // constant time.
 //
-// Storage: the arena is sized once to the input's length. Decoded names,
-// values and text never exceed the input: a reference decodes to fewer
-// bytes than it is written in, a CR LF pair becomes one LF, and every
-// other byte is copied at most once. End-tag names are compared, not
-// copied. Then it is cut to what was used. The one exception is lenient
-// entity expansion: once a DOCTYPE declares an entity, the arena grows by
+// Storage (core.hpp): the reader fills the tables it is given and never
+// allocates. Every write into a table is checked against its capacity
+// first; a full table is grown through `growth` (read(), allocating.cpp)
+// or, with none (Storage::read), is that table's named failure at the
+// current input offset. Decoded names, values and text never exceed the
+// input: a reference decodes to fewer bytes than it is written in, a CR LF
+// pair becomes one LF, and every other byte is copied at most once.
+// End-tag names are compared, not copied. So with growth the arena is
+// sized once to the input's length and never grows again, except for
+// lenient entity expansion: once a DOCTYPE declares an entity, it grows by
 // Limits::maximum_expansion_bytes, and the expansions together never add
-// more than that, so the arena still never runs past its size.
+// more than that. Nodes, attributes and entity text grow by doubling.
 //
 // Text runs. The character data of the open element accumulates at the
 // arena's end from the frame's run_start: text, references and (lenient)
@@ -28,7 +32,10 @@
 // nonempty run becomes a text node in document order.
 
 #include "algorithms/xml/characters.hpp"
+#include "algorithms/xml/core.hpp"
 #include "stxlib/xml.hpp"
+
+#include <new>
 
 namespace stxlib::xml {
 
@@ -88,18 +95,19 @@ enum class DoctypeState : u8 {
 
 } // namespace
 
-// One read of one document into a Document it fills (befriended by
-// Document). Reads `bytes_[0, count_)` only.
+// One read of one document into the tables it is given (core.hpp). Reads
+// `bytes_[0, count_)` only.
 class DocumentReader final {
 public:
-    DocumentReader(const View<char> input, const Limits& limits, const ReadMode mode, Document& document) noexcept
-        : bytes_(input.data()), count_(input.count()), limits_(limits), mode_(mode), document_(document) {}
+    DocumentReader(const View<char> input, const Limits& limits, const ReadMode mode, detail::ReadTables& tables,
+                   const detail::TableGrowth* const growth) noexcept
+        : bytes_(input.data()), count_(input.count()), limits_(limits), mode_(mode), tables_(tables),
+          growth_(growth) {}
 
     // True when the whole input is one document; otherwise failure() says
     // why and where.
     [[nodiscard]] bool run() noexcept {
         const bool completed = read_document();
-        if (completed) document_.arena_.truncate(arena_used_);
         return completed;
     }
 
@@ -108,19 +116,17 @@ public:
         return result;
     }
 
+    [[nodiscard]] detail::ReadCounts counts() const noexcept {
+        const detail::ReadCounts result{
+            .nodes = node_count_, .attributes = attribute_count_, .arena_bytes = arena_used_, .elements = element_count_};
+        return result;
+    }
+
 private:
-    // One open element: its node, its last content node (0 while none),
-    // where its current text run starts in the arena, and whether it has a
-    // child element.
-    struct Frame final {
-        u32 node{0};
-        u32 last_child{0};
-        usize run_start{0};
-        bool has_element_child{false};
-    };
+    using Frame = detail::ReaderFrame;
 
     // One internal general entity a lenient DOCTYPE declared: its name in
-    // the input and its decoded value in entity_text_.
+    // the input and its decoded value in tables_.entity_text.
     struct DeclaredEntity final {
         usize name_offset{0};
         usize name_count{0};
@@ -196,7 +202,39 @@ private:
     }
 
     [[nodiscard]] char* arena() noexcept {
-        char* const result = document_.arena_.begin();
+        char* const result = tables_.arena;
+        return result;
+    }
+
+    [[nodiscard]] usize capacity_of(const detail::Table table) const noexcept {
+        switch (table) {
+        case detail::Table::nodes: return tables_.node_capacity;
+        case detail::Table::attributes: return tables_.attribute_capacity;
+        case detail::Table::arena: return tables_.arena_capacity;
+        case detail::Table::entity_text: return tables_.entity_capacity;
+        }
+        return 0;
+    }
+
+    // Makes room for `wanted` entries of `table`: grown when the read has
+    // growth, else `refusal` at the current offset (core.hpp).
+    bool ensure(const detail::Table table, const usize wanted, const Error refusal) noexcept {
+        if (wanted <= capacity_of(table)) return true;
+        if (growth_ == nullptr) return fail(refusal, offset_);
+        const bool grown = (*growth_).grow((*growth_).context, tables_, table, wanted);
+        if (!grown) return fail(Error::out_of_memory, offset_);
+        return true;
+    }
+
+    // An open element; requirement: one is open.
+    [[nodiscard]] Frame& top_frame() noexcept {
+        Frame& result = tables_.frames[open_count_ - 1U];
+        return result;
+    }
+
+    [[nodiscard]] ElementLocation* element_location(const u32 index) noexcept {
+        if (tables_.element_locations == nullptr) return nullptr;
+        ElementLocation* const result = tables_.element_locations + index;
         return result;
     }
 
@@ -209,9 +247,13 @@ private:
         if (limits_.maximum_depth == 0U || limits_.maximum_depth > depth_ceiling) {
             return fail(Error::invalid_limits, 0);
         }
+        // The frame table is sized before the read (to maximum_depth by
+        // read(), to the storage's depth by Storage::read).
+        if (limits_.maximum_depth > tables_.frame_capacity) return fail(Error::invalid_limits, 0);
         if (count_ > limits_.maximum_input_bytes) return fail(Error::input_too_large, 0);
-        if (document_.arena_.resize(count_).failed()) return fail(Error::out_of_memory, 0);
-        if (open_.reserve(limits_.maximum_depth).failed()) return fail(Error::out_of_memory, 0);
+        // With growth the arena is sized once, to the input (header
+        // comment); bounded, it is what the storage holds.
+        if (growth_ != nullptr && !ensure(detail::Table::arena, count_, Error::arena_storage_exceeded)) return false;
         if (!read_encoding_signature()) return false;
         if (looking_at("<?xml") && count_ > offset_ + 5U && is_space_byte(bytes_[offset_ + 5U])) {
             if (!read_declaration()) return false;
@@ -394,12 +436,21 @@ private:
     }
 
     // Once the DOCTYPE has declared an entity, the arena grows by the
-    // document's expansion budget (header comment).
+    // document's expansion budget (header comment). Bounded, the arena is
+    // what it is: each expansion is checked as it is appended.
     bool make_room_for_expansions() noexcept {
-        if (entity_count_ == 0U) return true;
+        if (entity_count_ == 0U || growth_ == nullptr) return true;
         const usize budget = limits_.maximum_expansion_bytes;
         if (budget > usize_max - count_) return fail(Error::invalid_limits, 0);
-        if (document_.arena_.resize(count_ + budget).failed()) return fail(Error::out_of_memory, offset_);
+        const bool room = ensure(detail::Table::arena, count_ + budget, Error::arena_storage_exceeded);
+        return room;
+    }
+
+    // Appends one byte of a declared entity's decoded value.
+    bool push_entity_byte(const char byte) noexcept {
+        if (!ensure(detail::Table::entity_text, entity_used_ + 1U, Error::entity_storage_exceeded)) return false;
+        tables_.entity_text[entity_used_] = byte;
+        ++entity_used_;
         return true;
     }
 
@@ -445,7 +496,7 @@ private:
 
     // Lenient only: one entity declaration at "<!ENTITY" inside the
     // internal subset (xml.hpp, relaxation 1). An internal general entity
-    // is recorded with its value decoded into entity_text_; everything
+    // is recorded with its value decoded into tables_.entity_text; everything
     // else is entity_refused. Leaves offset_ after its '>'.
     bool read_entity_declaration() noexcept {
         const usize start = offset_;
@@ -470,7 +521,7 @@ private:
         // SYSTEM or PUBLIC: an external entity, never fetched.
         if (quote != '"' && quote != '\'') return fail(Error::entity_refused, start);
         ++offset_;
-        const usize value_offset = entity_text_.count();
+        const usize value_offset = entity_used_;
         while (true) {
             if (at_end()) return fail(Error::unexpected_end, offset_);
             const char byte = bytes_[offset_];
@@ -489,7 +540,7 @@ private:
                 char encoded[4] = {};
                 const usize written = encode_utf8(scalar, encoded);
                 for (usize index = 0; index < written; ++index) {
-                    if (entity_text_.push_copy(encoded[index]).failed()) return fail(Error::out_of_memory, reference);
+                    if (!push_entity_byte(encoded[index])) return false;
                 }
                 continue;
             }
@@ -497,9 +548,7 @@ private:
             if (decoded.length == 0U) return fail(Error::invalid_utf8, offset_);
             if (!is_xml_character(decoded.scalar)) return fail(Error::invalid_character, offset_);
             for (usize index = 0; index < decoded.length; ++index) {
-                if (entity_text_.push_copy(bytes_[offset_ + index]).failed()) {
-                    return fail(Error::out_of_memory, offset_);
-                }
+                if (!push_entity_byte(bytes_[offset_ + index])) return false;
             }
             offset_ += decoded.length;
         }
@@ -514,7 +563,7 @@ private:
         entity.name_offset = name_start;
         entity.name_count = name_count;
         entity.value_offset = value_offset;
-        entity.value_count = entity_text_.count() - value_offset;
+        entity.value_count = entity_used_ - value_offset;
         ++entity_count_;
         return true;
     }
@@ -528,11 +577,11 @@ private:
             return fail(Error::expansion_limit_exceeded, reference);
         }
         expanded_bytes_ += entity.value_count;
-        const char* const value = entity_text_.begin() + entity.value_offset;
+        const char* const value = tables_.entity_text + entity.value_offset;
         for (usize byte = 0; byte < entity.value_count; ++byte) {
             const char character = value[byte];
             const bool spacing = character == '\t' || character == '\r' || character == '\n';
-            append_byte((in_attribute && spacing) ? ' ' : character);
+            if (!append_byte((in_attribute && spacing) ? ' ' : character)) return false;
         }
         return true;
     }
@@ -680,16 +729,37 @@ private:
         return true;
     }
 
-    // Copies input[start, start + count) to the arena's end.
-    void copy_to_arena(const usize start, const usize count) noexcept {
+    // Copies input[start, start + count) to the arena's end, room first.
+    bool copy_to_arena(const usize start, const usize count) noexcept {
+        if (!ensure(detail::Table::arena, arena_used_ + count, Error::arena_storage_exceeded)) return false;
         char* const destination = arena() + arena_used_;
         for (usize index = 0; index < count; ++index) destination[index] = bytes_[start + index];
         arena_used_ += count;
+        return true;
     }
 
-    void append_byte(const char byte) noexcept {
-        arena()[arena_used_] = byte;
-        ++arena_used_;
+    bool append_bytes(const char* const bytes, const usize count) noexcept {
+        if (!ensure(detail::Table::arena, arena_used_ + count, Error::arena_storage_exceeded)) return false;
+        char* const destination = arena() + arena_used_;
+        for (usize index = 0; index < count; ++index) destination[index] = bytes[index];
+        arena_used_ += count;
+        return true;
+    }
+
+    bool append_byte(const char byte) noexcept {
+        const bool appended = append_bytes(&byte, 1);
+        return appended;
+    }
+
+    // The character a predefined entity name stands for, or '\0' when the
+    // name is not one of the five.
+    [[nodiscard]] char predefined_entity(const usize name_start, const usize name_count) const noexcept {
+        if (value_is(name_start, name_count, "amp")) return '&';
+        if (value_is(name_start, name_count, "lt")) return '<';
+        if (value_is(name_start, name_count, "gt")) return '>';
+        if (value_is(name_start, name_count, "apos")) return '\'';
+        if (value_is(name_start, name_count, "quot")) return '"';
+        return '\0';
     }
 
     // Reads an entity or character reference at '&' and appends its value
@@ -720,22 +790,13 @@ private:
             return fail(Error::unknown_entity, start);
         }
         ++offset_;
-        if (value_is(name_start, name_count, "amp")) {
-            append_byte('&');
-        } else if (value_is(name_start, name_count, "lt")) {
-            append_byte('<');
-        } else if (value_is(name_start, name_count, "gt")) {
-            append_byte('>');
-        } else if (value_is(name_start, name_count, "apos")) {
-            append_byte('\'');
-        } else if (value_is(name_start, name_count, "quot")) {
-            append_byte('"');
-        } else if (name_count == 0U) {
-            return fail(Error::syntax_error, start);
-        } else {
-            return fail(Error::unknown_entity, start);
+        const char predefined = predefined_entity(name_start, name_count);
+        if (predefined != '\0') {
+            const bool appended = append_byte(predefined);
+            return appended;
         }
-        return true;
+        if (name_count == 0U) return fail(Error::syntax_error, start);
+        return fail(Error::unknown_entity, start);
     }
 
     // Lenient only: a named reference after '&' at `start`: a predefined
@@ -752,23 +813,15 @@ private:
             return fail(Error::unknown_entity, start);
         }
         ++offset_;
-        if (value_is(name_start, name_count, "amp")) {
-            append_byte('&');
-        } else if (value_is(name_start, name_count, "lt")) {
-            append_byte('<');
-        } else if (value_is(name_start, name_count, "gt")) {
-            append_byte('>');
-        } else if (value_is(name_start, name_count, "apos")) {
-            append_byte('\'');
-        } else if (value_is(name_start, name_count, "quot")) {
-            append_byte('"');
-        } else {
-            const u32 index = find_entity(name_start, name_count);
-            if (index == entity_count_) return fail(Error::unknown_entity, start);
-            const bool expanded = expand_entity(index, start, in_attribute);
-            return expanded;
+        const char predefined = predefined_entity(name_start, name_count);
+        if (predefined != '\0') {
+            const bool appended = append_byte(predefined);
+            return appended;
         }
-        return true;
+        const u32 index = find_entity(name_start, name_count);
+        if (index == entity_count_) return fail(Error::unknown_entity, start);
+        const bool expanded = expand_entity(index, start, in_attribute);
+        return expanded;
     }
 
     bool read_character_reference(const usize start) noexcept {
@@ -776,9 +829,10 @@ private:
         if (!parse_character_reference(start, value)) return false;
         // A reference is at least four bytes ("&#9;") and its UTF-8 at most
         // four, so the arena never runs ahead of the input.
-        const usize written = encode_utf8(value, arena() + arena_used_);
-        arena_used_ += written;
-        return true;
+        char encoded[4] = {};
+        const usize written = encode_utf8(value, encoded);
+        const bool appended = append_bytes(encoded, written);
+        return appended;
     }
 
     // A character reference at `start` ("&#"; offset_ at the '#'): leaves
@@ -845,20 +899,20 @@ private:
                 continue;
             }
             if (byte == '\r') {
-                append_byte(' ');
+                if (!append_byte(' ')) return false;
                 ++offset_;
                 if (!at_end() && bytes_[offset_] == '\n') ++offset_;
                 continue;
             }
             if (byte == '\n' || byte == '\t') {
-                append_byte(' ');
+                if (!append_byte(' ')) return false;
                 ++offset_;
                 continue;
             }
             const DecodedCharacter decoded = decode_utf8(bytes_, count_, offset_);
             if (decoded.length == 0U) return fail(Error::invalid_utf8, offset_);
             if (!is_xml_character(decoded.scalar)) return fail(Error::invalid_character, offset_);
-            copy_to_arena(offset_, decoded.length);
+            if (!copy_to_arena(offset_, decoded.length)) return false;
             offset_ += decoded.length;
         }
         if (arena_used_ - value_offset > limits_.maximum_value_bytes) return fail(Error::value_too_long, start);
@@ -882,26 +936,28 @@ private:
     // Links node `index` as the next content node of the open element
     // `frame`.
     void link_child(Frame& frame, const u32 index) noexcept {
-        detail::Node& parent = document_.nodes_[frame.node];
+        detail::Node& parent = tables_.nodes[frame.node];
         if (frame.last_child == 0U) {
             parent.first_child = index;
         } else {
-            document_.nodes_[frame.last_child].next_sibling = index;
+            tables_.nodes[frame.last_child].next_sibling = index;
         }
         ++parent.child_count;
+        tables_.nodes[index].parent = frame.node;
         frame.last_child = index;
     }
 
-    // Appends a node; false (failure recorded) on the index range or an
-    // allocation refused.
+    // Appends a node (and its empty location); false (failure recorded) on
+    // the index range or a full table.
     bool push_node(const detail::Node& fresh, u32& index) noexcept {
-        const usize count = document_.nodes_.count();
+        const u32 count = node_count_;
         if (count >= u32_max) return fail(Error::element_limit_exceeded, offset_);
-        detail::Node copied = fresh;
-        if (document_.nodes_.push(static_cast<detail::Node&&>(copied)).failed()) {
-            return fail(Error::out_of_memory, offset_);
-        }
-        index = static_cast<u32>(count);
+        if (!ensure(detail::Table::nodes, static_cast<usize>(count) + 1U, Error::node_storage_exceeded)) return false;
+        ::new (static_cast<void*>(tables_.nodes + count)) detail::Node(fresh);
+        ElementLocation* const location = element_location(count);
+        if (location != nullptr) ::new (static_cast<void*>(location)) ElementLocation();
+        node_count_ = count + 1U;
+        index = count;
         return true;
     }
 
@@ -929,7 +985,7 @@ private:
 
     // An element's end: the parent's next text run starts after it.
     void finish_element() noexcept {
-        if (!open_.empty()) open_.last_element().run_start = arena_used_;
+        if (open_count_ != 0U) top_frame().run_start = arena_used_;
     }
 
     bool read_start_tag() noexcept {
@@ -938,25 +994,26 @@ private:
         usize name_start = 0;
         usize name_count = 0;
         if (!read_name(name_start, name_count)) return false;
-        if (open_.count() + 1U > limits_.maximum_depth) return fail(Error::depth_exceeded, start);
-        if (document_.element_count_ + 1U > limits_.maximum_elements) {
+        if (open_count_ + 1U > limits_.maximum_depth) return fail(Error::depth_exceeded, start);
+        if (element_count_ + 1U > limits_.maximum_elements) {
             return fail(Error::element_limit_exceeded, start);
         }
-        if (!open_.empty()) {
-            if (!settle_run(open_.last_element(), start, false)) return false;
+        if (open_count_ != 0U) {
+            if (!settle_run(top_frame(), start, false)) return false;
         }
-        ++document_.element_count_;
+        ++element_count_;
         detail::Node element{};
         element.kind = NodeKind::element;
         element.text_offset = arena_used_;
         element.text_count = name_count;
-        element.first_attribute = static_cast<u32>(document_.attributes_.count());
-        element.location.start_offset = start;
-        copy_to_arena(name_start, name_count);
+        element.first_attribute = attribute_count_;
+        if (!copy_to_arena(name_start, name_count)) return false;
         u32 index = 0;
         if (!push_node(element, index)) return false;
-        if (!open_.empty()) {
-            Frame& parent = open_.last_element();
+        ElementLocation* const located = element_location(index);
+        if (located != nullptr) (*located).start_offset = start;
+        if (open_count_ != 0U) {
+            Frame& parent = top_frame();
             parent.has_element_child = true;
             link_child(parent, index);
         }
@@ -967,21 +1024,25 @@ private:
             if (byte == '/') {
                 ++offset_;
                 if (!expect('>')) return false;
-                detail::Node& record = document_.nodes_[index];
-                record.location.start_tag_end = offset_;
-                record.location.end_tag_offset = offset_;
-                record.location.end_offset = offset_;
-                record.location.empty_element_tag = true;
+                ElementLocation* const location = element_location(index);
+                if (location != nullptr) {
+                    (*location).start_tag_end = offset_;
+                    (*location).end_tag_offset = offset_;
+                    (*location).end_offset = offset_;
+                    (*location).empty_element_tag = true;
+                }
                 finish_element();
                 return true;
             }
             if (byte == '>') {
                 ++offset_;
-                document_.nodes_[index].location.start_tag_end = offset_;
-                // Reserved to maximum_depth before the read, and the depth
-                // is checked above, so this push does not allocate.
-                Frame pushed{.node = index, .last_child = 0, .run_start = arena_used_, .has_element_child = false};
-                if (open_.push(static_cast<Frame&&>(pushed)).failed()) return fail(Error::out_of_memory, offset_);
+                ElementLocation* const location = element_location(index);
+                if (location != nullptr) (*location).start_tag_end = offset_;
+                // The frame table holds maximum_depth (checked before the
+                // read), and the depth is checked above.
+                const Frame pushed{.node = index, .last_child = 0, .run_start = arena_used_, .has_element_child = false};
+                ::new (static_cast<void*>(tables_.frames + open_count_)) Frame(pushed);
+                ++open_count_;
                 return true;
             }
             if (!spaced) return fail(Error::syntax_error, offset_);
@@ -995,9 +1056,9 @@ private:
         usize name_start = 0;
         usize name_count = 0;
         if (!read_name(name_start, name_count)) return false;
-        const detail::Node& element = document_.nodes_[index];
+        const detail::Node& element = tables_.nodes[index];
         for (u32 earlier = 0; earlier < element.attribute_count; ++earlier) {
-            const detail::Attribute& other = document_.attributes_[element.first_attribute + earlier];
+            const detail::Attribute& other = tables_.attributes[element.first_attribute + earlier];
             if (other.name_count != name_count) continue;
             const char* const other_name = arena() + other.name_offset;
             bool same = true;
@@ -1012,26 +1073,31 @@ private:
         if (element.attribute_count + 1U > limits_.maximum_attributes_per_element) {
             return fail(Error::attribute_limit_exceeded, attribute_start);
         }
-        if (document_.attributes_.count() >= u32_max) return fail(Error::attribute_limit_exceeded, attribute_start);
+        if (attribute_count_ >= u32_max) return fail(Error::attribute_limit_exceeded, attribute_start);
         skip_space();
         if (!expect('=')) return false;
         skip_space();
         detail::Attribute attribute{};
         attribute.name_offset = arena_used_;
         attribute.name_count = name_count;
-        copy_to_arena(name_start, name_count);
+        if (!copy_to_arena(name_start, name_count)) return false;
         const usize value_quote = offset_;
         usize value_offset = 0;
         if (!read_attribute_value(value_offset)) return false;
         attribute.value_offset = value_offset;
         attribute.value_count = arena_used_ - value_offset;
-        attribute.location.name_offset = attribute_start;
-        attribute.location.value_offset = value_quote + 1U;
-        attribute.location.value_end = offset_ - 1U;
-        if (document_.attributes_.push(static_cast<detail::Attribute&&>(attribute)).failed()) {
-            return fail(Error::out_of_memory, offset_);
+        const u32 slot = attribute_count_;
+        if (!ensure(detail::Table::attributes, static_cast<usize>(slot) + 1U, Error::attribute_storage_exceeded)) {
+            return false;
         }
-        ++document_.nodes_[index].attribute_count;
+        ::new (static_cast<void*>(tables_.attributes + slot)) detail::Attribute(attribute);
+        if (tables_.attribute_locations != nullptr) {
+            const AttributeLocation location{
+                .name_offset = attribute_start, .value_offset = value_quote + 1U, .value_end = offset_ - 1U};
+            ::new (static_cast<void*>(tables_.attribute_locations + slot)) AttributeLocation(location);
+        }
+        attribute_count_ = slot + 1U;
+        ++tables_.nodes[index].attribute_count;
         return true;
     }
 
@@ -1043,15 +1109,17 @@ private:
         if (!read_name(name_start, name_count)) return false;
         skip_space();
         if (!expect('>')) return false;
-        Frame& current = open_.last_element();
-        const detail::Node& element = document_.nodes_[current.node];
+        Frame& current = top_frame();
+        const detail::Node& element = tables_.nodes[current.node];
         const bool same_name = element.text_count == name_count && value_matches_arena(name_start, element);
         if (!same_name) return fail(Error::mismatched_end_tag, start);
         if (!settle_run(current, start, true)) return false;
-        detail::Node& record = document_.nodes_[current.node];
-        record.location.end_tag_offset = start;
-        record.location.end_offset = offset_;
-        open_.remove_last();
+        ElementLocation* const location = element_location(current.node);
+        if (location != nullptr) {
+            (*location).end_tag_offset = start;
+            (*location).end_offset = offset_;
+        }
+        --open_count_;
         finish_element();
         return true;
     }
@@ -1069,13 +1137,13 @@ private:
     // Character data, with line ends normalized to LF (XML 1.0 section
     // 2.11), appended to the open element's run.
     bool read_character_data() noexcept {
-        const Frame& current = open_.last_element();
+        const Frame& current = top_frame();
         while (!at_end()) {
             const char byte = bytes_[offset_];
             if (byte == '<' || byte == '&') break;
             const usize character_offset = offset_;
             if (byte == '\r') {
-                append_byte('\n');
+                if (!append_byte('\n')) return false;
                 ++offset_;
                 if (!at_end() && bytes_[offset_] == '\n') ++offset_;
             } else {
@@ -1083,7 +1151,7 @@ private:
                 const DecodedCharacter decoded = decode_utf8(bytes_, count_, offset_);
                 if (decoded.length == 0U) return fail(Error::invalid_utf8, offset_);
                 if (!is_xml_character(decoded.scalar)) return fail(Error::invalid_character, offset_);
-                copy_to_arena(offset_, decoded.length);
+                if (!copy_to_arena(offset_, decoded.length)) return false;
                 offset_ += decoded.length;
             }
             if (run_bytes(current) > limits_.maximum_value_bytes) return fail(Error::value_too_long, character_offset);
@@ -1095,7 +1163,7 @@ private:
     // element's run as character data (header comment, relaxation 3).
     bool read_cdata() noexcept {
         offset_ += 9;
-        const Frame& current = open_.last_element();
+        const Frame& current = top_frame();
         while (!at_end()) {
             if (looking_at("]]>")) {
                 offset_ += 3;
@@ -1104,14 +1172,14 @@ private:
             const usize character_offset = offset_;
             const char byte = bytes_[offset_];
             if (byte == '\r') {
-                append_byte('\n');
+                if (!append_byte('\n')) return false;
                 ++offset_;
                 if (!at_end() && bytes_[offset_] == '\n') ++offset_;
             } else {
                 const DecodedCharacter decoded = decode_utf8(bytes_, count_, offset_);
                 if (decoded.length == 0U) return fail(Error::invalid_utf8, offset_);
                 if (!is_xml_character(decoded.scalar)) return fail(Error::invalid_character, offset_);
-                copy_to_arena(offset_, decoded.length);
+                if (!copy_to_arena(offset_, decoded.length)) return false;
                 offset_ += decoded.length;
             }
             if (run_bytes(current) > limits_.maximum_value_bytes) return fail(Error::value_too_long, character_offset);
@@ -1120,13 +1188,13 @@ private:
     }
 
     bool read_content() noexcept {
-        while (!open_.empty()) {
+        while (open_count_ != 0U) {
             if (at_end()) return fail(Error::unexpected_end, offset_);
             const char byte = bytes_[offset_];
             bool read = false;
             if (byte == '&') {
                 read = read_reference(false);
-                if (read && run_bytes(open_.last_element()) > limits_.maximum_value_bytes) {
+                if (read && run_bytes(top_frame()) > limits_.maximum_value_bytes) {
                     return fail(Error::value_too_long, offset_);
                 }
             } else if (byte != '<') {
@@ -1157,38 +1225,55 @@ private:
     usize count_;
     const Limits& limits_;
     ReadMode mode_;
-    Document& document_;
+    detail::ReadTables& tables_;
+    const detail::TableGrowth* growth_;
     usize offset_{0};
     usize arena_used_{0};
+    u32 node_count_{0};
+    u32 attribute_count_{0};
+    u32 element_count_{0};
+    // Open elements: tables_.frames[0, open_count_).
+    u32 open_count_{0};
     Error error_{Error::none};
     usize error_offset_{0};
     bool seen_doctype_{false};
-    Vector<Frame> open_{};
     // Lenient entities (relaxation 1): names in the input, decoded values
-    // in entity_text_, and the bytes expanded so far.
+    // in tables_.entity_text[0, entity_used_), and the bytes expanded so
+    // far.
     DeclaredEntity entities_[declared_entity_ceiling]{};
     u32 entity_count_{0};
-    Vector<char> entity_text_{};
+    usize entity_used_{0};
     usize expanded_bytes_{0};
 };
 
-ReadResult read(const View<char> utf8, const Limits& limits, const ReadMode mode) noexcept {
-    Document document{};
-    DocumentReader reader(utf8, limits, mode, document);
+namespace detail {
+
+bool read_into(const View<char> utf8, const Limits& limits, const ReadMode mode, ReadTables& tables,
+               const TableGrowth* const growth, ReadCounts& counts, ReadFailure& failure) noexcept {
+    DocumentReader reader(utf8, limits, mode, tables, growth);
     const bool completed = reader.run();
     if (!completed) {
-        const ReadFailure failure = reader.failure();
-        ReadResult result = ReadResult::failure(failure);
-        return result;
+        failure = reader.failure();
+        return false;
     }
-    ReadResult result = ReadResult::success(static_cast<Document&&>(document));
+    counts = reader.counts();
+    return true;
+}
+
+DocumentTables tables_of(const ReadTables& tables, const ReadCounts& counts) noexcept {
+    DocumentTables result{};
+    result.nodes = tables.nodes;
+    result.node_count = counts.nodes;
+    result.attributes = tables.attributes;
+    result.attribute_count = counts.attributes;
+    result.element_locations = tables.element_locations;
+    result.attribute_locations = tables.attribute_locations;
+    result.arena = tables.arena;
+    result.arena_count = counts.arena_bytes;
+    result.element_count = counts.elements;
     return result;
 }
 
-ReadResult read(const View<char> utf8) noexcept {
-    const Limits limits{};
-    ReadResult result = read(utf8, limits, ReadMode::strict);
-    return result;
-}
+} // namespace detail
 
 } // namespace stxlib::xml

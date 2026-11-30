@@ -4,8 +4,11 @@
 // form and refusals, the lenient mode's five relaxations and its bounds, the
 // compact mixed-content writer, the recorded locations, deep trees at the
 // depth ceiling, and a seeded mutation run in both modes (no crash, a
-// position never past the input, and every accepted document writes and
-// reads back to the same document and the same bytes).
+// position never past the input, every accepted document writes and reads
+// back to the same document and the same bytes, and a Storage sized by
+// storage_limits_for gives what read() gives: the same document with the
+// same locations, or the same failure at the same place). The bounded
+// forms' own tests are tests/xml_bounded_tests.cpp.
 
 #include "stxlib/text.hpp"
 #include "stxlib/xml.hpp"
@@ -39,6 +42,8 @@ using stxlib::xml::ReadFailure;
 using stxlib::xml::ReadMode;
 using stxlib::xml::ReadResult;
 using stxlib::xml::SourcePosition;
+using stxlib::xml::Storage;
+using stxlib::xml::StorageLimits;
 using stxlib::xml::WriteOptions;
 using stxlib::xml::Writer;
 
@@ -845,6 +850,72 @@ bool round_trips(const Document& document, const ReadMode mode) {
     return rewritten == written;
 }
 
+// The limits of the bounded comparison: the mutated inputs are short.
+constexpr Limits make_equivalence_limits() {
+    Limits limits{};
+    limits.maximum_input_bytes = 4096;
+    limits.maximum_elements = 1024;
+    return limits;
+}
+constexpr Limits equivalence_limits = make_equivalence_limits();
+constexpr StorageLimits equivalence_storage_limits =
+    stxlib::xml::storage_limits_for(equivalence_limits, ReadMode::lenient);
+stxlib::xml::StorageBlock<stxlib::xml::storage_bytes(equivalence_storage_limits)> equivalence_block{};
+
+// One storage for the whole run, reused read after read (and after every
+// failure).
+Storage& equivalence_storage() {
+    static Storage storage{};
+    if (!storage.ready()) {
+        const stxlib::xml::SetUp answer =
+            storage.set_up(equivalence_block.bytes, sizeof(equivalence_block.bytes), equivalence_storage_limits);
+        CHECK(answer == stxlib::xml::SetUp::accepted);
+    }
+    return storage;
+}
+
+bool same_locations(const Document& left, const Document& right) {
+    if (!left.has_locations() || !right.has_locations()) return false;
+    for (usize index = 0; index < left.node_count(); ++index) {
+        const NodeRef node{static_cast<u32>(index)};
+        if (!left.is_element(node)) continue;
+        const ElementLocation a = left.location(node);
+        const ElementLocation b = right.location(node);
+        const bool same_element = a.start_offset == b.start_offset && a.start_tag_end == b.start_tag_end &&
+                                  a.end_tag_offset == b.end_tag_offset && a.end_offset == b.end_offset &&
+                                  a.empty_element_tag == b.empty_element_tag;
+        if (!same_element) return false;
+        for (usize attribute = 0; attribute < left.attribute_count(node); ++attribute) {
+            const AttributeLocation c = left.attribute_location(node, attribute);
+            const AttributeLocation d = right.attribute_location(node, attribute);
+            const bool same_attribute =
+                c.name_offset == d.name_offset && c.value_offset == d.value_offset && c.value_end == d.value_end;
+            if (!same_attribute) return false;
+        }
+    }
+    return true;
+}
+
+// read() and Storage::read on one input: the same outcome.
+bool bounded_matches(const std::string& input, const ReadMode mode) {
+    const ReadResult allocating = stxlib::xml::read(bytes_of(input), equivalence_limits, mode);
+    const ReadResult bounded = equivalence_storage().read(bytes_of(input), equivalence_limits, mode);
+    if (allocating.succeeded() != bounded.succeeded()) return false;
+    if (allocating.failed()) {
+        const bool same_failure =
+            error_of(allocating) == error_of(bounded) && position_of(allocating) == position_of(bounded);
+        return same_failure;
+    }
+    const Document& left = *allocating.document();
+    const Document& right = *bounded.document();
+    if (left.borrowed() || !right.borrowed() || !right.current()) return false;
+    if (left.element_count() != right.element_count()) return false;
+    if (left.total_attribute_count() != right.total_attribute_count()) return false;
+    if (left.arena_bytes() != right.arena_bytes()) return false;
+    const bool same = same_document(left, right) && same_locations(left, right);
+    return same;
+}
+
 void seeded_mutation() {
     const std::array<std::string_view, 4> seeds{
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
@@ -868,6 +939,10 @@ void seeded_mutation() {
         for (usize step = 0; step < mutations; ++step) mutate(input, random);
         const ReadMode modes[2] = {ReadMode::strict, ReadMode::lenient};
         for (usize mode_index = 0; mode_index < 2; ++mode_index) {
+            if (!bounded_matches(input, modes[mode_index])) {
+                std::fprintf(stderr, "iteration %zu (mode %zu) bounded read differs\n", iteration, mode_index);
+                CHECK(false);
+            }
             const ReadResult result = read_text(input, Limits{}, modes[mode_index]);
             if (result.failed()) {
                 if (position_of(result).byte_offset > input.size()) {
