@@ -71,12 +71,9 @@ failing_text = "Assertion violation"
 runs = [
   { command = ["genmc", "--", "-DSCENARIO=1", "proofs/genmc/stxlib_io_lanes.c"], expect = "pass" },
   { command = ["genmc", "--", "-DSCENARIO=2", "proofs/genmc/stxlib_io_lanes.c"], expect = "pass" },
-  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_PUBLISH", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail",
-    failing_text = ["Assertion violation: payload == length", "Assertion violation: atomic_load_explicit(&lane_state[lane], memory_order_relaxed) == LANE_PUBLISHED", "Assertion violation: payload > last[id]"] },
-  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_FREE_EARLY", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail",
-    failing_text = ["Assertion violation: payload == length", "Assertion violation: payload > last[id]"] },
-  { command = ["genmc", "--", "-DSCENARIO=2", "-DBROKEN_PLAIN_CLOSE", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail",
-    failing_text = "Assertion violation: (old & bit) == 0" },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_PUBLISH", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail", failing_text = ["Assertion violation: payload == length", "Assertion violation: atomic_load_explicit(&lane_state[lane], memory_order_relaxed) == LANE_PUBLISHED", "Assertion violation: payload > last[id]"] },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_FREE_EARLY", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail", failing_text = ["Assertion violation: payload == length", "Assertion violation: payload > last[id]"] },
+  { command = ["genmc", "--", "-DSCENARIO=2", "-DBROKEN_PLAIN_CLOSE", "proofs/genmc/stxlib_io_lanes.c"], expect = "fail", failing_text = "Assertion violation: (old & bit) == 0" },
 ]
 
 [[check]]
@@ -101,10 +98,7 @@ failing_text = "Assertion violation"
 runs = [
   { command = ["genmc", "--", "-DSCENARIO=1", "proofs/genmc/stxlib_io_cancel.c"], expect = "pass" },
   { command = ["genmc", "--", "-DSCENARIO=2", "proofs/genmc/stxlib_io_cancel.c"], expect = "pass" },
-  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_POST_AFTER_RECHECK", "proofs/genmc/stxlib_io_cancel.c"], expect = "fail",
-    failing_text = "Assertion violation: lost_wake == 0" },
-  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_SLEEP", "proofs/genmc/stxlib_io_cancel.c"], expect = "fail",
-    failing_text = "Assertion violation: lost_wake == 0" },
-  { command = ["genmc", "--", "-DSCENARIO=2", "-DBROKEN_RELEASE_ON_CANCEL", "proofs/genmc/stxlib_io_cancel.c"], expect = "fail",
-    failing_text = "Assertion violation: packet_taken" },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_POST_AFTER_RECHECK", "proofs/genmc/stxlib_io_cancel.c"], expect = "fail", failing_text = "Assertion violation: lost_wake == 0" },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_SLEEP", "proofs/genmc/stxlib_io_cancel.c"], expect = "fail", failing_text = "Assertion violation: lost_wake == 0" },
+  { command = ["genmc", "--", "-DSCENARIO=2", "-DBROKEN_RELEASE_ON_CANCEL", "proofs/genmc/stxlib_io_cancel.c"], expect = "fail", failing_text = "Assertion violation: packet_taken" },
 ]
