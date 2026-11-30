@@ -1486,7 +1486,8 @@ Loop::~Loop() {
 OperationResult<u32> Loop::serve(const Wait wait) noexcept {
     STXLIB_REQUIRE(state_ != nullptr, "Loop::serve on an empty loop");
     const Serving serving(*state_);
-    const OperationResult<u32> result = serve_pass(*state_, wait == Wait::block);
+    // Not const: OperationResult moves out (its copy is deleted).
+    OperationResult<u32> result = serve_pass(*state_, wait == Wait::block);
     return result;
 }
 
