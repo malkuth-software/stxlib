@@ -750,8 +750,9 @@ public:
     ~Storage() = default;
 
     // Takes `memory` (`bytes` long, aligned to storage_alignment, at least
-    // storage_bytes(limits)) for the tables `limits` describe. Nothing is
-    // written to the block until a read. Once only.
+    // storage_bytes(limits)) for the tables `limits` describe, and creates
+    // the typed tables in it (each entry value-initialised, once, here; a
+    // refusal writes nothing). Once only.
     [[nodiscard]] SetUp set_up(void* memory, usize bytes, const StorageLimits& limits) noexcept;
 
     [[nodiscard]] bool ready() const noexcept { return ready_; }
