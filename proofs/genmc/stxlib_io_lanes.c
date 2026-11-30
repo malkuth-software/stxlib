@@ -7,7 +7,14 @@
 //     word; refuse without the accepting bit or on another generation; pick
 //     the lowest free bit; acq_rel compare-exchange of the gate from the
 //     value loaded to it without the bit (on failure, decide again from the
-//     value returned); then a relaxed fetch_add on the ticket counter.
+//     value returned); then an acq_rel fetch_add on the ticket counter.
+//     The ticket's order is what keeps a ring slot's laps in order: ticket
+//     t + RING is stored into t's slot only after t's own store, because
+//     some ticket in (t, t + RING] claimed a lane that gathering t (or a
+//     later ticket) freed (RING >= LANES leaves no other lane for all of
+//     them), and every later fetch_add happens after that ticket's. With
+//     a relaxed fetch_add, t's store can land after t + RING's and erase
+//     it: the waiter then never sees t + RING published.
 //   publish (LaneClaim::publish): write the payload and the lane's state
 //     (plain in the code, relaxed atomics here so that a stale read shows
 //     up as a failed assertion rather than only as a race report); write the
@@ -50,6 +57,10 @@
 //                             state but before reading the payload, so a
 //                             producer reuses it under the read
 //                             (scenario 1: "message_intact");
+//   -DBROKEN_RELAXED_TICKET   the ticket fetch_add is relaxed: ticket 2's
+//                             ring store can come after ticket 4's in the
+//                             slot's order, so ticket 4 is never seen
+//                             published (scenario 1: "published_entry");
 //   -DBROKEN_PLAIN_CLOSE      the close is a load and a store, not a
 //                             compare-exchange, and can resurrect a claimed
 //                             lane (scenario 2: "(old & bit) == 0").
@@ -140,7 +151,11 @@ static uint64_t send_one(uint32_t payload) {
     int lane = lane_of(bit);
     assert(atomic_load_explicit(&lane_state[lane], memory_order_relaxed) == LANE_FREE);
     atomic_store_explicit(&lane_state[lane], LANE_CLAIMED, memory_order_relaxed);
+#ifdef BROKEN_RELAXED_TICKET
     uint64_t ticket = atomic_fetch_add_explicit(&next_ticket, 1, memory_order_relaxed);
+#else
+    uint64_t ticket = atomic_fetch_add_explicit(&next_ticket, 1, memory_order_acq_rel);
+#endif
     publish(bit, ticket, (uint32_t)(ticket << 8) | payload);
     return ticket;
 }
@@ -222,6 +237,8 @@ int main(void) {
     // The waiter's later pass: every ticket taken is published by now.
     uint64_t published = atomic_load(&next_ticket) - 1;
     while (next_to_gather <= published) {
+        int published_entry = ticket_ready(next_to_gather);
+        assert(published_entry);
         gather_in_order(next_to_gather);
         next_to_gather += 1;
     }

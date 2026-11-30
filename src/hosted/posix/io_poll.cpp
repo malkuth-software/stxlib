@@ -12,11 +12,14 @@
 
 #include "hosted/posix/io_posix.hpp"
 
+#include "stxlib/casts.hpp"
+
 #include "core/host_failure.hpp"
 #include "core/io/io_state.hpp"
 #include "hosted/io_backend.hpp"
 
 #include <cerrno>
+#include <new>
 
 #include <fcntl.h>
 #include <poll.h>
@@ -28,16 +31,59 @@ namespace {
 
 int descriptor_of(const i64 handle) noexcept { return static_cast<int>(handle); }
 
+// The poller's records follow the listeners' paths in the loop's backend
+// records (64-aligned): the pollfd entries, then their tokens, each part
+// starting on a 64-byte boundary. open() creates every entry and token in
+// place; records_of reaches them through storage_as (stxlib/casts.hpp).
+constexpr usize record_alignment = 64;
+static_assert(record_alignment % alignof(pollfd) == 0 && record_alignment % alignof(u32) == 0,
+              "each part starts aligned for its type");
+
+[[nodiscard]] usize aligned(const usize bytes) noexcept {
+    const usize result = (bytes + record_alignment - 1) / record_alignment * record_alignment;
+    return result;
+}
+
+[[nodiscard]] usize entry_count(const u32 streams, const u32 listeners) noexcept {
+    const usize result = static_cast<usize>(streams) + listeners + 1;
+    return result;
+}
+
+[[nodiscard]] usize entries_offset(const u32 listeners) noexcept {
+    const usize result = aligned(posix::listener_bytes(listeners));
+    return result;
+}
+
+[[nodiscard]] usize tokens_offset(const u32 streams, const u32 listeners) noexcept {
+    const usize result = entries_offset(listeners) + aligned(entry_count(streams, listeners) * sizeof(pollfd));
+    return result;
+}
+
 struct PollRecords final {
     pollfd* entries;
     u32* tokens;
 };
 
 [[nodiscard]] PollRecords records_of(LoopState& loop) noexcept {
-    Byte* const at = posix::poller_records(loop);
-    const usize entries = static_cast<usize>(loop.tokens) + 1;
-    const PollRecords result{reinterpret_cast<pollfd*>(at), reinterpret_cast<u32*>(at + entries * sizeof(pollfd))};
+    Byte* const base = loop.backend_records;
+    const u32 streams = loop.limits.streams;
+    const u32 listeners = loop.limits.listeners;
+    const PollRecords result{storage_as<pollfd, record_alignment>(base + entries_offset(listeners)),
+                             storage_as<u32, record_alignment>(base + tokens_offset(streams, listeners))};
     return result;
+}
+
+void create_records(LoopState& loop) noexcept {
+    Byte* const base = loop.backend_records;
+    const u32 streams = loop.limits.streams;
+    const u32 listeners = loop.limits.listeners;
+    const usize count = entry_count(streams, listeners);
+    for (usize index = 0; index < count; ++index) {
+        Byte* const entry = base + entries_offset(listeners) + index * sizeof(pollfd);
+        static_cast<void>(::new (static_cast<void*>(entry)) pollfd{-1, 0, 0});
+        Byte* const token = base + tokens_offset(streams, listeners) + index * sizeof(u32);
+        static_cast<void>(::new (static_cast<void*>(token)) u32{0});
+    }
 }
 
 [[nodiscard]] bool open_wake_pipe(int (&ends)[2]) noexcept {
@@ -74,11 +120,8 @@ void unwatch(LoopState& loop, const u32 token, const int descriptor) noexcept {
 namespace backend {
 
 usize record_bytes(const u32 streams, const u32 listeners) noexcept {
-    const usize entries = static_cast<usize>(streams) + listeners + 1;
-    // The listeners' paths, then pollfd entries, then their tokens.
-    usize result = posix::listener_bytes(listeners);
-    result = (result + alignof(pollfd) - 1) / alignof(pollfd) * alignof(pollfd);
-    result += entries * (sizeof(pollfd) + sizeof(u32));
+    // The listeners' paths, then the pollfd entries, then their tokens.
+    const usize result = tokens_offset(streams, listeners) + entry_count(streams, listeners) * sizeof(u32);
     return result;
 }
 
@@ -91,6 +134,7 @@ OperationStatus open(LoopState& loop) noexcept {
     }
     loop.poller.wake_read = static_cast<i64>(ends[0]);
     loop.poller.wake_write = static_cast<i64>(ends[1]);
+    create_records(loop);
     return OperationStatus::success();
 }
 

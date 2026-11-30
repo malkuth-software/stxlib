@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "src/core/io/lane.ic.toml",
-    "sha256": "ba969a91353ea0d650764bdfd085cc35e15ccf3db0f77ca16c2a8c06967f7d89"
+    "sha256": "851f6c8cea38f65e5d894eb3f084ad7089470d76c8aec9c1fe4d09aabd2c3ddf"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -774,7 +774,7 @@
     {
       "id": "stxlib.io.detail.lane.protocol_weak_memory",
       "kind": "stated",
-      "statement": "Under every execution the C11 memory model allows, the lane protocol (claim by compare-exchange of the gate word, ticket by fetch_add, publish by a release store of the ring entry, gather by an acquire load, retire by a release fetch_or) gathers every message once, in ticket order, with the bytes its producer wrote; never hands out a lane that is not free; never returns a lane twice; and a close that clears the accepting bit never loses or resurrects a lane.",
+      "statement": "Under every execution the C11 memory model allows, the lane protocol (claim by compare-exchange of the gate word, ticket by acq_rel fetch_add, publish by a release store of the ring entry, gather by an acquire load, retire by a release fetch_or) gathers every message once, in ticket order, with the bytes its producer wrote; never hands out a lane that is not free; never returns a lane twice; and a close that clears the accepting bit never loses or resurrects a lane.",
       "level": "none",
       "tool": null,
       "premises": [
@@ -782,7 +782,7 @@
         "two lanes, two producers and four messages show every ordering of the protocol's operations on one stream's gate word and ticket ring (the operations on one stream touch only that stream's gate, counter and ring)"
       ],
       "status": "open",
-      "method": "GenMC (RC11) over proofs/genmc/stxlib_io_lanes.c, a step-for-step model of claim_lanes, LaneClaim::publish, gather_send and retire_written with each operation's memory order, in two scenarios (two producers reusing two lanes against the waiter; two producers against a close), and three deliberately broken variants that must fail (a relaxed ring store; a lane returned before it is read; a close by load and store).",
+      "method": "GenMC (RC11) over proofs/genmc/stxlib_io_lanes.c, a step-for-step model of claim_lanes, LaneClaim::publish, gather_send and retire_written with each operation's memory order, in two scenarios (two producers reusing two lanes against the waiter; two producers against a close), and four deliberately broken variants that must fail (a relaxed ring store; a lane returned before it is read; a relaxed ticket counter, which lets a ring slot's earlier lap erase a later one; a close by load and store).",
       "covered_by": {
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
