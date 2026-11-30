@@ -47,6 +47,7 @@
 #include "stxlib/text.hpp"
 
 #include "reference/bidi_reference.hpp"
+#include "shard.hpp"
 #include "test_support.hpp"
 
 #include <cstdint>
@@ -501,15 +502,21 @@ void exhaustive(const Data& data, const int longest) {
 constexpr u32 bracket_alphabet[] = {0x0028, 0x0029, 0x005b, 0x005d, 0x2329, 0x3009,
                                     0x0061, 0x05d0, 0x0031, 0x0660, 0x0300, 0x0020, 0x2067, 0x2069};
 
-void exhaustive_brackets(const Data& data, const int longest) {
+// The sequences are numbered in enumeration order across every length; the
+// shard compares those it owns (tests/shard.hpp), the whole set without one.
+void exhaustive_brackets(const Data& data, const int longest, const stxlib_tests::Shard& shard) {
     const int letters = static_cast<int>(sizeof bracket_alphabet / sizeof bracket_alphabet[0]);
     std::vector<u32> input;
+    unsigned long long ordinal = 0;
     for (int length = 1; length <= longest; ++length) {
         std::vector<int> digits(static_cast<usize>(length), 0);
         while (true) {
-            input.clear();
-            for (const int digit : digits) input.push_back(bracket_alphabet[digit]);
-            compare(data, input);
+            if (shard.owns(ordinal)) {
+                input.clear();
+                for (const int digit : digits) input.push_back(bracket_alphabet[digit]);
+                compare(data, input);
+            }
+            ordinal = ordinal + 1;
             int place = length - 1;
             while (place >= 0 && digits[static_cast<usize>(place)] == letters - 1) {
                 digits[static_cast<usize>(place)] = 0;
@@ -690,16 +697,41 @@ void arguments() {
     CHECK(text::bidi_paired_bracket(0x5b).pair == 0x5d && text::bidi_paired_bracket(0x5b).type == text::BracketType::open);
 }
 
+// The parts ctest runs side by side (STXlib CI budget, 2026-11-29); `--part`
+// picks one, and without it every property runs, as before:
+//   tables       B1 and B6
+//   conformance  B2 and B3
+//   classes      B4's sequences of classes to length N
+//   brackets     B4's bracket sequences to length 6 (with `--shard K/N`, the
+//                sequences numbered K modulo N; tests/shard.hpp)
+//   random       B4's random sequences, then B5 over the same generator
+// The parts together run every property of the default run on the same
+// domains; random stays one part because B5 continues B4's generator.
+enum class Part { all, tables, conformance, classes, brackets, random };
+
+bool part_named(const std::string& name, Part& part) {
+    if (name == "tables") part = Part::tables;
+    else if (name == "conformance") part = Part::conformance;
+    else if (name == "classes") part = Part::classes;
+    else if (name == "brackets") part = Part::brackets;
+    else if (name == "random") part = Part::random;
+    else return false;
+    return true;
+}
+
 } // namespace
 
 int main(const int argc, char** const argv) {
     if (argc < 2) {
-        std::fprintf(stderr, "usage: stxlib_textlayout_bidi_tests <unicode directory> [<conformance directory>] [--exhaustive N] [--random N]\n");
+        std::fprintf(stderr, "usage: stxlib_textlayout_bidi_tests <unicode directory> [<conformance directory>] [--exhaustive N] "
+                             "[--random N] [--part tables|conformance|classes|brackets|random] [--shard K/N]\n");
         return 2;
     }
     std::string conformance;
     int longest = 4;
     int random_count = 20000;
+    Part part = Part::all;
+    stxlib_tests::Shard shard;
     for (int index = 2; index < argc; ++index) {
         const std::string argument = argv[index];
         if (argument == "--exhaustive" && index + 1 < argc) {
@@ -708,6 +740,18 @@ int main(const int argc, char** const argv) {
         } else if (argument == "--random" && index + 1 < argc) {
             random_count = std::atoi(argv[index + 1]);
             index = index + 1;
+        } else if (argument == "--part" && index + 1 < argc) {
+            if (!part_named(argv[index + 1], part)) {
+                std::fprintf(stderr, "stxlib_textlayout_bidi_tests: no part %s\n", argv[index + 1]);
+                return 2;
+            }
+            index = index + 1;
+        } else if (argument == "--shard" && index + 1 < argc) {
+            if (!stxlib_tests::parse_shard(argv[index + 1], shard)) {
+                std::fprintf(stderr, "stxlib_textlayout_bidi_tests: --shard takes K/N with K < N, not %s\n", argv[index + 1]);
+                return 2;
+            }
+            index = index + 1;
         } else {
             conformance = argument;
         }
@@ -715,27 +759,30 @@ int main(const int argc, char** const argv) {
     const Data data = read_data(argv[1]);
     CHECK(data.read);
     if (!data.read) return stxlib_tests::finish("stxlib_textlayout_bidi_tests");
-    lookups(data);
-    if (conformance.empty()) {
-        std::printf("B2, B3: NOT RUN: no conformance directory given (STXLIB_UNICODE_TEST_DATA)\n");
-    } else {
-        bidi_test(conformance);
-        bidi_character_test(conformance);
+    const bool all = part == Part::all;
+    if (all || part == Part::tables) lookups(data);
+    if (all || part == Part::conformance) {
+        if (conformance.empty()) {
+            std::printf("B2, B3: NOT RUN: no conformance directory given (STXLIB_UNICODE_TEST_DATA)\n");
+        } else {
+            bidi_test(conformance);
+            bidi_character_test(conformance);
+        }
     }
-    exhaustive(data, longest);
+    if (all || part == Part::classes) exhaustive(data, longest);
     const std::uint64_t after_classes = compared;
-    exhaustive_brackets(data, 6);
+    if (all || part == Part::brackets) exhaustive_brackets(data, 6, shard);
     const std::uint64_t after_brackets = compared;
     Random random;
-    random_sequences(data, random_count, random);
+    if (all || part == Part::random) random_sequences(data, random_count, random);
     CHECK(differing == 0);
     std::printf("B4: %llu sequences with a separator before the end left to B5\n",
                 static_cast<unsigned long long>(skipped_paragraphs));
-    std::printf("B4: %llu comparisons (classes to length %d: %llu; brackets to length 6: %llu; random: %llu), %llu differ\n",
+    std::printf("B4: %llu comparisons (classes to length %d: %llu; brackets to length 6, shard %llu/%llu: %llu; random: %llu), %llu differ\n",
                 static_cast<unsigned long long>(compared), longest, static_cast<unsigned long long>(after_classes),
-                static_cast<unsigned long long>(after_brackets - after_classes),
+                shard.index, shard.count, static_cast<unsigned long long>(after_brackets - after_classes),
                 static_cast<unsigned long long>(compared - after_brackets), static_cast<unsigned long long>(differing));
-    utf8_agrees(random_count / 4, random);
-    arguments();
+    if (all || part == Part::random) utf8_agrees(random_count / 4, random);
+    if (all || part == Part::tables) arguments();
     return stxlib_tests::finish("stxlib_textlayout_bidi_tests");
 }

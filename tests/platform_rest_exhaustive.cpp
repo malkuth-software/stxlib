@@ -33,6 +33,19 @@
 //       answers inside the view, and a truncation that succeeds answers as
 //       the whole image does.
 //
+// Sharing and sharding (STXlib CI budget, 2026-11-29):
+// - W2 quotes each of the 156 arguments once, checking its bound and its
+//   measuring call there, and builds every line from those quotings. The
+//   quoting is a pure function of its argument (command_line.hpp: no state,
+//   no host call), so quoting the same argument again inside each list gave
+//   the same bytes and repeated the same two checks; every list is still
+//   split and compared.
+// - `--shard K/N` (tests/shard.hpp): W1's lines are numbered in enumeration
+//   order and W2's lists by their first argument; a run checks the numbers
+//   that are K modulo N, and W3, S1, P1 and P2 run in shard 0. The N runs
+//   ctest registers check every item above once; without the argument one
+//   run checks it all.
+//
 // Out of scope: longer command lines and argument lists (the splitter is
 // left to right with one backslash run of lookahead, the reason these
 // lengths reach every transition; not itself checked), and PE corruptions of
@@ -42,6 +55,8 @@
 #include "core/command_line.hpp"
 #include "core/pe_image.hpp"
 #include "core/stack_line.hpp"
+
+#include "shard.hpp"
 
 #include <cstdint>
 #include <cstdio>
@@ -207,12 +222,15 @@ void check_line(const std::string& line) {
     }
 }
 
-void every_line() {
+void every_line(const stxlib_tests::Shard& shard) {
     std::string line;
+    unsigned long long ordinal = 0;
     for (usize length = 0; length <= 7; ++length) {
         usize total = 1;
         for (usize position = 0; position < length; ++position) total = total * 5;
         for (usize number = 0; number < total; ++number) {
+            ordinal = ordinal + 1;
+            if (!shard.owns(ordinal - 1)) continue;
             line.clear();
             usize rest = number;
             for (usize position = 0; position < length; ++position) {
@@ -253,15 +271,17 @@ std::string quoted(const std::string& argument) {
     return result;
 }
 
-void round_trip(const std::vector<std::string>& list) {
+// list holds indexes into pieces; quotings[k] is quoted(pieces[k]).
+void round_trip(const std::vector<std::string>& pieces, const std::vector<std::string>& quotings,
+                const std::vector<usize>& list) {
     std::string line = "p";
-    for (const std::string& argument : list) {
+    for (const usize piece : list) {
         line.push_back(' ');
-        line.append(quoted(argument));
+        line.append(quotings[piece]);
     }
     std::vector<std::string> expected;
     expected.push_back("p");
-    for (const std::string& argument : list) expected.push_back(argument);
+    for (const usize piece : list) expected.push_back(pieces[piece]);
     cl::SplitCounts measured{};
     std::vector<std::string> arguments;
     static_cast<void>(core_split(line, 0, 0, measured, arguments));
@@ -270,20 +290,23 @@ void round_trip(const std::vector<std::string>& list) {
     expect(complete && arguments == expected, "W2 quoting round trip");
 }
 
-void every_list() {
+void every_list(const stxlib_tests::Shard& shard) {
     const std::vector<std::string> pieces = short_arguments();
-    std::vector<std::string> list;
-    for (const std::string& first : pieces) {
+    std::vector<std::string> quotings;
+    for (const std::string& piece : pieces) quotings.push_back(quoted(piece));
+    std::vector<usize> list;
+    for (usize first = 0; first < pieces.size(); ++first) {
+        if (!shard.owns(first)) continue;
         list.assign(1, first);
-        round_trip(list);
-        for (const std::string& second : pieces) {
+        round_trip(pieces, quotings, list);
+        for (usize second = 0; second < pieces.size(); ++second) {
             list.assign(1, first);
             list.push_back(second);
-            round_trip(list);
-            for (const std::string& third : pieces) {
+            round_trip(pieces, quotings, list);
+            for (usize third = 0; third < pieces.size(); ++third) {
                 list.resize(2);
                 list.push_back(third);
-                round_trip(list);
+                round_trip(pieces, quotings, list);
             }
         }
     }
@@ -619,15 +642,22 @@ void offsets_near_the_u32_end() {
 
 } // namespace
 
-int main() {
-    every_line();
-    every_list();
-    documented_cases();
-    every_capacity();
-    synthetic_lookups();
-    truncations_and_corruptions();
-    offsets_near_the_u32_end();
-    std::printf("stxlib_platform_rest_exhaustive: %llu comparisons, %llu mismatches\n",
+int main(const int argc, char** const argv) {
+    stxlib_tests::Shard shard;
+    if (!stxlib_tests::shard_from_arguments(argc, argv, shard)) {
+        std::fprintf(stderr, "usage: stxlib_platform_rest_exhaustive [--shard K/N]\n");
+        return 2;
+    }
+    every_line(shard);
+    every_list(shard);
+    if (shard.owns(0)) {
+        documented_cases();
+        every_capacity();
+        synthetic_lookups();
+        truncations_and_corruptions();
+        offsets_near_the_u32_end();
+    }
+    std::printf("stxlib_platform_rest_exhaustive, shard %llu/%llu: %llu comparisons, %llu mismatches\n", shard.index, shard.count,
                 static_cast<unsigned long long>(comparisons), static_cast<unsigned long long>(mismatches));
     const int status = mismatches == 0 ? 0 : 1;
     return status;
