@@ -309,6 +309,8 @@ struct ServerState final {
     Mutex end_mutex{};
     ConditionVariable end_changed{};
     bool stop_requested{false};
+    // abort(): the flush after stop() ends at once, discarding.
+    bool abort_requested{false};
     bool input_done{false};     // the input ended, failed or was closed
     bool output_broken{false};  // the output refused (closed or failed)
     bool input_gone{false};     // the input stream's ended event came

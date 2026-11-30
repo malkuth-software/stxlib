@@ -24,8 +24,9 @@
 //   dispatches on the loop's thread, a pool of handler tasks runs calls,
 //   and replies reach the output through the loop's lanes, never by a
 //   blocking write: a client that stops reading meets backpressure (the
-//   input pauses, notifications drop their oldest), and stop() always
-//   ends serving.
+//   input pauses, notifications drop their oldest). stop() ends serving
+//   and flushes what is queued while the client reads; abort() (program
+//   exit, a forced stop, the destructor) discards it and closes at once.
 // - Failures as results: a malformed message is a JSON-RPC error and the
 //   stream goes on; a tool's failure is a tool result marked isError with a
 //   named code and a hint (study 7.5); nothing throws.
@@ -583,16 +584,29 @@ public:
     // or stop()), then shuts down in order: in-flight requests' contexts end
     // (shut_down), the handler tasks finish their calls and are joined,
     // open subscriptions get their closing response, what is queued is
-    // sent, and the output is closed: flushing after the input's end,
-    // discarding after stop() or a failure. A flush to a client that has
-    // stopped reading lasts until stop(), which turns it into a discard;
-    // every wait here is ended by stop(). Then the server's own loop, if
-    // any, is stopped and joined. Returns why serving ended; a second call
-    // returns the same at once. Not started: stopped.
+    // sent, and the output is closed after it. The flush lasts for as long
+    // as the client keeps reading, after stop() as after the input's end;
+    // there is no timer. A client that stops reading shows as
+    // output_backed_up(), and the program decides: abort() turns the flush
+    // into a discard and closes at once. Every wait here is ended by
+    // abort(). Then the server's own loop, if any, is stopped and joined.
+    // Returns why serving ended; a second call returns the same at once.
+    // Not started: stopped.
     [[nodiscard]] ServeEnd wait() noexcept;
 
-    // Asks serving to end; wait() does the rest. Any thread; any time.
+    // Asks serving to end: no new request is read and no new notification
+    // is queued; wait() flushes what was queued while the client reads.
+    // Any thread; any time.
     void stop() noexcept;
+    // stop(), and the flush ends at once: what is queued is discarded and
+    // the output closed. For program exit and a forced stop; the destructor
+    // calls it. Any thread; any time.
+    void abort() noexcept;
+    // Whether output waits on the client: bytes published to the output
+    // stream are not yet written (the stream's backpressure). A client that
+    // stays backed up after stop() is not reading; the program may abort().
+    // Any thread.
+    [[nodiscard]] bool output_backed_up() const noexcept;
 
     // ---- notifications (any thread) ----
 

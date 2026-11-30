@@ -308,9 +308,9 @@ bool serving_ended(const void* const context) noexcept {
     return state.stop_requested || state.input_done || state.output_broken || state.serving.done();
 }
 
-bool flushed_or_stopped(const void* const context) noexcept {
+bool flushed_or_aborted(const void* const context) noexcept {
     const detail::ServerState& state = *static_cast<const detail::ServerState*>(context);
-    return state.stop_requested || state.all_sent || state.output_broken;
+    return state.abort_requested || state.all_sent || state.output_broken;
 }
 
 bool streams_gone(const void* const context) noexcept {
@@ -318,14 +318,16 @@ bool streams_gone(const void* const context) noexcept {
     return state.input_gone && state.output_gone;
 }
 
-bool streams_gone_or_stopped(const void* const context) noexcept {
+bool streams_gone_or_aborted(const void* const context) noexcept {
     const detail::ServerState& state = *static_cast<const detail::ServerState*>(context);
-    return (state.input_gone && state.output_gone) || state.stop_requested;
+    return (state.input_gone && state.output_gone) || state.abort_requested;
 }
 
 // The shutdown sequence of wait() (also start's rollback); every step
-// tolerates what never started. Every wait in it is ended by stop() or by
-// the loop's own progress: no deadline, no abandoned thread.
+// tolerates what never started. What was queued is flushed for as long as
+// the client reads (after stop() as after the input's end); abort() ends
+// the flush at once, discarding. Every wait in it is ended by abort() or
+// by the loop's own progress: no deadline, no abandoned thread.
 void shut_down(detail::ServerState& state) noexcept {
     {
         // Until the input ends, the output fails or stop(): stream events
@@ -348,31 +350,31 @@ void shut_down(detail::ServerState& state) noexcept {
         state.notices.close();
         state.quick.close();
         detail::pump(state);
-        bool stopped = false;
+        bool aborted = false;
         {
             // Until the pump has published everything (the writable event
-            // pumps on the loop's thread), the output broke, or stop().
+            // pumps on the loop's thread), the output broke, or abort().
             ScopedLock lock(state.end_mutex);
-            state.end_changed.wait(lock, &flushed_or_stopped, &state);
-            stopped = state.stop_requested;
+            // stxc-wait: peer the client takes the output; abort() ends it (program exit, forced stop)
+            state.end_changed.wait(lock, &flushed_or_aborted, &state);
+            aborted = state.abort_requested;
         }
-        const bool flush = !stopped && __atomic_load_n(&state.end_reason, __ATOMIC_ACQUIRE) ==
-                                           static_cast<u8>(ServeEnd::input_ended);
         io::Loop& loop = *state.loop;
-        static_cast<void>(loop.close(state.output, flush ? io::CloseMode::flush : io::CloseMode::discard));
+        static_cast<void>(loop.close(state.output, aborted ? io::CloseMode::discard : io::CloseMode::flush));
         if (state.input.slot != state.output.slot || state.input.generation != state.output.generation) {
             static_cast<void>(loop.close(state.input, io::CloseMode::discard));
         }
-        bool upgraded = !flush;
+        bool upgraded = aborted;
         for (;;) {
-            // A flush to a client that stopped reading ends at stop(),
+            // A flush to a client that stopped reading lasts until abort(),
             // which turns it into a discard.
             ScopedLock lock(state.end_mutex);
             if (upgraded) {
                 state.end_changed.wait(lock, &streams_gone, &state);
                 break;
             }
-            state.end_changed.wait(lock, &streams_gone_or_stopped, &state);
+            // stxc-wait: peer the client takes the flushed output; abort() turns it into a discard
+            state.end_changed.wait(lock, &streams_gone_or_aborted, &state);
             if (state.input_gone && state.output_gone) break;
             upgraded = true;
             static_cast<void>(loop.close(state.output, io::CloseMode::discard));
@@ -779,7 +781,8 @@ OperationResult<Server> Server::create(const ServerIdentity& identity, const Ser
 
 Server::~Server() {
     if (state_ == nullptr) return;
-    stop();
+    // Destruction is a forced stop: nothing waits on the client.
+    abort();
     static_cast<void>(wait());
     release_state(state_);
     state_ = nullptr;
@@ -788,7 +791,7 @@ Server::~Server() {
 Server& Server::operator=(Server&& other) noexcept {
     if (this == &other) return *this;
     if (state_ != nullptr) {
-        stop();
+        abort();
         static_cast<void>(wait());
         release_state(state_);
     }
@@ -1193,24 +1196,41 @@ void Server::stop() noexcept {
     (*state_).end_changed.notify_all();
 }
 
+void Server::abort() noexcept {
+    if (state_ == nullptr) return;
+    stop();
+    ScopedLock lock((*state_).end_mutex);
+    (*state_).abort_requested = true;
+    (*state_).end_changed.notify_all();
+}
+
+bool Server::output_backed_up() const noexcept {
+    if (state_ == nullptr || __atomic_load_n(&(*state_).transport_ready, __ATOMIC_ACQUIRE) == 0) return false;
+    io::StreamProgress progress;
+    if (!(*(*state_).loop).stream_progress((*state_).output, progress)) return false;
+    const bool result = progress.send == io::SendState::pending || progress.send == io::SendState::blocked ||
+                        progress.send == io::SendState::write_lent;
+    return result;
+}
+
 void Server::notify_tools_changed() noexcept {
-    if (state_ != nullptr) detail::broadcast_list_changed(*state_, detail::ListKind::tools);
+    if (state_ != nullptr && !(*state_).serving.done()) detail::broadcast_list_changed(*state_, detail::ListKind::tools);
 }
 
 void Server::notify_prompts_changed() noexcept {
-    if (state_ != nullptr) detail::broadcast_list_changed(*state_, detail::ListKind::prompts);
+    if (state_ != nullptr && !(*state_).serving.done()) detail::broadcast_list_changed(*state_, detail::ListKind::prompts);
 }
 
 void Server::notify_resources_changed() noexcept {
-    if (state_ != nullptr) detail::broadcast_list_changed(*state_, detail::ListKind::resources);
+    if (state_ != nullptr && !(*state_).serving.done()) detail::broadcast_list_changed(*state_, detail::ListKind::resources);
 }
 
 void Server::notify_resource_updated(const TextView uri) noexcept {
-    if (state_ != nullptr) detail::broadcast_resource_updated(*state_, uri);
+    if (state_ != nullptr && !(*state_).serving.done()) detail::broadcast_resource_updated(*state_, uri);
 }
 
 void Server::log(const LogLevel level, const TextView text) noexcept {
-    if (state_ != nullptr) detail::broadcast_log(*state_, level, text);
+    if (state_ != nullptr && !(*state_).serving.done()) detail::broadcast_log(*state_, level, text);
 }
 
 ClientIdentity Server::client() const noexcept {
