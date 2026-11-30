@@ -1,0 +1,157 @@
+# The receive direction state machine of the I/O layer (docs/dev/io_layer.md, section 13),
+# the IC declaration of stxlib::io::detail::ReceiveDirection (src/core/io/io_machines.hpp;
+# template_harness docs/ic_declarations.md; STXlib's project file is
+# tools/ic/project.toml). Edit this file, then run
+#   python3 -B tools/ic_deduce.py generate --config tools/ic/project.toml
+#   python3 -B tools/ic_declarations.py generate --config tools/ic/project.toml
+#
+# Every event is total: in its admitting states it moves; in every other
+# state it returns Step::ignored (the event means nothing there), Step::owed
+# (a lent record must come back first) or Step::violation (the pair cannot
+# happen in a correct loop; the caller fails the stream with
+# StreamEnd::protocol_violation, the one fallback). tests/io_machines_tests.cpp
+# drives every pair against the same table.
+
+schema = 1
+component = "ReceiveDirection"
+namespace = "stxlib::io::detail"
+header = "src/core/io/io_machines.hpp"
+anchor = "class ReceiveDirection final {"
+keys = { manifest = "stxlib::io::detail::ReceiveDirection" }
+thread = "owner"
+states = ["closed", "armed", "ready", "full", "probe_lent", "read_lent", "cancelling", "ended", "failed"]
+initial = "closed"
+state_query = { call = "state", observes = { closed = "::stxlib::io::ReceiveState::closed", armed = "::stxlib::io::ReceiveState::armed", ready = "::stxlib::io::ReceiveState::ready", full = "::stxlib::io::ReceiveState::full", probe_lent = "::stxlib::io::ReceiveState::probe_lent", read_lent = "::stxlib::io::ReceiveState::read_lent", cancelling = "::stxlib::io::ReceiveState::cancelling", ended = "::stxlib::io::ReceiveState::ended", failed = "::stxlib::io::ReceiveState::failed" } }
+
+# The states as conditions over the machine's one member.
+[represents]
+states = { closed = "state_ == ReceiveState::closed", armed = "state_ == ReceiveState::armed", ready = "state_ == ReceiveState::ready", full = "state_ == ReceiveState::full", probe_lent = "state_ == ReceiveState::probe_lent", read_lent = "state_ == ReceiveState::read_lent", cancelling = "state_ == ReceiveState::cancelling", ended = "state_ == ReceiveState::ended", failed = "state_ == ReceiveState::failed" }
+succeeds = { start = "result == Step::moved", edge = "result == Step::moved", would_block = "result == Step::moved", window_full = "result == Step::moved", room_returned = "result == Step::moved", probe_issued = "result == Step::moved", read_pended = "result == Step::moved", lent_completed = "result == Step::moved", peer_ended = "result == Step::moved", host_failed = "result == Step::moved", close = "result == Step::moved", cancel_lent = "result == Step::moved", lent_returned = "result == Step::moved" }
+
+# The block engine's view (tests/ic/engine): a fresh ReceiveDirection by default construction.
+[engine]
+object = "stxlib::io::detail::ReceiveDirection"
+includes = ["core/io/io_machines.hpp"]
+make = "default"
+
+[[call]]
+name = "state"
+declarations = ["[[nodiscard]] ReceiveState state() const noexcept {"]
+returns = { type = "ReceiveState" }
+
+# the stream opened
+[[call]]
+name = "start"
+declarations = ["[[nodiscard]] Step start() noexcept {"]
+in = ["closed"]
+moves = "ready"
+outside = { armed = "value:Step::violation", ready = "value:Step::violation", full = "value:Step::violation", probe_lent = "value:Step::violation", read_lent = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# readable edge (epoll, kqueue, poll)
+[[call]]
+name = "edge"
+declarations = ["[[nodiscard]] Step edge() noexcept {"]
+in = ["armed", "ready"]
+moves = "ready"
+outside = { closed = "value:Step::ignored", full = "value:Step::ignored", probe_lent = "value:Step::violation", read_lent = "value:Step::violation", cancelling = "value:Step::ignored", ended = "value:Step::ignored", failed = "value:Step::ignored" }
+returns = { type = "Step" }
+
+# EAGAIN or WSAEWOULDBLOCK
+[[call]]
+name = "would_block"
+declarations = ["[[nodiscard]] Step would_block() noexcept {"]
+in = ["ready"]
+moves = "armed"
+outside = { closed = "value:Step::violation", armed = "value:Step::violation", full = "value:Step::violation", probe_lent = "value:Step::violation", read_lent = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# no room and no compaction possible
+[[call]]
+name = "window_full"
+declarations = ["[[nodiscard]] Step window_full() noexcept {"]
+in = ["ready"]
+moves = "full"
+outside = { closed = "value:Step::violation", armed = "value:Step::violation", full = "value:Step::violation", probe_lent = "value:Step::violation", read_lent = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# retires freed the resume room
+[[call]]
+name = "room_returned"
+declarations = ["[[nodiscard]] Step room_returned() noexcept {"]
+in = ["full"]
+moves = "ready"
+outside = { closed = "value:Step::ignored", armed = "value:Step::ignored", ready = "value:Step::ignored", probe_lent = "value:Step::ignored", read_lent = "value:Step::ignored", cancelling = "value:Step::ignored", ended = "value:Step::ignored", failed = "value:Step::ignored" }
+returns = { type = "Step" }
+
+# Windows: nothing to read; zero-byte read pended
+[[call]]
+name = "probe_issued"
+declarations = ["[[nodiscard]] Step probe_issued() noexcept {"]
+in = ["ready"]
+moves = "probe_lent"
+outside = { closed = "value:Step::violation", armed = "value:Step::violation", full = "value:Step::violation", probe_lent = "value:Step::violation", read_lent = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# Windows: a Peek-sized read pended
+[[call]]
+name = "read_pended"
+declarations = ["[[nodiscard]] Step read_pended() noexcept {"]
+in = ["ready"]
+moves = "read_lent"
+outside = { closed = "value:Step::violation", armed = "value:Step::violation", full = "value:Step::violation", probe_lent = "value:Step::violation", read_lent = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# Windows: the lent record's packet
+[[call]]
+name = "lent_completed"
+declarations = ["[[nodiscard]] Step lent_completed() noexcept {"]
+in = ["probe_lent", "read_lent"]
+moves = "ready"
+outside = { closed = "value:Step::violation", armed = "value:Step::violation", ready = "value:Step::violation", full = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# read of 0, ERROR_BROKEN_PIPE
+[[call]]
+name = "peer_ended"
+declarations = ["[[nodiscard]] Step peer_ended() noexcept {"]
+in = ["ready", "probe_lent", "read_lent"]
+moves = "ended"
+outside = { closed = "value:Step::violation", armed = "value:Step::violation", full = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# any other host error
+[[call]]
+name = "host_failed"
+declarations = ["[[nodiscard]] Step host_failed() noexcept {"]
+in = ["ready", "probe_lent", "read_lent"]
+moves = "failed"
+outside = { closed = "value:Step::violation", armed = "value:Step::violation", full = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# the stream closes
+[[call]]
+name = "close"
+declarations = ["[[nodiscard]] Step close() noexcept {"]
+in = ["armed", "ready", "full", "ended", "failed"]
+moves = "closed"
+outside = { closed = "value:Step::ignored", probe_lent = "value:Step::owed", read_lent = "value:Step::owed", cancelling = "value:Step::ignored" }
+returns = { type = "Step" }
+
+# CancelIoEx issued for the lent record
+[[call]]
+name = "cancel_lent"
+declarations = ["[[nodiscard]] Step cancel_lent() noexcept {"]
+in = ["probe_lent", "read_lent"]
+moves = "cancelling"
+outside = { closed = "value:Step::violation", armed = "value:Step::violation", ready = "value:Step::violation", full = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# the cancelled record's packet
+[[call]]
+name = "lent_returned"
+declarations = ["[[nodiscard]] Step lent_returned() noexcept {"]
+in = ["cancelling"]
+moves = "closed"
+outside = { closed = "value:Step::violation", armed = "value:Step::violation", ready = "value:Step::violation", full = "value:Step::violation", probe_lent = "value:Step::violation", read_lent = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }

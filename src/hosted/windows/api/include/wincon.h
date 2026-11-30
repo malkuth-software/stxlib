@@ -5,6 +5,7 @@
 #define STXWIN_WINCON_H
 
 #include "stxwin_supplement.h"
+#include "wincontypes.h"
 
 #define CONSOLE_TEXTMODE_BUFFER 1
 

@@ -87,6 +87,7 @@
 #include "stxlib/detail/ic/vector_checks.hpp"
 #include "stxlib/detail/vocabulary_allocation.hpp"
 #include "stxlib/error.hpp"
+#include "stxlib/fallible_copy.hpp"
 #include "stxlib/fail_fast.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/result.hpp"
@@ -645,6 +646,19 @@ private:
     Element* elements_{nullptr};
     usize count_{0};
     usize capacity_{0};
+};
+
+// Vector's reported copy is its named copy(): the vector's own block is
+// reported (limit_exceeded, out_of_memory); each element is copied by its
+// ordinary nothrow copy, as copy() does. Optional<Vector<Element>>::clone()
+// goes through it.
+template <typename Element>
+struct FallibleCopy<Vector<Element>> {
+    static constexpr bool declared = true;
+    [[nodiscard]] static OperationResult<Vector<Element>> copy(const Vector<Element>& source) noexcept {
+        OperationResult<Vector<Element>> result = source.copy();
+        return result;
+    }
 };
 
 } // namespace stxlib

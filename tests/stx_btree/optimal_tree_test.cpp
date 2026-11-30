@@ -102,19 +102,6 @@ void copy_into(stx_btree::detail::Array<KeyIndex>& target, const std::vector<Key
     }
 }
 
-[[nodiscard]] bool same_array(const stx_btree::detail::Array<KeyIndex>& first, const stx_btree::detail::Array<KeyIndex>& second) {
-    if (first.size() != second.size()) {
-        return false;
-    }
-    std::size_t index = 0;
-    for (index = 0; index < first.size(); index += 1) {
-        if (first[index] != second[index]) {
-            return false;
-        }
-    }
-    return true;
-}
-
 // C(i, j) = W(i, j) + min over i <= r < j of C(i, r) + C(r + 1, j), every
 // root tried.
 class CubicReference final {
@@ -323,20 +310,6 @@ void expect_valid(const SearchTree& tree, const OwnedWeights& weights, const cha
     TestFailure::expect(own == tree.cost, label, "reported cost differs from the tree's cost");
 }
 
-[[nodiscard]] bool same_shape(const BinaryTreeShape& first, const BinaryTreeShape& second) {
-    return first.root == second.root && same_array(first.left, second.left) && same_array(first.right, second.right);
-}
-
-[[nodiscard]] bool all_keys_zero(const OwnedWeights& weights) {
-    std::size_t key = 0;
-    for (key = 0; key < weights.keys.size(); key += 1) {
-        if (weights.keys[key] != 0) {
-            return false;
-        }
-    }
-    return true;
-}
-
 [[nodiscard]] bool constant_weights(const OwnedWeights& weights) {
     std::size_t index = 0;
     for (index = 1; index < weights.keys.size(); index += 1) {
@@ -352,23 +325,10 @@ void expect_valid(const SearchTree& tree, const OwnedWeights& weights, const cha
     return true;
 }
 
-// Every construction but Knuth's own on these weights,
-// against the optimum: the scattered Knuth exact and with Knuth's tree,
-// Garsia-Wachs exact on gap-only weights and refusing others, the balanced
-// tree exact on constant weights, the approximations valid and no cheaper.
+// Every construction but Knuth's own on these weights, against the optimum:
+// the balanced tree exact on constant weights, the approximation valid and no
+// cheaper.
 void expect_other_constructions(const OwnedWeights& weights, const SearchTree& by_knuth, ExactCost optimum, const char* label) {
-    const SearchTree scattered = take(OptimalTreeBuilder::knuth_scattered(weights.view()));
-    expect_valid(scattered, weights, "knuth_scattered");
-    TestFailure::expect(scattered.cost == optimum, label, "knuth_scattered not optimal");
-    TestFailure::expect(same_shape(scattered.shape, by_knuth.shape), label, "knuth_scattered tree differs from knuth's");
-    if (all_keys_zero(weights)) {
-        const SearchTree alphabetic = take(OptimalTreeBuilder::garsia_wachs(weights.view()));
-        expect_valid(alphabetic, weights, "garsia_wachs");
-        TestFailure::expect(alphabetic.cost == optimum, label, "garsia_wachs not optimal");
-    } else {
-        TestFailure::expect(refused(OptimalTreeBuilder::garsia_wachs(weights.view())), label,
-                            "garsia_wachs accepted key weights");
-    }
     const SearchTree balanced = take(OptimalTreeBuilder::balanced(weights.view()));
     expect_valid(balanced, weights, "balanced");
     TestFailure::expect(balanced.cost >= optimum, label, "balanced below the optimum");
@@ -378,9 +338,6 @@ void expect_other_constructions(const OwnedWeights& weights, const SearchTree& b
     const SearchTree joined = take(OptimalTreeBuilder::bottom_up(weights.view()));
     expect_valid(joined, weights, "bottom_up");
     TestFailure::expect(joined.cost >= optimum, label, "bottom_up below the optimum");
-    const SearchTree bisected = take(OptimalTreeBuilder::weight_balanced(weights.view()));
-    expect_valid(bisected, weights, "weight_balanced");
-    TestFailure::expect(bisected.cost >= optimum, label, "weight_balanced below the optimum");
 }
 
 void check_against_enumeration(SplitMix64& random) {
@@ -440,7 +397,6 @@ void check_edges() {
     OwnedWeights empty;
     empty.gaps.assign(1, 7);
     TestFailure::expect(take(OptimalTreeBuilder::knuth(empty.view())).cost == 0, "edges", "empty knuth");
-    TestFailure::expect(take(OptimalTreeBuilder::weight_balanced(empty.view())).shape.root == no_key, "edges", "empty balanced");
 
     OwnedWeights zeros;
     zeros.keys.assign(5, 0);
@@ -471,8 +427,6 @@ void check_edges() {
     expect_other_constructions(heavy_gaps, heavy_gaps_knuth, heavy_gaps_knuth.cost, "heavy gaps");
     expect_other_constructions(zeros, take(OptimalTreeBuilder::knuth(zeros.view())), 0, "zeros");
 
-    TestFailure::expect(take(OptimalTreeBuilder::knuth_scattered(empty.view())).cost == 0, "edges", "empty knuth_scattered");
-    TestFailure::expect(take(OptimalTreeBuilder::garsia_wachs(empty.view())).shape.root == no_key, "edges", "empty garsia_wachs");
     TestFailure::expect(take(OptimalTreeBuilder::balanced(empty.view())).shape.root == no_key, "edges", "empty balanced");
     TestFailure::expect(take(OptimalTreeBuilder::bottom_up(empty.view())).shape.root == no_key, "edges", "empty bottom_up");
 
@@ -512,45 +466,7 @@ void check_limits() {
     wide.keys.assign(23169, 1);
     wide.gaps.assign(23170, 1);
     TestFailure::expect(too_large(OptimalTreeBuilder::knuth(wide.view())), "limits", "knuth over the table limit");
-    TestFailure::expect(too_large(OptimalTreeBuilder::knuth_scattered(wide.view())), "limits",
-                        "knuth_scattered over the table limit");
     std::printf("limits: bottom_up on a cubic ramp of %zu keys; knuth refused at 23169 keys\n", key_count);
-}
-
-// Garsia-Wachs at sizes the enumeration and cubic checks do not reach, on
-// gap weights with zeros, ties and wide ranges, against Knuth.
-void check_garsia_wachs(SplitMix64& random) {
-    std::size_t checked = 0;
-    std::size_t trial = 0;
-    for (trial = 0; trial < 24; trial += 1) {
-        const std::size_t key_count = 200 + static_cast<std::size_t>(random.below(1400));
-        OwnedWeights weights;
-        weights.keys.assign(key_count, 0);
-        weights.gaps.assign(key_count + 1, 0);
-        std::size_t gap = 0;
-        for (gap = 0; gap <= key_count; gap += 1) {
-            switch (trial % 4) {
-            case 0:
-                weights.gaps[gap] = random.below(4);
-                break;
-            case 1:
-                weights.gaps[gap] = random.below(static_cast<SearchWeight>(1) << 40);
-                break;
-            case 2:
-                weights.gaps[gap] = static_cast<SearchWeight>(1000000 / (1 + random.below(key_count)));
-                break;
-            default:
-                weights.gaps[gap] = gap < key_count / 2 ? gap + 1 : key_count - gap + 1;
-                break;
-            }
-        }
-        const SearchTree by_knuth = take(OptimalTreeBuilder::knuth(weights.view()));
-        const SearchTree alphabetic = take(OptimalTreeBuilder::garsia_wachs(weights.view()));
-        expect_valid(alphabetic, weights, "garsia_wachs large");
-        TestFailure::expect(alphabetic.cost == by_knuth.cost, "garsia_wachs large", "not optimal");
-        checked += 1;
-    }
-    std::printf("garsia_wachs: %zu gap-only instances, 200 <= n < 1600\n", checked);
 }
 
 } // namespace
@@ -561,7 +477,6 @@ int main() {
     check_against_enumeration(random);
     check_against_cubic(random);
     check_larger(random);
-    check_garsia_wachs(random);
     check_limits();
     std::printf("optimal tree tests passed\n");
     return 0;

@@ -23210,6 +23210,9 @@ typedef BOOL (__stdcall *PFN_IMPORT_PUBLIC_KEY_INFO_EX2_FUNC)(DWORD dwCertEncodi
 /* winsvc.h */
 typedef void (__stdcall *PFN_SC_NOTIFY_CALLBACK)(PVOID pParameter);
 
+/* wincontypes.h */
+typedef FOCUS_EVENT_RECORD *PFOCUS_EVENT_RECORD;
+
 /* wingdi.h */
 typedef FONTSIGNATURE *PFONTSIGNATURE;
 
@@ -23787,6 +23790,9 @@ typedef KERNEL_CET_CONTEXT *PKERNEL_CET_CONTEXT;
 /* winuser.h */
 typedef KEYBDINPUT *PKEYBDINPUT;
 
+/* wincontypes.h */
+typedef KEY_EVENT_RECORD *PKEY_EVENT_RECORD;
+
 /* wincrypt.h */
 typedef KEY_TYPE_SUBTYPE *PKEY_TYPE_SUBTYPE;
 
@@ -24139,6 +24145,9 @@ typedef MENUITEMTEMPLATE *PMENUITEMTEMPLATE;
 /* winuser.h */
 typedef MENUITEMTEMPLATEHEADER *PMENUITEMTEMPLATEHEADER;
 
+/* wincontypes.h */
+typedef MENU_EVENT_RECORD *PMENU_EVENT_RECORD;
+
 /* winnt.h */
 typedef MESSAGE_RESOURCE_BLOCK *PMESSAGE_RESOURCE_BLOCK;
 
@@ -24356,6 +24365,9 @@ typedef MOUSEINPUT *PMOUSEINPUT;
 
 /* winuser.h */
 typedef MOUSEMOVEPOINT *PMOUSEMOVEPOINT;
+
+/* wincontypes.h */
+typedef MOUSE_EVENT_RECORD *PMOUSE_EVENT_RECORD;
 
 /* winuser.h */
 typedef MSG *PMSG;
@@ -27737,6 +27749,9 @@ typedef WINDOWPLACEMENT *PWINDOWPLACEMENT;
 
 /* winuser.h */
 typedef WINDOW_ACTION *PWINDOW_ACTION;
+
+/* wincontypes.h */
+typedef WINDOW_BUFFER_SIZE_RECORD *PWINDOW_BUFFER_SIZE_RECORD;
 
 /* winuser.h */
 typedef WNDCLASSA *PWNDCLASSA;

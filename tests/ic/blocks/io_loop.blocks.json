@@ -1,0 +1,412 @@
+{
+  "schema": 1,
+  "component": "stxlib::io::Loop",
+  "declaration": "include/stxlib/io_loop.ic.toml",
+  "generated_by": "tools/ic_declarations.py",
+  "status": "stub: the block bodies are phase IC2 (the engine); each block says what its body must do",
+  "states": [
+    "empty",
+    "live"
+  ],
+  "initial": "empty",
+  "state_query": "is_open",
+  "blocks": [
+    {
+      "name": "stxlib.io.loop.create",
+      "mode": "legal",
+      "call": "create",
+      "kind": "static",
+      "thread": "any",
+      "state": null,
+      "moves": null,
+      "inputs": [
+        {
+          "name": "streams",
+          "type": "u32",
+          "bounded_by": [
+            "streams in [1, maximum_streams]"
+          ]
+        },
+        {
+          "name": "listeners",
+          "type": "u32",
+          "bounded_by": [
+            "listeners <= maximum_listeners"
+          ]
+        },
+        {
+          "name": "lanes",
+          "type": "u32",
+          "bounded_by": [
+            "lanes in [1, maximum_lanes]"
+          ]
+        },
+        {
+          "name": "lane_bytes",
+          "type": "usize",
+          "bounded_by": [
+            "lane_bytes in [minimum_lane_bytes, maximum_lane_bytes]"
+          ]
+        },
+        {
+          "name": "window_bytes",
+          "type": "usize",
+          "bounded_by": [
+            "window_bytes in [minimum_window_bytes, maximum_window_bytes]"
+          ]
+        }
+      ],
+      "requires": [
+        "streams in [1, maximum_streams]",
+        "listeners <= maximum_listeners",
+        "lanes in [1, maximum_lanes]",
+        "lane_bytes in [minimum_lane_bytes, maximum_lane_bytes]",
+        "window_bytes in [minimum_window_bytes, maximum_window_bytes]"
+      ],
+      "fails": [
+        {
+          "failure": "limit_exceeded",
+          "when": "the sizes overflow",
+          "leaves": "unchanged"
+        },
+        {
+          "failure": "out_of_memory",
+          "when": "the loop's one block",
+          "leaves": "unchanged"
+        },
+        {
+          "failure": "unsupported",
+          "when": "the host has no backend (Emscripten)",
+          "leaves": "unchanged"
+        },
+        {
+          "failure": "foreign_failure",
+          "when": "the poller or its waker cannot be made",
+          "leaves": "unchanged"
+        }
+      ],
+      "returns": {
+        "type": "Loop",
+        "state": "live",
+        "owns": "caller"
+      }
+    },
+    {
+      "name": "stxlib.io.loop.create.misuse.create_streams",
+      "mode": "misuse",
+      "call": "create",
+      "violates": "streams in [1, maximum_streams]",
+      "expect": {
+        "kind": "failure",
+        "failure": "invalid_argument",
+        "code": "invalid_value"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.create.misuse.create_listeners",
+      "mode": "misuse",
+      "call": "create",
+      "violates": "listeners <= maximum_listeners",
+      "expect": {
+        "kind": "failure",
+        "failure": "invalid_argument",
+        "code": "invalid_value"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.create.misuse.create_lanes",
+      "mode": "misuse",
+      "call": "create",
+      "violates": "lanes in [1, maximum_lanes]",
+      "expect": {
+        "kind": "failure",
+        "failure": "invalid_argument",
+        "code": "invalid_value"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.create.misuse.create_lane_bytes",
+      "mode": "misuse",
+      "call": "create",
+      "violates": "lane_bytes in [minimum_lane_bytes, maximum_lane_bytes]",
+      "expect": {
+        "kind": "failure",
+        "failure": "invalid_argument",
+        "code": "invalid_value"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.create.misuse.create_window",
+      "mode": "misuse",
+      "call": "create",
+      "violates": "window_bytes in [minimum_window_bytes, maximum_window_bytes]",
+      "expect": {
+        "kind": "failure",
+        "failure": "invalid_argument",
+        "code": "invalid_value"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.is_open.empty",
+      "mode": "legal",
+      "call": "is_open",
+      "kind": "member",
+      "thread": "any",
+      "state": "empty",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::Loop",
+          "state": "empty"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "bool"
+      }
+    },
+    {
+      "name": "stxlib.io.loop.is_open.live",
+      "mode": "legal",
+      "call": "is_open",
+      "kind": "member",
+      "thread": "any",
+      "state": "live",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::Loop",
+          "state": "live"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "bool"
+      }
+    },
+    {
+      "name": "stxlib.io.loop.serve.live",
+      "mode": "legal",
+      "call": "serve",
+      "kind": "member",
+      "thread": "owner",
+      "state": "live",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::Loop",
+          "state": "live"
+        }
+      ],
+      "requires": [],
+      "fails": [
+        {
+          "failure": "foreign_failure",
+          "when": "the backend's wait fails",
+          "leaves": "unchanged"
+        }
+      ],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.io.loop.serve.outside.empty",
+      "mode": "misuse",
+      "call": "serve",
+      "state": "empty",
+      "expect": {
+        "kind": "requirement"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.run.live",
+      "mode": "legal",
+      "call": "run",
+      "kind": "member",
+      "thread": "owner",
+      "state": "live",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::Loop",
+          "state": "live"
+        }
+      ],
+      "requires": [],
+      "fails": [
+        {
+          "failure": "foreign_failure",
+          "when": "the backend's wait fails",
+          "leaves": "unchanged"
+        }
+      ],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.io.loop.run.outside.empty",
+      "mode": "misuse",
+      "call": "run",
+      "state": "empty",
+      "expect": {
+        "kind": "requirement"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.adopt.live",
+      "mode": "legal",
+      "call": "adopt",
+      "kind": "member",
+      "thread": "any",
+      "state": "live",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::Loop",
+          "state": "live"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.io.loop.adopt.outside.empty",
+      "mode": "misuse",
+      "call": "adopt",
+      "state": "empty",
+      "expect": {
+        "kind": "requirement"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.claim.live",
+      "mode": "legal",
+      "call": "claim",
+      "kind": "member",
+      "thread": "any",
+      "state": "live",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::Loop",
+          "state": "live"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.io.loop.claim.outside.empty",
+      "mode": "misuse",
+      "call": "claim",
+      "state": "empty",
+      "expect": {
+        "kind": "requirement"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.send.live",
+      "mode": "legal",
+      "call": "send",
+      "kind": "member",
+      "thread": "any",
+      "state": "live",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::Loop",
+          "state": "live"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.io.loop.send.outside.empty",
+      "mode": "misuse",
+      "call": "send",
+      "state": "empty",
+      "expect": {
+        "kind": "requirement"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.close.live",
+      "mode": "legal",
+      "call": "close",
+      "kind": "member",
+      "thread": "any",
+      "state": "live",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::Loop",
+          "state": "live"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.io.loop.close.outside.empty",
+      "mode": "misuse",
+      "call": "close",
+      "state": "empty",
+      "expect": {
+        "kind": "requirement"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.retire.live",
+      "mode": "legal",
+      "call": "retire",
+      "kind": "member",
+      "thread": "any",
+      "state": "live",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::Loop",
+          "state": "live"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.io.loop.retire.outside.empty",
+      "mode": "misuse",
+      "call": "retire",
+      "state": "empty",
+      "expect": {
+        "kind": "requirement"
+      },
+      "leaves": "unchanged"
+    }
+  ]
+}

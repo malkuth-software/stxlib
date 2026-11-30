@@ -1,0 +1,40 @@
+# Behavioural constraints of stxlib::io::Stopping (io.hpp), the IC
+# declaration (template_harness docs/ic_declarations.md; STXlib's project
+# file is tools/ic/project.toml). Edit this file, then run
+#   python3 -B tools/ic_deduce.py generate --config tools/ic/project.toml
+#   python3 -B tools/ic_declarations.py generate --config tools/ic/project.toml
+#
+# Made only by LoopThread::stop (and empty by default or when moved from):
+# a pending Stopping's thread has been told to stop. join waits for its run
+# to return, which it does once every stream is closed and every lent record
+# returned (docs/dev/io_layer.md, section 6), then destroys the loop.
+
+schema = 1
+component = "Stopping"
+namespace = "stxlib::io"
+header = "include/stxlib/io.hpp"
+anchor = "class Stopping final {"
+keys = { manifest = "stxlib::io::Stopping" }
+thread = "owner"
+states = ["empty", "pending"]
+initial = "empty"
+
+# The states as conditions over the members (Stopping is Loop's friend).
+[represents]
+states = { empty = "loop_.state_ == nullptr", pending = "loop_.state_ != nullptr" }
+sources = ["src/core/io.cpp", "include/stxlib/io.hpp"]
+
+# The block engine's view (tests/ic/engine): a fresh Stopping by default construction.
+[engine]
+object = "stxlib::io::Stopping"
+includes = ["stxlib/io.hpp"]
+make = "default"
+
+[[call]]
+name = "join"
+declarations = ["[[nodiscard]] JoinResult join() noexcept;"]
+in = ["pending"]
+moves = "empty"
+outside = { empty = "value:::stxlib::JoinResult::not_joinable" }
+returns = { type = "JoinResult" }
+engine = { result_type = "::stxlib::JoinResult" }

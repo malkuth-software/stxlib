@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "include/stxlib/unique_lock.ic.toml",
-    "sha256": "57959024bd0baddaf08579738e270e38bc7596922f9d294fdcfbe41e506aa120"
+    "sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -33,7 +33,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/threads.hpp": "83688a4689092787db20c97899ac96889a1a86260d9d6709ce025edb527ce8ab"
+        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
       }
     },
     {
@@ -61,7 +61,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/threads.hpp": "83688a4689092787db20c97899ac96889a1a86260d9d6709ce025edb527ce8ab"
+        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
       }
     },
     {
@@ -89,7 +89,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/threads.hpp": "83688a4689092787db20c97899ac96889a1a86260d9d6709ce025edb527ce8ab"
+        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
       }
     },
     {
@@ -117,7 +117,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/threads.hpp": "83688a4689092787db20c97899ac96889a1a86260d9d6709ce025edb527ce8ab"
+        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
       }
     },
     {
@@ -145,7 +145,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/threads.hpp": "83688a4689092787db20c97899ac96889a1a86260d9d6709ce025edb527ce8ab"
+        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
       }
     },
     {
@@ -173,7 +173,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/threads.hpp": "83688a4689092787db20c97899ac96889a1a86260d9d6709ce025edb527ce8ab"
+        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
       }
     },
     {
@@ -201,7 +201,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/threads.hpp": "83688a4689092787db20c97899ac96889a1a86260d9d6709ce025edb527ce8ab"
+        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
       }
     },
     {
@@ -229,7 +229,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/threads.hpp": "83688a4689092787db20c97899ac96889a1a86260d9d6709ce025edb527ce8ab"
+        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
       }
     },
     {
@@ -257,7 +257,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/threads.hpp": "83688a4689092787db20c97899ac96889a1a86260d9d6709ce025edb527ce8ab"
+        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
       }
     },
     {
@@ -286,7 +286,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "include/stxlib/threads.hpp": "83688a4689092787db20c97899ac96889a1a86260d9d6709ce025edb527ce8ab"
+        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
       }
     }
   ]

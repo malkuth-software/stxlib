@@ -155,10 +155,33 @@ u64 make_process_value() noexcept {
     return result;
 }
 
-// Initialised once, on the first allocation, by a thread-safe static.
+// The per-process value, drawn on the first tagged allocation. Two states:
+// undrawn (0) and drawn (any other value; make_process_value sets the low
+// four bits, so a drawn value is never 0). Not a function-local static:
+// macOS links the C++ runtime statically (gui_forms cmake/llvm22.cmake), so
+// the guard calls (__cxa_guard_acquire, __cxa_guard_release) resolve inside
+// the image, ThreadSanitizer's interposers never see them, and the guard's
+// uninstrumented atomics publish nothing it can see: a thread that passed
+// the inline guard check read the value as a race (the STXC batch's whole-set
+// TSan run, 2026-11-29). An atomic with a compare-exchange from undrawn is
+// instrumented everywhere. Relaxed order suffices: the value is the whole
+// payload, and no other memory is published with it. Racing first callers
+// draw different values (each mixes its own stack address); the first
+// exchange wins and every other caller adopts the winner's value, so the
+// value never changes once drawn. Constant-initialised, so it is undrawn
+// before any static constructor runs.
+constexpr u64 undrawn_value = 0;
+constinit std::atomic<u64> drawn_value{undrawn_value};
+
 u64 process_value() noexcept {
-    static const u64 value = make_process_value();
-    return value;
+    u64 current = drawn_value.load(std::memory_order_relaxed);
+    if (current != undrawn_value) return current;
+    const u64 drawn = make_process_value();
+    // On failure `current` holds the value another thread drew first.
+    if (drawn_value.compare_exchange_strong(current, drawn, std::memory_order_relaxed, std::memory_order_relaxed)) {
+        return drawn;
+    }
+    return current;
 }
 
 u64 tag_for(const unsigned char* const address) noexcept {

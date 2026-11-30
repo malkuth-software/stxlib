@@ -33,9 +33,43 @@
 #include <cstdio>
 #include <cstdlib>
 
+#if defined(_WIN32)
+#include <intrin.h>
+#elif !defined(__EMSCRIPTEN__)
+#include <pthread.h>
+#include <signal.h>
+#endif
+
 namespace stxlib::host {
 
-void end_process_abnormally() noexcept { std::abort(); }
+// The end runs no handler that could wait (a fail-fast report must always
+// finish): std::abort calls a SIGABRT handler the program installed, and
+// some C libraries' abort takes a lock or flushes C streams.
+// - POSIX hosts: SIGABRT is set to its default action and unblocked on this
+//   thread, then raised; the default action ends the process with a core
+//   or crash report as abort's would. Should it return, a trap ends it.
+// - Windows: __fastfail(FAST_FAIL_FATAL_APP_EXIT) ends the process at once,
+//   with no SIGABRT handler, abort dialog or C runtime lock; Windows Error
+//   Reporting records it. The exit status is 0xC0000409, not abort's 3.
+// - Emscripten: std::abort, which traps (above).
+void end_process_abnormally() noexcept {
+#if defined(_WIN32)
+    __fastfail(7U); // FAST_FAIL_FATAL_APP_EXIT
+#elif defined(__EMSCRIPTEN__)
+    std::abort();
+#else
+    struct sigaction default_action{};
+    default_action.sa_handler = SIG_DFL;
+    static_cast<void>(sigemptyset(&default_action.sa_mask));
+    static_cast<void>(::sigaction(SIGABRT, &default_action, nullptr));
+    sigset_t abort_only{};
+    static_cast<void>(sigemptyset(&abort_only));
+    static_cast<void>(sigaddset(&abort_only, SIGABRT));
+    static_cast<void>(::pthread_sigmask(SIG_UNBLOCK, &abort_only, nullptr));
+    static_cast<void>(::raise(SIGABRT));
+    __builtin_trap();
+#endif
+}
 
 void flush_c_stream(const bool error) noexcept { static_cast<void>(std::fflush(error ? stderr : stdout)); }
 

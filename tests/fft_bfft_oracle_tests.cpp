@@ -7,7 +7,7 @@
 //
 // The two are not bit-identical and are not meant to be: BFFT fuses
 // multiply-adds where its compile-time tier has FMA (NEON, AVX2), builds
-// DIF's cosines by a half-angle recurrence and BODFT's and DIP's twiddles
+// DIF's cosines by a half-angle recurrence and BODFT's twiddles
 // with libm, and takes other float64 DIF paths (fused scatter, native
 // order) that reorder the same arithmetic; STXlib unfuses, takes its
 // twiddles from sincospi and runs the residue engine. The check is that
@@ -28,7 +28,6 @@
 
 #include "detail/bodft_kernel.hpp"
 #include "detail/bruun_dif_kernel.hpp"
-#include "detail/bruun_dip_kernel.hpp"
 
 #include <cfloat>
 #include <cmath>
@@ -154,34 +153,11 @@ void shifted_against_bfft(const usize n) {
     CHECK(distance(&got32[0].re, &want32[0].re, 2 * got32.size()) / static_cast<double>(FLT_EPSILON) <= bound);
 }
 
-void dip_against_bfft(const usize n) {
-    Stream stream;
-    std::vector<double> x(n);
-    for (double& sample : x) sample = stream.next();
-    const double bound = 2.0 * (log2_of(n) + 2.0);
-
-    bruun::DIP_RFFT_kernel oracle;
-    CHECK(oracle.init(static_cast<int>(n)));
-    std::vector<bruun::complex_t> want(n / 2 + 1);
-    std::vector<double> work(n);
-    oracle.forward_standard(x.data(), want.data(), work.data());
-    Plan64 plan = made(Plan64::make(n, Mode::dip));
-    std::vector<Complex64> got(plan.bins());
-    CHECK(plan.rfft(View<double>(x.data(), n), MutableView<Complex64>(got.data(), got.size())).succeeded());
-    CHECK(distance(&got[0].re, &want[0].re, 2 * got.size()) / DBL_EPSILON <= bound);
-    std::vector<double> back_want(n);
-    oracle.inverse_standard(want.data(), back_want.data(), work.data());
-    std::vector<double> back(n);
-    CHECK(plan.irfft(View<Complex64>(got.data(), got.size()), MutableView<double>(back.data(), n)).succeeded());
-    CHECK(distance(back.data(), back_want.data(), n) / DBL_EPSILON <= bound);
-}
-
 } // namespace
 
 int main() {
     for (usize n = 4; n <= (usize{1} << 16); n <<= 1) {
         plain_against_bfft(n);
-        dip_against_bfft(n);
     }
     for (usize n = 2; n <= (usize{1} << 16); n <<= 1) shifted_against_bfft(n);
     return stxlib_tests::finish("stx_fft against BFFT");

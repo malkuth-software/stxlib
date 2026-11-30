@@ -90,7 +90,7 @@ inline ::stxlib_ic::Outcome legal_make(::stxlib_ic::Step& step, ObjectHolder& ho
     stxlib::u64 mode_low = 0ULL;
     stxlib::u64 mode_high = 0xffULL;
     bool mode_open = true;
-    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(2), false);
+    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(1), false);
     mode_open = mode_open && ::stxlib_ic::tighten_low(mode_low, static_cast<stxlib::u64>(0), false);
     mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(2), false);
     if (!mode_open || mode_low > mode_high) return step.bail("Plan64::make, legal: no admitted value of mode");
@@ -135,7 +135,7 @@ inline ::stxlib_ic::Outcome misuse_make_make_mode(::stxlib_ic::Step& step, Objec
     stxlib::u64 mode_low = 0ULL;
     stxlib::u64 mode_high = 0xffULL;
     bool mode_open = true;
-    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(2), false);
+    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(1), false);
     stxlib::u64 mode_drawn = 0;
     if (!step.draw.outside(mode_low, mode_high, 0xffULL, mode_drawn)) return step.bail("Plan64::make, misuse of make_mode: every value of mode is admitted");
     const stxlib::u8 v_mode = static_cast<stxlib::u8>(mode_drawn);
@@ -169,7 +169,7 @@ inline ::stxlib_ic::Outcome misuse_make_make_size_limit(::stxlib_ic::Step& step,
     stxlib::u64 mode_low = 0ULL;
     stxlib::u64 mode_high = 0xffULL;
     bool mode_open = true;
-    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(2), false);
+    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(1), false);
     mode_open = mode_open && ::stxlib_ic::tighten_low(mode_low, static_cast<stxlib::u64>(0), false);
     mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(2), false);
     if (!mode_open || mode_low > mode_high) return step.bail("Plan64::make, misuse of make_size_limit: no admitted value of mode");
@@ -203,7 +203,7 @@ inline ::stxlib_ic::Outcome misuse_make_make_size_shape(::stxlib_ic::Step& step,
     stxlib::u64 mode_low = 0ULL;
     stxlib::u64 mode_high = 0xffULL;
     bool mode_open = true;
-    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(2), false);
+    mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(1), false);
     mode_open = mode_open && ::stxlib_ic::tighten_low(mode_low, static_cast<stxlib::u64>(0), false);
     mode_open = mode_open && ::stxlib_ic::tighten_high(mode_high, static_cast<stxlib::u64>(2), false);
     if (!mode_open || mode_low > mode_high) return step.bail("Plan64::make, misuse of make_size_shape: no admitted value of mode");

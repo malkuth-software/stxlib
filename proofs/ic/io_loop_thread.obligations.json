@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "component": "stxlib::io::LoopThread",
+  "generated_by": "tools/ic_declarations.py",
+  "declaration": {
+    "path": "include/stxlib/io_loop_thread.ic.toml",
+    "sha256": "39a65ad97e1dedd63f4d74837936d958a040cf87bcdd210c05652664c1fa8bb5"
+  },
+  "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
+  "obligations": [
+    {
+      "id": "stxlib.io.loopthread.loop.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "loop in empty: requirement, changing nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.loopthread.loop.outside.empty"
+        ],
+        "file": "tests/ic/blocks/io_loop_thread.blocks.json",
+        "what": "the misuse block drives loop in empty and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/io_loop_thread.blocks.inc"
+      },
+      "not_deduced": "no definition of LoopThread::loop in src/core/io.cpp, include/stxlib/io.hpp"
+    },
+    {
+      "id": "stxlib.io.loopthread.stop.moves",
+      "kind": "transition",
+      "statement": "stop succeeding in running leaves the object in empty.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.loopthread.stop.running"
+        ],
+        "file": "tests/ic/blocks/io_loop_thread.blocks.json",
+        "what": "the legal blocks drive stop and observe the state after it through running",
+        "run_by": "tests/ic/generated/io_loop_thread.blocks.inc"
+      },
+      "not_deduced": "in running, path 1 (a success that may be a failure): empty (loop_.state_ == nullptr) is false after it"
+    },
+    {
+      "id": "stxlib.io.loopthread.stop.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "stop in empty: requirement, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state empty is loop_.state_ == nullptr (the declaration's represents)",
+        "STXLIB_REQUIRE (a check that ends the process or does nothing)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.loopthread.stop.outside.empty"
+        ],
+        "file": "tests/ic/blocks/io_loop_thread.blocks.json",
+        "what": "the misuse block drives stop in empty and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/io_loop_thread.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io.cpp": "956eb1605b1cf5f413c0f3222f8c78f9d43be659680c106f370d279e75165d61"
+      }
+    }
+  ]
+}

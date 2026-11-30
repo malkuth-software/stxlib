@@ -118,6 +118,21 @@ covers = [
   'src/state/stx_minmallocpp: page\.summary\s*=[^=] => S',
 ]
 
+# page_protocol's premise "sequentially consistent operations linearizable"
+# under the hardware's weak orderings (STXC F2): the release, announce,
+# collect, abandon and claim steps with each atomic operation's own memory
+# order, model checked by GenMC over every RC11 execution. Not a deduction:
+# discharged by the runs tools/ic_record_run.py records (model_check).
+[[obligation]]
+id = "ownership_weak_memory"
+statement = "Under every execution the C11 memory model allows, the ownership protocol (release_remote, collect, abandon, claim, free_released) loses no release, frees a page exactly once when its last block comes back, never reaches an integrity stop, and has no data race on the owner's plain fields."
+method = "GenMC (RC11) over proofs/genmc/stx_minmallocpp_ownership.c, a step-for-step model of the protocol with each operation's memory order, in three scenarios (abandon racing two releases; collect racing two releases, the store-buffering case; abandon with a block kept live), and two deliberately broken variants that must fail (a relaxed remote test in collect; no announcement)."
+model_check = "tools/ic/model_checks.toml"
+premises = [
+  "the model's steps are the code's (each names the line it copies; a change to heap.cpp or page.hpp's protocol changes the model)",
+  "one page of one bitmap word and two releasing threads show every ordering of the protocol's operations on a page (the protocol's operations on one page touch only that page's state, free and remote words)",
+]
+
 # The steps of page_protocol (each a lemma the deducer proves; the words bit
 # by bit, the counters by sxv's algebra).
 [[obligation]]

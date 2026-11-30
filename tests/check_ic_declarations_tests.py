@@ -50,14 +50,31 @@ Properties:
   I14 every obligation in proofs/ic is discharged or names what covers it
       (the engine's blocks or tests) and why the deducer does not reach it,
       and the obligations still open are exactly the five refusals that are
-      the host's (File) and the two identities that are addresses;
+      the host's (File), the two identities that are addresses, the
+      model-checked obligations and the I/O layer's four that the readers
+      do not reach (each listed with what covers it);
   I15 the typestate reader (tools/ic_typestate.py) is sound on what it
       reads: a state's condition decides a guard (equality's laws: terms
       equal to distinct constants are unequal), a refusal that writes first
       is not discharged, a transition that does not write its state is not,
       a loop that writes a state member and an opaque call given a state
       member stop it, and the Mutex's requirements hold only in the build
-      that checks them.
+      that checks them;
+  I16 a recorded model-checker run (tools/ic_record_run.py) ends as fail
+      only on the tool's own report of a violation: a usage error, a crash
+      or a missing tool ends as error, which matches no expectation, so a
+      broken variant cannot be satisfied by the tool not running, by a
+      different assertion than the one named, or by another exit status
+      than the check's failing_status; and every run in
+      tools/ic/model_checks.toml that expects a failure names the assertion
+      it must trip, GenMC's checks require its status 42, and GenMC's
+      compiler arguments follow "--" (GenMC 0.20).
+  I17 a deduction proved against an older text of a source does not
+      discharge, and says so: the obligation names the file and tells to
+      run ic_deduce first, and a run warns once on stderr naming the stale
+      files (a regeneration run in the wrong order reopened nine Vector
+      entry checks silently, 2026-11-29); with the recorded hashes current
+      nothing is stale and nothing is warned.
 """
 
 import importlib.util
@@ -65,7 +82,8 @@ import io
 import pathlib
 import re
 import sys
-from contextlib import redirect_stdout
+import tomllib
+from contextlib import redirect_stderr, redirect_stdout
 
 failures: list[str] = []
 cases: int = 0
@@ -184,7 +202,7 @@ def full_components(declarations: list, root: pathlib.Path) -> None:
                                      'admits_batch_task_limit', 'admits_begin_some_tasks'),
         'src/core/threads.cpp': ('admits_start_entry', 'admits_start_stack'),
         'src/algorithms/glyphs/glyph_store.cpp': ('admits_glyph_index',),
-        'src/algorithms/fft/plan.cpp': ('fft_plan64::admits_make_mode', 'fft_plan32::admits_make_float32_mode',
+        'src/algorithms/fft/plan.cpp': ('fft_plan64::admits_make_mode',
                                         # plan.cpp's transfer check names these through the
                                         # aliases plan64 and plan32.
                                         'plan64::admits_rfft_input', 'plan32::admits_irfft_output'),
@@ -260,7 +278,22 @@ def source_following(root: pathlib.Path) -> None:
     expected = sorted(['stxlib.file.read.outside.writing', 'stxlib.file.read.outside.appending',
                        'stxlib.file.read_at.outside.writing',
                        'stxlib.file.read_at.outside.appending', 'stxlib.memory.identity',
-                       'stxlib.stx_minmallocpp.identity'])
+                       'stxlib.stx_minmallocpp.identity',
+                       # Discharged by a recorded model-checker run, not a deduction (STXC F2).
+                       'stxlib.stx_minmallocpp.ownership_weak_memory',
+                       'stxlib.io.detail.lane.protocol_weak_memory',
+                       'stxlib.io.detail.streamlife.cancel_race_weak_memory',
+                       # The I/O layer's StreamId is a slot and a generation, not a state of the Loop: covered by
+                       # tests/io_tests.cpp identities (the declaration's identity.tested).
+                       'stxlib.io.loop.identity',
+                       # The typestate reader does not parse a ref-qualified definition (Loop& loop() &): covered
+                       # by the engine's misuse block for LoopThread::loop in empty.
+                       'stxlib.io.loopthread.loop.outside.empty',
+                       # The reader does not enter a move constructor, so it cannot see the moved-from loop_
+                       # become empty: covered by the engine's legal blocks for stop and join, which compare the
+                       # state after each (LoopThread::running; Stopping's join in empty answers not_joinable).
+                       'stxlib.io.loopthread.stop.moves',
+                       'stxlib.io.stopping.join.moves'])
     check(still_open == expected, 'I14 the obligations open are the host refusals and the address identities: '
           + ', '.join(still_open))
     every = []
@@ -386,6 +419,99 @@ def typestate_reading(tool, root: pathlib.Path, declarations: list) -> None:
     check(not outcome.held, 'I15 without the lock checks lock in held is not a refusal')
 
 
+def model_check_runs(root: pathlib.Path) -> None:
+    path = root / 'tools' / 'ic_record_run.py'
+    spec = importlib.util.spec_from_file_location('ic_record_run', path)
+    recorder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(recorder)
+    passing = 'No errors were detected'
+    generic = ['Assertion violation']
+    named = ['Assertion violation: live == 0']
+    tripped = 'Assertion violation: live == 0\n*** Estimation unsuccessful.'
+    check(recorder.ended_as(0, passing + '\nNumber of complete executions explored: 152', passing, named, 42) == 'pass',
+          'I16 a clean run passes')
+    check(recorder.ended_as(42, tripped, passing, named, 42) == 'fail', 'I16 the named assertion with status 42 fails')
+    check(recorder.ended_as(42, tripped, passing, generic, 42) == 'fail', 'I16 any assertion fails on the generic text')
+    check(recorder.ended_as(42, 'Assertion violation: atomic_load(&freed) == 1\n*** Estimation unsuccessful.',
+                            passing, named, 42) == 'error', 'I16 another assertion than the named one is an error')
+    check(recorder.ended_as(1, tripped, passing, named, 42) == 'error',
+          'I16 the named assertion with another exit status is an error')
+    check(recorder.ended_as(1, tripped, passing, named) == 'fail', 'I16 without a failing_status any status may fail')
+    usage = 'genmc: Unknown command line argument \'-DSCENARIO=1\''
+    check(recorder.ended_as(1, usage, passing, generic, 42) == 'error',
+          'I16 a usage error is an error, not a failure')
+    check(recorder.ended_as(0, '', passing, generic, 42) == 'error', 'I16 a run that prints nothing is an error')
+    check(recorder.ended_as(-11, 'Segmentation fault', passing, generic, 42) == 'error', 'I16 a crash is an error')
+    check(recorder.texts_of('a') == ['a'] and recorder.texts_of(['a', 'b']) == ['a', 'b']
+          and recorder.texts_of(None) == [],
+          'I16 a failing_text is a string or a list')
+    spec_text = (root / 'tools' / 'ic' / 'model_checks.toml').read_text(encoding='utf-8')
+    loaded = tomllib.loads(spec_text)
+    for item in loaded.get('check', []):
+        runs = item.get('runs', [])
+        for run in runs:
+            if run.get('expect') == 'fail':
+                check(str(run.get('failing_text', '')).startswith('Assertion violation: '),
+                      'I16 ' + ' '.join(run.get('command', [])) + ' names the assertion it must trip')
+        if any(run.get('expect') == 'fail' for run in runs) and item.get('tool') == 'GenMC':
+            check(item.get('failing_status') == 42, 'I16 ' + str(item.get('id')) + ' requires GenMC\'s status 42')
+        for run in runs:
+            command = run.get('command', [])
+            if command and command[0] == 'genmc':
+                check(len(command) > 1 and command[1] == '--',
+                      'I16 ' + ' '.join(command) + ' passes the compiler arguments after --')
+
+
+def stale_deductions(tool, root: pathlib.Path, declarations: list) -> None:
+    import dataclasses
+    import json
+    import tempfile
+    config = root / 'tools' / 'ic' / 'project.toml'
+    project = tool.load_project(config, root)
+    vector = [item for item in declarations if item.path.endswith('/vector.ic.toml')][0]
+    source = 'include/stxlib/vector.hpp'
+    errors = io.StringIO()
+    with redirect_stderr(errors), redirect_stdout(io.StringIO()):
+        current = []
+        text = tool.deduced(project, vector, tool.obligations_text(project, vector), current)
+        tool.run('check', config, root)
+    check(not current, 'I17 with the recorded hashes current no deduction is stale: ' + ', '.join(current))
+    check('WARNING' not in errors.getvalue(), 'I17 a current run warns nothing: ' + errors.getvalue().strip())
+    statuses = {item['id']: item for item in json.loads(text)['obligations']}
+    identity = 'stxlib.vector.element.requires.element_index'
+    check(statuses[identity]['status'] == 'discharged', 'I17 ' + identity + ' is discharged against the current text')
+    document = json.loads((root / 'proofs' / 'ic' / 'deductions.json').read_text(encoding='utf-8'))
+    for record in document['deductions']:
+        if source in record.get('sources', {}):
+            record['sources'][source] = '0' * 64
+    with tempfile.TemporaryDirectory() as directory:
+        older = pathlib.Path(directory) / 'deductions.json'
+        older.write_text(json.dumps(document), encoding='utf-8')
+        aged = dataclasses.replace(project, deductions=str(older))
+        stale = []
+        text = tool.deduced(aged, vector, tool.obligations_text(aged, vector), stale)
+        check(stale == [source], 'I17 the stale source is reported: ' + ', '.join(stale))
+        item = json.loads(text)['obligations']
+        item = [entry for entry in item if entry['id'] == identity][0]
+        reason = item.get('not_deduced', '')
+        check(item['status'] == 'open', 'I17 a deduction against an older text does not discharge')
+        check('older source' in reason and source in reason and 'run ic_deduce first' in reason,
+              'I17 the open obligation says why: ' + reason)
+        aged_config = pathlib.Path(directory) / 'project.toml'
+        # The line is given through a function: as a replacement string re.sub would read the backslashes
+        # of a Windows path (json.dumps doubles them) as escapes, leaving TOML a \U it cannot parse.
+        line = 'deductions = ' + json.dumps(str(older))
+        aged_config.write_text(re.sub(r'(?m)^deductions = .*$', lambda _: line,
+                                      config.read_text(encoding='utf-8')), encoding='utf-8')
+        errors = io.StringIO()
+        with redirect_stderr(errors), redirect_stdout(io.StringIO()):
+            status = tool.run('check', aged_config, root)
+        warnings = [line for line in errors.getvalue().splitlines() if line.startswith('WARNING')]
+        check(status == 1, 'I17 a check against older deductions finds the obligations file stale')
+        check(len(warnings) == 1 and source in warnings[0] and 'ic_deduce' in warnings[0],
+              'I17 one stderr warning names the stale file: ' + errors.getvalue().strip())
+
+
 def gate_file(root: pathlib.Path, declarations: list) -> None:
     text = (root / 'proofs' / 'ic' / 'GATE.md').read_text(encoding='utf-8')
     for declaration in declarations:
@@ -411,7 +537,9 @@ def main() -> int:
     source_following(root)
     page_invariant(tool, root, declarations)
     typestate_reading(tool, root, declarations)
+    stale_deductions(tool, root, declarations)
     gate_file(root, declarations)
+    model_check_runs(root)
     for label in failures:
         print('FAILED: ' + label)
     print(f'IC declaration tests: {cases - len(failures)} of {cases} passed')

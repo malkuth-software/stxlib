@@ -1,0 +1,363 @@
+// The I/O layer's handle calls on POSIX hosts (src/hosted/io_backend.hpp;
+// docs/dev/io_layer.md, section 4, POSIX), shared by Linux, macOS and
+// FreeBSD whichever poller is linked. Host facts (POSIX.1-2024 and each
+// host's manual pages; unconfirmed at a pin):
+//   - read returns 0 at the peer's end, and -1 with EAGAIN or EWOULDBLOCK
+//     when a non-blocking descriptor has nothing;
+//   - writev on a non-blocking descriptor takes what fits and returns the
+//     count, or -1 with EAGAIN when nothing fits; a closed peer is EPIPE
+//     (Loop::create ignores SIGPIPE, events.hpp) or ECONNRESET;
+//   - accept4 and SOCK_NONBLOCK | SOCK_CLOEXEC on socket and socketpair set
+//     both flags atomically on Linux and FreeBSD; macOS has neither, so it
+//     takes fcntl after the call, and a child started by another thread in
+//     between could inherit the descriptor (as wake_posix.cpp notes);
+//   - a non-blocking AF_UNIX connect never waits: a full backlog is EAGAIN
+//     (Linux) or ECONNREFUSED; EINPROGRESS is taken as connected-to-be, and
+//     the stream's first write waits for the writable edge like any other.
+
+#include "hosted/posix/io_posix.hpp"
+
+#include "stxlib/capabilities.hpp"
+
+#include "core/host_failure.hpp"
+#include "core/io/io_state.hpp"
+#include "hosted/io_backend.hpp"
+
+#include <cerrno>
+#include <cstring>
+
+#include <fcntl.h>
+#include <sys/socket.h>
+#include <sys/uio.h>
+#include <sys/un.h>
+#include <unistd.h>
+
+namespace stxlib::io {
+
+namespace posix {
+
+static_assert(sizeof(sockaddr_un{}.sun_path) < listener_path_bytes, "a listener path record holds sun_path");
+
+usize listener_bytes(const u32 listeners) noexcept {
+    const usize result = static_cast<usize>(listeners) * listener_path_bytes;
+    return result;
+}
+
+ForeignCode errno_code(const int error) noexcept {
+    const ForeignCode result = ForeignCode::of(ForeignFamily::posix_errno, static_cast<i64>(error));
+    return result;
+}
+
+bool set_flags(const int descriptor) noexcept {
+    const int status = ::fcntl(descriptor, F_GETFL);
+    if (status < 0) return false;
+    if ((status & O_NONBLOCK) == 0 && ::fcntl(descriptor, F_SETFL, status | O_NONBLOCK) != 0) return false;
+    const bool result = ::fcntl(descriptor, F_SETFD, FD_CLOEXEC) == 0;
+    return result;
+}
+
+} // namespace posix
+
+namespace {
+
+int descriptor_of(const i64 handle) noexcept { return static_cast<int>(handle); }
+
+void close_descriptor(const int descriptor) noexcept {
+    // Not retried on EINTR: Linux, macOS and FreeBSD release the descriptor
+    // whatever close returns.
+    static_cast<void>(::close(descriptor));
+}
+
+[[nodiscard]] Byte* path_record(LoopState& loop, const u32 listener) noexcept {
+    Byte* const result = loop.backend_records + static_cast<usize>(listener) * posix::listener_path_bytes;
+    return result;
+}
+
+[[nodiscard]] bool peer_gone(const int error) noexcept {
+    const bool result = error == EPIPE || error == ECONNRESET;
+    return result;
+}
+
+// A local socket address for name, or false when it does not fit or holds
+// a NUL.
+[[nodiscard]] bool local_address(const TextView name, sockaddr_un& address) noexcept {
+    std::memset(&address, 0, sizeof address);
+    address.sun_family = AF_UNIX;
+    if (name.count() == 0 || name.count() >= sizeof address.sun_path) return false;
+    if (std::memchr(name.data(), 0, name.count()) != nullptr) return false;
+    std::memcpy(address.sun_path, name.data(), name.count());
+    return true;
+}
+
+// A stream socket, non-blocking and close-on-exec, or -1 with errno set.
+[[nodiscard]] int stream_socket() noexcept {
+#if defined(__APPLE__)
+    const int made = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    if (made < 0) return -1;
+    if (!posix::set_flags(made)) {
+        const int error = errno;
+        close_descriptor(made);
+        errno = error;
+        return -1;
+    }
+    return made;
+#else
+    const int result = ::socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    return result;
+#endif
+}
+
+[[nodiscard]] ErrorKind kind_of(const int error) noexcept {
+    const ErrorKind result =
+        error == EMFILE || error == ENFILE || error == ENOBUFS ? ErrorKind::limit_exceeded : ErrorKind::foreign_failure;
+    return result;
+}
+
+} // namespace
+
+namespace backend {
+
+OperationStatus attach(LoopState& loop, const u32 slot, const i64 handle, const HandleKind kind) noexcept {
+    static_cast<void>(kind);
+    const Operation operation = "stxlib.io.attach";
+    const int descriptor = descriptor_of(handle);
+    if (!posix::set_flags(descriptor)) {
+        const int error = errno;
+        close_descriptor(descriptor);
+        return host_failure::failed(ErrorKind::foreign_failure, operation, HostCode::none, posix::errno_code(error));
+    }
+    const OperationStatus watched = posix::watch(loop, slot, descriptor);
+    if (watched.failed()) close_descriptor(descriptor);
+    return watched;
+}
+
+ReadStep read(LoopState& loop, const u32 slot, Byte* const into, const usize room) noexcept {
+    const int descriptor = descriptor_of(loop.streams[slot].handle);
+    ReadStep result;
+    for (;;) {
+        const ssize_t got = ::read(descriptor, into, room);
+        if (got > 0) {
+            result.kind = ReadStep::Kind::bytes;
+            result.count = static_cast<usize>(got);
+            return result;
+        }
+        if (got == 0) {
+            result.kind = ReadStep::Kind::ended;
+            return result;
+        }
+        const int error = errno;
+        if (error == EINTR) continue;
+        if (error == EAGAIN || error == EWOULDBLOCK) {
+            result.kind = ReadStep::Kind::would_block;
+            return result;
+        }
+        result.kind = ReadStep::Kind::failed;
+        result.code = posix::errno_code(error);
+        return result;
+    }
+}
+
+WriteStep write(LoopState& loop, const u32 slot, const Segment* const segments, const u32 count) noexcept {
+    const int descriptor = descriptor_of(loop.streams[slot].handle);
+    iovec vectors[maximum_lanes];
+    const u32 used = count < maximum_lanes ? count : maximum_lanes;
+    for (u32 index = 0; index < used; ++index) {
+        vectors[index].iov_base = const_cast<Byte*>(segments[index].bytes);
+        vectors[index].iov_len = segments[index].count;
+    }
+    WriteStep result;
+    for (;;) {
+        const ssize_t wrote = ::writev(descriptor, vectors, static_cast<int>(used));
+        if (wrote >= 0) {
+            result.kind = WriteStep::Kind::wrote;
+            result.count = static_cast<usize>(wrote);
+            return result;
+        }
+        const int error = errno;
+        if (error == EINTR) continue;
+        if (error == EAGAIN || error == EWOULDBLOCK) {
+            result.kind = WriteStep::Kind::wrote;
+            result.count = 0;
+            return result;
+        }
+        result.kind = peer_gone(error) ? WriteStep::Kind::peer_gone : WriteStep::Kind::failed;
+        result.code = posix::errno_code(error);
+        return result;
+    }
+}
+
+Returned take_returned(LoopState& loop, const u32 slot) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(slot);
+    const Returned result;
+    return result;
+}
+
+void cancel(LoopState& loop, const u32 slot, const bool receive, const bool send) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(slot);
+    static_cast<void>(receive);
+    static_cast<void>(send);
+}
+
+void close_handle(LoopState& loop, const u32 slot) noexcept {
+    const int descriptor = descriptor_of(loop.streams[slot].handle);
+    if (descriptor < 0) return;
+    posix::unwatch(loop, slot, descriptor);
+    close_descriptor(descriptor);
+}
+
+OperationStatus listen(LoopState& loop, const u32 listener, const TextView name) noexcept {
+    const Operation operation = "stxlib.io.listen_local";
+    sockaddr_un address;
+    if (!local_address(name, address)) {
+        return host_failure::failed(ErrorKind::invalid_argument, operation, HostCode::invalid_value);
+    }
+    const int descriptor = stream_socket();
+    if (descriptor < 0) {
+        const int error = errno;
+        return host_failure::failed(kind_of(error), operation, HostCode::none, posix::errno_code(error));
+    }
+    if (::bind(descriptor, reinterpret_cast<const sockaddr*>(&address), sizeof address) != 0 ||
+        ::listen(descriptor, SOMAXCONN) != 0) {
+        const int error = errno;
+        close_descriptor(descriptor);
+        const ErrorKind kind = error == EADDRINUSE ? ErrorKind::limit_exceeded : kind_of(error);
+        const HostCode code = error == EADDRINUSE ? HostCode::busy : HostCode::none;
+        return host_failure::failed(kind, operation, code, posix::errno_code(error));
+    }
+    const u32 token = loop.limits.streams + listener;
+    const OperationStatus watched = posix::watch(loop, token, descriptor);
+    if (watched.failed()) {
+        close_descriptor(descriptor);
+        static_cast<void>(::unlink(address.sun_path));
+        return watched;
+    }
+    // The path is ours from here: close_listener removes it.
+    Byte* const record = path_record(loop, listener);
+    record[0] = static_cast<Byte>(name.count());
+    std::memcpy(record + 1, name.data(), name.count());
+    record[1 + name.count()] = 0;
+    loop.listeners[listener].handle = static_cast<i64>(descriptor);
+    return OperationStatus::success();
+}
+
+AcceptStep accept(LoopState& loop, const u32 listener) noexcept {
+    const int descriptor = descriptor_of(loop.listeners[listener].handle);
+    AcceptStep result;
+    for (;;) {
+#if defined(__APPLE__)
+        const int accepted = ::accept(descriptor, nullptr, nullptr);
+#else
+        const int accepted = ::accept4(descriptor, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
+#endif
+        if (accepted >= 0) {
+            result.kind = AcceptStep::Kind::accepted;
+            result.handle = static_cast<i64>(accepted);
+            return result;
+        }
+        const int error = errno;
+        if (error == EINTR || error == ECONNABORTED) continue;
+        // Out of descriptors or buffers: the connection stays queued and the
+        // listener keeps listening; the next edge tries again.
+        if (error == EAGAIN || error == EWOULDBLOCK || error == EMFILE || error == ENFILE || error == ENOBUFS ||
+            error == ENOMEM) {
+            result.kind = AcceptStep::Kind::would_block;
+            return result;
+        }
+        result.kind = AcceptStep::Kind::failed;
+        result.code = posix::errno_code(error);
+        return result;
+    }
+}
+
+AcceptReturned take_accept_returned(LoopState& loop, const u32 listener) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(listener);
+    const AcceptReturned result;
+    return result;
+}
+
+void cancel_accept(LoopState& loop, const u32 listener) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(listener);
+}
+
+void close_listener(LoopState& loop, const u32 listener) noexcept {
+    const int descriptor = descriptor_of(loop.listeners[listener].handle);
+    if (descriptor < 0) return;
+    posix::unwatch(loop, loop.limits.streams + listener, descriptor);
+    close_descriptor(descriptor);
+    loop.listeners[listener].handle = -1;
+    Byte* const record = path_record(loop, listener);
+    if (record[0] != 0) {
+        static_cast<void>(::unlink(reinterpret_cast<const char*>(record + 1)));
+        record[0] = 0;
+    }
+}
+
+OperationResult<i64> connect_local(const TextView name) noexcept {
+    const Operation operation = "stxlib.io.connect_local";
+    sockaddr_un address;
+    if (!local_address(name, address)) {
+        return OperationResult<i64>::failure(
+            host_failure::record(ErrorKind::invalid_argument, operation, HostCode::invalid_value));
+    }
+    const int descriptor = stream_socket();
+    if (descriptor < 0) {
+        const int error = errno;
+        return OperationResult<i64>::failure(
+            host_failure::record(kind_of(error), operation, HostCode::none, posix::errno_code(error)));
+    }
+    for (;;) {
+        if (::connect(descriptor, reinterpret_cast<const sockaddr*>(&address), sizeof address) == 0) break;
+        const int error = errno;
+        if (error == EINTR) continue;
+        if (error == EINPROGRESS) break;
+        close_descriptor(descriptor);
+        if (error == EAGAIN || error == EWOULDBLOCK) {
+            return OperationResult<i64>::failure(host_failure::record(ErrorKind::limit_exceeded, operation,
+                                                                      HostCode::busy, posix::errno_code(error)));
+        }
+        return OperationResult<i64>::failure(
+            host_failure::record(kind_of(error), operation, HostCode::none, posix::errno_code(error)));
+    }
+    return OperationResult<i64>::success(static_cast<i64>(descriptor));
+}
+
+OperationResult<HandlePair> open_pair(LoopState& loop) noexcept {
+    static_cast<void>(loop);
+    const Operation operation = "stxlib.io.open_pair";
+    int ends[2] = {-1, -1};
+#if defined(__APPLE__)
+    bool made = ::socketpair(AF_UNIX, SOCK_STREAM, 0, ends) == 0;
+    if (made && (!posix::set_flags(ends[0]) || !posix::set_flags(ends[1]))) {
+        const int error = errno;
+        close_descriptor(ends[0]);
+        close_descriptor(ends[1]);
+        errno = error;
+        made = false;
+    }
+#else
+    const bool made = ::socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0, ends) == 0;
+#endif
+    if (!made) {
+        const int error = errno;
+        return OperationResult<HandlePair>::failure(
+            host_failure::record(kind_of(error), operation, HostCode::none, posix::errno_code(error)));
+    }
+    const HandlePair result{static_cast<i64>(ends[0]), static_cast<i64>(ends[1])};
+    return OperationResult<HandlePair>::success(result);
+}
+
+HandleKind local_kind() noexcept { return HandleKind::socket; }
+
+void close_raw(LoopState& loop, const i64 handle, const HandleKind kind) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(kind);
+    if (handle >= 0) close_descriptor(descriptor_of(handle));
+}
+
+} // namespace backend
+
+} // namespace stxlib::io

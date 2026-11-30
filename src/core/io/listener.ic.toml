@@ -1,0 +1,103 @@
+# The listener state machine of the I/O layer (docs/dev/io_layer.md, section 13),
+# the IC declaration of stxlib::io::detail::ListenerMachine (src/core/io/io_machines.hpp;
+# template_harness docs/ic_declarations.md; STXlib's project file is
+# tools/ic/project.toml). Edit this file, then run
+#   python3 -B tools/ic_deduce.py generate --config tools/ic/project.toml
+#   python3 -B tools/ic_declarations.py generate --config tools/ic/project.toml
+#
+# Every event is total: in its admitting states it moves; in every other
+# state it returns Step::ignored (the event means nothing there), Step::owed
+# (a lent record must come back first) or Step::violation (the pair cannot
+# happen in a correct loop; the caller fails the stream with
+# StreamEnd::protocol_violation, the one fallback). tests/io_machines_tests.cpp
+# drives every pair against the same table.
+
+schema = 1
+component = "ListenerMachine"
+namespace = "stxlib::io::detail"
+header = "src/core/io/io_machines.hpp"
+anchor = "class ListenerMachine final {"
+keys = { manifest = "stxlib::io::detail::ListenerMachine" }
+thread = "owner"
+states = ["closed", "listening", "accept_lent", "cancelling", "failed"]
+initial = "closed"
+state_query = { call = "state", observes = { closed = "::stxlib::io::detail::ListenerState::closed", listening = "::stxlib::io::detail::ListenerState::listening", accept_lent = "::stxlib::io::detail::ListenerState::accept_lent", cancelling = "::stxlib::io::detail::ListenerState::cancelling", failed = "::stxlib::io::detail::ListenerState::failed" } }
+
+# The states as conditions over the machine's one member.
+[represents]
+states = { closed = "state_ == ListenerState::closed", listening = "state_ == ListenerState::listening", accept_lent = "state_ == ListenerState::accept_lent", cancelling = "state_ == ListenerState::cancelling", failed = "state_ == ListenerState::failed" }
+succeeds = { start = "result == Step::moved", accept_issued = "result == Step::moved", accept_completed = "result == Step::moved", host_failed = "result == Step::moved", close = "result == Step::moved", cancel_lent = "result == Step::moved", lent_returned = "result == Step::moved" }
+
+# The block engine's view (tests/ic/engine): a fresh ListenerMachine by default construction.
+[engine]
+object = "stxlib::io::detail::ListenerMachine"
+includes = ["core/io/io_machines.hpp"]
+make = "default"
+
+[[call]]
+name = "state"
+declarations = ["[[nodiscard]] ListenerState state() const noexcept {"]
+returns = { type = "ListenerState" }
+
+# the listener opened
+[[call]]
+name = "start"
+declarations = ["[[nodiscard]] Step start() noexcept {"]
+in = ["closed"]
+moves = "listening"
+outside = { listening = "value:Step::violation", accept_lent = "value:Step::violation", cancelling = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# Windows: ConnectNamedPipe pended
+[[call]]
+name = "accept_issued"
+declarations = ["[[nodiscard]] Step accept_issued() noexcept {"]
+in = ["listening"]
+moves = "accept_lent"
+outside = { closed = "value:Step::violation", accept_lent = "value:Step::violation", cancelling = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# Windows: its packet, or ERROR_PIPE_CONNECTED
+[[call]]
+name = "accept_completed"
+declarations = ["[[nodiscard]] Step accept_completed() noexcept {"]
+in = ["accept_lent"]
+moves = "listening"
+outside = { closed = "value:Step::violation", listening = "value:Step::violation", cancelling = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# a host error
+[[call]]
+name = "host_failed"
+declarations = ["[[nodiscard]] Step host_failed() noexcept {"]
+in = ["listening", "accept_lent"]
+moves = "failed"
+outside = { closed = "value:Step::violation", cancelling = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# the listener closes
+[[call]]
+name = "close"
+declarations = ["[[nodiscard]] Step close() noexcept {"]
+in = ["listening", "failed"]
+moves = "closed"
+outside = { closed = "value:Step::ignored", accept_lent = "value:Step::owed", cancelling = "value:Step::ignored" }
+returns = { type = "Step" }
+
+# CancelIoEx issued for the accept record
+[[call]]
+name = "cancel_lent"
+declarations = ["[[nodiscard]] Step cancel_lent() noexcept {"]
+in = ["accept_lent"]
+moves = "cancelling"
+outside = { closed = "value:Step::violation", listening = "value:Step::violation", cancelling = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }
+
+# the cancelled record's packet
+[[call]]
+name = "lent_returned"
+declarations = ["[[nodiscard]] Step lent_returned() noexcept {"]
+in = ["cancelling"]
+moves = "closed"
+outside = { closed = "value:Step::violation", listening = "value:Step::violation", accept_lent = "value:Step::violation", failed = "value:Step::violation" }
+returns = { type = "Step" }

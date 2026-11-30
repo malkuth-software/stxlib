@@ -35,6 +35,8 @@
 //   stop_callback_null     a StopCallback without a function is a failed
 //                          requirement
 //   view_index             an out-of-range index is a failed requirement
+//   xml_stale_document     a query on a document a Storage lent before its
+//                          next read is a failed requirement (xml.hpp)
 //   take_failed_value      take_value on a failure is a failed requirement
 //   take_or_fail_fast      take_or_fail_fast on a failure fails fast with
 //                          the result's record (A3 prep)
@@ -57,6 +59,11 @@
 //                          requirement (development builds, else skipped)
 //   reporter_nested        a reporter that fails fast gets STXlib's own
 //                          report, and is not called again
+//   reporter_locks_held    the report finishes while another thread holds
+//                          C stderr's lock and a SIGABRT handler would
+//                          block: write_fail_fast_report writes raw, and
+//                          the end runs no handler (POSIX hosts, else
+//                          skipped)
 //   foreign_free           free() of a block from memory::allocate ends the
 //                          process (the host allocator's own check; ported
 //                          from stx_auxlib tests/ownership_death_tests.cpp)
@@ -80,7 +87,9 @@
 // stays proved in the other five modes (proofs/REPORT.md).
 
 #include "stxlib/boundary.hpp"
+#include "stxlib/xml.hpp"
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -99,6 +108,8 @@
 #include <windows.h>
 #else
 #include <pthread.h>
+#include <sched.h>
+#include <signal.h>
 #include <sys/mman.h>
 #include <unistd.h>
 #endif
@@ -326,6 +337,35 @@ int view_index() {
     return 0;
 }
 
+int xml_stale_document() {
+    constexpr stxlib::xml::StorageLimits limits{
+        .maximum_nodes = 4, .maximum_attributes = 0, .maximum_arena_bytes = 64, .maximum_depth = 4,
+        .maximum_entity_bytes = 0, .locations = false};
+    static stxlib::xml::StorageBlock<stxlib::xml::storage_bytes(limits)> block{};
+    stxlib::xml::Storage storage{};
+    if (storage.set_up(block.bytes, sizeof(block.bytes), limits) != stxlib::xml::SetUp::accepted) {
+        std::puts("set-up refused");
+        return 0;
+    }
+    stxlib::xml::Limits read_limits{};
+    read_limits.maximum_depth = 4;
+    const char first_text[] = "<a/>";
+    const stxlib::xml::ReadResult first =
+        storage.read(stxlib::View<char>(first_text, 4), read_limits, stxlib::xml::ReadMode::strict);
+    const stxlib::xml::Document* const document = first.document();
+    if (document == nullptr) {
+        std::puts("first read refused");
+        return 0;
+    }
+    const char second_text[] = "<b/>";
+    const stxlib::xml::ReadResult second =
+        storage.read(stxlib::View<char>(second_text, 4), read_limits, stxlib::xml::ReadMode::strict);
+    static_cast<void>(second);
+    const stxlib::usize count = (*document).node_count();
+    std::printf("survived %zu\n", static_cast<std::size_t>(count));
+    return 0;
+}
+
 int take_failed_value() {
     const stxlib::ErrorRecord record = stxlib::ErrorRecord::make(stxlib::ErrorKind::not_found, "stxlib.tests.take");
     stxlib::OperationResult<int> failed = stxlib::OperationResult<int>::failure(record);
@@ -368,6 +408,23 @@ int optional_take() {
     stxlib::Optional<int> nothing = stxlib::Optional<int>::none();
     const int value = nothing.take();
     std::printf("survived %d\n", value);
+    return 0;
+}
+
+// A record whose copy throws std::bad_alloc: Optional's guarded copy
+// (optional.hpp, src/core/optional_copy.cpp) fails fast with out_of_memory.
+struct ExhaustedCopy final {
+    int value{};
+    ExhaustedCopy() noexcept = default;
+    ExhaustedCopy(const ExhaustedCopy&) { throw std::bad_alloc(); }
+    ExhaustedCopy(ExhaustedCopy&&) noexcept = default;
+    ~ExhaustedCopy() = default;
+};
+
+int optional_guarded_copy() {
+    const stxlib::Optional<ExhaustedCopy> held = stxlib::Optional<ExhaustedCopy>::of(ExhaustedCopy());
+    const stxlib::Optional<ExhaustedCopy> copied = held;
+    std::printf("survived %d\n", copied.present() ? 1 : 0);
     return 0;
 }
 
@@ -518,6 +575,47 @@ int reporter_nested() {
     return 0;
 }
 
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+std::atomic<bool> stderr_held{false};
+
+void* hold_stderr(void*) {
+    ::flockfile(stderr);
+    stderr_held.store(true, std::memory_order_release);
+    for (;;) static_cast<void>(::pause());
+    return nullptr;
+}
+
+void blocking_abort_handler(int) {
+    for (;;) static_cast<void>(::pause());
+}
+
+void raw_reporter(void*, const stxlib::ErrorRecord&) noexcept {
+    stxlib::write_fail_fast_report("reporter: wrote past the held locks\n");
+}
+#endif
+
+int reporter_locks_held() {
+#if defined(_WIN32) || defined(__EMSCRIPTEN__)
+    std::puts("skipped: POSIX stream locks and signals");
+    return 0;
+#else
+    struct sigaction blocking{};
+    blocking.sa_handler = blocking_abort_handler;
+    static_cast<void>(sigemptyset(&blocking.sa_mask));
+    if (::sigaction(SIGABRT, &blocking, nullptr) != 0) return 2;
+    pthread_t holder{};
+    if (::pthread_create(&holder, nullptr, hold_stderr, nullptr) != 0) return 3;
+    while (!stderr_held.load(std::memory_order_acquire)) static_cast<void>(::sched_yield());
+    const stxlib::OperationStatus installed =
+        stxlib::install_fail_fast_reporter(stxlib::FailFastReporter{raw_reporter, nullptr});
+    if (installed.failed()) return 4;
+    const stxlib::ErrorRecord record = stxlib::ErrorRecord::make(
+        stxlib::ErrorKind::internal_failure, "stxlib.tests.locks_held",
+        stxlib::ErrorDetail{.message = "the report must finish"});
+    stxlib::fail_fast(record);
+#endif
+}
+
 bool skipped_for_foreign_free() {
 #if defined(STXLIB_TESTS_UNDER_TSAN)
     std::puts("skipped: ThreadSanitizer does not check foreign pointers in free (tsan_mman.cpp:238-245)");
@@ -599,17 +697,20 @@ int main(const int argc, char** const argv) {
     if (std::strcmp(name, "atomic_load_order") == 0) return atomic_load_order();
     if (std::strcmp(name, "stop_callback_null") == 0) return stop_callback_null();
     if (std::strcmp(name, "view_index") == 0) return view_index();
+    if (std::strcmp(name, "xml_stale_document") == 0) return xml_stale_document();
     if (std::strcmp(name, "take_failed_value") == 0) return take_failed_value();
     if (std::strcmp(name, "take_or_fail_fast") == 0) return take_or_fail_fast();
     if (std::strcmp(name, "check_or_fail_fast") == 0) return check_or_fail_fast();
     if (std::strcmp(name, "vector_index") == 0) return vector_index();
     if (std::strcmp(name, "optional_take") == 0) return optional_take();
+    if (std::strcmp(name, "optional_guarded_copy") == 0) return optional_guarded_copy();
     if (std::strcmp(name, "shared_dereference") == 0) return shared_dereference();
     if (std::strcmp(name, "callback_frames") == 0) return callback_frames();
     if (std::strcmp(name, "callback_frame_texts") == 0) return callback_frame_texts();
     if (std::strcmp(name, "reporter_contract") == 0) return reporter_contract();
     if (std::strcmp(name, "reporter_opens_frame") == 0) return reporter_opens_frame();
     if (std::strcmp(name, "reporter_nested") == 0) return reporter_nested();
+    if (std::strcmp(name, "reporter_locks_held") == 0) return reporter_locks_held();
     if (std::strcmp(name, "foreign_free") == 0) return foreign_free();
     if (std::strcmp(name, "foreign_delete") == 0) return foreign_delete();
     if (std::strcmp(name, "gate_cancelled") == 0) return gate_cancelled();

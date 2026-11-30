@@ -26,6 +26,7 @@
 #include "algorithms/stx_btree/detail/node_layout.hpp"
 #include "algorithms/stx_btree/detail/vector_count.hpp"
 #include "algorithms/stx_btree/inline_key.hpp"
+#include "stxlib/casts.hpp"
 
 #include "stxlib/require.hpp"
 
@@ -102,11 +103,11 @@ public:
     std::uintptr_t tagged = 0;
 
     [[nodiscard]] static NodePointer leaf_at(std::byte* page) noexcept {
-        const std::uintptr_t address = reinterpret_cast<std::uintptr_t>(page);
+        const std::uintptr_t address = stxlib::address_value(page);
         return NodePointer{address | leaf_tag};
     }
     [[nodiscard]] static NodePointer internal_at(std::byte* page) noexcept {
-        const std::uintptr_t address = reinterpret_cast<std::uintptr_t>(page);
+        const std::uintptr_t address = stxlib::address_value(page);
         return NodePointer{address};
     }
     [[nodiscard]] bool is_leaf() const noexcept {
@@ -366,7 +367,7 @@ public:
         return std::launder(reinterpret_cast<Slot*>(page + Shape::leaf.inline_keys_offset));
     }
     [[nodiscard]] std::uint8_t* hash_tags() const noexcept {
-        return reinterpret_cast<std::uint8_t*>(page + Shape::leaf.hash_tags_offset);
+        return stxlib::byte_view<std::uint8_t>(page + Shape::leaf.hash_tags_offset);
     }
     // Entry e: 0 is the head's, e = i + 1 key i's.
     [[nodiscard]] std::byte* entry(std::size_t entry_index) const noexcept {

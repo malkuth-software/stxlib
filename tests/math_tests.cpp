@@ -46,6 +46,7 @@
 #include <cstdint>
 #include <cstdio>
 #include "frozen_hash.hpp"
+#include "forced_level.hpp"
 #include <cstring>
 #include <limits>
 #include <stdexcept>
@@ -2798,6 +2799,7 @@ double bench() {
 } // namespace
 
 int main(const int argument_count, char** const arguments) {
+    if (stxlib_tests::forced_level_repeats_unforced_run()) return stxlib_tests::skip_status;
     const bool exhaustive = argument_count == 2 && std::strcmp(arguments[1], "--exhaustive") == 0;
     if (argument_count == 2 && std::strcmp(arguments[1], "--bench") == 0) {
         (void)bench();

@@ -38,6 +38,7 @@
 // successful send until the receive that moves it out; records left in a
 // channel are destroyed with it.
 
+#include "stxlib/casts.hpp"
 #include "stxlib/clocks.hpp"
 #include "stxlib/detail/construct.hpp"
 #include "stxlib/require.hpp"
@@ -143,7 +144,7 @@ public:
 private:
     Mutex mutex_{};
     ConditionVariable signalled_{};
-    u64 signals_{0};
+    u64 signals_ STXLIB_GUARDED_BY(mutex_){0};
 };
 
 // The part of a channel that does not depend on its record type: the lock,
@@ -180,37 +181,39 @@ protected:
     ~ChannelCore() = default;
 
     // Under mutex_. The slot a send writes, or a receive reads.
-    [[nodiscard]] usize write_slot() const noexcept;
-    [[nodiscard]] usize read_slot() const noexcept { return head_; }
+    [[nodiscard]] usize write_slot() const noexcept STXLIB_REQUIRES(mutex_);
+    [[nodiscard]] usize read_slot() const noexcept STXLIB_REQUIRES(mutex_) { return head_; }
 
     // Waits under `lock` until a send can take a record (room, or closed),
     // or `context` ends. Returns delivered when there is room, closed, or
     // ended. A null context waits without one.
-    [[nodiscard]] ChannelStatus wait_for_room(ScopedLock& lock, const Context* context) noexcept;
+    [[nodiscard]] ChannelStatus wait_for_room(ScopedLock& lock, const Context* context) noexcept
+        STXLIB_REQUIRES(mutex_);
     // Waits until a record is present, the channel is closed and empty, or
     // the context ends. delivered means a record is present.
-    [[nodiscard]] ChannelStatus wait_for_record(ScopedLock& lock, const Context* context) noexcept;
+    [[nodiscard]] ChannelStatus wait_for_record(ScopedLock& lock, const Context* context) noexcept
+        STXLIB_REQUIRES(mutex_);
     // Bookkeeping after a record was constructed at write_slot() / moved out
     // of read_slot(), under the lock.
-    void note_sent() noexcept;
-    void note_received() noexcept;
+    void note_sent() noexcept STXLIB_REQUIRES(mutex_);
+    void note_received() noexcept STXLIB_REQUIRES(mutex_);
     // After the lock is released: wakes the other side and the notifiers.
-    void wake_receivers() noexcept;
+    void wake_receivers() noexcept STXLIB_EXCLUDES(mutex_);
     void wake_senders() noexcept;
-    [[nodiscard]] bool has_room() const noexcept { return count_ < capacity_; }
-    [[nodiscard]] bool has_record() const noexcept { return count_ != 0; }
-    [[nodiscard]] bool closed_locked() const noexcept { return closed_; }
+    [[nodiscard]] bool has_room() const noexcept STXLIB_REQUIRES(mutex_) { return count_ < capacity_; }
+    [[nodiscard]] bool has_record() const noexcept STXLIB_REQUIRES(mutex_) { return count_ != 0; }
+    [[nodiscard]] bool closed_locked() const noexcept STXLIB_REQUIRES(mutex_) { return closed_; }
 
     Mutex mutex_{};
 
 private:
     ConditionVariable not_empty_{};
     ConditionVariable not_full_{};
-    usize capacity_;
-    usize head_{0};
-    usize count_{0};
-    bool closed_{false};
-    ChannelNotifier* notifiers_[notifier_capacity]{};
+    usize capacity_;  // set at construction, then read only
+    usize head_ STXLIB_GUARDED_BY(mutex_){0};
+    usize count_ STXLIB_GUARDED_BY(mutex_){0};
+    bool closed_ STXLIB_GUARDED_BY(mutex_){false};
+    ChannelNotifier* notifiers_[notifier_capacity] STXLIB_GUARDED_BY(mutex_){};
 };
 
 // A bounded channel of up to Capacity records, held inline (no allocation;
@@ -306,17 +309,19 @@ public:
     }
 
 private:
+    // The live record in slot `index` (laundered: it names the record
+    // placed there, not the storage's bytes).
     [[nodiscard]] Record* slot_at(const usize index) noexcept {
-        Record* const result = reinterpret_cast<Record*>(storage_ + index * sizeof(Record));
+        Record* const result = storage_as(storage_, index);
         return result;
     }
     // Under the lock, with room.
-    void place(Record& record) noexcept {
-        detail::construct<Record>(slot_at(write_slot()), static_cast<Record&&>(record));
+    void place(Record& record) noexcept STXLIB_REQUIRES(mutex_) {
+        detail::construct<Record>(storage_slot(storage_, write_slot()), static_cast<Record&&>(record));
         note_sent();
     }
     // Under the lock, with a record.
-    void take(Record& out) noexcept {
+    void take(Record& out) noexcept STXLIB_REQUIRES(mutex_) {
         Record* const slot = slot_at(read_slot());
         out = static_cast<Record&&>(*slot);
         detail::destroy(slot);
@@ -346,7 +351,7 @@ private:
 
     // Capacity records' raw storage; slot i is live while it lies in the
     // ring [head, head + count) modulo Capacity.
-    alignas(Record) unsigned char storage_[Capacity * sizeof(Record)];
+    StorageFor<Record, Capacity> storage_;
 };
 
 // ---- select -----------------------------------------------------------------

@@ -1,0 +1,63 @@
+# Behavioural constraints of stxlib::io::LoopThread (io.hpp), the IC
+# declaration (template_harness docs/ic_declarations.md; STXlib's project
+# file is tools/ic/project.toml). Edit this file, then run
+#   python3 -B tools/ic_deduce.py generate --config tools/ic/project.toml
+#   python3 -B tools/ic_declarations.py generate --config tools/ic/project.toml
+#
+# Structured lifetime (ruling 4): the type has no join; stop() is the only
+# way to the join, through the Stopping it returns (io_stopping.ic.toml), so
+# the stop is delivered before anything waits.
+
+schema = 1
+component = "LoopThread"
+namespace = "stxlib::io"
+header = "include/stxlib/io.hpp"
+anchor = "class LoopThread final {"
+keys = { manifest = "stxlib::io::LoopThread" }
+thread = "owner"
+states = ["empty", "running"]
+initial = "empty"
+state_query = { call = "running", observes = { empty = "false", running = "true" } }
+
+# The states as conditions over the members (LoopThread is Loop's friend).
+[represents]
+states = { empty = "loop_.state_ == nullptr", running = "loop_.state_ != nullptr" }
+sources = ["src/core/io.cpp", "include/stxlib/io.hpp"]
+
+# The block engine's view (tests/ic/engine): a fresh LoopThread by default construction.
+[engine]
+object = "stxlib::io::LoopThread"
+includes = ["stxlib/io.hpp"]
+make = "default"
+
+[[call]]
+name = "start"
+kind = "static"
+thread = "any"
+declarations = ["[[nodiscard]] static OperationResult<LoopThread> start(const LoopLimits& limits, const UiWake& ui_wake) noexcept;"]
+fails = [
+  { failure = "any", when = "Loop::create's failures" },
+  { failure = "limit_exceeded", when = "the host refuses the thread" },
+]
+returns = { type = "LoopThread", state = "running", owns = "caller" }
+engine = { invoke = "Object::start(::stxlib::io::LoopLimits{2, 0, 1, 64, 256}, ::stxlib::io::UiWake{})", into = true }
+
+[[call]]
+name = "running"
+declarations = ["[[nodiscard]] bool running() const noexcept { return loop_.is_open(); }"]
+returns = { type = "bool" }
+
+[[call]]
+name = "loop"
+declarations = ["[[nodiscard]] Loop& loop() & noexcept;"]
+in = ["running"]
+outside = { empty = "requirement" }
+returns = { type = "Loop&", borrows = "self" }
+
+[[call]]
+name = "stop"
+declarations = ["[[nodiscard]] Stopping stop() noexcept;"]
+in = ["running"]
+moves = "empty"
+outside = { empty = "requirement" }
+returns = { type = "Stopping", owns = "caller" }

@@ -732,7 +732,14 @@ private:
             const V4F bv0 = v4f_ld(fvw + 4);
             const V4F avM = v4f_ld(fvw + 8 * M);
             const V4F bvM = v4f_ld(fvw + 8 * M + 4);
-            float s0[4], sM[4], s2[4], s3[4];
+            float s0[4];
+            float sM[4];
+            float s2[4];
+            float s3[4];
+            const CheckedLocalExtent extent_s0(s0);
+            const CheckedLocalExtent extent_sm(sM);
+            const CheckedLocalExtent extent_s2(s2);
+            const CheckedLocalExtent extent_s3(s3);
             v4f_st(s0, v4f_catlo(av0, bv0));   // V2-slot 0
             v4f_st(s2, v4f_cathi(av0, bv0));   // V2-slot 2M
             v4f_st(sM, v4f_catlo(avM, bvM));   // V2-slot M
@@ -871,7 +878,14 @@ private:
             V4F fa, fb, ga, gb;
             pair_reduce_v4f_norm(uva, uvb, v4f_cathi(uva, uva), v4f_cathi(uvb, uvb), cB, sB,
                                  fa, fb, ga, gb);
-            float tfa[4], tfb[4], tga[4], tgb[4];
+            float tfa[4];
+            float tfb[4];
+            float tga[4];
+            float tgb[4];
+            const CheckedLocalExtent extent_tfa(tfa);
+            const CheckedLocalExtent extent_tfb(tfb);
+            const CheckedLocalExtent extent_tga(tga);
+            const CheckedLocalExtent extent_tgb(tgb);
             v4f_st(tfa, fa); v4f_st(tfb, fb); v4f_st(tga, ga); v4f_st(tgb, gb);
             X[i].re = tfa[0];         X[i].im = -tfb[0];
             X[2 * M - i].re = tfa[1]; X[2 * M - i].im = -tfb[1];
@@ -891,7 +905,7 @@ private:
             // V4F/V2 buffer roles this way removes the full-array copy the old
             // ordering needed (it left the merged V2 data in output, which the
             // terminal must also write).
-            float* v4f_scratch = reinterpret_cast<float*>(output);
+            float* v4f_scratch = reals_of(output);
             compute_vwork_v4f(input, v4f_scratch);
             const int s = n_ >> 1;
             const int stage = ilog2_pow2(s) - 2;

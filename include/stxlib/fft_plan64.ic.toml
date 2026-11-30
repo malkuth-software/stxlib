@@ -53,7 +53,7 @@ thread = "any"
 declarations = ["[[nodiscard]] static OperationResult<Plan64> make(usize size, Mode mode) noexcept;"]
 parameters = { requested = "usize", mode = "u8" }
 requires = [
-  { holds = "mode <= 2", refuses = "failure:invalid_argument", check = "make_mode" },
+  { holds = "mode <= 1", refuses = "failure:invalid_argument", check = "make_mode" },
   { holds = "requested <= max_size", refuses = "failure:limit_exceeded", check = "make_size_limit" },
   { holds = "power_of_two(requested) and (requested >= 4 or (mode == 1 and requested >= 2))", refuses = "failure:invalid_argument", check = "make_size_shape" },
 ]

@@ -53,10 +53,9 @@ thread = "any"
 declarations = ["[[nodiscard]] static OperationResult<Plan32> make(usize size, Mode mode) noexcept;"]
 parameters = { requested = "usize", mode = "u8" }
 requires = [
-  { holds = "mode <= 2", refuses = "failure:invalid_argument", check = "make_mode" },
+  { holds = "mode <= 1", refuses = "failure:invalid_argument", check = "make_mode" },
   { holds = "requested <= max_size", refuses = "failure:limit_exceeded", check = "make_size_limit" },
   { holds = "power_of_two(requested) and (requested >= 4 or (mode == 1 and requested >= 2))", refuses = "failure:invalid_argument", check = "make_size_shape" },
-  { holds = "mode != 2", refuses = "failure:unsupported", check = "make_float32_mode" },
 ]
 fails = [{ failure = "out_of_memory", when = "the plan's state or tables" }]
 returns = { type = "Plan32", state = "ready", owns = "caller" }

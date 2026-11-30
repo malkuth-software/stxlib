@@ -14,12 +14,15 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 |---|---|---|---|---|---|---|---|---|
 | stxlib::AtomicWord | 0 | 4 of 8 | 5 + 0 | 1 of 1 | 5 of 4 | 0 / 0 | 0 | 0 / 0 |
 | stxlib::Buffer | 1 | 6 of 6 | 7 + 1 | 1 of 1 | 7 of 6 | 0 / 0 | 0 | 1 / 1 |
-| stxlib::fft::Plan32 | 25 | 11 of 11 | 12 + 25 | 2 of 2 | 12 of 16 | 0 / 0 | 0 | 44 / 44 |
+| stxlib::fft::Plan32 | 24 | 11 of 11 | 12 + 24 | 2 of 2 | 12 of 16 | 0 / 0 | 0 | 42 / 42 |
 | stxlib::fft::Plan64 | 24 | 11 of 11 | 12 + 24 | 2 of 2 | 12 of 16 | 0 / 0 | 0 | 42 / 42 |
 | stxlib::File | 25 | 17 of 23 | 18 + 26 | 4 of 4 | 58 of 46 | 0 / 0 | 0 | 27 / 31 (4 open, covered by blocks or tests) |
 | stxlib::FrozenMap | 2 | 7 of 7 | 8 + 2 | 1 of 1 | 8 of 7 | 0 / 0 | 0 | 2 / 2 |
 | stxlib::FrozenTextMap | 2 | 7 of 7 | 8 + 2 | 1 of 1 | 8 of 7 | 0 / 0 | 0 | 2 / 2 |
 | stxlib::glyphs::GlyphStore | 3 | 7 of 7 | 8 + 3 | 2 of 2 | 14 of 12 | 0 / 0 | 0 | 6 / 6 |
+| stxlib::io::Loop | 12 | 6 of 9 | 7 + 9 | not run | not run | not run | not run | 17 / 18 (1 open, covered by blocks or tests) |
+| stxlib::io::LoopThread | 2 | 3 of 4 | 4 + 2 | not run | not run | not run | not run | 1 / 3 (2 open, covered by blocks or tests) |
+| stxlib::io::Stopping | 1 | 1 of 1 | 2 + 1 | not run | not run | not run | not run | 1 / 2 (1 open, covered by blocks or tests) |
 | stxlib::memory | 1 | 4 of 4 | 5 + 1 | 1 of 1 | 5 of 4 | 0 / 0 | 0 | 2 / 3 (1 open, covered by blocks or tests) |
 | stxlib::Mutex | 3 | 3 of 3 | 4 + 3 | 2 of 2 | 5 of 3 | 0 / 0 | 0 | 6 / 6 |
 | stxlib::RecursiveMutex | 1 | 3 of 4 | 4 + 0 | 2 of 2 | 8 of 6 | 0 / 0 | 0 | 3 / 3 |
@@ -30,7 +33,12 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 | stxlib::Thread | 4 | 5 of 5 | 6 + 4 | 2 of 2 | 10 of 8 | 0 / 0 | 0 | 8 / 8 |
 | stxlib::UniqueLock | 6 | 7 of 11 | 8 + 6 | 3 of 3 | 18 of 15 | 0 / 0 | 0 | 10 / 10 |
 | stxlib::Vector | 9 | 22 of 22 | 23 + 10 | 1 of 1 | 23 of 22 | 0 / 0 | 0 | 10 / 10 |
-| stxlib::stx_minmallocpp | 1 | 3 of 4 | 4 + 3 | not run | not run | not run | not run | 27 / 28 (1 open, covered by blocks or tests) |
+| stxlib::io::detail::Lane | 21 | 8 of 8 | 9 + 21 | not run | not run | not run | not run | 29 / 29 |
+| stxlib::io::detail::ListenerMachine | 26 | 8 of 8 | 9 + 26 | not run | not run | not run | not run | 33 / 33 |
+| stxlib::io::detail::StreamLife | 20 | 6 of 6 | 7 + 20 | not run | not run | not run | not run | 26 / 26 |
+| stxlib::io::detail::ReceiveDirection | 93 | 14 of 14 | 15 + 93 | not run | not run | not run | not run | 106 / 106 |
+| stxlib::io::detail::SendDirection | 78 | 13 of 13 | 14 + 78 | not run | not run | not run | not run | 90 / 90 |
+| stxlib::stx_minmallocpp | 1 | 3 of 4 | 4 + 3 | not run | not run | not run | not run | 28 / 29 (1 open, covered by blocks or tests) |
 
 ## Calls the engine does not drive
 
@@ -44,6 +52,10 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 - stxlib::File rename: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.
 - stxlib::File copy_file: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.
 - stxlib::File list_directory: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.
+- stxlib::io::Loop run: it serves until another thread calls stop(), and the engine has one thread; tests/io_tests.cpp loop_thread and stop_closes_everything cover it.
+- stxlib::io::Loop adopt: it takes a host handle the engine would have to open and give up; tests/io_tests.cpp identities, lanes_and_refusals and local_listener cover it.
+- stxlib::io::Loop claim: a LaneClaim borrows the loop and must end before it, which a block's result does not; tests/io_tests.cpp lanes_and_refusals, claim_debt and producers_keep_order cover it.
+- stxlib::io::LoopThread running: arguments the engine does not draw (no engine.invoke).
 - stxlib::RecursiveMutex unlock: the state after it depends on the depth the thread holds, which no query reports (only the last unlock frees it); tests/locks_tests.cpp and the death case recursive_foreign_unlock cover it.
 - stxlib::StopSource StopSource: arguments the engine does not draw (no engine.invoke).
 - stxlib::StopToken StopToken: arguments the engine does not draw (no engine.invoke).

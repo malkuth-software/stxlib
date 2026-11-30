@@ -46,6 +46,17 @@ Value* construct(void* const storage, Arguments&&... arguments) noexcept {
     return result;
 }
 
+// As construct(), for a constructor that may throw. Only the guarded copy
+// uses it (optional.hpp, "Guarded copy"), always called through the guard
+// compiled once in STXlib (src/core/optional_copy.cpp), which fails fast or
+// reports when it throws. A throw leaves the storage holding no object:
+// the placement delete above releases nothing.
+template <typename Value, typename... Arguments>
+Value* construct_guarded(void* const storage, Arguments&&... arguments) {
+    Value* const result = ::new (ConstructTag{}, storage) Value(static_cast<Arguments&&>(arguments)...);
+    return result;
+}
+
 // Ends the lifetime of *object. Its storage is not released.
 template <typename Value>
 void destroy(Value* const object) noexcept {

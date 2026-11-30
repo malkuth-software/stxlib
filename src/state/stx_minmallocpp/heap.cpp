@@ -175,8 +175,8 @@ struct PagePlan final {
 [[nodiscard]] PageMeta& make_page(const RunPlace run, const PagePlan& plan) noexcept {
     STX_MINMALLOCPP_CHECK(run.slice >= first_data_slice && run.slice + plan.slices <= region_slices);
     STX_MINMALLOCPP_CHECK(plan.words >= 1 && plan.words <= page_words && plan.capacity <= plan.words * word_bits);
-    std::atomic<u64>* const free_cells = free_words(run.base, run.slice);
-    std::atomic<u64>* const remote_cells = remote_words(run.base, run.slice);
+    TableWord<u64>* const free_cells = free_words(run.base, run.slice);
+    TableWord<u64>* const remote_cells = remote_words(run.base, run.slice);
     STX_MINMALLOCPP_STEP();
     for (usize word = 0; word < plan.words; ++word) {
         if (remote_cells[word].load() != 0) integrity_stop(Integrity::released_into_freed_page);
@@ -203,7 +203,7 @@ struct PagePlan final {
     page.previous = nullptr;
     STX_MINMALLOCPP_STEP();
     page.state.store(plan.state);
-    std::atomic<u32>* const heads = slice_heads(run.base);
+    TableWord<u32>* const heads = slice_heads(run.base);
     STX_MINMALLOCPP_STEP();
     const u32 head_code = static_cast<u32>(run.slice + 1);
     for (usize slice = 0; slice < plan.slices; ++slice) {
@@ -220,7 +220,7 @@ void free_page(PageMeta& page) noexcept {
     STX_MINMALLOCPP_CHECK(owner_of_state(page.state.load()) > owner_abandoned);
     const PagePlace place = place_of(page);
     const usize slices = page.slices;
-    std::atomic<u32>* const heads = slice_heads(place.base);
+    TableWord<u32>* const heads = slice_heads(place.base);
     const LockScope scope(structure.lock);
     unlist(page);
     STX_MINMALLOCPP_STEP();
@@ -324,7 +324,7 @@ void claim_into(Heap& heap, PageMeta& page) noexcept {
 // page has none. At most 64 steps.
 [[nodiscard]] bool point_at_free_word(ClassEntry& entry, PageMeta& page) noexcept {
     const PagePlace place = place_of(page);
-    std::atomic<u64>* const cells = free_words(place.base, place.head);
+    TableWord<u64>* const cells = free_words(place.base, place.head);
     while (page.summary != 0) {
         const usize word = static_cast<usize>(std::countr_zero(page.summary));
         if (cells[word].load(std::memory_order_relaxed) != 0) {
@@ -602,7 +602,7 @@ void* allocate_singleton(const usize bytes, const usize alignment) noexcept {
     return block;
 }
 
-Release release_remote(Heap& heap, PageMeta& page, std::atomic<u64>& free_cell, std::atomic<u64>& remote_cell,
+Release release_remote(Heap& heap, PageMeta& page, TableWord<u64>& free_cell, TableWord<u64>& remote_cell,
                        const u64 bit) noexcept {
     // The page's constants are read while the block is still live: until
     // this release is merged the page cannot be freed.

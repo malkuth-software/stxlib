@@ -63,7 +63,7 @@ inline constexpr usize keep_slices = 64;
 // entry names the empty word and the empty page.
 struct ClassEntry final {
     // The free word being allocated from.
-    std::atomic<u64>* word{&empty_word};
+    TableWord<u64>* word{&empty_word};
     // The address of the block that bit 0 of that word stands for.
     uptr word_base{0};
     usize block_bytes{0};
@@ -96,7 +96,7 @@ extern constinit thread_local Heap* current_heap;
 // `cell`, the entry's current free word: stores the word back without that
 // bit, counts the block live, and returns its address. One store, an
 // increment and a multiply; no lock and no atomic read-modify-write.
-[[nodiscard]] inline void* take_from(ClassEntry& entry, std::atomic<u64>& cell, const u64 word) noexcept {
+[[nodiscard]] inline void* take_from(ClassEntry& entry, TableWord<u64>& cell, const u64 word) noexcept {
     cell.store(word & (word - 1), std::memory_order_relaxed);
     PageMeta& page = *entry.page;
     page.live = page.live + 1;
@@ -109,7 +109,7 @@ extern constinit thread_local Heap* current_heap;
 // The lowest free block of the entry's current word, or null when that word
 // is zero.
 [[nodiscard]] inline void* take_block(ClassEntry& entry) noexcept {
-    std::atomic<u64>& cell = *entry.word;
+    TableWord<u64>& cell = *entry.word;
     const u64 word = cell.load(std::memory_order_relaxed);
     if (word == 0) return nullptr;
     void* const block = take_from(entry, cell, word);
@@ -133,8 +133,8 @@ extern constinit thread_local Heap* current_heap;
 // Releases block `bit` of the word pair (free_cell, remote_cell) of a page
 // the calling heap does not own (heap.hpp's ownership rules say what
 // follows). Refused when the block is already free or already released.
-[[nodiscard]] Release release_remote(Heap& heap, PageMeta& page, std::atomic<u64>& free_cell,
-                                     std::atomic<u64>& remote_cell, u64 bit) noexcept;
+[[nodiscard]] Release release_remote(Heap& heap, PageMeta& page, TableWord<u64>& free_cell,
+                                     TableWord<u64>& remote_cell, u64 bit) noexcept;
 
 // The owner found that a page of its own has no live block. Frees the page
 // unless it is the current page of its class and no longer than a medium

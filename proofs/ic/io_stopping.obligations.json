@@ -1,0 +1,58 @@
+{
+  "schema": 1,
+  "component": "stxlib::io::Stopping",
+  "generated_by": "tools/ic_declarations.py",
+  "declaration": {
+    "path": "include/stxlib/io_stopping.ic.toml",
+    "sha256": "fbc3c53aaaba4b76a6010a17672b1af88a3a6bbe39e57e48ec6f8735e5f74333"
+  },
+  "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
+  "obligations": [
+    {
+      "id": "stxlib.io.stopping.join.moves",
+      "kind": "transition",
+      "statement": "join succeeding in pending leaves the object in empty.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.stopping.join.pending"
+        ],
+        "file": "tests/ic/blocks/io_stopping.blocks.json",
+        "what": "the legal blocks drive join and follow empty in the engine's model; no query observes the state",
+        "run_by": "tests/ic/generated/io_stopping.blocks.inc"
+      },
+      "not_deduced": "in pending, path 1 (a success that may be a failure): empty (loop_.state_ == nullptr) is false after it"
+    },
+    {
+      "id": "stxlib.io.stopping.join.outside.empty",
+      "kind": "typestate-refusal",
+      "statement": "join in empty: returns ::stxlib::JoinResult::not_joinable, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state empty is loop_.state_ == nullptr (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.stopping.join.outside.empty"
+        ],
+        "file": "tests/ic/blocks/io_stopping.blocks.json",
+        "what": "the misuse block drives join in empty and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/io_stopping.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io.cpp": "956eb1605b1cf5f413c0f3222f8c78f9d43be659680c106f370d279e75165d61"
+      }
+    }
+  ]
+}

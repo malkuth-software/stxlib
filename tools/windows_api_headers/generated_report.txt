@@ -6,7 +6,7 @@ enum: 749
 function: 5311
 interface: 516
 struct: 2807
-type: 3906
+type: 3911
 union: 30
 iid: 105
 clsid: 118
@@ -59,7 +59,6 @@ urlmon.h
 uxtheme.h
 wct.h
 werapi.h
-wincontypes.h
 wincred.h
 winnetwk.h
 winsafer.h

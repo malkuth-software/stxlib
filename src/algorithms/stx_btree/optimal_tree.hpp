@@ -10,18 +10,6 @@
 //                    diagonal's roots, and recovering the final tree's roots
 //                    afterwards; 8 bytes a cell when the costs fit 64 bits
 //                    (W (ceil(log2(n + 1)) + 2) < 2^63), else 16.
-//   knuth_scattered  The same recurrence, rows from the last down with the
-//                    costs stored by column, so each cell reads one run of
-//                    its column beside the cell it writes. Exact. Faster than
-//                    `knuth` when the weights are scattered over the keys
-//                    (Zipf or log-normal popularity in random key order;
-//                    1.4x at n = 16384 on the M4), slower when they vary
-//                    smoothly along the keys (uniform, ramps, a Laplacian
-//                    around a centre key; up to 2.4x).
-//   garsia_wachs     Exact when every key weight is zero, the alphabetic-code
-//                    case (only unsuccessful searches weighted): Garsia and
-//                    Wachs's combination, O(n) memory, O(n log n) comparisons
-//                    and at worst O(n^2) element moves. Rejects other weights.
 //   balanced         The minimum-internal-path tree (every root the middle
 //                    key). Optimal exactly when all key weights are equal and
 //                    all gap weights are equal; O(n).
@@ -31,23 +19,23 @@
 //                    recursively. Within 0.4-1.7% of optimal on the
 //                    benchmark's families at 16384 keys, in about 1 ms where
 //                    Knuth takes about a second (docs/OPTIMAL_TREES.md).
-//   weight_balanced  Each root splits its interval's mass as evenly as the
-//                    keys allow (Mehlhorn's bisection rule). O(n log n), not
-//                    exact.
 //
-// The exact constructions return the same optimal cost; their trees may
-// differ where several trees are optimal (both Knuth layouts return the
-// leftmost optimal root of every interval).
+// Knuth's construction returns the leftmost optimal root of every interval.
+//
+// The research constructions knuth_scattered, garsia_wachs and
+// weight_balanced moved to malkuth-software/deprecated_code (STXC audit J3,
+// 2026-11-28: "research interface version, not deployed"); FrozenMap uses
+// balanced, knuth and bottom_up only.
 
 //
 // STXlib adaptation (from stx_auxlib b6e330a, btree/include/stx_btree/
 // optimal_tree.hpp; private to STXlib, namespace stxlib::stx_btree): every
 // construction returns OperationResult<SearchTree> where stx_auxlib returned the
 // tree and threw. invalid_argument stands for std::invalid_argument
-// (malformed weights, garsia_wachs on a nonzero key weight, an unknown
-// construction), and out_of_memory for working storage that cannot be had
-// (STXlib storage, detail::Array, in place of std::vector). Nothing fails
-// fast on exhaustion (survey D8 is open). The two internal assertions are
+// (malformed weights, an unknown construction), and out_of_memory for
+// working storage that cannot be had (STXlib storage, detail::Array, in
+// place of std::vector). Nothing fails
+// fast on exhaustion (survey D8 is open). The internal assertion is
 // STXLIB_REQUIRE. The algorithms, their order of operations and their
 // results are stx_auxlib's.
 
@@ -98,9 +86,6 @@ template <typename Unsigned>
 
 enum class TreeConstruction : std::uint8_t {
     knuth,
-    weight_balanced,
-    knuth_scattered,
-    garsia_wachs,
     balanced,
     bottom_up,
 };
@@ -121,12 +106,6 @@ public:
         switch (construction) {
         case TreeConstruction::knuth:
             return knuth(weights);
-        case TreeConstruction::weight_balanced:
-            return weight_balanced(weights);
-        case TreeConstruction::knuth_scattered:
-            return knuth_scattered(weights);
-        case TreeConstruction::garsia_wachs:
-            return garsia_wachs(weights);
         case TreeConstruction::balanced:
             return balanced(weights);
         case TreeConstruction::bottom_up:
@@ -156,177 +135,6 @@ public:
             return knuth_by_diagonals<std::int64_t>(weights);
         }
         return knuth_by_diagonals<ExactCost>(weights);
-    }
-
-    // Rows i from the last down, j rising, costs stored by column: the
-    // candidates' right terms C(r + 1, j) are one run of column j beside the
-    // cell (i, j) being written, and the left terms C(i, r) are the current
-    // row, kept in one array. root(i, j - 1) is the previous cell's root and
-    // root(i + 1, j) the previous row's, again one array.
-    [[nodiscard]] static OperationResult<SearchTree> knuth_scattered(const SearchWeights& weights) noexcept {
-        const OperationStatus valid = SearchWeightRules::validate(weights);
-        if (!valid.succeeded()) {
-            return OperationResult<SearchTree>::failure(*valid.error());
-        }
-        std::size_t cells = 0;
-        if (!triangle_cells(weights.keys.count(), cells)) {
-            return too_large();
-        }
-        if (narrow_costs_fit(weights)) {
-            return knuth_by_rows<std::int64_t>(weights);
-        }
-        return knuth_by_rows<ExactCost>(weights);
-    }
-
-    // ---- Weight-balanced bisection ---------------------------------------
-
-    [[nodiscard]] static OperationResult<SearchTree> weight_balanced(const SearchWeights& weights) noexcept {
-        const OperationStatus valid = SearchWeightRules::validate(weights);
-        if (!valid.succeeded()) {
-            return OperationResult<SearchTree>::failure(*valid.error());
-        }
-        const std::size_t key_count = weights.keys.count();
-        detail::Array<ExactCost> prefix;
-        detail::Array<KeyIndex> parent;
-        detail::Array<PendingInterval> pending;
-        if (!mass_prefix(weights, prefix) || !parent.assign(key_count, no_key) ||
-            !pending.push_back(PendingInterval{.first = 0, .end = static_cast<KeyIndex>(key_count), .parent = no_key})) {
-            return exhausted();
-        }
-        while (!pending.empty()) {
-            const PendingInterval interval = pending.back();
-            pending.pop_back();
-            if (interval.first == interval.end) {
-                continue;
-            }
-            const KeyIndex chosen = balanced_root(prefix, weights, interval.first, interval.end);
-            parent[static_cast<std::size_t>(chosen)] = interval.parent;
-            if (!pending.push_back(PendingInterval{.first = interval.first, .end = chosen, .parent = chosen}) ||
-                !pending.push_back(PendingInterval{.first = chosen + 1, .end = interval.end, .parent = chosen})) {
-                return exhausted();
-            }
-        }
-        return tree_from_parents(parent, weights);
-    }
-
-    // ---- Garsia-Wachs ------------------------------------------------------
-
-    // Every key weight must be zero (invalid_argument otherwise): the
-    // cost is then the gaps' weighted depths, an optimal alphabetic tree over
-    // the n + 1 gaps. Phase one repeatedly combines the leftmost pair whose
-    // left neighbour is at most its right neighbour's weight and moves the
-    // sum left past every lighter item, building a tree that is not in key
-    // order; phase two reads each gap's depth in it; phase three builds the
-    // search tree with exactly those depths (Garsia and Wachs 1977; Knuth,
-    // TAOCP 6.2.2). The working list is an array, so a combination shifts its
-    // tail: O(n log n) comparisons, O(n^2) element moves at worst.
-    [[nodiscard]] static OperationResult<SearchTree> garsia_wachs(const SearchWeights& weights) noexcept {
-        const OperationStatus valid = SearchWeightRules::validate(weights);
-        if (!valid.succeeded()) {
-            return OperationResult<SearchTree>::failure(*valid.error());
-        }
-        const std::size_t key_count = weights.keys.count();
-        std::size_t key = 0;
-        for (key = 0; key < key_count; key += 1) {
-            if (weights.keys[key] != 0) {
-                const ErrorRecord refused = ErrorRecord::make(
-                    ErrorKind::invalid_argument, "stxlib.stx_btree.optimal_tree",
-                    ErrorDetail{.message = "garsia_wachs needs every key weight zero"});
-                return OperationResult<SearchTree>::failure(refused);
-            }
-        }
-        SearchTree tree;
-        if (key_count == 0) {
-            return OperationResult<SearchTree>::success(std::move(tree));
-        }
-        const std::size_t leaf_count = key_count + 1;
-        // Nodes 0..n are the gaps; each combination adds one.
-        detail::Array<std::size_t> first_child;
-        detail::Array<std::size_t> second_child;
-        detail::Array<CombinedItem> work;
-        if (!first_child.assign(2 * leaf_count - 1, 0) || !second_child.assign(2 * leaf_count - 1, 0) ||
-            !work.reserve(leaf_count)) {
-            return exhausted();
-        }
-        std::size_t leaf = 0;
-        for (leaf = 0; leaf < leaf_count; leaf += 1) {
-            // Room reserved.
-            if (!work.push_back(CombinedItem{.weight = static_cast<ExactCost>(weights.gaps[leaf]), .node = leaf})) {
-                return exhausted();
-            }
-        }
-        std::size_t node_count = leaf_count;
-        std::size_t start = 1;
-        while (work.size() > 1) {
-            // The leftmost k >= 1 with w[k - 1] <= w[k + 1], beyond the end
-            // counting as infinite. No k below `start` qualifies: the items
-            // before the last insertion point are unchanged.
-            std::size_t k = start;
-            while (k + 1 < work.size() && work[k - 1].weight > work[k + 1].weight) {
-                k += 1;
-            }
-            const CombinedItem combined{.weight = work[k - 1].weight + work[k].weight, .node = node_count};
-            first_child[node_count] = work[k - 1].node;
-            second_child[node_count] = work[k].node;
-            node_count += 1;
-            work.erase(k - 1, k + 1);
-            // Right after the nearest earlier item at least as heavy.
-            std::size_t position = k - 1;
-            while (position > 0 && work[position - 1].weight < combined.weight) {
-                position -= 1;
-            }
-            // The list shrank by two: the room is there.
-            if (!work.insert(position, combined)) {
-                return exhausted();
-            }
-            start = position > 1 ? position - 1 : 1;
-        }
-        detail::Array<std::size_t> depth;
-        detail::Array<DepthVisit> visits;
-        if (!depth.assign(leaf_count, 0) || !visits.push_back(DepthVisit{.node = work[0].node, .depth = 0})) {
-            return exhausted();
-        }
-        while (!visits.empty()) {
-            const DepthVisit visit = visits.back();
-            visits.pop_back();
-            if (visit.node < leaf_count) {
-                depth[visit.node] = visit.depth;
-            } else if (!visits.push_back(DepthVisit{.node = first_child[visit.node], .depth = visit.depth + 1}) ||
-                       !visits.push_back(DepthVisit{.node = second_child[visit.node], .depth = visit.depth + 1})) {
-                return exhausted();
-            }
-        }
-        // Rebuild in key order: adjacent runs at equal depth join under the
-        // key between them (key k separates gaps k and k + 1).
-        detail::Array<KeyIndex> parent;
-        detail::Array<LeafRun> runs;
-        if (!parent.assign(key_count, no_key)) {
-            return exhausted();
-        }
-        for (leaf = 0; leaf < leaf_count; leaf += 1) {
-            if (!runs.push_back(LeafRun{.depth = depth[leaf], .root = no_key, .last_leaf = leaf})) {
-                return exhausted();
-            }
-            while (runs.size() >= 2 && runs[runs.size() - 1].depth == runs[runs.size() - 2].depth) {
-                const LeafRun right_run = runs[runs.size() - 1];
-                const LeafRun left_run = runs[runs.size() - 2];
-                runs.pop_back();
-                runs.pop_back();
-                const KeyIndex joined = static_cast<KeyIndex>(left_run.last_leaf);
-                if (left_run.root != no_key) {
-                    parent[static_cast<std::size_t>(left_run.root)] = joined;
-                }
-                if (right_run.root != no_key) {
-                    parent[static_cast<std::size_t>(right_run.root)] = joined;
-                }
-                // Two popped: the room is there.
-                if (!runs.push_back(LeafRun{.depth = left_run.depth - 1, .root = joined, .last_leaf = right_run.last_leaf})) {
-                    return exhausted();
-                }
-            }
-        }
-        STXLIB_REQUIRE(runs.size() == 1 && runs[0].depth == 0, "garsia_wachs: the runs join into one tree");
-        return tree_from_parents(parent, weights);
     }
 
     // ---- Balanced ---------------------------------------------------------
@@ -416,23 +224,6 @@ private:
         KeyIndex parent;
     };
 
-    struct CombinedItem final {
-        ExactCost weight;
-        std::size_t node;
-    };
-
-    struct DepthVisit final {
-        std::size_t node;
-        std::size_t depth;
-    };
-
-    // A run of consecutive gaps already joined into one subtree.
-    struct LeafRun final {
-        std::size_t depth;
-        KeyIndex root;  // no_key for a single gap
-        std::size_t last_leaf;
-    };
-
     [[nodiscard]] static OperationResult<SearchTree> exhausted() noexcept {
         return OperationResult<SearchTree>::failure(BinaryTreeRules::exhausted());
     }
@@ -517,28 +308,6 @@ private:
 
     // Cells (i, j), 0 <= i <= j <= n, column by column: column j starts at
     // j (j + 1) / 2.
-    template <typename Cost>
-    struct ColumnTriangle final {
-        // `cell_count` is triangle_cells(key_count), already checked.
-        [[nodiscard]] bool prepare(std::size_t cell_count) noexcept {
-            return cells.assign(cell_count, 0);
-        }
-
-        [[nodiscard]] static std::size_t column_start(std::size_t end) noexcept {
-            return detail::known_triangle_number(end);
-        }
-
-        [[nodiscard]] Cost at(std::size_t first, std::size_t end) const noexcept {
-            return cells[column_start(end) + first];
-        }
-
-        detail::Array<Cost> cells;
-    };
-
-    // Whether every cost and candidate sum fits 64 bits. An interval's
-    // optimum is at most its mass times ceil(log2(n + 1)) (a balanced tree's
-    // depth bound), a candidate sum of two disjoint intervals' optima at most
-    // that, and the cell adds the mass once more.
     [[nodiscard]] static bool narrow_costs_fit(const SearchWeights& weights) noexcept {
         std::size_t key_bits = 0;
         std::size_t remaining = weights.keys.count();
@@ -606,51 +375,6 @@ private:
                 }
                 table.cells[table.offset[first] + end] = best + cost_mass(prefix, weights, first, end);
                 roots[first] = best_root;
-            }
-        }
-        return recovered_tree(weights, prefix, table);
-    }
-
-    template <typename Cost>
-    [[nodiscard]] static OperationResult<SearchTree> knuth_by_rows(const SearchWeights& weights) noexcept {
-        const std::size_t key_count = weights.keys.count();
-        detail::Array<Cost> prefix;
-        ColumnTriangle<Cost> table;
-        detail::Array<Cost> row;           // C(i, r) for the current row i
-        detail::Array<std::size_t> roots;  // roots[j]: root(i + 1, j), then root(i, j)
-        std::size_t cell_count = 0;
-        if (!triangle_cells(key_count, cell_count)) {
-            return too_large();
-        }
-        if (!cost_prefix<Cost>(weights, prefix) || !table.prepare(cell_count) || !row.assign(key_count + 1, 0) ||
-            !roots.assign(key_count + 1, 0)) {
-            return exhausted();
-        }
-        std::size_t first = key_count;
-        while (first > 0) {
-            first -= 1;
-            row[first] = 0;
-            std::size_t previous = first;  // root(i, j - 1)
-            std::size_t end = 0;
-            for (end = first + 1; end <= key_count; end += 1) {
-                const std::size_t low = end == first + 1 ? first : previous;
-                const std::size_t high = end == first + 1 ? first : roots[end];
-                Cost* const column = table.cells.data() + ColumnTriangle<Cost>::column_start(end);
-                Cost best = row[low] + column[low + 1];
-                std::size_t best_root = low;
-                std::size_t candidate = 0;
-                for (candidate = low + 1; candidate <= high; candidate += 1) {
-                    const Cost value = row[candidate] + column[candidate + 1];
-                    if (value < best) {
-                        best = value;
-                        best_root = candidate;
-                    }
-                }
-                const Cost value = best + cost_mass(prefix, weights, first, end);
-                column[first] = value;
-                row[end] = value;
-                roots[end] = best_root;
-                previous = best_root;
             }
         }
         return recovered_tree(weights, prefix, table);
@@ -929,46 +653,6 @@ private:
         const detail::Array<ExactCost>& prefix, const SearchWeights& weights, std::size_t first, std::size_t end) noexcept {
         return prefix[end] - prefix[first] + static_cast<ExactCost>(weights.gaps[first]);
     }
-
-    // The root r of (first, end) that minimizes |W(first, r) - W(r + 1, end)|,
-    // the least such r on a tie. W(first, r) - W(r + 1, end) grows with r, so
-    // a binary search finds where it turns non-negative.
-    [[nodiscard]] static KeyIndex balanced_root(
-        const detail::Array<ExactCost>& prefix, const SearchWeights& weights, KeyIndex first, KeyIndex end) noexcept {
-        const std::size_t low_key = static_cast<std::size_t>(first);
-        const std::size_t end_key = static_cast<std::size_t>(end);
-        std::size_t low = low_key;
-        std::size_t high = end_key; // the answer of the search lies in [low, high]
-        while (low < high) {
-            const std::size_t middle = low + (high - low) / 2;
-            const ExactCost difference = split_difference(prefix, weights, low_key, middle, end_key);
-            if (difference >= 0) {
-                high = middle;
-            } else {
-                low = middle + 1;
-            }
-        }
-        std::size_t chosen = low < end_key ? low : end_key - 1;
-        if (chosen > low_key) {
-            const ExactCost here = split_difference(prefix, weights, low_key, chosen, end_key);
-            const ExactCost before = split_difference(prefix, weights, low_key, chosen - 1, end_key);
-            const ExactCost here_size = here < 0 ? -here : here;
-            const ExactCost before_size = before < 0 ? -before : before;
-            if (before_size <= here_size) {
-                chosen -= 1;
-            }
-        }
-        return static_cast<KeyIndex>(chosen);
-    }
-
-    [[nodiscard]] static ExactCost split_difference(
-        const detail::Array<ExactCost>& prefix, const SearchWeights& weights,
-        std::size_t first, std::size_t root, std::size_t end) noexcept {
-        const ExactCost left_mass = interval_mass(prefix, weights, first, root);
-        const ExactCost right_mass = interval_mass(prefix, weights, root + 1, end);
-        return left_mass - right_mass;
-    }
-
 };
 
 } // namespace stxlib::stx_btree

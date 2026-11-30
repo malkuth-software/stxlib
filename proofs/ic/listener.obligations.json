@@ -1,0 +1,914 @@
+{
+  "schema": 1,
+  "component": "stxlib::io::detail::ListenerMachine",
+  "generated_by": "tools/ic_declarations.py",
+  "declaration": {
+    "path": "src/core/io/listener.ic.toml",
+    "sha256": "5a5445434795529df5084c40dd4b2b69e204ec9d0d88dde895a4d5216c78057f"
+  },
+  "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
+  "obligations": [
+    {
+      "id": "stxlib.io.detail.listenermachine.start.moves",
+      "kind": "transition",
+      "statement": "start succeeding in closed leaves the object in listening.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state closed is state_ == ListenerState::closed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.start.closed"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the legal blocks drive start and observe the state after it through state",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.start.outside.listening",
+      "kind": "typestate-refusal",
+      "statement": "start in listening: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state listening is state_ == ListenerState::listening (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.start.outside.listening"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives start in listening and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.start.outside.accept_lent",
+      "kind": "typestate-refusal",
+      "statement": "start in accept_lent: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state accept_lent is state_ == ListenerState::accept_lent (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.start.outside.accept_lent"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives start in accept_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.start.outside.cancelling",
+      "kind": "typestate-refusal",
+      "statement": "start in cancelling: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state cancelling is state_ == ListenerState::cancelling (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.start.outside.cancelling"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives start in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.start.outside.failed",
+      "kind": "typestate-refusal",
+      "statement": "start in failed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state failed is state_ == ListenerState::failed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.start.outside.failed"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives start in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.accept_issued.moves",
+      "kind": "transition",
+      "statement": "accept_issued succeeding in listening leaves the object in accept_lent.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state listening is state_ == ListenerState::listening (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.accept_issued.listening"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the legal blocks drive accept_issued and observe the state after it through state",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.accept_issued.outside.closed",
+      "kind": "typestate-refusal",
+      "statement": "accept_issued in closed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state closed is state_ == ListenerState::closed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.accept_issued.outside.closed"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives accept_issued in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.accept_issued.outside.accept_lent",
+      "kind": "typestate-refusal",
+      "statement": "accept_issued in accept_lent: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state accept_lent is state_ == ListenerState::accept_lent (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.accept_issued.outside.accept_lent"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives accept_issued in accept_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.accept_issued.outside.cancelling",
+      "kind": "typestate-refusal",
+      "statement": "accept_issued in cancelling: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state cancelling is state_ == ListenerState::cancelling (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.accept_issued.outside.cancelling"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives accept_issued in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.accept_issued.outside.failed",
+      "kind": "typestate-refusal",
+      "statement": "accept_issued in failed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state failed is state_ == ListenerState::failed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.accept_issued.outside.failed"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives accept_issued in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.accept_completed.moves",
+      "kind": "transition",
+      "statement": "accept_completed succeeding in accept_lent leaves the object in listening.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state accept_lent is state_ == ListenerState::accept_lent (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.accept_completed.accept_lent"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the legal blocks drive accept_completed and observe the state after it through state",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.accept_completed.outside.closed",
+      "kind": "typestate-refusal",
+      "statement": "accept_completed in closed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state closed is state_ == ListenerState::closed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.accept_completed.outside.closed"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives accept_completed in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.accept_completed.outside.listening",
+      "kind": "typestate-refusal",
+      "statement": "accept_completed in listening: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state listening is state_ == ListenerState::listening (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.accept_completed.outside.listening"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives accept_completed in listening and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.accept_completed.outside.cancelling",
+      "kind": "typestate-refusal",
+      "statement": "accept_completed in cancelling: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state cancelling is state_ == ListenerState::cancelling (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.accept_completed.outside.cancelling"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives accept_completed in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.accept_completed.outside.failed",
+      "kind": "typestate-refusal",
+      "statement": "accept_completed in failed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state failed is state_ == ListenerState::failed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.accept_completed.outside.failed"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives accept_completed in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.host_failed.moves",
+      "kind": "transition",
+      "statement": "host_failed succeeding in listening, accept_lent leaves the object in failed.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state listening is state_ == ListenerState::listening (the declaration's represents)",
+        "the state accept_lent is state_ == ListenerState::accept_lent (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.host_failed.listening",
+          "stxlib.io.detail.listenermachine.host_failed.accept_lent"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the legal blocks drive host_failed and observe the state after it through state",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.host_failed.outside.closed",
+      "kind": "typestate-refusal",
+      "statement": "host_failed in closed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state closed is state_ == ListenerState::closed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.host_failed.outside.closed"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives host_failed in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.host_failed.outside.cancelling",
+      "kind": "typestate-refusal",
+      "statement": "host_failed in cancelling: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state cancelling is state_ == ListenerState::cancelling (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.host_failed.outside.cancelling"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives host_failed in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.host_failed.outside.failed",
+      "kind": "typestate-refusal",
+      "statement": "host_failed in failed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state failed is state_ == ListenerState::failed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.host_failed.outside.failed"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives host_failed in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.close.moves",
+      "kind": "transition",
+      "statement": "close succeeding in listening, failed leaves the object in closed.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state listening is state_ == ListenerState::listening (the declaration's represents)",
+        "the state failed is state_ == ListenerState::failed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.close.listening",
+          "stxlib.io.detail.listenermachine.close.failed"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the legal blocks drive close and observe the state after it through state",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.close.outside.closed",
+      "kind": "typestate-refusal",
+      "statement": "close in closed: returns Step::ignored, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state closed is state_ == ListenerState::closed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.close.outside.closed"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives close in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.close.outside.accept_lent",
+      "kind": "typestate-refusal",
+      "statement": "close in accept_lent: returns Step::owed, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state accept_lent is state_ == ListenerState::accept_lent (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.close.outside.accept_lent"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives close in accept_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.close.outside.cancelling",
+      "kind": "typestate-refusal",
+      "statement": "close in cancelling: returns Step::ignored, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state cancelling is state_ == ListenerState::cancelling (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.close.outside.cancelling"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives close in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.cancel_lent.moves",
+      "kind": "transition",
+      "statement": "cancel_lent succeeding in accept_lent leaves the object in cancelling.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state accept_lent is state_ == ListenerState::accept_lent (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.cancel_lent.accept_lent"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the legal blocks drive cancel_lent and observe the state after it through state",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.cancel_lent.outside.closed",
+      "kind": "typestate-refusal",
+      "statement": "cancel_lent in closed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state closed is state_ == ListenerState::closed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.cancel_lent.outside.closed"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives cancel_lent in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.cancel_lent.outside.listening",
+      "kind": "typestate-refusal",
+      "statement": "cancel_lent in listening: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state listening is state_ == ListenerState::listening (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.cancel_lent.outside.listening"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives cancel_lent in listening and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.cancel_lent.outside.cancelling",
+      "kind": "typestate-refusal",
+      "statement": "cancel_lent in cancelling: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state cancelling is state_ == ListenerState::cancelling (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.cancel_lent.outside.cancelling"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives cancel_lent in cancelling and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.cancel_lent.outside.failed",
+      "kind": "typestate-refusal",
+      "statement": "cancel_lent in failed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state failed is state_ == ListenerState::failed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.cancel_lent.outside.failed"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives cancel_lent in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.lent_returned.moves",
+      "kind": "transition",
+      "statement": "lent_returned succeeding in cancelling leaves the object in closed.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state cancelling is state_ == ListenerState::cancelling (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.lent_returned.cancelling"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the legal blocks drive lent_returned and observe the state after it through state",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.lent_returned.outside.closed",
+      "kind": "typestate-refusal",
+      "statement": "lent_returned in closed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state closed is state_ == ListenerState::closed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.lent_returned.outside.closed"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives lent_returned in closed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.lent_returned.outside.listening",
+      "kind": "typestate-refusal",
+      "statement": "lent_returned in listening: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state listening is state_ == ListenerState::listening (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.lent_returned.outside.listening"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives lent_returned in listening and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.lent_returned.outside.accept_lent",
+      "kind": "typestate-refusal",
+      "statement": "lent_returned in accept_lent: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state accept_lent is state_ == ListenerState::accept_lent (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.lent_returned.outside.accept_lent"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives lent_returned in accept_lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.listenermachine.lent_returned.outside.failed",
+      "kind": "typestate-refusal",
+      "statement": "lent_returned in failed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state failed is state_ == ListenerState::failed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.listenermachine.lent_returned.outside.failed"
+        ],
+        "file": "tests/ic/blocks/listener.blocks.json",
+        "what": "the misuse block drives lent_returned in failed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/listener.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    }
+  ]
+}

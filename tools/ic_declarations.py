@@ -64,7 +64,7 @@ TEMPLATE_LINE: re.Pattern[str] = re.compile(r'\s*template\s*<')
 
 PROJECT_KEYS: frozenset[str] = frozenset(
     {'schema', 'declarations', 'manifest_column', 'blocks', 'obligations', 'generator', 'column_limit', 'engine',
-     'gate', 'gate_run', 'deductions'})
+     'gate', 'gate_run', 'deductions', 'model_checks'})
 DECLARATION_KEYS: frozenset[str] = frozenset(
     {'schema', 'component', 'namespace', 'header', 'anchor', 'keys', 'thread', 'states', 'initial',
      'state_query', 'identity', 'terms', 'constants', 'checks', 'call', 'obligation', 'engine', 'represents'})
@@ -83,7 +83,8 @@ FAIL_KEYS: frozenset[str] = frozenset({'failure', 'when', 'leaves'})
 RETURN_KEYS: frozenset[str] = frozenset({'type', 'owns', 'state', 'borrows', 'until', 'revokes'})
 TRANSFER_KEYS: frozenset[str] = frozenset({'what', 'from', 'to'})
 OBLIGATION_KEYS: frozenset[str] = frozenset({'id', 'statement', 'method', 'premises', 'given', 'shows', 'sources',
-                                            'untouched', 'paths', 'metadata', 'missing', 'from', 'covers'})
+                                            'untouched', 'paths', 'metadata', 'missing', 'from', 'covers',
+                                            'model_check'})
 # The name refusal_order uses for a call's typestate refusal (its `outside`).
 ORDER_OUTSIDE: str = 'outside'
 
@@ -548,6 +549,7 @@ class Obligation:
     missing: str = ''                 # the premise a deduction lacks, as its author states it
     composes: tuple[str, ...] = ()    # `from`: `step: lemma, lemma` (an invariant kept by every step)
     covers: tuple[str, ...] = ()      # `path: pattern` of every write the steps must cite
+    model_check: str = ''             # the spec whose recorded runs discharge it (tools/ic_record_run.py)
 
 
 @dataclasses.dataclass(frozen=True)
@@ -597,6 +599,9 @@ class Project:
     gate: str = ''
     gate_run: str = ''
     deductions: str = ''
+    # Recorded model-checker runs (tools/ic_record_run.py), merged as the
+    # deductions are.
+    model_checks: str = ''
 
 
 def table_of(value: object, where: str) -> dict[str, object]:
@@ -1002,7 +1007,8 @@ def load_declaration(root: Path, relative: str) -> Declaration:
                                       texts_of(obligation_table, 'metadata', obligation_where),
                                       text_of(obligation_table, 'missing', obligation_where, ''),
                                       texts_of(obligation_table, 'from', obligation_where),
-                                      texts_of(obligation_table, 'covers', obligation_where)))
+                                      texts_of(obligation_table, 'covers', obligation_where),
+                                      text_of(obligation_table, 'model_check', obligation_where, '')))
         last: Obligation = obligations[-1]
         if last.shows and last.untouched:
             raise DeclarationError(obligation_where + ': an obligation is a lemma (given, shows) or structural '
@@ -1099,7 +1105,8 @@ def load_project(path: Path, root: Path) -> Project:
                                text_of(raw, 'generator', 'the project file', 'harness/ic_declarations.py'), limit,
                                engine_project_of(raw), text_of(raw, 'gate', 'the project file', ''),
                                text_of(raw, 'gate_run', 'the project file', ''),
-                               text_of(raw, 'deductions', 'the project file', ''))
+                               text_of(raw, 'deductions', 'the project file', ''),
+                               text_of(raw, 'model_checks', 'the project file', ''))
     return project
 
 
@@ -1612,6 +1619,11 @@ def obligations_text(project: Project, declaration: Declaration) -> str:
             record['covers'] = list(obligation.covers)
         if obligation.missing:
             record['missing'] = obligation.missing
+        if obligation.model_check:
+            record['covered_by'] = {'mechanism': 'model check', 'file': obligation.model_check,
+                                    'what': 'the runs the file lists, recorded by tools/ic_record_run.py in '
+                                            + (project.model_checks or 'the project\'s model_checks file')
+                                            + '; discharged when every run ended as expected'}
         obligations.append(record)
     document: dict[str, object] = {
         'schema': SCHEMA, 'component': declaration.manifest_key(), 'generated_by': project.generator,
@@ -1655,8 +1667,10 @@ def open_obligation(identifier: str, kind: str, statement: str, evidence: str) -
     return record
 
 
-def outputs_of(project: Project, declarations: list[Declaration]) -> dict[str, str]:
-    """Every generated file's path and text."""
+def outputs_of(project: Project, declarations: list[Declaration],
+               stale_deductions: list[str] | None = None) -> dict[str, str]:
+    """Every generated file's path and text. A file a deduction was proved against an older text of is
+    added to stale_deductions, when given (see deduced())."""
     outputs: dict[str, str] = {}
     by_header: dict[str, list[Declaration]] = {}
     declaration: Declaration
@@ -1673,7 +1687,7 @@ def outputs_of(project: Project, declarations: list[Declaration]) -> dict[str, s
             outputs[declaration.checks.path] = checks_text(project, declaration)
         outputs[project.blocks + '/' + declaration.identifier + '.blocks.json'] = blocks_text(project, declaration)
         outputs[project.obligations + '/' + declaration.identifier + '.obligations.json'] = \
-            deduced(project, declaration, obligations_text(project, declaration))
+            deduced(project, declaration, obligations_text(project, declaration), stale_deductions)
     outputs[project.manifest_column] = column_text(project, declarations)
     engine_files: dict[str, str]
     summaries: list[EngineSummary]
@@ -1691,19 +1705,22 @@ def outputs_of(project: Project, declarations: list[Declaration]) -> dict[str, s
     return outputs
 
 
-def deduced(project: Project, declaration: Declaration, text: str) -> str:
+def deduced(project: Project, declaration: Declaration, text: str,
+            stale_deductions: list[str] | None = None) -> str:
     """The obligations with the deductions merged: an obligation the deducer (tools/ic_deduce.py, the IC
     study's phase IC4) discharged against this declaration's text and the named sources' current text is
     recorded as discharged, with its level, tool, premises and the hashes it was proved against; any other
-    stays open. A deduction whose hashes no longer match is ignored, so a changed source reopens it."""
-    if not project.deductions:
-        return text
-    path: Path = project.root / project.deductions
-    if not path.is_file():
-        return text
-    loaded_deductions: object = json.loads(path.read_text(encoding='utf-8'))
-    if not isinstance(loaded_deductions, dict):
-        raise DeclarationError(project.deductions + ' is not a JSON object')
+    stays open. A deduction whose hashes no longer match is ignored, so a changed source reopens it; the
+    obligation then says why (not_deduced: proved against an older text, run ic_deduce first) and the
+    files are added to stale_deductions, when given, so a regeneration run in the wrong order is told.
+    A recorded model-checker run (the project's model_checks, written by tools/ic_record_run.py) discharges
+    the same way, and only when every one of its runs ended as it was expected to."""
+    loaded_deductions: object = {}
+    if project.deductions and (project.root / project.deductions).is_file():
+        loaded_deductions = json.loads((project.root / project.deductions).read_text(encoding='utf-8'))
+        if not isinstance(loaded_deductions, dict):
+            raise DeclarationError(project.deductions + ' is not a JSON object')
+    assert isinstance(loaded_deductions, dict)
     records: object = loaded_deductions.get('deductions', [])
     if not isinstance(records, list):
         raise DeclarationError(project.deductions + ': deductions must be a list')
@@ -1712,6 +1729,10 @@ def deduced(project: Project, declaration: Declaration, text: str) -> str:
     for record in records:
         if isinstance(record, dict) and isinstance(record.get('id'), str):
             by_id[str(record['id'])] = record
+    for record in model_check_records(project):
+        by_id[str(record['id'])] = record
+    if not by_id and not loaded_deductions:
+        return text
     reasons: dict[str, str] = {}
     still_open: object = loaded_deductions.get('open', [])
     for record in still_open if isinstance(still_open, list) else []:
@@ -1728,11 +1749,24 @@ def deduced(project: Project, declaration: Declaration, text: str) -> str:
         found: dict[str, object] | None = by_id.get(str(item.get('id')))
         if str(item.get('id')) in reasons and item.get('status') == 'open':
             item['not_deduced'] = reasons[str(item.get('id'))]
-        if found is None or found.get('declaration_sha256') != declaration_hash:
+        if found is None:
+            continue
+        if found.get('declaration_sha256') != declaration_hash:
+            item['not_deduced'] = older_text_reason([declaration.path], {declaration.path: found.get('declaration_sha256')})
+            if stale_deductions is not None and declaration.path not in stale_deductions:
+                stale_deductions.append(declaration.path)
             continue
         item.pop('not_deduced', None)
         hashes: object = found.get('sources', {})
-        if not isinstance(hashes, dict) or not sources_current(project.root, hashes):
+        if not isinstance(hashes, dict):
+            continue
+        older: list[str] = stale_sources(project.root, hashes)
+        if older:
+            item['not_deduced'] = older_text_reason(older, hashes)
+            name: str
+            for name in older:
+                if stale_deductions is not None and name not in stale_deductions:
+                    stale_deductions.append(name)
             continue
         item['status'] = 'discharged'
         item['level'] = found.get('level', 'deduced')
@@ -1740,20 +1774,58 @@ def deduced(project: Project, declaration: Declaration, text: str) -> str:
         item['premises'] = found.get('premises', [])
         item['method'] = found.get('method', '')
         item['proved_against'] = hashes
+        if 'runs' in found:
+            item['runs'] = found['runs']
     result: str = json.dumps(document, indent=2) + '\n'
     return result
 
 
-def sources_current(root: Path, hashes: dict[object, object]) -> bool:
+def model_check_records(project: Project) -> list[dict[str, object]]:
+    """The recorded model-checker runs that count: each record's runs all ended as expected (a run expected
+    to pass passed, a deliberately broken one failed). Hashes are checked by the caller, as for deductions."""
+    if not project.model_checks:
+        return []
+    path: Path = project.root / project.model_checks
+    if not path.is_file():
+        return []
+    loaded: object = json.loads(path.read_text(encoding='utf-8'))
+    if not isinstance(loaded, dict) or not isinstance(loaded.get('checks', []), list):
+        raise DeclarationError(project.model_checks + ' is not a JSON object with a checks list')
+    found: list[dict[str, object]] = []
+    checks: object = loaded.get('checks', [])
+    assert isinstance(checks, list)
+    record: object
+    for record in checks:
+        if not isinstance(record, dict) or not isinstance(record.get('id'), str):
+            raise DeclarationError(project.model_checks + ': a check without an id')
+        runs: object = record.get('runs', [])
+        if not isinstance(runs, list) or not runs:
+            raise DeclarationError(project.model_checks + ': ' + str(record['id']) + ' records no run')
+        if all(isinstance(run, dict) and run.get('expect') in ('pass', 'fail') and run.get('ended') == run.get('expect')
+               for run in runs):
+            found.append(record)
+    return found
+
+
+def older_text_reason(names: list[str], hashes: dict[object, object]) -> str:
+    """Why an obligation a deduction discharged is open again: the deduction was proved against an older
+    text of the named files (hashes as recorded, shortened)."""
+    proved: list[str] = [name + ' (hash ' + str(hashes.get(name, ''))[:12] + '...)' for name in names]
+    reason: str = 'deduction proved against an older source: ' + ', '.join(proved) + '; run ic_deduce first'
+    return reason
+
+
+def stale_sources(root: Path, hashes: dict[object, object]) -> list[str]:
+    """The named files whose current text (line endings normalised) is not the one hashed, or that are gone."""
+    older: list[str] = []
     name: object
     for name in hashes:
         file: Path = root / str(name)
-        if not file.is_file():
-            return False
         # Line endings normalised: a Windows checkout may hold the sources with CRLF.
-        if hashlib.sha256(file.read_bytes().replace(b'\r\n', b'\n')).hexdigest() != hashes[name]:
-            return False
-    return True
+        if not file.is_file() or \
+                hashlib.sha256(file.read_bytes().replace(b'\r\n', b'\n')).hexdigest() != hashes[name]:
+            older.append(str(name))
+    return older
 
 
 def unused_predicates(project: Project, declarations: list[Declaration], outputs: dict[str, str]) -> list[str]:
@@ -3363,9 +3435,10 @@ def run(command: str, config: Path, root: Path) -> int:
     declarations, errors = loaded(project)
     outputs: dict[str, str] = {}
     unused: list[str] = []
+    stale_deductions: list[str] = []
     if not errors:
         try:
-            outputs = outputs_of(project, declarations)
+            outputs = outputs_of(project, declarations, stale_deductions)
             unused = unused_predicates(project, declarations, outputs)
         except (DeclarationError, OSError) as error:
             errors.append(str(error))
@@ -3401,6 +3474,9 @@ def run(command: str, config: Path, root: Path) -> int:
     finding: str
     for finding in unused:
         print('UNUSED ' + finding)
+    if stale_deductions:
+        print('WARNING deductions proved against an older text of ' + ', '.join(sorted(stale_deductions)) +
+              '; their obligations stay open: run ic_deduce generate, then this tool', file=sys.stderr)
     if stale or unused:
         print('SUMMARY ' + str(len(stale)) + ' stale, ' + str(len(unused)) + ' unused')
         return 1

@@ -1,7 +1,7 @@
 // stx_fft's plans (include/stxlib/fft.hpp): validation, the tables of the
-// four kernels, and the calls into the SIMD tier the plan was made for.
+// three kernels, and the calls into the SIMD tier the plan was made for.
 //
-// Tables. BFFT computes its twiddles with libm (BODFT, DIP, DIT) or a
+// Tables. BFFT computes its twiddles with libm (BODFT, DIT) or a
 // half-angle sqrt recurrence (DIF). Here every one comes from STXlib's
 // half-turn functions (stxlib/math.hpp: sincospi, cospi; owner,
 // 2026-11-22), whose arguments are exact here: each angle is a rational
@@ -9,8 +9,7 @@
 // half-turns is an exact double and the value is the half-turn function's
 // (within 0.5002 ulp). float tables are the double values rounded to float,
 // as BFFT rounds its own. The index tables (DIF's IDX, KINV, native order
-// and op schedules, DIT's bit reversal, BODFT's digit reversal, DIP's
-// boundary permutations) are BFFT's constructions, copied.
+// and op schedules, DIT's bit reversal, BODFT's digit reversal) are BFFT's constructions, copied.
 //
 // Engines. The plain mode has three kernels: the PSFT (walk.inc,
 // walk_plan.cpp) and BFFT's DIF and DIT. A plan runs the ones engine_policy
@@ -97,16 +96,38 @@ void* take_plan_block(PlanState& state, const usize count, const usize size) noe
     if (state.block_count == plan_block_capacity) return nullptr;
     if (count == 0 || count > usize_max / size) return nullptr;
     const usize bytes = count * size;
-    void* const block = memory::allocate(bytes, block_alignment);
+    // The checked-lane build leaves unregistered guard bytes after the block.
+    const usize guard = checked_lanes ? checked_guard_bytes : 0;
+    if (checked_lanes && bytes > usize_max - guard) return nullptr;
+    void* const block = memory::allocate(bytes + guard, block_alignment);
     if (block == nullptr) return nullptr;
-    __builtin_memset(block, 0, bytes);
+    __builtin_memset(block, 0, bytes + guard);
     state.blocks[state.block_count] = block;
+#if STXLIB_FFT_CHECKED_LANES_ON
+    state.block_bytes[state.block_count] = bytes;
+#endif
     state.bytes = state.bytes + bytes;
     state.block_count = state.block_count + 1;
     return block;
 }
 
 namespace {
+
+// The checked-lane build's extents for one transform (checked_lanes.hpp):
+// input, output, the caller's workspace (null when the plan's own) and every
+// block of the plan. Compiled out of the release build.
+void register_transform(CheckedExtentScope& extents, const PlanState& plan, const void* const input,
+                        const usize input_bytes, const void* const output, const usize output_bytes,
+                        const void* const work, const usize work_bytes) noexcept {
+    extents.add(input, input_bytes);
+    extents.add(output, output_bytes);
+    extents.add(work, work_bytes);
+#if STXLIB_FFT_CHECKED_LANES_ON
+    for (usize index = 0; index < plan.block_count; ++index) extents.add(plan.blocks[index], plan.block_bytes[index]);
+#else
+    static_cast<void>(plan);
+#endif
+}
 
 [[nodiscard]] void* take_block(PlanState& state, const usize count, const usize size) noexcept {
     void* const block = take_plan_block(state, count, size);
@@ -689,81 +710,8 @@ void bodft_perm(i32* const perm, const i32 base, const i32 stride, const i32 cou
     return true;
 }
 
-// ---------------------------------------------------------------------------
-// DIP tables (BFFT bruun_dip_kernel.hpp, reset).
-// ---------------------------------------------------------------------------
-
-// BFFT's build_tperm. Universal within-subtree boundary permutations:
-// T_w[rank] = tree position of the rank-th smallest leaf bin, identical for
-// every subtree of row width w. The leaves of a subtree are m*e + s*d with
-// (m, s) path-only: lo child keeps (m, s), the hi child at depth j maps to
-// (2^j - m, -s). Ascending-bin rank of (m, s) is closed-form: 0 for m == 0,
-// else 2m - 1 + (s > 0). Depth log2 w <= 12.
-void dip_tperm(i32* const table, i32& pos, const i32 m, const i32 s, const i32 j, const i32 w) noexcept {
-    if (w == 1) {
-        const i32 rank = (m == 0) ? 0 : (2 * m - 1 + (s > 0 ? 1 : 0));
-        table[rank] = pos;
-        pos = pos + 1;
-        return;
-    }
-    const i32 w2 = w >> 1;
-    dip_tperm(table, pos, m, s, j + 1, w2);
-    dip_tperm(table, pos, (1 << j) - m, -s, j + 1, w2);
-}
-
-[[nodiscard]] bool build_dip(PlanState& state, const i32 n) noexcept {
-    DipTables& tables = state.dip;
-    const i32 half = n >> 1;
-    const usize entries = static_cast<usize>(half) + 1;
-    tables.n = n;
-    tables.half = half;
-
-    // [ cos : half + 1 | sin : half + 1 | cs : 2 (half + 1) ]
-    double* const trig = static_cast<double*>(take_block(state, 4 * entries, sizeof(double)));
-    i32* const tperm = static_cast<i32*>(take_block(state, 2 * static_cast<usize>(dip_egress_width) - 1, sizeof(i32)));
-    double* const work = static_cast<double*>(take_block(state, static_cast<usize>(n), sizeof(double)));
-    if (trig == nullptr || tperm == nullptr || work == nullptr) return false;
-    double* const cos_table = trig;
-    double* const sin_table = trig + entries;
-    double* const cs = trig + 2 * entries;
-
-    // theta = 2 pi k / N: in half-turns 2k / N, exact.
-    for (i32 k = 0; k <= half; ++k) {
-        math::sincospi(static_cast<double>(2 * k) / static_cast<double>(n), sin_table[k], cos_table[k]);
-    }
-    // BFFT: enforce quarter-wave symmetry bit-exactly on the cell range
-    // [0, n/4]: sibling spans (d, 2e) and (e-d, 2e) have complementary
-    // angles whose table indices sum to exactly n/4, so with
-    // sin_[k] == cos_[n/4 - k] by construction the mirror twiddle sharing
-    // (one load + swap serves both siblings) is bit-identical to loading
-    // both.
-    const i32 quarter = n >> 2;
-    for (i32 k = 0; 2 * k <= quarter; ++k) {
-        sin_table[quarter - k] = cos_table[k];
-        cos_table[quarter - k] = sin_table[k];
-    }
-    // Interleaved copy for the paired-lane leaf cells: one vector load
-    // yields [c, s] instead of two scalar loads.
-    for (i32 k = 0; k <= half; ++k) {
-        cs[2 * k] = cos_table[k];
-        cs[2 * k + 1] = sin_table[k];
-    }
-    // T_w at offset w - 1, w = 1, 2, 4 .. dip_egress_width.
-    for (i32 w = 1; w <= dip_egress_width; w <<= 1) {
-        i32 pos = 0;
-        dip_tperm(tperm + (w - 1), pos, 0, 1, 0, w);
-    }
-    tables.cos = cos_table;
-    tables.sin = sin_table;
-    tables.cs = cs;
-    tables.tperm = tperm;
-    tables.work = work;
-    return true;
-}
-
 // make's clauses, as include/stxlib/fft_plan64.ic.toml and fft_plan32.ic.toml
-// state them (the generated checks; the float32 plan's own differ only in
-// refusing dip).
+// state them (the generated checks).
 [[nodiscard]] bool mode_admitted(const u8 mode, const bool float64) noexcept {
     const bool result = float64 ? ::stxlib::detail::ic::fft_plan64::admits_make_mode(mode)
                                 : ::stxlib::detail::ic::fft_plan32::admits_make_mode(mode);
@@ -791,7 +739,7 @@ void dip_tperm(i32* const table, i32& pos, const i32 m, const i32 s, const i32 j
     const bool float64 = precision == Precision::float64;
     if (!mode_admitted(mode_value, float64)) {
         failure = ErrorRecord::make(ErrorKind::invalid_argument, "stxlib.fft.make",
-                                    ErrorDetail{.message = "the mode is not plain, shifted or dip"});
+                                    ErrorDetail{.message = "the mode is not plain or shifted"});
         return nullptr;
     }
     if (!size_within_limit(size, float64)) {
@@ -802,11 +750,6 @@ void dip_tperm(i32* const table, i32& pos, const i32 m, const i32 s, const i32 j
     if (!size_shaped(size, mode_value, float64)) {
         failure = ErrorRecord::make(ErrorKind::invalid_argument, "stxlib.fft.make",
                                     ErrorDetail{.message = "the size is not a power of two at least the mode's minimum"});
-        return nullptr;
-    }
-    if (!float64 && !::stxlib::detail::ic::fft_plan32::admits_make_float32_mode(mode_value)) {
-        failure = ErrorRecord::make(ErrorKind::unsupported, "stxlib.fft.make",
-                                    ErrorDetail{.message = "the dip mode is float64 only"});
         return nullptr;
     }
     const WalkTier tier = walk.automatic_tier ? walk_tier_for(level) : walk.tier;
@@ -838,7 +781,6 @@ void dip_tperm(i32* const table, i32& pos, const i32 m, const i32 s, const i32 j
         if (built && runs(plan.engines, Engine::walk)) built = build_walk(plan, n, float64, walk);
     }
     if (mode == Mode::shifted) built = build_bodft(plan, n, precision);
-    if (mode == Mode::dip) built = build_dip(plan, n);
     if (built && mode != Mode::plain) {
         const usize element = precision == Precision::float32 ? sizeof(float) : sizeof(double);
         plan.staging = take_block(plan, size + 2, element);
@@ -1171,7 +1113,7 @@ void plain_forward64(const PlanState& plan, const double* const input, Complex64
     if (plan.engines.forward == Engine::dit) {
         (*plan.kernels).dit_forward64(plan.dit, source, output, scratch);
     } else {
-        (*plan.kernels).dif_forward64(plan.dif, source, output, scratch, reinterpret_cast<Complex64*>(scratch + n));
+        (*plan.kernels).dif_forward64(plan.dif, source, output, scratch, complex_in_reals(scratch + n));
     }
     flush_outputs(output, n / 2 + 1);
 }
@@ -1239,12 +1181,12 @@ void plain_magnitude64(const PlanState& plan, const double* const input, double*
         return; // the PSFT flushes as it loads and stores (walk_lanes.inc)
     }
     const double* const source = flushed_reals(static_cast<void*>(work), input, n);
-    Complex64* const spectrum = reinterpret_cast<Complex64*>(scratch + 2 * n + 2);
+    Complex64* const spectrum = complex_in_reals(scratch + 2 * n + 2);
     if (plan.engines.forward == Engine::dit) {
         (*plan.kernels).dit_forward64(plan.dit, source, spectrum, scratch);
     } else {
         (*plan.kernels).dif_forward64(plan.dif, source, spectrum, scratch,
-                                      reinterpret_cast<Complex64*>(scratch + n));
+                                      complex_in_reals(scratch + n));
     }
     for (usize k = 0; k < bins; ++k) {
         const Complex64& value = spectrum[k];
@@ -1263,7 +1205,7 @@ void plain_magnitude32(const PlanState& plan, const float* const input, float* c
         return; // the PSFT flushes as it loads and stores (walk_lanes.inc)
     }
     const float* const source = flushed_reals(static_cast<void*>(work), input, n);
-    Complex32* const spectrum = reinterpret_cast<Complex32*>(scratch + 2 * n + 2);
+    Complex32* const spectrum = complex_in_reals(scratch + 2 * n + 2);
     if (plan.engines.forward == Engine::dit) {
         (*plan.kernels).dit_forward32(plan.dit, source, spectrum, scratch);
     } else {
@@ -1447,6 +1389,9 @@ OperationStatus Plan64::rfft(const View<double> input, const MutableView<Complex
                                                           output.count(), sizeof(Complex64), output.data(), true, true);
     if (refusal != detail::Refusal::none) return OperationStatus::failure(detail::refused(refusal));
     const detail::PlanState& plan = *state_;
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), nullptr, 0);
     const detail::Kernels& kernels = *plan.kernels;
     if (plan.mode == Mode::plain) {
         detail::plain_forward64(plan, input.data(), output.data(), static_cast<double*>(plan.workspace));
@@ -1454,7 +1399,6 @@ OperationStatus Plan64::rfft(const View<double> input, const MutableView<Complex
     }
     const double* const source = detail::flushed_inputs(plan, input.data(), input.count());
     if (plan.mode == Mode::shifted) kernels.bodft_forward64(plan.bodft, source, output.data());
-    if (plan.mode == Mode::dip) kernels.dip_forward64(plan.dip, source, output.data());
     detail::flush_outputs(output.data(), output.count());
     return OperationStatus::success();
 }
@@ -1464,6 +1408,9 @@ OperationStatus Plan64::irfft(const View<Complex64> input, const MutableView<dou
                                                           output.count(), sizeof(double), output.data(), false, true);
     if (refusal != detail::Refusal::none) return OperationStatus::failure(detail::refused(refusal));
     const detail::PlanState& plan = *state_;
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), nullptr, 0);
     const detail::Kernels& kernels = *plan.kernels;
     if (plan.mode == Mode::plain) {
         detail::plain_inverse64(plan, input.data(), output.data(), static_cast<double*>(plan.workspace));
@@ -1471,7 +1418,6 @@ OperationStatus Plan64::irfft(const View<Complex64> input, const MutableView<dou
     }
     const Complex64* const source = detail::flushed_inputs(plan, input.data(), input.count());
     if (plan.mode == Mode::shifted) kernels.bodft_inverse64(plan.bodft, source, output.data());
-    if (plan.mode == Mode::dip) kernels.dip_inverse64(plan.dip, source, output.data());
     detail::flush_outputs(output.data(), output.count());
     return OperationStatus::success();
 }
@@ -1494,6 +1440,9 @@ OperationStatus Plan64::magnitude(const View<double> input, const MutableView<do
                         output.count() * sizeof(double))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), nullptr, 0);
     detail::plain_magnitude64(plan, input.data(), output.data(), static_cast<double*>(plan.workspace));
     return OperationStatus::success();
 }
@@ -1524,6 +1473,9 @@ OperationStatus Plan64::rfft_with_work(const View<double> input, const MutableVi
                               input.count() * sizeof(double), output.data(), output.count() * sizeof(Complex64))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::work_overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), work.data(), work.count() * sizeof(*work.data()));
     detail::plain_forward64(plan, input.data(), output.data(), work.data());
     return OperationStatus::success();
 }
@@ -1554,6 +1506,9 @@ OperationStatus Plan64::irfft_with_work(const View<Complex64> input, const Mutab
                               input.count() * sizeof(Complex64), output.data(), output.count() * sizeof(double))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::work_overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), work.data(), work.count() * sizeof(*work.data()));
     detail::plain_inverse64(plan, input.data(), output.data(), work.data());
     return OperationStatus::success();
 }
@@ -1584,6 +1539,9 @@ OperationStatus Plan64::magnitude_with_work(const View<double> input, const Muta
                               input.count() * sizeof(double), output.data(), output.count() * sizeof(double))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::work_overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), work.data(), work.count() * sizeof(*work.data()));
     detail::plain_magnitude64(plan, input.data(), output.data(), work.data());
     return OperationStatus::success();
 }
@@ -1627,6 +1585,9 @@ OperationStatus Plan32::rfft(const View<float> input, const MutableView<Complex3
                                                           false);
     if (refusal != detail::Refusal::none) return OperationStatus::failure(detail::refused(refusal));
     const detail::PlanState& plan = *state_;
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), nullptr, 0);
     const detail::Kernels& kernels = *plan.kernels;
     if (plan.mode == Mode::plain) {
         detail::plain_forward32(plan, input.data(), output.data(), static_cast<float*>(plan.workspace));
@@ -1643,6 +1604,9 @@ OperationStatus Plan32::irfft(const View<Complex32> input, const MutableView<flo
                                                           output.count(), sizeof(float), output.data(), false, false);
     if (refusal != detail::Refusal::none) return OperationStatus::failure(detail::refused(refusal));
     const detail::PlanState& plan = *state_;
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), nullptr, 0);
     const detail::Kernels& kernels = *plan.kernels;
     if (plan.mode == Mode::plain) {
         detail::plain_inverse32(plan, input.data(), output.data(), static_cast<float*>(plan.workspace));
@@ -1672,6 +1636,9 @@ OperationStatus Plan32::magnitude(const View<float> input, const MutableView<flo
                         output.count() * sizeof(float))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), nullptr, 0);
     detail::plain_magnitude32(plan, input.data(), output.data(), static_cast<float*>(plan.workspace));
     return OperationStatus::success();
 }
@@ -1702,6 +1669,9 @@ OperationStatus Plan32::rfft_with_work(const View<float> input, const MutableVie
                               input.count() * sizeof(float), output.data(), output.count() * sizeof(Complex32))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::work_overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), work.data(), work.count() * sizeof(*work.data()));
     detail::plain_forward32(plan, input.data(), output.data(), work.data());
     return OperationStatus::success();
 }
@@ -1732,6 +1702,9 @@ OperationStatus Plan32::irfft_with_work(const View<Complex32> input, const Mutab
                               input.count() * sizeof(Complex32), output.data(), output.count() * sizeof(float))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::work_overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), work.data(), work.count() * sizeof(*work.data()));
     detail::plain_inverse32(plan, input.data(), output.data(), work.data());
     return OperationStatus::success();
 }
@@ -1762,6 +1735,9 @@ OperationStatus Plan32::magnitude_with_work(const View<float> input, const Mutab
                               input.count() * sizeof(float), output.data(), output.count() * sizeof(float))) {
         return OperationStatus::failure(detail::refused(detail::Refusal::work_overlap));
     }
+    detail::CheckedExtentScope extents;
+    detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
+                               output.count() * sizeof(*output.data()), work.data(), work.count() * sizeof(*work.data()));
     detail::plain_magnitude32(plan, input.data(), output.data(), work.data());
     return OperationStatus::success();
 }

@@ -20,6 +20,7 @@
 // are locals.
 
 #include "stxlib/textlayout.hpp"
+#include "stxlib/casts.hpp"
 
 #include "algorithms/textlayout/line_break_kernel.hpp"
 #include "algorithms/textlayout/properties.hpp"
@@ -146,7 +147,7 @@ OperationStatus find_line_breaks(const MutableView<LineBreak> output, const Text
                                                           "stxlib.textlayout.find_line_breaks"));
     }
     if (text.count() == 0) return OperationStatus::success();
-    const unsigned char* const bytes = reinterpret_cast<const unsigned char*>(text.data());
+    const unsigned char* const bytes = stxlib::byte_view<const unsigned char>(text.data());
     break_utf8(bytes, text.count(), output.data());
     return OperationStatus::success();
 }

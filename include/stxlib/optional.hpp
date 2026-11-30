@@ -24,6 +24,43 @@
 // trivially copyable (so a Vector of it relocates by memcpy and a record
 // holding it stays plain data) when Value is.
 //
+// Guarded copy (owner, 2026-11-28: "we can do (b) for now, temporarily",
+// then "they should share one behavior. stxlib merely introduced a
+// correctness rigidity that we eventually intended to extend- provided it
+// was not costy"; decision 2026-11-28-optional-guarded-copy). A Value whose
+// copy constructor exists but may throw (a record holding std::vector,
+// std::variant or std::string) is copyable too, with one behaviour in every
+// build: the copy, the copy assignment and value_or stay noexcept, and a
+// copy that fails ends the process. The header is the same in every
+// translation unit (no exception-dependent branch): the copy is handed, as
+// a function pointer, to one guard compiled once inside STXlib
+// (src/core/optional_copy.cpp). In an STXlib built with STXLIB_EXCEPTIONS
+// (the default) that file has exceptions and runs the copy inside a gate,
+// so an exception that leaves it fails fast with the gate's record
+// (std::bad_alloc: out_of_memory). In one built without, no code throws:
+// an allocation the copy cannot have already fails fast in the allocator,
+// the same outcome. Nothing is half-built: the optional's presence is set
+// only after the copy returns. clone() hands the same copy to the guard's
+// reporting form, which returns the exception's record as its failure
+// (without exceptions it always succeeds, since a failure has already
+// ended the process). Option (a), each record declaring its own noexcept
+// copy, and the BindingValue variant's design remain the owner's later
+// pass.
+//
+//
+// clone(): the copy whose failure is reported (owner, 2026-11-27: "I would
+// rather add a .clone() operation"). The ordinary copy above keeps its
+// noexcept rule: for a Value from the owned vocabulary (Utf8String, Vector)
+// it fails fast when the allocator refuses (decision 2026-11-16-vocabulary-
+// copy). clone() copies through FallibleCopy<Value> (fallible_copy.hpp) when
+// Value has declared one, and returns that copy's failure record unchanged;
+// otherwise through the nothrow copy constructor, which cannot report and
+// so always succeeds; otherwise through the guarded copy above, which
+// returns the copy's exception as the failure record. A Value with no copy
+// constructor and no fallible copy cannot be cloned; naming clone() on it
+// does not compile. An absent optional clones to an absent one without
+// calling anything of Value's.
+//
 // Comparison: operator== is true when both are absent, or both present with
 // equal values by Value's operator== (IEEE equality for floating point: a
 // present NaN is unequal to everything, +0 equals -0).
@@ -34,12 +71,40 @@
 // construction completes (copy, move, of, set) and cleared before the
 // destructor runs (reset, take, set, assignment), so the flag never claims
 // a value that is not live; value_or and operator== change nothing.
+// clone() calls FallibleCopy<Value>::copy or the copy constructor on a value
+// it only reads, and builds its result only from what that call returned:
+// form 1, nothing of this optional's changes. The guarded copy builds into
+// storage whose presence is not yet set (a new optional, or a local one
+// that assignment then moves in), so a failed copy changes nothing of this
+// optional's: it ends the process (copy, assignment, value_or) or comes
+// back as clone()'s failure.
 
 #include "stxlib/detail/construct.hpp"
+#include "stxlib/fallible_copy.hpp"
 #include "stxlib/require.hpp"
+#include "stxlib/result.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib {
+
+namespace detail {
+
+// The guarded copy (see "Guarded copy" above). A copy of the Value at
+// `source` built at `target`, which holds no live object; it may throw.
+using OptionalCopy = void (*)(void* target, const void* source);
+
+template <typename Value>
+void optional_copy_into(void* const target, const void* const source) {
+    construct_guarded<Value>(target, *static_cast<const Value*>(source));
+}
+
+// Defined once, in src/core/optional_copy.cpp. optional_guarded_copy runs
+// copy(target, source) and fails fast if it fails; optional_guarded_clone
+// runs it and returns the failure (an exception's record) instead.
+void optional_guarded_copy(OptionalCopy copy, void* target, const void* source) noexcept;
+[[nodiscard]] OperationStatus optional_guarded_clone(OptionalCopy copy, void* target, const void* source) noexcept;
+
+} // namespace detail
 
 template <typename Value>
 class Optional final {
@@ -47,7 +112,22 @@ class Optional final {
     static_assert(detail::nothrow_destructible<Value>, "Optional's Value must be nothrow destructible");
 
     static constexpr bool copyable = __is_nothrow_constructible(Value, const Value&);
+    // A copy that may throw, run through the guard (see "Guarded copy").
+    static constexpr bool guarded = !copyable && __is_constructible(Value, const Value&);
+    static constexpr bool copies = copyable || guarded;
     static constexpr bool trivial = __is_trivially_copyable(Value);
+
+    // Builds a copy of `source` in this absent optional and makes it present.
+    void copy_in(const Value& source) noexcept
+        requires(copies)
+    {
+        if constexpr (copyable) {
+            detail::construct<Value>(&storage_.value, source);
+        } else {
+            detail::optional_guarded_copy(&detail::optional_copy_into<Value>, &storage_.value, &source);
+        }
+        present_ = true;
+    }
 
 public:
     // Absent.
@@ -63,32 +143,31 @@ public:
     }
 
     // Copying: trivial for a trivially copyable Value, member-wise
-    // otherwise, absent for a Value that cannot be copied without throwing.
+    // otherwise (guarded where Value's copy may throw), absent for a Value
+    // with no copy constructor.
     constexpr Optional(const Optional& other) noexcept
         requires(trivial)
     = default;
     Optional(const Optional& other) noexcept
-        requires(copyable && !trivial)
+        requires(copies && !trivial)
         : present_(false), storage_() {
-        if (other.present_) {
-            detail::construct<Value>(&storage_.value, other.storage_.value);
-            present_ = true;
-        }
+        if (other.present_) copy_in(other.storage_.value);
     }
     constexpr Optional& operator=(const Optional& other) noexcept
         requires(trivial)
     = default;
     Optional& operator=(const Optional& other) noexcept
-        requires(copyable && !trivial)
+        requires(copies && !trivial)
     {
         if (this == &other) return *this;
         if (!other.present_) {
             reset();
             return *this;
         }
-        Value copied(other.storage_.value);
+        Optional copied;
+        copied.copy_in(other.storage_.value);
         reset();
-        detail::construct<Value>(&storage_.value, static_cast<Value&&>(copied));
+        detail::construct<Value>(&storage_.value, static_cast<Value&&>(copied.storage_.value));
         present_ = true;
         return *this;
     }
@@ -153,13 +232,17 @@ public:
 
     // A copy of the value, or `fallback` when absent.
     [[nodiscard]] constexpr Value value_or(const Value& fallback) const noexcept {
-        static_assert(copyable, "Optional::value_or needs a nothrow copy constructor");
-        if (!present_) {
-            const Value result(fallback);
+        static_assert(copies, "Optional::value_or needs a copy constructor");
+        const Value& source = present_ ? storage_.value : fallback;
+        if constexpr (copyable) {
+            const Value result(source);
+            return result;
+        } else {
+            Optional copied;
+            copied.copy_in(source);
+            Value result(static_cast<Value&&>(copied.storage_.value));
             return result;
         }
-        const Value result(storage_.value);
-        return result;
     }
 
     // Moves the value out; the optional is absent afterwards.
@@ -169,6 +252,37 @@ public:
         Value result(static_cast<Value&&>(storage_.value));
         reset();
         return result;
+    }
+
+    // A copy of this optional, its failure reported (see "clone()" above).
+    // Fails with whatever FallibleCopy<Value>::copy fails with (for the
+    // owned vocabulary: out_of_memory, or limit_exceeded when the size is
+    // not representable); this optional is unchanged either way. Returns an
+    // Optional owned by the caller: absent when this one is absent.
+    [[nodiscard]] OperationResult<Optional> clone() const noexcept
+        // Checked where clone() is named, not where Optional<Value> is: a
+        // FallibleCopy specialization declared after the type stays legal.
+        requires(FallibleCopy<Value>::declared || copies)
+    {
+        if (!present_) return OperationResult<Optional>::success(Optional());
+        if constexpr (FallibleCopy<Value>::declared) {
+            OperationResult<Value> copied = FallibleCopy<Value>::copy(storage_.value);
+            if (copied.failed()) return OperationResult<Optional>::failure(*copied.error());
+            Optional made(PresentTag{}, static_cast<OperationResult<Value>&&>(copied).take_value());
+            return OperationResult<Optional>::success(static_cast<Optional&&>(made));
+        } else if constexpr (guarded) {
+            // The copy's failure, as a record (see "Guarded copy").
+            Optional made;
+            const OperationStatus copied =
+                detail::optional_guarded_clone(&detail::optional_copy_into<Value>, &made.storage_.value, &storage_.value);
+            if (copied.failed()) return OperationResult<Optional>::failure(*copied.error());
+            made.present_ = true;
+            return OperationResult<Optional>::success(static_cast<Optional&&>(made));
+        } else {
+            Value copied(storage_.value);
+            Optional made(PresentTag{}, static_cast<Value&&>(copied));
+            return OperationResult<Optional>::success(static_cast<Optional&&>(made));
+        }
     }
 
     // ---- changes (none can fail) ------------------------------------------

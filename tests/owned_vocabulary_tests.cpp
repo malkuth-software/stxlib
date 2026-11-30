@@ -11,6 +11,7 @@
 //   and element lifetimes are counted (no leak, no double destruction, no
 //   use of a destroyed element);
 // - Optional: every sequence of up to 4 operations over two optionals;
+//   clone() is checked by case (each kind of Value, granted and refused);
 // - Shared and Weak: every sequence of up to 4 operations over three owner
 //   slots and two observer slots, against std::shared_ptr and
 //   std::weak_ptr, with object destructions and block releases counted.
@@ -24,7 +25,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <memory>
+#include <new>
 #include <optional>
+#include <stdexcept>
 #include <thread>
 #include <vector>
 
@@ -782,6 +785,251 @@ void optional_from_inside_its_value() {
     CHECK(ledger.errors == errors_before);
 }
 
+// ---- Optional::clone --------------------------------------------------------
+
+// A value whose ordinary copy may throw (it is not noexcept); it declares a
+// reported copy, which fails on request (refuse_next_copy). Optional of it
+// copies through the guarded copy (optional.hpp), and clone() still uses
+// the declaration.
+struct ReportedCopy final {
+    int value;
+    explicit ReportedCopy(const int initial) noexcept : value(initial) {}
+    ReportedCopy(const ReportedCopy& other) : value(other.value) {}
+    ReportedCopy(ReportedCopy&& other) noexcept : value(other.value) {}
+    ReportedCopy& operator=(const ReportedCopy&) = delete;
+    ReportedCopy& operator=(ReportedCopy&&) = delete;
+    ~ReportedCopy() = default;
+};
+
+bool refuse_next_copy = false;
+int reported_copies = 0;
+
+// A value whose ordinary copy may throw and which declares nothing: without
+// exceptions Optional of it can be neither copied nor cloned; with them both
+// go through the guarded copy.
+struct UndeclaredCopy final {
+    int value;
+    explicit UndeclaredCopy(const int initial) noexcept : value(initial) {}
+    UndeclaredCopy(const UndeclaredCopy& other) : value(other.value) {}
+    UndeclaredCopy(UndeclaredCopy&& other) noexcept : value(other.value) {}
+    ~UndeclaredCopy() = default;
+};
+
+template <typename Value>
+concept clone_compiles = requires(const stxlib::Optional<Value>& optional) { optional.clone(); };
+
+} // namespace
+
+template <>
+struct stxlib::FallibleCopy<ReportedCopy> {
+    static constexpr bool declared = true;
+    [[nodiscard]] static stxlib::OperationResult<ReportedCopy> copy(const ReportedCopy& source) noexcept {
+        if (refuse_next_copy) {
+            refuse_next_copy = false;
+            const stxlib::ErrorRecord refused =
+                stxlib::ErrorRecord::make(stxlib::ErrorKind::out_of_memory, "owned_vocabulary.reported_copy");
+            return stxlib::OperationResult<ReportedCopy>::failure(refused);
+        }
+        reported_copies = reported_copies + 1;
+        ReportedCopy made(source.value);
+        return stxlib::OperationResult<ReportedCopy>::success(static_cast<ReportedCopy&&>(made));
+    }
+};
+
+namespace {
+
+static_assert(clone_compiles<double>, "a trivially copyable value clones");
+static_assert(clone_compiles<Tracked>, "a nothrow-copyable value clones");
+static_assert(clone_compiles<stxlib::Utf8String>, "Utf8String declares its reported copy");
+static_assert(clone_compiles<stxlib::Vector<int>>, "Vector declares its reported copy");
+static_assert(clone_compiles<ReportedCopy>, "a declared reported copy clones");
+// The guarded copy (decision 2026-11-28-optional-guarded-copy): the same
+// in every build, with or without exceptions.
+static_assert(clone_compiles<UndeclaredCopy>, "a throwing copy clones through the guarded copy");
+static_assert(__is_nothrow_constructible(stxlib::Optional<UndeclaredCopy>, const stxlib::Optional<UndeclaredCopy>&),
+              "a throwing-copy value gives a noexcept guarded copy");
+static_assert(__is_nothrow_assignable(stxlib::Optional<UndeclaredCopy>&, const stxlib::Optional<UndeclaredCopy>&),
+              "and a noexcept guarded copy assignment");
+static_assert(__is_nothrow_constructible(stxlib::Optional<ReportedCopy>, const stxlib::Optional<ReportedCopy>&),
+              "a value with a declared reported copy also copies through the guard");
+
+void optional_clone() {
+    const long long live_before = ledger.live;
+    const long long errors_before = ledger.errors;
+
+    // Absent clones to absent, present to an equal copy; the source is unchanged.
+    const stxlib::Optional<double> nothing;
+    stxlib::OperationResult<stxlib::Optional<double>> nothing_cloned = nothing.clone();
+    CHECK(nothing_cloned.succeeded() && (*nothing_cloned.value()).absent());
+    const stxlib::Optional<double> some = stxlib::Optional<double>::of(2.25);
+    stxlib::OperationResult<stxlib::Optional<double>> some_cloned = some.clone();
+    CHECK(some_cloned.succeeded() && *some_cloned.value() == some && some.value_or(0.0) == 2.25);
+
+    {
+        const stxlib::Optional<Tracked> tracked = stxlib::Optional<Tracked>::of(Tracked(31));
+        stxlib::OperationResult<stxlib::Optional<Tracked>> cloned = tracked.clone();
+        CHECK(cloned.succeeded() && *cloned.value() == tracked);
+        CHECK(ledger.live == live_before + 2);
+    }
+    CHECK(ledger.live == live_before);
+
+    // Utf8String: text past the inline capacity allocates, so a refused
+    // allocation is reported as out_of_memory and the source keeps its text.
+    stxlib::OperationResult<stxlib::Utf8String> made = stxlib::Utf8String::copy_of("text long enough to leave the inline bytes");
+    CHECK(made.succeeded());
+    const stxlib::Optional<stxlib::Utf8String> text =
+        stxlib::Optional<stxlib::Utf8String>::of(static_cast<stxlib::OperationResult<stxlib::Utf8String>&&>(made).take_value());
+    stxlib::OperationResult<stxlib::Optional<stxlib::Utf8String>> text_cloned = text.clone();
+    CHECK(text_cloned.succeeded() && (*(*text_cloned.value()).value()).equals("text long enough to leave the inline bytes"));
+    stxlib::detail::arm_vocabulary_refusals(0);
+    stxlib::OperationResult<stxlib::Optional<stxlib::Utf8String>> text_refused = text.clone();
+    const stxlib::Optional<stxlib::Utf8String> absent_text;
+    stxlib::OperationResult<stxlib::Optional<stxlib::Utf8String>> absent_refused = absent_text.clone();
+    stxlib::detail::disarm_vocabulary_refusals();
+    CHECK(text_refused.failed() && (*text_refused.error()).kind() == stxlib::ErrorKind::out_of_memory);
+    CHECK(absent_refused.succeeded() && (*absent_refused.value()).absent());
+    CHECK(text.present() && (*text.value()).equals("text long enough to leave the inline bytes"));
+
+    // Vector: its block is reported the same way.
+    stxlib::Vector<int> numbers;
+    CHECK(numbers.push(4).succeeded());
+    const stxlib::Optional<stxlib::Vector<int>> held = stxlib::Optional<stxlib::Vector<int>>::of(numbers);
+    stxlib::detail::arm_vocabulary_refusals(0);
+    stxlib::OperationResult<stxlib::Optional<stxlib::Vector<int>>> held_refused = held.clone();
+    stxlib::detail::disarm_vocabulary_refusals();
+    CHECK(held_refused.failed() && (*held_refused.error()).kind() == stxlib::ErrorKind::out_of_memory);
+    stxlib::OperationResult<stxlib::Optional<stxlib::Vector<int>>> held_cloned = held.clone();
+    CHECK(held_cloned.succeeded() && (*(*held_cloned.value()).value()).count() == 1 &&
+          (*(*held_cloned.value()).value())[0] == 4);
+
+    // A declared copy is used, and its failure record is passed on unchanged.
+    const stxlib::Optional<ReportedCopy> reported = stxlib::Optional<ReportedCopy>::of(ReportedCopy(12));
+    stxlib::OperationResult<stxlib::Optional<ReportedCopy>> reported_cloned = reported.clone();
+    CHECK(reported_cloned.succeeded() && reported_copies == 1 && (*(*reported_cloned.value()).value()).value == 12);
+    refuse_next_copy = true;
+    stxlib::OperationResult<stxlib::Optional<ReportedCopy>> reported_refused = reported.clone();
+    CHECK(reported_refused.failed() && (*reported_refused.error()).kind() == stxlib::ErrorKind::out_of_memory);
+    CHECK(reported.present() && (*reported.value()).value == 12 && reported_copies == 1);
+
+    CHECK(ledger.live == live_before);
+    CHECK(ledger.errors == errors_before);
+    std::printf("optional: clone of absent, trivial, tracked, Utf8String, Vector and declared values\n");
+}
+
+// ---- Optional's guarded copy ------------------------------------------------
+
+int may_throw_copies = 0;
+
+// A record whose copy is not noexcept (as one holding std::vector or
+// std::string), without throwing, so the guard runs in every build.
+struct MayThrowCopy final {
+    int value{};
+    explicit MayThrowCopy(const int initial) noexcept : value(initial) {}
+    MayThrowCopy(const MayThrowCopy& other) : value(other.value) { may_throw_copies = may_throw_copies + 1; }
+    MayThrowCopy(MayThrowCopy&& other) noexcept : value(other.value) {}
+    MayThrowCopy& operator=(const MayThrowCopy&) = delete;
+    MayThrowCopy& operator=(MayThrowCopy&&) = delete;
+    ~MayThrowCopy() = default;
+    bool operator==(const MayThrowCopy& other) const noexcept { return value == other.value; }
+};
+
+void optional_guarded_copy_succeeds() {
+    // Copy, assignment, value_or and clone, each through the guard compiled
+    // in STXlib (src/core/optional_copy.cpp).
+    const stxlib::Optional<MayThrowCopy> held = stxlib::Optional<MayThrowCopy>::of(MayThrowCopy(5));
+    const int before = may_throw_copies;
+    const stxlib::Optional<MayThrowCopy> copied = held;
+    CHECK(copied == held && may_throw_copies == before + 1);
+    stxlib::Optional<MayThrowCopy> assigned = stxlib::Optional<MayThrowCopy>::of(MayThrowCopy(1));
+    assigned = held;
+    CHECK(assigned == held && may_throw_copies == before + 2);
+    const stxlib::Optional<MayThrowCopy> nothing;
+    assigned = nothing;
+    CHECK(assigned.absent() && may_throw_copies == before + 2);
+    const MayThrowCopy read = held.value_or(MayThrowCopy(9));
+    const MayThrowCopy fallen_back = nothing.value_or(MayThrowCopy(9));
+    CHECK(read.value == 5 && fallen_back.value == 9);
+    stxlib::OperationResult<stxlib::Optional<MayThrowCopy>> cloned = held.clone();
+    CHECK(cloned.succeeded() && *cloned.value() == held);
+    stxlib::OperationResult<stxlib::Optional<MayThrowCopy>> nothing_cloned = nothing.clone();
+    CHECK(nothing_cloned.succeeded() && (*nothing_cloned.value()).absent());
+    std::printf("optional: guarded copy, assignment, value_or and clone succeed\n");
+}
+
+#if defined(__cpp_exceptions)
+// The reporting half, which needs a copy that throws (built only where
+// tests have exceptions; the header is the same either way).
+
+// What GuardedCopy's next copy throws.
+enum class CopyThrow : stxlib::u8 { nothing, bad_alloc, runtime_error };
+CopyThrow next_copy_throws = CopyThrow::nothing;
+int guarded_copies = 0;
+
+// A record whose copy may throw, as one holding std::vector or std::string
+// does, and declares no reported copy.
+struct GuardedCopy final {
+    std::vector<int> items;
+    explicit GuardedCopy(const int first) : items(1U, first) {}
+    GuardedCopy(const GuardedCopy& other) : items() {
+        const CopyThrow thrown = next_copy_throws;
+        next_copy_throws = CopyThrow::nothing;
+        if (thrown == CopyThrow::bad_alloc) throw std::bad_alloc();
+        if (thrown == CopyThrow::runtime_error) throw std::runtime_error("guarded copy refused");
+        items = other.items;
+        guarded_copies = guarded_copies + 1;
+    }
+    GuardedCopy(GuardedCopy&& other) noexcept = default;
+    GuardedCopy& operator=(const GuardedCopy&) = delete;
+    GuardedCopy& operator=(GuardedCopy&&) = delete;
+    ~GuardedCopy() = default;
+    bool operator==(const GuardedCopy& other) const noexcept { return items == other.items; }
+};
+
+static_assert(clone_compiles<GuardedCopy>, "a record with a throwing copy clones");
+static_assert(__is_nothrow_constructible(stxlib::Optional<GuardedCopy>, const stxlib::Optional<GuardedCopy>&),
+              "Optional of it copies noexcept");
+
+void optional_guarded_copy() {
+    // The ordinary copy, assignment and value_or go through the guard and
+    // succeed when Value's copy does.
+    const stxlib::Optional<GuardedCopy> held = stxlib::Optional<GuardedCopy>::of(GuardedCopy(5));
+    const stxlib::Optional<GuardedCopy> copied = held;
+    CHECK(copied == held && guarded_copies == 1);
+    stxlib::Optional<GuardedCopy> assigned;
+    assigned = held;
+    CHECK(assigned == held && guarded_copies == 2);
+    assigned = stxlib::Optional<GuardedCopy>::none();
+    CHECK(assigned.absent());
+    const GuardedCopy fallback(9);
+    const GuardedCopy read = held.value_or(fallback);
+    CHECK(read.items.size() == 1U && read.items[0] == 5);
+
+    // clone() reports the copy's exception: std::bad_alloc as out_of_memory,
+    // another standard exception as a failure; the source is unchanged.
+    stxlib::OperationResult<stxlib::Optional<GuardedCopy>> cloned = held.clone();
+    CHECK(cloned.succeeded() && *cloned.value() == held);
+    next_copy_throws = CopyThrow::bad_alloc;
+    stxlib::OperationResult<stxlib::Optional<GuardedCopy>> exhausted = held.clone();
+    CHECK(exhausted.failed() && (*exhausted.error()).kind() == stxlib::ErrorKind::out_of_memory);
+    next_copy_throws = CopyThrow::runtime_error;
+    stxlib::OperationResult<stxlib::Optional<GuardedCopy>> refused = held.clone();
+    CHECK(refused.failed() && (*refused.error()).kind() != stxlib::ErrorKind::out_of_memory);
+    CHECK(held.present() && (*held.value()).items.size() == 1U && (*held.value()).items[0] == 5);
+    const stxlib::Optional<GuardedCopy> nothing;
+    next_copy_throws = CopyThrow::bad_alloc;
+    stxlib::OperationResult<stxlib::Optional<GuardedCopy>> nothing_cloned = nothing.clone();
+    next_copy_throws = CopyThrow::nothing;
+    CHECK(nothing_cloned.succeeded() && (*nothing_cloned.value()).absent());
+
+    // A declared reported copy still wins over the guarded one in clone().
+    const stxlib::Optional<ReportedCopy> reported = stxlib::Optional<ReportedCopy>::of(ReportedCopy(3));
+    const int reported_before = reported_copies;
+    stxlib::OperationResult<stxlib::Optional<ReportedCopy>> reported_cloned = reported.clone();
+    CHECK(reported_cloned.succeeded() && reported_copies == reported_before + 1);
+    std::printf("optional: guarded copy, assignment, value_or and clone of a throwing-copy value\n");
+}
+#endif
+
 // emplace with an argument that refers into the vector, when it must grow
 // (A-stxlib-include-01-F3), and copies with exactly their count as capacity
 // (A-stxlib-include-01-F4).
@@ -1262,6 +1510,11 @@ int main(const int argc, char** const argv) {
     unique_list_pop();
     vector_from_inside_an_element();
     optional_from_inside_its_value();
+    optional_clone();
+    optional_guarded_copy_succeeds();
+#if defined(__cpp_exceptions)
+    optional_guarded_copy();
+#endif
     vector_emplace_and_exact_copies();
     vector_of_its_own_node();
     ordinary_copies();

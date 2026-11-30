@@ -8,7 +8,14 @@ the terminal's: one layer to bring the last time bit out of the lane, one to int
 Ported from the walk's prototype (~/Developer/work/fft/ideal/gen_small.py, 2026-11-23); the generated text differs
 only in spelling (named casts, initialised arrays, noexcept), not in any operation.
 
-Run from the repository root:  python3 -B tools/fft/gen_walk_small.py
+Before writing, the generator proves every memory access of every kernel within its buffer's extent (the extent
+proof, below `pruned`; STXC C1) and refuses to write anything on a miss. Each kernel opens with a static_assert that
+binds the lane width the proof assumed to the policy's P::L, and declares one name per declaration.
+
+Run from the repository root:
+  python3 -B tools/fft/gen_walk_small.py              writes both files (after the proof)
+  python3 -B tools/fft/gen_walk_small.py --check      fails unless both files are the generator's current output
+  python3 -B tools/fft/gen_walk_small.py --self-test  fails unless every planted miss is refused
 """
 import math
 from fractions import Fraction
@@ -40,6 +47,16 @@ class Emit:
 
     def const4(self, a, b, c, d, scale=1.0):
         return "P::set4(" + ", ".join(self.val(i, scale) for i in (a, b, c, d)) + ")"
+
+
+def local4(name):
+    """A local array of four reals, registered as a checked-lane extent (STXC C2; free in a release build)."""
+    return f"T {name}[4]{{}}; const CheckedLocalExtent extent_{name}({name});"
+
+
+def decls(*pairs):
+    """One `const T name = value;` per declarator (STXC D1: one declarator per declaration)."""
+    return " ".join(f"const T {name} = {value};" for name, value in pairs)
 
 
 def cs(turns):
@@ -172,21 +189,23 @@ def forward(m, L=2, mag=False):
     nb = row(m, t0, top >> 1)
     k8 = quarter >> 1
     if L == 2:
-        dcv = f"T a[4]{{}}; P::st(a, {st[0]}); P::st(a + 2, {st[2]});"
-        nyv = f"T c[4]{{}}; P::st(c, {st[nb]}); P::st(c + 2, {st[nb + 2]});"
+        dcv = local4("a") + f" P::st(a, {st[0]}); P::st(a + 2, {st[2]});"
+        nyv = local4("c") + f" P::st(c, {st[nb]}); P::st(c + 2, {st[nb + 2]});"
     else:
-        dcv = f"T a[4]{{}}; P::st(a, {st[0]});"
-        nyv = f"T c[4]{{}}; P::st(c, {st[nb]});"
+        dcv = local4("a") + f" P::st(a, {st[0]});"
+        nyv = local4("c") + f" P::st(c, {st[nb]});"
     # rows 0 and N/8: a = (a, b, c, e) of the row
     if mag:
-        e.raw(f"{{ {dcv} const T s0 = a[0] + a[2], s1 = a[1] + a[3], d0 = a[0] - a[2], d1 = a[1] - a[3]; "
+        e.raw(f"{{ {dcv} " + decls(("s0", "a[0] + a[2]"), ("s1", "a[1] + a[3]"), ("d0", "a[0] - a[2]"), ("d1", "a[1] - a[3]")) + " "
               f"X[0] = walk_flush<T>(std::fabs(s0 + s1)); X[{half}] = walk_flush<T>(std::fabs(s0 - s1)); X[{quarter}] = walk_flush<T>(std::sqrt(d0 * d0 + d1 * d1)); }}")
-        e.raw(f"{{ {nyv} const T rr = {K} * (c[1] - c[3]), ii = {K} * (c[1] + c[3]), p = c[0] + rr, q = c[2] + ii, u = c[0] - rr, w = c[2] - ii; "
+        e.raw(f"{{ {nyv} " + decls(("rr", f"{K} * (c[1] - c[3])"), ("ii", f"{K} * (c[1] + c[3])"), ("p", "c[0] + rr"), ("q", "c[2] + ii"),
+                                     ("u", "c[0] - rr"), ("w", "c[2] - ii")) + " "
               f"X[{k8}] = walk_flush<T>(std::sqrt(p * p + q * q)); X[{quarter + k8}] = walk_flush<T>(std::sqrt(u * u + w * w)); }}")
     else:
-        e.raw(f"{{ {dcv} const T s0 = a[0] + a[2], s1 = a[1] + a[3]; X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[{2*half}] = walk_flush<T>(s0 - s1); X[{2*half+1}] = static_cast<T>(0); "
+        e.raw(f"{{ {dcv} " + decls(("s0", "a[0] + a[2]"), ("s1", "a[1] + a[3]")) + " "
+              f"X[0] = walk_flush<T>(s0 + s1); X[1] = static_cast<T>(0); X[{2*half}] = walk_flush<T>(s0 - s1); X[{2*half+1}] = static_cast<T>(0); "
               f"X[{2*quarter}] = walk_flush<T>(a[0] - a[2]); X[{2*quarter+1}] = walk_flush<T>(a[3] - a[1]); }}")
-        e.raw(f"{{ {nyv} const T rr = {K} * (c[1] - c[3]), ii = {K} * (c[1] + c[3]); "
+        e.raw(f"{{ {nyv} " + decls(("rr", f"{K} * (c[1] - c[3])"), ("ii", f"{K} * (c[1] + c[3])")) + " "
               f"X[{2*k8}] = walk_flush<T>(c[0] + rr); X[{2*k8+1}] = walk_flush<T>(-(c[2] + ii)); X[{2*(quarter+k8)}] = walk_flush<T>(c[0] - rr); X[{2*(quarter+k8)+1}] = walk_flush<T>(c[2] - ii); }}")
     rows = list(range(1, top >> 1))
     if L == 2:
@@ -238,14 +257,27 @@ def forward(m, L=2, mag=False):
                 T1, T2 = add(PB, i34), sub(PB, i34)
                 M1 = e.new(f"P::sqrt(P::fma(P::mul({S1}, {S1}), {T1}, {T1}))")
                 M2 = e.new(f"P::sqrt(P::fma(P::mul({S2}, {S2}), {T2}, {T2}))")
-                e.raw(f"walk_putl<P>(X + {k1}, {M1}, 0); walk_putl<P>(X + {quarter-k1}, {M1}, 1); walk_putl<P>(X + {k2}, {M1}, 2); walk_putl<P>(X + {quarter-k2}, {M1}, 3);")
-                e.raw(f"walk_putl<P>(X + {half-k1}, {M2}, 0); walk_putl<P>(X + {quarter+k1}, {M2}, 1); walk_putl<P>(X + {half-k2}, {M2}, 2); walk_putl<P>(X + {quarter+k2}, {M2}, 3);")
+                # A pair whose rows are one (k1 == k2, the odd row out) holds the same bins in lanes 2 and 3
+                # as in 0 and 1: storing them again would write the same values twice (found by the extent
+                # check below), so only the first lanes are stored.
+                if k1 != k2:
+                    e.raw(f"walk_putl<P>(X + {k1}, {M1}, 0); walk_putl<P>(X + {quarter-k1}, {M1}, 1); walk_putl<P>(X + {k2}, {M1}, 2); walk_putl<P>(X + {quarter-k2}, {M1}, 3);")
+                    e.raw(f"walk_putl<P>(X + {half-k1}, {M2}, 0); walk_putl<P>(X + {quarter+k1}, {M2}, 1); walk_putl<P>(X + {half-k2}, {M2}, 2); walk_putl<P>(X + {quarter+k2}, {M2}, 3);")
+                else:
+                    e.raw(f"walk_putl<P>(X + {k1}, {M1}, 0); walk_putl<P>(X + {quarter-k1}, {M1}, 1);")
+                    e.raw(f"walk_putl<P>(X + {half-k1}, {M2}, 0); walk_putl<P>(X + {quarter+k1}, {M2}, 1);")
             else:
                 N1, N2 = e.new(f"P::neg(P::add({PB}, {i34}))"), sub(PB, i34)
                 z1, z2 = e.new(f"P::zip1({S1}, {N1})"), e.new(f"P::zip2({S1}, {N1})")
                 z3, z4 = e.new(f"P::zip1({S2}, {N2})"), e.new(f"P::zip2({S2}, {N2})")
-                e.raw(f"walk_put_lo<P>(X + {2*k1}, {z1}); walk_put_hi<P>(X + {2*(quarter-k1)}, {z1}); walk_put_lo<P>(X + {2*k2}, {z2}); walk_put_hi<P>(X + {2*(quarter-k2)}, {z2});")
-                e.raw(f"walk_put_lo<P>(X + {2*(half-k1)}, {z3}); walk_put_hi<P>(X + {2*(quarter+k1)}, {z3}); walk_put_lo<P>(X + {2*(half-k2)}, {z4}); walk_put_hi<P>(X + {2*(quarter+k2)}, {z4});")
+                # As for the magnitudes: a pair with k1 == k2 stores its bins once (z2 and z4 repeat z1 and z3,
+                # and the pruning drops them).
+                if k1 != k2:
+                    e.raw(f"walk_put_lo<P>(X + {2*k1}, {z1}); walk_put_hi<P>(X + {2*(quarter-k1)}, {z1}); walk_put_lo<P>(X + {2*k2}, {z2}); walk_put_hi<P>(X + {2*(quarter-k2)}, {z2});")
+                    e.raw(f"walk_put_lo<P>(X + {2*(half-k1)}, {z3}); walk_put_hi<P>(X + {2*(quarter+k1)}, {z3}); walk_put_lo<P>(X + {2*(half-k2)}, {z4}); walk_put_hi<P>(X + {2*(quarter+k2)}, {z4});")
+                else:
+                    e.raw(f"walk_put_lo<P>(X + {2*k1}, {z1}); walk_put_hi<P>(X + {2*(quarter-k1)}, {z1});")
+                    e.raw(f"walk_put_lo<P>(X + {2*(half-k1)}, {z3}); walk_put_hi<P>(X + {2*(quarter+k1)}, {z3});")
     return e
 
 
@@ -260,11 +292,15 @@ def inverse(m, L=2):
     add = lambda a, b: e.new(f"P::add({a}, {b})")
     sub = lambda a, b: e.new(f"P::sub({a}, {b})")
     st = {}
-    e.raw(f"T dc[4]{{}}; {{ const T o0 = walk_flush<T>(X[0]), o1 = walk_flush<T>(X[{2*half}]), o2 = walk_flush<T>(X[{2*quarter}]), o3 = -walk_flush<T>(X[{2*quarter+1}]), su = static_cast<T>(0.25) * (o0 + o1), di = static_cast<T>(0.25) * (o0 - o1); "
+    e.raw(local4("dc") + " { " + decls(("o0", "walk_flush<T>(X[0])"), ("o1", f"walk_flush<T>(X[{2*half}])"), ("o2", f"walk_flush<T>(X[{2*quarter}])"),
+                                     ("o3", f"-walk_flush<T>(X[{2*quarter+1}])"), ("su", "static_cast<T>(0.25) * (o0 + o1)"),
+                                     ("di", "static_cast<T>(0.25) * (o0 - o1)")) + " "
           f"dc[0] = su + static_cast<T>(0.5) * o2; dc[2] = su - static_cast<T>(0.5) * o2; dc[1] = di + static_cast<T>(0.5) * o3; dc[3] = di - static_cast<T>(0.5) * o3; }}")
     k8 = quarter >> 1
     kh = 'static_cast<T>(0.5) * C[HALFQ]'
-    e.raw(f"T ny[4]{{}}; {{ const T o0 = walk_flush<T>(X[{2*k8}]), o1 = -walk_flush<T>(X[{2*k8+1}]), o2 = walk_flush<T>(X[{2*(quarter+k8)}]), o3 = -walk_flush<T>(X[{2*(quarter+k8)+1}]), r2 = o0 - o2, i2 = o1 + o3; "
+    e.raw(local4("ny") + " { " + decls(("o0", f"walk_flush<T>(X[{2*k8}])"), ("o1", f"-walk_flush<T>(X[{2*k8+1}])"),
+                                     ("o2", f"walk_flush<T>(X[{2*(quarter+k8)}])"), ("o3", f"-walk_flush<T>(X[{2*(quarter+k8)+1}])"),
+                                     ("r2", "o0 - o2"), ("i2", "o1 + o3")) + " "
           f"ny[0] = static_cast<T>(0.5) * (o0 + o2); ny[2] = static_cast<T>(0.5) * (o1 - o3); ny[1] = ({kh}) * (i2 + r2); ny[3] = ({kh}) * (i2 - r2); }}")
     nb = row(m, t0, top >> 1)
     rows = list(range(1, top >> 1))
@@ -387,6 +423,8 @@ def inverse(m, L=2):
 
 import os
 import re
+import sys
+from collections import Counter
 
 
 def pruned(lines):
@@ -408,24 +446,209 @@ def pruned(lines):
         lines = [line for index, line in enumerate(lines) if index not in drop]
 
 
-root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "algorithms", "fft")
-for fname, L, sizes in (("walk_small_f64.inc", 2, [4, 5, 6, 7]), ("walk_small_f32.inc", 4, [4, 5, 6, 7, 8])):
-    sfx = "f64" if L == 2 else "f32"
-    out = ["// Generated by tools/fft/gen_walk_small.py; edit the generator, not this file.",
-           "// stx_fft's straight-line walk kernels in " + ("float64 (two lanes), N = 16 .. 128." if L == 2 else "float32 (four lanes), N = 16 .. 256."),
-           "// P is the tier's straight-line policy (walk_lanes.inc, WalkPolicies<T>::S). fwd writes interleaved",
-           "// (re, im); mag writes the N/2 + 1 magnitudes; inv reads interleaved bins. C is the plan's twiddle table:",
-           "// C[2a] = cos(2 pi a / N), C[2a + 1] = sin(2 pi a / N), a = 0 .. N/8."]
+# ---------------------------------------------------------------------------
+# The extent proof (STXC C1, STXC-CPP-8: every index within its extent).
+#
+# Before anything is written, every memory access in every emitted kernel is
+# read back out of the emitted text and checked against the extent of the
+# buffer it touches:
+#   x  (fwd, mag input)   N reals          read only
+#   X  (fwd output)       N + 2 reals      written, each element exactly once
+#   X  (mag output)       N/2 + 1 reals    written, each element exactly once
+#   X  (inv input)        N + 2 reals      read only
+#   y  (inv output)       N reals          written, each element exactly once
+#   C  (twiddle table)    N/4 + 2 reals    read only (walk_plan.cpp, build_walk_of: 2 (N/8 + 1))
+#   locals `T name[K]{}`  K reals          read and written; each registered for the checked-lane run
+#                                          (`const CheckedLocalExtent extent_name(name);`, STXC C2)
+# An access is an offset and a width: L reals for walk_get, walk_put, P::ld
+# and P::st (L is the policy's lane count, bound to P::L by the static_assert
+# each kernel opens with), L/2 for walk_put_lo/hi and for each half of
+# walk_get2, one for walk_putl (whose lane must be below L), P::ld2s and a
+# subscript. Any mention of a buffer that is not one of these forms is
+# refused, so a new access form cannot slip past the check. Every offset is a
+# literal in the emitted text: the kernels are straight-line, so the proof is
+# complete for the code as compiled and adds no instruction to it.
+# ---------------------------------------------------------------------------
+
+class ExtentError(Exception):
+    pass
+
+
+LOCAL = re.compile(r"\bT (\w+)\[(\d+)\]\{\};(?: const CheckedLocalExtent extent_(\w+)\((\w+)\);)?")
+
+
+def access_forms(lanes):
+    """(pattern, [(buffer group, offset group, width, writes)]) for each access form, in matching order."""
+    half = lanes // 2
+    return [
+        (re.compile(r"walk_get2<P>\((\w+) \+ (\d+), (\w+) \+ (\d+)\)"), [(1, 2, half, False), (3, 4, half, False)]),
+        (re.compile(r"walk_get<P>\((\w+) \+ (\d+)\)"), [(1, 2, lanes, False)]),
+        (re.compile(r"walk_put<P>\((\w+) \+ (\d+), "), [(1, 2, lanes, True)]),
+        (re.compile(r"walk_put_(?:lo|hi)<P>\((\w+) \+ (\d+), "), [(1, 2, half, True)]),
+        (re.compile(r"P::ld2s\((\w+) \+ (\d+), (\w+) \+ (\d+)\)"), [(1, 2, 1, False), (3, 4, 1, False)]),
+        (re.compile(r"P::ld\((\w+)(?: \+ (\d+))?\)"), [(1, 2, lanes, False)]),
+        (re.compile(r"P::st\((\w+)(?: \+ (\d+))?, "), [(1, 2, lanes, True)]),
+        (re.compile(r"\b(\w+)\[(\d+)\](?= = )"), [(1, 2, 1, True)]),
+        (re.compile(r"\b(\w+)\[(\d+)\]"), [(1, 2, 1, False)]),
+    ]
+
+
+PUTL = re.compile(r"walk_putl<P>\((\w+) \+ (\d+), v\d+, (\d+)\)")
+MULTIPLE_DECLARATORS = re.compile(r"\bconst (?:T|V) \w+ = [^;{}]*?, \w+ = ")
+
+
+def check_kernel(label, kind, n, lanes, body):
+    """Proves every access of one kernel body within its extent, or raises ExtentError naming the first miss."""
+    if kind == "inv":
+        extents = {"X": n + 2, "y": n, "C": n // 4 + 2}
+        inputs, outputs = {"X", "C"}, {"y"}
+    else:
+        extents = {"x": n, "X": n + 2 if kind == "fwd" else n // 2 + 1, "C": n // 4 + 2}
+        inputs, outputs = {"x", "C"}, {"X"}
+    locals_ = {}
+    stores = Counter()
+    forms = access_forms(lanes)
+
+    def touch(line, buffer, offset, width, writes):
+        if buffer not in extents and buffer not in locals_:
+            raise ExtentError(f"{label}: access to unknown buffer `{buffer}`: {line.strip()}")
+        extent = extents.get(buffer, locals_.get(buffer))
+        if offset < 0 or offset + width > extent:
+            raise ExtentError(f"{label}: `{buffer}` [{offset}, {offset + width}) outside its extent {extent}: {line.strip()}")
+        if buffer in locals_:
+            return
+        if writes and buffer not in outputs:
+            raise ExtentError(f"{label}: write to input `{buffer}`: {line.strip()}")
+        if not writes and buffer not in inputs:
+            raise ExtentError(f"{label}: read of output `{buffer}`: {line.strip()}")
+        if writes:
+            for index in range(offset, offset + width):
+                stores[(buffer, index)] += 1
+
+    for line in body:
+        if MULTIPLE_DECLARATORS.search(line):
+            raise ExtentError(f"{label}: more than one declarator in a declaration: {line.strip()}")
+        rest = line
+        for m in LOCAL.finditer(rest):
+            if m.group(3) != m.group(1) or m.group(4) != m.group(1):
+                raise ExtentError(f"{label}: local `{m.group(1)}` not registered as a checked-lane extent: {line.strip()}")
+            locals_[m.group(1)] = int(m.group(2))
+        rest = LOCAL.sub("@", rest)
+        for m in PUTL.finditer(rest):
+            lane = int(m.group(3))
+            if lane >= lanes:
+                raise ExtentError(f"{label}: lane {lane} of a {lanes}-lane vector: {line.strip()}")
+            touch(line, m.group(1), int(m.group(2)), 1, True)
+        rest = PUTL.sub("@", rest)
+        for pattern, parts in forms:
+            for m in pattern.finditer(rest):
+                if m.group(1) in ("static_cast",):
+                    continue
+                for buffer_group, offset_group, width, writes in parts:
+                    offset = m.group(offset_group)
+                    touch(line, m.group(buffer_group), int(offset) if offset else 0, width, writes)
+            rest = pattern.sub("@", rest)
+        names = set(extents) | set(locals_)
+        stray = [w for w in re.findall(r"\b\w+\b", rest) if w in names]
+        if stray or "[" in rest:
+            raise ExtentError(f"{label}: unrecognised access form ({', '.join(stray) or '['}): {line.strip()}")
+    for buffer in outputs:
+        for index in range(extents[buffer]):
+            count = stores[(buffer, index)]
+            if count != 1:
+                what = "never written" if count == 0 else f"written {count} times"
+                raise ExtentError(f"{label}: `{buffer}[{index}]` {what}")
+
+
+def kernels(lanes, sizes):
+    """(label, kind, n, body lines) for every kernel of one file, pruned and with HALFQ resolved."""
+    sfx = "f64" if lanes == 2 else "f32"
     for m in sizes:
         n = 1 << m
-        for name, e in (("fwd", forward(m, L)), ("mag", forward(m, L, True)), ("inv", inverse(m, L))):
-            src, dst = ("X", "y") if name == "inv" else ("x", "X")
-            out.append(f"template <typename P>")
-            out.append(f"inline void small_{name}_{sfx}_{n}(const typename P::t* const {src}, typename P::t* const {dst}, const typename P::t* const C) noexcept {{")
-            out.append("    using V = typename P::v;")
-            out.append("    using T = typename P::t;")
-            out += pruned([l.replace("HALFQ", str(2 * (n // 8))) for l in e.lines])
-            out.append("}")
-    with open(os.path.join(root, fname), "w") as f:
-        f.write("\n".join(out) + "\n")
-    print("wrote", fname, sum(len(l) for l in out) // 1024, "KiB")
+        for kind, e in (("fwd", forward(m, lanes)), ("mag", forward(m, lanes, True)), ("inv", inverse(m, lanes))):
+            yield f"small_{kind}_{sfx}_{n}", kind, n, pruned([l.replace("HALFQ", str(2 * (n // 8))) for l in e.lines])
+
+
+FILES = (("walk_small_f64.inc", 2, [4, 5, 6, 7]), ("walk_small_f32.inc", 4, [4, 5, 6, 7, 8]))
+
+
+def render(lanes, sizes):
+    """The whole text of one file; refuses (ExtentError) before returning if any access misses its extent."""
+    sfx = "f64" if lanes == 2 else "f32"
+    out = ["// Generated by tools/fft/gen_walk_small.py; edit the generator, not this file.",
+           "// stx_fft's straight-line walk kernels in " + ("float64 (two lanes), N = 16 .. 128." if lanes == 2 else "float32 (four lanes), N = 16 .. 256."),
+           "// P is the tier's straight-line policy (walk_lanes.inc, WalkPolicies<T>::S). fwd writes interleaved",
+           "// (re, im); mag writes the N/2 + 1 magnitudes; inv reads interleaved bins. C is the plan's twiddle table:",
+           "// C[2a] = cos(2 pi a / N), C[2a + 1] = sin(2 pi a / N), a = 0 .. N/8.",
+           "// Every memory access below was checked against its buffer's extent by the generator (its extent proof);",
+           "// each kernel's static_assert binds the lane width that proof assumed to the policy's P::L."]
+    for label, kind, n, body in kernels(lanes, sizes):
+        check_kernel(label, kind, n, lanes, body)
+        src, dst = ("X", "y") if kind == "inv" else ("x", "X")
+        out.append("template <typename P>")
+        out.append(f"inline void {label}(const typename P::t* const {src}, typename P::t* const {dst}, const typename P::t* const C) noexcept {{")
+        out.append(f"    static_assert(P::L == {lanes}, \"{label}: the generator proved its accesses for {lanes} lanes\");")
+        out.append("    using V = typename P::v;")
+        out.append("    using T = typename P::t;")
+        out += body
+        out.append("}")
+    return "\n".join(out) + "\n"
+
+
+def self_test():
+    """Planted misses: each must be refused. Exit status 0 only if all are."""
+    good = ["    const V v1 = walk_get<P>(X + 0);", "    walk_put<P>(y + 0, v1);"]
+    planted = {
+        "read past the input": (["    const V v1 = walk_get<P>(X + 17);"], "inv", 16, 2),
+        "SIMD width past the input's end": (["    const V v1 = walk_get<P>(x + 14);"], "fwd", 16, 4),
+        "twiddle past the table": (["    const V v1 = P::set1(C[6]);"], "fwd", 16, 2),
+        "lane past the vector": (["    walk_putl<P>(X + 0, v1, 4);"], "mag", 16, 4),
+        "unknown access form": (["    const V v1 = P::ld3(x + 0);"], "fwd", 16, 2),
+        "write to an input": (["    walk_put<P>(x + 0, v1);"], "fwd", 16, 2),
+        "duplicate store": (["    walk_put<P>(y + 0, v1);"] * 2, "inv", 16, 2),
+        "missing store": (good, "inv", 16, 2),
+        "two declarators": (["    { const T s0 = C[0], s1 = C[1]; }"], "fwd", 16, 2),
+        "unregistered local": (["    { T a[4]{}; P::st(a, v1); }"], "fwd", 16, 2),
+    }
+    failures = 0
+    for name, (body, kind, n, lanes) in planted.items():
+        try:
+            check_kernel("planted " + name, kind, n, lanes, body)
+        except ExtentError as refusal:
+            print("refused as it should be:", refusal)
+            continue
+        print("NOT REFUSED:", name)
+        failures += 1
+    # The real kernels must pass.
+    for _, lanes, sizes in FILES:
+        render(lanes, sizes)
+    return 1 if failures else 0
+
+
+def main(argv):
+    if "--self-test" in argv:
+        return self_test()
+    check_only = "--check" in argv
+    root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "src", "algorithms", "fft")
+    try:
+        texts = {fname: render(lanes, sizes) for fname, lanes, sizes in FILES}
+    except ExtentError as refusal:
+        print("gen_walk_small: refusing to emit:", refusal, file=sys.stderr)
+        return 1
+    stale = 0
+    for fname, text in texts.items():
+        path = os.path.join(root, fname)
+        if check_only:
+            with open(path) as f:
+                if f.read() != text:
+                    print(f"gen_walk_small: {fname} is not the generator's output; run tools/fft/gen_walk_small.py", file=sys.stderr)
+                    stale += 1
+            continue
+        with open(path, "w") as f:
+            f.write(text)
+        print("wrote", fname, len(text) // 1024, "KiB")
+    return 1 if stale else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

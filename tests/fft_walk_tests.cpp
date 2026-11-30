@@ -51,6 +51,7 @@
 
 #include "algorithms/fft/plan_state.hpp"
 #include "core/checked.hpp"
+#include "forced_level.hpp"
 #include "test_support.hpp"
 
 #include <cfloat>
@@ -663,6 +664,7 @@ void footprint() {
 } // namespace
 
 int main() {
+    if (stxlib_tests::forced_level_repeats_unforced_run()) return stxlib_tests::skip_status;
     const stxlib::TextView level = stxlib::simd::level_name(stxlib::simd::selected_level());
     WalkTier tiers[3]{};
     const usize tier_count = runnable_tiers(tiers);

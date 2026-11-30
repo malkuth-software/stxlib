@@ -11,6 +11,7 @@
 // answers, never out-of-bounds access.
 
 #include "algorithms/stx_btree/detail/inlining.hpp"
+#include "stxlib/casts.hpp"
 
 #include <array>
 #include <bit>
@@ -475,7 +476,7 @@ struct InlineKeyTraits<std::string> final : InlineKeyWindows<InlineKeyTraits<std
     static constexpr bool tag_is_length = true;
 
     [[nodiscard]] static const std::uint8_t* bytes_of(const Query& query) noexcept {
-        return reinterpret_cast<const std::uint8_t*>(query.data());
+        return stxlib::byte_view<const std::uint8_t>(query.data());
     }
     [[nodiscard]] static Query query_of(const Key& key) noexcept {
         return Query(key.data(), key.size());
@@ -509,8 +510,8 @@ struct InlineKeyTraits<std::string> final : InlineKeyWindows<InlineKeyTraits<std
     [[nodiscard]] static std::size_t common_prefix_length(const Key& a, const Key& b) noexcept {
         const std::size_t limit = a.size() > b.size() ? a.size() : b.size();
         const std::size_t difference = ByteEncoding::first_difference(
-            reinterpret_cast<const std::uint8_t*>(a.data()), a.size(),
-            reinterpret_cast<const std::uint8_t*>(b.data()), b.size(), limit);
+            stxlib::byte_view<const std::uint8_t>(a.data()), a.size(),
+            stxlib::byte_view<const std::uint8_t>(b.data()), b.size(), limit);
         if (difference == ByteEncoding::no_difference || difference > maximum_prefix_length) {
             return maximum_prefix_length;
         }

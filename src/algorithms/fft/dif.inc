@@ -1279,8 +1279,18 @@ private:
                                          float re1, float im1,
                                          float re2, float im2,
                                          float re3, float im3) {
-        store4_interleaved_f32(reinterpret_cast<float*>(dst),
-                               re0, im0, re1, im1, re2, im2, re3, im3);
+#if STXLIB_FFT_LEVEL >= 1
+        store4_interleaved_f32(reals_of(dst), re0, im0, re1, im1, re2, im2, re3, im3);
+#else
+        dst[0].re = re0;
+        dst[0].im = im0;
+        dst[1].re = re1;
+        dst[1].im = im1;
+        dst[2].re = re2;
+        dst[2].im = im2;
+        dst[3].re = re3;
+        dst[3].im = im3;
+#endif
     }
 
     static inline void pack4_residues_to_complex_f32(Complex32* __restrict dst,

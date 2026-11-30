@@ -1,0 +1,837 @@
+{
+  "schema": 1,
+  "component": "stxlib::io::detail::Lane",
+  "generated_by": "tools/ic_declarations.py",
+  "declaration": {
+    "path": "src/core/io/lane.ic.toml",
+    "sha256": "851f6c8cea38f65e5d894eb3f084ad7089470d76c8aec9c1fe4d09aabd2c3ddf"
+  },
+  "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
+  "obligations": [
+    {
+      "id": "stxlib.io.detail.lane.claim.moves",
+      "kind": "transition",
+      "statement": "claim succeeding in free leaves the object in claimed.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state free is state_ == LaneState::free (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.claim.free"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the legal blocks drive claim and observe the state after it through state",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.claim.outside.claimed",
+      "kind": "typestate-refusal",
+      "statement": "claim in claimed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state claimed is state_ == LaneState::claimed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.claim.outside.claimed"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives claim in claimed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.claim.outside.published",
+      "kind": "typestate-refusal",
+      "statement": "claim in published: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state published is state_ == LaneState::published (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.claim.outside.published"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives claim in published and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.claim.outside.lent",
+      "kind": "typestate-refusal",
+      "statement": "claim in lent: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state lent is state_ == LaneState::lent (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.claim.outside.lent"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives claim in lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.publish.moves",
+      "kind": "transition",
+      "statement": "publish succeeding in claimed leaves the object in published.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state claimed is state_ == LaneState::claimed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.publish.claimed"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the legal blocks drive publish and observe the state after it through state",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.publish.outside.free",
+      "kind": "typestate-refusal",
+      "statement": "publish in free: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state free is state_ == LaneState::free (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.publish.outside.free"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives publish in free and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.publish.outside.published",
+      "kind": "typestate-refusal",
+      "statement": "publish in published: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state published is state_ == LaneState::published (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.publish.outside.published"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives publish in published and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.publish.outside.lent",
+      "kind": "typestate-refusal",
+      "statement": "publish in lent: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state lent is state_ == LaneState::lent (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.publish.outside.lent"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives publish in lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.release_unused.moves",
+      "kind": "transition",
+      "statement": "release_unused succeeding in claimed leaves the object in free.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state claimed is state_ == LaneState::claimed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.release_unused.claimed"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the legal blocks drive release_unused and observe the state after it through state",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.release_unused.outside.free",
+      "kind": "typestate-refusal",
+      "statement": "release_unused in free: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state free is state_ == LaneState::free (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.release_unused.outside.free"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives release_unused in free and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.release_unused.outside.published",
+      "kind": "typestate-refusal",
+      "statement": "release_unused in published: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state published is state_ == LaneState::published (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.release_unused.outside.published"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives release_unused in published and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.release_unused.outside.lent",
+      "kind": "typestate-refusal",
+      "statement": "release_unused in lent: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state lent is state_ == LaneState::lent (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.release_unused.outside.lent"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives release_unused in lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.lend.moves",
+      "kind": "transition",
+      "statement": "lend succeeding in published leaves the object in lent.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state published is state_ == LaneState::published (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.lend.published"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the legal blocks drive lend and observe the state after it through state",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.lend.outside.free",
+      "kind": "typestate-refusal",
+      "statement": "lend in free: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state free is state_ == LaneState::free (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.lend.outside.free"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives lend in free and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.lend.outside.claimed",
+      "kind": "typestate-refusal",
+      "statement": "lend in claimed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state claimed is state_ == LaneState::claimed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.lend.outside.claimed"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives lend in claimed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.lend.outside.lent",
+      "kind": "typestate-refusal",
+      "statement": "lend in lent: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state lent is state_ == LaneState::lent (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.lend.outside.lent"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives lend in lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.returned.moves",
+      "kind": "transition",
+      "statement": "returned succeeding in lent leaves the object in published.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state lent is state_ == LaneState::lent (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.returned.lent"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the legal blocks drive returned and observe the state after it through state",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.returned.outside.free",
+      "kind": "typestate-refusal",
+      "statement": "returned in free: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state free is state_ == LaneState::free (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.returned.outside.free"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives returned in free and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.returned.outside.claimed",
+      "kind": "typestate-refusal",
+      "statement": "returned in claimed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state claimed is state_ == LaneState::claimed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.returned.outside.claimed"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives returned in claimed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.returned.outside.published",
+      "kind": "typestate-refusal",
+      "statement": "returned in published: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state published is state_ == LaneState::published (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.returned.outside.published"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives returned in published and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.written.moves",
+      "kind": "transition",
+      "statement": "written succeeding in published leaves the object in free.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state published is state_ == LaneState::published (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.written.published"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the legal blocks drive written and observe the state after it through state",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.written.outside.free",
+      "kind": "typestate-refusal",
+      "statement": "written in free: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state free is state_ == LaneState::free (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.written.outside.free"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives written in free and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.written.outside.claimed",
+      "kind": "typestate-refusal",
+      "statement": "written in claimed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state claimed is state_ == LaneState::claimed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.written.outside.claimed"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives written in claimed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.written.outside.lent",
+      "kind": "typestate-refusal",
+      "statement": "written in lent: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state lent is state_ == LaneState::lent (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.written.outside.lent"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives written in lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.discard.moves",
+      "kind": "transition",
+      "statement": "discard succeeding in published leaves the object in free.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state published is state_ == LaneState::published (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is result == Step::moved (the declaration's represents.succeeds)"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.discard.published"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the legal blocks drive discard and observe the state after it through state",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.discard.outside.free",
+      "kind": "typestate-refusal",
+      "statement": "discard in free: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state free is state_ == LaneState::free (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.discard.outside.free"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives discard in free and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.discard.outside.claimed",
+      "kind": "typestate-refusal",
+      "statement": "discard in claimed: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state claimed is state_ == LaneState::claimed (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.discard.outside.claimed"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives discard in claimed and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.discard.outside.lent",
+      "kind": "typestate-refusal",
+      "statement": "discard in lent: returns Step::violation, changing nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state lent is state_ == LaneState::lent (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.io.detail.lane.discard.outside.lent"
+        ],
+        "file": "tests/ic/blocks/lane.blocks.json",
+        "what": "the misuse block drives discard in lent and checks the refusal and that nothing changed",
+        "run_by": "tests/ic/generated/lane.blocks.inc"
+      },
+      "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+      }
+    },
+    {
+      "id": "stxlib.io.detail.lane.protocol_weak_memory",
+      "kind": "stated",
+      "statement": "Under every execution the C11 memory model allows, the lane protocol (claim by compare-exchange of the gate word, ticket by acq_rel fetch_add, publish by a release store of the ring entry, gather by an acquire load, retire by a release fetch_or) gathers every message once, in ticket order, with the bytes its producer wrote; never hands out a lane that is not free; never returns a lane twice; and a close that clears the accepting bit never loses or resurrects a lane.",
+      "level": "model-checked",
+      "tool": "GenMC",
+      "premises": [
+        "the model's steps are the code's (each names the function of src/core/io.cpp it copies)",
+        "two lanes, two producers and four messages show every ordering of the protocol's operations on one stream",
+        "GenMC explores every execution RC11 allows for the model's bounded loops; the model has no assume: as in the code, a claim that finds no lane is refused and the waiter stops at the first unpublished ticket, and main gathers the rest after the joins"
+      ],
+      "status": "discharged",
+      "method": "GenMC (RC11) over proofs/genmc/stxlib_io_lanes.c: two scenarios pass, four broken variants fail.",
+      "covered_by": {
+        "mechanism": "model check",
+        "file": "tools/ic/model_checks.toml",
+        "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
+      },
+      "proved_against": {
+        "proofs/genmc/stxlib_io_lanes.c": "842816a858cc1dd6a9e480e621892783abbb5adaccc59f1d336c8a1aeee2aff2",
+        "src/core/io.cpp": "956eb1605b1cf5f413c0f3222f8c78f9d43be659680c106f370d279e75165d61",
+        "src/core/io/io_state.hpp": "358acbf8a2b88fc18899e26c0fa752b6623871910357808d6bba9b3598d7c797"
+      },
+      "runs": [
+        {
+          "command": "genmc -- -DSCENARIO=1 proofs/genmc/stxlib_io_lanes.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=2 proofs/genmc/stxlib_io_lanes.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=1 -DBROKEN_RELAXED_PUBLISH proofs/genmc/stxlib_io_lanes.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=1 -DBROKEN_FREE_EARLY proofs/genmc/stxlib_io_lanes.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=1 -DBROKEN_RELAXED_TICKET proofs/genmc/stxlib_io_lanes.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=2 -DBROKEN_PLAIN_CLOSE proofs/genmc/stxlib_io_lanes.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        }
+      ]
+    }
+  ]
+}
