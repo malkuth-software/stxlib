@@ -1,0 +1,177 @@
+# STXC D1 macro: constexpr instead of #define constants and function-like macros; what must stay a macro has a verdict
+# Shrink-only verdicts (tools/stxc_passes/README.md): path<TAB>rule<TAB>source line<TAB>verdict.
+# state: recorded
+include/stxlib/detail/early_exit.hpp	macro.function	#define STXLIB_EARLY_EXIT_ANNOTATE(name)	stays: the empty form of an attribute macro for compilers without the attribute
+include/stxlib/detail/early_exit.hpp	macro.function	#define STXLIB_EARLY_EXIT_ANNOTATE(name) [[clang::annotate("early_exit." name)]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/detail/early_exit.hpp	macro.function	#define STXLIB_EARLY_EXIT_GUARDED(guard, reason) \	smell (D1: early_exit.hpp is a smell, not a blind rewrite): declares a uniquely named marker object at the site, which a function cannot
+include/stxlib/detail/early_exit.hpp	macro.function	#define STXLIB_EARLY_EXIT_NONE(reason) \	smell (D1: early_exit.hpp is a smell, not a blind rewrite): declares a uniquely named marker object at the site, which a function cannot
+include/stxlib/detail/early_exit.hpp	macro.function	#define STXLIB_EARLY_EXIT_SITE_NAME(line) STXLIB_EARLY_EXIT_SITE_NAME_JOIN(early_exit_site_, line)	smell (D1: early_exit.hpp is a smell, not a blind rewrite): __LINE__ must expand at the site; no constexpr form
+include/stxlib/detail/early_exit.hpp	macro.function	#define STXLIB_EARLY_EXIT_SITE_NAME_JOIN(prefix, line) prefix##line	smell (D1: early_exit.hpp is a smell, not a blind rewrite): token pasting makes the per-line site name; no constexpr form
+include/stxlib/detail/early_exit.hpp	macro.function	#define STXLIB_EARLY_EXIT_WHOLE(reason) \	smell (D1: early_exit.hpp is a smell, not a blind rewrite): declares a uniquely named marker object at the site, which a function cannot
+include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_CANCEL STXLIB_EARLY_EXIT_ANNOTATE("cancel")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
+include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_FORCED_UNWIND STXLIB_EARLY_EXIT_ANNOTATE("forced_unwind")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
+include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_ANNOTATE("foreign")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
+include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_GUARD STXLIB_EARLY_EXIT_ANNOTATE("guard")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
+include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_LOCK STXLIB_EARLY_EXIT_ANNOTATE("lock")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
+include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_NO_CANCEL STXLIB_EARLY_EXIT_ANNOTATE("no_cancel")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
+include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_NO_EXIT STXLIB_EARLY_EXIT_ANNOTATE("no_exit")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
+include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_OPEN STXLIB_EARLY_EXIT_ANNOTATE("open")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
+include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_OWN STXLIB_EARLY_EXIT_ANNOTATE("own")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
+include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_WHOLE_BODY STXLIB_EARLY_EXIT_ANNOTATE("whole")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
+include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_NO_UNWIND STXLIB_EARLY_EXIT_ANNOTATE("no_unwind")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
+include/stxlib/require.hpp	macro.function	#define STXLIB_REQUIRE(condition, message) \	stays: needs __FILE__ and __LINE__ of the caller and must not evaluate the message unless the condition fails; std::source_location is the later by-hand change
+include/stxlib/thread_safety.hpp	macro.flag	#define STXLIB_LOCK_FUNCTION	stays: the empty form of an attribute or export macro
+include/stxlib/thread_safety.hpp	macro.flag	#define STXLIB_LOCK_STATE_FUNCTION	stays: the empty form of an attribute or export macro
+include/stxlib/thread_safety.hpp	macro.flag	#define STXLIB_NO_THREAD_SAFETY_ANALYSIS	stays: the empty form of an attribute or export macro
+include/stxlib/thread_safety.hpp	macro.flag	#define STXLIB_SCOPED_CAPABILITY	stays: the empty form of an attribute or export macro
+include/stxlib/thread_safety.hpp	macro.flag	#define STXLIB_TRY_LOCK_FUNCTION	stays: the empty form of an attribute or export macro
+include/stxlib/thread_safety.hpp	macro.flag	#define STXLIB_UNLOCK_FUNCTION	stays: the empty form of an attribute or export macro
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_ACQUIRE(...)	stays: the empty form of an attribute macro for compilers without the attribute
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_ACQUIRE(...) __attribute__((acquire_capability(__VA_ARGS__)))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_ASSERT_CAPABILITY(lock)	stays: the empty form of an attribute macro for compilers without the attribute
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_ASSERT_CAPABILITY(lock) __attribute__((assert_capability(lock)))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_CAPABILITY(name)	stays: the empty form of an attribute macro for compilers without the attribute
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_CAPABILITY(name) [[clang::capability(name)]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_EXCLUDES(...)	stays: the empty form of an attribute macro for compilers without the attribute
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_EXCLUDES(...) __attribute__((locks_excluded(__VA_ARGS__)))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_GUARDED_BY(lock)	stays: the empty form of an attribute macro for compilers without the attribute
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_GUARDED_BY(lock) __attribute__((guarded_by(lock)))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_PT_GUARDED_BY(lock)	stays: the empty form of an attribute macro for compilers without the attribute
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_PT_GUARDED_BY(lock) __attribute__((pt_guarded_by(lock)))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_RELEASE(...)	stays: the empty form of an attribute macro for compilers without the attribute
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_RELEASE(...) __attribute__((release_capability(__VA_ARGS__)))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_REQUIRES(...)	stays: the empty form of an attribute macro for compilers without the attribute
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_REQUIRES(...) __attribute__((requires_capability(__VA_ARGS__)))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_RETURN_CAPABILITY(lock)	stays: the empty form of an attribute macro for compilers without the attribute
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_RETURN_CAPABILITY(lock) __attribute__((lock_returned(lock)))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_TRY_ACQUIRE(...)	stays: the empty form of an attribute macro for compilers without the attribute
+include/stxlib/thread_safety.hpp	macro.function	#define STXLIB_TRY_ACQUIRE(...) __attribute__((try_acquire_capability(__VA_ARGS__)))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_LOCK_FUNCTION [[clang::acquire_capability, clang::no_thread_safety_analysis]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_LOCK_STATE_FUNCTION [[clang::no_thread_safety_analysis]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_NO_THREAD_SAFETY_ANALYSIS __attribute__((no_thread_safety_analysis))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_SCOPED_CAPABILITY [[clang::scoped_lockable]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_THREAD_SAFETY_ATTRIBUTES 1	stays: a build switch read by #if
+include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_TRY_LOCK_FUNCTION [[clang::try_acquire_capability(true), clang::no_thread_safety_analysis]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_UNLOCK_FUNCTION [[clang::release_capability, clang::no_thread_safety_analysis]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/algorithms/conv/kernels_avx2_fma.cpp	macro.object	#define STXLIB_CONV_LEVEL 2	stays: a build switch read by #if
+src/algorithms/conv/kernels_avx2_fma.cpp	macro.object	#define STXLIB_CONV_VARIANT avx2_fma	stays: a build switch read by #if
+src/algorithms/conv/kernels_scalar.cpp	macro.object	#define STXLIB_CONV_LEVEL 0	stays: a build switch read by #if
+src/algorithms/conv/kernels_scalar.cpp	macro.object	#define STXLIB_CONV_VARIANT scalar	stays: a build switch read by #if
+src/algorithms/conv/kernels_v128.cpp	macro.object	#define STXLIB_CONV_LEVEL 1	stays: a build switch read by #if
+src/algorithms/conv/kernels_v128.cpp	macro.object	#define STXLIB_CONV_VARIANT v128	stays: a build switch read by #if
+src/algorithms/conv/variant.inc	macro.flag	#define STXLIB_CONV_TARGET_POP	stays: the empty form of an attribute or export macro
+src/algorithms/conv/variant.inc	macro.flag	#define STXLIB_CONV_TARGET_POP	stays: the empty form of an attribute or export macro
+src/algorithms/conv/variant.inc	macro.flag	#define STXLIB_CONV_TARGET_PUSH	stays: the empty form of an attribute or export macro
+src/algorithms/conv/variant.inc	macro.flag	#define STXLIB_CONV_TARGET_PUSH	stays: the empty form of an attribute or export macro
+src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_INLINE __forceinline	stays: an inlining keyword spelled per compiler; constexpr cannot carry one
+src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_INLINE inline __attribute__((always_inline))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_NEON 1	stays: a build switch read by #if
+src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_TARGET_POP _Pragma("GCC pop_options")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
+src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_TARGET_POP _Pragma("clang attribute pop")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
+src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_TARGET_PUSH _Pragma("GCC push_options") _Pragma("GCC target(\"avx2,fma\")")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
+src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_TARGET_PUSH _Pragma("clang attribute push(__attribute__((target(\"avx2,fma\"))), apply_to = function)")	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_WASM 1	stays: a build switch read by #if
+src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_X86 1	stays: a build switch read by #if
+src/algorithms/crc32c.cpp	macro.object	#define STXLIB_CRC32C_ARM64_COMPILED 1	stays: a build switch read by #if
+src/algorithms/crc32c.cpp	macro.object	#define STXLIB_CRC32C_X86_COMPILED 1	stays: a build switch read by #if
+src/algorithms/fft/checked_lanes.hpp	macro.object	#define STXLIB_FFT_CHECKED_LANES_ON 0	stays: a build switch read by #if
+src/algorithms/fft/checked_lanes.hpp	macro.object	#define STXLIB_FFT_CHECKED_LANES_ON 1	stays: a build switch read by #if
+src/algorithms/fft/kernels_avx2_fma.cpp	macro.object	#define STXLIB_FFT_LEVEL 2	stays: a build switch read by #if
+src/algorithms/fft/kernels_avx2_fma.cpp	macro.object	#define STXLIB_FFT_VARIANT avx2_fma	stays: a build switch read by #if
+src/algorithms/fft/kernels_scalar.cpp	macro.object	#define STXLIB_FFT_LEVEL 0	stays: a build switch read by #if
+src/algorithms/fft/kernels_scalar.cpp	macro.object	#define STXLIB_FFT_VARIANT scalar	stays: a build switch read by #if
+src/algorithms/fft/kernels_v128.cpp	macro.object	#define STXLIB_FFT_LEVEL 1	stays: a build switch read by #if
+src/algorithms/fft/kernels_v128.cpp	macro.object	#define STXLIB_FFT_VARIANT v128	stays: a build switch read by #if
+src/algorithms/fft/plan_state.hpp	macro.object	#define STXLIB_FFT_TIER_AVX2 1	stays: a build switch read by #if
+src/algorithms/fft/plan_state.hpp	macro.object	#define STXLIB_FFT_TIER_V128 1	stays: a build switch read by #if
+src/algorithms/fft/plan_state.hpp	macro.object	#define STXLIB_FFT_TIER_V128 1	stays: a build switch read by #if
+src/algorithms/fft/plan_state.hpp	macro.object	#define STXLIB_FFT_WALK_EXACT128 1	stays: a build switch read by #if
+src/algorithms/fft/plan_state.hpp	macro.object	#define STXLIB_FFT_WALK_EXACT128 1	stays: a build switch read by #if
+src/algorithms/fft/plan_state.hpp	macro.object	#define STXLIB_FFT_WALK_FUSED128 1	stays: a build switch read by #if
+src/algorithms/fft/variant.inc	macro.flag	#define STXLIB_FFT_TARGET_POP	stays: the empty form of an attribute or export macro
+src/algorithms/fft/variant.inc	macro.flag	#define STXLIB_FFT_TARGET_POP	stays: the empty form of an attribute or export macro
+src/algorithms/fft/variant.inc	macro.flag	#define STXLIB_FFT_TARGET_PUSH	stays: the empty form of an attribute or export macro
+src/algorithms/fft/variant.inc	macro.flag	#define STXLIB_FFT_TARGET_PUSH	stays: the empty form of an attribute or export macro
+src/algorithms/fft/variant.inc	macro.flag	#define STXLIB_FFT_TARGET_PUSH \	stays: the empty form of an attribute or export macro
+src/algorithms/fft/variant.inc	macro.object	#define STXLIB_FFT_INLINE __forceinline	stays: an inlining keyword spelled per compiler; constexpr cannot carry one
+src/algorithms/fft/variant.inc	macro.object	#define STXLIB_FFT_INLINE inline __attribute__((always_inline))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/algorithms/fft/variant.inc	macro.object	#define STXLIB_FFT_NEON 1	stays: a build switch read by #if
+src/algorithms/fft/variant.inc	macro.object	#define STXLIB_FFT_TARGET_POP _Pragma("GCC pop_options")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
+src/algorithms/fft/variant.inc	macro.object	#define STXLIB_FFT_TARGET_POP _Pragma("clang attribute pop")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
+src/algorithms/fft/variant.inc	macro.object	#define STXLIB_FFT_TARGET_PUSH _Pragma("GCC push_options") _Pragma("GCC target(\"avx2,fma\")")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
+src/algorithms/fft/variant.inc	macro.object	#define STXLIB_FFT_X86 1	stays: a build switch read by #if
+src/algorithms/fft/walk_exact128.cpp	macro.object	#define STXLIB_FFT_WALK_TIER 1	stays: a build switch read by #if
+src/algorithms/fft/walk_exact128.cpp	macro.object	#define STXLIB_FFT_WALK_VARIANT walk_exact128	stays: a build switch read by #if
+src/algorithms/fft/walk_fused128.cpp	macro.object	#define STXLIB_FFT_WALK_TIER 2	stays: a build switch read by #if
+src/algorithms/fft/walk_fused128.cpp	macro.object	#define STXLIB_FFT_WALK_VARIANT walk_fused128	stays: a build switch read by #if
+src/algorithms/fft/walk_lanes.inc	macro.function	#define STXLIB_FFT_WALK_FUSE(fused, plain) (fused)	smell: could be if constexpr on the walk tier; left in the C1/C2-proven kernel for a change by hand
+src/algorithms/fft/walk_lanes.inc	macro.function	#define STXLIB_FFT_WALK_FUSE(fused, plain) (fused)	smell: could be if constexpr on the walk tier; left in the C1/C2-proven kernel for a change by hand
+src/algorithms/fft/walk_lanes.inc	macro.function	#define STXLIB_FFT_WALK_FUSE(fused, plain) (plain)	smell: could be if constexpr on the walk tier; left in the C1/C2-proven kernel for a change by hand
+src/algorithms/fft/walk_lanes.inc	macro.function	#define STXLIB_FFT_WALK_FUSE(fused, plain) (plain)	smell: could be if constexpr on the walk tier; left in the C1/C2-proven kernel for a change by hand
+src/algorithms/fft/walk_portable.cpp	macro.object	#define STXLIB_FFT_WALK_TIER 0	stays: a build switch read by #if
+src/algorithms/fft/walk_portable.cpp	macro.object	#define STXLIB_FFT_WALK_VARIANT walk_portable	stays: a build switch read by #if
+src/algorithms/fft/walk_variant.inc	macro.flag	#define STXLIB_FFT_WALK_TARGET_POP	stays: the empty form of an attribute or export macro
+src/algorithms/fft/walk_variant.inc	macro.flag	#define STXLIB_FFT_WALK_TARGET_POP	stays: the empty form of an attribute or export macro
+src/algorithms/fft/walk_variant.inc	macro.flag	#define STXLIB_FFT_WALK_TARGET_PUSH	stays: the empty form of an attribute or export macro
+src/algorithms/fft/walk_variant.inc	macro.flag	#define STXLIB_FFT_WALK_TARGET_PUSH	stays: the empty form of an attribute or export macro
+src/algorithms/fft/walk_variant.inc	macro.flag	#define STXLIB_FFT_WALK_TARGET_PUSH \	stays: the empty form of an attribute or export macro
+src/algorithms/fft/walk_variant.inc	macro.object	#define STXLIB_FFT_WALK_NEON 1	stays: a build switch read by #if
+src/algorithms/fft/walk_variant.inc	macro.object	#define STXLIB_FFT_WALK_SSE 1	stays: a build switch read by #if
+src/algorithms/fft/walk_variant.inc	macro.object	#define STXLIB_FFT_WALK_TARGET_POP _Pragma("GCC pop_options")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
+src/algorithms/fft/walk_variant.inc	macro.object	#define STXLIB_FFT_WALK_TARGET_POP _Pragma("clang attribute pop")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
+src/algorithms/fft/walk_variant.inc	macro.object	#define STXLIB_FFT_WALK_TARGET_PUSH _Pragma("GCC push_options") _Pragma("GCC target(\"fma\")")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
+src/algorithms/fft/walk_variant.inc	macro.object	#define STXLIB_FFT_WALK_WASM 1	stays: a build switch read by #if
+src/algorithms/glyphs/glyph_checks.hpp	macro.function	#define STXLIB_GLYPHS_CHECK(condition, what) STXLIB_REQUIRE((condition), (what))	stays: a checked-build assertion that vanishes (with its condition) in other builds
+src/algorithms/glyphs/glyph_checks.hpp	macro.function	#define STXLIB_GLYPHS_CHECK(condition, what) static_cast<void>(0)	stays: a checked-build assertion that vanishes (with its condition) in other builds
+src/algorithms/math/dispatch.cpp	macro.object	#define STXLIB_MATH_DECLARE_VARIANT avx2_fma	stays: a build switch read by #if
+src/algorithms/math/dispatch.cpp	macro.object	#define STXLIB_MATH_DECLARE_VARIANT native	stays: a build switch read by #if
+src/algorithms/math/dispatch.cpp	macro.object	#define STXLIB_MATH_DECLARE_VARIANT unflushed	stays: a build switch read by #if
+src/algorithms/math/dispatch.cpp	macro.object	#define STXLIB_MATH_DECLARE_VARIANT v128	stays: a build switch read by #if
+src/algorithms/math/flush.cpp	macro.object	#define STXLIB_MATH_DECLARE_VARIANT unflushed	stays: a build switch read by #if
+src/algorithms/math/kernel_support.hpp	macro.flag	#define STXLIB_MATH_COLD	stays: the empty form of an attribute or export macro
+src/algorithms/math/kernel_support.hpp	macro.object	#define STXLIB_MATH_COLD __attribute__((noinline, cold))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/algorithms/math/paths.hpp	macro.object	#define STXLIB_MATH_REGION_HYPOT_FLOAT 0	stays: a build switch read by #if
+src/algorithms/math/paths.hpp	macro.object	#define STXLIB_MATH_REGION_LOG_FLOAT 0	stays: a build switch read by #if
+src/algorithms/math/paths.hpp	macro.object	#define STXLIB_MATH_REGION_POW_DOUBLE 0	stays: a build switch read by #if
+src/algorithms/math/paths.hpp	macro.object	#define STXLIB_MATH_REGION_POW_FLOAT 0	stays: a build switch read by #if
+src/algorithms/math/paths.hpp	macro.object	#define STXLIB_MATH_REGION_TRIG_DOUBLE 1	stays: a build switch read by #if
+src/algorithms/math/variant.hpp	macro.flag	#define STXLIB_MATH_TARGET_POP	stays: the empty form of an attribute or export macro
+src/algorithms/math/variant.hpp	macro.flag	#define STXLIB_MATH_TARGET_PUSH	stays: the empty form of an attribute or export macro
+src/algorithms/math/variant.hpp	macro.flag	#define STXLIB_MATH_TARGET_PUSH \	stays: the empty form of an attribute or export macro
+src/algorithms/math/variant.hpp	macro.object	#define STXLIB_MATH_FMA 1	stays: a build switch read by #if
+src/algorithms/math/variant.hpp	macro.object	#define STXLIB_MATH_FMA 1	stays: a build switch read by #if
+src/algorithms/math/variant.hpp	macro.object	#define STXLIB_MATH_TARGET_POP _Pragma("GCC pop_options")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
+src/algorithms/math/variant.hpp	macro.object	#define STXLIB_MATH_TARGET_POP _Pragma("clang attribute pop")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
+src/algorithms/math/variant.hpp	macro.object	#define STXLIB_MATH_TARGET_PUSH _Pragma("GCC push_options") _Pragma("GCC target(\"avx2,fma\")")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
+src/algorithms/math/variant.hpp	macro.object	#define STXLIB_MATH_VEX 1	stays: a build switch read by #if
+src/algorithms/math/variant.hpp	macro.object	#define STXLIB_MATH_VEX 1	stays: a build switch read by #if
+src/algorithms/simd.cpp	macro.object	#define STXLIB_SIMD_X86_64 1	stays: a build switch read by #if
+src/algorithms/stx_btree/detail/inlining.hpp	macro.flag	#define STXLIB_BTREE_NEVER_INLINE	stays: the empty form of an attribute or export macro
+src/algorithms/stx_btree/detail/inlining.hpp	macro.object	#define STXLIB_BTREE_ALWAYS_INLINE __attribute__((always_inline)) inline	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/algorithms/stx_btree/detail/inlining.hpp	macro.object	#define STXLIB_BTREE_ALWAYS_INLINE inline	stays: an inlining keyword spelled per compiler; constexpr cannot carry one
+src/algorithms/stx_btree/detail/inlining.hpp	macro.object	#define STXLIB_BTREE_NEVER_INLINE __attribute__((noinline))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/core/checked.hpp	macro.flag	#define STXLIB_MODULAR	stays: the empty form of an attribute or export macro
+src/core/checked.hpp	macro.flag	#define STXLIB_MODULAR \	stays: the empty form of an attribute or export macro
+src/core/exception_shadow.cpp	macro.object	#define STXLIB_FORCED_UNWIND_BY_CLASS 1	stays: a build switch read by #if
+src/core/float_exact.hpp	macro.function	#define STXLIB_FLOAT_REQUIRE(condition, message) STXLIB_REQUIRE(condition, message)	stays: a checked-build assertion that vanishes (with its condition) in other builds
+src/core/float_exact.hpp	macro.function	#define STXLIB_FLOAT_REQUIRE(condition, message) static_cast<void>(0)	stays: a checked-build assertion that vanishes (with its condition) in other builds
+src/core/float_exact.hpp	macro.object	#define STXLIB_FLOAT_EXACT_FUSED 1	stays: a build switch read by #if
+src/core/float_exact.hpp	macro.object	#define STXLIB_FLOAT_EXACT_INLINE __attribute__((always_inline)) inline	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/core/float_exact.hpp	macro.object	#define STXLIB_FLOAT_EXACT_INLINE inline	stays: an inlining keyword spelled per compiler; constexpr cannot carry one
+src/state/state.cpp	macro.object	#define STXLIB_DEBUGGER_ANCHOR_SECTION __attribute__((used, retain, section(".stxshdw")))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/state/state.cpp	macro.object	#define STXLIB_DEBUGGER_ANCHOR_SECTION __attribute__((used, section(".stxshdw")))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/state/state.cpp	macro.object	#define STXLIB_DEBUGGER_ANCHOR_SECTION __attribute__((used, section(".stxshdw")))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/state/state.cpp	macro.object	#define STXLIB_DEBUGGER_ANCHOR_SECTION __attribute__((used, section("__DATA,.stxshdw")))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/state/state.cpp	macro.object	#define STXLIB_DEBUGGER_ANCHOR_SECTION __declspec(allocate(".stxshdw"))	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
+src/state/state.hpp	macro.flag	#define STXLIB_STATE_API	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
+src/state/state.hpp	macro.object	#define STXLIB_STATE_API __attribute__((visibility("default")))	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
+src/state/state.hpp	macro.object	#define STXLIB_STATE_API __declspec(dllexport)	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
+src/state/state.hpp	macro.object	#define STXLIB_STATE_API __declspec(dllimport)	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
+src/state/stx_minmallocpp/page.hpp	macro.function	#define STX_MINMALLOCPP_CHECK(condition) \	stays: a checked-build assertion that records __FILE__/__LINE__ and vanishes (with its condition) in other builds
+src/state/stx_minmallocpp/page.hpp	macro.function	#define STX_MINMALLOCPP_CHECK(condition) static_cast<void>(0)	stays: a checked-build assertion that records __FILE__/__LINE__ and vanishes (with its condition) in other builds
+src/state/stx_minmallocpp/page.hpp	macro.function	#define STX_MINMALLOCPP_STEP() ::stxlib::stx_minmallocpp::interleave_step()	stays: the interleaving checker hook, nothing outside that build; a function call would survive in release builds
+src/state/stx_minmallocpp/page.hpp	macro.function	#define STX_MINMALLOCPP_STEP() static_cast<void>(0)	stays: the interleaving checker hook, nothing outside that build; a function call would survive in release builds
+tools/windows_libcxx/api_gaps.h	macro.function	#define WINAPI_FAMILY_PARTITION(partition) (partition)	stays: a build switch read by #if
+tools/windows_libcxx/api_gaps.h	macro.object	#define CP_ACP 0	stays: a build switch read by #if
+tools/windows_libcxx/api_gaps.h	macro.object	#define CP_OEMCP 1	stays: a build switch read by #if
+tools/windows_libcxx/api_gaps.h	macro.object	#define WINAPI_PARTITION_DESKTOP 1	stays: a build switch read by #if
