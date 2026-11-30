@@ -160,6 +160,7 @@ void release(void* const address, const usize bytes) noexcept { static_cast<void
 
 void yield() noexcept { static_cast<void>(::sched_yield()); }
 
+// std-rules: allow(bare-termination) the allocator's integrity stop: below fail_fast, which must not allocate; integrity_found records why first (os.hpp)
 void stop() noexcept { std::abort(); }
 
 bool arm_thread_exit(void* const context) noexcept {

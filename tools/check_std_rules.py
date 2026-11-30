@@ -235,6 +235,25 @@ RULES: tuple[Rule, ...] = (
          'the classic "C" behaviour, written out',
          names=(qualified('locale', 'use_facet', 'has_facet', 'numpunct', 'ctype'), calls('localeconv', 'newlocale')),
          headers=(includes('locale', 'clocale', 'locale.h', 'xlocale.h'),)),
+    # STXC D1, mirroring GUI.Forms' tools/std_rules.toml (CERT FLP30-C, JSF AV
+    # 197): a float or double counter's increment can stop changing it past
+    # 2^53 (2^24 for float), and accumulated steps drift. A range-for over
+    # floating-point values is not a counter and is not matched.
+    Rule('float-loop-counter', 'stxlib',
+         'a floating-point loop counter: an increment can stop changing it, and accumulated steps drift',
+         'an integer counter, with the value computed from it (start + index * step)',
+         names=(r'\bfor\s*\(\s*(?:const\s+)?(?:long\s+double|double|float)\s+\w+\s*[={]',)),
+    # STXC D1, mirroring GUI.Forms' tools/std_rules.toml (CERT ERR50-CPP, MISRA
+    # 18.5.2): nothing ends the process without saying why. The qualified
+    # calls of abort and terminate, and _Exit and quick_exit in any form; a
+    # member named abort or terminate is not matched. The one sanctioned path
+    # is fail_fast's own end of the process (src/core/fail_fast*), which
+    # carries a std-rules suppression naming its reason.
+    Rule('bare-termination', 'stxlib',
+         'ending the process with no report (std::abort, std::terminate, std::_Exit, quick_exit)',
+         'stxlib::fail_fast with an ErrorRecord (stxlib/fail_fast.hpp)',
+         names=(r'(?:\bstd\s*::\s*|(?<![\w.>:])::\s*)(?:abort|terminate|_Exit|quick_exit)\s*\(',
+                r'(?<![\w.>:])(?:_Exit|quick_exit)\s*\(')),
     Rule('recursive-mutex', 'stxlib',
          'recursive and timed mutexes are not used in STXlib (recursion is a design smell the house rules avoid)',
          'stxlib/threads.hpp\'s Mutex',

@@ -158,6 +158,7 @@ void refuse_layout(const char* const message) noexcept {
         if (result <= 0) break;
         written += static_cast<usize>(result);
     }
+    // std-rules: allow(bare-termination) a state layout mismatch: fail_fast reads the thread state that is wrong here; the message is written above (state.hpp)
     std::abort();
 }
 
