@@ -14,7 +14,7 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 |---|---|---|---|---|---|---|---|---|
 | stxlib::AtomicWord | 0 | 4 of 8 | 5 + 0 | 1 of 1 | 5 of 4 | 0 / 0 | 0 | 0 / 0 |
 | stxlib::Buffer | 1 | 6 of 6 | 7 + 1 | 1 of 1 | 7 of 6 | 0 / 0 | 0 | 1 / 1 |
-| stxlib::Context | 0 | 2 of 2 | 3 + 0 | not run | not run | not run | not run | 0 / 2 (2 open, covered by blocks or tests) |
+| stxlib::Context | 0 | 2 of 2 | 3 + 0 | not run | not run | not run | not run | 1 / 2 (1 open, covered by blocks or tests) |
 | stxlib::fft::Plan32 | 24 | 11 of 11 | 12 + 24 | 2 of 2 | 12 of 16 | 0 / 0 | 0 | 42 / 42 |
 | stxlib::fft::Plan64 | 24 | 11 of 11 | 12 + 24 | 2 of 2 | 12 of 16 | 0 / 0 | 0 | 42 / 42 |
 | stxlib::File | 25 | 17 of 23 | 18 + 26 | 4 of 4 | 58 of 46 | 0 / 0 | 0 | 27 / 31 (4 open, covered by blocks or tests) |

@@ -6,7 +6,7 @@
     {
       "id": "stxlib.context.wake_never_lost",
       "declaration": "include/stxlib/context.ic.toml",
-      "declaration_sha256": "c8af766dc66aa954e72aa4d9de72e17b068ce540780c3789c8f1cdcfb7cbe6ba",
+      "declaration_sha256": "f5e7eae0846a579264f1fd4d216faf1821fc9753d8b38e689bec8747c77a6321",
       "sources": {
         "proofs/genmc/stxlib_context_wake.c": "bffa2e2769ebbe81c9566e5b2460cd0a569bb7695e9652ed0b713217df69a26d",
         "src/core/channels.cpp": "e68dcc931f186e045899744755b66bc8b003229c6771f6199765894d21a3e38e",
@@ -37,7 +37,7 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_CHECK_BEFORE_REGISTER proofs/genmc/stxlib_context_wake.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.02s"
+          "last_line": "Total wall-clock time: 0.01s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_UNLOCKED_REGISTERED_CHECK proofs/genmc/stxlib_context_wake.c",
