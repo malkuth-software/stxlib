@@ -883,6 +883,7 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/conv/kernels_scalar.cpp
     src/algorithms/conv/kernels_v128.cpp
     src/algorithms/conv/line_field.cpp
+    src/algorithms/conv/surface.cpp
     src/algorithms/crc32c.cpp
     src/algorithms/conv/transfer.cpp
     src/algorithms/case_folding.cpp
@@ -1391,7 +1392,7 @@ if(STXLIB_TESTS)
     # stxlib::algorithms.
     # xml_tests use read() and the Utf8String writer, which a bounded-only
     # build does not have; xml_bounded_tests run in every build.
-    set(stxlib_algorithms_test_names calendar conv crc32c frozen_map hash numeric_text precedence random simd syntax
+    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c frozen_map hash numeric_text precedence random simd syntax
         xml_bounded)
     if(NOT STXLIB_XML_BOUNDED_ONLY)
         list(APPEND stxlib_algorithms_test_names xml)
