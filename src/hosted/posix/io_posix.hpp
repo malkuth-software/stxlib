@@ -37,6 +37,59 @@ inline constexpr usize listener_path_bytes = 112;
 // the registration alive).
 STXLIB_EARLY_EXIT_FOREIGN void unwatch(LoopState& loop, u32 token, int descriptor) noexcept;
 
+// ---- Process watches (Loop::watch_process) ----
+//
+// A process event's key in the poller (epoll's data.u64, kqueue's udata):
+// the slot in bits 0..15, the generation in bits 16..47 and the kind above.
+// A stream's token is a plain u32 below 2^16, so a key never reads as one.
+inline constexpr u32 key_generation_shift = 16;
+inline constexpr u32 key_kind_shift = 48;
+inline constexpr u64 key_kind_process = 1;
+inline constexpr u64 key_kind_child_pipe = 2;
+[[nodiscard]] constexpr u64 process_key(const u32 slot, const u32 generation) noexcept {
+    const u64 result = (key_kind_process << key_kind_shift) | (static_cast<u64>(generation) << key_generation_shift) |
+                       static_cast<u64>(slot);
+    return result;
+}
+[[nodiscard]] constexpr u64 key_kind(const u64 key) noexcept { return key >> key_kind_shift; }
+
+// How a poller took a watch.
+struct ProcessWatch final {
+    enum class Kind : u8 {
+        watched = 0,     // handle is a pidfd in the poller, or process_watch_kqueue
+        use_signal = 1,  // no pidfd: the SIGCHLD fallback (epoll only)
+        gone = 2,        // kqueue: no such process (it exited and was reaped, or never was ours)
+        unsupported = 3, // the poll fallback without a pidfd
+        failed = 4,      // error holds errno
+    };
+    Kind kind{Kind::unsupported};
+    i64 handle{-1};
+    int error{0};
+};
+
+// Defined by the poller module. Any thread.
+[[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN ProcessWatch watch_process(LoopState& loop, u32 slot, u32 generation,
+                                                                   i64 process) noexcept;
+// Ends what the poller registered for a watch whose handle is not a pidfd
+// (kqueue: deletes the knote). A pidfd is closed by io_posix.cpp.
+STXLIB_EARLY_EXIT_FOREIGN void unwatch_process(LoopState& loop, i64 handle, i64 process) noexcept;
+// epoll: puts the SIGCHLD pipe's read end in the poller (edge-triggered,
+// key_kind_child_pipe), once per loop. Elsewhere false.
+[[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN bool watch_child_pipe(LoopState& loop, int read_end) noexcept;
+
+// Defined by io_posix.cpp, for the pollers' harvest (the waiter).
+// A Linux pidfd for `process`; -1 with errno set (ENOSYS: no pidfd here).
+[[nodiscard]] int open_pidfd(i64 process) noexcept;
+// A watched process of `slot` at `generation` exited: ends the watch and
+// marks the slot returned with job_exited, once; a stale key is counted.
+void note_process_exit(LoopState& loop, u32 slot, u32 generation) noexcept;
+// The same from a poller's key.
+void note_process_key(LoopState& loop, u64 key) noexcept;
+// The SIGCHLD fallback: looks (waitid with WNOWAIT, reaping nothing) at
+// every watched process of the loop the fallback serves, and notes those
+// that exited. Called on the child pipe's edge and on child_check.
+void check_children(LoopState& loop) noexcept;
+
 } // namespace posix
 
 } // namespace stxlib::io

@@ -128,6 +128,14 @@ struct Returned final {
 // Elsewhere unsupported.
 [[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN OperationStatus watch_job(LoopState& loop, u32 slot, u32 generation,
                                                                 i64 job) noexcept;
+// POSIX: watches child `process` for `slot` at `generation`
+// (Loop::watch_process); its exit marks the slot returned with job_exited.
+// Any thread, on a live stream. Windows and Emscripten: unsupported.
+[[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN OperationStatus watch_process(LoopState& loop, u32 slot, u32 generation,
+                                                                    i64 process) noexcept;
+// The waiter, when a stream's handle closes: ends its process watch, if
+// any (closes the pidfd, deletes the knote). Elsewhere nothing.
+STXLIB_EARLY_EXIT_FOREIGN void forget_process(LoopState& loop, u32 slot) noexcept;
 // Windows: CancelIoEx on the lent receive or send record. Elsewhere nothing.
 STXLIB_EARLY_EXIT_FOREIGN void cancel(LoopState& loop, u32 slot, bool receive, bool send) noexcept;
 // Closes the slot's handle (deregistering it). A Windows record still lent

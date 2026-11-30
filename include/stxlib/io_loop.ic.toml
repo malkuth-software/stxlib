@@ -138,3 +138,10 @@ declarations = ["[[nodiscard]] OperationStatus watch_job(StreamId stream, i64 jo
 in = ["live"]
 outside = { empty = "requirement" }
 engine = { invoke = "object.watch_job(::stxlib::io::StreamId{}, -1)" }
+
+[[call]]
+name = "watch_process"
+declarations = ["[[nodiscard]] OperationStatus watch_process(StreamId stream, i64 process) noexcept;"]
+in = ["live"]
+outside = { empty = "requirement" }
+engine = { invoke = "object.watch_process(::stxlib::io::StreamId{}, -1)" }

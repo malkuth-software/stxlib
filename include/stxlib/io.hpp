@@ -214,8 +214,10 @@ struct StreamEvents final {
     // Once, when the peer ended its sending and close_on_peer_end is false;
     // the stream stays open for sending until it is closed.
     void (*receive_ended)(void* context, StreamId stream) noexcept{nullptr};
-    // Windows: a process of the job given to Loop::watch_job exited (one
-    // event may stand for several exits in a pass). Not after ended.
+    // A watched process exited: a process of the job given to
+    // Loop::watch_job (Windows; one event may stand for several exits in a
+    // pass), or the process given to Loop::watch_process (POSIX). Not after
+    // ended.
     void (*process_exited)(void* context, StreamId stream) noexcept{nullptr};
 };
 
@@ -520,6 +522,24 @@ public:
     // foreign_failure with the host's code when the job refuses the port.
     // ic: Admitted in live. In empty: requirement, unchanged.
     [[nodiscard]] OperationStatus watch_job(StreamId stream, i64 job) noexcept;
+    // POSIX: makes the exit of child process `process` (a pid) an event of
+    // `stream` (StreamEvents::process_exited), so a waiter learns of it
+    // without looking: a pidfd (pidfd_open) in the poller on Linux, with a
+    // SIGCHLD self-pipe where the kernel has no pidfd (epoll only); kqueue's
+    // EVFILT_PROC with NOTE_EXIT on macOS and FreeBSD. Nothing is reaped:
+    // after the event the caller reaps the child with one waitpid. A child
+    // that already exited still raises the event (pidfd, signal fallback);
+    // kqueue refuses one that is gone (invalid_argument, HostCode::
+    // invalid_state), and the caller then reaps it at once. One process per
+    // stream; the watch ends with the stream's handle, so a stream that
+    // must hear the exit after its peer's end sets close_on_peer_end to
+    // false. Failures: unsupported on Windows (use watch_job), Emscripten
+    // and the poll fallback without a pidfd; invalid_argument
+    // (HostCode::invalid_value) for a stale stream or a pid below 1;
+    // limit_exceeded (HostCode::busy) when the stream watches a process
+    // already; foreign_failure with the host's code otherwise.
+    // ic: Admitted in live. In empty: requirement, unchanged.
+    [[nodiscard]] OperationStatus watch_process(StreamId stream, i64 process) noexcept;
 
 private:
     friend class LoopThread;

@@ -108,8 +108,26 @@ void output_ended(void* const context, const io::StreamId stream, const io::Stre
     read.changed.notify_all();
 }
 
-bool output_done(const void* const context) noexcept {
-    return (*static_cast<const OutputRead*>(context)).ended;
+// read_output's wait: the stream's end, or its caller's context's end.
+struct OutputWait final {
+    const OutputRead* read;
+    const Context* context;
+};
+
+bool output_done(const void* const state) noexcept {
+    const OutputWait& wait = *static_cast<const OutputWait*>(state);
+    const bool result = (*wait.read).ended || (*wait.context).done();
+    return result;
+}
+
+// The context's wake (ContextWaiter): notifies under the read's mutex, so a
+// waiter between its look and its sleep cannot miss it.
+void wake_output_read(void* const target) noexcept {
+    OutputRead& read = *static_cast<OutputRead*>(target);
+    {
+        const ScopedLock lock(read.mutex);
+    }
+    read.changed.notify_all();
 }
 
 } // namespace
@@ -182,15 +200,21 @@ OperationResult<Buffer<Byte>> Child::read_output(const usize limit, const Contex
     }
     io::BlockingEdge edge = static_cast<OperationResult<io::BlockingEdge>&&>(edge_made).take_value();
     bool cancelled = false;
-    for (;;) {
+    {
+        // Registered before the look: a cancel after it wakes the wait. The
+        // context's deadline, if it has one, is the wait's timeout.
+        const ContextWaiter waiter(&context, ContextWake{&read, &wake_output_read});
+        const OutputWait wait{&read, &context};
+        const IntervalTime deadline = context.deadline();
         ScopedLock lock(read.mutex);
-        if (read.ended) break;
-        if (context.done()) {
-            cancelled = true;
-            break;
+        if (deadline.count_nanoseconds() == i64_max) {
+            // stxc-wait: peer the pipe's end, or the caller's context's wake, ends it
+            read.changed.wait(lock, &output_done, &wait);
+        } else {
+            // stxc-wait: peer bounded by the caller's context deadline; the pipe's end or its wake ends it sooner
+            static_cast<void>(read.changed.wait_until(lock, &output_done, &wait, deadline));
         }
-        // stxc-wait: worker-idle slices of context_poll_interval; the pipe's end or the caller's context ends it
-        static_cast<void>(read.changed.wait_for(lock, &output_done, &read, context_poll_interval));
+        cancelled = !read.ended;
     }
     // Stop, then join: the edge's reader first (it closes the pipe), then
     // the loop, whose shutdown delivers the stream's last events.

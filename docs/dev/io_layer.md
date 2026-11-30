@@ -194,8 +194,34 @@ wake. A harvest takes at most 64 events and only ORs bits.
   learns of the end from the stream or its own bound. Associate the job
   while a process of it runs (start it suspended, resume it after
   `watch_job`): an empty job sends nothing. Other hosts answer
-  `unsupported`; a POSIX child's exit reaches a waiter through the end of
-  its stream.
+  `unsupported`; POSIX hosts watch a process by its ID instead
+  (`watch_process`, below).
+- *Process exits on POSIX* (`Loop::watch_process(stream, pid)`, migration
+  2026-11-29, replacing a 2 ms `waitpid(WNOHANG)` poll in GUI.Forms'
+  `ChildProcess::wait_for`): the exit of one child of this process becomes
+  the stream's `process_exited`, once, as `watch_job` does on Windows.
+  The watch never reaps: the caller reaps with one `waitpid` after the
+  event, so the status stays the caller's. One process per stream
+  (`limit_exceeded`, `busy`); the watch ends when the stream closes.
+  - Linux: `pidfd_open` (raw syscall, kernel 5.3), registered with epoll
+    or poll under a key holding slot, generation and kind; readable means
+    exited. Without it (`ENOSYS`), epoll falls back to a `SIGCHLD`
+    self-pipe: the loop installs a handler only while `SIGCHLD` is at its
+    default (never chaining a program's own handler; otherwise
+    `unsupported`). The handler writes a byte (errno saved); the harvest
+    drains the pipe and checks each watched pid with
+    `waitid(P_PID, WEXITED | WNOHANG | WNOWAIT)`, which leaves the zombie
+    for the caller's reap.
+  - macOS and FreeBSD: kqueue `EVFILT_PROC` with `NOTE_EXIT` (one-shot).
+    A process that is already gone (`ESRCH`, including a zombie on some
+    kernels) is refused as `invalid_state`: the caller reaps at once.
+  - The poll backend without a pidfd (macOS's poll fallback) and the
+    Windows and Emscripten hosts answer `unsupported`; the caller then
+    learns of the exit through its stream's end or its own bound.
+  - Residual races (without a build to test them): a `watch_process` that
+    races the stream's close from another thread may leave the pidfd to
+    the close's take-back; the poll backend may read a pidfd being closed
+    by take-back, which it treats as stale.
 
 **POSIX.** Every handle is non-blocking and close-on-exec. `Loop::create`
 calls `ignore_broken_pipes` (events.hpp), so a write to a closed peer is
@@ -784,13 +810,27 @@ poller. `BlockingEdge` gives the loop two ordinary streams in its place:
   bridge's standard streams, and `Child::read_output`, whose captured pipe
   an edge reads on a loop of the call's own; the overload with a `Context`
   ends the read when the context ends, so a grandchild holding the pipe
-  holds only a caller who chose none.
+  holds only a caller who chose none. It blocks on the read's condition
+  with the context's deadline as its timeout (none when the context has
+  none), and the context's cancel wakes it through a `ContextWaiter`
+  (channels.hpp): no 10 ms slices.
 - Direct by ruling (2026-11-29), not migrated: `PipeReader::read` and
   `PipeWriter::write_all` are the test and tool peer, whose blocked call
   the other end ends (the baseline's `peer` lines); a caller that must stop
   hands the handle to an edge. The console's standard streams are written
   directly as `fail_fast`'s last word (`runtime`); `read_console_line`
   moves later.
+
+- *Waits bounded by a Context* (migration 2026-11-29, STXlib 1.1): a
+  context wakes its waiters. A waiter registers a `ContextWake` on the
+  context and each ancestor (`ContextWaiter`) before it checks `done()`
+  and blocks; the first `cancel` calls every registered wake under the
+  context's waiter lock. The end is sticky and read after registering,
+  so no wake is lost (GenMC: `proofs/genmc/stxlib_context_wake.c`, with
+  the broken order that checks first). Channel sends and receives,
+  `select_receivable` and `Child::read_output` block on their own event
+  plus that wake; the deadline, where a caller set one, is the wait's
+  timeout. `context_poll_interval` is no longer used.
 
 ## 16. The wait rule (STXC-CONC-W)
 

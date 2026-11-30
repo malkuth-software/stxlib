@@ -124,6 +124,18 @@
       "declaration": "include/stxlib/buffer.ic.toml"
     },
     {
+      "type": "stxlib::Context",
+      "member": "cancel",
+      "constraints": "Admitted in live, ended; then ended.",
+      "declaration": "include/stxlib/context.ic.toml"
+    },
+    {
+      "type": "stxlib::Context",
+      "member": "done",
+      "constraints": "Returns bool.",
+      "declaration": "include/stxlib/context.ic.toml"
+    },
+    {
       "type": "stxlib::File",
       "member": "close",
       "constraints": "Admitted in reading, writing, appending; then closed. In closed: failure disposed (closed_handle), unchanged. Fails io_failure (the host reports a close failure; the File is closed even then), partly changed.",
@@ -918,6 +930,12 @@
     {
       "type": "stxlib::io::Loop",
       "member": "watch_job",
+      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "watch_process",
       "constraints": "Admitted in live. In empty: requirement, unchanged.",
       "declaration": "include/stxlib/io_loop.ic.toml"
     },

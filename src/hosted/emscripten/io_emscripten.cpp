@@ -89,6 +89,19 @@ OperationStatus watch_job(LoopState& loop, const u32 slot, const u32 generation,
     return OperationStatus::failure(unsupported_record("stxlib.io.watch_job"));
 }
 
+OperationStatus watch_process(LoopState& loop, const u32 slot, const u32 generation, const i64 process) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(slot);
+    static_cast<void>(generation);
+    static_cast<void>(process);
+    return OperationStatus::failure(unsupported_record("stxlib.io.watch_process"));
+}
+
+void forget_process(LoopState& loop, const u32 slot) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(slot);
+}
+
 void cancel(LoopState& loop, const u32 slot, const bool receive, const bool send) noexcept {
     static_cast<void>(loop);
     static_cast<void>(slot);

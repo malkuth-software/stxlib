@@ -1,0 +1,45 @@
+# Behavioural constraints of stxlib::Context (channels.hpp), the IC
+# declaration (template_harness docs/ic_declarations.md; STXlib's project
+# file is tools/ic/project.toml). Edit this file, then run
+#   python3 -B tools/ic_deduce.py generate --config tools/ic/project.toml
+#   python3 -B tools/ic_declarations.py generate --config tools/ic/project.toml
+#
+# A context is live until its first end (cancel, its deadline, or an
+# ancestor's end); the end is kept. Waits it bounds are woken by it, never
+# sliced (the I/O migration, 2026-11-29): a waiter registers a wake
+# (ContextWaiter) before it checks, and cancel calls the registered wakes
+# after it stores the end.
+
+schema = 1
+component = "Context"
+namespace = "stxlib"
+header = "include/stxlib/channels.hpp"
+anchor = "class Context final {"
+keys = { manifest = "stxlib::Context" }
+thread = "any"
+states = ["live", "ended"]
+initial = "live"
+state_query = { call = "done", observes = { live = "false", ended = "true" } }
+
+[[call]]
+name = "cancel"
+declarations = ["void cancel(ContextEnd reason = ContextEnd::cancelled) noexcept;"]
+in = ["live", "ended"]
+moves = "ended"
+
+[[call]]
+name = "done"
+declarations = ["[[nodiscard]] bool done() const noexcept { return end() != ContextEnd::live; }"]
+returns = { type = "bool" }
+
+# The wake's delivery is a property of every weak-memory execution: GenMC's
+# to decide, discharged by the runs tools/ic_record_run.py records.
+[[obligation]]
+id = "wake_never_lost"
+statement = "Under every execution the C11 memory model allows, a waiter that registers its wake with a context and each ancestor before it looks at what it waits on and checks done() never blocks for good once the context or an ancestor has ended: either its check sees the end, or cancel's walk of the waiters (under the waiter lock, after the end is stored) calls its wake; the wakes run for the first end only, and never after the waiter has unregistered."
+method = "GenMC (RC11) over proofs/genmc/stxlib_context_wake.c, a model of Context::cancel, ContextWaiter and select_receivable's notifier, in two scenarios (one context cancelled twice; a parent cancelled under a waiting child), with one deliberately broken variant that must fail (the waiter checks before it registers)."
+model_check = "tools/ic/model_checks.toml"
+premises = [
+  "the model's steps are the code's (Context::cancel, ContextWaiter's constructor and destructor, select_receivable and ChannelNotifier in src/core/channels.cpp)",
+  "a condition-variable wake (a channel's, read_output's) takes the variable's mutex before it notifies and its predicate reads done(), which is stronger than the notifier's count the model uses",
+]

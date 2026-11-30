@@ -287,6 +287,8 @@ void return_free_slot(LoopState& state, const u32 slot) noexcept {
     record.held = false;
     record.skipping = false;
     record.receive_end_raised = false;
+    record.process_exited = false;
+    record.process_noted = false;
     record.handle = handle;
     record.options = options;
     record.events = events;
@@ -468,6 +470,7 @@ void discard_published(LoopState& state, StreamRecord& record) noexcept {
 // Flushed or discarded: send closes, the handle closes, ended is raised.
 void finish_close(LoopState& state, StreamRecord& record, const u32 slot) noexcept {
     close_send(state, record, slot);
+    backend::forget_process(state, slot);
     backend::close_handle(state, slot);
     record.handle = -1;
     note(state, record, record.life.closed());
@@ -918,7 +921,8 @@ void return_lent_lanes(LoopState& state, StreamRecord& record) noexcept {
     record.lent_through = 0;
 }
 
-// ---- Windows packets (the readiness backends never set returned) ----
+// ---- Windows packets, and process exits on every host (the readiness
+// backends set returned only for a watched process's exit) ----
 
 void take_returned(LoopState& state, StreamRecord& record, const u32 slot) noexcept {
     const backend::Returned packet = backend::take_returned(state, slot);
@@ -1925,6 +1929,23 @@ OperationStatus Loop::watch_job(const StreamId stream, const i64 job) noexcept {
             host_failure::record(ErrorKind::invalid_argument, operation, HostCode::invalid_value));
     }
     const OperationStatus watched = backend::watch_job(state, stream.slot, stream.generation, job);
+    return watched;
+}
+
+OperationStatus Loop::watch_process(const StreamId stream, const i64 process) noexcept {
+    STXLIB_REQUIRE(state_ != nullptr, "Loop::watch_process on an empty loop");
+    LoopState& state = *state_;
+    const Operation operation = "stxlib.io.watch_process";
+    bool live = stream.slot < state.limits.streams && process > 0;
+    if (live) {
+        const u64 gate = load_acquire(state.streams[stream.slot].gate);
+        live = (gate & detail::gate_taken) != 0 && detail::gate_generation(gate) == stream.generation;
+    }
+    if (!live) {
+        return OperationStatus::failure(
+            host_failure::record(ErrorKind::invalid_argument, operation, HostCode::invalid_value));
+    }
+    const OperationStatus watched = backend::watch_process(state, stream.slot, stream.generation, process);
     return watched;
 }
 

@@ -42,6 +42,9 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
+#else
+#include <sys/wait.h>
+#include <unistd.h>
 #endif
 
 namespace {
@@ -1297,6 +1300,86 @@ void watch_job_events() {
     CHECK(pump(loop, &inbox_ended, &second));
 }
 
+// ---- process exit as an event (POSIX) ----
+
+#if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
+// A child that waits on a pipe until the test closes its end, then exits:
+// it is alive when watched, and exits only after the watch is in place.
+// The loop is served with Wait::block, so the exit must arrive as an event
+// (a pidfd, kqueue's EVFILT_PROC or the SIGCHLD self-pipe): nothing else
+// wakes the loop. Bounded in passes, never in time.
+constexpr u32 process_passes = 64;
+
+void posix_process_exit(Loop& loop, const StreamId stream, const Inbox& inbox) {
+    int gate[2] = {-1, -1};
+    CHECK(::pipe(gate) == 0);
+    const pid_t child = ::fork();
+    CHECK(child >= 0);
+    if (child == 0) {
+        static_cast<void>(::close(gate[1]));
+        char byte = 0;
+        static_cast<void>(::read(gate[0], &byte, 1));
+        ::_exit(0);
+    }
+    static_cast<void>(::close(gate[0]));
+    const OperationStatus watched = loop.watch_process(stream, static_cast<i64>(child));
+    if (watched.failed()) {
+        // The poll backend without pidfd_open has no event to wait on.
+        CHECK((*watched.error()).kind() == ErrorKind::unsupported);
+    } else {
+        // Once per stream: a second watch is refused.
+        const OperationStatus again = loop.watch_process(stream, static_cast<i64>(child));
+        CHECK(again.failed());
+        if (again.failed()) CHECK((*again.error()).kind() == ErrorKind::limit_exceeded);
+    }
+    static_cast<void>(::close(gate[1]));
+    if (watched.succeeded()) {
+        for (u32 pass = 0; pass < process_passes && inbox.process_exits == 0; ++pass) {
+            const OperationResult<u32> served = loop.serve(Wait::block);
+            CHECK(served.succeeded());
+            if (served.failed()) break;
+        }
+        CHECK(inbox.process_exits == 1);
+        // Reported once, however long the stream lives.
+        pump_passes_only(loop, 2);
+        CHECK(inbox.process_exits == 1);
+    }
+    // One reap after the event: the child is already a zombie.
+    int status = 0;
+    const pid_t reaped = ::waitpid(child, &status, watched.succeeded() ? WNOHANG : 0);
+    CHECK(reaped == child);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+}
+#endif
+
+void watch_process_events() {
+    Loop loop = make_loop(LoopLimits{});
+    Inbox first;
+    Inbox second;
+    const StreamPair pair = make_pair(loop, StreamOptions{}, first, StreamOptions{}, second);
+    pump_passes_only(loop, 4);
+    const StreamId stale{pair.first.slot, pair.first.generation + 1};
+    const OperationStatus refused = loop.watch_process(stale, 1);
+    CHECK(refused.failed());
+    if (refused.failed()) CHECK((*refused.error()).kind() == ErrorKind::invalid_argument);
+    const OperationStatus no_pid = loop.watch_process(pair.first, 0);
+    CHECK(no_pid.failed());
+    if (no_pid.failed()) CHECK((*no_pid.error()).kind() == ErrorKind::invalid_argument);
+#if defined(_WIN32) || defined(__EMSCRIPTEN__)
+    const OperationStatus unsupported = loop.watch_process(pair.first, 1);
+    CHECK(unsupported.failed());
+    if (unsupported.failed()) CHECK((*unsupported.error()).kind() == ErrorKind::unsupported);
+#else
+    posix_process_exit(loop, pair.first, first);
+#endif
+    // The other stream heard nothing.
+    CHECK(second.process_exits == 0);
+    CHECK(loop.close(pair.first, CloseMode::discard) == CloseResult::accepted);
+    CHECK(loop.close(pair.second, CloseMode::discard) == CloseResult::accepted);
+    CHECK(pump(loop, &inbox_ended, &first));
+    CHECK(pump(loop, &inbox_ended, &second));
+}
+
 // ---- Windows: the close debt ----
 
 void windows_close_debt() {
@@ -1350,6 +1433,7 @@ int main() {
     blocking_edge_stops_blocked_calls();
     blocking_edge_finish();
     watch_job_events();
+    watch_process_events();
     windows_close_debt();
     return stxlib_tests::finish("io");
 }

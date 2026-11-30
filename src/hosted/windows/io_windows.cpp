@@ -641,6 +641,19 @@ OperationStatus watch_job(LoopState& loop, const u32 slot, const u32 generation,
     return OperationStatus::success();
 }
 
+OperationStatus watch_process(LoopState& loop, const u32 slot, const u32 generation, const i64 process) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(slot);
+    static_cast<void>(generation);
+    static_cast<void>(process);
+    return OperationStatus::failure(host_failure::record(ErrorKind::unsupported, "stxlib.io.watch_process", HostCode::none));
+}
+
+void forget_process(LoopState& loop, const u32 slot) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(slot);
+}
+
 void cancel(LoopState& loop, const u32 slot, const bool receive, const bool send) noexcept {
     TokenRecord& record = token_record(loop, slot);
     // ERROR_NOT_FOUND: the operation already ended and its packet is queued.
