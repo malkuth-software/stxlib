@@ -1196,6 +1196,22 @@ if(STXLIB_TESTS)
         target_link_libraries(stxlib_stx_minmallocpp_fixed_region_tests PRIVATE Threads::Threads
             $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
         add_test(NAME stxlib_stx_minmallocpp_fixed_region COMMAND stxlib_stx_minmallocpp_fixed_region_tests)
+        # The same test with the block placed at the host address that broke
+        # it on linux-musl (CI 46323266735): one granule below a region
+        # boundary (minmallocpp_os_fixed.cpp, STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS),
+        # so the run does not depend on where the host's mmap lands.
+        add_executable(stxlib_stx_minmallocpp_fixed_worst_tests tests/stx_minmallocpp_fixed_region_tests.cpp
+            ${stxlib_stx_minmallocpp_fixed_sources})
+        target_include_directories(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+        target_compile_features(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE cxx_std_20)
+        target_compile_options(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE ${stxlib_test_warnings})
+        target_compile_definitions(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE STXLIB_STX_MINMALLOCPP_CHECKS
+            STXLIB_MINMALLOCPP_FIXED_REGION=1 STXLIB_MINMALLOCPP_FIXED_PLACEMENT=2
+            STXLIB_MINMALLOCPP_FIXED_BYTES=67108864ULL STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS)
+        target_link_libraries(stxlib_stx_minmallocpp_fixed_worst_tests PRIVATE Threads::Threads
+            $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
+        add_test(NAME stxlib_stx_minmallocpp_fixed_worst_address COMMAND stxlib_stx_minmallocpp_fixed_worst_tests)
         # Its leaves (tools/object_surface/stx_minmallocpp_fixed.toml): no
         # munmap or VirtualFree, and the one mmap or VirtualAlloc is the
         # block's reservation, so nothing maps memory after start-up.

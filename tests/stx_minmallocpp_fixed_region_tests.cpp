@@ -4,7 +4,12 @@
 //
 // Built from the allocator's sources with the backend (placement 2, one
 // host reservation at start-up, a 64 MiB budget; the CMake target
-// stxlib_stx_minmallocpp_fixed). Properties checked:
+// stxlib_stx_minmallocpp_fixed). Built twice: with the block where the
+// host's reservation lands (stxlib_stx_minmallocpp_fixed_region), and with
+// it one granule below a region boundary, the address at which a heap table
+// reserved first once pushed every region out of the block
+// (stxlib_stx_minmallocpp_fixed_worst_address;
+// STXLIB_MINMALLOCPP_FIXED_TEST_WORST_ADDRESS). Properties checked:
 //   R1  allocations succeed until the budget is reached, then refuse (null),
 //       and the committed bytes never pass the budget;
 //   R2  after releasing everything and trimming, the same work fits again
