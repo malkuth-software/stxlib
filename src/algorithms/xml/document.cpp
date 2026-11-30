@@ -38,7 +38,21 @@ TextView error_name(const Error error) noexcept {
     case Error::content_after_root: return "content_after_root";
     case Error::mixed_content: return "mixed_content";
     case Error::out_of_memory: return "out_of_memory";
-    case Error::writer_mi// ---- the document -----------------------------------------------------------
+    case Error::writer_misuse: return "writer_misuse";
+    case Error::entity_refused: return "entity_refused";
+    case Error::expansion_limit_exceeded: return "expansion_limit_exceeded";
+    case Error::storage_not_ready: return "storage_not_ready";
+    case Error::node_storage_exceeded: return "node_storage_exceeded";
+    case Error::attribute_storage_exceeded: return "attribute_storage_exceeded";
+    case Error::arena_storage_exceeded: return "arena_storage_exceeded";
+    case Error::entity_storage_exceeded: return "entity_storage_exceeded";
+    case Error::output_storage_exceeded: return "output_storage_exceeded";
+    case Error::generation_exhausted: return "generation_exhausted";
+    }
+    return "unknown";
+}
+
+// ---- the document -----------------------------------------------------------
 
 Document::Document(const detail::DocumentTables& tables, const Storage* const lender, const u64 generation,
                    const detail::ReleaseTables release) noexcept
