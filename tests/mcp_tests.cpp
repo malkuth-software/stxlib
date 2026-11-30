@@ -1041,6 +1041,76 @@ void stop_flushes_to_a_reader() { stop_with_queued_replies(true); }
 
 void abort_ends_a_stalled_flush() { stop_with_queued_replies(false); }
 
+// ---- abort() during the own edge's final drain -------------------------------------------------
+
+// Polls the server's counters (progress, not time) until `done`, at most
+// 10 s; false at the bound.
+bool wait_for_counters(Server& server, bool (*done)(const stxlib::mcp::ServerCounters&)) {
+    const IntervalTime limit = IntervalTime::now().after(Duration::seconds(10));
+    while (!done(server.counters())) {
+        if (!(IntervalTime::now() < limit)) return false;
+        stxlib::sleep_for(Duration::milliseconds(1));
+    }
+    return true;
+}
+
+bool one_reply_sent(const stxlib::mcp::ServerCounters& counters) { return counters.replies_sent >= 1; }
+
+bool drain_begun(const stxlib::mcp::ServerCounters& counters) { return counters.edge_drains >= 1; }
+
+// start(PipeReader, PipeWriter): a reply larger than any host's pipe
+// buffer (64 KiB) is published, then the client ends its input and never
+// reads. wait() flushes the output stream into the edge, then drains the
+// edge, whose writer is blocked on the full pipe. abort() from this
+// thread interrupts the drain: wait() returns, and no event comes after.
+void abort_interrupts_the_final_drain() {
+    Fixture fixture;
+    Client client;
+    if (!open_client(client, fixture, 1024 * 1024)) return;
+    // Echoed at least once: well past the pipe's buffer, well inside the
+    // message limit, the stream window and the output lanes.
+    const std::string text(160 * 1024, 'x');
+    send_line(client, modern("1", "tools/call", R"("name":"echo","arguments":{"text":")" + text + R"("})"));
+    // The reply is published whole before the input ends, so the end
+    // cannot cancel the call.
+    CHECK(wait_for_counters(client.server, &one_reply_sent));
+    client.to_server.close();
+    WaitCall call;
+    call.server = &client.server;
+    OperationResult<stxlib::Thread> started = stxlib::Thread::start(&wait_entry, &call);
+    CHECK(started.succeeded());
+    if (started.failed()) return;
+    stxlib::Thread waiter = static_cast<OperationResult<stxlib::Thread>&&>(started).take_value();
+    // The drain has begun, and cannot end by itself: nobody reads the pipe.
+    const bool draining = wait_for_counters(client.server, &drain_begun);
+    CHECK(draining);
+    CHECK(!call.returned.load());
+    client.server.abort();
+    CHECK(waiter.join() == stxlib::JoinResult::joined);
+    CHECK(call.returned.load());
+    CHECK(call.end == ServeEnd::input_ended);
+    CHECK(client.server.counters().edge_drains == 1);
+    CHECK(fixture.input_ended.load() == 1);
+    CHECK(fixture.started.load() == fixture.finished.load());
+    // Nothing calls back after wait() returned, through the server's end.
+    const int seen = fixture.client_seen.load();
+    const int ended = fixture.input_ended.load();
+    const int finished = fixture.finished.load();
+    client.server = Server();
+    CHECK(fixture.client_seen.load() == seen && fixture.input_ended.load() == ended &&
+          fixture.finished.load() == finished);
+    // The edge closed the pipe: the client reads what was written, then
+    // the end, and never the whole reply.
+    usize total = 0;
+    for (;;) {
+        Byte buffer[4096];
+        OperationResult<PipeRead> got = client.from_server.read(MutableView<Byte>(buffer));
+        if (got.failed() || (*got.value()).is_end()) break;
+        total += *(*got.value()).byte_count();
+    }
+    CHECK(total < text.size());
+}
+
 // ---- creation, binding and starting refusals -------------------------------------------------------
 
 void refusals() {
@@ -1225,6 +1295,7 @@ int main() {
     client_stops_reading();
     stop_flushes_to_a_reader();
     abort_ends_a_stalled_flush();
+    abort_interrupts_the_final_drain();
     server_on_own_loop();
     return stxlib_tests::finish("mcp");
 }
