@@ -71,7 +71,7 @@ int descriptor_of(const i64 handle) noexcept { return static_cast<int>(handle); 
 OperationStatus open(Call& call, const i64 handle) noexcept {
     call.handle = handle;
     int ends[2] = {-1, -1};
-    if (::pipe(ends) != 0) {
+    if (!posix::open_cloexec_pipe(ends)) {
         const int error = errno;
         return host_failure::failed(ErrorKind::limit_exceeded, "stxlib.io.blocking_edge", HostCode::none,
                                     posix::errno_code(error));
