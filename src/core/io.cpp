@@ -1930,6 +1930,7 @@ LoopThread::LoopThread(LoopThread&& other) noexcept
 LoopThread::~LoopThread() {
     if (!loop_.is_open()) return;
     Stopping stopping = stop();
+    // stxc-wait: join stop then join: stop() set the sticky stop bit; run closes every stream and returns
     static_cast<void>(stopping.join());
 }
 
@@ -1958,6 +1959,7 @@ Stopping::~Stopping() {
 
 JoinResult Stopping::join() noexcept {
     if (loop_.state_ == nullptr) return ::stxlib::JoinResult::not_joinable;
+    // stxc-wait: join stop then join: LoopThread::stop set the stop bit before this Stopping was made
     const JoinResult result = thread_.join();
     // The thread's run has returned: the loop is destroyed on this thread.
     const Loop finished(static_cast<Loop&&>(loop_));

@@ -384,6 +384,7 @@ void BlockingEdge::finish() noexcept {
         state.changed.notify_all();
     }
     blocking::cancel(state.in_call);
+    // stxc-wait: join stop then join: input_stopping and the cancel end the reader's waits
     static_cast<void>(state.reader.join());
     // stxc-wait: drain the writer ends when everything it holds is written or the output breaks; stop() ends it
     static_cast<void>(state.writer.join());
@@ -402,7 +403,9 @@ void BlockingEdge::stop() noexcept {
     // Stop, then join: each thread's wait is ended by the cancel.
     blocking::cancel((*state).in_call);
     blocking::cancel((*state).out_call);
+    // stxc-wait: join stop then join: stopping and the cancel end the reader's waits
     static_cast<void>((*state).reader.join());
+    // stxc-wait: join stop then join: stopping and the cancel end the writer's waits
     static_cast<void>((*state).writer.join());
     if ((*state).far_in.present()) static_cast<void>((*(*state).loop).close((*state).far_in, CloseMode::discard));
     if ((*state).far_out.present()) {

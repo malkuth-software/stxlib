@@ -339,6 +339,7 @@ void shut_down(detail::ServerState& state) noexcept {
     state.calls.close();
     // Handlers' waits end with the serving context; the joins are bounded
     // by the calls they finish.
+    // stxc-wait: join stop then join: the serving context's cancel ends every handler's wait
     state.handlers.join();
     const bool transport = __atomic_load_n(&state.transport_ready, __ATOMIC_ACQUIRE) != 0;
     if (transport) {
@@ -382,6 +383,7 @@ void shut_down(detail::ServerState& state) noexcept {
     state.own_edge.stop();
     if (state.own_loop.running()) {
         io::Stopping stopping = state.own_loop.stop();
+        // stxc-wait: join stop then join: the own loop's stop bit, set just above
         static_cast<void>(stopping.join());
     }
 }

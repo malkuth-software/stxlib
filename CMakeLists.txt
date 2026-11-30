@@ -2470,6 +2470,20 @@ if(STXLIB_TESTS)
                     --config ${CMAKE_CURRENT_SOURCE_DIR}/tools/cast_zones.toml)
         add_test(NAME stxlib_cast_smells_self_test
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/cast_smells_tests.py)
+        # The wait-rule gate (STXC-CONC-W; tools/check_wait_rules.py, shrink-only
+        # baseline tools/wait_baseline.txt): every blocking wait can be ended
+        # by its owner, and no raw blocking I/O outside the io layer's
+        # backends. Its own tests beside it.
+        add_test(NAME stxlib_wait_rules
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_wait_rules.py
+                    --root ${CMAKE_CURRENT_SOURCE_DIR}
+                    --baseline tools/wait_baseline.txt
+                    --exclude src/hosted/*/io_*.cpp --exclude src/hosted/io_*.hpp
+                    --exclude src/hosted/windows/crt/* --exclude src/hosted/windows/api/include/*
+                    --exclude runtime/*/test/*
+                    src include runtime)
+        add_test(NAME stxlib_wait_rules_self_test
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_wait_rules_tests.py)
         add_test(NAME stxlib_case_folding_table
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_case_folding.py --check
                     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/unicode-18.0.0/CaseFolding.txt

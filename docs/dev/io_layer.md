@@ -765,3 +765,30 @@ poller. `BlockingEdge` gives the loop two ordinary streams in its place:
   far ends' `ended` events as it shuts down.
 - Callers: MCP over `PipeReader`/`PipeWriter` (`Server::start`), the attach
   bridge's standard streams, child-process stdio and the console.
+
+## 16. The wait rule (STXC-CONC-W)
+
+The I/O migration's gate (`tools/check_wait_rules.py`, in STXlib and
+GUI.Forms alike; redrafted 2026-11-29 from the blocking-wait sweep's
+section 4):
+
+1. Every blocking wait can be ended by its owner: the stop reaches the
+   layer that blocks (never queued behind the operation it stops), is
+   sticky and read before blocking, and a stopped result ends the wait.
+2. Lifetimes are structured: stop, then join. Abandoning a thread is the
+   registered exception.
+3. No thread waits on its own waker (section 3).
+4. No raw blocking I/O call outside this layer's backends
+   (`src/hosted/*/io_*.cpp`): a pipe, socket, FIFO or child stream is a
+   Loop's stream, or a BlockingEdge's when the handle is inherited and
+   synchronous.
+
+The lint finds the blocking primitives (synchronous `ReadFile`/`WriteFile`,
+`INFINITE` waits, `GetOverlappedResult(..., TRUE)`, `FlushFileBuffers`,
+`ConnectNamedPipe` without `OVERLAPPED`, POSIX descriptor calls, `waitpid`
+without `WNOHANG`, pthread joins and waits, dispatch waits for ever,
+`dispatch_sync`, `waitUntilDone:YES`, `CFRunLoopRun`, `XNextEvent`,
+`SendMessage`, `getaddrinfo`, host modal loops, Xlib round trips,
+`WaitForVBlank`, every `join()`) and fails on each one that carries no
+`// stxc-wait: <class> <reason>` and is not in the shrink-only baseline
+(`tools/wait_baseline.txt`). It runs as the `stxlib_wait_rules` test.
