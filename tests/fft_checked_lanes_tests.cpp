@@ -23,6 +23,15 @@
 //
 // The argument that every size above checked_cap repeats a pattern already
 // run below it is in proofs/REPORT.md.
+//
+// Sharding (`--shard K/N`, tests/shard.hpp; owner: no test over a minute):
+// the items are the (combination, size) pairs in the order main enumerates
+// them, both precisions per item, and shard K runs the items whose index is
+// K modulo N. The N shards partition the domain, so the proof holds when all
+// N pass (CMakeLists.txt registers them, STXLIB_FFT_CHECKED_LANES_SHARDS).
+// A plain mode sweep has 15 sizes, so with a shard count prime to 15 every
+// shard gets its share of the largest sizes. Without --shard the program
+// runs every item.
 
 #include "stxlib/fft.hpp"
 #include "stxlib/result.hpp"
@@ -32,6 +41,7 @@
 
 #include "algorithms/fft/checked_lanes.hpp"
 #include "algorithms/fft/plan_state.hpp"
+#include "shard.hpp"
 #include "test_support.hpp"
 
 #include <cstdio>
@@ -156,8 +166,14 @@ void run32(const usize n, const Combination& combination) {
     return options;
 }
 
-void run_every_size(const Combination& combination, const usize smallest, usize& runs) {
+// Every size of one combination; `item` numbers the (combination, size)
+// pairs across the whole enumeration, and only the shard's own are run.
+void run_every_size(const Combination& combination, const usize smallest, const stxlib_tests::Shard& shard,
+                    unsigned long long& item, usize& runs) {
     for (usize n = smallest; n <= checked_cap; n <<= 1) {
+        const bool owned = shard.owns(item);
+        item = item + 1;
+        if (!owned) continue;
         run64(n, combination);
         run32(n, combination);
         runs = runs + 1;
@@ -166,7 +182,13 @@ void run_every_size(const Combination& combination, const usize smallest, usize&
 
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    stxlib_tests::Shard shard;
+    if (!stxlib_tests::shard_from_arguments(argc, argv, shard)) {
+        std::fprintf(stderr, "usage: stxlib_fft_checked_lanes_tests [--shard K/N]\n");
+        return 2;
+    }
+    unsigned long long item = 0;
     const Level hardware = stxlib::simd::hardware_level();
     const Level levels[3] = {Level::scalar, Level::vector128, Level::avx2_fma};
     const WalkTier tiers[3] = {WalkTier::exact_portable, WalkTier::exact128, WalkTier::fused128};
@@ -179,7 +201,7 @@ int main() {
         shifted.mode = Mode::shifted;
         shifted.level = level;
         shifted.lanes_expected = false; // BODFT's own intrinsics, checked by ASan
-        run_every_size(shifted, 2, runs);
+        run_every_size(shifted, 2, shard, item, runs);
         // The plain mode: every forward and inverse engine pair. A pair with
         // the walk also runs every walk tier this machine runs, with and
         // without the straight-line kernels, the gaps on and off, and three
@@ -202,13 +224,14 @@ int main() {
                         // The walk and DIT reach the lane helpers at every
                         // level; DIF only through its vector codelets.
                         plain.lanes_expected = forward != Engine::dif || inverse != Engine::dif;
-                        run_every_size(plain, 4, runs);
+                        run_every_size(plain, 4, shard, item, runs);
                     }
                 }
             }
         }
     }
-    std::printf("stx_fft checked lanes: %zu size runs up to N = %zu, %llu lane accesses checked\n", runs, checked_cap,
-                static_cast<unsigned long long>(checks_now()));
+    std::printf("stx_fft checked lanes, shard %llu/%llu: %zu of %llu size runs up to N = %zu, %llu lane accesses "
+                "checked\n",
+                shard.index, shard.count, runs, item, checked_cap, static_cast<unsigned long long>(checks_now()));
     return stxlib_tests::finish("stx_fft checked lanes");
 }

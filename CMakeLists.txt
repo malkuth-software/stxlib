@@ -2165,8 +2165,17 @@ if(STXLIB_TESTS)
         target_include_directories(stxlib_fft_checked_lanes_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests
                                    ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_fft_checked_lanes_tests PRIVATE ${stxlib_test_warnings})
-        add_test(NAME stxlib_fft_checked_lanes COMMAND stxlib_fft_checked_lanes_tests)
-        set_tests_properties(stxlib_fft_checked_lanes PROPERTIES TIMEOUT 3600)
+        # Sharded (tests/shard.hpp; owner: no test over a minute): the N
+        # shards partition the (combination, size) pairs, so all N passing is
+        # the whole run. 61 (prime, so prime to a sweep's 15 sizes) spreads
+        # the largest sizes evenly. If the slowest shard nears 60 s, raise the
+        # shard count, never the limit.
+        set(STXLIB_FFT_CHECKED_LANES_SHARDS 61 CACHE STRING "Shards of the exhaustive checked-lane run")
+        stxlib_add_shards(stxlib_fft_checked_lanes ${STXLIB_FFT_CHECKED_LANES_SHARDS} stxlib_fft_checked_lanes_tests)
+        math(EXPR stxlib_fft_checked_lanes_last "${STXLIB_FFT_CHECKED_LANES_SHARDS} - 1")
+        foreach(stxlib_fft_checked_lanes_shard RANGE ${stxlib_fft_checked_lanes_last})
+            set_tests_properties(stxlib_fft_checked_lanes_${stxlib_fft_checked_lanes_shard} PROPERTIES TIMEOUT 60)
+        endforeach()
     endif()
 
     # The thread pool against the C original it ports (tests/reference/,
