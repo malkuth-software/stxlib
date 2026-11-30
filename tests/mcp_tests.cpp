@@ -10,8 +10,11 @@
 // handler's context ends); subscriptions/listen (acknowledgement, tagged
 // notifications, the closing response at shutdown); the legacy era
 // (initialize, ping, logging/setLevel, resources/subscribe, untagged
-// list_changed); shutdown on end of input and on stop(); bind refusals; and
-// the JSON Schema subset itself (src/mcp/schema.hpp).
+// list_changed); shutdown on end of input and on stop(); a client that
+// stops reading (backpressure, a responsive server, a shutdown that
+// completes: B2 of the blocking-wait sweep); a server on streams of a loop
+// the program owns; bind refusals; and the JSON Schema subset itself
+// (src/mcp/schema.hpp).
 
 #include "stxlib/mcp.hpp"
 #include "stxlib/text.hpp"
@@ -747,13 +750,173 @@ void legacy_session() {
     CHECK(text_at(newest, "result|protocolVersion") == text_of(stxlib::mcp::legacy_protocol_version(0)));
     CHECK(integer_at(exchange_line(client, legacy("12", "subscriptions/listen", "")), "error|code") == -32601);
 
-    // stop(): serving ends with the input still open; the reader is
-    // abandoned, the output ends.
+    // stop(): serving ends with the input still open; the blocking edge's
+    // read is cancelled and joined, the output ends.
     client.server.stop();
     CHECK(client.server.wait() == ServeEnd::stopped);
     CHECK(read_line(client).empty());
     CHECK(fixture.input_ended.load() == 0);
     client.to_server.close();
+}
+
+
+// ---- a client that stops reading (B2) ----------------------------------------------------------
+
+struct Flood final {
+    Client* client{nullptr};
+    std::atomic<int> sent{0};
+    std::atomic<bool> failed{false};
+};
+
+constexpr int flood_requests = 4000;
+
+// Writes requests until all are sent or the write fails (the server closed
+// its input at shutdown). Blocks in the write while the server pushes back.
+void flood_entry(const stxlib::StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    Flood& flood = *static_cast<Flood*>(context);
+    for (int index = 0; index < flood_requests; ++index) {
+        const std::string framed = modern(std::to_string(1000 + index), "server/discover", "") + "\n";
+        const OperationStatus written = (*flood.client).to_server.write_all(
+            View<Byte>(reinterpret_cast<const Byte*>(framed.data()), framed.size()));
+        if (written.failed()) {
+            flood.failed.store(true);
+            return;
+        }
+        flood.sent.fetch_add(1);
+    }
+}
+
+void client_stops_reading() {
+    Fixture fixture;
+    Client client;
+    if (!open_client(client, fixture, 16 * 1024)) return;
+    Flood flood;
+    flood.client = &client;
+    OperationResult<stxlib::Thread> started = stxlib::Thread::start(&flood_entry, &flood);
+    CHECK(started.succeeded());
+    if (started.failed()) return;
+    stxlib::Thread flooder = static_cast<OperationResult<stxlib::Thread>&&>(started).take_value();
+    // Nobody reads the output. The server answers until the output's pipe,
+    // the edge and the lanes are full, then pushes back on its input: what
+    // it has read stops growing well short of what was sent.
+    stxlib::u64 last = 0;
+    for (int settled = 0, round = 0; settled < 25 && round < 1000; ++round) {
+        stxlib::sleep_for(Duration::milliseconds(4));
+        const stxlib::u64 now = client.server.counters().messages_read;
+        settled = now == last ? settled + 1 : 0;
+        last = now;
+    }
+    CHECK(last > 0);
+    CHECK(last < static_cast<stxlib::u64>(flood_requests));
+    // The server stays responsive: notifications and queries return at once
+    // (a full notice channel drops its oldest).
+    const IntervalTime before = IntervalTime::now();
+    for (int index = 0; index < 200; ++index) client.server.notify_tools_changed();
+    static_cast<void>(client.server.counters());
+    static_cast<void>(client.server.client());
+    CHECK(IntervalTime::now() < before.after(Duration::seconds(2)));
+    // Shutdown completes: stop ends serving, the flush is a discard, the
+    // edge's blocked write and read are cancelled and joined.
+    client.server.stop();
+    CHECK(client.server.wait() == ServeEnd::stopped);
+    // The server's input is closed: the flooder's write fails and it ends.
+    CHECK(flooder.join() == stxlib::JoinResult::joined);
+    CHECK(flood.failed.load() || flood.sent.load() == flood_requests);
+    CHECK(fixture.input_ended.load() == 0);
+}
+
+// ---- a server on streams of a loop the program owns ----------------------------------------------
+
+struct LoopClient final {
+    std::string pending{};
+    std::atomic<int> lines{0};
+    std::atomic<bool> ended{false};
+    stxlib::Mutex mutex{};
+};
+
+stxlib::io::Take loop_client_message(void* const context, const stxlib::io::Message& message) noexcept {
+    LoopClient& client = *static_cast<LoopClient*>(context);
+    {
+        stxlib::ScopedLock lock(client.mutex);
+        client.pending.append(reinterpret_cast<const char*>(message.bytes.data()), message.bytes.count());
+        client.pending.push_back('\n');
+    }
+    client.lines.fetch_add(1);
+    return stxlib::io::Take::taken;
+}
+
+void loop_client_ended(void* const context, const stxlib::io::StreamId stream,
+                       const stxlib::io::StreamEnd& end) noexcept {
+    static_cast<void>(stream);
+    static_cast<void>(end);
+    (*static_cast<LoopClient*>(context)).ended.store(true);
+}
+
+bool wait_lines(const LoopClient& client, const int count) {
+    for (int round = 0; round < 5000; ++round) {
+        if (client.lines.load() >= count) return true;
+        stxlib::sleep_for(Duration::milliseconds(1));
+    }
+    return false;
+}
+
+void server_on_own_loop() {
+    Fixture fixture;
+    ServerIdentity identity;
+    identity.name = "app.example.loop";
+    identity.version = "1";
+    ServerOptions options;
+    options.message_limit = 16 * 1024;
+    OperationResult<Server> created = Server::create(identity, options, ServerEvents{&fixture, nullptr, &on_input_ended,
+                                                                                     nullptr, nullptr});
+    CHECK(created.succeeded());
+    if (created.failed()) return;
+    Server server = static_cast<OperationResult<Server>&&>(created).take_value();
+    bind_everything(server, fixture);
+    stxlib::io::LoopLimits limits;
+    limits.receive_window_bytes = stxlib::mcp::stream_window_bytes(options);
+    OperationResult<stxlib::io::LoopThread> made = stxlib::io::LoopThread::start(limits, stxlib::io::UiWake{});
+    CHECK(made.succeeded());
+    if (made.failed()) return;
+    stxlib::io::LoopThread thread = static_cast<OperationResult<stxlib::io::LoopThread>&&>(made).take_value();
+    stxlib::io::Loop& loop = thread.loop();
+    LoopClient client;
+    const stxlib::io::StreamEvents client_events{&client, &loop_client_message, nullptr, &loop_client_ended, nullptr};
+    OperationResult<stxlib::io::StreamPair> pair = loop.open_pair(stxlib::mcp::stream_options(options),
+                                                                  server.stream_events(), stxlib::io::StreamOptions{},
+                                                                  client_events);
+    CHECK(pair.succeeded());
+    if (pair.failed()) return;
+    const stxlib::io::StreamId served = (*pair.value()).first;
+    const stxlib::io::StreamId peer = (*pair.value()).second;
+    // A request sent before start waits in the window.
+    const std::string early = modern("1", "server/discover", "") + "\n";
+    CHECK(loop.send(peer, View<Byte>(reinterpret_cast<const Byte*>(early.data()), early.size())) ==
+          stxlib::io::SendResult::accepted);
+    stxlib::sleep_for(Duration::milliseconds(20));
+    CHECK(client.lines.load() == 0);
+    CHECK(server.start(loop, served, served).succeeded());
+    CHECK(wait_lines(client, 1));
+    // An over-long line is answered -32600 and the stream goes on.
+    const std::string huge = std::string(20 * 1024, 'x') + "\n" + modern("2", "server/discover", "") + "\n";
+    CHECK(loop.send(peer, View<Byte>(reinterpret_cast<const Byte*>(huge.data()), huge.size())) ==
+          stxlib::io::SendResult::accepted);
+    CHECK(wait_lines(client, 3));
+    {
+        stxlib::ScopedLock lock(client.mutex);
+        CHECK(contains(client.pending, "-32600"));
+        CHECK(contains(client.pending, R"("id":2)"));
+    }
+    CHECK(server.counters().oversized_messages == 1);
+    // The client ends its sending: serving ends as input_ended, and the
+    // connection is closed after what was queued.
+    CHECK(loop.close(peer, stxlib::io::CloseMode::flush) == stxlib::io::CloseResult::accepted);
+    CHECK(server.wait() == ServeEnd::input_ended);
+    CHECK(fixture.input_ended.load() == 1);
+    // The server's stream is gone; the loop stops after the server.
+    stxlib::io::Stopping stopping = thread.stop();
+    CHECK(stopping.join() == stxlib::JoinResult::joined);
 }
 
 // ---- creation, binding and starting refusals -------------------------------------------------------
@@ -937,5 +1100,7 @@ int main() {
     refusals();
     modern_session();
     legacy_session();
+    client_stops_reading();
+    server_on_own_loop();
     return stxlib_tests::finish("mcp");
 }
