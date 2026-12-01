@@ -122,7 +122,7 @@ struct TrampolineEntry final {
 };
 
 namespace detail {
-class TrampolineSlots;
+struct TrampolineSlots;
 } // namespace detail
 
 // The untyped table. Targets are borrowed: each stays alive until its

@@ -128,7 +128,7 @@ struct TrampolineSlot final {
     std::atomic<void*> target{nullptr};
 };
 
-class TrampolineSlots final {
+struct TrampolineSlots final {
 public:
     usize capacity{0};
     TrampolineSlot* slots{nullptr};
