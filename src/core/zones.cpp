@@ -23,6 +23,7 @@
 // below is the same rule (footer_type_at there).
 
 #include "stxlib/local_time.hpp"
+#include "stxlib/types.hpp"
 
 #include "core/civil.hpp"
 
@@ -120,7 +121,7 @@ consteval bool tables_agree() {
 static_assert(tables_agree(), "src/zones/zone_data.inc is inconsistent; regenerate it");
 
 // Byte order of two names, as tzcompile.py sorted them: -1, 0 or 1.
-int compare_names(const char* const left, const usize left_count, const char* const right,
+i32 compare_names(const char* const left, const usize left_count, const char* const right,
                   const usize right_count) noexcept {
     const usize shorter = left_count < right_count ? left_count : right_count;
     for (usize index = 0; index < shorter; ++index) {
@@ -237,7 +238,7 @@ OperationResult<Zone> Zone::named(const TextView name) noexcept {
     while (low < high) {
         const usize middle = low + (high - low) / 2;
         const ZoneName& entry = zone_names[middle];
-        const int order = compare_names(entry.name, entry.length, name.data(), name.count());
+        const i32 order = compare_names(entry.name, entry.length, name.data(), name.count());
         if (order == 0) {
             const Zone result(static_cast<u16>(middle));
             return OperationResult<Zone>::success(result);

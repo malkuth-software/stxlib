@@ -51,7 +51,7 @@ public:
         usize count = 0;
         usize rest = value;
         do {
-            digits[count] = static_cast<char>('0' + static_cast<int>(rest % 10));
+            digits[count] = static_cast<char>('0' + static_cast<i32>(rest % 10));
             count = count + 1;
             rest = rest / 10;
         } while (rest != 0);

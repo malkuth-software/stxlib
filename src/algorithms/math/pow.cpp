@@ -59,6 +59,7 @@
 // special input follows C99 Annex F.
 
 #include "stxlib/math.hpp"
+#include "stxlib/types.hpp"
 
 #include "exp_core.hpp"
 #include "log_core.hpp"
@@ -137,12 +138,12 @@ constexpr std::uint64_t pow_y_kernel_high = 0x43f0000000000000ULL;  // 2^64
 // least 2^-70 (the grid argument at the head of this file), and for both
 // ends of every cell 0 < M n < 2^63 and |M n - 2^62| <= 2^53 (M n - 2^62 is
 // linear in M, so the ends are its extremes).
-constexpr int pow_grid_cell_count = 1024;
-constexpr int pow_grid_cell_shift = 42;
+constexpr i32 pow_grid_cell_count = 1024;
+constexpr i32 pow_grid_cell_shift = 42;
 constexpr std::int64_t pow_grid_unity = std::int64_t{1} << 62;
 constexpr std::int64_t pow_grid_residual_limit = std::int64_t{1} << 53;
 
-constexpr bool pow_grid_cell_valid(const int index) noexcept {
+constexpr bool pow_grid_cell_valid(const i32 index) noexcept {
     const PowGridCell& cell = pow_grid_cells[index];
     const std::int64_t lowest = static_cast<std::int64_t>(pow_grid_cell_count + index) << pow_grid_cell_shift;
     const std::int64_t highest =
@@ -168,7 +169,7 @@ constexpr bool pow_grid_table_valid() noexcept {
     }
     const PowGridCell& last = pow_grid_cells[pow_grid_cell_count - 1];
     if (last.numerator != pow_grid_cell_count / 2 || last.head != 1.0 || last.tail != 0.0) return false;
-    for (int index = 0; index < pow_grid_cell_count; ++index) {
+    for (i32 index = 0; index < pow_grid_cell_count; ++index) {
         if (!pow_grid_cell_valid(index)) return false;
     }
     return true;

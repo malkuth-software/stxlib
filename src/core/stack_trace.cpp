@@ -6,6 +6,7 @@
 #include "stxlib/capabilities.hpp"
 #include "stxlib/images.hpp"
 #include "stxlib/stack_trace.hpp"
+#include "stxlib/types.hpp"
 
 #include "core/stack_line.hpp"
 #include "hosted/host.hpp"
@@ -38,7 +39,7 @@ void write_stack_trace(const View<uptr> addresses) noexcept {
     // would unwind through this noexcept function and terminate, so it is
     // held off for the writes and restored after (fail_fast has already
     // turned it off for good before its reporter runs, fail_fast.cpp).
-    const int cancellation = host::cancellation_off();
+    const i32 cancellation = host::cancellation_off();
     for (usize index = 0; index < addresses.count(); ++index) {
         const uptr address = addresses[index];
         stack_line::Frame frame{};

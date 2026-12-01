@@ -65,7 +65,7 @@ inline constexpr usize trampoline_nesting_limit = 32;
 // The most bits of a handle that hold the slot index (a table of
 // trampoline_capacity_limit slots); a smaller table uses fewer, and the rest
 // of a pointer's bits hold the generation.
-inline constexpr unsigned trampoline_index_bits = 16;
+inline constexpr u32 trampoline_index_bits = 16;
 // The fewest attachments one slot of any table accepts before it is
 // retired (a table with the widest index): every generation fits beside the
 // index in a context pointer. TrampolineTable::generation_limit gives a

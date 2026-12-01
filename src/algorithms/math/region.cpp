@@ -36,6 +36,7 @@
 #include <limits>
 
 #include "region_functions.hpp"
+#include "stxlib/types.hpp"
 
 STXLIB_MATH_TARGET_PUSH
 
@@ -321,7 +322,7 @@ bool pow_float_exact(const double x, const double y, float& result) noexcept {
     const double scaled_y = y * 8.0;  // exact
     std::int64_t n = static_cast<std::int64_t>(scaled_y);
     if (static_cast<double>(n) != scaled_y) return false;
-    int k = 3;
+    i32 k = 3;
     while (k > 0 && (n & 1) == 0) {
         n >>= 1;
         --k;
@@ -329,12 +330,12 @@ bool pow_float_exact(const double x, const double y, float& result) noexcept {
     // x = odd 2^f from its bits (normal: the implicit bit set, so odd > 0).
     const std::uint64_t bits = std::bit_cast<std::uint64_t>(x);
     const std::uint64_t significand = (bits & region_mantissa_mask) | region_implicit_bit;
-    const int trailing = std::countr_zero(significand);
+    const i32 trailing = std::countr_zero(significand);
     std::uint64_t odd = significand >> trailing;
     const std::int64_t f = static_cast<std::int64_t>((bits >> 52) & 0x7ff) - 1075 + trailing;
     const std::int64_t root_degree = std::int64_t{1} << k;
     if (f % root_degree != 0) return false;
-    for (int level = 0; level < k; ++level) {
+    for (i32 level = 0; level < k; ++level) {
         // odd < 2^24: the square root of a perfect square is exact.
         const std::uint64_t root = static_cast<std::uint64_t>(std::sqrt(static_cast<double>(odd)));
         if (root * root != odd) return false;

@@ -6,6 +6,7 @@
 // (case_folding_full_table.inc).
 
 #include "stxlib/case_folding.hpp"
+#include "stxlib/types.hpp"
 
 #include "algorithms/case_folding_core.hpp"
 
@@ -74,7 +75,7 @@ Formatted fold_case(const MutableView<char> output, const TextView text) noexcep
 }
 
 TextOrder compare_folded(const TextView left, const TextView right) noexcept {
-    const int order = core::compare(left.data(), left.count(), right.data(), right.count());
+    const i32 order = core::compare(left.data(), left.count(), right.data(), right.count());
     if (order < 0) return TextOrder::before;
     if (order > 0) return TextOrder::after;
     return TextOrder::same;

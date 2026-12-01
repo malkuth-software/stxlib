@@ -348,7 +348,7 @@ struct DebuggerThreadSlot final {
 static_assert(sizeof(DebuggerThreadSlot) == sizeof(DebuggerThreadEntry),
               "the registry entry matches its public layout");
 
-enum class ReporterPhase : int {
+enum class ReporterPhase : i32 {
     none = 0,
     installing = 1,
     installed = 2,
@@ -358,7 +358,7 @@ struct ProcessState final {
     u32 layout{layout_key};
     // Publishes `reporter`: written while installing, read after an acquire
     // load of installed (fail_fast.cpp).
-    std::atomic<int> reporter_phase{static_cast<int>(ReporterPhase::none)};
+    std::atomic<i32> reporter_phase{static_cast<i32>(ReporterPhase::none)};
     FailFastReporter reporter{};
 
     // The console (console.cpp). Output calls hold output_lock so no other

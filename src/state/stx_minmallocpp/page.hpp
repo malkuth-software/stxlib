@@ -92,6 +92,7 @@
 
 #include "state/stx_minmallocpp/layout.hpp"
 #include "state/stx_minmallocpp/os.hpp"
+#include "stxlib/types.hpp"
 
 #include <atomic>
 #include <bit>
@@ -196,7 +197,7 @@ inline void begin_table_lifetimes(const uptr address, const usize count) noexcep
 // Debug stxlib_state). A failed check records where and stops the process.
 // The conditions are the ones the exit tables state (proofs/
 // stx_minmallocpp_graph.md).
-[[noreturn]] void check_failed(const char* file, int line) noexcept;
+[[noreturn]] void check_failed(const char* file, i32 line) noexcept;
 
 #if defined(STXLIB_STX_MINMALLOCPP_CHECKS)
 #define STX_MINMALLOCPP_CHECK(condition)                                                         \

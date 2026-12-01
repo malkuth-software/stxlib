@@ -10,6 +10,7 @@
 #include "exp_table256.hpp"
 #include "constants.hpp"
 #include "kernel_support.hpp"
+#include "stxlib/types.hpp"
 
 STXLIB_MATH_TARGET_PUSH
 
@@ -39,7 +40,7 @@ struct ExpSplits final {
 
 constexpr ExpSplits make_exp_splits() noexcept {
     ExpSplits table{};
-    for (int i = 0; i < 256; ++i) table.values[i] = veltkamp_split(exp_table_256[i].hi);
+    for (i32 i = 0; i < 256; ++i) table.values[i] = veltkamp_split(exp_table_256[i].hi);
     return table;
 }
 
@@ -60,7 +61,7 @@ struct ExpCuts final {
 
 constexpr ExpCuts make_exp_cuts() noexcept {
     ExpCuts table{};
-    for (int i = 0; i < 256; ++i) {
+    for (i32 i = 0; i < 256; ++i) {
         const ExpEntry& entry = exp_table_256[i];
         const double t1 = cut_26(entry.hi);
         const double t2 = (entry.hi - t1) + entry.lo;

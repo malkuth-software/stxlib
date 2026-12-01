@@ -43,8 +43,8 @@
 // ---------------------------------------------------------------------------
 
 
-static inline void binomial_fwd(double* __restrict v, int h) {
-    int i = 0;
+static inline void binomial_fwd(double* __restrict v, i32 h) {
+    i32 i = 0;
 
 #if STXLIB_FFT_LEVEL >= 2
     for (; i + 3 < h; i += 4) {
@@ -72,8 +72,8 @@ static inline void binomial_fwd(double* __restrict v, int h) {
 }
 
 // Fused "copy input + first binomial split": v[i] = in[i] + in[h+i], v[h+i] = in[i] - in[h+i].
-static inline void binomial_oop(const double* __restrict in, double* __restrict v, int h) {
-    int i = 0;
+static inline void binomial_oop(const double* __restrict in, double* __restrict v, i32 h) {
+    i32 i = 0;
 
 #if STXLIB_FFT_LEVEL >= 2
     for (; i + 3 < h; i += 4) {
@@ -100,8 +100,8 @@ static inline void binomial_oop(const double* __restrict in, double* __restrict 
     }
 }
 
-static inline void binomial_inv(double* __restrict v, int h) {
-    int i = 0;
+static inline void binomial_inv(double* __restrict v, i32 h) {
+    i32 i = 0;
 
 #if STXLIB_FFT_LEVEL >= 2
     const V4D half4 = v4d_set1(0.5);
@@ -131,13 +131,13 @@ static inline void binomial_inv(double* __restrict v, int h) {
 }
 
 // One normalized-quadratic split: block [A0|B0|A1|B1] of quarters q.
-static inline void norm_q_fwd(double* __restrict p, int q, double c_scalar, double s_scalar) {
+static inline void norm_q_fwd(double* __restrict p, i32 q, double c_scalar, double s_scalar) {
     double* __restrict A0p = p;
     double* __restrict B0p = p + q;
     double* __restrict A1p = p + 2*q;
     double* __restrict B1p = p + 3*q;
 
-    int n = 0;
+    i32 n = 0;
 
 #if STXLIB_FFT_LEVEL >= 2
     {
@@ -201,17 +201,17 @@ static inline void norm_q_fwd(double* __restrict p, int q, double c_scalar, doub
 // Two tree levels in one pass: parent rotation (c,s) plus both child rotations
 // (c0,s0), (c1,s1) applied while the data is in registers. Halves the load/store
 // traffic of the norm cascade. valid for q2 spine fusion
-static inline void norm2_fused(double* __restrict p, int q,
+static inline void norm2_fused(double* __restrict p, i32 q,
                                double c, double s,
                                double c0, double s0,
                                double c1, double s1) {
-    const int qh = q >> 1;
+    const i32 qh = q >> 1;
     double* __restrict A0 = p;
     double* __restrict B0 = p + q;
     double* __restrict A1 = p + 2*q;
     double* __restrict B1 = p + 3*q;
 
-    int n = 0;
+    i32 n = 0;
 
 #if STXLIB_FFT_LEVEL >= 2
     {
@@ -338,13 +338,13 @@ static inline void norm2_fused(double* __restrict p, int q,
     }
 }
 
-static inline void norm_q_inv(double* __restrict p, int q, double c_scalar, double s_scalar) {
+static inline void norm_q_inv(double* __restrict p, i32 q, double c_scalar, double s_scalar) {
     double* __restrict C0p = p;
     double* __restrict C1p = p + q;
     double* __restrict D0p = p + 2*q;
     double* __restrict D1p = p + 3*q;
 
-    int n = 0;
+    i32 n = 0;
 
 #if STXLIB_FFT_LEVEL >= 2
     {
@@ -421,17 +421,17 @@ static inline void norm_q_inv(double* __restrict p, int q, double c_scalar, doub
 
 // Exact inverse of norm2_fused: undo both child rotations and the parent
 // rotation in one pass over the block. Caller guarantees q >= 16 so qh >= 8.
-static inline void norm2_inv_fused(double* __restrict p, int q,
+static inline void norm2_inv_fused(double* __restrict p, i32 q,
                                    double c, double s,
                                    double c0, double s0,
                                    double c1, double s1) {
-    const int qh = q >> 1;
+    const i32 qh = q >> 1;
     double* __restrict A0 = p;
     double* __restrict B0 = p + q;
     double* __restrict A1 = p + 2*q;
     double* __restrict B1 = p + 3*q;
 
-    int n = 0;
+    i32 n = 0;
 
 #if STXLIB_FFT_LEVEL >= 2
     {
@@ -582,8 +582,8 @@ static inline void norm2_inv_fused(double* __restrict p, int q,
 // 4-wide SSE2/NEON, exact scalar tail.
 // ---------------------------------------------------------------------------
 
-static inline void binomial_fwd_f32(float* __restrict v, int h) {
-    int i = 0;
+static inline void binomial_fwd_f32(float* __restrict v, i32 h) {
+    i32 i = 0;
 
 #if STXLIB_FFT_LEVEL >= 2
     for (; i + 7 < h; i += 8) {
@@ -610,8 +610,8 @@ static inline void binomial_fwd_f32(float* __restrict v, int h) {
     }
 }
 
-static inline void binomial_oop_f32(const float* __restrict in, float* __restrict v, int h) {
-    int i = 0;
+static inline void binomial_oop_f32(const float* __restrict in, float* __restrict v, i32 h) {
+    i32 i = 0;
 
 #if STXLIB_FFT_LEVEL >= 2
     for (; i + 7 < h; i += 8) {
@@ -638,8 +638,8 @@ static inline void binomial_oop_f32(const float* __restrict in, float* __restric
     }
 }
 
-static inline void binomial_inv_f32(float* __restrict v, int h) {
-    int i = 0;
+static inline void binomial_inv_f32(float* __restrict v, i32 h) {
+    i32 i = 0;
 
 #if STXLIB_FFT_LEVEL >= 2
     {
@@ -672,13 +672,13 @@ static inline void binomial_inv_f32(float* __restrict v, int h) {
     }
 }
 
-static inline void norm_q_fwd_f32(float* __restrict p, int q, float c_scalar, float s_scalar) {
+static inline void norm_q_fwd_f32(float* __restrict p, i32 q, float c_scalar, float s_scalar) {
     float* __restrict A0p = p;
     float* __restrict B0p = p + q;
     float* __restrict A1p = p + 2*q;
     float* __restrict B1p = p + 3*q;
 
-    int n = 0;
+    i32 n = 0;
 
 #if STXLIB_FFT_LEVEL >= 2
     {
@@ -741,17 +741,17 @@ static inline void norm_q_fwd_f32(float* __restrict p, int q, float c_scalar, fl
 
 // Two fused tree levels, float lane-doubled twin of norm2_fused.
 // Caller guarantees q >= 16 so qh >= 8.
-static inline void norm2_fused_f32(float* __restrict p, int q,
+static inline void norm2_fused_f32(float* __restrict p, i32 q,
                                    float c, float s,
                                    float c0, float s0,
                                    float c1, float s1) {
-    const int qh = q >> 1;
+    const i32 qh = q >> 1;
     float* __restrict A0 = p;
     float* __restrict B0 = p + q;
     float* __restrict A1 = p + 2*q;
     float* __restrict B1 = p + 3*q;
 
-    int n = 0;
+    i32 n = 0;
 
 #if STXLIB_FFT_LEVEL >= 2
     {
@@ -880,13 +880,13 @@ static inline void norm2_fused_f32(float* __restrict p, int q,
     }
 }
 
-static inline void norm_q_inv_f32(float* __restrict p, int q, float c_scalar, float s_scalar) {
+static inline void norm_q_inv_f32(float* __restrict p, i32 q, float c_scalar, float s_scalar) {
     float* __restrict C0p = p;
     float* __restrict C1p = p + q;
     float* __restrict D0p = p + 2*q;
     float* __restrict D1p = p + 3*q;
 
-    int n = 0;
+    i32 n = 0;
 
 #if STXLIB_FFT_LEVEL >= 2
     {
@@ -966,17 +966,17 @@ static inline void norm_q_inv_f32(float* __restrict p, int q, float c_scalar, fl
 }
 
 // Exact inverse of norm2_fused_f32. Caller guarantees q >= 16 so qh >= 8.
-static inline void norm2_inv_fused_f32(float* __restrict p, int q,
+static inline void norm2_inv_fused_f32(float* __restrict p, i32 q,
                                        float c, float s,
                                        float c0, float s0,
                                        float c1, float s1) {
-    const int qh = q >> 1;
+    const i32 qh = q >> 1;
     float* __restrict A0 = p;
     float* __restrict B0 = p + q;
     float* __restrict A1 = p + 2*q;
     float* __restrict B1 = p + 3*q;
 
-    int n = 0;
+    i32 n = 0;
 
 #if STXLIB_FFT_LEVEL >= 2
     {
@@ -1163,14 +1163,14 @@ public:
         X[N / 2].re = work[0] - work[1];
         X[N / 2].im = 0.0f;
 
-        const int* __restrict kin = KINV;
-        int k = 1;
+        const i32* __restrict kin = KINV;
+        i32 k = 1;
         for (; k + 3 < N / 2; k += 4) {
             pack4_residues_to_complex_f32(X + k, work,
                                           kin[k], kin[k + 1], kin[k + 2], kin[k + 3]);
         }
         for (; k < N / 2; ++k) {
-            const int m = kin[k];
+            const i32 m = kin[k];
             X[k].re = work[2*m];
             X[k].im = -work[2*m + 1];
         }
@@ -1180,13 +1180,13 @@ public:
     void inverse_f32(const Complex32* __restrict X, float* __restrict out) const {
         out[0] = 0.5f * (X[0].re + X[N / 2].re);
         out[1] = 0.5f * (X[0].re - X[N / 2].re);
-        int m = 1;
+        i32 m = 1;
         for (; m + 3 < N / 2; m += 4) {
             unpack4_complex_to_residues_f32(out + 2*m, X,
                                             IDX[m], IDX[m + 1], IDX[m + 2], IDX[m + 3]);
         }
         for (; m < N / 2; ++m) {
-            const int k = IDX[m];
+            const i32 k = IDX[m];
             out[2 * m] = X[k].re;
             out[2 * m + 1] = -X[k].im;
         }
@@ -1197,16 +1197,16 @@ private:
     using LeafTw = LeafTwiddles64;
     using LeafTwF = LeafTwiddles32;
 
-    int N;
-    int L;
-    const int* IDX;
-    const int* KINV;
+    i32 N;
+    i32 L;
+    const i32* IDX;
+    const i32* KINV;
     const double* C;
     const float* CF;
     const LeafTw* TW;
     const LeafTwF* TWF;
-    const int* OUTIDX;
-    const int* STANDARD_NATIVE_POS;
+    const i32* OUTIDX;
+    const i32* STANDARD_NATIVE_POS;
     const DifOp* FWD_SCHEDULE;
     u32 FWD_SCHEDULE_COUNT;
     const DifOp* FWD_RES_SCHEDULE;
@@ -1216,8 +1216,8 @@ private:
 
     // AVX2 measured better with two-phase packing from 8192; 128-bit SIMD keeps
     // fused scatter through 1048576 and only switches above it.
-    static constexpr int kAvx2TwoPhaseMinN = 8192;
-    static constexpr int kSimd128TwoPhaseMinExclusiveN = 1048576;
+    static constexpr i32 kAvx2TwoPhaseMinN = 8192;
+    static constexpr i32 kSimd128TwoPhaseMinExclusiveN = 1048576;
 
     bool standard_output_uses_two_phase() const {
 #if STXLIB_FFT_LEVEL >= 2
@@ -1231,15 +1231,15 @@ private:
 
     // The sine of leaf m's angle is its sibling's cosine (m > 1); leaf 1's
     // angle is pi/4.
-    inline double s_twiddle(int m) const {
-        const unsigned u = static_cast<unsigned>(m);
-        const unsigned flip = static_cast<unsigned>(-static_cast<int>(m > 1)) & 1u;
+    inline double s_twiddle(i32 m) const {
+        const u32 u = static_cast<u32>(m);
+        const u32 flip = static_cast<u32>(-static_cast<i32>(m > 1)) & 1u;
         return C[u ^ flip];
     }
 
-    inline float sf_twiddle(int m) const {
-        const unsigned u = static_cast<unsigned>(m);
-        const unsigned flip = static_cast<unsigned>(-static_cast<int>(m > 1)) & 1u;
+    inline float sf_twiddle(i32 m) const {
+        const u32 u = static_cast<u32>(m);
+        const u32 flip = static_cast<u32>(-static_cast<i32>(m > 1)) & 1u;
         return CF[u ^ flip];
     }
 
@@ -1248,8 +1248,8 @@ private:
 
     struct FloatSegment {
         float* data;
-        int q;
-        int m;
+        i32 q;
+        i32 m;
     };
 
     static inline void store4_interleaved_f32(float* __restrict dst,
@@ -1295,7 +1295,7 @@ private:
 
     static inline void pack4_residues_to_complex_f32(Complex32* __restrict dst,
                                                      const float* __restrict residues,
-                                                     int m0, int m1, int m2, int m3) {
+                                                     i32 m0, i32 m1, i32 m2, i32 m3) {
         store4_complex_f32(dst,
                            residues[2*m0], -residues[2*m0 + 1],
                            residues[2*m1], -residues[2*m1 + 1],
@@ -1305,7 +1305,7 @@ private:
 
     static inline void copy4_complex_f32(Complex32* __restrict dst,
                                         const Complex32* __restrict src,
-                                        int i0, int i1, int i2, int i3) {
+                                        i32 i0, i32 i1, i32 i2, i32 i3) {
         store4_complex_f32(dst,
                            src[i0].re, src[i0].im,
                            src[i1].re, src[i1].im,
@@ -1315,7 +1315,7 @@ private:
 
     static inline void unpack4_complex_to_residues_f32(float* __restrict dst,
                                                        const Complex32* __restrict src,
-                                                       int i0, int i1, int i2, int i3) {
+                                                       i32 i0, i32 i1, i32 i2, i32 i3) {
         store4_interleaved_f32(dst,
                                src[i0].re, -src[i0].im,
                                src[i1].re, -src[i1].im,
@@ -1339,7 +1339,7 @@ private:
     }
 
     static inline void norm_q2_fwd_f32(float* __restrict p, float c, float s) {
-        for (int n = 0; n < 2; ++n) {
+        for (i32 n = 0; n < 2; ++n) {
             const float A0 = p[n];
             const float B0 = p[2 + n];
             const float A1 = p[4 + n];
@@ -1517,22 +1517,22 @@ private:
 #endif
     }
 
-    void run_fwd_res_segments_f32(float* __restrict root, int root_q, int root_m) const {
+    void run_fwd_res_segments_f32(float* __restrict root, i32 root_q, i32 root_m) const {
         FloatSegment stack[96];
-        int stack_size = 0;
+        i32 stack_size = 0;
         stack[stack_size++] = FloatSegment{root, root_q, root_m};
 
         while (stack_size > 0) {
             --stack_size;
             const FloatSegment segment = stack[stack_size];
             float* __restrict v = segment.data;
-            const int q = segment.q;
-            const int m = segment.m;
+            const i32 q = segment.q;
+            const i32 m = segment.m;
 
             if (q >= 16) {
                 norm2_fused_f32(v, q, CF[m], sf_twiddle(m), CF[2*m], sf_twiddle(2*m), CF[2*m+1], sf_twiddle(2*m+1));
-                const int qq = q >> 2;
-                const int child_m = 4 * m;
+                const i32 qq = q >> 2;
+                const i32 child_m = 4 * m;
 
                 stack[stack_size++] = FloatSegment{v + 3*q, qq, child_m + 3};
                 stack[stack_size++] = FloatSegment{v + 2*q, qq, child_m + 2};
@@ -1575,25 +1575,25 @@ private:
         residue_spine_tail_fwd_f32(v);
     }
 
-    void forward_stage_f32(float* __restrict v, int jj) const {
-        const int s = N >> jj;
-        const int h = s >> 1;
-        const int q = s >> 2;
-        const int m_end = 1 << jj;
+    void forward_stage_f32(float* __restrict v, i32 jj) const {
+        const i32 s = N >> jj;
+        const i32 h = s >> 1;
+        const i32 q = s >> 2;
+        const i32 m_end = 1 << jj;
 
         binomial_fwd_f32(v, h);
 
         if (q == 1) {
-            for (int m = 1; m < m_end; ++m) norm_q1_fwd_f32(v + m*s, CF[m], sf_twiddle(m));
+            for (i32 m = 1; m < m_end; ++m) norm_q1_fwd_f32(v + m*s, CF[m], sf_twiddle(m));
         } else if (q == 2) {
-            for (int m = 1; m < m_end; ++m) norm_q2_fwd_f32(v + m*s, CF[m], sf_twiddle(m));
+            for (i32 m = 1; m < m_end; ++m) norm_q2_fwd_f32(v + m*s, CF[m], sf_twiddle(m));
         } else {
-            for (int m = 1; m < m_end; ++m) norm_q_fwd_f32(v + m*s, q, CF[m], sf_twiddle(m));
+            for (i32 m = 1; m < m_end; ++m) norm_q_fwd_f32(v + m*s, q, CF[m], sf_twiddle(m));
         }
     }
 
     void forward_residues_inplace_f32(float* __restrict v) const {
-        for (int jj = 0; jj < L - 1; ++jj) {
+        for (i32 jj = 0; jj < L - 1; ++jj) {
             forward_stage_f32(v, jj);
         }
     }
@@ -1612,9 +1612,9 @@ private:
     // The residue inverse of the segment (v, q, m): its four quarters, then
     // the node. q quarters each level, from at most N / 8.
     // recursion-bound: radix4_depth_limit; stack 256 bytes per level
-    void rec_inv_res_f32(float* __restrict v, int q, int m) const {
+    void rec_inv_res_f32(float* __restrict v, i32 q, i32 m) const {
         if (q >= 16) {
-            const int qq = q >> 2;
+            const i32 qq = q >> 2;
             rec_inv_res_f32(v,       qq, 4*m);
             rec_inv_res_f32(v + q,   qq, 4*m + 1);
             rec_inv_res_f32(v + 2*q, qq, 4*m + 2);
@@ -1657,14 +1657,14 @@ private:
 #endif
             switch (op.kind) {
             case DifOpKind::norm2: {
-                const int m = static_cast<int>(op.m);
-                const int q = static_cast<int>(op.q);
+                const i32 m = static_cast<i32>(op.m);
+                const i32 q = static_cast<i32>(op.q);
                 norm2_inv_fused_f32(base, q, CF[m], sf_twiddle(m), CF[2*m], sf_twiddle(2*m),
                                     CF[2*m+1], sf_twiddle(2*m+1));
                 break;
             }
             case DifOpKind::codelet_q8: {
-                const int m = static_cast<int>(op.m);
+                const i32 m = static_cast<i32>(op.m);
                 codelet_d3_tw_res_inv_f32(base, TWF[2*m]);
                 codelet_d3_tw_res_inv_f32(base + 16, TWF[2*m + 1]);
                 norm_q_inv_f32(base, 8, CF[m], sf_twiddle(m));
@@ -1675,7 +1675,7 @@ private:
                 codelet_d3_tw_res_inv_f32(base, TWF[op.m]);
                 break;
             case DifOpKind::binomial:
-                binomial_inv_f32(base, static_cast<int>(op.q));
+                binomial_inv_f32(base, static_cast<i32>(op.q));
                 break;
             case DifOpKind::spine_d1:
                 norm_q_inv_f32(base, 1, CF[1], sf_twiddle(1));
@@ -1703,7 +1703,7 @@ private:
 #else
         residue_spine_tail_inv_f32(v);
 
-        for (int h = 32; h <= N / 2; h <<= 1) {
+        for (i32 h = 32; h <= N / 2; h <<= 1) {
             binomial_inv_f32(v, h >> 1);
             rec_inv_res_f32(v + h, h >> 2, 1);
         }
@@ -1719,9 +1719,9 @@ private:
         }
 
         for (int jj = L - 2; jj >= 0; --jj) {
-            const int s = N >> jj;
-            const int q = s >> 2;
-            const int m_end = 1 << jj;
+            const i32 s = N >> jj;
+            const i32 q = s >> 2;
+            const i32 m_end = 1 << jj;
 
             for (int m = m_end - 1; m > 0; --m) {
                 norm_q_inv_f32(v + m*s, q, CF[m], sf_twiddle(m));
@@ -1749,7 +1749,7 @@ private:
     }
 
     static inline void norm_q2_fwd(double* __restrict p, double c, double s) {
-        for (int n = 0; n < 2; ++n) {
+        for (i32 n = 0; n < 2; ++n) {
             const double A0 = p[n];
             const double B0 = p[2 + n];
             const double A1 = p[4 + n];
@@ -1834,7 +1834,7 @@ private:
         const V2 s1 = v2_set1(t.s1);
 
         V2 u[2], w[2], v[2], x[2];
-        for (int j = 0; j < 2; ++j) {
+        for (i32 j = 0; j < 2; ++j) {
             const V2 b0 = v2_ld(p + 4 + 2*j);
             const V2 b1 = v2_ld(p + 12 + 2*j);
             const V2 R = v2_sub(v2_mul(c1, b0), v2_mul(s1, b1));
@@ -1869,8 +1869,8 @@ private:
         // take blocks 0, 1 and then 2, 3 with (c, s) = (c4[g], c4[g ^ 1]).
         const V2 ga[4] = { g0a, g1a, g2a, g3a };
         const V2 gb[4] = { g0b, g1b, g2b, g3b };
-        for (int pair = 0; pair < 2; ++pair) {
-            const int g = 2 * pair;
+        for (i32 pair = 0; pair < 2; ++pair) {
+            const i32 g = 2 * pair;
             const V2 A0 = v2_unplo(ga[g], ga[g + 1]);
             const V2 B0 = v2_unphi(ga[g], ga[g + 1]);
             const V2 A1 = v2_unplo(gb[g], gb[g + 1]);
@@ -1969,8 +1969,8 @@ private:
         // (q = 1) takes leaf blocks (0, 1) and (2, 3) as lane pairs.
         const V2 half = v2_set1(0.5);
         V2 A0[2], B0[2], A1[2], B1[2];
-        for (int pair = 0; pair < 2; ++pair) {
-            const int g = 2 * pair;
+        for (i32 pair = 0; pair < 2; ++pair) {
+            const i32 g = 2 * pair;
             const V2 X0 = v2_ld(p + 4*g);         // [C0, C1] of block g
             const V2 Y0 = v2_ld(p + 4*g + 2);     // [D0, D1] of block g
             const V2 X1 = v2_ld(p + 4*g + 4);     // block g + 1
@@ -1992,7 +1992,7 @@ private:
         // Level 2 (q = 2) on blocks [0, 1] with (c2[0], c2[1]) and [2, 3]
         // with (c2[1], c2[0]); its outputs feed level 1 in registers.
         V2 L0[2], L1[2], L2[2], L3[2];   // per half: p[0..1], p[2..3], p[4..5], p[6..7]
-        for (int pair = 0; pair < 2; ++pair) {
+        for (i32 pair = 0; pair < 2; ++pair) {
             const V2 C0v = v2_unplo(A0[pair], B0[pair]);
             const V2 C1v = v2_unplo(A1[pair], B1[pair]);
             const V2 D0v = v2_unphi(A0[pair], B0[pair]);
@@ -2015,7 +2015,7 @@ private:
         const V2 C1s[2] = { L2[0], L3[0] };
         const V2 D0s[2] = { L0[1], L1[1] };
         const V2 D1s[2] = { L2[1], L3[1] };
-        for (int j = 0; j < 2; ++j) {
+        for (i32 j = 0; j < 2; ++j) {
             const V2 R = v2_mul(half, v2_sub(C0s[j], D0s[j]));
             const V2 I = v2_mul(half, v2_add(C1s[j], D1s[j]));
             v2_st(p + 2*j,      v2_mul(half, v2_add(C0s[j], D0s[j])));
@@ -2045,13 +2045,13 @@ private:
             double* __restrict base = v + op.base;
             switch (op.kind) {
             case DifOpKind::norm2: {
-                const int m = static_cast<int>(op.m);
-                const int q = static_cast<int>(op.q);
+                const i32 m = static_cast<i32>(op.m);
+                const i32 q = static_cast<i32>(op.q);
                 norm2_fused(base, q, C[m], s_twiddle(m), C[2*m], s_twiddle(2*m), C[2*m+1], s_twiddle(2*m+1));
                 break;
             }
             case DifOpKind::codelet_q8: {
-                const int m = static_cast<int>(op.m);
+                const i32 m = static_cast<i32>(op.m);
                 norm_q_fwd(base, 8, C[m], s_twiddle(m));
                 codelet_d3_tw_res(base, TW[2*m]);
                 codelet_d3_tw_res(base + 16, TW[2*m + 1]);
@@ -2061,7 +2061,7 @@ private:
                 codelet_d3_tw_res(base, TW[op.m]);
                 break;
             case DifOpKind::binomial:
-                binomial_fwd(base, static_cast<int>(op.q));
+                binomial_fwd(base, static_cast<i32>(op.q));
                 break;
             case DifOpKind::spine_d3:
                 codelet_d3_tw_res(base, TW[1]);
@@ -2114,13 +2114,13 @@ private:
 #endif
             switch (op.kind) {
             case DifOpKind::norm2: {
-                const int m = static_cast<int>(op.m);
-                const int q = static_cast<int>(op.q);
+                const i32 m = static_cast<i32>(op.m);
+                const i32 q = static_cast<i32>(op.q);
                 norm2_inv_fused(base, q, C[m], s_twiddle(m), C[2*m], s_twiddle(2*m), C[2*m+1], s_twiddle(2*m+1));
                 break;
             }
             case DifOpKind::codelet_q8: {
-                const int m = static_cast<int>(op.m);
+                const i32 m = static_cast<i32>(op.m);
                 codelet_d3_tw_res_inv(base, TW[2*m]);
                 codelet_d3_tw_res_inv(base + 16, TW[2*m + 1]);
                 norm_q_inv(base, 8, C[m], s_twiddle(m));
@@ -2131,7 +2131,7 @@ private:
                 codelet_d3_tw_res_inv(base, TW[op.m]);
                 break;
             case DifOpKind::binomial:
-                binomial_inv(base, static_cast<int>(op.q));
+                binomial_inv(base, static_cast<i32>(op.q));
                 break;
             case DifOpKind::spine_d1:
                 norm_q_inv(base, 1, C[1], s_twiddle(1));
@@ -2168,8 +2168,8 @@ private:
         X[N / 2].re = v[0] - v[1];
         X[N / 2].im = 0.0;
 
-        const int* __restrict kin = KINV;
-        int k = 1;
+        const i32* __restrict kin = KINV;
+        i32 k = 1;
 #if STXLIB_FFT_LEVEL >= 1
         for (; k < N / 2; ++k) {
             const V2 r = v2_ld(v + 2*kin[k]);
@@ -2177,7 +2177,7 @@ private:
         }
 #else
         for (; k < N / 2; ++k) {
-            const int m = kin[k];
+            const i32 m = kin[k];
             X[k].re = v[2*m];
             X[k].im = -v[2*m + 1];
         }
@@ -2188,20 +2188,20 @@ private:
     // The packing codelets compute the residue codelets' expressions and
     // write leaf m's bin (v[2m], -v[2m+1]) to native slot OUTIDX[m].
 
-    inline void codelet_d1_pack(const double* __restrict p, int m, Complex64* __restrict X) const {
+    inline void codelet_d1_pack(const double* __restrict p, i32 m, Complex64* __restrict X) const {
         const double t0 = C[m];
         const double t1 = s_twiddle(m);
         const double t2 = t0 * p[1] - t1 * p[3];
         const double t3 = t1 * p[1] + t0 * p[3];
-        const int k0 = OUTIDX[2*m];
+        const i32 k0 = OUTIDX[2*m];
         X[k0].re = p[0] + t2;
         X[k0].im = -(p[2] + t3);
-        const int k1 = OUTIDX[2*m + 1];
+        const i32 k1 = OUTIDX[2*m + 1];
         X[k1].re = p[0] - t2;
         X[k1].im = p[2] - t3;
     }
 
-    inline void codelet_d2_pack(const double* __restrict p, int m, Complex64* __restrict X) const {
+    inline void codelet_d2_pack(const double* __restrict p, i32 m, Complex64* __restrict X) const {
         const double t0 = C[m];
         const double t1 = s_twiddle(m);
         const double t2 = t0 * p[2] - t1 * p[6];
@@ -2212,20 +2212,20 @@ private:
         const double t7 = s_twiddle(2*m);
         const double t8 = t6 * (p[1] + t4) - t7 * (p[5] + t5);
         const double t9 = t7 * (p[1] + t4) + t6 * (p[5] + t5);
-        const int k0 = OUTIDX[4*m];
+        const i32 k0 = OUTIDX[4*m];
         X[k0].re = (p[0] + t2) + t8;
         X[k0].im = -((p[4] + t3) + t9);
-        const int k1 = OUTIDX[4*m + 1];
+        const i32 k1 = OUTIDX[4*m + 1];
         X[k1].re = (p[0] + t2) - t8;
         X[k1].im = (p[4] + t3) - t9;
         const double t12 = C[2*m + 1];
         const double t13 = s_twiddle(2*m + 1);
         const double t14 = t12 * (p[1] - t4) - t13 * (t5 - p[5]);
         const double t15 = t13 * (p[1] - t4) + t12 * (t5 - p[5]);
-        const int k2 = OUTIDX[4*m + 2];
+        const i32 k2 = OUTIDX[4*m + 2];
         X[k2].re = (p[0] - t2) + t14;
         X[k2].im = -((t3 - p[4]) + t15);
-        const int k3 = OUTIDX[4*m + 3];
+        const i32 k3 = OUTIDX[4*m + 3];
         X[k3].re = (p[0] - t2) - t14;
         X[k3].im = (t3 - p[4]) - t15;
     }
@@ -2236,7 +2236,7 @@ private:
     // computes g; it writes a slot the block overwrites and is left out.)
     inline void codelet_d3_tw_scalar(const double* __restrict p, const LeafTw& t, Complex64* __restrict X) const {
         double u[4], w[4], v[4], x[4];
-        for (int j = 0; j < 4; ++j) {
+        for (i32 j = 0; j < 4; ++j) {
             const double R = t.c1 * p[4 + j] - t.s1 * p[12 + j];
             const double I = t.s1 * p[4 + j] + t.c1 * p[12 + j];
             u[j] = p[j] + R;
@@ -2263,13 +2263,13 @@ private:
             g[3][0] = v[0] - R1a; g[3][1] = v[1] - R1b; g[3][2] = I1a - x[0]; g[3][3] = I1b - x[1];
         }
 
-        for (int gi = 0; gi < 4; ++gi) {
+        for (i32 gi = 0; gi < 4; ++gi) {
             const double c = t.c4[gi];
             const double s = t.c4[gi ^ 1];
             const double R = c * g[gi][1] - s * g[gi][3];
             const double I = s * g[gi][1] + c * g[gi][3];
-            const int ke = t.idx[2*gi];
-            const int ko = t.idx[2*gi + 1];
+            const i32 ke = t.idx[2*gi];
+            const i32 ko = t.idx[2*gi + 1];
             X[ke].re = g[gi][0] + R;
             X[ke].im = -(g[gi][2] + I);
             X[ko].re = g[gi][0] - R;
@@ -2286,7 +2286,7 @@ private:
         const V2 s1 = v2_set1(t.s1);
 
         V2 u[2], w[2], v[2], x[2];
-        for (int j = 0; j < 2; ++j) {
+        for (i32 j = 0; j < 2; ++j) {
             const V2 b0 = v2_ld(p + 4 + 2*j);
             const V2 b1 = v2_ld(p + 12 + 2*j);
             const V2 R = v2_sub(v2_mul(c1, b0), v2_mul(s1, b1));
@@ -2320,7 +2320,7 @@ private:
         const V2 ga[4] = { g0a, g1a, g2a, g3a };
         const V2 gb[4] = { g0b, g1b, g2b, g3b };
 
-        for (int gi = 0; gi < 4; ++gi) {
+        for (i32 gi = 0; gi < 4; ++gi) {
             const V2 a02 = v2_unplo(ga[gi], gb[gi]); // [x0, x2]
             const V2 b13 = v2_unphi(ga[gi], gb[gi]); // [x1, x3]
             const V2 csv = v2_setlh(t.c4[gi], t.c4[gi ^ 1]);   // [ c, s]
@@ -2402,7 +2402,7 @@ private:
     }
 #endif
 
-    inline void d3_one(const double* __restrict p, int m, Complex64* __restrict X) const {
+    inline void d3_one(const double* __restrict p, i32 m, Complex64* __restrict X) const {
         const LeafTw& t = TW[m];
 #if STXLIB_FFT_LEVEL >= 2
         codelet_d3_tw_avx2(p, t, X);
@@ -2413,8 +2413,8 @@ private:
 #endif
     }
 
-    inline void pack_leaf_node(int leaf, double r0, double r1, Complex64* __restrict X) const {
-        const int k = OUTIDX[leaf];
+    inline void pack_leaf_node(i32 leaf, double r0, double r1, Complex64* __restrict X) const {
+        const i32 k = OUTIDX[leaf];
         X[k].re = r0;
         X[k].im = -r1;
     }
@@ -2430,23 +2430,23 @@ private:
             double* __restrict base = v + op.base;
             switch (op.kind) {
             case DifOpKind::norm2: {
-                const int m = static_cast<int>(op.m);
-                const int q = static_cast<int>(op.q);
+                const i32 m = static_cast<i32>(op.m);
+                const i32 q = static_cast<i32>(op.q);
                 norm2_fused(base, q, C[m], s_twiddle(m), C[2*m], s_twiddle(2*m), C[2*m+1], s_twiddle(2*m+1));
                 break;
             }
             case DifOpKind::codelet_q8: {
-                const int m = static_cast<int>(op.m);
+                const i32 m = static_cast<i32>(op.m);
                 norm_q_fwd(base, 8, C[m], s_twiddle(m));
                 d3_one(base, 2*m, X);
                 d3_one(base + 16, 2*m + 1, X);
                 break;
             }
             case DifOpKind::codelet_d3:
-                d3_one(base, static_cast<int>(op.m), X);
+                d3_one(base, static_cast<i32>(op.m), X);
                 break;
             case DifOpKind::binomial:
-                binomial_fwd(base, static_cast<int>(op.q));
+                binomial_fwd(base, static_cast<i32>(op.q));
                 break;
             case DifOpKind::spine_d3:
                 d3_one(base, 1, X);
@@ -2475,7 +2475,7 @@ private:
 
     // N = 32: the stages, then the spine packs and the leaf codelets.
     void forward_fused_tail(double* __restrict v, Complex64* __restrict X) const {
-        for (int jj = 0; jj <= L - 5; ++jj) {
+        for (i32 jj = 0; jj <= L - 5; ++jj) {
             forward_stage(v, jj);
         }
 
@@ -2492,7 +2492,7 @@ private:
         codelet_d1_pack(v + 4, 1, X);
         codelet_d2_pack(v + 8, 1, X);
 
-        for (int m = 1; m < N / 16; ++m) {
+        for (i32 m = 1; m < N / 16; ++m) {
             d3_one(v + 16*m, m, X);
         }
     }
@@ -2506,8 +2506,8 @@ private:
         X[N / 2].re = v[0] - v[1];
         X[N / 2].im = 0.0;
 
-        for (int m = 1; m < N / 2; ++m) {
-            const int k = IDX[m];
+        for (i32 m = 1; m < N / 2; ++m) {
+            const i32 k = IDX[m];
             X[k].re = v[2*m];
             X[k].im = -v[2*m + 1];
         }
@@ -2534,8 +2534,8 @@ private:
     void native_to_standard_complex(const Complex64* __restrict nativeX, Complex64* __restrict standardX) const {
         standardX[0] = nativeX[0];
         standardX[N / 2] = nativeX[N / 2];
-        const int* __restrict map = STANDARD_NATIVE_POS;
-        int k = 1;
+        const i32* __restrict map = STANDARD_NATIVE_POS;
+        i32 k = 1;
         for (; k + 3 < N / 2; k += 4) {
             standardX[k] = nativeX[map[k]];
             standardX[k + 1] = nativeX[map[k + 1]];
@@ -2547,25 +2547,25 @@ private:
         }
     }
 
-    void forward_stage(double* __restrict v, int jj) const {
-        const int s = N >> jj;
-        const int h = s >> 1;
-        const int q = s >> 2;
-        const int m_end = 1 << jj;
+    void forward_stage(double* __restrict v, i32 jj) const {
+        const i32 s = N >> jj;
+        const i32 h = s >> 1;
+        const i32 q = s >> 2;
+        const i32 m_end = 1 << jj;
 
         binomial_fwd(v, h);
 
         if (q == 1) {
-            for (int m = 1; m < m_end; ++m) norm_q1_fwd(v + m*s, C[m], s_twiddle(m));
+            for (i32 m = 1; m < m_end; ++m) norm_q1_fwd(v + m*s, C[m], s_twiddle(m));
         } else if (q == 2) {
-            for (int m = 1; m < m_end; ++m) norm_q2_fwd(v + m*s, C[m], s_twiddle(m));
+            for (i32 m = 1; m < m_end; ++m) norm_q2_fwd(v + m*s, C[m], s_twiddle(m));
         } else {
-            for (int m = 1; m < m_end; ++m) norm_q_fwd(v + m*s, q, C[m], s_twiddle(m));
+            for (i32 m = 1; m < m_end; ++m) norm_q_fwd(v + m*s, q, C[m], s_twiddle(m));
         }
     }
 
     void forward_residues_inplace(double* __restrict v) const {
-        for (int jj = 0; jj < L - 1; ++jj) {
+        for (i32 jj = 0; jj < L - 1; ++jj) {
             forward_stage(v, jj);
         }
     }
@@ -2574,8 +2574,8 @@ private:
         v[0] = 0.5 * (X[0].re + X[N / 2].re);
         v[1] = 0.5 * (X[0].re - X[N / 2].re);
 
-        for (int m = 1; m < N / 2; ++m) {
-            const int k = IDX[m];
+        for (i32 m = 1; m < N / 2; ++m) {
+            const i32 k = IDX[m];
             v[2*m] = X[k].re;
             v[2*m + 1] = -X[k].im;
         }
@@ -2588,10 +2588,10 @@ private:
         }
 
         for (int jj = L - 2; jj >= 0; --jj) {
-            const int s = N >> jj;
-            const int h = s >> 1;
-            const int q = s >> 2;
-            const int m_end = 1 << jj;
+            const i32 s = N >> jj;
+            const i32 h = s >> 1;
+            const i32 q = s >> 2;
+            const i32 m_end = 1 << jj;
 
             for (int m = m_end - 1; m > 0; --m) {
                 norm_q_inv(v + m*s, q, C[m], s_twiddle(m));

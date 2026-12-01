@@ -48,6 +48,7 @@
 
 #include "stxlib/memory.hpp"
 #include "stxlib/require.hpp"
+#include "stxlib/types.hpp"
 
 #include "hosted/host.hpp"
 #include "state/state.hpp"
@@ -69,8 +70,8 @@ enum class Phase : u64 {
 };
 
 constexpr u64 phase_mask = 3;
-constexpr unsigned generation_shift = 2;
-constexpr unsigned pointer_bits = 8 * sizeof(void*);
+constexpr u32 generation_shift = 2;
+constexpr u32 pointer_bits = 8 * sizeof(void*);
 // The generation cap on every target (it keeps make_state's shift in u64).
 constexpr u64 generation_cap = (static_cast<u64>(1) << 48) - 1;
 
@@ -84,16 +85,16 @@ static_assert(trampoline_generation_limit >= 65535, "a slot accepts at least 655
 
 // The index bits a table of `capacity` slots needs: the width of the
 // largest index, at least 1 and at most trampoline_index_bits.
-[[nodiscard]] constexpr unsigned index_bits_for(const usize capacity) noexcept {
-    unsigned bits = 1;
+[[nodiscard]] constexpr u32 index_bits_for(const usize capacity) noexcept {
+    u32 bits = 1;
     while (bits < trampoline_index_bits && (static_cast<u64>(1) << bits) < static_cast<u64>(capacity)) bits = bits + 1;
     return bits;
 }
 
 // The generations a slot of a table with `index_bits` accepts: the rest of
 // a pointer's bits, capped.
-[[nodiscard]] constexpr u64 generation_limit_for(const unsigned index_bits) noexcept {
-    const unsigned bits = pointer_bits - index_bits;
+[[nodiscard]] constexpr u64 generation_limit_for(const u32 index_bits) noexcept {
+    const u32 bits = pointer_bits - index_bits;
     if (bits >= 48) return generation_cap;
     const u64 result = (static_cast<u64>(1) << bits) - 1;
     return result;
@@ -114,7 +115,7 @@ static_assert(generation_limit_for(trampoline_index_bits) == trampoline_generati
 [[nodiscard]] constexpr u64 generation_of(const u64 state) noexcept { return state >> generation_shift; }
 
 [[nodiscard]] constexpr TrampolineHandle make_handle(const usize index, const u64 generation,
-                                                     const unsigned index_bits) noexcept {
+                                                     const u32 index_bits) noexcept {
     const u64 value = (generation << index_bits) | static_cast<u64>(index);
     const TrampolineHandle result = TrampolineHandle::from_value(value);
     return result;
@@ -133,7 +134,7 @@ public:
     usize capacity{0};
     TrampolineSlot* slots{nullptr};
     // This table's handle packing (index_bits_for, generation_limit_for).
-    unsigned index_bits{trampoline_index_bits};
+    u32 index_bits{trampoline_index_bits};
     u64 index_mask{0};
     u64 generation_limit{trampoline_generation_limit};
 

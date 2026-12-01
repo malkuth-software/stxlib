@@ -203,14 +203,14 @@ template <> inline constexpr bool integer_value<wchar_t> = true;
 template <> inline constexpr bool integer_value<char8_t> = true;
 template <> inline constexpr bool integer_value<char16_t> = true;
 template <> inline constexpr bool integer_value<char32_t> = true;
-template <> inline constexpr bool integer_value<short> = true;
-template <> inline constexpr bool integer_value<unsigned short> = true;
-template <> inline constexpr bool integer_value<int> = true;
-template <> inline constexpr bool integer_value<unsigned int> = true;
+template <> inline constexpr bool integer_value<i16> = true;
+template <> inline constexpr bool integer_value<u16> = true;
+template <> inline constexpr bool integer_value<i32> = true;
+template <> inline constexpr bool integer_value<u32> = true;
 template <> inline constexpr bool integer_value<long> = true;
 template <> inline constexpr bool integer_value<unsigned long> = true;
-template <> inline constexpr bool integer_value<long long> = true;
-template <> inline constexpr bool integer_value<unsigned long long> = true;
+template <> inline constexpr bool integer_value<i64> = true;
+template <> inline constexpr bool integer_value<u64> = true;
 
 template <typename Integer>
 inline constexpr bool signed_value = static_cast<Integer>(-1) < static_cast<Integer>(0);

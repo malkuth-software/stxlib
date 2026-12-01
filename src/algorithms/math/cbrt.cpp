@@ -7,6 +7,7 @@
 // correction y_lo = (m - y^3) r^2 / 3, and (y + y_lo) * 2^k is rounded once.
 
 #include "stxlib/math.hpp"
+#include "stxlib/types.hpp"
 
 #include "kernel_support.hpp"
 
@@ -28,7 +29,7 @@ constexpr double one_third = 1.0 / 3.0;
 // removed by the run-time steps below.
 constexpr double reciprocal_cube_root(const double x) {
     double r = 1.0;
-    for (int step = 0; step < 8; ++step) r = r * (four_thirds - (x * one_third) * ((r * r) * r));
+    for (i32 step = 0; step < 8; ++step) r = r * (four_thirds - (x * one_third) * ((r * r) * r));
     return r;
 }
 
@@ -40,7 +41,7 @@ struct CbrtStart final {
 
 constexpr CbrtStart make_cbrt_start() {
     CbrtStart table{};
-    for (int i = 0; i < 64; ++i) {
+    for (i32 i = 0; i < 64; ++i) {
         table.values[i] = reciprocal_cube_root(1.0 + (static_cast<double>(i) + 0.5) / 64.0);
     }
     return table;
@@ -89,7 +90,7 @@ double cbrt_start_value(const double m) noexcept {
 double cbrt_root(const double m, double& reciprocal_squared) noexcept {
     double r = cbrt_start_value(m);
     const double third_m = m * one_third;
-    for (int step = 0; step < 3; ++step) {
+    for (i32 step = 0; step < 3; ++step) {
         const double r_cubed = (r * r) * r;
         r = r * (four_thirds - third_m * r_cubed);
     }
@@ -102,7 +103,7 @@ double cbrt_root(const double m, double& reciprocal_squared) noexcept {
 double cbrt_root_cheap(const double m) noexcept {
     double r = cbrt_start_value(m);
     const double third_m = m * one_third;
-    for (int step = 0; step < 3; ++step) {
+    for (i32 step = 0; step < 3; ++step) {
         const double r_cubed = (r * r) * r;
         r = r * multiply_add(-third_m, r_cubed, four_thirds);
     }

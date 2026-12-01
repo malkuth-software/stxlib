@@ -13,6 +13,7 @@
 #include "stxlib/memory.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/text.hpp"
+#include "stxlib/types.hpp"
 
 #include <cstdint>
 #include <cstring>
@@ -49,7 +50,7 @@ struct InlineKeyTraits<std::string_view> final : InlineKeyWindows<InlineKeyTrait
     [[nodiscard]] static InlineWord window(const Query& query, std::size_t offset) noexcept {
         return ByteEncoding::window(bytes_of(query), query.size(), offset);
     }
-    [[nodiscard]] static int compare_from(
+    [[nodiscard]] static i32 compare_from(
         const Query& query, const Key& stored, std::size_t equal_length) noexcept {
         const Query stored_view = query_of(stored);
         return ByteEncoding::compare_from(
@@ -60,7 +61,7 @@ struct InlineKeyTraits<std::string_view> final : InlineKeyWindows<InlineKeyTrait
         if (query.size() != stored.size()) {
             return false;
         }
-        const int order = compare_from(query, stored, equal_length);
+        const i32 order = compare_from(query, stored, equal_length);
         return order == 0;
     }
     [[nodiscard]] static std::uint8_t hash_tag(const Query& query) noexcept {
@@ -94,10 +95,10 @@ struct InlineKeyTraits<std::string_view> final : InlineKeyWindows<InlineKeyTrait
     }
     // A query shorter than the shared bytes, and otherwise equal, sorts
     // before every key, which all start with them.
-    [[nodiscard]] static int compare_shared(
+    [[nodiscard]] static i32 compare_shared(
         const Query& query, const std::uint8_t* bytes, std::size_t length) noexcept {
         const std::size_t limit = query.size() < length ? query.size() : length;
-        const int order = limit == 0 ? 0 : std::memcmp(query.data(), bytes, limit);
+        const i32 order = limit == 0 ? 0 : std::memcmp(query.data(), bytes, limit);
         if (order != 0) {
             return order < 0 ? -1 : 1;
         }

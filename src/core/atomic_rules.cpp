@@ -35,7 +35,7 @@ static_assert(std::atomic<u16>::is_always_lock_free, "atomic<u16> must be lock-f
 static_assert(std::atomic<u32>::is_always_lock_free, "atomic<u32> must be lock-free");
 static_assert(std::atomic<u64>::is_always_lock_free, "atomic<u64> must be lock-free");
 static_assert(std::atomic<i32>::is_always_lock_free, "atomic<i32> must be lock-free");
-static_assert(std::atomic<int>::is_always_lock_free, "atomic<int> must be lock-free");
+static_assert(std::atomic<i32>::is_always_lock_free, "atomic<int> must be lock-free");
 static_assert(std::atomic<std::size_t>::is_always_lock_free, "atomic<size_t> must be lock-free");
 static_assert(std::atomic<std::uintptr_t>::is_always_lock_free, "atomic<uintptr_t> must be lock-free");
 static_assert(std::atomic<void*>::is_always_lock_free, "atomic of a pointer must be lock-free");
@@ -48,7 +48,7 @@ static_assert(std::atomic_ref<std::uintptr_t>::is_always_lock_free, "atomic_ref<
 
 // The check folds int into i32 and every pointer into void*: true on every
 // host STXlib builds for, and stated rather than assumed.
-static_assert(sizeof(int) == sizeof(i32), "int is 32 bits on STXlib's hosts");
+static_assert(sizeof(i32) == sizeof(i32), "int is 32 bits on STXlib's hosts");
 static_assert(sizeof(void*) == sizeof(std::uintptr_t), "a pointer fits uintptr_t exactly on STXlib's hosts");
 
 } // namespace

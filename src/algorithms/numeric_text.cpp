@@ -21,6 +21,7 @@
 // zero of its sign.
 
 #include "stxlib/numeric_text.hpp"
+#include "stxlib/types.hpp"
 
 #include "core/subnormal.hpp"
 
@@ -43,7 +44,7 @@ constexpr usize long_scratch_bytes = 1 + 309 + 1 + maximum_precision + 16;
 // The longest text a finite real can produce in a format, for choosing its
 // scratch. A fixed form's integer digits are at most floor(e * log10 2) + 2
 // for a binary exponent e >= 0 (log10 2 < 0.30103), and one below 1.
-usize real_length_bound(const Notation notation, const usize precision, const int binary_exponent) noexcept {
+usize real_length_bound(const Notation notation, const usize precision, const i32 binary_exponent) noexcept {
     if (notation == Notation::shortest) return 32;
     if (notation == Notation::scientific) return 1 + 1 + 1 + precision + 6;
     // %g: the scientific form, or a fixed form of at most `precision`
@@ -141,7 +142,7 @@ Formatted write_magnitude(const MutableView<char> output, const u64 magnitude, c
     char scratch[short_scratch_bytes]{};
     char* const first = scratch;
     const std::to_chars_result converted =
-        std::to_chars(first, first + short_scratch_bytes, magnitude, static_cast<int>(format.base));
+        std::to_chars(first, first + short_scratch_bytes, magnitude, static_cast<i32>(format.base));
     // 64 binary digits always fit the 128-byte scratch.
     STXLIB_REQUIRE(converted.ec == std::errc(), "text: an integer did not fit its scratch buffer");
     if (format.letters == Letters::upper) raise_letters(first, converted.ptr);
@@ -160,7 +161,7 @@ Formatted write_magnitude(const MutableView<char> output, const u64 magnitude, c
 
 template <typename Real>
 std::to_chars_result convert_real(char* const first, char* const last, const Real value, const Notation notation,
-                                  const int precision) noexcept {
+                                  const i32 precision) noexcept {
     switch (notation) {
     case Notation::fixed:
         return std::to_chars(first, last, value, std::chars_format::fixed, precision);
@@ -177,7 +178,7 @@ std::to_chars_result convert_real(char* const first, char* const last, const Rea
 
 template <typename Real>
 Formatted write_converted(const MutableView<char> output, char* const first, char* const last, const Real value,
-                          const Piece sign, const RealFormat& format, const int precision) noexcept {
+                          const Piece sign, const RealFormat& format, const i32 precision) noexcept {
     const std::to_chars_result converted = convert_real(first, last, value, format.notation, precision);
     // real_length_bound sized the scratch for the result; a failure here is
     // a defect in that bound, never output to emit.
@@ -192,7 +193,7 @@ Formatted write_converted(const MutableView<char> output, char* const first, cha
 // clearing the long scratch.
 template <typename Real>
 [[gnu::noinline]] Formatted write_long_real(const MutableView<char> output, const Real value, const Piece sign,
-                                            const RealFormat& format, const int precision) noexcept {
+                                            const RealFormat& format, const i32 precision) noexcept {
     char scratch[long_scratch_bytes]{};
     const Formatted result =
         write_converted(output, scratch, scratch + long_scratch_bytes, value, sign, format, precision);
@@ -216,8 +217,8 @@ Formatted write_real_value(const MutableView<char> output, const Real given, con
         return result;
     }
     const usize bounded_precision = smaller(format.precision, maximum_precision);
-    const int precision = static_cast<int>(bounded_precision);
-    const int binary_exponent = value == 0 ? 0 : std::ilogb(value);
+    const i32 precision = static_cast<i32>(bounded_precision);
+    const i32 binary_exponent = value == 0 ? 0 : std::ilogb(value);
     if (real_length_bound(format.notation, bounded_precision, binary_exponent) > short_scratch_bytes) {
         const Formatted result = write_long_real(output, value, sign, format, precision);
         return result;
@@ -256,7 +257,7 @@ Prefix<Integer> integer_prefix(const TextView text, const Base base) noexcept {
     const char* const first = text.data() + skipped;
     const char* const last = text.data() + text.count();
     Integer value = 0;
-    const std::from_chars_result read = std::from_chars(first, last, value, static_cast<int>(base));
+    const std::from_chars_result read = std::from_chars(first, last, value, static_cast<i32>(base));
     if (read.ec != std::errc()) return Prefix<Integer>{Parsed<Integer>::failure(failure_from(read.ec)), 0};
     const usize consumed = static_cast<usize>(read.ptr - text.data());
     return Prefix<Integer>{Parsed<Integer>::success(value), consumed};

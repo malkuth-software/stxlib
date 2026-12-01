@@ -22,6 +22,7 @@
 
 #include "stxlib/require.hpp"
 #include "stxlib/shadow.hpp"
+#include "stxlib/types.hpp"
 
 #include "core/report.hpp"
 #include "hosted/host.hpp"
@@ -122,9 +123,9 @@ OperationStatus install_fail_fast_reporter(const FailFastReporter reporter) noex
                    "a fail-fast reporter installed a reporter; fail_fast.hpp lists what a reporter may call");
 #endif
     state::ProcessState& process = state::current_process();
-    int expected = static_cast<int>(state::ReporterPhase::none);
+    i32 expected = static_cast<i32>(state::ReporterPhase::none);
     const bool claimed = process.reporter_phase.compare_exchange_strong(
-        expected, static_cast<int>(state::ReporterPhase::installing), std::memory_order_acq_rel,
+        expected, static_cast<i32>(state::ReporterPhase::installing), std::memory_order_acq_rel,
         std::memory_order_acquire);
     if (!claimed) {
         const ErrorRecord taken = ErrorRecord::make(ErrorKind::already_exists, "stxlib.fail_fast.install",
@@ -132,7 +133,7 @@ OperationStatus install_fail_fast_reporter(const FailFastReporter reporter) noex
         return OperationStatus::failure(taken);
     }
     process.reporter = reporter;
-    process.reporter_phase.store(static_cast<int>(state::ReporterPhase::installed), std::memory_order_release);
+    process.reporter_phase.store(static_cast<i32>(state::ReporterPhase::installed), std::memory_order_release);
     return OperationStatus::success();
 }
 
@@ -140,7 +141,7 @@ void write_fail_fast_report(const TextView text) noexcept {
     // write(2) is a cancellation point; held off for the write, as
     // write_stack_trace does (fail_fast has turned it off for good already
     // when a reporter calls this).
-    const int cancellation = host::cancellation_off();
+    const i32 cancellation = host::cancellation_off();
     host::write_standard_error(text.data(), text.count());
     host::restore_cancellation(cancellation);
 }
@@ -154,9 +155,9 @@ void fail_fast(const ErrorRecord& record) noexcept {
     state::ThreadFlags& thread = state::current_flags();
     thread.fail_fast_depth = thread.fail_fast_depth + 1;
     const state::ProcessState& process = state::current_process();
-    const int phase = process.reporter_phase.load(std::memory_order_acquire);
+    const i32 phase = process.reporter_phase.load(std::memory_order_acquire);
     const bool use_reporter =
-        thread.fail_fast_depth == 1 && phase == static_cast<int>(state::ReporterPhase::installed);
+        thread.fail_fast_depth == 1 && phase == static_cast<i32>(state::ReporterPhase::installed);
     if (use_reporter) {
         const FailFastReporter reporter = process.reporter;
         thread.in_reporter = true;
