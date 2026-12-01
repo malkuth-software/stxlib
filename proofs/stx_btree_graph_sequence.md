@@ -51,7 +51,7 @@ The tree cannot be copied or moved (lines 524 to 527). The compiled facade (`row
 | `allocate_page`, `deallocate_page` of the tree's allocator (by default `memory::allocate` with `memset`, and `memory::release`) | `reserve_pages` (1363), `release_spares` (1425), `release_live_pages` (1443) |
 | `memcpy` (16 bytes) | `PrefixCount::count_all` (308) |
 | `memset` (one leaf's words) | `write_leaf` (2029) |
-| `fetch_add` on the process-wide revision counter | `next_sequence_revision` (137): the constructor and every successful, changing edit |
+| `fetch_add` on the process-wide revision counter (`ProcessState::sequence_revision_source` in `stxlib_state` since W5's fix, `sequence_revision.cpp`) | `next_sequence_revision`: the constructor and every successful, changing edit |
 | `requirement_failed` (process stop) | `STXLIB_REQUIRE` at four places: `RunBuffer::append` (390), `ChildBuffer::append` (418), `take_leaf` (1396), `take_branch` (1406) |
 
 Nothing else is reachable. The allocator is a template parameter, called directly. There is no virtual call and no callback. The four stops guard bounds that section 5 argues cannot be broken (R1, R2, R3, R4); unlike the map, this component keeps its stops.

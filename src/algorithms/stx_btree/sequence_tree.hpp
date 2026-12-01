@@ -57,7 +57,7 @@
 // Execution. One thread. A cursor is valid until the next edit of its
 // tree; a stale cursor (or one from another tree) is detected by the
 // revision and owner and answered by a fresh seek. Revisions come from one
-// process-wide counter, at construction and at every edit, so no two trees
+// process-wide counter in stxlib_state, at construction and at every edit, so no two trees
 // ever hold the same revision: a cursor kept from a destroyed tree fails the
 // test even when a new tree takes the same address (audit 2026-11-15,
 // A-stxlib-algorithms-02-F4; before, every tree counted from 1).
@@ -130,14 +130,10 @@ inline constexpr Units sequence_height_limit = packed_total_limit;
 // at least this many units (proof at SequenceTree::segment_bound).
 inline constexpr Units packed_piece_least_total = packed_total_limit / 2;
 
-// The process-wide revision source (see "Execution" above). Relaxed: a
-// revision only has to be unique, and each tree is used by one thread.
-inline std::atomic<std::uint64_t> sequence_revision_source{1};
-
-[[nodiscard]] inline std::uint64_t next_sequence_revision() noexcept {
-    const std::uint64_t result = sequence_revision_source.fetch_add(1, std::memory_order_relaxed);
-    return result;
-}
+// The next revision from the process-wide source (see "Execution" above),
+// ProcessState::sequence_revision_source in stxlib_state, so every module
+// that links STXlib draws from one counter (sequence_revision.cpp).
+[[nodiscard]] std::uint64_t next_sequence_revision() noexcept;
 
 struct Run final {
     RowCount count{};

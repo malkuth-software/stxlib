@@ -948,6 +948,7 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/random.cpp
     src/algorithms/row_height_index.cpp
     src/algorithms/simd.cpp
+    src/algorithms/stx_btree/sequence_revision.cpp
     src/algorithms/syntax/css.cpp
     src/algorithms/syntax/document.cpp
     src/algorithms/syntax/engine.cpp
