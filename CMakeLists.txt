@@ -2496,6 +2496,11 @@ if(STXLIB_TESTS)
                     ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
         add_test(NAME stxlib_globals_self_test
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_globals_tests.py)
+        # The UCRT headers' import check (tools/windows_libcxx/check_crt_headers.py):
+        # every _STXLIB_UCRT declaration is a ucrtbase.dll export, and
+        # src/hosted/windows/crt/ucrtbase.def lists exactly those.
+        add_test(NAME stxlib_crt_headers
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/check_crt_headers.py)
         # The cast zone gate (STXC B2 G1; tools/check_casts.py, GUI.Forms'
         # script, zones and shrink-only allowance in tools/cast_zones.toml):
         # outside the host surface and the allocator zone, pointer
