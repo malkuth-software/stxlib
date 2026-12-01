@@ -398,17 +398,34 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('container: alpine:3.24', musl)
 
     def test_only_a_successful_pull_request_hands_its_cache_on(self) -> None:
-        handing: list[str] = re.findall(r"name: Hand this leg's compiler cache to main\n +if: (.+)", self.workflow)
-        self.assertEqual(len(handing), 4)
-        condition: str
-        for condition in handing:
-            self.assertEqual(condition, "success() && github.event_name == 'pull_request'")
+        # The build jobs are the ones that save a compiler cache (not the savers,
+        # which only download): each hands its cache on exactly once per leg.
+        builders: list[str] = []
+        name: str
+        for name in job_names(self.workflow):
+            job: str = job_text(self.workflow, name)
+            if name not in SAVERS and 'uses: actions/cache/save@' in job:
+                builders.append(name)
+        self.assertGreater(len(builders), 0)
+        hand_step: str = ("      - name: Hand this leg's compiler cache to main\n"
+                          "        if: success() && github.event_name == 'pull_request'\n"
+                          "        continue-on-error: true\n"
+                          "        id: hand\n")
         # A hand-over that fails uploads nothing (main then builds) and fails no pull request.
-        uploads: list[str] = re.findall(r"name: stxlib-ccache-", self.workflow)
-        self.assertEqual(len(uploads), 4)
-        self.assertEqual(self.workflow.count("        if: steps.hand.outcome == 'success'\n"), 4)
-        self.assertEqual(self.workflow.count("compiler cache to main\n        if: success() && github.event_name == "
-                                             "'pull_request'\n        continue-on-error: true\n        id: hand\n"), 4)
+        upload_step: re.Pattern[str] = re.compile(
+            r"      - uses: actions/upload-artifact@v\d+\n        if: steps\.hand\.outcome == 'success'\n"
+            r"(?:        [^\n]*\n)*?          name: stxlib-ccache-")
+        for name in builders:
+            job = job_text(self.workflow, name)
+            self.assertEqual(job.count(hand_step), 1, name)
+            self.assertEqual(job.count("name: Hand this leg's compiler cache to main"), 1, name)
+            self.assertEqual(len(upload_step.findall(job)), 1, name)
+        for name in SAVERS:
+            job = job_text(self.workflow, name)
+            self.assertNotIn('upload-artifact', job, name)
+            self.assertNotIn('steps.hand.outcome', job, name)
+        handing: list[str] = re.findall(r"name: Hand this leg's compiler cache to main\n +if: (.+)", self.workflow)
+        self.assertEqual(len(handing), len(builders))
 
 
 if __name__ == '__main__':
