@@ -341,9 +341,9 @@ failure; its search is unchanged.
 | `src/algorithms/stx_btree/detail/root_page.hpp` | `btree/include/stx_btree/detail/root_page.hpp` | `3fd3fcc81778acf81e9bc9fff1f2e488a035d1ef72ba0e94f5fd651ad76e6d32` |
 | `src/algorithms/stx_btree/detail/tree_algorithms.hpp` | `btree/include/stx_btree/detail/tree_algorithms.hpp` | `9885b89fd8c757e66ba5785a8b0be7e6b50115eac806bb4c6920fee2f836e26a` |
 | `src/algorithms/stx_btree/detail/tree_walk.hpp` | `btree/include/stx_btree/detail/tree_walk.hpp` | `a780c970259fb436fb1b5780d19cdd0074adad9a025b070cd015083ba05ccf16` |
-| `src/algorithms/stx_btree/detail/latch.hpp` (spins yield through `stxlib::yield_thread`) | `btree/include/stx_btree/detail/latch.hpp` | `da1043072930651c4d28bb8aa9e13163ca3f88c74a558045052f814bd78a3943` |
-| `src/algorithms/stx_btree/detail/latched_tree.hpp` (guarded: not instantiable until adapted) | `btree/include/stx_btree/detail/latched_tree.hpp` | `2598aeea11a5a5d6dea4b5ddbbc7000043584b0b42c506e568ccb0963d53e67e` |
-| `src/algorithms/stx_btree/detail/batch.hpp` | `btree/include/stx_btree/detail/batch.hpp` | `6008ad6c7006fdb485af4a48fae28bac18ca8274f45e7bfd33de48e197bf3904` |
+| `src/algorithms/stx_btree/detail/latch.hpp` (spins yield through `stxlib::yield_thread`; since moved to deprecated_code) | `btree/include/stx_btree/detail/latch.hpp` | `da1043072930651c4d28bb8aa9e13163ca3f88c74a558045052f814bd78a3943` |
+| `src/algorithms/stx_btree/detail/latched_tree.hpp` (guarded: not instantiable until adapted; since moved to deprecated_code) | `btree/include/stx_btree/detail/latched_tree.hpp` | `2598aeea11a5a5d6dea4b5ddbbc7000043584b0b42c506e568ccb0963d53e67e` |
+| `src/algorithms/stx_btree/detail/batch.hpp` (its `LatchedBatch` since moved to deprecated_code) | `btree/include/stx_btree/detail/batch.hpp` | `6008ad6c7006fdb485af4a48fae28bac18ca8274f45e7bfd33de48e197bf3904` |
 | `src/algorithms/stx_btree/detail/unsync_tree.hpp` (refuses an insertion it has no page for) | `btree/include/stx_btree/detail/unsync_tree.hpp` | `ab0621b94129a488853106030e4bdb486e388804fcbcb4be6d9441dd29cbcfa1` |
 | `src/algorithms/stx_btree/inline_key.hpp` | `btree/include/stx_btree/inline_key.hpp` | `0a9cfca23e44f5e3884584791e215ab14518e0690d9096007e9ac93619d98e0a` |
 | `src/algorithms/stx_btree/unsync_map.hpp` (`out_of_memory()`) | `btree/include/stx_btree/unsync_map.hpp` | `96a39f913bcf8c257c95e3d323c9cf2818ebf2c58d5a20462d876015ddd08a54` |
@@ -378,6 +378,11 @@ The tests run as before, with each write's result checked against
 refusal. `shared_refusals` is new: it covers refused first pages and
 splits through try_insert, insert, get_or_insert and insert_many. The
 ThreadSanitizer suppressions and the no-inlining rule are stx_auxlib's.
+
+Every file of this batch, with `detail/latch.hpp` and `LatchedBatch` from
+`detail/batch.hpp`, has since moved to deprecated_code by the owner's
+decision Q6 of 2026-12-01: the thread-shared map leaves the stx_btree audit.
+The rows below record what came in.
 
 | STXlib file | stx_auxlib file (at `b6e330a`) | Source SHA-256 |
 |---|---|---|

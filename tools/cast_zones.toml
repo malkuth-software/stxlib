@@ -35,9 +35,6 @@ allocator = [
 # stx_btree's page storage: every object access is placement-new'd and
 # laundered already; the move to storage_as needs each Shape offset's
 # alignment stated as a constant, with the allocator proofs (F3).
-"src/algorithms/stx_btree/bbtree_map.hpp" = 1
-"src/algorithms/stx_btree/detail/batch.hpp" = 3
-"src/algorithms/stx_btree/detail/latched_tree.hpp" = 3
 "src/algorithms/stx_btree/detail/node.hpp" = 14
 "src/algorithms/stx_btree/detail/tree_algorithms.hpp" = 4
 # TrampolineHandle::as_context: an integer handle carried in a foreign

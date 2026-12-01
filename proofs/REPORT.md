@@ -201,14 +201,13 @@ evidence, not proof.
 | `src/algorithms/stx_btree/unsync_map.hpp` and its tree (audit of 2026-12-01) | the graph of entries, exits, outside calls and bounded loops; lemmas B1-B8 (splits keep the minimum, the fill invariant, the split reserve is exact, depth at most 23, the height bound, the count cannot wrap, prefix fields, shifts); worst-case work per operation | read from the source (`proofs/stx_btree_graph.md`); B1 by arithmetic over every capacity; B2, B3 and the structural invariants **to be run**: after every single insertion and removal from every state of the small-leaf families, the internal boundaries, and text keys with embedded zero bytes | `tests/stx_btree/unsync_map_exhaustive_test.cpp` (`stxlib_unsync_map_exhaustive_0` to `_16`) |
 | `src/algorithms/stx_btree/unsync_map.hpp` (failure) | an insertion the allocator refuses a page leaves the map unchanged and reports `out_of_memory()`; it then succeeds | tested over 20000 insertions of small-leaf entries with every page first refused (first root page, leaf splits and splits that climb), not proved | `tests/stx_btree/unsync_map_test.cpp` (`run_refusals`) |
 | `src/algorithms/stx_btree/pooled_page_allocator.hpp` | maps sharing a pool get every page back and reuse freed pages; the pool ends with its last sharer | tested, not proved | `tests/stx_btree/unsync_map_test.cpp` (`run_shared_pool`) |
-| `src/algorithms/stx_btree/detail/latched_tree.hpp` | see batch 3c10 | adapted and instantiated in batch 3c10 | batch 3c10 |
 
 ## stxlib::algorithms, batch 3c10 (stx_btree's shared ordered map)
 
-| Module | Property | Status | Evidence |
-|---|---|---|---|
-| `src/algorithms/stx_btree/bbtree_map.hpp` | single-thread answers equal std::map's, with every structural invariant; threaded writers, readers, counters, scans and batches see consistent entries (bbtree's map tests) | tested, not proved: stx_auxlib's runs, unchanged; the concurrency rests on bbtree's optimistic lock coupling (DESIGN.md), not on a mechanical proof | `tests/stx_btree/bbtree_map_test.cpp`, `tests/stx_btree/stress_test.cpp` |
-| `src/algorithms/stx_btree/detail/latched_tree.hpp` (failure) | an insertion the allocator refuses a page leaves the map, key and value unchanged, says refused in its own result, runs no visitor, and then succeeds | tested single-threaded over 20000 insertions with every page first refused (first root page, leaf splits, climbing splits; four write forms), not proved; refusals racing other threads are not tested | `tests/stx_btree/bbtree_map_test.cpp` (`shared_refusals`) |
+None held here. The shared map (`bbtree_map.hpp`, `detail/latched_tree.hpp`,
+`detail/latch.hpp`, `LatchedBatch` in `detail/batch.hpp`) and its tests
+moved to deprecated_code by the owner's decision Q6 of 2026-12-01; its rows
+go with it.
 
 ## stxlib::algorithms, batch 3c11 (stx_btree's optimal binary search trees)
 
