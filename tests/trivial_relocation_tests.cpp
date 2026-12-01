@@ -130,6 +130,42 @@ static_assert(!stxlib::TrivialRelocation<PlainTicket>::declared, "the primary te
 static_assert(sizeof(stxlib::Unique<Counted>) == 3 * sizeof(void*), "Unique's layout is unchanged");
 static_assert(sizeof(stxlib::Shared<Counted>) == 2 * sizeof(void*), "Shared's layout is unchanged");
 
+// trivial_abi took effect (clang only; GCC has no attribute and
+// STXLIB_TRIVIAL_ABI is empty there). __is_trivially_relocatable counts a
+// class that is trivial for the purpose of calls, so it is true for an owner
+// with a user-written move and destructor only under the attribute.
+// __builtin_is_cpp_trivially_relocatable (P2786) does not count the
+// attribute (checked on the M4, LLVM 22.1.8), so it cannot prove it. LLVM 22
+// deprecates __is_trivially_relocatable (-Wdeprecated-builtins, an error
+// under -Werror); the warning is silenced around these checks only, here in
+// a test, not in the public headers. The two owners below keep the checks
+// from passing vacuously: the same body is false without the attribute and
+// true with it.
+#if defined(__clang__) && defined(__has_builtin)
+#if __has_builtin(__is_trivially_relocatable)
+struct OwnerWithoutTrivialAbi final {
+    int handle{0};
+    OwnerWithoutTrivialAbi() noexcept = default;
+    OwnerWithoutTrivialAbi(OwnerWithoutTrivialAbi&& other) noexcept : handle(other.handle) { other.handle = 0; }
+    ~OwnerWithoutTrivialAbi() { handle = 0; }
+};
+struct STXLIB_TRIVIAL_ABI OwnerWithTrivialAbi final {
+    int handle{0};
+    OwnerWithTrivialAbi() noexcept = default;
+    OwnerWithTrivialAbi(OwnerWithTrivialAbi&& other) noexcept : handle(other.handle) { other.handle = 0; }
+    ~OwnerWithTrivialAbi() { handle = 0; }
+};
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-builtins"
+static_assert(!__is_trivially_relocatable(OwnerWithoutTrivialAbi), "a user move and destructor alone: not relocatable");
+static_assert(__is_trivially_relocatable(OwnerWithTrivialAbi), "the same owner under STXLIB_TRIVIAL_ABI: relocatable");
+static_assert(__is_trivially_relocatable(stxlib::Unique<Counted>), "Unique must be [[clang::trivial_abi]]");
+static_assert(__is_trivially_relocatable(stxlib::Shared<Counted>), "Shared must be [[clang::trivial_abi]]");
+static_assert(__is_trivially_relocatable(stxlib::Weak<Counted>), "Weak must be [[clang::trivial_abi]]");
+#pragma clang diagnostic pop
+#endif
+#endif
+
 // ---- element kinds: how to make one and read its value ---------------------
 
 struct UniqueKind final {
