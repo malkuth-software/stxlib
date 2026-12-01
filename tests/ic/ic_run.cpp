@@ -4,6 +4,7 @@
 //
 //   stxlib_ic_run [--component NAME] [--cases N] [--steps N] [--seed S]
 //                 [--gate PATH] [--emit DIR] [--replay FILE] [--no-fork] [--list]
+//                 [--shard K/N] [--check-shards N]
 //
 // Each component runs N legal cases (misuse blocks not eligible) and N
 // misuse cases (both eligible), each up to --steps steps. A defect is
@@ -13,10 +14,26 @@
 // (tools/ic_declarations.py reads it into proofs/ic/GATE.md). --replay runs
 // one testcase file (raw bytes) and prints its transcript. Exit status: 0
 // when no case found a defect, 1 when one did, 2 on a usage error.
+//
+// Sharding (`--shard K/N`, tests/shard.hpp; STXlib CI budget, owner: no test
+// over a minute; stxlib#16's linux-glibc asan leg timed the whole run out
+// at 180 s once the context and io components came in): the items are the
+// run's cases, numbered across the selected components in run order
+// (case_item), legal then misuse, and shard K runs the cases whose number is
+// K modulo N. Every shard still draws every case from the one random stream,
+// so case i is the same bytes in every shard and in the whole run: the N
+// shards together run exactly the whole run's cases, each once. A shard
+// prints its own counts and minimises its own first defect of each
+// component. The gate's stated run is whole, so --gate refuses --shard (the
+// counts it records, states and edges reached, do not add up across runs).
+// `--check-shards N` runs no case: it walks the case numbering of the
+// selected components through each of the N shards and fails unless every
+// case belongs to exactly one (stxlib_ic_engine_run_partition).
 
 #include "ic/engine/ic_engine.hpp"
 #include "ic/engine/ic_inputs.hpp"
 #include "ic/generated/components.inc"
+#include "shard.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -43,6 +60,9 @@ struct Settings final {
     const char* replay{nullptr};
     bool forks{true};
     bool list{false};
+    stxlib_tests::Shard shard{};
+    bool sharded{false};
+    u64 check_shards{0};
 };
 
 struct Recorded final {
@@ -91,8 +111,49 @@ bool parse_number(const char* const text, u64& value) {
 
 int usage() {
     std::fprintf(stderr, "usage: stxlib_ic_run [--component NAME] [--cases N] [--steps N] [--seed S] [--gate PATH] "
-                         "[--emit DIR] [--replay FILE] [--no-fork] [--list]\n");
+                         "[--emit DIR] [--replay FILE] [--no-fork] [--list] [--shard K/N] [--check-shards N]\n");
     return 2;
+}
+
+// The number of case `index` (legal cases first, then misuse) of the
+// component at `position` among the selected ones: the item a shard owns.
+u64 case_item(const usize position, const u64 index, const u64 cases) {
+    const u64 result = static_cast<u64>(position) * (cases * 2) + index;
+    return result;
+}
+
+// Every case of the selected components belongs to exactly one of `count`
+// shards. Runs no case.
+int check_shards(const Settings& settings, const usize chosen) {
+    const u64 items = static_cast<u64>(chosen) * settings.cases * 2;
+    std::vector<u64> owners(static_cast<usize>(items), 0);
+    u64 strays = 0;
+    for (u64 index = 0; index < settings.check_shards; ++index) {
+        const stxlib_tests::Shard shard{index, settings.check_shards};
+        for (usize position = 0; position < chosen; ++position) {
+            for (u64 at = 0; at < settings.cases * 2; ++at) {
+                const u64 item = case_item(position, at, settings.cases);
+                if (!shard.owns(item)) continue;
+                if (item >= items) {
+                    strays = strays + 1;
+                    continue;
+                }
+                owners[static_cast<usize>(item)] = owners[static_cast<usize>(item)] + 1;
+            }
+        }
+    }
+    u64 unowned = 0;
+    u64 shared = 0;
+    for (const u64 count : owners) {
+        if (count == 0) unowned = unowned + 1;
+        if (count > 1) shared = shared + 1;
+    }
+    std::printf("stxlib_ic_run: %llu cases over %llu shards: %llu in no shard, %llu in more than one, %llu outside "
+                "the run\n",
+                static_cast<printed>(items), static_cast<printed>(settings.check_shards), static_cast<printed>(unowned),
+                static_cast<printed>(shared), static_cast<printed>(strays));
+    const int status = unowned == 0 && shared == 0 && strays == 0 ? 0 : 1;
+    return status;
 }
 
 void print_transcript(const stxlib_ic::Transcript& transcript) {
@@ -222,9 +283,21 @@ int main(const int argument_count, char** const arguments) {
         } else if (std::strcmp(argument, "--seed") == 0 && has_value && parse_number(arguments[index + 1], number)) {
             settings.seed = number;
             index = index + 1;
+        } else if (std::strcmp(argument, "--shard") == 0 && has_value
+                   && stxlib_tests::parse_shard(arguments[index + 1], settings.shard)) {
+            settings.sharded = true;
+            index = index + 1;
+        } else if (std::strcmp(argument, "--check-shards") == 0 && has_value
+                   && parse_number(arguments[index + 1], number) && number > 0 && number < 100000) {
+            settings.check_shards = number;
+            index = index + 1;
         } else {
             return usage();
         }
+    }
+    if (settings.sharded && settings.gate != nullptr) {
+        std::fprintf(stderr, "stxlib_ic_run: the gate's stated run is whole; --gate takes no --shard\n");
+        return 2;
     }
     if (settings.list) {
         for (usize index = 0; index < component_count; ++index) {
@@ -252,17 +325,21 @@ int main(const int argument_count, char** const arguments) {
         std::fprintf(stderr, "stxlib_ic_run: no component is named %s\n", settings.component);
         return 2;
     }
+    if (settings.check_shards != 0) return check_shards(settings, chosen);
     std::vector<Recorded> recorded{};
     std::vector<u8> bytes{};
     stxlib_ic::Transcript transcript{};
     u64 state = settings.seed;
+    usize position = 0;
     for (usize component = 0; component < component_count; ++component) {
         if (!selected[component]) continue;
         const stxlib_ic::Component& described = *stxlib_ic::generated::components[component];
         bool reported = false;
         for (u64 index = 0; index < settings.cases * 2; ++index) {
             const bool misuse = index >= settings.cases;
+            // Drawn in every shard, so the stream (and case i) is the whole run's.
             make_case(bytes, component, misuse, settings.steps, state);
+            if (!settings.shard.owns(case_item(position, index, settings.cases))) continue;
             stxlib_ic::Options options{};
             options.forks = settings.forks;
             options.maximum_steps = settings.steps;
@@ -318,6 +395,7 @@ int main(const int argument_count, char** const arguments) {
                     described.block_count, tally.state_count(), described.state_count, tally.edge_count(),
                     static_cast<printed>(found[component]),
                     static_cast<printed>(tally.legal_defects));
+        position = position + 1;
     }
     stxlib_ic::inputs::remove_scratch();
     if (settings.gate != nullptr
