@@ -238,4 +238,20 @@ Read line by line: `detail/batch.hpp` (`BatchCutoff`, `UnsyncBatch`; the latched
 - `give_back` trusts that the page came from this pool with this size and alignment (it dereferences the class it finds). That is the allocator interface's contract, not checked.
 - No finding.
 
-Still to do: the static-map path (`optimal_tree.hpp`, `detail/tree_packing.hpp`, `optimal_map.hpp`), then `sequence_tree.hpp` against its own research document.
+## 10. Pass 3 (2026-12-01): the static map's lookup
+
+`optimal_map.hpp` is what `FrozenMap` and `FrozenTextMap` run on every lookup. This pass traced `find`, the node search, and the part of `lay_out` and of the two emitters (`TreePacker::emit_nodes`, `ColdSubtreeLayout`'s) that `find` relies on. It did **not** trace the constructions (Knuth's program, the bottom-up join, the packing program, the relayout's cost comparison) line by line; their evidence is the existing tests (`proofs/REPORT.md`, batches 3c11 and 3c12: exhaustive for up to 8 keys, differential above).
+
+- **S1 (a lookup ends).** `find` moves from node x to `first_child[x] + rank`. Both emitters number nodes from a queue and give a node `first_child = queue.size()` at the moment it is taken off, when the queue already holds it, so `first_child[x] > x`. The node index strictly rises; a lookup visits at most `height` nodes (`Statistics::height`, computed in `lay_out`).
+- **S2 (indexes and shifts).** The node search is the count of lemma B6, so a position is in [0, length]. A node holds at most 48 keys, so the exit mask's shifts are below 64.
+- **S3 (prefixes are sound).** `lay_out` gives a node the common prefix of its two fences, capped at 65535, and 0 when either fence is missing. So a query that reaches a node shares the node's prefix, whatever the query is, and comparing from the prefix is exact. (A root or border node compares whole keys.)
+- **S4 (ties).** Keys whose windows equal the query's are compared in order, at most a node's worth (48). Each comparison reads a key from the entries.
+- **Work per lookup:** `height` nodes, one count each, and at most 48 key comparisons a node in the worst case of ties; usually one.
+- **No finding.**
+
+**What "optimal" is established to mean for the static map:**
+- Knuth's construction returns an optimum binary search tree for the weights: tested exhaustively against every tree for up to 8 keys, not proved here.
+- The packing is the least weighted number of node visits *for that binary tree*: tested the same way.
+- The whole map is therefore not shown to be the best multiway tree for the weights, only the best packing of the best binary tree; and above 1,024 keys `FrozenMap` uses the bottom-up construction, measured within 0.4% to 1.7% of the optimum on the benchmark families, not proved.
+
+Still to do: the constructions line by line, and `sequence_tree.hpp` (RowHeightIndex) against its own research document and exhaustive test.
