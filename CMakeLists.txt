@@ -903,6 +903,7 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/precedence.cpp
     src/algorithms/frozen_map.cpp
     src/algorithms/hash_map.cpp
+    src/algorithms/ordered_map.cpp
     # stx_fft (include/stxlib/fft.hpp): the plans, and BFFT's DIF and DIT
     # kernels (the plain mode's) compiled once per SIMD tier (src/algorithms/fft/variant.inc; the
     # vector128 and avx2_fma files are empty where the tier does not exist,
@@ -1431,7 +1432,7 @@ if(STXLIB_TESTS)
     # stxlib::algorithms.
     # xml_tests use read() and the Utf8String writer, which a bounded-only
     # build does not have; xml_bounded_tests run in every build.
-    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c frozen_map hash hash_map numeric_text precedence random simd syntax
+    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c frozen_map hash hash_map numeric_text ordered_map precedence random simd syntax
         xml_bounded)
     if(NOT STXLIB_XML_BOUNDED_ONLY)
         list(APPEND stxlib_algorithms_test_names xml)
