@@ -5,11 +5,10 @@
 // Each index is the tree, which maps a key to a slot, and the slot ledger
 // hash_map.cpp describes: the slots ever made, and a list of the erased
 // ones threaded through a record per slot, in LogSegments, so no record
-// moves. The text index's tree keys point at key bytes its records own
-// (one block a key), as the text hash index's overflow keys do. A text key
-// in the tree is stx_hash's TextOverflowKey with a zero hash: eight zero
-// bytes, then the key's bytes, so the order is the bytes' order (the tree
-// records the eight bytes once, as what every key shares).
+// moves. The text index's tree keys are views of key bytes its records own
+// (in the record for a short key, else one block a key: text_record.hpp),
+// with FrozenTextMap's key encoding (stx_btree/text_view_key.hpp: eight
+// bytes of each key in a leaf's windows, and its length as a tag).
 //
 // Order of an insertion: find; take a slot; for text, copy the key into a
 // block; insert into the tree. A refusal at any step gives back what the
@@ -20,7 +19,8 @@
 #include "algorithms/stx_btree/unsync_map.hpp"
 #include "algorithms/stx_hash/linear_table.hpp"
 #include "algorithms/stx_hash/log_segments.hpp"
-#include "algorithms/stx_hash/text_order.hpp"
+#include "algorithms/stx_btree/text_view_key.hpp"
+#include "algorithms/stx_hash/text_record.hpp"
 #include "stxlib/casts.hpp"
 #include "stxlib/memory.hpp"
 
@@ -28,6 +28,7 @@
 #include <cstring>
 #include <new>
 #include <optional>
+#include <string_view>
 
 namespace stxlib {
 
@@ -81,15 +82,8 @@ void destroy_integer_state(void* const state) noexcept {
 // OrderedTextIndex.
 // ---------------------------------------------------------------------------
 
-using TextTree = stx_btree::unsync::BBTreeMap<stx_hash::TextOverflowKey, std::uint32_t, Blocks>;
-
-// One slot's key: its bytes (a block of its own; null for the empty key)
-// and their count. `next` is slot_in_use_mark, or the next erased slot.
-struct TextRecord final {
-    char* bytes;
-    u32 length;
-    u32 next;
-};
+using TextTree = stx_btree::unsync::BBTreeMap<std::string_view, std::uint32_t, Blocks>;
+using stx_hash::TextRecord;
 
 struct TextState final {
     TextTree tree;
@@ -106,34 +100,23 @@ void destroy_text_state(void* const state) noexcept {
     if (state == nullptr) return;
     TextState* const typed = text_state(state);
     for (u32 slot = 0; slot < (*typed).slot_end; ++slot) {
-        const TextRecord& record = (*typed).records.at(slot);
-        if (record.next == slot_in_use_mark && record.bytes != nullptr) memory::release(record.bytes);
+        TextRecord& record = (*typed).records.at(slot);
+        if (record.next == stx_hash::text_slot_in_use) stx_hash::erase_text_record(record, no_slot);
     }
     (*typed).~TextState();
     memory::release(state);
 }
 
 // The tree's name for these bytes.
-[[nodiscard]] stx_hash::TextOverflowKey tree_key(const char* const bytes, const usize length) noexcept {
-    return stx_hash::TextOverflowKey{
-        .reversed = 0, .bytes = length == 0 ? nullptr : byte_view<const u8>(bytes), .length = static_cast<u32>(length)};
-}
-
-[[nodiscard]] bool same_bytes(const stx_hash::TextOverflowKey& a, const stx_hash::TextOverflowKey& b) noexcept {
-    if (a.length != b.length) return false;
-    if (a.length == 0) return true;
-    return std::memcmp(a.bytes, b.bytes, a.length) == 0;
+[[nodiscard]] std::string_view tree_key(const char* const bytes, const usize length) noexcept {
+    if (length == 0) return std::string_view();
+    return std::string_view(bytes, length);
 }
 
 [[nodiscard]] HashSlot slot_at(const TextTree& tree, const TextTree::Iterator& at) noexcept {
     if (at == tree.end()) return HashSlot{};
     const TextTree::EntryView entry = *at;
     return HashSlot{.found = true, .slot = static_cast<u32>(entry.value)};
-}
-
-void put_on_erased_list(TextState& state, const u32 slot) noexcept {
-    state.records.at(slot) = TextRecord{.bytes = nullptr, .length = 0, .next = state.erased_head};
-    state.erased_head = slot;
 }
 
 } // namespace
@@ -182,20 +165,25 @@ HashInserted OrderedIndex::insert(const u64 key) noexcept {
         state_ = block;
     }
     IntegerState& state = *integer_state(state_);
-    const std::uint32_t* const stored = state.tree.find(static_cast<std::uint64_t>(key));
-    if (stored != nullptr) return HashInserted{.outcome = HashInsertion::present, .slot = static_cast<u32>(*stored)};
     const bool reused = state.erased_head != no_slot;
     u32 slot = state.slot_end;
     if (reused) {
         slot = state.erased_head;
-    } else {
-        if (static_cast<usize>(state.slot_end) >= key_limit) return HashInserted{};
-        if (!state.records.reach(state.slot_end)) return HashInserted{};
+    } else if (static_cast<usize>(state.slot_end) >= key_limit || !state.records.reach(state.slot_end)) {
+        // No slot to offer: the key may still be there.
+        const std::uint32_t* const stored = state.tree.find(static_cast<std::uint64_t>(key));
+        if (stored != nullptr) return HashInserted{.outcome = HashInsertion::present, .slot = static_cast<u32>(*stored)};
+        return HashInserted{};
     }
-    // The key is absent, so a false here is a page that could not be had:
-    // the tree holds what it held, and no slot has been taken yet.
+    // One descent for a new key: the tree takes the slot unless the key is
+    // there. No slot has been taken from the ledger yet.
     const bool placed = state.tree.try_insert(static_cast<std::uint64_t>(key), static_cast<std::uint32_t>(slot));
-    if (!placed) return HashInserted{};
+    if (!placed) {
+        // A page that could not be had (nothing changed), or the key is there.
+        if (state.tree.out_of_memory()) return HashInserted{};
+        const std::uint32_t* const stored = state.tree.find(static_cast<std::uint64_t>(key));
+        return HashInserted{.outcome = HashInsertion::present, .slot = static_cast<u32>(*stored)};
+    }
     if (reused) {
         state.erased_head = state.records.at(slot).next;
     } else {
@@ -319,30 +307,30 @@ HashInserted OrderedTextIndex::insert(const TextView key) noexcept {
     if (stored != nullptr) return HashInserted{.outcome = HashInsertion::present, .slot = static_cast<u32>(*stored)};
     const bool reused = state.erased_head != no_slot;
     u32 slot = state.slot_end;
+    u32 next_erased = no_slot;
     if (reused) {
         slot = state.erased_head;
+        next_erased = state.records.at(slot).next;
     } else {
         if (static_cast<usize>(state.slot_end) >= key_limit) return HashInserted{};
         if (!state.records.reach(state.slot_end)) return HashInserted{};
     }
-    // The key's own copy, which its record owns and the tree points at.
-    char* copy = nullptr;
-    if (key.count() != 0) {
-        copy = static_cast<char*>(memory::allocate(key.count(), 1));
-        if (copy == nullptr) return HashInserted{};
-        std::memcpy(copy, key.data(), key.count());
-    }
-    const bool placed = state.tree.try_insert(tree_key(copy, key.count()), static_cast<std::uint32_t>(slot));
+    // The key's own copy, in the record or a block the record owns: the
+    // tree's key is a view of it.
+    TextRecord& record = state.records.at(slot);
+    const u32 length = static_cast<u32>(key.count());
+    if (!stx_hash::fill_text_record(record, key.data(), length)) return HashInserted{};
+    const bool placed = state.tree.try_insert(tree_key(stx_hash::text_bytes(record), length), static_cast<std::uint32_t>(slot));
     if (!placed) {
-        if (copy != nullptr) memory::release(copy);
+        // Back on the erased list where it was, or past slot_end again.
+        stx_hash::erase_text_record(record, next_erased);
         return HashInserted{};
     }
     if (reused) {
-        state.erased_head = state.records.at(slot).next;
+        state.erased_head = next_erased;
     } else {
         state.slot_end += 1;
     }
-    state.records.at(slot) = TextRecord{.bytes = copy, .length = static_cast<u32>(key.count()), .next = slot_in_use_mark};
     return HashInserted{.outcome = HashInsertion::inserted, .slot = slot};
 }
 
@@ -354,9 +342,8 @@ HashSlot OrderedTextIndex::erase(const TextView key) noexcept {
     if (!removed.has_value()) return HashSlot{};
     const u32 slot = static_cast<u32>((*removed).value);
     // The key is out of the tree, so nothing points at its bytes.
-    char* const bytes = state.records.at(slot).bytes;
-    if (bytes != nullptr) memory::release(bytes);
-    put_on_erased_list(state, slot);
+    stx_hash::erase_text_record(state.records.at(slot), state.erased_head);
+    state.erased_head = slot;
     return HashSlot{.found = true, .slot = slot};
 }
 
@@ -369,14 +356,14 @@ bool OrderedTextIndex::slot_in_use(const u32 slot) const noexcept {
     if (state_ == nullptr) return false;
     const TextState& state = *text_state(state_);
     if (slot >= state.slot_end) return false;
-    return state.records.at(slot).next == slot_in_use_mark;
+    return state.records.at(slot).next == stx_hash::text_slot_in_use;
 }
 
 TextView OrderedTextIndex::key_at(const u32 slot) const& noexcept {
     if (!slot_in_use(slot)) return TextView();
     const TextRecord& record = (*text_state(state_)).records.at(slot);
     if (record.length == 0) return TextView();
-    return detail::TextViewAccess::adopt_validated(record.bytes, record.length);
+    return detail::TextViewAccess::adopt_validated(stx_hash::text_bytes(record), record.length);
 }
 
 HashSlot OrderedTextIndex::first() const noexcept {
@@ -405,11 +392,11 @@ HashSlot OrderedTextIndex::after(const TextView key) const noexcept {
     if (state_ == nullptr) return HashSlot{};
     if (key.count() > key_bytes_limit) return HashSlot{};
     const TextTree& tree = (*text_state(state_)).tree;
-    const stx_hash::TextOverflowKey query = tree_key(key.data(), key.count());
+    const std::string_view query = tree_key(key.data(), key.count());
     TextTree::Iterator at = tree.lower_bound(query);
     if (at == tree.end()) return HashSlot{};
     const TextTree::EntryView entry = *at;
-    if (same_bytes(entry.key, query)) ++at;
+    if (entry.key == query) ++at;
     return slot_at(tree, at);
 }
 

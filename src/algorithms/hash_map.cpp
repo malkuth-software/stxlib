@@ -20,6 +20,7 @@
 #include "algorithms/stx_hash/linear_table.hpp"
 #include "algorithms/stx_hash/log_segments.hpp"
 #include "algorithms/stx_hash/text_order.hpp"
+#include "algorithms/stx_hash/text_record.hpp"
 #include "stxlib/casts.hpp"
 #include "stxlib/memory.hpp"
 
@@ -107,22 +108,17 @@ void destroy_integer_state(void* const state) noexcept {
 // HashTextIndex.
 // ---------------------------------------------------------------------------
 
-// One slot's key: its bytes (a block of its own; null for the empty key)
-// and their count. `next` is slot_in_use_mark, or the next erased slot.
-struct TextRecord final {
-    char* bytes;
-    u32 length;
-    u32 next;
-};
+using stx_hash::TextRecord;
 
 struct TextState final {
     stx_hash::LinearTable<stx_hash::TextOrder, cell_capacity, split_load, first_level, Blocks> table;
+    // One record a slot (text_record.hpp): short keys inside it.
     stx_hash::LogSegments<TextRecord, record_level, Blocks> records;
     u32 slot_end = 0;
     u32 erased_head = no_slot;
 };
 
-// A text key's probe: the query's bytes against a slot's.
+// A text key's probe: these bytes against a slot's.
 struct TextProbe final {
     const TextState* state = nullptr;
     const char* bytes = nullptr;
@@ -133,7 +129,7 @@ struct TextProbe final {
         const TextRecord& record = (*state).records.at(slot);
         if (record.length != length) return false;
         if (length == 0) return true;
-        return std::memcmp(record.bytes, bytes, length) == 0;
+        return std::memcmp(stx_hash::text_bytes(record), bytes, length) == 0;
     }
     [[nodiscard]] stx_hash::TextOverflowKey overflow_query() const noexcept {
         return stx_hash::TextOverflowKey{
@@ -154,28 +150,6 @@ struct TextProbe final {
                      .reversed = stx_hash::reversed64(hash)};
 }
 
-[[nodiscard]] TakenSlot take_slot(TextState& state) noexcept {
-    if (state.erased_head != no_slot) {
-        const u32 slot = state.erased_head;
-        state.erased_head = state.records.at(slot).next;
-        return TakenSlot{.taken = true, .slot = slot, .fresh = false};
-    }
-    if (static_cast<usize>(state.slot_end) >= HashTextIndex::key_limit) return TakenSlot{};
-    if (!state.records.reach(state.slot_end)) return TakenSlot{};
-    return TakenSlot{.taken = true, .slot = state.slot_end, .fresh = true};
-}
-
-// Puts `slot` on the erased list. Its record need not have been written.
-void put_on_erased_list(TextState& state, const u32 slot) noexcept {
-    state.records.at(slot) = TextRecord{.bytes = nullptr, .length = 0, .next = state.erased_head};
-    state.erased_head = slot;
-}
-
-void give_back(TextState& state, const TakenSlot taken) noexcept {
-    if (taken.fresh) return;
-    put_on_erased_list(state, taken.slot);
-}
-
 [[nodiscard]] TextState* text_state(void* const state) noexcept {
     return static_cast<TextState*>(state);
 }
@@ -184,8 +158,8 @@ void destroy_text_state(void* const state) noexcept {
     if (state == nullptr) return;
     TextState* const typed = text_state(state);
     for (u32 slot = 0; slot < (*typed).slot_end; ++slot) {
-        const TextRecord& record = (*typed).records.at(slot);
-        if (record.next == slot_in_use_mark && record.bytes != nullptr) memory::release(record.bytes);
+        TextRecord& record = (*typed).records.at(slot);
+        if (record.next == stx_hash::text_slot_in_use) stx_hash::erase_text_record(record, no_slot);
     }
     (*typed).~TextState();
     memory::release(state);
@@ -330,32 +304,36 @@ HashInserted HashTextIndex::insert(const TextView key) noexcept {
     const TextProbe probe = probe_of(state, key, hash);
     const stx_hash::Found found = state.table.find(hash, probe);
     if (found.found) return HashInserted{.outcome = HashInsertion::present, .slot = found.value};
-    const TakenSlot taken = take_slot(state);
-    if (!taken.taken) return HashInserted{};
-    // The key's own copy, which its record owns and the overflow map may
-    // point at.
-    char* copy = nullptr;
-    if (key.count() != 0) {
-        copy = static_cast<char*>(memory::allocate(key.count(), 1));
-        if (copy == nullptr) {
-            give_back(state, taken);
-            return HashInserted{};
-        }
-        std::memcpy(copy, key.data(), key.count());
+    // The slot: the first erased one, or a new one whose record is made
+    // reachable. Nothing is taken until the insertion stands.
+    const bool reused = state.erased_head != no_slot;
+    u32 slot = state.slot_end;
+    u32 next_erased = no_slot;
+    if (reused) {
+        slot = state.erased_head;
+        next_erased = state.records.at(slot).next;
+    } else {
+        if (static_cast<usize>(state.slot_end) >= key_limit) return HashInserted{};
+        if (!state.records.reach(state.slot_end)) return HashInserted{};
     }
-    state.records.at(taken.slot) = TextRecord{.bytes = copy, .length = probe.length, .next = slot_in_use_mark};
-    // The same probe over the copy: its name in the overflow map points at
-    // the stored bytes, not the caller's.
-    const TextProbe stored{.state = &state, .bytes = copy, .length = probe.length, .reversed = probe.reversed};
-    const bool placed = state.table.insert_absent(hash, taken.slot, stored);
+    // The key's own copy, in the record or a block the record owns: the
+    // overflow map may point at it.
+    TextRecord& record = state.records.at(slot);
+    if (!stx_hash::fill_text_record(record, key.data(), probe.length)) return HashInserted{};
+    const TextProbe stored{
+        .state = &state, .bytes = stx_hash::text_bytes(record), .length = probe.length, .reversed = probe.reversed};
+    const bool placed = state.table.insert_absent(hash, slot, stored);
     if (!placed) {
-        if (copy != nullptr) memory::release(copy);
-        // A new slot's record stays past slot_end, where nothing reads it.
-        if (!taken.fresh) put_on_erased_list(state, taken.slot);
+        // Back on the erased list where it was, or past slot_end again.
+        stx_hash::erase_text_record(record, next_erased);
         return HashInserted{};
     }
-    if (taken.fresh) state.slot_end += 1;
-    return HashInserted{.outcome = HashInsertion::inserted, .slot = taken.slot};
+    if (reused) {
+        state.erased_head = next_erased;
+    } else {
+        state.slot_end += 1;
+    }
+    return HashInserted{.outcome = HashInsertion::inserted, .slot = slot};
 }
 
 HashSlot HashTextIndex::erase(const TextView key) noexcept {
@@ -367,9 +345,8 @@ HashSlot HashTextIndex::erase(const TextView key) noexcept {
     if (!removed.found) return HashSlot{};
     // The entry is out of the table and the overflow map, so nothing points
     // at the bytes.
-    char* const bytes = state.records.at(removed.value).bytes;
-    if (bytes != nullptr) memory::release(bytes);
-    put_on_erased_list(state, removed.value);
+    stx_hash::erase_text_record(state.records.at(removed.value), state.erased_head);
+    state.erased_head = removed.value;
     return HashSlot{.found = true, .slot = removed.value};
 }
 
@@ -382,14 +359,14 @@ bool HashTextIndex::slot_in_use(const u32 slot) const noexcept {
     if (state_ == nullptr) return false;
     const TextState& state = *text_state(state_);
     if (slot >= state.slot_end) return false;
-    return state.records.at(slot).next == slot_in_use_mark;
+    return state.records.at(slot).next == stx_hash::text_slot_in_use;
 }
 
 TextView HashTextIndex::key_at(const u32 slot) const& noexcept {
     if (!slot_in_use(slot)) return TextView();
     const TextRecord& record = (*text_state(state_)).records.at(slot);
     if (record.length == 0) return TextView();
-    return detail::TextViewAccess::adopt_validated(record.bytes, record.length);
+    return detail::TextViewAccess::adopt_validated(stx_hash::text_bytes(record), record.length);
 }
 
 } // namespace stxlib
