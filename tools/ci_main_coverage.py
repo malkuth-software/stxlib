@@ -231,10 +231,14 @@ def artifacts_present(github: GitHub, run_id: int, names: list[str]) -> bool:
 
 
 def covering_receipt(github: GitHub, kind: str, tree: str, current_run: int, workflow: str,
-                     jobs: list[str], needed: list[str], name: str | None = None) -> dict[str, Any] | None:
+                     jobs: list[str], needed: list[str], name: str | None = None,
+                     branch_prefix: str = '') -> dict[str, Any] | None:
     """The receipt of a successful pull-request or merge-group run that covers this tree, or None.
 
     name is the receipt artifact's name; artifact_name(kind, tree) by default.
+    branch_prefix, when given, is what the producer's head branch must start
+    with (a workflow whose pull request runs do less than main's except on
+    some branches, as STXlib's checkpoint/* runs the whole-tree passes).
     """
     wanted: str = artifact_name(kind, tree) if name is None else name
     artifact: dict[str, Any]
@@ -248,6 +252,10 @@ def covering_receipt(github: GitHub, kind: str, tree: str, current_run: int, wor
         run: dict[str, Any] = github.run(producer)
         if not producer_run(run, github.repository, workflow):
             print('Run ' + str(producer) + ' is not a pull request or merge group run of ' + workflow, flush=True)
+            continue
+        if branch_prefix and not str(run.get('head_branch') or '').startswith(branch_prefix):
+            print('Run ' + str(producer) + "'s branch " + str(run.get('head_branch')) + ' is not a '
+                  + branch_prefix + ' branch', flush=True)
             continue
         if not completed_with_success(run):
             print('Run ' + str(producer) + ' ended ' + str(run.get('status')) + '/' + str(run.get('conclusion'))
@@ -290,6 +298,8 @@ def main(argv: list[str] | None = None) -> int:
                                help="a job that must have succeeded in the producer run, as it reports it")
     lookup_parser.add_argument('--needs-artifact', action='append', default=[],
                                help='an artifact the producer run must still hold (repeatable)')
+    lookup_parser.add_argument('--producer-branch-prefix', default='',
+                               help="what the producer run's head branch must start with (default: any)")
     lookup_parser.add_argument('--source', type=Path, default=Path('.'), help='the checkout (default: here)')
     lookup_parser.add_argument('--repo', default=os.environ.get('GITHUB_REPOSITORY'))
     args: argparse.Namespace = parser.parse_args(argv)
@@ -311,7 +321,8 @@ def main(argv: list[str] | None = None) -> int:
         try:
             main_tree: str = git_field('%T', args.source)
             found = covering_receipt(GitHub(args.repo), args.kind, main_tree, int(os.environ['GITHUB_RUN_ID']),
-                                     args.workflow, args.job, args.needs_artifact)
+                                     args.workflow, args.job, args.needs_artifact,
+                                     branch_prefix=args.producer_branch_prefix)
         except (subprocess.CalledProcessError, KeyError, ValueError, TypeError, OSError) as error:
             print('Coverage lookup failed (' + str(error) + '); running in full', flush=True)
             found = None
