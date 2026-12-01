@@ -299,6 +299,10 @@ struct WalkPass final {
 // The last two stages: rows 0 and N/8 (dc_in, ridge_in) and every other row,
 // k = 1 .. N/8 - 1 in order. The first direct_rows rows (k <= N/16) read
 // their larger angle straight from the table; the rest from its complement.
+// The shifted walk has no real row: its rows are k = 0 .. N/8 - 1, and each
+// reads its four values (cos, sin of the larger angle, then of the smaller)
+// from the row strip, four reals a row (strip64 or strip32; null in the
+// plain walk).
 struct WalkTerminal final {
     WalkBuffer source{WalkBuffer::first};
     u32 dc_in{0};
@@ -306,6 +310,8 @@ struct WalkTerminal final {
     const WalkRow* rows{nullptr};
     u32 row_count{0};
     u32 direct_rows{0};
+    const double* strip64{nullptr};
+    const float* strip32{nullptr};
 };
 
 // What one step of the schedule runs: part 0 a pass's row 0, part 1 its
@@ -334,6 +340,9 @@ struct WalkTables final {
     // The straight-line kernels (walk_small_*.inc) run instead of the passes:
     // up to N = 128 in float64 and N = 256 in float32.
     bool straight_line{false};
+    // The shifted walk (Mode::shifted, walk_plan.cpp "The shifted walk"):
+    // the half-bin transform H[k], k < N/2, on the same passes and cells.
+    bool shifted{false};
     const double* twiddles64{nullptr}; // [2 (N/8 + 1)]
     const float* twiddles32{nullptr};
     const WalkPass* passes{nullptr};
@@ -518,7 +527,9 @@ struct PlanAccess final {
 // twiddle table, and the passes, cells, schedule and the plan's own work
 // unless the straight-line kernels cover n; false when a block is refused
 // (walk_plan.cpp).
-[[nodiscard]] bool build_walk(PlanState& state, i32 n, bool float64, const WalkOptions& options) noexcept;
+// With `shifted`, the shifted walk's (N >= 16, no straight-line kernels).
+[[nodiscard]] bool build_walk(PlanState& state, i32 n, bool float64, const WalkOptions& options,
+                              bool shifted) noexcept;
 
 // The engines the policy gives a plain plan of `size` at `level`, float64 or
 // float32 (plan.cpp).

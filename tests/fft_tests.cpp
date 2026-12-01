@@ -557,9 +557,10 @@ void tiers_agree(const Mode mode, const usize smallest) {
             const std::vector<double> x = random_signal(n, 7 * n + 5);
             Plan64 reference = plan64_at(n, mode, Level::scalar);
             Plan64 tier = plan64_at(n, mode, level);
-            // The plain mode's PSFT compares within its family: a fused tier
-            // has no scalar counterpart (fft_walk_tests' hashes hold it).
-            if (mode == Mode::plain && stxlib::fft::detail::walk_fused(PlanAccess::walk_tier(tier)) && n >= 16) continue;
+            // The PSFT (both modes from N = 16) compares within its family: a
+            // fused tier has no scalar counterpart (fft_walk_tests' hashes
+            // hold the plain walk; fft_walk_tests' shifted checks the rest).
+            if (stxlib::fft::detail::walk_fused(PlanAccess::walk_tier(tier)) && n >= 16) continue;
             const std::vector<Complex64> want = forward64(reference, x);
             const std::vector<Complex64> got = forward64(tier, x);
             CHECK(same64(got, want));
@@ -825,12 +826,19 @@ void dit_engine_choice() {
         CHECK(same_engines(PlanAccess::engines(wide), want));
         CHECK(same_engines(PlanAccess::engines(narrow), want));
     }
-    // make() runs the policy's engines; the other modes run DIF.
+    // make() runs the policy's engines in both modes: the shifted mode runs
+    // its walk from N = 16 and BODFT (read as dif, dif) below.
     for (usize n = 16; n <= (usize{1} << 20); n <<= 2) {
         Plan64 wide = plan64(n, Mode::plain);
         CHECK(same_engines(PlanAccess::engines(wide), stxlib::fft::detail::engine_policy(selected, n, true)));
         Plan32 narrow = plan32(n, Mode::plain);
         CHECK(same_engines(PlanAccess::engines(narrow), stxlib::fft::detail::engine_policy(selected, n, false)));
+        Plan64 shifted = plan64(n, Mode::shifted);
+        CHECK(same_engines(PlanAccess::engines(shifted), stxlib::fft::detail::engine_policy(selected, n, true)));
+        Plan32 shifted32 = plan32(n, Mode::shifted);
+        CHECK(same_engines(PlanAccess::engines(shifted32), stxlib::fft::detail::engine_policy(selected, n, false)));
+    }
+    for (usize n = 2; n < 16; n <<= 1) {
         Plan64 shifted = plan64(n, Mode::shifted);
         CHECK(same_engines(PlanAccess::engines(shifted), Engines{}));
     }
