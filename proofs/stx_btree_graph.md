@@ -1,6 +1,6 @@
 # stx_btree's single-threaded map as a graph: entries, exits, leaves and cycles
 
-The method is the allocator's (`proofs/stx_minmallocpp_graph.md`; the owner's frame of 2026-11-15: the code is the model). This file traces `stx_btree::unsync::BBTreeMap` as a graph: every way in, every way out, what is written before each way out, every call that leaves the component, and every cycle with its bound. It was read off the source at the commit that carries it and must be kept in step with it. Written on the laptop; **nothing here has been run** (section 8 says what the integrator runs).
+The method is the allocator's (`proofs/stx_minmallocpp_graph.md`; the owner's frame of 2026-11-15: the code is the model). This file traces `stx_btree::unsync::BBTreeMap` as a graph: every way in, every way out, what is written before each way out, every call that leaves the component, and every cycle with its bound. It was read off the source at the commit that carries it and must be kept in step with it. Written on the laptop. The tests of section 8 ran on the M4 on 2026-12-01 and pass, in Release and under address and undefined-behaviour sanitizers.
 
 Audit of 2026-12-01, at the owner's request ("audit … the stx_btree library using the approach mythos used on the allocator and prove its optimality and correctness").
 
@@ -214,11 +214,44 @@ Not findings, but worth knowing:
 
 ## 8. What has to be run
 
-On the M4, by the integrator. None of this has been compiled.
+Run on the M4 on 2026-12-01, in the fork's own build directory: Release, and RelWithDebInfo with address and undefined-behaviour sanitizers. Both pass.
 
 | Test | What it establishes |
 |---|---|
 | `stxlib_unsync_map_exhaustive_tests` (new; shards) | B1 by arithmetic over every capacity and index; B2, B3 and every `TreeInvariants` check after every step of: every single insertion and every single removal from every state of the small-leaf drain families; the three-level families at their internal boundaries; text keys over a three-symbol alphabet with embedded zero bytes, in six insertion orders. It fails if the enumeration does not reach each structural event it names (leaf split, internal split, root raised, leaf merge, leaf take-one, internal merge, internal take-one, root lowered) |
-| `stxlib_unsync_map_tests` (existing) | unchanged; report its time (F4) |
+| `stxlib_unsync_map_tests` (existing) | unchanged; it passes, in under 5 seconds in Release, so its 600-second limit is only loose (F4) |
 
-Still to do in later passes: `detail/batch.hpp`, the pooled allocator, and the static-map path (`optimal_tree.hpp`, `detail/tree_packing.hpp`, `optimal_map.hpp`), then `sequence_tree.hpp` against its own research document.
+## 9. Pass 2 (2026-12-01): the batched lanes and the pooled allocator
+
+Read line by line: `detail/batch.hpp` (`BatchCutoff`, `UnsyncBatch`; the latched lanes are out with the shared map) and `pooled_page_allocator.hpp`. Neither is reached by the ordered-map facades, which insert and look up one key at a time on `MemoryBlocks`.
+
+**The lanes** (`get_many`, `insert_many`).
+- *Entries:* `UnsyncBatch::find_many` and `find_destinations`. Both require an internal root; `get_many` and `insert_many_entries` check it, with the tree's size against `BatchCutoff`, and otherwise go one key at a time.
+- *Writes:* none. A lane reads nodes and issues prefetch hints; `insert_many_entries` makes every change itself, in input order.
+- *Cycles:* a group runs at most 64 lanes, one live bit each. A lane moves through at most 2h + 2 stages (route and follow per level, then the leaf and one candidate) and never goes back, so a group ends after at most 64 (2h + 2) steps.
+- *Stale destinations:* a destination is a leaf with the length it had when searched, or a separator. `insert_many_entries` searches a leaf again when its length has changed. After a split it sends that leaf's later destinations, and every separator's, back to the root; after any insertion that went from the root it sends all later ones there. A leaf's page is never the root page here and never moves, so a destination's page stays a leaf of the tree. A shared-prefix shrink changes windows but not the order of a leaf's keys, so a kept index stays right.
+- No finding.
+
+**The pool.**
+- `take` and `give_back` are a fixed number of steps under the pool's lock: a scan of at most 16 size classes, one list operation or one carve, and at most one new chunk (two allocations).
+- Pages return to the system only when the pool ends, as its header says.
+- `give_back` trusts that the page came from this pool with this size and alignment (it dereferences the class it finds). That is the allocator interface's contract, not checked.
+- No finding.
+
+## 10. Pass 3 (2026-12-01): the static map's lookup
+
+`optimal_map.hpp` is what `FrozenMap` and `FrozenTextMap` run on every lookup. This pass traced `find`, the node search, and the part of `lay_out` and of the two emitters (`TreePacker::emit_nodes`, `ColdSubtreeLayout`'s) that `find` relies on. It did **not** trace the constructions (Knuth's program, the bottom-up join, the packing program, the relayout's cost comparison) line by line; their evidence is the existing tests (`proofs/REPORT.md`, batches 3c11 and 3c12: exhaustive for up to 8 keys, differential above).
+
+- **S1 (a lookup ends).** `find` moves from node x to `first_child[x] + rank`. Both emitters number nodes from a queue and give a node `first_child = queue.size()` at the moment it is taken off, when the queue already holds it, so `first_child[x] > x`. The node index strictly rises; a lookup visits at most `height` nodes (`Statistics::height`, computed in `lay_out`).
+- **S2 (indexes and shifts).** The node search is the count of lemma B6, so a position is in [0, length]. A node holds at most 48 keys, so the exit mask's shifts are below 64.
+- **S3 (prefixes are sound).** `lay_out` gives a node the common prefix of its two fences, capped at 65535, and 0 when either fence is missing. So a query that reaches a node shares the node's prefix, whatever the query is, and comparing from the prefix is exact. (A root or border node compares whole keys.)
+- **S4 (ties).** Keys whose windows equal the query's are compared in order, at most a node's worth (48). Each comparison reads a key from the entries.
+- **Work per lookup:** `height` nodes, one count each, and at most 48 key comparisons a node in the worst case of ties; usually one.
+- **No finding.**
+
+**What "optimal" is established to mean for the static map:**
+- Knuth's construction returns an optimum binary search tree for the weights: tested exhaustively against every tree for up to 8 keys, not proved here.
+- The packing is the least weighted number of node visits *for that binary tree*: tested the same way. What the map then lays out is that packing or a count-balanced layout costing at most 2% more (`proofs/stx_btree_graph_static.md`, F4).
+- The whole map is therefore not shown to be the best multiway tree for the weights, only the best packing of the best binary tree; and above 1,024 keys `FrozenMap` uses the bottom-up construction, measured within 0.4% to 1.7% of the optimum on the benchmark families, not proved.
+
+The constructions were then read line by line: `proofs/stx_btree_graph_static.md`. That pass found one defect, now fixed (zero-weight runs made the near-optimal construction's tables quadratic; `FrozenMap::build_weighted` took 2.4 GB at 20,000 such keys and refused 32,764), and seven smaller items. `sequence_tree.hpp` (RowHeightIndex) is in `proofs/stx_btree_graph_sequence.md`.

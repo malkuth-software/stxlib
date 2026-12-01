@@ -2499,7 +2499,7 @@
       "declaration": "include/stxlib/frozen_map.ic.toml",
       "declaration_sha256": "da95115591e8e29c0cfc47ade74c463bdf75f3fe0868910cd6948d003531beea",
       "sources": {
-        "src/algorithms/frozen_map.cpp": "87940f17cac61ea6dda34ff46fe67a4c784e0065bb10eb5615033eed8454d96c"
+        "src/algorithms/frozen_map.cpp": "0560381e163f05173fbbbb3b91479a3299d8ba98e2cce44c3653992ace04c3fc"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2510,8 +2510,8 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at src/algorithms/frozen_map.cpp:378",
-        "guard at src/algorithms/frozen_map.cpp:535"
+        "guard at src/algorithms/frozen_map.cpp:287",
+        "guard at src/algorithms/frozen_map.cpp:444"
       ]
     },
     {
@@ -2519,7 +2519,7 @@
       "declaration": "include/stxlib/frozen_map.ic.toml",
       "declaration_sha256": "da95115591e8e29c0cfc47ade74c463bdf75f3fe0868910cd6948d003531beea",
       "sources": {
-        "src/algorithms/frozen_map.cpp": "87940f17cac61ea6dda34ff46fe67a4c784e0065bb10eb5615033eed8454d96c"
+        "src/algorithms/frozen_map.cpp": "0560381e163f05173fbbbb3b91479a3299d8ba98e2cce44c3653992ace04c3fc"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2530,8 +2530,8 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at src/algorithms/frozen_map.cpp:384",
-        "guard at src/algorithms/frozen_map.cpp:543"
+        "guard at src/algorithms/frozen_map.cpp:293",
+        "guard at src/algorithms/frozen_map.cpp:452"
       ]
     },
     {
@@ -2539,7 +2539,7 @@
       "declaration": "include/stxlib/frozen_text_map.ic.toml",
       "declaration_sha256": "508b5d20ada3566f3cb9aafbeb558bcefc791a885feef02eb00aa7e35ccba496",
       "sources": {
-        "src/algorithms/frozen_map.cpp": "87940f17cac61ea6dda34ff46fe67a4c784e0065bb10eb5615033eed8454d96c"
+        "src/algorithms/frozen_map.cpp": "0560381e163f05173fbbbb3b91479a3299d8ba98e2cce44c3653992ace04c3fc"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2550,8 +2550,8 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at src/algorithms/frozen_map.cpp:378",
-        "guard at src/algorithms/frozen_map.cpp:535"
+        "guard at src/algorithms/frozen_map.cpp:287",
+        "guard at src/algorithms/frozen_map.cpp:444"
       ]
     },
     {
@@ -2559,7 +2559,7 @@
       "declaration": "include/stxlib/frozen_text_map.ic.toml",
       "declaration_sha256": "508b5d20ada3566f3cb9aafbeb558bcefc791a885feef02eb00aa7e35ccba496",
       "sources": {
-        "src/algorithms/frozen_map.cpp": "87940f17cac61ea6dda34ff46fe67a4c784e0065bb10eb5615033eed8454d96c"
+        "src/algorithms/frozen_map.cpp": "0560381e163f05173fbbbb3b91479a3299d8ba98e2cce44c3653992ace04c3fc"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2570,8 +2570,8 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at src/algorithms/frozen_map.cpp:384",
-        "guard at src/algorithms/frozen_map.cpp:543"
+        "guard at src/algorithms/frozen_map.cpp:293",
+        "guard at src/algorithms/frozen_map.cpp:452"
       ]
     },
     {

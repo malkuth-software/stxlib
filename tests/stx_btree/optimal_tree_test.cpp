@@ -462,11 +462,48 @@ void check_limits() {
     expect_valid(joined, ramp, "bottom_up ramp");
     TestFailure::expect(joined.cost >= by_knuth.cost, "bottom_up ramp", "below the optimum");
 
+    // Runs of zero weight (audit of 2026-12-01, F1 and F2): every tree over
+    // a zero-mass interval costs nothing and the leftmost root makes it a
+    // path, so the halves' spines are as long as the halves. A join takes
+    // at most bottom_up_spine_limit keys of each. At 1,500 keys the result
+    // stays within the construction's margin of the optimum; at 100,000
+    // keys, where the tables were refused before, it builds.
+    const char* const zero_labels[3] = {"all zero", "hot keys then zeros", "zeros then hot keys"};
+    std::size_t shape = 0;
+    for (shape = 0; shape < 3; shape += 1) {
+        OwnedWeights zeros;
+        zeros.keys.assign(key_count, 0);
+        zeros.gaps.assign(key_count + 1, 0);
+        for (key = 0; key < 6 && shape != 0; key += 1) {
+            const std::size_t at = shape == 1 ? key : key_count - 1 - key;
+            zeros.keys[at] = static_cast<SearchWeight>(1000 + 37 * key);
+        }
+        const SearchTree zero_knuth = take(OptimalTreeBuilder::knuth(zeros.view()));
+        const SearchTree zero_joined = take(OptimalTreeBuilder::bottom_up(zeros.view()));
+        expect_valid(zero_joined, zeros, zero_labels[shape]);
+        // Not below the optimum, and within the 2% the construction claims
+        // (measured on the M4: equal for two of these shapes, 0.7% above for
+        // the third, with the spine limit and without it).
+        TestFailure::expect(zero_joined.cost >= zero_knuth.cost, zero_labels[shape], "below the optimum");
+        TestFailure::expect(zero_joined.cost <= zero_knuth.cost + zero_knuth.cost / 50, zero_labels[shape],
+                            "bottom_up within 2% of the optimum on zero runs");
+    }
+    OwnedWeights sparse;
+    sparse.keys.assign(100000, 0);
+    sparse.gaps.assign(100001, 0);
+    for (key = 0; key < 100000; key += 997) {
+        sparse.keys[key] = static_cast<SearchWeight>(1 + key % 13);
+    }
+    const SearchTree sparse_joined = take(OptimalTreeBuilder::bottom_up(sparse.view()));
+    expect_valid(sparse_joined, sparse, "sparse weights over 100,000 keys");
+
     OwnedWeights wide;
     wide.keys.assign(23169, 1);
     wide.gaps.assign(23170, 1);
     TestFailure::expect(too_large(OptimalTreeBuilder::knuth(wide.view())), "limits", "knuth over the table limit");
-    std::printf("limits: bottom_up on a cubic ramp of %zu keys; knuth refused at 23169 keys\n", key_count);
+    std::printf("limits: bottom_up on a cubic ramp and on zero runs of %zu keys, and on 100000 sparse keys; knuth refused at "
+                "23169 keys\n",
+                key_count);
 }
 
 } // namespace

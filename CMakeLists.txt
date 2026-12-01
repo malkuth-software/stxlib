@@ -903,6 +903,7 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/precedence.cpp
     src/algorithms/frozen_map.cpp
     src/algorithms/hash_map.cpp
+    src/algorithms/ordered_map.cpp
     # stx_fft (include/stxlib/fft.hpp): the plans, and BFFT's DIF and DIT
     # kernels (the plain mode's) compiled once per SIMD tier (src/algorithms/fft/variant.inc; the
     # vector128 and avx2_fma files are empty where the tier does not exist,
@@ -1447,7 +1448,7 @@ if(STXLIB_TESTS)
     # stxlib::algorithms.
     # xml_tests use read() and the Utf8String writer, which a bounded-only
     # build does not have; xml_bounded_tests run in every build.
-    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c frozen_map hash hash_map numeric_text precedence random simd syntax
+    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c frozen_map hash hash_map numeric_text ordered_map precedence random simd syntax
         xml_bounded)
     if(NOT STXLIB_XML_BOUNDED_ONLY)
         list(APPEND stxlib_algorithms_test_names xml)
@@ -2017,7 +2018,7 @@ if(STXLIB_TESTS)
         target_include_directories(stxlib_${sequence_test}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_${sequence_test}_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_${sequence_test}_tests COMMAND stxlib_${sequence_test}_tests)
-        set_tests_properties(stxlib_${sequence_test}_tests PROPERTIES TIMEOUT 1200)
+        set_tests_properties(stxlib_${sequence_test}_tests PROPERTIES TIMEOUT 60)
     endforeach()
     # The fixed-order reductions (src/core/float_reduce.hpp, F5 = 1): the
     # shape by hand and against a restatement, and the pool forms against
@@ -2079,10 +2080,21 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_hash_bench PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_hash_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_hash_bench PRIVATE ${stxlib_test_warnings})
+    # The public maps beside the standard ones (not a ctest: it measures).
+    add_executable(stxlib_map_bench tests/stx_hash/map_bench.cpp)
+    target_link_libraries(stxlib_map_bench PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_map_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_map_bench PRIVATE ${stxlib_test_warnings})
     add_executable(stxlib_linear_table_tests tests/stx_hash/linear_table_test.cpp)
     target_link_libraries(stxlib_linear_table_tests PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_linear_table_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_linear_table_tests PRIVATE ${stxlib_test_warnings})
+    add_executable(stxlib_index_refusal_tests tests/stx_hash/index_refusal_test.cpp)
+    target_link_libraries(stxlib_index_refusal_tests PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_index_refusal_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_index_refusal_tests PRIVATE ${stxlib_test_warnings})
+    add_test(NAME stxlib_index_refusal_tests COMMAND stxlib_index_refusal_tests)
+    set_tests_properties(stxlib_index_refusal_tests PROPERTIES TIMEOUT 60)
     set(STXLIB_LINEAR_TABLE_SHARDS 12)
     stxlib_add_shards(stxlib_linear_table ${STXLIB_LINEAR_TABLE_SHARDS} stxlib_linear_table_tests)
     math(EXPR stxlib_linear_table_last "${STXLIB_LINEAR_TABLE_SHARDS} - 1")

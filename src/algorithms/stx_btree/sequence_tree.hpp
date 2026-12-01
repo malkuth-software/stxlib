@@ -797,7 +797,8 @@ public:
         const Run whole{rows, sum, RowState::estimated};
         const std::size_t segments = rows > 0 ? segment_bound(whole) : 0;
         // The new tree starts from one leaf, then takes the insertion's
-        // pages; the old pages go back to the allocator first.
+        // pages. All of them are reserved while the old tree still stands
+        // (so a refusal leaves it whole); then the old pages go back.
         std::size_t doubled = 0;
         std::size_t leaves_needed = 0;
         std::size_t branches_needed = 0;
@@ -1295,7 +1296,9 @@ private:
     }
 
     // An edit refused because its pages could not be had: the tree is
-    // unchanged; the spares reserved so far go back to the allocator.
+    // unchanged; the spares reserved so far go back to the allocator, but
+    // for the few every tree keeps between edits (retained_spare_leaves,
+    // retained_spare_branches).
     [[nodiscard]] bool refuse_for_memory() noexcept {
         out_of_memory_ = true;
         trim_spares();
