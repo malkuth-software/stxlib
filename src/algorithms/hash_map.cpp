@@ -42,7 +42,7 @@ constexpr u32 record_level = 6;
 
 // The end of the list of erased slots.
 constexpr u32 no_slot = 0xffffffffU;
-// A text record's `next` while its slot holds a key.
+// A record's `next` while its slot holds a key.
 constexpr u32 slot_in_use_mark = 0xfffffffeU;
 
 // A slot taken for an insertion, and how to give it back.
@@ -58,10 +58,15 @@ struct TakenSlot final {
 // HashIndex.
 // ---------------------------------------------------------------------------
 
+// One slot's key. `next` is slot_in_use_mark, or the next erased slot.
+struct IntegerRecord final {
+    u64 key;
+    u32 next;
+};
+
 struct IntegerState final {
     stx_hash::LinearTable<stx_hash::IntegerOrder, cell_capacity, split_load, first_level, Blocks> table;
-    // Per slot: the next erased slot after it, while it is on that list.
-    stx_hash::LogSegments<u32, record_level, Blocks> links;
+    stx_hash::LogSegments<IntegerRecord, record_level, Blocks> records;
     u32 slot_end = 0;
     u32 erased_head = no_slot;
 };
@@ -69,18 +74,22 @@ struct IntegerState final {
 [[nodiscard]] TakenSlot take_slot(IntegerState& state) noexcept {
     if (state.erased_head != no_slot) {
         const u32 slot = state.erased_head;
-        state.erased_head = state.links.at(slot);
+        state.erased_head = state.records.at(slot).next;
         return TakenSlot{.taken = true, .slot = slot, .fresh = false};
     }
     if (static_cast<usize>(state.slot_end) >= HashIndex::key_limit) return TakenSlot{};
-    if (!state.links.reach(state.slot_end)) return TakenSlot{};
+    if (!state.records.reach(state.slot_end)) return TakenSlot{};
     return TakenSlot{.taken = true, .slot = state.slot_end, .fresh = true};
+}
+
+void put_on_erased_list(IntegerState& state, const u32 slot) noexcept {
+    state.records.at(slot) = IntegerRecord{.key = 0, .next = state.erased_head};
+    state.erased_head = slot;
 }
 
 void give_back(IntegerState& state, const TakenSlot taken) noexcept {
     if (taken.fresh) return;
-    state.links.at(taken.slot) = state.erased_head;
-    state.erased_head = taken.slot;
+    put_on_erased_list(state, taken.slot);
 }
 
 [[nodiscard]] IntegerState* integer_state(void* const state) noexcept {
@@ -238,6 +247,7 @@ HashInserted HashIndex::insert(const u64 key) noexcept {
         give_back(state, taken);
         return HashInserted{};
     }
+    state.records.at(taken.slot) = IntegerRecord{.key = key, .next = slot_in_use_mark};
     if (taken.fresh) state.slot_end += 1;
     return HashInserted{.outcome = HashInsertion::inserted, .slot = taken.slot};
 }
@@ -248,14 +258,25 @@ HashSlot HashIndex::erase(const u64 key) noexcept {
     const u64 hash = stx_hash::mix64(key);
     const stx_hash::Found removed = state.table.erase(hash, stx_hash::IntegerProbe{.reversed = stx_hash::reversed64(hash)});
     if (!removed.found) return HashSlot{};
-    state.links.at(removed.value) = state.erased_head;
-    state.erased_head = removed.value;
+    put_on_erased_list(state, removed.value);
     return HashSlot{.found = true, .slot = removed.value};
 }
 
 void HashIndex::clear() noexcept {
     destroy_integer_state(state_);
     state_ = nullptr;
+}
+
+bool HashIndex::slot_in_use(const u32 slot) const noexcept {
+    if (state_ == nullptr) return false;
+    const IntegerState& state = *integer_state(state_);
+    if (slot >= state.slot_end) return false;
+    return state.records.at(slot).next == slot_in_use_mark;
+}
+
+u64 HashIndex::key_at(const u32 slot) const noexcept {
+    if (!slot_in_use(slot)) return 0;
+    return (*integer_state(state_)).records.at(slot).key;
 }
 
 // ---------------------------------------------------------------------------

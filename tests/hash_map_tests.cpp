@@ -9,8 +9,16 @@
 // - slots are dense: slot_end() is the most keys the index held at once;
 // - two indexes given the same calls assign the same slots;
 // - the text index gives each slot's key back (key_at, slot_in_use).
+// - the integer index gives each slot's key back too.
 // Then: clear() and a moved-from index are empty; text keys with a zero
 // byte, the empty key, and keys that are prefixes of keys.
+//
+// The typed maps (HashMap<Value>, HashTextMap<Value>), with a value type
+// that cannot be copied or moved and counts its constructions and
+// destructions: every value is constructed once and destroyed once; a
+// value's address does not change while its key is in the map, through
+// 20,000 further insertions and erasures; iteration by slot visits each
+// entry once; clear, move and destruction end every value.
 //
 // The table's own invariants, chosen collisions and refused storage are
 // tests/stx_hash/linear_table_test.cpp's.
@@ -118,6 +126,12 @@ void integer_run() {
         CHECK(found.found && found.slot == (*at).second && found.slot < index.slot_end());
         ++at;
     }
+    for (u32 slot = 0; slot < index.slot_end(); ++slot) {
+        const std::map<u32, u64>::const_iterator expected = model.key_of.find(slot);
+        CHECK(index.slot_in_use(slot) == (expected != model.key_of.end()));
+        if (expected != model.key_of.end()) CHECK(index.key_at(slot) == (*expected).second);
+    }
+    CHECK(!index.slot_in_use(index.slot_end()));
     // A moved-from index is empty, and the target has the keys.
     const usize held = index.count();
     HashIndex moved(static_cast<HashIndex&&>(index));
@@ -222,11 +236,111 @@ void text_edges() {
     CHECK(index.count() == 6 && index.slot_end() == 6);
 }
 
+// A value that stays where it was made.
+struct Counted final {
+    static inline usize made = 0;
+    static inline usize ended = 0;
+
+    explicit Counted(const u64 number) noexcept : value(number) { made += 1; }
+    Counted(const Counted&) = delete;
+    Counted& operator=(const Counted&) = delete;
+    ~Counted() { ended += 1; }
+
+    u64 value;
+};
+
+void typed_maps() {
+    Counted::made = 0;
+    Counted::ended = 0;
+    {
+        stxlib::HashMap<Counted> map;
+        std::map<u64, const Counted*> where;
+        Source source{.state = 31};
+        CHECK(map.empty() && map.find(1) == nullptr);
+        // 3,000 keys that stay, their addresses kept.
+        for (u64 key = 0; key < 3000; ++key) {
+            const stxlib::HashPut<Counted> put = map.insert(key * 7919, key);
+            CHECK(put.inserted && put.value != nullptr && (*put.value).value == key);
+            where.emplace(key * 7919, put.value);
+        }
+        const stxlib::HashPut<Counted> again = map.insert(0, 99);
+        CHECK(!again.inserted && again.value == where[0] && (*again.value).value == 0);
+        // 20,000 insertions and erasures of other keys around them.
+        usize others = 0;
+        for (usize step = 0; step < 20000; ++step) {
+            const u64 key = 1 + (source.next() % 5000) * 7919 + 3;
+            if (source.next() % 2 == 0) {
+                const stxlib::HashPut<Counted> put = map.insert(key, key);
+                CHECK(put.value != nullptr && (*put.value).value == key);
+                if (put.inserted) others += 1;
+            } else if (map.erase(key)) {
+                others -= 1;
+            }
+        }
+        CHECK(map.count() == 3000 + others);
+        std::map<u64, const Counted*>::const_iterator at = where.begin();
+        while (at != where.end()) {
+            const Counted* const found = map.find((*at).first);
+            CHECK(found == (*at).second && (*found).value * 7919 == (*at).first);
+            ++at;
+        }
+        // Iteration by slot visits each entry once.
+        usize visited = 0;
+        for (u32 slot = 0; slot < map.slot_end(); ++slot) {
+            if (!map.slot_in_use(slot)) continue;
+            visited += 1;
+            CHECK(map.find(map.key_at(slot)) == &map.value_at(slot));
+        }
+        CHECK(visited == map.count());
+        CHECK(Counted::made - Counted::ended == map.count());
+        // A moved map keeps the values where they are.
+        stxlib::HashMap<Counted> moved(static_cast<stxlib::HashMap<Counted>&&>(map));
+        CHECK(map.empty() && moved.count() == 3000 + others);
+        CHECK(moved.find(7919) == where[7919]);
+        CHECK(moved.erase(7919) && !moved.erase(7919) && moved.find(7919) == nullptr);
+        CHECK(Counted::made - Counted::ended == moved.count());
+    }
+    CHECK(Counted::made == Counted::ended);
+
+    Counted::made = 0;
+    Counted::ended = 0;
+    {
+        stxlib::HashTextMap<Counted> map;
+        std::map<std::string, const Counted*> where;
+        for (u64 number = 0; number < 2000; ++number) {
+            const std::string key = text_key(number * 13);
+            const stxlib::HashPut<Counted> put = map.insert(view_of(key), number);
+            CHECK(put.value != nullptr);
+            if (put.inserted) where.emplace(key, put.value);
+        }
+        CHECK(map.count() == where.size());
+        std::map<std::string, const Counted*>::const_iterator at = where.begin();
+        while (at != where.end()) {
+            CHECK(map.find(view_of((*at).first)) == (*at).second);
+            ++at;
+        }
+        usize visited = 0;
+        for (u32 slot = 0; slot < map.slot_end(); ++slot) {
+            if (!map.slot_in_use(slot)) continue;
+            visited += 1;
+            const stxlib::TextView key = map.key_at(slot);
+            CHECK(where[std::string(key.data(), key.count())] == &map.value_at(slot));
+        }
+        CHECK(visited == map.count());
+        map.clear();
+        CHECK(map.empty() && Counted::made == Counted::ended);
+        const stxlib::HashPut<Counted> put = map.insert(view_of(std::string("after")), 5);
+        CHECK(put.inserted && (*put.value).value == 5);
+    }
+    CHECK(Counted::made == Counted::ended);
+}
+
 } // namespace
 
 int main() {
     integer_run();
     text_run();
     text_edges();
+    typed_maps();
     return stxlib_tests::finish("hash_map");
 }
