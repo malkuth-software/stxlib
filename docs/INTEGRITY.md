@@ -35,10 +35,10 @@ every leg that configures them:
 | `stxlib_thread_safety_gate`, `_refuses` | `-Werror=thread-safety` accepts the uses and rejects the misuse; the analysis is on for every target under Clang | CONC-1 |
 | `stxlib_globals` | every mutable global is atomic, thread-local, guarded or pre-thread (`tools/globals_allowance.txt`, 33) | CONC-3 |
 | `stxlib_cast_zones`, `stxlib_cast_smells` | no raw pointer cast outside `include/stxlib/casts.hpp`, the host surface and the allocator zone; S1 to S5 verdicts (`tools/cast_smells_baseline.txt`, 215) | CAST-1, CAST-3, UAF-4 |
-| `stxlib_stx_minmallocpp_interleave` | the allocator's ownership protocol under every interleaving with up to two preemptions (POSIX) | CONC-5 |
+| `stxlib_stx_minmallocpp_interleave_0` to `_6`, `_partition` | the allocator's ownership protocol under every interleaving with up to two preemptions, in 7 shards by subtree of the search, and the check that the shards run every schedule once (POSIX) | CONC-5 |
 | `stxlib_stx_minmallocpp_surface`, `_fixed_surface` | the allocator's objects call only listed host functions; the fixed region calls no mapping function | LK-5 |
 | `stxlib_ic_declarations`, `stxlib_ic_deductions`, `stxlib_ic_model_checks` | the behavioural declarations' outputs are current, the deductions are current, and a recorded model-checker run discharges an obligation only while its hashes match | UAF-9, UAF-10, UAF-12, UAF-13, IO-1, OOB-6 |
-| `stxlib_ic_engine_run` | the block engine over every component, 200 cases | OOB-6 |
+| `stxlib_ic_engine_run_0` to `_12`, `_partition` | the block engine over every component, 200 cases, in 13 shards by case, and the check that the shards hold every case once | OOB-6 |
 | `stxlib_fft_walk_generator`, `_self_test` | the generated FFT kernels are the generator's output, which it writes only after checking every access; nine planted misses are refused | OOB-1 |
 | `stxlib_xml_bounded_tests`, `stxlib_xml_bounded_surface`, `stxlib_xml_bounded_only_*` | bounded XML refuses by name when storage runs out, reaches no allocation, and a bounded-only consumer cannot name the allocating forms | OOB-11, XML-1, XML-2 |
 | `stxlib_death_*` | must-end cases: double and foreign release (tag mode), the stale XML document, the fail-fast reporter contract | DF-1, UAF-14, EXC-7 |

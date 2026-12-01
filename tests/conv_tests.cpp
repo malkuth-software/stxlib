@@ -633,73 +633,92 @@ void compare_pixel(const conv::Field& field, const PullBack& map, const u8* got,
     agreement.total = agreement.total + 1;
 }
 
-void affine_and_mesh_canon() {
+// The affine and mesh canon against the destination quadrature, in four sections
+// (affine_canon, affine_canon_uncached, mesh_canon_uncached, mesh_canon_fold): one
+// section held them all and took 80 s on stxlib#16's linux-glibc asan leg (STXlib CI
+// budget: no test over a minute), nearly all of it in the quadrature of the two cases
+// at five source cells a pixel (24 x 24 sub-squares a pixel). Each case keeps its
+// own checks, so the four together check what the one did.
+struct CanonSetting final {
     // 200 x 200, so a 16 px tile at five source cells a pixel (80 x 80 cells) passes the
     // 4,096-cell box limit and takes the uncached path.
-    const Image image = fixture(Kind::icon, 200, 200, 5);
-    const conv::Field field = compiled(image);
+    Image image = fixture(Kind::icon, 200, 200, 5);
+    conv::Field field = compiled(image);
     conv::Workspace workspace = workspace_made();
+};
+
+// Affine case k: a rotation (0), a skew (1), and five source cells a destination
+// pixel (2, uncached).
+void affine_canon_case(CanonSetting& setting, const usize k) {
+    const conv::Field& field = setting.field;
+    conv::Workspace& workspace = setting.workspace;
     const conv::Region all{0, 0, 24, 20};
-    // A rotation, a skew, and five source cells a destination pixel (uncached).
     const double maps[3][6] = {{0.9, 0.4, -0.4, 0.9, 60.0, 80.0}, {1.7, 0.6, 0.0, 1.3, 10.0, 20.0}, {5.0, 0.4, -0.3, 5.0, 20.0, 30.0}};
     const usize steps[3] = {8, 12, 24};
-    for (usize k = 0; k < 3; ++k) {
-        AffinePullBack pull;
-        pull.map.a11 = maps[k][0];
-        pull.map.a12 = maps[k][1];
-        pull.map.a21 = maps[k][2];
-        pull.map.a22 = maps[k][3];
-        pull.map.ou = maps[k][4];
-        pull.map.ov = maps[k][5];
-        Destination out(24, 20);
-        CHECK(line::affine_field(field, pull.map, conv::Mode::canon, out.view(), all, workspace).succeeded());
-        Agreement agreement;
-        for (usize y = 0; y < 20; ++y) {
-            for (usize x = 0; x < 24; ++x) compare_pixel(field, pull, out.rgba.data() + (y * 24 + x) * 4, x, y, steps[k], agreement);
-        }
-        std::printf("affine canon %zu against destination quadrature: %zu of %zu bytes-exact, largest %d premultiplied codes\n", k, agreement.exact, agreement.total,
-                    agreement.worst);
-        CHECK(agreement.worst <= 2);
-        CHECK(agreement.exact * 100 >= agreement.total * 90);
+    AffinePullBack pull;
+    pull.map.a11 = maps[k][0];
+    pull.map.a12 = maps[k][1];
+    pull.map.a21 = maps[k][2];
+    pull.map.a22 = maps[k][3];
+    pull.map.ou = maps[k][4];
+    pull.map.ov = maps[k][5];
+    Destination out(24, 20);
+    CHECK(line::affine_field(field, pull.map, conv::Mode::canon, out.view(), all, workspace).succeeded());
+    Agreement agreement;
+    for (usize y = 0; y < 20; ++y) {
+        for (usize x = 0; x < 24; ++x) compare_pixel(field, pull, out.rgba.data() + (y * 24 + x) * 4, x, y, steps[k], agreement);
     }
-    // A mesh at five source cells a pixel (the uncached path), and a mildly deformed one with a fold.
-    for (usize k = 0; k < 2; ++k) {
-        std::vector<double> uv;
-        const usize nx = 4;
-        const usize ny = 4;
-        const double spacing = 8.0;
-        for (usize gy = 0; gy < ny; ++gy) {
-            for (usize gx = 0; gx < nx; ++gx) {
-                const double scale = k == 0 ? 5.0 : 1.2;
-                uv.push_back(3.0 + scale * static_cast<double>(gx) * spacing + (k == 0 ? 0.0 : 1.5 * std::sin(1.3 * static_cast<double>(gx + 2 * gy))));
-                uv.push_back(2.0 + scale * static_cast<double>(gy) * spacing + (k == 0 ? 0.0 : 1.5 * std::cos(0.7 * static_cast<double>(gx) + static_cast<double>(gy))));
-            }
+    std::printf("affine canon %zu against destination quadrature: %zu of %zu bytes-exact, largest %d premultiplied codes\n", k, agreement.exact, agreement.total,
+                agreement.worst);
+    CHECK(agreement.worst <= 2);
+    CHECK(agreement.exact * 100 >= agreement.total * 90);
+}
+
+// Mesh case k: five source cells a pixel (0, the uncached path), and a mildly deformed
+// mesh with a fold (1).
+void mesh_canon_case(CanonSetting& setting, const usize k) {
+    const conv::Field& field = setting.field;
+    conv::Workspace& workspace = setting.workspace;
+    std::vector<double> uv;
+    const usize nx = 4;
+    const usize ny = 4;
+    const double spacing = 8.0;
+    for (usize gy = 0; gy < ny; ++gy) {
+        for (usize gx = 0; gx < nx; ++gx) {
+            const double scale = k == 0 ? 5.0 : 1.2;
+            uv.push_back(3.0 + scale * static_cast<double>(gx) * spacing + (k == 0 ? 0.0 : 1.5 * std::sin(1.3 * static_cast<double>(gx + 2 * gy))));
+            uv.push_back(2.0 + scale * static_cast<double>(gy) * spacing + (k == 0 ? 0.0 : 1.5 * std::cos(0.7 * static_cast<double>(gx) + static_cast<double>(gy))));
         }
-        if (k == 1) uv[2 * 5] = uv[2 * 6] + 2.0;
-        MeshPullBack pull;
-        pull.uv = &uv;
-        pull.nodes_x = nx;
-        pull.nodes_y = ny;
-        pull.spacing = spacing;
-        conv::MeshMap map;
-        map.nodes_x = nx;
-        map.nodes_y = ny;
-        map.spacing = spacing;
-        map.source_uv = stxlib::View<double>(uv.data(), uv.size());
-        Destination out(24, 24);
-        const conv::Region region{0, 0, 24, 24};
-        CHECK(conv::transfer(field, map, conv::Mode::canon, out.view(), region, workspace).succeeded());
-        Agreement agreement;
-        // Pixels wholly inside the grid [0, 24]^2: x, y in [1, 23).
-        for (usize y = 1; y < 23; ++y) {
-            for (usize x = 1; x < 23; ++x) compare_pixel(field, pull, out.rgba.data() + (y * 24 + x) * 4, x, y, k == 0 ? 24 : 12, agreement);
-        }
-        std::printf("mesh canon %zu against destination quadrature: %zu of %zu bytes-exact, largest %d premultiplied codes\n", k, agreement.exact, agreement.total,
-                    agreement.worst);
-        CHECK(agreement.worst <= 2);
-        CHECK(agreement.exact * 100 >= agreement.total * 90);
     }
-    // A region gives the bytes the whole image gives there.
+    if (k == 1) uv[2 * 5] = uv[2 * 6] + 2.0;
+    MeshPullBack pull;
+    pull.uv = &uv;
+    pull.nodes_x = nx;
+    pull.nodes_y = ny;
+    pull.spacing = spacing;
+    conv::MeshMap map;
+    map.nodes_x = nx;
+    map.nodes_y = ny;
+    map.spacing = spacing;
+    map.source_uv = stxlib::View<double>(uv.data(), uv.size());
+    Destination out(24, 24);
+    const conv::Region region{0, 0, 24, 24};
+    CHECK(conv::transfer(field, map, conv::Mode::canon, out.view(), region, workspace).succeeded());
+    Agreement agreement;
+    // Pixels wholly inside the grid [0, 24]^2: x, y in [1, 23).
+    for (usize y = 1; y < 23; ++y) {
+        for (usize x = 1; x < 23; ++x) compare_pixel(field, pull, out.rgba.data() + (y * 24 + x) * 4, x, y, k == 0 ? 24 : 12, agreement);
+    }
+    std::printf("mesh canon %zu against destination quadrature: %zu of %zu bytes-exact, largest %d premultiplied codes\n", k, agreement.exact, agreement.total,
+                agreement.worst);
+    CHECK(agreement.worst <= 2);
+    CHECK(agreement.exact * 100 >= agreement.total * 90);
+}
+
+// A region gives the bytes the whole image gives there.
+void canon_region_case(CanonSetting& setting) {
+    const conv::Field& field = setting.field;
+    conv::Workspace& workspace = setting.workspace;
     AffinePullBack pull;
     pull.map.a11 = 0.9;
     pull.map.a12 = 0.4;
@@ -727,6 +746,28 @@ void affine_and_mesh_canon() {
     }
     std::printf("canon region against the whole image: %zu differing pixels\n", differing);
     CHECK(differing == 0);
+}
+
+void affine_canon() {
+    CanonSetting setting;
+    affine_canon_case(setting, 0);
+    affine_canon_case(setting, 1);
+}
+
+void affine_canon_uncached() {
+    CanonSetting setting;
+    affine_canon_case(setting, 2);
+}
+
+void mesh_canon_uncached() {
+    CanonSetting setting;
+    mesh_canon_case(setting, 0);
+}
+
+void mesh_canon_fold() {
+    CanonSetting setting;
+    mesh_canon_case(setting, 1);
+    canon_region_case(setting);
 }
 
 
@@ -1596,7 +1637,10 @@ constexpr Section sections[] = {
     {"k1_tiers_identical", k1_tiers_identical},
     {"previews_match_field", previews_match_field},
     {"axis_canon", axis_canon},
-    {"affine_and_mesh_canon", affine_and_mesh_canon},
+    {"affine_canon", affine_canon},
+    {"affine_canon_uncached", affine_canon_uncached},
+    {"mesh_canon_uncached", mesh_canon_uncached},
+    {"mesh_canon_fold", mesh_canon_fold},
     {"projective_canon", projective_canon},
     {"local_recompile", local_recompile},
     {"longer_axis_first", longer_axis_first},

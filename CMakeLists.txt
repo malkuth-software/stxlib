@@ -1270,13 +1270,18 @@ if(STXLIB_TESTS)
         add_executable(stxlib_stx_minmallocpp_interleave tests/stx_minmallocpp_interleave.cpp
             $<TARGET_OBJECTS:stxlib_stx_minmallocpp_stepped>)
         target_include_directories(stxlib_stx_minmallocpp_interleave PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
+            ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
         target_compile_features(stxlib_stx_minmallocpp_interleave PRIVATE cxx_std_20)
         target_compile_options(stxlib_stx_minmallocpp_interleave PRIVATE ${stxlib_test_warnings})
         target_compile_definitions(stxlib_stx_minmallocpp_interleave PRIVATE
             STXLIB_STX_MINMALLOCPP_CHECKS STXLIB_STX_MINMALLOCPP_INTERLEAVE)
         target_link_libraries(stxlib_stx_minmallocpp_interleave PRIVATE Threads::Threads $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
-        add_test(NAME stxlib_stx_minmallocpp_interleave COMMAND stxlib_stx_minmallocpp_interleave 2)
+        # In 7 shards by subtree of the search (stxlib_stx_minmallocpp_interleave_0
+        # to _6; the file's header): whole, it took 94 s on stxlib#16's
+        # linux-glibc asan leg (STXlib CI budget: no test over a minute).
+        # _partition checks the sharding on made-up decision trees.
+        stxlib_add_shards(stxlib_stx_minmallocpp_interleave 7 stxlib_stx_minmallocpp_interleave 2)
+        add_test(NAME stxlib_stx_minmallocpp_interleave_partition COMMAND stxlib_stx_minmallocpp_interleave --check-shards)
     endif()
 
     # The fixed-region backend (STXC G1) in every configuration: the
@@ -1559,7 +1564,7 @@ if(STXLIB_TESTS)
     # One process ran them all until 2026-11-29: 15 to 26 minutes per level
     # in the Debug trees.
     set(stxlib_conv_sections field_matches_reference k1_tiers_identical previews_match_field axis_canon
-        affine_and_mesh_canon projective_canon local_recompile longer_axis_first regional_axis_canon line_field
+        affine_canon affine_canon_uncached mesh_canon_uncached mesh_canon_fold projective_canon local_recompile longer_axis_first regional_axis_canon line_field
         refusals digest_outputs composited_affine)
     add_test(NAME stxlib_conv_tests_sections COMMAND stxlib_conv_tests --sections ${stxlib_conv_sections})
     foreach(section IN LISTS stxlib_conv_sections)
@@ -1667,11 +1672,25 @@ if(STXLIB_TESTS)
         add_executable(stxlib_ic_run tests/ic/ic_run.cpp)
         target_link_libraries(stxlib_ic_run PRIVATE stxlib_ic_engine)
         target_compile_options(stxlib_ic_run PRIVATE ${stxlib_test_warnings})
-        add_test(NAME stxlib_ic_engine_run COMMAND stxlib_ic_run --cases 200 --steps 32)
+        # The bounded run in 13 shards (stxlib_ic_engine_run_0 to _12, `--shard
+        # K/N` over the run's cases; tests/ic/ic_run.cpp): whole, it timed out
+        # at 180 s on stxlib#16's linux-glibc asan leg once the context and io
+        # components came in (STXlib CI budget: no test over a minute). 13 is
+        # prime to the run's natural groups (200 cases, legal and misuse, 28
+        # components), so each shard takes its share of every component.
+        # stxlib_ic_engine_run_partition checks, without running a case, that
+        # the shards together hold every case of the run exactly once.
+        set(stxlib_ic_engine_shards 13)
+        stxlib_add_shards(stxlib_ic_engine_run ${stxlib_ic_engine_shards} stxlib_ic_run --cases 200 --steps 32)
+        add_test(NAME stxlib_ic_engine_run_partition
+                 COMMAND stxlib_ic_run --cases 200 --steps 32 --check-shards ${stxlib_ic_engine_shards})
         # The engine locks its Mutex slots in whatever order a case draws, in
         # one thread; ThreadSanitizer's lock-order check reads that as a
         # potential deadlock (STXlib CI, 2026-11-23), so it is off here.
-        set_tests_properties(stxlib_ic_engine_run PROPERTIES ENVIRONMENT "TSAN_OPTIONS=detect_deadlocks=0")
+        math(EXPR stxlib_ic_engine_last_shard "${stxlib_ic_engine_shards} - 1")
+        foreach(shard RANGE ${stxlib_ic_engine_last_shard})
+            set_tests_properties(stxlib_ic_engine_run_${shard} PROPERTIES ENVIRONMENT "TSAN_OPTIONS=detect_deadlocks=0")
+        endforeach()
         file(GLOB stxlib_ic_regressions CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/ic/regressions/*.cpp)
         foreach(regression IN LISTS stxlib_ic_regressions)
             get_filename_component(regression_name ${regression} NAME_WE)
