@@ -20,6 +20,7 @@
 #include "algorithms/stx_btree/detail/tree_algorithms.hpp"
 #include "algorithms/stx_btree/detail/tree_walk.hpp"
 #include "algorithms/stx_btree/page_allocator.hpp"
+#include "stxlib/types.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -157,7 +158,7 @@ public:
         if (length == 0) {
             return false;
         }
-        const int order = Traits::compare_shared(query, root.shared_bytes(), length);
+        const i32 order = Traits::compare_shared(query, root.shared_bytes(), length);
         return order != 0;
     }
 
@@ -462,7 +463,7 @@ private:
         if (length == 0 || length >= Leaf::capacity) {
             return false;
         }
-        const int order = Traits::compare_from(query, leaf.key(length - 1), 0);
+        const i32 order = Traits::compare_from(query, leaf.key(length - 1), 0);
         if (order <= 0) {
             return false;
         }

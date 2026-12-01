@@ -98,7 +98,7 @@ struct InlineKeyTraits<stx_hash::TextOverflowKey> final : InlineKeyWindows<Inlin
         const InlineWord text = ByteEncoding::window(query.bytes, query.length, 0);
         return head | (text >> (8 * (hash_bytes - offset)));
     }
-    [[nodiscard]] static int compare_from(const Query& query, const Key& stored, std::size_t) noexcept {
+    [[nodiscard]] static i32 compare_from(const Query& query, const Key& stored, std::size_t) noexcept {
         if (query.reversed != stored.reversed) {
             return query.reversed < stored.reversed ? -1 : 1;
         }
@@ -138,7 +138,7 @@ struct InlineKeyTraits<stx_hash::TextOverflowKey> final : InlineKeyWindows<Inlin
                                                    std::size_t length) noexcept {
         return Windows::shared_length_by_windows(query, bytes, length);
     }
-    [[nodiscard]] static int compare_shared(const Query& query, const std::uint8_t* bytes, std::size_t length) noexcept {
+    [[nodiscard]] static i32 compare_shared(const Query& query, const std::uint8_t* bytes, std::size_t length) noexcept {
         return Windows::compare_shared_by_windows(query, bytes, length);
     }
 };

@@ -29,6 +29,7 @@
 #include "stxlib/casts.hpp"
 
 #include "stxlib/require.hpp"
+#include "stxlib/types.hpp"
 
 #include <atomic>
 #include <cstddef>
@@ -86,7 +87,7 @@ struct Window final {
         if (shift >= inline_window_bytes) {
             moved = fill.word;
         } else if (shift != 0) {
-            const unsigned shift_bits = static_cast<unsigned>(8 * shift);
+            const u32 shift_bits = static_cast<u32>(8 * shift);
             const InlineWord filled_bits = ~(~static_cast<InlineWord>(0) >> shift_bits);
             moved = (fill.word & filled_bits) | (word >> shift_bits);
         }
@@ -322,7 +323,7 @@ public:
     static constexpr std::size_t width = Shape::leaf_width;
     static constexpr std::size_t minimum = Shape::leaf_minimum;
     static constexpr Slot vacant_slot = static_cast<Slot>(~static_cast<Slot>(0));
-    static constexpr unsigned slot_shift = static_cast<unsigned>(64 - 8 * width);
+    static constexpr u32 slot_shift = static_cast<u32>(64 - 8 * width);
 
     std::byte* page = nullptr;
 
@@ -418,7 +419,7 @@ public:
         std::size_t high = range.end;
         while (low < high) {
             const std::size_t middle = low + (high - low) / 2;
-            const int order = Traits::compare_from(query, key(middle), equal_length);
+            const i32 order = Traits::compare_from(query, key(middle), equal_length);
             if (order == 0) {
                 return SearchResult{.found = true, .index = middle};
             }
@@ -487,7 +488,7 @@ public:
             return equal ? lower : absent;
         }
         if (matches == 2) {
-            const int order = Traits::compare_from(query, key(upper), equal_length);
+            const i32 order = Traits::compare_from(query, key(upper), equal_length);
             if (order == 0) {
                 return upper;
             }
@@ -700,7 +701,7 @@ public:
     static constexpr std::size_t width = Shape::internal_width;
     static constexpr std::size_t minimum = Shape::internal_minimum;
     static constexpr Slot vacant_slot = static_cast<Slot>(~static_cast<Slot>(0));
-    static constexpr unsigned slot_shift = static_cast<unsigned>(64 - 8 * width);
+    static constexpr u32 slot_shift = static_cast<u32>(64 - 8 * width);
 
     std::byte* page = nullptr;
 
@@ -838,7 +839,7 @@ public:
         std::size_t high = range.end;
         while (low < high) {
             const std::size_t middle = low + (high - low) / 2;
-            const int order = Traits::compare_from(query, separator_key(middle), equal_length);
+            const i32 order = Traits::compare_from(query, separator_key(middle), equal_length);
             if (order == 0) {
                 return SearchResult{.found = true, .index = middle};
             }

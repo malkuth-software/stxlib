@@ -23,6 +23,7 @@
 #include "algorithms/stx_btree/detail/node.hpp"
 #include "algorithms/stx_btree/detail/prefetch.hpp"
 #include "algorithms/stx_btree/detail/root_page.hpp"
+#include "stxlib/types.hpp"
 
 #include <bit>
 #include <cstddef>
@@ -115,7 +116,7 @@ private:
         while (live != 0) {
             std::uint64_t round = live;
             while (round != 0) {
-                const unsigned lane_index = static_cast<unsigned>(std::countr_zero(round));
+                const u32 lane_index = static_cast<u32>(std::countr_zero(round));
                 round &= round - 1;
                 destination_step(root, lanes[lane_index], destinations[lane_index]);
                 if (lanes[lane_index].state == LaneState::done) {
@@ -192,7 +193,7 @@ private:
         while (live != 0) {
             std::uint64_t round = live;
             while (round != 0) {
-                const unsigned lane_index = static_cast<unsigned>(std::countr_zero(round));
+                const u32 lane_index = static_cast<u32>(std::countr_zero(round));
                 round &= round - 1;
                 step(root, lanes[lane_index], results[lane_index]);
                 if (lanes[lane_index].state == LaneState::done) {
