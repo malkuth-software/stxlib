@@ -41,6 +41,23 @@
 // modulates the input. Bins come out as out[k] = (Re H[k], Im H[k]),
 // k < N/2. Checked against the direct half-bin DFT by a line-by-line model
 // of these builders and kernels (~/Developer/work/fft/shifted).
+//
+// The shifted walk's small sizes (owner, 2026-12-01: the shifted mode is
+// the PSFT's at every size, BODFT removed). Below N = 16 there is no pass:
+// - N = 8: the terminal is the whole walk. Stage 0 is the identity, so the
+//   caller's x[0..3] is row 0's real run at stage 1 and x[4..7] minus its
+//   imaginary run; the terminal's one row (k = 0, angles pi/4 and pi/8)
+//   reads them there and writes bins 0 .. 3 (shifted_terminal_rows, its
+//   loads flushing as the first read of the input).
+// - N = 4: one stage after the identity, fewer than the terminal's two.
+//   Row 0 at stage 1 is P - iQ with P = (x0, x1), Q = (x2, x3), the plain
+//   walk's ridge row (the row at theta = 1/2 is the shifted transform of
+//   its run), so the stage is the plain terminal's ridge cell: the row
+//   rotated by an eighth turn, H[0] and H[1] where the plain terminal
+//   writes bins N/8 and 3N/8 (walk.inc, shifted_small_forward).
+// - N = 2: stage 0 alone, H[0] = x0 - i x1.
+// N = 2 and 4 take no table, rows or work buffers; N = 8 takes its row and
+// its row strip.
 
 #include "plan_state.hpp"
 
@@ -194,6 +211,8 @@ void add_pass(PassShape (&shapes)[pass_capacity], u32& count, u32& t, WalkBuffer
     t = t + (radix == 4 ? 2 : 1);
 }
 
+// The shifted walk's passes from m = 4; below it has none
+// (build_shifted_small).
 [[nodiscard]] u32 pass_shapes(const u32 m, const bool shifted, PassShape (&shapes)[pass_capacity], u32& terminal_t,
                               WalkBuffer& terminal_source) noexcept {
     const u32 h = m / 2;
@@ -459,12 +478,56 @@ void fill_twiddles(T* const table, const i32 n) noexcept {
     return k + (k >> shift) * gap + (k >> shift2) * gap;
 }
 
+// The shifted walk below N = 16 ("The shifted walk's small sizes"): no
+// pass and no work buffers; at N = 8 the terminal's one row, read from the
+// caller's array (no gaps), and its row strip. With a tally the blocks are
+// counted instead of taken, as in build_walk_of.
+template <typename T>
+[[nodiscard]] bool build_shifted_small(PlanState& state, const i32 n, BlockTally* const tally) noexcept {
+    WalkTables& tables = state.walk;
+    const u32 un = static_cast<u32>(n);
+    const u32 m = static_cast<u32>(std::countr_zero(un));
+    tables.n = n;
+    tables.eighth = un / 8;
+    tables.shifted = true;
+    tables.straight_line = false;
+    tables.work_count = 0;
+    WalkTerminal& terminal = tables.terminal;
+    terminal.source = WalkBuffer::caller;
+    if (un < 8) return true;
+    if (tally != nullptr) {
+        tally_plan_block(*tally, 1, sizeof(WalkRow));
+        tally_plan_block(*tally, 4, sizeof(T));
+        return true;
+    }
+    WalkRow* const rows = static_cast<WalkRow*>(take_plan_block(state, 1, sizeof(WalkRow)));
+    T* const row_strip = static_cast<T*>(take_plan_block(state, 4, sizeof(T)));
+    if (rows == nullptr || row_strip == nullptr) return false;
+    // Row 0 at stage 1 and its mirror, row 1: x[0..3] and x[4..7].
+    rows[0] = WalkRow{.in_re = row_address(m, 1, 0), .in_im = row_address(m, 1, 1), .k = 0};
+    // The larger angle 2 pi / N and the smaller pi / N, as the terminal's
+    // rows of build_walk_of take them for k = 0.
+    row_strip[0] = shifted_cosine<T>(4, un);
+    row_strip[1] = shifted_sine<T>(4, un);
+    row_strip[2] = shifted_cosine<T>(2, un);
+    row_strip[3] = shifted_sine<T>(2, un);
+    if constexpr (sizeof(T) == sizeof(double)) {
+        terminal.strip64 = row_strip;
+    } else {
+        terminal.strip32 = row_strip;
+    }
+    terminal.rows = rows;
+    terminal.row_count = 1;
+    return true;
+}
+
 // With a tally, every block below is counted into it instead of taken
 // (build_walk); the counts come from the same code, so the tally is the
 // blocks the build takes.
 template <typename T>
 [[nodiscard]] bool build_walk_of(PlanState& state, const i32 n, const WalkOptions& options, const bool shifted,
                                  BlockTally* const tally) noexcept {
+    if (shifted && n < 16) return build_shifted_small<T>(state, n, tally);
     WalkTables& tables = state.walk;
     const u32 un = static_cast<u32>(n);
     const u32 m = static_cast<u32>(std::countr_zero(un));

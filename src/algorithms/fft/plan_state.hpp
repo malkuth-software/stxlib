@@ -107,40 +107,11 @@ struct DitTables final {
     const double* fterm_cs{nullptr};       // [6 (N/8 - 1)]: the forward terminal's rotations
 };
 
-// One BODFT level's three twiddle powers, s/8 values each.
-struct BodftLevel64 final {
-    const Complex64* t1{nullptr};
-    const Complex64* t2{nullptr};
-    const Complex64* t3{nullptr};
-};
-struct BodftLevel32 final {
-    const Complex32* t1{nullptr};
-    const Complex32* t2{nullptr};
-    const Complex32* t3{nullptr};
-};
-
-inline constexpr i32 bodft_levels = 32;
-
-// The deepest radix-4 recursion a plan makes (append_segment, bodft_perm,
+// The deepest radix-4 recursion a plan makes (append_segment,
 // DifKernel's rec_inv_res_f32): each level quarters its size, and a plan's
 // size is at most max_size = 4^15 (make refuses more with limit_exceeded).
 inline constexpr i32 radix4_depth_limit = 15;
 static_assert(usize{1} << (2 * radix4_depth_limit) == max_size, "radix4_depth_limit is log4(max_size)");
-
-struct BodftTables final {
-    i32 n{0};
-    i32 leafsize{0};   // 4 when log2 N is even, else 2
-    i32 leafbins{0};   // leafsize / 2
-    i32 numleaves{0};  // N / leafsize
-    i32 passes{0};     // radix-4 combine passes
-    Complex64 root4{};          // e^(-i pi/4)
-    Complex32 root4f{};
-    const i32* perm{nullptr};   // [N]: radix-4 digit reversal
-    BodftLevel64 level64[bodft_levels]{};  // indexed by log2 s (Plan64)
-    BodftLevel32 level32[bodft_levels]{};  // (Plan32)
-    Complex64* scratch64{nullptr};  // [N]: two ping-pong halves of N/2
-    Complex32* scratch32{nullptr};
-};
 
 // One SIMD tier's kernels (kernels_scalar.cpp, kernels_v128.cpp,
 // kernels_avx2_fma.cpp). Each reads its tables, the input and its work
@@ -149,17 +120,13 @@ struct BodftTables final {
 // input and output do not overlap. The plain mode's DIF and DIT kernels take
 // their work buffers as arguments (N reals; DIF's float64 forward also the
 // native spectrum, N/2 + 1 values, from N = 32), so a call may run on the
-// plan's own buffers or on a caller's workspace; the other modes use the
-// plan's.
+// plan's own buffers or on a caller's workspace. The shifted mode runs the
+// PSFT (WalkKernels), never these.
 struct Kernels final {
     void (*dif_forward64)(const DifTables&, const double*, Complex64*, double*, Complex64*) noexcept = nullptr;
     void (*dif_inverse64)(const DifTables&, const Complex64*, double*) noexcept = nullptr;
     void (*dif_forward32)(const DifTables&, const float*, Complex32*, float*) noexcept = nullptr;
     void (*dif_inverse32)(const DifTables&, const Complex32*, float*) noexcept = nullptr;
-    void (*bodft_forward64)(const BodftTables&, const double*, Complex64*) noexcept = nullptr;
-    void (*bodft_inverse64)(const BodftTables&, const Complex64*, double*) noexcept = nullptr;
-    void (*bodft_forward32)(const BodftTables&, const float*, Complex32*) noexcept = nullptr;
-    void (*bodft_inverse32)(const BodftTables&, const Complex32*, float*) noexcept = nullptr;
     void (*dit_forward64)(const DitTables&, const double*, Complex64*, double*) noexcept = nullptr;
     void (*dit_inverse64)(const DitTables&, const Complex64*, double*, double*) noexcept = nullptr;
     void (*dit_forward32)(const DitTables&, const float*, Complex32*, float*) noexcept = nullptr;
@@ -195,7 +162,8 @@ extern const Kernels kernels;
 [[nodiscard]] const Kernels& kernels_for(simd::Level level) noexcept;
 
 // ---------------------------------------------------------------------------
-// The PSFT: the plain mode's kernel from N = 16 (walk.inc, walk_plan.cpp).
+// The PSFT: the plain mode's kernel from N = 16 and the shifted mode's at
+// every size (walk.inc, walk_plan.cpp).
 // ---------------------------------------------------------------------------
 
 // The PSFT's two builds of one source (docs/CODE_STYLE_APPENDIX.md, A1 rule
@@ -427,7 +395,7 @@ static_assert(checked_extent_capacity >= plan_block_capacity + 3 + 8, "room for 
 enum class Engine : u8 {
     dif = 0,
     dit = 1,
-    walk = 2,   // the PSFT (walk.inc), from N = 16
+    walk = 2,   // the PSFT (walk.inc): plain from N = 16, shifted always
 };
 
 struct Engines final {
@@ -440,18 +408,13 @@ struct PlanState final {
     Mode mode{Mode::plain};
     simd::Level level{simd::Level::scalar};
     const Kernels* kernels{nullptr};
-    // The plain mode's engines (dif in the other modes).
+    // The plain mode's engines (walk, walk in the shifted mode).
     Engines engines{};
     DifTables dif{};
     DitTables dit{};
-    BodftTables bodft{};
     WalkTables walk{};
     WalkTier walk_tier{WalkTier::exact_portable};
     const WalkKernels* walk_kernels{nullptr};
-    // size + 2 reals of the plan's precision (one of the blocks below): the
-    // flushed copy of a transform's input when that input holds a subnormal
-    // (rfft reads size reals, irfft bins complex values, at most size + 2).
-    void* staging{nullptr};
     // The plain mode: the plan's own workspace for rfft, irfft and magnitude
     // without a caller's (work_size reals of the plan's precision; plan.cpp,
     // "Workspace").
@@ -560,7 +523,8 @@ struct PlanAccess final {
 // twiddle table, and the passes, cells, schedule and the plan's own work
 // unless the straight-line kernels cover n; false when a block is refused
 // (walk_plan.cpp).
-// With `shifted`, the shifted walk's (N >= 16, no straight-line kernels).
+// With `shifted`, the shifted walk's (n >= 2, no straight-line kernels;
+// below 16 no passes or work, walk_plan.cpp "The shifted walk's small sizes").
 // With a tally, the same tables' counts and work_count without the blocks:
 // each block the build would take is added to the tally instead, and no
 // block is taken from the state (the schedule's temporary scratch is still

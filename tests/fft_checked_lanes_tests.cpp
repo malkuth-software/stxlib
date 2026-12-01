@@ -29,8 +29,8 @@
 // them, both precisions per item, and shard K runs the items whose index is
 // K modulo N. The N shards partition the domain, so the proof holds when all
 // N pass (CMakeLists.txt registers them, STXLIB_FFT_CHECKED_LANES_SHARDS).
-// A plain mode sweep has 15 sizes, so with a shard count prime to 15 every
-// shard gets its share of the largest sizes. Without --shard the program
+// A plain mode sweep has 15 sizes and a shifted one 16, so with a shard
+// count prime to both (61) every shard gets its share of the largest sizes. Without --shard the program
 // runs every item.
 
 #include "stxlib/fft.hpp"
@@ -68,8 +68,8 @@ using stxlib::simd::Level;
 static_assert(stxlib::fft::detail::checked_lanes, "fft_checked_lanes_tests needs STXLIB_FFT_CHECKED_LANES=1");
 
 // The largest size run: 2^16 (every pass shape of the walk, DIF's and
-// DIT's schedules and BODFT's levels up to this size; REPORT.md says why the
-// shapes above it repeat).
+// DIT's schedules up to this size; REPORT.md says why the shapes above it
+// repeat).
 inline constexpr usize checked_cap = usize{1} << 16;
 
 struct Combination final {
@@ -122,7 +122,8 @@ void run64(const usize n, const Combination& combination) {
                                        MutableView<double>(magnitudes.data(), magnitudes.size()), work_view)
                   .succeeded());
     }
-    // Below N = 16 every plain engine runs DIF (no lane helper at the scalar level).
+    // Below N = 16 every plain engine runs DIF (no lane helper at the scalar
+    // level), and the shifted walk's N = 2 and 4 are scalar.
     if (combination.lanes_expected && n >= 16) CHECK(checks_now() > before);
 }
 
@@ -196,14 +197,9 @@ int main(int argc, char** argv) {
     usize runs = 0;
     for (const Level level : levels) {
         if (static_cast<int>(level) > static_cast<int>(hardware)) continue;
-        // The shifted mode's BODFT (engines dif, dif).
-        Combination shifted{};
-        shifted.mode = Mode::shifted;
-        shifted.level = level;
-        shifted.lanes_expected = false; // BODFT's own intrinsics, checked by ASan
-        run_every_size(shifted, 2, shard, item, runs);
-        // The shifted walk (from N = 16) at every walk tier, with the gaps
-        // and the automatic granule, and without gaps in one sweep a pass.
+        // The shifted walk (every size from N = 2; below 16 it has no pass)
+        // at every walk tier, with the gaps and the automatic granule, and
+        // without gaps in one sweep a pass.
         for (const WalkTier tier : tiers) {
             if (!stxlib::fft::detail::walk_tier_runs(tier)) continue;
             for (int shape = 0; shape < 2; ++shape) {
@@ -215,7 +211,7 @@ int main(int argc, char** argv) {
                 walked.walk.gaps = shape == 0;
                 walked.walk.granule = shape == 0 ? stxlib::fft::detail::walk_granule_automatic : 0;
                 walked.lanes_expected = true;
-                run_every_size(walked, 16, shard, item, runs);
+                run_every_size(walked, 2, shard, item, runs);
             }
         }
         // The plain mode: every forward and inverse engine pair. A pair with

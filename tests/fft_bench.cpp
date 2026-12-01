@@ -21,7 +21,8 @@
 // same inputs, prints stx_fft's best engine at that tier against BFFT's
 // best kernel per size, precision and direction, and ends with the engine
 // table for engine_policy (plan.cpp): the faster engine per size and tier.
-// The shifted mode is timed once, beside BFFT's forward.
+// The shifted mode (its one kernel, the PSFT's shifted walk, from N = 2)
+// is timed once, beside BFFT's BODFT forward.
 //
 //   stxlib_fft_bench [repetitions] walk
 //
@@ -569,40 +570,13 @@ void bench_plain(const int repetitions) {
     }
 }
 
-// The shifted mode's BODFT at the same tier (engines dif, dif), printed as
-// "bodft" beside the shifted walk's row: the before and after of the walk.
-void bench_shifted_bodft(const usize n, const Level level, const std::vector<double>& x,
-                         const std::vector<float>& xf, const double scale, const int repetitions) {
-    const stxlib::TextView name = stxlib::simd::level_name(level);
-    OperationResult<Plan64> made = PlanAccess::make64(n, Mode::shifted, level, stxlib::fft::detail::Engines{});
-    OperationResult<Plan32> made32 = PlanAccess::make32(n, Mode::shifted, level, stxlib::fft::detail::Engines{});
-    if (!made.succeeded() || !made32.succeeded()) return;
-    Plan64 plan = static_cast<OperationResult<Plan64>&&>(made).take_value();
-    Plan32 plan32 = static_cast<OperationResult<Plan32>&&>(made32).take_value();
-    std::vector<Complex64> spectrum(plan.bins());
-    std::vector<double> back(n);
-    Forward64 forward(plan, x, spectrum);
-    const double forward_ns = time_job(forward, repetitions);
-    Inverse64 inverse(plan, spectrum, back);
-    const double inverse_ns = time_job(inverse, repetitions);
-    std::printf("%-8s f64 %-13.*s N=%-8zu rfft %12.1f ns (%6.3f ns/NlogN)  irfft %12.1f ns (%6.3f)\n", "bodft",
-                static_cast<int>(name.count()), name.data(), n, forward_ns, forward_ns / scale, inverse_ns,
-                inverse_ns / scale);
-    std::vector<Complex32> spectrum32(plan32.bins());
-    std::vector<float> back32(n);
-    Forward32 forward32(plan32, xf, spectrum32);
-    const double forward32_ns = time_job(forward32, repetitions);
-    Inverse32 inverse32(plan32, spectrum32, back32);
-    const double inverse32_ns = time_job(inverse32, repetitions);
-    std::printf("%-8s f32 %-13.*s N=%-8zu rfft %12.1f ns (%6.3f ns/NlogN)  irfft %12.1f ns (%6.3f)\n", "bodft",
-                static_cast<int>(name.count()), name.data(), n, forward32_ns, forward32_ns / scale, inverse32_ns,
-                inverse32_ns / scale);
-}
-
 void bench_mode(const Mode mode, const int repetitions) {
     const Level hardware = stxlib::simd::hardware_level();
     const Level levels[3] = {Level::scalar, Level::vector128, Level::avx2_fma};
-    for (usize n = 16; n <= (usize{1} << 20); n <<= 1) {
+    // The shifted mode from its smallest size (the walk's small sizes, no
+    // pass below N = 16), the plain mode from the PSFT's.
+    const usize smallest = mode == Mode::shifted ? 2 : 16;
+    for (usize n = smallest; n <= (usize{1} << 20); n <<= 1) {
         std::vector<double> x(n);
         for (usize index = 0; index < n; ++index) x[index] = static_cast<double>((index * 2654435761U) % 1000U) / 500.0 - 1.0;
         std::vector<float> xf(n);
@@ -635,7 +609,6 @@ void bench_mode(const Mode mode, const int repetitions) {
             std::printf("%-8s f32 %-13.*s N=%-8zu rfft %12.1f ns (%6.3f ns/NlogN)  irfft %12.1f ns (%6.3f)\n",
                         mode_name(mode), static_cast<int>(name.count()), name.data(), n, forward32_ns,
                         forward32_ns / scale, inverse32_ns, inverse32_ns / scale);
-            if (mode == Mode::shifted) bench_shifted_bodft(n, level, x, xf, scale, repetitions);
         }
 #if defined(STXLIB_FFT_BENCH_BFFT)
         const double bfft_ns = time_bfft64(mode, n, x, repetitions);

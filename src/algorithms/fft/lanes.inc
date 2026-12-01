@@ -1,6 +1,6 @@
 // stx_fft's vector vocabulary for one SIMD tier: BFFT's macros of
-// src/detail/bruun_simd_backend.hpp and bodft_kernel.hpp at edf5f01 (V2_*,
-// V4F_*, V4D_*), as inline functions with the same meaning, lower-cased
+// src/detail/bruun_simd_backend.hpp at edf5f01 (V2_*, V4F_*, V4D_*), as
+// inline functions with the same meaning, lower-cased
 // (V2_ADD is v2_add). Included only by variant.inc, inside the tier's
 // namespace and its target attribute; the intrinsic headers are included
 // there first.
@@ -13,8 +13,8 @@
 // of lanes with one operation per lane. The DIT kernel (dit.inc) is BFFT's
 // mirrored-lane walk, written only in V2 and V4F; at the scalar tier it runs
 // on these lane arrays, so each lane computes exactly what the vector lane
-// computes and the tiers agree by construction. The DIF and BODFT kernels
-// keep BFFT's own scalar text at that tier and never use them.
+// computes and the tiers agree by construction. The DIF kernel keeps
+// BFFT's own scalar text at that tier and never uses them.
 //
 // BFFT's fused V2_MADD, V2_MSUB (and V4F_, V4D_) are not here: the kernels
 // spell the multiply and the add or subtract (A1 rule 1), so every tier
@@ -111,17 +111,12 @@ inline V4F v4f_mul(V4F a, V4F b) noexcept { return _mm_mul_ps(a, b); }
 #endif
 inline V4F v4f_set1(float x) noexcept { return _mm_set1_ps(x); }
 inline V4F v4f_set4(float a, float b, float c, float d) noexcept { return _mm_setr_ps(a, b, c, d); }
-inline V4F v4f_zero() noexcept { return _mm_setzero_ps(); }
 inline V4F v4f_catlo(V4F a, V4F b) noexcept { return _mm_movelh_ps(a, b); }
 inline V4F v4f_cathi(V4F a, V4F b) noexcept { return _mm_movehl_ps(b, a); }
 inline V4F v4f_ziplo(V4F a, V4F b) noexcept { return _mm_unpacklo_ps(a, b); }
 inline V4F v4f_ziphi(V4F a, V4F b) noexcept { return _mm_unpackhi_ps(a, b); }
 inline V4F v4f_swap_pairs(V4F a) noexcept { return _mm_shuffle_ps(a, a, 0xB1); }
 inline V4F v4f_swap_halves(V4F a) noexcept { return _mm_shuffle_ps(a, a, 0x4E); }
-// BODFT's deinterleave and reverse (bodft_kernel.hpp, V4F_UZPRE/UZPIM/REV).
-inline V4F v4f_uzpre(V4F a, V4F b) noexcept { return _mm_shuffle_ps(a, b, _MM_SHUFFLE(2, 0, 2, 0)); }
-inline V4F v4f_uzpim(V4F a, V4F b) noexcept { return _mm_shuffle_ps(a, b, _MM_SHUFFLE(3, 1, 3, 1)); }
-inline V4F v4f_rev(V4F a) noexcept { return _mm_shuffle_ps(a, a, _MM_SHUFFLE(0, 1, 2, 3)); }
 
 #elif STXLIB_FFT_LEVEL >= 1 && defined(STXLIB_FFT_NEON)
 
@@ -161,16 +156,12 @@ inline V4F v4f_set4(float a, float b, float c, float d) noexcept {
     const float lanes[4] = {a, b, c, d};
     return vld1q_f32(lanes);
 }
-inline V4F v4f_zero() noexcept { return vdupq_n_f32(0.0F); }
 inline V4F v4f_catlo(V4F a, V4F b) noexcept { return vcombine_f32(vget_low_f32(a), vget_low_f32(b)); }
 inline V4F v4f_cathi(V4F a, V4F b) noexcept { return vcombine_f32(vget_high_f32(a), vget_high_f32(b)); }
 inline V4F v4f_ziplo(V4F a, V4F b) noexcept { return vzip1q_f32(a, b); }
 inline V4F v4f_ziphi(V4F a, V4F b) noexcept { return vzip2q_f32(a, b); }
 inline V4F v4f_swap_pairs(V4F a) noexcept { return vrev64q_f32(a); }
 inline V4F v4f_swap_halves(V4F a) noexcept { return vextq_f32(a, a, 2); }
-inline V4F v4f_uzpre(V4F a, V4F b) noexcept { return vuzp1q_f32(a, b); }
-inline V4F v4f_uzpim(V4F a, V4F b) noexcept { return vuzp2q_f32(a, b); }
-inline V4F v4f_rev(V4F a) noexcept { return vextq_f32(vrev64q_f32(a), vrev64q_f32(a), 2); }
 
 #endif
 
