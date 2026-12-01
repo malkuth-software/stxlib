@@ -27,6 +27,8 @@
 #   API_INCLUDE   the Windows API headers; default this clone's
 #                 src/hosted/windows/api/include
 #   JOBS          parallel jobs; default 8
+#   STXLIB_LLD_LINK  lld-link, when it is neither beside clang nor in
+#                 Homebrew's lld@22 keg (read by toolchain.cmake)
 #
 # Result: $PREFIX/lib/libc++.lib (and libc++experimental.lib),
 # $PREFIX/include/c++/v1 with __config_site carrying _LIBCPP_NO_VCRUNTIME.

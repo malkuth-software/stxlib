@@ -6,6 +6,9 @@
 # Inputs (cache variables, set by the script):
 #   STXLIB_CRT_INCLUDE   the C headers
 #   STXLIB_API_INCLUDE   the Windows API headers
+# Optional: _stx_clang, _stx_clangxx and _stx_lld_link name the tools (cache
+# values; otherwise clang and clang++ from PATH and lld-link as below), and
+# the STXLIB_LLD_LINK environment variable names lld-link.
 #
 # Nothing is linked during configuration (CMAKE_TRY_COMPILE_TARGET_TYPE):
 # without the startup objects and import libraries no executable can link
@@ -18,7 +21,40 @@ find_program(_stx_clangxx NAMES clang++ REQUIRED)
 get_filename_component(_stx_llvm_bin "${_stx_clang}" DIRECTORY)
 find_program(_stx_llvm_ar NAMES llvm-ar HINTS "${_stx_llvm_bin}" NO_DEFAULT_PATH REQUIRED)
 find_program(_stx_llvm_ranlib NAMES llvm-ranlib HINTS "${_stx_llvm_bin}" NO_DEFAULT_PATH REQUIRED)
-find_program(_stx_lld_link NAMES lld-link HINTS "${_stx_llvm_bin}" NO_DEFAULT_PATH REQUIRED)
+# lld-link, in this order: a preset cache value (-D_stx_lld_link=<path>, or a
+# wrapper toolchain file's cache entry, as GUI.Forms' tools/own_runtime.py
+# writes on a cross build); the STXLIB_LLD_LINK environment variable; clang's
+# own bin directory (MSYS2 CLANG64, LLVM's own packages); Homebrew's lld@22
+# keg beside llvm@22, where Homebrew keeps lld since it split it out of llvm
+# (LLVM 22); then PATH. Nothing is linked while libc++ is configured or
+# built (a static library), but CMake records the linker.
+if(NOT _stx_lld_link AND DEFINED ENV{STXLIB_LLD_LINK})
+    file(TO_CMAKE_PATH "$ENV{STXLIB_LLD_LINK}" _stx_lld_link_given)
+    if(NOT EXISTS "${_stx_lld_link_given}")
+        message(FATAL_ERROR "STXLIB_LLD_LINK is ${_stx_lld_link_given}, which does not exist")
+    endif()
+    set(_stx_lld_link "${_stx_lld_link_given}" CACHE FILEPATH "LLVM COFF linker" FORCE)
+endif()
+file(REAL_PATH "${_stx_clang}" _stx_clang_real)
+get_filename_component(_stx_llvm_bin_real "${_stx_clang_real}" DIRECTORY)
+# <prefix>/opt/llvm@22/bin -> <prefix>/opt/lld@22/bin, and
+# <prefix>/Cellar/llvm@22/<version>/bin -> <prefix>/opt/lld@22/bin, taken
+# apart by name so opt/llvm@22's symbolic link is not followed first.
+cmake_path(GET _stx_llvm_bin PARENT_PATH _stx_lld_keg)
+cmake_path(GET _stx_lld_keg PARENT_PATH _stx_lld_keg)
+set(_stx_lld_hints "${_stx_llvm_bin}" "${_stx_llvm_bin_real}" "${_stx_lld_keg}/lld@22/bin")
+set(_stx_lld_keg "${_stx_llvm_bin_real}")
+foreach(_stx_level RANGE 1 4)
+    cmake_path(GET _stx_lld_keg PARENT_PATH _stx_lld_keg)
+endforeach()
+list(APPEND _stx_lld_hints "${_stx_lld_keg}/opt/lld@22/bin")
+find_program(_stx_lld_link NAMES lld-link HINTS ${_stx_lld_hints} NO_DEFAULT_PATH)
+find_program(_stx_lld_link NAMES lld-link)
+if(NOT _stx_lld_link)
+    message(FATAL_ERROR "No lld-link from LLVM 22 beside ${_stx_clang}, in Homebrew's lld@22 or on PATH. "
+                        "Install lld 22 (Homebrew: lld@22; MSYS2: the CLANG64 lld package), or name it with "
+                        "-D_stx_lld_link=<path> or the STXLIB_LLD_LINK environment variable.")
+endif()
 
 set(CMAKE_C_COMPILER "${_stx_clang}" CACHE FILEPATH "LLVM C driver")
 set(CMAKE_CXX_COMPILER "${_stx_clangxx}" CACHE FILEPATH "LLVM C++ driver")
