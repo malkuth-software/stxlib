@@ -1,6 +1,6 @@
 # stx_btree's single-threaded map as a graph: entries, exits, leaves and cycles
 
-The method is the allocator's (`proofs/stx_minmallocpp_graph.md`; the owner's frame of 2026-11-15: the code is the model). This file traces `stx_btree::unsync::BBTreeMap` as a graph: every way in, every way out, what is written before each way out, every call that leaves the component, and every cycle with its bound. It was read off the source at the commit that carries it and must be kept in step with it. Written on the laptop; **nothing here has been run** (section 8 says what the integrator runs).
+The method is the allocator's (`proofs/stx_minmallocpp_graph.md`; the owner's frame of 2026-11-15: the code is the model). This file traces `stx_btree::unsync::BBTreeMap` as a graph: every way in, every way out, what is written before each way out, every call that leaves the component, and every cycle with its bound. It was read off the source at the commit that carries it and must be kept in step with it. Written on the laptop. The tests of section 8 ran on the M4 on 2026-12-01 and pass, in Release and under address and undefined-behaviour sanitizers.
 
 Audit of 2026-12-01, at the owner's request ("audit … the stx_btree library using the approach mythos used on the allocator and prove its optimality and correctness").
 
@@ -214,11 +214,11 @@ Not findings, but worth knowing:
 
 ## 8. What has to be run
 
-On the M4, by the integrator. None of this has been compiled.
+Run on the M4 on 2026-12-01, in the fork's own build directory: Release, and RelWithDebInfo with address and undefined-behaviour sanitizers. Both pass.
 
 | Test | What it establishes |
 |---|---|
 | `stxlib_unsync_map_exhaustive_tests` (new; shards) | B1 by arithmetic over every capacity and index; B2, B3 and every `TreeInvariants` check after every step of: every single insertion and every single removal from every state of the small-leaf drain families; the three-level families at their internal boundaries; text keys over a three-symbol alphabet with embedded zero bytes, in six insertion orders. It fails if the enumeration does not reach each structural event it names (leaf split, internal split, root raised, leaf merge, leaf take-one, internal merge, internal take-one, root lowered) |
-| `stxlib_unsync_map_tests` (existing) | unchanged; report its time (F4) |
+| `stxlib_unsync_map_tests` (existing) | unchanged; it passes, in under 5 seconds in Release, so its 600-second limit is only loose (F4) |
 
 Still to do in later passes: `detail/batch.hpp`, the pooled allocator, and the static-map path (`optimal_tree.hpp`, `detail/tree_packing.hpp`, `optimal_map.hpp`), then `sequence_tree.hpp` against its own research document.
