@@ -20,9 +20,11 @@
 //
 // Elements: any type whose move constructor and destructor cannot throw
 // (checked below). Elements are relocated by move construction followed by
-// destruction. Insert and erase shift by move assignment when Element has a
-// nothrow one, and otherwise by construction and destruction, so an element
-// type needs no assignment operator. Copying operations (the copy
+// destruction, or by memcpy and memmove when Element relocates trivially
+// (trivially copyable, or declared by TrivialRelocation; see
+// trivial_relocation.hpp). Otherwise insert and erase shift by move
+// assignment when Element has a nothrow one, and otherwise by construction
+// and destruction, so an element type needs no assignment operator. Copying operations (the copy
 // constructor and copy assignment, copy, copy_of, push_copy, append_copies)
 // additionally need a non-throwing copy constructor. The copy constructor
 // and copy assignment are declared for every Element (as std::vector's
@@ -61,8 +63,14 @@
 // - removal (truncate, clear, release, remove_last, take_last): form 1.
 //   The count falls before each destructor call, so a slot is uncounted
 //   before its element ends;
+// - insert before the end and erase, when Element relocates trivially:
+//   form 1. The count first drops to the insertion or erasure point, so the
+//   shifted tail is uncounted while it moves; insert builds the new element
+//   and erase destroys the erased ones in uncounted slots, and the count is
+//   restored after the move. An early exit leaks the tail, never counts a
+//   slot twice;
 // - insert before the end and erase, when Element is nothrow move
-//   assignable: form 1. Elements shift by move assignment, so every counted
+//   assignable (and does not relocate trivially): form 1. Elements shift by move assignment, so every counted
 //   slot stays a live element at every call; in insert the moved-out
 //   argument held in a local is all an early exit can lose (a leak);
 // - insert before the end and erase, when Element has no nothrow move
@@ -91,6 +99,7 @@
 #include "stxlib/fail_fast.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/result.hpp"
+#include "stxlib/trivial_relocation.hpp"
 #include "stxlib/types.hpp"
 #include "stxlib/view.hpp"
 
@@ -451,7 +460,21 @@ public:
     void erase_range(const usize first, const usize length) noexcept {
         STXLIB_REQUIRE(detail::ic::vector::admits_erase_range(first, length, count_), detail::ic::vector::erase_range_message);
         if (length == 0) return;
-        if constexpr (assignable()) {
+        if constexpr (relocates_trivially<Element>) {
+            // Form 1: the tail [first + length, count) is uncounted while the
+            // erased elements end and it moves down by bytes (relocation).
+            const usize previous_count = count_;
+            count_ = first;
+            for (usize index = first; index < first + length; ++index) {
+                detail::destroy(elements_ + index);
+            }
+            const usize tail = previous_count - first - length;
+            if (tail != 0) {
+                __builtin_memmove(static_cast<void*>(elements_ + first),
+                                  static_cast<const void*>(elements_ + first + length), tail * sizeof(Element));
+            }
+            count_ = previous_count - length;
+        } else if constexpr (assignable()) {
             // Form 1: every counted slot stays live while the tail moves
             // down; then the moved-from tail is truncated.
             for (usize index = first; index + length < count_; ++index) {
@@ -549,10 +572,13 @@ private:
 
     // Move-constructs `length` live elements from `source` into
     // uninitialised `target` (a different block). The sources stay live
-    // (moved from) until adopt_block ends them.
+    // (moved from) until adopt_block ends them. An Element that relocates
+    // trivially is copied by bytes instead, and its sources are abandoned,
+    // not ended: adopt_block skips their destructors. Every caller runs
+    // adopt_block next, with no consumer code between the two.
     static void move_into(Element* const target, Element* const source, const usize length) noexcept {
         if (length == 0) return;
-        if constexpr (__is_trivially_copyable(Element)) {
+        if constexpr (relocates_trivially<Element>) {
             __builtin_memcpy(static_cast<void*>(target), static_cast<const void*>(source), length * sizeof(Element));
         } else {
             for (usize index = 0; index < length; ++index) {
@@ -573,15 +599,16 @@ private:
     }
 
     // Adopts the completed `block` holding `live` elements, then ends the
-    // old elements (moved from by move_into, no longer the vector's) and
-    // frees the old storage.
+    // old elements (moved from by move_into, no longer the vector's; for an
+    // Element that relocates trivially, abandoned bytes whose values now
+    // live in `block`) and frees the old storage.
     void adopt_block(Element* const block, const usize room, const usize live) noexcept {
         Element* const previous = elements_;
         const usize previous_count = count_;
         elements_ = block;
         count_ = live;
         capacity_ = room;
-        if constexpr (!__is_trivially_copyable(Element)) {
+        if constexpr (!relocates_trivially<Element>) {
             for (usize index = 0; index < previous_count; ++index) detail::destroy(previous + index);
         }
         detail::vocabulary_release(previous);
@@ -621,7 +648,16 @@ private:
             count_ = count_ + 1;
             return OperationStatus::success();
         }
-        if constexpr (assignable()) {
+        if constexpr (relocates_trivially<Element>) {
+            // Form 1: the tail [index, count) is uncounted while it moves up
+            // one place by bytes and the new element is built at index.
+            const usize previous_count = count_;
+            count_ = index;
+            __builtin_memmove(static_cast<void*>(elements_ + index + 1), static_cast<const void*>(elements_ + index),
+                              (previous_count - index) * sizeof(Element));
+            detail::construct<Element>(elements_ + index, static_cast<Element&&>(held));
+            count_ = previous_count + 1;
+        } else if constexpr (assignable()) {
             // Form 1: the last element is moved into the spare slot and
             // counted, then the rest shift up by assignment, every counted
             // slot live throughout.

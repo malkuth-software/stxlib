@@ -1098,7 +1098,7 @@ if(STXLIB_TESTS)
 
     set(stxlib_boundary_tests vocabulary memory platform path files threads thread_pool local_time rounding
                                owned_vocabulary owned_text ascii_search heap transcode thread_records channels
-                               atomic_word stop_token locks casts)
+                               atomic_word stop_token locks casts trivial_relocation)
     if(STXLIB_EXCEPTIONS)
         list(APPEND stxlib_boundary_tests gate trampoline shadow)
     endif()
@@ -1189,6 +1189,15 @@ if(STXLIB_TESTS)
     add_executable(stxlib_memory_bench tests/memory_bench.cpp)
     target_link_libraries(stxlib_memory_bench PRIVATE stxlib::boundary Threads::Threads)
     target_compile_options(stxlib_memory_bench PRIVATE ${stxlib_test_warnings})
+
+    # A benchmark of trivial relocation and trivial_abi (std:: weak spots
+    # audit 2026-12-01, item 2; tests/relocation_bench.cpp): growing a
+    # Vector of owners and passing an owner by value, each beside an
+    # undeclared owner (the path before the change) and std::unique_ptr.
+    # Not a test: built, never run by ctest.
+    add_executable(stxlib_relocation_bench tests/relocation_bench.cpp)
+    target_link_libraries(stxlib_relocation_bench PRIVATE stxlib::boundary)
+    target_compile_options(stxlib_relocation_bench PRIVATE ${stxlib_test_warnings})
 
     # A benchmark of the I/O layer beside today's PipeReader and PipeWriter
     # path: MCP-sized round-trip latency (the headline), bandwidth, system
