@@ -33,6 +33,9 @@ public:
     EntryBuffer() noexcept = default;
     EntryBuffer(const EntryBuffer&) = delete;
     EntryBuffer& operator=(const EntryBuffer&) = delete;
+    // One operation's scratch slot for one entry, never handed on.
+    EntryBuffer(EntryBuffer&&) = delete;
+    EntryBuffer& operator=(EntryBuffer&&) = delete;
     ~EntryBuffer() {
         if (filled) {
             key().~Key();

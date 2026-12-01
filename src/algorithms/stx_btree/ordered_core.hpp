@@ -48,6 +48,10 @@ public:
     explicit OrderedIntegerCore(const Blocks& blocks) noexcept : tree_(blocks), records_(blocks) {}
     OrderedIntegerCore(const OrderedIntegerCore&) = delete;
     OrderedIntegerCore& operator=(const OrderedIntegerCore&) = delete;
+    // Built in place in a block its map moves by pointer: nothing moves a core.
+    OrderedIntegerCore(OrderedIntegerCore&&) = delete;
+    OrderedIntegerCore& operator=(OrderedIntegerCore&&) = delete;
+    ~OrderedIntegerCore() = default;
 
     [[nodiscard]] usize count() const noexcept { return tree_.size(); }
     [[nodiscard]] u32 slot_end() const noexcept { return slot_end_; }
@@ -150,6 +154,9 @@ public:
     explicit OrderedTextCore(const Blocks& blocks) noexcept : blocks_(blocks), tree_(blocks), records_(blocks) {}
     OrderedTextCore(const OrderedTextCore&) = delete;
     OrderedTextCore& operator=(const OrderedTextCore&) = delete;
+    // Built in place in a block its map moves by pointer: nothing moves a core.
+    OrderedTextCore(OrderedTextCore&&) = delete;
+    OrderedTextCore& operator=(OrderedTextCore&&) = delete;
     // The tree goes first (its keys are views of the records' bytes), then
     // the long keys' blocks, then the records.
     ~OrderedTextCore() {

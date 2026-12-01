@@ -55,6 +55,10 @@ public:
     explicit IntegerIndexCore(const Blocks& blocks) noexcept : table_(blocks), records_(blocks) {}
     IntegerIndexCore(const IntegerIndexCore&) = delete;
     IntegerIndexCore& operator=(const IntegerIndexCore&) = delete;
+    // Built in place in a block its map moves by pointer: nothing moves a core.
+    IntegerIndexCore(IntegerIndexCore&&) = delete;
+    IntegerIndexCore& operator=(IntegerIndexCore&&) = delete;
+    ~IntegerIndexCore() = default;
 
     [[nodiscard]] usize count() const noexcept { return table_.size(); }
     [[nodiscard]] u32 slot_end() const noexcept { return slot_end_; }
@@ -119,6 +123,9 @@ public:
     explicit TextIndexCore(const Blocks& blocks) noexcept : blocks_(blocks), table_(blocks), records_(blocks) {}
     TextIndexCore(const TextIndexCore&) = delete;
     TextIndexCore& operator=(const TextIndexCore&) = delete;
+    // Built in place in a block its map moves by pointer: nothing moves a core.
+    TextIndexCore(TextIndexCore&&) = delete;
+    TextIndexCore& operator=(TextIndexCore&&) = delete;
     // The table goes first (it points at the keys), then the long keys'
     // blocks, then the records.
     ~TextIndexCore() {

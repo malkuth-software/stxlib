@@ -309,7 +309,7 @@ public:
 
 // A leaf (bbtree tree/node/leaf.rs).
 template <typename Shape>
-class LeafNode final {
+struct LeafNode final {
 public:
     using Key = typename Shape::KeyType;
     using Value = typename Shape::ValueType;
@@ -686,7 +686,7 @@ public:
 // An internal node (bbtree tree/node/internal.rs): windows and edges, no
 // keys; separator i's key is the head of the leftmost leaf under edge i + 1.
 template <typename Shape>
-class InternalNode final {
+struct InternalNode final {
 public:
     using Key = typename Shape::KeyType;
     using Value = typename Shape::ValueType;

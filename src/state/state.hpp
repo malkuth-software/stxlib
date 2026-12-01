@@ -106,7 +106,7 @@
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 14;
+inline constexpr u32 layout_version = 15;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the
@@ -430,6 +430,11 @@ struct ProcessState final {
     // module; cleared again only when that claim fails before it changed
     // anything.
     std::atomic<bool> protocol_streams_claimed{false};
+    // The sequence trees' revisions (layout 15; algorithms
+    // stx_btree/sequence_revision.cpp): one counter for every module, so no
+    // two trees in the process hold the same revision. Starts at 1 (a new
+    // cursor holds 0); 2^64 draws are out of reach.
+    std::atomic<u64> sequence_revision_source{1};
 };
 
 // What memory::release did with an address (allocator.cpp).

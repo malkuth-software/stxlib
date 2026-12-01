@@ -33,23 +33,13 @@
 // relocates_trivially<Value> is the question Vector asks: trivially
 // copyable (memcpy was always sound), or declared.
 //
-// STXLIB_TRIVIAL_ABI marks a class [[clang::trivial_abi]] where the
-// compiler has the attribute, and is empty elsewhere (GCC). Under the
-// attribute a by-value parameter of the class is passed in registers when
-// it fits, and the called function, not the caller, destroys it. Only a
-// type that could declare TrivialRelocation may carry it; the destruction
-// order it changes is reviewed in docs/TRIVIAL_ABI_REVIEW.md.
+// Unique, Shared and Weak are [[clang::trivial_abi]] (STXlib builds with
+// clang only): a by-value parameter of the class is passed in registers
+// when it fits, and the called function, not the caller, destroys it. Only
+// a type that could declare TrivialRelocation may carry the attribute; the
+// destruction order it changes is reviewed in docs/TRIVIAL_ABI_REVIEW.md.
 
 #include "stxlib/types.hpp"
-
-#if defined(__has_cpp_attribute)
-#if __has_cpp_attribute(clang::trivial_abi)
-#define STXLIB_TRIVIAL_ABI [[clang::trivial_abi]]
-#endif
-#endif
-#if !defined(STXLIB_TRIVIAL_ABI)
-#define STXLIB_TRIVIAL_ABI
-#endif
 
 namespace stxlib {
 

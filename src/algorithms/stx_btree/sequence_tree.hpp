@@ -57,7 +57,7 @@
 // Execution. One thread. A cursor is valid until the next edit of its
 // tree; a stale cursor (or one from another tree) is detected by the
 // revision and owner and answered by a fresh seek. Revisions come from one
-// process-wide counter, at construction and at every edit, so no two trees
+// process-wide counter in stxlib_state, at construction and at every edit, so no two trees
 // ever hold the same revision: a cursor kept from a destroyed tree fails the
 // test even when a new tree takes the same address (audit 2026-11-15,
 // A-stxlib-algorithms-02-F4; before, every tree counted from 1).
@@ -130,14 +130,10 @@ inline constexpr Units sequence_height_limit = packed_total_limit;
 // at least this many units (proof at SequenceTree::segment_bound).
 inline constexpr Units packed_piece_least_total = packed_total_limit / 2;
 
-// The process-wide revision source (see "Execution" above). Relaxed: a
-// revision only has to be unique, and each tree is used by one thread.
-inline std::atomic<std::uint64_t> sequence_revision_source{1};
-
-[[nodiscard]] inline std::uint64_t next_sequence_revision() noexcept {
-    const std::uint64_t result = sequence_revision_source.fetch_add(1, std::memory_order_relaxed);
-    return result;
-}
+// The next revision from the process-wide source (see "Execution" above),
+// ProcessState::sequence_revision_source in stxlib_state, so every module
+// that links STXlib draws from one counter (sequence_revision.cpp).
+[[nodiscard]] std::uint64_t next_sequence_revision() noexcept;
 
 struct Run final {
     RowCount count{};
@@ -502,7 +498,7 @@ public:
     // only be destroyed.
     explicit SequenceTree(Units estimate, const Allocator& allocator = Allocator()) noexcept
         : allocator_(allocator), root_(nullptr), height_(0), rows_(0), total_(0), leaves_(0), branches_(0),
-          entries_(0), measured_rows_(0), revision_(next_sequence_revision()), estimate_(usable_estimate(estimate)), spare_leaves_(nullptr),
+          entries_(0), measured_rows_(0), revision_(next_sequence_revision()), estimate_(usable_estimate(estimate)), leaf_commits_(0), spare_leaves_(nullptr),
           spare_branches_(nullptr), spare_leaf_count_(0), spare_branch_count_(0), run_storage_(), runs_(nullptr),
           edit_(nullptr), pieces_(nullptr), child_storage_(), made_(nullptr), carry_(nullptr), kids_(nullptr),
           path_(), out_of_memory_(false) {
@@ -966,6 +962,9 @@ public:
     [[nodiscard]] std::size_t node_count() const noexcept { return leaves_ + branches_; }
     // Packed entries plus dense rows: the runs held. O(1).
     [[nodiscard]] std::size_t run_count() const noexcept { return entries_; }
+    // Leaf commits made since construction: what an edit cost in commits
+    // (tests and benches; an erase makes at most one a leaf its range covers).
+    [[nodiscard]] std::uint64_t leaf_commits() const noexcept { return leaf_commits_; }
     [[nodiscard]] std::size_t depth() const noexcept { return static_cast<std::size_t>(height_) + 1; }
     // Bytes of live pages; spare pages are not counted.
     [[nodiscard]] std::size_t page_bytes() const noexcept {
@@ -1353,8 +1352,13 @@ private:
     // suffix of its leaf (the cut reaches the leaf's end), which splits no
     // run and so adds no entry: the leaf re-encodes into one page, or merges
     // or borrows within its own and a sibling's pages, and no branch gains a
-    // child. Only the last commit can add one entry (a cut inside a run):
-    // the bound of one commit.
+    // child. A commit that takes the next sibling with it (erase_rows)
+    // removes the leaf's suffix and the sibling's prefix: still no run
+    // split in two and no entry added, re-encoded within the two pages (or
+    // three with a merge), each side of a forced split a part of one old
+    // page or leaf_minimum packed pieces; it removes children, never adds
+    // one. Only the last commit can add one entry (a cut inside a run): the
+    // bound of one commit, unchanged.
     [[nodiscard]] bool reserve_erase() noexcept {
         const bool reserved = reserve_commits(1, 0);
         return reserved;
@@ -1804,6 +1808,24 @@ private:
 
     // Erases rows [row, row + rows) (clamped), one leaf commit at a time.
     // Pages are reserved by the caller (reserve_erase).
+    //
+    // A commit whose range runs past its leaf's end takes the next leaf
+    // under the same parent with it (`absorbed`): the leaf's suffix and the
+    // sibling's in-range prefix go in one commit, which re-encodes what is
+    // left of the two in their two pages. Before (audit W1), an underfull
+    // leaf borrowed rows from that sibling that were still in the range,
+    // and each of up to leaf_minimum - 1 later commits erased one of them.
+    // Now every commit but the last finishes the in-range rows of every
+    // leaf it touches, so an erase makes at most one commit per leaf its
+    // range covers. The pair's cut keeps the leaf's front and the sibling's
+    // back, so it splits no run in two and adds no entry: like every commit
+    // of an erase but the last, it takes no new page (the reservation stays
+    // one commit, reserve_erase). A sibling is taken only when a leaf will
+    // remain beside the two under their parent (or the parent is the root),
+    // so an underfull result always has a neighbour to merge with. Only a
+    // configuration with branch_minimum 2 has a non-root leaf parent of two
+    // children, where the old one-leaf commit (and its borrow) remains; the
+    // facade's configuration has branch_minimum 5.
     void erase_rows(RowCount row, RowCount rows) noexcept {
         RowCount left = rows < rows_ - row ? rows : rows_ - row;
         while (left > 0) {
@@ -1815,8 +1837,38 @@ private:
             const std::size_t gap = cut_rows(local, here);
             swap_runs_and_edit();
             normalize_runs();
-            commit_leaf_edit(gap);
-            left = left - here;
+            Leaf* absorbed = nullptr;
+            std::size_t own_runs = 0;
+            RowCount taken = here;
+            if (left > here && height_ > 0) {
+                const PathLevel& parent_level = path_.levels[height_ - 1];
+                const Branch& parent = *parent_level.node;
+                const std::size_t slot = parent_level.slot;
+                const bool neighbour_stays = slot > 0 || slot + 2 < parent.length || height_ == 1;
+                if (slot + 1 < parent.length && neighbour_stays) {
+                    absorbed = static_cast<Leaf*>(parent.children[slot + 1]);
+                    const RowCount sibling_rows = parent.count_prefix[slot + 1] - parent.count_prefix[slot];
+                    const RowCount beyond = left - here;
+                    RowCount skip = beyond < sibling_rows ? beyond : sibling_rows;
+                    taken = here + skip;
+                    RunBuffer<run_capacity>& runs = *runs_;
+                    own_runs = runs.size();
+                    for (std::uint32_t entry = 0; entry < (*absorbed).length; entry += 1) {
+                        Run run = entry_run(*absorbed, entry);
+                        if (skip >= run.count) {
+                            skip = skip - run.count;
+                            continue;
+                        }
+                        if (skip > 0) {
+                            static_cast<void>(RunArithmetic::take_front(run, skip));
+                            skip = 0;
+                        }
+                        runs.append(run);
+                    }
+                }
+            }
+            commit_leaf_edit(gap, absorbed, own_runs);
+            left = left - taken;
         }
     }
 
@@ -1984,6 +2036,23 @@ private:
         runs.truncate(write);
     }
 
+    // The pieces the first `runs` runs of runs_ expand into (expand_runs).
+    [[nodiscard]] std::size_t pieces_of_runs(std::size_t runs) const noexcept {
+        std::size_t count = 0;
+        for (std::size_t index = 0; index < runs; index += 1) {
+            Run run = (*runs_)[index];
+            while (true) {
+                const RowCount rows = piece_rows(run);
+                count += 1;
+                if (rows >= run.count) {
+                    break;
+                }
+                static_cast<void>(RunArithmetic::take_front(run, rows));
+            }
+        }
+        return count;
+    }
+
     // Splits runs_ into pieces_ that fit packed entries (Lemma S).
     void expand_runs() noexcept {
         const RunBuffer<run_capacity>& runs = *runs_;
@@ -2109,34 +2178,56 @@ private:
     // After runs_ holds the leaf's new runs: re-encodes, merges an underfull
     // leaf with a sibling (or borrows from it when the merge would need
     // three leaves), and carries the change up the path.
-    void commit_leaf_edit(std::size_t edit_index) noexcept {
+    //
+    // `absorbed` (an erase only, erase_rows): the next leaf under the same
+    // parent, whose remaining runs follow the leaf's first `own_runs` runs
+    // in runs_. The two leaves' slots are replaced together, in their two
+    // pages; when the result needs three leaves' room (a packed side and a
+    // dense side), it is split where each side fits one page and holds at
+    // least leaf_minimum pieces: at the boundary between what came from
+    // each leaf, moved to leaf_minimum from either end. Each side is then a
+    // part of one old page's entries, or leaf_minimum <= packed_capacity
+    // pieces packed. An underfull result merges with the leaf beyond the
+    // two (or before them) as any underfull leaf does; the absorbed page,
+    // its content now in the result, goes back to the spares.
+    void commit_leaf_edit(std::size_t edit_index, Leaf* absorbed = nullptr, std::size_t own_runs = 0) noexcept {
+        leaf_commits_ += 1;
         Leaf* leaf = path_.leaf;
         entries_ = entries_ - (*leaf).length;
         measured_rows_ = measured_rows_ - leaf_measured_rows(*leaf);
+        std::size_t boundary = 0;
+        if (absorbed != nullptr) {
+            entries_ = entries_ - (*absorbed).length;
+            measured_rows_ = measured_rows_ - leaf_measured_rows(*absorbed);
+            boundary = pieces_of_runs(own_runs);
+        }
         expand_runs();
         std::size_t index = edit_index;
-        Leaf* sibling = nullptr;
+        Leaf* sibling = absorbed;
+        Leaf* consumed = nullptr;
         std::size_t first_slot = 0;
-        std::size_t replaced = 1;
+        std::size_t replaced = absorbed != nullptr ? 2 : 1;
         std::size_t split = 0;
         if (height_ > 0) {
             const PathLevel& parent_level = path_.levels[height_ - 1];
             const Branch& parent = *parent_level.node;
             first_slot = parent_level.slot;
             const std::size_t own = (*pieces_).size();
-            if (own > 0 && own < leaf_minimum) {
-                const bool sibling_after = parent_level.slot + 1 < parent.length;
+            const std::size_t after = parent_level.slot + replaced;
+            const bool sibling_after = after < parent.length;
+            if (own > 0 && own < leaf_minimum && (sibling_after || parent_level.slot > 0)) {
+                Leaf* neighbour = nullptr;
                 if (sibling_after) {
-                    sibling = static_cast<Leaf*>(parent.children[parent_level.slot + 1]);
-                    for (std::uint32_t entry = 0; entry < (*sibling).length; entry += 1) {
-                        (*pieces_).append(entry_run(*sibling, entry));
+                    neighbour = static_cast<Leaf*>(parent.children[after]);
+                    for (std::uint32_t entry = 0; entry < (*neighbour).length; entry += 1) {
+                        (*pieces_).append(entry_run(*neighbour, entry));
                     }
                 } else {
-                    sibling = static_cast<Leaf*>(parent.children[parent_level.slot - 1]);
+                    neighbour = static_cast<Leaf*>(parent.children[parent_level.slot - 1]);
                     RunBuffer<run_capacity>& edit = *edit_;
                     edit.clear();
-                    for (std::uint32_t entry = 0; entry < (*sibling).length; entry += 1) {
-                        edit.append(entry_run(*sibling, entry));
+                    for (std::uint32_t entry = 0; entry < (*neighbour).length; entry += 1) {
+                        edit.append(entry_run(*neighbour, entry));
                     }
                     index = index + edit.size();
                     for (std::size_t piece = 0; piece < own; piece += 1) {
@@ -2145,9 +2236,11 @@ private:
                     swap_pieces_and_edit();
                     first_slot = parent_level.slot - 1;
                 }
-                entries_ = entries_ - (*sibling).length;
-                measured_rows_ = measured_rows_ - leaf_measured_rows(*sibling);
-                replaced = 2;
+                entries_ = entries_ - (*neighbour).length;
+                measured_rows_ = measured_rows_ - leaf_measured_rows(*neighbour);
+                consumed = absorbed;
+                sibling = neighbour;
+                replaced += 1;
                 // Same-kind or dense-into-packed merges fit two leaves (own
                 // < leaf_minimum <= capacity / 4). Only packed own pieces
                 // with a dense sibling of up to 2 * packed_capacity rows can
@@ -2158,6 +2251,17 @@ private:
                 if (chunks_needed() > 2) {
                     const std::size_t total = (*pieces_).size();
                     split = sibling_after ? leaf_minimum : total - leaf_minimum;
+                }
+            } else if (absorbed != nullptr && chunks_needed() > 2) {
+                // Three leaves' room needs more than 2 * packed_capacity >=
+                // 4 * leaf_minimum pieces, so both sides keep leaf_minimum.
+                const std::size_t total = (*pieces_).size();
+                split = boundary;
+                if (split < leaf_minimum) {
+                    split = leaf_minimum;
+                }
+                if (split > total - leaf_minimum) {
+                    split = total - leaf_minimum;
                 }
             }
         }
@@ -2177,6 +2281,9 @@ private:
             return;
         }
         encode_pieces(index, leaf, sibling, split);
+        if (consumed != nullptr) {
+            give_leaf(consumed);
+        }
         propagate(height_ - 1, first_slot, replaced);
         refresh_totals();
     }
@@ -2408,6 +2515,9 @@ private:
     RowCount measured_rows_;
     std::uint64_t revision_;
     Units estimate_;
+    // Leaf commits made since construction (leaf_commits()): a measure,
+    // not content.
+    std::uint64_t leaf_commits_;
     // Reserved pages not in the tree, linked through their storage.
     SparePage* spare_leaves_;
     SparePage* spare_branches_;

@@ -186,8 +186,6 @@ std::string os_name() {
 std::string compiler_name() {
 #if defined(__clang__)
     return std::string("clang ") + __clang_version__;
-#elif defined(__GNUC__)
-    return std::string("gcc ") + __VERSION__;
 #elif defined(_MSC_VER)
     return std::string("MSVC ") + std::to_string(_MSC_VER);
 #else

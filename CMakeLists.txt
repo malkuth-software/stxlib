@@ -21,8 +21,8 @@ else()
 endif()
 option(STXLIB_TESTS "Build STXlib's tests and proof harnesses" ${STXLIB_TESTS_DEFAULT})
 
-if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
-    message(FATAL_ERROR "STXlib builds with Clang or GCC (include/stxlib/types.hpp uses their predefined type macros)")
+if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    message(FATAL_ERROR "STXlib builds with Clang only (Unique, Shared and Weak are [[clang::trivial_abi]]; include/stxlib/types.hpp uses its predefined type macros)")
 endif()
 
 find_package(Threads REQUIRED)
@@ -948,6 +948,7 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/random.cpp
     src/algorithms/row_height_index.cpp
     src/algorithms/simd.cpp
+    src/algorithms/stx_btree/sequence_revision.cpp
     src/algorithms/syntax/css.cpp
     src/algorithms/syntax/document.cpp
     src/algorithms/syntax/engine.cpp
@@ -1060,9 +1061,9 @@ if(STXLIB_BUILD_TOOLS)
         target_compile_options(stxlib_gen_${table}_table PRIVATE -ffp-contract=off -fno-fast-math)
     endforeach()
     # The minimum-remainder search of tools/math/sincos_certificate.py (an
-    # ordered index from src/algorithms/stx_btree; unsigned __int128, so Clang
-    # or GCC only).
-    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    # ordered index from src/algorithms/stx_btree; unsigned __int128, as
+    # every Clang target has).
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         add_executable(stxlib_sincos_minimum_remainder tools/math/sincos_minimum_remainder.cpp)
         target_compile_features(stxlib_sincos_minimum_remainder PRIVATE cxx_std_20)
         target_include_directories(stxlib_sincos_minimum_remainder PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -2122,8 +2123,8 @@ if(STXLIB_TESTS)
     # The optimal binary search trees (src/algorithms/stx_btree/
     # optimal_tree.hpp) against the cubic recurrence and, for n <= 8, every
     # tree enumerated; their maps onto multiway nodes (optimal_map.hpp). From
-    # stx_auxlib b6e330a. Exact costs are signed __int128 arithmetic, so
-    # GCC or Clang only, as STXlib is built.
+    # stx_auxlib b6e330a. Exact costs are signed __int128 arithmetic, which
+    # Clang has, as STXlib is built.
     foreach(optimal_test IN ITEMS optimal_tree optimal_map)
         add_executable(stxlib_btree_${optimal_test}_tests tests/stx_btree/${optimal_test}_test.cpp)
         target_link_libraries(stxlib_btree_${optimal_test}_tests PRIVATE stxlib::algorithms)
@@ -2138,6 +2139,20 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_row_height_bench PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_row_height_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_row_height_bench PRIVATE ${stxlib_test_warnings})
+    # set_heights' allocator calls per call, its time per call and the
+    # allocator's share of it at windows of 50, 300 and 1,000 rows (btree
+    # audit finding W2), for the integrator to run by hand; not a ctest.
+    add_executable(stxlib_set_heights_bench tests/stx_btree/set_heights_bench.cpp)
+    target_link_libraries(stxlib_set_heights_bench PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_set_heights_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_set_heights_bench PRIVATE ${stxlib_test_warnings})
+    # Range erases of 50, 300 and 1,000 rows: leaf commits and time per call
+    # (btree audit finding W1), for the integrator to run by hand; not a
+    # ctest.
+    add_executable(stxlib_range_erase_bench tests/stx_btree/range_erase_bench.cpp)
+    target_link_libraries(stxlib_range_erase_bench PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_range_erase_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_range_erase_bench PRIVATE ${stxlib_test_warnings})
 
     # Preference Ranked Voting against the reference's own outcomes
     # (tests/reference/prv_cases.txt, made by prv_reference.mjs).

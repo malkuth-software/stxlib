@@ -887,6 +887,95 @@ void check_leaf_borrow_from_before() {
     TestFailure::expect(constructions >= 5, label, "the construction was reached");
 }
 
+// Range edits over many leaves (audit W1, option 3 of 2026-12-01): an
+// erase, forget or coarsen draws exactly one revision, gives the model's
+// rows, and makes at most one leaf commit per leaf its range covers. A
+// range of r rows covers at most r / leaf_minimum + 2 leaves (every leaf
+// it covers whole holds at least leaf_minimum rows), so that bounds the
+// erase's commits; forget and coarsen add their insertion's few. The bound
+// is checked where every non-root branch has at least three children (the
+// production configuration has five); the small configurations check the
+// model and the revision only. The tree
+// is fully measured with short approximate runs scattered through it:
+// packed leaves beside dense ones, where an underfull leaf borrowed rows
+// still in the range and then took one commit per borrowed row.
+template <typename Config>
+void check_range_edits(const char* label, std::size_t start_rows, SplitMix64& random) {
+    using Tree = SequenceTree<Config>;
+    const Units estimate = 5728;
+    const std::size_t minimum = Tree::leaf_minimum;
+    for (std::size_t round = 0; round < 4; round += 1) {
+        Tree tree(estimate);
+        FlatRows model{};
+        TestFailure::expect(tree.assign(static_cast<RowCount>(start_rows), estimate), label, "assign");
+        model.heights.assign(start_rows, estimate);
+        model.states.assign(start_rows, RowState::estimated);
+        measure_window(tree, model, random, 0, start_rows, label);
+        for (std::size_t at = 5 + round; at + 2 < model.heights.size(); at += 3 * minimum + 7 * round + 5) {
+            const Units sum = model.heights[at] + model.heights[at + 1];
+            model.heights[at] = sum / 2 + sum % 2;
+            model.heights[at + 1] = sum / 2;
+            model.states[at] = RowState::approximate;
+            model.states[at + 1] = RowState::approximate;
+            TestFailure::expect(tree.coarsen(static_cast<RowCount>(at), 2), label, "coarsen two rows");
+        }
+        expect_rows(tree, model, label);
+        while (model.heights.size() > 4 * minimum) {
+            const std::size_t count = model.heights.size();
+            const std::size_t at = static_cast<std::size_t>(random.below(static_cast<std::uint64_t>(count - 2)));
+            const std::size_t span = 2 + static_cast<std::size_t>(random.below(static_cast<std::uint64_t>(6 * minimum)));
+            const std::size_t taken = span < count - at ? span : count - at;
+            const std::uint64_t choice = random.below(4);
+            const std::uint64_t commits_before = tree.leaf_commits();
+            // The probe draws the revision just before the edit's own draw.
+            const Tree probe(estimate);
+            std::uint64_t allowed = taken / minimum + 2;
+            if (choice < 2) {
+                TestFailure::expect(tree.erase(static_cast<RowCount>(at), static_cast<RowCount>(span)), label, "erase");
+                model_erase(model, at, span);
+            } else if (choice == 2) {
+                TestFailure::expect(tree.forget(static_cast<RowCount>(at), static_cast<RowCount>(span)), label, "forget");
+                for (std::size_t offset = 0; offset < taken; offset += 1) {
+                    model.heights[at + offset] = estimate;
+                    model.states[at + offset] = RowState::estimated;
+                }
+                allowed += 2;
+            } else {
+                Units sum = 0;
+                for (std::size_t offset = 0; offset < taken; offset += 1) {
+                    sum = sum + model.heights[at + offset];
+                }
+                const Units base = sum / static_cast<Units>(taken);
+                const Units taller = sum % static_cast<Units>(taken);
+                for (std::size_t offset = 0; offset < taken; offset += 1) {
+                    model.heights[at + offset] = base + (static_cast<Units>(offset) < taller ? 1 : 0);
+                    model.states[at + offset] = RowState::approximate;
+                }
+                TestFailure::expect(tree.coarsen(static_cast<RowCount>(at), static_cast<RowCount>(span)), label,
+                                    "coarsen");
+                allowed += 2;
+            }
+            TestFailure::expect(tree.revision() == probe.revision() + 1, label, "one revision drawn per edit");
+            // A leaf parent of exactly two children (branch minimum 2) does
+            // not take a sibling along (erase_rows), so the bound is the
+            // production shape's, where every non-root branch has five.
+            if (Tree::branch_minimum > 2) {
+                TestFailure::expect(tree.leaf_commits() - commits_before <= allowed, label,
+                                    "at most one commit per leaf the range covers");
+            }
+            expect_rows(tree, model, label);
+            // Measure a stretch again now and then, so dense leaves keep
+            // meeting packed ones.
+            if (random.below(3) == 0 && model.heights.size() > 2) {
+                const std::size_t first = static_cast<std::size_t>(random.below(model.heights.size() - 1));
+                measure_window(tree, model, random, first, 1 + static_cast<std::size_t>(random.below(4 * minimum)),
+                               label);
+                expect_rows(tree, model, label);
+            }
+        }
+    }
+}
+
 } // namespace
 
 int main() {
@@ -908,6 +997,9 @@ int main() {
     check_leaf_borrow_scan<SequenceConfig<5, 16, true, true>>("borrow scan, leaf minimum four", false, random);
     check_leaf_borrow_scan<SequenceConfig<5, 16, true, true>>("borrow scan, leaf minimum four", true, random);
     check_leaf_borrow_from_before();
+    check_range_edits<SequenceConfig<5, 16, true, true>>("range edits, leaf minimum four", 600, random);
+    check_range_edits<SequenceConfig<8, 16, true, true>>("range edits, leaf minimum four, wide branches", 900, random);
+    check_range_edits<ProductionConfig>("range edits, production", 6000, random);
     std::printf("sequence tree tests passed\n");
     return 0;
 }

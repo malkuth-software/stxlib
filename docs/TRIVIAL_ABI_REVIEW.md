@@ -1,6 +1,6 @@
 # trivial_abi review: by-value owners and destruction order
 
-`Unique`, `Shared` and `Weak` are `[[clang::trivial_abi]]` (`STXLIB_TRIVIAL_ABI`, `include/stxlib/trivial_relocation.hpp`), following item 2 of the std:: weak-spots plan of 2026-12-01. On every clang target a by-value parameter of these types is passed in registers when it fits. It is also destroyed at the end of the **called** function instead of at the end of the caller's full-expression. That moves its destructor relative to the other arguments' destructors and to the caller's temporaries.
+`Unique`, `Shared` and `Weak` are `[[clang::trivial_abi]]`, written on each class (`include/stxlib/unique.hpp`, `shared.hpp`; STXlib is clang-only), following item 2 of the std:: weak-spots plan of 2026-12-01. On every clang target a by-value parameter of these types is passed in registers when it fits. It is also destroyed at the end of the **called** function instead of at the end of the caller's full-expression. That moves its destructor relative to the other arguments' destructors and to the caller's temporaries.
 
 The owner asked for this order to be reviewed. This document lists every function in STXlib and GUI.Forms that takes `Unique`, `Shared` or `Weak` by value, and says whether its behaviour can depend on when the parameter is destroyed.
 
@@ -80,4 +80,4 @@ No function in STXlib or GUI.Forms takes an owner by value and still owns someth
   - the two private constructors above (exported through `GUI_FORMS_API`);
   - the generic `Optional::of`, `Optional::set` and `OperationResult::success`, instantiated in the consumer's code.
   A consumer must therefore be built against the same headers. That is already the 1.0.9 rule.
-- **GCC builds** (where `STXLIB_TRIVIAL_ABI` is empty) keep the ordinary convention. Mixing GCC and clang objects across these signatures is not supported, as before.
+- **STXlib is clang-only** (owner, 2026-12-01): CMake refuses any other compiler, and `Unique`, `Shared` and `Weak` carry `[[clang::trivial_abi]]` directly, with no macro.

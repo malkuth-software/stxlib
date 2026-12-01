@@ -130,8 +130,7 @@ static_assert(!stxlib::TrivialRelocation<PlainTicket>::declared, "the primary te
 static_assert(sizeof(stxlib::Unique<Counted>) == 3 * sizeof(void*), "Unique's layout is unchanged");
 static_assert(sizeof(stxlib::Shared<Counted>) == 2 * sizeof(void*), "Shared's layout is unchanged");
 
-// trivial_abi took effect (clang only; GCC has no attribute and
-// STXLIB_TRIVIAL_ABI is empty there). __is_trivially_relocatable counts a
+// trivial_abi took effect (STXlib is clang-only). __is_trivially_relocatable counts a
 // class that is trivial for the purpose of calls, so it is true for an owner
 // with a user-written move and destructor only under the attribute.
 // __builtin_is_cpp_trivially_relocatable (P2786) does not count the
@@ -149,7 +148,7 @@ struct OwnerWithoutTrivialAbi final {
     OwnerWithoutTrivialAbi(OwnerWithoutTrivialAbi&& other) noexcept : handle(other.handle) { other.handle = 0; }
     ~OwnerWithoutTrivialAbi() { handle = 0; }
 };
-struct STXLIB_TRIVIAL_ABI OwnerWithTrivialAbi final {
+struct [[clang::trivial_abi]] OwnerWithTrivialAbi final {
     int handle{0};
     OwnerWithTrivialAbi() noexcept = default;
     OwnerWithTrivialAbi(OwnerWithTrivialAbi&& other) noexcept : handle(other.handle) { other.handle = 0; }
@@ -158,7 +157,7 @@ struct STXLIB_TRIVIAL_ABI OwnerWithTrivialAbi final {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-builtins"
 static_assert(!__is_trivially_relocatable(OwnerWithoutTrivialAbi), "a user move and destructor alone: not relocatable");
-static_assert(__is_trivially_relocatable(OwnerWithTrivialAbi), "the same owner under STXLIB_TRIVIAL_ABI: relocatable");
+static_assert(__is_trivially_relocatable(OwnerWithTrivialAbi), "the same owner under trivial_abi: relocatable");
 static_assert(__is_trivially_relocatable(stxlib::Unique<Counted>), "Unique must be [[clang::trivial_abi]]");
 static_assert(__is_trivially_relocatable(stxlib::Shared<Counted>), "Shared must be [[clang::trivial_abi]]");
 static_assert(__is_trivially_relocatable(stxlib::Weak<Counted>), "Weak must be [[clang::trivial_abi]]");

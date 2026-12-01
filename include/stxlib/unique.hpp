@@ -25,7 +25,7 @@
 // pointer to a Unique value is kept anywhere (the object and its block
 // know nothing of their owner), so moving its three fields and forgetting
 // the source is the same as move-construct-then-destroy. It is therefore
-// [[clang::trivial_abi]] (STXLIB_TRIVIAL_ABI): passed by value in registers
+// [[clang::trivial_abi]]: passed by value in registers
 // on every clang target, and destroyed by the called function rather than
 // the caller (reviewed in docs/TRIVIAL_ABI_REVIEW.md); and it declares
 // TrivialRelocation, so a Vector of owners grows by memcpy.
@@ -64,7 +64,7 @@ void destroy_unique_block(void* const block) noexcept {
 } // namespace detail
 
 template <typename Value>
-class STXLIB_TRIVIAL_ABI Unique final {
+class [[clang::trivial_abi]] Unique final {
     // Value may be incomplete where Unique<Value> is named (a node that
     // owns its successor: struct Node { Unique<Node> next; }), so the
     // requirement on its destructor is checked where an object is made
