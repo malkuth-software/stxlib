@@ -1,7 +1,7 @@
 #pragma once
 
 // Ordered walks over a tree that nothing else changes meanwhile: the unsync
-// map's iterators and a shared map's owner (bbtree walk.rs, D23). A
+// map's iterators (bbtree walk.rs, D23). A
 // position is a leaf on a node stack and an entry slot in it: 0 the head's,
 // i + 1 key i's. Crossing to the next leaf visits ancestors only; no key is
 // compared.
