@@ -12,9 +12,11 @@
 // unsync_map.hpp; private to STXlib, namespace stxlib::stx_btree::unsync):
 // pages come from memory::allocate by default (MemoryPageAllocator), and an
 // insertion that needs a page the allocator cannot give is refused where
-// stx_auxlib threw std::bad_alloc: the map is unchanged, insert gives no old
-// value, try_insert gives false, and out_of_memory() is true until the next
-// insertion. Everything else is stx_auxlib's.
+// stx_auxlib threw std::bad_alloc: no entry changes (the tree may shorten
+// the prefix it records as shared by every key, which stays true of them:
+// proofs/stx_btree_graph.md, exit I5), insert gives no old value, try_insert
+// gives false, and out_of_memory() is true until the next insertion.
+// Everything else is stx_auxlib's.
 
 #include "algorithms/stx_btree/detail/batch.hpp"
 #include "algorithms/stx_btree/detail/unsync_tree.hpp"
