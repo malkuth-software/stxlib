@@ -1,6 +1,6 @@
 # stx_hash's table as a graph: entries, exits, leaves and cycles
 
-The method is the allocator's (`proofs/stx_minmallocpp_graph.md`), as applied to the B-tree in `proofs/stx_btree_graph.md`. This file traces `stx_hash::LinearTable` (`src/algorithms/stx_hash/linear_table.hpp`) and the two facades over it (`src/algorithms/hash_map.cpp`: `HashIndex`, `HashTextIndex`). It is read off the source at the commit that carries it and must be kept in step with it. The tests of section 7 ran on the M4 on 2026-12-01 and pass, in Release and under address and undefined-behaviour sanitizers.
+The method is the allocator's (`proofs/stx_minmallocpp_graph.md`), as applied to the B-tree in `proofs/stx_btree_graph.md`. This file traces `stx_hash::LinearTable` (`src/algorithms/stx_hash/linear_table.hpp`) and the two indexes over it (`src/algorithms/stx_hash/index_core.hpp`, which `HashIndex` and `HashTextIndex` in `src/algorithms/hash_map.cpp` hold behind a pointer). It is read off the source at the commit that carries it and must be kept in step with it. The tests of section 7 ran on the M4 on 2026-12-01 and pass, in Release and under address and undefined-behaviour sanitizers.
 
 Written by the code's author, so it is a statement of what the code is meant to keep and where that is checked, not an independent audit.
 
@@ -123,7 +123,7 @@ A map operation reads about h nodes, and at worst about 100 h^2 for an insertion
 
 The one cost outside these bounds is the allocator's, for a new segment (one block of 2^level cells, left untouched), a map page, or a long text key's block.
 
-## 6. The facades (`hash_map.cpp`)
+## 6. The indexes (`index_core.hpp`)
 
 An index is a table and a slot ledger: `slot_end`, and a list of erased slots threaded through one record a slot. Records live in `LogSegments` (the same two-level rule), so they never move.
 
@@ -147,12 +147,13 @@ On the M4, 2026-12-01, Release and sanitized, all passing:
 |---|---|
 | `stxlib_linear_table_0` to `_11` | T3, T5 and T6 after every step of every sequence of five operations on two-place cells (integer keys with chosen hashes; text keys with three keys on one whole hash), a crowded start, a 3,000-key flood of one cell, a random run; refused storage (A1, A4, and a refused segment in 3.4) |
 | `stxlib_hash_map_tests` | L1 to L3 through the public calls; the typed maps' values constructed once, destroyed once, never moved |
+| `stxlib_index_refusal_tests` | section 6's "what a refusal leaves", for the hash indexes and the ordered ones: 12,000 steps each, integer and text keys |
 
 Also: a Python model of the table (`linear_table_model.py`, with the design note) passed the integer enumeration and checks T4 directly.
 
 ## 8. Limits and what is not established
 
 - **Not shrinking.** Cells never merge. A table that held a million keys keeps its cells when it holds ten. `clear` gives everything back.
-- **The facades' refusals are not tested.** They take storage from `memory::allocate` directly, with no way for a test to refuse it. The table's own refusals are tested through its `Blocks` parameter; the facades' handling of them is by reading only (section 6).
+- **One refusal is untested:** the facade's first allocation, of the index object itself (`hash_map.cpp`, `insert`), which returns `refused` before anything exists. Every other refusal is tested through the `Blocks` parameter (`tests/stx_hash/index_refusal_test.cpp`: an index told to allow 0, 1, 2 and 3 allocations before each insertion stays the same index as one never refused, and every block comes back).
 - **Distribution is measured, not proved.** At four entries a cell, 0.3% to 0.7% of random keys sat in the overflow map on the M4. Nothing bounds that share for an arbitrary key set; what is bounded is the cost when it is large.
 - **Not run:** hosts other than the M4 (Linux with libstdc++, Windows, wasm32), and the clang STXC passes over these files.

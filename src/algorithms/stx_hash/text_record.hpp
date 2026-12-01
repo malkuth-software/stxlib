@@ -11,7 +11,6 @@
 // block of its own, a text lookup read the cell, the record and then the
 // block; keys of this length now end at the record.
 
-#include "stxlib/memory.hpp"
 #include "stxlib/types.hpp"
 
 #include <cstring>
@@ -40,11 +39,14 @@ struct TextRecord final {
 }
 
 // Makes `record` hold a copy of bytes[0, length), in use. False, with the
-// record untouched, when a block for a long key cannot be had.
-[[nodiscard]] inline bool fill_text_record(TextRecord& record, const char* const bytes, const u32 length) noexcept {
+// record untouched, when a block for a long key cannot be had. `blocks`
+// gives and takes back long keys' blocks (linear_table.hpp, MemoryBlocks).
+template <typename Blocks>
+[[nodiscard]] bool fill_text_record(const Blocks& blocks, TextRecord& record, const char* const bytes,
+                                    const u32 length) noexcept {
     char* far = nullptr;
     if (length > TextRecord::near_bytes) {
-        far = static_cast<char*>(memory::allocate(length, 1));
+        far = static_cast<char*>(blocks.allocate(length, 1));
         if (far == nullptr) return false;
         std::memcpy(far, bytes, length);
     }
@@ -58,8 +60,9 @@ struct TextRecord final {
 
 // Gives back a long key's block and makes the record an erased slot's,
 // linked to `next`.
-inline void erase_text_record(TextRecord& record, const u32 next) noexcept {
-    if (record.next == text_slot_in_use && record.far != nullptr) memory::release(record.far);
+template <typename Blocks>
+void erase_text_record(const Blocks& blocks, TextRecord& record, const u32 next) noexcept {
+    if (record.next == text_slot_in_use && record.far != nullptr) blocks.release(record.far);
     record.length = 0;
     record.next = next;
     record.far = nullptr;

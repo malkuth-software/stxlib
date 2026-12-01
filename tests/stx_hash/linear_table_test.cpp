@@ -38,6 +38,8 @@
 #include "algorithms/stx_hash/linear_table.hpp"
 #include "algorithms/stx_hash/text_order.hpp"
 
+#include "hash_test_support.hpp"
+
 #include "../shard.hpp"
 #include "../stx_btree/btree_test_support.hpp"
 
@@ -53,21 +55,15 @@
 namespace {
 
 using stx_btree_tests::TestFailure;
+using stx_hash_tests::Budget;
+using stx_hash_tests::BudgetBlocks;
+using stx_hash_tests::unmix64;
 using stxlib::u32;
 using stxlib::u64;
 using stxlib::usize;
 using stxlib::stx_hash::Found;
 using stxlib::stx_hash::Inserted;
 using stxlib::stx_hash::Insertion;
-
-// The inverse of stx_hash::mix64.
-[[nodiscard]] STXLIB_MODULAR u64 unmix64(const u64 hash) noexcept {
-    u64 word = hash;
-    word = (word ^ (word >> 31) ^ (word >> 62)) * 0x319642b2d24d8ec3ULL;
-    word = (word ^ (word >> 27) ^ (word >> 54)) * 0x96de1b173f119089ULL;
-    word = word ^ (word >> 30) ^ (word >> 60);
-    return word;
-}
 
 struct Events final {
     usize split = 0;
@@ -482,53 +478,6 @@ void run_text_from_empty(const usize first) {
 // ---------------------------------------------------------------------------
 // Refused storage.
 // ---------------------------------------------------------------------------
-
-struct Budget final {
-    bool limited = false;
-    usize remaining = 0;
-    usize live = 0;
-    usize refusals = 0;
-};
-
-class BudgetBlocks final {
-public:
-    explicit BudgetBlocks(Budget* const budget_source) noexcept : budget(budget_source) {}
-
-    [[nodiscard]] void* allocate(const usize bytes, const usize alignment) const noexcept {
-        if (!allowed()) return nullptr;
-        void* const block = stxlib::memory::allocate(bytes, alignment);
-        TestFailure::expect(block != nullptr, "refusals", "the test machine ran out of memory");
-        (*budget).live += 1;
-        return block;
-    }
-    void release(void* const block) const noexcept {
-        stxlib::memory::release(block);
-        (*budget).live -= 1;
-    }
-    [[nodiscard]] void* allocate_page(stxlib::stx_btree::PageKind, const std::size_t bytes,
-                                      const std::size_t alignment) const noexcept {
-        void* const page = allocate(bytes, alignment);
-        if (page != nullptr) std::memset(page, 0, bytes);
-        return page;
-    }
-    void deallocate_page(stxlib::stx_btree::PageKind, void* const page, std::size_t, std::size_t) const noexcept {
-        release(page);
-    }
-    [[nodiscard]] bool operator==(const BudgetBlocks& other) const noexcept { return budget == other.budget; }
-
-private:
-    [[nodiscard]] bool allowed() const noexcept {
-        if (!(*budget).limited) return true;
-        if ((*budget).remaining == 0) {
-            (*budget).refusals += 1;
-            return false;
-        }
-        (*budget).remaining -= 1;
-        return true;
-    }
-
-    Budget* budget;
-};
 
 using RefusalSession = Session<2, 1, 0, BudgetBlocks>;
 
