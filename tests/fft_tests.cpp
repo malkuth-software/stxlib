@@ -567,10 +567,12 @@ void tiers_agree(const Mode mode, const usize smallest) {
             const std::vector<double> x = random_signal(n, 7 * n + 5);
             Plan64 reference = plan64_at(n, mode, Level::scalar);
             Plan64 tier = plan64_at(n, mode, level);
-            // The PSFT (both modes from N = 16) compares within its family: a
-            // fused tier has no scalar counterpart (fft_walk_tests' hashes
-            // hold the plain walk; fft_walk_tests' shifted checks the rest).
-            if (stxlib::fft::detail::walk_fused(PlanAccess::walk_tier(tier)) && n >= 16) continue;
+            // The PSFT (the plain mode from N = 16, the shifted mode at every
+            // size) compares within its family: a fused tier has no scalar
+            // counterpart (fft_walk_tests' hashes hold the plain walk;
+            // fft_walk_tests' shifted checks the rest).
+            const bool walked = mode == Mode::shifted || n >= 16;
+            if (stxlib::fft::detail::walk_fused(PlanAccess::walk_tier(tier)) && walked) continue;
             const std::vector<Complex64> want = forward64(reference, x);
             const std::vector<Complex64> got = forward64(tier, x);
             CHECK(same64(got, want));
@@ -836,21 +838,28 @@ void dit_engine_choice() {
         CHECK(same_engines(PlanAccess::engines(wide), want));
         CHECK(same_engines(PlanAccess::engines(narrow), want));
     }
-    // make() runs the policy's engines in both modes: the shifted mode runs
-    // its walk from N = 16 and BODFT (read as dif, dif) below.
+    // make() runs the policy's engines in the plain mode; the shifted mode
+    // runs its walk in both directions at every size, whatever engines a
+    // plan asks for (BODFT removed, owner 2026-12-01).
+    const Engines walk_both{.forward = Engine::walk, .inverse = Engine::walk};
     for (usize n = 16; n <= (usize{1} << 20); n <<= 2) {
         Plan64 wide = plan64(n, Mode::plain);
         CHECK(same_engines(PlanAccess::engines(wide), stxlib::fft::detail::engine_policy(selected, n, true)));
         Plan32 narrow = plan32(n, Mode::plain);
         CHECK(same_engines(PlanAccess::engines(narrow), stxlib::fft::detail::engine_policy(selected, n, false)));
-        Plan64 shifted = plan64(n, Mode::shifted);
-        CHECK(same_engines(PlanAccess::engines(shifted), stxlib::fft::detail::engine_policy(selected, n, true)));
-        Plan32 shifted32 = plan32(n, Mode::shifted);
-        CHECK(same_engines(PlanAccess::engines(shifted32), stxlib::fft::detail::engine_policy(selected, n, false)));
     }
-    for (usize n = 2; n < 16; n <<= 1) {
+    for (usize n = 2; n <= (usize{1} << 20); n <<= 1) {
         Plan64 shifted = plan64(n, Mode::shifted);
-        CHECK(same_engines(PlanAccess::engines(shifted), Engines{}));
+        CHECK(same_engines(PlanAccess::engines(shifted), walk_both));
+        Plan32 shifted32 = plan32(n, Mode::shifted);
+        CHECK(same_engines(PlanAccess::engines(shifted32), walk_both));
+    }
+    for (usize n = 2; n <= 64; n <<= 1) {
+        OperationResult<Plan64> asked = PlanAccess::make64(n, Mode::shifted, selected, dit_engines);
+        CHECK(asked.succeeded());
+        if (!asked.succeeded()) continue;
+        const Plan64 plan = static_cast<OperationResult<Plan64>&&>(asked).take_value();
+        CHECK(same_engines(PlanAccess::engines(plan), walk_both));
     }
 }
 
@@ -1046,6 +1055,25 @@ void plan_bytes_match_make() {
                                          PlanAccess::requested_bytes(narrow_plan)));
                 }
             }
+        }
+    }
+
+    // The shifted walk's small sizes (walk_plan.cpp): N = 2 and 4 hold no
+    // block (no table, rows or workspace), N = 8 its terminal row and row
+    // strip only, and bytes counts exactly that.
+    for (usize n = 2; n <= 8; n <<= 1) {
+        const usize blocks = n == 8 ? 2 : 0;
+        Plan64 wide = plan64(n, Mode::shifted);
+        Plan32 narrow = plan32(n, Mode::shifted);
+        const stxlib::fft::detail::PlanState* const wide_state = PlanAccess::state(wide);
+        const stxlib::fft::detail::PlanState* const narrow_state = PlanAccess::state(narrow);
+        CHECK(wide_state != nullptr && (*wide_state).block_count == blocks && (*wide_state).workspace == nullptr);
+        CHECK(narrow_state != nullptr && (*narrow_state).block_count == blocks && (*narrow_state).workspace == nullptr);
+        CHECK(counted_equals(Plan64::bytes(n, Mode::shifted), PlanAccess::requested_bytes(wide)));
+        CHECK(counted_equals(Plan32::bytes(n, Mode::shifted), PlanAccess::requested_bytes(narrow)));
+        if (blocks == 0) {
+            CHECK(counted_equals(Plan64::bytes(n, Mode::shifted), sizeof(stxlib::fft::detail::PlanState)));
+            CHECK(counted_equals(Plan32::bytes(n, Mode::shifted), sizeof(stxlib::fft::detail::PlanState)));
         }
     }
 

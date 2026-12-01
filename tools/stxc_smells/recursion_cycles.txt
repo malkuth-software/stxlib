@@ -4,6 +4,7 @@
 # each audit re-run (STXC K1). Lines: <qualified name> @ <file at the audit's commit>.
 # Removed by hand: the audit's seven DIP cycles (plan.cpp dip_tperm, dip.inc DipKernel's fwd/inv
 # ridge, tree and span); C4 deleted Mode::dip (b0f9c2b) after the audit's snapshot.
+# Removed by hand: plan.cpp bodft_perm (BODFT deleted 2026-12-01, branch claude/remove-bodft).
 
 
 stxlib::conv::detail::(anonymous namespace)::perspective_triangle @ src/algorithms/conv/canon.cpp
@@ -11,8 +12,6 @@ stxlib::conv::detail::(anonymous namespace)::perspective_triangle @ src/algorith
 stxlib::stx_btree::OptimalTreeBuilder::bottom_up_build @ src/algorithms/stx_btree/optimal_tree.hpp
 
 stxlib::fft::detail::(anonymous namespace)::append_segment @ src/algorithms/fft/plan.cpp
-
-stxlib::fft::detail::(anonymous namespace)::bodft_perm @ src/algorithms/fft/plan.cpp
 
 stxlib::fft::detail::scalar::(anonymous namespace)::DifKernel::rec_inv_res_f32 @ src/algorithms/fft/dif.inc
 

@@ -902,8 +902,8 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/numeric_text.cpp
     src/algorithms/precedence.cpp
     src/algorithms/frozen_map.cpp
-    # stx_fft (include/stxlib/fft.hpp): the plans, and BFFT's three kernels
-    # compiled once per SIMD tier (src/algorithms/fft/variant.inc; the
+    # stx_fft (include/stxlib/fft.hpp): the plans, and BFFT's DIF and DIT
+    # kernels (the plain mode's) compiled once per SIMD tier (src/algorithms/fft/variant.inc; the
     # vector128 and avx2_fma files are empty where the tier does not exist,
     # and avx2_fma's code is compiled for that target by an attribute, never
     # by a command-line -mavx2).
@@ -911,7 +911,8 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/fft/kernels_scalar.cpp
     src/algorithms/fft/kernels_v128.cpp
     src/algorithms/fft/kernels_avx2_fma.cpp
-    # The plain mode's PSFT (src/algorithms/fft/walk.inc) per walk tier: the
+    # The PSFT (src/algorithms/fft/walk.inc; the plain mode's from N = 16, the
+    # shifted mode's at every size) per walk tier: the
     # exact build on plain lanes everywhere, on 128-bit vectors, and the fused
     # build on 128-bit vectors (NEON; SSE with FMA3 through an attribute).
     src/algorithms/fft/walk_plan.cpp

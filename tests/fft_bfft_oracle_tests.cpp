@@ -123,6 +123,9 @@ void plain_against_bfft(const usize n) {
     CHECK(distance(&got32[0].re, &want32[0].re, 2 * got32.size()) / static_cast<double>(FLT_EPSILON) <= bound);
 }
 
+// STXlib's shifted mode is the PSFT's shifted walk at every size (BODFT's
+// copy removed, owner 2026-12-01); BFFT's own BODFT, compiled from the
+// checkout, stays its oracle.
 void shifted_against_bfft(const usize n) {
     Stream stream;
     std::vector<double> x(n);

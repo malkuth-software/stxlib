@@ -11,7 +11,7 @@
 //   fft::Plan64 plan = static_cast<OperationResult<fft::Plan64>&&>(made).take_value();
 //   OperationStatus done = plan.rfft(samples.view(), spectrum.mutable_view());
 //
-// Three modes, each its own kernel:
+// Two modes, both on the PSFT:
 //
 //   plain    From N = 16 the PSFT, the progressively self-sorting Fourier
 //            transform (src/algorithms/fft/walk.inc): radix-4
@@ -25,11 +25,13 @@
 //              X[k] = sum_n x[n] e^(-2 pi i k n / N),  k = 0 .. N/2,
 //            X[0] and X[N/2] real.
 //   shifted  The odd-frequency DFT: the spectrum sampled halfway between
-//            the ordinary bins. From N = 16 the PSFT's shifted walk: the
+//            the ordinary bins. The PSFT's shifted walk at every size: the
 //            plain walk's passes and cells started from x(z) at the roots
 //            of z^N = -1 instead of z^N = 1 (no modulation of the input;
 //            src/algorithms/fft/walk_plan.cpp, "The shifted walk"). Below
-//            N = 16, BFFT's BODFT (paired radix-4 butterflies). N >= 2.
+//            N = 16 it has no pass: at N = 8 its terminal reads the input,
+//            N = 4 is the plain walk's ridge cell and N = 2 is x0 - i x1
+//            ("The shifted walk's small sizes"). N >= 2.
 //            N/2 bins
 //              H[k] = sum_n x[n] e^(-2 pi i (k + 1/2) n / N),  k = 0 .. N/2 - 1;
 //            the other half is H[N-1-k] = conj H[k].

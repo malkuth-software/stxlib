@@ -30,7 +30,6 @@ allocator = [
 # The FFT kernels' SIMD and complex-as-array views: STXC C3 (member access
 # for Complex64/Complex32) and gate G4 (the generator's extent proof and the
 # checked-lane run) own them.
-"src/algorithms/fft/bodft.inc" = 48
 "src/algorithms/fft/walk_lanes.inc" = 6
 "src/algorithms/fft/plan.cpp" = 5
 # stx_btree's page storage: every object access is placement-new'd and

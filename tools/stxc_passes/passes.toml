@@ -23,7 +23,6 @@ kernels = [
     "src/algorithms/fft/walk_lanes.inc",
     "src/algorithms/fft/dit.inc",
     "src/algorithms/fft/dif.inc",
-    "src/algorithms/fft/bodft.inc",
     "src/algorithms/fft/walk.inc",
     "src/algorithms/fft/walk_small_f32.inc",
     "src/algorithms/fft/walk_small_f64.inc",
