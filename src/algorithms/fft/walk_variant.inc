@@ -47,9 +47,6 @@
 #define STXLIB_FFT_WALK_TARGET_PUSH \
     _Pragma("clang attribute push(__attribute__((target(\"fma\"))), apply_to = function)")
 #define STXLIB_FFT_WALK_TARGET_POP _Pragma("clang attribute pop")
-#elif defined(__GNUC__)
-#define STXLIB_FFT_WALK_TARGET_PUSH _Pragma("GCC push_options") _Pragma("GCC target(\"fma\")")
-#define STXLIB_FFT_WALK_TARGET_POP _Pragma("GCC pop_options")
 #else
 #define STXLIB_FFT_WALK_TARGET_PUSH
 #define STXLIB_FFT_WALK_TARGET_POP

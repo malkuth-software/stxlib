@@ -21,8 +21,8 @@ else()
 endif()
 option(STXLIB_TESTS "Build STXlib's tests and proof harnesses" ${STXLIB_TESTS_DEFAULT})
 
-if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
-    message(FATAL_ERROR "STXlib builds with Clang or GCC (include/stxlib/types.hpp uses their predefined type macros)")
+if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    message(FATAL_ERROR "STXlib builds with Clang only (Unique, Shared and Weak are [[clang::trivial_abi]]; include/stxlib/types.hpp uses its predefined type macros)")
 endif()
 
 find_package(Threads REQUIRED)
@@ -1060,9 +1060,9 @@ if(STXLIB_BUILD_TOOLS)
         target_compile_options(stxlib_gen_${table}_table PRIVATE -ffp-contract=off -fno-fast-math)
     endforeach()
     # The minimum-remainder search of tools/math/sincos_certificate.py (an
-    # ordered index from src/algorithms/stx_btree; unsigned __int128, so Clang
-    # or GCC only).
-    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    # ordered index from src/algorithms/stx_btree; unsigned __int128, as
+    # every Clang target has).
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         add_executable(stxlib_sincos_minimum_remainder tools/math/sincos_minimum_remainder.cpp)
         target_compile_features(stxlib_sincos_minimum_remainder PRIVATE cxx_std_20)
         target_include_directories(stxlib_sincos_minimum_remainder PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -2122,8 +2122,8 @@ if(STXLIB_TESTS)
     # The optimal binary search trees (src/algorithms/stx_btree/
     # optimal_tree.hpp) against the cubic recurrence and, for n <= 8, every
     # tree enumerated; their maps onto multiway nodes (optimal_map.hpp). From
-    # stx_auxlib b6e330a. Exact costs are signed __int128 arithmetic, so
-    # GCC or Clang only, as STXlib is built.
+    # stx_auxlib b6e330a. Exact costs are signed __int128 arithmetic, which
+    # Clang has, as STXlib is built.
     foreach(optimal_test IN ITEMS optimal_tree optimal_map)
         add_executable(stxlib_btree_${optimal_test}_tests tests/stx_btree/${optimal_test}_test.cpp)
         target_link_libraries(stxlib_btree_${optimal_test}_tests PRIVATE stxlib::algorithms)

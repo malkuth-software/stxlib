@@ -42,7 +42,7 @@
 // the block counts owners and observers, it does not record where they
 // are. Moving the two pointers and forgetting the source therefore changes
 // no count and is the same as move-construct-then-destroy, so both are
-// [[clang::trivial_abi]] (STXLIB_TRIVIAL_ABI, reviewed in
+// [[clang::trivial_abi]] (reviewed in
 // docs/TRIVIAL_ABI_REVIEW.md) and declare TrivialRelocation.
 // SharedFromThis does not change this: its link (SharedSelf::header_) lives
 // in the object, inside the block, and points at the block's header, never
@@ -168,7 +168,7 @@ private:
 } // namespace detail
 
 template <typename Value>
-class STXLIB_TRIVIAL_ABI Shared final {
+class [[clang::trivial_abi]] Shared final {
     // Value may be incomplete where Shared<Value> is named (an object that
     // holds a Shared or Weak of its own type), so the requirement on its
     // destructor is checked where an object is made (make), not here.
@@ -333,7 +333,7 @@ template <typename To, typename From>
 }
 
 template <typename Value>
-class STXLIB_TRIVIAL_ABI Weak final {
+class [[clang::trivial_abi]] Weak final {
 public:
     // Observes nothing.
     constexpr Weak() noexcept = default;

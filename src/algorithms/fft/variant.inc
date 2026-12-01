@@ -52,9 +52,6 @@
 #define STXLIB_FFT_TARGET_PUSH \
     _Pragma("clang attribute push(__attribute__((target(\"avx2,fma\"))), apply_to = function)")
 #define STXLIB_FFT_TARGET_POP _Pragma("clang attribute pop")
-#elif defined(__GNUC__)
-#define STXLIB_FFT_TARGET_PUSH _Pragma("GCC push_options") _Pragma("GCC target(\"avx2,fma\")")
-#define STXLIB_FFT_TARGET_POP _Pragma("GCC pop_options")
 #else
 // MSVC compiles AVX2 intrinsics in any function.
 #define STXLIB_FFT_TARGET_PUSH
