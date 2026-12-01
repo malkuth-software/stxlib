@@ -407,3 +407,23 @@ Section 9.5's figures were checked by arithmetic: the scratch is 3 Ã— 547 runs Ã
 - The research document's sections 1, 2 and 4 to 7 were not read; its proofs C1 to C3 are cited in section 8.2 and were not checked.
 - `include/stxlib/row_height_index.hpp` was read only at lines 60 to 130.
 - The second-order claim of weak B-trees (amortised constant rebalancing, Huddleston and Mehlhorn) was not checked against this code; section 6 gives worst cases only.
+
+## 9. After this audit (2026-12-01)
+
+Run on the M4, Release and under address and undefined-behaviour sanitizers, all passing.
+
+**T1 is closed.** `tests/stx_btree/sequence_tree_test.cpp` now enters the leaf join and both borrows, comparing every row with a flat model and checking I1 to I6 after every step:
+
+| Test | Configuration | What it reaches |
+|---|---|---|
+| `check_leaf_rebalance` | leaf minimums of 2, 3 and 4, with and without dense leaves | A mixed schedule of 500 steps, then a drain one row at a time. One row's erase cannot empty a leaf of two or more entries, so every leaf that goes away in the drain went through the join; the test fails below 20 of them |
+| `check_leaf_borrow_scan` | leaf minimums of 2 and 4 | A two-row approximate run at every place of a measured tree, then its neighbours erased one at a time. Takes the borrow from the leaf after |
+| `check_leaf_borrow_from_before` | leaf minimum 4, eight branch slots | A dense leaf filled from its left to 31 rows, then the parent's last leaf cut below the minimum. Takes the borrow from the leaf before |
+
+The borrows cannot be seen from outside the tree, so they were counted once with a print in `commit_leaf_edit` (not kept): 20 from the leaf after, 6 from the leaf before, about 19,000 joins. With a leaf minimum of two no borrow was reached: it needs a dense sibling of exactly twice the packed capacity.
+
+**T2 is closed.** Both sequence tests take about a second on the M4 (four under sanitizers); their limit is now 60 seconds.
+
+**D1 and D5:** the two comments now say what the code does.
+
+**Left as written, for the owner:** W1 and M1 (erase, forget and coarsen cost one commit a leaf: bounded, and the research document names it as a simplification to remove); W2 (a `set_heights` of a few hundred rows reserves far more pages than it uses); W5 (the revision counter is process-wide mutable state outside `stxlib_state`, which the hard boundaries do not list as an exception); W6 (`assign` and `insert` are linear in rows / 2^24); T3; D2, D3, D4, D6.

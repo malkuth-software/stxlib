@@ -367,4 +367,4 @@ Confirmed on the code on the M4 before the fix, through `FrozenMap::build_weight
 
 After the fix, 100,000 zero-weight keys build in well under a second.
 
-F3 to F8 are not changed by this: they are documentation, dead text and unchecked sums that are safe at the sizes the facade admits. They stand as written above, for a later cleanup.
+F3: with a join's tables bounded, the tree construction's limit_exceeded can come only from Knuth's triangle, which the facade does not call above its own size limit; the lists stand. F4 is corrected in `proofs/stx_btree_graph.md` section 10. F5 to F8 are not changed by this: they are documentation, dead text and unchecked sums that are safe at the sizes the facade admits. They stand as written above, for a later cleanup.

@@ -2002,7 +2002,7 @@ if(STXLIB_TESTS)
         target_include_directories(stxlib_${sequence_test}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_${sequence_test}_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_${sequence_test}_tests COMMAND stxlib_${sequence_test}_tests)
-        set_tests_properties(stxlib_${sequence_test}_tests PROPERTIES TIMEOUT 1200)
+        set_tests_properties(stxlib_${sequence_test}_tests PROPERTIES TIMEOUT 60)
     endforeach()
     # The fixed-order reductions (src/core/float_reduce.hpp, F5 = 1): the
     # shape by hand and against a restatement, and the pool forms against
