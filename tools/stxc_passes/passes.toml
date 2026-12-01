@@ -29,6 +29,15 @@ kernels = [
     "src/algorithms/fft/walk_small_f64.inc",
 ]
 c_language = ["*.h", "*.c", "*.m"]
+# Objective-C and Objective-C++: clang-tidy's fix-its do not model them.
+# cppcoreguidelines-init-variables takes a fast-enumeration variable
+# (`for (NSURL* url in urls)`, which the loop assigns) for an uninitialised
+# one and inserts ` = nullptr` before the next `,` or `;`, inside the loop's
+# first statement (rollup 2: assignments to message sends, readonly
+# properties and `continue`); readability-implicit-bool-conversion reads
+# BOOL as bool on arm64 and as signed char on x86-64, so its fixes differ
+# by target. Every such file is platform host code.
+objc = ["*.mm", "*.m"]
 
 # D2: STXlib's own fixed-width names (include/stxlib/types.hpp), bare
 # inside namespace stxlib and qualified outside it. They are exact: i64 is
@@ -43,6 +52,8 @@ c_language = ["*.h", "*.c", "*.m"]
 "unsigned long long" = "u64"
 "size" = "usize"
 alias_namespace = "stxlib"
+# The header declaring them: a file the rewrite changes includes it.
+alias_header = "stxlib/types.hpp"
 
 
 [[pass]]
@@ -111,7 +122,12 @@ kind = "tidy"
 checks = ["cppcoreguidelines-init-variables"]
 fix = true
 what = "every variable is initialised where it is declared"
-exempt = ["generated", "kernels"]
+exempt = ["generated", "kernels", "objc"]
+# The gate reads the host surface; the fixer leaves it to hand fixes: the
+# value a fix-it writes follows the platform type on the target it ran on
+# (pthread_t, sigset_t: a pointer or integer on macOS, an integer or struct
+# on glibc), so a fix written on the M4 can break Linux (GUI.Forms, rollup 2).
+fix_exempt = ["host"]
 # NAN, the floating-point zero it writes, from <cmath> (not <math.h>).
 [pass.options]
 "cppcoreguidelines-init-variables.MathHeader" = "<cmath>"
@@ -123,7 +139,7 @@ kind = "tidy"
 checks = ["readability-implicit-bool-conversion"]
 fix = true
 what = "no implicit conversion to or from bool (ledger M2)"
-exempt = ["host", "generated", "c_language"]
+exempt = ["host", "generated", "c_language", "objc"]
 [pass.options]
 "readability-implicit-bool-conversion.AllowIntegerConditions" = false
 "readability-implicit-bool-conversion.AllowPointerConditions" = false
