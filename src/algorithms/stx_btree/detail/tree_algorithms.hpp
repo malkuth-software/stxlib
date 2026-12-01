@@ -68,7 +68,7 @@ private:
 
 // Pages taken before a change starts, so that a change never fails midway
 // (house style 9; bbtree takes a latched split's pages first, D54).
-class PageReserve final {
+struct PageReserve final {
 public:
     static constexpr std::size_t capacity = node_stack_levels + 2;
 

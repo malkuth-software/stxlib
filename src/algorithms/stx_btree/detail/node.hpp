@@ -96,7 +96,7 @@ struct Window final {
 
 // A pointer to a node page whose lowest bit says whether the node is a
 // leaf: pages are aligned to at least 512 bytes, so the bit is free (D52).
-class NodePointer final {
+struct NodePointer final {
 public:
     static constexpr std::uintptr_t leaf_tag = 1;
 
