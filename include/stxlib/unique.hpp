@@ -184,4 +184,17 @@ struct TrivialRelocation<Unique<Value>> {
     static constexpr bool declared = true;
 };
 
+// The attribute took effect (clang only; GCC has no trivial_abi, and
+// STXLIB_TRIVIAL_ABI is empty there). LLVM 22's
+// __builtin_is_cpp_trivially_relocatable treats a type that is trivial
+// for the purpose of calls as trivially relocatable (clang's attribute
+// documentation), and a class with a user-written move and destructor is
+// not otherwise, so this fails when the attribute is dropped or ignored.
+// __is_trivially_relocatable is deprecated in LLVM 22 (TokenKinds.def).
+#if defined(__clang__) && defined(__has_builtin)
+#if __has_builtin(__builtin_is_cpp_trivially_relocatable)
+static_assert(__builtin_is_cpp_trivially_relocatable(Unique<int>), "Unique must be [[clang::trivial_abi]]");
+#endif
+#endif
+
 } // namespace stxlib
