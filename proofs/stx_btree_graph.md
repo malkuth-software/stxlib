@@ -221,4 +221,21 @@ Run on the M4 on 2026-12-01, in the fork's own build directory: Release, and Rel
 | `stxlib_unsync_map_exhaustive_tests` (new; shards) | B1 by arithmetic over every capacity and index; B2, B3 and every `TreeInvariants` check after every step of: every single insertion and every single removal from every state of the small-leaf drain families; the three-level families at their internal boundaries; text keys over a three-symbol alphabet with embedded zero bytes, in six insertion orders. It fails if the enumeration does not reach each structural event it names (leaf split, internal split, root raised, leaf merge, leaf take-one, internal merge, internal take-one, root lowered) |
 | `stxlib_unsync_map_tests` (existing) | unchanged; it passes, in under 5 seconds in Release, so its 600-second limit is only loose (F4) |
 
-Still to do in later passes: `detail/batch.hpp`, the pooled allocator, and the static-map path (`optimal_tree.hpp`, `detail/tree_packing.hpp`, `optimal_map.hpp`), then `sequence_tree.hpp` against its own research document.
+## 9. Pass 2 (2026-12-01): the batched lanes and the pooled allocator
+
+Read line by line: `detail/batch.hpp` (`BatchCutoff`, `UnsyncBatch`; the latched lanes are out with the shared map) and `pooled_page_allocator.hpp`. Neither is reached by the ordered-map facades, which insert and look up one key at a time on `MemoryBlocks`.
+
+**The lanes** (`get_many`, `insert_many`).
+- *Entries:* `UnsyncBatch::find_many` and `find_destinations`. Both require an internal root; `get_many` and `insert_many_entries` check it, with the tree's size against `BatchCutoff`, and otherwise go one key at a time.
+- *Writes:* none. A lane reads nodes and issues prefetch hints; `insert_many_entries` makes every change itself, in input order.
+- *Cycles:* a group runs at most 64 lanes, one live bit each. A lane moves through at most 2h + 2 stages (route and follow per level, then the leaf and one candidate) and never goes back, so a group ends after at most 64 (2h + 2) steps.
+- *Stale destinations:* a destination is a leaf with the length it had when searched, or a separator. `insert_many_entries` searches a leaf again when its length has changed. After a split it sends that leaf's later destinations, and every separator's, back to the root; after any insertion that went from the root it sends all later ones there. A leaf's page is never the root page here and never moves, so a destination's page stays a leaf of the tree. A shared-prefix shrink changes windows but not the order of a leaf's keys, so a kept index stays right.
+- No finding.
+
+**The pool.**
+- `take` and `give_back` are a fixed number of steps under the pool's lock: a scan of at most 16 size classes, one list operation or one carve, and at most one new chunk (two allocations).
+- Pages return to the system only when the pool ends, as its header says.
+- `give_back` trusts that the page came from this pool with this size and alignment (it dereferences the class it finds). That is the allocator interface's contract, not checked.
+- No finding.
+
+Still to do: the static-map path (`optimal_tree.hpp`, `detail/tree_packing.hpp`, `optimal_map.hpp`), then `sequence_tree.hpp` against its own research document.
