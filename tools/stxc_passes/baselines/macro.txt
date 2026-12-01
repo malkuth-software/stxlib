@@ -66,9 +66,7 @@ src/algorithms/conv/variant.inc	macro.flag	#define STXLIB_CONV_TARGET_PUSH	stays
 src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_INLINE __forceinline	stays: an inlining keyword spelled per compiler; constexpr cannot carry one
 src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_INLINE inline __attribute__((always_inline))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
 src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_NEON 1	stays: a build switch read by #if
-src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_TARGET_POP _Pragma("GCC pop_options")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
 src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_TARGET_POP _Pragma("clang attribute pop")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
-src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_TARGET_PUSH _Pragma("GCC push_options") _Pragma("GCC target(\"avx2,fma\")")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
 src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_TARGET_PUSH _Pragma("clang attribute push(__attribute__((target(\"avx2,fma\"))), apply_to = function)")	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
 src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_WASM 1	stays: a build switch read by #if
 src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_X86 1	stays: a build switch read by #if
@@ -96,9 +94,7 @@ src/algorithms/fft/variant.inc	macro.flag	#define STXLIB_FFT_TARGET_PUSH \	stays
 src/algorithms/fft/variant.inc	macro.object	#define STXLIB_FFT_INLINE __forceinline	stays: an inlining keyword spelled per compiler; constexpr cannot carry one
 src/algorithms/fft/variant.inc	macro.object	#define STXLIB_FFT_INLINE inline __attribute__((always_inline))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
 src/algorithms/fft/variant.inc	macro.object	#define STXLIB_FFT_NEON 1	stays: a build switch read by #if
-src/algorithms/fft/variant.inc	macro.object	#define STXLIB_FFT_TARGET_POP _Pragma("GCC pop_options")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
 src/algorithms/fft/variant.inc	macro.object	#define STXLIB_FFT_TARGET_POP _Pragma("clang attribute pop")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
-src/algorithms/fft/variant.inc	macro.object	#define STXLIB_FFT_TARGET_PUSH _Pragma("GCC push_options") _Pragma("GCC target(\"avx2,fma\")")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
 src/algorithms/fft/variant.inc	macro.object	#define STXLIB_FFT_X86 1	stays: a build switch read by #if
 src/algorithms/fft/walk_exact128.cpp	macro.object	#define STXLIB_FFT_WALK_TIER 1	stays: a build switch read by #if
 src/algorithms/fft/walk_exact128.cpp	macro.object	#define STXLIB_FFT_WALK_VARIANT walk_exact128	stays: a build switch read by #if
@@ -117,9 +113,7 @@ src/algorithms/fft/walk_variant.inc	macro.flag	#define STXLIB_FFT_WALK_TARGET_PU
 src/algorithms/fft/walk_variant.inc	macro.flag	#define STXLIB_FFT_WALK_TARGET_PUSH \	stays: the empty form of an attribute or export macro
 src/algorithms/fft/walk_variant.inc	macro.object	#define STXLIB_FFT_WALK_NEON 1	stays: a build switch read by #if
 src/algorithms/fft/walk_variant.inc	macro.object	#define STXLIB_FFT_WALK_SSE 1	stays: a build switch read by #if
-src/algorithms/fft/walk_variant.inc	macro.object	#define STXLIB_FFT_WALK_TARGET_POP _Pragma("GCC pop_options")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
 src/algorithms/fft/walk_variant.inc	macro.object	#define STXLIB_FFT_WALK_TARGET_POP _Pragma("clang attribute pop")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
-src/algorithms/fft/walk_variant.inc	macro.object	#define STXLIB_FFT_WALK_TARGET_PUSH _Pragma("GCC push_options") _Pragma("GCC target(\"fma\")")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
 src/algorithms/fft/walk_variant.inc	macro.object	#define STXLIB_FFT_WALK_WASM 1	stays: a build switch read by #if
 src/algorithms/glyphs/glyph_checks.hpp	macro.function	#define STXLIB_GLYPHS_CHECK(condition, what) STXLIB_REQUIRE((condition), (what))	stays: a checked-build assertion that vanishes (with its condition) in other builds
 src/algorithms/glyphs/glyph_checks.hpp	macro.function	#define STXLIB_GLYPHS_CHECK(condition, what) static_cast<void>(0)	stays: a checked-build assertion that vanishes (with its condition) in other builds
@@ -140,9 +134,7 @@ src/algorithms/math/variant.hpp	macro.flag	#define STXLIB_MATH_TARGET_PUSH	stays
 src/algorithms/math/variant.hpp	macro.flag	#define STXLIB_MATH_TARGET_PUSH \	stays: the empty form of an attribute or export macro
 src/algorithms/math/variant.hpp	macro.object	#define STXLIB_MATH_FMA 1	stays: a build switch read by #if
 src/algorithms/math/variant.hpp	macro.object	#define STXLIB_MATH_FMA 1	stays: a build switch read by #if
-src/algorithms/math/variant.hpp	macro.object	#define STXLIB_MATH_TARGET_POP _Pragma("GCC pop_options")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
 src/algorithms/math/variant.hpp	macro.object	#define STXLIB_MATH_TARGET_POP _Pragma("clang attribute pop")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
-src/algorithms/math/variant.hpp	macro.object	#define STXLIB_MATH_TARGET_PUSH _Pragma("GCC push_options") _Pragma("GCC target(\"avx2,fma\")")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
 src/algorithms/math/variant.hpp	macro.object	#define STXLIB_MATH_VEX 1	stays: a build switch read by #if
 src/algorithms/math/variant.hpp	macro.object	#define STXLIB_MATH_VEX 1	stays: a build switch read by #if
 src/algorithms/simd.cpp	macro.object	#define STXLIB_SIMD_X86_64 1	stays: a build switch read by #if
