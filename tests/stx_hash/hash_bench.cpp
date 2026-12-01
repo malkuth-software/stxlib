@@ -55,15 +55,19 @@ struct Workload final {
 
 [[nodiscard]] Workload workload_of(const usize count, const bool random_keys) {
     Workload workload;
-    stx_btree_tests::SplitMix64 source(count * 2 + (random_keys ? 1 : 0));
+    // SplitMix64's mix is a bijection, so the random keys are distinct and
+    // the absent keys (the next `count` indexes) are none of them.
+    const u64 salt = static_cast<u64>(count) * 0x100000001b3ULL;
     for (usize index = 0; index < count; ++index) {
-        // Random keys are odd and absent keys even, so no absent key is present.
-        workload.keys.push_back(random_keys ? (source.next() | 1) : static_cast<u64>(index));
+        const u64 rank = static_cast<u64>(index);
+        workload.keys.push_back(random_keys ? stx_btree_tests::SplitMix64::mix(rank ^ salt) : rank);
     }
     workload.lookups = workload.keys;
+    stx_btree_tests::SplitMix64 source(static_cast<u64>(count));
     source.shuffle(workload.lookups);
     for (usize index = 0; index < count; ++index) {
-        workload.absent.push_back(random_keys ? (source.next() & ~u64{1}) : static_cast<u64>(count + index));
+        const u64 rank = static_cast<u64>(count + index);
+        workload.absent.push_back(random_keys ? stx_btree_tests::SplitMix64::mix(rank ^ salt) : rank);
     }
     return workload;
 }
