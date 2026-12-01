@@ -251,7 +251,7 @@ Read line by line: `detail/batch.hpp` (`BatchCutoff`, `UnsyncBatch`; the latched
 
 **What "optimal" is established to mean for the static map:**
 - Knuth's construction returns an optimum binary search tree for the weights: tested exhaustively against every tree for up to 8 keys, not proved here.
-- The packing is the least weighted number of node visits *for that binary tree*: tested the same way.
+- The packing is the least weighted number of node visits *for that binary tree*: tested the same way. What the map then lays out is that packing or a count-balanced layout costing at most 2% more (`proofs/stx_btree_graph_static.md`, F4).
 - The whole map is therefore not shown to be the best multiway tree for the weights, only the best packing of the best binary tree; and above 1,024 keys `FrozenMap` uses the bottom-up construction, measured within 0.4% to 1.7% of the optimum on the benchmark families, not proved.
 
-Still to do: the constructions line by line, and `sequence_tree.hpp` (RowHeightIndex) against its own research document and exhaustive test.
+The constructions were then read line by line: `proofs/stx_btree_graph_static.md`. That pass found one defect, now fixed (zero-weight runs made the near-optimal construction's tables quadratic; `FrozenMap::build_weighted` took 2.4 GB at 20,000 such keys and refused 32,764), and seven smaller items. `sequence_tree.hpp` (RowHeightIndex) is in `proofs/stx_btree_graph_sequence.md`.
