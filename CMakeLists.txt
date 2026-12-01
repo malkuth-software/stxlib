@@ -1099,7 +1099,7 @@ if(STXLIB_TESTS)
 
     set(stxlib_boundary_tests vocabulary memory platform path files threads thread_pool local_time rounding
                                owned_vocabulary owned_text ascii_search heap transcode thread_records channels
-                               atomic_word stop_token locks casts trivial_relocation)
+                               atomic_word stop_token locks casts trivial_relocation unique_callback)
     if(STXLIB_EXCEPTIONS)
         list(APPEND stxlib_boundary_tests gate trampoline shadow)
     endif()
@@ -1199,6 +1199,13 @@ if(STXLIB_TESTS)
     add_executable(stxlib_relocation_bench tests/relocation_bench.cpp)
     target_link_libraries(stxlib_relocation_bench PRIVATE stxlib::boundary)
     target_compile_options(stxlib_relocation_bench PRIVATE ${stxlib_test_warnings})
+
+    # A benchmark of UniqueCallback beside std::function and CallbackTarget:
+    # call and construction cost (tests/unique_callback_bench.cpp). Not a
+    # test: built, never run by ctest.
+    add_executable(stxlib_unique_callback_bench tests/unique_callback_bench.cpp)
+    target_link_libraries(stxlib_unique_callback_bench PRIVATE stxlib::boundary)
+    target_compile_options(stxlib_unique_callback_bench PRIVATE ${stxlib_test_warnings})
 
     # A benchmark of the I/O layer beside today's PipeReader and PipeWriter
     # path: MCP-sized round-trip latency (the headline), bandwidth, system
@@ -2352,6 +2359,7 @@ if(STXLIB_TESTS)
             "optional_take|stxlib: requirement failed: Optional::take on an absent value"
             "optional_guarded_copy|stxlib: fail fast: stxlib\\.optional\\.copy: out_of_memory"
             "shared_dereference|stxlib: requirement failed: Shared: dereference of an empty owner"
+            "unique_callback_empty_call|stxlib: requirement failed: UniqueCallback: call of an empty callback"
             "take_or_fail_fast|stxlib: fail fast: stxlib\\.tests\\.take: not_found.*no such row"
             "check_or_fail_fast|stxlib: fail fast: stxlib\\.tests\\.check: limit_exceeded.*too many rows"
             "callback_frames|stxlib: frames \\(throw_site\\): stxlib\\.tests\\.outer\\[7,8\\] > stxlib\\.tests\\.callback\\[0,0\\] > stxlib\\.tests\\.inner\\[9,0\\]"
