@@ -1233,13 +1233,13 @@ private:
     // angle is pi/4.
     inline double s_twiddle(int m) const {
         const unsigned u = static_cast<unsigned>(m);
-        const unsigned flip = static_cast<unsigned>(-(m > 1)) & 1u;
+        const unsigned flip = static_cast<unsigned>(-static_cast<int>(m > 1)) & 1u;
         return C[u ^ flip];
     }
 
     inline float sf_twiddle(int m) const {
         const unsigned u = static_cast<unsigned>(m);
-        const unsigned flip = static_cast<unsigned>(-(m > 1)) & 1u;
+        const unsigned flip = static_cast<unsigned>(-static_cast<int>(m > 1)) & 1u;
         return CF[u ^ flip];
     }
 
