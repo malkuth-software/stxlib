@@ -2146,6 +2146,13 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_set_heights_bench PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_set_heights_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_set_heights_bench PRIVATE ${stxlib_test_warnings})
+    # Range erases of 50, 300 and 1,000 rows: leaf commits and time per call
+    # (btree audit finding W1), for the integrator to run by hand; not a
+    # ctest.
+    add_executable(stxlib_range_erase_bench tests/stx_btree/range_erase_bench.cpp)
+    target_link_libraries(stxlib_range_erase_bench PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_range_erase_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_range_erase_bench PRIVATE ${stxlib_test_warnings})
 
     # Preference Ranked Voting against the reference's own outcomes
     # (tests/reference/prv_cases.txt, made by prv_reference.mjs).
