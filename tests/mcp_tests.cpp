@@ -1127,15 +1127,24 @@ void abort_interrupts_the_final_drain() {
     CHECK(fixture.client_seen.load() == seen && fixture.input_ended.load() == ended &&
           fixture.finished.load() == finished);
     // The edge closed the pipe: the client reads what was written, then
-    // the end, and never the whole reply.
+    // the end, and never the whole reply. What arrived is at most what the
+    // pipe held (Linux's 64 KiB takes more than the text once, so the bound
+    // is the reply, not the text), and the reply's line never ends: its
+    // newline, the last byte written, never came.
     usize total = 0;
+    bool line_ended = false;
     for (;;) {
         Byte buffer[4096];
         OperationResult<PipeRead> got = client.from_server.read(MutableView<Byte>(buffer));
         if (got.failed() || (*got.value()).is_end()) break;
-        total += *(*got.value()).byte_count();
+        const usize count = *(*got.value()).byte_count();
+        for (usize index = 0; index < count; ++index) {
+            if (buffer[index] == static_cast<Byte>('\n')) line_ended = true;
+        }
+        total += count;
     }
-    CHECK(total < text.size());
+    CHECK(total <= largest_pipe_buffer && total < drain_reply_floor);
+    CHECK(!line_ended);
 }
 
 // ---- creation, binding and starting refusals -------------------------------------------------------

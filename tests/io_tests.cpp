@@ -1062,22 +1062,28 @@ void edge_ended(void* const context, const StreamId stream, const StreamEnd& end
     __atomic_store_n(&(*static_cast<EdgeInbox*>(context)).ended, 1u, __ATOMIC_RELEASE);
 }
 
+// The edge's events come from its threads: these wait on that progress
+// with no deadline (a hang is the watchdog's and the ctest cap's), look
+// again every millisecond, and say once what they wait for when it is slow
+// (after about a second: a message, never a give-up).
 bool wait_for_text(const EdgeInbox& inbox, const char* const text) {
     const usize length = std::strlen(text);
-    for (u32 wait = 0; wait < 10000; ++wait) {
+    u32 looks = 0;
+    for (;;) {
         const u32 have = __atomic_load_n(&inbox.length, __ATOMIC_ACQUIRE);
         if (have >= length) return std::memcmp(inbox.text, text, length) == 0;
+        if (++looks == 1000) std::fprintf(stderr, "io tests: waiting for the edge's text\n");
         stxlib::sleep_for(Duration::milliseconds(1));
     }
-    return false;
 }
 
 bool wait_for_flag(const u32& flag) {
-    for (u32 wait = 0; wait < 10000; ++wait) {
-        if (__atomic_load_n(&flag, __ATOMIC_ACQUIRE) != 0) return true;
+    u32 looks = 0;
+    while (__atomic_load_n(&flag, __ATOMIC_ACQUIRE) == 0) {
+        if (++looks == 1000) std::fprintf(stderr, "io tests: waiting for the edge's event\n");
         stxlib::sleep_for(Duration::milliseconds(1));
     }
-    return false;
+    return true;
 }
 
 // Reads from reader until `wanted` bytes or the end; the count read.
@@ -1278,7 +1284,10 @@ void windows_job_exit(Loop& loop, const StreamId stream, const Inbox& inbox) {
         if (served.failed()) break;
     }
     CHECK(inbox.process_exits >= 1);
-    CHECK(::WaitForSingleObject(started.hProcess, 0) == WAIT_OBJECT_0);
+    // The job's message can come before the process object is signalled,
+    // so the exit is waited on, not sampled: a hang is the watchdog's and
+    // the ctest cap's.
+    CHECK(::WaitForSingleObject(started.hProcess, INFINITE) == WAIT_OBJECT_0);
     static_cast<void>(::CloseHandle(started.hThread));
     static_cast<void>(::CloseHandle(started.hProcess));
     static_cast<void>(::CloseHandle(job));
