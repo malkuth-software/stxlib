@@ -22,7 +22,10 @@
 // Value: any type whose move constructor and destructor cannot throw. An
 // Optional is copyable when Value has a non-throwing copy constructor, and
 // trivially copyable (so a Vector of it relocates by memcpy and a record
-// holding it stays plain data) when Value is.
+// holding it stays plain data) when Value is. It declares TrivialRelocation
+// when Value relocates trivially (trivial_relocation.hpp): its tag and
+// storage are plain bytes around the value, so relocating an
+// Optional<Unique<T>> moves the owner's bytes as the Unique alone would.
 //
 // Guarded copy (owner, 2026-11-28: "we can do (b) for now, temporarily",
 // then "they should share one behavior. stxlib merely introduced a
@@ -83,6 +86,7 @@
 #include "stxlib/fallible_copy.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/result.hpp"
+#include "stxlib/trivial_relocation.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib {
@@ -342,6 +346,11 @@ private:
 
     bool present_;
     Storage storage_;
+};
+
+template <typename Value>
+struct TrivialRelocation<Optional<Value>> {
+    static constexpr bool declared = relocates_trivially<Value>;
 };
 
 } // namespace stxlib

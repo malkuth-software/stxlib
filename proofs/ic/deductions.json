@@ -4204,7 +4204,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "0527b889ffda2cbff5c7d14f137c30879b6df966c58f01912673611e3003bb66"
+        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4215,8 +4215,8 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:256",
-        "guard at include/stxlib/vector.hpp:260"
+        "guard at include/stxlib/vector.hpp:265",
+        "guard at include/stxlib/vector.hpp:269"
       ]
     },
     {
@@ -4224,7 +4224,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "0527b889ffda2cbff5c7d14f137c30879b6df966c58f01912673611e3003bb66"
+        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4235,8 +4235,8 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:269",
-        "guard at include/stxlib/vector.hpp:273"
+        "guard at include/stxlib/vector.hpp:278",
+        "guard at include/stxlib/vector.hpp:282"
       ]
     },
     {
@@ -4244,7 +4244,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "0527b889ffda2cbff5c7d14f137c30879b6df966c58f01912673611e3003bb66"
+        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4255,8 +4255,8 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:279",
-        "guard at include/stxlib/vector.hpp:283"
+        "guard at include/stxlib/vector.hpp:288",
+        "guard at include/stxlib/vector.hpp:292"
       ]
     },
     {
@@ -4264,7 +4264,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "0527b889ffda2cbff5c7d14f137c30879b6df966c58f01912673611e3003bb66"
+        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4275,7 +4275,7 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:378"
+        "guard at include/stxlib/vector.hpp:387"
       ]
     },
     {
@@ -4283,7 +4283,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "0527b889ffda2cbff5c7d14f137c30879b6df966c58f01912673611e3003bb66"
+        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4294,7 +4294,7 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:443"
+        "guard at include/stxlib/vector.hpp:452"
       ]
     },
     {
@@ -4318,7 +4318,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "0527b889ffda2cbff5c7d14f137c30879b6df966c58f01912673611e3003bb66"
+        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4329,7 +4329,7 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:452"
+        "guard at include/stxlib/vector.hpp:461"
       ]
     },
     {
@@ -4337,7 +4337,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "0527b889ffda2cbff5c7d14f137c30879b6df966c58f01912673611e3003bb66"
+        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4348,7 +4348,7 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:478"
+        "guard at include/stxlib/vector.hpp:501"
       ]
     },
     {
@@ -4356,7 +4356,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "0527b889ffda2cbff5c7d14f137c30879b6df966c58f01912673611e3003bb66"
+        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4367,7 +4367,7 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:488"
+        "guard at include/stxlib/vector.hpp:511"
       ]
     },
     {
@@ -4375,7 +4375,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "0527b889ffda2cbff5c7d14f137c30879b6df966c58f01912673611e3003bb66"
+        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4386,7 +4386,7 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:497"
+        "guard at include/stxlib/vector.hpp:520"
       ]
     },
     {

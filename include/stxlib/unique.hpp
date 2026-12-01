@@ -20,6 +20,15 @@
 // Moving transfers ownership and leaves the source empty; copying is
 // deleted. Access is through operator* ((*owner).member, house style,
 // section 11) and get(); there is no operator->.
+//
+// Relocation and calls (std:: weak spots audit 2026-12-01, item 2): no
+// pointer to a Unique value is kept anywhere (the object and its block
+// know nothing of their owner), so moving its three fields and forgetting
+// the source is the same as move-construct-then-destroy. It is therefore
+// [[clang::trivial_abi]] (STXLIB_TRIVIAL_ABI): passed by value in registers
+// on every clang target, and destroyed by the called function rather than
+// the caller (reviewed in docs/TRIVIAL_ABI_REVIEW.md); and it declares
+// TrivialRelocation, so a Vector of owners grows by memcpy.
 
 // Early exits (owner, 2026-11-15, decisions/2026-11-15-early-exit-
 // integrity.md): the object's constructor and destructor are the
@@ -33,6 +42,7 @@
 #include "stxlib/error.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/result.hpp"
+#include "stxlib/trivial_relocation.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib {
@@ -54,7 +64,7 @@ void destroy_unique_block(void* const block) noexcept {
 } // namespace detail
 
 template <typename Value>
-class Unique final {
+class STXLIB_TRIVIAL_ABI Unique final {
     // Value may be incomplete where Unique<Value> is named (a node that
     // owns its successor: struct Node { Unique<Node> next; }), so the
     // requirement on its destructor is checked where an object is made
@@ -167,6 +177,11 @@ private:
     Value* object_{nullptr};
     void* block_{nullptr};
     DestroyFunction destroy_{nullptr};
+};
+
+template <typename Value>
+struct TrivialRelocation<Unique<Value>> {
+    static constexpr bool declared = true;
 };
 
 } // namespace stxlib
