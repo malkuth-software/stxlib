@@ -88,27 +88,58 @@ enum class Precision : u8 {
 
 } // namespace
 
+namespace {
+
+// The bytes of a block of count elements of `size` bytes, and what
+// memory::allocate is asked for (with the checked-lane build's guard bytes,
+// left unregistered after the block); false when the count is zero or a
+// byte count is not representable. take_plan_block and tally_plan_block
+// both size their blocks here.
+[[nodiscard]] bool plan_block_extent(const usize count, const usize size, usize& bytes, usize& request) noexcept {
+    if (count == 0 || count > usize_max / size) return false;
+    const usize held = count * size;
+    const usize guard = checked_lanes ? checked_guard_bytes : 0;
+    if (held > usize_max - guard) return false;
+    bytes = held;
+    request = held + guard;
+    return true;
+}
+
+} // namespace
+
 // A zeroed block of count elements of `size` bytes, recorded in the state
 // so destroy_state releases it; null when the allocator refuses or the
 // byte count is not representable (the caller then fails with
 // out_of_memory, and destroy_state releases what was taken).
 void* take_plan_block(PlanState& state, const usize count, const usize size) noexcept {
     if (state.block_count == plan_block_capacity) return nullptr;
-    if (count == 0 || count > usize_max / size) return nullptr;
-    const usize bytes = count * size;
-    // The checked-lane build leaves unregistered guard bytes after the block.
-    const usize guard = checked_lanes ? checked_guard_bytes : 0;
-    if (checked_lanes && bytes > usize_max - guard) return nullptr;
-    void* const block = memory::allocate(bytes + guard, block_alignment);
+    usize bytes = 0;
+    usize request = 0;
+    if (!plan_block_extent(count, size, bytes, request)) return nullptr;
+    void* const block = memory::allocate(request, block_alignment);
     if (block == nullptr) return nullptr;
-    __builtin_memset(block, 0, bytes + guard);
+    __builtin_memset(block, 0, request);
     state.blocks[state.block_count] = block;
 #if STXLIB_FFT_CHECKED_LANES_ON
     state.block_bytes[state.block_count] = bytes;
 #endif
     state.bytes = state.bytes + bytes;
+    state.requested = state.requested + request;
     state.block_count = state.block_count + 1;
     return block;
+}
+
+void tally_plan_block(BlockTally& tally, const usize count, const usize size) noexcept {
+    if (tally.refused) return;
+    usize bytes = 0;
+    usize request = 0;
+    if (tally.blocks == plan_block_capacity || !plan_block_extent(count, size, bytes, request) ||
+        request > usize_max - tally.bytes) {
+        tally.refused = true;
+        return;
+    }
+    tally.bytes = tally.bytes + request;
+    tally.blocks = tally.blocks + 1;
 }
 
 namespace {
@@ -492,6 +523,33 @@ struct NativeScratch final {
     return true;
 }
 
+// The blocks build_dif takes, in its order (Plan64::bytes). Keep in step
+// with build_dif: tests/fft_tests.cpp compares the two for every size.
+// build_native_order's scratch is released before make returns and is not
+// a plan block.
+void tally_dif(BlockTally& tally, const i32 n, const Precision precision) noexcept {
+    const usize half = static_cast<usize>(n) / 2;
+    tally_plan_block(tally, half, sizeof(i32));
+    tally_plan_block(tally, half, sizeof(i32));
+    tally_plan_block(tally, half, sizeof(double));
+    if (n >= 64) {
+        const u32 residue_count = forward_schedule(nullptr, n, false);
+        const usize total = static_cast<usize>(forward_schedule(nullptr, n, true)) + residue_count + residue_count + 1;
+        tally_plan_block(tally, total, sizeof(DifOp));
+    }
+    const usize leaf_blocks = static_cast<usize>(n) / 16;
+    if (precision == Precision::float64) {
+        if (n >= 32) {
+            tally_plan_block(tally, half, sizeof(i32));
+            tally_plan_block(tally, half, sizeof(i32));
+            tally_plan_block(tally, leaf_blocks, sizeof(LeafTwiddles64));
+        }
+        return;
+    }
+    tally_plan_block(tally, half, sizeof(float));
+    if (n >= 32) tally_plan_block(tally, leaf_blocks, sizeof(LeafTwiddles32));
+}
+
 // ---------------------------------------------------------------------------
 // DIT tables (BFFT bruun_dit_kernel.hpp, reset), N >= 16.
 // ---------------------------------------------------------------------------
@@ -568,6 +626,27 @@ struct NativeScratch final {
     tables.cs = cs;
     tables.fterm_cs = fterm;
     return true;
+}
+
+// The blocks build_dit takes, in its order (Plan64::bytes; keep in step
+// with build_dit).
+void tally_dit(BlockTally& tally, const i32 n) noexcept {
+    const i32 half = n >> 1;
+    i32 stages = 0;
+    i32 twiddle_count = 0;
+    for (i32 s = 4; s <= n; s <<= 1) {
+        stages = stages + 1;
+        const i32 q = s >> 2;
+        if (q > 1) twiddle_count = twiddle_count + (q - 1);
+    }
+    const i32 alloc_count = twiddle_count == 0 ? 1 : twiddle_count;
+    const i32 tm = n >> 3;
+    const i32 fterm_count = tm > 1 ? 6 * (tm - 1) : 1;
+    const usize entries = static_cast<usize>(half) + 1;
+    const usize trig_count = 2 * entries + 2 * static_cast<usize>(alloc_count) + static_cast<usize>(fterm_count);
+    tally_plan_block(tally, static_cast<usize>(half), sizeof(i32));
+    tally_plan_block(tally, static_cast<usize>(stages), sizeof(i32));
+    tally_plan_block(tally, trig_count, sizeof(double));
 }
 
 // DIT and the PSFT run from N = 16; below that a plan runs DIF. The shifted
@@ -718,6 +797,19 @@ void bodft_perm(i32* const perm, const i32 base, const i32 stride, const i32 cou
     return true;
 }
 
+// The blocks build_bodft takes, in its order (Plan64::bytes; keep in step
+// with build_bodft).
+void tally_bodft(BlockTally& tally, const i32 n, const Precision precision) noexcept {
+    const i32 p = std::countr_zero(static_cast<u32>(n));
+    const i32 leafsize = (p & 1) == 0 ? 4 : 2;
+    usize twiddles = 0;
+    for (i32 s = leafsize * 4; s <= n; s <<= 2) twiddles = twiddles + 3 * static_cast<usize>(s / 8);
+    const usize element = precision == Precision::float64 ? sizeof(Complex64) : sizeof(Complex32);
+    tally_plan_block(tally, static_cast<usize>(n), sizeof(i32));
+    if (twiddles != 0) tally_plan_block(tally, twiddles, element);
+    tally_plan_block(tally, static_cast<usize>(n), element);
+}
+
 // make's clauses, as include/stxlib/fft_plan64.ic.toml and fft_plan32.ic.toml
 // state them (the generated checks).
 [[nodiscard]] bool mode_admitted(const u8 mode, const bool float64) noexcept {
@@ -738,8 +830,29 @@ void bodft_perm(i32* const perm, const i32 base, const i32 stride, const i32 cou
     return result;
 }
 
+// bytes' clauses, the same text as make's, declared as bytes' own.
+[[nodiscard]] bool bytes_mode_admitted(const u8 mode, const bool float64) noexcept {
+    const bool result = float64 ? ::stxlib::detail::ic::fft_plan64::admits_bytes_mode(mode)
+                                : ::stxlib::detail::ic::fft_plan32::admits_bytes_mode(mode);
+    return result;
+}
+
+[[nodiscard]] bool bytes_size_within_limit(const usize size, const bool float64) noexcept {
+    const bool result = float64 ? ::stxlib::detail::ic::fft_plan64::admits_bytes_size_limit(size)
+                                : ::stxlib::detail::ic::fft_plan32::admits_bytes_size_limit(size);
+    return result;
+}
+
+[[nodiscard]] bool bytes_size_shaped(const usize size, const u8 mode, const bool float64) noexcept {
+    const bool result = float64 ? ::stxlib::detail::ic::fft_plan64::admits_bytes_size_shape(size, mode)
+                                : ::stxlib::detail::ic::fft_plan32::admits_bytes_size_shape(size, mode);
+    return result;
+}
+
 // A new plan state at `level`, its tables built; null with `failure` set
-// when the arguments are refused or an allocation fails.
+// when the arguments are refused or an allocation fails. measure_state
+// counts the same blocks without taking them: a change to the blocks taken
+// here changes it too.
 [[nodiscard]] PlanState* make_state(const usize size, const Mode mode, const Precision precision,
                                     const simd::Level level, const Engines engines, const WalkOptions& walk,
                                     ErrorRecord& failure) noexcept {
@@ -773,6 +886,7 @@ void bodft_perm(i32* const perm, const i32 base, const i32 stride, const i32 cou
     }
     PlanState* const state = ::new (block) PlanState();
     PlanState& plan = *state;
+    plan.requested = sizeof(PlanState);
     plan.size = size;
     plan.mode = mode;
     plan.level = level;
@@ -786,7 +900,7 @@ void bodft_perm(i32* const perm, const i32 base, const i32 stride, const i32 cou
         built = true;
         if (runs(plan.engines, Engine::dif)) built = build_dif(plan, n, precision);
         if (built && runs(plan.engines, Engine::dit)) built = build_dit(plan, n, precision);
-        if (built && runs(plan.engines, Engine::walk)) built = build_walk(plan, n, float64, walk, false);
+        if (built && runs(plan.engines, Engine::walk)) built = build_walk(plan, n, float64, walk, false, nullptr);
     }
     if (mode == Mode::shifted) {
         // BODFT where a direction reads dif (it reads a flushed staging copy);
@@ -804,7 +918,7 @@ void bodft_perm(i32* const perm, const i32 base, const i32 stride, const i32 cou
         if (built && runs(plan.engines, Engine::walk)) {
             WalkOptions shifted_walk = walk;
             shifted_walk.straight_line = false;
-            built = build_walk(plan, n, float64, shifted_walk, true);
+            built = build_walk(plan, n, float64, shifted_walk, true, nullptr);
             if (built) {
                 plan.workspace = take_block(plan, scratch_alignment / element + plan.walk.work_count, element);
                 built = plan.workspace != nullptr;
@@ -825,6 +939,78 @@ void bodft_perm(i32* const perm, const i32 base, const i32 stride, const i32 cou
         return nullptr;
     }
     return state;
+}
+
+// The bytes make_state would ask the allocator for and keep with the same
+// arguments: the plan record, then each block with its guard, counted in
+// make_state's order without taking them. False with `failure` set where
+// make_state refuses the arguments (the same refusals, as bytes' clauses),
+// where it would fail for a block it cannot take (out_of_memory), and where
+// the walk's temporary schedule scratch is refused (out_of_memory).
+[[nodiscard]] bool measure_state(const usize size, const Mode mode, const Precision precision,
+                                 const simd::Level level, const Engines engines, const WalkOptions& walk,
+                                 usize& bytes, ErrorRecord& failure) noexcept {
+    const u8 mode_value = static_cast<u8>(mode);
+    const bool float64 = precision == Precision::float64;
+    if (!bytes_mode_admitted(mode_value, float64)) {
+        failure = ErrorRecord::make(ErrorKind::invalid_argument, "stxlib.fft.bytes",
+                                    ErrorDetail{.message = "the mode is not plain or shifted"});
+        return false;
+    }
+    if (!bytes_size_within_limit(size, float64)) {
+        failure = ErrorRecord::make(ErrorKind::limit_exceeded, "stxlib.fft.bytes",
+                                    ErrorDetail{.message = "the size is above fft::max_size (2^30)"});
+        return false;
+    }
+    if (!bytes_size_shaped(size, mode_value, float64)) {
+        failure = ErrorRecord::make(ErrorKind::invalid_argument, "stxlib.fft.bytes",
+                                    ErrorDetail{.message = "the size is not a power of two at least the mode's minimum"});
+        return false;
+    }
+    const WalkTier tier = walk.automatic_tier ? walk_tier_for(level) : walk.tier;
+    if (!walk_tier_runs(tier)) {
+        failure = ErrorRecord::make(ErrorKind::unsupported, "stxlib.fft.bytes",
+                                    ErrorDetail{.message = "this build or machine does not run the walk tier"});
+        return false;
+    }
+    // A record that never holds a block: the walk's builder sets its counts
+    // (work_count) in it as in make_state, and scratch_of reads them.
+    PlanState probe{};
+    probe.size = size;
+    probe.mode = mode;
+    probe.engines = effective_engines(engines, mode, size);
+    const usize element = precision == Precision::float32 ? sizeof(float) : sizeof(double);
+    const i32 n = static_cast<i32>(size);
+    BlockTally tally{};
+    bool built = true;
+    if (mode == Mode::plain) {
+        if (runs(probe.engines, Engine::dif)) tally_dif(tally, n, precision);
+        if (runs(probe.engines, Engine::dit)) tally_dit(tally, n);
+        if (runs(probe.engines, Engine::walk)) built = build_walk(probe, n, float64, walk, false, &tally);
+        if (built) {
+            const bool classic = runs(probe.engines, Engine::dif) || runs(probe.engines, Engine::dit);
+            const usize staging_count = classic ? size + 2 : 0;
+            tally_plan_block(tally, staging_count + scratch_alignment / element + scratch_of(probe), element);
+        }
+    }
+    if (mode == Mode::shifted) {
+        if (runs(probe.engines, Engine::dif)) {
+            tally_bodft(tally, n, precision);
+            tally_plan_block(tally, size + 2, element);
+        }
+        if (runs(probe.engines, Engine::walk)) {
+            WalkOptions shifted_walk = walk;
+            shifted_walk.straight_line = false;
+            built = build_walk(probe, n, float64, shifted_walk, true, &tally);
+            if (built) tally_plan_block(tally, scratch_alignment / element + probe.walk.work_count, element);
+        }
+    }
+    if (!built || tally.refused || tally.bytes > usize_max - sizeof(PlanState)) {
+        failure = ErrorRecord::make(ErrorKind::out_of_memory, "stxlib.fft.bytes");
+        return false;
+    }
+    bytes = sizeof(PlanState) + tally.bytes;
+    return true;
 }
 
 [[nodiscard]] usize bins_of(const PlanState* const state) noexcept {
@@ -1342,6 +1528,34 @@ usize PlanAccess::bytes(const Plan64& plan) noexcept { return plan.state_ == nul
 
 usize PlanAccess::bytes(const Plan32& plan) noexcept { return plan.state_ == nullptr ? 0 : plan.state_->bytes; }
 
+usize PlanAccess::requested_bytes(const Plan64& plan) noexcept {
+    return plan.state_ == nullptr ? 0 : (*plan.state_).requested;
+}
+
+usize PlanAccess::requested_bytes(const Plan32& plan) noexcept {
+    return plan.state_ == nullptr ? 0 : (*plan.state_).requested;
+}
+
+OperationResult<usize> PlanAccess::measure64(const usize size, const Mode mode, const simd::Level level,
+                                             const Engines engines, const WalkOptions walk) noexcept {
+    ErrorRecord failure = ErrorRecord::make(ErrorKind::internal_failure, "stxlib.fft.bytes");
+    usize bytes = 0;
+    if (!measure_state(size, mode, Precision::float64, level, engines, walk, bytes, failure)) {
+        return OperationResult<usize>::failure(failure);
+    }
+    return OperationResult<usize>::success(bytes);
+}
+
+OperationResult<usize> PlanAccess::measure32(const usize size, const Mode mode, const simd::Level level,
+                                             const Engines engines, const WalkOptions walk) noexcept {
+    ErrorRecord failure = ErrorRecord::make(ErrorKind::internal_failure, "stxlib.fft.bytes");
+    usize bytes = 0;
+    if (!measure_state(size, mode, Precision::float32, level, engines, walk, bytes, failure)) {
+        return OperationResult<usize>::failure(failure);
+    }
+    return OperationResult<usize>::success(bytes);
+}
+
 bool PlanAccess::straight_line(const Plan64& plan) noexcept {
     if (plan.state_ == nullptr) return false;
     return (*plan.state_).walk.straight_line;
@@ -1382,6 +1596,19 @@ namespace stxlib::fft {
 
 OperationResult<Plan64> Plan64::make(const usize size, const Mode mode) noexcept {
     return detail::PlanAccess::make64(size, mode, simd::selected_level());
+}
+
+// make's arguments: the selected level, the engine policy and the default
+// walk options (PlanAccess::make64).
+OperationResult<usize> Plan64::bytes(const usize size, const Mode mode) noexcept {
+    const simd::Level level = simd::selected_level();
+    ErrorRecord failure = ErrorRecord::make(ErrorKind::internal_failure, "stxlib.fft.bytes");
+    usize held = 0;
+    if (!detail::measure_state(size, mode, detail::Precision::float64, level, detail::engine_policy(level, size, true),
+                               detail::WalkOptions{}, held, failure)) {
+        return OperationResult<usize>::failure(failure);
+    }
+    return OperationResult<usize>::success(held);
 }
 
 Plan64::Plan64(Plan64&& other) noexcept : state_(other.state_) { other.state_ = nullptr; }
@@ -1588,6 +1815,19 @@ OperationStatus Plan64::magnitude_with_work(const View<double> input, const Muta
 
 OperationResult<Plan32> Plan32::make(const usize size, const Mode mode) noexcept {
     return detail::PlanAccess::make32(size, mode, simd::selected_level());
+}
+
+// make's arguments: the selected level, the engine policy and the default
+// walk options (PlanAccess::make32).
+OperationResult<usize> Plan32::bytes(const usize size, const Mode mode) noexcept {
+    const simd::Level level = simd::selected_level();
+    ErrorRecord failure = ErrorRecord::make(ErrorKind::internal_failure, "stxlib.fft.bytes");
+    usize held = 0;
+    if (!detail::measure_state(size, mode, detail::Precision::float32, level, detail::engine_policy(level, size, false),
+                               detail::WalkOptions{}, held, failure)) {
+        return OperationResult<usize>::failure(failure);
+    }
+    return OperationResult<usize>::success(held);
 }
 
 Plan32::Plan32(Plan32&& other) noexcept : state_(other.state_) { other.state_ = nullptr; }

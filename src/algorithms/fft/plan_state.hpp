@@ -471,7 +471,28 @@ struct PlanState final {
 #endif
     // The bytes those blocks hold (the plan's footprint, PlanAccess::bytes).
     usize bytes{0};
+    // Every byte make asked memory::allocate for and the plan keeps: this
+    // record's own block, then each block's bytes with its checked-lane
+    // guard (PlanAccess::requested_bytes; Plan64::bytes states it before
+    // the plan is made).
+    usize requested{0};
 };
+
+// The blocks a plan would take, counted without allocating them (Plan64::
+// bytes, Plan32::bytes): bytes as take_plan_block would ask memory::allocate
+// for them, guards included, and their count. `refused` is set where
+// take_plan_block would return null for a reason other than the allocator
+// (a zero or unrepresentable count, or more than plan_block_capacity
+// blocks), so make would fail there.
+struct BlockTally final {
+    usize bytes{0};
+    usize blocks{0};
+    bool refused{false};
+};
+
+// Adds one block of count elements of `size` bytes to the tally, as
+// take_plan_block would take it.
+void tally_plan_block(BlockTally& tally, usize count, usize size) noexcept;
 
 // For tests and the benchmark: a plan at a given tier. Requirement: the
 // machine runs `level` (a level above simd::hardware_level() would run
@@ -500,6 +521,18 @@ struct PlanAccess final {
     // The bytes the plan's blocks hold (0 for an empty plan).
     [[nodiscard]] static usize bytes(const Plan64& plan) noexcept;
     [[nodiscard]] static usize bytes(const Plan32& plan) noexcept;
+    // The bytes make asked the allocator for and the plan holds, recorded
+    // where each was allocated (PlanState::requested; 0 for an empty plan).
+    [[nodiscard]] static usize requested_bytes(const Plan64& plan) noexcept;
+    [[nodiscard]] static usize requested_bytes(const Plan32& plan) noexcept;
+    // The bytes a plan made with these arguments would hold, counted without
+    // making it (Plan64::bytes and Plan32::bytes at make's arguments). Fails
+    // as make does for the same arguments, and with out_of_memory when the
+    // walk's temporary schedule scratch is refused.
+    [[nodiscard]] static OperationResult<usize> measure64(usize size, Mode mode, simd::Level level, Engines engines,
+                                                          WalkOptions walk) noexcept;
+    [[nodiscard]] static OperationResult<usize> measure32(usize size, Mode mode, simd::Level level, Engines engines,
+                                                          WalkOptions walk) noexcept;
     // Whether the plan's walk runs the straight-line kernels.
     [[nodiscard]] static bool straight_line(const Plan64& plan) noexcept;
     [[nodiscard]] static bool straight_line(const Plan32& plan) noexcept;
@@ -528,8 +561,12 @@ struct PlanAccess final {
 // unless the straight-line kernels cover n; false when a block is refused
 // (walk_plan.cpp).
 // With `shifted`, the shifted walk's (N >= 16, no straight-line kernels).
-[[nodiscard]] bool build_walk(PlanState& state, i32 n, bool float64, const WalkOptions& options,
-                              bool shifted) noexcept;
+// With a tally, the same tables' counts and work_count without the blocks:
+// each block the build would take is added to the tally instead, and no
+// block is taken from the state (the schedule's temporary scratch is still
+// allocated and released, as in the build).
+[[nodiscard]] bool build_walk(PlanState& state, i32 n, bool float64, const WalkOptions& options, bool shifted,
+                              BlockTally* tally) noexcept;
 
 // The engines the policy gives a plain plan of `size` at `level`, float64 or
 // float32 (plan.cpp).

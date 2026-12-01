@@ -30,6 +30,16 @@
 //       across engines (DIT forward with DIF inverse and the reverse), F6
 //       across the tiers, a DIT choice below N = 16 running DIF, and make()
 //       running the engine policy's engines.
+//   F11 Plan64::bytes and Plan32::bytes are the bytes make allocates and
+//       the plan keeps (its record, tables and own workspace, with the
+//       checked-lane guards in that build): equal to what make's
+//       allocation sites asked memory::allocate for (PlanState::requested,
+//       PlanAccess::requested_bytes; STXlib's allocator has no counting
+//       hook, so the plan records each request where it makes it), for
+//       both modes, both precisions and every size from the mode's
+//       smallest to 2^18 at make's defaults, and through PlanAccess for
+//       every engine choice and the walk's layout options up to 2^14; they
+//       refuse what make refuses, with the same kinds.
 //
 // The plain mode's DIF forward takes different paths by tier and size
 // (the fused scatter, or the residue walk and the KINV pack from the
@@ -966,6 +976,96 @@ void spectrum_in_reals() {
     CHECK(values32[0].re == 0.5F && values32[0].im == 1.5F && values32[1].re == -4.0F && values32[1].im == 8.0F);
 }
 
+// ---------------------------------------------------------------------------
+// F11: a plan's heap bytes before it is made.
+// ---------------------------------------------------------------------------
+
+[[nodiscard]] bool bytes_refused_with(const OperationResult<usize>& counted, const stxlib::ErrorKind kind) {
+    return counted.failed() && (*counted.error()).kind() == kind;
+}
+
+// The plan's own record of its requests agrees with its block record: the
+// state, then each block's bytes and guard.
+template <typename Plan>
+[[nodiscard]] bool requests_add_up(const Plan& plan) {
+    const stxlib::fft::detail::PlanState* const state = PlanAccess::state(plan);
+    if (state == nullptr) return false;
+    const usize guard = stxlib::fft::detail::checked_lanes ? stxlib::fft::detail::checked_guard_bytes : 0;
+    const usize expected = sizeof(stxlib::fft::detail::PlanState) + PlanAccess::bytes(plan) + (*state).block_count * guard;
+    return PlanAccess::requested_bytes(plan) == expected;
+}
+
+[[nodiscard]] bool counted_equals(const OperationResult<usize>& counted, const usize requested) {
+    const usize* const value = counted.value();
+    return counted.succeeded() && value != nullptr && *value == requested;
+}
+
+void plan_bytes_match_make() {
+    const Mode modes[]{Mode::plain, Mode::shifted};
+    for (usize n = 2; n <= (usize{1} << 18); n <<= 1) {
+        for (const Mode mode : modes) {
+            if (mode == Mode::plain && n < 4) continue;
+            const OperationResult<usize> wide_bytes = Plan64::bytes(n, mode);
+            const OperationResult<usize> narrow_bytes = Plan32::bytes(n, mode);
+            Plan64 wide = plan64(n, mode);
+            Plan32 narrow = plan32(n, mode);
+            CHECK(requests_add_up(wide) && requests_add_up(narrow));
+            CHECK(counted_equals(wide_bytes, PlanAccess::requested_bytes(wide)));
+            CHECK(counted_equals(narrow_bytes, PlanAccess::requested_bytes(narrow)));
+        }
+    }
+
+    // Every engine choice and the walk's layout options, through PlanAccess.
+    const Level selected = stxlib::simd::selected_level();
+    const Engines engine_choices[]{
+        Engines{.forward = Engine::dif, .inverse = Engine::dif},
+        Engines{.forward = Engine::dit, .inverse = Engine::dit},
+        Engines{.forward = Engine::walk, .inverse = Engine::walk},
+        Engines{.forward = Engine::dif, .inverse = Engine::walk},
+        Engines{.forward = Engine::walk, .inverse = Engine::dit},
+    };
+    stxlib::fft::detail::WalkOptions layouts[4]{};
+    layouts[1].gaps = false;
+    layouts[2].granule = 0;
+    layouts[3].straight_line = false;
+    for (usize n = 2; n <= (usize{1} << 14); n <<= 1) {
+        for (const Mode mode : modes) {
+            if (mode == Mode::plain && n < 4) continue;
+            for (const Engines engines : engine_choices) {
+                for (const stxlib::fft::detail::WalkOptions& layout : layouts) {
+                    OperationResult<Plan64> wide = PlanAccess::make64(n, mode, selected, engines, layout);
+                    OperationResult<Plan32> narrow = PlanAccess::make32(n, mode, selected, engines, layout);
+                    CHECK(wide.succeeded() && narrow.succeeded());
+                    if (!wide.succeeded() || !narrow.succeeded()) continue;
+                    const Plan64 wide_plan = static_cast<OperationResult<Plan64>&&>(wide).take_value();
+                    const Plan32 narrow_plan = static_cast<OperationResult<Plan32>&&>(narrow).take_value();
+                    CHECK(requests_add_up(wide_plan) && requests_add_up(narrow_plan));
+                    CHECK(counted_equals(PlanAccess::measure64(n, mode, selected, engines, layout),
+                                         PlanAccess::requested_bytes(wide_plan)));
+                    CHECK(counted_equals(PlanAccess::measure32(n, mode, selected, engines, layout),
+                                         PlanAccess::requested_bytes(narrow_plan)));
+                }
+            }
+        }
+    }
+
+    // make's refusals, with make's kinds; the empty plan holds nothing.
+    CHECK(bytes_refused_with(Plan64::bytes(0, Mode::plain), stxlib::ErrorKind::invalid_argument));
+    CHECK(bytes_refused_with(Plan64::bytes(2, Mode::plain), stxlib::ErrorKind::invalid_argument));
+    CHECK(bytes_refused_with(Plan64::bytes(1, Mode::shifted), stxlib::ErrorKind::invalid_argument));
+    CHECK(bytes_refused_with(Plan64::bytes(96, Mode::plain), stxlib::ErrorKind::invalid_argument));
+    CHECK(bytes_refused_with(Plan64::bytes(stxlib::fft::max_size * 2, Mode::plain),
+                             stxlib::ErrorKind::limit_exceeded));
+    CHECK(bytes_refused_with(Plan64::bytes(64, static_cast<Mode>(7)), stxlib::ErrorKind::invalid_argument));
+    CHECK(bytes_refused_with(Plan64::bytes(64, static_cast<Mode>(2)), stxlib::ErrorKind::invalid_argument));
+    CHECK(bytes_refused_with(Plan32::bytes(0, Mode::shifted), stxlib::ErrorKind::invalid_argument));
+    CHECK(bytes_refused_with(Plan32::bytes(stxlib::fft::max_size * 2, Mode::shifted),
+                             stxlib::ErrorKind::limit_exceeded));
+    CHECK(bytes_refused_with(Plan32::bytes(64, static_cast<Mode>(2)), stxlib::ErrorKind::invalid_argument));
+    const Plan64 empty;
+    CHECK(PlanAccess::requested_bytes(empty) == 0);
+}
+
 } // namespace
 
 int main() {
@@ -990,6 +1090,7 @@ int main() {
     dit_against_direct_sum();
     dit_round_trip_and_parseval();
     dit_tiers_agree();
+    plan_bytes_match_make();
     const Worst& record = worst();
     std::printf("worst relative L2 error in epsilons: plain64 %.3f shifted64 %.3f plain32 %.3f shifted32 %.3f\n",
                 record.plain64, record.shifted64, record.plain32, record.shifted32);
