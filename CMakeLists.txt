@@ -2056,11 +2056,17 @@ if(STXLIB_TESTS)
     # table's invariants checked after each step. Sharded (tests/shard.hpp;
     # owner: no test over a minute). If a shard nears 60 s, raise the shard
     # count, never the limit.
+    # The hash table beside std::unordered_map and the ordered map, for the
+    # integrator to run by hand (not a ctest: it only measures).
+    add_executable(stxlib_hash_bench tests/stx_hash/hash_bench.cpp)
+    target_link_libraries(stxlib_hash_bench PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_hash_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_hash_bench PRIVATE ${stxlib_test_warnings})
     add_executable(stxlib_linear_table_tests tests/stx_hash/linear_table_test.cpp)
     target_link_libraries(stxlib_linear_table_tests PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_linear_table_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_linear_table_tests PRIVATE ${stxlib_test_warnings})
-    set(STXLIB_LINEAR_TABLE_SHARDS 6)
+    set(STXLIB_LINEAR_TABLE_SHARDS 12)
     stxlib_add_shards(stxlib_linear_table ${STXLIB_LINEAR_TABLE_SHARDS} stxlib_linear_table_tests)
     math(EXPR stxlib_linear_table_last "${STXLIB_LINEAR_TABLE_SHARDS} - 1")
     foreach(stxlib_linear_table_shard RANGE ${stxlib_linear_table_last})

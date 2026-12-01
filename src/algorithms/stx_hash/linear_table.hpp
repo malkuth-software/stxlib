@@ -29,13 +29,19 @@
 // untouched: its cells are written as splits reach them.
 //
 // A cell holds up to `Capacity` entries: each the whole 64-bit hash (two
-// words) and the value. The hash is a bijection of the key (mix64), so
-// equal hashes are equal keys and no key is stored or read elsewhere: a
-// lookup that finds its key reads one cell.
+// words) and the value. The table itself holds no key. Its caller hands
+// each call the key's hash and a probe that says whether a stored value is
+// the key's (`same`), and what the key is called in the overflow map.
+// - 64-bit keys (IntegerTable below): the hash is a bijection of the key
+//   (mix64), so equal hashes are equal keys, `same` is always true, and a
+//   lookup that finds its key reads one cell and nothing else.
+// - Text keys (text_order.hpp): the caller keeps the bytes, `same` compares
+//   them, and equal hashes of different keys are told apart by it.
 //
 // Overflow. An entry whose cell is full goes to an ordered map
-// (stx_btree's unsync map) keyed by the bit-reversed hash, and the cell is
-// flagged. Bit reversal puts a cell's entries in one contiguous range of
+// (stx_btree's unsync map) keyed by the bit-reversed hash (then, for text,
+// by the key's bytes, so that keys with one hash are still found by a
+// descent and never by a scan), and the cell is flagged. Bit reversal puts a cell's entries in one contiguous range of
 // that map (its number's bits lead the key), at every depth. A lookup
 // consults the map only from a flagged cell. A split, or a removal from a
 // flagged cell, brings entries back while there is room, and clears the
@@ -60,9 +66,12 @@
 // is refused and changes nothing. A segment the allocator refuses only
 // postpones growth: the table stays denser and the insertion stands.
 //
+// Storage comes from `Blocks`: allocate and release for the segments, and
+// stx_btree's page calls for the overflow map (MemoryBlocks: STXlib's
+// allocator). The tests refuse allocations through it.
+//
 // Not here: shrinking (cells never merge; std::unordered_map does not
-// shrink either), keys that are not 64-bit integers, and allocation by an
-// injected allocator (so a refused first segment is not yet tested).
+// shrink either).
 //
 // Execution: one writer, or any number of readers and no writer.
 //
@@ -76,6 +85,7 @@
 #include "stxlib/types.hpp"
 
 #include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <optional>
@@ -106,6 +116,42 @@ namespace stxlib::stx_hash {
     return bits;
 }
 
+// The default storage: STXlib's allocator. `allocate` gives a block as it
+// comes (a segment's cells are written before they are read);
+// `allocate_page` gives stx_btree a zeroed page.
+class MemoryBlocks final {
+public:
+    [[nodiscard]] void* allocate(const usize bytes, const usize alignment) const noexcept {
+        return memory::allocate(bytes, alignment);
+    }
+    void release(void* const block) const noexcept { memory::release(block); }
+    [[nodiscard]] void* allocate_page(stx_btree::PageKind, const std::size_t bytes,
+                                      const std::size_t alignment) const noexcept {
+        void* const page = memory::allocate(bytes, alignment);
+        if (page == nullptr) return nullptr;
+        std::memset(page, 0, bytes);
+        return page;
+    }
+    void deallocate_page(stx_btree::PageKind, void* const page, std::size_t, std::size_t) const noexcept {
+        memory::release(page);
+    }
+    [[nodiscard]] bool operator==(const MemoryBlocks&) const noexcept { return true; }
+};
+
+// How 64-bit keys are called in the overflow map: by their reversed hash.
+struct IntegerOrder final {
+    using Key = std::uint64_t;
+    [[nodiscard]] static Key lowest(const u64 reversed) noexcept { return static_cast<Key>(reversed); }
+    [[nodiscard]] static u64 reversed_of(const Key& key) noexcept { return static_cast<u64>(key); }
+};
+
+// A 64-bit key's probe: its hash is its identity.
+struct IntegerProbe final {
+    u64 reversed = 0;
+    [[nodiscard]] bool same(u32) const noexcept { return true; }
+    [[nodiscard]] std::uint64_t overflow_query() const noexcept { return static_cast<std::uint64_t>(reversed); }
+};
+
 // One cell: `count` live entries in places 0 .. count - 1, each a hash in
 // two words and its value. Places past the count hold old or zero words,
 // never read as entries.
@@ -128,7 +174,7 @@ enum class Insertion : u8 {
     inserted,
     // The key was there; `value` is the value it has.
     present,
-    // An overflow page could not be had; nothing changed.
+    // A segment or an overflow page could not be had; nothing changed.
     refused,
 };
 
@@ -137,14 +183,17 @@ struct Inserted final {
     u32 value = 0;
 };
 
-// Capacity: entries a cell. SplitLoad: entries a cell, on average, past
-// which an insertion splits one. FirstLevel: the table starts with
-// 2^FirstLevel cells.
-template <u32 Capacity, u32 SplitLoad, u32 FirstLevel>
+// Order: the overflow map's key (IntegerOrder, TextOrder). Capacity:
+// entries a cell. SplitLoad: entries a cell, on average, past which an
+// insertion splits one. FirstLevel: the table starts with 2^FirstLevel
+// cells.
+template <typename Order, u32 Capacity, u32 SplitLoad, u32 FirstLevel, typename Blocks = MemoryBlocks>
 class LinearTable final {
 public:
     using CellType = Cell<Capacity>;
-    using Overflow = stx_btree::unsync::BBTreeMap<std::uint64_t, std::uint32_t>;
+    using OverflowKey = typename Order::Key;
+    using OverflowTraits = stx_btree::InlineKeyTraits<OverflowKey>;
+    using Overflow = stx_btree::unsync::BBTreeMap<OverflowKey, std::uint32_t, Blocks>;
 
     // 2^31 cells at most, so every mask below fits 32 bits.
     static constexpr u32 maximum_level = 30;
@@ -156,10 +205,11 @@ public:
     static_assert(FirstLevel <= maximum_level, "the first segment is within the table");
 
     LinearTable() noexcept = default;
+    explicit LinearTable(const Blocks& blocks) noexcept : blocks_(blocks), overflow_(blocks) {}
     LinearTable(const LinearTable&) = delete;
     LinearTable& operator=(const LinearTable&) = delete;
     LinearTable(LinearTable&& other) noexcept
-        : level_(other.level_), split_(other.split_), entries_(other.entries_),
+        : level_(other.level_), split_(other.split_), entries_(other.entries_), blocks_(other.blocks_),
           overflow_(static_cast<Overflow&&>(other.overflow_)) {
         for (u32 slot = 0; slot < segment_slots; ++slot) {
             segments_[slot] = other.segments_[slot];
@@ -182,6 +232,7 @@ public:
             level_ = taken.level_;
             split_ = taken.split_;
             entries_ = taken.entries_;
+            blocks_ = taken.blocks_;
             overflow_ = static_cast<Overflow&&>(taken.overflow_);
             taken.level_ = FirstLevel;
             taken.split_ = 0;
@@ -193,84 +244,80 @@ public:
 
     [[nodiscard]] usize size() const noexcept { return entries_; }
 
-    [[nodiscard]] Found find(const u64 key) const noexcept {
+    // The value stored for the key with this hash that `probe` calls the
+    // same.
+    template <typename Probe>
+    [[nodiscard]] Found find(const u64 hash, const Probe& probe) const noexcept {
         if (segments_[0] == nullptr) return Found{};
-        const u64 hash = mix64(key);
         const u32 low = static_cast<u32>(hash & 0xffffffffULL);
         const u32 high = static_cast<u32>(hash >> 32);
         const CellType& cell = cell_at(address_of(low));
-        const u32 matched = matches(cell, low, high);
-        if (matched != 0) {
+        u32 matched = matches(cell, low, high);
+        while (matched != 0) {
             const u32 place = static_cast<u32>(std::countr_zero(matched));
-            return Found{.found = true, .value = cell.value[place]};
+            if (probe.same(cell.value[place])) return Found{.found = true, .value = cell.value[place]};
+            matched &= matched - 1;
         }
         if (cell.overflowed == 0) return Found{};
-        const std::uint32_t* const stored = overflow_.find(static_cast<std::uint64_t>(reversed64(hash)));
+        const std::uint32_t* const stored = overflow_.find(probe.overflow_query());
         if (stored == nullptr) return Found{};
         return Found{.found = true, .value = static_cast<u32>(*stored)};
     }
 
-    // Inserts the key with `value` unless the key is present.
-    [[nodiscard]] Inserted insert(const u64 key, const u32 value) noexcept {
+    // Adds an entry for a key that find does not find. `stored` is the
+    // key's name in the overflow map, used when its cell is full. False,
+    // with nothing changed, when storage could not be had.
+    [[nodiscard]] bool insert_absent(const u64 hash, const u32 value, const OverflowKey& stored) noexcept {
         if (segments_[0] == nullptr) {
             const usize bytes = (usize{1} << FirstLevel) * sizeof(CellType);
-            void* const block = memory::allocate(bytes, cell_alignment);
-            if (block == nullptr) return Inserted{.outcome = Insertion::refused, .value = 0};
+            void* const block = blocks_.allocate(bytes, cell_alignment);
+            if (block == nullptr) return false;
             std::memset(block, 0, bytes);
             segments_[0] = static_cast<CellType*>(block);
         }
-        const u64 hash = mix64(key);
         const u32 low = static_cast<u32>(hash & 0xffffffffULL);
         const u32 high = static_cast<u32>(hash >> 32);
         CellType& cell = cell_at(address_of(low));
-        const u32 matched = matches(cell, low, high);
-        if (matched != 0) {
-            const u32 place = static_cast<u32>(std::countr_zero(matched));
-            return Inserted{.outcome = Insertion::present, .value = cell.value[place]};
-        }
-        const std::uint64_t overflow_key = static_cast<std::uint64_t>(reversed64(hash));
-        if (cell.overflowed != 0) {
-            const std::uint32_t* const stored = overflow_.find(overflow_key);
-            if (stored != nullptr) return Inserted{.outcome = Insertion::present, .value = static_cast<u32>(*stored)};
-        }
         if (cell.count < Capacity) {
             put(cell, low, high, value);
         } else {
             // The key is absent, so a false here is a page that could not be
             // had: nothing has changed.
-            const bool placed = overflow_.try_insert(overflow_key, static_cast<std::uint32_t>(value));
-            if (!placed) return Inserted{.outcome = Insertion::refused, .value = 0};
+            const bool placed = overflow_.try_insert(stored, static_cast<std::uint32_t>(value));
+            if (!placed) return false;
             cell.overflowed = 1;
         }
         entries_ += 1;
         grow_one_step();
-        return Inserted{.outcome = Insertion::inserted, .value = value};
+        return true;
     }
 
-    // Removes the key; its value, when it was present.
-    [[nodiscard]] Found erase(const u64 key) noexcept {
+    // Removes the entry find would find; its value, when there was one.
+    template <typename Probe>
+    [[nodiscard]] Found erase(const u64 hash, const Probe& probe) noexcept {
         if (segments_[0] == nullptr) return Found{};
-        const u64 hash = mix64(key);
         const u32 low = static_cast<u32>(hash & 0xffffffffULL);
         const u32 high = static_cast<u32>(hash >> 32);
         const u32 number = address_of(low);
         CellType& cell = cell_at(number);
-        const u32 matched = matches(cell, low, high);
-        if (matched != 0) {
+        u32 matched = matches(cell, low, high);
+        while (matched != 0) {
             const u32 place = static_cast<u32>(std::countr_zero(matched));
-            const u32 value = cell.value[place];
-            const u32 last = cell.count - 1;
-            cell.low[place] = cell.low[last];
-            cell.high[place] = cell.high[last];
-            cell.value[place] = cell.value[last];
-            cell.count = last;
-            entries_ -= 1;
-            if (cell.overflowed != 0) refill(cell, number);
-            return Found{.found = true, .value = value};
+            if (probe.same(cell.value[place])) {
+                const u32 value = cell.value[place];
+                const u32 last = cell.count - 1;
+                cell.low[place] = cell.low[last];
+                cell.high[place] = cell.high[last];
+                cell.value[place] = cell.value[last];
+                cell.count = last;
+                entries_ -= 1;
+                if (cell.overflowed != 0) refill(cell, number);
+                return Found{.found = true, .value = value};
+            }
+            matched &= matched - 1;
         }
         if (cell.overflowed == 0) return Found{};
-        const std::optional<typename Overflow::Entry> removed =
-            overflow_.remove(static_cast<std::uint64_t>(reversed64(hash)));
+        const std::optional<typename Overflow::Entry> removed = overflow_.remove(probe.overflow_query());
         if (!removed.has_value()) return Found{};
         entries_ -= 1;
         cell.overflowed = first_overflow(range_of(number)).found ? 1 : 0;
@@ -351,18 +398,17 @@ private:
 
     struct Candidate final {
         bool found = false;
-        u64 key = 0;
+        OverflowKey key{};
         u32 value = 0;
     };
 
     // The least overflow entry in the range.
     [[nodiscard]] Candidate first_overflow(const Range range) const noexcept {
-        const typename Overflow::Iterator at = overflow_.lower_bound(static_cast<std::uint64_t>(range.first));
+        const typename Overflow::Iterator at = overflow_.lower_bound(OverflowTraits::query_of(Order::lowest(range.first)));
         if (at == overflow_.end()) return Candidate{};
         const typename Overflow::EntryView entry = *at;
-        const u64 key = static_cast<u64>(entry.key);
-        if (key > range.last) return Candidate{};
-        return Candidate{.found = true, .key = key, .value = static_cast<u32>(entry.value)};
+        if (Order::reversed_of(entry.key) > range.last) return Candidate{};
+        return Candidate{.found = true, .key = entry.key, .value = static_cast<u32>(entry.value)};
     }
 
     // Brings the cell's overflow entries back while it has room, and leaves
@@ -376,9 +422,9 @@ private:
                 return;
             }
             const std::optional<typename Overflow::Entry> taken =
-                overflow_.remove(static_cast<std::uint64_t>(candidate.key));
+                overflow_.remove(OverflowTraits::query_of(candidate.key));
             static_cast<void>(taken);
-            const u64 hash = reversed64(candidate.key);
+            const u64 hash = reversed64(Order::reversed_of(candidate.key));
             put(cell, static_cast<u32>(hash & 0xffffffffULL), static_cast<u32>(hash >> 32), candidate.value);
         }
         cell.overflowed = first_overflow(range).found ? 1 : 0;
@@ -396,7 +442,7 @@ private:
             const usize most = ~usize{0} / sizeof(CellType);
             if ((most >> level_) == 0) return;
             const usize bytes = (usize{1} << level_) * sizeof(CellType);
-            void* const block = memory::allocate(bytes, cell_alignment);
+            void* const block = blocks_.allocate(bytes, cell_alignment);
             if (block == nullptr) return;
             segments_[segment] = static_cast<CellType*>(block);
         }
@@ -432,7 +478,7 @@ private:
 
     void release_segments() noexcept {
         for (u32 slot = 0; slot < segment_slots; ++slot) {
-            if (segments_[slot] != nullptr) memory::release(segments_[slot]);
+            if (segments_[slot] != nullptr) blocks_.release(segments_[slot]);
             segments_[slot] = nullptr;
         }
     }
@@ -442,7 +488,51 @@ private:
     u32 level_{FirstLevel};
     u32 split_{0};
     usize entries_{0};
+    [[no_unique_address]] Blocks blocks_{};
     Overflow overflow_{};
+};
+
+// The table for 64-bit keys: the hash is mix64 of the key, a bijection, so
+// the hash is the key's whole identity here.
+template <u32 Capacity, u32 SplitLoad, u32 FirstLevel, typename Blocks = MemoryBlocks>
+class IntegerTable final {
+public:
+    using Table = LinearTable<IntegerOrder, Capacity, SplitLoad, FirstLevel, Blocks>;
+
+    IntegerTable() noexcept = default;
+    explicit IntegerTable(const Blocks& blocks) noexcept : table_(blocks) {}
+
+    [[nodiscard]] usize size() const noexcept { return table_.size(); }
+
+    [[nodiscard]] Found find(const u64 key) const noexcept {
+        const u64 hash = mix64(key);
+        return table_.find(hash, IntegerProbe{.reversed = reversed64(hash)});
+    }
+
+    // Inserts the key with `value` unless the key is present.
+    [[nodiscard]] Inserted insert(const u64 key, const u32 value) noexcept {
+        const u64 hash = mix64(key);
+        const u64 reversed = reversed64(hash);
+        const Found present = table_.find(hash, IntegerProbe{.reversed = reversed});
+        if (present.found) return Inserted{.outcome = Insertion::present, .value = present.value};
+        const bool placed = table_.insert_absent(hash, value, static_cast<std::uint64_t>(reversed));
+        if (!placed) return Inserted{.outcome = Insertion::refused, .value = 0};
+        return Inserted{.outcome = Insertion::inserted, .value = value};
+    }
+
+    // Removes the key; its value, when it was present.
+    [[nodiscard]] Found erase(const u64 key) noexcept {
+        const u64 hash = mix64(key);
+        return table_.erase(hash, IntegerProbe{.reversed = reversed64(hash)});
+    }
+
+    void clear() noexcept { table_.clear(); }
+
+    // For the tests' invariant check.
+    [[nodiscard]] const Table& table() const noexcept { return table_; }
+
+private:
+    Table table_{};
 };
 
 // The production shape: a cell of two cache lines (8 bytes of header and
@@ -450,7 +540,7 @@ private:
 // The Python model of this file (linear_table_model.py, beside the design
 // note) had 3.9% of 4,786 random keys in the overflow map at this load;
 // the load is to be tuned by measurement on the M4.
-using Table64 = LinearTable<10, 6, 2>;
+using Table64 = IntegerTable<10, 6, 2>;
 static_assert(sizeof(Cell<10>) == 128, "a production cell is two cache lines");
 
 } // namespace stxlib::stx_hash
