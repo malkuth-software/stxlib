@@ -776,7 +776,8 @@ void shifted_small_subnormals(const WalkTier tier, const Real tiny, const Real e
         std::vector<Real> zeroed = mixed;
         for (usize index = 1; index < n; index += 3) {
             mixed[index] = index % 2 == 0 ? tiny : -tiny;
-            zeroed[index] = static_cast<Real>(0);
+            // Zero of the subnormal's sign, as W8's reference builds it: -tiny reads as -0.
+            zeroed[index] = index % 2 == 0 ? static_cast<Real>(0) : -static_cast<Real>(0);
         }
         const ShiftedOutputs<Real, Complex> got = shifted_outputs_of<Plan, Real, Complex>(plan, mixed);
         const ShiftedOutputs<Real, Complex> want = shifted_outputs_of<Plan, Real, Complex>(plan, zeroed);
