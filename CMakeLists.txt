@@ -2050,6 +2050,22 @@ if(STXLIB_TESTS)
     target_compile_options(stxlib_unsync_map_tests PRIVATE ${stxlib_test_warnings})
     add_test(NAME stxlib_unsync_map_tests COMMAND stxlib_unsync_map_tests)
     set_tests_properties(stxlib_unsync_map_tests PROPERTIES TIMEOUT 600)
+    # The two-level hash table (src/algorithms/stx_hash/linear_table.hpp):
+    # every sequence of five operations on a table of two-entry cells, a
+    # crowded start, and the production shape, against a model with the
+    # table's invariants checked after each step. Sharded (tests/shard.hpp;
+    # owner: no test over a minute). If a shard nears 60 s, raise the shard
+    # count, never the limit.
+    add_executable(stxlib_linear_table_tests tests/stx_hash/linear_table_test.cpp)
+    target_link_libraries(stxlib_linear_table_tests PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_linear_table_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_linear_table_tests PRIVATE ${stxlib_test_warnings})
+    set(STXLIB_LINEAR_TABLE_SHARDS 6)
+    stxlib_add_shards(stxlib_linear_table ${STXLIB_LINEAR_TABLE_SHARDS} stxlib_linear_table_tests)
+    math(EXPR stxlib_linear_table_last "${STXLIB_LINEAR_TABLE_SHARDS} - 1")
+    foreach(stxlib_linear_table_shard RANGE ${stxlib_linear_table_last})
+        set_tests_properties(stxlib_linear_table_${stxlib_linear_table_shard} PROPERTIES TIMEOUT 60)
+    endforeach()
     # The unsync map at the boundaries of its fill rule (audit of
     # 2026-12-01, proofs/stx_btree_graph.md): every single operation from
     # every state of the small-leaf families, with the structural check and
