@@ -263,7 +263,7 @@ void typed_maps() {
             CHECK(put.inserted && put.value != nullptr && (*put.value).value == key);
             where.emplace(key * 7919, put.value);
         }
-        const stxlib::HashPut<Counted> again = map.insert(0, 99);
+        const stxlib::HashPut<Counted> again = map.insert(0, u64{99});
         CHECK(!again.inserted && again.value == where[0] && (*again.value).value == 0);
         // 20,000 insertions and erasures of other keys around them.
         usize others = 0;
@@ -329,7 +329,7 @@ void typed_maps() {
         CHECK(visited == map.count());
         map.clear();
         CHECK(map.empty() && Counted::made == Counted::ended);
-        const stxlib::HashPut<Counted> put = map.insert(view_of(std::string("after")), 5);
+        const stxlib::HashPut<Counted> put = map.insert(view_of(std::string("after")), u64{5});
         CHECK(put.inserted && (*put.value).value == 5);
     }
     CHECK(Counted::made == Counted::ended);
