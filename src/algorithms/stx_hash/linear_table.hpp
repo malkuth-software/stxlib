@@ -145,11 +145,13 @@ struct IntegerOrder final {
     [[nodiscard]] static u64 reversed_of(const Key& key) noexcept { return static_cast<u64>(key); }
 };
 
-// A 64-bit key's probe: its hash is its identity.
+// A 64-bit key's probe: its hash is its identity. The reversed hash is
+// worked out only when the overflow map is consulted.
 struct IntegerProbe final {
-    u64 reversed = 0;
+    u64 hash = 0;
     [[nodiscard]] bool same(u32) const noexcept { return true; }
-    [[nodiscard]] std::uint64_t overflow_query() const noexcept { return static_cast<std::uint64_t>(reversed); }
+    [[nodiscard]] std::uint64_t overflow_query() const noexcept { return static_cast<std::uint64_t>(reversed64(hash)); }
+    [[nodiscard]] std::uint64_t overflow_key() const noexcept { return static_cast<std::uint64_t>(reversed64(hash)); }
 };
 
 // One cell: `count` live entries in places 0 .. count - 1, each a hash in
@@ -264,10 +266,12 @@ public:
         return Found{.found = true, .value = static_cast<u32>(*stored)};
     }
 
-    // Adds an entry for a key that find does not find. `stored` is the
-    // key's name in the overflow map, used when its cell is full. False,
-    // with nothing changed, when storage could not be had.
-    [[nodiscard]] bool insert_absent(const u64 hash, const u32 value, const OverflowKey& stored) noexcept {
+    // Adds an entry for a key that find does not find. `stored` gives the
+    // key's name in the overflow map (overflow_key()), asked for only when
+    // its cell is full. False, with nothing changed, when storage could not
+    // be had.
+    template <typename Stored>
+    [[nodiscard]] bool insert_absent(const u64 hash, const u32 value, const Stored& stored) noexcept {
         if (segments_[0] == nullptr) {
             const usize bytes = (usize{1} << FirstLevel) * sizeof(CellType);
             void* const block = blocks_.allocate(bytes, cell_alignment);
@@ -283,7 +287,7 @@ public:
         } else {
             // The key is absent, so a false here is a page that could not be
             // had: nothing has changed.
-            const bool placed = overflow_.try_insert(stored, static_cast<std::uint32_t>(value));
+            const bool placed = overflow_.try_insert(stored.overflow_key(), static_cast<std::uint32_t>(value));
             if (!placed) return false;
             cell.overflowed = 1;
         }
@@ -364,16 +368,24 @@ private:
         return segments_[top - FirstLevel + 1][number - (u32{1} << top)];
     }
 
-    // Bit p set: place p holds the hash. Every place is compared, and the
-    // places past the count are masked off.
+    // Bit p set: place p holds the hash. The low words of every place are
+    // compared in one pass with no decision; the places past the count are
+    // masked off; then the high word of each candidate is confirmed (one,
+    // nearly always).
     [[nodiscard]] static u32 matches(const CellType& cell, const u32 low, const u32 high) noexcept {
         u32 mask = 0;
         for (u32 place = 0; place < Capacity; ++place) {
-            const u32 equal = static_cast<u32>(cell.low[place] == low) & static_cast<u32>(cell.high[place] == high);
-            mask |= equal << place;
+            mask |= static_cast<u32>(cell.low[place] == low) << place;
         }
-        const u32 live = (u32{1} << cell.count) - 1;
-        return mask & live;
+        mask &= (u32{1} << cell.count) - 1;
+        u32 confirmed = 0;
+        u32 candidates = mask;
+        while (candidates != 0) {
+            const u32 place = static_cast<u32>(std::countr_zero(candidates));
+            confirmed |= static_cast<u32>(cell.high[place] == high) << place;
+            candidates &= candidates - 1;
+        }
+        return confirmed;
     }
 
     static void put(CellType& cell, const u32 low, const u32 high, const u32 value) noexcept {
@@ -506,16 +518,16 @@ public:
 
     [[nodiscard]] Found find(const u64 key) const noexcept {
         const u64 hash = mix64(key);
-        return table_.find(hash, IntegerProbe{.reversed = reversed64(hash)});
+        return table_.find(hash, IntegerProbe{.hash = hash});
     }
 
     // Inserts the key with `value` unless the key is present.
     [[nodiscard]] Inserted insert(const u64 key, const u32 value) noexcept {
         const u64 hash = mix64(key);
-        const u64 reversed = reversed64(hash);
-        const Found present = table_.find(hash, IntegerProbe{.reversed = reversed});
+        const IntegerProbe probe{.hash = hash};
+        const Found present = table_.find(hash, probe);
         if (present.found) return Inserted{.outcome = Insertion::present, .value = present.value};
-        const bool placed = table_.insert_absent(hash, value, static_cast<std::uint64_t>(reversed));
+        const bool placed = table_.insert_absent(hash, value, probe);
         if (!placed) return Inserted{.outcome = Insertion::refused, .value = 0};
         return Inserted{.outcome = Insertion::inserted, .value = value};
     }
@@ -523,7 +535,7 @@ public:
     // Removes the key; its value, when it was present.
     [[nodiscard]] Found erase(const u64 key) noexcept {
         const u64 hash = mix64(key);
-        return table_.erase(hash, IntegerProbe{.reversed = reversed64(hash)});
+        return table_.erase(hash, IntegerProbe{.hash = hash});
     }
 
     void clear() noexcept { table_.clear(); }
@@ -536,11 +548,13 @@ private:
 };
 
 // The production shape: a cell of two cache lines (8 bytes of header and
-// ten entries of 12), split past six entries a cell, four cells to start.
-// The Python model of this file (linear_table_model.py, beside the design
-// note) had 3.9% of 4,786 random keys in the overflow map at this load;
-// the load is to be tuned by measurement on the M4.
-using Table64 = IntegerTable<10, 6, 2>;
+// ten entries of 12), split past four entries a cell, four cells to start.
+// The load was chosen by measurement on the M4 (stxlib_hash_bench,
+// 2026-12-01, random keys, 100 to 4,000,000 entries): at four a cell 0.3%
+// to 0.7% of entries sit in the overflow map, against 2% to 3% at five and
+// 3% to 5% at six, and insertions take half the time they take at six.
+// The cells then cost 32 bytes an entry.
+using Table64 = IntegerTable<10, 4, 2>;
 static_assert(sizeof(Cell<10>) == 128, "a production cell is two cache lines");
 
 } // namespace stxlib::stx_hash

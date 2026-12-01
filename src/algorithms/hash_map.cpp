@@ -33,9 +33,9 @@ namespace {
 using Blocks = stx_hash::MemoryBlocks;
 
 // The production shape (linear_table.hpp, Table64): ten entries a cell,
-// a split past six a cell, four cells to start.
+// a split past four a cell, four cells to start.
 constexpr u32 cell_capacity = 10;
-constexpr u32 split_load = 6;
+constexpr u32 split_load = 4;
 constexpr u32 first_level = 2;
 // Slot records start as one segment of 64.
 constexpr u32 record_level = 6;
@@ -139,6 +139,7 @@ struct TextProbe final {
         return stx_hash::TextOverflowKey{
             .reversed = reversed, .bytes = bytes == nullptr ? nullptr : byte_view<const u8>(bytes), .length = length};
     }
+    [[nodiscard]] stx_hash::TextOverflowKey overflow_key() const noexcept { return overflow_query(); }
 };
 
 [[nodiscard]] u64 text_hash(const TextView key) noexcept {
@@ -224,7 +225,7 @@ HashSlot HashIndex::find(const u64 key) const noexcept {
     if (state_ == nullptr) return HashSlot{};
     const IntegerState& state = *integer_state(state_);
     const u64 hash = stx_hash::mix64(key);
-    const stx_hash::Found found = state.table.find(hash, stx_hash::IntegerProbe{.reversed = stx_hash::reversed64(hash)});
+    const stx_hash::Found found = state.table.find(hash, stx_hash::IntegerProbe{.hash = hash});
     return HashSlot{.found = found.found, .slot = found.value};
 }
 
@@ -237,12 +238,12 @@ HashInserted HashIndex::insert(const u64 key) noexcept {
     }
     IntegerState& state = *integer_state(state_);
     const u64 hash = stx_hash::mix64(key);
-    const u64 reversed = stx_hash::reversed64(hash);
-    const stx_hash::Found found = state.table.find(hash, stx_hash::IntegerProbe{.reversed = reversed});
+    const stx_hash::IntegerProbe probe{.hash = hash};
+    const stx_hash::Found found = state.table.find(hash, probe);
     if (found.found) return HashInserted{.outcome = HashInsertion::present, .slot = found.value};
     const TakenSlot taken = take_slot(state);
     if (!taken.taken) return HashInserted{};
-    const bool placed = state.table.insert_absent(hash, taken.slot, stx_hash::IntegerOrder::lowest(reversed));
+    const bool placed = state.table.insert_absent(hash, taken.slot, probe);
     if (!placed) {
         give_back(state, taken);
         return HashInserted{};
@@ -256,7 +257,7 @@ HashSlot HashIndex::erase(const u64 key) noexcept {
     if (state_ == nullptr) return HashSlot{};
     IntegerState& state = *integer_state(state_);
     const u64 hash = stx_hash::mix64(key);
-    const stx_hash::Found removed = state.table.erase(hash, stx_hash::IntegerProbe{.reversed = stx_hash::reversed64(hash)});
+    const stx_hash::Found removed = state.table.erase(hash, stx_hash::IntegerProbe{.hash = hash});
     if (!removed.found) return HashSlot{};
     put_on_erased_list(state, removed.value);
     return HashSlot{.found = true, .slot = removed.value};
@@ -343,8 +344,9 @@ HashInserted HashTextIndex::insert(const TextView key) noexcept {
         std::memcpy(copy, key.data(), key.count());
     }
     state.records.at(taken.slot) = TextRecord{.bytes = copy, .length = probe.length, .next = slot_in_use_mark};
-    const stx_hash::TextOverflowKey stored{
-        .reversed = probe.reversed, .bytes = copy == nullptr ? nullptr : byte_view<const u8>(copy), .length = probe.length};
+    // The same probe over the copy: its name in the overflow map points at
+    // the stored bytes, not the caller's.
+    const TextProbe stored{.state = &state, .bytes = copy, .length = probe.length, .reversed = probe.reversed};
     const bool placed = state.table.insert_absent(hash, taken.slot, stored);
     if (!placed) {
         if (copy != nullptr) memory::release(copy);

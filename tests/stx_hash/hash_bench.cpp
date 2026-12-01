@@ -72,9 +72,10 @@ struct Workload final {
     return workload;
 }
 
+template <typename Table>
 [[nodiscard]] Times run_table(const Workload& workload, usize& in_overflow) {
     Times times;
-    stxlib::stx_hash::Table64 table;
+    Table table;
     const usize count = workload.keys.size();
     std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
     for (usize index = 0; index < count; ++index) {
@@ -159,6 +160,50 @@ struct Workload final {
     return times;
 }
 
+// Small workloads are run many times over, a fresh map each time, so that a
+// phase lasts long enough to time: the mean of the passes.
+[[nodiscard]] usize passes_for(const usize count) noexcept {
+    const usize wanted = 400000 / count;
+    return wanted < 1 ? 1 : wanted;
+}
+
+void add_times(Times& sum, const Times& pass) noexcept {
+    sum.insert += pass.insert;
+    sum.find += pass.find;
+    sum.miss += pass.miss;
+    sum.erase += pass.erase;
+    sum.checksum = pass.checksum;
+}
+
+void divide_times(Times& sum, const usize passes) noexcept {
+    const double by = static_cast<double>(passes);
+    sum.insert /= by;
+    sum.find /= by;
+    sum.miss /= by;
+    sum.erase /= by;
+}
+
+template <typename Table>
+[[nodiscard]] Times repeated(const Workload& workload, usize& in_overflow) {
+    Times sum;
+    const usize passes = passes_for(workload.keys.size());
+    for (usize pass = 0; pass < passes; ++pass) {
+        add_times(sum, run_table<Table>(workload, in_overflow));
+    }
+    divide_times(sum, passes);
+    return sum;
+}
+
+[[nodiscard]] Times repeated_plain(Times (*const run)(const Workload&), const Workload& workload) {
+    Times sum;
+    const usize passes = passes_for(workload.keys.size());
+    for (usize pass = 0; pass < passes; ++pass) {
+        add_times(sum, run(workload));
+    }
+    divide_times(sum, passes);
+    return sum;
+}
+
 void keep_least(Times& best, const Times& round, const bool first) {
     if (first || round.insert < best.insert) best.insert = round.insert;
     if (first || round.find < best.find) best.find = round.find;
@@ -179,6 +224,7 @@ int main(const int argument_count, char** const arguments) {
     if (argument_count > 1) rounds = std::atoi(arguments[1]);
     if (rounds < 1) rounds = 1;
     const usize sizes[6] = {100, 1000, 10000, 100000, 1000000, 4000000};
+    // (Sizes below 400,000 are timed over several passes: passes_for.)
     bool agreed = true;
     for (const usize count : sizes) {
         for (int order = 0; order < 2; ++order) {
@@ -186,20 +232,31 @@ int main(const int argument_count, char** const arguments) {
             const char* const order_name = random_keys ? "random" : "sequential";
             const Workload workload = workload_of(count, random_keys);
             Times table;
+            Times table5;
+            Times table4;
+            usize in_overflow5 = 0;
+            usize in_overflow4 = 0;
             Times standard;
             Times ordered;
             usize in_overflow = 0;
             for (int round = 0; round < rounds; ++round) {
-                keep_least(table, run_table(workload, in_overflow), round == 0);
-                keep_least(standard, run_standard(workload), round == 0);
-                keep_least(ordered, run_ordered(workload), round == 0);
+                keep_least(table, repeated<stxlib::stx_hash::IntegerTable<10, 6, 2>>(workload, in_overflow), round == 0);
+                keep_least(table5, repeated<stxlib::stx_hash::IntegerTable<10, 5, 2>>(workload, in_overflow5), round == 0);
+                keep_least(table4, repeated<stxlib::stx_hash::IntegerTable<10, 4, 2>>(workload, in_overflow4), round == 0);
+                keep_least(standard, repeated_plain(&run_standard, workload), round == 0);
+                keep_least(ordered, repeated_plain(&run_ordered, workload), round == 0);
             }
-            print_row("stx_hash", count, order_name, table);
+            print_row("stx_hash/6", count, order_name, table);
+            print_row("stx_hash/5", count, order_name, table5);
+            print_row("stx_hash/4", count, order_name, table4);
             print_row("unordered_map", count, order_name, standard);
             print_row("stx_btree", count, order_name, ordered);
-            std::printf("               in the overflow map after the inserts: %zu of %zu (%.2f%%)\n", in_overflow, count,
-                        100.0 * static_cast<double>(in_overflow) / static_cast<double>(count));
-            if (table.checksum != standard.checksum || table.checksum != ordered.checksum) {
+            std::printf("               in the overflow map after the inserts, load 6, 5, 4: %.2f%% %.2f%% %.2f%%\n",
+                        100.0 * static_cast<double>(in_overflow) / static_cast<double>(count),
+                        100.0 * static_cast<double>(in_overflow5) / static_cast<double>(count),
+                        100.0 * static_cast<double>(in_overflow4) / static_cast<double>(count));
+            if (table.checksum != standard.checksum || table.checksum != ordered.checksum || table.checksum != table5.checksum ||
+                table.checksum != table4.checksum) {
                 agreed = false;
                 std::printf("               CHECKSUMS DIFFER: %llu %llu %llu\n", table.checksum, standard.checksum,
                             ordered.checksum);

@@ -193,7 +193,7 @@ public:
 
 // Two-entry cells, one cell to start, a split past one entry a cell.
 using TinySession = Session<2, 1, 0>;
-using ProductionSession = Session<10, 6, 2>;
+using ProductionSession = Session<10, 4, 2>;
 
 // Hashes that collide at every level (the first four share their low bit,
 // then split apart one bit at a time), two that leave early, and two that
@@ -374,6 +374,7 @@ struct NamedProbe final {
                                                  .bytes = reinterpret_cast<const stxlib::u8*>(mine.bytes),
                                                  .length = static_cast<u32>(mine.length)};
     }
+    [[nodiscard]] stxlib::stx_hash::TextOverflowKey overflow_key() const noexcept { return overflow_query(); }
 };
 
 class TextSession final {
@@ -396,7 +397,7 @@ public:
             const Found found = table.find(hash, probe);
             TestFailure::expect(found.found == was_present, label, "find agrees with the model before an insertion");
             if (!found.found) {
-                const bool placed = table.insert_absent(hash, slot, probe.overflow_query());
+                const bool placed = table.insert_absent(hash, slot, probe);
                 TestFailure::expect(placed, label, "memory sufficed");
                 present.insert(slot);
             }
