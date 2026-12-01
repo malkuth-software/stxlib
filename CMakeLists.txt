@@ -2050,6 +2050,24 @@ if(STXLIB_TESTS)
     target_compile_options(stxlib_unsync_map_tests PRIVATE ${stxlib_test_warnings})
     add_test(NAME stxlib_unsync_map_tests COMMAND stxlib_unsync_map_tests)
     set_tests_properties(stxlib_unsync_map_tests PROPERTIES TIMEOUT 600)
+    # The unsync map at the boundaries of its fill rule (audit of
+    # 2026-12-01, proofs/stx_btree_graph.md): every single operation from
+    # every state of the small-leaf families, with the structural check and
+    # the page count against the tree's nodes after each. Sharded
+    # (tests/shard.hpp; owner: no test over a minute): one item a shard. If
+    # a shard nears 60 s, split its item, never raise the limit.
+    add_executable(stxlib_unsync_map_exhaustive_tests tests/stx_btree/unsync_map_exhaustive_test.cpp)
+    target_link_libraries(stxlib_unsync_map_exhaustive_tests PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_unsync_map_exhaustive_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_unsync_map_exhaustive_tests PRIVATE ${stxlib_test_warnings})
+    set(STXLIB_UNSYNC_MAP_EXHAUSTIVE_SHARDS 17)
+    stxlib_add_shards(stxlib_unsync_map_exhaustive ${STXLIB_UNSYNC_MAP_EXHAUSTIVE_SHARDS}
+                      stxlib_unsync_map_exhaustive_tests)
+    math(EXPR stxlib_unsync_map_exhaustive_last "${STXLIB_UNSYNC_MAP_EXHAUSTIVE_SHARDS} - 1")
+    foreach(stxlib_unsync_map_exhaustive_shard RANGE ${stxlib_unsync_map_exhaustive_last})
+        set_tests_properties(stxlib_unsync_map_exhaustive_${stxlib_unsync_map_exhaustive_shard}
+                             PROPERTIES TIMEOUT 60)
+    endforeach()
     # The shared ordered map (src/algorithms/stx_btree/bbtree_map.hpp): the
     # single-thread differential with the structural check, the threaded
     # runs, refused insertions, and the timed stress run (2 seconds a
