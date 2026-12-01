@@ -78,6 +78,7 @@
 #include "stxlib/error.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/result.hpp"
+#include "stxlib/trivial_relocation.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib {
@@ -87,11 +88,10 @@ inline constexpr usize unique_callback_buffer_alignment = 8;
 
 namespace detail {
 
-// TODO(std-relocate): replace with stxlib::relocates_trivially<Target>
-// (trivial_relocation.hpp, branch claude/std-relocate) when that branch
-// lands. Until then only trivially copyable targets are stored inline.
+// Trivially copyable, or declared by the target's type
+// (trivial_relocation.hpp).
 template <typename Target>
-inline constexpr bool unique_callback_relocates_trivially = __is_trivially_copyable(Target);
+inline constexpr bool unique_callback_relocates_trivially = relocates_trivially<Target>;
 
 // The buffer: an inline target's bytes, or the address of its block.
 union UniqueCallbackStorage {
@@ -506,11 +506,15 @@ struct UniqueCallbackFor<Return(Arguments...) const noexcept> final {
 template <typename Signature>
 using UniqueCallback = typename detail::UniqueCallbackFor<Signature>::Type;
 
-// TODO(std-relocate): declare TrivialRelocation for every UniqueCallback
-// (trivial_relocation.hpp), one declaration, when that branch lands:
-//   template <typename Return, bool Const, bool Noexcept, typename... Arguments>
-//   struct TrivialRelocation<detail::UniqueCallbackOf<Return, Const, Noexcept, Arguments...>> {
-//       static constexpr bool declared = true;
-//   };
+// Every UniqueCallback relocates trivially, whatever its target: an inline
+// target is stored only when it relocates trivially itself, and a heap
+// target is reached through the block's address, which relocates as bytes
+// (see "Relocation" above). The callback keeps no pointer to itself, and
+// its move constructor leaves the source empty, which its destructor does
+// not undo (trivial_relocation.hpp's conditions).
+template <typename Return, bool Const, bool Noexcept, typename... Arguments>
+struct TrivialRelocation<detail::UniqueCallbackOf<Return, Const, Noexcept, Arguments...>> {
+    static constexpr bool declared = true;
+};
 
 } // namespace stxlib

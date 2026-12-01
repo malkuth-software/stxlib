@@ -17,8 +17,8 @@
 // sides (size, alignment, trivial relocation), the signatures' const and
 // noexcept rules (compile-time refusals, read through `accepts` and
 // requires-expressions), bind and from_target, assignment from inside the
-// target, and a Vector of callbacks growing with each target destroyed
-// exactly once. A call of an empty callback is a must-end case
+// target, and a Vector of callbacks growing by memcpy (every UniqueCallback
+// declares TrivialRelocation) with each target destroyed exactly once. A call of an empty callback is a must-end case
 // (death_tests.cpp, unique_callback_empty_call).
 //
 // Run under the address and undefined-behaviour sanitizers with the rest of
@@ -129,6 +129,50 @@ struct TrackedAdder final {
     }
 };
 
+// TrackedAdder with TrivialRelocation declared: inline although it has a
+// destructor (it keeps no pointer to itself).
+struct DeclaredAdder final {
+    long long total;
+    long long step;
+    unsigned mark;
+
+    DeclaredAdder(const long long initial, const long long increment) noexcept
+        : total(initial), step(increment), mark(alive_mark) {
+        born();
+    }
+    DeclaredAdder(DeclaredAdder&& other) noexcept : total(other.total), step(other.step), mark(alive_mark) {
+        if (other.mark != alive_mark) ledger.errors = ledger.errors + 1;
+        born();
+    }
+    DeclaredAdder(const DeclaredAdder&) = delete;
+    DeclaredAdder& operator=(const DeclaredAdder&) = delete;
+    DeclaredAdder& operator=(DeclaredAdder&&) = delete;
+    ~DeclaredAdder() {
+        if (mark != alive_mark) ledger.errors = ledger.errors + 1;
+        mark = 0;
+        ledger.live = ledger.live - 1;
+        ledger.destroyed = ledger.destroyed + 1;
+    }
+
+    long long operator()(const long long argument) noexcept {
+        if (mark != alive_mark) ledger.errors = ledger.errors + 1;
+        total = total + step + argument;
+        return total;
+    }
+};
+
+} // namespace
+
+template <>
+struct stxlib::TrivialRelocation<DeclaredAdder> {
+    static constexpr bool declared = true;
+};
+
+namespace {
+
+static_assert(Callback::stores_inline<DeclaredAdder>);
+static_assert(stxlib::relocates_trivially<Callback>);
+static_assert(stxlib::relocates_trivially<stxlib::UniqueCallback<void() const noexcept>>);
 static_assert(Callback::stores_inline<SmallAdder>);
 static_assert(Callback::stores_inline<FullAdder>);
 static_assert(!Callback::stores_inline<OverAdder>);
@@ -625,6 +669,52 @@ void unique_callback_inside_target() {
 
 // ---- a Vector of callbacks --------------------------------------------------
 
+// Every UniqueCallback declares TrivialRelocation, so a Vector of them grows
+// by memcpy: no target's move constructor runs during growth, and each
+// target, inline with a destructor (DeclaredAdder) or on the heap
+// (TrackedAdder), is destroyed exactly once.
+void push_made(stxlib::Vector<Callback>& callbacks, stxlib::OperationResult<Callback>&& made) {
+    CHECK(made.succeeded());
+    if (made.failed()) return;
+    const stxlib::OperationStatus pushed =
+        callbacks.push(static_cast<stxlib::OperationResult<Callback>&&>(made).take_value());
+    CHECK(pushed.succeeded());
+}
+
+void unique_callback_vector_relocates() {
+    const long long live_before = ledger.live;
+    const long long constructed_before = ledger.constructed;
+    const long long destroyed_before = ledger.destroyed;
+    const u64 granted_before = stxlib::detail::vocabulary_allocations_granted();
+    const u64 released_before = stxlib::detail::vocabulary_blocks_released();
+    {
+        stxlib::Vector<Callback> callbacks;
+        const long long count = 200;
+        for (long long index = 0; index < count; ++index) {
+            if (index % 2 == 0) {
+                DeclaredAdder declared(0, index);
+                push_made(callbacks, Callback::make(static_cast<DeclaredAdder&&>(declared)));
+            } else {
+                push_made(callbacks, make_target(TargetKind::tracked, index));
+            }
+        }
+        // Two constructions per target (the argument, then its place in the
+        // callback): growth added none.
+        CHECK(ledger.constructed - constructed_before == 2 * count);
+        CHECK(ledger.live - live_before == count);
+        for (long long index = 0; index < count; ++index) {
+            CHECK(callbacks[static_cast<usize>(index)](0) == index);
+        }
+        callbacks.erase(0);
+        CHECK(callbacks[0](0) == 2);
+        CHECK(ledger.constructed - constructed_before == 2 * count);
+    }
+    CHECK(ledger.constructed - ledger.destroyed == constructed_before - destroyed_before);
+    CHECK(stxlib::detail::vocabulary_blocks_released() - released_before ==
+          stxlib::detail::vocabulary_allocations_granted() - granted_before);
+    CHECK(ledger.errors == 0);
+}
+
 void unique_callback_vector() {
     const long long constructed_before = ledger.constructed;
     const long long destroyed_before = ledger.destroyed;
@@ -669,6 +759,7 @@ int main(const int argc, char** const argv) {
     unique_callback_bind_and_target();
     unique_callback_inside_target();
     unique_callback_vector();
+    unique_callback_vector_relocates();
     CHECK(ledger.live == 0);
     CHECK(ledger.errors == 0);
     return stxlib_tests::finish("unique_callback");
