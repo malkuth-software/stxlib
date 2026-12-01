@@ -533,6 +533,198 @@ bool refused_as(const OperationStatus status, const stxlib::ErrorKind kind) {
     return status.failed() && (*status.error()).kind() == kind;
 }
 
+// ---------------------------------------------------------------------------
+// The shifted walk (walk_plan.cpp, "The shifted walk"), N = 16 .. 2^16 at
+// every runnable tier:
+// - against the long-double direct half-bin sum (N <= 2048), bound64/32
+//   over the largest |H|, and the round trip;
+// - against BODFT (engines dif, dif) within the same bounds, and a plan
+//   mixing the two (forward walk, inverse BODFT) round-trips;
+// - every layout and granule gives the same bits; the two exact tiers give
+//   the same bits (one family).
+// ---------------------------------------------------------------------------
+
+constexpr usize shifted_oracle_limit = 2048;
+
+// The long-double direct sum H[k] = sum x[n] e^(-2 pi i (k + 1/2) n / N),
+// k < N/2, of the prototype's input: the angle (2k + 1) n pi / N is reduced
+// mod 2N exactly in integers.
+Oracle shifted_oracle_of(const usize n) {
+    Oracle result;
+    result.re.assign(n / 2, 0.0L);
+    result.im.assign(n / 2, 0.0L);
+    const long double pi = 3.141592653589793238462643383279502884L;
+    std::vector<long double> cosine(2 * n);
+    std::vector<long double> sine(2 * n);
+    for (usize index = 0; index < 2 * n; ++index) {
+        const long double angle = -pi * static_cast<long double>(index) / static_cast<long double>(n);
+        cosine[index] = std::cos(angle);
+        sine[index] = std::sin(angle);
+    }
+    for (usize k = 0; k < n / 2; ++k) {
+        long double re = 0.0L;
+        long double im = 0.0L;
+        for (usize j = 0; j < n; ++j) {
+            const usize at = ((2 * k + 1) * j) % (2 * n);
+            const long double x = static_cast<long double>(sample_at(j));
+            re = re + x * cosine[at];
+            im = im + x * sine[at];
+        }
+        result.re[k] = re;
+        result.im[k] = im;
+    }
+    return result;
+}
+
+template <typename Plan>
+Plan shifted_plan(const usize n, const Engines engines, const WalkOptions& options);
+
+template <>
+Plan64 shifted_plan<Plan64>(const usize n, const Engines engines, const WalkOptions& options) {
+    OperationResult<Plan64> made = PlanAccess::make64(n, Mode::shifted, Level::scalar, engines, options);
+    CHECK(made.succeeded());
+    if (!made.succeeded()) return Plan64();
+    return static_cast<OperationResult<Plan64>&&>(made).take_value();
+}
+
+template <>
+Plan32 shifted_plan<Plan32>(const usize n, const Engines engines, const WalkOptions& options) {
+    OperationResult<Plan32> made = PlanAccess::make32(n, Mode::shifted, Level::scalar, engines, options);
+    CHECK(made.succeeded());
+    if (!made.succeeded()) return Plan32();
+    return static_cast<OperationResult<Plan32>&&>(made).take_value();
+}
+
+// A shifted plan's spectrum and round trip of x.
+template <typename Real, typename Complex>
+struct ShiftedOutputs final {
+    std::vector<Complex> spectrum;
+    std::vector<Real> back;
+};
+
+template <typename Plan, typename Real, typename Complex>
+ShiftedOutputs<Real, Complex> shifted_outputs_of(Plan& plan, const std::vector<Real>& x) {
+    const usize n = x.size();
+    ShiftedOutputs<Real, Complex> result;
+    result.spectrum.assign(n / 2, Complex{});
+    result.back.assign(n, Real{0});
+    CHECK(plan.rfft(View<Real>(x.data(), n), MutableView<Complex>(result.spectrum.data(), n / 2)).succeeded());
+    CHECK(plan.irfft(View<Complex>(result.spectrum.data(), n / 2), MutableView<Real>(result.back.data(), n))
+              .succeeded());
+    return result;
+}
+
+template <typename Real, typename Complex>
+bool same_shifted_bits(const ShiftedOutputs<Real, Complex>& a, const ShiftedOutputs<Real, Complex>& b) {
+    return std::memcmp(a.spectrum.data(), b.spectrum.data(), a.spectrum.size() * sizeof(Complex)) == 0 &&
+           std::memcmp(a.back.data(), b.back.data(), a.back.size() * sizeof(Real)) == 0;
+}
+
+// The largest |a[k] - b[k]| over the largest |b[k]|.
+template <typename Complex>
+double spectrum_distance(const std::vector<Complex>& a, const std::vector<Complex>& b) {
+    double scale = 0.0;
+    double error = 0.0;
+    for (usize k = 0; k < a.size(); ++k) {
+        const double size = std::hypot(static_cast<double>(b[k].re), static_cast<double>(b[k].im));
+        if (size > scale) scale = size;
+        const double d = std::hypot(static_cast<double>(a[k].re) - static_cast<double>(b[k].re),
+                                    static_cast<double>(a[k].im) - static_cast<double>(b[k].im));
+        if (d > error) error = d;
+    }
+    return scale == 0.0 ? error : error / scale;
+}
+
+template <typename Real>
+double samples_distance(const std::vector<Real>& a, const std::vector<Real>& b) {
+    double error = 0.0;
+    for (usize index = 0; index < a.size(); ++index) {
+        const double d = std::fabs(static_cast<double>(a[index]) - static_cast<double>(b[index]));
+        if (d > error) error = d;
+    }
+    return error;
+}
+
+template <typename Complex>
+double oracle_distance(const std::vector<Complex>& got, const Oracle& oracle) {
+    double scale = 0.0;
+    double error = 0.0;
+    for (usize k = 0; k < got.size(); ++k) {
+        const double size = static_cast<double>(std::sqrt(oracle.re[k] * oracle.re[k] + oracle.im[k] * oracle.im[k]));
+        if (size > scale) scale = size;
+        const long double dre = oracle.re[k] - static_cast<long double>(got[k].re);
+        const long double dim = oracle.im[k] - static_cast<long double>(got[k].im);
+        const double d = static_cast<double>(std::sqrt(dre * dre + dim * dim));
+        if (d > error) error = d;
+    }
+    return error / scale;
+}
+
+template <typename Plan, typename Real, typename Complex>
+void shifted_one(const usize n, const WalkTier tier, const Oracle* const oracle, const double bound) {
+    const std::vector<Real> x = prototype_input<Real>(n);
+    const WalkOptions options = tier_options(tier);
+    Plan walk = shifted_plan<Plan>(n, walk_engines(), options);
+    CHECK(PlanAccess::engines(walk).forward == stxlib::fft::detail::Engine::walk);
+    const ShiftedOutputs<Real, Complex> got = shifted_outputs_of<Plan, Real, Complex>(walk, x);
+    Plan bodft = shifted_plan<Plan>(n, Engines{}, options);
+    const ShiftedOutputs<Real, Complex> want = shifted_outputs_of<Plan, Real, Complex>(bodft, x);
+    const double against_bodft = spectrum_distance(got.spectrum, want.spectrum);
+    const double round_trip = samples_distance(got.back, x);
+    const double against_oracle = oracle != nullptr ? oracle_distance(got.spectrum, *oracle) : 0.0;
+    // Forward on the walk, inverse on BODFT: the two directions agree.
+    Engines mixed{};
+    mixed.forward = stxlib::fft::detail::Engine::walk;
+    Plan half_walk = shifted_plan<Plan>(n, mixed, options);
+    const ShiftedOutputs<Real, Complex> crossed = shifted_outputs_of<Plan, Real, Complex>(half_walk, x);
+    const double mixed_trip = samples_distance(crossed.back, x);
+    const bool good = against_bodft < bound && round_trip < bound && against_oracle < bound && mixed_trip < bound;
+    if (!good) {
+        std::printf("  shifted %s N=%zu %s: oracle %.2e bodft %.2e round trip %.2e mixed %.2e\n", tier_name(tier), n,
+                    sizeof(Real) == sizeof(double) ? "f64" : "f32", against_oracle, against_bodft, round_trip,
+                    mixed_trip);
+    }
+    CHECK(good);
+    // Layouts and granules move cells, never values.
+    const u32 granules[3] = {0, 64, 1U << 14};
+    for (usize variant = 0; variant < 4; ++variant) {
+        WalkOptions other = options;
+        if (variant == 3) {
+            other.gaps = false;
+        } else {
+            other.granule = granules[variant];
+        }
+        Plan relaid = shifted_plan<Plan>(n, walk_engines(), other);
+        CHECK(same_shifted_bits(shifted_outputs_of<Plan, Real, Complex>(relaid, x), got));
+    }
+}
+
+void shifted_walk(const WalkTier* const tiers, const usize tier_count) {
+    for (usize lg = 4; lg <= 16; ++lg) {
+        const usize n = usize{1} << lg;
+        Oracle oracle;
+        const bool checked = n <= shifted_oracle_limit;
+        if (checked) oracle = shifted_oracle_of(n);
+        for (usize which = 0; which < tier_count; ++which) {
+            shifted_one<Plan64, double, Complex64>(n, tiers[which], checked ? &oracle : nullptr, bound64);
+            shifted_one<Plan32, float, Complex32>(n, tiers[which], checked ? &oracle : nullptr, bound32);
+        }
+        // The exact tiers are one family: the same bits.
+        if (stxlib::fft::detail::walk_tier_runs(WalkTier::exact128)) {
+            const std::vector<double> x = prototype_input<double>(n);
+            Plan64 portable = shifted_plan<Plan64>(n, walk_engines(), tier_options(WalkTier::exact_portable));
+            Plan64 wide128 = shifted_plan<Plan64>(n, walk_engines(), tier_options(WalkTier::exact128));
+            CHECK(same_shifted_bits(shifted_outputs_of<Plan64, double, Complex64>(portable, x),
+                                    shifted_outputs_of<Plan64, double, Complex64>(wide128, x)));
+            const std::vector<float> xf = prototype_input<float>(n);
+            Plan32 portable32 = shifted_plan<Plan32>(n, walk_engines(), tier_options(WalkTier::exact_portable));
+            Plan32 wide128_32 = shifted_plan<Plan32>(n, walk_engines(), tier_options(WalkTier::exact128));
+            CHECK(same_shifted_bits(shifted_outputs_of<Plan32, float, Complex32>(portable32, xf),
+                                    shifted_outputs_of<Plan32, float, Complex32>(wide128_32, xf)));
+        }
+    }
+}
+
 void const_refusals() {
     constexpr stxlib::ErrorKind invalid = stxlib::ErrorKind::invalid_argument;
     const usize n = 1024;
@@ -676,6 +868,7 @@ int main() {
     layouts_agree(tiers, tier_count);
     straight_line_agrees(tiers, tier_count);
     subnormal_rule(tiers, tier_count);
+    shifted_walk(tiers, tier_count);
     threads_share_one_plan();
     footprint();
     return stxlib_tests::finish("stx_fft walk");

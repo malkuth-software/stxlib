@@ -8,7 +8,11 @@ change BFFT; three modes, each its own kernel. On 2026-11-22 the owner
 asked for BFFT's speed: the rest of the DIF engine and the DIT kernel came
 over then (branch `claude/fft-speed`). On 2026-11-28 the dip mode and its
 kernel (`dip.inc`, from `src/detail/bruun_dip_kernel.hpp`) were deleted
-(owner: it is available in BFFT already; STXC C4).
+(owner: it is available in BFFT already; STXC C4). On 2026-12-01 the
+owner asked for the shifted mode in the PSFT's form: from N = 16 it runs
+the shifted walk (`walk_plan.cpp`, "The shifted walk"; in-house, no BFFT
+text), and BODFT (`bodft.inc`) runs below N = 16 and as the shifted mode's
+second engine (engines dif, dif), unchanged.
 
 | STXlib file | BFFT file (at `edf5f01`) | What came over |
 |---|---|---|

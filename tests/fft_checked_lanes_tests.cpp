@@ -196,12 +196,28 @@ int main(int argc, char** argv) {
     usize runs = 0;
     for (const Level level : levels) {
         if (static_cast<int>(level) > static_cast<int>(hardware)) continue;
-        // The shifted mode (BODFT): one engine.
+        // The shifted mode's BODFT (engines dif, dif).
         Combination shifted{};
         shifted.mode = Mode::shifted;
         shifted.level = level;
         shifted.lanes_expected = false; // BODFT's own intrinsics, checked by ASan
         run_every_size(shifted, 2, shard, item, runs);
+        // The shifted walk (from N = 16) at every walk tier, with the gaps
+        // and the automatic granule, and without gaps in one sweep a pass.
+        for (const WalkTier tier : tiers) {
+            if (!stxlib::fft::detail::walk_tier_runs(tier)) continue;
+            for (int shape = 0; shape < 2; ++shape) {
+                Combination walked{};
+                walked.mode = Mode::shifted;
+                walked.level = level;
+                walked.engines = Engines{.forward = Engine::walk, .inverse = Engine::walk};
+                walked.walk = walk_options(tier, false);
+                walked.walk.gaps = shape == 0;
+                walked.walk.granule = shape == 0 ? stxlib::fft::detail::walk_granule_automatic : 0;
+                walked.lanes_expected = true;
+                run_every_size(walked, 16, shard, item, runs);
+            }
+        }
         // The plain mode: every forward and inverse engine pair. A pair with
         // the walk also runs every walk tier this machine runs, with and
         // without the straight-line kernels, the gaps on and off, and three

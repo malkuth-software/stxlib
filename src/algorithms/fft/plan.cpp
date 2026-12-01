@@ -570,12 +570,18 @@ struct NativeScratch final {
     return true;
 }
 
-// DIT and the PSFT run from N = 16; below that a plan runs DIF. The other
-// modes read as dif, dif.
+// DIT and the PSFT run from N = 16; below that a plan runs DIF. The shifted
+// mode runs its walk (walk_plan.cpp, "The shifted walk") where a direction
+// names Engine::walk and BFFT's BODFT otherwise (read as dif); below N = 16
+// it runs BODFT, as dif, dif.
 [[nodiscard]] Engines effective_engines(const Engines engines, const Mode mode, const usize size) noexcept {
     Engines result{};
-    if (mode != Mode::plain || size < 16) return result;
-    result = engines;
+    if (size < 16) return result;
+    if (mode == Mode::plain) result = engines;
+    if (mode == Mode::shifted) {
+        result.forward = engines.forward == Engine::walk ? Engine::walk : Engine::dif;
+        result.inverse = engines.inverse == Engine::walk ? Engine::walk : Engine::dif;
+    }
     return result;
 }
 
@@ -780,13 +786,30 @@ void bodft_perm(i32* const perm, const i32 base, const i32 stride, const i32 cou
         built = true;
         if (runs(plan.engines, Engine::dif)) built = build_dif(plan, n, precision);
         if (built && runs(plan.engines, Engine::dit)) built = build_dit(plan, n, precision);
-        if (built && runs(plan.engines, Engine::walk)) built = build_walk(plan, n, float64, walk);
+        if (built && runs(plan.engines, Engine::walk)) built = build_walk(plan, n, float64, walk, false);
     }
-    if (mode == Mode::shifted) built = build_bodft(plan, n, precision);
-    if (built && mode != Mode::plain) {
+    if (mode == Mode::shifted) {
+        // BODFT where a direction reads dif (it reads a flushed staging copy);
+        // the walk flushes as it loads and stores, and works in the plan's
+        // workspace (work_size stays 0: the shifted mode has no *_with_work).
         const usize element = precision == Precision::float32 ? sizeof(float) : sizeof(double);
-        plan.staging = take_block(plan, size + 2, element);
-        built = plan.staging != nullptr;
+        built = true;
+        if (runs(plan.engines, Engine::dif)) {
+            built = build_bodft(plan, n, precision);
+            if (built) {
+                plan.staging = take_block(plan, size + 2, element);
+                built = plan.staging != nullptr;
+            }
+        }
+        if (built && runs(plan.engines, Engine::walk)) {
+            WalkOptions shifted_walk = walk;
+            shifted_walk.straight_line = false;
+            built = build_walk(plan, n, float64, shifted_walk, true);
+            if (built) {
+                plan.workspace = take_block(plan, scratch_alignment / element + plan.walk.work_count, element);
+                built = plan.workspace != nullptr;
+            }
+        }
     }
     if (built && mode == Mode::plain) {
         const usize element = precision == Precision::float32 ? sizeof(float) : sizeof(double);
@@ -1399,6 +1422,12 @@ OperationStatus Plan64::rfft(const View<double> input, const MutableView<Complex
         detail::plain_forward64(plan, input.data(), output.data(), static_cast<double*>(plan.workspace));
         return OperationStatus::success();
     }
+    if (plan.engines.forward == detail::Engine::walk) {
+        // The shifted walk flushes as it loads and stores (walk_lanes.inc).
+        (*plan.walk_kernels).forward64(plan.walk, input.data(), output.data(),
+                                        detail::scratch_in(static_cast<double*>(plan.workspace), 0));
+        return OperationStatus::success();
+    }
     const double* const source = detail::flushed_inputs(plan, input.data(), input.count());
     if (plan.mode == Mode::shifted) kernels.bodft_forward64(plan.bodft, source, output.data());
     detail::flush_outputs(output.data(), output.count());
@@ -1416,6 +1445,11 @@ OperationStatus Plan64::irfft(const View<Complex64> input, const MutableView<dou
     const detail::Kernels& kernels = *plan.kernels;
     if (plan.mode == Mode::plain) {
         detail::plain_inverse64(plan, input.data(), output.data(), static_cast<double*>(plan.workspace));
+        return OperationStatus::success();
+    }
+    if (plan.engines.inverse == detail::Engine::walk) {
+        (*plan.walk_kernels).inverse64(plan.walk, input.data(), output.data(),
+                                        detail::scratch_in(static_cast<double*>(plan.workspace), 0));
         return OperationStatus::success();
     }
     const Complex64* const source = detail::flushed_inputs(plan, input.data(), input.count());
@@ -1595,6 +1629,12 @@ OperationStatus Plan32::rfft(const View<float> input, const MutableView<Complex3
         detail::plain_forward32(plan, input.data(), output.data(), static_cast<float*>(plan.workspace));
         return OperationStatus::success();
     }
+    if (plan.engines.forward == detail::Engine::walk) {
+        // The shifted walk flushes as it loads and stores (walk_lanes.inc).
+        (*plan.walk_kernels).forward32(plan.walk, input.data(), output.data(),
+                                        detail::scratch_in(static_cast<float*>(plan.workspace), 0));
+        return OperationStatus::success();
+    }
     const float* const source = detail::flushed_inputs(plan, input.data(), input.count());
     if (plan.mode == Mode::shifted) kernels.bodft_forward32(plan.bodft, source, output.data());
     detail::flush_outputs(output.data(), output.count());
@@ -1612,6 +1652,11 @@ OperationStatus Plan32::irfft(const View<Complex32> input, const MutableView<flo
     const detail::Kernels& kernels = *plan.kernels;
     if (plan.mode == Mode::plain) {
         detail::plain_inverse32(plan, input.data(), output.data(), static_cast<float*>(plan.workspace));
+        return OperationStatus::success();
+    }
+    if (plan.engines.inverse == detail::Engine::walk) {
+        (*plan.walk_kernels).inverse32(plan.walk, input.data(), output.data(),
+                                        detail::scratch_in(static_cast<float*>(plan.workspace), 0));
         return OperationStatus::success();
     }
     const Complex32* const source = detail::flushed_inputs(plan, input.data(), input.count());
