@@ -57,7 +57,9 @@ env:
 jobs:
   # The push to main repeats nothing the merged pull request's run did (owner,
   # 2026-11-30: "it runs once on the actual merge and once on the pr. so it is
-  # actually excess work"). A pull request records the tree it checked out
+  # actually excess work"). A checkpoint pull request (checkpoint/*: everything
+  # merges through one, and only its run checks the STXC passes over the whole
+  # tree, as main's own run does) records the tree it checked out
   # (tools/ci_main_coverage.py write) and hands each build leg's compiler cache
   # on as an artifact (stxlib-ccache-<leg>, the working set that leg used). A
   # push to main whose tree an older pull request run of this workflow built,
@@ -83,7 +85,7 @@ jobs:
         run: python3 -B -m unittest discover -s tools -p test_ci_main_coverage.py
       - name: Record the tree this run checks
         id: record
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'checkpoint/')
         continue-on-error: true
         run: python3 -B tools/ci_main_coverage.py write --kind stxlib-ci --out .ci/tree-receipt
       - uses: actions/upload-artifact@v5
@@ -101,6 +103,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: >-
           python3 -B tools/ci_main_coverage.py lookup --kind stxlib-ci --workflow .github/workflows/ci.yml
+          --producer-branch-prefix checkpoint/
           --job "linux-glibc (debug)"
           --job "linux-glibc (no-exceptions)"
           --job "linux-glibc (asan)"
@@ -251,13 +254,21 @@ jobs:
       # The STXC sweeping passes' gates (tools/stxc_passes/README.md, audit
       # D1 and D2) on the Debug build's compile_commands.json: clang-tidy and
       # the stxc_rewrite tool, each pass against its shrink-only baseline.
-      # A pull request checks only the units its change reaches.
+      # A pull request checks only the units its change reaches, except a
+      # checkpoint pull request (checkpoint/*), which checks the whole tree:
+      # everything merges through one, its run is the gate before the merge,
+      # and the push to main it covers (the coverage job) runs no pass of its
+      # own (coordinator ruling, 2026-12-01). A push or dispatch checks the
+      # whole tree.
       - name: STXC passes (D1, D2)
         if: ${{ !cancelled() && matrix.leg == 'debug' }}
+        env:
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
         run: |
           python3 -B tools/stxc_passes/stxc_passes.py build-tool --llvm-dir /usr/lib/llvm-22/lib/cmake/llvm
           changed=()
-          if [ "${{ github.event_name }}" = pull_request ]; then
+          if [ "$EVENT" = pull_request ] && [[ "$HEAD_REF" != checkpoint/* ]]; then
             # The checkout is the merge commit; its first parent is the base.
             git fetch --no-tags --deepen=1 origin
             changed=(--changed-from HEAD^1)

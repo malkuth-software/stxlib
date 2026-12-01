@@ -211,6 +211,21 @@ class CoveringReceiptTests(unittest.TestCase):
         github.artifacts = tampered  # type: ignore[method-assign]
         self.assertIsNone(covered(github))
 
+    def test_a_branch_prefix_takes_only_that_branchs_runs(self) -> None:
+        checkpoint: FakeGitHub = FakeGitHub()
+        checkpoint.run_record['head_branch'] = 'checkpoint/2026-12-01-rollup-2'
+        found: dict[str, Any] | None = ci_main_coverage.covering_receipt(
+            checkpoint, KIND, TREE, 20, WORKFLOW, [JOB], [NEEDED], branch_prefix='checkpoint/')
+        self.assertIsNotNone(found)
+        feature: FakeGitHub = FakeGitHub()
+        feature.run_record['head_branch'] = 'claude/feature'
+        self.assertIsNone(ci_main_coverage.covering_receipt(feature, KIND, TREE, 20, WORKFLOW, [JOB], [NEEDED],
+                                                            branch_prefix='checkpoint/'))
+        unnamed: FakeGitHub = FakeGitHub()
+        self.assertIsNone(ci_main_coverage.covering_receipt(unnamed, KIND, TREE, 20, WORKFLOW, [JOB], [NEEDED],
+                                                            branch_prefix='checkpoint/'))
+        self.assertEqual(covered(feature), 10)
+
     def test_needs_every_named_artifact_unexpired(self) -> None:
         expired: FakeGitHub = FakeGitHub()
         expired.held[NEEDED] = True
@@ -335,12 +350,28 @@ class WorkflowTests(unittest.TestCase):
             else:
                 self.assertIn('    ' + SKIP + '\n', job, name)
 
-    def test_only_a_push_to_main_looks_up_and_only_a_pull_request_records(self) -> None:
+    def test_only_a_push_to_main_looks_up_and_only_a_checkpoint_pull_request_records(self) -> None:
         lookup: str = self.coverage[self.coverage.index('id: lookup'):]
         self.assertIn("github.event_name == 'push' && github.ref == 'refs/heads/main'", lookup.splitlines()[1])
-        self.assertIn('lookup --kind stxlib-ci --workflow .github/workflows/ci.yml', lookup)
+        self.assertIn('lookup --kind stxlib-ci --workflow .github/workflows/ci.yml\n'
+                      '          --producer-branch-prefix checkpoint/\n', lookup)
         record: str = self.coverage[self.coverage.index('id: record'):]
-        self.assertIn("if: github.event_name == 'pull_request'", record.splitlines()[1])
+        self.assertEqual("        if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'checkpoint/')",
+                         record.splitlines()[1])
+
+    def test_a_checkpoint_pull_request_runs_the_stxc_passes_over_the_whole_tree(self) -> None:
+        # The covered push skips the debug leg, so the run it takes must have
+        # checked the whole tree: only a non-checkpoint pull request narrows.
+        glibc: str = job_text(self.workflow, 'linux-glibc')
+        step: str = glibc[glibc.index('- name: STXC passes (D1, D2)'):]
+        step = step[:step.index('\n      - ')]
+        self.assertIn('          HEAD_REF: ${{ github.head_ref }}\n', step)
+        self.assertNotIn('${{ github.head_ref }}', step[step.index('run: |'):])
+        narrowing: str = 'if [ "$EVENT" = pull_request ] && [[ "$HEAD_REF" != checkpoint/* ]]; then\n'
+        self.assertEqual(step.count(narrowing), 1)
+        self.assertEqual(step.count('--changed-from'), 1)
+        self.assertLess(step.index(narrowing), step.index('--changed-from'))
+        self.assertLess(step.index('--changed-from'), step.index('          fi\n'))
 
     def test_the_lookup_names_every_job_it_skips(self) -> None:
         expected: list[str] = []
