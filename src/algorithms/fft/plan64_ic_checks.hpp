@@ -29,6 +29,26 @@ namespace stxlib::detail::ic::fft_plan64 {
     return result;
 }
 
+// Plan64::bytes: mode <= 1; else failure invalid_argument.
+[[nodiscard]] constexpr bool admits_bytes_mode(const u8 mode) noexcept {
+    const bool result = mode <= 1;
+    return result;
+}
+
+// Plan64::bytes: requested <= max_size; else failure limit_exceeded.
+[[nodiscard]] constexpr bool admits_bytes_size_limit(const usize requested) noexcept {
+    const bool result = requested <= ::stxlib::fft::max_size;
+    return result;
+}
+
+// Plan64::bytes: power_of_two(requested) and (requested >= 4 or (mode == 1 and requested >= 2)); else failure
+// invalid_argument.
+[[nodiscard]] constexpr bool admits_bytes_size_shape(const usize requested, const u8 mode) noexcept {
+    const bool result = (requested != 0 && (requested & (requested - 1)) == 0)
+                     && ((requested >= 4) || ((mode == 1) && (requested >= 2)));
+    return result;
+}
+
 // Plan64::rfft: input_count == size; else failure invalid_argument.
 [[nodiscard]] constexpr bool admits_rfft_input(const usize input_count, const usize size) noexcept {
     const bool result = input_count == size;

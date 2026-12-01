@@ -459,9 +459,12 @@ void fill_twiddles(T* const table, const i32 n) noexcept {
     return k + (k >> shift) * gap + (k >> shift2) * gap;
 }
 
+// With a tally, every block below is counted into it instead of taken
+// (build_walk); the counts come from the same code, so the tally is the
+// blocks the build takes.
 template <typename T>
-[[nodiscard]] bool build_walk_of(PlanState& state, const i32 n, const WalkOptions& options,
-                                 const bool shifted) noexcept {
+[[nodiscard]] bool build_walk_of(PlanState& state, const i32 n, const WalkOptions& options, const bool shifted,
+                                 BlockTally* const tally) noexcept {
     WalkTables& tables = state.walk;
     const u32 un = static_cast<u32>(n);
     const u32 m = static_cast<u32>(std::countr_zero(un));
@@ -470,13 +473,19 @@ template <typename T>
     tables.eighth = eighth;
     tables.shifted = shifted;
 
-    T* const table = static_cast<T*>(take_plan_block(state, 2 * (static_cast<usize>(eighth) + 1), sizeof(T)));
-    if (table == nullptr) return false;
-    fill_twiddles<T>(table, n);
-    if constexpr (sizeof(T) == sizeof(double)) {
-        tables.twiddles64 = table;
+    const usize table_count = 2 * (static_cast<usize>(eighth) + 1);
+    T* table = nullptr;
+    if (tally != nullptr) {
+        tally_plan_block(*tally, table_count, sizeof(T));
     } else {
-        tables.twiddles32 = table;
+        table = static_cast<T*>(take_plan_block(state, table_count, sizeof(T)));
+        if (table == nullptr) return false;
+        fill_twiddles<T>(table, n);
+        if constexpr (sizeof(T) == sizeof(double)) {
+            tables.twiddles64 = table;
+        } else {
+            tables.twiddles32 = table;
+        }
     }
 
     const i32 limit = sizeof(T) == sizeof(double) ? straight_line_limit64 : straight_line_limit32;
@@ -590,17 +599,10 @@ template <typename T>
         segment_count = segment_count + 1;
     }
 
-    // The plan's blocks.
-    WalkPass* const final_passes = static_cast<WalkPass*>(take_plan_block(state, pass_count, sizeof(WalkPass)));
-    WalkSegment* const final_segments =
-        static_cast<WalkSegment*>(take_plan_block(state, segment_count, sizeof(WalkSegment)));
+    // The plan's blocks: their counts, then the blocks in that order (or
+    // the tally of them).
     u32 row_count = terminal_t >= 1 ? (u32{1} << (terminal_t - 1)) - 1 : 0;
     if (shifted) row_count = u32{1} << (terminal_t - 1);
-    WalkRow* const rows =
-        static_cast<WalkRow*>(take_plan_block(state, row_count == 0 ? 1 : row_count, sizeof(WalkRow)));
-    T* const row_strip = shifted ? static_cast<T*>(take_plan_block(state, 4 * static_cast<usize>(row_count), sizeof(T)))
-                                 : nullptr;
-    if (shifted && row_strip == nullptr) return false;
     usize strip_total = 0;
     usize cell4_total = 0;
     usize cell2_total = 0;
@@ -613,11 +615,30 @@ template <typename T>
             cell2_total = cell2_total + p.cell_count;
         }
     }
-    T* const strips = static_cast<T*>(take_plan_block(state, strip_total == 0 ? 1 : strip_total, sizeof(T)));
-    WalkCell4* const all_cells4 =
-        static_cast<WalkCell4*>(take_plan_block(state, cell4_total == 0 ? 1 : cell4_total, sizeof(WalkCell4)));
-    WalkCell2* const all_cells2 =
-        static_cast<WalkCell2*>(take_plan_block(state, cell2_total == 0 ? 1 : cell2_total, sizeof(WalkCell2)));
+    const usize row_block = row_count == 0 ? 1 : row_count;
+    const usize strip_block = strip_total == 0 ? 1 : strip_total;
+    const usize cell4_block = cell4_total == 0 ? 1 : cell4_total;
+    const usize cell2_block = cell2_total == 0 ? 1 : cell2_total;
+    if (tally != nullptr) {
+        tally_plan_block(*tally, pass_count, sizeof(WalkPass));
+        tally_plan_block(*tally, segment_count, sizeof(WalkSegment));
+        tally_plan_block(*tally, row_block, sizeof(WalkRow));
+        if (shifted) tally_plan_block(*tally, 4 * static_cast<usize>(row_count), sizeof(T));
+        tally_plan_block(*tally, strip_block, sizeof(T));
+        tally_plan_block(*tally, cell4_block, sizeof(WalkCell4));
+        tally_plan_block(*tally, cell2_block, sizeof(WalkCell2));
+        return true;
+    }
+    WalkPass* const final_passes = static_cast<WalkPass*>(take_plan_block(state, pass_count, sizeof(WalkPass)));
+    WalkSegment* const final_segments =
+        static_cast<WalkSegment*>(take_plan_block(state, segment_count, sizeof(WalkSegment)));
+    WalkRow* const rows = static_cast<WalkRow*>(take_plan_block(state, row_block, sizeof(WalkRow)));
+    T* const row_strip = shifted ? static_cast<T*>(take_plan_block(state, 4 * static_cast<usize>(row_count), sizeof(T)))
+                                 : nullptr;
+    if (shifted && row_strip == nullptr) return false;
+    T* const strips = static_cast<T*>(take_plan_block(state, strip_block, sizeof(T)));
+    WalkCell4* const all_cells4 = static_cast<WalkCell4*>(take_plan_block(state, cell4_block, sizeof(WalkCell4)));
+    WalkCell2* const all_cells2 = static_cast<WalkCell2*>(take_plan_block(state, cell2_block, sizeof(WalkCell2)));
     if (final_passes == nullptr || final_segments == nullptr || rows == nullptr || strips == nullptr ||
         all_cells4 == nullptr || all_cells2 == nullptr) {
         return false;
@@ -755,10 +776,10 @@ template <typename T>
 
 } // namespace
 
-bool build_walk(PlanState& state, const i32 n, const bool float64, const WalkOptions& options,
-                const bool shifted) noexcept {
-    const bool result = float64 ? build_walk_of<double>(state, n, options, shifted)
-                                : build_walk_of<float>(state, n, options, shifted);
+bool build_walk(PlanState& state, const i32 n, const bool float64, const WalkOptions& options, const bool shifted,
+                BlockTally* const tally) noexcept {
+    const bool result = float64 ? build_walk_of<double>(state, n, options, shifted, tally)
+                                : build_walk_of<float>(state, n, options, shifted, tally);
     return result;
 }
 

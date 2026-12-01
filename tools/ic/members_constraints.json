@@ -701,6 +701,12 @@
     },
     {
       "type": "stxlib::fft::Plan32",
+      "member": "bytes",
+      "constraints": "Requires mode <= 1, else failure invalid_argument, unchanged. Requires requested <= max_size, else failure limit_exceeded, unchanged. Requires power_of_two(requested) and (requested >= 4 or (mode == 1 and requested >= 2)), else failure invalid_argument, unchanged. Fails out_of_memory (the walk's temporary schedule scratch, or a table make could not take), unchanged. Thread: any.",
+      "declaration": "include/stxlib/fft_plan32.ic.toml"
+    },
+    {
+      "type": "stxlib::fft::Plan32",
       "member": "empty",
       "constraints": "No declared constraint.",
       "declaration": "include/stxlib/fft_plan32.ic.toml"
@@ -763,6 +769,12 @@
       "type": "stxlib::fft::Plan64",
       "member": "bins",
       "constraints": "No declared constraint.",
+      "declaration": "include/stxlib/fft_plan64.ic.toml"
+    },
+    {
+      "type": "stxlib::fft::Plan64",
+      "member": "bytes",
+      "constraints": "Requires mode <= 1, else failure invalid_argument, unchanged. Requires requested <= max_size, else failure limit_exceeded, unchanged. Requires power_of_two(requested) and (requested >= 4 or (mode == 1 and requested >= 2)), else failure invalid_argument, unchanged. Fails out_of_memory (the walk's temporary schedule scratch, or a table make could not take), unchanged. Thread: any.",
       "declaration": "include/stxlib/fft_plan64.ic.toml"
     },
     {

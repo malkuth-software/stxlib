@@ -89,6 +89,79 @@
       "leaves": "unchanged"
     },
     {
+      "name": "stxlib.fft.plan32.bytes",
+      "mode": "legal",
+      "call": "bytes",
+      "kind": "static",
+      "thread": "any",
+      "state": null,
+      "moves": null,
+      "inputs": [
+        {
+          "name": "requested",
+          "type": "usize",
+          "bounded_by": [
+            "requested <= max_size",
+            "power_of_two(requested) and (requested >= 4 or (mode == 1 and requested >= 2))"
+          ]
+        },
+        {
+          "name": "mode",
+          "type": "u8",
+          "bounded_by": [
+            "mode <= 1",
+            "power_of_two(requested) and (requested >= 4 or (mode == 1 and requested >= 2))"
+          ]
+        }
+      ],
+      "requires": [
+        "mode <= 1",
+        "requested <= max_size",
+        "power_of_two(requested) and (requested >= 4 or (mode == 1 and requested >= 2))"
+      ],
+      "fails": [
+        {
+          "failure": "out_of_memory",
+          "when": "the walk's temporary schedule scratch, or a table make could not take",
+          "leaves": "unchanged"
+        }
+      ],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.fft.plan32.bytes.misuse.bytes_mode",
+      "mode": "misuse",
+      "call": "bytes",
+      "violates": "mode <= 1",
+      "expect": {
+        "kind": "failure",
+        "failure": "invalid_argument"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.fft.plan32.bytes.misuse.bytes_size_limit",
+      "mode": "misuse",
+      "call": "bytes",
+      "violates": "requested <= max_size",
+      "expect": {
+        "kind": "failure",
+        "failure": "limit_exceeded"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.fft.plan32.bytes.misuse.bytes_size_shape",
+      "mode": "misuse",
+      "call": "bytes",
+      "violates": "power_of_two(requested) and (requested >= 4 or (mode == 1 and requested >= 2))",
+      "expect": {
+        "kind": "failure",
+        "failure": "invalid_argument"
+      },
+      "leaves": "unchanged"
+    },
+    {
       "name": "stxlib.fft.plan32.empty.empty",
       "mode": "legal",
       "call": "empty",
