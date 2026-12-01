@@ -8,8 +8,10 @@
 // insertion where stx_auxlib threw std::bad_alloc: nothing is inserted, the
 // key and value are left as they were, the outcome says neither inserted
 // nor present (value null), and out_of_memory() is true until the next
-// insertion. As before, the pages a split needs are reserved before
-// anything changes, so a refusal leaves the entries unchanged.
+// insertion. As before, the pages a split needs are reserved before any
+// entry changes, so a refusal leaves the entries unchanged. (The shared
+// prefix may already have been shortened for the key; it stays shared by
+// every key: proofs/stx_btree_graph.md, exit I5.)
 
 #include "algorithms/stx_btree/detail/batch.hpp"
 #include "algorithms/stx_btree/detail/node.hpp"
