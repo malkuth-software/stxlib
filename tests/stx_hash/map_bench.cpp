@@ -233,7 +233,7 @@ void composite_pass(const Workload<CompositeKey>& workload, Times& times) {
     std::string buffer;
     const auto view = [&buffer](const CompositeKey& key) {
         encode_composite(key, buffer);
-        return stxlib::TextView::adopt_validated(buffer.data(), buffer.size());
+        return stxlib::detail::TextViewAccess::adopt_validated(buffer.data(), buffer.size());
     };
     const usize count = workload.keys.size();
     std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
