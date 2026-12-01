@@ -45,7 +45,6 @@ This is a B-tree, not a B+ tree: every entry is stored once. An internal node ho
 | `allocate_page`, `deallocate_page` of the map's allocator (by default `memory::allocate`, `memory::release` and `memset`) | `reserve_pages`, the first insertion's root page, `release_page`, `release_all` |
 | `memcpy`, `memmove`, `memcmp` | node moves, column moves, the count's loads, string comparisons |
 | the key's and value's move constructor and destructor | entry moves inside and between nodes, `EntryBuffer`, teardown |
-| `requirement_failed` (stops the process) | one place: `take_head_for_successor`, section 4.5 |
 
 Nothing else is reachable. None can unwind.
 
@@ -108,7 +107,7 @@ It has one exit and cannot fail: no call in it can refuse.
    - In a leaf: move it out.
    - A separator: its successor (key 0 of its head leaf) becomes the head, and the old head moves out.
 
-   The second case reads key 0 of a leaf right of a separator. If that leaf were empty, `take_head_for_successor` stops the process (the component's only stop). Lemma B2 shows the leaf holds at least 4 keys, so the stop is unreachable (finding F2).
+   The second case reads key 0 of a leaf right of a separator. Lemma B2 shows that leaf holds at least 4 keys. (Upstream stops the process there on an empty leaf. The stop was unreachable and was removed on 2026-12-01: finding F2.)
 2. **Fix up the path.** Going up while the child is underfull: merge it with a sibling if the two and their separator fit one node, else take one entry from the sibling. A merge may leave the parent underfull, and the walk goes on; taking one never does.
 3. **Lower the root** if it is an internal node left with no separator: its only child moves into the root page.
 4. **Refit prefixes** of the children whose fences changed, from the lowest changed level up.
@@ -202,8 +201,8 @@ None is a defect in what the map returns. In order of weight:
 
 | # | Finding | Where | Suggested action |
 |---|---|---|---|
-| F1 | A refused insertion can shorten the shared prefix before it is refused (exit I5). No entry changes and every invariant holds, but "the map is unchanged" is too strong | `unsync_tree.hpp` `insert`; the header comments of `unsync_map.hpp` and `unsync_tree.hpp` | Reword the two comments to "no entry changes". Moving the shrink after the reservation would cost a second descent on that path for no gain |
-| F2 | The component's one process stop is unreachable (B2), and the read it guards happens one call earlier (`refit_left_of_separator` reads `head_leaf.key(0)` first). As placed it protects nothing | `tree_algorithms.hpp` `take_out`; `node.hpp` `take_head_for_successor` | The owner's call under "ceremonial bookkeeping": remove it, or keep it as upstream has it. Not moved in this pass |
+| F1 | A refused insertion can shorten the shared prefix before it is refused (exit I5). No entry changes and every invariant holds, but "the map is unchanged" was too strong | `unsync_tree.hpp` `insert`; the header comments of `unsync_map.hpp` and `unsync_tree.hpp` | **Done 2026-12-01:** both comments now say "no entry changes" and name the prefix. The code is as it was |
+| F2 | The component's one process stop was unreachable (B2), and the read it guarded happens one call earlier (`refit_left_of_separator` reads `head_leaf.key(0)` first) | `node.hpp` `take_head_for_successor` | **Done 2026-12-01 (owner: "remove the unreachable stop"):** removed; a comment cites B2. The component now has no stop |
 | F3 | The existing tests are random runs at fixed seeds. No boundary of the fill rule (merge against take-one, a split at each index, raising and lowering the root) is reached on purpose, and no test ties pages allocated to pages in the tree | `tests/stx_btree/unsync_map_test.cpp` | Added: `tests/stx_btree/unsync_map_exhaustive_test.cpp` (section 8) |
 | F4 | `stxlib_unsync_map_tests` is registered with a 600-second limit; the owner's budget is 60 seconds a test | `CMakeLists.txt` | The integrator reports its real time; shard it if it is over |
 | F5 | The worst-case cost of one insertion or removal is about 2 B h² node reads, not h (section 6). It is bounded and small in practice, and it was not written down anywhere | this file | Recorded here; the ordered-map facade's documentation states it |

@@ -607,15 +607,11 @@ public:
     // here. The old head key and value move to the caller's storage.
     [[nodiscard]] Window take_head_for_successor(Key* key_out, Value* value_out) const noexcept {
         const std::size_t old_length = length();
-        // A leaf right of a separator keeps its minimum of keys (invariant
-        // 1, D22); an empty one is a broken tree, which stops here as
-        // bbtree's `expect` does rather than shift a wrapped count.
-        if (old_length == 0) {
-            // STXlib adaptation: the requirement report (stx_auxlib called
-            // its one fault handler, stx_auxlib::fail, here).
-            ::stxlib::detail::requirement_failed("stx_btree: a leaf right of a separator is empty", __FILE__,
-                                                 __LINE__);
-        }
+        // A leaf right of a separator holds at least its minimum of keys
+        // (proofs/stx_btree_graph.md, lemma B2), so key 0 is there. bbtree
+        // stops the process here on an empty leaf; that stop was unreachable
+        // and came after the caller's own read of key 0, and was removed
+        // (audit of 2026-12-01, finding F2).
         const Window successor = window(0);
         SlotRelocation<Key>::move_one(entry(0), reinterpret_cast<std::byte*>(key_out));
         SlotRelocation<Value>::move_one(entry(0) + Shape::leaf.value_offset, reinterpret_cast<std::byte*>(value_out));

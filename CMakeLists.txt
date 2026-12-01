@@ -902,6 +902,7 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/numeric_text.cpp
     src/algorithms/precedence.cpp
     src/algorithms/frozen_map.cpp
+    src/algorithms/hash_map.cpp
     # stx_fft (include/stxlib/fft.hpp): the plans, and BFFT's DIF and DIT
     # kernels (the plain mode's) compiled once per SIMD tier (src/algorithms/fft/variant.inc; the
     # vector128 and avx2_fma files are empty where the tier does not exist,
@@ -1430,7 +1431,7 @@ if(STXLIB_TESTS)
     # stxlib::algorithms.
     # xml_tests use read() and the Utf8String writer, which a bounded-only
     # build does not have; xml_bounded_tests run in every build.
-    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c frozen_map hash numeric_text precedence random simd syntax
+    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c frozen_map hash hash_map numeric_text precedence random simd syntax
         xml_bounded)
     if(NOT STXLIB_XML_BOUNDED_ONLY)
         list(APPEND stxlib_algorithms_test_names xml)
@@ -2056,11 +2057,17 @@ if(STXLIB_TESTS)
     # table's invariants checked after each step. Sharded (tests/shard.hpp;
     # owner: no test over a minute). If a shard nears 60 s, raise the shard
     # count, never the limit.
+    # The hash table beside std::unordered_map and the ordered map, for the
+    # integrator to run by hand (not a ctest: it only measures).
+    add_executable(stxlib_hash_bench tests/stx_hash/hash_bench.cpp)
+    target_link_libraries(stxlib_hash_bench PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_hash_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_hash_bench PRIVATE ${stxlib_test_warnings})
     add_executable(stxlib_linear_table_tests tests/stx_hash/linear_table_test.cpp)
     target_link_libraries(stxlib_linear_table_tests PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_linear_table_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_linear_table_tests PRIVATE ${stxlib_test_warnings})
-    set(STXLIB_LINEAR_TABLE_SHARDS 6)
+    set(STXLIB_LINEAR_TABLE_SHARDS 12)
     stxlib_add_shards(stxlib_linear_table ${STXLIB_LINEAR_TABLE_SHARDS} stxlib_linear_table_tests)
     math(EXPR stxlib_linear_table_last "${STXLIB_LINEAR_TABLE_SHARDS} - 1")
     foreach(stxlib_linear_table_shard RANGE ${stxlib_linear_table_last})
