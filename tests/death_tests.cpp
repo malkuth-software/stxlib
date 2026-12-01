@@ -45,6 +45,8 @@
 //   vector_index           an out-of-range Vector index is a failed requirement
 //   optional_take          take on an absent Optional is a failed requirement
 //   shared_dereference     dereferencing an empty Shared is a failed requirement
+//   unique_callback_empty_call  calling an empty UniqueCallback is a failed
+//                          requirement (unique_callback.hpp)
 //   callback_frames        the fail-fast report of a callback that throws
 //                          inside shadow frames shows the logical stack at
 //                          the throw (every build; the trace line in
@@ -435,6 +437,13 @@ int shared_dereference() {
     return 0;
 }
 
+int unique_callback_empty_call() {
+    stxlib::UniqueCallback<int(int)> empty;
+    const int value = empty(1);
+    std::printf("survived %d\n", value);
+    return 0;
+}
+
 struct ThrowsInside final {
     void operator()() const { throw std::invalid_argument("inner failure"); }
 };
@@ -705,6 +714,7 @@ int main(const int argc, char** const argv) {
     if (std::strcmp(name, "optional_take") == 0) return optional_take();
     if (std::strcmp(name, "optional_guarded_copy") == 0) return optional_guarded_copy();
     if (std::strcmp(name, "shared_dereference") == 0) return shared_dereference();
+    if (std::strcmp(name, "unique_callback_empty_call") == 0) return unique_callback_empty_call();
     if (std::strcmp(name, "callback_frames") == 0) return callback_frames();
     if (std::strcmp(name, "callback_frame_texts") == 0) return callback_frame_texts();
     if (std::strcmp(name, "reporter_contract") == 0) return reporter_contract();
