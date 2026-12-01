@@ -1,3 +1,17 @@
 # STXC D1 comma: no comma operator
 # Shrink-only verdicts (tools/stxc_passes/README.md): path<TAB>rule<TAB>source line<TAB>verdict.
-# state: pending
+# state: recorded
+src/algorithms/fft/dit.inc	stxc-comma	for (; s <= chain_limit; s <<= 2, stage += 2) {	unreviewed: the comma operator
+src/algorithms/fft/dit.inc	stxc-comma	for (; s <= chain_limit; s <<= 2, stage += 2) {	unreviewed: the comma operator
+src/algorithms/fft/dit.inc	stxc-comma	for (; s >= (s_target << 2); s >>= 2, stage -= 2) {	unreviewed: the comma operator
+src/algorithms/fft/dit.inc	stxc-comma	for (; s >= (s_target << 2); s >>= 2, stage -= 2) {	unreviewed: the comma operator
+src/algorithms/fft/dit.inc	stxc-comma	for (; ss >= 16; ss >>= 2, st -= 2) {	unreviewed: the comma operator
+src/algorithms/fft/dit.inc	stxc-comma	for (; ss >= 16; ss >>= 2, st -= 2) {	unreviewed: the comma operator
+src/algorithms/fft/dit.inc	stxc-comma	for (; ss >= 16; ss >>= 2, st -= 2) {	unreviewed: the comma operator
+src/algorithms/fft/dit.inc	stxc-comma	for (; ss >= 16; ss >>= 2, st -= 2) {	unreviewed: the comma operator
+src/algorithms/fft/dit.inc	stxc-comma	for (i32 i = 1; i < M; ++i, rec += 6) {	unreviewed: the comma operator
+src/algorithms/fft/dit.inc	stxc-comma	for (i32 i = 1; i < M; ++i, rec += 6) {	unreviewed: the comma operator
+src/algorithms/fft/dit.inc	stxc-comma	for (i32 i = 1; i < M; ++i, rec += 6) {	unreviewed: the comma operator
+src/algorithms/fft/dit.inc	stxc-comma	for (i32 i = 1; i < M; ++i, rec += 6) {	unreviewed: the comma operator
+src/algorithms/fft/dit.inc	stxc-comma	for (i32 s = 16; (s >> 1) <= count; s <<= 2, stage += 2) {	unreviewed: the comma operator
+src/algorithms/fft/dit.inc	stxc-comma	for (i32 s = 16; (s >> 1) <= count; s <<= 2, stage += 2) {	unreviewed: the comma operator

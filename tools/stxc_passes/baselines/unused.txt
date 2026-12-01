@@ -1,3 +1,23 @@
 # STXC D1 unused: no unused variable, parameter or function
 # Shrink-only verdicts (tools/stxc_passes/README.md): path<TAB>rule<TAB>source line<TAB>verdict.
-# state: pending
+# state: recorded
+src/algorithms/fft/dif.inc	clang-diagnostic-unused-member-function	static inline void copy4_complex_f32(Complex32* __restrict dst,	unreviewed: unused member function 'copy4_complex_f32'
+src/algorithms/fft/dif.inc	clang-diagnostic-unused-member-function	void residue_spine_tail_inv_f32(float* __restrict v) const {	unreviewed: unused member function 'residue_spine_tail_inv_f32'
+src/algorithms/fft/dif.inc	clang-diagnostic-unused-member-function	void run_inv_residue_schedule_f32(float* __restrict v) const {	unreviewed: unused member function 'run_inv_residue_schedule_f32'
+src/algorithms/fft/dit.inc	clang-diagnostic-unused-member-function	STXLIB_FFT_INLINE void inv_butterfly4_v_norm_f32_v4(const float* vblk, i32 M, i32 i,	unreviewed: unused member function 'inv_butterfly4_v_norm_f32_v4'
+src/algorithms/fft/dit.inc	clang-diagnostic-unused-member-function	bool f32_wide_ok() const { return n_ >= 16; }	unreviewed: unused member function 'f32_wide_ok'
+src/algorithms/fft/dit.inc	clang-diagnostic-unused-member-function	static STXLIB_FFT_INLINE void store_inv_butterfly4_v_norm_f32_v4(float* vblk, i32 M, i32 i,	unreviewed: unused member function 'store_inv_butterfly4_v_norm_f32_v4'
+src/algorithms/fft/plan.cpp	clang-diagnostic-unused-parameter	[[nodiscard]] bool build_dit(PlanState& state, const i32 n, const Precision precision) noexcept {	unreviewed: unused parameter 'precision'
+src/algorithms/fft/walk_lanes.inc	clang-diagnostic-unused-member-function	[[nodiscard]] static v cat_hi(const v a, const v b) noexcept { return v{{a.lane[2], a.lane[3], b.lane[2], b.lane[3]}}; }	unreviewed: unused member function 'cat_hi'
+src/algorithms/fft/walk_lanes.inc	clang-diagnostic-unused-member-function	[[nodiscard]] static v cat_lo(const v a, const v b) noexcept { return v{{a.lane[0], a.lane[1], b.lane[0], b.lane[1]}}; }	unreviewed: unused member function 'cat_lo'
+src/algorithms/fft/walk_lanes.inc	clang-diagnostic-unused-member-function	[[nodiscard]] static v ld2(const float* const p, const float* const q) noexcept { check_lane_extent(p, 2 * sizeof(*p)); check_lane_extent(q, 2 * sizeof(*q)); return v{{p[0], p[1], q[0], q[1]}}; }	unreviewed: unused member function 'ld2'
+src/algorithms/fft/walk_lanes.inc	clang-diagnostic-unused-member-function	[[nodiscard]] static v set2(const double a, const double b) noexcept {	unreviewed: unused member function 'set2'
+src/algorithms/fft/walk_lanes.inc	clang-diagnostic-unused-member-function	[[nodiscard]] static v set4(const float a, const float b, const float c, const float d) noexcept {	unreviewed: unused member function 'set4'
+src/algorithms/fft/walk_lanes.inc	clang-diagnostic-unused-member-function	[[nodiscard]] static v trn1(const v a, const v b) noexcept { return v{{a.lane[0], b.lane[0], a.lane[2], b.lane[2]}}; }	unreviewed: unused member function 'trn1'
+src/algorithms/fft/walk_lanes.inc	clang-diagnostic-unused-member-function	[[nodiscard]] static v trn2(const v a, const v b) noexcept { return v{{a.lane[1], b.lane[1], a.lane[3], b.lane[3]}}; }	unreviewed: unused member function 'trn2'
+src/algorithms/fft/walk_lanes.inc	clang-diagnostic-unused-member-function	[[nodiscard]] static v uzp1(const v a, const v b) noexcept { return v{{a.lane[0], a.lane[2], b.lane[0], b.lane[2]}}; }	unreviewed: unused member function 'uzp1'
+src/algorithms/fft/walk_lanes.inc	clang-diagnostic-unused-member-function	[[nodiscard]] static v uzp2(const v a, const v b) noexcept { return v{{a.lane[1], a.lane[3], b.lane[1], b.lane[3]}}; }	unreviewed: unused member function 'uzp2'
+src/algorithms/fft/walk_lanes.inc	clang-diagnostic-unused-member-function	static void st_hi(float* const p, const v a) noexcept {	unreviewed: unused member function 'st_hi'
+src/algorithms/fft/walk_lanes.inc	clang-diagnostic-unused-member-function	static void st_lo(float* const p, const v a) noexcept {	unreviewed: unused member function 'st_lo'
+src/algorithms/math/region.cpp	clang-diagnostic-unused-const-variable	constexpr double region_pow_float_accurate_error = 0x1p-94;	unreviewed: unused variable 'region_pow_float_accurate_error'
+src/core/exception_shadow.cpp	clang-diagnostic-unused-function	[[noreturn]] void fail_fast_cancelled(const Operation operation) noexcept {	unreviewed: unused function 'fail_fast_cancelled'
