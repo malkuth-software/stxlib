@@ -117,6 +117,7 @@
 // between 2^-120 and 2^2.
 
 #include "stxlib/math.hpp"
+#include "stxlib/types.hpp"
 
 #include "atan_table128.hpp"
 #include "sincos_core.hpp"
@@ -211,7 +212,7 @@ constexpr Wide slope_parts(const Wide slope) noexcept {
 
 constexpr HalfTurnCells make_half_turn_cells() noexcept {
     HalfTurnCells table{};
-    for (int i = 0; i < 256; ++i) {
+    for (i32 i = 0; i < 256; ++i) {
         const SinCosEntry& entry = sincos_table_256[i];
         const double sine = round_to_lattice_52(entry.s);
         const double cosine = round_to_lattice_52(entry.c);
@@ -239,7 +240,7 @@ constexpr bool on_lattice(const double value, const double unit_scale, const dou
 // [-1, 1], slopes on 2^-22 below 2^24 units (4), and at each axis cell one
 // coordinate with anchor zero and the other with slope zero.
 constexpr bool half_turn_cells_valid() noexcept {
-    for (int i = 0; i < 256; ++i) {
+    for (i32 i = 0; i < 256; ++i) {
         const HalfTurnCell& cell = half_turn_cells.values[i];
         if (!on_lattice(cell.sine, 0x1p52, 0x1p52 + 1.0) || !on_lattice(cell.cosine, 0x1p52, 0x1p52 + 1.0)) {
             return false;
@@ -469,7 +470,7 @@ std::uint64_t power_of_two_mod_360(const std::uint64_t k) noexcept {
     std::uint64_t result = 1;
     std::uint64_t square = 2;
     std::uint64_t bits = k;
-    for (int step = 0; step < 10; ++step) {
+    for (i32 step = 0; step < 10; ++step) {
         if ((bits & 1) != 0) result = (result * square) % 360;
         square = (square * square) % 360;
         bits = bits >> 1;

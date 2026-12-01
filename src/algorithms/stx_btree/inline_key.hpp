@@ -12,6 +12,7 @@
 
 #include "algorithms/stx_btree/detail/inlining.hpp"
 #include "stxlib/casts.hpp"
+#include "stxlib/types.hpp"
 
 #include <array>
 #include <bit>
@@ -94,7 +95,7 @@ public:
 
     // Lexicographic order of a and b (then by length), given that their
     // first `equal_length` bytes are known equal. -1, 0 or 1.
-    [[nodiscard]] static int compare_from(
+    [[nodiscard]] static i32 compare_from(
         const std::uint8_t* a, std::size_t a_length,
         const std::uint8_t* b, std::size_t b_length, std::size_t equal_length) noexcept {
         const std::size_t both_length = a_length < b_length ? a_length : b_length;
@@ -149,9 +150,9 @@ public:
 
     static constexpr std::size_t no_difference = static_cast<std::size_t>(-1);
 
-    [[nodiscard]] static unsigned leading_zero_bits(InlineWord word) noexcept {
-        const int count = std::countl_zero(word);
-        return static_cast<unsigned>(count);
+    [[nodiscard]] static u32 leading_zero_bits(InlineWord word) noexcept {
+        const i32 count = std::countl_zero(word);
+        return static_cast<u32>(count);
     }
 
 private:
@@ -219,7 +220,7 @@ public:
 
     // Order of the query's first `length` encoding bytes against bytes.
     template <typename QueryType>
-    [[nodiscard]] static int compare_shared_by_windows(
+    [[nodiscard]] static i32 compare_shared_by_windows(
         const QueryType& query, const std::uint8_t* bytes, std::size_t length) noexcept {
         std::size_t offset = 0;
         while (offset < length) {
@@ -227,7 +228,7 @@ public:
             InlineWord shared_word = ByteEncoding::window(bytes, length, offset);
             const std::size_t remaining = length - offset;
             if (remaining < inline_window_bytes) {
-                const unsigned dropped_bits = static_cast<unsigned>(8 * (inline_window_bytes - remaining));
+                const u32 dropped_bits = static_cast<u32>(8 * (inline_window_bytes - remaining));
                 query_word >>= dropped_bits;
                 shared_word >>= dropped_bits;
             }
@@ -265,12 +266,12 @@ public:
 // (at most 8) bytes of the encoding against the shared bytes, as one word.
 class IntegerPrefix final {
 public:
-    [[nodiscard]] static int compare(InlineWord encoding, const std::uint8_t* bytes, std::size_t length) noexcept {
+    [[nodiscard]] static i32 compare(InlineWord encoding, const std::uint8_t* bytes, std::size_t length) noexcept {
         if (length == 0) {
             return 0;
         }
         const std::size_t bounded = length < 8 ? length : 8;
-        const unsigned dropped_bits = static_cast<unsigned>(64 - 8 * bounded);
+        const u32 dropped_bits = static_cast<u32>(64 - 8 * bounded);
         const InlineWord shared_word = ByteEncoding::window(bytes, bounded, 0);
         const InlineWord query_top = dropped_bits == 64 ? 0 : encoding >> dropped_bits;
         const InlineWord shared_top = dropped_bits == 64 ? 0 : shared_word >> dropped_bits;
@@ -309,7 +310,7 @@ struct InlineKeyTraits<std::uint64_t> final : InlineKeyWindows<InlineKeyTraits<s
         }
         return query << (8 * offset);
     }
-    [[nodiscard]] static int compare_from(const Query& query, const Key& stored, std::size_t) noexcept {
+    [[nodiscard]] static i32 compare_from(const Query& query, const Key& stored, std::size_t) noexcept {
         if (query == stored) {
             return 0;
         }
@@ -336,7 +337,7 @@ struct InlineKeyTraits<std::uint64_t> final : InlineKeyWindows<InlineKeyTraits<s
         return shared_length_by_windows(query, bytes, length);
     }
     // A key's shared prefix is at most its 8 bytes: one word compare.
-    [[nodiscard]] static int compare_shared(
+    [[nodiscard]] static i32 compare_shared(
         const Query& query, const std::uint8_t* bytes, std::size_t length) noexcept {
         return IntegerPrefix::compare(query, bytes, length);
     }
@@ -368,7 +369,7 @@ struct InlineKeyTraits<std::int64_t> final : InlineKeyWindows<InlineKeyTraits<st
         }
         return encoding(query) << (8 * offset);
     }
-    [[nodiscard]] static int compare_from(const Query& query, const Key& stored, std::size_t) noexcept {
+    [[nodiscard]] static i32 compare_from(const Query& query, const Key& stored, std::size_t) noexcept {
         if (query == stored) {
             return 0;
         }
@@ -394,7 +395,7 @@ struct InlineKeyTraits<std::int64_t> final : InlineKeyWindows<InlineKeyTraits<st
         const Query& query, const std::uint8_t* bytes, std::size_t length) noexcept {
         return shared_length_by_windows(query, bytes, length);
     }
-    [[nodiscard]] static int compare_shared(
+    [[nodiscard]] static i32 compare_shared(
         const Query& query, const std::uint8_t* bytes, std::size_t length) noexcept {
         return IntegerPrefix::compare(encoding(query), bytes, length);
     }
@@ -421,7 +422,7 @@ struct InlineKeyTraits<std::array<std::uint8_t, Length>> final
     [[nodiscard]] static InlineWord window(const Query& query, std::size_t offset) noexcept {
         return ByteEncoding::window(query.data(), Length, offset);
     }
-    [[nodiscard]] static int compare_from(
+    [[nodiscard]] static i32 compare_from(
         const Query& query, const Key& stored, std::size_t equal_length) noexcept {
         return ByteEncoding::compare_from(query.data(), Length, stored.data(), Length, equal_length);
     }
@@ -453,7 +454,7 @@ struct InlineKeyTraits<std::array<std::uint8_t, Length>> final
         const Query& query, const std::uint8_t* bytes, std::size_t length) noexcept {
         return ByteEncoding::shared_length(query.data(), Length, bytes, length);
     }
-    [[nodiscard]] static int compare_shared(
+    [[nodiscard]] static i32 compare_shared(
         const Query& query, const std::uint8_t* bytes, std::size_t length) noexcept {
         return Windows::compare_shared_by_windows(query, bytes, length);
     }
@@ -484,7 +485,7 @@ struct InlineKeyTraits<std::string> final : InlineKeyWindows<InlineKeyTraits<std
     [[nodiscard]] static InlineWord window(const Query& query, std::size_t offset) noexcept {
         return ByteEncoding::window(bytes_of(query), query.size(), offset);
     }
-    [[nodiscard]] static int compare_from(
+    [[nodiscard]] static i32 compare_from(
         const Query& query, const Key& stored, std::size_t equal_length) noexcept {
         const Query stored_view = query_of(stored);
         return ByteEncoding::compare_from(
@@ -495,7 +496,7 @@ struct InlineKeyTraits<std::string> final : InlineKeyWindows<InlineKeyTraits<std
         if (query.size() != stored.size()) {
             return false;
         }
-        const int order = compare_from(query, stored, equal_length);
+        const i32 order = compare_from(query, stored, equal_length);
         return order == 0;
     }
     [[nodiscard]] static std::uint8_t hash_tag(const Query& query) noexcept {
@@ -529,10 +530,10 @@ struct InlineKeyTraits<std::string> final : InlineKeyWindows<InlineKeyTraits<std
     }
     // A query shorter than the shared bytes, and otherwise equal, sorts
     // before every key, which all start with them.
-    [[nodiscard]] static int compare_shared(
+    [[nodiscard]] static i32 compare_shared(
         const Query& query, const std::uint8_t* bytes, std::size_t length) noexcept {
         const std::size_t limit = query.size() < length ? query.size() : length;
-        const int order = limit == 0 ? 0 : std::memcmp(query.data(), bytes, limit);
+        const i32 order = limit == 0 ? 0 : std::memcmp(query.data(), bytes, limit);
         if (order != 0) {
             return order < 0 ? -1 : 1;
         }

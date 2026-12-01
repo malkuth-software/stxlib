@@ -1,5 +1,7 @@
 #pragma once
 
+#include "stxlib/types.hpp"
+
 // Internal preconditions of STXlib's own types (house style, section 2:
 // assert internal preconditions). A failed requirement is a defect in the
 // caller: it is reported on standard error as
@@ -15,7 +17,7 @@
 namespace stxlib::detail {
 
 // Defined in src/core/require.cpp. Allocates nothing.
-[[noreturn]] void requirement_failed(const char* message, const char* file, int line) noexcept;
+[[noreturn]] void requirement_failed(const char* message, const char* file, i32 line) noexcept;
 
 } // namespace stxlib::detail
 

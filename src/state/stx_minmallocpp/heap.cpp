@@ -41,6 +41,7 @@
 // never the other way round.
 
 #include "state/stx_minmallocpp/heap.hpp"
+#include "stxlib/types.hpp"
 
 #include <new>
 
@@ -535,7 +536,7 @@ void integrity_stop(const Integrity what) noexcept {
     os::stop();
 }
 
-void check_failed(const char* const file, const int line) noexcept {
+void check_failed(const char* const file, const i32 line) noexcept {
     check_file.store(reinterpret_cast<uptr>(file));
     check_line.store(static_cast<u32>(line));
     integrity_stop(Integrity::check);

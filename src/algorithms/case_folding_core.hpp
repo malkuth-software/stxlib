@@ -138,7 +138,7 @@ constexpr void fold_into(const char* const bytes, const usize count, char* const
 
 // -1, 0 or 1: the order of the two texts' foldings, scalar by scalar, a
 // proper prefix first.
-[[nodiscard]] constexpr int compare(const char* const left, const usize left_count, const char* const right,
+[[nodiscard]] constexpr i32 compare(const char* const left, const usize left_count, const char* const right,
                                     const usize right_count) noexcept {
     usize left_index = 0;
     usize right_index = 0;

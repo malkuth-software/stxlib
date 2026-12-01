@@ -116,7 +116,7 @@ namespace detail {
 // One ChaCha block: `double_rounds` column-and-diagonal round pairs over
 // `input`, plus `input` (ChaCha12 uses 6, ChaCha20 10). Exposed for the
 // known-answer tests. `output` may not be `input`.
-void chacha_block(const u32 (&input)[16], int double_rounds, u32 (&output)[16]) noexcept;
+void chacha_block(const u32 (&input)[16], i32 double_rounds, u32 (&output)[16]) noexcept;
 
 // The high and low halves of a 64 x 64 bit product, without a 128-bit type.
 struct Product final {

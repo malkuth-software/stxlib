@@ -69,7 +69,7 @@ namespace detail {
 
 // The built-ins' order constants. A constant argument folds to one
 // constant, so the switch costs nothing at a call site that names one.
-constexpr int atomic_order(const MemoryOrder order) noexcept {
+constexpr i32 atomic_order(const MemoryOrder order) noexcept {
     switch (order) {
     case MemoryOrder::relaxed:
         return __ATOMIC_RELAXED;

@@ -115,7 +115,7 @@ struct PlainPolicy {
         }
         return r;
     }
-    static void stl(T* const p, const v a, const int lane) noexcept { check_lane_extent(p, 1 * sizeof(*p)); p[0] = a.lane[lane]; }
+    static void stl(T* const p, const v a, const i32 lane) noexcept { check_lane_extent(p, 1 * sizeof(*p)); p[0] = a.lane[lane]; }
 };
 
 // Two lanes: the terminal's and float64's straight-line policy.
@@ -210,7 +210,7 @@ struct NeonD2 {
     [[nodiscard]] static v zip1(const v a, const v b) noexcept { return vzip1q_f64(a, b); }
     [[nodiscard]] static v zip2(const v a, const v b) noexcept { return vzip2q_f64(a, b); }
     [[nodiscard]] static v swap(const v a) noexcept { return vextq_f64(a, a, 1); }
-    static void stl(double* const p, const v a, const int lane) noexcept {
+    static void stl(double* const p, const v a, const i32 lane) noexcept {
         check_lane_extent(p, 1 * sizeof(*p));
         if (lane == 0) {
             vst1q_lane_f64(p, a, 0);
@@ -272,7 +272,7 @@ struct NeonF4 {
     }
     static void st_lo(float* const p, const v a) noexcept { check_lane_extent(p, 2 * sizeof(*p)); vst1_f32(p, vget_low_f32(a)); }
     static void st_hi(float* const p, const v a) noexcept { check_lane_extent(p, 2 * sizeof(*p)); vst1_f32(p, vget_high_f32(a)); }
-    static void stl(float* const p, const v a, const int lane) noexcept {
+    static void stl(float* const p, const v a, const i32 lane) noexcept {
         check_lane_extent(p, 1 * sizeof(*p));
         switch (lane) {
         case 0:
@@ -316,7 +316,7 @@ struct NeonF2 {
     [[nodiscard]] static v zip1(const v a, const v b) noexcept { return vzip1_f32(a, b); }
     [[nodiscard]] static v zip2(const v a, const v b) noexcept { return vzip2_f32(a, b); }
     [[nodiscard]] static v swap(const v a) noexcept { return vrev64_f32(a); }
-    static void stl(float* const p, const v a, const int lane) noexcept {
+    static void stl(float* const p, const v a, const i32 lane) noexcept {
         check_lane_extent(p, 1 * sizeof(*p));
         if (lane == 0) {
             vst1_lane_f32(p, a, 0);
@@ -711,7 +711,7 @@ inline void walk_put(typename P::t* const p, const typename P::v a) noexcept {
 }
 
 template <typename P>
-inline void walk_putl(typename P::t* const p, const typename P::v a, const int lane) noexcept {
+inline void walk_putl(typename P::t* const p, const typename P::v a, const i32 lane) noexcept {
     P::stl(p, P::flush(a), lane);
 }
 

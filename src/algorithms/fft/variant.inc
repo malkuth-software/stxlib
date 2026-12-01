@@ -79,8 +79,8 @@ namespace stxlib::fft::detail::STXLIB_FFT_VARIANT {
 namespace {
 
 // BFFT's ilog2_pow2 and bfft_ctz_u32 (n and x are powers of two here).
-inline int ilog2_pow2(int n) noexcept { return std::countr_zero(static_cast<unsigned>(n)); }
-inline unsigned ctz_u32(unsigned x) noexcept { return static_cast<unsigned>(std::countr_zero(x)); }
+inline i32 ilog2_pow2(i32 n) noexcept { return std::countr_zero(static_cast<u32>(n)); }
+inline u32 ctz_u32(u32 x) noexcept { return static_cast<u32>(std::countr_zero(x)); }
 
 #include "lanes.inc"
 

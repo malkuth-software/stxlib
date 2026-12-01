@@ -30,6 +30,7 @@
 // and the reduction contract for these chains.
 
 #include "stxlib/math.hpp"
+#include "stxlib/types.hpp"
 
 #include "sincos_core.hpp"
 
@@ -75,7 +76,7 @@ struct SinCosLines final {
 
 constexpr SinCosLines make_sincos_lines() noexcept {
     SinCosLines table{};
-    for (int i = 0; i < 256; ++i) {
+    for (i32 i = 0; i < 256; ++i) {
         const SinCosEntry& entry = sincos_table_256[i];
         const SinCosCut& cut = sincos_cuts.values[i];
         table.values[i] = SinCosLine{entry.s, entry.c, entry.s_lo, entry.c_lo, cut.s1, cut.s2, cut.c1, cut.c2};

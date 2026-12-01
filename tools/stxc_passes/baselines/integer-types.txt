@@ -1,3 +1,12 @@
 # STXC D2 integer-types: fixed-width integer types; container loop counters are usize (JSF AV 209, AUTOSAR A3-9-1)
 # Shrink-only verdicts (tools/stxc_passes/README.md): path<TAB>rule<TAB>source line<TAB>verdict.
-# state: pending
+# state: recorded
+include/stxlib/numeric_text.hpp	stxc-integer-platform	template <> inline constexpr bool integer_value<long> = true;	unreviewed: `long` has no fixed-width spelling here (its width differs between targets): choose one by hand
+include/stxlib/numeric_text.hpp	stxc-integer-platform	template <> inline constexpr bool integer_value<unsigned long> = true;	unreviewed: `unsigned long` has no fixed-width spelling here (its width differs between targets): choose one by hand
+src/algorithms/fft/dif.inc	stxc-integer-count-down	for (int h = N / 2; h >= 32; h >>= 1) {	unreviewed: a count-down loop counter: choose its type by hand
+src/algorithms/fft/dif.inc	stxc-integer-count-down	for (int jj = L - 2; jj >= 0; --jj) {	unreviewed: a count-down loop counter: choose its type by hand
+src/algorithms/fft/dif.inc	stxc-integer-count-down	for (int jj = L - 2; jj >= 0; --jj) {	unreviewed: a count-down loop counter: choose its type by hand
+src/algorithms/fft/dif.inc	stxc-integer-count-down	for (int m = m_end - 1; m > 0; --m) {	unreviewed: a count-down loop counter: choose its type by hand
+src/algorithms/fft/dif.inc	stxc-integer-count-down	for (int m = m_end - 1; m > 0; --m) {	unreviewed: a count-down loop counter: choose its type by hand
+src/algorithms/math/region.cpp	stxc-integer-count-down	for (int n = 11; n >= 0; --n) {	unreviewed: a count-down loop counter: choose its type by hand
+src/algorithms/math/region.cpp	stxc-integer-count-down	for (int n = 7; n >= 0; --n) {	unreviewed: a count-down loop counter: choose its type by hand

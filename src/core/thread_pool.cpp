@@ -22,6 +22,7 @@
 #include "stxlib/memory.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/threads.hpp"
+#include "stxlib/types.hpp"
 
 #include <atomic>
 #include <new>
@@ -62,7 +63,7 @@ struct AtomicPool::State final {
     std::atomic<u64> batch_owner{0};
     // The batch owner's cancellation state before begin, restored by wait
     // (cancellation stays off while run_lock is held; audit E, 4.4).
-    int batch_cancellation{0};
+    i32 batch_cancellation{0};
 };
 
 namespace {
@@ -336,7 +337,7 @@ OperationStatus AtomicPool::begin(const View<PoolTask> tasks) noexcept {
 
     // Held until wait, which releases it; cancellation stays off until then
     // (audit E, 4.4).
-    const int cancellation = detail::cancellation_off();
+    const i32 cancellation = detail::cancellation_off();
     pool.run_lock.lock();
     pool.batch_cancellation = cancellation;
     {
@@ -377,7 +378,7 @@ OperationStatus AtomicPool::wait() noexcept {
     if (owns_batch) {
         pool.batch_open = false;
         pool.batch_owner.store(0, std::memory_order_relaxed);
-        const int cancellation = pool.batch_cancellation;
+        const i32 cancellation = pool.batch_cancellation;
         pool.run_lock.unlock();
         detail::restore_cancellation(cancellation);
     }

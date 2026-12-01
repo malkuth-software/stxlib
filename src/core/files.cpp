@@ -7,6 +7,7 @@
 
 #include "stxlib/files.hpp"
 #include "stxlib/text.hpp"
+#include "stxlib/types.hpp"
 
 #include "core/files_ic_checks.hpp"
 #include "core/growable.hpp"
@@ -195,7 +196,7 @@ ErrorRecord record_of_status(const FileStatus status, const Operation operation)
 void append_hexadecimal(char* const output, const u64 value) noexcept {
     constexpr char digits[] = "0123456789abcdef";
     for (usize index = 0; index < 16; ++index) {
-        const unsigned shift = static_cast<unsigned>(60 - 4 * index);
+        const u32 shift = static_cast<u32>(60 - 4 * index);
         output[index] = digits[(value >> shift) & 0xfU];
     }
 }
@@ -226,7 +227,7 @@ TemporaryName temporary_name() noexcept {
 bool name_less(const char* const names, const file_backend::RawEntry& left,
                const file_backend::RawEntry& right) noexcept {
     const usize shorter = left.count < right.count ? left.count : right.count;
-    const int compared = shorter == 0 ? 0 : std::memcmp(names + left.offset, names + right.offset, shorter);
+    const i32 compared = shorter == 0 ? 0 : std::memcmp(names + left.offset, names + right.offset, shorter);
     if (compared != 0) return compared < 0;
     return left.count < right.count;
 }
@@ -496,8 +497,8 @@ OperationResult<Buffer<Byte>> read_file(const Path& path, const usize limit) noe
 // name collision (16 attempts, stx_auxlib's); `temporary` receives its name.
 OperationResult<File> open_temporary(const Path& directory, Growable<char>& temporary,
                                      const Operation operation) noexcept {
-    constexpr int attempts = 16;
-    for (int attempt = 0; attempt < attempts; ++attempt) {
+    constexpr i32 attempts = 16;
+    for (i32 attempt = 0; attempt < attempts; ++attempt) {
         const TemporaryName name = temporary_name();
         OperationResult<Path> name_path = Path::parse_bytes(name.text, sizeof name.text);
         if (name_path.failed()) return OperationResult<File>::failure(*name_path.error());

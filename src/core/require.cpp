@@ -1,6 +1,7 @@
 // The requirement failure report (include/stxlib/require.hpp).
 
 #include "stxlib/require.hpp"
+#include "stxlib/types.hpp"
 
 #include "core/report.hpp"
 #include "hosted/host.hpp"
@@ -12,7 +13,7 @@ namespace stxlib::detail {
 constexpr usize message_limit = 1024;
 constexpr usize file_limit = 4096;
 
-void requirement_failed(const char* const message, const char* const file, const int line) noexcept {
+void requirement_failed(const char* const message, const char* const file, const i32 line) noexcept {
     host::hold_cancellation(); // the report writes (audit E, section 4.9)
     report::text("stxlib: requirement failed: ");
     report::c_text(message, message_limit);

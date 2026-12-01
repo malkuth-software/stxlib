@@ -20,6 +20,7 @@
 // tests/reference/prv_reference.mjs runs the reference itself on random
 // elections; tests/voting_tests.cpp compares every outcome.
 
+#include "stxlib/types.hpp"
 #include "stxlib/voting.hpp"
 
 #include <algorithm>
@@ -186,7 +187,7 @@ struct Workspace final {
 
 // The reference's compareVectors: lexicographic, missing entries as zero.
 template <typename Number>
-int compare_vectors(const Number* const left, const usize left_count, const Number* const right,
+i32 compare_vectors(const Number* const left, const usize left_count, const Number* const right,
                     const usize right_count) noexcept {
     const usize length = left_count > right_count ? left_count : right_count;
     for (usize index = 0; index < length; ++index) {
@@ -667,7 +668,7 @@ Elimination run_mini(const GroupSet& ballots, const Candidate* const active, con
 
 // The sign of sum(d[r] * 2^(n - 1 - r)): the reference's BigInt seed score
 // difference, by carrying from the least significant rank.
-int score_sign(const u64* const left, const u64* const right, const usize length) noexcept {
+i32 score_sign(const u64* const left, const u64* const right, const usize length) noexcept {
     i64 carry = 0;
     bool any_residue = false;
     for (usize index = length; index > 0; --index) {
@@ -693,7 +694,7 @@ struct SeedOrder final {
     bool operator()(const Candidate left, const Candidate right) const noexcept {
         const u64* const a = table + left * size;
         const u64* const b = table + right * size;
-        const int sign = score_sign(a, b, size);
+        const i32 sign = score_sign(a, b, size);
         if (sign != 0) return sign > 0;
         return compare_vectors(a, size, b, size) > 0;
     }
