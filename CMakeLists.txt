@@ -2139,6 +2139,13 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_row_height_bench PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_row_height_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_row_height_bench PRIVATE ${stxlib_test_warnings})
+    # set_heights' allocator calls per call, its time per call and the
+    # allocator's share of it at windows of 50, 300 and 1,000 rows (btree
+    # audit finding W2), for the integrator to run by hand; not a ctest.
+    add_executable(stxlib_set_heights_bench tests/stx_btree/set_heights_bench.cpp)
+    target_link_libraries(stxlib_set_heights_bench PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_set_heights_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_set_heights_bench PRIVATE ${stxlib_test_warnings})
 
     # Preference Ranked Voting against the reference's own outcomes
     # (tests/reference/prv_cases.txt, made by prv_reference.mjs).
