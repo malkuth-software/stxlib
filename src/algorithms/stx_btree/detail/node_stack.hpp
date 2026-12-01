@@ -18,7 +18,7 @@
 namespace stxlib::stx_btree::detail {
 
 template <typename Shape>
-class NodeStack final {
+struct NodeStack final {
 public:
     using Leaf = LeafNode<Shape>;
     using Internal = InternalNode<Shape>;

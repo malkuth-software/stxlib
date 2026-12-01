@@ -29,6 +29,9 @@ public:
     explicit LogSegments(const Blocks& blocks) noexcept : blocks_(blocks) {}
     LogSegments(const LogSegments&) = delete;
     LogSegments& operator=(const LogSegments&) = delete;
+    // Held in place by a core, which is never moved.
+    LogSegments(LogSegments&&) = delete;
+    LogSegments& operator=(LogSegments&&) = delete;
     ~LogSegments() { release(); }
 
     // Makes element `index` reachable. False when its segment cannot be had.
