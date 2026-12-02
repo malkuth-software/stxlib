@@ -85,6 +85,13 @@ if("${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_INIT}" MATCHES "-fsanitize=" OR STXLIB_
 else()
     set(stxlib_sanitized OFF)
 endif()
+# ThreadSanitizer, the slowest tree, whose tests may run in more parts
+# (stxlib_add_sanitizer_shards' TSAN).
+if("${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_INIT}" MATCHES "-fsanitize=([a-z,]*,)?thread")
+    set(stxlib_tsan ON)
+else()
+    set(stxlib_tsan OFF)
+endif()
 
 function(stxlib_switch name description)
     set(${name} AUTO CACHE STRING "${description}: AUTO (Debug and sanitizer builds), ON or OFF")
@@ -132,8 +139,10 @@ function(stxlib_add_shards name count)
 endfunction()
 
 # A test in parts by configuration (stxlib#16, 2026-12-02: the parts sized
-# for about 30 s under TSan, the slowest tree). With a sanitizer it runs in
-# <sanitized> parts, otherwise in <plain>: <name>_0 to <name>_<N-1>, each
+# for about 30 s under each sanitizer). With a sanitizer it runs in
+# <sanitized> parts, under ThreadSanitizer in TSAN <n> parts when given
+# (TSan is the slowest tree; ASan keeps <sanitized>, so it is not split
+# further than it needs), otherwise in <plain>: <name>_0 to <name>_<N-1>, each
 # running the command with `--shard K/N` (tests/shard.hpp), or <name> whole
 # for one part. COLLECT, for a test with checks over all its items: each
 # part also gets `--tally` and writes its sums to tallies/<name>.K in the
@@ -142,10 +151,13 @@ endfunction()
 # makes them itself). ENVIRONMENT and SKIP_RETURN_CODE 77 (a forced SIMD
 # level this machine lacks) apply to every entry.
 function(stxlib_add_sanitizer_shards name plain sanitized)
-    cmake_parse_arguments(PARSE_ARGV 3 stxlib_parts "COLLECT" "" "ENVIRONMENT;COMMAND")
+    cmake_parse_arguments(PARSE_ARGV 3 stxlib_parts "COLLECT" "TSAN" "ENVIRONMENT;COMMAND")
     set(count ${plain})
     if(stxlib_sanitized)
         set(count ${sanitized})
+    endif()
+    if(stxlib_tsan AND stxlib_parts_TSAN)
+        set(count ${stxlib_parts_TSAN})
     endif()
     set(entries)
     if(count EQUAL 1)
@@ -1636,13 +1648,25 @@ if(STXLIB_TESTS)
         refusals digest_outputs composited_affine)
     add_test(NAME stxlib_conv_tests_sections COMMAND stxlib_conv_tests --sections ${stxlib_conv_sections})
     # With a sanitizer the slowest sections run in parts (`--shard K/N`;
-    # stxlib_conv_<section>[_<level>]_<K>, then _collect for the shares of
-    # exact pixels), sized from stxlib#16's TSan times (2026-12-02) for
-    # about 30 s a part: projective_canon_strong 134 s, composited_affine
-    # 102 s, affine_canon_uncached 79 s, mesh_canon_uncached 78 s,
-    # regional_axis_canon 70 s, projective_canon_mild 63 s.
+    # stxlib_conv_<section>_<level>_<K>, then _collect for the shares of
+    # exact pixels). ASan's counts (sanitized=) are sized from stxlib#16's
+    # TSan times for about 30 s a part (2026-12-02: projective_canon_strong
+    # 134 s, composited_affine 102 s, affine_canon_uncached 79 s,
+    # mesh_canon_uncached 78 s, regional_axis_canon 70 s,
+    # projective_canon_mild 63 s), which ASan's are below. TSan's (tsan=)
+    # are larger: with five parts the strong canon still took about 100 s a
+    # part on tsan-1 and its vector128 run 65 s on tsan-2, the parts running
+    # side by side with the rest of the leg; strong about three times, the
+    # rest of the family doubled. regional_axis_canon renders its large
+    # image whole in each part that owns a strip, so more parts would add
+    # work; it keeps its count.
     set(stxlib_conv_sanitized_parts projective_canon_strong=5 composited_affine=4 affine_canon_uncached=3
         mesh_canon_uncached=3 regional_axis_canon=3 projective_canon_mild=3)
+    set(stxlib_conv_tsan_parts projective_canon_strong=15 composited_affine=8 affine_canon_uncached=6
+        mesh_canon_uncached=6 regional_axis_canon=3 projective_canon_mild=6)
+    # Every section but k1_tiers_identical once per SIMD level and not also
+    # unforced: the machine's own level runs through its forced entry, and a
+    # skip means only that the machine lacks the tier (tests/forced_level.hpp).
     foreach(section IN LISTS stxlib_conv_sections)
         set(parts 1)
         foreach(entry IN LISTS stxlib_conv_sanitized_parts)
@@ -1650,10 +1674,18 @@ if(STXLIB_TESTS)
                 set(parts ${CMAKE_MATCH_1})
             endif()
         endforeach()
-        stxlib_add_sanitizer_shards(stxlib_conv_${section} 1 ${parts} COLLECT COMMAND stxlib_conv_tests ${section})
-        if(NOT section STREQUAL "k1_tiers_identical")
+        set(tsan_parts ${parts})
+        foreach(entry IN LISTS stxlib_conv_tsan_parts)
+            if(entry MATCHES "^${section}=([0-9]+)$")
+                set(tsan_parts ${CMAKE_MATCH_1})
+            endif()
+        endforeach()
+        if(section STREQUAL "k1_tiers_identical")
+            stxlib_add_sanitizer_shards(stxlib_conv_${section} 1 ${parts} TSAN ${tsan_parts} COLLECT
+                COMMAND stxlib_conv_tests ${section})
+        else()
             foreach(level IN ITEMS scalar vector128 avx2_fma)
-                stxlib_add_sanitizer_shards(stxlib_conv_${section}_${level} 1 ${parts} COLLECT
+                stxlib_add_sanitizer_shards(stxlib_conv_${section}_${level} 1 ${parts} TSAN ${tsan_parts} COLLECT
                     ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_conv_tests ${section})
             endforeach()
         endif()
@@ -2041,7 +2073,11 @@ if(STXLIB_TESTS)
             target_include_directories(${math_test} PRIVATE
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/src)
             target_compile_options(${math_test} PRIVATE ${stxlib_frame_pointers} ${stxlib_math_options})
-            add_test(NAME ${math_test} COMMAND ${math_test})
+            # stxlib_math_tests runs once per forced level below where the
+            # build dispatches, so not also unforced.
+            if(NOT (math_test STREQUAL "stxlib_math_tests" AND STXLIB_MATH_DISPATCH))
+                add_test(NAME ${math_test} COMMAND ${math_test})
+            endif()
         endforeach()
         # Both paths of the switched kernels (src/algorithms/math/paths.hpp):
         # region.cpp and trig_region.cpp are library kernel sources; the test
@@ -2063,9 +2099,9 @@ if(STXLIB_TESTS)
             add_test(NAME ${math_test} COMMAND ${math_test})
         endforeach()
         # Every variant on this machine: the forced levels run the same frozen
-        # hashes through v128 and, where the CPU has it, avx2_fma. A forced
-        # level at or above the machine's repeats stxlib_math_tests and is
-        # skipped (tests/forced_level.hpp), as for fft, fft_walk and conv.
+        # hashes through scalar, v128 and, where the CPU has it, avx2_fma. A
+        # forced level above the machine's is skipped: the machine lacks it
+        # (tests/forced_level.hpp), as for fft, fft_walk and conv.
         if(STXLIB_MATH_DISPATCH)
             foreach(level IN ITEMS scalar vector128 avx2_fma)
                 add_test(NAME stxlib_math_tests_${level} COMMAND stxlib_math_tests)
@@ -2245,13 +2281,12 @@ if(STXLIB_TESTS)
     # stx_fft (include/stxlib/fft.hpp): the three kernels against a direct
     # DFT and the direct half-bin sum, round trip, Parseval, every tier
     # against the scalar tier in one process, refusals and the subnormal
-    # rule (tests/fft_tests.cpp); once at the machine's level and once per
-    # forced level, as the math tests are.
+    # rule (tests/fft_tests.cpp); once per forced level, the machine's own
+    # among them, as the math tests are (tests/forced_level.hpp).
     add_executable(stxlib_fft_tests tests/fft_tests.cpp)
     target_link_libraries(stxlib_fft_tests PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_fft_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_fft_tests PRIVATE ${stxlib_test_warnings})
-    add_test(NAME stxlib_fft_tests COMMAND stxlib_fft_tests)
     foreach(level IN ITEMS scalar vector128 avx2_fma)
         add_test(NAME stxlib_fft_tests_${level} COMMAND stxlib_fft_tests)
         set_tests_properties(stxlib_fft_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}"
@@ -2261,13 +2296,13 @@ if(STXLIB_TESTS)
     # every size to 2^20 against a long-double DFT, round trip and magnitude,
     # the frozen hashes of its exact and fused builds at every walk tier this
     # machine runs, layout invariance, eight threads on one plan, and the
-    # const calls' refusals; once per forced level for make()'s choices.
+    # const calls' refusals; once per forced level for make()'s choices, the
+    # machine's own among them (tests/forced_level.hpp).
     add_executable(stxlib_fft_walk_tests tests/fft_walk_tests.cpp)
     target_link_libraries(stxlib_fft_walk_tests PRIVATE stxlib::algorithms Threads::Threads)
     target_include_directories(stxlib_fft_walk_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_fft_walk_tests PRIVATE ${stxlib_test_warnings})
-    add_test(NAME stxlib_fft_walk_tests COMMAND stxlib_fft_walk_tests)
-    foreach(level IN ITEMS scalar vector128)
+    foreach(level IN ITEMS scalar vector128 avx2_fma)
         add_test(NAME stxlib_fft_walk_tests_${level} COMMAND stxlib_fft_walk_tests)
         set_tests_properties(stxlib_fft_walk_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}"
             SKIP_RETURN_CODE 77)

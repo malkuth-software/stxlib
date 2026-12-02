@@ -198,8 +198,10 @@ void finish_record(ErrorRecord& record, const StandardClass& standard) noexcept 
 // exception is foreign; the caught stack's top plus the header size is the
 // end of its _Unwind_Exception; exception_class 0 is glibc's forced unwind.
 // The header size is not taken from a copy of libc++abi's private struct:
-// it is measured once from the running library (a thrown int's thrown
-// object minus its stack entry).
+// it is measured once from the running library (a thrown probe's thrown
+// object minus its stack entry). The probe derives from std::exception, as
+// every thrown type does (STXC D1 thrown-type); libc++abi places every
+// thrown object at the same offset from its header, whatever its type.
 struct CaughtStack final {
     void* caught_exceptions;
     u32 uncaught_exceptions;
@@ -209,14 +211,16 @@ extern "C" CaughtStack* __cxa_get_globals() noexcept;
 
 constinit std::atomic<usize> measured_header_bytes{0};
 
+struct HeaderProbe final : std::exception {};
+
 // libc++abi's __cxa_exception size, measured; 0 when it cannot be.
 usize header_bytes() noexcept {
     const usize known = measured_header_bytes.load(std::memory_order_relaxed);
     if (known != 0) return known;
     usize found = 0;
     try {
-        throw i32{0};
-    } catch (const i32&) {
+        throw HeaderProbe{};
+    } catch (const HeaderProbe&) {
         const unsigned char* const entry = static_cast<const unsigned char*>((*__cxa_get_globals()).caught_exceptions);
         void* const thrown = abi::__cxa_current_primary_exception();
         if (thrown != nullptr && entry != nullptr && static_cast<const unsigned char*>(thrown) > entry) {

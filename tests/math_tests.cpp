@@ -2799,7 +2799,8 @@ double bench() {
 } // namespace
 
 int main(const int argument_count, char** const arguments) {
-    if (stxlib_tests::forced_level_repeats_unforced_run()) return stxlib_tests::skip_status;
+    const int forced_level = stxlib_tests::forced_level_status();
+    if (forced_level != 0) return forced_level;
     const bool exhaustive = argument_count == 2 && std::strcmp(arguments[1], "--exhaustive") == 0;
     if (argument_count == 2 && std::strcmp(arguments[1], "--bench") == 0) {
         (void)bench();
