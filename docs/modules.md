@@ -45,5 +45,10 @@ vocabulary and services and make no host call of their own.
 | row height index (stx_btree's sequence tree behind a compiled facade: offsets, rows at offsets, cursors) | `row_height_index.hpp` | batch 3c6 |
 | ordered maps (stx_btree's single-threaded B-tree behind compiled facades: a key to a slot the index assigns, u64 keys in numeric order and text keys in byte order, walks by one descent a step; typed maps whose values never move; audited in `proofs/stx_btree_graph.md`) | `ordered_map.hpp` | batch 3c7; 2026-12-01 |
 | hash maps (an in-house two-level table: a fixed first level of segments by floor(log2), one cell split an insertion, a full cell's extra entries in the ordered map, so every operation is bounded for every set of keys; u64 and text keys; typed maps whose values never move) | `hash_map.hpp` | 2026-12-01 |
-| stx_fft (real FFTs of power-of-two size: plain and half-bin-shifted, both on the in-house PSFT walk (plain from N = 16 with BFFT's DIF below, shifted at every size); float64 and float32; every SIMD tier gives the scalar values) | `fft.hpp` | 2026-11-22 |
+| stx_fft (real FFTs of power-of-two size: plain and half-bin-shifted, both on the in-house PSFT walk (plain from N = 16 with BFFT's DIF below, shifted at every size); float64 and float32; the PSFT has an exact build, which gives the scalar values, and a fused build at the upper tier (NEON, or SSE with FMA3), which differs from it within rounding; the other kernels give the scalar values on every tier) | `fft.hpp` | 2026-11-22 |
 | XML (a bounded reader into a flat document, strict or an explicit bounded lenient mode for SVG; a streaming writer with a compact mixed-content form; moved from GUI.Forms). Fixed-memory reading and writing, with no allocation after set-up, for hardened builds ([XML.md](XML.md)) | `xml.hpp` | 1.0.7 (J8) |
+
+Later modules have their own headers in `include/stxlib/` and are not in
+these tables yet: among them `glyph_face.hpp` and the other glyph headers,
+`textlayout.hpp` ([TEXTLAYOUT.md](TEXTLAYOUT.md)), `markdown.hpp`,
+`conv.hpp`, `json.hpp` and `mcp.hpp`.

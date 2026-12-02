@@ -19,7 +19,7 @@ boundary.
 
 Most programs get STXlib without building it: stx fetches and builds it at
 the commit its `stxlib.lock` pins, and GUI.Forms takes it from the stx
-install. To build it alone you need CMake, Ninja and clang (LLVM 22);
+install. To build it alone you need CMake 3.24 or later, Ninja and clang (LLVM 22);
 STXlib builds with Clang only.
 [Building STXlib](docs/building.md) gives CI's configuration and the
 Emscripten build.
@@ -29,7 +29,7 @@ Emscripten build.
 - [Documentation index](docs/index.md): sideloading, the programme and the
   repository layout.
 - [Modules](docs/modules.md): the platform layer and the algorithms, with
-  the state of each module.
+  the state of each ported module.
 - [Building STXlib](docs/building.md): native builds and the Emscripten
   family.
 - [STX Release Seal v1](docs/index.md#release-signing-specification): the

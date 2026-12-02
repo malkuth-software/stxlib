@@ -5,7 +5,7 @@ library between GUI.Forms and the outside world. These pages describe what
 it holds, how to build it and the rules it keeps.
 
 - [Modules](modules.md): the platform layer and the algorithms, with the
-  state of each module.
+  state of each ported module.
 - [Building STXlib](building.md): native builds and the Emscripten family.
 - [Licensing](licensing.md): STXlib's licence and the notices of the work
   it derives from.
@@ -27,15 +27,15 @@ process may use that library too (notes
 
 ## Programme
 
-stxlib::boundary's first batch is written (vocabulary, error record, gates,
-trampolines, ownership tags, the first interface services); the hosted
-modules and stxlib::algorithms follow. The programme, the owner's decisions, the
+stxlib::boundary (vocabulary, error record, gates, trampolines, ownership
+tags, interface services), the hosted modules and stxlib::algorithms are in
+the tree; [Modules](modules.md) lists them. The programme, the owner's decisions, the
 verification programme and the trust chain are on the `stxlib` branch of
 `malkuth-software/notes` (`planning/`, `decisions/`).
 
 ## Repository layout
 
-The planned layout of the repository:
+The layout of the repository. `trust/` is planned and not yet in the tree.
 
 | Path | What |
 |---|---|
@@ -46,7 +46,7 @@ The planned layout of the repository:
 | `runtime/` | the own runtime over FreeBSD's system calls, for the appliance supervisor |
 | `appliance/` | the FreeBSD appliance: loader changes, kernel configuration, the kernel shim, the supervisor, image tooling |
 | `proofs/` | proof harnesses and the proof report |
-| `trust/` | the trust-chain checker |
+| `trust/` | planned: the trust-chain checker |
 | `tests/` | conformance, equivalence and death tests |
 | `tools/` | repository checks (`check_public_headers.py`; `check_std_rules.py`, the governance check over STXlib's sources, which consumers can run over theirs: `python3 -I tools/check_std_rules.py --list-rules`) |
 
