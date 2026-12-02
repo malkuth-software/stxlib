@@ -34,6 +34,7 @@ namespace {
 namespace text = stxlib::text;
 using stxlib::i64;
 using stxlib::TextView;
+using stxlib::u32;
 using stxlib::u64;
 using stxlib::usize;
 
