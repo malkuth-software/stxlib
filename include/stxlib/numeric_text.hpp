@@ -21,7 +21,10 @@
 // value is the shortest text that parses back to the same value (the
 // shorter of fixed and scientific forms, fixed on a tie), and fixed and
 // scientific forms are correctly rounded. NaN is always spelled "nan" (sign
-// and payload are not written) and infinities "inf" and "-inf".
+// and payload are not written) and infinities "inf" and "-inf". Built for
+// macOS before 26, whose libc++ has no floating from_chars, a real is read
+// as from_chars reads it by the .cpp's own reader, rounded by the C
+// library's strtod on a radix-free text (src/algorithms/numeric_text_real.hpp).
 //
 // Parsing reads whole texts (or, with TextScanner, consecutive fields) and
 // reports failures as values; it never skips whitespace on its own.

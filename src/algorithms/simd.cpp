@@ -36,19 +36,19 @@ namespace {
 
 #if defined(STXLIB_SIMD_X86_64)
 // CPUID leaf 1, ECX and EDX bits; leaf 7 subleaf 0, EBX bit.
-constexpr unsigned int leaf1_edx_sse2 = 1U << 26U;
-constexpr unsigned int leaf1_ecx_fma = 1U << 12U;
-constexpr unsigned int leaf1_ecx_sse42 = 1U << 20U;
-constexpr unsigned int leaf1_ecx_osxsave = 1U << 27U;
-constexpr unsigned int leaf1_ecx_avx = 1U << 28U;
-constexpr unsigned int leaf7_ebx_avx2 = 1U << 5U;
+constexpr u32 leaf1_edx_sse2 = 1U << 26U;
+constexpr u32 leaf1_ecx_fma = 1U << 12U;
+constexpr u32 leaf1_ecx_sse42 = 1U << 20U;
+constexpr u32 leaf1_ecx_osxsave = 1U << 27U;
+constexpr u32 leaf1_ecx_avx = 1U << 28U;
+constexpr u32 leaf7_ebx_avx2 = 1U << 5U;
 // XCR0: the operating system saves the SSE (bit 1) and AVX (bit 2) state.
 constexpr u64 xcr0_sse_and_avx = 0x6U;
 
 // XCR0, read only after CPUID reports OSXSAVE (XGETBV faults otherwise).
 u64 read_xcr0() noexcept {
-    unsigned int low = 0;
-    unsigned int high = 0;
+    u32 low = 0;
+    u32 high = 0;
     __asm__ volatile("xgetbv" : "=a"(low), "=d"(high) : "c"(0U));
     const u64 result = (static_cast<u64>(high) << 32U) | low;
     return result;
@@ -56,10 +56,10 @@ u64 read_xcr0() noexcept {
 
 Features detect() noexcept {
     Features features{};
-    unsigned int eax = 0;
-    unsigned int ebx = 0;
-    unsigned int ecx = 0;
-    unsigned int edx = 0;
+    u32 eax = 0;
+    u32 ebx = 0;
+    u32 ecx = 0;
+    u32 edx = 0;
     if (__get_cpuid(1U, &eax, &ebx, &ecx, &edx) == 0) return features;
     features.sse2 = (edx & leaf1_edx_sse2) != 0U;
     features.sse42 = (ecx & leaf1_ecx_sse42) != 0U;
@@ -68,10 +68,10 @@ Features detect() noexcept {
     features.avx = avx_state && (ecx & leaf1_ecx_avx) != 0U;
     // FMA3 uses the AVX registers, so it needs the same saved state.
     features.fma = features.avx && (ecx & leaf1_ecx_fma) != 0U;
-    unsigned int leaf7_eax = 0;
-    unsigned int leaf7_ebx = 0;
-    unsigned int leaf7_ecx = 0;
-    unsigned int leaf7_edx = 0;
+    u32 leaf7_eax = 0;
+    u32 leaf7_ebx = 0;
+    u32 leaf7_ecx = 0;
+    u32 leaf7_edx = 0;
     if (__get_cpuid_count(7U, 0U, &leaf7_eax, &leaf7_ebx, &leaf7_ecx, &leaf7_edx) != 0) {
         features.avx2 = features.avx && (leaf7_ebx & leaf7_ebx_avx2) != 0U;
     }

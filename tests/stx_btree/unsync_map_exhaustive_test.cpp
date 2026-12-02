@@ -18,7 +18,8 @@
 //   insertion index (lemma B1), by arithmetic;
 // - drain families: u64 keys in leaves of 12 (the smallest a layout allows),
 //   built in three orders and drained in three; from every state on the way
-//   down, every single insertion (one per gap) and every single removal;
+//   down, every single insertion (one per gap) and every single removal
+//   (each family six items, by state, drain_parts);
 // - leaf take-one: a minimum leaf beside a full one, on each side;
 // - internal boundaries: three-level trees driven to an internal merge, and
 //   to an internal node taking one separator from each side, with every
@@ -511,7 +512,15 @@ enum class DrainOrder : std::uint8_t { first, last, middle };
     return 2 * (static_cast<std::uint64_t>(rank) + 1);
 }
 
-void run_drain_family(const char* const label, const BuildOrder build, const DrainOrder drain) {
+// The drain family's states fall into drain_parts parts, every
+// drain_parts-th state from `part`: each part walks the whole build and
+// drain, and tries the single operations only from its own states, so the
+// parts together try every operation from every state once. Six parts:
+// one family took over 60 s under TSan (stxlib#16, tsan legs).
+constexpr std::size_t drain_parts = 6;
+
+void run_drain_family(const char* const label, const BuildOrder build, const DrainOrder drain,
+                      const std::size_t part) {
     constexpr std::size_t count = 240;
     Events events;
     std::vector<IntegerOperation> log;
@@ -527,21 +536,26 @@ void run_drain_family(const char* const label, const BuildOrder build, const Dra
         probes.push_back(index);
     }
     std::size_t trials = 0;
+    std::size_t state = 0;
     while (true) {
-        const Picture before = picture_of(base);
-        base.verify_lookups(probes);
-        // One insertion per gap (the odd numbers), one removal per key.
-        std::vector<IntegerOperation> operations;
-        for (index = 0; index <= count; index += 1) {
-            operations.push_back(IntegerOperation{.insert = true, .key = 2 * static_cast<std::uint64_t>(index) + 1});
+        if (state % drain_parts == part) {
+            const Picture before = picture_of(base);
+            base.verify_lookups(probes);
+            // One insertion per gap (the odd numbers), one removal per key.
+            std::vector<IntegerOperation> operations;
+            for (index = 0; index <= count; index += 1) {
+                operations.push_back(
+                    IntegerOperation{.insert = true, .key = 2 * static_cast<std::uint64_t>(index) + 1});
+            }
+            IntegerSession::Model::const_iterator present = base.model.begin();
+            while (present != base.model.end()) {
+                operations.push_back(IntegerOperation{.insert = false, .key = (*present).first});
+                ++present;
+            }
+            try_each(label, log, before, operations, events);
+            trials += operations.size();
         }
-        IntegerSession::Model::const_iterator present = base.model.begin();
-        while (present != base.model.end()) {
-            operations.push_back(IntegerOperation{.insert = false, .key = (*present).first});
-            ++present;
-        }
-        try_each(label, log, before, operations, events);
-        trials += operations.size();
+        state += 1;
         if (base.model.empty()) {
             break;
         }
@@ -565,8 +579,9 @@ void run_drain_family(const char* const label, const BuildOrder build, const Dra
     TestFailure::expect(events.root_raised > 0, label, "the run raised the root");
     TestFailure::expect(events.leaf_merge > 0, label, "the run merged leaves");
     TestFailure::expect(events.root_lowered > 0, label, "the run lowered the root");
-    std::printf("%-28s ok  %zu single operations; splits %zu, merges %zu, took %zu+%zu, raised %zu, lowered %zu\n",
-                label, trials, events.leaf_split, events.leaf_merge, events.leaf_took_from_left,
+    std::printf("%-28s ok  part %zu/%zu, %zu single operations; splits %zu, merges %zu, took %zu+%zu, raised %zu, "
+                "lowered %zu\n",
+                label, part, drain_parts, trials, events.leaf_split, events.leaf_merge, events.leaf_took_from_left,
                 events.leaf_took_from_right, events.root_raised, events.root_lowered);
 }
 
@@ -921,10 +936,13 @@ int main(const int argument_count, char** const arguments) {
     for (build = 0; build < 3; build += 1) {
         std::size_t drain = 0;
         for (drain = 0; drain < 3; drain += 1) {
-            if (shard.owns(item)) {
-                run_drain_family(drain_labels[3 * build + drain], builds[build], drains[drain]);
+            std::size_t part = 0;
+            for (part = 0; part < drain_parts; part += 1) {
+                if (shard.owns(item)) {
+                    run_drain_family(drain_labels[3 * build + drain], builds[build], drains[drain], part);
+                }
+                item += 1;
             }
-            item += 1;
         }
     }
     if (shard.owns(item)) {

@@ -202,7 +202,7 @@ void finish_record(ErrorRecord& record, const StandardClass& standard) noexcept 
 // object minus its stack entry).
 struct CaughtStack final {
     void* caught_exceptions;
-    unsigned int uncaught_exceptions;
+    u32 uncaught_exceptions;
 };
 
 extern "C" CaughtStack* __cxa_get_globals() noexcept;
@@ -215,8 +215,8 @@ usize header_bytes() noexcept {
     if (known != 0) return known;
     usize found = 0;
     try {
-        throw 0;
-    } catch (const int&) {
+        throw i32{0};
+    } catch (const i32&) {
         const unsigned char* const entry = static_cast<const unsigned char*>((*__cxa_get_globals()).caught_exceptions);
         void* const thrown = abi::__cxa_current_primary_exception();
         if (thrown != nullptr && entry != nullptr && static_cast<const unsigned char*>(thrown) > entry) {

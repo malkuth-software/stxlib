@@ -780,36 +780,40 @@ struct ProjectivePullBack final : PullBack {
     }
 };
 
-void projective_canon() {
+// The projective canon against the destination quadrature at horizon strength k over a
+// 40 x 40 destination (as the bench's perspective_of). Two sections, mild (0.2) and strong
+// (1.5: w from 1.75 to 0.25, the lower rows reaching far outside the source): one section
+// held both and took 93.6 s on stxlib#16's asan leg and 134 s on tsan (STXlib CI budget:
+// no test over a minute), nearly all in the quadrature. Each strength keeps its own
+// checks, so the two together check what the one did.
+void projective_canon_at(const double k) {
     const Image image = fixture(Kind::icon, 60, 50, 13);
     const conv::Field field = compiled(image);
     conv::Workspace workspace = workspace_made();
-    // Horizon strength k over a 40 x 40 destination (as the bench's perspective_of): mild, and
-    // strong (w from 1.75 to 0.25, the lower rows reaching far outside the source).
-    const double strengths[2] = {0.2, 1.5};
-    for (usize s = 0; s < 2; ++s) {
-        const double k = strengths[s];
-        const double n = 40.0;
-        const double c = 0.5 * (n - 1.0);
-        const double a = -k / (n - 1.0);
-        const double b = 1.0 + 0.5 * k;
-        ProjectivePullBack pull;
-        const double h[9] = {1.0, c * a, c * b - c, 0.0, 1.0 + c * a, c * b - c, 0.0, a, b};
-        for (usize m = 0; m < 9; ++m) pull.h[m] = h[m];
-        conv::ProjectiveMap map;
-        for (usize m = 0; m < 9; ++m) map.h[m] = h[m];
-        Destination out(40, 40);
-        CHECK(conv::transfer(field, map, conv::Mode::canon, out.view(), conv::Region{0, 0, 40, 40}, workspace).succeeded());
-        Agreement agreement;
-        for (usize y = 0; y < 40; ++y) {
-            for (usize x = 0; x < 40; ++x) compare_pixel(field, pull, out.rgba.data() + (y * 40 + x) * 4, x, y, 12, agreement);
-        }
-        std::printf("projective canon k %.1f against destination quadrature: %zu of %zu bytes-exact, largest %d premultiplied codes\n", k,
-                    agreement.exact, agreement.total, agreement.worst);
-        CHECK(agreement.worst <= 2);
-        CHECK(agreement.exact * 100 >= agreement.total * 90);
+    const double n = 40.0;
+    const double c = 0.5 * (n - 1.0);
+    const double a = -k / (n - 1.0);
+    const double b = 1.0 + 0.5 * k;
+    ProjectivePullBack pull;
+    const double h[9] = {1.0, c * a, c * b - c, 0.0, 1.0 + c * a, c * b - c, 0.0, a, b};
+    for (usize m = 0; m < 9; ++m) pull.h[m] = h[m];
+    conv::ProjectiveMap map;
+    for (usize m = 0; m < 9; ++m) map.h[m] = h[m];
+    Destination out(40, 40);
+    CHECK(conv::transfer(field, map, conv::Mode::canon, out.view(), conv::Region{0, 0, 40, 40}, workspace).succeeded());
+    Agreement agreement;
+    for (usize y = 0; y < 40; ++y) {
+        for (usize x = 0; x < 40; ++x) compare_pixel(field, pull, out.rgba.data() + (y * 40 + x) * 4, x, y, 12, agreement);
     }
+    std::printf("projective canon k %.1f against destination quadrature: %zu of %zu bytes-exact, largest %d premultiplied codes\n", k,
+                agreement.exact, agreement.total, agreement.worst);
+    CHECK(agreement.worst <= 2);
+    CHECK(agreement.exact * 100 >= agreement.total * 90);
 }
+
+void projective_canon_mild() { projective_canon_at(0.2); }
+
+void projective_canon_strong() { projective_canon_at(1.5); }
 
 // ---------------------------------------------------------------- local recompile
 
@@ -1641,7 +1645,8 @@ constexpr Section sections[] = {
     {"affine_canon_uncached", affine_canon_uncached},
     {"mesh_canon_uncached", mesh_canon_uncached},
     {"mesh_canon_fold", mesh_canon_fold},
-    {"projective_canon", projective_canon},
+    {"projective_canon_mild", projective_canon_mild},
+    {"projective_canon_strong", projective_canon_strong},
     {"local_recompile", local_recompile},
     {"longer_axis_first", longer_axis_first},
     {"regional_axis_canon", regional_axis_canon},

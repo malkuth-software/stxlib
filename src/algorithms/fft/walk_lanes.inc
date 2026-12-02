@@ -385,7 +385,7 @@ struct SseD2 {
     [[nodiscard]] static v zip1(const v a, const v b) noexcept { return _mm_unpacklo_pd(a, b); }
     [[nodiscard]] static v zip2(const v a, const v b) noexcept { return _mm_unpackhi_pd(a, b); }
     [[nodiscard]] static v swap(const v a) noexcept { return _mm_shuffle_pd(a, a, 1); }
-    static void stl(double* const p, const v a, const int lane) noexcept {
+    static void stl(double* const p, const v a, const i32 lane) noexcept {
         check_lane_extent(p, 1 * sizeof(*p));
         if (lane == 0) {
             _mm_storel_pd(p, a);
@@ -447,7 +447,7 @@ struct SseF4 {
     }
     static void st_lo(float* const p, const v a) noexcept { check_lane_extent(p, 2 * sizeof(*p)); _mm_storel_pi(reinterpret_cast<__m64*>(p), a); }
     static void st_hi(float* const p, const v a) noexcept { check_lane_extent(p, 2 * sizeof(*p)); _mm_storeh_pi(reinterpret_cast<__m64*>(p), a); }
-    static void stl(float* const p, const v a, const int lane) noexcept {
+    static void stl(float* const p, const v a, const i32 lane) noexcept {
         check_lane_extent(p, 1 * sizeof(*p));
         switch (lane) {
         case 0:
@@ -499,7 +499,7 @@ struct SseF2 {
         return _mm_movehl_ps(both, both);
     }
     [[nodiscard]] static v swap(const v a) noexcept { return _mm_shuffle_ps(a, a, _MM_SHUFFLE(3, 2, 0, 1)); }
-    static void stl(float* const p, const v a, const int lane) noexcept {
+    static void stl(float* const p, const v a, const i32 lane) noexcept {
         check_lane_extent(p, 1 * sizeof(*p));
         if (lane == 0) {
             _mm_store_ss(p, a);
