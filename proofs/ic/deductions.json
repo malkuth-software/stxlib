@@ -1909,7 +1909,7 @@
     {
       "id": "stxlib.file.read_at.requires.read_at_offset",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
@@ -1930,7 +1930,7 @@
     {
       "id": "stxlib.file.read_at.refusal.read_at_offset",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
@@ -1948,7 +1948,7 @@
     {
       "id": "stxlib.file.write_all_at.exact.write_at_extent",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {},
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1964,7 +1964,7 @@
     {
       "id": "stxlib.file.write_all_at.requires.write_at_extent",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
@@ -1985,7 +1985,7 @@
     {
       "id": "stxlib.file.write_all_at.refusal.write_at_extent",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
@@ -2003,7 +2003,7 @@
     {
       "id": "stxlib.file.set_size.requires.set_size_bytes",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
@@ -2024,7 +2024,7 @@
     {
       "id": "stxlib.file.set_size.refusal.set_size_bytes",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
@@ -2042,9 +2042,9 @@
     {
       "id": "stxlib.file.read.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2064,9 +2064,9 @@
     {
       "id": "stxlib.file.write_all.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2086,9 +2086,9 @@
     {
       "id": "stxlib.file.write_all.outside.reading",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2108,9 +2108,9 @@
     {
       "id": "stxlib.file.size.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2130,9 +2130,9 @@
     {
       "id": "stxlib.file.position.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2152,9 +2152,9 @@
     {
       "id": "stxlib.file.seek.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2174,9 +2174,9 @@
     {
       "id": "stxlib.file.sync.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2196,9 +2196,9 @@
     {
       "id": "stxlib.file.close.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2218,9 +2218,9 @@
     {
       "id": "stxlib.file.close.moves",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2245,9 +2245,9 @@
     {
       "id": "stxlib.file.read_at.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2267,9 +2267,9 @@
     {
       "id": "stxlib.file.write_all_at.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2289,9 +2289,9 @@
     {
       "id": "stxlib.file.write_all_at.outside.reading",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2311,9 +2311,9 @@
     {
       "id": "stxlib.file.write_all_at.outside.appending",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2333,9 +2333,9 @@
     {
       "id": "stxlib.file.information.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2355,9 +2355,9 @@
     {
       "id": "stxlib.file.set_modified.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2377,9 +2377,9 @@
     {
       "id": "stxlib.file.set_modified.outside.reading",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2399,9 +2399,9 @@
     {
       "id": "stxlib.file.set_size.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2421,9 +2421,9 @@
     {
       "id": "stxlib.file.set_size.outside.reading",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2443,9 +2443,9 @@
     {
       "id": "stxlib.file.set_size.outside.appending",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
-        "include/stxlib/files.hpp": "8d20f6ecc937eea6efe39c169c21c98ce1bbd6bddc7391ac71540a5a24857acd",
+        "include/stxlib/files.hpp": "e2425ee4250ce7ae5f95186244db1a29348da039527f08a0d962c218e7179c92",
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },
       "level": "deduced",
@@ -2465,7 +2465,7 @@
     {
       "id": "stxlib.file.identity",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "bb8eb1f4730b9a78fd7e93d66106de0a8c1f98006a0971aedc5fd7d86a1c94d3",
+      "declaration_sha256": "14965d2bd5135ff24ce95522b63bc7e6040757b45e71d73199510631b751fb63",
       "sources": {
         "src/core/files.cpp": "b8122fbefa55ff6542e5785d35d46d528c18b615a769f3b5498cb24c0f9c1928"
       },

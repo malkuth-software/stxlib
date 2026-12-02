@@ -281,11 +281,13 @@ private:
 // link at the name are not kept (a link is replaced by the file). On
 // Windows it takes the directory's inherited ACL, not the replaced file's
 // own.
-// ic: Fails invalid_argument (invalid_name: a path without a final name), unchanged; limit_exceeded (no_space; the old
-// ic: file is unchanged and the temporary file removed), unchanged; io_failure (the old file is unchanged and the
-// ic: temporary file removed), unchanged; permission_denied (the host refuses the replace: on Windows, while the old
-// ic: file is open (MoveFileExW refuses an open target); the old file is unchanged and the temporary file removed),
-// ic: unchanged. Thread: any.
+// ic: Fails invalid_argument (invalid_name: a path without a final name), unchanged; not_found (the directory does not
+// ic: exist, or another program removed it; nothing is written), unchanged; limit_exceeded (no_space, or busy: on
+// ic: Windows another handle holds the old file without delete sharing (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION);
+// ic: the old file is unchanged and the temporary file removed), unchanged; io_failure (the old file is unchanged and
+// ic: the temporary file removed), unchanged; permission_denied (the host refuses the replace (on Windows
+// ic: ERROR_ACCESS_DENIED: a read-only, delete-pending or mapped old file); the old file is unchanged and the temporary
+// ic: file removed), unchanged. Thread: any.
 [[nodiscard]] OperationStatus write_file(const Path& path, View<Byte> content, Durability level) noexcept;
 
 enum class LinkMode : u8 {

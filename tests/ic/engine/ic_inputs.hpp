@@ -16,6 +16,7 @@
 #include "stxlib/glyph_store.hpp"
 #include "stxlib/memory.hpp"
 #include "stxlib/path.hpp"
+#include "stxlib/process.hpp"
 #include "stxlib/stop_token.hpp"
 #include "stxlib/text.hpp"
 #include "stxlib/thread_pool.hpp"
@@ -175,14 +176,21 @@ inline Scratch& scratch() noexcept {
 }
 
 // A scratch file for each slot, in a directory of this process's own
-// (TMPDIR/stxlib_ic_<number>; remove_scratch removes it).
+// (TMPDIR/stxlib_ic_<process id>_<number>; remove_scratch removes it). The
+// process id keeps the directories of processes running side by side apart
+// (ctest's parallel shards): the address alone did not, since Windows
+// places an image at one base for every process until a reboot, so the
+// shards shared a directory, and one shard's remove_scratch took the other's
+// files from under it (stxlib#16, 2026-12-02: write_file failed not_found on
+// windows, stxlib_ic_engine_run_3 and _7).
 inline const stxlib::Path& scratch_file(const usize slot) noexcept {
     Scratch& state = scratch();
     if (!state.made) {
         stxlib::OperationResult<stxlib::Path> base = stxlib::temporary_directory();
         if (base.failed()) unavailable("the temporary directory");
         char name[64]{};
-        const int length = std::snprintf(name, sizeof(name), "stxlib_ic_%llx",
+        const int length = std::snprintf(name, sizeof(name), "stxlib_ic_%llu_%llx",
+                                         static_cast<unsigned long long>(stxlib::process_id()),
                                          static_cast<unsigned long long>(reinterpret_cast<stxlib::uptr>(&state)));
         stxlib::OperationResult<stxlib::TextView> text = stxlib::validate_utf8(name, static_cast<usize>(length));
         if (text.failed()) unavailable("the scratch name");
