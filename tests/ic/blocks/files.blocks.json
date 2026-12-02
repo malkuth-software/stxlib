@@ -1029,8 +1029,13 @@
           "leaves": "unchanged"
         },
         {
+          "failure": "not_found",
+          "when": "the directory does not exist, or another program removed it; nothing is written",
+          "leaves": "unchanged"
+        },
+        {
           "failure": "limit_exceeded",
-          "when": "no_space; the old file is unchanged and the temporary file removed",
+          "when": "no_space, or busy: on Windows another handle holds the old file without delete sharing (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION); the old file is unchanged and the temporary file removed",
           "leaves": "unchanged"
         },
         {
@@ -1040,7 +1045,7 @@
         },
         {
           "failure": "permission_denied",
-          "when": "the host refuses the replace: on Windows, while the old file is open (MoveFileExW refuses an open target); the old file is unchanged and the temporary file removed",
+          "when": "the host refuses the replace (on Windows ERROR_ACCESS_DENIED: a read-only, delete-pending or mapped old file); the old file is unchanged and the temporary file removed",
           "leaves": "unchanged"
         }
       ],

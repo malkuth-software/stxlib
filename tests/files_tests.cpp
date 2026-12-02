@@ -759,6 +759,45 @@ void unrepresentable_names(const Scratch& scratch) {
 #endif
 }
 
+#if defined(_WIN32)
+
+// write_file over a file another program holds open without delete sharing
+// (here CreateFileW with share mode 0): MoveFileExW cannot replace it, and
+// write_file fails with a kind its declaration allows (files.hpp): busy,
+// limit_exceeded (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION), or
+// permission_denied (ERROR_ACCESS_DENIED). The old file is unchanged, no
+// temporary file is left, and the write succeeds once the file is let go
+// (stxlib#16, 2026-12-02: a failure of an undeclared kind is a defect to the
+// IC engine).
+void held_target(const Scratch& scratch) {
+    const Path directory = under(scratch.root, "held");
+    CHECK(stxlib::create_directory(directory).succeeded());
+    const Path target = under(scratch.root, "held/target");
+    CHECK(stxlib::write_file(target, view_bytes(bytes_of("old")), Durability::none).succeeded());
+    OperationResult<Buffer<stxlib::u16>> native = target.windows_name();
+    CHECK(native.succeeded());
+    if (native.failed()) return;
+    const stxlib::View<stxlib::u16> units = (*native.value()).view();
+    const std::wstring name(reinterpret_cast<const wchar_t*>(units.data()), units.count() - 1);
+    const HANDLE held = CreateFileW(name.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    CHECK(held != INVALID_HANDLE_VALUE);
+    if (held == INVALID_HANDLE_VALUE) return;
+    const OperationStatus refused = stxlib::write_file(target, view_bytes(bytes_of("new")), Durability::none);
+    const ErrorKind kind = kind_of(refused);
+    const bool busy = kind == ErrorKind::limit_exceeded && code_of(refused) == HostCode::busy;
+    const bool denied = kind == ErrorKind::permission_denied;
+    std::printf("write_file over a held file: %s\n", busy ? "busy" : denied ? "permission_denied" : "another outcome");
+    CHECK(refused.failed() && (busy || denied));
+    CHECK(CloseHandle(held) != 0);
+    CHECK(read_or_empty(target, 16) == bytes_of("old"));
+    OperationResult<stxlib::DirectoryListing> listing = stxlib::list_directory(directory, 16);
+    CHECK(listing.succeeded() && (*listing.value()).count() == 1);
+    CHECK(stxlib::write_file(target, view_bytes(bytes_of("new")), Durability::none).succeeded());
+    CHECK(read_or_empty(target, 16) == bytes_of("new"));
+}
+
+#endif
+
 } // namespace
 
 #if !defined(_WIN32)
@@ -849,6 +888,9 @@ int main() {
         links_and_resolution(scratch);
         odd_names(scratch);
         unrepresentable_names(scratch);
+#if defined(_WIN32)
+        held_target(scratch);
+#endif
 #if !defined(_WIN32) && !defined(__EMSCRIPTEN__)
         copy_permissions(scratch);
 #endif
