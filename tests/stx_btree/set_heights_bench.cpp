@@ -20,9 +20,13 @@
 //     release/call <r> allocator ns/call <u> allocator share <percent>
 //
 // Each round runs twice: once untimed inside the allocator (ns/call), once
-// with each allocator call timed (allocator ns/call, less the clock's own
-// cost, measured first and printed). The share is allocator time over
-// ns/call. For the integrator to run by hand on the M4; not a ctest: a
+// with each allocator call timed (allocator ns/call, less what an empty
+// timed interval reads, measured first and printed). The share is allocator
+// time over ns/call. The clock's tick can be coarser than one allocator call
+// (Apple silicon's steady clock ticks at 24 MHz, 41.7 ns), so a single
+// interval reads 0 or one tick; averaged over hundreds of thousands of calls
+// whose phase against the tick is arbitrary, the mean is the call's cost,
+// and the empty interval, read the same way, is the bias to take off. For the integrator to run by hand on the M4; not a ctest: a
 // measurement, no ceiling is applied.
 
 #include "algorithms/stx_btree/page_allocator.hpp"
@@ -171,18 +175,36 @@ void measure_all(Tree& tree, const Options& options, SplitMix64& random) {
     }
 }
 
-// The clock's own cost for one timed allocator call (two reads).
-[[nodiscard]] double clock_pair_nanoseconds() {
-    constexpr std::size_t pairs = 1000000;
+// What one timed allocator call reads with nothing between its two clock
+// reads: the bias each timed interval carries. (Not the cost of the two
+// reads themselves, which is larger: a timed interval holds only the part
+// of the reads after the first sample and before the second. Taking off a
+// whole pair's cost per call took off more than the allocator's time, and
+// the clamp at zero reported allocator ns 0 and share 0.0% while
+// allocate/call was 370 at W 1000.)
+[[nodiscard]] double empty_interval_nanoseconds() {
+    constexpr std::size_t intervals = 1000000;
     Clock::duration sum{};
-    const Clock::time_point outer = Clock::now();
-    for (std::size_t index = 0; index < pairs; index += 1) {
+    for (std::size_t index = 0; index < intervals; index += 1) {
         const Clock::time_point start = Clock::now();
         sum += Clock::now() - start;
     }
-    const double total = nanoseconds(Clock::now() - outer);
     if (sum.count() < 0) fail("clock went backwards");
-    return total / static_cast<double>(pairs);
+    return nanoseconds(sum) / static_cast<double>(intervals);
+}
+
+// The steady clock's tick in nanoseconds: the smallest nonzero step two
+// reads show. For the report only.
+[[nodiscard]] double clock_tick_nanoseconds() {
+    Clock::duration smallest = Clock::duration::max();
+    for (std::size_t index = 0; index < 100000; index += 1) {
+        const Clock::time_point start = Clock::now();
+        Clock::time_point next = Clock::now();
+        while (next == start) next = Clock::now();
+        const Clock::duration step = next - start;
+        if (step < smallest) smallest = step;
+    }
+    return nanoseconds(smallest);
 }
 
 struct Round final {
@@ -252,10 +274,10 @@ int main(int argc, char** argv) {
     Tree& tree = holder.tree();
     SplitMix64 random(0x5e7'4e16'2026'1201ULL);
     measure_all(tree, options, random);
-    const double clock_cost = clock_pair_nanoseconds();
-    std::printf("rows %llu leaves %zu depth %zu H %zu clock pair %.1f ns\n",
+    const double clock_cost = empty_interval_nanoseconds();
+    std::printf("rows %llu leaves %zu depth %zu H %zu empty interval %.1f ns clock tick %.1f ns\n",
                 static_cast<unsigned long long>(options.rows), tree.leaf_count(), tree.depth(),
-                height_bound(tree.leaf_count()), clock_cost);
+                height_bound(tree.leaf_count()), clock_cost, clock_tick_nanoseconds());
     for (const std::size_t width : window_sizes) {
         std::vector<std::uint64_t> starts(options.calls);
         std::vector<std::int64_t> heights(options.calls * width);
