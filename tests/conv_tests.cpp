@@ -1766,7 +1766,8 @@ int check_section_list(const int argc, char** const argv) {
 // the shares over the N parts (tests/shard.hpp).
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "--sections") == 0) return check_section_list(argc, argv);
-    if (stxlib_tests::forced_level_repeats_unforced_run()) return stxlib_tests::skip_status;
+    const int forced_level = stxlib_tests::forced_level_status();
+    if (forced_level != 0) return forced_level;
     if (!stxlib_tests::sharded_run_from_arguments(argc, argv, sharding)) {
         std::fprintf(stderr, "usage: stxlib_conv_tests [--timing] [SECTION...] [--shard K/N --tally PREFIX | --collect N --tally PREFIX]\n");
         return 2;

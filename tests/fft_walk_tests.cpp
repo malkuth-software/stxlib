@@ -956,7 +956,8 @@ void footprint() {
 } // namespace
 
 int main() {
-    if (stxlib_tests::forced_level_repeats_unforced_run()) return stxlib_tests::skip_status;
+    const int forced_level = stxlib_tests::forced_level_status();
+    if (forced_level != 0) return forced_level;
     const stxlib::TextView level = stxlib::simd::level_name(stxlib::simd::selected_level());
     WalkTier tiers[3]{};
     const usize tier_count = runnable_tiers(tiers);
