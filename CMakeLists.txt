@@ -148,10 +148,14 @@ endfunction()
 # part also gets `--tally` and writes its sums to tallies/<name>.K in the
 # build tree, and <name>_collect, which a ctest fixture runs after the
 # parts, combines them and makes those checks over the whole (a whole run
-# makes them itself). ENVIRONMENT and SKIP_RETURN_CODE 77 (a forced SIMD
-# level this machine lacks) apply to every entry.
+# makes them itself). PREPARE, with COLLECT, for a test whose parts share a
+# costly input: <name>_prepare runs the command with `--prepare --tally`
+# once, before the parts (a ctest fixture), and writes it beside the
+# tallies for the parts to read; a whole run makes it itself. ENVIRONMENT
+# and SKIP_RETURN_CODE 77 (a forced SIMD level this machine lacks) apply to
+# every entry.
 function(stxlib_add_sanitizer_shards name plain sanitized)
-    cmake_parse_arguments(PARSE_ARGV 3 stxlib_parts "COLLECT" "TSAN" "ENVIRONMENT;COMMAND")
+    cmake_parse_arguments(PARSE_ARGV 3 stxlib_parts "COLLECT;PREPARE" "TSAN" "ENVIRONMENT;COMMAND")
     set(count ${plain})
     if(stxlib_sanitized)
         set(count ${sanitized})
@@ -169,12 +173,20 @@ function(stxlib_add_sanitizer_shards name plain sanitized)
             file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/tallies)
             set(tally --tally ${CMAKE_CURRENT_BINARY_DIR}/tallies/${name})
         endif()
+        if(stxlib_parts_PREPARE)
+            add_test(NAME ${name}_prepare COMMAND ${stxlib_parts_COMMAND} --prepare ${tally})
+            set_tests_properties(${name}_prepare PROPERTIES FIXTURES_SETUP ${name}_prepared)
+            list(APPEND entries ${name}_prepare)
+        endif()
         math(EXPR last "${count} - 1")
         foreach(shard RANGE ${last})
             add_test(NAME ${name}_${shard} COMMAND ${stxlib_parts_COMMAND} --shard ${shard}/${count} ${tally})
             list(APPEND entries ${name}_${shard})
             if(stxlib_parts_COLLECT)
                 set_tests_properties(${name}_${shard} PROPERTIES FIXTURES_SETUP ${name}_tallies)
+            endif()
+            if(stxlib_parts_PREPARE)
+                set_tests_properties(${name}_${shard} PROPERTIES FIXTURES_REQUIRED ${name}_prepared)
             endif()
         endforeach()
         if(stxlib_parts_COLLECT)
@@ -1657,13 +1669,22 @@ if(STXLIB_TESTS)
     # are larger: with five parts the strong canon still took about 100 s a
     # part on tsan-1 and its vector128 run 65 s on tsan-2, the parts running
     # side by side with the rest of the leg; strong about three times, the
-    # rest of the family doubled. regional_axis_canon renders its large
-    # image whole in each part that owns a strip, so more parts would add
-    # work; it keeps its count.
-    set(stxlib_conv_sanitized_parts projective_canon_strong=5 composited_affine=4 affine_canon_uncached=3
-        mesh_canon_uncached=3 regional_axis_canon=3 projective_canon_mild=3)
-    set(stxlib_conv_tsan_parts projective_canon_strong=15 composited_affine=8 affine_canon_uncached=6
-        mesh_canon_uncached=6 regional_axis_canon=3 projective_canon_mild=6)
+    # rest of the family doubled. But fifteen parts of the strong canon
+    # still took 65 s each on the M4, because each part rendered the whole
+    # destination and compared only its share. Since then a canon part
+    # renders only its own rows (tests/conv_tests.cpp, the file's note), so
+    # a part costs the whole over the count, plus the cell cache a row no
+    # longer shares with its tile's other rows (at most about twice the
+    # cell building, by the footprints); regional_axis_canon's large whole
+    # render, the reference for its strips, is made once by its _prepare
+    # step (PREPARE) instead of in every part, which still compile the large
+    # field (a field is not written to a file). The counts below aim at
+    # about 30 s a part under TSan on the GitHub runners at the worst
+    # cache factor.
+    set(stxlib_conv_sanitized_parts projective_canon_strong=4 composited_affine=4 affine_canon_uncached=2
+        mesh_canon_uncached=2 regional_axis_canon=3 projective_canon_mild=2)
+    set(stxlib_conv_tsan_parts projective_canon_strong=8 composited_affine=8 affine_canon_uncached=3
+        mesh_canon_uncached=3 regional_axis_canon=3 projective_canon_mild=4)
     # Every section but k1_tiers_identical once per SIMD level and not also
     # unforced: the machine's own level runs through its forced entry, and a
     # skip means only that the machine lacks the tier (tests/forced_level.hpp).
@@ -1680,12 +1701,16 @@ if(STXLIB_TESTS)
                 set(tsan_parts ${CMAKE_MATCH_1})
             endif()
         endforeach()
+        set(prepare)
+        if(section STREQUAL "regional_axis_canon")
+            set(prepare PREPARE)
+        endif()
         if(section STREQUAL "k1_tiers_identical")
-            stxlib_add_sanitizer_shards(stxlib_conv_${section} 1 ${parts} TSAN ${tsan_parts} COLLECT
+            stxlib_add_sanitizer_shards(stxlib_conv_${section} 1 ${parts} TSAN ${tsan_parts} COLLECT ${prepare}
                 COMMAND stxlib_conv_tests ${section})
         else()
             foreach(level IN ITEMS scalar vector128 avx2_fma)
-                stxlib_add_sanitizer_shards(stxlib_conv_${section}_${level} 1 ${parts} TSAN ${tsan_parts} COLLECT
+                stxlib_add_sanitizer_shards(stxlib_conv_${section}_${level} 1 ${parts} TSAN ${tsan_parts} COLLECT ${prepare}
                     ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_conv_tests ${section})
             endforeach()
         endif()

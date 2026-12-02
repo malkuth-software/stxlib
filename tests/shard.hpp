@@ -71,11 +71,16 @@ struct ShardedRun final {
     // `--collect N`: this run reads the N shards' tallies and makes the
     // aggregate checks instead of running a part (shard.count is N).
     bool collect = false;
+    // `--prepare`: this run computes what every part would otherwise
+    // compute for itself (a reference the parts compare with) and writes it
+    // beside the tallies (PREFIX.<name>), once, before the parts (a ctest
+    // fixture, stxlib_add_sanitizer_shards' PREPARE).
+    bool prepare = false;
 };
 
-// Finds `--shard K/N`, `--tally PREFIX` and `--collect N`. False when one is
-// malformed or has no value, when `--collect` comes with `--shard` or
-// without `--tally`.
+// Finds `--shard K/N`, `--tally PREFIX`, `--collect N` and `--prepare`.
+// False when one is malformed or has no value, when `--collect` or
+// `--prepare` comes with `--shard` or without `--tally`, or both come.
 inline bool sharded_run_from_arguments(const int count, char** const arguments, ShardedRun& run) {
     if (!shard_from_arguments(count, arguments, run.shard)) return false;
     bool sharded = false;
@@ -83,6 +88,7 @@ inline bool sharded_run_from_arguments(const int count, char** const arguments, 
         const bool tally = std::strcmp(arguments[index], "--tally") == 0;
         const bool collect = std::strcmp(arguments[index], "--collect") == 0;
         sharded = sharded || std::strcmp(arguments[index], "--shard") == 0;
+        run.prepare = run.prepare || std::strcmp(arguments[index], "--prepare") == 0;
         if (!tally && !collect) continue;
         if (index + 1 >= count) return false;
         if (tally) run.tally = arguments[index + 1];
@@ -94,12 +100,14 @@ inline bool sharded_run_from_arguments(const int count, char** const arguments, 
             run.collect = true;
         }
     }
-    const bool result = !run.collect || (!sharded && run.tally != nullptr);
+    const bool alone = !sharded && run.tally != nullptr;
+    const bool result = (!run.collect || alone) && (!run.prepare || alone) && !(run.collect && run.prepare);
     return result;
 }
 
 // Whether an argument is one of the sharding options or its value, for
-// programs that read the rest positionally.
+// programs that read the rest positionally (`--prepare`, which takes no
+// value, is skipped by the program that accepts it).
 inline bool is_sharding_option(const char* const argument) {
     const bool result = std::strcmp(argument, "--shard") == 0 || std::strcmp(argument, "--tally") == 0 ||
                         std::strcmp(argument, "--collect") == 0;
