@@ -130,6 +130,52 @@ function(stxlib_add_shards name count)
         add_test(NAME ${name}_${shard} COMMAND ${ARGN} --shard ${shard}/${count})
     endforeach()
 endfunction()
+
+# A test in parts by configuration (stxlib#16, 2026-12-02: the parts sized
+# for about 30 s under TSan, the slowest tree). With a sanitizer it runs in
+# <sanitized> parts, otherwise in <plain>: <name>_0 to <name>_<N-1>, each
+# running the command with `--shard K/N` (tests/shard.hpp), or <name> whole
+# for one part. COLLECT, for a test with checks over all its items: each
+# part also gets `--tally` and writes its sums to tallies/<name>.K in the
+# build tree, and <name>_collect, which a ctest fixture runs after the
+# parts, combines them and makes those checks over the whole (a whole run
+# makes them itself). ENVIRONMENT and SKIP_RETURN_CODE 77 (a forced SIMD
+# level this machine lacks) apply to every entry.
+function(stxlib_add_sanitizer_shards name plain sanitized)
+    cmake_parse_arguments(PARSE_ARGV 3 stxlib_parts "COLLECT" "" "ENVIRONMENT;COMMAND")
+    set(count ${plain})
+    if(stxlib_sanitized)
+        set(count ${sanitized})
+    endif()
+    set(entries)
+    if(count EQUAL 1)
+        add_test(NAME ${name} COMMAND ${stxlib_parts_COMMAND})
+        list(APPEND entries ${name})
+    else()
+        set(tally)
+        if(stxlib_parts_COLLECT)
+            file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/tallies)
+            set(tally --tally ${CMAKE_CURRENT_BINARY_DIR}/tallies/${name})
+        endif()
+        math(EXPR last "${count} - 1")
+        foreach(shard RANGE ${last})
+            add_test(NAME ${name}_${shard} COMMAND ${stxlib_parts_COMMAND} --shard ${shard}/${count} ${tally})
+            list(APPEND entries ${name}_${shard})
+            if(stxlib_parts_COLLECT)
+                set_tests_properties(${name}_${shard} PROPERTIES FIXTURES_SETUP ${name}_tallies)
+            endif()
+        endforeach()
+        if(stxlib_parts_COLLECT)
+            add_test(NAME ${name}_collect COMMAND ${stxlib_parts_COMMAND} --collect ${count} ${tally})
+            set_tests_properties(${name}_collect PROPERTIES FIXTURES_REQUIRED ${name}_tallies)
+            list(APPEND entries ${name}_collect)
+        endif()
+    endif()
+    if(stxlib_parts_ENVIRONMENT)
+        set_tests_properties(${entries} PROPERTIES ENVIRONMENT "${stxlib_parts_ENVIRONMENT}")
+    endif()
+    set_tests_properties(${entries} PROPERTIES SKIP_RETURN_CODE 77)
+endfunction()
 stxlib_switch_condition(STXLIB_ALLOCATION_TAGS stxlib_tags_on)
 stxlib_switch_condition(STXLIB_LOCK_CHECKS stxlib_lock_checks_on)
 
@@ -1296,11 +1342,13 @@ if(STXLIB_TESTS)
         target_compile_definitions(stxlib_stx_minmallocpp_interleave PRIVATE
             STXLIB_STX_MINMALLOCPP_CHECKS STXLIB_STX_MINMALLOCPP_INTERLEAVE)
         target_link_libraries(stxlib_stx_minmallocpp_interleave PRIVATE Threads::Threads $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
-        # In 7 shards by subtree of the search (stxlib_stx_minmallocpp_interleave_0
-        # to _6; the file's header): whole, it took 94 s on stxlib#16's
-        # linux-glibc asan leg (STXlib CI budget: no test over a minute).
-        # _partition checks the sharding on made-up decision trees.
-        stxlib_add_shards(stxlib_stx_minmallocpp_interleave 7 stxlib_stx_minmallocpp_interleave 2)
+        # In 7 shards by subtree of the search, 10 with a sanitizer
+        # (stxlib_stx_minmallocpp_interleave_0 to _6 or _9; the file's
+        # header): whole, it took 94 s on stxlib#16's linux-glibc asan leg
+        # (STXlib CI budget: no test over a minute), and shard 3 of 7 took
+        # 70 s under TSan. _partition checks the sharding on made-up
+        # decision trees.
+        stxlib_add_sanitizer_shards(stxlib_stx_minmallocpp_interleave 7 10 COMMAND stxlib_stx_minmallocpp_interleave 2)
         add_test(NAME stxlib_stx_minmallocpp_interleave_partition COMMAND stxlib_stx_minmallocpp_interleave --check-shards)
     endif()
 
@@ -1587,13 +1635,26 @@ if(STXLIB_TESTS)
         affine_canon affine_canon_uncached mesh_canon_uncached mesh_canon_fold projective_canon_mild projective_canon_strong local_recompile longer_axis_first regional_axis_canon line_field
         refusals digest_outputs composited_affine)
     add_test(NAME stxlib_conv_tests_sections COMMAND stxlib_conv_tests --sections ${stxlib_conv_sections})
+    # With a sanitizer the slowest sections run in parts (`--shard K/N`;
+    # stxlib_conv_<section>[_<level>]_<K>, then _collect for the shares of
+    # exact pixels), sized from stxlib#16's TSan times (2026-12-02) for
+    # about 30 s a part: projective_canon_strong 134 s, composited_affine
+    # 102 s, affine_canon_uncached 79 s, mesh_canon_uncached 78 s,
+    # regional_axis_canon 70 s, projective_canon_mild 63 s.
+    set(stxlib_conv_sanitized_parts projective_canon_strong=5 composited_affine=4 affine_canon_uncached=3
+        mesh_canon_uncached=3 regional_axis_canon=3 projective_canon_mild=3)
     foreach(section IN LISTS stxlib_conv_sections)
-        add_test(NAME stxlib_conv_${section} COMMAND stxlib_conv_tests ${section})
+        set(parts 1)
+        foreach(entry IN LISTS stxlib_conv_sanitized_parts)
+            if(entry MATCHES "^${section}=([0-9]+)$")
+                set(parts ${CMAKE_MATCH_1})
+            endif()
+        endforeach()
+        stxlib_add_sanitizer_shards(stxlib_conv_${section} 1 ${parts} COLLECT COMMAND stxlib_conv_tests ${section})
         if(NOT section STREQUAL "k1_tiers_identical")
             foreach(level IN ITEMS scalar vector128 avx2_fma)
-                add_test(NAME stxlib_conv_${section}_${level} COMMAND stxlib_conv_tests ${section})
-                set_tests_properties(stxlib_conv_${section}_${level} PROPERTIES
-                    ENVIRONMENT "STX_SIMD_LEVEL=${level}" SKIP_RETURN_CODE 77)
+                stxlib_add_sanitizer_shards(stxlib_conv_${section}_${level} 1 ${parts} COLLECT
+                    ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_conv_tests ${section})
             endforeach()
         endif()
     endforeach()
@@ -1609,7 +1670,8 @@ if(STXLIB_TESTS)
     add_executable(stxlib_font_file_tests tests/font_file_tests.cpp)
     target_link_libraries(stxlib_font_file_tests PRIVATE stxlib::algorithms)
     target_compile_options(stxlib_font_file_tests PRIVATE ${stxlib_test_warnings})
-    add_test(NAME stxlib_font_file_tests COMMAND stxlib_font_file_tests)
+    # In 5 parts with a sanitizer (109 s whole on stxlib#16's asan leg).
+    stxlib_add_sanitizer_shards(stxlib_font_file_tests 1 5 COLLECT COMMAND stxlib_font_file_tests)
     # stxlib::glyphs: the hinter against letters the test draws
     # (tests/glyph_hinter_tests.cpp).
     add_executable(stxlib_glyph_hinter_tests tests/glyph_hinter_tests.cpp)
@@ -1747,7 +1809,12 @@ if(STXLIB_TESTS)
         target_include_directories(stxlib_${test_name}_checked_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_${test_name}_checked_tests PRIVATE ${stxlib_test_warnings})
         target_compile_definitions(stxlib_${test_name}_checked_tests PRIVATE STXLIB_GLYPHS_CHECKS_EXPECTED)
-        add_test(NAME stxlib_${test_name}_checked_tests COMMAND stxlib_${test_name}_checked_tests)
+        if(test_name STREQUAL "font_file")
+            # In 5 parts with a sanitizer (129 s whole on stxlib#16's asan leg).
+            stxlib_add_sanitizer_shards(stxlib_font_file_checked_tests 1 5 COLLECT COMMAND stxlib_font_file_checked_tests)
+        else()
+            add_test(NAME stxlib_${test_name}_checked_tests COMMAND stxlib_${test_name}_checked_tests)
+        endif()
     endforeach()
     # The glyph code's leaves: every symbol its objects leave undefined is
     # STXlib's allocator, lock, error record or requirement failure, or a
@@ -2506,8 +2573,9 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_path_names_exhaustive PRIVATE stxlib::boundary)
     target_compile_options(stxlib_path_names_exhaustive PRIVATE ${stxlib_test_warnings})
     # Four shards (tests/shard.hpp): one process took 62 to 78 s in the Debug
-    # trees and 180 s under TSan (STXlib CI, 2026-11-29).
-    stxlib_add_shards(stxlib_path_names_exhaustive 4 stxlib_path_names_exhaustive)
+    # trees and 180 s under TSan (STXlib CI, 2026-11-29); ten with a
+    # sanitizer, where the four took 63 to 74 s each under TSan (stxlib#16).
+    stxlib_add_sanitizer_shards(stxlib_path_names_exhaustive 4 10 COMMAND stxlib_path_names_exhaustive)
 
     # The positive control of stxlib_no_exception_symbols (below): one
     # object compiled with exceptions on purpose, which must show references
