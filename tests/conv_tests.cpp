@@ -11,6 +11,11 @@
 //   the field through Field::evaluate.
 // - A digest of preview and canon outputs, frozen, so each forced SIMD level (ctest
 //   stxlib_conv_digest_outputs_<level>) must give the same bytes.
+// - Sharding (`--shard K/N`, tests/shard.hpp; STXlib CI budget, no test over a minute): the
+//   canon sections deal out their compared pixels, regional_axis_canon and
+//   composited_affine their renders, by number modulo N. Each shard checks a largest error
+//   on its own; the shares of exact pixels are tallied and checked over all the shards by
+//   the collect step (`--collect N --tally PREFIX`).
 
 #include "stxlib/conv.hpp"
 #include "stxlib/simd.hpp"
@@ -21,6 +26,7 @@
 
 #include "core/checked.hpp"
 #include "forced_level.hpp"
+#include "shard.hpp"
 #include "test_support.hpp"
 
 #include <chrono>
@@ -28,6 +34,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace {
@@ -614,6 +621,41 @@ struct Agreement final {
     int worst = 0;
 };
 
+// This run's part (main sets it) and the sums it tallies for the aggregate checks.
+stxlib_tests::ShardedRun sharding{};
+stxlib_tests::Tallies tallies{};
+
+// Whether this run checks item `item` of a section.
+bool owned(const usize item) {
+    const bool result = sharding.shard.owns(item);
+    return result;
+}
+
+// A case's agreement with the quadrature: the largest error checked here, pixel by pixel
+// (so in each shard), and the counts tallied under `label` for the share of exact pixels,
+// which check_shares() checks over the whole case.
+void agreement_checked(const char* const label, const Agreement& agreement) {
+    std::printf("%s against destination quadrature: %zu of %zu bytes-exact, largest %d premultiplied codes\n", label, agreement.exact,
+                agreement.total, agreement.worst);
+    CHECK(agreement.worst <= 2);
+    tallies.add(std::string(label) + ".exact", agreement.exact);
+    tallies.add(std::string(label) + ".total", agreement.total);
+}
+
+// At least 90% of each case's pixels bytes-exact: on a whole run's tallies, or on every
+// shard's combined by the collect step.
+void check_shares(const stxlib_tests::Tallies& sums) {
+    const std::string suffix = ".total";
+    for (const std::string& name : sums.names()) {
+        if (name.size() <= suffix.size() || name.compare(name.size() - suffix.size(), suffix.size(), suffix) != 0) continue;
+        const std::string label = name.substr(0, name.size() - suffix.size());
+        const unsigned long long exact = sums.value(label + ".exact");
+        const unsigned long long total = sums.value(name);
+        std::printf("%s over the whole case: %llu of %llu bytes-exact\n", label.c_str(), exact, total);
+        CHECK(exact * 100 >= total * 90);
+    }
+}
+
 void compare_pixel(const conv::Field& field, const PullBack& map, const u8* got, const usize x, const usize y, const usize m, Agreement& agreement) {
     double average[4];
     destination_average(field, map, x, y, m, average);
@@ -666,12 +708,12 @@ void affine_canon_case(CanonSetting& setting, const usize k) {
     CHECK(line::affine_field(field, pull.map, conv::Mode::canon, out.view(), all, workspace).succeeded());
     Agreement agreement;
     for (usize y = 0; y < 20; ++y) {
-        for (usize x = 0; x < 24; ++x) compare_pixel(field, pull, out.rgba.data() + (y * 24 + x) * 4, x, y, steps[k], agreement);
+        for (usize x = 0; x < 24; ++x) {
+            if (owned(y * 24 + x)) compare_pixel(field, pull, out.rgba.data() + (y * 24 + x) * 4, x, y, steps[k], agreement);
+        }
     }
-    std::printf("affine canon %zu against destination quadrature: %zu of %zu bytes-exact, largest %d premultiplied codes\n", k, agreement.exact, agreement.total,
-                agreement.worst);
-    CHECK(agreement.worst <= 2);
-    CHECK(agreement.exact * 100 >= agreement.total * 90);
+    const char* const labels[3] = {"affine_canon_0", "affine_canon_1", "affine_canon_2"};
+    agreement_checked(labels[k], agreement);
 }
 
 // Mesh case k: five source cells a pixel (0, the uncached path), and a mildly deformed
@@ -707,12 +749,11 @@ void mesh_canon_case(CanonSetting& setting, const usize k) {
     Agreement agreement;
     // Pixels wholly inside the grid [0, 24]^2: x, y in [1, 23).
     for (usize y = 1; y < 23; ++y) {
-        for (usize x = 1; x < 23; ++x) compare_pixel(field, pull, out.rgba.data() + (y * 24 + x) * 4, x, y, k == 0 ? 24 : 12, agreement);
+        for (usize x = 1; x < 23; ++x) {
+            if (owned(y * 24 + x)) compare_pixel(field, pull, out.rgba.data() + (y * 24 + x) * 4, x, y, k == 0 ? 24 : 12, agreement);
+        }
     }
-    std::printf("mesh canon %zu against destination quadrature: %zu of %zu bytes-exact, largest %d premultiplied codes\n", k, agreement.exact, agreement.total,
-                agreement.worst);
-    CHECK(agreement.worst <= 2);
-    CHECK(agreement.exact * 100 >= agreement.total * 90);
+    agreement_checked(k == 0 ? "mesh_canon_0" : "mesh_canon_1", agreement);
 }
 
 // A region gives the bytes the whole image gives there.
@@ -767,7 +808,8 @@ void mesh_canon_uncached() {
 void mesh_canon_fold() {
     CanonSetting setting;
     mesh_canon_case(setting, 1);
-    canon_region_case(setting);
+    // One item after the pixels, so one shard runs it.
+    if (owned(24 * 24)) canon_region_case(setting);
 }
 
 
@@ -803,12 +845,13 @@ void projective_canon_at(const double k) {
     CHECK(conv::transfer(field, map, conv::Mode::canon, out.view(), conv::Region{0, 0, 40, 40}, workspace).succeeded());
     Agreement agreement;
     for (usize y = 0; y < 40; ++y) {
-        for (usize x = 0; x < 40; ++x) compare_pixel(field, pull, out.rgba.data() + (y * 40 + x) * 4, x, y, 12, agreement);
+        for (usize x = 0; x < 40; ++x) {
+            if (owned(y * 40 + x)) compare_pixel(field, pull, out.rgba.data() + (y * 40 + x) * 4, x, y, 12, agreement);
+        }
     }
-    std::printf("projective canon k %.1f against destination quadrature: %zu of %zu bytes-exact, largest %d premultiplied codes\n", k,
-                agreement.exact, agreement.total, agreement.worst);
-    CHECK(agreement.worst <= 2);
-    CHECK(agreement.exact * 100 >= agreement.total * 90);
+    char label[48]{};
+    std::snprintf(label, sizeof label, "projective_canon_k%.1f", k);
+    agreement_checked(label, agreement);
 }
 
 void projective_canon_mild() { projective_canon_at(0.2); }
@@ -1428,10 +1471,16 @@ void regional_axis_canon() {
     const usize sources[2][2] = {{120, 90}, {60, 130}};
     const usize scales[2][2] = {{2, 1}, {3, 5}}; // target = source * numerator / denominator
     usize differ = 0;
+    usize renders = 0;
+    // Items 0 to 3: the source and scale pairs; 4 on: the large image's strips.
+    usize item = 0;
     for (const usize(&size)[2] : sources) {
         const Image image = fixture(Kind::noise, size[0], size[1], 41);
         const conv::Field field = compiled(image);
         for (const usize(&scale)[2] : scales) {
+            const bool mine = owned(item);
+            item = item + 1;
+            if (!mine) continue;
             conv::AxisMap map;
             map.target_width = size[0] * scale[0] / scale[1];
             map.target_height = size[1] * scale[0] / scale[1];
@@ -1450,12 +1499,18 @@ void regional_axis_canon() {
                     }
                 }
                 differ = differ + (whole.rgba == pieces.rgba ? 0 : 1);
+                renders = renders + 1;
             }
         }
     }
     CHECK(differ == 0);
-    std::printf("regional axis canon: %zu of 24 piecewise renders differ from the whole\n", differ);
+    std::printf("regional axis canon: %zu of %zu piecewise renders differ from the whole\n", differ, renders);
 
+    // The large image whole, once in each shard that owns one of its 32-row strips, and
+    // the strips it owns.
+    bool any_strip = false;
+    for (usize y0 = 0; y0 < 862; y0 += 32) any_strip = any_strip || owned(item + y0 / 32);
+    if (!any_strip) return;
     const Image image = fixture(Kind::noise, 2049, 1602, 43);
     const conv::Field field = compiled(image);
     conv::AxisMap map;
@@ -1467,12 +1522,15 @@ void regional_axis_canon() {
     CHECK(conv::transfer(field, map, conv::Mode::canon, whole.view(), conv::Region{0, 0, 1102, 862}, workspace).succeeded());
     const double whole_ms = milliseconds_since(start);
     start = std::chrono::steady_clock::now();
+    bool same = true;
     for (usize y0 = 0; y0 < 862; y0 += 32) {
+        if (!owned(item + y0 / 32)) continue;
         const usize y1 = y0 + 32 < 862 ? y0 + 32 : 862;
         CHECK(conv::transfer(field, map, conv::Mode::canon, strips.view(), conv::Region{0, y0, 1102, y1}, workspace).succeeded());
+        same = same && std::memcmp(whole.rgba.data() + y0 * 1102 * 4, strips.rgba.data() + y0 * 1102 * 4, (y1 - y0) * 1102 * 4) == 0;
     }
     const double strips_ms = milliseconds_since(start);
-    CHECK(whole.rgba == strips.rgba);
+    CHECK(same);
     std::printf("regional axis canon: 2049x1602 -> 1102x862 whole %.1f ms, in 32-row strips %.1f ms\n", whole_ms, strips_ms);
 }
 
@@ -1484,8 +1542,14 @@ void composited_affine() {
     u64 hash = 0xcbf29ce484222325ull;
     const Kind kinds[] = {Kind::noise, Kind::smooth, Kind::icon};
     const usize sizes[][2] = {{97, 71}, {40, 131}, {7, 5}, {2, 2}};
+    // Items: each kind and size (0 to 11), the refusals (12), and each of the photograph's
+    // rotations in each mode (13 to 18). The digest printed covers the items this run owns.
+    usize item = 0;
     for (const Kind kind : kinds) {
         for (const usize(&size)[2] : sizes) {
+            const bool mine = owned(item);
+            item = item + 1;
+            if (!mine) continue;
             const Image image = fixture(kind, size[0], size[1], 23);
             const conv::Field field = compiled(image);
             const usize dw = size[0] + 9;
@@ -1540,17 +1604,23 @@ void composited_affine() {
         }
     }
     // Refusals: singular and over-reducing maps.
-    const Image image = fixture(Kind::smooth, 33, 21, 5);
-    const conv::Field field = compiled(image);
-    Destination out(10, 10);
-    conv::AffineMap singular;
-    singular.a21 = 0.0;
-    singular.a22 = 0.0;
-    CHECK(line::affine_composited(field, singular, conv::Mode::preview, out.view(), conv::Region{0, 0, 10, 10}, workspace).failed());
-    conv::AffineMap reducing;
-    reducing.a11 = 40.0;
-    CHECK(line::affine_composited(field, reducing, conv::Mode::canon, out.view(), conv::Region{0, 0, 10, 10}, workspace).failed());
+    if (owned(item)) {
+        const Image image = fixture(Kind::smooth, 33, 21, 5);
+        const conv::Field field = compiled(image);
+        Destination out(10, 10);
+        conv::AffineMap singular;
+        singular.a21 = 0.0;
+        singular.a22 = 0.0;
+        CHECK(line::affine_composited(field, singular, conv::Mode::preview, out.view(), conv::Region{0, 0, 10, 10}, workspace).failed());
+        conv::AffineMap reducing;
+        reducing.a11 = 40.0;
+        CHECK(line::affine_composited(field, reducing, conv::Mode::canon, out.view(), conv::Region{0, 0, 10, 10}, workspace).failed());
+    }
+    item = item + 1;
     std::printf("composited digest %016llx on level %d\n", static_cast<unsigned long long>(hash), static_cast<int>(stxlib::simd::selected_level()));
+    bool any_photo = false;
+    for (usize rotation = 0; rotation < 6; ++rotation) any_photo = any_photo || owned(item + rotation);
+    if (!any_photo) return;
     // How far the composited transfer is from the 2D field on a photograph-like source.
     // Photograph-like: smooth waves at several scales and a hard-edged disc.
     Image photo;
@@ -1581,6 +1651,9 @@ void composited_affine() {
     for (const double degrees : report_angles) {
         const conv::AffineMap map = rotation_about(degrees, 256.0, 192.0, 256.0, 192.0);
         for (usize m = 0; m < 2; ++m) {
+            const bool mine = owned(item);
+            item = item + 1;
+            if (!mine) continue;
             const conv::Mode mode = m == 0 ? conv::Mode::preview : conv::Mode::canon;
             Destination reference(512, 384);
             Destination composited(512, 384);
@@ -1634,26 +1707,28 @@ namespace {
 struct Section final {
     const char* name;
     void (*run)();
+    // Whether the section deals out its items to `--shard K/N`; the others refuse it.
+    bool sharded;
 };
 
 constexpr Section sections[] = {
-    {"field_matches_reference", field_matches_reference},
-    {"k1_tiers_identical", k1_tiers_identical},
-    {"previews_match_field", previews_match_field},
-    {"axis_canon", axis_canon},
-    {"affine_canon", affine_canon},
-    {"affine_canon_uncached", affine_canon_uncached},
-    {"mesh_canon_uncached", mesh_canon_uncached},
-    {"mesh_canon_fold", mesh_canon_fold},
-    {"projective_canon_mild", projective_canon_mild},
-    {"projective_canon_strong", projective_canon_strong},
-    {"local_recompile", local_recompile},
-    {"longer_axis_first", longer_axis_first},
-    {"regional_axis_canon", regional_axis_canon},
-    {"line_field", line_field},
-    {"refusals", refusals},
-    {"digest_outputs", digest_outputs},
-    {"composited_affine", composited_affine},
+    {"field_matches_reference", field_matches_reference, false},
+    {"k1_tiers_identical", k1_tiers_identical, false},
+    {"previews_match_field", previews_match_field, false},
+    {"axis_canon", axis_canon, false},
+    {"affine_canon", affine_canon, true},
+    {"affine_canon_uncached", affine_canon_uncached, true},
+    {"mesh_canon_uncached", mesh_canon_uncached, true},
+    {"mesh_canon_fold", mesh_canon_fold, true},
+    {"projective_canon_mild", projective_canon_mild, true},
+    {"projective_canon_strong", projective_canon_strong, true},
+    {"local_recompile", local_recompile, false},
+    {"longer_axis_first", longer_axis_first, false},
+    {"regional_axis_canon", regional_axis_canon, true},
+    {"line_field", line_field, false},
+    {"refusals", refusals, false},
+    {"digest_outputs", digest_outputs, false},
+    {"composited_affine", composited_affine, true},
 };
 
 constexpr usize section_count = sizeof sections / sizeof sections[0];
@@ -1685,13 +1760,27 @@ int check_section_list(const int argc, char** const argv) {
 // when none is named), or --sections NAME... checks the section list.
 // timing() and fused_experiment() are measurements, run only with --timing:
 // in a Debug build under ctest their canon rotations alone ran past the
-// 30-minute limit (STXlib CI after checkpoint stx4, 2026-11-23).
+// 30-minute limit (STXlib CI after checkpoint stx4, 2026-11-23). With
+// `--shard K/N --tally PREFIX` the named sections (all sharded ones) run
+// their part and write their tallies; `--collect N --tally PREFIX` checks
+// the shares over the N parts (tests/shard.hpp).
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "--sections") == 0) return check_section_list(argc, argv);
     if (stxlib_tests::forced_level_repeats_unforced_run()) return stxlib_tests::skip_status;
+    if (!stxlib_tests::sharded_run_from_arguments(argc, argv, sharding)) {
+        std::fprintf(stderr, "usage: stxlib_conv_tests [--timing] [SECTION...] [--shard K/N --tally PREFIX | --collect N --tally PREFIX]\n");
+        return 2;
+    }
+    if (sharding.collect) {
+        stxlib_tests::Tallies total{};
+        CHECK(stxlib_tests::collect_tallies(sharding, total));
+        check_shares(total);
+        return stxlib_tests::finish("stxlib conv collect");
+    }
     bool timed = false;
     usize named = 0;
     for (int index = 1; index < argc; ++index) {
+        if (stxlib_tests::is_sharding_argument(argc, argv, index)) continue;
         if (std::strcmp(argv[index], "--timing") == 0) {
             timed = true;
             continue;
@@ -1702,16 +1791,29 @@ int main(int argc, char** argv) {
             return 2;
         }
         const Section& chosen = *section;
+        if (sharding.shard.count > 1 && !chosen.sharded) {
+            std::fprintf(stderr, "stxlib_conv_tests: section %s is not sharded\n", chosen.name);
+            return 2;
+        }
         named = named + 1;
         std::printf("section %s\n", chosen.name);
         chosen.run();
     }
     if (named == 0) {
+        if (sharding.shard.count > 1) {
+            std::fprintf(stderr, "stxlib_conv_tests: a sharded run names its sections\n");
+            return 2;
+        }
         for (const Section& section : sections) section.run();
     }
     if (timed) {
         timing();
         fused_experiment();
+    }
+    if (sharding.shard.count == 1) {
+        check_shares(tallies);
+    } else {
+        CHECK(stxlib_tests::write_shard_tallies(sharding, tallies));
     }
     return stxlib_tests::finish("stxlib conv");
 }

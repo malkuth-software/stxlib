@@ -329,22 +329,23 @@ bool below_one(const char* first, const char* const last) noexcept {
 // which real_prefix flushes to zero as it does a reported one.
 template <typename Real>
 std::from_chars_result read_real(const char* const first, const char* const last, Real& value) noexcept {
-#if STXLIB_TEXT_OWN_REAL_READ
-    detail::RealReadResult<Real> read{};
-    if constexpr (sizeof(Real) == sizeof(double)) {
-        read = detail::read_real_double(first, last);
+    if constexpr (detail::own_real_read) {
+        detail::RealReadResult<Real> read{};
+        if constexpr (sizeof(Real) == sizeof(double)) {
+            read = detail::read_real_double(first, last);
+        } else {
+            read = detail::read_real_float(first, last);
+        }
+        if (read.status == detail::RealRead::invalid) return std::from_chars_result{first, std::errc::invalid_argument};
+        const char* const end = first + read.consumed;
+        if (read.status == detail::RealRead::overflow) return std::from_chars_result{end, std::errc::result_out_of_range};
+        value = read.value;
+        return std::from_chars_result{end, std::errc()};
     } else {
-        read = detail::read_real_float(first, last);
+        // Dependent on Real, so never instantiated where own_real_read holds.
+        const std::from_chars_result result = std::from_chars(first, last, value, std::chars_format::general);
+        return result;
     }
-    if (read.status == detail::RealRead::invalid) return std::from_chars_result{first, std::errc::invalid_argument};
-    const char* const end = first + read.consumed;
-    if (read.status == detail::RealRead::overflow) return std::from_chars_result{end, std::errc::result_out_of_range};
-    value = read.value;
-    return std::from_chars_result{end, std::errc()};
-#else
-    const std::from_chars_result result = std::from_chars(first, last, value, std::chars_format::general);
-    return result;
-#endif
 }
 
 template <typename Real>
@@ -616,15 +617,138 @@ namespace detail {
 namespace {
 
 // Significant digits kept; a sticky 1 follows when a nonzero one is dropped.
-// A double's correctly rounded value is decided by its first 768.
+// A double's midpoints have at most 767 significant digits, so a text and
+// its first 800 digits plus the sticky 1 lie on the same side of every one.
 constexpr usize significant_digits = 800;
-// A decimal scale past this is far outside every type's range, whatever the
-// (at most 801) digits: clamping it keeps the rewritten text short and
-// leaves the value's rounding (infinity or zero) unchanged. An exponent's
-// digits saturate at exponent_saturation, which the counts of digits read
-// cannot offset.
-constexpr i64 exponent_clamp = 100000;
+// An exponent's digits saturate at exponent_saturation, which the counts of
+// digits read cannot offset; any scale that large is decided before the
+// exact comparison by the decimal magnitude.
 constexpr i64 exponent_saturation = 1000000000000;
+// Digits the approximation hands to strtod: a u64's worth.
+constexpr usize approximation_digits = 19;
+
+// What rounding to Real needs: the precision in bits; a value is m x 2^e
+// with m below 2^precision and least_exponent <= e <= greatest_exponent;
+// a decimal whose leading digit's place is overflow_place or more overflows
+// (10^overflow_place is past the type's range), and one whose digits all
+// lie below zero_place rounds to zero (10^zero_place is under half the least
+// subnormal); exact_digits and exact_powers bound Clinger's exact case: an
+// integer of at most exact_digits digits, and 10^k with |k| <= exact_powers,
+// are exact in Real, so one multiplication or division rounds correctly.
+template <typename Real>
+struct RealTraits;
+
+template <>
+struct RealTraits<double> final {
+    static constexpr i64 precision = 53;
+    static constexpr i64 least_exponent = -1074;
+    static constexpr i64 greatest_exponent = 971;
+    static constexpr i64 overflow_place = 309;
+    static constexpr i64 zero_place = -324;
+    static constexpr usize exact_digits = 15;
+    static constexpr i64 exact_powers = 22;
+};
+
+template <>
+struct RealTraits<float> final {
+    static constexpr i64 precision = 24;
+    static constexpr i64 least_exponent = -149;
+    static constexpr i64 greatest_exponent = 104;
+    static constexpr i64 overflow_place = 39;
+    static constexpr i64 zero_place = -46;
+    static constexpr usize exact_digits = 7;
+    static constexpr i64 exact_powers = 10;
+};
+
+// An unsigned integer in 32-bit limbs, least significant first. The largest
+// the comparison builds is about 2^2670 (801 digits against a double's
+// candidate times 5^1124, the smallest scale left after the magnitude
+// checks), within big_limbs.
+constexpr usize big_limbs = 96;
+
+struct BigInteger final {
+    u32 limbs[big_limbs]{};
+    usize size{0};
+};
+
+void big_multiply_add(BigInteger& big, const u32 factor, const u32 addend) noexcept {
+    u64 carry = addend;
+    for (usize index = 0; index < big.size; ++index) {
+        const u64 product = static_cast<u64>(big.limbs[index]) * factor + carry;
+        big.limbs[index] = static_cast<u32>(product & 0xffffffffU);
+        carry = product >> 32;
+    }
+    if (carry != 0 && big.size < big_limbs) {
+        big.limbs[big.size] = static_cast<u32>(carry);
+        big.size += 1;
+    }
+}
+
+void big_multiply_power5(BigInteger& big, i64 exponent) noexcept {
+    // 5^13 is the largest power of five in a limb.
+    constexpr u32 powers[14] = {1U,       5U,        25U,        125U,       625U,
+                                3125U,    15625U,    78125U,     390625U,    1953125U,
+                                9765625U, 48828125U, 244140625U, 1220703125U};
+    while (exponent >= 13) {
+        big_multiply_add(big, powers[13], 0);
+        exponent -= 13;
+    }
+    if (exponent > 0) big_multiply_add(big, powers[static_cast<usize>(exponent)], 0);
+}
+
+void big_shift_left(BigInteger& big, const i64 bits) noexcept {
+    if (big.size == 0 || bits == 0) return;
+    const usize words = static_cast<usize>(bits / 32);
+    const u32 rest = static_cast<u32>(bits % 32);
+    usize size = big.size + words + 1;
+    if (size > big_limbs) size = big_limbs;
+    for (usize place = size; place > 0; --place) {
+        const usize index = place - 1;
+        u32 limb = 0;
+        if (index >= words) {
+            const usize source = index - words;
+            const u64 high = source < big.size ? big.limbs[source] : 0U;
+            const u64 low = source >= 1 && source - 1 < big.size ? big.limbs[source - 1] : 0U;
+            const u64 joined = (high << 32) | low;
+            limb = static_cast<u32>((joined >> (32U - rest)) & 0xffffffffU);
+        }
+        big.limbs[index] = limb;
+    }
+    while (size > 0 && big.limbs[size - 1] == 0) size -= 1;
+    big.size = size;
+}
+
+i32 big_compare(const BigInteger& left, const BigInteger& right) noexcept {
+    if (left.size != right.size) return left.size < right.size ? -1 : 1;
+    for (usize place = left.size; place > 0; --place) {
+        const usize index = place - 1;
+        if (left.limbs[index] != right.limbs[index]) return left.limbs[index] < right.limbs[index] ? -1 : 1;
+    }
+    return 0;
+}
+
+// The sign of digits x 10^scale - significand x 2^exponent, exactly.
+i32 compare_exact(const BigInteger& digits, const i64 scale, const u64 significand, const i64 exponent) noexcept {
+    BigInteger left = digits;
+    BigInteger right{};
+    right.limbs[0] = static_cast<u32>(significand & 0xffffffffU);
+    right.limbs[1] = static_cast<u32>(significand >> 32);
+    right.size = right.limbs[1] != 0 ? 2 : (right.limbs[0] != 0 ? 1 : 0);
+    // digits x 5^scale x 2^scale against significand x 2^exponent, with the
+    // power of five moved to the side where it multiplies.
+    if (scale >= 0) {
+        big_multiply_power5(left, scale);
+    } else {
+        big_multiply_power5(right, -scale);
+    }
+    if (scale > exponent) {
+        big_shift_left(left, scale - exponent);
+    } else {
+        big_shift_left(right, exponent - scale);
+    }
+    const i32 result = big_compare(left, right);
+    return result;
+}
 
 bool is_digit(const char character) noexcept {
     const bool result = character >= '0' && character <= '9';
@@ -649,6 +773,127 @@ template <typename Real>
 Real signed_value(const Real magnitude, const bool negative) noexcept {
     const Real result = negative ? -magnitude : magnitude;
     return result;
+}
+
+// A positive value as significand x 2^exponent in Real's format, the
+// significand truncated where the value has more bits than Real; past the
+// largest finite, the largest finite.
+template <typename Real>
+void decompose(const double value, u64& significand, i64& exponent) noexcept {
+    using Traits = RealTraits<Real>;
+    if (value == 0) {
+        significand = 0;
+        exponent = Traits::least_exponent;
+        return;
+    }
+    i32 binary = 0;
+    if (!std::isinf(value)) static_cast<void>(std::frexp(value, &binary));
+    i64 power = static_cast<i64>(binary) - Traits::precision;
+    if (power < Traits::least_exponent) power = Traits::least_exponent;
+    if (std::isinf(value) || power > Traits::greatest_exponent) {
+        significand = (u64{1} << Traits::precision) - 1;
+        exponent = Traits::greatest_exponent;
+        return;
+    }
+    significand = static_cast<u64>(std::ldexp(value, static_cast<i32>(-power)));
+    exponent = power;
+}
+
+// The next value of Real's format above or below significand x 2^exponent.
+template <typename Real>
+void step_up(u64& significand, i64& exponent) noexcept {
+    using Traits = RealTraits<Real>;
+    significand += 1;
+    if (significand == u64{1} << Traits::precision) {
+        significand = u64{1} << (Traits::precision - 1);
+        exponent += 1;
+    }
+}
+
+template <typename Real>
+void step_down(u64& significand, i64& exponent) noexcept {
+    using Traits = RealTraits<Real>;
+    if (significand == u64{1} << (Traits::precision - 1) && exponent > Traits::least_exponent) {
+        significand = (u64{1} << Traits::precision) - 1;
+        exponent -= 1;
+    } else {
+        significand -= 1;
+    }
+}
+
+// digits[0, count) (digit values, the first nonzero) x 10^scale rounded to
+// nearest Real, ties to even; false where it rounds past the largest finite.
+template <typename Real>
+bool round_decimal(const char* const digits, const usize count, const i64 scale, Real& value) noexcept {
+    using Traits = RealTraits<Real>;
+    if (scale + static_cast<i64>(count) - 1 >= Traits::overflow_place) return false;
+    if (scale + static_cast<i64>(count) <= Traits::zero_place) {
+        value = 0;
+        return true;
+    }
+    // Clinger's exact case: one correctly rounded operation on exact values.
+    if (count <= Traits::exact_digits && scale >= -Traits::exact_powers && scale <= Traits::exact_powers) {
+        u64 integer = 0;
+        for (usize index = 0; index < count; ++index) integer = integer * 10 + static_cast<u64>(digits[index]);
+        Real power = 1;
+        const i64 magnitude = scale < 0 ? -scale : scale;
+        for (i64 index = 0; index < magnitude; ++index) power *= 10;
+        const Real exact = static_cast<Real>(integer);
+        value = scale < 0 ? exact / power : exact * power;
+        return true;
+    }
+    // An approximation from the leading digits, within a few units in the
+    // last place, then the exact correction.
+    const usize leading = count < approximation_digits ? count : approximation_digits;
+    char text[approximation_digits + 1 + 24 + 1]{};
+    usize length = 0;
+    for (usize index = 0; index < leading; ++index) text[length++] = static_cast<char>('0' + digits[index]);
+    const i64 leading_scale = scale + static_cast<i64>(count - leading);
+    text[length++] = 'e';
+    if (leading_scale < 0) text[length++] = '-';
+    u64 magnitude = leading_scale < 0 ? static_cast<u64>(-leading_scale) : static_cast<u64>(leading_scale);
+    char reversed[24]{};
+    usize reversed_count = 0;
+    do {
+        reversed[reversed_count++] = static_cast<char>('0' + magnitude % 10);
+        magnitude /= 10;
+    } while (magnitude != 0);
+    while (reversed_count != 0) text[length++] = reversed[--reversed_count];
+    text[length] = '\0';
+    u64 significand = 0;
+    i64 exponent = 0;
+    decompose<Real>(std::strtod(text, nullptr), significand, exponent);
+    // The digits as an integer, nine at a time.
+    BigInteger big{};
+    usize index = 0;
+    while (index < count) {
+        const usize end = count - index < 9 ? count : index + 9;
+        u32 chunk = 0;
+        u32 factor = 1;
+        while (index < end) {
+            chunk = chunk * 10 + static_cast<u32>(digits[index]);
+            factor *= 10;
+            index += 1;
+        }
+        big_multiply_add(big, factor, chunk);
+    }
+    const u64 largest = (u64{1} << Traits::precision) - 1;
+    // The largest value of the format at or below the decimal...
+    while (significand != 0 && compare_exact(big, scale, significand, exponent) < 0) {
+        step_down<Real>(significand, exponent);
+    }
+    while (compare_exact(big, scale, significand + 1, exponent) >= 0) {
+        if (significand == largest && exponent == Traits::greatest_exponent) return false;
+        step_up<Real>(significand, exponent);
+    }
+    // ...then up past the midpoint, or to the even one on it.
+    const i32 half = compare_exact(big, scale, 2 * significand + 1, exponent - 1);
+    if (half > 0 || (half == 0 && (significand & 1U) != 0)) {
+        if (significand == largest && exponent == Traits::greatest_exponent) return false;
+        step_up<Real>(significand, exponent);
+    }
+    value = static_cast<Real>(std::ldexp(static_cast<double>(significand), static_cast<i32>(exponent)));
+    return true;
 }
 
 template <typename Real>
@@ -678,20 +923,18 @@ RealReadResult<Real> read_real(const char* const first, const char* const last) 
         result.status = RealRead::ok;
         return result;
     }
-    // The significand's digits, without leading zeros, and the power of ten
-    // they are scaled by: the value is digits x 10^scale.
-    char text[1 + significant_digits + 1 + 1 + 24 + 1]{};
-    usize length = 0;
-    if (negative) text[length++] = '-';
-    const usize digits_start = length;
+    // The significand's digit values, without leading zeros, and the power
+    // of ten they are scaled by: the value is digits x 10^scale.
+    char digits[significant_digits + 1]{};
+    usize count = 0;
     i64 scale = 0;
     bool any_digit = false;
     bool sticky = false;
     while (cursor != last && is_digit(*cursor)) {
         any_digit = true;
-        if (length > digits_start || *cursor != '0') {
-            if (length - digits_start < significant_digits) {
-                text[length++] = *cursor;
+        if (count != 0 || *cursor != '0') {
+            if (count < significant_digits) {
+                digits[count++] = static_cast<char>(*cursor - '0');
             } else {
                 scale += 1;
                 sticky = sticky || *cursor != '0';
@@ -704,10 +947,10 @@ RealReadResult<Real> read_real(const char* const first, const char* const last) 
         ++cursor;
         while (cursor != last && is_digit(*cursor)) {
             any_digit = true;
-            if (length == digits_start && *cursor == '0') {
+            if (count == 0 && *cursor == '0') {
                 scale -= 1;
-            } else if (length - digits_start < significant_digits) {
-                text[length++] = *cursor;
+            } else if (count < significant_digits) {
+                digits[count++] = static_cast<char>(*cursor - '0');
                 scale -= 1;
             } else {
                 sticky = sticky || *cursor != '0';
@@ -733,38 +976,20 @@ RealReadResult<Real> read_real(const char* const first, const char* const last) 
     }
     result.consumed = static_cast<usize>(cursor - first);
     result.status = RealRead::ok;
-    if (length == digits_start) {
+    if (count == 0) {
         result.value = signed_value(static_cast<Real>(0), negative);
         return result;
     }
     if (sticky) {
-        text[length++] = '1';
+        digits[count++] = 1;
         scale -= 1;
     }
-    if (scale > exponent_clamp) scale = exponent_clamp;
-    if (scale < -exponent_clamp) scale = -exponent_clamp;
-    text[length++] = 'e';
-    if (scale < 0) text[length++] = '-';
-    u64 magnitude = scale < 0 ? static_cast<u64>(-scale) : static_cast<u64>(scale);
-    char reversed[24]{};
-    usize count = 0;
-    do {
-        reversed[count++] = static_cast<char>('0' + magnitude % 10);
-        magnitude /= 10;
-    } while (magnitude != 0);
-    while (count != 0) text[length++] = reversed[--count];
-    text[length] = '\0';
-    Real value = 0;
-    if constexpr (sizeof(Real) == sizeof(double)) {
-        value = std::strtod(text, nullptr);
-    } else {
-        value = std::strtof(text, nullptr);
-    }
-    if (std::isinf(value)) {
+    Real magnitude = 0;
+    if (!round_decimal<Real>(digits, count, scale, magnitude)) {
         result.status = RealRead::overflow;
         return result;
     }
-    result.value = value;
+    result.value = signed_value(magnitude, negative);
     return result;
 }
 

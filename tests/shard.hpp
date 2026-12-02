@@ -8,10 +8,21 @@
 // has exactly one residue modulo N, so the N runs together check every item
 // of the enumeration exactly once, and a proof by enumeration holds when all
 // N pass. CMakeLists.txt registers the N parts of each sharded test
-// (stxlib_add_shards).
+// (stxlib_add_shards, stxlib_add_sanitizer_shards).
+//
+// A check over all the items together (a count, a share of exact results)
+// is computed by a collect step (stxlib#16, 2026-12-02): a sharded run given
+// `--tally PREFIX` writes its sums to PREFIX.K, and a run with
+// `--collect N --tally PREFIX` reads the N files, combines them and makes
+// the aggregate checks on the whole, as an unsharded run makes them on its
+// own sums. A check that holds item by item (a largest error, a failure)
+// stays in each shard.
 
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <string>
+#include <vector>
 
 namespace stxlib_tests {
 
@@ -49,6 +60,162 @@ inline bool shard_from_arguments(const int count, char** const arguments, Shard&
         return result;
     }
     return true;
+}
+
+// A run's sharding and its part in the collect step.
+struct ShardedRun final {
+    Shard shard{};
+    // `--tally PREFIX`: where a shard writes its tallies (PREFIX.K) and the
+    // collect step reads them; null without it.
+    const char* tally = nullptr;
+    // `--collect N`: this run reads the N shards' tallies and makes the
+    // aggregate checks instead of running a part (shard.count is N).
+    bool collect = false;
+};
+
+// Finds `--shard K/N`, `--tally PREFIX` and `--collect N`. False when one is
+// malformed or has no value, when `--collect` comes with `--shard` or
+// without `--tally`.
+inline bool sharded_run_from_arguments(const int count, char** const arguments, ShardedRun& run) {
+    if (!shard_from_arguments(count, arguments, run.shard)) return false;
+    bool sharded = false;
+    for (int index = 1; index < count; ++index) {
+        const bool tally = std::strcmp(arguments[index], "--tally") == 0;
+        const bool collect = std::strcmp(arguments[index], "--collect") == 0;
+        sharded = sharded || std::strcmp(arguments[index], "--shard") == 0;
+        if (!tally && !collect) continue;
+        if (index + 1 >= count) return false;
+        if (tally) run.tally = arguments[index + 1];
+        if (collect) {
+            char* end = nullptr;
+            const unsigned long long shards = std::strtoull(arguments[index + 1], &end, 10);
+            if (end == arguments[index + 1] || *end != '\0' || shards == 0) return false;
+            run.shard = Shard{0, shards};
+            run.collect = true;
+        }
+    }
+    const bool result = !run.collect || (!sharded && run.tally != nullptr);
+    return result;
+}
+
+// Whether an argument is one of the sharding options or its value, for
+// programs that read the rest positionally.
+inline bool is_sharding_option(const char* const argument) {
+    const bool result = std::strcmp(argument, "--shard") == 0 || std::strcmp(argument, "--tally") == 0 ||
+                        std::strcmp(argument, "--collect") == 0;
+    return result;
+}
+
+inline bool is_sharding_argument(const int count, char** const arguments, const int index) {
+    const bool option = index >= 1 && index < count && is_sharding_option(arguments[index]);
+    const bool value = index >= 2 && index - 1 < count && is_sharding_option(arguments[index - 1]);
+    const bool result = option || value;
+    return result;
+}
+
+// Named counts a run sums over its items: each is added up over the shards
+// or, for a maximum, the largest taken.
+class Tallies final {
+public:
+    void add(const std::string& name, const unsigned long long amount) { combine(name, amount, false); }
+    void maximum(const std::string& name, const unsigned long long amount) { combine(name, amount, true); }
+
+    [[nodiscard]] unsigned long long value(const std::string& name) const {
+        for (const Entry& entry : entries) {
+            if (entry.name == name) return entry.value;
+        }
+        return 0;
+    }
+
+    [[nodiscard]] std::vector<std::string> names() const {
+        std::vector<std::string> result{};
+        for (const Entry& entry : entries) result.push_back(entry.name);
+        return result;
+    }
+
+    // One line a tally: "sum NAME VALUE" or "max NAME VALUE".
+    [[nodiscard]] bool write(const std::string& path) const {
+        std::FILE* const file = std::fopen(path.c_str(), "w");
+        if (file == nullptr) return false;
+        bool written = true;
+        for (const Entry& entry : entries) {
+            written = std::fprintf(file, "%s %s %llu\n", entry.largest ? "max" : "sum", entry.name.c_str(), entry.value) > 0 && written;
+        }
+        const bool closed = std::fclose(file) == 0;
+        return written && closed;
+    }
+
+    // Combines a file write() made into these tallies.
+    [[nodiscard]] bool merge(const std::string& path) {
+        std::FILE* const file = std::fopen(path.c_str(), "r");
+        if (file == nullptr) return false;
+        char kind[8]{};
+        char name[256]{};
+        unsigned long long number = 0;
+        bool read = true;
+        for (;;) {
+            const int fields = std::fscanf(file, "%7s %255s %llu", kind, name, &number);
+            if (fields == EOF) break;
+            if (fields != 3 || (std::strcmp(kind, "sum") != 0 && std::strcmp(kind, "max") != 0)) {
+                read = false;
+                break;
+            }
+            combine(name, number, std::strcmp(kind, "max") == 0);
+        }
+        static_cast<void>(std::fclose(file));
+        return read;
+    }
+
+private:
+    struct Entry final {
+        std::string name;
+        unsigned long long value = 0;
+        bool largest = false;
+    };
+
+    void combine(const std::string& name, const unsigned long long amount, const bool largest) {
+        for (Entry& entry : entries) {
+            if (entry.name != name) continue;
+            entry.value = largest ? (amount > entry.value ? amount : entry.value) : entry.value + amount;
+            return;
+        }
+        entries.push_back(Entry{name, amount, largest});
+    }
+
+    std::vector<Entry> entries{};
+};
+
+// A shard's tally file.
+inline std::string tally_path(const char* const prefix, const unsigned long long index) {
+    const std::string result = std::string(prefix) + "." + std::to_string(index);
+    return result;
+}
+
+// A shard's tallies written for the collect step. False, with a note,
+// when it cannot write them or has no --tally.
+[[nodiscard]] inline bool write_shard_tallies(const ShardedRun& run, const Tallies& tallies) {
+    if (run.tally == nullptr) {
+        std::fprintf(stderr, "a sharded run needs --tally PREFIX: its aggregate checks are made by --collect\n");
+        return false;
+    }
+    const std::string path = tally_path(run.tally, run.shard.index);
+    const bool written = tallies.write(path);
+    if (!written) std::fprintf(stderr, "cannot write the tallies %s\n", path.c_str());
+    return written;
+}
+
+// The collect step: every shard's tallies combined. False, with a note,
+// when one is missing or unreadable.
+[[nodiscard]] inline bool collect_tallies(const ShardedRun& run, Tallies& total) {
+    bool read = true;
+    for (unsigned long long index = 0; index < run.shard.count; ++index) {
+        const std::string path = tally_path(run.tally, index);
+        if (!total.merge(path)) {
+            std::fprintf(stderr, "cannot read the tallies %s\n", path.c_str());
+            read = false;
+        }
+    }
+    return read;
 }
 
 } // namespace stxlib_tests

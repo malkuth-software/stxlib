@@ -407,42 +407,48 @@ void scanning() {
     CHECK(!scanner.expect("x"));
 }
 
-#if !STXLIB_TEXT_OWN_REAL_READ
 // The reader for hosts without a floating std::from_chars
-// (numeric_text_real.hpp) against from_chars, on this host where both
-// exist: the same consumed length, the same failures, and bit-equal values
-// once subnormals are flushed as stxlib::text flushes them. A from_chars
-// out_of_range for a vanishing value is the reader's zero or subnormal.
+// (numeric_text_real.hpp) against from_chars, where both exist: the same
+// consumed length, the same failures, and bit-equal values once subnormals
+// are flushed as stxlib::text flushes them. A from_chars out_of_range for a
+// vanishing value is the reader's zero or subnormal. Where the reader is
+// parse_double's and parse_float's (own_real_read) every parsing check above
+// runs through it, and the from_chars call below is never instantiated.
 template <typename Real, typename Bits>
 bool reader_agrees(const std::string& input) {
-    const char* const first = input.data();
-    const char* const last = first + input.size();
-    Real expected = 0;
-    const std::from_chars_result want = std::from_chars(first, last, expected, std::chars_format::general);
-    stxlib::text::detail::RealReadResult<Real> got{};
-    if constexpr (sizeof(Real) == sizeof(double)) {
-        got = stxlib::text::detail::read_real_double(first, last);
+    if constexpr (stxlib::text::detail::own_real_read) {
+        static_cast<void>(input);
+        return true;
     } else {
-        got = stxlib::text::detail::read_real_float(first, last);
+        const char* const first = input.data();
+        const char* const last = first + input.size();
+        Real expected = 0;
+        const std::from_chars_result want = std::from_chars(first, last, expected, std::chars_format::general);
+        stxlib::text::detail::RealReadResult<Real> got{};
+        if constexpr (sizeof(Real) == sizeof(double)) {
+            got = stxlib::text::detail::read_real_double(first, last);
+        } else {
+            got = stxlib::text::detail::read_real_float(first, last);
+        }
+        using stxlib::text::detail::RealRead;
+        bool same = false;
+        if (want.ec == std::errc::invalid_argument) {
+            same = got.status == RealRead::invalid;
+        } else if (static_cast<usize>(want.ptr - first) != got.consumed) {
+            same = false;
+        } else if (want.ec == std::errc::result_out_of_range) {
+            same = got.status == RealRead::overflow ||
+                   (got.status == RealRead::ok && stxlib::detail::flush_subnormal(got.value) == Real{0});
+        } else if (std::isnan(expected)) {
+            same = got.status == RealRead::ok && std::isnan(got.value) && std::signbit(got.value) == std::signbit(expected);
+        } else {
+            same = got.status == RealRead::ok &&
+                   std::bit_cast<Bits>(stxlib::detail::flush_subnormal(got.value)) ==
+                       std::bit_cast<Bits>(stxlib::detail::flush_subnormal(expected));
+        }
+        if (!same) std::fprintf(stderr, "own real reader differs from from_chars on \"%s\"\n", input.c_str());
+        return same;
     }
-    using stxlib::text::detail::RealRead;
-    bool same = false;
-    if (want.ec == std::errc::invalid_argument) {
-        same = got.status == RealRead::invalid;
-    } else if (static_cast<usize>(want.ptr - first) != got.consumed) {
-        same = false;
-    } else if (want.ec == std::errc::result_out_of_range) {
-        same = got.status == RealRead::overflow ||
-               (got.status == RealRead::ok && stxlib::detail::flush_subnormal(got.value) == Real{0});
-    } else if (std::isnan(expected)) {
-        same = got.status == RealRead::ok && std::isnan(got.value) && std::signbit(got.value) == std::signbit(expected);
-    } else {
-        same = got.status == RealRead::ok &&
-               std::bit_cast<Bits>(stxlib::detail::flush_subnormal(got.value)) ==
-                   std::bit_cast<Bits>(stxlib::detail::flush_subnormal(expected));
-    }
-    if (!same) std::fprintf(stderr, "own real reader differs from from_chars on \"%s\"\n", input.c_str());
-    return same;
 }
 
 bool reader_agrees_both(const std::string& input) {
@@ -482,11 +488,144 @@ void own_real_reader() {
     }
     CHECK(agrees);
 }
-#else
-// The own reader is parse_double's and parse_float's on this host: every
-// parsing check above runs through it.
-void own_real_reader() {}
-#endif
+
+// The decimal digits of value x factor^times, for a small factor.
+std::string decimal_product(const u64 value, const u32 factor, const int times) {
+    std::string digits = std::to_string(value);
+    for (int time = 0; time < times; ++time) {
+        u32 carry = 0;
+        for (usize place = digits.size(); place > 0; --place) {
+            const u32 product = static_cast<u32>(digits[place - 1] - '0') * factor + carry;
+            digits[place - 1] = static_cast<char>('0' + product % 10);
+            carry = product / 10;
+        }
+        while (carry != 0) {
+            digits.insert(digits.begin(), static_cast<char>('0' + carry % 10));
+            carry /= 10;
+        }
+    }
+    return digits;
+}
+
+// significand x 2^-power exactly, as significand x 5^power "e-" power.
+std::string dyadic(const u64 significand, const int power) {
+    const std::string result = decimal_product(significand, 5, power) + "e-" + std::to_string(power);
+    return result;
+}
+
+// digits x 10^exponent nudged up by a 1 after `zeros` more zeros, or down by
+// lowering the last (nonzero) digit and following it with `nines` nines.
+std::string nudged_up(const std::string& digits, const int exponent, const usize zeros) {
+    const std::string result =
+        digits + std::string(zeros, '0') + "1e" + std::to_string(exponent - static_cast<int>(zeros) - 1);
+    return result;
+}
+
+std::string nudged_down(std::string digits, const int exponent, const usize nines) {
+    digits.back() = static_cast<char>(digits.back() - 1);
+    const std::string result = digits + std::string(nines, '9') + "e" + std::to_string(exponent - static_cast<int>(nines));
+    return result;
+}
+
+template <typename Real, typename Bits>
+bool reads_as(const std::string& input, const Real expected) {
+    stxlib::text::detail::RealReadResult<Real> got{};
+    if constexpr (sizeof(Real) == sizeof(double)) {
+        got = stxlib::text::detail::read_real_double(input.data(), input.data() + input.size());
+    } else {
+        got = stxlib::text::detail::read_real_float(input.data(), input.data() + input.size());
+    }
+    const bool same = got.status == stxlib::text::detail::RealRead::ok && got.consumed == input.size() &&
+                      std::bit_cast<Bits>(got.value) == std::bit_cast<Bits>(expected);
+    if (!same) std::fprintf(stderr, "own real reader misrounds \"%.80s\" (%zu characters)\n", input.c_str(), input.size());
+    return same;
+}
+
+template <typename Real>
+bool overflows(const std::string& input) {
+    stxlib::text::detail::RealReadResult<Real> got{};
+    if constexpr (sizeof(Real) == sizeof(double)) {
+        got = stxlib::text::detail::read_real_double(input.data(), input.data() + input.size());
+    } else {
+        got = stxlib::text::detail::read_real_float(input.data(), input.data() + input.size());
+    }
+    const bool same = got.status == stxlib::text::detail::RealRead::overflow && got.consumed == input.size();
+    if (!same) std::fprintf(stderr, "own real reader does not overflow on \"%.80s\"\n", input.c_str());
+    return same;
+}
+
+// The reader's rounding on every host, from exact expectations rather than
+// a library: to nearest, ties to even, whatever the number of digits, so a
+// text exactly on a midpoint goes to the even neighbour and one with any
+// nonzero digit past it, however far, goes up. The midpoints are exact
+// decimals of m x 2^-k (up to 1,077 characters), nudged by digits 900
+// places further. Subnormals are read unflushed here; stxlib::text flushes
+// them after.
+void own_reader_rounds() {
+    bool rounds = true;
+    // Doubles near 1: 1 + 2^-53 is the midpoint below an odd neighbour, so
+    // it goes down to 1; 1 + 3 x 2^-53 is below an even one and goes up.
+    const double one_up = std::nextafter(1.0, 2.0);
+    const double one_up2 = std::nextafter(one_up, 2.0);
+    const std::string half = decimal_product((u64{1} << 53) + 1, 5, 53);
+    const std::string three_halves = decimal_product((u64{1} << 53) + 3, 5, 53);
+    rounds = reads_as<double, u64>(dyadic((u64{1} << 53) + 1, 53), 1.0) && rounds;
+    rounds = reads_as<double, u64>(nudged_up(half, -53, 900), one_up) && rounds;
+    rounds = reads_as<double, u64>(nudged_up(half, -53, 0), one_up) && rounds;
+    rounds = reads_as<double, u64>(dyadic((u64{1} << 53) + 3, 53), one_up2) && rounds;
+    rounds = reads_as<double, u64>(nudged_down(three_halves, -53, 900), one_up) && rounds;
+    rounds = reads_as<double, u64>("1.00000000000000011102230246251565404236316680908203125" + std::string(900, '0'), 1.0) && rounds;
+    rounds = reads_as<double, u64>("1.00000000000000011102230246251565404236316680908203125" + std::string(900, '0') + "1",
+                                   one_up) && rounds;
+    // Very long texts: digits far past the 800 kept, leading zeros, scales
+    // that cancel.
+    rounds = reads_as<double, u64>("1." + std::string(5000, '0') + "1", 1.0) && rounds;
+    rounds = reads_as<double, u64>("0." + std::string(5000, '0') + "1e5001", 1.0) && rounds;
+    rounds = reads_as<double, u64>(std::string(1200, '9') + "e-1200", 1.0) && rounds;
+    rounds = reads_as<double, u64>("1" + std::string(4000, '0') + "e-4000", 1.0) && rounds;
+    rounds = reads_as<double, u64>(std::string(3000, '0') + "0.5", 0.5) && rounds;
+    // Subnormals: half the least goes to zero (even), any more to the least;
+    // 3 halves to 2; the midpoint below the least normal to it (the largest
+    // subnormal is odd).
+    const double least = std::ldexp(1.0, -1074);
+    rounds = reads_as<double, u64>(dyadic(1, 1075), 0.0) && rounds;
+    rounds = reads_as<double, u64>(nudged_up(decimal_product(1, 5, 1075), -1075, 900), least) && rounds;
+    rounds = reads_as<double, u64>(dyadic(1, 1074), least) && rounds;
+    rounds = reads_as<double, u64>(dyadic(3, 1075), 2 * least) && rounds;
+    rounds = reads_as<double, u64>(nudged_down(decimal_product(3, 5, 1075), -1075, 900), least) && rounds;
+    rounds = reads_as<double, u64>(dyadic((u64{1} << 53) - 1, 1075), std::numeric_limits<double>::min()) && rounds;
+    rounds = reads_as<double, u64>("-" + dyadic(1, 1075), -0.0) && rounds;
+    // The top: the midpoint between the largest and 2^1024 overflows, as
+    // the standard's rounding to an unbounded exponent does; below it, the
+    // largest.
+    const std::string top = decimal_product((u64{1} << 54) - 1, 2, 970);
+    rounds = overflows<double>(top + "e0") && rounds;
+    rounds = reads_as<double, u64>(nudged_down(top, 0, 900), std::numeric_limits<double>::max()) && rounds;
+    rounds = reads_as<double, u64>("1.7976931348623157e308", std::numeric_limits<double>::max()) && rounds;
+    rounds = overflows<double>("1e309") && rounds;
+    rounds = overflows<double>("1" + std::string(1000, '0')) && rounds;
+    rounds = reads_as<double, u64>("1e-99999999999999999999", 0.0) && rounds;
+    // The same for float.
+    const float float_up = std::nextafter(1.0F, 2.0F);
+    const float float_up2 = std::nextafter(float_up, 2.0F);
+    const std::string float_half = decimal_product((u64{1} << 24) + 1, 5, 24);
+    rounds = reads_as<float, std::uint32_t>(dyadic((u64{1} << 24) + 1, 24), 1.0F) && rounds;
+    rounds = reads_as<float, std::uint32_t>(nudged_up(float_half, -24, 900), float_up) && rounds;
+    rounds = reads_as<float, std::uint32_t>(dyadic((u64{1} << 24) + 3, 24), float_up2) && rounds;
+    rounds = reads_as<float, std::uint32_t>(nudged_down(decimal_product((u64{1} << 24) + 3, 5, 24), -24, 900), float_up) &&
+             rounds;
+    rounds = reads_as<float, std::uint32_t>(dyadic((u64{1} << 53) + 1, 53), 1.0F) && rounds;
+    const float float_least = std::ldexp(1.0F, -149);
+    rounds = reads_as<float, std::uint32_t>(dyadic(1, 150), 0.0F) && rounds;
+    rounds = reads_as<float, std::uint32_t>(nudged_up(decimal_product(1, 5, 150), -150, 900), float_least) && rounds;
+    rounds = reads_as<float, std::uint32_t>(dyadic(3, 150), 2 * float_least) && rounds;
+    rounds = reads_as<float, std::uint32_t>(dyadic((u64{1} << 24) - 1, 150), std::numeric_limits<float>::min()) && rounds;
+    const std::string float_top = decimal_product((u64{1} << 25) - 1, 2, 103);
+    rounds = overflows<float>(float_top) && rounds;
+    rounds = reads_as<float, std::uint32_t>(nudged_down(float_top, 0, 900), std::numeric_limits<float>::max()) && rounds;
+    rounds = overflows<float>("1e39") && rounds;
+    CHECK(rounds);
+}
 
 } // namespace
 
@@ -497,6 +636,7 @@ int main() {
     round_trips_and_host_agreement();
     parsing();
     own_real_reader();
+    own_reader_rounds();
     scanning();
     return stxlib_tests::finish("stxlib numeric text");
 }

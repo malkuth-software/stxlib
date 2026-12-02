@@ -51,7 +51,12 @@
 // shard K runs the items whose number is K modulo N. Every shard runs each
 // scenario's first schedule, for its trace, and counts it only when it owns
 // it. So the N shards together run every schedule of the whole search
-// exactly once. `--check-shards` forks nothing: on made-up decision trees it
+// exactly once. One (p, r) subtree can hold much of a scenario (shard 3 of
+// 7 took 70 s under TSan on stxlib#16, the others under 60), so the subtrees
+// are dealt out a second level down the same way (dealing_depth,
+// explore_dealt): each (p, r) subtree's first schedule is an item, and so
+// is each subtree below it by a later decision (q, r'); every shard runs
+// every (p, r) subtree's first schedule for its trace. `--check-shards` forks nothing: on made-up decision trees it
 // compares the schedules the whole search runs with those the shards run
 // for several shard counts and budgets, each schedule exactly once
 // (stxlib_stx_minmallocpp_interleave_partition).
@@ -456,36 +461,65 @@ template <class Run, class Seen>
     }
 }
 
-// Shard `shard`'s part of the whole search of one scenario (the items are
-// numbered from `item`, which moves past this scenario's). `seen` is told of
-// each schedule the shard owns. False when a run failed.
+// The schedules of explore_from(root), dealt out to shards `depth` levels
+// down (the items are numbered from `item`, which moves past these). The
+// root's own first schedule is one item; each subtree a decision after the
+// root reaches by a rank r > 0, with the earlier decisions as the first
+// schedule took them, is the rest, split again at depth - 1, and at depth 0
+// a whole subtree is one item. A shard runs the first schedule of every
+// subtree it splits, owned or not, for the trace that names the subtrees
+// below. `seen` is told of each schedule the shard owns. False when a run
+// failed.
+// How many levels of subtrees the shards' items are dealt out over.
+constexpr int dealing_depth = 2;
+
 template <class Run, class Seen>
-[[nodiscard]] bool explore_shard(const char* const name, Run& run, const int budget,
+[[nodiscard]] bool explore_dealt(const char* const name, Run& run, const std::vector<int>& root, const int budget, const int depth,
                                  const stxlib_tests::Shard& shard, unsigned long long& item, Seen& seen) {
-    const std::vector<int> first{};
-    const Outcome base = run(first);
+    if (depth == 0) {
+        const bool owned = shard.owns(item);
+        item = item + 1;
+        const bool result = !owned || explore_from(name, run, root, budget, seen);
+        return result;
+    }
+    const Outcome base = run(root);
     const bool owns_first = shard.owns(item);
     item = item + 1;
     if (owns_first) seen(base);
     if (base.status != 0) {
-        report_failure(name, base, first);
+        report_failure(name, base, root);
         return false;
     }
-    for (usize at = 0; at < base.trace.size(); ++at) {
-        const Decision& decision = base.trace[at];
-        // Nothing is forced before `at` on the first schedule (every rank 0).
+    const std::vector<Decision>& trace = base.trace;
+    // Forced switches made before each decision (only the root's can cost:
+    // the first schedule takes rank 0 after it).
+    std::vector<int> forced_before(trace.size() + 1, 0);
+    for (usize index = 0; index < trace.size(); ++index) {
+        const bool costs = trace[index].forced && trace[index].rank != 0;
+        forced_before[index + 1] = forced_before[index] + (costs ? 1 : 0);
+    }
+    for (usize at = root.size(); at < trace.size(); ++at) {
+        const Decision& decision = trace[at];
+        // Moving off rank 0 is a forced switch when the last thread could go on.
         const int cost = decision.forced ? 1 : 0;
-        if (cost > budget) continue;
+        if (forced_before[at] + cost > budget) continue;
         for (int rank = 1; rank < decision.choices; ++rank) {
-            const bool owned = shard.owns(item);
-            item = item + 1;
-            if (!owned) continue;
-            std::vector<int> root(at, 0);
-            root.push_back(rank);
-            if (!explore_from(name, run, root, budget, seen)) return false;
+            std::vector<int> child{};
+            for (usize kept = 0; kept < at; ++kept) child.push_back(trace[kept].rank);
+            child.push_back(rank);
+            if (!explore_dealt(name, run, child, budget, depth - 1, shard, item, seen)) return false;
         }
     }
     return true;
+}
+
+// Shard `shard`'s part of the whole search of one scenario, dealt out
+// `depth` levels down (explore_dealt; depth 1 deals the (p, r) subtrees).
+template <class Run, class Seen>
+[[nodiscard]] bool explore_shard(const char* const name, Run& run, const int budget, const int depth,
+                                 const stxlib_tests::Shard& shard, unsigned long long& item, Seen& seen) {
+    const bool result = explore_dealt(name, run, std::vector<int>{}, budget, depth, shard, item, seen);
+    return result;
 }
 
 // Runs a schedule of `scenario` in a child process.
@@ -557,9 +591,9 @@ struct SchedulesSeen final {
     }
 };
 
-// For made-up scenarios, budgets 0 to 3 and shard counts 1 to 8 and 13: the
-// shards together run exactly the schedules the whole search runs, each
-// once.
+// For made-up scenarios, budgets 0 to 3, dealing depths 1 to 3 and shard
+// counts 1 to 8 and 13: the shards together run exactly the schedules the
+// whole search runs, each once.
 [[nodiscard]] int check_shards() {
     usize checked = 0;
     usize failures = 0;
@@ -574,28 +608,30 @@ struct SchedulesSeen final {
             }
             std::sort(whole.begin(), whole.end());
             const unsigned long long counts[] = {1, 2, 3, 4, 5, 6, 7, 8, 13};
-            for (const unsigned long long count : counts) {
-                std::vector<std::vector<int>> parts{};
-                for (unsigned long long index = 0; index < count; ++index) {
-                    const stxlib_tests::Shard shard{index, count};
-                    unsigned long long item = 0;
-                    for (usize scenario = 0; scenario < scenarios_made; ++scenario) {
-                        MadeUpTree tree{.seed = seed * 131 + scenario};
-                        SchedulesSeen seen{.schedules = parts, .scenario = static_cast<int>(scenario)};
-                        if (!explore_shard("made up", tree, budget, shard, item, seen)) failures = failures + 1;
+            for (int depth = 1; depth <= 3; ++depth) {
+                for (const unsigned long long count : counts) {
+                    std::vector<std::vector<int>> parts{};
+                    for (unsigned long long index = 0; index < count; ++index) {
+                        const stxlib_tests::Shard shard{index, count};
+                        unsigned long long item = 0;
+                        for (usize scenario = 0; scenario < scenarios_made; ++scenario) {
+                            MadeUpTree tree{.seed = seed * 131 + scenario};
+                            SchedulesSeen seen{.schedules = parts, .scenario = static_cast<int>(scenario)};
+                            if (!explore_shard("made up", tree, budget, depth, shard, item, seen)) failures = failures + 1;
+                        }
                     }
+                    std::sort(parts.begin(), parts.end());
+                    // Equal sorted lists: the same schedules, each as often as the
+                    // whole search runs it (once: the whole search has no repeats).
+                    const bool repeats = std::adjacent_find(whole.begin(), whole.end()) != whole.end();
+                    if (parts != whole || repeats) {
+                        std::printf("FAILED: seed %llu, budget %d, depth %d, %llu shards: %zu schedules in the shards, %zu in the "
+                                    "whole search%s\n",
+                                    seed, budget, depth, count, parts.size(), whole.size(), repeats ? " (with repeats)" : "");
+                        failures = failures + 1;
+                    }
+                    checked = checked + 1;
                 }
-                std::sort(parts.begin(), parts.end());
-                // Equal sorted lists: the same schedules, each as often as the
-                // whole search runs it (once: the whole search has no repeats).
-                const bool repeats = std::adjacent_find(whole.begin(), whole.end()) != whole.end();
-                if (parts != whole || repeats) {
-                    std::printf("FAILED: seed %llu, budget %d, %llu shards: %zu schedules in the shards, %zu in the "
-                                "whole search%s\n",
-                                seed, budget, count, parts.size(), whole.size(), repeats ? " (with repeats)" : "");
-                    failures = failures + 1;
-                }
-                checked = checked + 1;
             }
         }
     }
@@ -642,7 +678,7 @@ int main(int argc, char** argv) {
         usize runs = 0;
         InChild run{.scenario = scenario};
         RunsCounted seen{.runs = runs};
-        const bool passed = explore_shard(scenario.name, run, budget, shard, item, seen);
+        const bool passed = explore_shard(scenario.name, run, budget, dealing_depth, shard, item, seen);
         std::printf("%-44s %8zu schedules: %s\n", scenario.name, runs, passed ? "pass" : "FAIL");
         total = total + runs;
         if (!passed) all_passed = false;

@@ -11,24 +11,32 @@
 // "infinity" or "nan", or "nan(" letters, digits and '_' ")", in any case;
 // or digits with at most one '.', at least one digit, then an exponent
 // ('e' or 'E', an optional sign, at least one digit) taken only when whole.
-// No '+', no space, no hexadecimal. The digits are rewritten as an integer
-// significand and a decimal exponent ("12345e-3"), with at most
-// significant_digits digits kept and a sticky 1 for any nonzero digit
-// dropped (768 decide a double's rounding), and handed to the C library's
-// strtod or strtof, which round correctly to nearest on the hosts that need
-// this (macOS's gdtoa). With no radix character in that text the locale
-// cannot change the result.
+// No '+', no space, no hexadecimal. It keeps significant_digits digits and
+// a sticky 1 for any nonzero digit dropped (a double's midpoints have at
+// most 767), and rounds to nearest, ties to even, itself: short exact cases
+// by one exact floating operation (Clinger's), the rest by an approximation
+// from the C library's strtod on at most 19 digits, corrected by comparing
+// the decimal exactly, in big integers, with the candidate, its neighbour
+// and the midpoint between them. The C library rounds only that short
+// approximation: a library's strtod need not round long texts correctly
+// (the Windows UCRT's does not; stxlib#16, 2026-12-02), so it never decides
+// a result. With no radix character in that text the locale cannot change
+// the approximation either.
 
 #include "stxlib/types.hpp"
 
+namespace stxlib::text::detail {
+
+// Whether numeric_text.cpp reads reals with this reader: a build for macOS
+// before 26. Code naming the floating from_chars sits in a discarded
+// `if constexpr (!own_real_read)` branch of a template, where an
+// unavailable declaration is never instantiated.
 #if defined(__APPLE__) && defined(__ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__) && \
     __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ < 260000
-#define STXLIB_TEXT_OWN_REAL_READ 1
+inline constexpr bool own_real_read = true;
 #else
-#define STXLIB_TEXT_OWN_REAL_READ 0
+inline constexpr bool own_real_read = false;
 #endif
-
-namespace stxlib::text::detail {
 
 enum class RealRead : u8 {
     ok,
