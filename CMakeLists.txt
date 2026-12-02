@@ -1656,7 +1656,7 @@ if(STXLIB_TESTS)
     # One process ran them all until 2026-11-29: 15 to 26 minutes per level
     # in the Debug trees.
     set(stxlib_conv_sections field_matches_reference k1_tiers_identical previews_match_field axis_canon
-        affine_canon affine_canon_uncached mesh_canon_uncached mesh_canon_fold projective_canon_mild projective_canon_strong local_recompile longer_axis_first regional_axis_canon line_field
+        affine_canon affine_canon_uncached mesh_canon_uncached mesh_canon_fold canon_rows_match_whole projective_canon_mild projective_canon_strong local_recompile longer_axis_first regional_axis_canon line_field
         refusals digest_outputs composited_affine)
     add_test(NAME stxlib_conv_tests_sections COMMAND stxlib_conv_tests --sections ${stxlib_conv_sections})
     # With a sanitizer the slowest sections run in parts (`--shard K/N`;
@@ -1672,7 +1672,9 @@ if(STXLIB_TESTS)
     # rest of the family doubled. But fifteen parts of the strong canon
     # still took 65 s each on the M4, because each part rendered the whole
     # destination and compared only its share. Since then a canon part
-    # renders only its own rows (tests/conv_tests.cpp, the file's note), so
+    # renders only its own rows (tests/conv_tests.cpp, the file's note; a
+    # whole run still renders whole, and canon_rows_match_whole shows the
+    # rows have the whole render's bytes in every configuration), so
     # a part costs the whole over the count, plus the cell cache a row no
     # longer shares with its tile's other rows (at most about twice the
     # cell building, by the footprints); regional_axis_canon's large whole
