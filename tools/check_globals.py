@@ -120,7 +120,7 @@ def strip(text: str) -> str:
             continue
         if char in '"\'':
             # A digit separator (1'000) is not a literal.
-            if char == "'" and index > 0 and text[index - 1].isalnum():
+            if char == "'" and re.search(r"(?<![\w])\d[\w']*$", text[max(0, index - 64):index]):
                 out.append(' ')
                 index += 1
                 continue
@@ -129,7 +129,8 @@ def strip(text: str) -> str:
             while end < length and text[end] != quote and text[end] != '\n':
                 end += 2 if text[end] == '\\' else 1
             out.append(quote + quote)
-            index = end + 1
+            # An unterminated literal stops before its newline, which is kept.
+            index = end + 1 if end < length and text[end] == quote else end
             continue
         if char == '\n':
             at_line_start = True

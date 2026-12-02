@@ -233,6 +233,38 @@ void text_exhaustive() {
 
 // ---- refusals -------------------------------------------------------------------
 
+// Weights with long runs of zero (hit counts where most keys were never
+// hit) build, above knuth_limit too: before the audit of 2026-12-01 the
+// near-optimal construction's tables grew with the square of a run, and
+// 32,764 such keys were refused (proofs/stx_btree_graph_static.md, F1).
+void zero_weight_runs() {
+    const usize count = 100000;
+    std::vector<u64> keys;
+    std::vector<u64> values;
+    for (usize index = 0; index < count; ++index) {
+        keys.push_back(static_cast<u64>(index) * 3);
+        values.push_back(static_cast<u64>(index) + 7);
+    }
+    for (usize shape = 0; shape < 2; ++shape) {
+        std::vector<u64> key_weights(count, 0);
+        const std::vector<u64> gap_weights(count + 1, 0);
+        // All zero; then six hot keys at the low end.
+        for (usize index = 0; index < 6 && shape == 1; ++index) key_weights[index] = 1000 + index;
+        const stxlib::OperationResult<stxlib::FrozenMap> built = stxlib::FrozenMap::build_weighted(
+            stxlib::View<u64>(keys.data(), count), stxlib::View<u64>(values.data(), count),
+            stxlib::View<u64>(key_weights.data(), count), stxlib::View<u64>(gap_weights.data(), count + 1));
+        CHECK(built.succeeded());
+        if (!built.succeeded()) continue;
+        const stxlib::FrozenMap& map = *built.value();
+        CHECK(map.count() == count);
+        for (usize index = 0; index < count; index += 97) {
+            const u64* const found = map.find(keys[index]);
+            CHECK(found != nullptr && *found == values[index]);
+            CHECK(map.find(keys[index] + 1) == nullptr);
+        }
+    }
+}
+
 void refusals() {
     const u64 unsorted[] = {1, 3, 2};
     const u64 repeated[] = {1, 2, 2};
@@ -278,5 +310,6 @@ int main() {
     number_families();
     text_exhaustive();
     refusals();
+    zero_weight_runs();
     return stxlib_tests::finish("frozen_map");
 }

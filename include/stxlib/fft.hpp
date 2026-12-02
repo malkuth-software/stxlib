@@ -11,7 +11,7 @@
 //   fft::Plan64 plan = static_cast<OperationResult<fft::Plan64>&&>(made).take_value();
 //   OperationStatus done = plan.rfft(samples.view(), spectrum.mutable_view());
 //
-// Three modes, each its own kernel:
+// Two modes, both on the PSFT:
 //
 //   plain    From N = 16 the PSFT, the progressively self-sorting Fourier
 //            transform (src/algorithms/fft/walk.inc): radix-4
@@ -24,9 +24,15 @@
 //            N >= 4. N/2 + 1 bins
 //              X[k] = sum_n x[n] e^(-2 pi i k n / N),  k = 0 .. N/2,
 //            X[0] and X[N/2] real.
-//   shifted  BFFT's BODFT (odd-frequency DFT): the spectrum sampled halfway
-//            between the ordinary bins, produced directly by paired radix-4
-//            butterflies (no modulation of the input). N >= 2. N/2 bins
+//   shifted  The odd-frequency DFT: the spectrum sampled halfway between
+//            the ordinary bins. The PSFT's shifted walk at every size: the
+//            plain walk's passes and cells started from x(z) at the roots
+//            of z^N = -1 instead of z^N = 1 (no modulation of the input;
+//            src/algorithms/fft/walk_plan.cpp, "The shifted walk"). Below
+//            N = 16 it has no pass: at N = 8 its terminal reads the input,
+//            N = 4 is the plain walk's ridge cell and N = 2 is x0 - i x1
+//            ("The shifted walk's small sizes"). N >= 2.
+//            N/2 bins
 //              H[k] = sum_n x[n] e^(-2 pi i (k + 1/2) n / N),  k = 0 .. N/2 - 1;
 //            the other half is H[N-1-k] = conj H[k].
 //
@@ -107,6 +113,24 @@ public:
     // ic: >= 2)), else failure invalid_argument, unchanged. Fails out_of_memory (the plan's state or tables),
     // ic: unchanged. Thread: any. Returns Plan64 in ready, owned by the caller.
     [[nodiscard]] static OperationResult<Plan64> make(usize size, Mode mode) noexcept;
+
+    // The heap bytes make(size, mode) would allocate and the plan would
+    // hold, before making it: the plan's state, its tables and its own
+    // workspace (the one rfft, irfft and magnitude use without a caller's),
+    // exactly as make asks memory::allocate for them (checked-lane guard
+    // bytes included in that build). The same on every SIMD tier; it
+    // depends on the size, the mode, the precision and this machine's
+    // first-level data cache (the PSFT's gaps and schedule), so it is
+    // computed, never a constant. make also takes temporary scratch that
+    // it releases before it returns; that is not counted, and bytes takes
+    // the same scratch itself for the PSFT's schedule. Fails as make does
+    // for the same arguments, and with out_of_memory when that scratch is
+    // refused. Holds nothing afterwards.
+    // ic: Requires mode <= 1, else failure invalid_argument, unchanged. Requires requested <= max_size, else failure
+    // ic: limit_exceeded, unchanged. Requires power_of_two(requested) and (requested >= 4 or (mode == 1 and requested
+    // ic: >= 2)), else failure invalid_argument, unchanged. Fails out_of_memory (the walk's temporary schedule scratch,
+    // ic: or a table make could not take), unchanged. Thread: any.
+    [[nodiscard]] static OperationResult<usize> bytes(usize size, Mode mode) noexcept;
 
     Plan64(Plan64&& other) noexcept;
     // Takes other's state, then releases this plan's old state.
@@ -189,6 +213,13 @@ public:
     // ic: >= 2)), else failure invalid_argument, unchanged. Fails out_of_memory (the plan's state or tables),
     // ic: unchanged. Thread: any. Returns Plan32 in ready, owned by the caller.
     [[nodiscard]] static OperationResult<Plan32> make(usize size, Mode mode) noexcept;
+
+    // As Plan64::bytes, for a float32 plan.
+    // ic: Requires mode <= 1, else failure invalid_argument, unchanged. Requires requested <= max_size, else failure
+    // ic: limit_exceeded, unchanged. Requires power_of_two(requested) and (requested >= 4 or (mode == 1 and requested
+    // ic: >= 2)), else failure invalid_argument, unchanged. Fails out_of_memory (the walk's temporary schedule scratch,
+    // ic: or a table make could not take), unchanged. Thread: any.
+    [[nodiscard]] static OperationResult<usize> bytes(usize size, Mode mode) noexcept;
 
     Plan32(Plan32&& other) noexcept;
     Plan32& operator=(Plan32&& other) noexcept;

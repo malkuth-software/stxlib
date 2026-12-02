@@ -41,5 +41,6 @@
 #include "stxlib/transcode.hpp"
 #include "stxlib/types.hpp"
 #include "stxlib/unique.hpp"
+#include "stxlib/unique_callback.hpp"
 #include "stxlib/vector.hpp"
 #include "stxlib/view.hpp"

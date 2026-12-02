@@ -289,4 +289,109 @@ private:
 [[nodiscard]] OperationStatus transfer(const Field& field, const ProjectiveMap& map, Mode mode, const MutableRgba8Image& destination,
                                        const Region& region, Workspace& workspace) noexcept;
 
+// ---------------------------------------------------------------- surfaces (2D, binary64)
+//
+// A tensor CONV interpolant through a lattice of binary64 nodes, with exact first derivatives,
+// seams and an optional bubble limiter: stx_conv's surface (STX 7d6eef6, surface.hpp and
+// detail/surface_kernel.hpp), restated with the same formulas in the same order, so every
+// value and derivative is stx_conv's bit for bit. It is the surface of GUI.Forms' 3D plots
+// (Plot3DView, through stx_raster3d's tessellation and picking): the owner's D6 "b: do pull
+// it" (STXC audit ledger A1). The image Field above stays the paper closure without a bubble;
+// a Surface's closure and bubble are its own shape's.
+//
+// A surface is addressed in node units: u in [0, cells_u], v in [0, cells_v], integer
+// coordinates at the nodes. It passes through every node; its value at (u, v) depends on the
+// 6 by 6 block of nodes around the cell (8 by 8 next to a seam) and on nothing else. Each
+// channel is interpolated on its own: u-lines first, then one v-line through the u-line values
+// at the query. Seams cut every difference stencil along a whole node row or column; values
+// stay continuous across a seam. With the cubic closure a segment between seams reproduces a
+// cubic exactly. The bubble adds the six-sample quintic's detail within a bound: `standard` is
+// one-sided (discontinuous in the data), `continuous` symmetric and continuous in the data, so
+// a surface through moving nodes never cracks.
+
+enum class SurfaceBubble : u8 {
+    none = 0,
+    standard = 1,   // the one-sided sign bound
+    continuous = 2, // the symmetric bound, continuous in the data
+};
+
+enum class SurfaceClosure : u8 {
+    paper = 0, // second-order one-sided ends, as the paper
+    cubic = 1, // cubic-exact ends: a cubic segment is reproduced exactly
+};
+
+inline constexpr usize max_surface_channels = 4;
+// The largest finite node magnitude a surface accepts.
+inline constexpr double max_surface_magnitude = 1e100;
+
+// The fixed shape of a surface: node counts (at least 2 along v and along an open u, 3 around a
+// periodic u), channels (1 to max_surface_channels), whether it closes around u, the end
+// closure and the bubble.
+struct SurfaceShape final {
+    usize nodes_u{0};
+    usize nodes_v{0};
+    usize channels{1};
+    bool periodic_u{false};
+    SurfaceClosure closure{SurfaceClosure::cubic};
+    SurfaceBubble bubble{SurfaceBubble::continuous};
+};
+
+// A surface point: per channel the value and its two derivatives per node unit. Only the
+// first `channels` entries are written.
+struct SurfaceSample final {
+    double value[max_surface_channels]{};
+    double along_u[max_surface_channels]{};
+    double along_v[max_surface_channels]{};
+};
+
+namespace detail {
+struct SurfaceState;
+} // namespace detail
+
+// States: unprepared (made, or after a failed first compile) and ready. compile and evaluation
+// do not allocate; evaluation is const and may run on several threads at once on a ready
+// surface. Move-only; the default (or moved-from) surface is empty and every operation refuses
+// it.
+class Surface final {
+public:
+    Surface() noexcept = default;
+    ~Surface();
+    Surface(const Surface&) = delete;
+    Surface& operator=(const Surface&) = delete;
+    Surface(Surface&& other) noexcept;
+    Surface& operator=(Surface&& other) noexcept;
+
+    // Allocates everything the shape needs. An invalid shape is invalid_argument, one whose
+    // sizes overflow limit_exceeded, exhaustion out_of_memory; nothing is left behind.
+    [[nodiscard]] static OperationResult<Surface> make(const SurfaceShape& shape) noexcept;
+
+    // Compiles the surface through `nodes`, [v][u][channel] contiguous (nodes_u nodes_v
+    // channels values). `seams_u` and `seams_v` are empty or hold one entry per node along
+    // that direction, nonzero at a seam. Validation runs before anything is written: a wrong
+    // length or a non-finite node is invalid_argument, a magnitude over max_surface_magnitude
+    // out_of_range, and each leaves the surface as it was (ready or not). Nothing borrowed is
+    // kept after the call.
+    [[nodiscard]] OperationStatus compile(View<double> nodes, View<u8> seams_u, View<u8> seams_v) noexcept;
+
+    // The value of every channel at (u, v) into values[0 .. channels). u is wrapped when
+    // periodic and clamped otherwise; v is clamped. An unprepared surface, a short output or a
+    // non-finite coordinate is refused (invalid_argument, out_of_range for the coordinate);
+    // on failure the output is unchanged.
+    [[nodiscard]] OperationStatus evaluate(double u, double v, MutableView<double> values) const noexcept;
+    // The value and both derivatives (per node unit). Failures as evaluate.
+    [[nodiscard]] OperationStatus evaluate_with_derivatives(double u, double v, SurfaceSample& sample) const noexcept;
+
+    [[nodiscard]] bool ready() const noexcept;
+    // The shape it was made with; an empty surface's has no nodes and no channels.
+    [[nodiscard]] SurfaceShape shape() const noexcept;
+    [[nodiscard]] usize cells_u() const noexcept;
+    [[nodiscard]] usize cells_v() const noexcept;
+    [[nodiscard]] usize storage_bytes() const noexcept;
+
+private:
+    explicit Surface(detail::SurfaceState* state) noexcept : state_(state) {}
+    void release() noexcept;
+    detail::SurfaceState* state_{nullptr};
+};
+
 } // namespace stxlib::conv

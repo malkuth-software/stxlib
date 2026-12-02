@@ -407,6 +407,130 @@
         "kind": "requirement"
       },
       "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.resume.live",
+      "mode": "legal",
+      "call": "resume",
+      "kind": "member",
+      "thread": "any",
+      "state": "live",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::Loop",
+          "state": "live"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.io.loop.resume.outside.empty",
+      "mode": "misuse",
+      "call": "resume",
+      "state": "empty",
+      "expect": {
+        "kind": "requirement"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.watch_job.live",
+      "mode": "legal",
+      "call": "watch_job",
+      "kind": "member",
+      "thread": "any",
+      "state": "live",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::Loop",
+          "state": "live"
+        }
+      ],
+      "requires": [],
+      "fails": [
+        {
+          "failure": "invalid_argument",
+          "when": "the stream is stale, or job is below 1 (no handle; -1 is the process's own pseudo-handle)",
+          "leaves": "unchanged"
+        },
+        {
+          "failure": "unsupported",
+          "when": "every host but Windows",
+          "leaves": "unchanged"
+        },
+        {
+          "failure": "foreign_failure",
+          "when": "the job refuses the port (not a job, or associated with a port already)",
+          "leaves": "unchanged"
+        }
+      ],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.io.loop.watch_job.outside.empty",
+      "mode": "misuse",
+      "call": "watch_job",
+      "state": "empty",
+      "expect": {
+        "kind": "requirement"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.io.loop.watch_process.live",
+      "mode": "legal",
+      "call": "watch_process",
+      "kind": "member",
+      "thread": "any",
+      "state": "live",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::io::Loop",
+          "state": "live"
+        }
+      ],
+      "requires": [],
+      "fails": [
+        {
+          "failure": "invalid_argument",
+          "when": "the stream is stale, the pid is below 1, or kqueue finds the process gone",
+          "leaves": "unchanged"
+        },
+        {
+          "failure": "limit_exceeded",
+          "when": "the stream watches a process already",
+          "leaves": "unchanged"
+        },
+        {
+          "failure": "unsupported",
+          "when": "Windows, Emscripten, and the poll fallback without a pidfd",
+          "leaves": "unchanged"
+        },
+        {
+          "failure": "foreign_failure",
+          "when": "the host refuses the watch",
+          "leaves": "unchanged"
+        }
+      ],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.io.loop.watch_process.outside.empty",
+      "mode": "misuse",
+      "call": "watch_process",
+      "state": "empty",
+      "expect": {
+        "kind": "requirement"
+      },
+      "leaves": "unchanged"
     }
   ]
 }

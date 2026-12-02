@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "component": "stxlib::Context",
+  "declaration": "include/stxlib/context.ic.toml",
+  "generated_by": "tools/ic_declarations.py",
+  "status": "stub: the block bodies are phase IC2 (the engine); each block says what its body must do",
+  "states": [
+    "live",
+    "ended"
+  ],
+  "initial": "live",
+  "state_query": "done",
+  "blocks": [
+    {
+      "name": "stxlib.context.cancel.live",
+      "mode": "legal",
+      "call": "cancel",
+      "kind": "member",
+      "thread": "any",
+      "state": "live",
+      "moves": "ended",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::Context",
+          "state": "live"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.context.cancel.ended",
+      "mode": "legal",
+      "call": "cancel",
+      "kind": "member",
+      "thread": "any",
+      "state": "ended",
+      "moves": "ended",
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::Context",
+          "state": "ended"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.context.done.live",
+      "mode": "legal",
+      "call": "done",
+      "kind": "member",
+      "thread": "any",
+      "state": "live",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::Context",
+          "state": "live"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "bool"
+      }
+    },
+    {
+      "name": "stxlib.context.done.ended",
+      "mode": "legal",
+      "call": "done",
+      "kind": "member",
+      "thread": "any",
+      "state": "ended",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::Context",
+          "state": "ended"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "bool"
+      }
+    }
+  ]
+}

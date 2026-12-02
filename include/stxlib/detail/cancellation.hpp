@@ -12,13 +12,14 @@
 // cancellation, it does nothing.
 
 #include "stxlib/detail/early_exit.hpp"
+#include "stxlib/types.hpp"
 
 namespace stxlib::detail {
 
 // Turns cancellation off for the calling thread; returns the previous
 // state, for restore_cancellation.
-[[nodiscard]] int cancellation_off() noexcept;
-void restore_cancellation(int previous) noexcept;
+[[nodiscard]] i32 cancellation_off() noexcept;
+void restore_cancellation(i32 previous) noexcept;
 
 class STXLIB_EARLY_EXIT_NO_CANCEL CancellationHold final {
 public:
@@ -28,7 +29,7 @@ public:
     CancellationHold& operator=(const CancellationHold&) = delete;
 
 private:
-    int previous_;
+    i32 previous_;
 };
 
 } // namespace stxlib::detail

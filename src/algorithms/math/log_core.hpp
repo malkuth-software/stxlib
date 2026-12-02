@@ -15,6 +15,7 @@
 #include "constants.hpp"
 #include "kernel_support.hpp"
 #include "log_table128.hpp"
+#include "stxlib/types.hpp"
 
 STXLIB_MATH_TARGET_PUSH
 
@@ -41,7 +42,7 @@ struct LogSplits final {
 
 constexpr LogSplits make_log_splits() noexcept {
     LogSplits table{};
-    for (int i = 0; i < 128; ++i) table.values[i] = veltkamp_split(log_table_128[i].inv);
+    for (i32 i = 0; i < 128; ++i) table.values[i] = veltkamp_split(log_table_128[i].inv);
     return table;
 }
 

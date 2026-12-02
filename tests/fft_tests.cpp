@@ -30,6 +30,16 @@
 //       across engines (DIT forward with DIF inverse and the reverse), F6
 //       across the tiers, a DIT choice below N = 16 running DIF, and make()
 //       running the engine policy's engines.
+//   F11 Plan64::bytes and Plan32::bytes are the bytes make allocates and
+//       the plan keeps (its record, tables and own workspace, with the
+//       checked-lane guards in that build): equal to what make's
+//       allocation sites asked memory::allocate for (PlanState::requested,
+//       PlanAccess::requested_bytes; STXlib's allocator has no counting
+//       hook, so the plan records each request where it makes it), for
+//       both modes, both precisions and every size from the mode's
+//       smallest to 2^18 at make's defaults, and through PlanAccess for
+//       every engine choice and the walk's layout options up to 2^14; they
+//       refuse what make refuses, with the same kinds.
 //
 // The plain mode's DIF forward takes different paths by tier and size
 // (the fused scatter, or the residue walk and the KINV pack from the
@@ -59,6 +69,7 @@
 #include "stxlib/types.hpp"
 #include "stxlib/view.hpp"
 
+#include "algorithms/fft/complex_reals.hpp"
 #include "algorithms/fft/plan_state.hpp"
 #include "core/checked.hpp"
 #include "forced_level.hpp"
@@ -556,9 +567,12 @@ void tiers_agree(const Mode mode, const usize smallest) {
             const std::vector<double> x = random_signal(n, 7 * n + 5);
             Plan64 reference = plan64_at(n, mode, Level::scalar);
             Plan64 tier = plan64_at(n, mode, level);
-            // The plain mode's PSFT compares within its family: a fused tier
-            // has no scalar counterpart (fft_walk_tests' hashes hold it).
-            if (mode == Mode::plain && stxlib::fft::detail::walk_fused(PlanAccess::walk_tier(tier)) && n >= 16) continue;
+            // The PSFT (the plain mode from N = 16, the shifted mode at every
+            // size) compares within its family: a fused tier has no scalar
+            // counterpart (fft_walk_tests' hashes hold the plain walk;
+            // fft_walk_tests' shifted checks the rest).
+            const bool walked = mode == Mode::shifted || n >= 16;
+            if (stxlib::fft::detail::walk_fused(PlanAccess::walk_tier(tier)) && walked) continue;
             const std::vector<Complex64> want = forward64(reference, x);
             const std::vector<Complex64> got = forward64(tier, x);
             CHECK(same64(got, want));
@@ -824,14 +838,28 @@ void dit_engine_choice() {
         CHECK(same_engines(PlanAccess::engines(wide), want));
         CHECK(same_engines(PlanAccess::engines(narrow), want));
     }
-    // make() runs the policy's engines; the other modes run DIF.
+    // make() runs the policy's engines in the plain mode; the shifted mode
+    // runs its walk in both directions at every size, whatever engines a
+    // plan asks for (BODFT removed, owner 2026-12-01).
+    const Engines walk_both{.forward = Engine::walk, .inverse = Engine::walk};
     for (usize n = 16; n <= (usize{1} << 20); n <<= 2) {
         Plan64 wide = plan64(n, Mode::plain);
         CHECK(same_engines(PlanAccess::engines(wide), stxlib::fft::detail::engine_policy(selected, n, true)));
         Plan32 narrow = plan32(n, Mode::plain);
         CHECK(same_engines(PlanAccess::engines(narrow), stxlib::fft::detail::engine_policy(selected, n, false)));
+    }
+    for (usize n = 2; n <= (usize{1} << 20); n <<= 1) {
         Plan64 shifted = plan64(n, Mode::shifted);
-        CHECK(same_engines(PlanAccess::engines(shifted), Engines{}));
+        CHECK(same_engines(PlanAccess::engines(shifted), walk_both));
+        Plan32 shifted32 = plan32(n, Mode::shifted);
+        CHECK(same_engines(PlanAccess::engines(shifted32), walk_both));
+    }
+    for (usize n = 2; n <= 64; n <<= 1) {
+        OperationResult<Plan64> asked = PlanAccess::make64(n, Mode::shifted, selected, dit_engines);
+        CHECK(asked.succeeded());
+        if (!asked.succeeded()) continue;
+        const Plan64 plan = static_cast<OperationResult<Plan64>&&>(asked).take_value();
+        CHECK(same_engines(PlanAccess::engines(plan), walk_both));
     }
 }
 
@@ -937,14 +965,145 @@ void dit_tiers_agree() {
     }
 }
 
+// STXC C3: a spectrum kept in a buffer of reals is made of records, not
+// cast to them. complex_in_reals keeps the bytes (start_lifetime_as_array,
+// or memmove onto itself), returns the first of `count` records at the
+// region's address, and reals_of reads them back in the same place.
+void spectrum_in_reals() {
+    std::vector<double> reals64{1.0, -2.0, 3.5, 0.25, 7.0, -0.0};
+    double* const first64 = reals64.data();
+    Complex64* const values64 = stxlib::fft::detail::complex_in_reals(first64, 3);
+    CHECK(static_cast<void*>(values64) == static_cast<void*>(first64));
+    CHECK(values64[0].re == 1.0 && values64[0].im == -2.0);
+    CHECK(values64[1].re == 3.5 && values64[1].im == 0.25);
+    CHECK(values64[2].re == 7.0 && std::signbit(values64[2].im));
+    CHECK(stxlib::fft::detail::reals_of(values64) == first64);
+    std::vector<float> reals32{0.5F, 1.5F, -4.0F, 8.0F};
+    float* const first32 = reals32.data();
+    Complex32* const values32 = stxlib::fft::detail::complex_in_reals(first32, 2);
+    CHECK(static_cast<void*>(values32) == static_cast<void*>(first32));
+    CHECK(values32[0].re == 0.5F && values32[0].im == 1.5F && values32[1].re == -4.0F && values32[1].im == 8.0F);
+}
+
+// ---------------------------------------------------------------------------
+// F11: a plan's heap bytes before it is made.
+// ---------------------------------------------------------------------------
+
+[[nodiscard]] bool bytes_refused_with(const OperationResult<usize>& counted, const stxlib::ErrorKind kind) {
+    return counted.failed() && (*counted.error()).kind() == kind;
+}
+
+// The plan's own record of its requests agrees with its block record: the
+// state, then each block's bytes and guard.
+template <typename Plan>
+[[nodiscard]] bool requests_add_up(const Plan& plan) {
+    const stxlib::fft::detail::PlanState* const state = PlanAccess::state(plan);
+    if (state == nullptr) return false;
+    const usize guard = stxlib::fft::detail::checked_lanes ? stxlib::fft::detail::checked_guard_bytes : 0;
+    const usize expected = sizeof(stxlib::fft::detail::PlanState) + PlanAccess::bytes(plan) + (*state).block_count * guard;
+    return PlanAccess::requested_bytes(plan) == expected;
+}
+
+[[nodiscard]] bool counted_equals(const OperationResult<usize>& counted, const usize requested) {
+    const usize* const value = counted.value();
+    return counted.succeeded() && value != nullptr && *value == requested;
+}
+
+void plan_bytes_match_make() {
+    const Mode modes[]{Mode::plain, Mode::shifted};
+    for (usize n = 2; n <= (usize{1} << 18); n <<= 1) {
+        for (const Mode mode : modes) {
+            if (mode == Mode::plain && n < 4) continue;
+            const OperationResult<usize> wide_bytes = Plan64::bytes(n, mode);
+            const OperationResult<usize> narrow_bytes = Plan32::bytes(n, mode);
+            Plan64 wide = plan64(n, mode);
+            Plan32 narrow = plan32(n, mode);
+            CHECK(requests_add_up(wide) && requests_add_up(narrow));
+            CHECK(counted_equals(wide_bytes, PlanAccess::requested_bytes(wide)));
+            CHECK(counted_equals(narrow_bytes, PlanAccess::requested_bytes(narrow)));
+        }
+    }
+
+    // Every engine choice and the walk's layout options, through PlanAccess.
+    const Level selected = stxlib::simd::selected_level();
+    const Engines engine_choices[]{
+        Engines{.forward = Engine::dif, .inverse = Engine::dif},
+        Engines{.forward = Engine::dit, .inverse = Engine::dit},
+        Engines{.forward = Engine::walk, .inverse = Engine::walk},
+        Engines{.forward = Engine::dif, .inverse = Engine::walk},
+        Engines{.forward = Engine::walk, .inverse = Engine::dit},
+    };
+    stxlib::fft::detail::WalkOptions layouts[4]{};
+    layouts[1].gaps = false;
+    layouts[2].granule = 0;
+    layouts[3].straight_line = false;
+    for (usize n = 2; n <= (usize{1} << 14); n <<= 1) {
+        for (const Mode mode : modes) {
+            if (mode == Mode::plain && n < 4) continue;
+            for (const Engines engines : engine_choices) {
+                for (const stxlib::fft::detail::WalkOptions& layout : layouts) {
+                    OperationResult<Plan64> wide = PlanAccess::make64(n, mode, selected, engines, layout);
+                    OperationResult<Plan32> narrow = PlanAccess::make32(n, mode, selected, engines, layout);
+                    CHECK(wide.succeeded() && narrow.succeeded());
+                    if (!wide.succeeded() || !narrow.succeeded()) continue;
+                    const Plan64 wide_plan = static_cast<OperationResult<Plan64>&&>(wide).take_value();
+                    const Plan32 narrow_plan = static_cast<OperationResult<Plan32>&&>(narrow).take_value();
+                    CHECK(requests_add_up(wide_plan) && requests_add_up(narrow_plan));
+                    CHECK(counted_equals(PlanAccess::measure64(n, mode, selected, engines, layout),
+                                         PlanAccess::requested_bytes(wide_plan)));
+                    CHECK(counted_equals(PlanAccess::measure32(n, mode, selected, engines, layout),
+                                         PlanAccess::requested_bytes(narrow_plan)));
+                }
+            }
+        }
+    }
+
+    // The shifted walk's small sizes (walk_plan.cpp): N = 2 and 4 hold no
+    // block (no table, rows or workspace), N = 8 its terminal row and row
+    // strip only, and bytes counts exactly that.
+    for (usize n = 2; n <= 8; n <<= 1) {
+        const usize blocks = n == 8 ? 2 : 0;
+        Plan64 wide = plan64(n, Mode::shifted);
+        Plan32 narrow = plan32(n, Mode::shifted);
+        const stxlib::fft::detail::PlanState* const wide_state = PlanAccess::state(wide);
+        const stxlib::fft::detail::PlanState* const narrow_state = PlanAccess::state(narrow);
+        CHECK(wide_state != nullptr && (*wide_state).block_count == blocks && (*wide_state).workspace == nullptr);
+        CHECK(narrow_state != nullptr && (*narrow_state).block_count == blocks && (*narrow_state).workspace == nullptr);
+        CHECK(counted_equals(Plan64::bytes(n, Mode::shifted), PlanAccess::requested_bytes(wide)));
+        CHECK(counted_equals(Plan32::bytes(n, Mode::shifted), PlanAccess::requested_bytes(narrow)));
+        if (blocks == 0) {
+            CHECK(counted_equals(Plan64::bytes(n, Mode::shifted), sizeof(stxlib::fft::detail::PlanState)));
+            CHECK(counted_equals(Plan32::bytes(n, Mode::shifted), sizeof(stxlib::fft::detail::PlanState)));
+        }
+    }
+
+    // make's refusals, with make's kinds; the empty plan holds nothing.
+    CHECK(bytes_refused_with(Plan64::bytes(0, Mode::plain), stxlib::ErrorKind::invalid_argument));
+    CHECK(bytes_refused_with(Plan64::bytes(2, Mode::plain), stxlib::ErrorKind::invalid_argument));
+    CHECK(bytes_refused_with(Plan64::bytes(1, Mode::shifted), stxlib::ErrorKind::invalid_argument));
+    CHECK(bytes_refused_with(Plan64::bytes(96, Mode::plain), stxlib::ErrorKind::invalid_argument));
+    CHECK(bytes_refused_with(Plan64::bytes(stxlib::fft::max_size * 2, Mode::plain),
+                             stxlib::ErrorKind::limit_exceeded));
+    CHECK(bytes_refused_with(Plan64::bytes(64, static_cast<Mode>(7)), stxlib::ErrorKind::invalid_argument));
+    CHECK(bytes_refused_with(Plan64::bytes(64, static_cast<Mode>(2)), stxlib::ErrorKind::invalid_argument));
+    CHECK(bytes_refused_with(Plan32::bytes(0, Mode::shifted), stxlib::ErrorKind::invalid_argument));
+    CHECK(bytes_refused_with(Plan32::bytes(stxlib::fft::max_size * 2, Mode::shifted),
+                             stxlib::ErrorKind::limit_exceeded));
+    CHECK(bytes_refused_with(Plan32::bytes(64, static_cast<Mode>(2)), stxlib::ErrorKind::invalid_argument));
+    const Plan64 empty;
+    CHECK(PlanAccess::requested_bytes(empty) == 0);
+}
+
 } // namespace
 
 int main() {
-    if (stxlib_tests::forced_level_repeats_unforced_run()) return stxlib_tests::skip_status;
+    const int forced_level = stxlib_tests::forced_level_status();
+    if (forced_level != 0) return forced_level;
     const stxlib::TextView level = stxlib::simd::level_name(stxlib::simd::selected_level());
     std::printf("stx_fft tests: selected level %.*s, long double %d significand bits\n",
                 static_cast<int>(level.count()), level.data(), LDBL_MANT_DIG);
     refusals();
+    spectrum_in_reals();
     exact_cases();
     subnormal_rule();
     make_runs_the_selected_level();
@@ -960,6 +1119,7 @@ int main() {
     dit_against_direct_sum();
     dit_round_trip_and_parseval();
     dit_tiers_agree();
+    plan_bytes_match_make();
     const Worst& record = worst();
     std::printf("worst relative L2 error in epsilons: plain64 %.3f shifted64 %.3f plain32 %.3f shifted32 %.3f\n",
                 record.plain64, record.shifted64, record.plain32, record.shifted32);

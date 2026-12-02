@@ -8,6 +8,7 @@
 #include "stxlib/detail/growth.hpp"
 #include "stxlib/fail_fast.hpp"
 #include "stxlib/require.hpp"
+#include "stxlib/types.hpp"
 
 #include <cstring>
 
@@ -351,7 +352,7 @@ OperationStatus Utf8String::replace_checked(const usize offset, const usize leng
 i32 compare_text(const TextView left, const TextView right) noexcept {
     const usize shorter = left.count() < right.count() ? left.count() : right.count();
     if (shorter != 0) {
-        const int order = std::memcmp(left.data(), right.data(), shorter);
+        const i32 order = std::memcmp(left.data(), right.data(), shorter);
         if (order < 0) return -1;
         if (order > 0) return 1;
     }

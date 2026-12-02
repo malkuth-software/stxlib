@@ -60,6 +60,7 @@
 #include "stxlib/memory.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/result.hpp"
+#include "stxlib/types.hpp"
 #include "stxlib/view.hpp"
 
 #include <bit>
@@ -275,7 +276,7 @@ public:
         }
         std::size_t index = 0;
         for (index = 1; index < keys.count(); index += 1) {
-            const int order = Traits::compare_from(Traits::query_of(keys[index - 1]), keys[index], 0);
+            const i32 order = Traits::compare_from(Traits::query_of(keys[index - 1]), keys[index], 0);
             if (order >= 0) {
                 const ErrorRecord refused = ErrorRecord::make(
                     ErrorKind::invalid_argument, "stxlib.stx_btree.optimal_map",
@@ -388,7 +389,7 @@ public:
 
 private:
     static constexpr std::size_t lane_count = 16;
-    static constexpr unsigned slot_shift = static_cast<unsigned>(64 - 8 * sizeof(Slot));
+    static constexpr u32 slot_shift = static_cast<u32>(64 - 8 * sizeof(Slot));
     static constexpr Slot padding_slot = std::numeric_limits<Slot>::max();
     using Count = detail::InlineKeyCount<Slot, Node::capacity>;
 
@@ -415,7 +416,7 @@ private:
 
     [[nodiscard]] STXLIB_BTREE_ALWAYS_INLINE std::uint32_t child_of(const Node& node, std::size_t exit) const noexcept {
         const std::uint64_t before = node.child_exits & ((static_cast<std::uint64_t>(1) << exit) - 1);
-        const int rank = std::popcount(before);
+        const i32 rank = std::popcount(before);
         return node.first_child + static_cast<std::uint32_t>(rank);
     }
 
@@ -434,7 +435,7 @@ private:
     [[nodiscard]] STXLIB_BTREE_ALWAYS_INLINE NodeStep compare_candidate(
         const Node& node, const Query& query, std::size_t position) const noexcept {
         const Key& stored = entries[node.first_entry + position].key;
-        const int order = Traits::compare_from(query, stored, node.prefix);
+        const i32 order = Traits::compare_from(query, stored, node.prefix);
         if (order == 0) {
             return NodeStep{.found = true, .position = position};
         }
@@ -449,7 +450,7 @@ private:
         std::size_t position = 0;
         for (position = equal.begin; position < equal.end; position += 1) {
             const Key& stored = entries[node.first_entry + position].key;
-            const int order = Traits::compare_from(query, stored, node.prefix);
+            const i32 order = Traits::compare_from(query, stored, node.prefix);
             if (order == 0) {
                 return NodeStep{.found = true, .position = position};
             }

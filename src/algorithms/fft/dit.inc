@@ -30,9 +30,9 @@
 //     writer and its debug asserts are not copied.
 
 // BFFT's bitrev_int (bruun_simd_backend.hpp): r reversed over t bits.
-inline int dit_bitrev(int r, int t) noexcept {
-    int out = 0;
-    for (int i = 0; i < t; ++i) {
+inline i32 dit_bitrev(i32 r, i32 t) noexcept {
+    i32 out = 0;
+    for (i32 i = 0; i < t; ++i) {
         out = (out << 1) | (r & 1);
         r >>= 1;
     }
@@ -83,24 +83,24 @@ private:
     // cache-footprint parity. 32768 bytes was the measured point where a
     // single fused seed block stopped being the best default on the NEON
     // development target; 256 is the cache-blocked stage size in elements.
-    static constexpr int kFuseBlockBytes = 32768;
-    static constexpr int kBlockedStageSize = 256;
-    static constexpr int kRowTileBlockCount = 64;
-    static constexpr int kF32MinInverseChain = 4;
+    static constexpr i32 kFuseBlockBytes = 32768;
+    static constexpr i32 kBlockedStageSize = 256;
+    static constexpr i32 kRowTileBlockCount = 64;
+    static constexpr i32 kF32MinInverseChain = 4;
 
     template <typename T>
-    static bool should_cache_block(int n) {
+    static bool should_cache_block(i32 n) {
         return static_cast<usize>(n) * sizeof(T) >= static_cast<usize>(kFuseBlockBytes);
     }
 
-    static int bitrev_int(int r, int t) noexcept { return dit_bitrev(r, t); }
+    static i32 bitrev_int(i32 r, i32 t) noexcept { return dit_bitrev(r, t); }
 
-    int n_;
-    int half_;
-    int twiddle_stage_count_;
+    i32 n_;
+    i32 half_;
+    i32 twiddle_stage_count_;
     bool radix2_terminal_;
-    const int* rev_;
-    const int* twiddle_offset_;
+    const i32* rev_;
+    const i32* twiddle_offset_;
     const double* cos_;
     const double* sin_;
     const double* cs_;
@@ -157,11 +157,11 @@ private:
     // mirror lanes at once. rev(b + N/4) == rev(b) + 1 makes both input reads
     // contiguous V2 loads; rev(b + 1) == rev(b) + N/8 removes the second
     // table lookup.
-    void seed_block_v(const double* input, double* vw, int base, int count) const {
-        const int hq = half_ >> 1;
-        for (int b = base; b < base + count; b += 2) {
-            const int j0 = rev_[b];
-            const int j1 = j0 + hq;
+    void seed_block_v(const double* input, double* vw, i32 base, i32 count) const {
+        const i32 hq = half_ >> 1;
+        for (i32 b = base; b < base + count; b += 2) {
+            const i32 j0 = rev_[b];
+            const i32 j1 = j0 + hq;
             const V2 a0 = v2_ld(input + j0);
             const V2 c0 = v2_ld(input + j0 + half_);
             const V2 a1 = v2_ld(input + j1);
@@ -176,7 +176,7 @@ private:
         }
     }
 
-    static STXLIB_FFT_INLINE void store_butterfly4_v(double* vblk, int M, int i, const V2* o) {
+    static STXLIB_FFT_INLINE void store_butterfly4_v(double* vblk, i32 M, i32 i, const V2* o) {
         v2_st(vblk + 4 * i, o[0]);
         v2_st(vblk + 4 * i + 2, o[1]);
         v2_st(vblk + 4 * (4 * M - i), o[2]);
@@ -207,7 +207,7 @@ private:
                             o[4], o[5], o[6], o[7]);
     }
 
-    void merge4_v_norm(double* vblk, int M, const double* cs2, const double* cs1) const {
+    void merge4_v_norm(double* vblk, i32 M, const double* cs2, const double* cs1) const {
         double* c0 = vblk;
         double* c1 = vblk + 4 * M;
         double* c2 = vblk + 8 * M;
@@ -237,8 +237,8 @@ private:
         v2_st(c3, mha);
         v2_st(c3 + 2, mhb);
 
-        for (int i = 1; i < M - i; ++i) {
-            const int m = M - i;
+        for (i32 i = 1; i < M - i; ++i) {
+            const i32 m = M - i;
             const V2 a0i = v2_ld(c0 + 4 * i);
             const V2 b0i = v2_ld(c0 + 4 * i + 2);
             const V2 a1i = v2_ld(c1 + 4 * i);
@@ -266,7 +266,7 @@ private:
         }
 
         if (M >= 2) {
-            const int i = M >> 1;
+            const i32 i = M >> 1;
             const V2 a0i = v2_ld(c0 + 4 * i);
             const V2 b0i = v2_ld(c0 + 4 * i + 2);
             const V2 a1i = v2_ld(c1 + 4 * i);
@@ -282,38 +282,38 @@ private:
         }
     }
 
-    void seed_fused_block_v_norm(const double* input, double* vw, int base, int count) const {
+    void seed_fused_block_v_norm(const double* input, double* vw, i32 base, i32 count) const {
         seed_block_v(input, vw, base, count);
-        int stage = 2;
-        for (int s = 16; (s >> 1) <= count; s <<= 2, stage += 2) {
+        i32 stage = 2;
+        for (i32 s = 16; (s >> 1) <= count; s <<= 2, stage += 2) {
             const double* cs2 = cs_ + 2 * twiddle_offset_[stage - 1];
             const double* cs1 = cs_ + 2 * twiddle_offset_[stage];
-            const int M = s >> 3;
-            for (int sub = base; sub < base + count; sub += (s >> 1)) {
+            const i32 M = s >> 3;
+            for (i32 sub = base; sub < base + count; sub += (s >> 1)) {
                 merge4_v_norm(vw + 4 * sub, M, cs2, cs1);
             }
         }
     }
 
     void compute_vwork_norm(const double* input, double* vw) const {
-        const int q = half_ >> 1;
-        const int chain_limit = radix2_terminal_ ? (n_ >> 1) : (n_ >> 2);
-        const int s_target = should_cache_block<double>(n_) ? kBlockedStageSize : chain_limit;
-        const int block_slots = s_target >> 1;
-        const int nb = q / block_slots;
-        const int nb_bits = ilog2_pow2(nb);
-        for (int p = 0; p < nb; ++p) {
-            const int base = bitrev_int(p, nb_bits) * block_slots;
+        const i32 q = half_ >> 1;
+        const i32 chain_limit = radix2_terminal_ ? (n_ >> 1) : (n_ >> 2);
+        const i32 s_target = should_cache_block<double>(n_) ? kBlockedStageSize : chain_limit;
+        const i32 block_slots = s_target >> 1;
+        const i32 nb = q / block_slots;
+        const i32 nb_bits = ilog2_pow2(nb);
+        for (i32 p = 0; p < nb; ++p) {
+            const i32 base = bitrev_int(p, nb_bits) * block_slots;
             seed_fused_block_v_norm(input, vw, base, block_slots);
         }
 
-        int s = s_target << 2;
-        int stage = ilog2_pow2(s) - 2;
+        i32 s = s_target << 2;
+        i32 stage = ilog2_pow2(s) - 2;
         for (; s <= chain_limit; s <<= 2, stage += 2) {
             const double* cs2 = cs_ + 2 * twiddle_offset_[stage - 1];
             const double* cs1 = cs_ + 2 * twiddle_offset_[stage];
-            const int M = s >> 3;
-            for (int off = 0; off < n_; off += 2 * s) {
+            const i32 M = s >> 3;
+            for (i32 off = 0; off < n_; off += 2 * s) {
                 merge4_v_norm(vw + off, M, cs2, cs1);
             }
         }
@@ -322,11 +322,11 @@ private:
     template <typename Complex>
     struct terminal_complex_writer {
         Complex* X;
-        STXLIB_FFT_INLINE void store_bin(int k, double re, double im) const {
+        STXLIB_FFT_INLINE void store_bin(i32 k, double re, double im) const {
             X[k].re = re;
             X[k].im = im;
         }
-        STXLIB_FFT_INLINE void store_pair(int k0, int k1, V2 re, V2 im) const {
+        STXLIB_FFT_INLINE void store_pair(i32 k0, i32 k1, V2 re, V2 im) const {
             v2_st(&X[k0].re, v2_unplo(re, im));
             v2_st(&X[k1].re, v2_unphi(re, im));
         }
@@ -343,7 +343,7 @@ private:
 
     template <typename Writer>
     void terminal_v_norm(const double* vw, const Writer& w) const {
-        const int M = half_ >> 2;   // child node count = n/8
+        const i32 M = half_ >> 2;   // child node count = n/8
         const double* cA = vw;
         const double* cB = vw + 4 * M;
 
@@ -367,7 +367,7 @@ private:
         }
 
         const double* rec = fterm_cs_;
-        for (int i = 1; i < M; ++i, rec += 6) {
+        for (i32 i = 1; i < M; ++i, rec += 6) {
             const V2 aA = v2_ld(cA + 4 * i);
             const V2 bA = v2_ld(cA + 4 * i + 2);
             const V2 aB = v2_ld(cB + 4 * i);
@@ -388,7 +388,7 @@ private:
 
     template <typename Writer>
     void terminal_radix2_v_norm(const double* vw, const Writer& w) const {
-        const int q = half_ >> 1;
+        const i32 q = half_ >> 1;
 
         const V2 dc = v2_ld(vw);
         const V2 ny = v2_ld(vw + 2);
@@ -396,7 +396,7 @@ private:
         w.store_bin(half_, v2_lane0(dc) - v2_lane1(dc), 0.0);
         w.store_bin(q, v2_lane0(ny), -v2_lane1(ny));
 
-        int i = 1;
+        i32 i = 1;
         for (; i + 1 < q; i += 2) {
             const V2 a0 = v2_ld(vw + 4 * i);
             const V2 b0 = v2_ld(vw + 4 * i + 2);
@@ -425,7 +425,7 @@ private:
             pair_reduce_cs(v2_lane0(a), v2_lane0(b), v2_lane1(a), v2_lane1(b),
                            cos_[i], sin_[i],
                            la, lb, ha, hb);
-            const int hi = half_ - i;
+            const i32 hi = half_ - i;
             w.store_bin(i, la, -lb);
             w.store_bin(hi, ha, -hb);
         }
@@ -529,7 +529,7 @@ private:
                              o[4], o[5], o[6], o[7]);
     }
 
-    static STXLIB_FFT_INLINE void store_butterfly4_v4f(float* vblk, int M, int i, const V4F* o) {
+    static STXLIB_FFT_INLINE void store_butterfly4_v4f(float* vblk, i32 M, i32 i, const V4F* o) {
         v4f_st(vblk + 8 * i, o[0]);
         v4f_st(vblk + 8 * i + 4, o[1]);
         v4f_st(vblk + 8 * (4 * M - i), o[2]);
@@ -540,7 +540,7 @@ private:
         v4f_st(vblk + 8 * (2 * M + i) + 4, o[7]);
     }
 
-    void merge4_v4f(float* vblk, int M, const double* cs2, const double* cs1) const {
+    void merge4_v4f(float* vblk, i32 M, const double* cs2, const double* cs1) const {
         float* c0 = vblk;
         float* c1 = vblk + 8 * M;
         float* c2 = vblk + 16 * M;
@@ -570,8 +570,8 @@ private:
         v4f_st(c3, mha);
         v4f_st(c3 + 4, mhb);
 
-        for (int i = 1; i < M - i; ++i) {
-            const int m = M - i;
+        for (i32 i = 1; i < M - i; ++i) {
+            const i32 m = M - i;
             const V4F a0i = v4f_ld(c0 + 8 * i);
             const V4F b0i = v4f_ld(c0 + 8 * i + 4);
             const V4F a1i = v4f_ld(c1 + 8 * i);
@@ -599,7 +599,7 @@ private:
         }
 
         if (M >= 2) {
-            const int i = M >> 1;
+            const i32 i = M >> 1;
             const V4F a0i = v4f_ld(c0 + 8 * i);
             const V4F b0i = v4f_ld(c0 + 8 * i + 4);
             const V4F a1i = v4f_ld(c1 + 8 * i);
@@ -619,10 +619,10 @@ private:
     // s, s+1) into v4f lanes {0,1} and the cB mirror pairs (slots s+eighth,
     // s+eighth+1) into lanes {2,3}, so the seed radix-2 runs on all four lanes
     // at once with contiguous loads.
-    STXLIB_FFT_INLINE void seed_paired_pair_f32(const float* input, float* fvw, int s, int eighth) const {
-        const int hq = half_ >> 1;
-        const int jA = rev_[s];
-        const int jB = rev_[s + eighth];
+    STXLIB_FFT_INLINE void seed_paired_pair_f32(const float* input, float* fvw, i32 s, i32 eighth) const {
+        const i32 hq = half_ >> 1;
+        const i32 jA = rev_[s];
+        const i32 jB = rev_[s + eighth];
         (void)jB;
         const V4F a0 = v4f_ld(input + jA);
         const V4F c0 = v4f_ld(input + jA + half_);
@@ -636,41 +636,41 @@ private:
         v4f_st(fvw + 8 * (s + 1) + 4, v4f_sub(a1, c1));  // paired-slot s+1 b-comp
     }
 
-    void seed_fused_block_v4f(const float* input, float* fvw, int base, int count) const {
-        const int eighth = half_ >> 2;   // P = number of paired-slots = N/8
-        for (int s = base; s < base + count; s += 2) {
+    void seed_fused_block_v4f(const float* input, float* fvw, i32 base, i32 count) const {
+        const i32 eighth = half_ >> 2;   // P = number of paired-slots = N/8
+        for (i32 s = base; s < base + count; s += 2) {
             seed_paired_pair_f32(input, fvw, s, eighth);
         }
-        int stage = 2;
-        for (int s = 16; (s >> 1) <= count; s <<= 2, stage += 2) {
+        i32 stage = 2;
+        for (i32 s = 16; (s >> 1) <= count; s <<= 2, stage += 2) {
             const double* cs2 = cs_ + 2 * twiddle_offset_[stage - 1];
             const double* cs1 = cs_ + 2 * twiddle_offset_[stage];
-            const int M = s >> 3;
-            for (int poff = base; poff < base + count; poff += (s >> 1)) {
+            const i32 M = s >> 3;
+            for (i32 poff = base; poff < base + count; poff += (s >> 1)) {
                 merge4_v4f(fvw + 8 * poff, M, cs2, cs1);
             }
         }
     }
 
     void compute_vwork_v4f(const float* input, float* fvw) const {
-        const int eighth = half_ >> 2;   // P = number of paired-slots = N/8
-        const int chain_limit = n_ >> 2;   // odd sizes finish the N/2 top merge separately
-        const int s_target = should_cache_block<float>(n_) ? kBlockedStageSize : chain_limit;
-        const int block_slots = s_target >> 1;
-        const int nb = eighth / block_slots;
-        const int nb_bits = ilog2_pow2(nb);
-        for (int p = 0; p < nb; ++p) {
-            const int base = bitrev_int(p, nb_bits) * block_slots;
+        const i32 eighth = half_ >> 2;   // P = number of paired-slots = N/8
+        const i32 chain_limit = n_ >> 2;   // odd sizes finish the N/2 top merge separately
+        const i32 s_target = should_cache_block<float>(n_) ? kBlockedStageSize : chain_limit;
+        const i32 block_slots = s_target >> 1;
+        const i32 nb = eighth / block_slots;
+        const i32 nb_bits = ilog2_pow2(nb);
+        for (i32 p = 0; p < nb; ++p) {
+            const i32 base = bitrev_int(p, nb_bits) * block_slots;
             seed_fused_block_v4f(input, fvw, base, block_slots);
         }
 
-        int s = s_target << 2;
-        int stage = ilog2_pow2(s) - 2;
+        i32 s = s_target << 2;
+        i32 stage = ilog2_pow2(s) - 2;
         for (; s <= chain_limit; s <<= 2, stage += 2) {
             const double* cs2 = cs_ + 2 * twiddle_offset_[stage - 1];
             const double* cs1 = cs_ + 2 * twiddle_offset_[stage];
-            const int M = s >> 3;
-            for (int poff = 0; poff < eighth; poff += (s >> 1)) {
+            const i32 M = s >> 3;
+            for (i32 poff = 0; poff < eighth; poff += (s >> 1)) {
                 merge4_v4f(fvw + 8 * poff, M, cs2, cs1);
             }
         }
@@ -703,7 +703,7 @@ private:
         out[3] = v4f_catlo(ha, hb);
     }
 
-    static STXLIB_FFT_INLINE void store_butterfly4_v_norm_f32_v4(float* vblk, int M, int i,
+    static STXLIB_FFT_INLINE void store_butterfly4_v_norm_f32_v4(float* vblk, i32 M, i32 i,
                                                                    const V4F* out) {
         v4f_st(vblk + 4 * i, out[0]);
         v4f_st(vblk + 4 * (4 * M - i), out[1]);
@@ -719,7 +719,7 @@ private:
     // merge4_v_norm_f32 into one pass. Source (fvw) and dest (vw) differ, so the
     // in-place palindrome merge4 needs is unnecessary -- a linear i sweep reads
     // every paired-slot once and writes every V2-slot once.
-    void depair_merge4_v_norm_f32(const float* fvw, float* vw, int M,
+    void depair_merge4_v_norm_f32(const float* fvw, float* vw, i32 M,
                                   const double* cs2, const double* cs1) const {
         float* c0 = vw;
         float* c1 = vw + 4 * M;
@@ -767,7 +767,7 @@ private:
             c3[0] = mha0; c3[1] = mha1; c3[2] = mhb0; c3[3] = mhb1;
         }
 
-        for (int i = 1; i < M; ++i) {
+        for (i32 i = 1; i < M; ++i) {
             const V4F avi = v4f_ld(fvw + 8 * i);
             const V4F bvi = v4f_ld(fvw + 8 * i + 4);
             const V4F avM = v4f_ld(fvw + 8 * (M + i));
@@ -784,7 +784,7 @@ private:
     }
 
     void terminal_radix2_v_norm_f32(const float* vw, Complex32* X) const {
-        const int q = half_ >> 1;
+        const i32 q = half_ >> 1;
         X[0].re = vw[0] + vw[1];
         X[0].im = 0.0f;
         X[half_].re = vw[0] - vw[1];
@@ -793,7 +793,7 @@ private:
         X[q].im = -vw[3];
 
         const V4F neg = v4f_set1(-1.0f);
-        int i = 1;
+        i32 i = 1;
         for (; i + 1 < q; i += 2) {
             const V4F n0 = v4f_ld(vw + 4 * i);
             const V4F n1 = v4f_ld(vw + 4 * (i + 1));
@@ -815,13 +815,13 @@ private:
             pair_reduce_v4f_norm(ea, eb, oa, ob, cv, sv, la, lb, ha, hb);
             v4f_st(&X[i].re, v4f_ziplo(la, v4f_mul(lb, neg)));
 
-            const int hi = half_ - i;
+            const i32 hi = half_ - i;
             const V4F high_pair = v4f_ziplo(ha, v4f_mul(hb, neg));
             v4f_st(&X[hi - 1].re, v4f_catlo(v4f_cathi(high_pair, high_pair), high_pair));
         }
 
         for (; i < q; ++i) {
-            const int hi = half_ - i;
+            const i32 hi = half_ - i;
             float la, lb, ha, hb;
             pair_reduce_cs_f32(vw[4 * i], vw[4 * i + 2],
                                vw[4 * i + 1], vw[4 * i + 3],
@@ -842,7 +842,7 @@ private:
     // lanes for level A, ZIPLO does the mirror crossing (UNPLO/UNPHI), CATHI
     // aligns va for level B -- the same shuffle abstraction the DIF uses.
     void terminal_v4f_f32(const float* fvw, Complex32* X) const {
-        const int M = half_ >> 2;   // = eighth = P
+        const i32 M = half_ >> 2;   // = eighth = P
         const double* cs1 = cs_ + 2 * twiddle_offset_[twiddle_stage_count_ - 1];
 
         // paired-slot 0 (DC/Nyquist/midpoint specials): a-comp {cA.lo,cA.hi,
@@ -860,7 +860,7 @@ private:
         }
 
         const double* rec = fterm_cs_;
-        for (int i = 1; i < M; ++i, rec += 6) {
+        for (i32 i = 1; i < M; ++i, rec += 6) {
             const V4F av = v4f_ld(fvw + 8 * i);
             const V4F bv = v4f_ld(fvw + 8 * i + 4);
             // level A: ea=aA (av lanes 0,1), oa=aB (CATHI -> lanes 0,1)
@@ -907,8 +907,8 @@ private:
             // terminal must also write).
             float* v4f_scratch = reals_of(output);
             compute_vwork_v4f(input, v4f_scratch);
-            const int s = n_ >> 1;
-            const int stage = ilog2_pow2(s) - 2;
+            const i32 s = n_ >> 1;
+            const i32 stage = ilog2_pow2(s) - 2;
             const double* cs2 = cs_ + 2 * twiddle_offset_[stage - 1];
             const double* cs1 = cs_ + 2 * twiddle_offset_[stage];
             depair_merge4_v_norm_f32(v4f_scratch, work, s >> 3, cs2, cs1);
@@ -926,7 +926,7 @@ private:
     // scatter leaves as contiguous V2 stores at rev(b).
     // ------------------------------------------------------------------
 
-    static STXLIB_FFT_INLINE void store_inv_butterfly4_v(double* vblk, int M, int i, const V2* o) {
+    static STXLIB_FFT_INLINE void store_inv_butterfly4_v(double* vblk, i32 M, i32 i, const V2* o) {
         v2_st(vblk + 4 * i, o[0]);
         v2_st(vblk + 4 * i + 2, o[1]);
         v2_st(vblk + 4 * (M + i), o[2]);
@@ -940,12 +940,12 @@ private:
     // Inverse seed: read one completed mirrored-lane seed block linearly from
     // vwork. Mirror lanes are adjacent time samples, so each destination is a
     // contiguous V2 store at rev(b); block order carries the permutation cost.
-    void seed_scatter_block_v(const double* vw, double* output, int base, int count) const {
+    void seed_scatter_block_v(const double* vw, double* output, i32 base, i32 count) const {
         const V2 hv = v2_set1(0.5);
-        const int hq = half_ >> 1;
-        for (int b = base; b < base + count; b += 2) {
-            const int j0 = rev_[b];
-            const int j1 = j0 + hq;
+        const i32 hq = half_ >> 1;
+        for (i32 b = base; b < base + count; b += 2) {
+            const i32 j0 = rev_[b];
+            const i32 j1 = j0 + hq;
             const double* src = vw + 4 * b;
             const V2 va = v2_ld(src);
             const V2 vb = v2_ld(src + 2);
@@ -961,22 +961,22 @@ private:
     }
 
     void seed_scatter_row_tiles_v(const double* vw, double* output,
-                                  int block_slots, int nb, int nb_bits) const {
+                                  i32 block_slots, i32 nb, i32 nb_bits) const {
         const V2 hv = v2_set1(0.5);
-        const int hq = half_ >> 1;
-        const int pairs = block_slots >> 1;
-        const int row_bits = ilog2_pow2(pairs);
+        const i32 hq = half_ >> 1;
+        const i32 pairs = block_slots >> 1;
+        const i32 row_bits = ilog2_pow2(pairs);
 
-        for (int r = 0; r < pairs; ++r) {
-            const int row = bitrev_int(r, row_bits);
-            const int row_base = 2 * row * nb;
+        for (i32 r = 0; r < pairs; ++r) {
+            const i32 row = bitrev_int(r, row_bits);
+            const i32 row_base = 2 * row * nb;
             double* row0 = output + row_base;
             double* row1 = output + row_base + half_;
             double* row2 = output + row_base + hq;
             double* row3 = output + row_base + hq + half_;
-            for (int h = 0; h < nb; ++h) {
-                const int col = bitrev_int(h, nb_bits);
-                const int b = h * block_slots + 2 * r;
+            for (i32 h = 0; h < nb; ++h) {
+                const i32 col = bitrev_int(h, nb_bits);
+                const i32 b = h * block_slots + 2 * r;
                 const double* src = vw + 4 * b;
                 const V2 va = v2_ld(src);
                 const V2 vb = v2_ld(src + 2);
@@ -1025,7 +1025,7 @@ private:
         pair_expand_v2_norm(h1la, h1lb, h1ha, h1hb, c2, s2, hv, o[4], o[5], o[6], o[7]);
     }
 
-    void split4_v_norm(double* vblk, int M, const double* cs2, const double* cs1) const {
+    void split4_v_norm(double* vblk, i32 M, const double* cs2, const double* cs1) const {
         const V2 hv = v2_set1(0.5);
         double* c0 = vblk;
         double* c1 = vblk + 4 * M;
@@ -1055,8 +1055,8 @@ private:
         v2_st(c3, v2_mul(v2_sub(h1dc, n2b), hv));
         v2_st(c3 + 2, ny3);
 
-        for (int i = 1; i < M - i; ++i) {
-            const int m = M - i;
+        for (i32 i = 1; i < M - i; ++i) {
+            const i32 m = M - i;
             const V2 ia = v2_ld(vblk + 4 * i);
             const V2 ib = v2_ld(vblk + 4 * i + 2);
             const V2 iha = v2_ld(vblk + 4 * (4 * M - i));
@@ -1084,7 +1084,7 @@ private:
         }
 
         if (M >= 2) {
-            const int i = M >> 1;
+            const i32 i = M >> 1;
             const V2 ia = v2_ld(vblk + 4 * i);
             const V2 ib = v2_ld(vblk + 4 * i + 2);
             const V2 iha = v2_ld(vblk + 4 * (4 * M - i));
@@ -1101,34 +1101,34 @@ private:
     }
 
     void compute_vwork_inv_norm(double* vw, double* output) const {
-        const int q = half_ >> 1;
-        const int chain_limit = radix2_terminal_ ? (n_ >> 1) : (n_ >> 2);
-        const int s_target = should_cache_block<double>(n_) ? kBlockedStageSize : chain_limit;
-        const int block_slots = s_target >> 1;
-        const int nb = q / block_slots;
-        const int nb_bits = ilog2_pow2(nb);
+        const i32 q = half_ >> 1;
+        const i32 chain_limit = radix2_terminal_ ? (n_ >> 1) : (n_ >> 2);
+        const i32 s_target = should_cache_block<double>(n_) ? kBlockedStageSize : chain_limit;
+        const i32 block_slots = s_target >> 1;
+        const i32 nb = q / block_slots;
+        const i32 nb_bits = ilog2_pow2(nb);
 
-        int s = chain_limit;
-        int stage = ilog2_pow2(s) - 2;
+        i32 s = chain_limit;
+        i32 stage = ilog2_pow2(s) - 2;
         for (; s >= (s_target << 2); s >>= 2, stage -= 2) {
             const double* cs2 = cs_ + 2 * twiddle_offset_[stage - 1];
             const double* cs1 = cs_ + 2 * twiddle_offset_[stage];
-            const int M = s >> 3;
-            for (int off = 0; off < n_; off += 2 * s) {
+            const i32 M = s >> 3;
+            for (i32 off = 0; off < n_; off += 2 * s) {
                 split4_v_norm(vw + off, M, cs2, cs1);
             }
         }
 
         if (nb >= kRowTileBlockCount) {
-            for (int p = 0; p < nb; ++p) {
-                const int base = p * block_slots;
-                int ss = s_target;
-                int st = ilog2_pow2(ss) - 2;
+            for (i32 p = 0; p < nb; ++p) {
+                const i32 base = p * block_slots;
+                i32 ss = s_target;
+                i32 st = ilog2_pow2(ss) - 2;
                 for (; ss >= 16; ss >>= 2, st -= 2) {
                     const double* cs2 = cs_ + 2 * twiddle_offset_[st - 1];
                     const double* cs1 = cs_ + 2 * twiddle_offset_[st];
-                    const int M = ss >> 3;
-                    for (int sub = base; sub < base + block_slots; sub += (ss >> 1)) {
+                    const i32 M = ss >> 3;
+                    for (i32 sub = base; sub < base + block_slots; sub += (ss >> 1)) {
                         split4_v_norm(vw + 4 * sub, M, cs2, cs1);
                     }
                 }
@@ -1137,15 +1137,15 @@ private:
             return;
         }
 
-        for (int p = 0; p < nb; ++p) {
-            const int base = bitrev_int(p, nb_bits) * block_slots;
-            int ss = s_target;
-            int st = ilog2_pow2(ss) - 2;
+        for (i32 p = 0; p < nb; ++p) {
+            const i32 base = bitrev_int(p, nb_bits) * block_slots;
+            i32 ss = s_target;
+            i32 st = ilog2_pow2(ss) - 2;
             for (; ss >= 16; ss >>= 2, st -= 2) {
                 const double* cs2 = cs_ + 2 * twiddle_offset_[st - 1];
                 const double* cs1 = cs_ + 2 * twiddle_offset_[st];
-                const int M = ss >> 3;
-                for (int sub = base; sub < base + block_slots; sub += (ss >> 1)) {
+                const i32 M = ss >> 3;
+                for (i32 sub = base; sub < base + block_slots; sub += (ss >> 1)) {
                     split4_v_norm(vw + 4 * sub, M, cs2, cs1);
                 }
             }
@@ -1158,7 +1158,7 @@ private:
     // and the single lane crossing reproduce the mirrored-lane child slots.
     template <typename Complex>
     void terminal_inv_v_norm(const Complex* X, double* vw) const {
-        const int M = half_ >> 2;   // child node count = n/8
+        const i32 M = half_ >> 2;   // child node count = n/8
         double* cA = vw;
         double* cB = vw + 4 * M;
         const double* cs1 = cs_ + 2 * twiddle_offset_[twiddle_stage_count_ - 1];
@@ -1182,7 +1182,7 @@ private:
         }
 
         const double* rec = fterm_cs_;
-        for (int i = 1; i < M; ++i, rec += 6) {
+        for (i32 i = 1; i < M; ++i, rec += 6) {
             const V2 xl0 = v2_ld(&X[i].re);
             const V2 xl1 = v2_ld(&X[2 * M - i].re);
             const V2 xh0 = v2_ld(&X[half_ - i].re);
@@ -1213,7 +1213,7 @@ private:
 
     template <typename Complex>
     void terminal_radix2_inv_v_norm(const Complex* X, double* vw) const {
-        const int q = half_ >> 1;
+        const i32 q = half_ >> 1;
         const double* cs = cs_ + 2 * twiddle_offset_[twiddle_stage_count_ - 1];
         const V2 hv = v2_set1(0.5);
 
@@ -1221,15 +1221,15 @@ private:
                            0.5 * (X[0].re - X[half_].re)));
         v2_st(vw + 2, v2_setlh(X[q].re, -X[q].im));
 
-        int i = 1;
+        i32 i = 1;
         for (; i + 1 < q; i += 2) {
             const V2 xl0 = v2_ld(&X[i].re);
             const V2 xl1 = v2_ld(&X[i + 1].re);
             const V2 re_l = v2_unplo(xl0, xl1);
             const V2 im_l = v2_unphi(xl0, xl1);
 
-            const int hi0 = half_ - i;
-            const int hi1 = half_ - i - 1;
+            const i32 hi0 = half_ - i;
+            const i32 hi1 = half_ - i - 1;
             const V2 xh0 = v2_ld(&X[hi0].re);
             const V2 xh1 = v2_ld(&X[hi1].re);
             const V2 re_h = v2_unplo(xh0, xh1);
@@ -1254,7 +1254,7 @@ private:
         }
 
         if (i < q) {
-            const int hi = half_ - i;
+            const i32 hi = half_ - i;
             const double la = X[i].re;
             const double lb = -X[i].im;
             const double ha = X[hi].re;
@@ -1292,7 +1292,7 @@ private:
         pair_expand_v4f_norm(h1la, h1lb, h1ha, h1hb, c2, s2, o[4], o[5], o[6], o[7]);
     }
 
-    static STXLIB_FFT_INLINE void store_inv_butterfly4_v4f(float* vblk, int M, int i, const V4F* o) {
+    static STXLIB_FFT_INLINE void store_inv_butterfly4_v4f(float* vblk, i32 M, i32 i, const V4F* o) {
         v4f_st(vblk + 8 * i, o[0]);
         v4f_st(vblk + 8 * i + 4, o[1]);
         v4f_st(vblk + 8 * (M + i), o[2]);
@@ -1303,7 +1303,7 @@ private:
         v4f_st(vblk + 8 * (3 * M + i) + 4, o[7]);
     }
 
-    void split4_v4f(float* vblk, int M, const double* cs2, const double* cs1) const {
+    void split4_v4f(float* vblk, i32 M, const double* cs2, const double* cs1) const {
         const V4F hv = v4f_set1(0.5f);
         float* c0 = vblk;
         float* c1 = vblk + 8 * M;
@@ -1332,8 +1332,8 @@ private:
         v4f_st(c3, v4f_mul(v4f_sub(h1dc, n2b), hv));
         v4f_st(c3 + 4, ny3);
 
-        for (int i = 1; i < M - i; ++i) {
-            const int m = M - i;
+        for (i32 i = 1; i < M - i; ++i) {
+            const i32 m = M - i;
             const V4F ia = v4f_ld(vblk + 8 * i);
             const V4F ib = v4f_ld(vblk + 8 * i + 4);
             const V4F iha = v4f_ld(vblk + 8 * (4 * M - i));
@@ -1361,7 +1361,7 @@ private:
         }
 
         if (M >= 2) {
-            const int i = M >> 1;
+            const i32 i = M >> 1;
             const V4F ia = v4f_ld(vblk + 8 * i);
             const V4F ib = v4f_ld(vblk + 8 * i + 4);
             const V4F iha = v4f_ld(vblk + 8 * (4 * M - i));
@@ -1407,7 +1407,7 @@ private:
         out[3] = v4f_catlo(oa, ob);
     }
 
-    STXLIB_FFT_INLINE void inv_butterfly4_v_norm_f32_v4(const float* vblk, int M, int i,
+    STXLIB_FFT_INLINE void inv_butterfly4_v_norm_f32_v4(const float* vblk, i32 M, i32 i,
                                                            const double* cs1i, const double* cs1q,
                                                            const double* cs2i, V4F* out) const {
         inv_butterfly4_v_norm_f32_v4_inputs(v4f_ld(vblk + 4 * i),
@@ -1417,7 +1417,7 @@ private:
                                             cs1i, cs1q, cs2i, out);
     }
 
-    static STXLIB_FFT_INLINE void store_inv_butterfly4_v_norm_f32_v4(float* vblk, int M, int i,
+    static STXLIB_FFT_INLINE void store_inv_butterfly4_v_norm_f32_v4(float* vblk, i32 M, i32 i,
                                                                        const V4F* out) {
         v4f_st(vblk + 4 * i, out[0]);
         v4f_st(vblk + 4 * (M + i), out[1]);
@@ -1426,14 +1426,14 @@ private:
     }
 
     void terminal_radix2_inv_v_norm_f32(const Complex32* X, float* vw) const {
-        const int q = half_ >> 1;
+        const i32 q = half_ >> 1;
         vw[0] = 0.5f * (X[0].re + X[half_].re);
         vw[1] = 0.5f * (X[0].re - X[half_].re);
         vw[2] = X[q].re;
         vw[3] = -X[q].im;
 
-        for (int i = 1; i < q; ++i) {
-            const int hi = half_ - i;
+        for (i32 i = 1; i < q; ++i) {
+            const i32 hi = half_ - i;
             float ea, eb, oa, ob;
             pair_expand_cs_f32(X[i].re, -X[i].im, X[hi].re, -X[hi].im,
                                static_cast<float>(cos_[i]),
@@ -1450,7 +1450,7 @@ private:
     // terminal_v4f_f32). Inverse rotations in V4F, ZIPLO undoes the mirror
     // crossing, CATLO writes cA/cB back into the low2/high2 lanes.
     void terminal_inv_v4f_f32(const Complex32* X, float* fvw) const {
-        const int M = half_ >> 2;
+        const i32 M = half_ >> 2;
         const double* cs1 = cs_ + 2 * twiddle_offset_[twiddle_stage_count_ - 1];
 
         {
@@ -1472,7 +1472,7 @@ private:
         }
 
         const double* rec = fterm_cs_;
-        for (int i = 1; i < M; ++i, rec += 6) {
+        for (i32 i = 1; i < M; ++i, rec += 6) {
             // deproject the 4 bins to (a, b) = (re, -im) in lanes {0,1}
             const V4F fa = v4f_set4(X[i].re, X[2 * M - i].re, X[i].re, X[2 * M - i].re);
             const V4F fb = v4f_set4(-X[i].im, -X[2 * M - i].im, -X[i].im, -X[2 * M - i].im);
@@ -1499,13 +1499,13 @@ private:
 
     // Inverse seed scatter: reverse of seed_paired_pair_f32. cA is lanes {0,1},
     // cB is lanes {2,3}; each is the double seed_scatter_block_v core, scalar.
-    STXLIB_FFT_INLINE void seed_scatter_paired_pair_f32(const float* fvw, float* output, int s, int eighth) const {
+    STXLIB_FFT_INLINE void seed_scatter_paired_pair_f32(const float* fvw, float* output, i32 s, i32 eighth) const {
         const V4F hv = v4f_set1(0.5f);
-        const int hq = half_ >> 1;
+        const i32 hq = half_ >> 1;
         const float* p = fvw + 8 * s;
         const float* q = fvw + 8 * (s + 1);
-        const int j0 = rev_[s];
-        const int jB = rev_[s + eighth];
+        const i32 j0 = rev_[s];
+        const i32 jB = rev_[s + eighth];
         (void)jB;
 
         const V4F va = v4f_ld(p);
@@ -1526,21 +1526,21 @@ private:
     // cB.lo, cB.hi}. Reads stride the vwork (scattered loads); writes land in
     // cache-local output rows -> no scatter to output.
     void seed_scatter_row_tiles_paired_f32(const float* fvw, float* output,
-                                           int block_slots, int nb, int nb_bits) const {
+                                           i32 block_slots, i32 nb, i32 nb_bits) const {
         const V4F hv = v4f_set1(0.5f);
-        const int hq = half_ >> 1;
-        const int pairs = block_slots >> 1;
-        const int row_bits = ilog2_pow2(pairs);
-        for (int r = 0; r < pairs; ++r) {
-            const int row = bitrev_int(r, row_bits);
-            const int row_base = 4 * row * nb;
+        const i32 hq = half_ >> 1;
+        const i32 pairs = block_slots >> 1;
+        const i32 row_bits = ilog2_pow2(pairs);
+        for (i32 r = 0; r < pairs; ++r) {
+            const i32 row = bitrev_int(r, row_bits);
+            const i32 row_base = 4 * row * nb;
             float* row0 = output + row_base;
             float* row1 = output + row_base + half_;
             float* row2 = output + row_base + hq;
             float* row3 = output + row_base + hq + half_;
-            for (int h = 0; h < nb; ++h) {
-                const int col = bitrev_int(h, nb_bits);
-                const int b = h * block_slots + 2 * r;
+            for (i32 h = 0; h < nb; ++h) {
+                const i32 col = bitrev_int(h, nb_bits);
+                const i32 b = h * block_slots + 2 * r;
                 const V4F va = v4f_ld(fvw + 8 * b);
                 const V4F vb = v4f_ld(fvw + 8 * b + 4);
                 const V4F vc = v4f_ld(fvw + 8 * (b + 1));
@@ -1559,37 +1559,37 @@ private:
     // the top levels, per-block (cache-resident) split of the bottom levels,
     // then organize the output (row tiles for large N, block scatter for small).
     void compute_vwork_inv_v4f(float* fvw, float* output) const {
-        const int eighth = half_ >> 2;   // P paired-slots
-        int chain_limit = kF32MinInverseChain;
-        for (int s = 16; s <= (n_ >> 2); s <<= 2) {
+        const i32 eighth = half_ >> 2;   // P paired-slots
+        i32 chain_limit = kF32MinInverseChain;
+        for (i32 s = 16; s <= (n_ >> 2); s <<= 2) {
             chain_limit = s;
         }
-        const int s_target = should_cache_block<float>(n_) ? kBlockedStageSize : chain_limit;
-        const int block_slots = s_target >> 1;   // paired-slots per block
-        const int nb = eighth / block_slots;
-        const int nb_bits = ilog2_pow2(nb);
+        const i32 s_target = should_cache_block<float>(n_) ? kBlockedStageSize : chain_limit;
+        const i32 block_slots = s_target >> 1;   // paired-slots per block
+        const i32 nb = eighth / block_slots;
+        const i32 nb_bits = ilog2_pow2(nb);
 
-        int s = chain_limit;
-        int stage = ilog2_pow2(s) - 2;
+        i32 s = chain_limit;
+        i32 stage = ilog2_pow2(s) - 2;
         for (; s >= (s_target << 2); s >>= 2, stage -= 2) {
             const double* cs2 = cs_ + 2 * twiddle_offset_[stage - 1];
             const double* cs1 = cs_ + 2 * twiddle_offset_[stage];
-            const int M = s >> 3;
-            for (int poff = 0; poff < eighth; poff += (s >> 1)) {
+            const i32 M = s >> 3;
+            for (i32 poff = 0; poff < eighth; poff += (s >> 1)) {
                 split4_v4f(fvw + 8 * poff, M, cs2, cs1);
             }
         }
 
         if (nb >= kRowTileBlockCount) {
-            for (int p = 0; p < nb; ++p) {
-                const int base = p * block_slots;
-                int ss = s_target;
-                int st = ilog2_pow2(ss) - 2;
+            for (i32 p = 0; p < nb; ++p) {
+                const i32 base = p * block_slots;
+                i32 ss = s_target;
+                i32 st = ilog2_pow2(ss) - 2;
                 for (; ss >= 16; ss >>= 2, st -= 2) {
                     const double* cs2 = cs_ + 2 * twiddle_offset_[st - 1];
                     const double* cs1 = cs_ + 2 * twiddle_offset_[st];
-                    const int M = ss >> 3;
-                    for (int sub = base; sub < base + block_slots; sub += (ss >> 1)) {
+                    const i32 M = ss >> 3;
+                    for (i32 sub = base; sub < base + block_slots; sub += (ss >> 1)) {
                         split4_v4f(fvw + 8 * sub, M, cs2, cs1);
                     }
                 }
@@ -1598,19 +1598,19 @@ private:
             return;
         }
 
-        for (int p = 0; p < nb; ++p) {
-            const int base = bitrev_int(p, nb_bits) * block_slots;
-            int ss = s_target;
-            int st = ilog2_pow2(ss) - 2;
+        for (i32 p = 0; p < nb; ++p) {
+            const i32 base = bitrev_int(p, nb_bits) * block_slots;
+            i32 ss = s_target;
+            i32 st = ilog2_pow2(ss) - 2;
             for (; ss >= 16; ss >>= 2, st -= 2) {
                 const double* cs2 = cs_ + 2 * twiddle_offset_[st - 1];
                 const double* cs1 = cs_ + 2 * twiddle_offset_[st];
-                const int M = ss >> 3;
-                for (int sub = base; sub < base + block_slots; sub += (ss >> 1)) {
+                const i32 M = ss >> 3;
+                for (i32 sub = base; sub < base + block_slots; sub += (ss >> 1)) {
                     split4_v4f(fvw + 8 * sub, M, cs2, cs1);
                 }
             }
-            for (int sub = base; sub < base + block_slots; sub += 2) {
+            for (i32 sub = base; sub < base + block_slots; sub += 2) {
                 seed_scatter_paired_pair_f32(fvw, output, sub, eighth);
             }
         }
@@ -1621,7 +1621,7 @@ private:
     // directly, collapsing split4_v_norm_f32 + pair_v2_to_v4f_f32 into one
     // pass. Same palindromic read pattern as split4_v_norm_f32, but on the
     // cache-resident terminal output rather than the scattered input bins.
-    void split4_pair_v_norm_f32(const float* vw, float* fvw, int M,
+    void split4_pair_v_norm_f32(const float* vw, float* fvw, i32 M,
                                 const double* cs2, const double* cs1) const {
         // i = 0 special (split4_v_norm_f32's i=0 algebra), packed to paired 0/M.
         {
@@ -1646,7 +1646,7 @@ private:
             v4f_st(fvw + 8 * M + 4, v4f_set4(ny01, ny11, ny21, ny31));
         }
 
-        for (int i = 1; i < M; ++i) {
+        for (i32 i = 1; i < M; ++i) {
             V4F out[4];
             inv_butterfly4_v_norm_f32_v4_inputs(v4f_ld(vw + 4 * i),
                                                 v4f_ld(vw + 4 * (4 * M - i)),
@@ -1664,8 +1664,8 @@ private:
     void inverse_simd_f32_wide(const Complex32* input, float* output, float* work) const {
         if (radix2_terminal_) {
             terminal_radix2_inv_v_norm_f32(input, output);
-            const int s = n_ >> 1;
-            const int stage = ilog2_pow2(s) - 2;
+            const i32 s = n_ >> 1;
+            const i32 stage = ilog2_pow2(s) - 2;
             const double* cs2 = cs_ + 2 * twiddle_offset_[stage - 1];
             const double* cs1 = cs_ + 2 * twiddle_offset_[stage];
             split4_pair_v_norm_f32(output, work, s >> 3, cs2, cs1);

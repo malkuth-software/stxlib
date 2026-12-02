@@ -5,6 +5,7 @@
 
 #include "atomic_word.blocks.inc"
 #include "buffer.blocks.inc"
+#include "context.blocks.inc"
 #include "fft_plan32.blocks.inc"
 #include "fft_plan64.blocks.inc"
 #include "files.blocks.inc"
@@ -38,6 +39,7 @@ namespace stxlib_ic::generated {
 inline constexpr const ::stxlib_ic::Component* components[] = {
     &atomic_word::component,
     &buffer::component,
+    &context::component,
     &fft_plan32::component,
     &fft_plan64::component,
     &files::component,

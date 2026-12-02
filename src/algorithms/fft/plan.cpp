@@ -1,7 +1,7 @@
 // stx_fft's plans (include/stxlib/fft.hpp): validation, the tables of the
 // three kernels, and the calls into the SIMD tier the plan was made for.
 //
-// Tables. BFFT computes its twiddles with libm (BODFT, DIT) or a
+// Tables. BFFT computes its twiddles with libm (DIT) or a
 // half-angle sqrt recurrence (DIF). Here every one comes from STXlib's
 // half-turn functions (stxlib/math.hpp: sincospi, cospi; owner,
 // 2026-11-22), whose arguments are exact here: each angle is a rational
@@ -9,12 +9,14 @@
 // half-turns is an exact double and the value is the half-turn function's
 // (within 0.5002 ulp). float tables are the double values rounded to float,
 // as BFFT rounds its own. The index tables (DIF's IDX, KINV, native order
-// and op schedules, DIT's bit reversal, BODFT's digit reversal) are BFFT's constructions, copied.
+// and op schedules, DIT's bit reversal) are BFFT's constructions, copied.
 //
 // Engines. The plain mode has three kernels: the PSFT (walk.inc,
 // walk_plan.cpp) and BFFT's DIF and DIT. A plan runs the ones engine_policy
 // gives its size (PlanAccess can choose them for tests and the benchmark),
-// and builds each kernel's tables only when it runs that kernel.
+// and builds each kernel's tables only when it runs that kernel. The
+// shifted mode has one kernel, the PSFT's shifted walk, at every size
+// (owner, 2026-12-01: BODFT removed); it runs whatever engines are asked.
 //
 // Workspace. A plain plan's transforms run on a workspace of work_size
 // reals: the caller's (the const calls, which any number of threads may make
@@ -88,27 +90,58 @@ enum class Precision : u8 {
 
 } // namespace
 
+namespace {
+
+// The bytes of a block of count elements of `size` bytes, and what
+// memory::allocate is asked for (with the checked-lane build's guard bytes,
+// left unregistered after the block); false when the count is zero or a
+// byte count is not representable. take_plan_block and tally_plan_block
+// both size their blocks here.
+[[nodiscard]] bool plan_block_extent(const usize count, const usize size, usize& bytes, usize& request) noexcept {
+    if (count == 0 || count > usize_max / size) return false;
+    const usize held = count * size;
+    const usize guard = checked_lanes ? checked_guard_bytes : 0;
+    if (held > usize_max - guard) return false;
+    bytes = held;
+    request = held + guard;
+    return true;
+}
+
+} // namespace
+
 // A zeroed block of count elements of `size` bytes, recorded in the state
 // so destroy_state releases it; null when the allocator refuses or the
 // byte count is not representable (the caller then fails with
 // out_of_memory, and destroy_state releases what was taken).
 void* take_plan_block(PlanState& state, const usize count, const usize size) noexcept {
     if (state.block_count == plan_block_capacity) return nullptr;
-    if (count == 0 || count > usize_max / size) return nullptr;
-    const usize bytes = count * size;
-    // The checked-lane build leaves unregistered guard bytes after the block.
-    const usize guard = checked_lanes ? checked_guard_bytes : 0;
-    if (checked_lanes && bytes > usize_max - guard) return nullptr;
-    void* const block = memory::allocate(bytes + guard, block_alignment);
+    usize bytes = 0;
+    usize request = 0;
+    if (!plan_block_extent(count, size, bytes, request)) return nullptr;
+    void* const block = memory::allocate(request, block_alignment);
     if (block == nullptr) return nullptr;
-    __builtin_memset(block, 0, bytes + guard);
+    __builtin_memset(block, 0, request);
     state.blocks[state.block_count] = block;
 #if STXLIB_FFT_CHECKED_LANES_ON
     state.block_bytes[state.block_count] = bytes;
 #endif
     state.bytes = state.bytes + bytes;
+    state.requested = state.requested + request;
     state.block_count = state.block_count + 1;
     return block;
+}
+
+void tally_plan_block(BlockTally& tally, const usize count, const usize size) noexcept {
+    if (tally.refused) return;
+    usize bytes = 0;
+    usize request = 0;
+    if (tally.blocks == plan_block_capacity || !plan_block_extent(count, size, bytes, request) ||
+        request > usize_max - tally.bytes) {
+        tally.refused = true;
+        return;
+    }
+    tally.bytes = tally.bytes + request;
+    tally.blocks = tally.blocks + 1;
 }
 
 namespace {
@@ -340,6 +373,7 @@ struct NativeScratch final {
 // pops (the node, then its children base, base + q, base + 2q, base + 3q):
 // writes the ops of the segment (base, q, m) from ops[count] when ops is
 // not null; returns the new count either way.
+// recursion-bound: radix4_depth_limit; stack 64 bytes per level
 [[nodiscard]] u32 append_segment(DifOp* const ops, u32 count, const u32 base, const i32 q, const i32 m) noexcept {
     const DifOpKind kind = q >= 16 ? DifOpKind::norm2 : (q == 8 ? DifOpKind::codelet_q8 : DifOpKind::codelet_d3);
     if (ops != nullptr) {
@@ -491,6 +525,33 @@ struct NativeScratch final {
     return true;
 }
 
+// The blocks build_dif takes, in its order (Plan64::bytes). Keep in step
+// with build_dif: tests/fft_tests.cpp compares the two for every size.
+// build_native_order's scratch is released before make returns and is not
+// a plan block.
+void tally_dif(BlockTally& tally, const i32 n, const Precision precision) noexcept {
+    const usize half = static_cast<usize>(n) / 2;
+    tally_plan_block(tally, half, sizeof(i32));
+    tally_plan_block(tally, half, sizeof(i32));
+    tally_plan_block(tally, half, sizeof(double));
+    if (n >= 64) {
+        const u32 residue_count = forward_schedule(nullptr, n, false);
+        const usize total = static_cast<usize>(forward_schedule(nullptr, n, true)) + residue_count + residue_count + 1;
+        tally_plan_block(tally, total, sizeof(DifOp));
+    }
+    const usize leaf_blocks = static_cast<usize>(n) / 16;
+    if (precision == Precision::float64) {
+        if (n >= 32) {
+            tally_plan_block(tally, half, sizeof(i32));
+            tally_plan_block(tally, half, sizeof(i32));
+            tally_plan_block(tally, leaf_blocks, sizeof(LeafTwiddles64));
+        }
+        return;
+    }
+    tally_plan_block(tally, half, sizeof(float));
+    if (n >= 32) tally_plan_block(tally, leaf_blocks, sizeof(LeafTwiddles32));
+}
+
 // ---------------------------------------------------------------------------
 // DIT tables (BFFT bruun_dit_kernel.hpp, reset), N >= 16.
 // ---------------------------------------------------------------------------
@@ -569,11 +630,38 @@ struct NativeScratch final {
     return true;
 }
 
-// DIT and the PSFT run from N = 16; below that a plan runs DIF. The other
-// modes read as dif, dif.
+// The blocks build_dit takes, in its order (Plan64::bytes; keep in step
+// with build_dit).
+void tally_dit(BlockTally& tally, const i32 n) noexcept {
+    const i32 half = n >> 1;
+    i32 stages = 0;
+    i32 twiddle_count = 0;
+    for (i32 s = 4; s <= n; s <<= 1) {
+        stages = stages + 1;
+        const i32 q = s >> 2;
+        if (q > 1) twiddle_count = twiddle_count + (q - 1);
+    }
+    const i32 alloc_count = twiddle_count == 0 ? 1 : twiddle_count;
+    const i32 tm = n >> 3;
+    const i32 fterm_count = tm > 1 ? 6 * (tm - 1) : 1;
+    const usize entries = static_cast<usize>(half) + 1;
+    const usize trig_count = 2 * entries + 2 * static_cast<usize>(alloc_count) + static_cast<usize>(fterm_count);
+    tally_plan_block(tally, static_cast<usize>(half), sizeof(i32));
+    tally_plan_block(tally, static_cast<usize>(stages), sizeof(i32));
+    tally_plan_block(tally, trig_count, sizeof(double));
+}
+
+// The plain mode: DIT and the PSFT run from N = 16; below that a plan runs
+// DIF. The shifted mode runs its walk (walk_plan.cpp, "The shifted walk")
+// in both directions at every size, whatever the engines asked.
 [[nodiscard]] Engines effective_engines(const Engines engines, const Mode mode, const usize size) noexcept {
     Engines result{};
-    if (mode != Mode::plain || size < 16) return result;
+    if (mode == Mode::shifted) {
+        result.forward = Engine::walk;
+        result.inverse = Engine::walk;
+        return result;
+    }
+    if (size < 16) return result;
     result = engines;
     return result;
 }
@@ -598,118 +686,6 @@ constexpr usize scratch_alignment = 64;
     return scratch;
 }
 
-// ---------------------------------------------------------------------------
-// BODFT tables (BFFT bodft_kernel.hpp, plan_t's constructor).
-// ---------------------------------------------------------------------------
-
-// BFFT's gen_perm: the radix-4 digit reversal, the order in which the
-// leaves consume input samples. Depth at most log4 N (15).
-void bodft_perm(i32* const perm, const i32 base, const i32 stride, const i32 count, i32& index) noexcept {
-    if (count == 2) {
-        perm[index] = base;
-        perm[index + 1] = base + stride;
-        index = index + 2;
-        return;
-    }
-    if (count == 4) {
-        for (i32 j = 0; j < 4; ++j) {
-            perm[index] = base + j * stride;
-            index = index + 1;
-        }
-        return;
-    }
-    for (i32 r = 0; r < 4; ++r) bodft_perm(perm, base + r * stride, stride * 4, count / 4, index);
-}
-
-// e^(i pi x) as (cos, sin) through sincospi.
-[[nodiscard]] Complex64 half_turn(const double x) noexcept {
-    Complex64 result;
-    math::sincospi(x, result.im, result.re);
-    return result;
-}
-
-[[nodiscard]] Complex32 rounded(const Complex64 value) noexcept {
-    const Complex32 result{.re = static_cast<float>(value.re), .im = static_cast<float>(value.im)};
-    return result;
-}
-
-[[nodiscard]] bool build_bodft(PlanState& state, const i32 n, const Precision precision) noexcept {
-    BodftTables& tables = state.bodft;
-    const i32 p = std::countr_zero(static_cast<u32>(n));
-    const bool leaf4 = (p & 1) == 0;  // p even: radix-4 leaves, else radix-2
-    tables.n = n;
-    tables.leafsize = leaf4 ? 4 : 2;
-    tables.leafbins = tables.leafsize / 2;
-    tables.numleaves = n / tables.leafsize;
-    tables.passes = 0;
-    usize twiddles = 0;
-    for (i32 s = tables.leafsize * 4; s <= n; s <<= 2) {
-        tables.passes = tables.passes + 1;
-        twiddles = twiddles + 3 * static_cast<usize>(s / 8);
-    }
-
-    // Radix-4 leaf root: e^(-i pi/4).
-    tables.root4 = half_turn(-0.25);
-    tables.root4f = rounded(tables.root4);
-
-    i32* const perm = static_cast<i32*>(take_block(state, static_cast<usize>(n), sizeof(i32)));
-    if (perm == nullptr) return false;
-    i32 index = 0;
-    bodft_perm(perm, 0, 1, n, index);
-    tables.perm = perm;
-
-    // Per combine level s, the powers t, t^2, t^3 of t_k = e^(-2 pi i (k + 1/2)/s),
-    // k = 0 .. s/8 - 1, each straight from the multiplied angle as BFFT
-    // builds them: angle / pi = -(2k + 1)/s, times 1, 2 and 3. BFFT fills
-    // every level s = 8 .. N; the combine passes read only s = 4 leafsize,
-    // 16 leafsize, ... <= N, which are the levels filled here.
-    const usize element = precision == Precision::float64 ? sizeof(Complex64) : sizeof(Complex32);
-    void* const block = twiddles == 0 ? nullptr : take_block(state, twiddles, element);
-    if (twiddles != 0 && block == nullptr) return false;
-    usize offset = 0;
-    for (i32 s = tables.leafsize * 4; s <= n; s <<= 2) {
-        const i32 lg = std::countr_zero(static_cast<u32>(s));
-        const i32 length = s / 8;
-        const double scale = static_cast<double>(s);
-        if (precision == Precision::float64) {
-            Complex64* const base = static_cast<Complex64*>(block) + offset;
-            Complex64* const t1 = base;
-            Complex64* const t2 = base + length;
-            Complex64* const t3 = base + 2 * length;
-            for (i32 k = 0; k < length; ++k) {
-                const double odd = static_cast<double>(2 * k + 1);
-                t1[k] = half_turn(-odd / scale);
-                t2[k] = half_turn(-2.0 * odd / scale);
-                t3[k] = half_turn(-3.0 * odd / scale);
-            }
-            tables.level64[lg] = BodftLevel64{.t1 = t1, .t2 = t2, .t3 = t3};
-        } else {
-            Complex32* const base = static_cast<Complex32*>(block) + offset;
-            Complex32* const t1 = base;
-            Complex32* const t2 = base + length;
-            Complex32* const t3 = base + 2 * length;
-            for (i32 k = 0; k < length; ++k) {
-                const double odd = static_cast<double>(2 * k + 1);
-                t1[k] = rounded(half_turn(-odd / scale));
-                t2[k] = rounded(half_turn(-2.0 * odd / scale));
-                t3[k] = rounded(half_turn(-3.0 * odd / scale));
-            }
-            tables.level32[lg] = BodftLevel32{.t1 = t1, .t2 = t2, .t3 = t3};
-        }
-        offset = offset + 3 * static_cast<usize>(length);
-    }
-
-    // Two ping-pong work buffers of N/2 complex each.
-    void* const scratch = take_block(state, static_cast<usize>(n), element);
-    if (scratch == nullptr) return false;
-    if (precision == Precision::float64) {
-        tables.scratch64 = static_cast<Complex64*>(scratch);
-    } else {
-        tables.scratch32 = static_cast<Complex32*>(scratch);
-    }
-    return true;
-}
-
 // make's clauses, as include/stxlib/fft_plan64.ic.toml and fft_plan32.ic.toml
 // state them (the generated checks).
 [[nodiscard]] bool mode_admitted(const u8 mode, const bool float64) noexcept {
@@ -730,8 +706,29 @@ void bodft_perm(i32* const perm, const i32 base, const i32 stride, const i32 cou
     return result;
 }
 
+// bytes' clauses, the same text as make's, declared as bytes' own.
+[[nodiscard]] bool bytes_mode_admitted(const u8 mode, const bool float64) noexcept {
+    const bool result = float64 ? ::stxlib::detail::ic::fft_plan64::admits_bytes_mode(mode)
+                                : ::stxlib::detail::ic::fft_plan32::admits_bytes_mode(mode);
+    return result;
+}
+
+[[nodiscard]] bool bytes_size_within_limit(const usize size, const bool float64) noexcept {
+    const bool result = float64 ? ::stxlib::detail::ic::fft_plan64::admits_bytes_size_limit(size)
+                                : ::stxlib::detail::ic::fft_plan32::admits_bytes_size_limit(size);
+    return result;
+}
+
+[[nodiscard]] bool bytes_size_shaped(const usize size, const u8 mode, const bool float64) noexcept {
+    const bool result = float64 ? ::stxlib::detail::ic::fft_plan64::admits_bytes_size_shape(size, mode)
+                                : ::stxlib::detail::ic::fft_plan32::admits_bytes_size_shape(size, mode);
+    return result;
+}
+
 // A new plan state at `level`, its tables built; null with `failure` set
-// when the arguments are refused or an allocation fails.
+// when the arguments are refused or an allocation fails. measure_state
+// counts the same blocks without taking them: a change to the blocks taken
+// here changes it too.
 [[nodiscard]] PlanState* make_state(const usize size, const Mode mode, const Precision precision,
                                     const simd::Level level, const Engines engines, const WalkOptions& walk,
                                     ErrorRecord& failure) noexcept {
@@ -765,6 +762,7 @@ void bodft_perm(i32* const perm, const i32 base, const i32 stride, const i32 cou
     }
     PlanState* const state = ::new (block) PlanState();
     PlanState& plan = *state;
+    plan.requested = sizeof(PlanState);
     plan.size = size;
     plan.mode = mode;
     plan.level = level;
@@ -778,13 +776,21 @@ void bodft_perm(i32* const perm, const i32 base, const i32 stride, const i32 cou
         built = true;
         if (runs(plan.engines, Engine::dif)) built = build_dif(plan, n, precision);
         if (built && runs(plan.engines, Engine::dit)) built = build_dit(plan, n, precision);
-        if (built && runs(plan.engines, Engine::walk)) built = build_walk(plan, n, float64, walk);
+        if (built && runs(plan.engines, Engine::walk)) built = build_walk(plan, n, float64, walk, false, nullptr);
     }
-    if (mode == Mode::shifted) built = build_bodft(plan, n, precision);
-    if (built && mode != Mode::plain) {
+    if (mode == Mode::shifted) {
+        // The shifted walk flushes as it loads and stores, and works in the
+        // plan's workspace (work_size stays 0: the shifted mode has no
+        // *_with_work); below N = 16 it has no work buffers and the plan no
+        // workspace.
         const usize element = precision == Precision::float32 ? sizeof(float) : sizeof(double);
-        plan.staging = take_block(plan, size + 2, element);
-        built = plan.staging != nullptr;
+        WalkOptions shifted_walk = walk;
+        shifted_walk.straight_line = false;
+        built = build_walk(plan, n, float64, shifted_walk, true, nullptr);
+        if (built && plan.walk.work_count != 0) {
+            plan.workspace = take_block(plan, scratch_alignment / element + plan.walk.work_count, element);
+            built = plan.workspace != nullptr;
+        }
     }
     if (built && mode == Mode::plain) {
         const usize element = precision == Precision::float32 ? sizeof(float) : sizeof(double);
@@ -800,6 +806,74 @@ void bodft_perm(i32* const perm, const i32 base, const i32 stride, const i32 cou
         return nullptr;
     }
     return state;
+}
+
+// The bytes make_state would ask the allocator for and keep with the same
+// arguments: the plan record, then each block with its guard, counted in
+// make_state's order without taking them. False with `failure` set where
+// make_state refuses the arguments (the same refusals, as bytes' clauses),
+// where it would fail for a block it cannot take (out_of_memory), and where
+// the walk's temporary schedule scratch is refused (out_of_memory).
+[[nodiscard]] bool measure_state(const usize size, const Mode mode, const Precision precision,
+                                 const simd::Level level, const Engines engines, const WalkOptions& walk,
+                                 usize& bytes, ErrorRecord& failure) noexcept {
+    const u8 mode_value = static_cast<u8>(mode);
+    const bool float64 = precision == Precision::float64;
+    if (!bytes_mode_admitted(mode_value, float64)) {
+        failure = ErrorRecord::make(ErrorKind::invalid_argument, "stxlib.fft.bytes",
+                                    ErrorDetail{.message = "the mode is not plain or shifted"});
+        return false;
+    }
+    if (!bytes_size_within_limit(size, float64)) {
+        failure = ErrorRecord::make(ErrorKind::limit_exceeded, "stxlib.fft.bytes",
+                                    ErrorDetail{.message = "the size is above fft::max_size (2^30)"});
+        return false;
+    }
+    if (!bytes_size_shaped(size, mode_value, float64)) {
+        failure = ErrorRecord::make(ErrorKind::invalid_argument, "stxlib.fft.bytes",
+                                    ErrorDetail{.message = "the size is not a power of two at least the mode's minimum"});
+        return false;
+    }
+    const WalkTier tier = walk.automatic_tier ? walk_tier_for(level) : walk.tier;
+    if (!walk_tier_runs(tier)) {
+        failure = ErrorRecord::make(ErrorKind::unsupported, "stxlib.fft.bytes",
+                                    ErrorDetail{.message = "this build or machine does not run the walk tier"});
+        return false;
+    }
+    // A record that never holds a block: the walk's builder sets its counts
+    // (work_count) in it as in make_state, and scratch_of reads them.
+    PlanState probe{};
+    probe.size = size;
+    probe.mode = mode;
+    probe.engines = effective_engines(engines, mode, size);
+    const usize element = precision == Precision::float32 ? sizeof(float) : sizeof(double);
+    const i32 n = static_cast<i32>(size);
+    BlockTally tally{};
+    bool built = true;
+    if (mode == Mode::plain) {
+        if (runs(probe.engines, Engine::dif)) tally_dif(tally, n, precision);
+        if (runs(probe.engines, Engine::dit)) tally_dit(tally, n);
+        if (runs(probe.engines, Engine::walk)) built = build_walk(probe, n, float64, walk, false, &tally);
+        if (built) {
+            const bool classic = runs(probe.engines, Engine::dif) || runs(probe.engines, Engine::dit);
+            const usize staging_count = classic ? size + 2 : 0;
+            tally_plan_block(tally, staging_count + scratch_alignment / element + scratch_of(probe), element);
+        }
+    }
+    if (mode == Mode::shifted) {
+        WalkOptions shifted_walk = walk;
+        shifted_walk.straight_line = false;
+        built = build_walk(probe, n, float64, shifted_walk, true, &tally);
+        if (built && probe.walk.work_count != 0) {
+            tally_plan_block(tally, scratch_alignment / element + probe.walk.work_count, element);
+        }
+    }
+    if (!built || tally.refused || tally.bytes > usize_max - sizeof(PlanState)) {
+        failure = ErrorRecord::make(ErrorKind::out_of_memory, "stxlib.fft.bytes");
+        return false;
+    }
+    bytes = sizeof(PlanState) + tally.bytes;
+    return true;
 }
 
 [[nodiscard]] usize bins_of(const PlanState* const state) noexcept {
@@ -1036,8 +1110,8 @@ void flush_outputs(Complex32* const values, const usize count) noexcept {
 
 // STXlib's subnormal rule on a transform's arguments: a subnormal input is
 // read as zero of its sign. The input itself when it holds no subnormal (no
-// copy), else the plan's staging block holding the flushed copy; the kernels
-// then read the staging block, never the caller's memory. Bit-for-bit the
+// copy), else the workspace's staging area holding the flushed copy; the
+// kernels then read the staging area, never the caller's memory. Bit-for-bit the
 // same as flushing every input value, since the rest pass unchanged.
 template <typename Real>
 [[nodiscard]] const Real* flushed_reals(void* const staging_block, const Real* const values,
@@ -1046,16 +1120,6 @@ template <typename Real>
     Real* const staging = static_cast<Real*>(staging_block);
     for (usize index = 0; index < count; ++index) staging[index] = stxlib::detail::flush_subnormal(values[index]);
     return staging;
-}
-
-[[nodiscard]] const double* flushed_inputs(const PlanState& plan, const double* const values,
-                                           const usize count) noexcept {
-    return flushed_reals(plan.staging, values, count);
-}
-
-[[nodiscard]] const float* flushed_inputs(const PlanState& plan, const float* const values,
-                                          const usize count) noexcept {
-    return flushed_reals(plan.staging, values, count);
 }
 
 // A complex input is flushed part by part.
@@ -1072,18 +1136,8 @@ template <typename Complex>
     }
     return staging;
 }
-
-[[nodiscard]] const Complex64* flushed_inputs(const PlanState& plan, const Complex64* const values,
-                                              const usize count) noexcept {
-    static_assert(sizeof(Complex64) == 2 * sizeof(double) && alignof(Complex64) <= block_alignment);
-    return flushed_complex(plan.staging, values, count);
-}
-
-[[nodiscard]] const Complex32* flushed_inputs(const PlanState& plan, const Complex32* const values,
-                                              const usize count) noexcept {
-    static_assert(sizeof(Complex32) == 2 * sizeof(float) && alignof(Complex32) <= block_alignment);
-    return flushed_complex(plan.staging, values, count);
-}
+static_assert(sizeof(Complex64) == 2 * sizeof(double) && alignof(Complex64) <= block_alignment);
+static_assert(sizeof(Complex32) == 2 * sizeof(float) && alignof(Complex32) <= block_alignment);
 
 // ---------------------------------------------------------------------------
 // The plain mode's transforms on a workspace ("Workspace"): `work` holds
@@ -1113,7 +1167,7 @@ void plain_forward64(const PlanState& plan, const double* const input, Complex64
     if (plan.engines.forward == Engine::dit) {
         (*plan.kernels).dit_forward64(plan.dit, source, output, scratch);
     } else {
-        (*plan.kernels).dif_forward64(plan.dif, source, output, scratch, complex_in_reals(scratch + n));
+        (*plan.kernels).dif_forward64(plan.dif, source, output, scratch, complex_in_reals(scratch + n, n / 2 + 1));
     }
     flush_outputs(output, n / 2 + 1);
 }
@@ -1181,12 +1235,12 @@ void plain_magnitude64(const PlanState& plan, const double* const input, double*
         return; // the PSFT flushes as it loads and stores (walk_lanes.inc)
     }
     const double* const source = flushed_reals(static_cast<void*>(work), input, n);
-    Complex64* const spectrum = complex_in_reals(scratch + 2 * n + 2);
+    Complex64* const spectrum = complex_in_reals(scratch + 2 * n + 2, bins);
     if (plan.engines.forward == Engine::dit) {
         (*plan.kernels).dit_forward64(plan.dit, source, spectrum, scratch);
     } else {
         (*plan.kernels).dif_forward64(plan.dif, source, spectrum, scratch,
-                                      complex_in_reals(scratch + n));
+                                      complex_in_reals(scratch + n, bins));
     }
     for (usize k = 0; k < bins; ++k) {
         const Complex64& value = spectrum[k];
@@ -1205,7 +1259,7 @@ void plain_magnitude32(const PlanState& plan, const float* const input, float* c
         return; // the PSFT flushes as it loads and stores (walk_lanes.inc)
     }
     const float* const source = flushed_reals(static_cast<void*>(work), input, n);
-    Complex32* const spectrum = complex_in_reals(scratch + 2 * n + 2);
+    Complex32* const spectrum = complex_in_reals(scratch + 2 * n + 2, bins);
     if (plan.engines.forward == Engine::dit) {
         (*plan.kernels).dit_forward32(plan.dit, source, spectrum, scratch);
     } else {
@@ -1317,6 +1371,34 @@ usize PlanAccess::bytes(const Plan64& plan) noexcept { return plan.state_ == nul
 
 usize PlanAccess::bytes(const Plan32& plan) noexcept { return plan.state_ == nullptr ? 0 : plan.state_->bytes; }
 
+usize PlanAccess::requested_bytes(const Plan64& plan) noexcept {
+    return plan.state_ == nullptr ? 0 : (*plan.state_).requested;
+}
+
+usize PlanAccess::requested_bytes(const Plan32& plan) noexcept {
+    return plan.state_ == nullptr ? 0 : (*plan.state_).requested;
+}
+
+OperationResult<usize> PlanAccess::measure64(const usize size, const Mode mode, const simd::Level level,
+                                             const Engines engines, const WalkOptions walk) noexcept {
+    ErrorRecord failure = ErrorRecord::make(ErrorKind::internal_failure, "stxlib.fft.bytes");
+    usize bytes = 0;
+    if (!measure_state(size, mode, Precision::float64, level, engines, walk, bytes, failure)) {
+        return OperationResult<usize>::failure(failure);
+    }
+    return OperationResult<usize>::success(bytes);
+}
+
+OperationResult<usize> PlanAccess::measure32(const usize size, const Mode mode, const simd::Level level,
+                                             const Engines engines, const WalkOptions walk) noexcept {
+    ErrorRecord failure = ErrorRecord::make(ErrorKind::internal_failure, "stxlib.fft.bytes");
+    usize bytes = 0;
+    if (!measure_state(size, mode, Precision::float32, level, engines, walk, bytes, failure)) {
+        return OperationResult<usize>::failure(failure);
+    }
+    return OperationResult<usize>::success(bytes);
+}
+
 bool PlanAccess::straight_line(const Plan64& plan) noexcept {
     if (plan.state_ == nullptr) return false;
     return (*plan.state_).walk.straight_line;
@@ -1359,6 +1441,19 @@ OperationResult<Plan64> Plan64::make(const usize size, const Mode mode) noexcept
     return detail::PlanAccess::make64(size, mode, simd::selected_level());
 }
 
+// make's arguments: the selected level, the engine policy and the default
+// walk options (PlanAccess::make64).
+OperationResult<usize> Plan64::bytes(const usize size, const Mode mode) noexcept {
+    const simd::Level level = simd::selected_level();
+    ErrorRecord failure = ErrorRecord::make(ErrorKind::internal_failure, "stxlib.fft.bytes");
+    usize held = 0;
+    if (!detail::measure_state(size, mode, detail::Precision::float64, level, detail::engine_policy(level, size, true),
+                               detail::WalkOptions{}, held, failure)) {
+        return OperationResult<usize>::failure(failure);
+    }
+    return OperationResult<usize>::success(held);
+}
+
 Plan64::Plan64(Plan64&& other) noexcept : state_(other.state_) { other.state_ = nullptr; }
 
 Plan64& Plan64::operator=(Plan64&& other) noexcept {
@@ -1392,14 +1487,13 @@ OperationStatus Plan64::rfft(const View<double> input, const MutableView<Complex
     detail::CheckedExtentScope extents;
     detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
                                output.count() * sizeof(*output.data()), nullptr, 0);
-    const detail::Kernels& kernels = *plan.kernels;
     if (plan.mode == Mode::plain) {
         detail::plain_forward64(plan, input.data(), output.data(), static_cast<double*>(plan.workspace));
         return OperationStatus::success();
     }
-    const double* const source = detail::flushed_inputs(plan, input.data(), input.count());
-    if (plan.mode == Mode::shifted) kernels.bodft_forward64(plan.bodft, source, output.data());
-    detail::flush_outputs(output.data(), output.count());
+    // The shifted walk flushes as it loads and stores (walk_lanes.inc).
+    (*plan.walk_kernels).forward64(plan.walk, input.data(), output.data(),
+                                    detail::scratch_in(static_cast<double*>(plan.workspace), 0));
     return OperationStatus::success();
 }
 
@@ -1411,14 +1505,12 @@ OperationStatus Plan64::irfft(const View<Complex64> input, const MutableView<dou
     detail::CheckedExtentScope extents;
     detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
                                output.count() * sizeof(*output.data()), nullptr, 0);
-    const detail::Kernels& kernels = *plan.kernels;
     if (plan.mode == Mode::plain) {
         detail::plain_inverse64(plan, input.data(), output.data(), static_cast<double*>(plan.workspace));
         return OperationStatus::success();
     }
-    const Complex64* const source = detail::flushed_inputs(plan, input.data(), input.count());
-    if (plan.mode == Mode::shifted) kernels.bodft_inverse64(plan.bodft, source, output.data());
-    detail::flush_outputs(output.data(), output.count());
+    (*plan.walk_kernels).inverse64(plan.walk, input.data(), output.data(),
+                                    detail::scratch_in(static_cast<double*>(plan.workspace), 0));
     return OperationStatus::success();
 }
 
@@ -1554,6 +1646,19 @@ OperationResult<Plan32> Plan32::make(const usize size, const Mode mode) noexcept
     return detail::PlanAccess::make32(size, mode, simd::selected_level());
 }
 
+// make's arguments: the selected level, the engine policy and the default
+// walk options (PlanAccess::make32).
+OperationResult<usize> Plan32::bytes(const usize size, const Mode mode) noexcept {
+    const simd::Level level = simd::selected_level();
+    ErrorRecord failure = ErrorRecord::make(ErrorKind::internal_failure, "stxlib.fft.bytes");
+    usize held = 0;
+    if (!detail::measure_state(size, mode, detail::Precision::float32, level, detail::engine_policy(level, size, false),
+                               detail::WalkOptions{}, held, failure)) {
+        return OperationResult<usize>::failure(failure);
+    }
+    return OperationResult<usize>::success(held);
+}
+
 Plan32::Plan32(Plan32&& other) noexcept : state_(other.state_) { other.state_ = nullptr; }
 
 Plan32& Plan32::operator=(Plan32&& other) noexcept {
@@ -1588,14 +1693,13 @@ OperationStatus Plan32::rfft(const View<float> input, const MutableView<Complex3
     detail::CheckedExtentScope extents;
     detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
                                output.count() * sizeof(*output.data()), nullptr, 0);
-    const detail::Kernels& kernels = *plan.kernels;
     if (plan.mode == Mode::plain) {
         detail::plain_forward32(plan, input.data(), output.data(), static_cast<float*>(plan.workspace));
         return OperationStatus::success();
     }
-    const float* const source = detail::flushed_inputs(plan, input.data(), input.count());
-    if (plan.mode == Mode::shifted) kernels.bodft_forward32(plan.bodft, source, output.data());
-    detail::flush_outputs(output.data(), output.count());
+    // The shifted walk flushes as it loads and stores (walk_lanes.inc).
+    (*plan.walk_kernels).forward32(plan.walk, input.data(), output.data(),
+                                    detail::scratch_in(static_cast<float*>(plan.workspace), 0));
     return OperationStatus::success();
 }
 
@@ -1607,14 +1711,12 @@ OperationStatus Plan32::irfft(const View<Complex32> input, const MutableView<flo
     detail::CheckedExtentScope extents;
     detail::register_transform(extents, *state_, input.data(), input.count() * sizeof(*input.data()), output.data(),
                                output.count() * sizeof(*output.data()), nullptr, 0);
-    const detail::Kernels& kernels = *plan.kernels;
     if (plan.mode == Mode::plain) {
         detail::plain_inverse32(plan, input.data(), output.data(), static_cast<float*>(plan.workspace));
         return OperationStatus::success();
     }
-    const Complex32* const source = detail::flushed_inputs(plan, input.data(), input.count());
-    if (plan.mode == Mode::shifted) kernels.bodft_inverse32(plan.bodft, source, output.data());
-    detail::flush_outputs(output.data(), output.count());
+    (*plan.walk_kernels).inverse32(plan.walk, input.data(), output.data(),
+                                    detail::scratch_in(static_cast<float*>(plan.workspace), 0));
     return OperationStatus::success();
 }
 

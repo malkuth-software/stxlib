@@ -5,35 +5,53 @@
 // and protocol.cpp (messages, methods, results). Private to the
 // stxlib::mcp target.
 //
-// Tasks and channels:
+// Streams, tasks and channels (I/O migration, 2026-11-29; the STXlib I/O
+// layer, docs/dev/io_layer.md):
 //
-//   reader ──inbox──▶ dispatcher ──calls──▶ handlers (N) ──replies──▶ writer
-//                         │                                   ▲          ▲
-//                         └──────────── replies ──────────────┘          │
-//   notify_* (any thread) ─────────────── notices (drop oldest) ─────────┘
+//   input stream ─message event─▶ dispatch ──calls──▶ handlers (N)
+//   (the loop's thread)              │                    │
+//                                  quick               replies
+//                                    ▼                    ▼
+//   notify_* (any thread) ──notices──▶ pump ──lanes──▶ output stream
 //
-// - The reader frames lines from the input into the inbox. It owns its own
-//   block (ReaderLink, shared) so that a reader still blocked on an input
-//   that never ends can be abandoned at shutdown (closing a descriptor
-//   another thread is reading is a race; abandoning is not).
-// - The dispatcher parses each message, answers the quick methods (discover,
-//   lists, initialize, ping, listen) itself, validates tool arguments, and
-//   queues tool calls, reads and prompts to the handler tasks.
-// - Responses and request-scoped notifications (progress, request logs,
-//   subscription acknowledgements) go through `replies`, whose sends wait
-//   for room: a request's progress always precedes its response. Change
-//   notifications go through `notices`, which drops its oldest record when
-//   full (a slow client misses a duplicate list_changed, never a reply).
-// - The writer selects over both and writes one line per record.
+// - No reader, dispatcher or writer thread. The input's message event (on
+//   the thread serving the loop) parses each line, answers the quick
+//   methods (discover, lists, initialize, ping, listen) itself, validates
+//   tool arguments, and queues tool calls, reads and prompts to the
+//   handler tasks. It never waits: its lines go to `quick` with try_send,
+//   and it refuses a message (Take::would_block, the layer's pushback)
+//   unless `quick` has room for two; the pump resumes the input as it
+//   drains.
+// - Handlers' responses and request-scoped notifications (progress,
+//   request logs) go through `replies`, whose sends wait for room, ended by
+//   the serving context: a request's progress always precedes its
+//   response. Change notifications go through `notices`, which drops its
+//   oldest record when full (a slow client misses a duplicate
+//   list_changed, never a reply).
+// - The pump (a lock-free combiner: whoever finds it idle runs it, others
+//   leave a request) moves lines from quick, replies and notices into the
+//   output's lanes, in chunks the lanes hold. A refused claim
+//   (would_block: a client that stopped reading) stops it; the output's
+//   writable event runs it again. Nothing waits on the client (B2).
+// - wait(): until the input ends, the output fails or stop(); then the
+//   serving context ends, the handlers finish and are joined, open
+//   subscriptions get their closing responses, the pump sends what is
+//   queued, and the output is closed (flushing after the input's end,
+//   discarding after stop or a failure). A stop() during the flush turns it
+//   into a discard: every wait is ended by its owner.
 //
 // Locks. `mutex` guards the bindings, the in-flight table, the
 // subscriptions, the client identity and the legacy session. It is never
-// held while calling a handler or an event callback. The one nesting is
+// held while calling a handler or an event callback. The nestings are
 // `mutex`, then a channel's lock (a notice sent while the subscriptions are
-// read); no channel lock is held while taking `mutex`.
+// read), and `mutex`, then `end_mutex` (the pump, run by that send, reads
+// whether the output broke); no channel lock or `end_mutex` is held while
+// taking `mutex`, and the pump takes no channel lock while holding
+// `end_mutex`.
 
 #include "mcp/schema.hpp"
 #include "stxlib/channels.hpp"
+#include "stxlib/io.hpp"
 #include "stxlib/json.hpp"
 #include "stxlib/mcp.hpp"
 #include "stxlib/optional.hpp"
@@ -45,8 +63,10 @@
 
 namespace stxlib::mcp::detail {
 
-inline constexpr usize inbox_capacity = 16;
-inline constexpr usize call_capacity = 64;
+// call_capacity is at least request_limit_ceiling: a registered call holds
+// an in-flight slot, so the dispatch's try_send never finds calls full.
+inline constexpr usize quick_capacity = 64;
+inline constexpr usize call_capacity = 256;
 inline constexpr usize reply_capacity = 64;
 inline constexpr usize notice_capacity = 64;
 inline constexpr usize subscription_capacity = 16;
@@ -99,32 +119,6 @@ struct PromptBinding final {
 struct TemplateParameter final {
     Utf8String name{};
     Utf8String value{};
-};
-
-// ---- the reader's block ------------------------------------------------------------
-
-// One framed line (without its line break), or the mark of a line that
-// passed the message limit (its bytes dropped).
-struct InboxRecord final {
-    Vector<char> bytes{};
-    bool oversized{false};
-};
-
-enum class InputEnd : u8 {
-    open = 0,
-    ended = 1,
-    failed = 2,
-};
-
-struct ReaderLink final {
-    Channel<InboxRecord, inbox_capacity> inbox{};
-    PipeReader input{};
-    usize message_limit{0};
-    // InputEnd, written by the reader before it closes the inbox.
-    u8 end{0};
-    // Set (release) as the reader's last act on the link: a reader that has
-    // set it is joined, one that has not is abandoned.
-    u8 finished{0};
 };
 
 // ---- outgoing ------------------------------------------------------------------------
@@ -270,19 +264,64 @@ struct ServerState final {
     // Serving.
     Context serving{};
     Channel<Shared<CallRecord>, call_capacity> calls{};
+    Channel<OutRecord, quick_capacity> quick{};
     Channel<OutRecord, reply_capacity> replies{};
     Channel<OutRecord, notice_capacity> notices{};
-    Shared<ReaderLink> link{};
-    PipeWriter output{};
-    Thread reader{};
-    Thread dispatcher{};
-    Thread writer{};
     TaskGroup handlers{};
     // Atomic flags: started once; wait() done; why serving ended (0xFF
     // while it has not; the first reason is kept).
     u8 started{0};
     u8 waited{0};
     u8 end_reason{0xFF};
+
+    // The transport: two streams of a loop (the same stream twice for a
+    // connection). Set by start before the input is resumed; read only
+    // afterwards.
+    io::Loop* loop{nullptr};
+    io::StreamId input{};
+    io::StreamId output{};
+    // start(PipeReader, PipeWriter): the server's own loop and the blocking
+    // edge over the pipes. Torn down by wait(), edge first. Optional because
+    // neither type is assignable: start builds each in place (set()).
+    Optional<io::LoopThread> own_loop{};
+    Optional<io::BlockingEdge> own_edge{};
+    // Atomic: 1 once start has set the transport.
+    u8 transport_ready{0};
+    // Atomic: the ThreadIdentity value of the thread in a stream event, so
+    // send_reply knows the event thread (it must never wait).
+    u64 event_thread{0};
+    // Atomic: the input refused a message (quick had no room, or the
+    // transport was not ready); the pump or start resumes it.
+    u8 input_held{0};
+    // Atomic: wait() is shutting down; every line goes to quick.
+    u8 shutting_down{0};
+
+    // The pump (server.cpp): pump_requests is the combiner's count; the rest
+    // is the running pump's own.
+    u32 pump_requests{0};
+    OutRecord current{};
+    usize current_offset{0};
+    bool has_current{false};
+    // The largest claim the output's loop accepted (halved on
+    // refused_oversized); 0 before the first.
+    usize chunk_limit{0};
+
+    // Ends, guarded by end_mutex; end_changed is notified on each.
+    Mutex end_mutex{};
+    ConditionVariable end_changed{};
+    bool stop_requested{false};
+    // abort(): the flush after stop() ends at once, discarding.
+    bool abort_requested{false};
+    bool input_done{false};     // the input ended, failed or was closed
+    bool output_broken{false};  // the output refused (closed or failed)
+    bool input_gone{false};     // the input stream's ended event came
+    bool output_gone{false};    // the output stream's ended event came
+    bool all_sent{false};       // shutting down and the pump found nothing left
+    // shut_down is draining own_edge (its writer writes the last replies);
+    // abort() interrupts it while this holds.
+    bool edge_draining{false};
+    // Atomic: events.input_ended was called.
+    u8 input_end_told{0};
 
     // Atomic counters (bump, counters()).
     ServerCounters counters{};
@@ -295,17 +334,23 @@ inline void bump(u64& counter) noexcept { static_cast<void>(__atomic_add_fetch(&
 // Records why serving ended, if nothing was recorded first.
 void note_end(ServerState& state, ServeEnd reason) noexcept;
 
-// Queues a line for the writer: `replies` waits for room (responses and
-// request-scoped notifications), `notices` drops its oldest (change
-// notifications). A closed channel drops the line.
+// Queues a line for the output and runs the pump. send_reply: on the event
+// thread or while shutting down, `quick` (never waits; a full channel
+// drops the line); elsewhere (handlers) `replies`, waiting for room until
+// serving ends. send_notice: `notices`, dropping its oldest. A dropped
+// response is counted in replies_discarded.
 void send_reply(ServerState& state, Utf8String& line, bool response) noexcept;
 void send_notice(ServerState& state, Utf8String& line) noexcept;
+
+// server.cpp: moves queued lines into the output (any thread; never waits).
+void pump(ServerState& state) noexcept;
 
 // Frees an in-flight slot.
 void release_slot(ServerState& state, usize slot) noexcept;
 
-// protocol.cpp: the dispatcher task's entry.
-void dispatch_entry(const StopSignal& stop, void* context) noexcept;
+// protocol.cpp: one line from the input (without its line break), or the
+// mark of a line past the message limit. On the event thread.
+void handle_message(ServerState& state, View<char> line, bool oversized) noexcept;
 // protocol.cpp: runs one queued call and sends its reply (or discards it).
 void execute_call(ServerState& state, CallRecord& call) noexcept;
 // protocol.cpp: the closing responses of open subscriptions, at shutdown.

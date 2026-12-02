@@ -118,9 +118,24 @@ struct Returned final {
     bool send_peer_gone{false};    // the send error means the peer is gone
     bool receive_cancelled{false}; // the record came back from a cancel
     bool send_cancelled{false};
+    bool job_exited{false};        // Windows: a process of the watched job exited
 };
 
 [[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN Returned take_returned(LoopState& loop, u32 slot) noexcept;
+// Windows: associates `job` with the port under a key naming `slot` at
+// `generation`; its exit messages then mark the slot returned with
+// job_exited. Any thread, on a live stream; touches no waiter state.
+// Elsewhere unsupported.
+[[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN OperationStatus watch_job(LoopState& loop, u32 slot, u32 generation,
+                                                                i64 job) noexcept;
+// POSIX: watches child `process` for `slot` at `generation`
+// (Loop::watch_process); its exit marks the slot returned with job_exited.
+// Any thread, on a live stream. Windows and Emscripten: unsupported.
+[[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN OperationStatus watch_process(LoopState& loop, u32 slot, u32 generation,
+                                                                    i64 process) noexcept;
+// The waiter, when a stream's handle closes: ends its process watch, if
+// any (closes the pidfd, deletes the knote). Elsewhere nothing.
+STXLIB_EARLY_EXIT_FOREIGN void forget_process(LoopState& loop, u32 slot) noexcept;
 // Windows: CancelIoEx on the lent receive or send record. Elsewhere nothing.
 STXLIB_EARLY_EXIT_FOREIGN void cancel(LoopState& loop, u32 slot, bool receive, bool send) noexcept;
 // Closes the slot's handle (deregistering it). A Windows record still lent
@@ -129,8 +144,10 @@ STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_CANCEL void close_handle(LoopState& 
 
 // ---- Listeners and local endpoints ----
 
-// A listening endpoint on token streams + listener. Failures:
-// invalid_argument (a name too long), foreign_failure with the host's code.
+// A listening endpoint on token streams + listener, open to this user only
+// (POSIX: mode 0600 before listen; Windows: a DACL naming the user's SID).
+// Failures: invalid_argument (a name too long), foreign_failure with the
+// host's code.
 [[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN OperationStatus listen(LoopState& loop, u32 listener, TextView name) noexcept;
 
 struct AcceptStep final {
@@ -159,8 +176,23 @@ STXLIB_EARLY_EXIT_FOREIGN void cancel_accept(LoopState& loop, u32 listener) noex
 // Closes the listening handle (POSIX: and removes the socket path it made).
 STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_CANCEL void close_listener(LoopState& loop, u32 listener) noexcept;
 
+// Who connected to a listener (section 4, "The user's own"): read before
+// the handle becomes a stream. process is 0 when the host does not say.
+struct PeerCheck final {
+    enum class Verdict : u8 {
+        same_user = 0,
+        other_user = 1,
+        unknown_user = 2, // the host would not say; refused like another user
+    };
+    Verdict verdict{Verdict::unknown_user};
+    i64 process{0};
+};
+[[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN PeerCheck check_peer(LoopState& loop, u32 listener, i64 handle) noexcept;
+
 // A connected handle to a local endpoint; the caller attaches it. Never
-// waits: a busy endpoint fails with limit_exceeded (HostCode::busy).
+// waits: a busy endpoint fails with limit_exceeded (HostCode::busy). An
+// endpoint served by another user fails with permission_denied, and the
+// handle is closed unwritten.
 [[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_CANCEL OperationResult<i64> connect_local(
     TextView name) noexcept;
 

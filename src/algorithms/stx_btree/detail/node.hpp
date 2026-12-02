@@ -29,6 +29,7 @@
 #include "stxlib/casts.hpp"
 
 #include "stxlib/require.hpp"
+#include "stxlib/types.hpp"
 
 #include <atomic>
 #include <cstddef>
@@ -86,7 +87,7 @@ struct Window final {
         if (shift >= inline_window_bytes) {
             moved = fill.word;
         } else if (shift != 0) {
-            const unsigned shift_bits = static_cast<unsigned>(8 * shift);
+            const u32 shift_bits = static_cast<u32>(8 * shift);
             const InlineWord filled_bits = ~(~static_cast<InlineWord>(0) >> shift_bits);
             moved = (fill.word & filled_bits) | (word >> shift_bits);
         }
@@ -96,7 +97,7 @@ struct Window final {
 
 // A pointer to a node page whose lowest bit says whether the node is a
 // leaf: pages are aligned to at least 512 bytes, so the bit is free (D52).
-class NodePointer final {
+struct NodePointer final {
 public:
     static constexpr std::uintptr_t leaf_tag = 1;
 
@@ -308,7 +309,7 @@ public:
 
 // A leaf (bbtree tree/node/leaf.rs).
 template <typename Shape>
-class LeafNode final {
+struct LeafNode final {
 public:
     using Key = typename Shape::KeyType;
     using Value = typename Shape::ValueType;
@@ -322,7 +323,7 @@ public:
     static constexpr std::size_t width = Shape::leaf_width;
     static constexpr std::size_t minimum = Shape::leaf_minimum;
     static constexpr Slot vacant_slot = static_cast<Slot>(~static_cast<Slot>(0));
-    static constexpr unsigned slot_shift = static_cast<unsigned>(64 - 8 * width);
+    static constexpr u32 slot_shift = static_cast<u32>(64 - 8 * width);
 
     std::byte* page = nullptr;
 
@@ -418,7 +419,7 @@ public:
         std::size_t high = range.end;
         while (low < high) {
             const std::size_t middle = low + (high - low) / 2;
-            const int order = Traits::compare_from(query, key(middle), equal_length);
+            const i32 order = Traits::compare_from(query, key(middle), equal_length);
             if (order == 0) {
                 return SearchResult{.found = true, .index = middle};
             }
@@ -487,7 +488,7 @@ public:
             return equal ? lower : absent;
         }
         if (matches == 2) {
-            const int order = Traits::compare_from(query, key(upper), equal_length);
+            const i32 order = Traits::compare_from(query, key(upper), equal_length);
             if (order == 0) {
                 return upper;
             }
@@ -607,15 +608,11 @@ public:
     // here. The old head key and value move to the caller's storage.
     [[nodiscard]] Window take_head_for_successor(Key* key_out, Value* value_out) const noexcept {
         const std::size_t old_length = length();
-        // A leaf right of a separator keeps its minimum of keys (invariant
-        // 1, D22); an empty one is a broken tree, which stops here as
-        // bbtree's `expect` does rather than shift a wrapped count.
-        if (old_length == 0) {
-            // STXlib adaptation: the requirement report (stx_auxlib called
-            // its one fault handler, stx_auxlib::fail, here).
-            ::stxlib::detail::requirement_failed("stx_btree: a leaf right of a separator is empty", __FILE__,
-                                                 __LINE__);
-        }
+        // A leaf right of a separator holds at least its minimum of keys
+        // (proofs/stx_btree_graph.md, lemma B2), so key 0 is there. bbtree
+        // stops the process here on an empty leaf; that stop was unreachable
+        // and came after the caller's own read of key 0, and was removed
+        // (audit of 2026-12-01, finding F2).
         const Window successor = window(0);
         SlotRelocation<Key>::move_one(entry(0), reinterpret_cast<std::byte*>(key_out));
         SlotRelocation<Value>::move_one(entry(0) + Shape::leaf.value_offset, reinterpret_cast<std::byte*>(value_out));
@@ -689,7 +686,7 @@ public:
 // An internal node (bbtree tree/node/internal.rs): windows and edges, no
 // keys; separator i's key is the head of the leftmost leaf under edge i + 1.
 template <typename Shape>
-class InternalNode final {
+struct InternalNode final {
 public:
     using Key = typename Shape::KeyType;
     using Value = typename Shape::ValueType;
@@ -704,7 +701,7 @@ public:
     static constexpr std::size_t width = Shape::internal_width;
     static constexpr std::size_t minimum = Shape::internal_minimum;
     static constexpr Slot vacant_slot = static_cast<Slot>(~static_cast<Slot>(0));
-    static constexpr unsigned slot_shift = static_cast<unsigned>(64 - 8 * width);
+    static constexpr u32 slot_shift = static_cast<u32>(64 - 8 * width);
 
     std::byte* page = nullptr;
 
@@ -842,7 +839,7 @@ public:
         std::size_t high = range.end;
         while (low < high) {
             const std::size_t middle = low + (high - low) / 2;
-            const int order = Traits::compare_from(query, separator_key(middle), equal_length);
+            const i32 order = Traits::compare_from(query, separator_key(middle), equal_length);
             if (order == 0) {
                 return SearchResult{.found = true, .index = middle};
             }

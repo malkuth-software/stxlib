@@ -8,8 +8,10 @@
 // insertion where stx_auxlib threw std::bad_alloc: nothing is inserted, the
 // key and value are left as they were, the outcome says neither inserted
 // nor present (value null), and out_of_memory() is true until the next
-// insertion. As before, the pages a split needs are reserved before
-// anything changes, so a refusal leaves the entries unchanged.
+// insertion. As before, the pages a split needs are reserved before any
+// entry changes, so a refusal leaves the entries unchanged. (The shared
+// prefix may already have been shortened for the key; it stays shared by
+// every key: proofs/stx_btree_graph.md, exit I5.)
 
 #include "algorithms/stx_btree/detail/batch.hpp"
 #include "algorithms/stx_btree/detail/node.hpp"
@@ -18,6 +20,7 @@
 #include "algorithms/stx_btree/detail/tree_algorithms.hpp"
 #include "algorithms/stx_btree/detail/tree_walk.hpp"
 #include "algorithms/stx_btree/page_allocator.hpp"
+#include "stxlib/types.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -155,7 +158,7 @@ public:
         if (length == 0) {
             return false;
         }
-        const int order = Traits::compare_shared(query, root.shared_bytes(), length);
+        const i32 order = Traits::compare_shared(query, root.shared_bytes(), length);
         return order != 0;
     }
 
@@ -460,7 +463,7 @@ private:
         if (length == 0 || length >= Leaf::capacity) {
             return false;
         }
-        const int order = Traits::compare_from(query, leaf.key(length - 1), 0);
+        const i32 order = Traits::compare_from(query, leaf.key(length - 1), 0);
         if (order <= 0) {
             return false;
         }

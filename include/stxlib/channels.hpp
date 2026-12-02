@@ -18,20 +18,25 @@
 //   context.Context. Waits honour them.
 // - Errors as values: every wait answers a ChannelStatus.
 //
-// Waiting for a context. A cancellation is a flag, not a wake-up: a task
-// blocked in a channel wait notices it within context_poll_interval, the
-// slice every wait sleeps in while its context can still end. A deadline is
-// exact (the wait ends at it), a cancellation is seen within one slice. This
-// keeps a context free of waiter lists and of locks, so cancel() is safe
-// from any thread at any time, and costs one slice of latency, which no
-// caller of stx_mcp can observe beside a pipe's.
+// Waiting for a context (the I/O migration, 2026-11-29: no slices). A wait
+// that a context bounds registers a wake with the context and each of its
+// ancestors (ContextWaiter) before it looks, then checks done() and blocks
+// on its real event plus that wake; cancel() stores the end, then calls
+// every registered wake. Registration before the check, and the check
+// before the block, lose no wake (proofs/genmc/stxlib_context_wake.c). A
+// deadline on the chain is the wait's own timeout, policy the caller chose;
+// a context without one waits for an event alone. cancel() is safe from any
+// thread, but not from inside a wake or a signal handler: it takes each
+// context's waiter lock to call the wakes.
 //
 // Locks: each channel has one Mutex, held only around its own ring; no
 // channel calls code it does not own while holding it. One nesting exists:
 // a channel signals the notifiers of the selects watching it under its own
 // lock (a notifier's lock is taken inside a channel's, never the reverse),
 // so a select can detach its notifier safely. No channel's lock is taken
-// under another channel's.
+// under another channel's. A context's waiter lock comes first: cancel()
+// calls the wakes under it, and a wake takes a channel's lock or a
+// notifier's; no code registers with a context while holding either.
 //
 // Records: a channel moves records in and out (Record's move constructor
 // and destructor must not throw). A record is owned by the channel from a
@@ -59,16 +64,46 @@ enum class ContextEnd : u8 {
     shut_down = 3,       // its owner is shutting down (a server's input ended or stop)
 };
 
-// The slice a wait sleeps in while its context can still be cancelled.
+// Unused since 1.1 (waits are woken, never sliced); kept so code that named
+// it still builds.
 inline constexpr Duration context_poll_interval = Duration::milliseconds(10);
 // How many ancestors a context may have. child_of refuses a deeper chain, so
 // end() walks at most this many links.
 inline constexpr u32 context_depth_limit = 16;
 
+// What a waiter registers with a context: `wake(target)` is called by
+// cancel() on the context or an ancestor, under that context's waiter lock.
+// It must not wait for long, and must not cancel, register with or destroy
+// that context; a wake that notifies a condition variable takes the
+// variable's mutex first, so a waiter between its check and its block
+// cannot miss it.
+struct ContextWake final {
+    void* target{nullptr};
+    void (*wake)(void* target) noexcept {nullptr};
+};
+
+class ContextWaiter;
+
+namespace detail {
+
+// One registration of a ContextWaiter on one context of a chain.
+struct ContextWaitLink final {
+    ContextWaitLink* previous{nullptr};
+    ContextWaitLink* next{nullptr};
+    const ContextWake* wake{nullptr};
+};
+
+} // namespace detail
+
+// ic: stxlib::Context: generated from include/stxlib/context.ic.toml by tools/ic_declarations.py; edit the declaration,
+// ic: not these lines. States: live (initial), ended. Observed by done(): live false, ended true. Thread: any, unless a
+// ic: call says otherwise.
 class Context final {
 public:
     // A context with no deadline and no parent. It ends only by cancel().
     Context() noexcept = default;
+    // Requirement: no ContextWaiter is registered with it.
+    ~Context();
     Context(const Context&) = delete;
     Context& operator=(const Context&) = delete;
     Context(Context&&) = delete;
@@ -89,13 +124,18 @@ public:
 
     // Ends the context with `reason` (not live). The first end is kept:
     // a later cancel, or a deadline that passes after it, changes nothing.
-    // Safe from any thread while the context is alive.
+    // The first end then calls the wake of every waiter registered with
+    // this context (a waiter registers with each ancestor too, so a
+    // parent's cancel wakes its children's waiters). Safe from any thread
+    // while the context is alive, except from inside a wake.
+    // ic: Admitted in live, ended; then ended.
     void cancel(ContextEnd reason = ContextEnd::cancelled) noexcept;
 
     // live, or why the context ended: its own end, else its ancestors'
     // (nearest first), else deadline_passed once IntervalTime::now() has
     // reached a deadline on the chain.
     [[nodiscard]] ContextEnd end() const noexcept;
+    // ic: Returns bool.
     [[nodiscard]] bool done() const noexcept { return end() != ContextEnd::live; }
 
     // The earliest deadline on the chain, or IntervalTime of i64_max when
@@ -105,12 +145,41 @@ public:
     [[nodiscard]] u32 depth() const noexcept { return depth_; }
 
 private:
+    friend class ContextWaiter;
+
     const Context* parent_{nullptr};
     IntervalTime deadline_{IntervalTime::from_nanoseconds(i64_max)};
     u32 depth_{0};
     // A ContextEnd, written with a compare-exchange from live (the first
     // end is kept) and read with acquire ordering.
     u8 reason_{0};
+    // The waiters registered with this context, called by its first end.
+    mutable Mutex waiters_mutex_{};
+    mutable detail::ContextWaitLink* waiters_ STXLIB_GUARDED_BY(waiters_mutex_){nullptr};
+};
+
+// A wait's registration with a context and each of its ancestors, for the
+// waiter's scope. The protocol: make the waiter, then check
+// context.done(), then block until the real event or the wake ran (the
+// wake's target is what the wait blocks on: a condition variable it
+// notifies under its mutex, a notifier it signals, a loop it wakes). Once
+// the destructor returns the wake is not running and is never called
+// again. A null context registers nothing. Not movable: the links live in
+// it.
+class ContextWaiter final {
+public:
+    ContextWaiter(const Context* context, ContextWake wake) noexcept;
+    ~ContextWaiter();
+    ContextWaiter(const ContextWaiter&) = delete;
+    ContextWaiter& operator=(const ContextWaiter&) = delete;
+    ContextWaiter(ContextWaiter&&) = delete;
+    ContextWaiter& operator=(ContextWaiter&&) = delete;
+
+private:
+    ContextWake wake_{};
+    const Context* contexts_[context_depth_limit]{};
+    detail::ContextWaitLink links_[context_depth_limit]{};
+    u32 count_{0};
 };
 
 // ---- channels ---------------------------------------------------------------
@@ -137,8 +206,11 @@ public:
     // lock; the notifier takes only its own).
     void signal() noexcept;
     // Waits until signalled since `seen` (the value signals() returned
-    // before the caller checked the channels), or until `until`.
+    // before the caller checked the channels), or until `until` (none when
+    // it is IntervalTime of i64_max).
     void wait(u64 seen, IntervalTime until) noexcept;
+    // A ContextWake that signals `notifier` (its target).
+    static void signal_wake(void* notifier) noexcept;
     [[nodiscard]] u64 signals() noexcept;
 
 private:
@@ -184,9 +256,19 @@ protected:
     [[nodiscard]] usize write_slot() const noexcept STXLIB_REQUIRES(mutex_);
     [[nodiscard]] usize read_slot() const noexcept STXLIB_REQUIRES(mutex_) { return head_; }
 
+    // A ContextWake for this channel's waits: notifies both condition
+    // variables under the channel's mutex. A send or receive with a context
+    // registers it (ContextWaiter) before it takes the lock.
+    [[nodiscard]] ContextWake context_wake() noexcept {
+        const ContextWake result{this, &ChannelCore::wake_for_context};
+        return result;
+    }
+    static void wake_for_context(void* channel) noexcept;
+
     // Waits under `lock` until a send can take a record (room, or closed),
     // or `context` ends. Returns delivered when there is room, closed, or
-    // ended. A null context waits without one.
+    // ended. A null context waits without one. The caller registered
+    // context_wake() with the context before it took the lock.
     [[nodiscard]] ChannelStatus wait_for_room(ScopedLock& lock, const Context* context) noexcept
         STXLIB_REQUIRES(mutex_);
     // Waits until a record is present, the channel is closed and empty, or
@@ -329,6 +411,9 @@ private:
     }
     [[nodiscard]] ChannelStatus send_with(Record& record, const Context* const context) noexcept {
         ChannelStatus status = ChannelStatus::delivered;
+        // Registered before the lock (the context's waiter lock is taken
+        // before a channel's, never under it), and gone after it.
+        const ContextWaiter waiter(context, context_wake());
         {
             ScopedLock lock(mutex_);
             status = wait_for_room(lock, context);
@@ -340,6 +425,7 @@ private:
     [[nodiscard]] ChannelStatus receive_with(Record& out, const Context* const context) noexcept {
         static_assert(__is_nothrow_assignable(Record&, Record&&), "receive move-assigns into the caller's record");
         ChannelStatus status = ChannelStatus::delivered;
+        const ContextWaiter waiter(context, context_wake());
         {
             ScopedLock lock(mutex_);
             status = wait_for_record(lock, context);

@@ -21,7 +21,10 @@
 // value is the shortest text that parses back to the same value (the
 // shorter of fixed and scientific forms, fixed on a tie), and fixed and
 // scientific forms are correctly rounded. NaN is always spelled "nan" (sign
-// and payload are not written) and infinities "inf" and "-inf".
+// and payload are not written) and infinities "inf" and "-inf". Built for
+// macOS before 26, whose libc++ has no floating from_chars, a real is read
+// as from_chars reads it by the .cpp's own reader, which rounds exactly
+// itself (src/algorithms/numeric_text_real.hpp).
 //
 // Parsing reads whole texts (or, with TextScanner, consecutive fields) and
 // reports failures as values; it never skips whitespace on its own.
@@ -203,14 +206,14 @@ template <> inline constexpr bool integer_value<wchar_t> = true;
 template <> inline constexpr bool integer_value<char8_t> = true;
 template <> inline constexpr bool integer_value<char16_t> = true;
 template <> inline constexpr bool integer_value<char32_t> = true;
-template <> inline constexpr bool integer_value<short> = true;
-template <> inline constexpr bool integer_value<unsigned short> = true;
-template <> inline constexpr bool integer_value<int> = true;
-template <> inline constexpr bool integer_value<unsigned int> = true;
+template <> inline constexpr bool integer_value<i16> = true;
+template <> inline constexpr bool integer_value<u16> = true;
+template <> inline constexpr bool integer_value<i32> = true;
+template <> inline constexpr bool integer_value<u32> = true;
 template <> inline constexpr bool integer_value<long> = true;
 template <> inline constexpr bool integer_value<unsigned long> = true;
-template <> inline constexpr bool integer_value<long long> = true;
-template <> inline constexpr bool integer_value<unsigned long long> = true;
+template <> inline constexpr bool integer_value<i64> = true;
+template <> inline constexpr bool integer_value<u64> = true;
 
 template <typename Integer>
 inline constexpr bool signed_value = static_cast<Integer>(-1) < static_cast<Integer>(0);

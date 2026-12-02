@@ -884,8 +884,13 @@ struct Sink final {
         if (du != 0.0) {
             const double lo = greatest(0.0, ceil_of(least(a.x, b.x)));
             const double hi = least(static_cast<double>(cells_u), floor_of(greatest(a.x, b.x)));
-            for (double k = lo; k <= hi && nt + 1 < 64; k = k + 1.0) {
-                const double t = (k - a.x) / du;
+            // An integer counter (STXC D1, CERT FLP30-C): inside the test, lo and
+            // hi are whole numbers in [0, cells_u], so the conversions are exact
+            // and k takes the same values the double counter took.
+            const usize first = lo <= hi ? static_cast<usize>(lo) : 1U;
+            const usize last = lo <= hi ? static_cast<usize>(hi) : 0U;
+            for (usize k = first; k <= last && nt + 1 < 64; ++k) {
+                const double t = (static_cast<double>(k) - a.x) / du;
                 if (t > 0.0 && t < 1.0) {
                     ts[nt] = t;
                     nt = nt + 1;
@@ -895,8 +900,13 @@ struct Sink final {
         {
             const double lo = greatest(0.0, ceil_of(least(a.y, b.y)));
             const double hi = least(static_cast<double>(cells_v), floor_of(greatest(a.y, b.y)));
-            for (double k = lo; k <= hi && nt + 1 < 64; k = k + 1.0) {
-                const double t = (k - a.y) / dv;
+            // An integer counter (STXC D1, CERT FLP30-C): inside the test, lo and
+            // hi are whole numbers in [0, cells_v], so the conversions are exact
+            // and k takes the same values the double counter took.
+            const usize first = lo <= hi ? static_cast<usize>(lo) : 1U;
+            const usize last = lo <= hi ? static_cast<usize>(hi) : 0U;
+            for (usize k = first; k <= last && nt + 1 < 64; ++k) {
+                const double t = (static_cast<double>(k) - a.y) / dv;
                 if (t > 0.0 && t < 1.0) {
                     ts[nt] = t;
                     nt = nt + 1;
@@ -1504,9 +1514,14 @@ P2 point(const double x, const double y) noexcept {
     return p;
 }
 
+// The deepest perspective_triangle recursion, in frames: a pixel's triangle is halved at most
+// eight times (4^8 pieces), so nine frames.
+constexpr usize maximum_perspective_levels = 9;
+
 // The integral over one destination triangle through its exact source triangle, the density
 // 1 / (|det H| w_s^3) replaced by its linear interpolant on the source triangle (values
 // |w_d|^3 / |det H| at the vertices); subdivided while the density varies too much.
+// recursion-bound: maximum_perspective_levels; stack 256 bytes per level
 void perspective_triangle(Sink& sink, const Homography& H, const P2 d0, const P2 d1, const P2 d2, const usize depth) noexcept {
     const double w0 = H.w(d0.x, d0.y);
     const double w1 = H.w(d1.x, d1.y);
@@ -1514,7 +1529,7 @@ void perspective_triangle(Sink& sink, const Homography& H, const P2 d0, const P2
     const double wmin = least(w0, least(w1, w2));
     const double wmax = greatest(w0, greatest(w1, w2));
     const double variation = (wmax - wmin) / wmin;
-    if (1.5 * variation * variation > 1.0 / 65536.0 && depth < 8) {
+    if (1.5 * variation * variation > 1.0 / 65536.0 && depth + 1 < maximum_perspective_levels) {
         const P2 a = point(0.5 * (d0.x + d1.x), 0.5 * (d0.y + d1.y));
         const P2 b = point(0.5 * (d1.x + d2.x), 0.5 * (d1.y + d2.y));
         const P2 c = point(0.5 * (d2.x + d0.x), 0.5 * (d2.y + d0.y));

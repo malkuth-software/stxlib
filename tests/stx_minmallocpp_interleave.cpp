@@ -30,17 +30,47 @@
 // finishes or waits for a lock are free.
 //
 // POSIX only (fork). Usage:
-//   stxlib_stx_minmallocpp_interleave [preemptions]     (default 2)
+//   stxlib_stx_minmallocpp_interleave [preemptions] [--shard K/N]  (default 2)
 //   stxlib_stx_minmallocpp_interleave <preemptions> <scenario> <rank>...
+//   stxlib_stx_minmallocpp_interleave --check-shards
 // The second form runs one schedule in this process, for a debugger: the
 // ranks are the ones a failure printed.
+//
+// Sharding (`--shard K/N`, tests/shard.hpp; STXlib CI budget, owner: no test
+// over a minute; the whole search took 94 s on stxlib#16's linux-glibc asan
+// leg, 56 s plain on the M4, nearly all of it one fork per schedule). The
+// search is depth first, and each run's trace gives the next schedule, so
+// runs cannot be dealt out one by one. They are dealt out by subtree: every
+// schedule other than the scenario's first (rank 0 at every decision) has a
+// first decision p where it takes a rank r > 0, and the schedules with the
+// same (p, r) are exactly the ones a depth-first search from the root
+// "rank 0 at the decisions before p, then r" reaches when it changes only
+// decisions after p (explore_from). The items, numbered across the
+// scenarios in order, are each scenario's first schedule and then its
+// (p, r) pairs within the budget, read from the first schedule's trace;
+// shard K runs the items whose number is K modulo N. Every shard runs each
+// scenario's first schedule, for its trace, and counts it only when it owns
+// it. So the N shards together run every schedule of the whole search
+// exactly once. One (p, r) subtree can hold much of a scenario (shard 3 of
+// 7 took 70 s under TSan on stxlib#16, the others under 60), so the subtrees
+// are dealt out a second level down the same way (dealing_depth,
+// explore_dealt): each (p, r) subtree's first schedule is an item, and so
+// is each subtree below it by a later decision (q, r'); every shard runs
+// every (p, r) subtree's first schedule for its trace. `--check-shards` forks nothing: on made-up decision trees it
+// compares the schedules the whole search runs with those the shards run
+// for several shard counts and budgets, each schedule exactly once
+// (stxlib_stx_minmallocpp_interleave_partition).
 
 #include "state/stx_minmallocpp/allocator.hpp"
 #include "state/stx_minmallocpp/heap.hpp"
 
+#include "shard.hpp"
+
+#include <algorithm>
 #include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <functional>
 #include <mutex>
 #include <thread>
@@ -386,18 +416,26 @@ struct Outcome final {
     return "the checker itself failed";
 }
 
-// Every schedule of the scenario with at most `budget` forced switches,
-// depth first: after a run, the next schedule changes the deepest decision
-// that has an untried choice within the budget. False when a run failed.
-[[nodiscard]] bool explore(const Scenario& scenario, const int budget, usize& runs) {
-    std::vector<int> prefix{};
+void report_failure(const char* const name, const Outcome& outcome, const std::vector<int>& prefix) {
+    std::printf("FAILED: %s: %s (status %d)\n  schedule:", name, meaning(outcome.status), outcome.status);
+    for (const int rank : prefix) std::printf(" %d", rank);
+    std::printf("\n");
+}
+
+// Every schedule with at most `budget` forced switches that begins with
+// `root`, depth first: after a run, the next schedule changes the deepest
+// decision after the root that has an untried choice within the budget.
+// With an empty root this is the whole search. `run` runs one schedule;
+// `seen` is told of each run. False when a run failed.
+template <class Run, class Seen>
+[[nodiscard]] bool explore_from(const char* const name, Run& run, const std::vector<int>& root, const int budget,
+                                Seen& seen) {
+    std::vector<int> prefix = root;
     for (;;) {
-        const Outcome outcome = run_in_child(scenario, prefix);
-        runs = runs + 1;
+        const Outcome outcome = run(prefix);
+        seen(outcome);
         if (outcome.status != 0) {
-            std::printf("FAILED: %s: %s (status %d)\n  schedule:", scenario.name, meaning(outcome.status), outcome.status);
-            for (const int rank : prefix) std::printf(" %d", rank);
-            std::printf("\n");
+            report_failure(name, outcome, prefix);
             return false;
         }
         const std::vector<Decision>& trace = outcome.trace;
@@ -408,7 +446,7 @@ struct Outcome final {
             forced_before[index + 1] = forced_before[index] + (costs ? 1 : 0);
         }
         bool found = false;
-        for (usize index = trace.size(); index > 0 && !found; --index) {
+        for (usize index = trace.size(); index > root.size() && !found; --index) {
             const Decision& decision = trace[index - 1];
             if (decision.rank + 1 >= decision.choices) continue;
             // Moving off rank 0 is a forced switch when the last thread could go on.
@@ -423,16 +461,210 @@ struct Outcome final {
     }
 }
 
+// The schedules of explore_from(root), dealt out to shards `depth` levels
+// down (the items are numbered from `item`, which moves past these). The
+// root's own first schedule is one item; each subtree a decision after the
+// root reaches by a rank r > 0, with the earlier decisions as the first
+// schedule took them, is the rest, split again at depth - 1, and at depth 0
+// a whole subtree is one item. A shard runs the first schedule of every
+// subtree it splits, owned or not, for the trace that names the subtrees
+// below. `seen` is told of each schedule the shard owns. False when a run
+// failed.
+// How many levels of subtrees the shards' items are dealt out over.
+constexpr int dealing_depth = 2;
+
+template <class Run, class Seen>
+[[nodiscard]] bool explore_dealt(const char* const name, Run& run, const std::vector<int>& root, const int budget, const int depth,
+                                 const stxlib_tests::Shard& shard, unsigned long long& item, Seen& seen) {
+    if (depth == 0) {
+        const bool owned = shard.owns(item);
+        item = item + 1;
+        const bool result = !owned || explore_from(name, run, root, budget, seen);
+        return result;
+    }
+    const Outcome base = run(root);
+    const bool owns_first = shard.owns(item);
+    item = item + 1;
+    if (owns_first) seen(base);
+    if (base.status != 0) {
+        report_failure(name, base, root);
+        return false;
+    }
+    const std::vector<Decision>& trace = base.trace;
+    // Forced switches made before each decision (only the root's can cost:
+    // the first schedule takes rank 0 after it).
+    std::vector<int> forced_before(trace.size() + 1, 0);
+    for (usize index = 0; index < trace.size(); ++index) {
+        const bool costs = trace[index].forced && trace[index].rank != 0;
+        forced_before[index + 1] = forced_before[index] + (costs ? 1 : 0);
+    }
+    for (usize at = root.size(); at < trace.size(); ++at) {
+        const Decision& decision = trace[at];
+        // Moving off rank 0 is a forced switch when the last thread could go on.
+        const int cost = decision.forced ? 1 : 0;
+        if (forced_before[at] + cost > budget) continue;
+        for (int rank = 1; rank < decision.choices; ++rank) {
+            std::vector<int> child{};
+            for (usize kept = 0; kept < at; ++kept) child.push_back(trace[kept].rank);
+            child.push_back(rank);
+            if (!explore_dealt(name, run, child, budget, depth - 1, shard, item, seen)) return false;
+        }
+    }
+    return true;
+}
+
+// Shard `shard`'s part of the whole search of one scenario, dealt out
+// `depth` levels down (explore_dealt; depth 1 deals the (p, r) subtrees).
+template <class Run, class Seen>
+[[nodiscard]] bool explore_shard(const char* const name, Run& run, const int budget, const int depth,
+                                 const stxlib_tests::Shard& shard, unsigned long long& item, Seen& seen) {
+    const bool result = explore_dealt(name, run, std::vector<int>{}, budget, depth, shard, item, seen);
+    return result;
+}
+
+// Runs a schedule of `scenario` in a child process.
+struct InChild final {
+    const Scenario& scenario;
+
+    [[nodiscard]] Outcome operator()(const std::vector<int>& prefix) const {
+        const Outcome outcome = run_in_child(scenario, prefix);
+        return outcome;
+    }
+};
+
+// Counts the schedules run.
+struct RunsCounted final {
+    usize& runs;
+
+    void operator()(const Outcome& outcome) const {
+        static_cast<void>(outcome);
+        runs = runs + 1;
+    }
+};
+
+// ---- the partition check -------------------------------------------------------------
+
+// A made-up scheduler: a decision tree in which each run's decisions (how
+// many, the choices at each, which are forced) follow from the ranks taken
+// so far, as the checker's runs follow from their schedules.
+struct MadeUpTree final {
+    unsigned long long seed{0};
+
+    [[nodiscard]] static unsigned long long mixed(unsigned long long value) {
+        value = (value ^ (value >> 30U)) * 0xBF58476D1CE4E5B9ULL;
+        value = (value ^ (value >> 27U)) * 0x94D049BB133111EBULL;
+        const unsigned long long result = value ^ (value >> 31U);
+        return result;
+    }
+
+    [[nodiscard]] Outcome operator()(const std::vector<int>& prefix) const {
+        Outcome outcome{};
+        unsigned long long path = mixed(seed);
+        // Between 3 and 10 decisions, as the ranks taken so far decide.
+        for (usize decision = 0; decision < 10; ++decision) {
+            if (decision >= 3 && mixed(path ^ 0x5DEECE66DULL) % 6U == 0) break;
+            const unsigned long long word = mixed(path + decision);
+            const int choices = word % 5U == 0 ? 1 : (word % 7U == 0 ? 3 : 2);
+            const int rank = decision < prefix.size() ? prefix[decision] : 0;
+            if (rank >= choices) {
+                outcome.status = 5;
+                return outcome;
+            }
+            // Mostly forced, as the checker's decisions are (all but its first).
+            const bool forced = ((word >> 8U) & 3U) != 0;
+            outcome.trace.push_back(Decision{.rank = rank, .choices = choices, .forced = forced});
+            path = mixed(path ^ static_cast<unsigned long long>(rank + 1) * 0x9E3779B97F4A7C15ULL);
+        }
+        return outcome;
+    }
+};
+
+// Notes each schedule run, as its ranks after the scenario's number.
+struct SchedulesSeen final {
+    std::vector<std::vector<int>>& schedules;
+    int scenario{0};
+
+    void operator()(const Outcome& outcome) const {
+        std::vector<int> ranks{scenario};
+        for (const Decision& decision : outcome.trace) ranks.push_back(decision.rank);
+        schedules.push_back(ranks);
+    }
+};
+
+// For made-up scenarios, budgets 0 to 3, dealing depths 1 to 3 and shard
+// counts 1 to 8 and 13: the shards together run exactly the schedules the
+// whole search runs, each once.
+[[nodiscard]] int check_shards() {
+    usize checked = 0;
+    usize failures = 0;
+    constexpr usize scenarios_made = 4;
+    for (unsigned long long seed = 1; seed <= 12; ++seed) {
+        for (int budget = 0; budget <= 3; ++budget) {
+            std::vector<std::vector<int>> whole{};
+            for (usize scenario = 0; scenario < scenarios_made; ++scenario) {
+                MadeUpTree tree{.seed = seed * 131 + scenario};
+                SchedulesSeen seen{.schedules = whole, .scenario = static_cast<int>(scenario)};
+                if (!explore_from("made up", tree, std::vector<int>{}, budget, seen)) failures = failures + 1;
+            }
+            std::sort(whole.begin(), whole.end());
+            const unsigned long long counts[] = {1, 2, 3, 4, 5, 6, 7, 8, 13};
+            for (int depth = 1; depth <= 3; ++depth) {
+                for (const unsigned long long count : counts) {
+                    std::vector<std::vector<int>> parts{};
+                    for (unsigned long long index = 0; index < count; ++index) {
+                        const stxlib_tests::Shard shard{index, count};
+                        unsigned long long item = 0;
+                        for (usize scenario = 0; scenario < scenarios_made; ++scenario) {
+                            MadeUpTree tree{.seed = seed * 131 + scenario};
+                            SchedulesSeen seen{.schedules = parts, .scenario = static_cast<int>(scenario)};
+                            if (!explore_shard("made up", tree, budget, depth, shard, item, seen)) failures = failures + 1;
+                        }
+                    }
+                    std::sort(parts.begin(), parts.end());
+                    // Equal sorted lists: the same schedules, each as often as the
+                    // whole search runs it (once: the whole search has no repeats).
+                    const bool repeats = std::adjacent_find(whole.begin(), whole.end()) != whole.end();
+                    if (parts != whole || repeats) {
+                        std::printf("FAILED: seed %llu, budget %d, depth %d, %llu shards: %zu schedules in the shards, %zu in the "
+                                    "whole search%s\n",
+                                    seed, budget, depth, count, parts.size(), whole.size(), repeats ? " (with repeats)" : "");
+                        failures = failures + 1;
+                    }
+                    checked = checked + 1;
+                }
+            }
+        }
+    }
+    std::printf("stx_minmallocpp interleaving shards: %zu partitions checked, %zu failed\n", checked, failures);
+    const int status = failures == 0 ? 0 : 1;
+    return status;
+}
+
 } // namespace
 
-int main(const int argc, const char* const argv[]) {
-    const int budget = argc > 1 ? std::atoi(argv[1]) : 2;
-    if (argc > 2) {
+int main(int argc, char** argv) {
+    if (argc == 2 && std::strcmp(argv[1], "--check-shards") == 0) return check_shards();
+    stxlib_tests::Shard shard{};
+    if (!stxlib_tests::shard_from_arguments(argc, argv, shard)) {
+        std::fprintf(stderr, "usage: stxlib_stx_minmallocpp_interleave [preemptions] [--shard K/N]\n");
+        return 2;
+    }
+    // The positional arguments, without `--shard K/N`.
+    std::vector<const char*> given{};
+    for (int index = 1; index < argc; ++index) {
+        if (std::strcmp(argv[index], "--shard") == 0) {
+            index = index + 1;
+            continue;
+        }
+        given.push_back(argv[index]);
+    }
+    const int budget = !given.empty() ? std::atoi(given[0]) : 2;
+    if (given.size() > 1) {
         // One schedule, in this process.
-        const usize which = static_cast<usize>(std::atoi(argv[2]));
+        const usize which = static_cast<usize>(std::atoi(given[1]));
         if (which >= scenario_count) return 2;
         std::vector<int> prefix{};
-        for (int index = 3; index < argc; ++index) prefix.push_back(std::atoi(argv[index]));
+        for (usize index = 2; index < given.size(); ++index) prefix.push_back(std::atoi(given[index]));
         std::vector<Decision> trace{};
         const int result = run_schedule(scenarios[which], prefix, trace);
         std::printf("%s: status %d after %zu decisions\n", scenarios[which].name, result, trace.size());
@@ -440,15 +672,19 @@ int main(const int argc, const char* const argv[]) {
     }
     bool all_passed = true;
     usize total = 0;
+    unsigned long long item = 0;
     for (usize index = 0; index < scenario_count; ++index) {
+        const Scenario& scenario = scenarios[index];
         usize runs = 0;
-        const bool passed = explore(scenarios[index], budget, runs);
-        std::printf("%-44s %8zu schedules: %s\n", scenarios[index].name, runs, passed ? "pass" : "FAIL");
+        InChild run{.scenario = scenario};
+        RunsCounted seen{.runs = runs};
+        const bool passed = explore_shard(scenario.name, run, budget, dealing_depth, shard, item, seen);
+        std::printf("%-44s %8zu schedules: %s\n", scenario.name, runs, passed ? "pass" : "FAIL");
         total = total + runs;
         if (!passed) all_passed = false;
     }
-    std::printf("stx_minmallocpp interleavings, up to %d forced switches: %zu schedules, %s\n", budget, total,
-                all_passed ? "all pass" : "FAILED");
+    std::printf("stx_minmallocpp interleavings, up to %d forced switches, shard %llu/%llu: %zu schedules, %s\n", budget,
+                shard.index, shard.count, total, all_passed ? "all pass" : "FAILED");
     const int exit_code = all_passed ? 0 : 1;
     return exit_code;
 }

@@ -30,7 +30,7 @@ STXlib carries the same script with its own):
     host = ["src/surface"]           # the host surface
     allocator = ["src/core/allocation"]
     [allowance]                      # shrink-only: "path" = count
-    # "src/algorithms/fft/bodft.inc" = 48
+    # "src/algorithms/fft/walk_lanes.inc" = 6
 
 An allowance entry keeps a file's casts while its own item converts them; it
 only shrinks: `check` fails when a file has more casts than its entry, and

@@ -13,11 +13,30 @@
 //     between could inherit the descriptor (as wake_posix.cpp notes);
 //   - a non-blocking AF_UNIX connect never waits: a full backlog is EAGAIN
 //     (Linux) or ECONNREFUSED; EINPROGRESS is taken as connected-to-be, and
-//     the stream's first write waits for the writable edge like any other.
+//     the stream's first write waits for the writable edge like any other;
+//   - fchmod on a socket does nothing on Linux, so the path's mode is set
+//     with chmod between bind and listen: no connection is taken before
+//     the mode holds (a connect before listen is refused);
+//   - the peer's user: SO_PEERCRED (Linux, with its pid) and getpeereid
+//     (macOS, FreeBSD); macOS gives the pid with LOCAL_PEERPID. Both read
+//     the credentials fixed at connect, never the peer's current ones;
+//   - process watches (Loop::watch_process): pidfd_open (Linux 5.3; the
+//     descriptor is readable once the process has exited, reaped or not,
+//     and reaps nothing); waitid with WEXITED | WNOHANG | WNOWAIT reports
+//     an exited child without reaping it (POSIX.1-2024, XSI). Where the
+//     kernel has no pidfd, a SIGCHLD handler writes to a self-pipe that
+//     every such loop's epoll holds edge-triggered; the handler is taken
+//     only while SIGCHLD has its default action (nobody else's handler is
+//     replaced or chained, and an ignored SIGCHLD reaps children itself),
+//     and it drains the pipe before it writes, so each signal is a new
+//     edge in every loop.
 
 #include "hosted/posix/io_posix.hpp"
 
 #include "stxlib/capabilities.hpp"
+
+#include "stxlib/atomic_word.hpp"
+#include "stxlib/threads.hpp"
 
 #include "core/host_failure.hpp"
 #include "core/io/io_state.hpp"
@@ -27,10 +46,21 @@
 #include <cstring>
 
 #include <fcntl.h>
+#include <signal.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 #include <sys/uio.h>
 #include <sys/un.h>
+#include <sys/wait.h>
 #include <unistd.h>
+
+#if defined(__linux__)
+#include <sys/syscall.h>
+#ifndef SYS_pidfd_open
+#define SYS_pidfd_open 434
+#endif
+#endif
 
 namespace stxlib::io {
 
@@ -45,6 +75,17 @@ usize listener_bytes(const u32 listeners) noexcept {
 
 ForeignCode errno_code(const int error) noexcept {
     const ForeignCode result = ForeignCode::of(ForeignFamily::posix_errno, static_cast<i64>(error));
+    return result;
+}
+
+bool open_cloexec_pipe(int (&ends)[2]) noexcept {
+#if defined(__APPLE__)
+    // No pipe2: set_flags marks both ends next. Every spawner here passes
+    // POSIX_SPAWN_CLOEXEC_DEFAULT, so the gap reaches no child of ours.
+    const bool result = ::pipe(ends) == 0;
+#else
+    const bool result = ::pipe2(ends, O_CLOEXEC) == 0;
+#endif
     return result;
 }
 
@@ -107,6 +148,32 @@ void close_descriptor(const int descriptor) noexcept {
 #endif
 }
 
+// The user at the other end of a connected local socket, and its process
+// when the host says (0 otherwise). False when the host would not say.
+[[nodiscard]] bool peer_of(const int descriptor, uid_t& user, i64& process) noexcept {
+    process = 0;
+#if defined(__linux__)
+    ucred credentials{};
+    socklen_t length = sizeof credentials;
+    if (::getsockopt(descriptor, SOL_SOCKET, SO_PEERCRED, &credentials, &length) != 0 ||
+        length != sizeof credentials) {
+        return false;
+    }
+    user = credentials.uid;
+    process = static_cast<i64>(credentials.pid);
+    return true;
+#else
+    gid_t group = 0;
+    if (::getpeereid(descriptor, &user, &group) != 0) return false;
+#if defined(__APPLE__) && defined(LOCAL_PEERPID)
+    pid_t pid = 0;
+    socklen_t length = sizeof pid;
+    if (::getsockopt(descriptor, SOL_LOCAL, LOCAL_PEERPID, &pid, &length) == 0) process = static_cast<i64>(pid);
+#endif
+    return true;
+#endif
+}
+
 [[nodiscard]] ErrorKind kind_of(const int error) noexcept {
     const ErrorKind result =
         error == EMFILE || error == ENFILE || error == ENOBUFS ? ErrorKind::limit_exceeded : ErrorKind::foreign_failure;
@@ -114,6 +181,135 @@ void close_descriptor(const int descriptor) noexcept {
 }
 
 } // namespace
+
+namespace {
+
+// ---- The SIGCHLD fallback (Loop::watch_process where there is no pidfd) ----
+
+OnceFlag child_signal_once{};
+// The self-pipe's ends plus one; 0 until the handler is installed.
+AtomicWord child_pipe_read{0};
+AtomicWord child_pipe_write{0};
+
+// Async-signal-safe: reads and one write on non-blocking descriptors.
+// Draining first makes every signal a new edge in every loop's epoll.
+void on_child_signal(const int signal_number) {
+    static_cast<void>(signal_number);
+    const int saved = errno;
+    const u32 read_end = child_pipe_read.load(MemoryOrder::acquire);
+    const u32 write_end = child_pipe_write.load(MemoryOrder::acquire);
+    if (read_end != 0 && write_end != 0) {
+        Byte drained[64];
+        while (::read(static_cast<int>(read_end - 1), drained, sizeof drained) > 0) {
+        }
+        const Byte one = 1;
+        static_cast<void>(::write(static_cast<int>(write_end - 1), &one, 1));
+    }
+    errno = saved;
+}
+
+// Installs the handler while SIGCHLD has its default action; otherwise the
+// fallback stays unavailable (another handler is never replaced, and an
+// ignored SIGCHLD reaps the children itself).
+void install_child_signal(void* const context) noexcept {
+    static_cast<void>(context);
+    struct sigaction previous{};
+    if (::sigaction(SIGCHLD, nullptr, &previous) != 0) return;
+    if ((previous.sa_flags & SA_SIGINFO) != 0 || previous.sa_handler != SIG_DFL) return;
+    int ends[2] = {-1, -1};
+    if (!posix::open_cloexec_pipe(ends)) return;
+    if (!posix::set_flags(ends[0]) || !posix::set_flags(ends[1])) {
+        static_cast<void>(::close(ends[0]));
+        static_cast<void>(::close(ends[1]));
+        return;
+    }
+    child_pipe_read.store(static_cast<u32>(ends[0]) + 1, MemoryOrder::release);
+    child_pipe_write.store(static_cast<u32>(ends[1]) + 1, MemoryOrder::release);
+    struct sigaction action{};
+    action.sa_handler = &on_child_signal;
+    static_cast<void>(sigemptyset(&action.sa_mask));  // unqualified: a macro on macOS
+    action.sa_flags = SA_RESTART | SA_NOCLDSTOP;
+    if (::sigaction(SIGCHLD, &action, nullptr) != 0) {
+        child_pipe_read.store(0, MemoryOrder::release);
+        child_pipe_write.store(0, MemoryOrder::release);
+        static_cast<void>(::close(ends[0]));
+        static_cast<void>(::close(ends[1]));
+    }
+}
+
+// The self-pipe's read end, installing the handler on first use; -1 when
+// the fallback is unavailable. The pipe is never closed.
+[[nodiscard]] int child_signal_pipe() noexcept {
+    call_once(child_signal_once, &install_child_signal, nullptr);
+    const u32 read_end = child_pipe_read.load(MemoryOrder::acquire);
+    const int result = read_end == 0 ? -1 : static_cast<int>(read_end - 1);
+    return result;
+}
+
+// Ends a watch whose handle was taken with an exchange.
+void end_process_watch(LoopState& loop, const i64 handle, const i64 process) noexcept {
+    if (handle >= 0) {
+        close_descriptor(descriptor_of(handle));
+    } else if (handle == process_watch_kqueue) {
+        posix::unwatch_process(loop, handle, process);
+    }
+}
+
+} // namespace
+
+namespace posix {
+
+int open_pidfd(const i64 process) noexcept {
+#if defined(__linux__)
+    const long made = ::syscall(SYS_pidfd_open, static_cast<pid_t>(process), 0U);
+    if (made < 0) return -1;
+    const int descriptor = static_cast<int>(made);
+    // pidfd_open sets close-on-exec itself; the poller needs no more.
+    return descriptor;
+#else
+    static_cast<void>(process);
+    errno = ENOSYS;
+    return -1;
+#endif
+}
+
+void note_process_exit(LoopState& loop, const u32 slot, const u32 generation) noexcept {
+    if (slot >= loop.limits.streams || loop.streams[slot].generation != generation) {
+        loop.counters.stale_completions += 1;
+        return;
+    }
+    StreamRecord& record = loop.streams[slot];
+    const i64 handle = __atomic_exchange_n(&record.process_handle, process_watch_none, __ATOMIC_SEQ_CST);
+    // The knote fired once (EV_ONESHOT); a pidfd is closed, which takes it
+    // out of the poller.
+    if (handle >= 0) close_descriptor(descriptor_of(handle));
+    if (record.process_noted) return;
+    record.process_noted = true;
+    record.process_exited = true;
+    loop.returned[mask_word(slot)] |= mask_bit(slot);
+}
+
+void note_process_key(LoopState& loop, const u64 key) noexcept {
+    const u32 slot = static_cast<u32>(key & 0xffffu);
+    const u32 generation = static_cast<u32>((key >> key_generation_shift) & 0xffffffffu);
+    note_process_exit(loop, slot, generation);
+}
+
+void check_children(LoopState& loop) noexcept {
+    for (u32 slot = 0; slot < loop.limits.streams; ++slot) {
+        StreamRecord& record = loop.streams[slot];
+        if (__atomic_load_n(&record.process_handle, __ATOMIC_SEQ_CST) != process_watch_signal) continue;
+        const i64 process = __atomic_load_n(&record.process_id, __ATOMIC_SEQ_CST);
+        if (process <= 0) continue;
+        siginfo_t info{};
+        const int looked = ::waitid(P_PID, static_cast<id_t>(process), &info, WEXITED | WNOHANG | WNOWAIT);
+        // ECHILD: reaped elsewhere, so it has ended too.
+        const bool exited = looked == 0 ? info.si_pid == static_cast<pid_t>(process) : errno == ECHILD;
+        if (exited) note_process_exit(loop, slot, record.generation);
+    }
+}
+
+} // namespace posix
 
 namespace backend {
 
@@ -187,10 +383,89 @@ WriteStep write(LoopState& loop, const u32 slot, const Segment* const segments, 
 }
 
 Returned take_returned(LoopState& loop, const u32 slot) noexcept {
+    StreamRecord& record = loop.streams[slot];
+    Returned result;
+    if (record.process_exited) {
+        record.process_exited = false;
+        result.job_exited = true;
+    }
+    return result;
+}
+
+OperationStatus watch_process(LoopState& loop, const u32 slot, const u32 generation, const i64 process) noexcept {
+    const Operation operation = "stxlib.io.watch_process";
+    StreamRecord& record = loop.streams[slot];
+    // One watch per stream: the pid claims it.
+    i64 unclaimed = 0;
+    if (!__atomic_compare_exchange_n(&record.process_id, &unclaimed, process, false, __ATOMIC_SEQ_CST,
+                                     __ATOMIC_SEQ_CST)) {
+        return host_failure::failed(ErrorKind::limit_exceeded, operation, HostCode::busy);
+    }
+    const posix::ProcessWatch made = posix::watch_process(loop, slot, generation, process);
+    i64 handle = process_watch_none;
+    switch (made.kind) {
+    case posix::ProcessWatch::Kind::watched:
+        handle = made.handle;
+        break;
+    case posix::ProcessWatch::Kind::use_signal: {
+        const int pipe_end = child_signal_pipe();
+        if (pipe_end < 0 || !posix::watch_child_pipe(loop, pipe_end)) {
+            __atomic_store_n(&record.process_id, static_cast<i64>(0), __ATOMIC_SEQ_CST);
+            return host_failure::failed(ErrorKind::unsupported, operation, HostCode::none);
+        }
+        handle = process_watch_signal;
+        break;
+    }
+    case posix::ProcessWatch::Kind::gone:
+        __atomic_store_n(&record.process_id, static_cast<i64>(0), __ATOMIC_SEQ_CST);
+        return host_failure::failed(ErrorKind::invalid_argument, operation, HostCode::invalid_state);
+    case posix::ProcessWatch::Kind::unsupported:
+        __atomic_store_n(&record.process_id, static_cast<i64>(0), __ATOMIC_SEQ_CST);
+        return host_failure::failed(ErrorKind::unsupported, operation, HostCode::none);
+    case posix::ProcessWatch::Kind::failed:
+    default:
+        __atomic_store_n(&record.process_id, static_cast<i64>(0), __ATOMIC_SEQ_CST);
+        return host_failure::failed(ErrorKind::foreign_failure, operation, HostCode::none,
+                                    posix::errno_code(made.error));
+    }
+    // Published after the poller holds it. The stream may have begun to
+    // close meanwhile: the closer clears accepting before the waiter's
+    // forget_process exchanges the handle, so either that exchange sees
+    // this store or the load below sees the close, and the handle is
+    // taken back here (both are sequentially consistent).
+    __atomic_store_n(&record.process_handle, handle, __ATOMIC_SEQ_CST);
+    const u64 gate = __atomic_load_n(&record.gate, __ATOMIC_SEQ_CST);
+    const bool open = (gate & detail::gate_taken) != 0 && (gate & detail::gate_accepting) != 0 &&
+                      detail::gate_generation(gate) == generation;
+    if (!open) {
+        const i64 taken = __atomic_exchange_n(&record.process_handle, process_watch_none, __ATOMIC_SEQ_CST);
+        end_process_watch(loop, taken, process);
+        __atomic_store_n(&record.process_id, static_cast<i64>(0), __ATOMIC_SEQ_CST);
+        return host_failure::failed(ErrorKind::invalid_argument, operation, HostCode::invalid_value);
+    }
+    if (handle == process_watch_signal) {
+        // The child may have exited before the watch: the waiter looks once.
+        __atomic_store_n(&loop.child_check, 1U, __ATOMIC_SEQ_CST);
+        backend::wake(loop);
+    }
+    return OperationStatus::success();
+}
+
+void forget_process(LoopState& loop, const u32 slot) noexcept {
+    StreamRecord& record = loop.streams[slot];
+    const i64 handle = __atomic_exchange_n(&record.process_handle, process_watch_none, __ATOMIC_SEQ_CST);
+    const i64 process = __atomic_exchange_n(&record.process_id, static_cast<i64>(0), __ATOMIC_SEQ_CST);
+    end_process_watch(loop, handle, process);
+    record.process_exited = false;
+    record.process_noted = false;
+}
+
+OperationStatus watch_job(LoopState& loop, const u32 slot, const u32 generation, const i64 job) noexcept {
     static_cast<void>(loop);
     static_cast<void>(slot);
-    const Returned result;
-    return result;
+    static_cast<void>(generation);
+    static_cast<void>(job);
+    return OperationStatus::failure(host_failure::record(ErrorKind::unsupported, "stxlib.io.watch_job", HostCode::none));
 }
 
 void cancel(LoopState& loop, const u32 slot, const bool receive, const bool send) noexcept {
@@ -218,13 +493,19 @@ OperationStatus listen(LoopState& loop, const u32 listener, const TextView name)
         const int error = errno;
         return host_failure::failed(kind_of(error), operation, HostCode::none, posix::errno_code(error));
     }
-    if (::bind(descriptor, reinterpret_cast<const sockaddr*>(&address), sizeof address) != 0 ||
-        ::listen(descriptor, SOMAXCONN) != 0) {
+    if (::bind(descriptor, reinterpret_cast<const sockaddr*>(&address), sizeof address) != 0) {
         const int error = errno;
         close_descriptor(descriptor);
         const ErrorKind kind = error == EADDRINUSE ? ErrorKind::limit_exceeded : kind_of(error);
         const HostCode code = error == EADDRINUSE ? HostCode::busy : HostCode::none;
         return host_failure::failed(kind, operation, code, posix::errno_code(error));
+    }
+    // This user's only, before anyone can connect.
+    if (::chmod(address.sun_path, S_IRUSR | S_IWUSR) != 0 || ::listen(descriptor, SOMAXCONN) != 0) {
+        const int error = errno;
+        close_descriptor(descriptor);
+        static_cast<void>(::unlink(address.sun_path));
+        return host_failure::failed(kind_of(error), operation, HostCode::none, posix::errno_code(error));
     }
     const u32 token = loop.limits.streams + listener;
     const OperationStatus watched = posix::watch(loop, token, descriptor);
@@ -271,6 +552,16 @@ AcceptStep accept(LoopState& loop, const u32 listener) noexcept {
     }
 }
 
+PeerCheck check_peer(LoopState& loop, const u32 listener, const i64 handle) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(listener);
+    PeerCheck result;
+    uid_t user = 0;
+    if (!peer_of(descriptor_of(handle), user, result.process)) return result;
+    result.verdict = user == ::geteuid() ? PeerCheck::Verdict::same_user : PeerCheck::Verdict::other_user;
+    return result;
+}
+
 AcceptReturned take_accept_returned(LoopState& loop, const u32 listener) noexcept {
     static_cast<void>(loop);
     static_cast<void>(listener);
@@ -313,14 +604,27 @@ OperationResult<i64> connect_local(const TextView name) noexcept {
         if (::connect(descriptor, reinterpret_cast<const sockaddr*>(&address), sizeof address) == 0) break;
         const int error = errno;
         if (error == EINTR) continue;
-        if (error == EINPROGRESS) break;
         close_descriptor(descriptor);
+        // Not connected yet: its server's user cannot be read, and waiting
+        // for it is not ours to do; the caller tries again like a busy one.
+        if (error == EINPROGRESS) {
+            return OperationResult<i64>::failure(host_failure::record(ErrorKind::limit_exceeded, operation,
+                                                                      HostCode::busy, posix::errno_code(error)));
+        }
         if (error == EAGAIN || error == EWOULDBLOCK) {
             return OperationResult<i64>::failure(host_failure::record(ErrorKind::limit_exceeded, operation,
                                                                       HostCode::busy, posix::errno_code(error)));
         }
         return OperationResult<i64>::failure(
             host_failure::record(kind_of(error), operation, HostCode::none, posix::errno_code(error)));
+    }
+    // The user's own (section 4): a server of another user hears nothing.
+    uid_t user = 0;
+    i64 process = 0;
+    if (!peer_of(descriptor, user, process) || user != ::geteuid()) {
+        close_descriptor(descriptor);
+        return OperationResult<i64>::failure(
+            host_failure::record(ErrorKind::permission_denied, operation, HostCode::none));
     }
     return OperationResult<i64>::success(static_cast<i64>(descriptor));
 }

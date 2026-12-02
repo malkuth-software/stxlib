@@ -341,9 +341,9 @@ failure; its search is unchanged.
 | `src/algorithms/stx_btree/detail/root_page.hpp` | `btree/include/stx_btree/detail/root_page.hpp` | `3fd3fcc81778acf81e9bc9fff1f2e488a035d1ef72ba0e94f5fd651ad76e6d32` |
 | `src/algorithms/stx_btree/detail/tree_algorithms.hpp` | `btree/include/stx_btree/detail/tree_algorithms.hpp` | `9885b89fd8c757e66ba5785a8b0be7e6b50115eac806bb4c6920fee2f836e26a` |
 | `src/algorithms/stx_btree/detail/tree_walk.hpp` | `btree/include/stx_btree/detail/tree_walk.hpp` | `a780c970259fb436fb1b5780d19cdd0074adad9a025b070cd015083ba05ccf16` |
-| `src/algorithms/stx_btree/detail/latch.hpp` (spins yield through `stxlib::yield_thread`) | `btree/include/stx_btree/detail/latch.hpp` | `da1043072930651c4d28bb8aa9e13163ca3f88c74a558045052f814bd78a3943` |
-| `src/algorithms/stx_btree/detail/latched_tree.hpp` (guarded: not instantiable until adapted) | `btree/include/stx_btree/detail/latched_tree.hpp` | `2598aeea11a5a5d6dea4b5ddbbc7000043584b0b42c506e568ccb0963d53e67e` |
-| `src/algorithms/stx_btree/detail/batch.hpp` | `btree/include/stx_btree/detail/batch.hpp` | `6008ad6c7006fdb485af4a48fae28bac18ca8274f45e7bfd33de48e197bf3904` |
+| `src/algorithms/stx_btree/detail/latch.hpp` (spins yield through `stxlib::yield_thread`; since moved to deprecated_code) | `btree/include/stx_btree/detail/latch.hpp` | `da1043072930651c4d28bb8aa9e13163ca3f88c74a558045052f814bd78a3943` |
+| `src/algorithms/stx_btree/detail/latched_tree.hpp` (guarded: not instantiable until adapted; since moved to deprecated_code) | `btree/include/stx_btree/detail/latched_tree.hpp` | `2598aeea11a5a5d6dea4b5ddbbc7000043584b0b42c506e568ccb0963d53e67e` |
+| `src/algorithms/stx_btree/detail/batch.hpp` (its `LatchedBatch` since moved to deprecated_code) | `btree/include/stx_btree/detail/batch.hpp` | `6008ad6c7006fdb485af4a48fae28bac18ca8274f45e7bfd33de48e197bf3904` |
 | `src/algorithms/stx_btree/detail/unsync_tree.hpp` (refuses an insertion it has no page for) | `btree/include/stx_btree/detail/unsync_tree.hpp` | `ab0621b94129a488853106030e4bdb486e388804fcbcb4be6d9441dd29cbcfa1` |
 | `src/algorithms/stx_btree/inline_key.hpp` | `btree/include/stx_btree/inline_key.hpp` | `0a9cfca23e44f5e3884584791e215ab14518e0690d9096007e9ac93619d98e0a` |
 | `src/algorithms/stx_btree/unsync_map.hpp` (`out_of_memory()`) | `btree/include/stx_btree/unsync_map.hpp` | `96a39f913bcf8c257c95e3d323c9cf2818ebf2c58d5a20462d876015ddd08a54` |
@@ -378,6 +378,11 @@ The tests run as before, with each write's result checked against
 refusal. `shared_refusals` is new: it covers refused first pages and
 splits through try_insert, insert, get_or_insert and insert_many. The
 ThreadSanitizer suppressions and the no-inlining rule are stx_auxlib's.
+
+Every file of this batch, with `detail/latch.hpp` and `LatchedBatch` from
+`detail/batch.hpp`, has since moved to deprecated_code by the owner's
+decision Q6 of 2026-12-01: the thread-shared map leaves the stx_btree audit.
+The rows below record what came in.
 
 | STXlib file | stx_auxlib file (at `b6e330a`) | Source SHA-256 |
 |---|---|---|
@@ -811,6 +816,34 @@ controls, 520 differ, each by one 32nd of a level (stx_conv's are binary64
 values rounded to a 32nd; these are the exact values rounded).
 Nothing of stx_conv is compiled or linked.
 
+### stxlib::conv::Surface: stx_conv's plot surface (2026-11-29)
+
+`src/algorithms/conv/surface_kernel.hpp` and `surface.cpp`, with the
+`Surface` section of `include/stxlib/conv.hpp`, are first party: a
+restatement in STXlib's rules of stx_conv's 2D surface (malkuth-software/stx,
+`stx_conv/`, at `7d6eef6`, last changed at `be99d4b`; the same licence as
+STXlib's, by the same holder), made so GUI.Forms' Plot3DView and stx's
+stx_raster3d could leave stx_conv with their pictures unchanged (STXC J9).
+
+| stx_conv file | SHA-256 | What was taken |
+|---|---|---|
+| `src/detail/surface_kernel.hpp` | `32a87f33a0801a2c84a23aa8259d3826aa1ea6c8cc3802d10210918904702952` | all of it: the jets, the seams, the end closures, the bubble limiters, the cell and its evaluation |
+| `src/surface.cpp` | `70fee415dc27aa9313a391de9b196f0648b910f876e1394c23761717ff978d8e` | all of it: the shape checks, the compile and the evaluations |
+| `include/stx_conv/surface.hpp` | `3768031dfb38f2bb28d7e369c9fe6bb13f72b24cc927eb42ffdb254696159936` | the shape, the sample and the class, in STXlib's types |
+
+The formulas are the same and in the same order, so every value and both
+derivatives are the same bits (stx's `stx_raster3d_surface_parity` compares
+them); std::floor, isfinite and fabs became exact equivalents, std::span a
+reference to an array, and the status codes STXlib's `OperationResult`.
+
+The bubble. The owner's note on moving consumers to stxlib::conv
+(2026-11-23) set the condition: "The bubble stays out until something truly
+needs it." The coordinator (2026-11-29), applying that condition, judged
+Plot3DView to meet it: its height surfaces use the continuous bubble, and
+dropping it would change the plots. So `Surface` carries the three bubble
+modes of stx_conv. The owner has not ruled on this case. The bubble flag of
+the image `Field` stays refused: no image path needs it.
+
 ### pow(double): the reciprocal grid (STXlib's own change, 2026-11-22)
 
 Today's pow(double) kernel (`src/algorithms/math/pow.cpp`, `pow_positive`)
@@ -880,7 +913,7 @@ sine 0 and cosine 1). No existing result changes; `math.sincosd.double`
 and `math.sincosd.float` in `tests/bit_identity_expected.txt` are unfrozen
 until the integrator's freezing run.
 
-### stx_fft: BFFT's three kernels, from `edf5f01` (first party, MIT; 2026-11-22)
+### stx_fft: BFFT's kernels, from `edf5f01` (first party, MIT; 2026-11-22)
 
 BFFT (falseywinchnet/bfft, the owner's own real FFT library) at
 `edf5f0134290d4cc368c50a77cc19040882beb48`, on the owner's direction of
@@ -889,7 +922,11 @@ kernel: plain (the DIF kernel), shifted (BODFT, its paired radix-4
 butterflies kept exactly) and dip (the DIP kernel, float64 only as in
 BFFT). The dip mode and `dip.inc` were deleted on 2026-11-28 (owner,
 projects `desks/coordinator/roadmap/STXC_AUDIT_LEDGER.md` B7 N2: "we can
-delete it- its available in bfft already"; STXC C4). The kernel text is BFFT's after a mechanical transform: fused
+delete it- its available in bfft already"; STXC C4). On 2026-12-01 the
+owner had BODFT removed: the shifted mode is the in-house PSFT's shifted
+walk at every size, and `bodft.inc` and BODFT's plan code are deleted, so
+nothing of `src/detail/bodft_kernel.hpp` or `src/bodft.cpp` is copied;
+BFFT's BODFT is the shifted mode's test oracle only. The kernel text is BFFT's after a mechanical transform: fused
 multiply-adds spelled out (A1 rule 1, so every SIMD tier gives the scalar
 tier's values), BFFT's vector macros as `lanes.inc` functions, the
 compile-time tier replaced by one compilation per run-time tier. The tables
@@ -904,9 +941,8 @@ map.
 | STXlib file | BFFT file (at `edf5f01`) | Source SHA-256 |
 |---|---|---|
 | `src/algorithms/fft/dif.inc` | `src/detail/bruun_dif_kernel.hpp` | `30ac06593d895f2861a7b97582e13751f3938ff2a977fe03a4208e190e702421` |
-| `src/algorithms/fft/bodft.inc` | `src/detail/bodft_kernel.hpp` | `9cf1ec5fdcd23550235cc9ffa61166070e6be33d25ddd0d7206ae3be0afa6022` |
 | `src/algorithms/fft/lanes.inc` | `src/detail/bruun_simd_backend.hpp` | `5786c268c7bbda85f0f0b81873ef337b8d88a62dd46b884db41055f35a769da7` |
-| `src/algorithms/fft/plan.cpp` | `src/bfft.cpp`, `src/bodft.cpp` (the plans) | `275d4d63e90870ec0ea8f9bf5f73c7364cc16942f4872b321b4c266d674d250a`, `a014504c578fc7b2dc6bd7f89e7effd08491cd4a5a36ccb0d0a0781ebddb4916` |
+| `src/algorithms/fft/plan.cpp` | `src/bfft.cpp` (the plan) | `275d4d63e90870ec0ea8f9bf5f73c7364cc16942f4872b321b4c266d674d250a` |
 | `include/stxlib/fft.hpp` | `include/bfft/bfft.hpp`, `include/bfft/bodft.hpp` (the interface's meaning, not its text) | `e40d5c82715c5747ad008e6f4059b1a1680005c4c1de8ebfe189f23b34f33ed1`, `46546cedfa60e095812783e18ab0a89c89e6da41863322fb93dfcf19a07cedb6` |
 | `src/algorithms/fft/NOTICE.md` | `LICENSE` (quoted verbatim) | `a03d30bb4f88439a5403d76cf44ef66a818d85327312cf20f9bf42f95b970cf5` |
 
@@ -1151,6 +1187,19 @@ which the chain passes case for case; `docs/TEXTLAYOUT.md` names the one
 rule this changed. That rule's 18.0.0 form (LB12a no longer excepting BA)
 is therefore inferred from the conformance file and unconfirmed against
 the text of UAX #14 18.0.0.
+
+### libc++ 22.1.8's `__config_site` for the Windows target (2026-11-30)
+
+`tools/windows_libcxx/__config_site` (Apache-2.0 WITH LLVM-exception; its
+LLVM notice is kept) is Homebrew llvm@22 22.1.8's
+`include/c++/v1/__config_site` (SHA-256
+`3ac5af56abfebec68f3ddc02f17f2312687441a5c3e0b11a450ef51480902413`), the file
+libc++'s CMake writes from `__config_site.in`, with four values set as
+`build_libcxx.sh`'s configuration sets them: `_LIBCPP_DISABLE_VISIBILITY_ANNOTATIONS`
+defined, `_LIBCPP_HAS_VENDOR_AVAILABILITY_ANNOTATIONS 0`, `_LIBCPP_NO_VCRUNTIME`
+defined, and `_LIBCPP_PSTL_BACKEND_STD_THREAD` in place of
+`_LIBCPP_PSTL_BACKEND_LIBDISPATCH` (`tools/windows_libcxx/README.md`). Used
+only to compile the Windows sources with `-fsyntax-only` on a Mac.
 
 ## Windows API metadata (third party, MIT OR Apache-2.0)
 

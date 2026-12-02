@@ -1,8 +1,8 @@
 // One SIMD tier of stx_fft's kernels. kernels_scalar.cpp, kernels_v128.cpp
 // and kernels_avx2_fma.cpp each define STXLIB_FFT_LEVEL (BFFT's BRUUN_LEVEL:
 // 0 scalar, 1 SSE2 or NEON, 2 AVX2) and STXLIB_FFT_VARIANT (the namespace),
-// then include this file, which compiles the four kernels for that tier
-// (DIF, DIT, BODFT) into namespace
+// then include this file, which compiles the plain mode's two classic
+// kernels for that tier (DIF, DIT) into namespace
 // stxlib::fft::detail::STXLIB_FFT_VARIANT and defines its Kernels table
 // (plan_state.hpp).
 //
@@ -52,9 +52,6 @@
 #define STXLIB_FFT_TARGET_PUSH \
     _Pragma("clang attribute push(__attribute__((target(\"avx2,fma\"))), apply_to = function)")
 #define STXLIB_FFT_TARGET_POP _Pragma("clang attribute pop")
-#elif defined(__GNUC__)
-#define STXLIB_FFT_TARGET_PUSH _Pragma("GCC push_options") _Pragma("GCC target(\"avx2,fma\")")
-#define STXLIB_FFT_TARGET_POP _Pragma("GCC pop_options")
 #else
 // MSVC compiles AVX2 intrinsics in any function.
 #define STXLIB_FFT_TARGET_PUSH
@@ -79,14 +76,12 @@ namespace stxlib::fft::detail::STXLIB_FFT_VARIANT {
 namespace {
 
 // BFFT's ilog2_pow2 and bfft_ctz_u32 (n and x are powers of two here).
-inline int ilog2_pow2(int n) noexcept { return std::countr_zero(static_cast<unsigned>(n)); }
-inline unsigned ctz_u32(unsigned x) noexcept { return static_cast<unsigned>(std::countr_zero(x)); }
+inline i32 ilog2_pow2(i32 n) noexcept { return std::countr_zero(static_cast<u32>(n)); }
+inline u32 ctz_u32(u32 x) noexcept { return static_cast<u32>(std::countr_zero(x)); }
 
 #include "lanes.inc"
 
 #include "dif.inc"
-
-#include "bodft.inc"
 
 #include "dit.inc"
 
@@ -109,29 +104,6 @@ void dif_forward32(const DifTables& tables, const float* input, Complex32* outpu
 void dif_inverse32(const DifTables& tables, const Complex32* input, float* output) noexcept {
     const DifKernel kernel(tables);
     kernel.inverse_f32(input, output);
-}
-
-using Bodft64 = BodftKernel<Complex64, double, BodftLevel64>;
-using Bodft32 = BodftKernel<Complex32, float, BodftLevel32>;
-
-void bodft_forward64(const BodftTables& tables, const double* input, Complex64* output) noexcept {
-    const Bodft64 kernel(tables, tables.level64, tables.root4, tables.scratch64);
-    kernel.forward(input, output);
-}
-
-void bodft_inverse64(const BodftTables& tables, const Complex64* input, double* output) noexcept {
-    const Bodft64 kernel(tables, tables.level64, tables.root4, tables.scratch64);
-    kernel.inverse(input, output);
-}
-
-void bodft_forward32(const BodftTables& tables, const float* input, Complex32* output) noexcept {
-    const Bodft32 kernel(tables, tables.level32, tables.root4f, tables.scratch32);
-    kernel.forward(input, output);
-}
-
-void bodft_inverse32(const BodftTables& tables, const Complex32* input, float* output) noexcept {
-    const Bodft32 kernel(tables, tables.level32, tables.root4f, tables.scratch32);
-    kernel.inverse(input, output);
 }
 
 void dit_forward64(const DitTables& tables, const double* input, Complex64* output, double* work) noexcept {
@@ -161,10 +133,6 @@ const Kernels kernels = {
     .dif_inverse64 = &dif_inverse64,
     .dif_forward32 = &dif_forward32,
     .dif_inverse32 = &dif_inverse32,
-    .bodft_forward64 = &bodft_forward64,
-    .bodft_inverse64 = &bodft_inverse64,
-    .bodft_forward32 = &bodft_forward32,
-    .bodft_inverse32 = &bodft_inverse32,
     .dit_forward64 = &dit_forward64,
     .dit_inverse64 = &dit_inverse64,
     .dit_forward32 = &dit_forward32,

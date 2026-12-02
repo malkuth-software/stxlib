@@ -21,8 +21,8 @@ else()
 endif()
 option(STXLIB_TESTS "Build STXlib's tests and proof harnesses" ${STXLIB_TESTS_DEFAULT})
 
-if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
-    message(FATAL_ERROR "STXlib builds with Clang or GCC (include/stxlib/types.hpp uses their predefined type macros)")
+if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    message(FATAL_ERROR "STXlib builds with Clang only (Unique, Shared and Weak are [[clang::trivial_abi]]; include/stxlib/types.hpp uses its predefined type macros)")
 endif()
 
 find_package(Threads REQUIRED)
@@ -85,6 +85,13 @@ if("${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_INIT}" MATCHES "-fsanitize=" OR STXLIB_
 else()
     set(stxlib_sanitized OFF)
 endif()
+# ThreadSanitizer, the slowest tree, whose tests may run in more parts
+# (stxlib_add_sanitizer_shards' TSAN).
+if("${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_INIT}" MATCHES "-fsanitize=([a-z,]*,)?thread")
+    set(stxlib_tsan ON)
+else()
+    set(stxlib_tsan OFF)
+endif()
 
 function(stxlib_switch name description)
     set(${name} AUTO CACHE STRING "${description}: AUTO (Debug and sanitizer builds), ON or OFF")
@@ -129,6 +136,69 @@ function(stxlib_add_shards name count)
     foreach(shard RANGE ${last})
         add_test(NAME ${name}_${shard} COMMAND ${ARGN} --shard ${shard}/${count})
     endforeach()
+endfunction()
+
+# A test in parts by configuration (stxlib#16, 2026-12-02: the parts sized
+# for about 30 s under each sanitizer). With a sanitizer it runs in
+# <sanitized> parts, under ThreadSanitizer in TSAN <n> parts when given
+# (TSan is the slowest tree; ASan keeps <sanitized>, so it is not split
+# further than it needs), otherwise in <plain>: <name>_0 to <name>_<N-1>, each
+# running the command with `--shard K/N` (tests/shard.hpp), or <name> whole
+# for one part. COLLECT, for a test with checks over all its items: each
+# part also gets `--tally` and writes its sums to tallies/<name>.K in the
+# build tree, and <name>_collect, which a ctest fixture runs after the
+# parts, combines them and makes those checks over the whole (a whole run
+# makes them itself). PREPARE, with COLLECT, for a test whose parts share a
+# costly input: <name>_prepare runs the command with `--prepare --tally`
+# once, before the parts (a ctest fixture), and writes it beside the
+# tallies for the parts to read; a whole run makes it itself. ENVIRONMENT
+# and SKIP_RETURN_CODE 77 (a forced SIMD level this machine lacks) apply to
+# every entry.
+function(stxlib_add_sanitizer_shards name plain sanitized)
+    cmake_parse_arguments(PARSE_ARGV 3 stxlib_parts "COLLECT;PREPARE" "TSAN" "ENVIRONMENT;COMMAND")
+    set(count ${plain})
+    if(stxlib_sanitized)
+        set(count ${sanitized})
+    endif()
+    if(stxlib_tsan AND stxlib_parts_TSAN)
+        set(count ${stxlib_parts_TSAN})
+    endif()
+    set(entries)
+    if(count EQUAL 1)
+        add_test(NAME ${name} COMMAND ${stxlib_parts_COMMAND})
+        list(APPEND entries ${name})
+    else()
+        set(tally)
+        if(stxlib_parts_COLLECT)
+            file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/tallies)
+            set(tally --tally ${CMAKE_CURRENT_BINARY_DIR}/tallies/${name})
+        endif()
+        if(stxlib_parts_PREPARE)
+            add_test(NAME ${name}_prepare COMMAND ${stxlib_parts_COMMAND} --prepare ${tally})
+            set_tests_properties(${name}_prepare PROPERTIES FIXTURES_SETUP ${name}_prepared)
+            list(APPEND entries ${name}_prepare)
+        endif()
+        math(EXPR last "${count} - 1")
+        foreach(shard RANGE ${last})
+            add_test(NAME ${name}_${shard} COMMAND ${stxlib_parts_COMMAND} --shard ${shard}/${count} ${tally})
+            list(APPEND entries ${name}_${shard})
+            if(stxlib_parts_COLLECT)
+                set_tests_properties(${name}_${shard} PROPERTIES FIXTURES_SETUP ${name}_tallies)
+            endif()
+            if(stxlib_parts_PREPARE)
+                set_tests_properties(${name}_${shard} PROPERTIES FIXTURES_REQUIRED ${name}_prepared)
+            endif()
+        endforeach()
+        if(stxlib_parts_COLLECT)
+            add_test(NAME ${name}_collect COMMAND ${stxlib_parts_COMMAND} --collect ${count} ${tally})
+            set_tests_properties(${name}_collect PROPERTIES FIXTURES_REQUIRED ${name}_tallies)
+            list(APPEND entries ${name}_collect)
+        endif()
+    endif()
+    if(stxlib_parts_ENVIRONMENT)
+        set_tests_properties(${entries} PROPERTIES ENVIRONMENT "${stxlib_parts_ENVIRONMENT}")
+    endif()
+    set_tests_properties(${entries} PROPERTIES SKIP_RETURN_CODE 77)
 endfunction()
 stxlib_switch_condition(STXLIB_ALLOCATION_TAGS stxlib_tags_on)
 stxlib_switch_condition(STXLIB_LOCK_CHECKS stxlib_lock_checks_on)
@@ -476,6 +546,7 @@ set(STXLIB_BOUNDARY_SOURCES
     src/core/files.cpp
     src/core/images.cpp
     src/core/io.cpp
+    src/core/io_blocking.cpp
     src/core/known_directories.cpp
     src/core/library.cpp
     src/core/local_time.cpp
@@ -641,14 +712,15 @@ endif()
 # on the POSIX hosts the shared handle calls (posix/io_posix.cpp) with one
 # poller: epoll on Linux, kqueue on macOS and FreeBSD, or poll with
 # STXLIB_IO_POLL, which CI builds on Linux and macOS so the fallback stays
-# tested.
+# tested. The blocking edge's thread calls (io_blocking_*.cpp, section 15)
+# sit beside each host's handle calls.
 option(STXLIB_IO_POLL "Build the I/O layer's poll fallback instead of epoll or kqueue (POSIX hosts)" OFF)
 if(STXLIB_HOST_FAMILY STREQUAL "windows")
-    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/windows/io_windows.cpp)
+    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/windows/io_windows.cpp src/hosted/windows/io_blocking_windows.cpp)
 elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/emscripten/io_emscripten.cpp)
 else()
-    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/io_posix.cpp)
+    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/io_posix.cpp src/hosted/posix/io_blocking_posix.cpp)
     if(STXLIB_IO_POLL)
         list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/io_poll.cpp)
     elseif(STXLIB_HOST_FAMILY STREQUAL "macos" OR STXLIB_HOST_FAMILY STREQUAL "freebsd")
@@ -721,7 +793,7 @@ if(STXLIB_HOST_FAMILY STREQUAL "windows")
     # Synchronization.lib); kernel32's import library does not carry them.
     # recv, WSARecv, WSASend and ioctlsocket (io_windows.cpp, the I/O
     # layer's adopted TCP sockets) are ws2_32's.
-    target_link_libraries(stxlib_boundary PUBLIC bcrypt shell32 ole32 kernel32 mincore synchronization ws2_32)
+    target_link_libraries(stxlib_boundary PUBLIC bcrypt shell32 ole32 kernel32 mincore synchronization ws2_32 advapi32)
 elseif(STXLIB_HOST_FAMILY STREQUAL "glibc")
     # dlopen, dlsym, dladdr and dl_iterate_phdr (library_posix.cpp,
     # image_regions_elf.cpp): libc itself from glibc 2.34; CMAKE_DL_LIBS
@@ -883,6 +955,7 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/conv/kernels_scalar.cpp
     src/algorithms/conv/kernels_v128.cpp
     src/algorithms/conv/line_field.cpp
+    src/algorithms/conv/surface.cpp
     src/algorithms/crc32c.cpp
     src/algorithms/conv/transfer.cpp
     src/algorithms/case_folding.cpp
@@ -899,8 +972,10 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/numeric_text.cpp
     src/algorithms/precedence.cpp
     src/algorithms/frozen_map.cpp
-    # stx_fft (include/stxlib/fft.hpp): the plans, and BFFT's three kernels
-    # compiled once per SIMD tier (src/algorithms/fft/variant.inc; the
+    src/algorithms/hash_map.cpp
+    src/algorithms/ordered_map.cpp
+    # stx_fft (include/stxlib/fft.hpp): the plans, and BFFT's DIF and DIT
+    # kernels (the plain mode's) compiled once per SIMD tier (src/algorithms/fft/variant.inc; the
     # vector128 and avx2_fma files are empty where the tier does not exist,
     # and avx2_fma's code is compiled for that target by an attribute, never
     # by a command-line -mavx2).
@@ -908,7 +983,8 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/fft/kernels_scalar.cpp
     src/algorithms/fft/kernels_v128.cpp
     src/algorithms/fft/kernels_avx2_fma.cpp
-    # The plain mode's PSFT (src/algorithms/fft/walk.inc) per walk tier: the
+    # The PSFT (src/algorithms/fft/walk.inc; the plain mode's from N = 16, the
+    # shifted mode's at every size) per walk tier: the
     # exact build on plain lanes everywhere, on 128-bit vectors, and the fused
     # build on 128-bit vectors (NEON; SSE with FMA3 through an attribute).
     src/algorithms/fft/walk_plan.cpp
@@ -942,6 +1018,7 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/random.cpp
     src/algorithms/row_height_index.cpp
     src/algorithms/simd.cpp
+    src/algorithms/stx_btree/sequence_revision.cpp
     src/algorithms/syntax/css.cpp
     src/algorithms/syntax/document.cpp
     src/algorithms/syntax/engine.cpp
@@ -1054,9 +1131,9 @@ if(STXLIB_BUILD_TOOLS)
         target_compile_options(stxlib_gen_${table}_table PRIVATE -ffp-contract=off -fno-fast-math)
     endforeach()
     # The minimum-remainder search of tools/math/sincos_certificate.py (an
-    # ordered index from src/algorithms/stx_btree; unsigned __int128, so Clang
-    # or GCC only).
-    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    # ordered index from src/algorithms/stx_btree; unsigned __int128, as
+    # every Clang target has).
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         add_executable(stxlib_sincos_minimum_remainder tools/math/sincos_minimum_remainder.cpp)
         target_compile_features(stxlib_sincos_minimum_remainder PRIVATE cxx_std_20)
         target_include_directories(stxlib_sincos_minimum_remainder PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -1094,7 +1171,7 @@ if(STXLIB_TESTS)
 
     set(stxlib_boundary_tests vocabulary memory platform path files threads thread_pool local_time rounding
                                owned_vocabulary owned_text ascii_search heap transcode thread_records channels
-                               atomic_word stop_token locks casts)
+                               atomic_word stop_token locks casts trivial_relocation unique_callback)
     if(STXLIB_EXCEPTIONS)
         list(APPEND stxlib_boundary_tests gate trampoline shadow)
     endif()
@@ -1166,11 +1243,41 @@ if(STXLIB_TESTS)
         add_test(NAME stxlib_io_windows_probe COMMAND stxlib_io_windows_probe)
     endif()
 
+    # The host C library's stream lock on stderr held by another thread:
+    # _lock_file/_unlock_file on Windows (STXlib's stdio.h and ucrtbase.def),
+    # flockfile/funlockfile elsewhere (tests/stream_lock_tests.cpp). Host C
+    # library only, no STXlib. A lock never released hangs: the timeout ends
+    # it; the case takes about 0.1 s.
+    if(NOT stxlib_web_tests)
+        add_executable(stxlib_stream_lock_tests tests/stream_lock_tests.cpp)
+        target_compile_features(stxlib_stream_lock_tests PRIVATE cxx_std_20)
+        target_compile_options(stxlib_stream_lock_tests PRIVATE ${stxlib_test_warnings})
+        target_link_libraries(stxlib_stream_lock_tests PRIVATE Threads::Threads)
+        add_test(NAME stxlib_stream_lock_tests COMMAND stxlib_stream_lock_tests)
+        set_tests_properties(stxlib_stream_lock_tests PROPERTIES TIMEOUT 30)
+    endif()
+
     # A benchmark of stxlib::memory beside the host's malloc
     # (tests/memory_bench.cpp). Not a test: built, never run by ctest.
     add_executable(stxlib_memory_bench tests/memory_bench.cpp)
     target_link_libraries(stxlib_memory_bench PRIVATE stxlib::boundary Threads::Threads)
     target_compile_options(stxlib_memory_bench PRIVATE ${stxlib_test_warnings})
+
+    # A benchmark of trivial relocation and trivial_abi (std:: weak spots
+    # audit 2026-12-01, item 2; tests/relocation_bench.cpp): growing a
+    # Vector of owners and passing an owner by value, each beside an
+    # undeclared owner (the path before the change) and std::unique_ptr.
+    # Not a test: built, never run by ctest.
+    add_executable(stxlib_relocation_bench tests/relocation_bench.cpp)
+    target_link_libraries(stxlib_relocation_bench PRIVATE stxlib::boundary)
+    target_compile_options(stxlib_relocation_bench PRIVATE ${stxlib_test_warnings})
+
+    # A benchmark of UniqueCallback beside std::function and CallbackTarget:
+    # call and construction cost (tests/unique_callback_bench.cpp). Not a
+    # test: built, never run by ctest.
+    add_executable(stxlib_unique_callback_bench tests/unique_callback_bench.cpp)
+    target_link_libraries(stxlib_unique_callback_bench PRIVATE stxlib::boundary)
+    target_compile_options(stxlib_unique_callback_bench PRIVATE ${stxlib_test_warnings})
 
     # A benchmark of the I/O layer beside today's PipeReader and PipeWriter
     # path: MCP-sized round-trip latency (the headline), bandwidth, system
@@ -1253,13 +1360,20 @@ if(STXLIB_TESTS)
         add_executable(stxlib_stx_minmallocpp_interleave tests/stx_minmallocpp_interleave.cpp
             $<TARGET_OBJECTS:stxlib_stx_minmallocpp_stepped>)
         target_include_directories(stxlib_stx_minmallocpp_interleave PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
+            ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests)
         target_compile_features(stxlib_stx_minmallocpp_interleave PRIVATE cxx_std_20)
         target_compile_options(stxlib_stx_minmallocpp_interleave PRIVATE ${stxlib_test_warnings})
         target_compile_definitions(stxlib_stx_minmallocpp_interleave PRIVATE
             STXLIB_STX_MINMALLOCPP_CHECKS STXLIB_STX_MINMALLOCPP_INTERLEAVE)
         target_link_libraries(stxlib_stx_minmallocpp_interleave PRIVATE Threads::Threads $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
-        add_test(NAME stxlib_stx_minmallocpp_interleave COMMAND stxlib_stx_minmallocpp_interleave 2)
+        # In 7 shards by subtree of the search, 10 with a sanitizer
+        # (stxlib_stx_minmallocpp_interleave_0 to _6 or _9; the file's
+        # header): whole, it took 94 s on stxlib#16's linux-glibc asan leg
+        # (STXlib CI budget: no test over a minute), and shard 3 of 7 took
+        # 70 s under TSan. _partition checks the sharding on made-up
+        # decision trees.
+        stxlib_add_sanitizer_shards(stxlib_stx_minmallocpp_interleave 7 10 COMMAND stxlib_stx_minmallocpp_interleave 2)
+        add_test(NAME stxlib_stx_minmallocpp_interleave_partition COMMAND stxlib_stx_minmallocpp_interleave --check-shards)
     endif()
 
     # The fixed-region backend (STXC G1) in every configuration: the
@@ -1407,7 +1521,7 @@ if(STXLIB_TESTS)
     # stxlib::algorithms.
     # xml_tests use read() and the Utf8String writer, which a bounded-only
     # build does not have; xml_bounded_tests run in every build.
-    set(stxlib_algorithms_test_names calendar conv crc32c frozen_map hash numeric_text precedence random simd syntax
+    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c frozen_map hash hash_map numeric_text ordered_map precedence random simd syntax
         xml_bounded)
     if(NOT STXLIB_XML_BOUNDED_ONLY)
         list(APPEND stxlib_algorithms_test_names xml)
@@ -1542,16 +1656,64 @@ if(STXLIB_TESTS)
     # One process ran them all until 2026-11-29: 15 to 26 minutes per level
     # in the Debug trees.
     set(stxlib_conv_sections field_matches_reference k1_tiers_identical previews_match_field axis_canon
-        affine_and_mesh_canon projective_canon local_recompile longer_axis_first regional_axis_canon line_field
+        affine_canon affine_canon_uncached mesh_canon_uncached mesh_canon_fold canon_rows_match_whole projective_canon_mild projective_canon_strong local_recompile longer_axis_first regional_axis_canon line_field
         refusals digest_outputs composited_affine)
     add_test(NAME stxlib_conv_tests_sections COMMAND stxlib_conv_tests --sections ${stxlib_conv_sections})
+    # With a sanitizer the slowest sections run in parts (`--shard K/N`;
+    # stxlib_conv_<section>_<level>_<K>, then _collect for the shares of
+    # exact pixels). ASan's counts (sanitized=) are sized from stxlib#16's
+    # TSan times for about 30 s a part (2026-12-02: projective_canon_strong
+    # 134 s, composited_affine 102 s, affine_canon_uncached 79 s,
+    # mesh_canon_uncached 78 s, regional_axis_canon 70 s,
+    # projective_canon_mild 63 s), which ASan's are below. TSan's (tsan=)
+    # are larger: with five parts the strong canon still took about 100 s a
+    # part on tsan-1 and its vector128 run 65 s on tsan-2, the parts running
+    # side by side with the rest of the leg; strong about three times, the
+    # rest of the family doubled. But fifteen parts of the strong canon
+    # still took 65 s each on the M4, because each part rendered the whole
+    # destination and compared only its share. Since then a canon part
+    # renders only its own rows (tests/conv_tests.cpp, the file's note; a
+    # whole run still renders whole, and canon_rows_match_whole shows the
+    # rows have the whole render's bytes in every configuration), so
+    # a part costs the whole over the count, plus the cell cache a row no
+    # longer shares with its tile's other rows (at most about twice the
+    # cell building, by the footprints); regional_axis_canon's large whole
+    # render, the reference for its strips, is made once by its _prepare
+    # step (PREPARE) instead of in every part, which still compile the large
+    # field (a field is not written to a file). The counts below aim at
+    # about 30 s a part under TSan on the GitHub runners at the worst
+    # cache factor.
+    set(stxlib_conv_sanitized_parts projective_canon_strong=4 composited_affine=4 affine_canon_uncached=2
+        mesh_canon_uncached=2 regional_axis_canon=3 projective_canon_mild=2)
+    set(stxlib_conv_tsan_parts projective_canon_strong=8 composited_affine=8 affine_canon_uncached=3
+        mesh_canon_uncached=3 regional_axis_canon=3 projective_canon_mild=4)
+    # Every section but k1_tiers_identical once per SIMD level and not also
+    # unforced: the machine's own level runs through its forced entry, and a
+    # skip means only that the machine lacks the tier (tests/forced_level.hpp).
     foreach(section IN LISTS stxlib_conv_sections)
-        add_test(NAME stxlib_conv_${section} COMMAND stxlib_conv_tests ${section})
-        if(NOT section STREQUAL "k1_tiers_identical")
+        set(parts 1)
+        foreach(entry IN LISTS stxlib_conv_sanitized_parts)
+            if(entry MATCHES "^${section}=([0-9]+)$")
+                set(parts ${CMAKE_MATCH_1})
+            endif()
+        endforeach()
+        set(tsan_parts ${parts})
+        foreach(entry IN LISTS stxlib_conv_tsan_parts)
+            if(entry MATCHES "^${section}=([0-9]+)$")
+                set(tsan_parts ${CMAKE_MATCH_1})
+            endif()
+        endforeach()
+        set(prepare)
+        if(section STREQUAL "regional_axis_canon")
+            set(prepare PREPARE)
+        endif()
+        if(section STREQUAL "k1_tiers_identical")
+            stxlib_add_sanitizer_shards(stxlib_conv_${section} 1 ${parts} TSAN ${tsan_parts} COLLECT ${prepare}
+                COMMAND stxlib_conv_tests ${section})
+        else()
             foreach(level IN ITEMS scalar vector128 avx2_fma)
-                add_test(NAME stxlib_conv_${section}_${level} COMMAND stxlib_conv_tests ${section})
-                set_tests_properties(stxlib_conv_${section}_${level} PROPERTIES
-                    ENVIRONMENT "STX_SIMD_LEVEL=${level}" SKIP_RETURN_CODE 77)
+                stxlib_add_sanitizer_shards(stxlib_conv_${section}_${level} 1 ${parts} TSAN ${tsan_parts} COLLECT ${prepare}
+                    ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_conv_tests ${section})
             endforeach()
         endif()
     endforeach()
@@ -1567,7 +1729,8 @@ if(STXLIB_TESTS)
     add_executable(stxlib_font_file_tests tests/font_file_tests.cpp)
     target_link_libraries(stxlib_font_file_tests PRIVATE stxlib::algorithms)
     target_compile_options(stxlib_font_file_tests PRIVATE ${stxlib_test_warnings})
-    add_test(NAME stxlib_font_file_tests COMMAND stxlib_font_file_tests)
+    # In 5 parts with a sanitizer (109 s whole on stxlib#16's asan leg).
+    stxlib_add_sanitizer_shards(stxlib_font_file_tests 1 5 COLLECT COMMAND stxlib_font_file_tests)
     # stxlib::glyphs: the hinter against letters the test draws
     # (tests/glyph_hinter_tests.cpp).
     add_executable(stxlib_glyph_hinter_tests tests/glyph_hinter_tests.cpp)
@@ -1650,11 +1813,25 @@ if(STXLIB_TESTS)
         add_executable(stxlib_ic_run tests/ic/ic_run.cpp)
         target_link_libraries(stxlib_ic_run PRIVATE stxlib_ic_engine)
         target_compile_options(stxlib_ic_run PRIVATE ${stxlib_test_warnings})
-        add_test(NAME stxlib_ic_engine_run COMMAND stxlib_ic_run --cases 200 --steps 32)
+        # The bounded run in 13 shards (stxlib_ic_engine_run_0 to _12, `--shard
+        # K/N` over the run's cases; tests/ic/ic_run.cpp): whole, it timed out
+        # at 180 s on stxlib#16's linux-glibc asan leg once the context and io
+        # components came in (STXlib CI budget: no test over a minute). 13 is
+        # prime to the run's natural groups (200 cases, legal and misuse, 28
+        # components), so each shard takes its share of every component.
+        # stxlib_ic_engine_run_partition checks, without running a case, that
+        # the shards together hold every case of the run exactly once.
+        set(stxlib_ic_engine_shards 13)
+        stxlib_add_shards(stxlib_ic_engine_run ${stxlib_ic_engine_shards} stxlib_ic_run --cases 200 --steps 32)
+        add_test(NAME stxlib_ic_engine_run_partition
+                 COMMAND stxlib_ic_run --cases 200 --steps 32 --check-shards ${stxlib_ic_engine_shards})
         # The engine locks its Mutex slots in whatever order a case draws, in
         # one thread; ThreadSanitizer's lock-order check reads that as a
         # potential deadlock (STXlib CI, 2026-11-23), so it is off here.
-        set_tests_properties(stxlib_ic_engine_run PROPERTIES ENVIRONMENT "TSAN_OPTIONS=detect_deadlocks=0")
+        math(EXPR stxlib_ic_engine_last_shard "${stxlib_ic_engine_shards} - 1")
+        foreach(shard RANGE ${stxlib_ic_engine_last_shard})
+            set_tests_properties(stxlib_ic_engine_run_${shard} PROPERTIES ENVIRONMENT "TSAN_OPTIONS=detect_deadlocks=0")
+        endforeach()
         file(GLOB stxlib_ic_regressions CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tests/ic/regressions/*.cpp)
         foreach(regression IN LISTS stxlib_ic_regressions)
             get_filename_component(regression_name ${regression} NAME_WE)
@@ -1691,7 +1868,12 @@ if(STXLIB_TESTS)
         target_include_directories(stxlib_${test_name}_checked_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_${test_name}_checked_tests PRIVATE ${stxlib_test_warnings})
         target_compile_definitions(stxlib_${test_name}_checked_tests PRIVATE STXLIB_GLYPHS_CHECKS_EXPECTED)
-        add_test(NAME stxlib_${test_name}_checked_tests COMMAND stxlib_${test_name}_checked_tests)
+        if(test_name STREQUAL "font_file")
+            # In 5 parts with a sanitizer (129 s whole on stxlib#16's asan leg).
+            stxlib_add_sanitizer_shards(stxlib_font_file_checked_tests 1 5 COLLECT COMMAND stxlib_font_file_checked_tests)
+        else()
+            add_test(NAME stxlib_${test_name}_checked_tests COMMAND stxlib_${test_name}_checked_tests)
+        endif()
     endforeach()
     # The glyph code's leaves: every symbol its objects leave undefined is
     # STXlib's allocator, lock, error record or requirement failure, or a
@@ -1918,7 +2100,11 @@ if(STXLIB_TESTS)
             target_include_directories(${math_test} PRIVATE
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/src)
             target_compile_options(${math_test} PRIVATE ${stxlib_frame_pointers} ${stxlib_math_options})
-            add_test(NAME ${math_test} COMMAND ${math_test})
+            # stxlib_math_tests runs once per forced level below where the
+            # build dispatches, so not also unforced.
+            if(NOT (math_test STREQUAL "stxlib_math_tests" AND STXLIB_MATH_DISPATCH))
+                add_test(NAME ${math_test} COMMAND ${math_test})
+            endif()
         endforeach()
         # Both paths of the switched kernels (src/algorithms/math/paths.hpp):
         # region.cpp and trig_region.cpp are library kernel sources; the test
@@ -1940,9 +2126,9 @@ if(STXLIB_TESTS)
             add_test(NAME ${math_test} COMMAND ${math_test})
         endforeach()
         # Every variant on this machine: the forced levels run the same frozen
-        # hashes through v128 and, where the CPU has it, avx2_fma. A forced
-        # level at or above the machine's repeats stxlib_math_tests and is
-        # skipped (tests/forced_level.hpp), as for fft, fft_walk and conv.
+        # hashes through scalar, v128 and, where the CPU has it, avx2_fma. A
+        # forced level above the machine's is skipped: the machine lacks it
+        # (tests/forced_level.hpp), as for fft, fft_walk and conv.
         if(STXLIB_MATH_DISPATCH)
             foreach(level IN ITEMS scalar vector128 avx2_fma)
                 add_test(NAME stxlib_math_tests_${level} COMMAND stxlib_math_tests)
@@ -1963,7 +2149,7 @@ if(STXLIB_TESTS)
         target_include_directories(stxlib_${sequence_test}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_${sequence_test}_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_${sequence_test}_tests COMMAND stxlib_${sequence_test}_tests)
-        set_tests_properties(stxlib_${sequence_test}_tests PROPERTIES TIMEOUT 1200)
+        set_tests_properties(stxlib_${sequence_test}_tests PROPERTIES TIMEOUT 60)
     endforeach()
     # The fixed-order reductions (src/core/float_reduce.hpp, F5 = 1): the
     # shape by hand and against a restatement, and the pool forms against
@@ -2013,34 +2199,64 @@ if(STXLIB_TESTS)
     target_compile_options(stxlib_unsync_map_tests PRIVATE ${stxlib_test_warnings})
     add_test(NAME stxlib_unsync_map_tests COMMAND stxlib_unsync_map_tests)
     set_tests_properties(stxlib_unsync_map_tests PROPERTIES TIMEOUT 600)
-    # The shared ordered map (src/algorithms/stx_btree/bbtree_map.hpp): the
-    # single-thread differential with the structural check, the threaded
-    # runs, refused insertions, and the timed stress run (2 seconds a
-    # shape, as stx_btree's own build passes it). From stx_auxlib b6e330a,
-    # with its ThreadSanitizer handling: no inlining under TSan, so an
-    # optimistic reader keeps its frame, and the suppressions name those
-    # readers only (tests/stx_btree/tsan_btree_suppressions.txt).
-    foreach(shared_test IN ITEMS bbtree_map stress)
-        add_executable(stxlib_btree_${shared_test}_tests tests/stx_btree/${shared_test}_test.cpp)
-        target_link_libraries(stxlib_btree_${shared_test}_tests PRIVATE stxlib::algorithms)
-        target_include_directories(stxlib_btree_${shared_test}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
-        target_compile_options(stxlib_btree_${shared_test}_tests PRIVATE ${stxlib_test_warnings})
-        if("${CMAKE_CXX_FLAGS}" MATCHES "-fsanitize=[^ ]*thread")
-            target_compile_options(stxlib_btree_${shared_test}_tests PRIVATE -fno-inline)
-        endif()
-        set(shared_arguments)
-        if(shared_test STREQUAL "stress")
-            set(shared_arguments 2)
-        endif()
-        add_test(NAME stxlib_btree_${shared_test}_tests COMMAND stxlib_btree_${shared_test}_tests ${shared_arguments})
-        set_tests_properties(stxlib_btree_${shared_test}_tests PROPERTIES TIMEOUT 600 ENVIRONMENT
-            "TSAN_OPTIONS=suppressions=${CMAKE_CURRENT_SOURCE_DIR}/tests/stx_btree/tsan_btree_suppressions.txt:halt_on_error=1")
+    # The two-level hash table (src/algorithms/stx_hash/linear_table.hpp):
+    # every sequence of five operations on a table of two-entry cells, a
+    # crowded start, and the production shape, against a model with the
+    # table's invariants checked after each step. Sharded (tests/shard.hpp;
+    # owner: no test over a minute). If a shard nears 60 s, raise the shard
+    # count, never the limit.
+    # The hash table beside std::unordered_map and the ordered map, for the
+    # integrator to run by hand (not a ctest: it only measures).
+    add_executable(stxlib_hash_bench tests/stx_hash/hash_bench.cpp)
+    target_link_libraries(stxlib_hash_bench PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_hash_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_hash_bench PRIVATE ${stxlib_test_warnings})
+    # The public maps beside the standard ones (not a ctest: it measures).
+    add_executable(stxlib_map_bench tests/stx_hash/map_bench.cpp)
+    target_link_libraries(stxlib_map_bench PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_map_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_map_bench PRIVATE ${stxlib_test_warnings})
+    add_executable(stxlib_linear_table_tests tests/stx_hash/linear_table_test.cpp)
+    target_link_libraries(stxlib_linear_table_tests PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_linear_table_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_linear_table_tests PRIVATE ${stxlib_test_warnings})
+    add_executable(stxlib_index_refusal_tests tests/stx_hash/index_refusal_test.cpp)
+    target_link_libraries(stxlib_index_refusal_tests PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_index_refusal_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_index_refusal_tests PRIVATE ${stxlib_test_warnings})
+    add_test(NAME stxlib_index_refusal_tests COMMAND stxlib_index_refusal_tests)
+    set_tests_properties(stxlib_index_refusal_tests PROPERTIES TIMEOUT 60)
+    set(STXLIB_LINEAR_TABLE_SHARDS 12)
+    stxlib_add_shards(stxlib_linear_table ${STXLIB_LINEAR_TABLE_SHARDS} stxlib_linear_table_tests)
+    math(EXPR stxlib_linear_table_last "${STXLIB_LINEAR_TABLE_SHARDS} - 1")
+    foreach(stxlib_linear_table_shard RANGE ${stxlib_linear_table_last})
+        set_tests_properties(stxlib_linear_table_${stxlib_linear_table_shard} PROPERTIES TIMEOUT 60)
+    endforeach()
+    # The unsync map at the boundaries of its fill rule (audit of
+    # 2026-12-01, proofs/stx_btree_graph.md): every single operation from
+    # every state of the small-leaf families, with the structural check and
+    # the page count against the tree's nodes after each. Sharded
+    # (tests/shard.hpp; owner: no test over a minute): one item a shard. If
+    # a shard nears 60 s, split its item, never raise the limit.
+    add_executable(stxlib_unsync_map_exhaustive_tests tests/stx_btree/unsync_map_exhaustive_test.cpp)
+    target_link_libraries(stxlib_unsync_map_exhaustive_tests PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_unsync_map_exhaustive_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_unsync_map_exhaustive_tests PRIVATE ${stxlib_test_warnings})
+    # 62 items: split places, 9 drain families of 6 parts each, 3 internal
+    # boundaries, 3 text runs and the zero runs.
+    set(STXLIB_UNSYNC_MAP_EXHAUSTIVE_SHARDS 62)
+    stxlib_add_shards(stxlib_unsync_map_exhaustive ${STXLIB_UNSYNC_MAP_EXHAUSTIVE_SHARDS}
+                      stxlib_unsync_map_exhaustive_tests)
+    math(EXPR stxlib_unsync_map_exhaustive_last "${STXLIB_UNSYNC_MAP_EXHAUSTIVE_SHARDS} - 1")
+    foreach(stxlib_unsync_map_exhaustive_shard RANGE ${stxlib_unsync_map_exhaustive_last})
+        set_tests_properties(stxlib_unsync_map_exhaustive_${stxlib_unsync_map_exhaustive_shard}
+                             PROPERTIES TIMEOUT 60)
     endforeach()
     # The optimal binary search trees (src/algorithms/stx_btree/
     # optimal_tree.hpp) against the cubic recurrence and, for n <= 8, every
     # tree enumerated; their maps onto multiway nodes (optimal_map.hpp). From
-    # stx_auxlib b6e330a. Exact costs are signed __int128 arithmetic, so
-    # GCC or Clang only, as STXlib is built.
+    # stx_auxlib b6e330a. Exact costs are signed __int128 arithmetic, which
+    # Clang has, as STXlib is built.
     foreach(optimal_test IN ITEMS optimal_tree optimal_map)
         add_executable(stxlib_btree_${optimal_test}_tests tests/stx_btree/${optimal_test}_test.cpp)
         target_link_libraries(stxlib_btree_${optimal_test}_tests PRIVATE stxlib::algorithms)
@@ -2055,6 +2271,20 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_row_height_bench PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_row_height_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_row_height_bench PRIVATE ${stxlib_test_warnings})
+    # set_heights' allocator calls per call, its time per call and the
+    # allocator's share of it at windows of 50, 300 and 1,000 rows (btree
+    # audit finding W2), for the integrator to run by hand; not a ctest.
+    add_executable(stxlib_set_heights_bench tests/stx_btree/set_heights_bench.cpp)
+    target_link_libraries(stxlib_set_heights_bench PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_set_heights_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_set_heights_bench PRIVATE ${stxlib_test_warnings})
+    # Range erases of 50, 300 and 1,000 rows: leaf commits and time per call
+    # (btree audit finding W1), for the integrator to run by hand; not a
+    # ctest.
+    add_executable(stxlib_range_erase_bench tests/stx_btree/range_erase_bench.cpp)
+    target_link_libraries(stxlib_range_erase_bench PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_range_erase_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_range_erase_bench PRIVATE ${stxlib_test_warnings})
 
     # Preference Ranked Voting against the reference's own outcomes
     # (tests/reference/prv_cases.txt, made by prv_reference.mjs).
@@ -2078,13 +2308,12 @@ if(STXLIB_TESTS)
     # stx_fft (include/stxlib/fft.hpp): the three kernels against a direct
     # DFT and the direct half-bin sum, round trip, Parseval, every tier
     # against the scalar tier in one process, refusals and the subnormal
-    # rule (tests/fft_tests.cpp); once at the machine's level and once per
-    # forced level, as the math tests are.
+    # rule (tests/fft_tests.cpp); once per forced level, the machine's own
+    # among them, as the math tests are (tests/forced_level.hpp).
     add_executable(stxlib_fft_tests tests/fft_tests.cpp)
     target_link_libraries(stxlib_fft_tests PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_fft_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_fft_tests PRIVATE ${stxlib_test_warnings})
-    add_test(NAME stxlib_fft_tests COMMAND stxlib_fft_tests)
     foreach(level IN ITEMS scalar vector128 avx2_fma)
         add_test(NAME stxlib_fft_tests_${level} COMMAND stxlib_fft_tests)
         set_tests_properties(stxlib_fft_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}"
@@ -2094,13 +2323,13 @@ if(STXLIB_TESTS)
     # every size to 2^20 against a long-double DFT, round trip and magnitude,
     # the frozen hashes of its exact and fused builds at every walk tier this
     # machine runs, layout invariance, eight threads on one plan, and the
-    # const calls' refusals; once per forced level for make()'s choices.
+    # const calls' refusals; once per forced level for make()'s choices, the
+    # machine's own among them (tests/forced_level.hpp).
     add_executable(stxlib_fft_walk_tests tests/fft_walk_tests.cpp)
     target_link_libraries(stxlib_fft_walk_tests PRIVATE stxlib::algorithms Threads::Threads)
     target_include_directories(stxlib_fft_walk_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_fft_walk_tests PRIVATE ${stxlib_test_warnings})
-    add_test(NAME stxlib_fft_walk_tests COMMAND stxlib_fft_walk_tests)
-    foreach(level IN ITEMS scalar vector128)
+    foreach(level IN ITEMS scalar vector128 avx2_fma)
         add_test(NAME stxlib_fft_walk_tests_${level} COMMAND stxlib_fft_walk_tests)
         set_tests_properties(stxlib_fft_walk_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}"
             SKIP_RETURN_CODE 77)
@@ -2148,8 +2377,17 @@ if(STXLIB_TESTS)
         target_include_directories(stxlib_fft_checked_lanes_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests
                                    ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_fft_checked_lanes_tests PRIVATE ${stxlib_test_warnings})
-        add_test(NAME stxlib_fft_checked_lanes COMMAND stxlib_fft_checked_lanes_tests)
-        set_tests_properties(stxlib_fft_checked_lanes PROPERTIES TIMEOUT 3600)
+        # Sharded (tests/shard.hpp; owner: no test over a minute): the N
+        # shards partition the (combination, size) pairs, so all N passing is
+        # the whole run. 61 (prime, so prime to a sweep's 15 sizes) spreads
+        # the largest sizes evenly. If the slowest shard nears 60 s, raise the
+        # shard count, never the limit.
+        set(STXLIB_FFT_CHECKED_LANES_SHARDS 61 CACHE STRING "Shards of the exhaustive checked-lane run")
+        stxlib_add_shards(stxlib_fft_checked_lanes ${STXLIB_FFT_CHECKED_LANES_SHARDS} stxlib_fft_checked_lanes_tests)
+        math(EXPR stxlib_fft_checked_lanes_last "${STXLIB_FFT_CHECKED_LANES_SHARDS} - 1")
+        foreach(stxlib_fft_checked_lanes_shard RANGE ${stxlib_fft_checked_lanes_last})
+            set_tests_properties(stxlib_fft_checked_lanes_${stxlib_fft_checked_lanes_shard} PROPERTIES TIMEOUT 60)
+        endforeach()
     endif()
 
     # The thread pool against the C original it ports (tests/reference/,
@@ -2279,6 +2517,7 @@ if(STXLIB_TESTS)
             "optional_take|stxlib: requirement failed: Optional::take on an absent value"
             "optional_guarded_copy|stxlib: fail fast: stxlib\\.optional\\.copy: out_of_memory"
             "shared_dereference|stxlib: requirement failed: Shared: dereference of an empty owner"
+            "unique_callback_empty_call|stxlib: requirement failed: UniqueCallback: call of an empty callback"
             "take_or_fail_fast|stxlib: fail fast: stxlib\\.tests\\.take: not_found.*no such row"
             "check_or_fail_fast|stxlib: fail fast: stxlib\\.tests\\.check: limit_exceeded.*too many rows"
             "callback_frames|stxlib: frames \\(throw_site\\): stxlib\\.tests\\.outer\\[7,8\\] > stxlib\\.tests\\.callback\\[0,0\\] > stxlib\\.tests\\.inner\\[9,0\\]"
@@ -2396,8 +2635,9 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_path_names_exhaustive PRIVATE stxlib::boundary)
     target_compile_options(stxlib_path_names_exhaustive PRIVATE ${stxlib_test_warnings})
     # Four shards (tests/shard.hpp): one process took 62 to 78 s in the Debug
-    # trees and 180 s under TSan (STXlib CI, 2026-11-29).
-    stxlib_add_shards(stxlib_path_names_exhaustive 4 stxlib_path_names_exhaustive)
+    # trees and 180 s under TSan (STXlib CI, 2026-11-29); ten with a
+    # sanitizer, where the four took 63 to 74 s each under TSan (stxlib#16).
+    stxlib_add_sanitizer_shards(stxlib_path_names_exhaustive 4 10 COMMAND stxlib_path_names_exhaustive)
 
     # The positive control of stxlib_no_exception_symbols (below): one
     # object compiled with exceptions on purpose, which must show references
@@ -2451,6 +2691,11 @@ if(STXLIB_TESTS)
                     ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
         add_test(NAME stxlib_globals_self_test
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_globals_tests.py)
+        # The UCRT headers' import check (tools/windows_libcxx/check_crt_headers.py):
+        # every _STXLIB_UCRT declaration is a ucrtbase.dll export, and
+        # src/hosted/windows/crt/ucrtbase.def lists exactly those.
+        add_test(NAME stxlib_crt_headers
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/check_crt_headers.py)
         # The cast zone gate (STXC B2 G1; tools/check_casts.py, GUI.Forms'
         # script, zones and shrink-only allowance in tools/cast_zones.toml):
         # outside the host surface and the allocator zone, pointer
@@ -2468,6 +2713,39 @@ if(STXLIB_TESTS)
                     --config ${CMAKE_CURRENT_SOURCE_DIR}/tools/cast_zones.toml)
         add_test(NAME stxlib_cast_smells_self_test
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/cast_smells_tests.py)
+        # The wait-rule gate (STXC-CONC-W; tools/check_wait_rules.py, shrink-only
+        # baseline tools/wait_baseline.txt): every blocking wait can be ended
+        # by its owner, and no raw blocking I/O outside the io layer's
+        # backends. Its own tests beside it.
+        add_test(NAME stxlib_wait_rules
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_wait_rules.py
+                    --root ${CMAKE_CURRENT_SOURCE_DIR}
+                    --baseline tools/wait_baseline.txt
+                    --exclude src/hosted/*/io_*.cpp --exclude src/hosted/io_*.hpp
+                    --exclude src/hosted/windows/crt/* --exclude src/hosted/windows/api/include/*
+                    --exclude runtime/*/test/*
+                    src include runtime)
+        add_test(NAME stxlib_wait_rules_self_test
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_wait_rules_tests.py)
+        # STXC group E: the smell triggers (tools/check_stxc_smells.py, GUI.Forms'
+        # script; scope and reviewed verdicts in tools/stxc_smells/): recursion
+        # bounds (E1), raw new (E3), implicit constructors (E5), dynamic_cast
+        # (E6). Only a new smell, a TODO verdict or a stale line fails.
+        add_test(NAME stxlib_stxc_smells
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_stxc_smells.py
+                    --root ${CMAKE_CURRENT_SOURCE_DIR})
+        add_test(NAME stxlib_stxc_smells_self_test
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_stxc_smells_tests.py)
+        # The STXC sweeping passes (tools/stxc_passes/README.md, audit D1
+        # and D2): the driver's unit tests and the text passes, which need no
+        # build (Python 3.11, tomllib). The clang passes run in CI's
+        # linux-glibc job on the Debug build's compile_commands.json.
+        add_test(NAME stxlib_stxc_passes_tests
+            COMMAND ${Python3_EXECUTABLE} -I -B -m unittest discover
+                    -s ${CMAKE_CURRENT_SOURCE_DIR}/tools/stxc_passes -p test_stxc_passes.py)
+        add_test(NAME stxlib_stxc_passes_text
+            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/stxc_passes/stxc_passes.py
+                    check --text-only)
         add_test(NAME stxlib_case_folding_table
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_case_folding.py --check
                     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/unicode-18.0.0/CaseFolding.txt

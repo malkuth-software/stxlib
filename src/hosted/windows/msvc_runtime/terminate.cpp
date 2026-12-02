@@ -21,6 +21,7 @@ namespace stxlib::msvc_runtime {
 
 void terminate_now() noexcept {
     [[maybe_unused]] const early_exit::NoExit terminate_marker{"std::terminate ends the process; a handler that returns is followed by abort"};
+    // std-rules: allow(bare-termination) this file implements std::terminate for the platform's runtime
     ::terminate();
 }
 

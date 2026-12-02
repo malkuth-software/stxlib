@@ -22,7 +22,7 @@
       "evidence": "generated check stxlib::detail::ic::thread_pool::admits_create_some_threads, called in src/core/thread_pool.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -38,7 +38,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -55,7 +55,7 @@
       "evidence": "generated check stxlib::detail::ic::thread_pool::admits_create_thread_limit, called in src/core/thread_pool.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -71,7 +71,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -88,7 +88,7 @@
       "evidence": "generated check stxlib::detail::ic::thread_pool::admits_batch_task_limit, called in src/core/thread_pool.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -104,7 +104,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -133,7 +133,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -163,7 +163,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -180,7 +180,7 @@
       "evidence": "generated check stxlib::detail::ic::thread_pool::admits_begin_some_tasks, called in src/core/thread_pool.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -197,7 +197,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -214,7 +214,7 @@
       "evidence": "generated check stxlib::detail::ic::thread_pool::admits_batch_task_limit, called in src/core/thread_pool.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -230,7 +230,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -262,7 +262,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -291,7 +291,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -321,7 +321,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -354,7 +354,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     },
     {
@@ -383,7 +383,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "1fd63ba094202d68cb253982408362ecc5a253519e8091999004075bee03d7c4"
+        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
       }
     }
   ]

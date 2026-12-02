@@ -10,6 +10,7 @@
 #include "constants.hpp"
 #include "kernel_support.hpp"
 #include "sincos_table256.hpp"
+#include "stxlib/types.hpp"
 
 STXLIB_MATH_TARGET_PUSH
 
@@ -55,7 +56,7 @@ struct SinCosCuts final {
 
 constexpr SinCosCuts make_sincos_cuts() noexcept {
     SinCosCuts table{};
-    for (int i = 0; i < 256; ++i) {
+    for (i32 i = 0; i < 256; ++i) {
         const SinCosEntry& entry = sincos_table_256[i];
         const double s1 = cut_26(entry.s);
         const double c1 = cut_26(entry.c);
@@ -186,7 +187,7 @@ inline void sincos_remainder_medium(const double x, const double q, double& r,
                                     double& r_lo) noexcept {
     double head = x - q * sincos_medium_step[0];
     double low = 0.0;
-    for (int part = 1; part < 8; ++part) {
+    for (i32 part = 1; part < 8; ++part) {
         double sum = 0.0;
         double sum_error = 0.0;
         two_sum(head, -(q * sincos_medium_step[part]), sum, sum_error);

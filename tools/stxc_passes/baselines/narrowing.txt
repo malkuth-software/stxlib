@@ -1,0 +1,6 @@
+# STXC D1 narrowing: no implicit narrowing or sign change
+# Shrink-only verdicts (tools/stxc_passes/README.md): path<TAB>rule<TAB>source line<TAB>verdict.
+# state: recorded
+src/algorithms/fft/dif.inc	clang-diagnostic-sign-conversion	__builtin_memcpy(v, input, sizeof(double) * N);	unreviewed: implicit conversion changes signedness: 'const i32' (aka 'const int') to '__size_t' (aka 'unsigned long')
+src/algorithms/fft/dif.inc	clang-diagnostic-sign-conversion	__builtin_memcpy(v, input, sizeof(double) * N);	unreviewed: implicit conversion changes signedness: 'const i32' (aka 'const int') to '__size_t' (aka 'unsigned long')
+src/algorithms/fft/dif.inc	clang-diagnostic-sign-conversion	__builtin_memcpy(v, input, sizeof(float) * N);	unreviewed: implicit conversion changes signedness: 'const i32' (aka 'const int') to '__size_t' (aka 'unsigned long')

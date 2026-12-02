@@ -200,7 +200,7 @@ struct TextRange final {
 
 // What parse writes. Read it in order; `events` is the whole result, and
 // `text` and `attributes` are what its events point into.
-class Document final {
+struct Document final {
 public:
     Document() noexcept = default;
     Document(Document&&) noexcept = default;

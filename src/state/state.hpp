@@ -106,7 +106,7 @@
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 14;
+inline constexpr u32 layout_version = 15;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the
@@ -348,7 +348,7 @@ struct DebuggerThreadSlot final {
 static_assert(sizeof(DebuggerThreadSlot) == sizeof(DebuggerThreadEntry),
               "the registry entry matches its public layout");
 
-enum class ReporterPhase : int {
+enum class ReporterPhase : i32 {
     none = 0,
     installing = 1,
     installed = 2,
@@ -358,7 +358,7 @@ struct ProcessState final {
     u32 layout{layout_key};
     // Publishes `reporter`: written while installing, read after an acquire
     // load of installed (fail_fast.cpp).
-    std::atomic<int> reporter_phase{static_cast<int>(ReporterPhase::none)};
+    std::atomic<i32> reporter_phase{static_cast<i32>(ReporterPhase::none)};
     FailFastReporter reporter{};
 
     // The console (console.cpp). Output calls hold output_lock so no other
@@ -430,6 +430,11 @@ struct ProcessState final {
     // module; cleared again only when that claim fails before it changed
     // anything.
     std::atomic<bool> protocol_streams_claimed{false};
+    // The sequence trees' revisions (layout 15; algorithms
+    // stx_btree/sequence_revision.cpp): one counter for every module, so no
+    // two trees in the process hold the same revision. Starts at 1 (a new
+    // cursor holds 0); 2^64 draws are out of reach.
+    std::atomic<u64> sequence_revision_source{1};
 };
 
 // What memory::release did with an address (allocator.cpp).

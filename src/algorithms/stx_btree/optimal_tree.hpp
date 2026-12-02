@@ -178,9 +178,17 @@ public:
     // then the left half's right spine, m and the right half's left spine
     // are re-solved as one small optimal tree whose gaps are the subtrees
     // hanging off those spines, each kept whole (Knuth over the spine keys,
-    // the hanging subtrees as atoms). A join costs the square of the two
-    // spines' lengths; spines are short on most weights and as long as the
-    // half on a geometric ramp.
+    // the hanging subtrees as atoms). A join costs the square of the chain
+    // it re-solves. Spines are short on most weights (about 20 keys at
+    // 16,384), but a run of zero weights makes them as long as the half:
+    // every tree over a zero-mass interval costs nothing, and the leftmost
+    // root makes it a path. So a join takes at most bottom_up_spine_limit
+    // keys from the top of each spine and keeps what hangs below them whole,
+    // as one more atom (audit of 2026-12-01, proofs/stx_btree_graph_static.md,
+    // F1: before this, 20,000 keys of zero weight took 2.4 GB of tables and
+    // 32,764 were refused). Where the spines are within the limit, which is
+    // every weight set the tests and the benchmark had, the tree is the one
+    // built before.
     [[nodiscard]] static OperationResult<SearchTree> bottom_up(const SearchWeights& weights) noexcept {
         const OperationStatus valid = SearchWeightRules::validate(weights);
         if (!valid.succeeded()) {
@@ -448,6 +456,16 @@ private:
         detail::Array<ChainVisit> chain_visits;
     };
 
+    // The deepest bottom_up_build recursion: keys are counted below 2^31
+    // (validate refuses more than maximum_search_keys).
+    static constexpr std::size_t maximum_bottom_up_depth = 32;
+    static_assert(maximum_search_keys < (static_cast<std::size_t>(1) << (maximum_bottom_up_depth - 1)),
+                  "bottom_up_build's depth bound must cover maximum_search_keys");
+
+    // The most keys a join takes from each spine: a chain of at most
+    // 2 * 128 + 1 keys, so two tables of 258^2 cells (about 1.6 MB).
+    static constexpr std::size_t bottom_up_spine_limit = 128;
+
     // How a bottom-up build ended.
     enum class BuildOutcome : std::uint8_t {
         built,
@@ -460,10 +478,11 @@ private:
     }
 
     // Builds keys [first, end) and writes the root (no_key when empty).
-    // Recursion over halves: the depth is at most ceil(log2(n)) + 1, 32 for
-    // n <= maximum_search_keys (< 2^31), each level one frame of six
-    // arguments and two locals (house style section 1: the bound is fixed by
-    // the key index's type, not by the weights).
+    // Recursion over halves: the depth is at most floor(log2(n)) + 1, so
+    // maximum_bottom_up_depth for n <= maximum_search_keys (< 2^31), each
+    // level one frame of six arguments and two locals (house style section
+    // 1: the bound is fixed by the key index's type, not by the weights).
+    // recursion-bound: maximum_bottom_up_depth; stack 256 bytes per level
     [[nodiscard]] static BuildOutcome bottom_up_build(const SearchWeights& weights, BottomUpState& state,
                                                       std::size_t first, std::size_t end, KeyIndex* root) noexcept {
         if (first == end) {
@@ -499,9 +518,12 @@ private:
         state.chain_keys.clear();
         state.atoms.clear();
         state.spine.clear();
+        // The left half's right spine from its root down, at most the limit:
+        // what hangs right of the last key taken (the rest of the spine, or
+        // nothing) is the atom that follows it.
         KeyIndex node = left_root;
         KeyIndex last = no_key;
-        while (node != no_key) {
+        while (node != no_key && state.chain_keys.size() < bottom_up_spine_limit) {
             if (!state.atoms.push_back(state.left[static_cast<std::size_t>(node)]) || !state.chain_keys.push_back(node)) {
                 return BuildOutcome::exhausted;
             }
@@ -512,8 +534,10 @@ private:
             !state.chain_keys.push_back(static_cast<KeyIndex>(middle))) {
             return BuildOutcome::exhausted;
         }
+        // The right half's left spine from its root down, likewise: what
+        // hangs left of the last key taken is the atom before it.
         node = right_root;
-        while (node != no_key) {
+        while (node != no_key && state.spine.size() < bottom_up_spine_limit) {
             if (!state.spine.push_back(node)) {
                 return BuildOutcome::exhausted;
             }

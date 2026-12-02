@@ -1,0 +1,3 @@
+# STXC E3 baseline: `new` not handed straight to an owner (tools/check_stxc_smells.py raw_new).
+# STXlib allocates through its allocators and placement new; it has no such site.
+# <path> | <key> | <verdict>; a TODO verdict still fails.

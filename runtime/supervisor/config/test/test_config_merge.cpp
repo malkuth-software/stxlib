@@ -22,7 +22,6 @@
 // both refused, the factory alone; a clash only the merged text shows),
 // rules 5 to 7, and access_keys_text.
 
-#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -394,7 +393,9 @@ void test_key_numbers() {
     std::size_t padding = 0;
     for (std::size_t index = 0; index < key_length; index += 1) {
         const char byte = key[index];
-        const bool base64 = std::isalnum(static_cast<unsigned char>(byte)) != 0 || byte == '+' || byte == '/';
+        const bool letter = (byte >= 'A' && byte <= 'Z') || (byte >= 'a' && byte <= 'z');
+        const bool digit = byte >= '0' && byte <= '9';
+        const bool base64 = letter || digit || byte == '+' || byte == '/';
         if (byte == '=') {
             padding += 1;
         } else if (!base64 || padding != 0u) {

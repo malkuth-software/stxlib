@@ -1,7 +1,7 @@
 #pragma once
 
 // Ordered walks over a tree that nothing else changes meanwhile: the unsync
-// map's iterators and a shared map's owner (bbtree walk.rs, D23). A
+// map's iterators (bbtree walk.rs, D23). A
 // position is a leaf on a node stack and an entry slot in it: 0 the head's,
 // i + 1 key i's. Crossing to the next leaf visits ancestors only; no key is
 // compared.
@@ -9,6 +9,7 @@
 #include "algorithms/stx_btree/detail/node.hpp"
 #include "algorithms/stx_btree/detail/node_stack.hpp"
 #include "algorithms/stx_btree/detail/root_page.hpp"
+#include "stxlib/types.hpp"
 
 #include <cstddef>
 
@@ -126,7 +127,7 @@ public:
         const RootPage<Shape> root_page = RootPage<Shape>{root.page()};
         const std::size_t length = root_page.shared_length();
         if (length != 0) {
-            const int order = Traits::compare_shared(query, root_page.shared_bytes(), length);
+            const i32 order = Traits::compare_shared(query, root_page.shared_bytes(), length);
             if (order < 0) {
                 first(root, cursor);
                 return;

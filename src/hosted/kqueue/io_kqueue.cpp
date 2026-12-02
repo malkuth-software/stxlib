@@ -71,6 +71,40 @@ void unwatch(LoopState& loop, const u32 token, const int descriptor) noexcept {
     static_cast<void>(descriptor);
 }
 
+ProcessWatch watch_process(LoopState& loop, const u32 slot, const u32 generation, const i64 process) noexcept {
+    ProcessWatch result;
+    struct kevent watch;
+    void* const key = reinterpret_cast<void*>(static_cast<uintptr_t>(process_key(slot, generation)));
+    EV_SET(&watch, static_cast<uintptr_t>(process), EVFILT_PROC, EV_ADD | EV_ONESHOT, NOTE_EXIT, 0, key);
+    if (change(descriptor_of(loop.poller.handle), &watch, 1) == 0) {
+        result.kind = ProcessWatch::Kind::watched;
+        result.handle = process_watch_kqueue;
+        return result;
+    }
+    const int error = errno;
+    if (error == ESRCH) {
+        result.kind = ProcessWatch::Kind::gone;
+    } else {
+        result.kind = ProcessWatch::Kind::failed;
+        result.error = error;
+    }
+    return result;
+}
+
+void unwatch_process(LoopState& loop, const i64 handle, const i64 process) noexcept {
+    static_cast<void>(handle);
+    // ESRCH or ENOENT when it already fired or the process is gone.
+    struct kevent removal;
+    EV_SET(&removal, static_cast<uintptr_t>(process), EVFILT_PROC, EV_DELETE, 0, 0, nullptr);
+    static_cast<void>(change(descriptor_of(loop.poller.handle), &removal, 1));
+}
+
+bool watch_child_pipe(LoopState& loop, const int read_end) noexcept {
+    static_cast<void>(loop);
+    static_cast<void>(read_end);
+    return false;
+}
+
 } // namespace posix
 
 namespace backend {
@@ -121,6 +155,11 @@ OperationResult<u32> wait(LoopState& loop, const bool block) noexcept {
     for (int index = 0; index < count; ++index) {
         const struct kevent& event = events[index];
         if (event.filter == EVFILT_USER) continue;
+        if (event.filter == EVFILT_PROC) {
+            // A watched process exited (NOTE_EXIT, EV_ONESHOT).
+            posix::note_process_key(loop, static_cast<u64>(reinterpret_cast<uintptr_t>(event.udata)));
+            continue;
+        }
         const u32 token = static_cast<u32>(reinterpret_cast<uintptr_t>(event.udata));
         if (token >= loop.tokens) continue;
         if (token >= streams) {

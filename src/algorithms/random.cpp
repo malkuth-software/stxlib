@@ -9,6 +9,7 @@
 #include "core/checked.hpp"
 #include "core/subnormal.hpp"
 #include "stxlib/entropy.hpp"
+#include "stxlib/types.hpp"
 
 #include <bit>
 #include <cmath>
@@ -19,7 +20,7 @@ namespace stxlib::random {
 namespace {
 
 constexpr u32 chacha_constants[4] = {0x61707865U, 0x3320646eU, 0x79622d32U, 0x6b206574U};
-constexpr int chacha12_double_rounds = 6;
+constexpr i32 chacha12_double_rounds = 6;
 
 // ChaCha, SplitMix64 and xoshiro are defined modulo 2^32 or 2^64; their
 // wraparound is the algorithm.
@@ -52,11 +53,11 @@ constexpr u64 long_jump_table[4] = {0x76e15d3efefdcbbfULL, 0xc5004e441c522fb3ULL
 
 } // namespace
 
-STXLIB_MODULAR void detail::chacha_block(const u32 (&input)[16], const int double_rounds,
+STXLIB_MODULAR void detail::chacha_block(const u32 (&input)[16], const i32 double_rounds,
                                          u32 (&output)[16]) noexcept {
     u32 x[16]{};
     for (usize index = 0; index < 16; ++index) x[index] = input[index];
-    for (int round = 0; round < double_rounds; ++round) {
+    for (i32 round = 0; round < double_rounds; ++round) {
         quarter_round(x, 0, 4, 8, 12);
         quarter_round(x, 1, 5, 9, 13);
         quarter_round(x, 2, 6, 10, 14);
@@ -141,7 +142,7 @@ static_assert(sizeof(Lanes) == 16, "four 32-bit lanes");
 // Four blocks of the same key and stream at counters c to c + 3, block i
 // in output[16 i .. 16 i + 15]; each equals detail::chacha_block at its
 // counter.
-STXLIB_MODULAR void chacha_four_blocks(const u32 (&input)[16], const int double_rounds,
+STXLIB_MODULAR void chacha_four_blocks(const u32 (&input)[16], const i32 double_rounds,
                                        u32 (&output)[64]) noexcept {
     // The counters' two words for the four blocks.
     const u64 counter = input[12] | (static_cast<u64>(input[13]) << 32);
@@ -158,7 +159,7 @@ STXLIB_MODULAR void chacha_four_blocks(const u32 (&input)[16], const int double_
     x[13] = counter_high;
     // The starting state is rebuilt for the final addition rather than kept:
     // sixteen more live vectors would spill the working state.
-    for (int round = 0; round < double_rounds; ++round) {
+    for (i32 round = 0; round < double_rounds; ++round) {
         quarter_round_lanes(x, 0, 4, 8, 12);
         quarter_round_lanes(x, 1, 5, 9, 13);
         quarter_round_lanes(x, 2, 6, 10, 14);
@@ -326,7 +327,7 @@ STXLIB_MODULAR u64 Xoshiro256PlusPlus::next() noexcept {
 void Xoshiro256PlusPlus::apply_jump(const u64 (&table)[4]) noexcept {
     u64 accumulated[4]{};
     for (const u64 word : table) {
-        for (unsigned bit = 0; bit < 64; ++bit) {
+        for (u32 bit = 0; bit < 64; ++bit) {
             if ((word & (static_cast<u64>(1) << bit)) != 0) {
                 for (usize index = 0; index < 4; ++index) accumulated[index] ^= state_[index];
             }

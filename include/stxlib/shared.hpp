@@ -36,6 +36,21 @@
 // host): the object pointer (as Value*), then the header pointer. Empty:
 // both null. Access is through operator* ((*shared).member, house style,
 // section 11) and get(); there is no operator->.
+//
+// Relocation and calls (std:: weak spots audit 2026-12-01, item 2): a
+// Shared or Weak value is its two pointers and nothing points back at it:
+// the block counts owners and observers, it does not record where they
+// are. Moving the two pointers and forgetting the source therefore changes
+// no count and is the same as move-construct-then-destroy, so both are
+// [[clang::trivial_abi]] (reviewed in
+// docs/TRIVIAL_ABI_REVIEW.md) and declare TrivialRelocation.
+// SharedFromThis does not change this: its link (SharedSelf::header_) lives
+// in the object, inside the block, and points at the block's header, never
+// at a Shared value, so relocating an owner leaves it valid. The object
+// itself never moves (it is built in place in its block); a type derived
+// from SharedFromThis that is also stored by value elsewhere gets no
+// declaration from this header, and should not declare one, since its copy
+// and move clear the link on purpose.
 
 // Early exits (owner, 2026-11-15, decisions/2026-11-15-early-exit-
 // integrity.md): the object's constructor and destructor are the
@@ -53,6 +68,7 @@
 #include "stxlib/error.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/result.hpp"
+#include "stxlib/trivial_relocation.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib {
@@ -152,7 +168,7 @@ private:
 } // namespace detail
 
 template <typename Value>
-class Shared final {
+class [[clang::trivial_abi]] Shared final {
     // Value may be incomplete where Shared<Value> is named (an object that
     // holds a Shared or Weak of its own type), so the requirement on its
     // destructor is checked where an object is made (make), not here.
@@ -317,7 +333,7 @@ template <typename To, typename From>
 }
 
 template <typename Value>
-class Weak final {
+class [[clang::trivial_abi]] Weak final {
 public:
     // Observes nothing.
     constexpr Weak() noexcept = default;
@@ -435,5 +451,18 @@ protected:
     SharedFromThis& operator=(const SharedFromThis&) noexcept = default;
     ~SharedFromThis() = default;
 };
+
+template <typename Value>
+struct TrivialRelocation<Shared<Value>> {
+    static constexpr bool declared = true;
+};
+
+template <typename Value>
+struct TrivialRelocation<Weak<Value>> {
+    static constexpr bool declared = true;
+};
+
+// tests/trivial_relocation_tests.cpp fails the build when the attribute
+// did not take effect (clang).
 
 } // namespace stxlib

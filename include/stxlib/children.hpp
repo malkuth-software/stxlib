@@ -78,6 +78,8 @@
 
 namespace stxlib {
 
+class Context;
+
 enum class ChildStreams : u8 {
     inherit = 0, // output and error are the parent's
     discard = 1, // output and error go to the null device
@@ -167,7 +169,15 @@ public:
     // unless started with capture. The output is returned in a Buffer of its
     // own (one read per child, bounded by `limit`; house style §6, audit A,
     // X10), whose block may be up to twice its count (the read's growth).
+    // The pipe is read by an io::BlockingEdge (io.hpp, section 15) on a loop
+    // of the call's own, never by a blocking read of the caller's: the
+    // overload with a context ends the read when the context ends
+    // (interrupted, what was read discarded), so a grandchild that keeps the
+    // pipe open holds only a caller who chose no context. Failures also:
+    // what Loop::create, LoopThread::start and BlockingEdge::start report
+    // (the pipe is closed); io_failure when the pipe's read fails.
     [[nodiscard]] OperationResult<Buffer<Byte>> read_output(usize limit) noexcept;
+    [[nodiscard]] OperationResult<Buffer<Byte>> read_output(usize limit, const Context& context) noexcept;
 
 private:
     static constexpr i64 none = -1;

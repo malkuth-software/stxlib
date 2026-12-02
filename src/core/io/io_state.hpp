@@ -97,6 +97,7 @@ struct alignas(64) StreamRecord final {
 
     // ---- shared: consumers ----
     alignas(64) u64 retired_end{0}; // the end of the last retired grant (release)
+    u32 resume_requested{0};        // 1 after Loop::resume; the waiter takes it (held streams only)
 
     // ---- shared: mirrors for stream_progress (relaxed) ----
     u32 states{0}; // life | receive << 8 | send << 16
@@ -104,6 +105,11 @@ struct alignas(64) StreamRecord final {
     u64 bytes_sent{0};
     u64 messages_received{0};
     u64 messages_sent{0};
+    // ---- shared: a process watch (Loop::watch_process; POSIX) ----
+    // A pidfd (Linux), process_watch_signal or process_watch_kqueue, or
+    // process_watch_none. Taken with an exchange by whoever ends the watch.
+    i64 process_handle{-1};
+    i64 process_id{0}; // the watched pid (the signal fallback's look, kqueue's delete)
 
     // ---- waiter ----
     alignas(64) detail::StreamLife life{};
@@ -114,6 +120,11 @@ struct alignas(64) StreamRecord final {
     bool end_known{false};  // end holds the reason the stream will end with
     bool ended_raised{false};
     bool violated{false};   // a machine answered Step::violation this pass
+    bool held{false};       // a consumer answered Take::would_block: receive is full until resume
+    bool skipping{false};   // Oversized::skip: the rest of an oversized line is being dropped
+    bool receive_end_raised{false};
+    bool process_exited{false}; // POSIX: a watched exit take_returned has not reported
+    bool process_noted{false};  // POSIX: the watched exit was noted (it is raised once)
     i64 handle{-1};
     u32 generation{0};
     StreamOptions options{};
@@ -199,6 +210,7 @@ struct LoopState final {
     u32 ui_posted{0};   // shared: 1 from a post until ui_wake_taken
     u32 serving{0};     // shared: 1 while a thread serves
     u32 woken{0};       // shared: a wake() with no other fact
+    u32 child_check{0}; // shared: the SIGCHLD fallback asks the waiter to look at its watched processes
     bool stop_seen{false};    // waiter: the pass has acted on stopping
     bool ui_requested{false}; // waiter
     UiWake ui{};              // set before serving
@@ -208,6 +220,11 @@ struct LoopState final {
     detail::Counters published{}; // shared (relaxed)
     u64 send_refusals{0};         // shared (relaxed)
 };
+
+// StreamRecord::process_handle's values other than a pidfd.
+inline constexpr i64 process_watch_none = -1;
+inline constexpr i64 process_watch_signal = -2; // the SIGCHLD fallback looks with waitid(WNOWAIT)
+inline constexpr i64 process_watch_kqueue = -3; // an EVFILT_PROC knote on process_id
 
 // Bits of a mask word.
 [[nodiscard]] constexpr u32 mask_word(const u32 slot) noexcept { return slot >> 6; }

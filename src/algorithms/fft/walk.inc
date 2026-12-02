@@ -67,6 +67,18 @@ template <>
     return tables.twiddles32;
 }
 
+// The shifted walk's terminal row strip for T (WalkTerminal).
+template <typename T>
+[[nodiscard]] const T* shifted_strip_of(const WalkTerminal& terminal) noexcept;
+template <>
+[[nodiscard]] inline const double* shifted_strip_of<double>(const WalkTerminal& terminal) noexcept {
+    return terminal.strip64;
+}
+template <>
+[[nodiscard]] inline const float* shifted_strip_of<float>(const WalkTerminal& terminal) noexcept {
+    return terminal.strip32;
+}
+
 // cos(pi/4), and half of it, in T.
 template <typename T>
 inline constexpr T walk_root_half = static_cast<T>(0.70710678118654752440);
@@ -751,6 +763,106 @@ void terminal_magnitude_rows(const WalkTables& tables, const T* const s, T* cons
     }
 }
 
+// The shifted walk's terminal (walk_plan.cpp, "The shifted walk"): rows
+// k = 0 .. N/8 - 1, no real row. The arithmetic is forward_row's, with the
+// row's angles read from the row strip (cos, sin of the larger angle, then
+// of the smaller as a pair, lane 1 taking the complement as in
+// forward_row); the bins are k, N/4 - 1 - k, N/2 - 1 - k and N/4 + k.
+template <typename H, typename T, bool In>
+void shifted_terminal_rows(const WalkTables& tables, const T* const s, T* const X) noexcept {
+    const u32 quarter = static_cast<u32>(tables.n) >> 2;
+    const u32 half = static_cast<u32>(tables.n) >> 1;
+    const WalkTerminal& p = tables.terminal;
+    const T* const strip = shifted_strip_of<T>(p);
+    for (u32 index = 0; index < p.row_count; ++index) {
+        const WalkRow& w = p.rows[index];
+        const T* const tq = strip + 4 * static_cast<usize>(index);
+        const T* const re = s + w.in_re;
+        const T* const im = s + w.in_im;
+        const typename H::v R0 = walk_load<H, In>(re);
+        const typename H::v R1 = walk_load<H, In>(re + 2);
+        const typename H::v I0 = walk_load<H, In>(im);
+        const typename H::v I1 = walk_load<H, In>(im + 2);
+        const typename H::v c1 = H::set1(tq[0]);
+        const typename H::v s1 = H::set1(tq[1]);
+        const typename H::v r = H::fms(H::mul(c1, R1), s1, I1);
+        const typename H::v i = H::fma(H::mul(s1, R1), c1, I1);
+        const typename H::v LA = H::add(R0, r);
+        const typename H::v LB = H::add(I0, i);
+        const typename H::v HA = H::sub(R0, r);
+        const typename H::v HB = H::sub(i, I0);
+        const typename H::v U = H::zip2(LA, HA);
+        const typename H::v V = H::zip2(LB, HB);
+        const typename H::v PA = H::zip1(LA, HA);
+        const typename H::v PB = H::zip1(LB, HB);
+        const typename H::v Tc = H::ld(tq + 2);
+        const typename H::v Ts = H::swap(Tc);
+        const typename H::v r34 = H::fms(H::mul(Tc, U), Ts, V);
+        const typename H::v i34 = H::fma(H::mul(Ts, U), Tc, V);
+        const typename H::v real_near = H::add(PA, r34);
+        const typename H::v real_far = H::sub(PA, r34);
+        const typename H::v N1 = H::neg(H::add(PB, i34));
+        const typename H::v imag_far = H::sub(PB, i34);
+        const u32 k = w.k;
+        walk_put<H>(X + 2 * k, H::zip1(real_near, N1));
+        walk_put<H>(X + 2 * (quarter - 1 - k), H::zip2(real_near, N1));
+        walk_put<H>(X + 2 * (half - 1 - k), H::zip1(real_far, imag_far));
+        walk_put<H>(X + 2 * (quarter + k), H::zip2(real_far, imag_far));
+    }
+}
+
+// The shifted walk below N = 8 (walk_plan.cpp, "The shifted walk's small
+// sizes"), scalar and unfused in every build, so every tier gives the same
+// bits. N = 4: x is row 0 at stage 1, P - iQ with P = (x0, x1) and
+// Q = (x2, x3), and its last stage is terminal_edges' ridge cell (the row
+// rotated by an eighth turn): bins 0 and 1 where the plain terminal writes
+// N/8 and 3N/8. N = 2: stage 0 alone, H[0] = x0 - i x1. The loads flush
+// (the caller's input); the bins of flushed inputs at N = 2 are the inputs
+// themselves, and at N = 4 they are flushed as they are stored.
+template <typename T>
+void shifted_small_forward(const WalkTables& tables, const T* const x, T* const X) noexcept {
+    const T a = walk_in<T, true>(x[0]);
+    const T b = walk_in<T, true>(x[1]);
+    if (tables.n == 2) {
+        X[0] = a;
+        X[1] = -b;
+        return;
+    }
+    const T c = walk_in<T, true>(x[2]);
+    const T e = walk_in<T, true>(x[3]);
+    const T k = walk_root_half<T>;
+    const T rr = k * (b - e);
+    const T ii = k * (b + e);
+    X[0] = walk_flush<T>(a + rr);
+    X[1] = walk_flush<T>(-(c + ii));
+    X[2] = walk_flush<T>(a - rr);
+    X[3] = walk_flush<T>(c - ii);
+}
+
+// The exact inverse of shifted_small_forward: at N = 4 inverse_terminal_edges'
+// ridge cell (its 1/2 and cos(pi/4)/2 carry the 1/N), at N = 2 x0 = Re H[0],
+// x1 = -Im H[0]. The bins are read flushed and the samples stored flushed.
+template <typename T>
+void shifted_small_inverse(const WalkTables& tables, const T* const X, T* const y) noexcept {
+    const T y0 = walk_flush<T>(X[0]);
+    const T y1 = -walk_flush<T>(X[1]);
+    if (tables.n == 2) {
+        y[0] = y0;
+        y[1] = y1;
+        return;
+    }
+    const T y2 = walk_flush<T>(X[2]);
+    const T y3 = -walk_flush<T>(X[3]);
+    const T h = static_cast<T>(0.5);
+    const T kh = walk_root_quarter<T>;
+    const T r2 = y0 - y2;
+    const T i2 = y1 + y3;
+    y[0] = walk_out<T, true>(h * (y0 + y2));
+    y[2] = walk_out<T, true>(h * (y1 - y3));
+    y[1] = walk_out<T, true>(kh * (i2 + r2));
+    y[3] = walk_out<T, true>(kh * (i2 - r2));
+}
+
 // Rows 0 and N/8 of the forward terminal: bins 0, N/4, N/2 and N/8, 3N/8.
 // Written interleaved (re, im) to X.
 template <typename T, bool In>
@@ -858,6 +970,53 @@ void inverse_terminal_rows(const WalkTables& tables, const T* const X, T* const 
     }
 }
 
+// The shifted walk's inverse terminal: inverse_terminal_rows' arithmetic on
+// the shifted rows and bins (shifted_terminal_rows).
+template <typename H, typename T, bool Out>
+void shifted_inverse_terminal_rows(const WalkTables& tables, const T* const X, T* const d) noexcept {
+    const u32 quarter = static_cast<u32>(tables.n) >> 2;
+    const u32 half = static_cast<u32>(tables.n) >> 1;
+    const WalkTerminal& p = tables.terminal;
+    const T* const strip = shifted_strip_of<T>(p);
+    const typename H::v q25 = H::set1(static_cast<T>(0.25));
+    const T quarter_scale = static_cast<T>(0.25);
+    for (u32 index = 0; index < p.row_count; ++index) {
+        const WalkRow& w = p.rows[index];
+        const T* const tq = strip + 4 * static_cast<usize>(index);
+        const u32 k = w.k;
+        const typename H::v v0 = walk_get<H>(X + 2 * k);
+        const typename H::v v1 = walk_get<H>(X + 2 * (quarter - 1 - k));
+        const typename H::v v2 = walk_get<H>(X + 2 * (half - 1 - k));
+        const typename H::v v3 = walk_get<H>(X + 2 * (quarter + k));
+        const typename H::v S1 = H::zip1(v0, v1);
+        const typename H::v N1 = H::zip2(v0, v1);
+        const typename H::v S2 = H::zip1(v2, v3);
+        const typename H::v N2 = H::zip2(v2, v3);
+        const typename H::v PA = H::add(S1, S2);
+        const typename H::v R2 = H::sub(S1, S2);
+        const typename H::v PB = H::sub(N2, N1);
+        const typename H::v In = H::add(N1, N2);
+        const typename H::v Tc = H::ld(tq + 2);
+        const typename H::v Ts = H::swap(Tc);
+        const typename H::v U = H::fms(H::mul(Tc, R2), Ts, In);
+        const typename H::v V = H::neg(H::fma(H::mul(Ts, R2), Tc, In));
+        const typename H::v LA = H::zip1(PA, U);
+        const typename H::v HA = H::zip2(PA, U);
+        const typename H::v LB = H::zip1(PB, V);
+        const typename H::v HB = H::zip2(PB, V);
+        const typename H::v rr = H::sub(LA, HA);
+        const typename H::v ii = H::add(LB, HB);
+        const typename H::v c1q = H::set1(quarter_scale * tq[0]);
+        const typename H::v s1q = H::set1(quarter_scale * tq[1]);
+        T* const re = d + w.in_re;
+        T* const im = d + w.in_im;
+        walk_store<H, Out>(re, H::mul(q25, H::add(LA, HA)));
+        walk_store<H, Out>(im, H::mul(q25, H::sub(LB, HB)));
+        walk_store<H, Out>(re + 2, H::fma(H::mul(c1q, rr), s1q, ii));
+        walk_store<H, Out>(im + 2, H::fms(H::mul(c1q, ii), s1q, rr));
+    }
+}
+
 // Rows 0 and N/8 of the inverse terminal.
 template <typename T, bool Out>
 void inverse_terminal_edges(const WalkTables& tables, const T* const X, T* const d) noexcept {
@@ -927,12 +1086,25 @@ void forward_passes(const WalkTables& tables, const T* const x, T* const work) n
 template <typename T>
 void walk_forward(const WalkTables& tables, const T* const x, T* const X, T* const work) noexcept {
     using H = typename WalkPolicies<T>::H;
+    if (tables.shifted && tables.n < 8) {
+        shifted_small_forward<T>(tables, x, X);
+        return;
+    }
     forward_passes<T>(tables, x, work);
     const WalkBuffers<T> b = buffers_of<T>(tables, nullptr, work);
-    const T* const s = b.buffer[static_cast<u32>(tables.terminal.source)];
     // The terminal reads the caller's input only when no pass precedes it
-    // (terminal.source 0); then its loads flush.
-    if (static_cast<u32>(tables.terminal.source) == 0) {
+    // (terminal.source 0: the shifted walk at N = 8); then its loads flush.
+    const u32 source = static_cast<u32>(tables.terminal.source);
+    const T* const s = source == 0 ? x : b.buffer[source];
+    if (tables.shifted) {
+        if (source == 0) {
+            shifted_terminal_rows<H, T, true>(tables, s, X);
+        } else {
+            shifted_terminal_rows<H, T, false>(tables, s, X);
+        }
+        return;
+    }
+    if (source == 0) {
         terminal_edges<T, true>(tables, s, X);
         terminal_rows<H, T, false, true>(tables, s, X, 0, tables.terminal.direct_rows);
         terminal_rows<H, T, true, true>(tables, s, X, tables.terminal.direct_rows, tables.terminal.row_count);
@@ -948,8 +1120,9 @@ void walk_magnitude(const WalkTables& tables, const T* const x, T* const mag, T*
     using H = typename WalkPolicies<T>::H;
     forward_passes<T>(tables, x, work);
     const WalkBuffers<T> b = buffers_of<T>(tables, nullptr, work);
-    const T* const s = b.buffer[static_cast<u32>(tables.terminal.source)];
-    if (static_cast<u32>(tables.terminal.source) == 0) {
+    const u32 source = static_cast<u32>(tables.terminal.source);
+    const T* const s = source == 0 ? x : b.buffer[source];
+    if (source == 0) {
         terminal_magnitude_edges<T, true>(tables, s, mag);
         terminal_magnitude_rows<H, T, false, true>(tables, s, mag, 0, tables.terminal.direct_rows);
         terminal_magnitude_rows<H, T, true, true>(tables, s, mag, tables.terminal.direct_rows, tables.terminal.row_count);
@@ -968,11 +1141,19 @@ void walk_inverse(const WalkTables& tables, const T* const X, T* const out, T* c
     using W = typename WalkPolicies<T>::W;
     using Nr = typename WalkPolicies<T>::Nr;
     using H = typename WalkPolicies<T>::H;
+    if (tables.shifted && tables.n < 8) {
+        shifted_small_inverse<T>(tables, X, out);
+        return;
+    }
     WalkBuffers<T> b = buffers_of<T>(tables, out, work);
     T* const t = b.buffer[static_cast<u32>(tables.terminal.source)];
     // The terminal writes the caller's output only when no pass follows it
-    // (terminal.source 0); then its stores flush.
-    if (static_cast<u32>(tables.terminal.source) == 0) {
+    // (terminal.source 0: the shifted walk at N = 8); then its stores flush.
+    if (tables.shifted && static_cast<u32>(tables.terminal.source) == 0) {
+        shifted_inverse_terminal_rows<H, T, true>(tables, X, t);
+    } else if (tables.shifted) {
+        shifted_inverse_terminal_rows<H, T, false>(tables, X, t);
+    } else if (static_cast<u32>(tables.terminal.source) == 0) {
         inverse_terminal_edges<T, true>(tables, X, t);
         inverse_terminal_rows<H, T, false, true>(tables, X, t, 0, tables.terminal.direct_rows);
         inverse_terminal_rows<H, T, true, true>(tables, X, t, tables.terminal.direct_rows, tables.terminal.row_count);

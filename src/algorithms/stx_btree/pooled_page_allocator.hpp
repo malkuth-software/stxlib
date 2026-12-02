@@ -15,12 +15,10 @@
 // pool, never to the system, until the pool ends. Copying (also on move:
 // there is no move constructor) keeps both copies usable.
 //
-// Threads: take and give_back hold the pool's mutex. The shared map calls
-// them only when its own free lists are empty (D54), about once per leaf
-// split, so the lock is off the operation path.
+// Threads: take and give_back hold the pool's mutex, so maps on different
+// threads may share one pool.
 //
-// Pages come zeroed, as MemoryPageAllocator's do; the latched map relies on
-// it (D54).
+// Pages come zeroed, as MemoryPageAllocator's do.
 //
 // STXlib adaptation (from stx_auxlib b6e330a, btree/include/stx_btree/
 // pooled_page_allocator.hpp): chunks come from memory::allocate and their

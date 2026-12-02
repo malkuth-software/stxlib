@@ -22,7 +22,7 @@ struct SharedPrefixBytes final {
 };
 
 template <typename Shape>
-class RootPage final {
+struct RootPage final {
 public:
     using Leaf = LeafNode<Shape>;
     using Internal = InternalNode<Shape>;

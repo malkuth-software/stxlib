@@ -37,11 +37,21 @@
 // on every run and host. Every prefix, every single-byte change and every
 // fourth of the copies also goes through a Face. The counts are printed and
 // checked. It is a search of those cases and no proof of the rest.
+//
+// Sharding (`--shard K/N`, tests/shard.hpp; STXlib CI budget, no test over
+// a minute: 109 s whole on stxlib#16's asan leg, 129 s checked): item 0 is
+// P1 to P7, and P8's cases follow it, numbered across the fonts in the
+// order above; a shard runs the items whose number is K modulo N (every
+// shard draws the whole random sequence, so the copies are the same). A
+// broken promise fails the shard that met it; P8's counts are tallied and
+// checked over all the shards by the collect step (`--collect N --tally
+// PREFIX`).
 
 #include "stxlib/font_file.hpp"
 #include "stxlib/glyph_face.hpp"
 
 #include "font_builder.hpp"
+#include "shard.hpp"
 #include "test_support.hpp"
 
 #include <cstddef>
@@ -1402,7 +1412,28 @@ void use(const Bytes& bytes, std::uint64_t& opened, std::uint64_t& loaded) {
     return whole;
 }
 
-void robustness() {
+// Whether `shard` owns item `item`, which then moves to the next.
+bool next_owned(const stxlib_tests::Shard& shard, unsigned long long& item) {
+    const bool result = shard.owns(item);
+    item = item + 1;
+    return result;
+}
+
+// P8's counts, whole: on a whole run's tallies or on every shard's.
+void check_robustness(const stxlib_tests::Tallies& sums) {
+    const unsigned long long opened = sums.value("opened");
+    const unsigned long long loaded = sums.value("loaded");
+    const unsigned long long through_a_face = sums.value("through_a_face");
+    const unsigned long long faces = sums.value("faces");
+    const unsigned long long drawn = sums.value("drawn");
+    std::printf("robustness: %llu fonts tried, %llu opened, %llu glyphs loaded\n", sums.value("tried"), opened, loaded);
+    CHECK(opened > 1000 && loaded > 1000);
+    std::printf("robustness through a face: %llu fonts, %llu faces opened, %llu runs drawn\n", through_a_face, faces, drawn);
+    CHECK(through_a_face > 60000 && faces > 1000 && drawn > 1000);
+}
+
+// P8, the items `shard` owns (numbered from 1), into `tallies`.
+void robustness(const stxlib_tests::Shard& shard, stxlib_tests::Tallies& tallies) {
     const Bytes os2 = os2_table(3, 0, 700, -200, 90, 950, 250);
     const std::vector<Bytes> fonts = {
         truetype_font(os2, hhea_table(800, -220, 50, 4),
@@ -1420,24 +1451,29 @@ void robustness() {
     std::uint64_t faces = 0;
     std::uint64_t drawn = 0;
     bool kept = true;
+    unsigned long long item = 1;
     for (const Bytes& font : fonts) {
         // The font as it should be draws.
-        const std::uint64_t drawn_before = drawn;
-        kept = kept && face_use(font, faces, drawn) && drawn == drawn_before + 5;
+        if (next_owned(shard, item)) {
+            const std::uint64_t drawn_before = drawn;
+            kept = kept && face_use(font, faces, drawn) && drawn == drawn_before + 5;
+        }
         // Every prefix.
         for (usize length = 0; length <= font.size(); ++length) {
+            if (!next_owned(shard, item)) continue;
             const Bytes prefix(font.begin(), font.begin() + static_cast<std::ptrdiff_t>(length));
             use(prefix, opened, loaded);
             kept = kept && face_use(prefix, faces, drawn);
             through_a_face = through_a_face + 1;
             tried = tried + 1;
         }
-        // One to four bytes changed, many times; and every byte in turn
-        // set to each of a few values.
+        // One to four bytes changed, many times (drawn by every shard); and
+        // every byte in turn set to each of a few values.
         for (int round = 0; round < 60000; ++round) {
             Bytes changed = font;
             const usize changes = 1 + next_random() % 4;
             for (usize change = 0; change < changes; ++change) changed[next_random() % changed.size()] = static_cast<u8>(next_random() & 0xFFU);
+            if (!next_owned(shard, item)) continue;
             use(changed, opened, loaded);
             if (round % 4 == 0) {
                 kept = kept && face_use(changed, faces, drawn);
@@ -1448,6 +1484,7 @@ void robustness() {
         const u8 values[] = {0x00, 0xFF, 0x7F, 0x80, 0x01};
         for (usize at = 0; at < font.size(); ++at) {
             for (const u8 value : values) {
+                if (!next_owned(shard, item)) continue;
                 Bytes changed = font;
                 changed[at] = value;
                 use(changed, opened, loaded);
@@ -1457,28 +1494,50 @@ void robustness() {
             }
         }
     }
-    std::printf("robustness: %llu fonts tried, %llu opened, %llu glyphs loaded\n", static_cast<unsigned long long>(tried),
-                static_cast<unsigned long long>(opened), static_cast<unsigned long long>(loaded));
-    CHECK(opened > 1000 && loaded > 1000);
-    std::printf("robustness through a face: %llu fonts, %llu faces opened, %llu runs drawn\n", static_cast<unsigned long long>(through_a_face),
-                static_cast<unsigned long long>(faces), static_cast<unsigned long long>(drawn));
+    std::printf("robustness, shard %llu/%llu: %llu fonts tried, %llu opened, %llu glyphs loaded\n", shard.index, shard.count,
+                static_cast<unsigned long long>(tried), static_cast<unsigned long long>(opened), static_cast<unsigned long long>(loaded));
     CHECK(kept);
-    CHECK(through_a_face > 60000 && faces > 1000 && drawn > 1000);
+    tallies.add("tried", tried);
+    tallies.add("opened", opened);
+    tallies.add("loaded", loaded);
+    tallies.add("through_a_face", through_a_face);
+    tallies.add("faces", faces);
+    tallies.add("drawn", drawn);
 }
 
 } // namespace
 
-int main() {
-    truetype();
-    heights();
-    character_maps();
-    cff();
-    audit_contracts();
-    font_tables();
-    cff_operators();
-    segments();
-    refusals();
-    robustness();
+int main(int argc, char** argv) {
+    stxlib_tests::ShardedRun run{};
+    if (!stxlib_tests::sharded_run_from_arguments(argc, argv, run)) {
+        std::fprintf(stderr, "usage: stxlib_font_file_tests [--shard K/N --tally PREFIX | --collect N --tally PREFIX]\n");
+        return 2;
+    }
+    if (run.collect) {
+        stxlib_tests::Tallies total{};
+        CHECK(stxlib_tests::collect_tallies(run, total));
+        check_robustness(total);
+        const int status = stxlib_tests::finish("stxlib_font_file_tests collect");
+        return status;
+    }
+    if (run.shard.owns(0)) {
+        truetype();
+        heights();
+        character_maps();
+        cff();
+        audit_contracts();
+        font_tables();
+        cff_operators();
+        segments();
+        refusals();
+    }
+    stxlib_tests::Tallies tallies{};
+    robustness(run.shard, tallies);
+    if (run.shard.count == 1) {
+        check_robustness(tallies);
+    } else {
+        CHECK(stxlib_tests::write_shard_tallies(run, tallies));
+    }
     // The checked program (CMakeLists.txt, stxlib_glyphs_checked) is this
     // test on glyph code that checks every structure whole at every exit.
     std::printf("glyph checks: %s\n", glyphs::glyph_checks_enabled() ? "on" : "off");

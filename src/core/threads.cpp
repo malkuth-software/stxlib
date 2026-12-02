@@ -18,6 +18,7 @@
 #include "stxlib/memory.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/thread_records.hpp"
+#include "stxlib/types.hpp"
 
 #include <atomic>
 #include <new>
@@ -358,12 +359,12 @@ bool RecursiveMutex::held_by_current_thread() const noexcept {
 // stxlib/detail/cancellation.hpp: the boundary's entry to the host's switch.
 namespace detail {
 
-int cancellation_off() noexcept {
-    const int result = host::cancellation_off();
+i32 cancellation_off() noexcept {
+    const i32 result = host::cancellation_off();
     return result;
 }
 
-void restore_cancellation(const int previous) noexcept { host::restore_cancellation(previous); }
+void restore_cancellation(const i32 previous) noexcept { host::restore_cancellation(previous); }
 
 } // namespace detail
 

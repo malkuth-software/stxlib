@@ -22,7 +22,7 @@
       "evidence": "generated check stxlib::detail::ic::threads::admits_start_entry, called in src/core/threads.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/threads.cpp": "6aee59463f3864f7a09e2e9965bad82c74c835ec254def2de89233a2d715ab0b"
+        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
       }
     },
     {
@@ -38,7 +38,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/threads.cpp": "6aee59463f3864f7a09e2e9965bad82c74c835ec254def2de89233a2d715ab0b"
+        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
       }
     },
     {
@@ -55,7 +55,7 @@
       "evidence": "generated check stxlib::detail::ic::threads::admits_start_stack, called in src/core/threads.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/threads.cpp": "6aee59463f3864f7a09e2e9965bad82c74c835ec254def2de89233a2d715ab0b"
+        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
       }
     },
     {
@@ -71,7 +71,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/threads.cpp": "6aee59463f3864f7a09e2e9965bad82c74c835ec254def2de89233a2d715ab0b"
+        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
       }
     },
     {
@@ -99,7 +99,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "6aee59463f3864f7a09e2e9965bad82c74c835ec254def2de89233a2d715ab0b"
+        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
       }
     },
     {
@@ -126,7 +126,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "6aee59463f3864f7a09e2e9965bad82c74c835ec254def2de89233a2d715ab0b"
+        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
       }
     },
     {
@@ -154,7 +154,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "6aee59463f3864f7a09e2e9965bad82c74c835ec254def2de89233a2d715ab0b"
+        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
       }
     },
     {
@@ -181,7 +181,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "6aee59463f3864f7a09e2e9965bad82c74c835ec254def2de89233a2d715ab0b"
+        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
       }
     }
   ]

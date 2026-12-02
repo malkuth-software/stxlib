@@ -124,6 +124,18 @@
       "declaration": "include/stxlib/buffer.ic.toml"
     },
     {
+      "type": "stxlib::Context",
+      "member": "cancel",
+      "constraints": "Admitted in live, ended; then ended.",
+      "declaration": "include/stxlib/context.ic.toml"
+    },
+    {
+      "type": "stxlib::Context",
+      "member": "done",
+      "constraints": "Returns bool.",
+      "declaration": "include/stxlib/context.ic.toml"
+    },
+    {
       "type": "stxlib::File",
       "member": "close",
       "constraints": "Admitted in reading, writing, appending; then closed. In closed: failure disposed (closed_handle), unchanged. Fails io_failure (the host reports a close failure; the File is closed even then), partly changed.",
@@ -258,7 +270,7 @@
     {
       "type": "stxlib::File",
       "member": "write_file",
-      "constraints": "Fails invalid_argument (invalid_name: a path without a final name), unchanged; limit_exceeded (no_space; the old file is unchanged and the temporary file removed), unchanged; io_failure (the old file is unchanged and the temporary file removed), unchanged; permission_denied (the host refuses the replace: on Windows, while the old file is open (MoveFileExW refuses an open target); the old file is unchanged and the temporary file removed), unchanged. Thread: any.",
+      "constraints": "Fails invalid_argument (invalid_name: a path without a final name), unchanged; not_found (the directory does not exist, or another program removed it; nothing is written), unchanged; limit_exceeded (no_space, or busy: on Windows another handle holds the old file without delete sharing (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION); the old file is unchanged and the temporary file removed), unchanged; io_failure (the old file is unchanged and the temporary file removed), unchanged; permission_denied (the host refuses the replace (on Windows ERROR_ACCESS_DENIED: a read-only, delete-pending or mapped old file); the old file is unchanged and the temporary file removed), unchanged. Thread: any.",
       "declaration": "include/stxlib/files.ic.toml"
     },
     {
@@ -689,6 +701,12 @@
     },
     {
       "type": "stxlib::fft::Plan32",
+      "member": "bytes",
+      "constraints": "Requires mode <= 1, else failure invalid_argument, unchanged. Requires requested <= max_size, else failure limit_exceeded, unchanged. Requires power_of_two(requested) and (requested >= 4 or (mode == 1 and requested >= 2)), else failure invalid_argument, unchanged. Fails out_of_memory (the walk's temporary schedule scratch, or a table make could not take), unchanged. Thread: any.",
+      "declaration": "include/stxlib/fft_plan32.ic.toml"
+    },
+    {
+      "type": "stxlib::fft::Plan32",
       "member": "empty",
       "constraints": "No declared constraint.",
       "declaration": "include/stxlib/fft_plan32.ic.toml"
@@ -751,6 +769,12 @@
       "type": "stxlib::fft::Plan64",
       "member": "bins",
       "constraints": "No declared constraint.",
+      "declaration": "include/stxlib/fft_plan64.ic.toml"
+    },
+    {
+      "type": "stxlib::fft::Plan64",
+      "member": "bytes",
+      "constraints": "Requires mode <= 1, else failure invalid_argument, unchanged. Requires requested <= max_size, else failure limit_exceeded, unchanged. Requires power_of_two(requested) and (requested >= 4 or (mode == 1 and requested >= 2)), else failure invalid_argument, unchanged. Fails out_of_memory (the walk's temporary schedule scratch, or a table make could not take), unchanged. Thread: any.",
       "declaration": "include/stxlib/fft_plan64.ic.toml"
     },
     {
@@ -887,6 +911,12 @@
     },
     {
       "type": "stxlib::io::Loop",
+      "member": "resume",
+      "constraints": "Admitted in live. In empty: requirement, unchanged.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
       "member": "retire",
       "constraints": "Admitted in live. In empty: requirement, unchanged.",
       "declaration": "include/stxlib/io_loop.ic.toml"
@@ -907,6 +937,18 @@
       "type": "stxlib::io::Loop",
       "member": "serve",
       "constraints": "Admitted in live. In empty: requirement, unchanged. Fails foreign_failure (the backend's wait fails), unchanged. Thread: owner.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "watch_job",
+      "constraints": "Admitted in live. In empty: requirement, unchanged. Fails invalid_argument (the stream is stale, or job is below 1 (no handle; -1 is the process's own pseudo-handle)), unchanged; unsupported (every host but Windows), unchanged; foreign_failure (the job refuses the port (not a job, or associated with a port already)), unchanged.",
+      "declaration": "include/stxlib/io_loop.ic.toml"
+    },
+    {
+      "type": "stxlib::io::Loop",
+      "member": "watch_process",
+      "constraints": "Admitted in live. In empty: requirement, unchanged. Fails invalid_argument (the stream is stale, the pid is below 1, or kqueue finds the process gone), unchanged; limit_exceeded (the stream watches a process already), unchanged; unsupported (Windows, Emscripten, and the poll fallback without a pidfd), unchanged; foreign_failure (the host refuses the watch), unchanged.",
       "declaration": "include/stxlib/io_loop.ic.toml"
     },
     {

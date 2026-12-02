@@ -131,11 +131,11 @@ struct Format;
 template <>
 struct Format<double> final {
     using Bits = std::uint64_t;
-    static constexpr int precision = 53;
-    static constexpr int min_exponent = -1022;
-    static constexpr int max_exponent = 1023;
-    static constexpr int exponent_bias = 1023;
-    static constexpr int fraction_bits = 52;
+    static constexpr i32 precision = 53;
+    static constexpr i32 min_exponent = -1022;
+    static constexpr i32 max_exponent = 1023;
+    static constexpr i32 exponent_bias = 1023;
+    static constexpr i32 fraction_bits = 52;
     static constexpr Bits exponent_mask = 0x7ffULL;
     static constexpr double splitter = 134217729.0;  // 2^27 + 1
     static constexpr double split_limit = 0x1p995;
@@ -147,11 +147,11 @@ struct Format<double> final {
 template <>
 struct Format<float> final {
     using Bits = std::uint32_t;
-    static constexpr int precision = 24;
-    static constexpr int min_exponent = -126;
-    static constexpr int max_exponent = 127;
-    static constexpr int exponent_bias = 127;
-    static constexpr int fraction_bits = 23;
+    static constexpr i32 precision = 24;
+    static constexpr i32 min_exponent = -126;
+    static constexpr i32 max_exponent = 127;
+    static constexpr i32 exponent_bias = 127;
+    static constexpr i32 fraction_bits = 23;
     static constexpr Bits exponent_mask = 0xffU;
     static constexpr float splitter = 4097.0f;       // 2^12 + 1
     static constexpr float split_limit = 0x1p115f;
@@ -163,11 +163,11 @@ struct Format<float> final {
 // The unbiased exponent of a normal value (the biased field less the bias);
 // min_exponent - 1 for zero (and for a subnormal, which the range excludes).
 template <typename T>
-[[nodiscard]] constexpr int exponent_of(const T value) noexcept {
+[[nodiscard]] constexpr i32 exponent_of(const T value) noexcept {
     using Bits = typename Format<T>::Bits;
     const Bits bits = std::bit_cast<Bits>(value);
     const Bits field = (bits >> Format<T>::fraction_bits) & Format<T>::exponent_mask;
-    const int result = static_cast<int>(field) - Format<T>::exponent_bias;
+    const i32 result = static_cast<i32>(field) - Format<T>::exponent_bias;
     return result;
 }
 
@@ -203,7 +203,7 @@ template <typename T>
 [[nodiscard]] constexpr bool in_product_range(const T a, const T b) noexcept {
     if (!in_split_range(a) || !in_split_range(b)) return false;
     if (a == T(0) || b == T(0)) return true;
-    const int exponents = exponent_of(a) + exponent_of(b);
+    const i32 exponents = exponent_of(a) + exponent_of(b);
     const bool above = exponents >= Format<T>::min_exponent + 2 * Format<T>::precision - 2;
     const bool below = exponents <= Format<T>::max_exponent - 2;
     const bool result = above && below;
@@ -537,10 +537,10 @@ usize expansion_product(const T* const e, const usize elen, const T* const f, co
 // -1, 0 or +1: the sign of an expansion's value, which is the sign of its
 // largest component (the components do not overlap).
 template <typename T>
-[[nodiscard]] int expansion_sign(const T* const e, const usize elen) noexcept {
+[[nodiscard]] i32 expansion_sign(const T* const e, const usize elen) noexcept {
     if (elen == 0) return 0;
     const T top = e[elen - 1];
-    const int result = top > T(0) ? 1 : (top < T(0) ? -1 : 0);
+    const i32 result = top > T(0) ? 1 : (top < T(0) ? -1 : 0);
     return result;
 }
 
@@ -641,7 +641,7 @@ namespace detail {
 // The exact orient2d determinant's sign: the six products of
 // ax*by - ax*cy - cx*by - ay*bx + ay*cx + cy*bx, each exact as a two-
 // component expansion, summed exactly.
-[[nodiscard]] inline int orient2d_exact(const double ax, const double ay, const double bx, const double by,
+[[nodiscard]] inline i32 orient2d_exact(const double ax, const double ay, const double bx, const double by,
                                         const double cx, const double cy) noexcept {
     const Pair<double> products[6] = {
         expansion_product_step(ax, by),  expansion_product_step(-ax, cy), expansion_product_step(-cx, by),
@@ -662,7 +662,7 @@ namespace detail {
     const usize partial_count = expansion_sum(first, first_count, second, second_count, partial);
     double total[12]{};
     const usize total_count = expansion_sum(partial, partial_count, third, third_count, total);
-    const int result = expansion_sign(total, total_count);
+    const i32 result = expansion_sign(total, total_count);
     return result;
 }
 
@@ -702,7 +702,7 @@ inline usize lift_term(const double (&x)[2], const double (&y)[2], double (&out)
 // alift * (bdx cdy - cdx bdy) + blift * (cdx ady - adx cdy)
 // + clift * (adx bdy - bdx ady). Uses about 37 KB of stack (the worst
 // case of 1,536 components).
-[[nodiscard]] inline int incircle_exact(const double ax, const double ay, const double bx, const double by,
+[[nodiscard]] inline i32 incircle_exact(const double ax, const double ay, const double bx, const double by,
                                         const double cx, const double cy, const double dx,
                                         const double dy) noexcept {
     double adx[2]{};
@@ -740,7 +740,7 @@ inline usize lift_term(const double (&x)[2], const double (&y)[2], double (&out)
             total_count = next_count;
         }
     }
-    const int result = expansion_sign(total, total_count);
+    const i32 result = expansion_sign(total, total_count);
     return result;
 }
 
@@ -748,7 +748,7 @@ inline usize lift_term(const double (&x)[2], const double (&y)[2], double (&out)
 
 // +1 when a, b, c turn counterclockwise, -1 clockwise, 0 when collinear: the
 // sign of (ax - cx)(by - cy) - (ay - cy)(bx - cx), exactly.
-[[nodiscard]] inline int orient2d(const double ax, const double ay, const double bx, const double by,
+[[nodiscard]] inline i32 orient2d(const double ax, const double ay, const double bx, const double by,
                                   const double cx, const double cy) noexcept {
     STXLIB_FLOAT_REQUIRE(in_coordinate_range(ax, 0x1p-458, 0x1p500) && in_coordinate_range(ay, 0x1p-458, 0x1p500) &&
                              in_coordinate_range(bx, 0x1p-458, 0x1p500) &&
@@ -774,23 +774,23 @@ inline usize lift_term(const double (&x)[2], const double (&y)[2], double (&out)
     const double error_bound = bound_a * det_sum;
     if (det >= error_bound) return 1;
     if (-det >= error_bound) return -1;
-    const int result = detail::orient2d_exact(ax, ay, bx, by, cx, cy);
+    const i32 result = detail::orient2d_exact(ax, ay, bx, by, cx, cy);
     return result;
 }
 
-[[nodiscard]] inline int orient2d(const float ax, const float ay, const float bx, const float by, const float cx,
+[[nodiscard]] inline i32 orient2d(const float ax, const float ay, const float bx, const float by, const float cx,
                                   const float cy) noexcept {
     STXLIB_FLOAT_REQUIRE(zero_or_normal(ax) && zero_or_normal(ay) && zero_or_normal(bx) && zero_or_normal(by) &&
                              zero_or_normal(cx) && zero_or_normal(cy),
                          "float_exact::orient2d: coordinate out of range");
-    const int result = orient2d(static_cast<double>(ax), static_cast<double>(ay), static_cast<double>(bx),
+    const i32 result = orient2d(static_cast<double>(ax), static_cast<double>(ay), static_cast<double>(bx),
                                 static_cast<double>(by), static_cast<double>(cx), static_cast<double>(cy));
     return result;
 }
 
 // +1 when d lies inside the circle through a, b, c (taken counterclockwise),
 // -1 outside, 0 on it: the sign of the lifted 3x3 determinant, exactly.
-[[nodiscard]] inline int incircle(const double ax, const double ay, const double bx, const double by,
+[[nodiscard]] inline i32 incircle(const double ax, const double ay, const double bx, const double by,
                                   const double cx, const double cy, const double dx, const double dy) noexcept {
     STXLIB_FLOAT_REQUIRE(in_coordinate_range(ax, 0x1p-200, 0x1p250) && in_coordinate_range(ay, 0x1p-200, 0x1p250) &&
                              in_coordinate_range(bx, 0x1p-200, 0x1p250) &&
@@ -829,16 +829,16 @@ inline usize lift_term(const double (&x)[2], const double (&y)[2], double (&out)
     const double error_bound = bound_a * permanent + underflow_slack;
     if (det > error_bound) return 1;
     if (-det > error_bound) return -1;
-    const int result = detail::incircle_exact(ax, ay, bx, by, cx, cy, dx, dy);
+    const i32 result = detail::incircle_exact(ax, ay, bx, by, cx, cy, dx, dy);
     return result;
 }
 
-[[nodiscard]] inline int incircle(const float ax, const float ay, const float bx, const float by, const float cx,
+[[nodiscard]] inline i32 incircle(const float ax, const float ay, const float bx, const float by, const float cx,
                                   const float cy, const float dx, const float dy) noexcept {
     STXLIB_FLOAT_REQUIRE(zero_or_normal(ax) && zero_or_normal(ay) && zero_or_normal(bx) && zero_or_normal(by) &&
                              zero_or_normal(cx) && zero_or_normal(cy) && zero_or_normal(dx) && zero_or_normal(dy),
                          "float_exact::incircle: coordinate out of range");
-    const int result =
+    const i32 result =
         incircle(static_cast<double>(ax), static_cast<double>(ay), static_cast<double>(bx), static_cast<double>(by),
                  static_cast<double>(cx), static_cast<double>(cy), static_cast<double>(dx), static_cast<double>(dy));
     return result;

@@ -23,6 +23,41 @@
 // crossed passes children before parents, by block end. Blocks no larger
 // than the granule are grouped per granule and run pass by pass inside it.
 // The order moves independent cells only, so it never changes a value.
+//
+// The shifted walk (owner, 2026-12-01: the half-bin mode in the PSFT's
+// form). H[k] = sum x[n] exp(-2 pi i (k + 1/2) n / N) is x(z) at the roots
+// of z^N = -1, where the plain walk takes the roots of z^N = 1: the same
+// walk from the row theta = 1/2 instead of theta = 0. After t stages row
+// kappa holds x(z) mod (z^L - exp(-2 pi i theta)), theta = (kappa + 1/2) /
+// 2^t, and rows kappa and 2^t - 1 - kappa are conjugate, so:
+// - the mirror of row k is 2^t - 1 - k (the plain walk's is 2^t - k);
+// - no row is real: every row k = 0 .. 2^(t-1) - 1 is a cell, with no row 0
+//   or ridge, and the terminal's rows are k = 0 .. N/8 - 1;
+// - a row's angle is pi (2k + 1) / 2^(t+1) (the plain walk's pi k / 2^t);
+// - stage 0 is the identity (the real row splits into P - iQ and its
+//   conjugate, whose real part P and minus imaginary part Q are already in
+//   place), so the passes start at stage 1.
+// The cells, their stores and the exchanges are the plain walk's. Nothing
+// modulates the input. Bins come out as out[k] = (Re H[k], Im H[k]),
+// k < N/2. Checked against the direct half-bin DFT by a line-by-line model
+// of these builders and kernels (~/Developer/work/fft/shifted).
+//
+// The shifted walk's small sizes (owner, 2026-12-01: the shifted mode is
+// the PSFT's at every size, BODFT removed). Below N = 16 there is no pass:
+// - N = 8: the terminal is the whole walk. Stage 0 is the identity, so the
+//   caller's x[0..3] is row 0's real run at stage 1 and x[4..7] minus its
+//   imaginary run; the terminal's one row (k = 0, angles pi/4 and pi/8)
+//   reads them there and writes bins 0 .. 3 (shifted_terminal_rows, its
+//   loads flushing as the first read of the input).
+// - N = 4: one stage after the identity, fewer than the terminal's two.
+//   Row 0 at stage 1 is P - iQ with P = (x0, x1), Q = (x2, x3), the plain
+//   walk's ridge row (the row at theta = 1/2 is the shifted transform of
+//   its run), so the stage is the plain terminal's ridge cell: the row
+//   rotated by an eighth turn, H[0] and H[1] where the plain terminal
+//   writes bins N/8 and 3N/8 (walk.inc, shifted_small_forward).
+// - N = 2: stage 0 alone, H[0] = x0 - i x1.
+// N = 2 and 4 take no table, rows or work buffers; N = 8 takes its row and
+// its row strip.
 
 #include "plan_state.hpp"
 
@@ -176,14 +211,17 @@ void add_pass(PassShape (&shapes)[pass_capacity], u32& count, u32& t, WalkBuffer
     t = t + (radix == 4 ? 2 : 1);
 }
 
-[[nodiscard]] u32 pass_shapes(const u32 m, PassShape (&shapes)[pass_capacity], u32& terminal_t,
+// The shifted walk's passes from m = 4; below it has none
+// (build_shifted_small).
+[[nodiscard]] u32 pass_shapes(const u32 m, const bool shifted, PassShape (&shapes)[pass_capacity], u32& terminal_t,
                               WalkBuffer& terminal_source) noexcept {
     const u32 h = m / 2;
     const u32 plain = m - h;
-    u32 t = 0;
+    // The shifted walk's stage 0 is the identity ("The shifted walk").
+    u32 t = shifted ? 1 : 0;
     u32 count = 0;
     WalkBuffer current = WalkBuffer::caller;
-    if ((plain & 1U) != 0) add_pass(shapes, count, t, current, 2, false);
+    if (((plain - t) & 1U) != 0) add_pass(shapes, count, t, current, 2, false);
     while (t < plain) add_pass(shapes, count, t, current, 4, false);
     if ((h & 1U) != 0) add_pass(shapes, count, t, current, 2, true);
     while (t < m - 2) add_pass(shapes, count, t, current, 4, true);
@@ -193,7 +231,7 @@ void add_pass(PassShape (&shapes)[pass_capacity], u32& count, u32& t, WalkBuffer
 }
 
 // A cell as built, with its twiddle index (the cell's smaller angle is
-// 2 pi tw / N); placed and stripped later.
+// 2 pi tw / N; in the shifted walk pi tw / (2N)); placed and stripped later.
 struct BuiltCell final {
     u32 in_re{0};
     u32 in_im{0};
@@ -242,6 +280,7 @@ struct PassBuild final {
     PassShape shape{};
     u32 chunk{0};
     u32 offsets[4]{};
+    bool dc{true};   // row 0 (none in the shifted walk)
     u32 dc_in{0};
     u32 dc_out[4]{};
     bool ridge{false};
@@ -251,10 +290,53 @@ struct PassBuild final {
     u32 cell_count{0};
 };
 
-// The cell count of a pass at stage t: rows k = 1 .. 2^(t-1) - 1 (t >= 2).
-[[nodiscard]] u32 cells_at(const u32 t) noexcept {
+// The cell count of a pass at stage t: rows k = 1 .. 2^(t-1) - 1 (t >= 2);
+// in the shifted walk rows k = 0 .. 2^(t-1) - 1 (t >= 1).
+[[nodiscard]] u32 cells_at(const u32 t, const bool shifted) noexcept {
+    if (shifted) return t < 1 ? 0 : (u32{1} << (t - 1));
     if (t < 2) return 0;
     return (u32{1} << (t - 1)) - 1;
+}
+
+// The shifted walk's passes ("The shifted walk"): every row a cell, the
+// mirror 2^t - 1 - k, the smaller angle pi tw / (2N) with tw odd multiples.
+void fill_shifted_pass(PassBuild& p, const u32 m, const u32 n) noexcept {
+    const u32 t = p.shape.t;
+    const u32 top = u32{1} << t;
+    p.dc = false;
+    p.ridge = false;
+    p.cell_count = cells_at(t, true);
+    if (p.shape.radix == 4) {
+        p.chunk = n >> (t + 2);
+        for (u32 c = 0; c < 4; ++c) p.offsets[c] = row_address(m, t + 2, c << t);
+        for (u32 k = 0; k < p.cell_count; ++k) {
+            BuiltCell& cell = p.cells[k];
+            cell.in_re = row_address(m, t, k);
+            cell.in_im = row_address(m, t, top - 1 - k);
+            cell.out[0] = row_address(m, t + 2, k);
+            cell.out[1] = row_address(m, t + 2, top - 1 - k);
+            // pi (2k + 1) / 2^(t+2), the second stage's angle; the first's is twice it.
+            cell.tw = (2 * k + 1) * (n >> (t + 1));
+        }
+    } else {
+        p.chunk = n >> (t + 1);
+        for (u32 k = 0; k < p.cell_count; ++k) {
+            BuiltCell& cell = p.cells[k];
+            cell.in_re = row_address(m, t, k);
+            cell.in_im = row_address(m, t, top - 1 - k);
+            cell.out[0] = row_address(m, t + 1, k);
+            cell.out[1] = row_address(m, t + 1, 2 * top - 1 - k);
+            cell.out[2] = row_address(m, t + 1, top - 1 - k);
+            cell.out[3] = row_address(m, t + 1, top + k);
+            // pi (2k + 1) / 2^(t+1).
+            cell.tw = (2 * k + 1) * (n >> t);
+        }
+    }
+    if (p.shape.crossed) {
+        std::sort(p.cells, p.cells + p.cell_count, ByFirstWrite{});
+    } else {
+        std::sort(p.cells, p.cells + p.cell_count, ByRealRun{});
+    }
 }
 
 // Fills a pass's logical addresses and cells (the prototype's fill).
@@ -278,7 +360,7 @@ void fill_pass(PassBuild& p, const u32 m, const u32 n) noexcept {
             p.ridge_out[3] = row_address(m, t + 2, 5 * k);
         }
         const u32 top = u32{1} << t;
-        for (u32 k = 1; k < cells_at(t) + 1; ++k) {
+        for (u32 k = 1; k < cells_at(t, false) + 1; ++k) {
             BuiltCell& cell = p.cells[k - 1];
             cell.in_re = row_address(m, t, k);
             cell.in_im = row_address(m, t, top - k);
@@ -299,7 +381,7 @@ void fill_pass(PassBuild& p, const u32 m, const u32 n) noexcept {
             p.ridge_out[1] = row_address(m, t + 1, 3 * k);
         }
         const u32 top = u32{1} << t;
-        for (u32 k = 1; k < cells_at(t) + 1; ++k) {
+        for (u32 k = 1; k < cells_at(t, false) + 1; ++k) {
             BuiltCell& cell = p.cells[k - 1];
             cell.in_re = row_address(m, t, k);
             cell.in_im = row_address(m, t, top - k);
@@ -310,7 +392,7 @@ void fill_pass(PassBuild& p, const u32 m, const u32 n) noexcept {
             cell.tw = k * (n >> (t + 1));
         }
     }
-    p.cell_count = cells_at(t);
+    p.cell_count = cells_at(t, false);
     if (p.shape.crossed) {
         std::sort(p.cells, p.cells + p.cell_count, ByFirstWrite{});
     } else {
@@ -353,6 +435,25 @@ template <typename T>
     return result;
 }
 
+// The shifted walk's angle pi a / (2N) (below a quarter turn): its cosine,
+// and its sine as the cosine of the complement, from sincospi (the argument
+// a / (2N) in half-turns is exact) rounded to T, as the plain table's.
+template <typename T>
+[[nodiscard]] T shifted_cosine(const u32 a, const u32 n) noexcept {
+    double sine = 0.0;
+    double cosine = 0.0;
+    math::sincospi(static_cast<double>(a) / (2.0 * static_cast<double>(n)), sine, cosine);
+    return static_cast<T>(cosine);
+}
+
+template <typename T>
+[[nodiscard]] T shifted_sine(const u32 a, const u32 n) noexcept {
+    double sine = 0.0;
+    double cosine = 0.0;
+    math::sincospi(static_cast<double>(n - a) / (2.0 * static_cast<double>(n)), sine, cosine);
+    return static_cast<T>(cosine);
+}
+
 // The twiddle table: table[2a] = cos(2 pi a / N), table[2a + 1] =
 // sin(2 pi a / N) as cos(2 pi (N/4 - a) / N), a = 0 .. N/8, from sincospi
 // (the argument 2a / N in half-turns is exact) rounded to T.
@@ -377,26 +478,81 @@ void fill_twiddles(T* const table, const i32 n) noexcept {
     return k + (k >> shift) * gap + (k >> shift2) * gap;
 }
 
+// The shifted walk below N = 16 ("The shifted walk's small sizes"): no
+// pass and no work buffers; at N = 8 the terminal's one row, read from the
+// caller's array (no gaps), and its row strip. With a tally the blocks are
+// counted instead of taken, as in build_walk_of.
 template <typename T>
-[[nodiscard]] bool build_walk_of(PlanState& state, const i32 n, const WalkOptions& options) noexcept {
+[[nodiscard]] bool build_shifted_small(PlanState& state, const i32 n, BlockTally* const tally) noexcept {
+    WalkTables& tables = state.walk;
+    const u32 un = static_cast<u32>(n);
+    const u32 m = static_cast<u32>(std::countr_zero(un));
+    tables.n = n;
+    tables.eighth = un / 8;
+    tables.shifted = true;
+    tables.straight_line = false;
+    tables.work_count = 0;
+    WalkTerminal& terminal = tables.terminal;
+    terminal.source = WalkBuffer::caller;
+    if (un < 8) return true;
+    if (tally != nullptr) {
+        tally_plan_block(*tally, 1, sizeof(WalkRow));
+        tally_plan_block(*tally, 4, sizeof(T));
+        return true;
+    }
+    WalkRow* const rows = static_cast<WalkRow*>(take_plan_block(state, 1, sizeof(WalkRow)));
+    T* const row_strip = static_cast<T*>(take_plan_block(state, 4, sizeof(T)));
+    if (rows == nullptr || row_strip == nullptr) return false;
+    // Row 0 at stage 1 and its mirror, row 1: x[0..3] and x[4..7].
+    rows[0] = WalkRow{.in_re = row_address(m, 1, 0), .in_im = row_address(m, 1, 1), .k = 0};
+    // The larger angle 2 pi / N and the smaller pi / N, as the terminal's
+    // rows of build_walk_of take them for k = 0.
+    row_strip[0] = shifted_cosine<T>(4, un);
+    row_strip[1] = shifted_sine<T>(4, un);
+    row_strip[2] = shifted_cosine<T>(2, un);
+    row_strip[3] = shifted_sine<T>(2, un);
+    if constexpr (sizeof(T) == sizeof(double)) {
+        terminal.strip64 = row_strip;
+    } else {
+        terminal.strip32 = row_strip;
+    }
+    terminal.rows = rows;
+    terminal.row_count = 1;
+    return true;
+}
+
+// With a tally, every block below is counted into it instead of taken
+// (build_walk); the counts come from the same code, so the tally is the
+// blocks the build takes.
+template <typename T>
+[[nodiscard]] bool build_walk_of(PlanState& state, const i32 n, const WalkOptions& options, const bool shifted,
+                                 BlockTally* const tally) noexcept {
+    if (shifted && n < 16) return build_shifted_small<T>(state, n, tally);
     WalkTables& tables = state.walk;
     const u32 un = static_cast<u32>(n);
     const u32 m = static_cast<u32>(std::countr_zero(un));
     const u32 eighth = un / 8;
     tables.n = n;
     tables.eighth = eighth;
+    tables.shifted = shifted;
 
-    T* const table = static_cast<T*>(take_plan_block(state, 2 * (static_cast<usize>(eighth) + 1), sizeof(T)));
-    if (table == nullptr) return false;
-    fill_twiddles<T>(table, n);
-    if constexpr (sizeof(T) == sizeof(double)) {
-        tables.twiddles64 = table;
+    const usize table_count = 2 * (static_cast<usize>(eighth) + 1);
+    T* table = nullptr;
+    if (tally != nullptr) {
+        tally_plan_block(*tally, table_count, sizeof(T));
     } else {
-        tables.twiddles32 = table;
+        table = static_cast<T*>(take_plan_block(state, table_count, sizeof(T)));
+        if (table == nullptr) return false;
+        fill_twiddles<T>(table, n);
+        if constexpr (sizeof(T) == sizeof(double)) {
+            tables.twiddles64 = table;
+        } else {
+            tables.twiddles32 = table;
+        }
     }
 
     const i32 limit = sizeof(T) == sizeof(double) ? straight_line_limit64 : straight_line_limit32;
-    tables.straight_line = options.straight_line && n <= limit;
+    tables.straight_line = !shifted && options.straight_line && n <= limit;
     if (tables.straight_line) {
         tables.work_count = 0;
         return true;
@@ -406,9 +562,11 @@ template <typename T>
     PassShape shapes[pass_capacity];
     u32 terminal_t = 0;
     WalkBuffer terminal_source = WalkBuffer::first;
-    const u32 pass_count = pass_shapes(m, shapes, terminal_t, terminal_source);
+    const u32 pass_count = pass_shapes(m, shifted, shapes, terminal_t, terminal_source);
     usize total_cells = 0;
-    for (u32 index = 0; index < pass_count; ++index) total_cells = total_cells + cells_at(shapes[index].t);
+    for (u32 index = 0; index < pass_count; ++index) {
+        total_cells = total_cells + cells_at(shapes[index].t, shifted);
+    }
     Scratch<BuiltCell> built(total_cells == 0 ? 1 : total_cells);
     if (!built.ready()) return false;
     PassBuild passes[pass_capacity];
@@ -418,9 +576,13 @@ template <typename T>
         PassBuild& p = passes[index];
         p.shape = shapes[index];
         p.cells = built.data() + cell_offset;
-        fill_pass(p, m, un);
+        if (shifted) {
+            fill_shifted_pass(p, m, un);
+        } else {
+            fill_pass(p, m, un);
+        }
         cell_offset = cell_offset + p.cell_count;
-        op_count = op_count + 1 + (p.ridge ? 1 : 0) + p.cell_count;
+        op_count = op_count + (p.dc ? 1 : 0) + (p.ridge ? 1 : 0) + p.cell_count;
     }
 
     // Layout.
@@ -437,11 +599,13 @@ template <typename T>
     u32 seq = 0;
     for (u32 index = 0; index < pass_count; ++index) {
         const PassBuild& p = passes[index];
-        Op dc = key_of(p, index, p.dc_in, layout.granule);
-        dc.part = 0;
-        dc.seq = seq;
-        ops.data()[seq] = dc;
-        seq = seq + 1;
+        if (p.dc) {
+            Op dc = key_of(p, index, p.dc_in, layout.granule);
+            dc.part = 0;
+            dc.seq = seq;
+            ops.data()[seq] = dc;
+            seq = seq + 1;
+        }
         if (p.ridge) {
             Op ridge = key_of(p, index, p.ridge_in, layout.granule);
             ridge.part = 1;
@@ -498,13 +662,10 @@ template <typename T>
         segment_count = segment_count + 1;
     }
 
-    // The plan's blocks.
-    WalkPass* const final_passes = static_cast<WalkPass*>(take_plan_block(state, pass_count, sizeof(WalkPass)));
-    WalkSegment* const final_segments =
-        static_cast<WalkSegment*>(take_plan_block(state, segment_count, sizeof(WalkSegment)));
-    const u32 row_count = terminal_t >= 1 ? (u32{1} << (terminal_t - 1)) - 1 : 0;
-    WalkRow* const rows =
-        static_cast<WalkRow*>(take_plan_block(state, row_count == 0 ? 1 : row_count, sizeof(WalkRow)));
+    // The plan's blocks: their counts, then the blocks in that order (or
+    // the tally of them).
+    u32 row_count = terminal_t >= 1 ? (u32{1} << (terminal_t - 1)) - 1 : 0;
+    if (shifted) row_count = u32{1} << (terminal_t - 1);
     usize strip_total = 0;
     usize cell4_total = 0;
     usize cell2_total = 0;
@@ -517,11 +678,30 @@ template <typename T>
             cell2_total = cell2_total + p.cell_count;
         }
     }
-    T* const strips = static_cast<T*>(take_plan_block(state, strip_total == 0 ? 1 : strip_total, sizeof(T)));
-    WalkCell4* const all_cells4 =
-        static_cast<WalkCell4*>(take_plan_block(state, cell4_total == 0 ? 1 : cell4_total, sizeof(WalkCell4)));
-    WalkCell2* const all_cells2 =
-        static_cast<WalkCell2*>(take_plan_block(state, cell2_total == 0 ? 1 : cell2_total, sizeof(WalkCell2)));
+    const usize row_block = row_count == 0 ? 1 : row_count;
+    const usize strip_block = strip_total == 0 ? 1 : strip_total;
+    const usize cell4_block = cell4_total == 0 ? 1 : cell4_total;
+    const usize cell2_block = cell2_total == 0 ? 1 : cell2_total;
+    if (tally != nullptr) {
+        tally_plan_block(*tally, pass_count, sizeof(WalkPass));
+        tally_plan_block(*tally, segment_count, sizeof(WalkSegment));
+        tally_plan_block(*tally, row_block, sizeof(WalkRow));
+        if (shifted) tally_plan_block(*tally, 4 * static_cast<usize>(row_count), sizeof(T));
+        tally_plan_block(*tally, strip_block, sizeof(T));
+        tally_plan_block(*tally, cell4_block, sizeof(WalkCell4));
+        tally_plan_block(*tally, cell2_block, sizeof(WalkCell2));
+        return true;
+    }
+    WalkPass* const final_passes = static_cast<WalkPass*>(take_plan_block(state, pass_count, sizeof(WalkPass)));
+    WalkSegment* const final_segments =
+        static_cast<WalkSegment*>(take_plan_block(state, segment_count, sizeof(WalkSegment)));
+    WalkRow* const rows = static_cast<WalkRow*>(take_plan_block(state, row_block, sizeof(WalkRow)));
+    T* const row_strip = shifted ? static_cast<T*>(take_plan_block(state, 4 * static_cast<usize>(row_count), sizeof(T)))
+                                 : nullptr;
+    if (shifted && row_strip == nullptr) return false;
+    T* const strips = static_cast<T*>(take_plan_block(state, strip_block, sizeof(T)));
+    WalkCell4* const all_cells4 = static_cast<WalkCell4*>(take_plan_block(state, cell4_block, sizeof(WalkCell4)));
+    WalkCell2* const all_cells2 = static_cast<WalkCell2*>(take_plan_block(state, cell2_block, sizeof(WalkCell2)));
     if (final_passes == nullptr || final_segments == nullptr || rows == nullptr || strips == nullptr ||
         all_cells4 == nullptr || all_cells2 == nullptr) {
         return false;
@@ -571,10 +751,17 @@ template <typename T>
             cell4_at = cell4_at + p.cell_count;
             for (u32 c = 0; c < p.cell_count; ++c) {
                 const BuiltCell& cell = p.cells[scheduled[c]];
-                strip[4 * c] = cosine_at(table, eighth, 2 * cell.tw);
-                strip[4 * c + 1] = sine_at(table, eighth, 2 * cell.tw);
-                strip[4 * c + 2] = cosine_at(table, eighth, cell.tw);
-                strip[4 * c + 3] = sine_at(table, eighth, cell.tw);
+                if (shifted) {
+                    strip[4 * c] = shifted_cosine<T>(2 * cell.tw, un);
+                    strip[4 * c + 1] = shifted_sine<T>(2 * cell.tw, un);
+                    strip[4 * c + 2] = shifted_cosine<T>(cell.tw, un);
+                    strip[4 * c + 3] = shifted_sine<T>(cell.tw, un);
+                } else {
+                    strip[4 * c] = cosine_at(table, eighth, 2 * cell.tw);
+                    strip[4 * c + 1] = sine_at(table, eighth, 2 * cell.tw);
+                    strip[4 * c + 2] = cosine_at(table, eighth, cell.tw);
+                    strip[4 * c + 3] = sine_at(table, eighth, cell.tw);
+                }
                 cells[c] = WalkCell4{.in_re = place(cell.in_re, w.shift, w.shift2, in_gap),
                                      .in_im = place(cell.in_im, w.shift, w.shift2, in_gap),
                                      .out_o = place(cell.out[0], w.shift, w.shift2, layout.gap),
@@ -586,8 +773,13 @@ template <typename T>
             cell2_at = cell2_at + p.cell_count;
             for (u32 c = 0; c < p.cell_count; ++c) {
                 const BuiltCell& cell = p.cells[scheduled[c]];
-                strip[2 * c] = cosine_at(table, eighth, cell.tw);
-                strip[2 * c + 1] = sine_at(table, eighth, cell.tw);
+                if (shifted) {
+                    strip[2 * c] = shifted_cosine<T>(cell.tw, un);
+                    strip[2 * c + 1] = shifted_sine<T>(cell.tw, un);
+                } else {
+                    strip[2 * c] = cosine_at(table, eighth, cell.tw);
+                    strip[2 * c + 1] = sine_at(table, eighth, cell.tw);
+                }
                 cells[c] = WalkCell2{.in_re = place(cell.in_re, w.shift, w.shift2, in_gap),
                                      .in_im = place(cell.in_im, w.shift, w.shift2, in_gap),
                                      .out0 = place(cell.out[0], w.shift, w.shift2, layout.gap),
@@ -606,14 +798,34 @@ template <typename T>
     terminal.source = terminal_source;
     terminal.dc_in = place(row_address(m, terminal_t, 0), layout.shift, layout.shift2, layout.gap);
     terminal.ridge_in = place(row_address(m, terminal_t, top >> 1), layout.shift, layout.shift2, layout.gap);
-    for (u32 k = 1; k <= row_count; ++k) {
-        const u32 in_re = place(row_address(m, terminal_t, k), layout.shift, layout.shift2, layout.gap);
-        const u32 in_im = place(row_address(m, terminal_t, top - k), layout.shift, layout.shift2, layout.gap);
-        rows[k - 1] = WalkRow{.in_re = in_re, .in_im = in_im, .k = k};
+    if (shifted) {
+        // Rows k = 0 .. N/8 - 1, mirror top - 1 - k; the larger angle
+        // 2 pi (2k + 1) / N and the smaller pi (2k + 1) / N in the row strip.
+        for (u32 k = 0; k < row_count; ++k) {
+            const u32 in_re = place(row_address(m, terminal_t, k), layout.shift, layout.shift2, layout.gap);
+            const u32 in_im = place(row_address(m, terminal_t, top - 1 - k), layout.shift, layout.shift2, layout.gap);
+            rows[k] = WalkRow{.in_re = in_re, .in_im = in_im, .k = k};
+            row_strip[4 * k] = shifted_cosine<T>(4 * (2 * k + 1), un);
+            row_strip[4 * k + 1] = shifted_sine<T>(4 * (2 * k + 1), un);
+            row_strip[4 * k + 2] = shifted_cosine<T>(2 * (2 * k + 1), un);
+            row_strip[4 * k + 3] = shifted_sine<T>(2 * (2 * k + 1), un);
+        }
+        if constexpr (sizeof(T) == sizeof(double)) {
+            terminal.strip64 = row_strip;
+        } else {
+            terminal.strip32 = row_strip;
+        }
+    } else {
+        for (u32 k = 1; k <= row_count; ++k) {
+            const u32 in_re = place(row_address(m, terminal_t, k), layout.shift, layout.shift2, layout.gap);
+            const u32 in_im = place(row_address(m, terminal_t, top - k), layout.shift, layout.shift2, layout.gap);
+            rows[k - 1] = WalkRow{.in_re = in_re, .in_im = in_im, .k = k};
+        }
     }
     terminal.rows = rows;
     terminal.row_count = row_count;
-    // Rows with k <= N/16 read their larger angle 2k straight from the table.
+    // Rows with k <= N/16 read their larger angle 2k straight from the table
+    // (the shifted walk's rows read their strip).
     const u32 direct = un / 16;
     terminal.direct_rows = direct < row_count ? direct : row_count;
 
@@ -627,8 +839,10 @@ template <typename T>
 
 } // namespace
 
-bool build_walk(PlanState& state, const i32 n, const bool float64, const WalkOptions& options) noexcept {
-    const bool result = float64 ? build_walk_of<double>(state, n, options) : build_walk_of<float>(state, n, options);
+bool build_walk(PlanState& state, const i32 n, const bool float64, const WalkOptions& options, const bool shifted,
+                BlockTally* const tally) noexcept {
+    const bool result = float64 ? build_walk_of<double>(state, n, options, shifted, tally)
+                                : build_walk_of<float>(state, n, options, shifted, tally);
     return result;
 }
 

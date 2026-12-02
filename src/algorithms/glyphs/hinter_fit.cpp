@@ -260,9 +260,8 @@ void adjust_link(HintAxis& axis, const usize index, const bool next, const bool 
         i32 above_high = 64 - below_high;
         if (length <= threshold) {
             if (below_high < length) delta = above_low <= below_high ? above_low : -below_high;
-            decided = true;
         } else if (threshold < 64 && (below_low >= threshold || above_low >= threshold || below_high >= threshold || above_high >= threshold)) {
-            decided = true;
+            // Decided: an edge is far enough from the grid; no shift.
         } else {
             i32 offset = length & 63;
             if (offset < 32) {
