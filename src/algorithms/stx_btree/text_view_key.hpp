@@ -79,7 +79,9 @@ struct InlineKeyTraits<std::string_view> final : InlineKeyWindows<InlineKeyTrait
     [[nodiscard]] static std::size_t leading_bytes(
         const Query& query, std::uint8_t* out, std::size_t capacity) noexcept {
         const std::size_t length = query.size() < capacity ? query.size() : capacity;
-        std::memcpy(out, query.data(), length);
+        // An empty view may hold a null data(), which memcpy may not be given
+        // even for no bytes.
+        if (length != 0) std::memcpy(out, query.data(), length);
         return length;
     }
     [[nodiscard]] static std::size_t shared_length(

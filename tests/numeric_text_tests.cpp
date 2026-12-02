@@ -15,10 +15,13 @@
 #include "stxlib/numeric_text.hpp"
 #include "stxlib/text.hpp"
 
+#include "algorithms/numeric_text_real.hpp"
 #include "core/checked.hpp"
+#include "core/subnormal.hpp"
 #include "test_support.hpp"
 
 #include <bit>
+#include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -404,6 +407,87 @@ void scanning() {
     CHECK(!scanner.expect("x"));
 }
 
+#if !STXLIB_TEXT_OWN_REAL_READ
+// The reader for hosts without a floating std::from_chars
+// (numeric_text_real.hpp) against from_chars, on this host where both
+// exist: the same consumed length, the same failures, and bit-equal values
+// once subnormals are flushed as stxlib::text flushes them. A from_chars
+// out_of_range for a vanishing value is the reader's zero or subnormal.
+template <typename Real, typename Bits>
+bool reader_agrees(const std::string& input) {
+    const char* const first = input.data();
+    const char* const last = first + input.size();
+    Real expected = 0;
+    const std::from_chars_result want = std::from_chars(first, last, expected, std::chars_format::general);
+    stxlib::text::detail::RealReadResult<Real> got{};
+    if constexpr (sizeof(Real) == sizeof(double)) {
+        got = stxlib::text::detail::read_real_double(first, last);
+    } else {
+        got = stxlib::text::detail::read_real_float(first, last);
+    }
+    using stxlib::text::detail::RealRead;
+    bool same = false;
+    if (want.ec == std::errc::invalid_argument) {
+        same = got.status == RealRead::invalid;
+    } else if (static_cast<usize>(want.ptr - first) != got.consumed) {
+        same = false;
+    } else if (want.ec == std::errc::result_out_of_range) {
+        same = got.status == RealRead::overflow ||
+               (got.status == RealRead::ok && stxlib::detail::flush_subnormal(got.value) == Real{0});
+    } else if (std::isnan(expected)) {
+        same = got.status == RealRead::ok && std::isnan(got.value) && std::signbit(got.value) == std::signbit(expected);
+    } else {
+        same = got.status == RealRead::ok &&
+               std::bit_cast<Bits>(stxlib::detail::flush_subnormal(got.value)) ==
+                   std::bit_cast<Bits>(stxlib::detail::flush_subnormal(expected));
+    }
+    if (!same) std::fprintf(stderr, "own real reader differs from from_chars on \"%s\"\n", input.c_str());
+    return same;
+}
+
+bool reader_agrees_both(const std::string& input) {
+    const bool as_double = reader_agrees<double, u64>(input);
+    const bool as_float = reader_agrees<float, std::uint32_t>(input);
+    return as_double && as_float;
+}
+
+void own_real_reader() {
+    const char* const fixed[] = {
+        "0", "-0", "1", "5.", ".5", "-.5", "1.5e+3", "1e", "1e+", "1e-", "1e5x", "0x1p3", ".", "-", "", "e5", ".e5",
+        "inf", "-INF", "infinity", "InFiNiTy", "infinit", "nan", "-nan", "nan()", "nan(abc_123)", "nan(", "nan(a-b)",
+        "1e-310", "1e-400", "-2e-324", "2.2250738585072011e-308", "2.2250738585072014e-308", "100000e-312",
+        "1e309", "1.7976931348623157e308", "1.7976931348623158e308", "1.7976931348623159e308", "1e99999999999999999999",
+        "0.0001e313", "3.4028235e38", "3.4028236e38", "3.5e38", "1.17549435e-38", "1e-40", "-1e-50",
+        "9007199254740993", "9007199254740992.5", "4.9406564584124654e-324", "0.000000000000000000000000000001e30",
+        "00000000000000000000000000000000000001.5", "1,5", "12 ", "+1", " 1"};
+    bool agrees = true;
+    for (const char* const input : fixed) agrees = reader_agrees_both(input) && agrees;
+    // Halfway cases past the kept digits: 2^-1074's and 1 + 2^-53's exact
+    // decimals, then nudged by a digit far beyond the 800 kept.
+    std::string halfway = "1.00000000000000011102230246251565404236316680908203125";
+    agrees = reader_agrees_both(halfway) && agrees;
+    std::string long_halfway = halfway + std::string(900, '0');
+    agrees = reader_agrees_both(long_halfway) && agrees;
+    agrees = reader_agrees_both(long_halfway + "1") && agrees;
+    agrees = reader_agrees_both("0." + std::string(400, '0') + "1e400") && agrees;
+    agrees = reader_agrees_both(std::string(1200, '9') + "e-1200") && agrees;
+    u64 state = 7;
+    char buffer[64];
+    for (int sample = 0; sample < 50000; ++sample) {
+        const double value = std::bit_cast<double>(next_bits(state));
+        std::snprintf(buffer, sizeof buffer, "%.*e", sample % 30, value);
+        agrees = reader_agrees_both(buffer) && agrees;
+        std::snprintf(buffer, sizeof buffer, "%.17g", value);
+        agrees = reader_agrees_both(buffer) && agrees;
+    }
+    CHECK(agrees);
+}
+#else
+// The own reader is parse_double's and parse_float's on this host: every
+// parsing check above runs through it.
+void own_real_reader() {}
+#endif
+
 } // namespace
 
 int main() {
@@ -412,6 +496,7 @@ int main() {
     caller_storage();
     round_trips_and_host_agreement();
     parsing();
+    own_real_reader();
     scanning();
     return stxlib_tests::finish("stxlib numeric text");
 }

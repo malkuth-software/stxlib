@@ -23,10 +23,13 @@
 #include "stxlib/numeric_text.hpp"
 #include "stxlib/types.hpp"
 
+#include "algorithms/numeric_text_real.hpp"
 #include "core/subnormal.hpp"
 
 #include <charconv>
 #include <cmath>
+#include <cstdlib>
+#include <limits>
 #include <system_error>
 
 namespace stxlib::text {
@@ -320,6 +323,30 @@ bool below_one(const char* first, const char* const last) noexcept {
     return place + exponent < 0;
 }
 
+// from_chars's result for a real, from it or, where the library has no
+// floating from_chars (numeric_text_real.hpp), from the own reader: an
+// overflow is result_out_of_range, and an underflow is the value itself,
+// which real_prefix flushes to zero as it does a reported one.
+template <typename Real>
+std::from_chars_result read_real(const char* const first, const char* const last, Real& value) noexcept {
+#if STXLIB_TEXT_OWN_REAL_READ
+    detail::RealReadResult<Real> read{};
+    if constexpr (sizeof(Real) == sizeof(double)) {
+        read = detail::read_real_double(first, last);
+    } else {
+        read = detail::read_real_float(first, last);
+    }
+    if (read.status == detail::RealRead::invalid) return std::from_chars_result{first, std::errc::invalid_argument};
+    const char* const end = first + read.consumed;
+    if (read.status == detail::RealRead::overflow) return std::from_chars_result{end, std::errc::result_out_of_range};
+    value = read.value;
+    return std::from_chars_result{end, std::errc()};
+#else
+    const std::from_chars_result result = std::from_chars(first, last, value, std::chars_format::general);
+    return result;
+#endif
+}
+
 template <typename Real>
 Prefix<Real> real_prefix(const TextView text) noexcept {
     if (text.empty()) return Prefix<Real>{Parsed<Real>::failure(ParseFailure::empty), 0};
@@ -327,7 +354,7 @@ Prefix<Real> real_prefix(const TextView text) noexcept {
     const char* const first = text.data() + skipped;
     const char* const last = text.data() + text.count();
     Real value = 0;
-    const std::from_chars_result read = std::from_chars(first, last, value, std::chars_format::general);
+    const std::from_chars_result read = read_real(first, last, value);
     if (read.ec == std::errc::result_out_of_range && read.ptr != first && below_one(first, read.ptr)) {
         // STXlib: underflow, reported by some hosts for subnormal or
         // vanishing results: zero of the text's sign.
@@ -583,5 +610,176 @@ TextView TextScanner::rest() const noexcept {
     const TextView result = slice(text_, position_, text_.count() - position_);
     return result;
 }
+
+namespace detail {
+
+namespace {
+
+// Significant digits kept; a sticky 1 follows when a nonzero one is dropped.
+// A double's correctly rounded value is decided by its first 768.
+constexpr usize significant_digits = 800;
+// A decimal scale past this is far outside every type's range, whatever the
+// (at most 801) digits: clamping it keeps the rewritten text short and
+// leaves the value's rounding (infinity or zero) unchanged. An exponent's
+// digits saturate at exponent_saturation, which the counts of digits read
+// cannot offset.
+constexpr i64 exponent_clamp = 100000;
+constexpr i64 exponent_saturation = 1000000000000;
+
+bool is_digit(const char character) noexcept {
+    const bool result = character >= '0' && character <= '9';
+    return result;
+}
+
+char lower(const char character) noexcept {
+    const char result = character >= 'A' && character <= 'Z' ? static_cast<char>(character - 'A' + 'a') : character;
+    return result;
+}
+
+// Whether [first, last) starts with `word` (lowercase), in any case.
+bool starts_with_word(const char* const first, const char* const last, const char* const word, const usize length) noexcept {
+    if (static_cast<usize>(last - first) < length) return false;
+    for (usize index = 0; index < length; ++index) {
+        if (lower(first[index]) != word[index]) return false;
+    }
+    return true;
+}
+
+template <typename Real>
+Real signed_value(const Real magnitude, const bool negative) noexcept {
+    const Real result = negative ? -magnitude : magnitude;
+    return result;
+}
+
+template <typename Real>
+RealReadResult<Real> read_real(const char* const first, const char* const last) noexcept {
+    RealReadResult<Real> result{};
+    const char* cursor = first;
+    const bool negative = cursor != last && *cursor == '-';
+    if (negative) ++cursor;
+    if (starts_with_word(cursor, last, "inf", 3)) {
+        cursor += starts_with_word(cursor, last, "infinity", 8) ? 8 : 3;
+        result.value = signed_value(std::numeric_limits<Real>::infinity(), negative);
+        result.consumed = static_cast<usize>(cursor - first);
+        result.status = RealRead::ok;
+        return result;
+    }
+    if (starts_with_word(cursor, last, "nan", 3)) {
+        cursor += 3;
+        if (cursor != last && *cursor == '(') {
+            const char* inner = cursor + 1;
+            while (inner != last && (is_digit(*inner) || (lower(*inner) >= 'a' && lower(*inner) <= 'z') || *inner == '_')) {
+                ++inner;
+            }
+            if (inner != last && *inner == ')') cursor = inner + 1;
+        }
+        result.value = signed_value(std::numeric_limits<Real>::quiet_NaN(), negative);
+        result.consumed = static_cast<usize>(cursor - first);
+        result.status = RealRead::ok;
+        return result;
+    }
+    // The significand's digits, without leading zeros, and the power of ten
+    // they are scaled by: the value is digits x 10^scale.
+    char text[1 + significant_digits + 1 + 1 + 24 + 1]{};
+    usize length = 0;
+    if (negative) text[length++] = '-';
+    const usize digits_start = length;
+    i64 scale = 0;
+    bool any_digit = false;
+    bool sticky = false;
+    while (cursor != last && is_digit(*cursor)) {
+        any_digit = true;
+        if (length > digits_start || *cursor != '0') {
+            if (length - digits_start < significant_digits) {
+                text[length++] = *cursor;
+            } else {
+                scale += 1;
+                sticky = sticky || *cursor != '0';
+            }
+        }
+        ++cursor;
+    }
+    if (cursor != last && *cursor == '.') {
+        const char* const point = cursor;
+        ++cursor;
+        while (cursor != last && is_digit(*cursor)) {
+            any_digit = true;
+            if (length == digits_start && *cursor == '0') {
+                scale -= 1;
+            } else if (length - digits_start < significant_digits) {
+                text[length++] = *cursor;
+                scale -= 1;
+            } else {
+                sticky = sticky || *cursor != '0';
+            }
+            ++cursor;
+        }
+        if (!any_digit) cursor = point;
+    }
+    if (!any_digit) return result;
+    if (cursor != last && (*cursor == 'e' || *cursor == 'E')) {
+        const char* exponent_cursor = cursor + 1;
+        const bool negative_exponent = exponent_cursor != last && *exponent_cursor == '-';
+        if (exponent_cursor != last && (*exponent_cursor == '-' || *exponent_cursor == '+')) ++exponent_cursor;
+        if (exponent_cursor != last && is_digit(*exponent_cursor)) {
+            i64 exponent = 0;
+            while (exponent_cursor != last && is_digit(*exponent_cursor)) {
+                if (exponent < exponent_saturation) exponent = exponent * 10 + (*exponent_cursor - '0');
+                ++exponent_cursor;
+            }
+            scale += negative_exponent ? -exponent : exponent;
+            cursor = exponent_cursor;
+        }
+    }
+    result.consumed = static_cast<usize>(cursor - first);
+    result.status = RealRead::ok;
+    if (length == digits_start) {
+        result.value = signed_value(static_cast<Real>(0), negative);
+        return result;
+    }
+    if (sticky) {
+        text[length++] = '1';
+        scale -= 1;
+    }
+    if (scale > exponent_clamp) scale = exponent_clamp;
+    if (scale < -exponent_clamp) scale = -exponent_clamp;
+    text[length++] = 'e';
+    if (scale < 0) text[length++] = '-';
+    u64 magnitude = scale < 0 ? static_cast<u64>(-scale) : static_cast<u64>(scale);
+    char reversed[24]{};
+    usize count = 0;
+    do {
+        reversed[count++] = static_cast<char>('0' + magnitude % 10);
+        magnitude /= 10;
+    } while (magnitude != 0);
+    while (count != 0) text[length++] = reversed[--count];
+    text[length] = '\0';
+    Real value = 0;
+    if constexpr (sizeof(Real) == sizeof(double)) {
+        value = std::strtod(text, nullptr);
+    } else {
+        value = std::strtof(text, nullptr);
+    }
+    if (std::isinf(value)) {
+        result.status = RealRead::overflow;
+        return result;
+    }
+    result.value = value;
+    return result;
+}
+
+} // namespace
+
+RealReadResult<double> read_real_double(const char* const first, const char* const last) noexcept {
+    const RealReadResult<double> result = read_real<double>(first, last);
+    return result;
+}
+
+RealReadResult<float> read_real_float(const char* const first, const char* const last) noexcept {
+    const RealReadResult<float> result = read_real<float>(first, last);
+    return result;
+}
+
+} // namespace detail
 
 } // namespace stxlib::text

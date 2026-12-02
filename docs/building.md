@@ -24,6 +24,18 @@ only consumers built with exceptions need. CI runs the tests
 through `tools/ci_ctest.py`, which runs every tree's ctest.
 `.github/workflows/ci.yml` has every leg.
 
+## macOS
+
+STXlib supports macOS 15 and later (deployment target 15.0 or above),
+which is what CI builds it for: STXlib's own CI has no macOS leg, and stx's
+macOS legs (`stx-vorbis.yml`, `stx-conv.yml`, `stx-packages.yml`) build it
+on `macos-15` runners for that runner's macOS. Apple's libc++ marks the
+floating-point `std::from_chars` unavailable before macOS 26, so for an
+earlier deployment target `stxlib::text` reads reals with its own reader
+(`src/algorithms/numeric_text_real.hpp`), which gives `std::from_chars`'s
+results and is checked against it in `stxlib_numeric_text_tests` wherever
+both exist. Raising the minimum means changing those runners with it.
+
 ## Emscripten
 
 The Emscripten family (owner decision 2026-11-15, in 1.0 after M3; for

@@ -1584,7 +1584,7 @@ if(STXLIB_TESTS)
     # One process ran them all until 2026-11-29: 15 to 26 minutes per level
     # in the Debug trees.
     set(stxlib_conv_sections field_matches_reference k1_tiers_identical previews_match_field axis_canon
-        affine_canon affine_canon_uncached mesh_canon_uncached mesh_canon_fold projective_canon local_recompile longer_axis_first regional_axis_canon line_field
+        affine_canon affine_canon_uncached mesh_canon_uncached mesh_canon_fold projective_canon_mild projective_canon_strong local_recompile longer_axis_first regional_axis_canon line_field
         refusals digest_outputs composited_affine)
     add_test(NAME stxlib_conv_tests_sections COMMAND stxlib_conv_tests --sections ${stxlib_conv_sections})
     foreach(section IN LISTS stxlib_conv_sections)
@@ -2112,7 +2112,9 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_unsync_map_exhaustive_tests PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_unsync_map_exhaustive_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_unsync_map_exhaustive_tests PRIVATE ${stxlib_test_warnings})
-    set(STXLIB_UNSYNC_MAP_EXHAUSTIVE_SHARDS 17)
+    # 62 items: split places, 9 drain families of 6 parts each, 3 internal
+    # boundaries, 3 text runs and the zero runs.
+    set(STXLIB_UNSYNC_MAP_EXHAUSTIVE_SHARDS 62)
     stxlib_add_shards(stxlib_unsync_map_exhaustive ${STXLIB_UNSYNC_MAP_EXHAUSTIVE_SHARDS}
                       stxlib_unsync_map_exhaustive_tests)
     math(EXPR stxlib_unsync_map_exhaustive_last "${STXLIB_UNSYNC_MAP_EXHAUSTIVE_SHARDS} - 1")
