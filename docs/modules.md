@@ -1,5 +1,7 @@
 # Modules
 
+Every public module has a page: see [module pages](modules/index.md).
+
 ## Platform layer
 
 stx_auxlib's hosted services, ported module by module from stx_auxlib
