@@ -30,6 +30,8 @@ Emscripten build.
   repository layout.
 - [Modules](docs/modules.md): the platform layer and the algorithms, with
   the state of each ported module.
+- [Module pages](docs/modules/index.md): what each module is, when to use
+  it, its guarantees, an example and its limits.
 - [Building STXlib](docs/building.md): native builds and the Emscripten
   family.
 - [STX Release Seal v1](docs/index.md#release-signing-specification): the

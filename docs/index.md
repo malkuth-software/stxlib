@@ -6,6 +6,8 @@ it holds, how to build it and the rules it keeps.
 
 - [Modules](modules.md): the platform layer and the algorithms, with the
   state of each ported module.
+- [Module pages](modules/index.md): a page for every public module, from
+  the XML reader, CONV and the FFT to threads, files and the boundary.
 - [Building STXlib](building.md): native builds and the Emscripten family.
 - [Licensing](licensing.md): STXlib's licence and the notices of the work
   it derives from.
