@@ -1,6 +1,17 @@
 # Compiler builtins for x86_64-pc-windows-msvc
 
-Empty on purpose: the build needs no compiler-rt builtin.
+The compiler-rt builtins the build needs, defined here because the own
+runtime links no compiler-rt (src/hosted/windows/own_runtime archives every
+source of this folder as stxlib_windows_builtins.lib):
+
+- `int128_division.c`: `__divti3`, `__modti3`, `__udivti3`, `__umodti3`.
+  A division of two run-time `__int128` values calls them: stx_btree's
+  `ExactCost` (search_weights.hpp) and the platform tests' 128-bit pacing
+  check. The Windows run of 2026-12-03 linked stxlib_platform_tests and
+  stxlib_btree_optimal_tree_tests with `__divti3` undefined. Covered by
+  stxlib_platform_tests' `int128_division`.
+
+The measurement below predates those two programs' 128-bit divisions.
 
 Measured 2026-11-17 on the stock MSVC-environment build of GUI.Forms
 22cb45f59, stx 91dd981 and STXlib 4d1ae28, and on the libc++ 22.1.8 built
