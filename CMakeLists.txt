@@ -501,6 +501,13 @@ target_include_directories(stxlib_state
         $<INSTALL_INTERFACE:include>
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
+# STXlib's math.h (src/hosted/c_library/include/math.h), the one every target
+# uses: it reaches the host's math.h through #include_next and adds the
+# constants every target shares. A system directory ahead of the C
+# library's, for STXlib and every consumer of it.
+target_include_directories(stxlib_state SYSTEM BEFORE
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/hosted/c_library/include>)
 target_compile_features(stxlib_state PUBLIC cxx_std_20)
 # STXLIB_SHADOW as the boundary has it: the thread state's layout depends on
 # the build type (state.hpp, layout 9), and the layout key refuses a mix.
@@ -1171,7 +1178,7 @@ if(STXLIB_TESTS)
 
     set(stxlib_boundary_tests vocabulary memory platform path files threads thread_pool local_time rounding
                                owned_vocabulary owned_text ascii_search heap transcode thread_records channels
-                               atomic_word stop_token locks casts trivial_relocation unique_callback)
+                               atomic_word stop_token locks casts trivial_relocation unique_callback math_header)
     if(STXLIB_EXCEPTIONS)
         list(APPEND stxlib_boundary_tests gate trampoline shadow)
     endif()
