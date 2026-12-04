@@ -775,63 +775,20 @@
       "id": "stxlib.io.detail.lane.protocol_weak_memory",
       "kind": "stated",
       "statement": "Under every execution the C11 memory model allows, the lane protocol (claim by compare-exchange of the gate word, ticket by acq_rel fetch_add, publish by a release store of the ring entry, gather by an acquire load, retire by a release fetch_or) gathers every message once, in ticket order, with the bytes its producer wrote; never hands out a lane that is not free; never returns a lane twice; and a close that clears the accepting bit never loses or resurrects a lane.",
-      "level": "model-checked",
-      "tool": "GenMC",
+      "level": "none",
+      "tool": null,
       "premises": [
-        "the model's steps are the code's (each names the function of src/core/io.cpp it copies)",
-        "two lanes, two producers and four messages show every ordering of the protocol's operations on one stream",
-        "GenMC explores every execution RC11 allows for the model's bounded loops; the model has no assume: as in the code, a claim that finds no lane is refused and the waiter stops at the first unpublished ticket, and main gathers the rest after the joins"
+        "the model's steps are the code's (each names the function it copies; a change to the lane protocol in src/core/io.cpp changes the model)",
+        "two lanes, two producers and four messages show every ordering of the protocol's operations on one stream's gate word and ticket ring (the operations on one stream touch only that stream's gate, counter and ring)"
       ],
-      "status": "discharged",
-      "method": "GenMC (RC11) over proofs/genmc/stxlib_io_lanes.c: two scenarios pass, four broken variants fail.",
+      "status": "open",
+      "method": "GenMC (RC11) over proofs/genmc/stxlib_io_lanes.c, a step-for-step model of claim_lanes, LaneClaim::publish, gather_send and retire_written with each operation's memory order, in two scenarios (two producers reusing two lanes against the waiter; two producers against a close), and four deliberately broken variants that must fail (a relaxed ring store; a lane returned before it is read; a relaxed ticket counter, which lets a ring slot's earlier lap erase a later one; a close by load and store).",
       "covered_by": {
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
       },
-      "proved_against": {
-        "proofs/genmc/stxlib_io_lanes.c": "842816a858cc1dd6a9e480e621892783abbb5adaccc59f1d336c8a1aeee2aff2",
-        "src/core/io.cpp": "fb751bcf62a0adb3f83f6b5d77ea6c21dfbd84af02ba7748c923a4cd5c8f0cf6",
-        "src/core/io/io_state.hpp": "2bdab1f259a0d10fe335359876cdc649aff5907ab154d19e1ff19cbeb533c784"
-      },
-      "runs": [
-        {
-          "command": "genmc -- -DSCENARIO=1 proofs/genmc/stxlib_io_lanes.c",
-          "expect": "pass",
-          "ended": "pass",
-          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=2 proofs/genmc/stxlib_io_lanes.c",
-          "expect": "pass",
-          "ended": "pass",
-          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=1 -DBROKEN_RELAXED_PUBLISH proofs/genmc/stxlib_io_lanes.c",
-          "expect": "fail",
-          "ended": "fail",
-          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=1 -DBROKEN_FREE_EARLY proofs/genmc/stxlib_io_lanes.c",
-          "expect": "fail",
-          "ended": "fail",
-          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=1 -DBROKEN_RELAXED_TICKET proofs/genmc/stxlib_io_lanes.c",
-          "expect": "fail",
-          "ended": "fail",
-          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=2 -DBROKEN_PLAIN_CLOSE proofs/genmc/stxlib_io_lanes.c",
-          "expect": "fail",
-          "ended": "fail",
-          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        }
-      ]
+      "not_deduced": "deduction proved against an older source: src/core/io.cpp (hash fb751bcf62a0...); run ic_deduce first"
     }
   ]
 }

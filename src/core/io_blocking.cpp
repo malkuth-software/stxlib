@@ -18,7 +18,11 @@
 //
 // Lifetime: the state block is shared by stop() and the far ends' ended
 // events, counted in refs; the last of them frees it, so stop() never
-// waits for the loop to deliver anything.
+// waits for the loop to deliver anything. The block keeps the loop's state,
+// never a Loop handle (core/io/loop_calls.hpp): the far ends' events may
+// come after stop(), until the loop's thread is joined, and by then the
+// handle a LoopThread lent may have moved into its Stopping. The state
+// stays in place until the loop is destroyed, after its last event.
 
 #include "stxlib/io.hpp"
 
@@ -27,6 +31,7 @@
 #include "stxlib/threads.hpp"
 
 #include "core/host_failure.hpp"
+#include "core/io/loop_calls.hpp"
 #include "hosted/io_blocking.hpp"
 
 #include <new>
@@ -45,7 +50,9 @@ struct Queued final {
 } // namespace
 
 struct BlockingEdge::State final {
-    Loop* loop{nullptr};
+    // The loop's state, for the threads' and the events' calls; set at
+    // start, before any of them can run.
+    LoopState* loop{nullptr};
     StreamId near_in{};
     StreamId far_in{};
     StreamId near_out{};
@@ -121,7 +128,7 @@ Take out_message(void* const context, const Message& message) noexcept {
             state.changed.notify_all();
         }
     }
-    if (retire_now) (*state.loop).retire(message.grant);
+    if (retire_now) LoopCalls::retire(*state.loop, message.grant);
     return Take::taken;
 }
 
@@ -148,7 +155,7 @@ void reader_entry(const StopSignal& stop, void* const context) noexcept {
     static_cast<void>(stop);
     State& state = *static_cast<State*>(context);
     if (blocking::bind_thread(state.in_call).failed()) {
-        static_cast<void>((*state.loop).close(state.far_in, CloseMode::flush));
+        static_cast<void>(LoopCalls::close(*state.loop, state.far_in, CloseMode::flush));
         return;
     }
     for (;;) {
@@ -157,7 +164,7 @@ void reader_entry(const StopSignal& stop, void* const context) noexcept {
             if (state.stopping || state.input_stopping) return;
             state.in_writable = false;
         }
-        LaneClaim claim = (*state.loop).claim(state.far_in, 1);
+        LaneClaim claim = LoopCalls::claim(*state.loop, state.far_in, 1);
         if (claim.result() == SendResult::would_block) {
             // Ended by the far end's writable or ended event, or by stop.
             ScopedLock lock(state.mutex);
@@ -174,7 +181,7 @@ void reader_entry(const StopSignal& stop, void* const context) noexcept {
         static_cast<void>(claim.publish(0));
         // The end or a failure: the near end gets every byte, then the end.
         if (step.kind != blocking::Step::Kind::cancelled) {
-            static_cast<void>((*state.loop).close(state.far_in, CloseMode::flush));
+            static_cast<void>(LoopCalls::close(*state.loop, state.far_in, CloseMode::flush));
         }
         return;
     }
@@ -225,13 +232,13 @@ void writer_entry(const StopSignal& stop, void* const context) noexcept {
             resume = state.held;
             state.held = false;
         }
-        (*state.loop).retire(item.grant);
-        if (resume) (*state.loop).resume(state.far_out);
+        LoopCalls::retire(*state.loop, item.grant);
+        if (resume) LoopCalls::resume(*state.loop, state.far_out);
         if (broken && !far_closed) {
             // Nobody reads the output any more: the near end's sends fail
             // from here, and what is queued is retired unwritten.
             far_closed = true;
-            static_cast<void>((*state.loop).close(state.far_out, CloseMode::discard));
+            static_cast<void>(LoopCalls::close(*state.loop, state.far_out, CloseMode::discard));
         }
     }
     // Whatever is still queued is retired unwritten, and later arrivals at
@@ -251,8 +258,8 @@ void writer_entry(const StopSignal& stop, void* const context) noexcept {
         resume = state.held;
         state.held = false;
     }
-    for (u32 index = 0; index < count; ++index) (*state.loop).retire(left[index].grant);
-    if (resume) (*state.loop).resume(state.far_out);
+    for (u32 index = 0; index < count; ++index) LoopCalls::retire(*state.loop, left[index].grant);
+    if (resume) LoopCalls::resume(*state.loop, state.far_out);
     // The output's reader sees the end once everything was written.
     if (ended_cleanly) blocking::close_handle(state.out_call);
 }
@@ -265,10 +272,9 @@ StreamOptions with_directions(const StreamOptions& options, const Directions dir
 
 // Makes the calls, the pairs and the threads, in that order; a failure
 // leaves what was made for stop().
-[[nodiscard]] OperationStatus build(State& state, const i64 input, const StreamOptions& input_options,
+[[nodiscard]] OperationStatus build(Loop& loop, State& state, const i64 input, const StreamOptions& input_options,
                                     const StreamEvents& input_events, const i64 output,
                                     const StreamOptions& output_options, const StreamEvents& output_events) noexcept {
-    Loop& loop = *state.loop;
     if (input != -1) {
         const OperationStatus opened = blocking::open(state.in_call, input);
         if (opened.failed()) return opened;
@@ -345,13 +351,13 @@ OperationResult<BlockingEdge> BlockingEdge::start(Loop& loop, const i64 input, c
             host_failure::record(ErrorKind::out_of_memory, operation, HostCode::none));
     }
     State* const state = ::new (block) State();
-    (*state).loop = &loop;
+    (*state).loop = &LoopCalls::state_of(loop);
     (*state).in_call = in;
     (*state).out_call = out;
     (*state).refs = 1;
     BlockingEdge edge(state);
     const OperationStatus built =
-        build(*state, input, input_options, input_events, output, output_options, output_events);
+        build(loop, *state, input, input_options, input_events, output, output_options, output_events);
     if (built.failed()) {
         // The caller's ends go too (their ended events still come); stop()
         // closes the rest and the handles.
@@ -425,9 +431,11 @@ void BlockingEdge::stop() noexcept {
     static_cast<void>((*state).reader.join());
     // stxc-wait: join stop then join: stopping and the cancel end the writer's waits
     static_cast<void>((*state).writer.join());
-    if ((*state).far_in.present()) static_cast<void>((*(*state).loop).close((*state).far_in, CloseMode::discard));
+    if ((*state).far_in.present()) {
+        static_cast<void>(LoopCalls::close(*(*state).loop, (*state).far_in, CloseMode::discard));
+    }
     if ((*state).far_out.present()) {
-        static_cast<void>((*(*state).loop).close((*state).far_out, CloseMode::discard));
+        static_cast<void>(LoopCalls::close(*(*state).loop, (*state).far_out, CloseMode::discard));
     }
     blocking::close_handle((*state).in_call);
     blocking::close_handle((*state).out_call);
