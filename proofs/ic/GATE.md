@@ -34,9 +34,9 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 | stxlib::Thread | 4 | 5 of 5 | 6 + 4 | 2 of 2 | 10 of 8 | 0 / 0 | 0 | 8 / 8 |
 | stxlib::UniqueLock | 6 | 7 of 11 | 8 + 6 | 3 of 3 | 18 of 15 | 0 / 0 | 0 | 10 / 10 |
 | stxlib::Vector | 9 | 22 of 22 | 23 + 10 | 1 of 1 | 23 of 22 | 0 / 0 | 0 | 10 / 10 |
-| stxlib::io::detail::Lane | 21 | 8 of 8 | 9 + 21 | not run | not run | not run | not run | 28 / 29 (1 open, covered by blocks or tests) |
+| stxlib::io::detail::Lane | 21 | 8 of 8 | 9 + 21 | not run | not run | not run | not run | 29 / 29 |
 | stxlib::io::detail::ListenerMachine | 26 | 8 of 8 | 9 + 26 | not run | not run | not run | not run | 33 / 33 |
-| stxlib::io::detail::StreamLife | 20 | 6 of 6 | 7 + 20 | not run | not run | not run | not run | 25 / 26 (1 open, covered by blocks or tests) |
+| stxlib::io::detail::StreamLife | 20 | 6 of 6 | 7 + 20 | not run | not run | not run | not run | 26 / 26 |
 | stxlib::io::detail::ReceiveDirection | 93 | 14 of 14 | 15 + 93 | not run | not run | not run | not run | 106 / 106 |
 | stxlib::io::detail::SendDirection | 78 | 13 of 13 | 14 + 78 | not run | not run | not run | not run | 90 / 90 |
 | stxlib::stx_minmallocpp | 1 | 3 of 4 | 4 + 3 | not run | not run | not run | not run | 28 / 29 (1 open, covered by blocks or tests) |
