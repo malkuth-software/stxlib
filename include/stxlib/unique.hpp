@@ -26,7 +26,8 @@
 // know nothing of their owner), so moving its three fields and forgetting
 // the source is the same as move-construct-then-destroy. It is therefore
 // [[clang::trivial_abi]]: passed by value in registers
-// on every clang target, and destroyed by the called function rather than
+// on the Itanium C++ ABI targets (not on the Microsoft ABI, where the
+// attribute does not make it trivial for calls), and destroyed by the called function rather than
 // the caller (reviewed in docs/TRIVIAL_ABI_REVIEW.md); and it declares
 // TrivialRelocation, so a Vector of owners grows by memcpy.
 
