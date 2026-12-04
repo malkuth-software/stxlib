@@ -496,6 +496,66 @@ void events() {
 
 } // namespace
 
+// 128-bit division, as pacing's check above uses it: compiler-rt's
+// __divti3 and kin on most hosts, STXlib's own on x86_64-pc-windows-msvc
+// (src/hosted/windows/builtins/int128_division.c). Operands pass through
+// volatile, so the compiler calls the helpers rather than folding. Each
+// result is checked by C's rules: dividend == quotient * divisor +
+// remainder, the remainder smaller than the divisor and of the dividend's
+// sign, the quotient truncated.
+void int128_division() {
+#if defined(__SIZEOF_INT128__)
+    __extension__ typedef __int128 Wide;
+    __extension__ typedef unsigned __int128 UnsignedWide;
+    const Wide big = static_cast<Wide>(stxlib::i64_max) * 1000003 + 77;
+    const Wide values[] = {1,
+                           2,
+                           3,
+                           7,
+                           -7,
+                           static_cast<Wide>(stxlib::i64_max),
+                           static_cast<Wide>(stxlib::i64_min),
+                           static_cast<Wide>(stxlib::i64_max) + 1,
+                           big,
+                           -big,
+                           big * 3 + 1,
+                           static_cast<Wide>(1) << 100,
+                           -(static_cast<Wide>(1) << 100) - 5};
+    bool all_exact = true;
+    for (const Wide dividend : values) {
+        for (const Wide divisor : values) {
+            volatile Wide left = dividend;
+            volatile Wide right = divisor;
+            const Wide quotient = left / right;
+            const Wide remainder = left % right;
+            const Wide magnitude_remainder = remainder < 0 ? -remainder : remainder;
+            const Wide magnitude_divisor = divisor < 0 ? -divisor : divisor;
+            if (quotient * divisor + remainder != dividend) all_exact = false;
+            if (magnitude_remainder >= magnitude_divisor) all_exact = false;
+            if (remainder != 0 && (remainder < 0) != (dividend < 0)) all_exact = false;
+            volatile UnsignedWide unsigned_left = static_cast<UnsignedWide>(dividend);
+            volatile UnsignedWide unsigned_right = static_cast<UnsignedWide>(divisor);
+            const UnsignedWide unsigned_quotient = unsigned_left / unsigned_right;
+            const UnsignedWide unsigned_remainder = unsigned_left % unsigned_right;
+            if (unsigned_quotient * static_cast<UnsignedWide>(divisor) + unsigned_remainder !=
+                static_cast<UnsignedWide>(dividend)) {
+                all_exact = false;
+            }
+            if (unsigned_remainder >= static_cast<UnsignedWide>(divisor)) all_exact = false;
+        }
+    }
+    CHECK(all_exact);
+    volatile Wide minus_seven = -7;
+    volatile Wide two = 2;
+    CHECK(minus_seven / two == -3 && minus_seven % two == -1);
+    volatile Wide shifted = static_cast<Wide>(1) << 100;
+    volatile Wide three = 3;
+    // 2^100 = 3 * 422550200076076467165567735125 + 1.
+    const Wide expected = static_cast<Wide>(422550200076ULL) * 1000000000000000000LL + 76467165567735125LL;
+    CHECK(shifted / three == expected && shifted % three == 1);
+#endif
+}
+
 int main() {
     capabilities_report();
     web_storage_elsewhere();
@@ -504,6 +564,7 @@ int main() {
     wall_clock_is_unix_time();
     time_arithmetic_saturates();
     pacing();
+    int128_division();
     variable_names();
     set_read_remove();
     concurrent_use();

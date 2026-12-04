@@ -137,7 +137,10 @@ io::Take input_message(void* const context, const io::Message& message) noexcept
         // whoever takes the flag back resumes (or proceeds).
         __atomic_store_n(&state.input_held, 1, __ATOMIC_RELEASE);
         const bool now_ready = __atomic_load_n(&state.transport_ready, __ATOMIC_ACQUIRE) != 0;
-        if (!now_ready || !quick_has_room(state)) return io::Take::would_block;
+        if (!now_ready || !quick_has_room(state)) {
+            if (now_ready) detail::bump(state.counters.input_holds);
+            return io::Take::would_block;
+        }
         if (__atomic_exchange_n(&state.input_held, 0, __ATOMIC_ACQ_REL) == 0) return io::Take::would_block;
     }
     // An empty line is no message.
@@ -1288,6 +1291,7 @@ ServerCounters Server::counters() const noexcept {
     result.output_schema_failures = __atomic_load_n(&live.output_schema_failures, __ATOMIC_RELAXED);
     result.cancellations = __atomic_load_n(&live.cancellations, __ATOMIC_RELAXED);
     result.edge_drains = __atomic_load_n(&live.edge_drains, __ATOMIC_RELAXED);
+    result.input_holds = __atomic_load_n(&live.input_holds, __ATOMIC_RELAXED);
     return result;
 }
 

@@ -348,6 +348,8 @@ struct StreamPair final {
 };
 
 struct LoopState;
+// The library's calls on a loop's state (src/core/io/loop_calls.hpp).
+struct LoopCalls;
 
 // The lanes of one message, claimed and not yet published. Any thread; one
 // thread at a time. Its destructor publishes what was written, or an empty
@@ -382,6 +384,7 @@ public:
 
 private:
     friend class Loop;
+    friend struct LoopCalls;
 
     LoopState* state_{nullptr};
     u64 ticket_{0};
@@ -552,6 +555,7 @@ public:
 private:
     friend class LoopThread;
     friend class Stopping;
+    friend struct LoopCalls;
 
     LoopState* state_{nullptr};
 };

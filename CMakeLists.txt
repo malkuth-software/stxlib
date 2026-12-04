@@ -2415,11 +2415,18 @@ if(STXLIB_TESTS)
                 ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests/reference)
             target_compile_features(${conformance} PRIVATE cxx_std_20)
             # The reference calls pthreads directly; CLANG64's libc++ uses native
-            # Windows threads and supplies no implicit pthread dependency.
+            # Windows threads and supplies no implicit pthread dependency. The
+            # msvc target has no pthreads at all: the reference finds
+            # tests/reference/windows_pthread/pthread.h (Windows threads under
+            # the calls it makes), its own source unchanged.
             if(MINGW)
                 target_link_libraries(${conformance} PRIVATE winpthread)
             else()
                 target_link_libraries(${conformance} PRIVATE Threads::Threads)
+            endif()
+            if(WIN32 AND NOT MINGW AND conformance STREQUAL "stxlib_thread_pool_reference_conformance")
+                target_include_directories(${conformance} PRIVATE
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/reference/windows_pthread)
             endif()
             add_test(NAME ${conformance} COMMAND ${conformance})
             # A hang detector: a broken claim or lock deadlocks rather than

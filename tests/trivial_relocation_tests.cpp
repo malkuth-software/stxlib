@@ -140,7 +140,13 @@ static_assert(sizeof(stxlib::Shared<Counted>) == 2 * sizeof(void*), "Shared's la
 // a test, not in the public headers. The two owners below keep the checks
 // from passing vacuously: the same body is false without the attribute and
 // true with it.
-#if defined(__clang__) && defined(__has_builtin)
+//
+// Not on the Microsoft C++ ABI (the msvc target, _MSC_VER defined): there
+// the attribute does not make these classes trivial for calls (Windows
+// run, 2026-12-03: these asserts failed), so the builtin cannot show it.
+// The library's own declaration (relocates_trivially, checked above) is
+// what Vector relies on, and holds on every target.
+#if defined(__clang__) && defined(__has_builtin) && !defined(_MSC_VER)
 #if __has_builtin(__is_trivially_relocatable)
 struct OwnerWithoutTrivialAbi final {
     int handle{0};
