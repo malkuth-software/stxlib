@@ -1,4 +1,4 @@
-/* uchar.h for x86_64-pc-windows-msvc over ucrtbase.dll (C17 7.28).
+/* uchar.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.28).
  * char16_t holds UTF-16 code units and char32_t UTF-32 code points; the
  * conversions use the current locale's multibyte encoding (Learn, "c16rtomb,
  * c32rtomb", "mbrtoc16, mbrtoc32").

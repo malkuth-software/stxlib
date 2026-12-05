@@ -1,4 +1,4 @@
-/* search.h for x86_64-pc-windows-msvc over ucrtbase.dll: the linear searches
+/* search.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll: the linear searches
  * (Learn, "_lfind", "_lfind_s", "_lsearch", "_lsearch_s") and their POSIX
  * names; bsearch, qsort, bsearch_s and qsort_s are stdlib.h's.
  */

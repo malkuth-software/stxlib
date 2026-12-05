@@ -1,4 +1,4 @@
-/* 128-bit integer division for x86_64-pc-windows-msvc (README.md beside
+/* 128-bit integer division for x86_64- and aarch64-pc-windows-msvc (README.md beside
    this file): __divti3, __modti3, __udivti3 and __umodti3, the compiler-rt
    names clang calls for a 128-bit / or % it does not inline. The own
    runtime has no compiler-rt (the toolchain's is MinGW's), and a division
@@ -8,11 +8,12 @@
 
    The calling convention is the compiler's own: clang lowers the libcall
    and compiles these definitions for the same target with the same rules
-   (128-bit arguments passed by reference, the result in xmm0 on Win64),
-   so the C definitions match the calls the compiler emits. Nothing here
+   (on x64, 128-bit arguments passed by reference and the result in xmm0;
+   on arm64, register pairs x0:x1 and x2:x3 and the result in x0:x1), so
+   the C definitions match the calls the compiler emits on each target. Nothing here
    divides two 128-bit values with / or %, which would call these again:
    the work is 64-bit division and 128-bit shifts, compares and subtracts,
-   which clang inlines on x86_64.
+   which clang inlines on x86_64 and aarch64.
 
    Division by zero traps, as the hardware's 64-bit division faults. */
 

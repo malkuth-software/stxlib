@@ -1,4 +1,4 @@
-/* locale.h for x86_64-pc-windows-msvc over ucrtbase.dll (C17 7.11), with
+/* locale.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.11), with
  * the Microsoft locale objects libc++ uses (Learn, "_create_locale",
  * "_free_locale", "_configthreadlocale", "setlocale, _wsetlocale").
  *

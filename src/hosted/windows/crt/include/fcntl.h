@@ -1,4 +1,4 @@
-/* fcntl.h for x86_64-pc-windows-msvc: the _open flags (Learn, "_open,
+/* fcntl.h for {x86_64,aarch64}-pc-windows-msvc: the _open flags (Learn, "_open,
  * _wopen", names only; values observed from ucrtbase.dll):
  * - access: a file opened with 0 reads and refuses writes, with 1 writes and
  *   refuses reads, with 2 does both;

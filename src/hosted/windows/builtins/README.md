@@ -1,4 +1,4 @@
-# Compiler builtins for x86_64-pc-windows-msvc
+# Compiler builtins for x86_64-pc-windows-msvc and aarch64-pc-windows-msvc
 
 The compiler-rt builtins the build needs, defined here because the own
 runtime links no compiler-rt (src/hosted/windows/own_runtime archives every
@@ -21,6 +21,12 @@ object (`llvm-nm -u`), less the symbols any of them defines, less the names
 operator new and delete, leave no compiler-rt name (`__udivti3`,
 `__muloti4`, `__floattidf` and the like): clang inlines every 128-bit
 operation and every conversion these sources use on x86_64.
+
+aarch64-pc-windows-msvc (owner, 2026-12-05, windows-arm64 study) builds the
+same sources, and int128_division.c is plain C for either target. The
+measurement above was not repeated for arm64: a compiler-rt name clang calls
+there and not on x64 would show as an undefined symbol in the first
+windows-arm64 link, and belongs in this folder.
 
 Two compiler-support symbols remain and are not compiler-rt's on this
 target: `__chkstk` (the stack probe for frames over a page) and `_fltused`

@@ -1,4 +1,5 @@
-# Toolchain for building libc++ 22.1.8 for x86_64-pc-windows-msvc against
+# Toolchain for building libc++ 22.1.8 for x86_64-pc-windows-msvc (default)
+# or aarch64-pc-windows-msvc (STXLIB_LIBCXX_TARGET) against
 # STXlib's own C headers (src/hosted/windows/crt/include) and Windows API
 # headers (src/hosted/windows/api/include), with no Windows SDK, Visual C++
 # or MinGW header or library. Used by build_libcxx.sh beside this file.
@@ -6,6 +7,7 @@
 # Inputs (cache variables, set by the script):
 #   STXLIB_CRT_INCLUDE   the C headers
 #   STXLIB_API_INCLUDE   the Windows API headers
+#   STXLIB_LIBCXX_TARGET the triple (optional; x86_64-pc-windows-msvc)
 # Optional: _stx_clang, _stx_clangxx and _stx_lld_link name the tools (cache
 # values; otherwise clang and clang++ from PATH and lld-link as below), and
 # the STXLIB_LLD_LINK environment variable names lld-link.
@@ -14,7 +16,14 @@
 # without the startup objects and import libraries no executable can link
 # here, and libc++ is a static library.
 
-set(STXLIB_LIBCXX_TARGET "x86_64-pc-windows-msvc")
+set(STXLIB_LIBCXX_TARGET "x86_64-pc-windows-msvc" CACHE STRING "The Windows triple libc++ is built for")
+if(STXLIB_LIBCXX_TARGET STREQUAL "x86_64-pc-windows-msvc")
+    set(CMAKE_SYSTEM_PROCESSOR "AMD64")
+elseif(STXLIB_LIBCXX_TARGET STREQUAL "aarch64-pc-windows-msvc")
+    set(CMAKE_SYSTEM_PROCESSOR "ARM64")
+else()
+    message(FATAL_ERROR "libc++ is built here for x86_64-pc-windows-msvc or aarch64-pc-windows-msvc, not ${STXLIB_LIBCXX_TARGET}")
+endif()
 
 find_program(_stx_clang NAMES clang REQUIRED)
 find_program(_stx_clangxx NAMES clang++ REQUIRED)

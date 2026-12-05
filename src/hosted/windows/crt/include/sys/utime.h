@@ -1,4 +1,4 @@
-/* sys/utime.h for x86_64-pc-windows-msvc over ucrtbase.dll: the file time
+/* sys/utime.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll: the file time
  * setters (Learn, "_utime, _utime32, _utime64, _wutime, _wutime32,
  * _wutime64" and "_futime, _futime32, _futime64"); with a 64-bit time_t,
  * _utime is _utime64 and struct _utimbuf is __utimbuf64's layout.

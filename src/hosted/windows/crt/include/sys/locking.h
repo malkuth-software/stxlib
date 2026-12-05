@@ -1,4 +1,4 @@
-/* sys/locking.h for x86_64-pc-windows-msvc: the _locking modes (Learn,
+/* sys/locking.h for {x86_64,aarch64}-pc-windows-msvc: the _locking modes (Learn,
  * "_locking"). */
 #ifndef STXLIB_CRT_SYS_LOCKING_H
 #define STXLIB_CRT_SYS_LOCKING_H

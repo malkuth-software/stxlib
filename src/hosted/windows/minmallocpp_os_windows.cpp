@@ -48,7 +48,7 @@
 // (lpReserved null) leaves the other threads running and sets nothing.
 
 // Two forms of the callback: MinGW's (MSYS2 CLANG64) and the MSVC target's
-// (clang on x86_64-pc-windows-msvc); no other Windows toolchain is supported.
+// (clang on x86_64- or aarch64-pc-windows-msvc); no other Windows toolchain is supported.
 
 #include "state/stx_minmallocpp/os.hpp"
 
@@ -184,7 +184,7 @@ __attribute__((used, section(".CRT$XLY"))) PIMAGE_TLS_CALLBACK stx_minmallocpp_t
     &stxlib::stx_minmallocpp::os::thread_callback;
 }
 #elif defined(_MSC_VER)
-// The MSVC target (x86_64-pc-windows-msvc, compiled by clang): the same
+// The MSVC target (x86_64- or aarch64-pc-windows-msvc, compiled by clang): the same
 // callback in the Microsoft C runtime's spelling. The TLS directory,
 // _tls_used, is the startup objects' (tlssup), kept by an /INCLUDE as the
 // callback is; the entry is const data in .CRT$XLY, as in

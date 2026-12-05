@@ -1,4 +1,4 @@
-/* assert.h for x86_64-pc-windows-msvc over ucrtbase.dll (C17 7.2).
+/* assert.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.2).
  *
  * A failed assertion calls ucrtbase.dll's _wassert with the expression, the
  * file and the line (Learn, "_assert, _wassert"); _wassert reports and

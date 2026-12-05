@@ -1,4 +1,4 @@
-/* direct.h for x86_64-pc-windows-msvc over ucrtbase.dll: the directory
+/* direct.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll: the directory
  * functions (Learn, "_getcwd, _wgetcwd", "_getdcwd, _wgetdcwd",
  * "_chdir, _wchdir", "_mkdir, _wmkdir", "_rmdir, _wrmdir", "_getdrive",
  * "_chdrive", "_getdiskfree") and their POSIX names.

@@ -157,3 +157,82 @@ functions a replacement has to supply.
   (0xE06D7363)", 2010-07-30:
   <https://devblogs.microsoft.com/oldnewthing/20100730-00/?p=13273>, read
   2026-11-16 (the four exception parameters on x64).
+
+## arm64 (windows-arm64 study, owner 2026-12-05)
+
+Read 2026-12-05 for the aarch64-pc-windows-msvc port (thunks_arm64.S,
+setjmp_arm64.S, the `_M_ARM64` blocks of frame_handler.cpp,
+structured_handler.cpp and jump.cpp, and the startup's chkstk.cpp and
+load_config.cpp). Clean room as for x64: no Microsoft CRT, vcruntime or
+MinGW source was read.
+
+Microsoft Learn:
+- ARM64 exception handling (.pdata and .xdata, unwind codes, the exception
+  handler flag, epilogue scopes, leaf functions without .pdata, the
+  establisher frame): <https://learn.microsoft.com/cpp/build/arm64-exception-handling>
+- Overview of ARM64 ABI conventions (argument and result registers, x16 and
+  x17 as scratch, x19-x28, x29, x30 and d8-d15 nonvolatile, FPCR, the stack
+  and `__chkstk` with the size / 16 in x15):
+  <https://learn.microsoft.com/cpp/build/arm64-windows-abi-conventions>
+- `_control87`, `_controlfp`, `__control87_2` (the ARM rows of the mask table).
+
+Windows API metadata (windows-rs, the pin in
+tools/windows_api_headers/PIN.json, projected for Arm64):
+DISPATCHER_CONTEXT_ARM64 (ControlPc, TargetPc, ControlPcIsUnwound,
+NonVolatileRegisters), DISPATCHER_CONTEXT_NONVOLREG_ARM64 (GpNvRegs[11] =
+x19..x29, FpNvRegs[8] = d8..d15), ARM64_NT_CONTEXT,
+IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY.
+
+LLVM 22.1.8 (tag llvmorg-22.1.8), read 2026-12-05:
+- `llvm/lib/CodeGen/AsmPrinter/WinException.cpp`: the same FuncInfo, unwind
+  map, try map, handler type and scope tables on AArch64; IP-to-state and
+  scope labels with no +1 (computeIP2StateTable, emitSEHActionsForRange);
+  ParentFrameOffset from getWinEHParentFrameOffset.
+- `llvm/lib/Target/AArch64/AArch64FrameLowering.cpp`:
+  getWinEHParentFrameOffset returns 0; getFrameIndexReferencePreferSP
+  ("the offset to the Unwind object is from the SP before the update"), so
+  UnwindHelp and catch object offsets are negative offsets from the
+  establisher frame, the sp at entry.
+- `llvm/lib/Target/AArch64/AArch64PrologueEpilogue.cpp`: "SEH funclets are
+  passed the frame pointer in X1. If the parent function uses the base
+  register, then the base register is used directly"; C++ funclets keep the
+  parent's x29.
+- `llvm/lib/Target/AArch64/AArch64CallingConvention.td`:
+  CC_AArch64_Win64_CFGuard_Check (the target in X15) and
+  CSR_Win_AArch64_CFGuard_Check (x0-x8 and q0-q7 preserved besides the
+  usual callee-saved set).
+- `llvm/lib/Transforms/CFGuard/CFGuard.cpp`: AArch64 uses the check
+  mechanism, never the dispatch.
+- `clang/lib/CodeGen/CGBuiltin.cpp`, EmitMSVCRTSetJmp: `_setjmpex(buffer,
+  llvm.sponentry)` on AArch64.
+- `llvm/lib/Target/AArch64/AsmParser/AArch64AsmParser.cpp`: the `.seh_*`
+  directive names and operands the thunks use.
+- Tests `llvm/test/CodeGen/AArch64/wineh-try-catch.ll`,
+  `win-catchpad-nested-cxx.ll` and `seh-finally.ll`: UnwindHelp at -16;
+  catch funclets reaching the parent through x29 and x19; the catch
+  continuation returned in x0 (adrp/add x0 before the funclet's ret);
+  __finally funclets reading [x1 + escape offset].
+
+General knowledge, to be confirmed on windows-arm64 by the conformance
+suite (the open points of the port; each is also written in the commit
+that made it):
+1. The nonvolatile block. DISPATCHER_CONTEXT.NonVolatileRegisters holds the
+   dispatched frame's x19..x29 in both the search and the unwind pass; the
+   catch funclet gets the search pass's copy (CatchContext), a cleanup the
+   unwind pass's.
+2. ControlPcIsUnwound. The state is looked up at ControlPc - 4 when it is
+   set, and longjmp's TargetPc likewise; an __except's JumpTarget is
+   compared with TargetPc unadjusted.
+3. The SEH frame argument. Filters and __finally funclets get the frame's
+   x29 in x1. A parent that realigns its stack uses x19 as its base
+   pointer; its __finally funclets read x19 directly (the thunk loads it),
+   but a filter of such a parent gets x29 too, as LLVM leaves open.
+4. STATUS_LONGJUMP. The system's restore reads the arm64 jump buffer in
+   the order Frame, Reserved, X19-X28, Fp, Lr, Sp, Fpcr, Fpsr, D8-D15, and
+   resumes at Lr with the ReturnValue in x0.
+5. The catch thunk's frame. The funclet's establisher frame is the sp at
+   the thunk's call, so the record lies at +0/+8/+16 from it; the thunk's
+   own establisher frame is 128 bytes above.
+6. ucrtbase.dll on arm64 exports every name crt/ucrtbase.def lists (the CI
+   job on windows-11-arm checks it, tools/windows_libcxx/check_crt_headers.py
+   --exports).

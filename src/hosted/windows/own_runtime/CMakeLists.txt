@@ -1,4 +1,5 @@
-# STXlib's own Windows runtime, assembled for x86_64-pc-windows-msvc with no
+# STXlib's own Windows runtime, assembled for x86_64-pc-windows-msvc or
+# aarch64-pc-windows-msvc (the compiler's target, windows_arch.cmake) with no
 # Visual C++ tools, Windows SDK or MinGW folder (the no-MinGW switch, owner
 # 2026-11-17). A standalone project, built before anything that links it,
 # like libc++: its build tree is the prefix the consumer's toolchain names
@@ -40,6 +41,10 @@
 #                                       api/lib/<name>.def. Each .def names its
 #                                       DLL on its LIBRARY line; <name> is the
 #                                       name targets link (kernel32, mincore).
+#                                       On arm64 api/lib/arm64/<name>.def
+#                                       replaces api/lib/<name>.def where the
+#                                       generator wrote one (the exports
+#                                       differ).
 #
 # The per-symbol owners (projects queue claude__windows-msvc-target.md): the
 # startup objects own the entry points, __chkstk, _fltused, the thread-safe
@@ -52,7 +57,7 @@ cmake_minimum_required(VERSION 3.25)
 project(stxlib_windows_own_runtime LANGUAGES C CXX ASM)
 
 if(NOT WIN32 OR MINGW OR NOT CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
-    message(FATAL_ERROR "the own runtime is built for x86_64-pc-windows-msvc with clang only")
+    message(FATAL_ERROR "the own runtime is built for x86_64-pc-windows-msvc or aarch64-pc-windows-msvc with clang only")
 endif()
 if(NOT GUI_FORMS_MSVC_RUNTIME STREQUAL "OWN" OR NOT GUI_FORMS_OWN_RUNTIME_PREFIX STREQUAL "")
     message(FATAL_ERROR "build the own runtime with the toolchain's bootstrap: GUI_FORMS_MSVC_RUNTIME=OWN "
@@ -65,7 +70,9 @@ endif()
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
-set(CMAKE_ASM_COMPILER_TARGET "x86_64-pc-windows-msvc")
+include("${CMAKE_CURRENT_LIST_DIR}/../windows_arch.cmake")
+set(CMAKE_ASM_COMPILER_TARGET "${STXLIB_WINDOWS_TRIPLE}")
+message(STATUS "STXlib own runtime: ${STXLIB_WINDOWS_TRIPLE}")
 # Every archive in one folder, the prefix's lib/.
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 
@@ -118,11 +125,23 @@ list(APPEND stxlib_own_runtime_archives stxlib_windows_empty_math)
 
 # ---- import libraries ---------------------------------------------------------------
 # llvm-dlltool writes a COFF short-import library from each export list
-# (machine x64); the DLL's name comes from the list's LIBRARY line.
+# (machine x64 or arm64); the DLL's name comes from the list's LIBRARY line.
 get_filename_component(stxlib_llvm_bin "${CMAKE_C_COMPILER}" DIRECTORY)
 find_program(STXLIB_LLVM_DLLTOOL NAMES llvm-dlltool HINTS "${stxlib_llvm_bin}" NO_DEFAULT_PATH REQUIRED)
 file(GLOB stxlib_api_defs LIST_DIRECTORIES false "${stxlib_windows_dir}/api/lib/*.def")
 list(SORT stxlib_api_defs)
+if(STXLIB_WINDOWS_ARCH STREQUAL "arm64")
+    set(stxlib_arch_api_defs "")
+    foreach(stxlib_def IN LISTS stxlib_api_defs)
+        get_filename_component(stxlib_def_file "${stxlib_def}" NAME)
+        if(EXISTS "${stxlib_windows_dir}/api/lib/arm64/${stxlib_def_file}")
+            list(APPEND stxlib_arch_api_defs "${stxlib_windows_dir}/api/lib/arm64/${stxlib_def_file}")
+        else()
+            list(APPEND stxlib_arch_api_defs "${stxlib_def}")
+        endif()
+    endforeach()
+    set(stxlib_api_defs ${stxlib_arch_api_defs})
+endif()
 set(stxlib_import_libraries "")
 foreach(stxlib_def IN ITEMS "${stxlib_crt_def}" ${stxlib_api_defs})
     get_filename_component(stxlib_def_name "${stxlib_def}" NAME_WE)
@@ -132,7 +151,7 @@ foreach(stxlib_def IN ITEMS "${stxlib_crt_def}" ${stxlib_api_defs})
     endif()
     add_custom_command(
         OUTPUT "${stxlib_import_library}"
-        COMMAND "${STXLIB_LLVM_DLLTOOL}" -m i386:x86-64 -d "${stxlib_def}" -l "${stxlib_import_library}"
+        COMMAND "${STXLIB_LLVM_DLLTOOL}" -m "${STXLIB_WINDOWS_DLLTOOL_MACHINE}" -d "${stxlib_def}" -l "${stxlib_import_library}"
         DEPENDS "${stxlib_def}"
         COMMENT "Import library ${stxlib_def_name}.lib"
         VERBATIM)

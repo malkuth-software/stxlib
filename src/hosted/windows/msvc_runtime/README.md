@@ -1,4 +1,4 @@
-# STXlib's MSVC C++ runtime (x86_64-pc-windows-msvc)
+# STXlib's MSVC C++ runtime (x86_64-pc-windows-msvc, aarch64-pc-windows-msvc)
 
 STXlib's own clean-room replacement for Microsoft's vcruntime on the MSVC
 target, compiled by the pinned clang 22 (never the MSVC compiler). STXlib
@@ -8,18 +8,24 @@ exception-free except the two files that construct and throw the C++
 library's types (`cxx_hooks.cpp`, `new_delete.cpp`). The sources consulted are
 in [REFERENCES.md](REFERENCES.md).
 
-x64 only. What it supplies:
+x64 and arm64 (owner, 2026-12-05, windows-arm64 study D2: one source with
+`_M_ARM64` blocks, the assembly per architecture as `<name>_x64.S` and
+`<name>_arm64.S`, chosen by `../windows_arch.cmake`). The arm64 port is
+written from the documented ARM64 EH ABI and LLVM 22.1.8's AArch64 Windows
+code generation (REFERENCES.md, "arm64") and is unproven until the
+conformance suite runs on windows-arm64; its open points are listed in
+REFERENCES.md. What it supplies:
 
 | Part | Files |
 | --- | --- |
 | Throwing: `_CxxThrowException`, `throw;` with per-thread in-flight records, `__uncaught_exceptions` | `throw.cpp`, `runtime_state.cpp` |
-| `__CxxFrameHandler3`: two-phase search and unwind over clang's FuncInfo tables (magic 0x19930522), catch matching with bases, virtual-base displacements and qualifier rules, catch objects, catch funclets through STATUS_UNWIND_CONSOLIDATE, cleanup funclets, terminate on a throw out of a cleanup and on noexcept | `frame_handler.cpp`, `thunks_x64.S` |
+| `__CxxFrameHandler3`: two-phase search and unwind over clang's FuncInfo tables (magic 0x19930522), catch matching with bases, virtual-base displacements and qualifier rules, catch objects, catch funclets through STATUS_UNWIND_CONSOLIDATE, cleanup funclets, terminate on a throw out of a cleanup and on noexcept | `frame_handler.cpp`, `thunks_x64.S`, `thunks_arm64.S` |
 | RTTI: `__RTtypeid`, `__RTDynamicCast`, `__RTCastToVoid`; the type_info vtable | `rtti.cpp`, `module_static.cpp` |
 | `std::exception_ptr`'s `__ExceptionPtr*` functions (libc++ calls them on this ABI) | `exception_ptr.cpp` |
 | `__std_terminate`, `_purecall`, `set_unexpected`, `_get_unexpected`, `unexpected`, the unhandled-exception filter | `terminate.cpp` |
 | Throwing std::bad_alloc, bad_cast, bad_typeid | `cxx_hooks.cpp` |
 | Per module: memcpy and the vcruntime string group, operator new and delete (one archive member per function, so a program may replace some of them) | `strings.cpp`, `new_delete.cpp` |
-| `__C_specific_handler` (`__try`/`__except`/`__finally`), `_setjmp`, `_setjmpex`, `longjmp` (unwinding) | `structured_handler.cpp`, `setjmp_x64.S`, `jump.cpp` |
+| `__C_specific_handler` (`__try`/`__except`/`__finally`), `_setjmp`, `_setjmpex`, `longjmp` (unwinding) | `structured_handler.cpp`, `setjmp_x64.S`, `setjmp_arm64.S`, `jump.cpp` |
 | The one include for the C library and the Windows API, shared with the startup shim: STXlib's own headers (`src/hosted/windows/crt/include`, `src/hosted/windows/api/include`) plus the three names they lack (WinMain, wWinMain, `__fastfail`), so both build with `-nostdinc` | `system_interim.h` |
 
 The per-image pieces belong to the startup shim (`src/hosted/windows_msvc_startup/`), by the MSVC target's per-symbol owner table (2026-11-17): `__chkstk`, `_fltused`, thread-safe statics, TLS, the image entry points and the exit tables. The shared form's DLL takes its entry (`_DllMainCRTStartup`) from the shim, so `stxlib_msvc_runtime` is defined only where the `stx_msvc_startup` target exists.
@@ -39,7 +45,8 @@ libc++ and this runtime supplies only the ABI functions.
 The targets are in `CMakeLists.txt` beside this file. Two builds add it:
 
 - STXlib's root build with `-DSTXLIB_MSVC_RUNTIME=ON` (OFF by default, and
-  refused on every target but x86_64-pc-windows-msvc), together with the
+  refused on every target but x86_64-pc-windows-msvc and
+  aarch64-pc-windows-msvc), together with the
   startup shim (`src/hosted/windows_msvc_startup/`, whose probes follow
   `STXLIB_TESTS`);
 - the conformance suite (`tests/msvc_runtime/`, its "ours" side),

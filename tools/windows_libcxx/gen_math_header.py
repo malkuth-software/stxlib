@@ -7,7 +7,7 @@ snapshot.
 For each C17 7.12 function: the double form is an import; the float form is
 an import when ucrtbase.dll exports it and otherwise an inline form over the
 double one; the long double form is always an inline form over the double
-one (long double is double on x86_64-pc-windows-msvc).
+one (long double is double on x86_64- and aarch64-pc-windows-msvc).
 
   gen_math_header.py           check that stxlib_math_ucrt.h matches; exit 1 if not
   gen_math_header.py --write   rewrite the block

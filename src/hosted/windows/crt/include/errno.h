@@ -1,4 +1,4 @@
-/* errno.h for x86_64-pc-windows-msvc over ucrtbase.dll (C17 7.5).
+/* errno.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.5).
  *
  * errno is per thread; ucrtbase.dll exports _errno(), which returns the
  * calling thread's errno object, so the macro is (*_errno()) (Learn, "errno,

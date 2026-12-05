@@ -43,12 +43,35 @@
 // llvm.eh.recoverfp). Both are foreign code; an exception they raise is
 // dispatched as a nested exception by the system.
 //
+// On arm64 (Microsoft Learn, "ARM64 exception handling"; LLVM 22.1.8):
+// - The PC is looked up at ControlPc - 4 when ControlPcIsUnwound is set,
+//   for the reason frame_handler.cpp gives (the scope entries' labels are
+//   unadjusted, WinException.cpp emitSEHActionsForRange).
+// - The second argument of a filter and of a __finally funclet is the
+//   parent's frame pointer x29, not the establisher frame: clang's filters
+//   recover the parent's frame from it (llvm.eh.recoverfp returns it
+//   unchanged on AArch64), and a __finally funclet's prologue copies x1
+//   into x29 ("SEH funclets are passed the frame pointer in X1",
+//   AArch64PrologueEpilogue.cpp; test seh-finally.ll). The value is the
+//   frame's x29 from DISPATCHER_CONTEXT.NonVolatileRegisters. A parent that
+//   realigns its stack reaches its locals through x19 instead, which the
+//   __finally funclet reads directly, so the funclet is called through
+//   stxlib_msvc_call_funclet (thunks_arm64.S), which loads the parent's
+//   x19..x29. A filter of such a parent gets x29 as well; LLVM itself
+//   leaves that case open (its FIXME in AArch64 eh.recoverfp lowering).
+//
 // Compiled without exceptions; it never unwinds itself except through the
 // RtlUnwindEx call that enters an __except body.
 
 #include "system_interim.h"
 
 #include "stxlib/types.hpp"
+
+#if defined(_M_ARM64)
+// thunks_arm64.S: calls funclet(first, second) with x19..x29 loaded from
+// nonvolatiles.
+extern "C" void stxlib_msvc_call_funclet(const void* funclet, void* first, void* second, const stxlib::u64* nonvolatiles);
+#endif
 
 namespace stxlib::msvc_runtime {
 
@@ -78,6 +101,40 @@ constexpr u64 abnormal_termination = 1;
 using Filter = LONG (*)(EXCEPTION_POINTERS* pointers, u64 establisher);
 using Termination = void (*)(u64 abnormal, u64 establisher);
 
+#if defined(_M_ARM64)
+// GpNvRegs (x19..x29) opens DISPATCHER_CONTEXT_NONVOLREG_ARM64; x29 is its
+// eleventh entry.
+constexpr u32 frame_pointer_index = 10;
+
+const u64* frame_nonvolatiles(const DISPATCHER_CONTEXT& dispatcher) {
+    if (dispatcher.NonVolatileRegisters == nullptr) __fastfail(FAST_FAIL_FATAL_APP_EXIT);
+    const u64* const result = reinterpret_cast<const u64*>(dispatcher.NonVolatileRegisters);
+    return result;
+}
+#endif
+
+// The image offset of the PC the frame is in (frame_handler.cpp, frame_pc).
+u32 frame_offset(const DISPATCHER_CONTEXT& dispatcher) {
+    u64 pc = dispatcher.ControlPc;
+#if defined(_M_ARM64)
+    if (dispatcher.ControlPcIsUnwound) pc = pc - 4;
+#endif
+    const u32 result = static_cast<u32>(pc - dispatcher.ImageBase);
+    return result;
+}
+
+// What a filter and a __finally funclet take as their second argument.
+u64 frame_argument(const DISPATCHER_CONTEXT& dispatcher, const u64 establisher) {
+#if defined(_M_ARM64)
+    static_cast<void>(establisher);
+    const u64 result = frame_nonvolatiles(dispatcher)[frame_pointer_index];
+    return result;
+#else
+    static_cast<void>(dispatcher);
+    return establisher;
+#endif
+}
+
 bool covers(const ScopeEntry& entry, const u32 offset) {
     const bool inside = offset >= entry.begin && offset < entry.end;
     return inside;
@@ -86,7 +143,7 @@ bool covers(const ScopeEntry& entry, const u32 offset) {
 EXCEPTION_DISPOSITION search(EXCEPTION_RECORD& record, CONTEXT& context, const DISPATCHER_CONTEXT& dispatcher, const u64 establisher) {
     const ScopeTable& table = *static_cast<const ScopeTable*>(dispatcher.HandlerData);
     const u64 image_base = dispatcher.ImageBase;
-    const u32 pc = static_cast<u32>(dispatcher.ControlPc - image_base);
+    const u32 pc = frame_offset(dispatcher);
     EXCEPTION_POINTERS pointers{&record, &context};
     for (u32 index = 0; index < table.count; ++index) {
         const ScopeEntry& entry = table.entries[index];
@@ -95,7 +152,7 @@ EXCEPTION_DISPOSITION search(EXCEPTION_RECORD& record, CONTEXT& context, const D
         LONG verdict = EXCEPTION_EXECUTE_HANDLER;
         if (entry.handler != filter_accepts_all) {
             const Filter filter = reinterpret_cast<Filter>(image_base + entry.handler);
-            verdict = filter(&pointers, establisher);
+            verdict = filter(&pointers, frame_argument(dispatcher, establisher));
         }
         if (verdict < 0) return ExceptionContinueExecution;
         if (verdict == 0) continue;
@@ -113,8 +170,13 @@ EXCEPTION_DISPOSITION search(EXCEPTION_RECORD& record, CONTEXT& context, const D
 EXCEPTION_DISPOSITION unwind(const EXCEPTION_RECORD& record, DISPATCHER_CONTEXT& dispatcher, const u64 establisher) {
     const ScopeTable& table = *static_cast<const ScopeTable*>(dispatcher.HandlerData);
     const u64 image_base = dispatcher.ImageBase;
-    const u32 pc = static_cast<u32>(dispatcher.ControlPc - image_base);
+    const u32 pc = frame_offset(dispatcher);
+#if defined(_M_ARM64)
+    // Compared as given: an __except's JumpTarget equals it exactly.
+    const u32 target = static_cast<u32>(dispatcher.TargetPc - image_base);
+#else
     const u32 target = static_cast<u32>(dispatcher.TargetIp - image_base);
+#endif
     const bool target_frame = (record.ExceptionFlags & EXCEPTION_TARGET_UNWIND) != 0;
     for (u32 index = dispatcher.ScopeIndex; index < table.count; ++index) {
         const ScopeEntry& entry = table.entries[index];
@@ -125,8 +187,14 @@ EXCEPTION_DISPOSITION unwind(const EXCEPTION_RECORD& record, DISPATCHER_CONTEXT&
         }
         if (entry.target != no_target) continue;
         dispatcher.ScopeIndex = index + 1;
+#if defined(_M_ARM64)
+        const void* const funclet = reinterpret_cast<const void*>(image_base + entry.handler);
+        void* const frame = reinterpret_cast<void*>(frame_argument(dispatcher, establisher));
+        stxlib_msvc_call_funclet(funclet, reinterpret_cast<void*>(abnormal_termination), frame, frame_nonvolatiles(dispatcher));
+#else
         const Termination termination = reinterpret_cast<Termination>(image_base + entry.handler);
         termination(abnormal_termination, establisher);
+#endif
     }
     return ExceptionContinueSearch;
 }

@@ -1,4 +1,4 @@
-/* stdio.h for x86_64-pc-windows-msvc over ucrtbase.dll (C17 7.21), with the
+/* stdio.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.21), with the
  * Microsoft additions our sources and libc++ use.
  *
  * Three things the UCRT does not export under their standard names, and how

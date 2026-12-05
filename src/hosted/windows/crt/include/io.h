@@ -1,4 +1,4 @@
-/* io.h for x86_64-pc-windows-msvc over ucrtbase.dll: the low-level file
+/* io.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll: the low-level file
  * descriptor functions (Learn, "_open, _wopen", "_close", "_read", "_write",
  * "_lseek, _lseeki64", "_get_osfhandle", "_open_osfhandle", "_setmode",
  * "_isatty", "_dup, _dup2", "_commit", "_filelength, _filelengthi64",

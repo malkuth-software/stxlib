@@ -1,4 +1,4 @@
-# References: STXlib's C library headers for x86_64-pc-windows-msvc
+# References: STXlib's C library headers for x86_64-pc-windows-msvc and aarch64-pc-windows-msvc
 
 Clean room. The headers in `include/` were written from the sources below
 only. Never opened: the Windows SDK's or Visual C++'s header sources

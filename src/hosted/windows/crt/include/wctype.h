@@ -1,4 +1,4 @@
-/* wctype.h for x86_64-pc-windows-msvc over ucrtbase.dll (C17 7.30), with the
+/* wctype.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.30), with the
  * locale-explicit forms libc++ calls (include/__locale_dir/support/
  * windows.h). wctype_t is a classification mask of ctype.h's bits; wctrans_t
  * is a 16-bit transformation selector.

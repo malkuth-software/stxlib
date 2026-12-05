@@ -1,4 +1,4 @@
-# STXlib's C library headers for x86_64-pc-windows-msvc
+# STXlib's C library headers for x86_64-pc-windows-msvc and aarch64-pc-windows-msvc
 
 The C headers that GUI.Forms, stx, STXlib and libc++ 22.1.8 need on
 Windows, written clean-room (REFERENCES.md lists every source and probe)
@@ -22,7 +22,9 @@ library is used.
   underscore exports (`open == _open`): `llvm-dlltool` makes each a weak
   alias, so a call to `open` imports `_open`. Make the import library with
   `llvm-dlltool -m i386:x86-64 -d ucrtbase.def -l ucrtbase.lib` or
-  `lld-link /lib /def:ucrtbase.def /machine:x64`.
+  `lld-link /lib /def:ucrtbase.def /machine:x64` (on arm64, `-m arm64` and
+  `/machine:arm64`). One list serves both targets; the windows-arm64 CI job
+  checks it against the arm64 DLL (`check_crt_headers.py --exports`).
 - `ucrtbase_exports.txt`: the export names of `ucrtbase.dll` 10.0.26100.9711,
   the snapshot every import is checked against.
 - `REFERENCES.md`: sources, probe results and what is unconfirmed.
@@ -38,7 +40,7 @@ declarations.
 Windows API headers (`src/hosted/windows/api/include`). `stdint.h`,
 `stddef.h`, `limits.h`, `float.h`, `stdarg.h`, `stdbool.h` and `stdalign.h`
 are clang's own; clang's `float.h` includes `include/float.h`, which adds
-`_controlfp`, `_controlfp_s`, `_statusfp`, `_clearfp` and the `_MCW_` set. The target must be x86_64-pc-windows-msvc (LLP64, 16-bit
+`_controlfp`, `_controlfp_s`, `_statusfp`, `_clearfp` and the `_MCW_` set. The target must be x86_64-pc-windows-msvc or aarch64-pc-windows-msvc (LLP64, 16-bit
 `wchar_t`, `long double` equal to `double`); any other target is an error.
 
 Neither `_DLL` nor `_MT` is needed or read: every import is declared

@@ -1,6 +1,6 @@
 # tools/windows_libcxx
 
-libc++ 22.1.8 for x86_64-pc-windows-msvc against STXlib's own C and Windows
+libc++ 22.1.8 for x86_64-pc-windows-msvc (or aarch64-pc-windows-msvc, TARGET) against STXlib's own C and Windows
 API headers (`src/hosted/windows/crt/include`, `src/hosted/windows/api/include`).
 
 | File | What it is |

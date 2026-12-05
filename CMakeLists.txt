@@ -2710,6 +2710,10 @@ if(STXLIB_TESTS)
         # src/hosted/windows/crt/ucrtbase.def lists exactly those.
         add_test(NAME stxlib_crt_headers
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/check_crt_headers.py)
+        # Its export list readers (the snapshot and llvm-readobj's output, which the
+        # windows-arm64 job passes with --exports).
+        add_test(NAME stxlib_crt_headers_self_test
+            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/test_check_crt_headers.py)
         # The cast zone gate (STXC B2 G1; tools/check_casts.py, GUI.Forms'
         # script, zones and shrink-only allowance in tools/cast_zones.toml):
         # outside the host surface and the allocator zone, pointer
@@ -3048,7 +3052,7 @@ install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/third_party/whatwg-entities/LICENSE
         DESTINATION ${stxlib_licence_directory} RENAME whatwg-entities-LICENSE)
 
 # ---- the MSVC target's own startup and C++ runtime (opt-in) -------------------
-# x86_64-pc-windows-msvc, compiled by the pinned clang: the startup shim
+# x86_64-pc-windows-msvc and aarch64-pc-windows-msvc, compiled by the pinned clang: the startup shim
 # (src/hosted/windows_msvc_startup, in place of Microsoft's vcstartup
 # objects) and the C++ runtime (src/hosted/windows/msvc_runtime, in place of
 # vcruntime). Owner, 2026-11-16 (projects desks/coordinator/
@@ -3058,15 +3062,16 @@ install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/third_party/whatwg-entities/LICENSE
 # probes and the 17-case conformance suite against vcruntime
 # (tools/msvc_runtime/run_conformance.py). Each part is still buildable as
 # its own project, as its README says.
-option(STXLIB_MSVC_RUNTIME "Build STXlib's startup shim and C++ runtime for x86_64-pc-windows-msvc (unproven)" OFF)
+option(STXLIB_MSVC_RUNTIME "Build STXlib's startup shim and C++ runtime for the x64 and arm64 MSVC targets (unproven)" OFF)
 if(STXLIB_MSVC_RUNTIME)
     if(NOT WIN32 OR MINGW OR NOT CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
-        message(FATAL_ERROR "STXLIB_MSVC_RUNTIME is for x86_64-pc-windows-msvc with clang only")
+        message(FATAL_ERROR "STXLIB_MSVC_RUNTIME is for x86_64-pc-windows-msvc or aarch64-pc-windows-msvc with clang only")
     endif()
-    # The runtime's thunks and __chkstk are assembly (thunks_x64.S,
-    # chkstk_x64.S); a language is enabled in the highest directory that
-    # uses it, as the conformance suite does in its project().
-    set(CMAKE_ASM_COMPILER_TARGET "x86_64-pc-windows-msvc")
+    # The runtime's thunks and setjmp are assembly (thunks_<arch>.S,
+    # setjmp_<arch>.S); a language is enabled in the highest directory that
+    # uses it, as the conformance suite does.
+    include("${CMAKE_CURRENT_SOURCE_DIR}/src/hosted/windows/windows_arch.cmake")
+    set(CMAKE_ASM_COMPILER_TARGET "${STXLIB_WINDOWS_TRIPLE}")
     enable_language(ASM)
     # The startup shim's probes follow STXlib's own tests switch.
     set(STXLIB_MSVC_STARTUP_TESTS ${STXLIB_TESTS})

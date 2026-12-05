@@ -1,4 +1,4 @@
-/* math.h's declarations for x86_64-pc-windows-msvc over ucrtbase.dll
+/* math.h's declarations for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll
  * (C17 7.12), included by STXlib's math.h (src/hosted/c_library/include/
  * math.h) on this target; the constants every target shares are there.
  *

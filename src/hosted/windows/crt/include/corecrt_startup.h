@@ -1,4 +1,4 @@
-/* corecrt_startup.h for x86_64-pc-windows-msvc over ucrtbase.dll: the UCRT
+/* corecrt_startup.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll: the UCRT
  * exports a program's own startup code calls (here STXlib's startup shim,
  * src/hosted/windows_msvc_startup/).
  *

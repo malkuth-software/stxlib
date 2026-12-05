@@ -1,4 +1,4 @@
-/* time.h for x86_64-pc-windows-msvc over ucrtbase.dll (C17 7.27).
+/* time.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.27).
  *
  * time_t is 64 bits. ucrtbase.dll exports the 64-bit forms under Microsoft
  * names (_time64, _mktime64, _gmtime64, ...) and not the standard names, so
