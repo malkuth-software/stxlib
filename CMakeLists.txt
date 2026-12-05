@@ -977,6 +977,9 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/markdown/links.cpp
     src/algorithms/markdown/parse.cpp
     src/algorithms/numeric_text.cpp
+    # stxlib::path_data (include/stxlib/path_data.hpp): the one SVG path
+    # data reader, shared by stx_svg and GUI.Forms' theme language.
+    src/algorithms/path_data.cpp
     src/algorithms/precedence.cpp
     src/algorithms/frozen_map.cpp
     src/algorithms/hash_map.cpp
@@ -1528,7 +1531,7 @@ if(STXLIB_TESTS)
     # stxlib::algorithms.
     # xml_tests use read() and the Utf8String writer, which a bounded-only
     # build does not have; xml_bounded_tests run in every build.
-    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c frozen_map hash hash_map numeric_text ordered_map precedence random simd syntax
+    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c frozen_map hash hash_map numeric_text ordered_map path_data precedence random simd syntax
         xml_bounded)
     if(NOT STXLIB_XML_BOUNDED_ONLY)
         list(APPEND stxlib_algorithms_test_names xml)
