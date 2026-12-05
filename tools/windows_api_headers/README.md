@@ -19,7 +19,7 @@ library only; output is deterministic.
 
 | File | Role |
 |---|---|
-| `PIN.json` | the metadata pin: windows-rs commit and `metadata` tree, local checkout, arch |
+| `PIN.json` | the metadata pin: windows-rs commit and `metadata` tree, local checkout, and the architectures (`arches`: X64, Arm64; the second is merged in under `#if defined(_M_ARM64)`, and its import libraries go to `lib/arm64` where they differ) |
 | `sources.json` | what `scan.py` reads (repositories at pinned revisions), exclusions, extra roots |
 | `rdl.py` | reader for the RDL text form of the metadata (`metadata/metadata.rdl` is the vocabulary) |
 | `scan.py` | writes `roots.txt`: included Windows header names and used metadata names |

@@ -255,7 +255,7 @@ def main() -> int:
     pin = json.loads((HERE / 'PIN.json').read_text(encoding='utf-8'))
     sources = json.loads((HERE / 'sources.json').read_text(encoding='utf-8'))
     metadata = local_paths.metadata_checkout(pin) / 'metadata' / 'win32'
-    index = Index(rdl.load_directory(metadata), pin['arch'])
+    index = Index(rdl.load_directory(metadata), pin['arches'][0])
     header_names: set[str] = set(UMBRELLAS)
     for path in metadata.glob('*.rdl'):
         header_names.add(path.stem.lower())

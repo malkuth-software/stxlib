@@ -1,4 +1,8 @@
-"""Record layout from the metadata, by the x86_64 msvc rules.
+"""Record layout from the metadata, by the msvc rules of x86_64 and aarch64.
+
+Both are LLP64 with the same scalar sizes and alignments, so one rule set
+serves both architectures of the one tree (generate.py, ARCHES); the
+records themselves differ by the metadata's arch attributes.
 
 Every scalar is aligned to its size (pointers 8), a record to its most
 aligned member, `#[packed(N)]` caps member alignment at N (MSVC

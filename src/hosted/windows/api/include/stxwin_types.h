@@ -357,7 +357,9 @@ typedef struct CONSOLE_READCONSOLE_CONTROL CONSOLE_READCONSOLE_CONTROL;
 typedef struct CONSOLE_SCREEN_BUFFER_INFO CONSOLE_SCREEN_BUFFER_INFO;
 typedef struct CONSOLE_SCREEN_BUFFER_INFOEX CONSOLE_SCREEN_BUFFER_INFOEX;
 typedef struct CONSOLE_SELECTION_INFO CONSOLE_SELECTION_INFO;
+#if !defined(_M_ARM64)
 typedef struct CONTEXT CONTEXT;
+#endif
 typedef struct CONVCONTEXT CONVCONTEXT;
 typedef struct CONVINFO CONVINFO;
 typedef struct COORD COORD;
@@ -499,7 +501,9 @@ typedef struct DEVNAMES DEVNAMES;
 typedef struct DEVPROPKEY DEVPROPKEY;
 typedef struct DIBSECTION DIBSECTION;
 typedef struct DISK_SPACE_INFORMATION DISK_SPACE_INFORMATION;
+#if !defined(_M_ARM64)
 typedef struct DISPATCHER_CONTEXT DISPATCHER_CONTEXT;
+#endif
 typedef struct DISPATCHER_CONTEXT_ARM64 DISPATCHER_CONTEXT_ARM64;
 typedef union DISPATCHER_CONTEXT_NONVOLREG_ARM64 DISPATCHER_CONTEXT_NONVOLREG_ARM64;
 typedef struct DISPLAYCONFIG_2DREGION DISPLAYCONFIG_2DREGION;
@@ -1111,7 +1115,9 @@ typedef struct KERNINGPAIR KERNINGPAIR;
 typedef struct KEYBDINPUT KEYBDINPUT;
 typedef struct KEY_EVENT_RECORD KEY_EVENT_RECORD;
 typedef struct KEY_TYPE_SUBTYPE KEY_TYPE_SUBTYPE;
+#if !defined(_M_ARM64)
 typedef struct KNONVOLATILE_CONTEXT_POINTERS KNONVOLATILE_CONTEXT_POINTERS;
+#endif
 typedef struct KNONVOLATILE_CONTEXT_POINTERS_ARM64 KNONVOLATILE_CONTEXT_POINTERS_ARM64;
 typedef struct KTMOBJECT_CURSOR KTMOBJECT_CURSOR;
 typedef struct LANA_ENUM LANA_ENUM;
@@ -2461,7 +2467,11 @@ struct ANON_OBJECT_HEADER_V2 {
 #pragma pack(pop)
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef ARM64_NT_CONTEXT *PCONTEXT;
+#else
 typedef CONTEXT *PCONTEXT;
+#endif
 
 /* shared.h */
 typedef unsigned long long ULONG_PTR;
@@ -2684,6 +2694,11 @@ typedef enum ARM64_FNPDATA_FLAGS {
 } ARM64_FNPDATA_FLAGS;
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef ARM64_NT_NEON128 NEON128;
+
+/* winnt.h */
+#endif
 struct __declspec(align(16)) ARM64_NT_CONTEXT {
     DWORD ContextFlags;
     DWORD Cpsr;
@@ -2725,7 +2740,11 @@ struct __declspec(align(16)) ARM64_NT_CONTEXT {
     };
     DWORD64 Sp;
     DWORD64 Pc;
+#if defined(_M_ARM64)
+    NEON128 V[32];
+#else
     ARM64_NT_NEON128 V[32];
+#endif
     DWORD Fpcr;
     DWORD Fpsr;
     DWORD Bcr[8];
@@ -5932,6 +5951,9 @@ struct CONSOLE_SELECTION_INFO {
 };
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef ARM64_NT_CONTEXT CONTEXT;
+#else
 struct __declspec(align(16)) M128A {
     ULONGLONG Low;
     LONGLONG High;
@@ -6031,6 +6053,7 @@ struct __declspec(align(16)) CONTEXT {
     DWORD64 LastExceptionToRip;
     DWORD64 LastExceptionFromRip;
 };
+#endif
 
 /* uiautomationcore.h */
 typedef int CONTROLTYPEID;
@@ -7988,6 +8011,17 @@ struct DISK_SPACE_INFORMATION {
     DWORD BytesPerSector;
 };
 
+#if defined(_M_ARM64)
+/* winnt.h */
+typedef DISPATCHER_CONTEXT_ARM64 DISPATCHER_CONTEXT;
+
+/* winnt.h */
+typedef ARM64_NT_CONTEXT *PARM64_NT_CONTEXT;
+
+/* winnt.h */
+typedef IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY *PARM64_RUNTIME_FUNCTION;
+
+#endif
 /* excpt.h */
 typedef enum EXCEPTION_DISPOSITION {
     ExceptionContinueExecution = 0,
@@ -7997,6 +8031,9 @@ typedef enum EXCEPTION_DISPOSITION {
 } EXCEPTION_DISPOSITION;
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef EXCEPTION_DISPOSITION (__stdcall *PEXCEPTION_ROUTINE)(EXCEPTION_RECORD *ExceptionRecord, PVOID EstablisherFrame, ARM64_NT_CONTEXT *ContextRecord, PVOID DispatcherContext);
+#else
 typedef EXCEPTION_DISPOSITION (__stdcall *PEXCEPTION_ROUTINE)(EXCEPTION_RECORD *ExceptionRecord, PVOID EstablisherFrame, CONTEXT *ContextRecord, PVOID DispatcherContext);
 
 /* winnt.h */
@@ -8022,6 +8059,7 @@ typedef ARM64_NT_CONTEXT *PARM64_NT_CONTEXT;
 
 /* winnt.h */
 typedef IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY *PARM64_RUNTIME_FUNCTION;
+#endif
 
 /* winnt.h */
 struct DISPATCHER_CONTEXT_ARM64 {
@@ -10803,7 +10841,11 @@ struct EXCEPTION_REGISTRATION_RECORD {
 };
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef EXCEPTION_DISPOSITION (__stdcall *EXCEPTION_ROUTINE)(EXCEPTION_RECORD *ExceptionRecord, PVOID EstablisherFrame, ARM64_NT_CONTEXT *ContextRecord, PVOID DispatcherContext);
+#else
 typedef EXCEPTION_DISPOSITION (__stdcall *EXCEPTION_ROUTINE)(EXCEPTION_RECORD *ExceptionRecord, PVOID EstablisherFrame, CONTEXT *ContextRecord, PVOID DispatcherContext);
+#endif
 
 /* winnt.h */
 typedef unsigned int EXECUTION_STATE;
@@ -11700,7 +11742,11 @@ typedef enum GET_FILEEX_INFO_LEVELS {
 } GET_FILEEX_INFO_LEVELS;
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef PARM64_RUNTIME_FUNCTION (__cdecl *GET_RUNTIME_FUNCTION_CALLBACK)(DWORD64 ControlPc, PVOID Context);
+#else
 typedef PRUNTIME_FUNCTION (__cdecl *GET_RUNTIME_FUNCTION_CALLBACK)(DWORD64 ControlPc, PVOID Context);
+#endif
 
 /* wingdi.h */
 struct GLYPHMETRICS {
@@ -13345,7 +13391,11 @@ struct IMAGE_IMPORT_CONTROL_TRANSFER_DYNAMIC_RELOCATION {
 #pragma pack(pop)
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef IMAGE_IMPORT_CONTROL_TRANSFER_ARM64_RELOCATION IMAGE_IMPORT_CONTROL_TRANSFER_RELOCATION;
+#else
 typedef IMAGE_IMPORT_CONTROL_TRANSFER_DYNAMIC_RELOCATION IMAGE_IMPORT_CONTROL_TRANSFER_RELOCATION;
+#endif
 
 /* winnt.h */
 #pragma pack(push, 4)
@@ -13822,7 +13872,11 @@ struct IMAGE_ROM_HEADERS {
 #pragma pack(pop)
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY IMAGE_RUNTIME_FUNCTION_ENTRY;
+#else
 typedef _IMAGE_RUNTIME_FUNCTION_ENTRY IMAGE_RUNTIME_FUNCTION_ENTRY;
+#endif
 
 /* winnt.h */
 #pragma pack(push, 4)
@@ -14923,6 +14977,9 @@ struct KEY_TYPE_SUBTYPE {
 typedef unsigned int KF_REDIRECT_FLAGS;
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef KNONVOLATILE_CONTEXT_POINTERS_ARM64 KNONVOLATILE_CONTEXT_POINTERS;
+#else
 typedef M128A *PM128A;
 
 /* winnt.h */
@@ -14970,6 +15027,7 @@ struct KNONVOLATILE_CONTEXT_POINTERS {
         };
     };
 };
+#endif
 
 /* winnt.h */
 struct KNONVOLATILE_CONTEXT_POINTERS_ARM64 {
@@ -15491,7 +15549,11 @@ typedef COMPOSITIONFORM *LPCOMPOSITIONFORM;
 typedef COMSTAT *LPCOMSTAT;
 
 /* minwinbase.h */
+#if defined(_M_ARM64)
+typedef ARM64_NT_CONTEXT *LPCONTEXT;
+#else
 typedef CONTEXT *LPCONTEXT;
+#endif
 
 /* winnls.h */
 typedef CPINFO *LPCPINFO;
@@ -17651,6 +17713,14 @@ typedef enum LiveSetting {
     Polite = 1,
     Assertive = 2,
 } LiveSetting;
+#if defined(_M_ARM64)
+
+/* winnt.h */
+struct __declspec(align(16)) M128A {
+    ULONGLONG Low;
+    LONGLONG High;
+};
+#endif
 
 /* processthreadsapi.h */
 typedef enum MACHINE_ATTRIBUTES {
@@ -20894,7 +20964,11 @@ struct OUTLINETEXTMETRICW {
 typedef DWORD *PDWORD;
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef DWORD (__cdecl *OUT_OF_PROCESS_FUNCTION_TABLE_CALLBACK)(HANDLE Process, PVOID TableAddress, PDWORD Entries, PARM64_RUNTIME_FUNCTION *Functions);
+#else
 typedef DWORD (__cdecl *OUT_OF_PROCESS_FUNCTION_TABLE_CALLBACK)(HANDLE Process, PVOID TableAddress, PDWORD Entries, PRUNTIME_FUNCTION *Functions);
+#endif
 
 /* minwinbase.h */
 struct OVERLAPPED {
@@ -22186,7 +22260,11 @@ typedef PDEVMODEA PDEVMODE;
 typedef DIBSECTION *PDIBSECTION;
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef DISPATCHER_CONTEXT_ARM64 *PDISPATCHER_CONTEXT;
+#else
 typedef DISPATCHER_CONTEXT *PDISPATCHER_CONTEXT;
+#endif
 
 /* winnt.h */
 typedef DISPATCHER_CONTEXT_ARM64 *PDISPATCHER_CONTEXT_ARM64;
@@ -22856,7 +22934,11 @@ typedef EV_EXTRA_CERT_CHAIN_POLICY_PARA *PEV_EXTRA_CERT_CHAIN_POLICY_PARA;
 typedef EV_EXTRA_CERT_CHAIN_POLICY_STATUS *PEV_EXTRA_CERT_CHAIN_POLICY_STATUS;
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef LONG (__cdecl *PEXCEPTION_FILTER)(EXCEPTION_POINTERS *ExceptionPointers, DWORD64 EstablisherFrame);
+#else
 typedef LONG (__cdecl *PEXCEPTION_FILTER)(EXCEPTION_POINTERS *ExceptionPointers, PVOID EstablisherFrame);
+#endif
 
 /* winnt.h */
 typedef EXCEPTION_POINTERS *PEXCEPTION_POINTERS;
@@ -23241,7 +23323,11 @@ typedef BOOL (__stdcall *PGET_MODULE_HANDLE_EXA)(DWORD dwFlags, LPCSTR lpModuleN
 typedef BOOL (__stdcall *PGET_MODULE_HANDLE_EXW)(DWORD dwFlags, LPCWSTR lpModuleName, HMODULE *phModule);
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef PARM64_RUNTIME_FUNCTION (__cdecl *PGET_RUNTIME_FUNCTION_CALLBACK)(DWORD64 ControlPc, PVOID Context);
+#else
 typedef PRUNTIME_FUNCTION (__cdecl *PGET_RUNTIME_FUNCTION_CALLBACK)(DWORD64 ControlPc, PVOID Context);
+#endif
 
 /* winbase.h */
 typedef UINT (__stdcall *PGET_SYSTEM_WOW64_DIRECTORY_A)(LPSTR lpBuffer, UINT uSize);
@@ -23547,7 +23633,11 @@ typedef IMAGE_IMPORT_CONTROL_TRANSFER_ARM64_RELOCATION *PIMAGE_IMPORT_CONTROL_TR
 typedef IMAGE_IMPORT_CONTROL_TRANSFER_DYNAMIC_RELOCATION *PIMAGE_IMPORT_CONTROL_TRANSFER_DYNAMIC_RELOCATION;
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef IMAGE_IMPORT_CONTROL_TRANSFER_ARM64_RELOCATION *PIMAGE_IMPORT_CONTROL_TRANSFER_RELOCATION;
+#else
 typedef IMAGE_IMPORT_CONTROL_TRANSFER_DYNAMIC_RELOCATION *PIMAGE_IMPORT_CONTROL_TRANSFER_RELOCATION;
+#endif
 
 /* winnt.h */
 typedef IMAGE_INDIR_CONTROL_TRANSFER_DYNAMIC_RELOCATION *PIMAGE_INDIR_CONTROL_TRANSFER_DYNAMIC_RELOCATION;
@@ -23610,7 +23700,11 @@ typedef IMAGE_ROM_HEADERS *PIMAGE_ROM_HEADERS;
 typedef IMAGE_ROM_OPTIONAL_HEADER *PIMAGE_ROM_OPTIONAL_HEADER;
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY *PIMAGE_RUNTIME_FUNCTION_ENTRY;
+#else
 typedef _IMAGE_RUNTIME_FUNCTION_ENTRY *PIMAGE_RUNTIME_FUNCTION_ENTRY;
+#endif
 
 /* winnt.h */
 typedef IMAGE_SECTION_HEADER *PIMAGE_SECTION_HEADER;
@@ -23797,7 +23891,11 @@ typedef KEY_EVENT_RECORD *PKEY_EVENT_RECORD;
 typedef KEY_TYPE_SUBTYPE *PKEY_TYPE_SUBTYPE;
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef KNONVOLATILE_CONTEXT_POINTERS_ARM64 *PKNONVOLATILE_CONTEXT_POINTERS;
+#else
 typedef KNONVOLATILE_CONTEXT_POINTERS *PKNONVOLATILE_CONTEXT_POINTERS;
+#endif
 
 /* winnt.h */
 typedef KNONVOLATILE_CONTEXT_POINTERS_ARM64 *PKNONVOLATILE_CONTEXT_POINTERS_ARM64;
@@ -23880,6 +23978,11 @@ typedef LUID_AND_ATTRIBUTES *PLUID_AND_ATTRIBUTES;
 
 /* winnt.h */
 typedef LUID_AND_ATTRIBUTES (*PLUID_AND_ATTRIBUTES_ARRAY)[1];
+#if defined(_M_ARM64)
+
+/* winnt.h */
+typedef M128A *PM128A;
+#endif
 
 /* winnt.h */
 typedef MANDATORY_LEVEL *PMANDATORY_LEVEL;
@@ -24420,6 +24523,11 @@ typedef NCB *PNCB;
 typedef NC_ADDRESS *PNC_ADDRESS;
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef ARM64_NT_NEON128 *PNEON128;
+
+/* winnt.h */
+#endif
 typedef NETWORK_APP_INSTANCE_EA *PNETWORK_APP_INSTANCE_EA;
 
 /* wingdi.h */
@@ -24747,7 +24855,11 @@ typedef POUTLINETEXTMETRICA POUTLINETEXTMETRIC;
 #endif
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef DWORD (__cdecl *POUT_OF_PROCESS_FUNCTION_TABLE_CALLBACK)(HANDLE Process, PVOID TableAddress, PDWORD Entries, PARM64_RUNTIME_FUNCTION *Functions);
+#else
 typedef DWORD (__cdecl *POUT_OF_PROCESS_FUNCTION_TABLE_CALLBACK)(HANDLE Process, PVOID TableAddress, PDWORD Entries, PRUNTIME_FUNCTION *Functions);
+#endif
 
 /* winuser.h */
 struct POWERBROADCAST_SETTING {
@@ -26644,6 +26756,11 @@ typedef enum RTL_UMS_THREAD_INFO_CLASS {
 typedef RTL_UMS_THREAD_INFO_CLASS *PRTL_UMS_THREAD_INFO_CLASS;
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY *PRUNTIME_FUNCTION;
+
+/* winnt.h */
+#endif
 typedef RUNTIME_REPORT_DIGEST_HEADER *PRUNTIME_REPORT_DIGEST_HEADER;
 
 /* winnt.h */
@@ -26720,7 +26837,11 @@ struct PSAPI_WS_WATCH_INFORMATION_EX {
 typedef SCHANNEL_ALG *PSCHANNEL_ALG;
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef SCOPE_TABLE_ARM64 *PSCOPE_TABLE;
+#else
 typedef SCOPE_TABLE_AMD64 *PSCOPE_TABLE;
+#endif
 
 /* winnt.h */
 typedef SCOPE_TABLE_AMD64 *PSCOPE_TABLE_AMD64;
@@ -27239,7 +27360,11 @@ typedef CHAR *PTCH;
 typedef CHAR *PTCHAR;
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef void (__cdecl *PTERMINATION_HANDLER)(BOOLEAN AbnormalTermination, DWORD64 EstablisherFrame);
+#else
 typedef void (__cdecl *PTERMINATION_HANDLER)(BOOLEAN AbnormalTermination, PVOID EstablisherFrame);
+#endif
 
 /* wingdi.h */
 typedef TEXTMETRICA *PTEXTMETRICA;
@@ -27796,9 +27921,11 @@ typedef WTSSESSION_NOTIFICATION *PWTSSESSION_NOTIFICATION;
 
 /* wingdi.h */
 typedef XFORM *PXFORM;
+#if !defined(_M_ARM64)
 
 /* winnt.h */
 typedef XSAVE_FORMAT *PXMM_SAVE_AREA32;
+#endif
 
 /* winnt.h */
 typedef XSAVE_AREA *PXSAVE_AREA;
@@ -28369,7 +28496,11 @@ struct RTL_SRWLOCK {
 typedef void (__stdcall *RTL_UMS_SCHEDULER_ENTRY_POINT)(RTL_UMS_SCHEDULER_REASON Reason, ULONG_PTR ActivationPayload, PVOID SchedulerParam);
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef IMAGE_ARM64_RUNTIME_FUNCTION_ENTRY RUNTIME_FUNCTION;
+#else
 typedef _IMAGE_RUNTIME_FUNCTION_ENTRY RUNTIME_FUNCTION;
+#endif
 
 /* winnt.h */
 struct RUNTIME_REPORT_DIGEST_HEADER {
@@ -28472,7 +28603,11 @@ struct SCHANNEL_ALG {
 };
 
 /* winnt.h */
+#if defined(_M_ARM64)
+typedef SCOPE_TABLE_ARM64 SCOPE_TABLE;
+#else
 typedef SCOPE_TABLE_AMD64 SCOPE_TABLE;
+#endif
 
 /* winnt.h */
 struct SCOPE_TABLE_AMD64 {
@@ -29713,7 +29848,11 @@ union __declspec(align(16)) SLIST_HEADER {
         unsigned long long Sequence : 48;
         unsigned long long Reserved : 4;
         unsigned long long NextEntry : 60;
+#if defined(_M_ARM64)
+    } HeaderArm64;
+#else
     } HeaderX64;
+#endif
 };
 
 /* objidl.h */
@@ -32363,6 +32502,28 @@ struct __declspec(align(8)) XSAVE_AREA_HEADER {
 };
 
 /* winnt.h */
+#if defined(_M_ARM64)
+struct __declspec(align(16)) XSAVE_FORMAT {
+    WORD ControlWord;
+    WORD StatusWord;
+    BYTE TagWord;
+    BYTE Reserved1;
+    WORD ErrorOpcode;
+    DWORD ErrorOffset;
+    WORD ErrorSelector;
+    WORD Reserved2;
+    DWORD DataOffset;
+    WORD DataSelector;
+    WORD Reserved3;
+    DWORD MxCsr;
+    DWORD MxCsr_Mask;
+    M128A FloatRegisters[8];
+    M128A XmmRegisters[16];
+    BYTE Reserved4[96];
+};
+
+/* winnt.h */
+#endif
 struct __declspec(align(16)) XSAVE_AREA {
     XSAVE_FORMAT LegacyState;
     XSAVE_AREA_HEADER Header;

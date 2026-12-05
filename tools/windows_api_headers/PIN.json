@@ -4,5 +4,8 @@
   "metadata_tree": "eccf781af24e1b98c0c227f9866f93e36cdb479b",
   "licence": "MIT OR Apache-2.0",
   "local_checkout": "D:/malkuth/windows_rs_metadata",
-  "arch": "X64"
+  "arches": [
+    "X64",
+    "Arm64"
+  ]
 }
