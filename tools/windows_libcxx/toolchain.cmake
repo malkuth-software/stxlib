@@ -20,6 +20,10 @@ set(STXLIB_LIBCXX_TARGET "x86_64-pc-windows-msvc" CACHE STRING "The Windows trip
 if(STXLIB_LIBCXX_TARGET STREQUAL "x86_64-pc-windows-msvc")
     set(CMAKE_SYSTEM_PROCESSOR "AMD64")
 elseif(STXLIB_LIBCXX_TARGET STREQUAL "aarch64-pc-windows-msvc")
+    # CMake keeps a toolchain's processor only with a system name
+    # (CMakeDetermineSystem.cmake); nothing is run while libc++ is built, so
+    # the cross-compiling mark this sets costs nothing.
+    set(CMAKE_SYSTEM_NAME Windows)
     set(CMAKE_SYSTEM_PROCESSOR "ARM64")
 else()
     message(FATAL_ERROR "libc++ is built here for x86_64-pc-windows-msvc or aarch64-pc-windows-msvc, not ${STXLIB_LIBCXX_TARGET}")
