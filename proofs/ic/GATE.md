@@ -13,7 +13,7 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 | Component | Clauses | Calls driven | Blocks (legal + misuse) | States reached | Edges reached | Defects (found / fixed) | Legal false positives | Obligations (discharged / all) |
 |---|---|---|---|---|---|---|---|---|
 | stxlib::AtomicWord | 0 | 4 of 8 | 5 + 0 | 1 of 1 | 5 of 4 | 0 / 0 | 0 | 0 / 0 |
-| stxlib::detail::BatchQueue | 0 | 5 of 5 | 6 + 0 | not run | not run | not run | not run | 0 / 1 (1 open, covered by blocks or tests) |
+| stxlib::detail::BatchQueue | 0 | 5 of 5 | 6 + 0 | not run | not run | not run | not run | 1 / 1 |
 | stxlib::Buffer | 1 | 6 of 6 | 7 + 1 | 1 of 1 | 7 of 6 | 0 / 0 | 0 | 1 / 1 |
 | stxlib::Context | 0 | 2 of 2 | 3 + 0 | not run | not run | not run | not run | 1 / 2 (1 open, covered by blocks or tests) |
 | stxlib::fft::Plan32 | 27 | 11 of 12 | 12 + 24 | 2 of 2 | 12 of 16 | 0 / 0 | 0 | 48 / 48 |

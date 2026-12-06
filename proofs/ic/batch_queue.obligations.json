@@ -12,20 +12,122 @@
       "id": "stxlib.detail.batchqueue.handoff_weak_memory",
       "kind": "stated",
       "statement": "Under every execution RC11 and IMM allow, the batch queue (push by a compare-exchange of the head, release on success and relaxed on failure; take by an acquire exchange of the head with null, then a private reversal; close by an acquire exchange of the head with the seal, which every later push finds and refuses) hands every pushed node to the consumer exactly once, with the payload and link its producer wrote before the push, each producer's nodes in its push order across batches; a take of an empty queue gives an empty batch; a node taken, recycled and pushed again is handed over again with its new payload (no ABA); and a push racing the close is either refused or handed over once, never stranded.",
-      "level": "none",
-      "tool": null,
+      "level": "model-checked",
+      "tool": "GenMC",
       "premises": [
-        "the model's steps are the code's (push, take and close in include/stxlib/detail/batch_queue.hpp; a change to any changes the model)",
-        "two producers, two detaches and up to five nodes show every ordering of the protocol's operations on the one head word (every operation is a read-modify-write of that word except the producer's own link and payload writes)"
+        "the model's steps are the code's (push, take and close in include/stxlib/detail/batch_queue.hpp, each operation with its memory order)",
+        "two producers, two detaches and up to five nodes show every ordering of the protocol's operations on the one head word",
+        "GenMC explores every execution RC11 (the default) and IMM (--imm) allow for the model's bounded loops; a push's retry bound exceeds the other writes to the head in every scenario, so no execution leaves a push unplaced (asserted)"
       ],
-      "status": "open",
-      "method": "GenMC (RC11 and IMM) over proofs/genmc/stxlib_batch_queue.c, a step-for-step model of BatchQueue::push, BatchQueue::take and BatchQueue::close with each operation's memory order, in four scenarios (two producers racing two detaches; a detach of an empty queue racing a push; a recycled node pushed again racing a producer; two producers racing a take, a close and a take), and four deliberately broken variants that must fail (a relaxed push; a relaxed take; a take by load then store; a take after the close that unseals and reseals the head in two steps).",
+      "status": "discharged",
+      "method": "GenMC (RC11 and IMM) over proofs/genmc/stxlib_batch_queue.c: four scenarios pass and four broken variants fail, under each model.",
       "covered_by": {
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
       },
-      "not_deduced": "stated in words only (no given and shows)"
+      "proved_against": {
+        "proofs/genmc/stxlib_batch_queue.c": "0f52006c02997e351eb33e9ca576f4e48c876da0fc1f1de9f457525b0d42794e",
+        "include/stxlib/detail/batch_queue.hpp": "2e4b99a64560b5dfd20aa8e6b259c228b252da09c0ccd40ce3e1e70d5b109bca"
+      },
+      "runs": [
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_batch_queue.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_batch_queue.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.03s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=3 proofs/genmc/stxlib_batch_queue.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation --imm -- -DSCENARIO=1 proofs/genmc/stxlib_batch_queue.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "WARNING: Atomic xchg support is experimental under dependency-tracking models!"
+        },
+        {
+          "command": "genmc --disable-estimation --imm -- -DSCENARIO=2 proofs/genmc/stxlib_batch_queue.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "WARNING: Atomic xchg support is experimental under dependency-tracking models!"
+        },
+        {
+          "command": "genmc --disable-estimation --imm -- -DSCENARIO=3 proofs/genmc/stxlib_batch_queue.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "WARNING: Atomic xchg support is experimental under dependency-tracking models!"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=4 proofs/genmc/stxlib_batch_queue.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc --disable-estimation --imm -- -DSCENARIO=4 proofs/genmc/stxlib_batch_queue.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "WARNING: Atomic xchg support is experimental under dependency-tracking models!"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_RELAXED_PUSH proofs/genmc/stxlib_batch_queue.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_RELAXED_TAKE proofs/genmc/stxlib_batch_queue.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_LOAD_STORE_TAKE proofs/genmc/stxlib_batch_queue.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc --disable-estimation --imm -- -DSCENARIO=1 -DBROKEN_RELAXED_PUSH proofs/genmc/stxlib_batch_queue.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "WARNING: Atomic xchg support is experimental under dependency-tracking models!"
+        },
+        {
+          "command": "genmc --disable-estimation --imm -- -DSCENARIO=1 -DBROKEN_RELAXED_TAKE proofs/genmc/stxlib_batch_queue.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "WARNING: Atomic xchg support is experimental under dependency-tracking models!"
+        },
+        {
+          "command": "genmc --disable-estimation --imm -- -DSCENARIO=1 -DBROKEN_LOAD_STORE_TAKE proofs/genmc/stxlib_batch_queue.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "WARNING: In-place revisiting and symmetry reduction have no effect under dependency-tracking models"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=4 -DBROKEN_UNSEALED_TAKE proofs/genmc/stxlib_batch_queue.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc --disable-estimation --imm -- -DSCENARIO=4 -DBROKEN_UNSEALED_TAKE proofs/genmc/stxlib_batch_queue.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "WARNING: Atomic xchg support is experimental under dependency-tracking models!"
+        }
+      ]
     }
   ]
 }
