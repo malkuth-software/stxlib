@@ -1,0 +1,99 @@
+# STXlib on windows-arm64 (owner, 2026-12-05, windows-arm64 study, D7).
+#
+# When: on checkpoint pull requests (head checkpoint/*), on a schedule and by
+# hand, until the job is green; then it joins every pull request (move the
+# job into ci.yml's matrix). Other pull requests skip it.
+#
+# What, on GitHub's windows-11-arm runner (the test gate, D7):
+# - STXlib's library and tests built natively for arm64 Windows with MSYS2's
+#   CLANGARM64 toolchain, as ci.yml's windows job builds them on x64 with
+#   CLANG64 (libc++ linked statically), the plain tree, through
+#   tools/ci_ctest.py (30-minute runs, 1 minute per test); the bit identity
+#   lines of this host, printed for comparison with the frozen ones;
+# - the UCRT import list checked against this machine's arm64 ucrtbase.dll
+#   (tools/windows_libcxx/check_crt_headers.py --exports): one list serves
+#   both architectures, and only an arm64 machine has the arm64 DLL.
+# The MSVC-target runtime itself (src/hosted/windows/msvc_runtime) is built
+# for aarch64-pc-windows-msvc and exercised by GUI.Forms' windows-arm64 jobs
+# (its tools/own_runtime.py --arch arm64), which own the toolchain file.
+#
+# Toolchain: MSYS2's CLANGARM64 carries only its current LLVM (the same
+# deviation as ci.yml's windows job); the job prints the version and warns
+# when it is not 22.1.8.
+name: STXlib windows-arm64
+on:
+  pull_request:
+  schedule:
+    - cron: '41 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: stxlib-windows-arm64-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+env:
+  CCACHE_COMPILERCHECK: content
+  CCACHE_MAXSIZE: 500M
+  CMAKE_C_COMPILER_LAUNCHER: ccache
+  CMAKE_CXX_COMPILER_LAUNCHER: ccache
+jobs:
+  windows-arm64:
+    name: windows-arm64 (plain)
+    if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'checkpoint/') }}
+    runs-on: windows-11-arm
+    timeout-minutes: 50
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: CLANGARM64
+          update: false
+          install: >-
+            mingw-w64-clang-aarch64-clang
+            mingw-w64-clang-aarch64-lld
+            mingw-w64-clang-aarch64-llvm
+            mingw-w64-clang-aarch64-cmake
+            mingw-w64-clang-aarch64-ninja
+            mingw-w64-clang-aarch64-ccache
+            mingw-w64-clang-aarch64-python
+      - name: Compiler
+        run: |
+          clang++ --version | head -2
+          clang++ --version | head -1 | grep -q ' 22\.1\.8' || echo "::warning::LLVM is not 22.1.8 on windows-arm64 (MSYS2 carries only its current LLVM): $(clang++ --version | head -1)"
+          clang++ -dumpmachine | grep -q '^aarch64-' || { echo "::error::not an aarch64 compiler: $(clang++ -dumpmachine)"; exit 1; }
+      - name: UCRT import list against the arm64 ucrtbase.dll
+        run: |
+          llvm-readobj --coff-exports "$(cygpath -u "$SYSTEMROOT")/System32/ucrtbase.dll" > "$RUNNER_TEMP/ucrtbase_arm64_exports.txt"
+          grep -m1 '^Format:' "$RUNNER_TEMP/ucrtbase_arm64_exports.txt"
+          python3 -I -B tools/windows_libcxx/check_crt_headers.py --exports "$RUNNER_TEMP/ucrtbase_arm64_exports.txt"
+      - name: Configure compiler cache
+        run: |
+          echo "CCACHE_DIR=$(cygpath -m "$PWD/.ccache")" >> "$GITHUB_ENV"
+          echo "CCACHE_BASEDIR=$(cygpath -m "$PWD")" >> "$GITHUB_ENV"
+      - uses: actions/cache/restore@v6
+        with:
+          path: .ccache
+          key: ccache-v2-windows-arm64-plain-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: ccache-v2-windows-arm64-plain-
+      - name: Configure and build
+        run: |
+          ccache --zero-stats
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
+            -DCMAKE_EXE_LINKER_FLAGS=-static -DCMAKE_SHARED_LINKER_FLAGS=-static
+          cmake --build build --parallel 4
+      - name: Test
+        run: python3 -I tools/ci_ctest.py build plain
+      - name: Bit identity (this host's lines)
+        if: ${{ !cancelled() }}
+        run: ctest --test-dir build -R '^stxlib_bit_identity' -V --timeout 60
+      - name: Compiler cache statistics
+        if: always()
+        run: ccache --show-stats
+      - uses: actions/cache/save@v6
+        if: ${{ !cancelled() }}
+        with:
+          path: .ccache
+          key: ccache-v2-windows-arm64-plain-${{ github.sha }}-${{ github.run_attempt }}

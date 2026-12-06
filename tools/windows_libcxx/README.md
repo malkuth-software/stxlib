@@ -1,13 +1,13 @@
 # tools/windows_libcxx
 
-libc++ 22.1.8 for x86_64-pc-windows-msvc against STXlib's own C and Windows
+libc++ 22.1.8 for x86_64-pc-windows-msvc (or aarch64-pc-windows-msvc, TARGET) against STXlib's own C and Windows
 API headers (`src/hosted/windows/crt/include`, `src/hosted/windows/api/include`).
 
 | File | What it is |
 |---|---|
 | `build_libcxx.sh`, `toolchain.cmake` | build static libc++ with `LIBCXX_CXX_ABI=vcruntime` and `LIBCXX_NO_VCRUNTIME=ON` (GUI.Forms' `tools/own_runtime.py` runs it in CI) |
 | `api_gaps.h` | Windows API names libc++'s own build needs that the API headers lack yet |
-| `check_crt_headers.py`, `gen_math_header.py` | the C headers' import check and `math.h`'s generated block |
+| `check_crt_headers.py`, `gen_math_header.py` | the C headers' import check and `stxlib_math_ucrt.h`'s generated block (the UCRT declarations STXlib's `math.h` includes) |
 | `__config_site` | that build's `__config_site`, written out (below) |
 
 ## The Windows `__config_site`

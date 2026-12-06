@@ -1,4 +1,4 @@
-/* STXlib's C library headers for x86_64-pc-windows-msvc: the shared base.
+/* STXlib's C library headers for {x86_64,aarch64}-pc-windows-msvc: the shared base.
  *
  * Every header in this folder declares functions exported by the Universal
  * C Runtime DLL, ucrtbase.dll (ucrtbase.def beside this folder is the import
@@ -14,7 +14,7 @@
  * - wchar_t is 16 bits and holds UTF-16 code units; wint_t is 16 bits;
  * - long double has double's representation (64 bits), so every long double
  *   function is an inline form over the double one, with no rounding change;
- * - x64 has one calling convention; __cdecl is spelled for documentation and
+ * - x64 and arm64 each have one calling convention; __cdecl is spelled for documentation and
  *   ignored by the compiler;
  * - time_t is 64 bits: every time function maps to the UCRT's 64-bit export.
  *
@@ -28,8 +28,8 @@
 #ifndef STXLIB_CRT_COMMON_H
 #define STXLIB_CRT_COMMON_H
 
-#if !defined(_WIN64) || !defined(__x86_64__) || !defined(_MSC_VER) || defined(__MINGW32__)
-#error "STXlib's C library headers are for x86_64-pc-windows-msvc only"
+#if !defined(_WIN64) || !(defined(__x86_64__) || defined(__aarch64__)) || !defined(_MSC_VER) || defined(__MINGW32__)
+#error "STXlib's C library headers are for x86_64-pc-windows-msvc and aarch64-pc-windows-msvc only"
 #endif
 
 /* clang's own stddef.h: size_t, ptrdiff_t, wchar_t, NULL, max_align_t. */

@@ -35,7 +35,9 @@
 //
 // Unique, Shared and Weak are [[clang::trivial_abi]] (STXlib builds with
 // clang only): a by-value parameter of the class is passed in registers
-// when it fits, and the called function, not the caller, destroys it. Only
+// when it fits, and the called function, not the caller, destroys it (on
+// the Itanium C++ ABI; on the Microsoft ABI the attribute does not make
+// them trivial for calls, and TrivialRelocation alone stands). Only
 // a type that could declare TrivialRelocation may carry the attribute; the
 // destruction order it changes is reviewed in docs/TRIVIAL_ABI_REVIEW.md.
 

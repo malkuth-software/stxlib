@@ -10,6 +10,7 @@
 // where).
 
 #include "font_builder.hpp"
+#include "stxlib/detail/batch_queue.hpp"
 #include "stxlib/fft.hpp"
 #include "stxlib/files.hpp"
 #include "stxlib/font_file.hpp"
@@ -374,6 +375,77 @@ inline bool pool_finished(const usize slot) noexcept {
     const PoolSlot& owned = pool_slot(slot);
     const bool result = owned.ran.load(std::memory_order_acquire) == owned.expected;
     return result;
+}
+
+// ---- batch queue nodes ------------------------------------------------------------------------
+
+// A BatchQueue node: the queue's link and a payload a hand-over keeps.
+struct BatchNode final {
+    BatchNode* batch_next{nullptr};
+    u64 payload{0};
+    // Pushed and not yet handed back by a take or a close (the inputs'
+    // own mark, never the queue's): such a node is not pushed again, so no
+    // node is queued twice.
+    bool queued{false};
+};
+
+inline constexpr usize batch_node_capacity = 64;
+
+using BatchNodeQueue = stxlib::detail::BatchQueue<BatchNode>;
+
+// The engine's object: a queue and the nodes it is given, made and ended
+// together, so a slot's new queue starts with every node free. closed()
+// and empty() are the queue's.
+class BatchQueueUnderTest final {
+public:
+    [[nodiscard]] bool closed() const noexcept { return queue.closed(); }
+    [[nodiscard]] bool empty() const noexcept { return queue.empty(); }
+
+    BatchNodeQueue queue{};
+    BatchNode nodes[batch_node_capacity]{};
+};
+
+// The payload a node of index `index` carries.
+inline u64 batch_payload(const usize index) noexcept { return static_cast<u64>(index) * 7U + 1U; }
+
+// Whether the object has a node its queue does not hold (a block's
+// assume: pushes with no take between them use the nodes up).
+inline bool batch_node_free(const BatchQueueUnderTest& object) noexcept {
+    for (usize index = 0; index < batch_node_capacity; ++index) {
+        if (!object.nodes[index].queued) return true;
+    }
+    return false;
+}
+
+// Pushes a free node; a refused push leaves the node free.
+inline stxlib::detail::BatchPush batch_push(BatchQueueUnderTest& object) noexcept {
+    usize index = 0;
+    while (index < batch_node_capacity && object.nodes[index].queued) index = index + 1U;
+    if (index == batch_node_capacity) unavailable("a free batch node");
+    BatchNode& node = object.nodes[index];
+    node.payload = batch_payload(index);
+    node.queued = true;
+    const stxlib::detail::BatchPush pushed = object.queue.push(node);
+    if (pushed == stxlib::detail::BatchPush::closed) node.queued = false;
+    return pushed;
+}
+
+// Walks a taken batch to its end: true when every node came back once,
+// one of the object's queued nodes, with its link nulled and its payload
+// intact, and no queued node was left out.
+inline bool batch_handed_back(BatchQueueUnderTest& object, BatchNodeQueue::Batch batch) noexcept {
+    bool intact = true;
+    while (true) {
+        BatchNode* const node = batch.next();
+        if (node == nullptr) break;
+        const usize index = static_cast<usize>(node - object.nodes);
+        const bool own = index < batch_node_capacity;
+        intact = intact && own && (*node).queued && (*node).batch_next == nullptr &&
+                 (*node).payload == batch_payload(index);
+        (*node).queued = false;
+    }
+    for (usize index = 0; index < batch_node_capacity; ++index) intact = intact && !object.nodes[index].queued;
+    return intact;
 }
 
 // ---- threads -----------------------------------------------------------------------------------

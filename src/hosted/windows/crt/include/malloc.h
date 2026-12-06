@@ -1,4 +1,4 @@
-/* malloc.h for x86_64-pc-windows-msvc over ucrtbase.dll: the Microsoft
+/* malloc.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll: the Microsoft
  * allocation functions (Learn, "_aligned_malloc", "_aligned_free",
  * "_aligned_realloc", "_msize", "_callnewh", "_alloca").
  *

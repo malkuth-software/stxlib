@@ -1,4 +1,4 @@
-/* sys/stat.h for x86_64-pc-windows-msvc: the permission values _open,
+/* sys/stat.h for {x86_64,aarch64}-pc-windows-msvc: the permission values _open,
  * _wopen and _chmod take (Learn, "_open, _wopen", names only).
  *
  * Probe: of the sixteen single bits as the creation permission, only 0x80

@@ -1,14 +1,15 @@
 #!/usr/bin/env python3
-"""Regenerate the declaration block of src/hosted/windows/crt/include/math.h
+"""Regenerate the declaration block of src/hosted/windows/crt/include/stxlib_math_ucrt.h
+(the UCRT declarations STXlib's math.h includes on Windows)
 (between "BEGIN GENERATED" and "END GENERATED") from the ucrtbase.dll export
 snapshot.
 
 For each C17 7.12 function: the double form is an import; the float form is
 an import when ucrtbase.dll exports it and otherwise an inline form over the
 double one; the long double form is always an inline form over the double
-one (long double is double on x86_64-pc-windows-msvc).
+one (long double is double on x86_64- and aarch64-pc-windows-msvc).
 
-  gen_math_header.py           check that math.h matches; exit 1 if not
+  gen_math_header.py           check that stxlib_math_ucrt.h matches; exit 1 if not
   gen_math_header.py --write   rewrite the block
 """
 
@@ -17,7 +18,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CRT = ROOT / "src" / "hosted" / "windows" / "crt"
-HEADER = CRT / "include" / "math.h"
+HEADER = CRT / "include" / "stxlib_math_ucrt.h"
 EXPORTS = CRT / "ucrtbase_exports.txt"
 BEGIN = "/* BEGIN GENERATED */\n"
 END = "/* END GENERATED */\n"
@@ -135,9 +136,9 @@ def main() -> int:
         print("gen_math_header: written")
         return 0
     if expected != text:
-        print("gen_math_header: math.h differs from the generator (run with --write)")
+        print("gen_math_header: stxlib_math_ucrt.h differs from the generator (run with --write)")
         return 1
-    print("gen_math_header: math.h matches")
+    print("gen_math_header: stxlib_math_ucrt.h matches")
     return 0
 
 

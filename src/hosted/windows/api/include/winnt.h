@@ -68,9 +68,37 @@
 #define ANSI_NULL ((CHAR)0)
 #define ANYSIZE_ARRAY 1
 #define APPLICATION_ERROR_MASK 536870912
+#if defined(_M_ARM64)
+#define ARM64_CNTFRQ_EL0 24320
+#define ARM64_CNTVCT 24322
+#define ARM64_CNTVCTSS_EL0 24326
+#define ARM64_CNTVCT_EL0 24322
+#endif
 #define ARM64_MAX_BREAKPOINTS 8
 #define ARM64_MAX_WATCHPOINTS 2
+#if defined(_M_ARM64)
+#define ARM64_PMCCNTR_EL0 23784
+#define ARM64_PMSELR_EL0 23781
+#define ARM64_PMXEVCNTR_EL0 23786
+#define ARM64_PREFETCH_KEEP 0
+#define ARM64_PREFETCH_L1 0
+#define ARM64_PREFETCH_L2 2
+#define ARM64_PREFETCH_L3 4
+#define ARM64_PREFETCH_PLD 0
+#define ARM64_PREFETCH_PLI 8
+#define ARM64_PREFETCH_PST 16
+#define ARM64_PREFETCH_STRM 1
+#define ARM64_SVCR 23058
+#define ARM64_SVCR_SM 1
+#define ARM64_SVCR_ZA 2
+#endif
 #define ARM64_TPIDR2_BLOCK_ALIGN 16
+#if defined(_M_ARM64)
+#define ARM64_TPIDR2_EL0 24197
+#define ARM64_TPIDRRO_EL0 24195
+#define ARM64_TPIDR_EL0 24194
+#define ARM64_TPIDR_EL1 18052
+#endif
 #define ARM_CACHE_ALIGNMENT_SIZE 128
 #define ATTRIBUTE_SECURITY_INFORMATION 32
 #define AUDIT_ALLOW_NO_PRIVILEGE 1
@@ -128,8 +156,12 @@
 #define COMPRESSION_FORMAT_XPRESS_HUFF 4
 #define COMPRESSION_FORMAT_ZLIB 8
 #define CONTAINER_INHERIT_ACE 2
+#if defined(_M_ARM64)
+#define CONTEXT_ALL 4194527
+#else
 #define CONTEXT_ALL 1048607
 #define CONTEXT_AMD64 1048576
+#endif
 #define CONTEXT_ARM64 4194304
 #define CONTEXT_ARM64_ALL 4194527
 #define CONTEXT_ARM64_CONTROL 4194305
@@ -143,19 +175,35 @@
 #define CONTEXT_ARM64_UNWOUND_TO_CALL 536870912
 #define CONTEXT_ARM64_X18 4194320
 #define CONTEXT_ARM64_XSTATE 4194336
+#if defined(_M_ARM64)
+#define CONTEXT_CONTROL 4194305
+#define CONTEXT_DEBUG_REGISTERS 4194312
+#else
 #define CONTEXT_CONTROL 1048577
 #define CONTEXT_DEBUG_REGISTERS 1048592
+#endif
 #define CONTEXT_EXCEPTION_ACTIVE 134217728
 #define CONTEXT_EXCEPTION_REPORTING 0x80000000
 #define CONTEXT_EXCEPTION_REQUEST 1073741824
+#if defined(_M_ARM64)
+#define CONTEXT_FLOATING_POINT 4194308
+#define CONTEXT_FULL 4194311
+#define CONTEXT_INTEGER 4194306
+#define CONTEXT_RET_TO_GUEST 67108864
+#else
 #define CONTEXT_FLOATING_POINT 1048584
 #define CONTEXT_FULL 1048587
 #define CONTEXT_INTEGER 1048578
 #define CONTEXT_KERNEL_CET 1048704
 #define CONTEXT_SEGMENTS 1048580
+#endif
 #define CONTEXT_SERVICE_ACTIVE 268435456
 #define CONTEXT_UNWOUND_TO_CALL 536870912
+#if defined(_M_ARM64)
+#define CONTEXT_XSTATE 4194336
+#else
 #define CONTEXT_XSTATE 1048640
+#endif
 #define CORE_PARKING_POLICY_CHANGE_IDEAL 0
 #define CORE_PARKING_POLICY_CHANGE_MAX 3
 #define CORE_PARKING_POLICY_CHANGE_MULTISTEP 3
@@ -702,7 +750,11 @@
 #define IMAGE_DYNAMIC_RELOCATION_GUARD_RF_EPILOGUE 2
 #define IMAGE_DYNAMIC_RELOCATION_GUARD_RF_PROLOGUE 1
 #define IMAGE_DYNAMIC_RELOCATION_GUARD_SWITCHTABLE_BRANCH 5
+#if defined(_M_ARM64)
+#define IMAGE_DYNAMIC_RELOCATION_IMPORT_CONTROL_TRANSFER 8
+#else
 #define IMAGE_DYNAMIC_RELOCATION_IMPORT_CONTROL_TRANSFER 3
+#endif
 #define IMAGE_ENCLAVE_FLAG_PRIMARY_IMAGE 1
 #define IMAGE_ENCLAVE_IMPORT_MATCH_AUTHOR_ID 2
 #define IMAGE_ENCLAVE_IMPORT_MATCH_FAMILY_ID 3
@@ -1211,8 +1263,13 @@
 #define IMPORT_OBJECT_HDR_SIG2 65535
 #define INHERITED_ACE 16
 #define INHERIT_ONLY_ACE 8
+#if defined(_M_ARM64)
+#define INITIAL_CPSR 16
+#define INITIAL_FPSCR 0
+#else
 #define INITIAL_FPCSR 639
 #define INITIAL_MXCSR 8064
+#endif
 #define IO_COMPLETION_ALL_ACCESS 2031619
 #define IO_COMPLETION_MODIFY_STATE 2
 #define IO_QOS_MAX_RESERVATION 0x3B9ACA00ULL
@@ -1760,7 +1817,11 @@
 #define PF_MMX_INSTRUCTIONS_AVAILABLE 3
 #define PF_MONITORX_INSTRUCTION_AVAILABLE 35
 #define PF_MOVDIR64B_INSTRUCTION_AVAILABLE 61
+#if defined(_M_ARM64)
+#define PF_NON_TEMPORAL_LEVEL_ALL 3
+#else
 #define PF_NON_TEMPORAL_LEVEL_ALL 0
+#endif
 #define PF_NX_ENABLED 12
 #define PF_PAE_ENABLED 9
 #define PF_PPC_MOVEMEM_64BIT_OK 4
@@ -1776,9 +1837,15 @@
 #define PF_SSE4_2_INSTRUCTIONS_AVAILABLE 38
 #define PF_SSE_DAZ_MODE_AVAILABLE 11
 #define PF_SSSE3_INSTRUCTIONS_AVAILABLE 36
+#if defined(_M_ARM64)
+#define PF_TEMPORAL_LEVEL_1 0
+#define PF_TEMPORAL_LEVEL_2 1
+#define PF_TEMPORAL_LEVEL_3 2
+#else
 #define PF_TEMPORAL_LEVEL_1 1
 #define PF_TEMPORAL_LEVEL_2 2
 #define PF_TEMPORAL_LEVEL_3 3
+#endif
 #define PF_UMONITOR_INSTRUCTION_AVAILABLE 89
 #define PF_VIRT_FIRMWARE_ENABLED 21
 #define PF_XMMI64_INSTRUCTIONS_AVAILABLE 10
@@ -2226,7 +2293,9 @@
 #define RTL_RUN_ONCE_INIT_FAILED 4
 #define RTL_UMS_VERSION 256
 #define RTL_VIRTUAL_UNWIND2_VALIDATE_PAC 1
+#if !defined(_M_ARM64)
 #define RUNTIME_FUNCTION_INDIRECT 1
+#endif
 #define RUNTIME_REPORT_DIGEST_MAX_SIZE 64
 #define RUNTIME_REPORT_NONCE_SIZE 32
 #define RUNTIME_REPORT_PACKAGE_MAGIC 1381257808
@@ -2871,7 +2940,11 @@
 #define SYSTEM_AUDIT_CALLBACK_ACE_TYPE 13
 #define SYSTEM_AUDIT_CALLBACK_OBJECT_ACE_TYPE 15
 #define SYSTEM_AUDIT_OBJECT_ACE_TYPE 7
+#if defined(_M_ARM64)
+#define SYSTEM_CACHE_ALIGNMENT_SIZE 128
+#else
 #define SYSTEM_CACHE_ALIGNMENT_SIZE 64
+#endif
 #define SYSTEM_CPU_SET_INFORMATION_ALLOCATED 2
 #define SYSTEM_CPU_SET_INFORMATION_ALLOCATED_TO_TARGET_PROCESS 4
 #define SYSTEM_CPU_SET_INFORMATION_PARKED 1
@@ -3066,12 +3139,18 @@
 #define UNIFIEDBUILDREVISION_VALUE L"UBR"
 #define UNPROTECTED_DACL_SECURITY_INFORMATION 536870912
 #define UNPROTECTED_SACL_SECURITY_INFORMATION 268435456
+#if !defined(_M_ARM64)
 #define UNWIND_CHAIN_LIMIT 32
+#endif
 #define UNWIND_HISTORY_TABLE_SIZE 12
+#if !defined(_M_ARM64)
 #define UNW_FLAG_CHAININFO 4
+#endif
 #define UNW_FLAG_EHANDLER 1
 #define UNW_FLAG_NHANDLER 0
+#if !defined(_M_ARM64)
 #define UNW_FLAG_NO_EPILOGUE 0x80000000
+#endif
 #define UNW_FLAG_UHANDLER 2
 #define VALID_INHERIT_FLAGS 31
 #define VBS_BASIC_PAGE_MEASURED_DATA 1
@@ -3232,7 +3311,11 @@
 #define XSTATE_LEGACY_FLOATING_POINT 0
 #define XSTATE_LEGACY_SSE 1
 #define XSTATE_LWP 62
+#if defined(_M_ARM64)
+#define XSTATE_MASK_ALLOWED 60ULL
+#else
 #define XSTATE_MASK_ALLOWED 0x40000000000E0DFFULL
+#endif
 #define XSTATE_MASK_AMD64_LEGACY 3ULL
 #define XSTATE_MASK_AMX_TILE_CONFIG 0x20000ULL
 #define XSTATE_MASK_AMX_TILE_DATA 0x40000ULL
@@ -3247,24 +3330,36 @@
 #define XSTATE_MASK_CET_U 2048ULL
 #define XSTATE_MASK_GSSE 4ULL
 #define XSTATE_MASK_IPT 256ULL
+#if defined(_M_ARM64)
+#define XSTATE_MASK_LARGE_FEATURES 0ULL
+#define XSTATE_MASK_LEGACY 0ULL
+#else
 #define XSTATE_MASK_LARGE_FEATURES 0x40000ULL
 #define XSTATE_MASK_LEGACY 3ULL
+#endif
 #define XSTATE_MASK_LEGACY_FLOATING_POINT 1ULL
 #define XSTATE_MASK_LEGACY_SSE 2ULL
 #define XSTATE_MASK_LWP 0x4000000000000000ULL
 #define XSTATE_MASK_MPX 24ULL
 #define XSTATE_MASK_PASID 1024ULL
+#if defined(_M_ARM64)
+#define XSTATE_MASK_PERSISTENT 0ULL
+#define XSTATE_MASK_USER_VISIBLE_SUPERVISOR 0ULL
+#else
 #define XSTATE_MASK_PERSISTENT 0x4000000000000010ULL
 #define XSTATE_MASK_USER_VISIBLE_SUPERVISOR 2048ULL
+#endif
 #define XSTATE_MPX_BNDCSR 4
 #define XSTATE_MPX_BNDREGS 3
 #define XSTATE_PASID 10
 #define XSTATE_XFD_BIT 2
 #define XSTATE_XFD_MASK 4ULL
+#if !defined(_M_ARM64)
 #define _MM_HINT_NTA 0
 #define _MM_HINT_T0 1
 #define _MM_HINT_T1 2
 #define _MM_HINT_T2 3
+#endif
 #ifdef UNICODE
 #define ACCESS_DS_OBJECT_TYPE_NAME_ ACCESS_DS_OBJECT_TYPE_NAME_W
 #else
@@ -3275,7 +3370,9 @@
 #else
 #define ACCESS_DS_SOURCE_ ACCESS_DS_SOURCE_A
 #endif
+#if !defined(_M_ARM64)
 #define RtlCompareDeviceMemory RtlCompareMemory
+#endif
 
 #ifndef RC_INVOKED
 #include "stxwin_types.h"
@@ -4579,20 +4676,36 @@ STXWIN_EXTERN_C const GUID PPM_THERMAL_POLICY_CHANGE_GUID;
 #ifdef __cplusplus
 extern "C" {
 #endif
+#if defined(_M_ARM64)
+__declspec(dllimport) BOOLEAN __cdecl RtlAddFunctionTable(PRUNTIME_FUNCTION FunctionTable, DWORD EntryCount, ULONG_PTR BaseAddress);
+#else
 __declspec(dllimport) BOOLEAN __cdecl RtlAddFunctionTable(PRUNTIME_FUNCTION FunctionTable, DWORD EntryCount, DWORD64 BaseAddress);
+#endif
 __declspec(dllimport) void __stdcall RtlCaptureContext(PCONTEXT ContextRecord);
 __declspec(dllimport) WORD __stdcall RtlCaptureStackBackTrace(DWORD FramesToSkip, DWORD FramesToCapture, PVOID *BackTrace, PDWORD BackTraceHash);
 __declspec(dllimport) SIZE_T __stdcall RtlCompareMemory(const void *Source1, const void *Source2, SIZE_T Length);
 __declspec(dllimport) BOOLEAN __cdecl RtlDeleteFunctionTable(PRUNTIME_FUNCTION FunctionTable);
+#if defined(_M_ARM64)
+__declspec(dllimport) BOOLEAN __cdecl RtlInstallFunctionTableCallback(ULONG_PTR TableIdentifier, ULONG_PTR BaseAddress, DWORD Length, PGET_RUNTIME_FUNCTION_CALLBACK Callback, PVOID Context, PCWSTR OutOfProcessCallbackDll);
+__declspec(dllimport) PRUNTIME_FUNCTION __stdcall RtlLookupFunctionEntry(ULONG_PTR ControlPc, PULONG_PTR ImageBase, PUNWIND_HISTORY_TABLE HistoryTable);
+#else
 __declspec(dllimport) BOOLEAN __cdecl RtlInstallFunctionTableCallback(DWORD64 TableIdentifier, DWORD64 BaseAddress, DWORD Length, PGET_RUNTIME_FUNCTION_CALLBACK Callback, PVOID Context, PCWSTR OutOfProcessCallbackDll);
 __declspec(dllimport) PRUNTIME_FUNCTION __stdcall RtlLookupFunctionEntry(DWORD64 ControlPc, PDWORD64 ImageBase, PUNWIND_HISTORY_TABLE HistoryTable);
+#endif
 __declspec(dllimport) PVOID __stdcall RtlPcToFileHeader(PVOID PcValue, PVOID *BaseOfImage);
+#if !defined(_M_ARM64)
 __declspec(dllimport) void __stdcall RtlRaiseException(PEXCEPTION_RECORD ExceptionRecord);
+#endif
 __declspec(dllimport) void __cdecl RtlRestoreContext(PCONTEXT ContextRecord, EXCEPTION_RECORD *ExceptionRecord);
 __declspec(dllimport) void __stdcall RtlUnwind(PVOID TargetFrame, PVOID TargetIp, PEXCEPTION_RECORD ExceptionRecord, PVOID ReturnValue);
 __declspec(dllimport) void __stdcall RtlUnwindEx(PVOID TargetFrame, PVOID TargetIp, PEXCEPTION_RECORD ExceptionRecord, PVOID ReturnValue, PCONTEXT ContextRecord, PUNWIND_HISTORY_TABLE HistoryTable);
+#if defined(_M_ARM64)
+__declspec(dllimport) PEXCEPTION_ROUTINE __stdcall RtlVirtualUnwind(DWORD HandlerType, ULONG_PTR ImageBase, ULONG_PTR ControlPc, PRUNTIME_FUNCTION FunctionEntry, PCONTEXT ContextRecord, PVOID *HandlerData, PULONG_PTR EstablisherFrame, PKNONVOLATILE_CONTEXT_POINTERS ContextPointers);
+__declspec(dllimport) DWORD __stdcall RtlVirtualUnwind2(DWORD HandlerType, ULONG_PTR ImageBase, ULONG_PTR ControlPc, PRUNTIME_FUNCTION FunctionEntry, PCONTEXT ContextRecord, PBOOLEAN MachineFrameUnwound, PVOID *HandlerData, PULONG_PTR EstablisherFrame, PKNONVOLATILE_CONTEXT_POINTERS ContextPointers, PULONG_PTR LowLimit, PULONG_PTR HighLimit, PEXCEPTION_ROUTINE *HandlerRoutine, DWORD UnwindFlags);
+#else
 __declspec(dllimport) PEXCEPTION_ROUTINE __stdcall RtlVirtualUnwind(DWORD HandlerType, DWORD64 ImageBase, DWORD64 ControlPc, PRUNTIME_FUNCTION FunctionEntry, PCONTEXT ContextRecord, PVOID *HandlerData, PDWORD64 EstablisherFrame, PKNONVOLATILE_CONTEXT_POINTERS ContextPointers);
 __declspec(dllimport) DWORD __stdcall RtlVirtualUnwind2(DWORD HandlerType, DWORD64 ImageBase, DWORD64 ControlPc, PRUNTIME_FUNCTION FunctionEntry, PCONTEXT ContextRecord, PBOOLEAN MachineFrameUnwound, PVOID *HandlerData, PDWORD64 EstablisherFrame, PKNONVOLATILE_CONTEXT_POINTERS ContextPointers, PDWORD64 LowLimit, PDWORD64 HighLimit, PEXCEPTION_ROUTINE *HandlerRoutine, DWORD UnwindFlags);
+#endif
 #ifdef __cplusplus
 }
 #endif

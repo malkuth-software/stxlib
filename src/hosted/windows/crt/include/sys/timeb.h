@@ -1,4 +1,4 @@
-/* sys/timeb.h for x86_64-pc-windows-msvc over ucrtbase.dll: the current time
+/* sys/timeb.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll: the current time
  * with milliseconds (Learn, "_ftime, _ftime32, _ftime64" and
  * "_ftime_s, _ftime32_s, _ftime64_s"); with a 64-bit time_t, _ftime is
  * _ftime64 and struct _timeb is __timeb64's layout.

@@ -313,6 +313,30 @@ if(NOT STXLIB_EXCEPTIONS)
 endif()
 message(STATUS "STXlib exception recorder: ${STXLIB_EXCEPTIONS}")
 
+# ---- frame records on Windows arm64 ------------------------------------------
+# The Windows arm64 ABI requires every function to keep the x29 frame-record
+# chain, for fast stack walks, but Clang omits frame pointers on Windows
+# arm64 (as on x64, it counts on the unwind data). Built that way, the
+# capture_stack_trace walk (RtlCaptureStackBackTrace,
+# src/hosted/windows/trace_windows.cpp) skipped every STXlib and program
+# frame and returned only ntdll's RtlUserThreadStart, the frame record the
+# thread's start left in x29 (windows-11-arm, stxlib run 47604473048:
+# images_tests' "captured >= 2"), which is what a frame-chain walk gives when
+# no frame above it keeps a record. So every target defined here keeps frame
+# pointers there; a consumer wanting its own frames in a trace builds with the
+# same flag. The processor is asked of the compiler: cmake may run emulated
+# as x64 there.
+if(WIN32)
+    check_cxx_source_compiles("
+        #if !defined(__aarch64__) && !defined(_M_ARM64)
+        #error not arm64
+        #endif
+        int main() { return 0; }" STXLIB_TARGET_IS_WINDOWS_ARM64)
+    if(STXLIB_TARGET_IS_WINDOWS_ARM64)
+        add_compile_options(-fno-omit-frame-pointer)
+    endif()
+endif()
+
 # ---- outline-atomics helpers --------------------------------------------------
 # Linux and FreeBSD aarch64 only: the compilers turn every atomic
 # read-modify-write into a call to an __aarch64_* helper, which STXlib
@@ -501,6 +525,13 @@ target_include_directories(stxlib_state
         $<INSTALL_INTERFACE:include>
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
+# STXlib's math.h (src/hosted/c_library/include/math.h), the one every target
+# uses: it reaches the host's math.h through #include_next and adds the
+# constants every target shares. A system directory ahead of the C
+# library's, for STXlib and every consumer of it.
+target_include_directories(stxlib_state SYSTEM BEFORE
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src/hosted/c_library/include>)
 target_compile_features(stxlib_state PUBLIC cxx_std_20)
 # STXLIB_SHADOW as the boundary has it: the thread state's layout depends on
 # the build type (state.hpp, layout 9), and the layout key refuses a mix.
@@ -815,6 +846,16 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     #   (settings.js:165) and the default memory does not grow (:230).
     # - FORCE_FILESYSTEM and -lidbfs.js (the js file system) or WASMFS.
     # - EXIT_RUNTIME only when STXLIB_EMSCRIPTEN_EXIT_RUNTIME is on.
+    # - STACK_SIZE=4194304: the main thread's stack, the size STXlib gives
+    #   every thread it starts (threads.hpp, default_thread_stack_bytes).
+    #   Emscripten's default is 64 KiB (settings.js, STACK_SIZE), and its
+    #   stack grows down into the static data with no guard: at -O3
+    #   stxlib_sequence_tree_tests' main, every check inlined, needs about
+    #   97 KiB and overwrote the allocator's region directory, whose next
+    #   release then refused a block of its own.
+    # - STACK_OVERFLOW_CHECK=2 in test builds: every stack pointer move is
+    #   checked against the stack's bounds, so an overflow aborts at the
+    #   frame that makes it instead of corrupting static data.
     # A program linking these settings itself must use the same values
     # (the pool's size is reported from STXLIB_EMSCRIPTEN_POOL_SIZE).
     target_compile_definitions(stxlib_boundary PRIVATE
@@ -828,7 +869,11 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
         "SHELL:-s PTHREAD_POOL_SIZE_STRICT=2"
         "SHELL:-s ABORTING_MALLOC=0"
         "SHELL:-s ALLOW_MEMORY_GROWTH=1"
-        "SHELL:-s FORCE_FILESYSTEM=1")
+        "SHELL:-s FORCE_FILESYSTEM=1"
+        "SHELL:-s STACK_SIZE=4194304")
+    if(STXLIB_TESTS)
+        target_link_options(stxlib_boundary INTERFACE "SHELL:-s STACK_OVERFLOW_CHECK=2")
+    endif()
     if(STXLIB_EMSCRIPTEN_FILESYSTEM STREQUAL "wasmfs")
         target_link_options(stxlib_boundary INTERFACE "SHELL:-s WASMFS=1")
     else()
@@ -970,6 +1015,9 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/markdown/links.cpp
     src/algorithms/markdown/parse.cpp
     src/algorithms/numeric_text.cpp
+    # stxlib::path_data (include/stxlib/path_data.hpp): the one SVG path
+    # data reader, shared by stx_svg and GUI.Forms' theme language.
+    src/algorithms/path_data.cpp
     src/algorithms/precedence.cpp
     src/algorithms/frozen_map.cpp
     src/algorithms/hash_map.cpp
@@ -1171,7 +1219,8 @@ if(STXLIB_TESTS)
 
     set(stxlib_boundary_tests vocabulary memory platform path files threads thread_pool local_time rounding
                                owned_vocabulary owned_text ascii_search heap transcode thread_records channels
-                               atomic_word stop_token locks casts trivial_relocation unique_callback)
+                               atomic_word stop_token locks casts trivial_relocation unique_callback math_header
+                               batch_queue)
     if(STXLIB_EXCEPTIONS)
         list(APPEND stxlib_boundary_tests gate trampoline shadow)
     endif()
@@ -1521,7 +1570,7 @@ if(STXLIB_TESTS)
     # stxlib::algorithms.
     # xml_tests use read() and the Utf8String writer, which a bounded-only
     # build does not have; xml_bounded_tests run in every build.
-    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c frozen_map hash hash_map numeric_text ordered_map precedence random simd syntax
+    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c frozen_map hash hash_map numeric_text ordered_map path_data precedence random simd syntax
         xml_bounded)
     if(NOT STXLIB_XML_BOUNDED_ONLY)
         list(APPEND stxlib_algorithms_test_names xml)
@@ -1817,7 +1866,7 @@ if(STXLIB_TESTS)
         # K/N` over the run's cases; tests/ic/ic_run.cpp): whole, it timed out
         # at 180 s on stxlib#16's linux-glibc asan leg once the context and io
         # components came in (STXlib CI budget: no test over a minute). 13 is
-        # prime to the run's natural groups (200 cases, legal and misuse, 28
+        # prime to the run's natural groups (200 cases, legal and misuse, 29
         # components), so each shard takes its share of every component.
         # stxlib_ic_engine_run_partition checks, without running a case, that
         # the shards together hold every case of the run exactly once.
@@ -2408,11 +2457,18 @@ if(STXLIB_TESTS)
                 ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/tests/reference)
             target_compile_features(${conformance} PRIVATE cxx_std_20)
             # The reference calls pthreads directly; CLANG64's libc++ uses native
-            # Windows threads and supplies no implicit pthread dependency.
+            # Windows threads and supplies no implicit pthread dependency. The
+            # msvc target has no pthreads at all: the reference finds
+            # tests/reference/windows_pthread/pthread.h (Windows threads under
+            # the calls it makes), its own source unchanged.
             if(MINGW)
                 target_link_libraries(${conformance} PRIVATE winpthread)
             else()
                 target_link_libraries(${conformance} PRIVATE Threads::Threads)
+            endif()
+            if(WIN32 AND NOT MINGW AND conformance STREQUAL "stxlib_thread_pool_reference_conformance")
+                target_include_directories(${conformance} PRIVATE
+                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/reference/windows_pthread)
             endif()
             add_test(NAME ${conformance} COMMAND ${conformance})
             # A hang detector: a broken claim or lock deadlocks rather than
@@ -2696,6 +2752,10 @@ if(STXLIB_TESTS)
         # src/hosted/windows/crt/ucrtbase.def lists exactly those.
         add_test(NAME stxlib_crt_headers
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/check_crt_headers.py)
+        # Its export list readers (the snapshot and llvm-readobj's output, which the
+        # windows-arm64 job passes with --exports).
+        add_test(NAME stxlib_crt_headers_self_test
+            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/test_check_crt_headers.py)
         # The cast zone gate (STXC B2 G1; tools/check_casts.py, GUI.Forms'
         # script, zones and shrink-only allowance in tools/cast_zones.toml):
         # outside the host surface and the allocator zone, pointer
@@ -3034,7 +3094,7 @@ install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/third_party/whatwg-entities/LICENSE
         DESTINATION ${stxlib_licence_directory} RENAME whatwg-entities-LICENSE)
 
 # ---- the MSVC target's own startup and C++ runtime (opt-in) -------------------
-# x86_64-pc-windows-msvc, compiled by the pinned clang: the startup shim
+# x86_64-pc-windows-msvc and aarch64-pc-windows-msvc, compiled by the pinned clang: the startup shim
 # (src/hosted/windows_msvc_startup, in place of Microsoft's vcstartup
 # objects) and the C++ runtime (src/hosted/windows/msvc_runtime, in place of
 # vcruntime). Owner, 2026-11-16 (projects desks/coordinator/
@@ -3044,15 +3104,16 @@ install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/third_party/whatwg-entities/LICENSE
 # probes and the 17-case conformance suite against vcruntime
 # (tools/msvc_runtime/run_conformance.py). Each part is still buildable as
 # its own project, as its README says.
-option(STXLIB_MSVC_RUNTIME "Build STXlib's startup shim and C++ runtime for x86_64-pc-windows-msvc (unproven)" OFF)
+option(STXLIB_MSVC_RUNTIME "Build STXlib's startup shim and C++ runtime for the x64 and arm64 MSVC targets (unproven)" OFF)
 if(STXLIB_MSVC_RUNTIME)
     if(NOT WIN32 OR MINGW OR NOT CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
-        message(FATAL_ERROR "STXLIB_MSVC_RUNTIME is for x86_64-pc-windows-msvc with clang only")
+        message(FATAL_ERROR "STXLIB_MSVC_RUNTIME is for x86_64-pc-windows-msvc or aarch64-pc-windows-msvc with clang only")
     endif()
-    # The runtime's thunks and __chkstk are assembly (thunks_x64.S,
-    # chkstk_x64.S); a language is enabled in the highest directory that
-    # uses it, as the conformance suite does in its project().
-    set(CMAKE_ASM_COMPILER_TARGET "x86_64-pc-windows-msvc")
+    # The runtime's thunks and setjmp are assembly (thunks_<arch>.S,
+    # setjmp_<arch>.S); a language is enabled in the highest directory that
+    # uses it, as the conformance suite does.
+    include("${CMAKE_CURRENT_SOURCE_DIR}/src/hosted/windows/windows_arch.cmake")
+    set(CMAKE_ASM_COMPILER_TARGET "${STXLIB_WINDOWS_TRIPLE}")
     enable_language(ASM)
     # The startup shim's probes follow STXlib's own tests switch.
     set(STXLIB_MSVC_STARTUP_TESTS ${STXLIB_TESTS})

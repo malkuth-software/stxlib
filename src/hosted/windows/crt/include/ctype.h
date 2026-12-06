@@ -1,4 +1,4 @@
-/* ctype.h for x86_64-pc-windows-msvc over ucrtbase.dll (C17 7.4), with the
+/* ctype.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.4), with the
  * Microsoft classification table and locale-explicit forms.
  *
  * __pctype_func() returns the current locale's classification table: one

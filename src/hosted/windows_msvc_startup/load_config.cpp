@@ -16,6 +16,13 @@
 //   for platform security"); until then, and on a system without CFG,
 //   they point at stubs that check nothing: the check returns and the
 //   dispatch jumps to the target in rax.
+//   On arm64 clang uses only the check (LLVM 22.1.8 CFGuard.cpp: "X86, ARM,
+//   and AArch64 targets use the Mechanism::Check mechanism"), with the
+//   target in x15 and x0-x8 and q0-q7 preserved
+//   (AArch64CallingConvention.td, CC_AArch64_Win64_CFGuard_Check and
+//   CSR_Win_AArch64_CFGuard_Check); a bare ret keeps every register. The
+//   dispatch pointer is still a field of the directory; its stub jumps to
+//   x15 by analogy and is not called by clang's code on this target.
 //
 // The structure is written in assembly: GuardFlags is a 32-bit field
 // holding an absolute symbol's value, which a C++ constant initializer
@@ -37,6 +44,12 @@
 
 #include "hosted/windows_msvc_startup/startup.hpp"
 
+#if defined(__aarch64__)
+#define STX_MSVC_STARTUP_GUARD_DISPATCH "\tbr x15\n"
+#else
+#define STX_MSVC_STARTUP_GUARD_DISPATCH "\tjmp *%rax\n"
+#endif
+
 __asm__(
     // The stubs the guard pointers hold until the loader replaces them.
     "\t.text\n"
@@ -45,7 +58,7 @@ __asm__(
     "\tret\n"
     "\t.p2align 4\n"
     "stx_msvc_startup_guard_dispatch_unchecked:\n"
-    "\tjmp *%rax\n"
+    STX_MSVC_STARTUP_GUARD_DISPATCH
 
     "\t.section .00cfg,\"dr\"\n"
     "\t.p2align 3\n"

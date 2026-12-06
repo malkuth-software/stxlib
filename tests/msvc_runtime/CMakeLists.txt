@@ -5,7 +5,7 @@
 # tools/msvc_runtime/run_conformance.py.
 #
 # A standalone project, configured once per side with the GUI.Forms
-# x86_64-pc-windows-msvc toolchain file (clang 22 and lld-link, never the
+# Windows MSVC-target toolchain file (x64 or arm64, windows_arch.cmake) (clang 22 and lld-link, never the
 # MSVC compiler):
 #   oracle: -DSTXLIB_MSVC_RUNTIME_SIDE=oracle -DGUI_FORMS_LIBCXX_PREFIX=<libc++, vcruntime ABI>
 #   ours:   -DSTXLIB_MSVC_RUNTIME_SIDE=ours -DGUI_FORMS_MSVC_RUNTIME=OWN
@@ -18,8 +18,12 @@
 # stxlib_msvc_runtime.dll (case_<name>_shared.exe).
 
 cmake_minimum_required(VERSION 3.25)
-set(CMAKE_ASM_COMPILER_TARGET "x86_64-pc-windows-msvc")
-project(stxlib_msvc_runtime_conformance C CXX ASM)
+project(stxlib_msvc_runtime_conformance C CXX)
+# The assembler's target follows the compiler's (x64 or arm64), known only
+# once the toolchain file has run.
+include("${CMAKE_CURRENT_LIST_DIR}/../../src/hosted/windows/windows_arch.cmake")
+set(CMAKE_ASM_COMPILER_TARGET "${STXLIB_WINDOWS_TRIPLE}")
+enable_language(ASM)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -93,12 +97,16 @@ find_program(suite_dlltool NAMES llvm-dlltool HINTS "${suite_llvm_bin}" NO_DEFAU
 set(suite_import_defs
     "${GUI_FORMS_OWN_RUNTIME_SOURCE}/src/hosted/windows/crt/ucrtbase.def"
     "${GUI_FORMS_OWN_RUNTIME_SOURCE}/src/hosted/windows/api/lib/kernel32.def")
+if(STXLIB_WINDOWS_ARCH STREQUAL "arm64"
+   AND EXISTS "${GUI_FORMS_OWN_RUNTIME_SOURCE}/src/hosted/windows/api/lib/arm64/kernel32.def")
+    list(TRANSFORM suite_import_defs REPLACE "/api/lib/kernel32\\.def$" "/api/lib/arm64/kernel32.def")
+endif()
 set(suite_import_libraries "")
 foreach(suite_def IN LISTS suite_import_defs)
     get_filename_component(suite_def_name "${suite_def}" NAME_WE)
     set(suite_import_library "${CMAKE_BINARY_DIR}/lib/${suite_def_name}.lib")
     add_custom_command(OUTPUT "${suite_import_library}"
-        COMMAND "${suite_dlltool}" -m i386:x86-64 -d "${suite_def}" -l "${suite_import_library}"
+        COMMAND "${suite_dlltool}" -m "${STXLIB_WINDOWS_DLLTOOL_MACHINE}" -d "${suite_def}" -l "${suite_import_library}"
         DEPENDS "${suite_def}" VERBATIM)
     list(APPEND suite_import_libraries "${suite_import_library}")
 endforeach()

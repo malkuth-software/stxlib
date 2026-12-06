@@ -10,10 +10,13 @@
 // is disabled by "no-builtins").
 //
 // Contracts are the C standard's (C17 7.24, 7.29.4). Overlap: memcpy's
-// operands must not overlap; memmove's may. Kernels: copies and fills use
-// the string instructions (rep movsb, rep stosb; Intel SDM vol. 1, 7.3.9.3,
-// "fast string operation"), one decision before the loop; a backward move
-// copies 8-byte words from the end and then the tail. The searches walk
+// operands must not overlap; memmove's may. Kernels: on x86_64 copies and
+// fills use the string instructions (rep movsb, rep stosb; Intel SDM vol.
+// 1, 7.3.9.3, "fast string operation"), one decision before the loop; on
+// aarch64 they move 8-byte words and then the tail (unaligned 8-byte
+// accesses to normal memory are allowed on ARMv8-A; their speed against
+// vcruntime's NEON versions is unmeasured, like the searches'). A backward
+// move copies 8-byte words from the end and then the tail on both. The searches walk
 // bytes or wide characters; their speed against vcruntime's vectorised
 // versions is unmeasured (timings on this machine are not evidence) and is
 // recorded as an open item in the queue entry.
@@ -24,13 +27,50 @@ using stxlib::Byte;
 using stxlib::u64;
 using stxlib::usize;
 
+namespace {
+
+#if !defined(__x86_64__)
+void copy_forward(Byte* const to, const Byte* const from, const usize count) {
+    usize done = 0;
+    while (count - done >= sizeof(u64)) {
+        u64 word = 0;
+        __builtin_memcpy(&word, from + done, sizeof(u64));
+        __builtin_memcpy(to + done, &word, sizeof(u64));
+        done = done + sizeof(u64);
+    }
+    while (done < count) {
+        to[done] = from[done];
+        done = done + 1;
+    }
+}
+
+void fill(Byte* const to, const unsigned char byte, const usize count) {
+    const u64 word = static_cast<u64>(byte) * 0x0101010101010101ull;
+    usize done = 0;
+    while (count - done >= sizeof(u64)) {
+        __builtin_memcpy(to + done, &word, sizeof(u64));
+        done = done + sizeof(u64);
+    }
+    while (done < count) {
+        to[done] = static_cast<Byte>(byte);
+        done = done + 1;
+    }
+}
+#endif
+
+} // namespace
+
 extern "C" {
 
 void* memcpy(void* const destination, const void* const source, const usize count) {
+#if defined(__x86_64__)
     void* rdi = destination;
     const void* rsi = source;
     usize rcx = count;
     __asm__ volatile("rep movsb" : "+D"(rdi), "+S"(rsi), "+c"(rcx) : : "memory");
+#else
+    copy_forward(static_cast<Byte*>(destination), static_cast<const Byte*>(source), count);
+#endif
     return destination;
 }
 
@@ -40,10 +80,14 @@ void* memmove(void* const destination, const void* const source, const usize cou
     // Forward is safe unless the destination starts inside the source.
     const bool backward = to > from && to < from + count;
     if (!backward) {
+#if defined(__x86_64__)
         void* rdi = destination;
         const void* rsi = source;
         usize rcx = count;
         __asm__ volatile("rep movsb" : "+D"(rdi), "+S"(rsi), "+c"(rcx) : : "memory");
+#else
+        copy_forward(to, from, count);
+#endif
         return destination;
     }
     usize left = count;
@@ -61,10 +105,14 @@ void* memmove(void* const destination, const void* const source, const usize cou
 }
 
 void* memset(void* const destination, const int value, const usize count) {
+    const unsigned char byte = static_cast<unsigned char>(value);
+#if defined(__x86_64__)
     void* rdi = destination;
     usize rcx = count;
-    const unsigned char byte = static_cast<unsigned char>(value);
     __asm__ volatile("rep stosb" : "+D"(rdi), "+c"(rcx) : "a"(byte) : "memory");
+#else
+    fill(static_cast<Byte*>(destination), byte, count);
+#endif
     return destination;
 }
 

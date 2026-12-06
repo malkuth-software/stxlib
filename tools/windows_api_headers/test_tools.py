@@ -151,5 +151,53 @@ class GeneratorTests(unittest.TestCase):
         self.assertEqual(failures, ['winuser.h: complete, but WINDOWS_H_UNCOVERED still names user32.dll'])
 
 
+def preprocess_arch(text: str, arm64: bool) -> str:
+    """The lines one architecture sees of a merged text: only merge_arch_texts' three directives are
+    evaluated (no nesting, as the merge writes them)."""
+    kept: list[str] = []
+    active = True
+    for line in text.splitlines(keepends=True):
+        stripped = line.rstrip('\n')
+        if stripped == generate.SECOND_ARCH_CONDITION:
+            active = arm64
+        elif stripped == generate.FIRST_ARCH_CONDITION:
+            active = not arm64
+        elif stripped == '#else':
+            active = not active
+        elif stripped == '#endif':
+            active = True
+        elif active:
+            kept.append(line)
+    return ''.join(kept)
+
+
+class ArchMergeTests(unittest.TestCase):
+    """windows-arm64 (owner, 2026-12-05, D4): one header tree, _M_ARM64 blocks where the runs differ."""
+
+    X64 = 'a\nonly x64\nshared\ntypedef CONTEXT *PCONTEXT;\nend\n'
+    ARM64 = 'a\nshared\ntypedef ARM64_NT_CONTEXT *PCONTEXT;\nend\nARM64 last\n'
+
+    def test_each_architecture_sees_exactly_its_own_run(self) -> None:
+        merged = generate.merge_arch_texts(self.X64, self.ARM64)
+        self.assertEqual(preprocess_arch(merged, arm64=False), self.X64)
+        self.assertEqual(preprocess_arch(merged, arm64=True), self.ARM64)
+        self.assertIn('#if defined(_M_ARM64)\ntypedef ARM64_NT_CONTEXT *PCONTEXT;\n', merged)
+        self.assertIn('#if !defined(_M_ARM64)\n', merged)
+
+    def test_identical_runs_are_not_wrapped(self) -> None:
+        self.assertEqual(generate.merge_arch_texts(self.X64, self.X64), self.X64)
+
+    def test_export_lists_differ_by_folder_not_by_condition(self) -> None:
+        runs = {'X64': {'lib/kernel32.def': 'EXPORTS\n    A\n    B\n', 'lib/user32.def': 'EXPORTS\n    C\n',
+                        'include/winnt.h': self.X64},
+                'Arm64': {'lib/kernel32.def': 'EXPORTS\n    A\n', 'lib/user32.def': 'EXPORTS\n    C\n',
+                          'include/winnt.h': self.ARM64}}
+        outputs = generate.merge_arch_outputs(runs)
+        self.assertEqual(outputs['lib/kernel32.def'], 'EXPORTS\n    A\n    B\n')
+        self.assertEqual(outputs['lib/arm64/kernel32.def'], 'EXPORTS\n    A\n')
+        self.assertNotIn('lib/arm64/user32.def', outputs)
+        self.assertEqual(preprocess_arch(outputs['include/winnt.h'], arm64=True), self.ARM64)
+
+
 if __name__ == '__main__':
     unittest.main()

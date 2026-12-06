@@ -788,6 +788,38 @@ void flood_entry(const stxlib::StopSignal& stop, void* const context) noexcept {
     }
 }
 
+// Waits on the server's progress until `done`, with no bound of its own
+// (the wait rule: a hang is the test watchdog's and ctest's to end). The
+// first time it has to wait it says on what, so a hang names its step.
+void wait_for_counters(Server& server, bool (*done)(const stxlib::mcp::ServerCounters&), const char* const what) {
+    bool told = false;
+    while (!done(server.counters())) {
+        if (!told) {
+            std::fprintf(stderr, "mcp_tests: waiting for %s\n", what);
+            told = true;
+        }
+        // The poll's pace, not a bound: the loop ends only on progress.
+        stxlib::sleep_for(Duration::milliseconds(1));
+    }
+}
+
+bool input_pushed_back(const stxlib::mcp::ServerCounters& counters) { return counters.input_holds >= 1; }
+
+// Waits until the server's output waits on the client, as wait_for_counters
+// waits: once the server stopped reading for a full output and nobody
+// reads, the output backs up and stays so.
+void wait_for_backed_up(const Server& server, const char* const what) {
+    bool told = false;
+    while (!server.output_backed_up()) {
+        if (!told) {
+            std::fprintf(stderr, "mcp_tests: waiting for %s\n", what);
+            told = true;
+        }
+        // The poll's pace, not a bound: the loop ends only on progress.
+        stxlib::sleep_for(Duration::milliseconds(1));
+    }
+}
+
 void client_stops_reading() {
     Fixture fixture;
     Client client;
@@ -799,15 +831,16 @@ void client_stops_reading() {
     if (started.failed()) return;
     stxlib::Thread flooder = static_cast<OperationResult<stxlib::Thread>&&>(started).take_value();
     // Nobody reads the output. The server answers until the output's pipe,
-    // the edge and the lanes are full, then pushes back on its input: what
-    // it has read stops growing well short of what was sent.
-    stxlib::u64 last = 0;
-    for (int settled = 0, round = 0; settled < 25 && round < 1000; ++round) {
-        stxlib::sleep_for(Duration::milliseconds(4));
-        const stxlib::u64 now = client.server.counters().messages_read;
-        settled = now == last ? settled + 1 : 0;
-        last = now;
-    }
+    // the edge and the lanes are full, then pushes back on its input: it
+    // says so (input_holds), with a message it has not read in the window,
+    // so what it has read is short of what was sent. The output backed up
+    // first: an input hold alone can be passing (a pump behind under load,
+    // with room still in the pipe), and a stop then would leave nothing
+    // queued to back up (the probe of 2026-12-06: 62 KB written, all of it
+    // in the pipe).
+    wait_for_backed_up(client.server, "the server's output to back up");
+    wait_for_counters(client.server, &input_pushed_back, "the server to push back on its input");
+    const stxlib::u64 last = client.server.counters().messages_read;
     CHECK(last > 0);
     CHECK(last < static_cast<stxlib::u64>(flood_requests));
     // The server stays responsive: notifications and queries return at once
@@ -821,7 +854,7 @@ void client_stops_reading() {
     // backpressure. abort() (the program's escalation) discards, and the
     // edge's blocked write and read are cancelled and joined.
     client.server.stop();
-    CHECK(client.server.output_backed_up());
+    wait_for_backed_up(client.server, "the server's output to stay backed up");
     client.server.abort();
     CHECK(client.server.wait() == ServeEnd::stopped);
     // The server's input is closed: the flooder's write fails and it ends.
@@ -989,21 +1022,22 @@ void stop_with_queued_replies(const bool reads) {
     const stxlib::io::StreamId served = (*pair.value()).first;
     const stxlib::io::StreamId peer = (*pair.value()).second;
     CHECK(server.start(loop, served, served).succeeded());
-    // Requests until the server stops reading them (its output is full).
-    stxlib::u64 last = 0;
-    int settled = 0;
-    for (int index = 0; index < 20000 && settled < 50; ++index) {
+    // Requests until the server says it stops reading them with its output
+    // full (the client holds the replies): both, since an input hold alone
+    // can be passing under load (client_stops_reading).
+    for (int index = 0; index < 20000 && !(input_pushed_back(server.counters()) && server.output_backed_up());
+         ++index) {
         const std::string framed = modern(std::to_string(100 + index), "server/discover", "") + "\n";
         const stxlib::io::SendResult sent =
             loop.send(peer, View<Byte>(reinterpret_cast<const Byte*>(framed.data()), framed.size()));
+        // The send's pace while the window is full, not a settle window.
         if (sent != stxlib::io::SendResult::accepted) stxlib::sleep_for(Duration::milliseconds(2));
-        const stxlib::u64 now = server.counters().messages_read;
-        settled = now == last ? settled + 1 : 0;
-        last = now;
     }
-    CHECK(last > 0);
-    server.stop();
+    CHECK(input_pushed_back(server.counters()));
     CHECK(server.output_backed_up());
+    CHECK(server.counters().messages_read > 0);
+    server.stop();
+    wait_for_backed_up(server, "the server's output to back up");
     WaitCall call;
     call.server = &server;
     OperationResult<stxlib::Thread> started = stxlib::Thread::start(&wait_entry, &call);
@@ -1042,21 +1076,6 @@ void stop_flushes_to_a_reader() { stop_with_queued_replies(true); }
 void abort_ends_a_stalled_flush() { stop_with_queued_replies(false); }
 
 // ---- abort() during the own edge's final drain -------------------------------------------------
-
-// Waits on the server's progress until `done`, with no bound of its own
-// (the wait rule: a hang is the test watchdog's and ctest's to end). The
-// first time it has to wait it says on what, so a hang names its step.
-void wait_for_counters(Server& server, bool (*done)(const stxlib::mcp::ServerCounters&), const char* const what) {
-    bool told = false;
-    while (!done(server.counters())) {
-        if (!told) {
-            std::fprintf(stderr, "mcp_tests: waiting for %s\n", what);
-            told = true;
-        }
-        // The poll's pace, not a bound: the loop ends only on progress.
-        stxlib::sleep_for(Duration::milliseconds(1));
-    }
-}
 
 bool one_reply_sent(const stxlib::mcp::ServerCounters& counters) { return counters.replies_sent >= 1; }
 

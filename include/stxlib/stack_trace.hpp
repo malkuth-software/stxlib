@@ -16,8 +16,10 @@
 // walk cannot run: a thread with no recorded bounds (macOS asks its own
 // lock-free query instead), a stack other than the recorded one, or code
 // without frame pointers (src/hosted/posix/trace_posix.cpp). On Windows
-// RtlCaptureStackBackTrace (src/hosted/windows/trace_windows.cpp); on
-// Emscripten none.
+// RtlCaptureStackBackTrace (src/hosted/windows/trace_windows.cpp), which
+// on arm64 follows the frame-record chain: STXlib's targets keep frame
+// pointers there, and a consumer's frames appear only when it is built with
+// -fno-omit-frame-pointer too. On Emscripten none.
 //
 // A thread that never used STXlib's thread state and is not the loading
 // thread (a thread created by other code whose first STXlib call is a

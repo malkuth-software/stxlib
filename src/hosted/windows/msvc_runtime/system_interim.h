@@ -15,8 +15,8 @@
 #ifndef STXLIB_HOSTED_WINDOWS_MSVC_RUNTIME_SYSTEM_INTERIM_H
 #define STXLIB_HOSTED_WINDOWS_MSVC_RUNTIME_SYSTEM_INTERIM_H
 
-#if !defined(_M_X64) && !defined(__x86_64__)
-#error "the MSVC runtime and startup are written for x86-64 Windows only"
+#if !defined(_M_X64) && !defined(__x86_64__) && !defined(_M_ARM64) && !defined(__aarch64__)
+#error "the MSVC runtime and startup are written for x64 and arm64 Windows only"
 #endif
 
 #include <corecrt_startup.h>

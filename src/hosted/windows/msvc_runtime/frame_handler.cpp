@@ -1,6 +1,8 @@
 // __CxxFrameHandler3: the language handler clang names for every function
-// with C++ exception tables on x86_64-pc-windows-msvc (clang/lib/CodeGen/
-// CGException.cpp: MSVC_CxxFrameHandler3; clang emits no other format).
+// with C++ exception tables on x86_64-pc-windows-msvc and
+// aarch64-pc-windows-msvc (clang/lib/CodeGen/CGException.cpp:
+// MSVC_CxxFrameHandler3; clang emits no other format, and the same tables
+// on both targets: LLVM 22.1.8 WinException.cpp).
 //
 // The operating system calls it twice per frame (Microsoft Learn, "x64
 // exception handling", "Language-specific handler"): first while searching
@@ -49,9 +51,33 @@
 //    the catch, so the frame's handler unwinds from the catch state.
 //
 // Foreign code (cleanup and catch funclets, copy constructors, destructors)
-// runs only through the thunks in thunks_x64.S, whose guards turn an
-// exception leaving a cleanup or a copy into std::terminate
+// runs only through the thunks in thunks_x64.S and thunks_arm64.S, whose
+// guards turn an exception leaving a cleanup or a copy into std::terminate
 // ([except.terminate]) and end an active catch that an exception leaves.
+//
+// What differs on arm64 (Microsoft Learn, "ARM64 exception handling"; LLVM
+// 22.1.8 as cited at each place):
+// - The PC. DISPATCHER_CONTEXT_ARM64.ControlPc of a frame left by a call is
+//   the return address, and ControlPcIsUnwound says so. LLVM places the
+//   IP-to-state labels at instruction boundaries with no +1 and, unlike
+//   x64, no nop after a call (WinException.cpp, computeIP2StateTable uses
+//   getLabel), so a call that ends a state's range returns to the next
+//   state's first instruction. The state is therefore looked up at
+//   ControlPc - 4 (the call instruction) when ControlPcIsUnwound is set
+//   (frame_pc below). The target PC of another unwinder (longjmp's) is a
+//   return address too and gets the same adjustment.
+// - The establisher frame is the sp at the function's entry, and the
+//   FunctionInfo's UnwindHelp offset and a handler's catch object offset
+//   are negative offsets from it (AArch64FrameLowering.cpp,
+//   getFrameIndexReferencePreferSP: "the offset to the Unwind object is
+//   from the SP before the update"; wineh-try-catch.ll writes UnwindHelp at
+//   -16). The arithmetic below is signed and needs no change.
+// - Funclets read the parent's frame through x29 and x19, not an argument
+//   (thunks_arm64.S), so a frame's DISPATCHER_CONTEXT.NonVolatileRegisters
+//   is passed to every cleanup and catch funclet: the unwind pass's for a
+//   cleanup, the search pass's, copied into the CatchContext, for a catch.
+// - The catch continuation comes back in x0 (CATCHRET loads it with
+//   adrp/add x0).
 
 #include "runtime_state.hpp"
 
@@ -85,6 +111,11 @@ struct Frame final {
     uptr parent_establisher;
     i32 base_state;                      // empty_state in the parent; the catch state in a funclet
     i64* state_override;
+#if defined(_M_ARM64)
+    // The frame's x19..x29 (DISPATCHER_CONTEXT.NonVolatileRegisters), valid
+    // while the handler runs.
+    const u64* nonvolatiles;
+#endif
 };
 
 // The catch a search found, kept in the searching handler's frame, which
@@ -104,6 +135,11 @@ struct CatchContext final {
     i64* target_state_override;
     i32 unwind_to_state;                 // the try block's own state
     i32 catch_state;
+#if defined(_M_ARM64)
+    // The catching frame's x19..x29 as the search found them, for the catch
+    // funclet: the dispatcher's block does not outlive the search.
+    u64 nonvolatiles[nonvolatile_gp_count];
+#endif
 };
 
 // The unwind record's parameters (step 3).
@@ -156,6 +192,38 @@ i32 ip_state(const FrameTables& tables, const uptr pc) noexcept {
     return result;
 }
 
+// The PC whose state a frame is in (the arm64 note at the top).
+uptr frame_pc(const DISPATCHER_CONTEXT& dispatcher) noexcept {
+    uptr result = static_cast<uptr>(dispatcher.ControlPc);
+#if defined(_M_ARM64)
+    if (dispatcher.ControlPcIsUnwound) result = result - 4;
+#endif
+    return result;
+}
+
+// The address another unwinder resumes in this frame (longjmp's), as a PC
+// to look its state up at.
+uptr target_pc(const DISPATCHER_CONTEXT& dispatcher) noexcept {
+#if defined(_M_ARM64)
+    const uptr result = static_cast<uptr>(dispatcher.TargetPc) - 4;
+#else
+    const uptr result = static_cast<uptr>(dispatcher.TargetIp);
+#endif
+    return result;
+}
+
+#if defined(_M_ARM64)
+const u64* frame_nonvolatiles(const DISPATCHER_CONTEXT& dispatcher) noexcept {
+    if (dispatcher.NonVolatileRegisters == nullptr) fail_fast();
+    // GpNvRegs[11] (x19..x29) opens DISPATCHER_CONTEXT_NONVOLREG_ARM64.
+    const u64* const result = reinterpret_cast<const u64*>(dispatcher.NonVolatileRegisters);
+    return result;
+}
+
+static_assert(sizeof(DISPATCHER_CONTEXT_NONVOLREG_ARM64) == 8 * nonvolatile_gp_count + 8 * 8,
+              "x19..x29, then d8..d15 (winnt.h)");
+#endif
+
 void check_state(const FrameTables& tables, const i32 state) noexcept {
     if (state < empty_state || state >= (*tables.info).state_count) fail_fast();
 }
@@ -169,6 +237,9 @@ Frame identify_frame(const FrameTables& tables, const DISPATCHER_CONTEXT& dispat
     frame.establisher = establisher;
     frame.parent_establisher = establisher;
     frame.base_state = empty_state;
+#if defined(_M_ARM64)
+    frame.nonvolatiles = frame_nonvolatiles(dispatcher);
+#endif
     const u32 begin = (*dispatcher.FunctionEntry).BeginAddress;
     const HandlerType* funclet_handler = nullptr;
     for (u32 block_index = 0; block_index < (*tables.info).try_block_count && funclet_handler == nullptr; ++block_index) {
@@ -187,14 +258,17 @@ Frame identify_frame(const FrameTables& tables, const DISPATCHER_CONTEXT& dispat
         frame.state_override = reinterpret_cast<i64*>(slot);
         return frame;
     }
-    // The funclet homed RDX, the parent's establisher frame, into its
-    // caller's home area; the caller is stxlib_msvc_call_catch, whose frame
-    // holds the record 24 bytes and the cookie 32 bytes above that slot.
+    // The parent's establisher frame is in the slot parent_frame_offset
+    // names: on x64 the funclet homed RDX there, in its caller's home area;
+    // on arm64 the offset is 0 and the caller stored it at the sp of its
+    // call. The caller is stxlib_msvc_call_catch, whose frame holds the
+    // record and the cookie at catch_frame_record and catch_frame_cookie
+    // from that slot (runtime_state.hpp).
     frame.kind = FrameKind::catch_funclet;
     Byte* const homed = reinterpret_cast<Byte*>(establisher) + (*funclet_handler).parent_frame_offset;
     frame.parent_establisher = *reinterpret_cast<const uptr*>(homed);
-    CatchRecord* const record = *reinterpret_cast<CatchRecord* const*>(homed + 24);
-    const u64 cookie = *reinterpret_cast<const u64*>(homed + 32);
+    CatchRecord* const record = *reinterpret_cast<CatchRecord* const*>(homed + catch_frame_record);
+    const u64 cookie = *reinterpret_cast<const u64*>(homed + catch_frame_cookie);
     if (cookie != catch_record_cookie || record == nullptr || (*record).cookie != catch_record_cookie) fail_fast();
     frame.state_override = &(*record).callee_state;
     return frame;
@@ -231,10 +305,15 @@ void unwind_frame(const FrameTables& tables, const Frame& frame, const i32 from,
         if (action != nullptr) {
             // Cleanup funclets take the parent's establisher frame in RDX
             // (X86FrameLowering.cpp, emitPrologue: "Find the funclet
-            // establisher parameter").
+            // establisher parameter"); on arm64 they read the parent's x29
+            // and x19, and get the establisher frame in x1 as well.
             [[maybe_unused]] const early_exit::Whole cleanup_marker{"the frame's slot already names the next state; an exception "
                                                    "leaving the cleanup terminates in the guard"};
+#if defined(_M_ARM64)
+            stxlib_msvc_call_funclet_guarded(action, nullptr, reinterpret_cast<void*>(frame.parent_establisher), frame.nonvolatiles);
+#else
             stxlib_msvc_call_guarded(action, nullptr, reinterpret_cast<void*>(frame.parent_establisher), nullptr);
+#endif
         }
         state = next;
         steps = steps + 1;
@@ -413,7 +492,11 @@ void* run_catch(EXCEPTION_RECORD* const record) noexcept {
     if (funclet == nullptr) fail_fast();
     [[maybe_unused]] const early_exit::Whole catch_marker{"the record is linked and the frame's slot names the catch state; an exception "
                                          "leaving the catch is ended by the catch guard"};
+#if defined(_M_ARM64)
+    void* const continuation = stxlib_msvc_call_catch(funclet, context.parent_establisher, &active, context.nonvolatiles);
+#else
     void* const continuation = stxlib_msvc_call_catch(funclet, context.parent_establisher, &active);
+#endif
     set_innermost_catch(active.outer);
     if (cxx && !object_still_handled(exception_object(active.exception), nullptr)) {
         destroy_exception_object(active.exception);
@@ -436,6 +519,9 @@ void* run_catch(EXCEPTION_RECORD* const record) noexcept {
     context.target_state_override = frame.state_override;
     context.unwind_to_state = (*match.block).try_low;
     context.catch_state = (*match.block).try_high + 1;
+#if defined(_M_ARM64)
+    for (u32 index = 0; index < nonvolatile_gp_count; ++index) context.nonvolatiles[index] = frame.nonvolatiles[index];
+#endif
     EXCEPTION_RECORD unwind_record{};
     unwind_record.ExceptionCode = STATUS_UNWIND_CONSOLIDATE;
     unwind_record.ExceptionFlags = EXCEPTION_NONCONTINUABLE;
@@ -481,7 +567,7 @@ EXCEPTION_DISPOSITION handle_frame(EXCEPTION_RECORD& record, const uptr establis
     FrameTables tables{};
     if (!read_tables(dispatcher, tables)) return ExceptionContinueSearch;
     const Frame frame = identify_frame(tables, dispatcher, establisher);
-    const i32 state = current_state(tables, frame, static_cast<uptr>(dispatcher.ControlPc));
+    const i32 state = current_state(tables, frame, frame_pc(dispatcher));
     if ((record.ExceptionFlags & EXCEPTION_UNWINDING) != 0) {
         i32 to = frame.base_state;
         if ((record.ExceptionFlags & EXCEPTION_TARGET_UNWIND) != 0) {
@@ -492,7 +578,7 @@ EXCEPTION_DISPOSITION handle_frame(EXCEPTION_RECORD& record, const uptr establis
             } else {
                 // Another unwinder's target in this frame (longjmp): unwind
                 // to the state of the address it resumes.
-                const i32 target = ip_state(tables, static_cast<uptr>(dispatcher.TargetIp));
+                const i32 target = ip_state(tables, target_pc(dispatcher));
                 if (target > to) to = target;
             }
         }
@@ -574,8 +660,8 @@ EXCEPTION_DISPOSITION stxlib_msvc_catch_guard(EXCEPTION_RECORD* const record, vo
     static_cast<void>(dispatcher_context);
     if (((*record).ExceptionFlags & EXCEPTION_UNWINDING) == 0) return ExceptionContinueSearch;
     stxlib::Byte* const frame = static_cast<stxlib::Byte*>(establisher_frame);
-    CatchRecord* const active = *reinterpret_cast<CatchRecord* const*>(frame + 32);
-    const stxlib::u64 cookie = *reinterpret_cast<const stxlib::u64*>(frame + 40);
+    CatchRecord* const active = *reinterpret_cast<CatchRecord* const*>(frame + catch_guard_record);
+    const stxlib::u64 cookie = *reinterpret_cast<const stxlib::u64*>(frame + catch_guard_cookie);
     if (cookie != catch_record_cookie || active == nullptr) fail_fast();
     // A collided unwind may call the guard again for a catch already ended.
     if ((*active).cookie == ended_catch_cookie) return ExceptionContinueSearch;

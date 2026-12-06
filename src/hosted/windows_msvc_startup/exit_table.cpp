@@ -49,8 +49,8 @@ extern "C" {
 // Foreign-interface contract for the casts below: UCRT's tables store
 // _onexit_t (int (*)(void)) while atexit and at_quick_exit take _PVFV
 // (void (*)(void)). UCRT calls each entry and discards its result, and on
-// x64 both types use the same call sequence (no arguments, result in RAX
-// left unread), so either pointer type is called safely through the other.
+// x64 and arm64 both types use the same call sequence (no arguments,
+// result in RAX or x0 left unread), so either pointer type is called safely through the other.
 
 // Returns 0 when registered, nonzero otherwise (the C standard's atexit).
 int __cdecl atexit(_PVFV function) {

@@ -62,7 +62,7 @@ def main() -> int:
 
     by_file: dict[str, list] = collections.defaultdict(list)
     for declaration in rdl.load_directory(metadata):
-        if rdl.arch_allows(declaration.attributes, pin['arch']):
+        if rdl.arch_allows(declaration.attributes, pin['arches'][0]):
             by_file[declaration.source].append(declaration)
     names = {}
     for stem, declarations in by_file.items():

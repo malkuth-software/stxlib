@@ -1,4 +1,4 @@
-/* signal.h for x86_64-pc-windows-msvc over ucrtbase.dll (C17 7.14).
+/* signal.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.14).
  *
  * Learn, "signal" (ms.date 2018-04-12), lists SIGABRT, SIGFPE, SIGILL,
  * SIGINT, SIGSEGV and SIGTERM without values. Probe: signal() accepts

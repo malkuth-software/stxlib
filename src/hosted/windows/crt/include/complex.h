@@ -1,4 +1,4 @@
-/* complex.h for x86_64-pc-windows-msvc over ucrtbase.dll: C17 7.3 as
+/* complex.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll: C17 7.3 as
  * Microsoft provides it (Learn, "C complex math support"): the complex types
  * are structures, _Dcomplex, _Fcomplex and _Lcomplex, not the _Complex
  * keyword's types; _Cbuild and the rest build and multiply them. norm is

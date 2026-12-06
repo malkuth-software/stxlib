@@ -1,4 +1,4 @@
-/* process.h for x86_64-pc-windows-msvc over ucrtbase.dll: the Microsoft
+/* process.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll: the Microsoft
  * thread and process functions our sources use (Learn, "_beginthread,
  * _beginthreadex", "_endthread, _endthreadex", "_getpid",
  * "_register_thread_local_exe_atexit_callback").

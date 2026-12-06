@@ -1,4 +1,4 @@
-/* string.h for x86_64-pc-windows-msvc (C17 7.24), with the Microsoft
+/* string.h for {x86_64,aarch64}-pc-windows-msvc (C17 7.24), with the Microsoft
  * additions our sources and libc++ use.
  *
  * The string group (memchr, memcmp, memcpy, memmove, memset, strchr,

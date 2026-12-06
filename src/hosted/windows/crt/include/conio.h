@@ -1,4 +1,4 @@
-/* conio.h for x86_64-pc-windows-msvc over ucrtbase.dll: console input and
+/* conio.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll: console input and
  * output (Learn, "_getch, _getwch", "_getche, _getwche", "_kbhit",
  * "_putch, _putwch", "_ungetch, _ungetwch", "_cputs, _cputws") and their
  * POSIX names. The formatted console functions (_cprintf and the rest) are

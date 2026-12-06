@@ -1,4 +1,4 @@
-/* inttypes.h for x86_64-pc-windows-msvc over ucrtbase.dll (C17 7.8).
+/* inttypes.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.8).
  *
  * The integer types are clang's own stdint.h's (this folder has no
  * stdint.h); so the format macros are clang's predefined __*_FMT*__ strings

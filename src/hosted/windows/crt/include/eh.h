@@ -1,4 +1,4 @@
-/* eh.h for x86_64-pc-windows-msvc: the terminate and unexpected hooks.
+/* eh.h for {x86_64,aarch64}-pc-windows-msvc: the terminate and unexpected hooks.
  *
  * terminate, set_terminate and _get_terminate are ucrtbase.dll's (Learn,
  * "terminate (CRT)", "set_terminate (CRT)", "_get_terminate"); libc++ routes

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds static libc++ 22.1.8 for x86_64-pc-windows-msvc with
+# Builds static libc++ 22.1.8 for x86_64-pc-windows-msvc (or TARGET) with
 # LIBCXX_NO_VCRUNTIME=ON (libc++'s headers declare std::exception, the
 # standard exception classes, type_info and the new/delete declarations
 # instead of expecting vcruntime's headers), against STXlib's own C and
@@ -27,6 +27,8 @@
 #   API_INCLUDE   the Windows API headers; default this clone's
 #                 src/hosted/windows/api/include
 #   JOBS          parallel jobs; default 8
+#   TARGET        the triple; default x86_64-pc-windows-msvc, or
+#                 aarch64-pc-windows-msvc for windows-arm64
 #   STXLIB_LLD_LINK  lld-link, when it is neither beside clang nor in
 #                 Homebrew's lld@22 keg (read by toolchain.cmake)
 #
@@ -42,6 +44,7 @@ BUILD_DIR=${BUILD_DIR:-D:/gw_crt_build/libcxx-tree}
 PREFIX=${PREFIX:-D:/gw_crt_build/libcxx-own}
 API_INCLUDE=${API_INCLUDE:-$root/src/hosted/windows/api/include}
 JOBS=${JOBS:-8}
+TARGET=${TARGET:-x86_64-pc-windows-msvc}
 CRT_INCLUDE=$root/src/hosted/windows/crt/include
 LOGS=$(dirname "$BUILD_DIR")/logs
 mkdir -p "$LOGS"
@@ -57,6 +60,7 @@ cmake -S "$LLVM_SRC/runtimes" -B "$BUILD_DIR" -G Ninja \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$here/toolchain.cmake" \
     -DSTXLIB_CRT_INCLUDE="$CRT_INCLUDE" -DSTXLIB_API_INCLUDE="$API_INCLUDE" \
+    -DSTXLIB_LIBCXX_TARGET="$TARGET" \
     -DCMAKE_INSTALL_PREFIX="$PREFIX" \
     -DLLVM_ENABLE_RUNTIMES=libcxx \
     -DLIBCXX_ENABLE_SHARED=OFF -DLIBCXX_ENABLE_STATIC=ON \

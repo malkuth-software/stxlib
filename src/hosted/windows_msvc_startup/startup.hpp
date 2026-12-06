@@ -1,4 +1,4 @@
-// The startup shim for the MSVC target (x86_64-pc-windows-msvc, compiled
+// The startup shim for the MSVC target (x86_64-pc-windows-msvc or aarch64-pc-windows-msvc, compiled
 // by the pinned clang): the pieces Microsoft's static startup library
 // (vcstartup, the objects inside msvcrt.lib and libcmt.lib) supplies to
 // every image, written over documented UCRT and kernel32 exports. Stage 1
@@ -34,7 +34,7 @@
 // The census (proofs/b1/tools/census.py, STXLIB_CENSUS) parses every file
 // of the tree on Linux; it reads this header without building it.
 #if (!defined(_MSC_VER) || defined(__MINGW32__)) && !defined(STXLIB_CENSUS)
-#error "the MSVC-target startup shim is built for x86_64-pc-windows-msvc only"
+#error "the MSVC-target startup shim is built for x86_64-pc-windows-msvc or aarch64-pc-windows-msvc only"
 #endif
 
 #include "hosted/windows/msvc_runtime/system_interim.h"

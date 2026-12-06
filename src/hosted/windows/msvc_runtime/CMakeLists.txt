@@ -1,6 +1,6 @@
 # STXlib's MSVC C++ runtime (README.md beside this file): the targets only,
 # no project of its own. Added by the root build when STXLIB_MSVC_RUNTIME is
-# ON (x86_64-pc-windows-msvc only), and by the conformance suite's "ours"
+# ON (x86_64-pc-windows-msvc and aarch64-pc-windows-msvc), and by the conformance suite's "ours"
 # side (tests/msvc_runtime), so both build the same libraries the same way.
 #
 # Targets:
@@ -22,8 +22,10 @@
 # those include folders.
 
 if(NOT WIN32 OR MINGW OR NOT CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
-    message(FATAL_ERROR "the MSVC runtime is built for x86_64-pc-windows-msvc with clang only")
+    message(FATAL_ERROR "the MSVC runtime is built for x86_64-pc-windows-msvc or aarch64-pc-windows-msvc with clang only")
 endif()
+# STXLIB_WINDOWS_ARCH and the assembly suffix (thunks_<arch>.S, setjmp_<arch>.S).
+include("${CMAKE_CURRENT_LIST_DIR}/../windows_arch.cmake")
 
 set(stxlib_msvc_runtime_dir "${CMAKE_CURRENT_SOURCE_DIR}")
 get_filename_component(stxlib_msvc_runtime_include "${CMAKE_CURRENT_SOURCE_DIR}/../../../../include" ABSOLUTE)
@@ -38,8 +40,8 @@ add_library(stxlib_msvc_runtime_core OBJECT
     "${stxlib_msvc_runtime_dir}/exception_ptr.cpp"
     "${stxlib_msvc_runtime_dir}/structured_handler.cpp"
     "${stxlib_msvc_runtime_dir}/jump.cpp"
-    "${stxlib_msvc_runtime_dir}/thunks_x64.S"
-    "${stxlib_msvc_runtime_dir}/setjmp_x64.S")
+    "${stxlib_msvc_runtime_dir}/thunks_${STXLIB_WINDOWS_ASM_SUFFIX}.S"
+    "${stxlib_msvc_runtime_dir}/setjmp_${STXLIB_WINDOWS_ASM_SUFFIX}.S")
 target_include_directories(stxlib_msvc_runtime_core PRIVATE "${stxlib_msvc_runtime_include}")
 target_compile_options(stxlib_msvc_runtime_core PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
 

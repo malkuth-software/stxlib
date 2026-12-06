@@ -1239,6 +1239,53 @@ void blocking_edge_finish() {
     CHECK(stopping.join() == JoinResult::joined);
 }
 
+bool edge_inbox_ended(const void* const context) {
+    return __atomic_load_n(&(*static_cast<const EdgeInbox*>(context)).ended, __ATOMIC_ACQUIRE) != 0;
+}
+
+// A message reaching the edge's output after its writer is done is retired
+// on the loop's thread from the edge's own hold on the loop. LoopThread::stop
+// moves its Loop handle into the Stopping while the thread still serves, so
+// that hold must be on the loop's state, which stays put, not on the handle
+// (it was: the late retire went through the moved-from handle and failed its
+// requirement). Forced without timing: a loop served here, the writer done
+// by interrupt() and drain() (it waited on an empty ring, so the far end
+// stays open), a send, the handle moved as LoopThread::stop moves it, then
+// the serve that delivers the message.
+void blocking_edge_late_message_after_loop_moved() {
+    OperationResult<stxlib::PipePair> made_out = stxlib::create_pipe();
+    if (made_out.failed()) return;
+    stxlib::PipePair out = static_cast<OperationResult<stxlib::PipePair>&&>(made_out).take_value();
+    Loop loop = make_loop(LoopLimits{});
+    if (!loop.is_open()) return;
+    EdgeInbox near_out{};
+    const StreamEvents near_out_events{&near_out, nullptr, nullptr, &edge_ended, nullptr};
+    OperationResult<BlockingEdge> made_edge = BlockingEdge::start(loop, -1, StreamOptions{}, StreamEvents{},
+                                                                  out.writer.release(), StreamOptions{}, near_out_events);
+    CHECK(made_edge.succeeded());
+    if (made_edge.failed()) return;
+    BlockingEdge edge = static_cast<OperationResult<BlockingEdge>&&>(made_edge).take_value();
+    edge.interrupt();
+    edge.drain();
+    CHECK(edge.running());
+    const StreamId output = edge.output();
+    CHECK(loop.send(output, bytes_of("late\n")) == SendResult::accepted);
+    CHECK(loop.close(output, CloseMode::flush) == CloseResult::accepted);
+    Loop moved(static_cast<Loop&&>(loop));
+    CHECK(!loop.is_open() && moved.is_open());
+    // The flushing close ends once the far end took the message: delivered
+    // and retired through the edge's hold, with the handle it was given
+    // empty.
+    CHECK(pump(moved, &edge_inbox_ended, &near_out));
+    edge.stop();
+    CHECK(!edge.running());
+    // Nothing reached the handle: the message was retired unwritten.
+    Byte got[16]{};
+    bool end_seen = false;
+    const usize have = read_some(out.reader, got, sizeof got, sizeof got, end_seen);
+    CHECK(end_seen && have == 0);
+}
+
 // ---- Process exits as events (Loop::watch_job) ----
 
 // The Windows half: a suspended cmd.exe that exits at once, in a job
@@ -1461,6 +1508,7 @@ int main() {
     blocking_edge();
     blocking_edge_stops_blocked_calls();
     blocking_edge_finish();
+    blocking_edge_late_message_after_loop_moved();
     watch_job_events();
     watch_process_events();
     windows_close_debt();

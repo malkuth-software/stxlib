@@ -1,4 +1,4 @@
-/* stdlib.h for x86_64-pc-windows-msvc over ucrtbase.dll (C17 7.22), with
+/* stdlib.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.22), with
  * the Microsoft additions our sources and libc++ use.
  *
  * Module-local, not imported: atexit, at_quick_exit and _onexit belong to

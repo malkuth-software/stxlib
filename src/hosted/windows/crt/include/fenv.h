@@ -1,4 +1,4 @@
-/* fenv.h for x86_64-pc-windows-msvc over ucrtbase.dll (C17 7.6).
+/* fenv.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.6).
  *
  * Values (probe unless noted): after 1/0 fetestexcept reports 0x8, after 0/0
  * 0x10, after an overflow 0x5 (with inexact), after an underflow 0x3, after

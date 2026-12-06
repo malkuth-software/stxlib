@@ -1,5 +1,5 @@
-# STXlib's startup shim for the MSVC target (x86_64-pc-windows-msvc,
-# compiled by the pinned clang): a standalone project, built and installed
+# STXlib's startup shim for the MSVC target (x86_64-pc-windows-msvc or
+# aarch64-pc-windows-msvc, compiled by the pinned clang): a standalone project, built and installed
 # before anything that links it, like the C++ library, because every image
 # of the program (STXlib's own tests, GUI.Forms, its C ABI DLL) links it
 # statically in place of Microsoft's startup objects. See startup.hpp.
@@ -19,7 +19,7 @@ cmake_minimum_required(VERSION 3.25)
 project(stx_msvc_startup LANGUAGES C CXX)
 
 if(NOT WIN32 OR MINGW OR NOT CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
-    message(FATAL_ERROR "the startup shim is built for x86_64-pc-windows-msvc with clang only")
+    message(FATAL_ERROR "the startup shim is built for x86_64-pc-windows-msvc or aarch64-pc-windows-msvc with clang only")
 endif()
 
 set(CMAKE_CXX_STANDARD 20)

@@ -1,4 +1,4 @@
-/* setjmp.h for x86_64-pc-windows-msvc (C17 7.13).
+/* setjmp.h for {x86_64,aarch64}-pc-windows-msvc (C17 7.13).
  *
  * Neither half comes from ucrtbase.dll: STXlib's C++ runtime supplies
  * _setjmp, _setjmpex and longjmp in each image (projects queue,
@@ -6,15 +6,19 @@
  * is the runtime's and no declaration here carries an import.
  *
  * setjmp expands to _setjmp, which clang recognises on this target and calls
- * as _setjmp(buffer, frame address) (clang 22.1.8, lib/CodeGen/CGBuiltin.cpp,
- * EmitMSVCRTSetJmp, kind _setjmp on x86_64). The frame address lets longjmp
- * unwind the frames in between; the runtime documents what that unwind runs.
+ * with the frame as a second argument (clang 22.1.8, lib/CodeGen/
+ * CGBuiltin.cpp, EmitMSVCRTSetJmp): _setjmp(buffer, frame address) on
+ * x86_64, _setjmpex(buffer, stack pointer at entry) on aarch64. The frame
+ * lets longjmp unwind the frames in between; the runtime documents what
+ * that unwind runs.
  *
- * jmp_buf: 16 elements of 16 bytes, aligned to 16 (256 bytes). It holds the
- * x64 nonvolatile state (Learn, "x64 calling convention", "Callee/Caller
- * saved registers": RBX, RBP, RDI, RSI, RSP, R12-R15 and XMM6-XMM15) plus the
- * resume address, the frame, MXCSR and the x87 control word: 10 * 8 + 10 * 16
- * + 16 = 256 bytes at most.
+ * jmp_buf: 16 elements of 16 bytes, aligned to 16 (256 bytes). On x64 it
+ * holds the nonvolatile state (Learn, "x64 calling convention",
+ * "Callee/Caller saved registers": RBX, RBP, RDI, RSI, RSP, R12-R15 and
+ * XMM6-XMM15) plus the resume address, the frame, MXCSR and the x87 control
+ * word: 10 * 8 + 10 * 16 + 16 = 256 bytes at most. On arm64 (Learn,
+ * "Overview of ARM64 ABI conventions": x19-x28, x29, x30, sp, d8-d15, FPCR)
+ * plus the frame, a reserved word and FPSR it uses 192 bytes.
  */
 #ifndef STXLIB_CRT_SETJMP_H
 #define STXLIB_CRT_SETJMP_H

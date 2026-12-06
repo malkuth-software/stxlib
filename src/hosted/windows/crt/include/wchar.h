@@ -1,4 +1,4 @@
-/* wchar.h for x86_64-pc-windows-msvc over ucrtbase.dll (C17 7.29), with the
+/* wchar.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.29), with the
  * Microsoft additions our sources and libc++ use.
  *
  * wchar_t is a 16-bit UTF-16 code unit; wint_t is 16 bits and WEOF is

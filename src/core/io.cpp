@@ -27,6 +27,7 @@
 #include "core/io/io_loop_ic_checks.hpp"
 #include "core/io/io_machines.hpp"
 #include "core/io/io_state.hpp"
+#include "core/io/loop_calls.hpp"
 #include "hosted/io_backend.hpp"
 
 #include <cstring>
@@ -1833,14 +1834,24 @@ CloseResult Loop::close_listener(const ListenerId listener) noexcept {
     return CloseResult::accepted;
 }
 
+LoopState& LoopCalls::state_of(Loop& loop) noexcept {
+    STXLIB_REQUIRE(loop.state_ != nullptr, "LoopCalls::state_of on an empty loop");
+    return *loop.state_;
+}
+
 LaneClaim Loop::claim(const StreamId stream, const usize bytes) noexcept {
     STXLIB_REQUIRE(state_ != nullptr, "Loop::claim on an empty loop");
+    LaneClaim result = LoopCalls::claim(*state_, stream, bytes);
+    return result;
+}
+
+LaneClaim LoopCalls::claim(LoopState& state, const StreamId stream, const usize bytes) noexcept {
     LaneClaim result;
     u64 lanes = 0;
     u64 ticket = 0;
-    result.result_ = claim_lanes(*state_, stream, bytes, lanes, ticket);
+    result.result_ = claim_lanes(state, stream, bytes, lanes, ticket);
     if (result.result_ == SendResult::accepted) {
-        result.state_ = state_;
+        result.state_ = &state;
         result.ticket_ = ticket;
         result.slot_ = stream.slot;
         result.lanes_ = static_cast<u32>(lanes);
@@ -1865,7 +1876,11 @@ SendResult Loop::send(const StreamId stream, const View<Byte> bytes) noexcept {
 
 CloseResult Loop::close(const StreamId stream, const CloseMode mode) noexcept {
     STXLIB_REQUIRE(state_ != nullptr, "Loop::close on an empty loop");
-    LoopState& state = *state_;
+    const CloseResult result = LoopCalls::close(*state_, stream, mode);
+    return result;
+}
+
+CloseResult LoopCalls::close(LoopState& state, const StreamId stream, const CloseMode mode) noexcept {
     if (stream.slot >= state.limits.streams) return CloseResult::refused_stale;
     StreamRecord& record = state.streams[stream.slot];
     const u64 discard = mode == CloseMode::discard ? detail::gate_discard : 0;
@@ -1889,7 +1904,10 @@ CloseResult Loop::close(const StreamId stream, const CloseMode mode) noexcept {
 
 void Loop::retire(const Grant& grant) noexcept {
     STXLIB_REQUIRE(state_ != nullptr, "Loop::retire on an empty loop");
-    LoopState& state = *state_;
+    LoopCalls::retire(*state_, grant);
+}
+
+void LoopCalls::retire(LoopState& state, const Grant& grant) noexcept {
     const StreamId stream = grant.stream;
     if (stream.slot >= state.limits.streams) return;
     StreamRecord& record = state.streams[stream.slot];
@@ -1902,7 +1920,10 @@ void Loop::retire(const Grant& grant) noexcept {
 
 void Loop::resume(const StreamId stream) noexcept {
     STXLIB_REQUIRE(state_ != nullptr, "Loop::resume on an empty loop");
-    LoopState& state = *state_;
+    LoopCalls::resume(*state_, stream);
+}
+
+void LoopCalls::resume(LoopState& state, const StreamId stream) noexcept {
     if (stream.slot >= state.limits.streams) return;
     StreamRecord& record = state.streams[stream.slot];
     const u64 gate = load_acquire(record.gate);
