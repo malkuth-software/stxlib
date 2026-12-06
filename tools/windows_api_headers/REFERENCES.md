@@ -23,6 +23,7 @@ VC, mingw-w64, Wine or ReactOS header. Metadata: windows-rs at the pin in
 | SRWLOCK_INIT, CONDITION_VARIABLE_INIT, INIT_ONCE_STATIC_INIT | stxwin_supplement.h | InitializeSRWLock; InitializeConditionVariable; InitOnceInitialize |
 | HGDI_ERROR | stxwin_supplement.h | SelectObject (return value) |
 | InterlockedIncrement and family, YieldProcessor, MemoryBarrier | stxwin_supplement.h | the Interlocked* pages; Compiler intrinsics (_InterlockedIncrement, __faststorefence) |
+| the compiler intrinsics through `<intrin.h>` (clang's resource header) | stxwin_supplement.h | Compiler intrinsics; ARM64 intrinsics; x64 (amd64) intrinsics list (each names `<intrin.h>` as the header) |
 | ZeroMemory, CopyMemory, MoveMemory, FillMemory, SecureZeroMemory | stxwin_supplement.h | the macro and function pages (winbase.h, wdm.h) |
 | PIDLIST_ABSOLUTE, PCIDLIST_ABSOLUTE, PCUITEMID_CHILD and the other PIDL aliases (non-strict) | stxwin_supplement.h | ITEMIDLIST structure (shtypes.h); SHParseDisplayName; SHOpenFolderAndSelectItems |
 | REFIID, REFCLSID, REFGUID, IsEqualGUID, IsEqualIID, IID_PPV_ARGS | stxwin_supplement.h | REFIID in Windows Data Types; IsEqualGUID; IID_PPV_ARGS macro |
