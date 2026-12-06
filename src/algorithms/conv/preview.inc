@@ -63,14 +63,44 @@ void row_cells(const double* decoded, std::size_t count, double* local) {
 }
 
 // value = anchor + c0 tau0 + ... + c4 tau4, left to right (the scalar tiled preview's order).
-template<class L> STXLIB_CONV_INLINE void row_value_group(const double* cell, const double* tau, std::size_t c, double* plane) noexcept {
+template<class L> STXLIB_CONV_INLINE typename L::Value row_value(const double* cell, const double* tau, std::size_t c) noexcept {
     using V = typename L::Value;
     V value = L::add(L::load(cell + c), L::mul(L::load(cell + 1U * channels + c), L::set(tau[0])));
     value = L::add(value, L::mul(L::load(cell + 2U * channels + c), L::set(tau[1])));
     value = L::add(value, L::mul(L::load(cell + 3U * channels + c), L::set(tau[2])));
     value = L::add(value, L::mul(L::load(cell + 4U * channels + c), L::set(tau[3])));
     value = L::add(value, L::mul(L::load(cell + 5U * channels + c), L::set(tau[4])));
-    L::store(plane + c, value);
+    return value;
+}
+
+template<class L> STXLIB_CONV_INLINE void row_value_group(const double* cell, const double* tau, std::size_t c, double* plane) noexcept {
+    L::store(plane + c, row_value<L>(cell, tau, c));
+}
+
+// out = out + weight * value: the fused column's accumulation, in its order.
+template<class L> STXLIB_CONV_INLINE void row_value_add_group(const double* cell, const double* tau, std::size_t c, double weight,
+                                                              double* plane) noexcept {
+    const typename L::Value value = row_value<L>(cell, tau, c);
+    L::store(plane + c, L::add(L::load(plane + c), L::mul(L::set(weight), value)));
+}
+
+// The values of `count` row cells `cell_stride` doubles apart at one set of tail weights, into
+// planes `out_stride` doubles apart: stored, or with `accumulate` added in at `weight`. The
+// separated transfers' column builds (axis canon and preview, the composited preview).
+void row_values(const double* cells, std::size_t cell_stride, std::size_t count, const double* tau, double* out, std::size_t out_stride,
+                bool accumulate, double weight) {
+    for (std::size_t k = 0U; k < count; ++k) {
+        const double* cell = cells + cell_stride * k;
+        double* plane = out + out_stride * k;
+        std::size_t c = 0U;
+        if (accumulate) {
+            for (; c + Lanes::width <= channels; c += Lanes::width) row_value_add_group<Lanes>(cell, tau, c, weight, plane);
+            for (; c < channels; ++c) row_value_add_group<ScalarLanes>(cell, tau, c, weight, plane);
+        } else {
+            for (; c + Lanes::width <= channels; c += Lanes::width) row_value_group<Lanes>(cell, tau, c, plane);
+            for (; c < channels; ++c) row_value_group<ScalarLanes>(cell, tau, c, plane);
+        }
+    }
 }
 
 void tile_windows(std::size_t queries, const double* const* rows, const double* tau_u, double* const w[8]) {
