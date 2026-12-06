@@ -9,14 +9,14 @@
 #
 # ctest runs each test under Node: Emscripten's platform file sets
 # CMAKE_CROSSCOMPILING_EMULATOR to emsdk's node
-# (cmake/Modules/Platform/Emscripten.cmake:367-372 at emscripten 6.0.13),
+# (cmake/Modules/Platform/Emscripten.cmake:367-372 at emscripten 7.0.3),
 # and add_test prefixes it to every executable target.
 #
 # The emsdk is found through STXLIB_EMSDK (a cache entry or the
 # environment) or EMSDK (set by emsdk_env.sh); it must be the pinned
 # release, with its upstream/emscripten tree, whose emscripten-version.txt
-# names the version ("6.0.13-git" at the tag, so the first three numbers
-# are compared).
+# names the version ("7.0.3" in the release, "6.0.13-git" in a git
+# checkout at a tag, so the first three numbers are compared).
 #
 # The flags every translation unit and link takes, GUI.Forms' set so the
 # two link into one module:
@@ -32,7 +32,7 @@
 # pointers on __wasm32__ only; the width audit is in proofs/REPORT.md
 # ("Pointer width").
 
-set(STXLIB_EMSDK_VERSION "6.0.13" CACHE INTERNAL "The emsdk release STXlib's Emscripten family is built with")
+set(STXLIB_EMSDK_VERSION "7.0.3" CACHE INTERNAL "The emsdk release STXlib's Emscripten family is built with")
 
 set(_stxlib_emsdk "")
 if(DEFINED STXLIB_EMSDK AND NOT STXLIB_EMSDK STREQUAL "")

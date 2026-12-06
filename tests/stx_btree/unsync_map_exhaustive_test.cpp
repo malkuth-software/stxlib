@@ -712,8 +712,10 @@ void fatten_parent(IntegerSession& session, std::vector<IntegerOperation>& log, 
 
 void run_internal_boundary(const char* const label, const InternalScenario scenario) {
     using Internal = stx_btree::detail::InternalNode<IntegerShape>;
-    constexpr std::size_t count = 900;
-    constexpr std::size_t fat = 46;
+    // From the node's capacity, which follows the pointer width (49 on 64-bit
+    // targets, 83 on wasm32): 900 keys and a sibling of 46 on 64-bit targets.
+    constexpr std::size_t count = 18 * (Internal::capacity + 1);
+    constexpr std::size_t fat = Internal::capacity - 3;
     static_assert(fat < Internal::capacity && fat + 1 + Internal::minimum - 1 > Internal::capacity,
                   "a minimum node cannot merge with the fattened one");
     Events events;

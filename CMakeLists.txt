@@ -846,6 +846,16 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     #   (settings.js:165) and the default memory does not grow (:230).
     # - FORCE_FILESYSTEM and -lidbfs.js (the js file system) or WASMFS.
     # - EXIT_RUNTIME only when STXLIB_EMSCRIPTEN_EXIT_RUNTIME is on.
+    # - STACK_SIZE=4194304: the main thread's stack, the size STXlib gives
+    #   every thread it starts (threads.hpp, default_thread_stack_bytes).
+    #   Emscripten's default is 64 KiB (settings.js, STACK_SIZE), and its
+    #   stack grows down into the static data with no guard: at -O3
+    #   stxlib_sequence_tree_tests' main, every check inlined, needs about
+    #   97 KiB and overwrote the allocator's region directory, whose next
+    #   release then refused a block of its own.
+    # - STACK_OVERFLOW_CHECK=2 in test builds: every stack pointer move is
+    #   checked against the stack's bounds, so an overflow aborts at the
+    #   frame that makes it instead of corrupting static data.
     # A program linking these settings itself must use the same values
     # (the pool's size is reported from STXLIB_EMSCRIPTEN_POOL_SIZE).
     target_compile_definitions(stxlib_boundary PRIVATE
@@ -859,7 +869,11 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
         "SHELL:-s PTHREAD_POOL_SIZE_STRICT=2"
         "SHELL:-s ABORTING_MALLOC=0"
         "SHELL:-s ALLOW_MEMORY_GROWTH=1"
-        "SHELL:-s FORCE_FILESYSTEM=1")
+        "SHELL:-s FORCE_FILESYSTEM=1"
+        "SHELL:-s STACK_SIZE=4194304")
+    if(STXLIB_TESTS)
+        target_link_options(stxlib_boundary INTERFACE "SHELL:-s STACK_OVERFLOW_CHECK=2")
+    endif()
     if(STXLIB_EMSCRIPTEN_FILESYSTEM STREQUAL "wasmfs")
         target_link_options(stxlib_boundary INTERFACE "SHELL:-s WASMFS=1")
     else()
