@@ -85,6 +85,8 @@ private:
     // Writes `staged` whole; false (writing nothing) when it does not fit.
     [[nodiscard]] bool commit(const Staged& staged) noexcept;
     [[nodiscard]] Result stopped(Problem problem) const noexcept;
+    // As stopped, the error at `offset` rather than the reading position.
+    [[nodiscard]] Result stopped_at(Problem problem, usize offset) const noexcept;
     [[nodiscard]] char at(const usize index) const noexcept { return text_.data()[index]; }
 
     View<char> text_;
@@ -280,10 +282,19 @@ Result Reader::stopped(const Problem problem) const noexcept {
     return result;
 }
 
+Result Reader::stopped_at(const Problem problem, const usize offset) const noexcept {
+    Result result = stopped(problem);
+    result.error_offset = offset;
+    return result;
+}
+
 Result Reader::run() noexcept {
     char command = '\0';
     skip_separators();
     while (at_ < text_.count()) {
+        // Where this command starts: its letter, or its first number when
+        // it repeats the last command.
+        const usize command_at = at_;
         const char character = at(at_);
         if (is_letter(character)) {
             command = character;
@@ -296,7 +307,8 @@ Result Reader::run() noexcept {
         }
         const bool relative = command >= 'a' && command <= 'z';
         const char upper = relative ? static_cast<char>(command - 'a' + 'A') : command;
-        if (verb_count_ == 0U && upper != 'M') return stopped(Problem::syntax);
+        // The error is the command itself, not the text after its letter.
+        if (verb_count_ == 0U && upper != 'M') return stopped_at(Problem::syntax, command_at);
         Staged staged{};
         // A drawing command after a close starts at the closed subpath's
         // start (SVG 1.1 8.3.3).
