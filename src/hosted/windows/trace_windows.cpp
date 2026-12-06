@@ -5,7 +5,10 @@
 // shadow_trace_capacity), well inside the function's USHORT result. Its
 // behaviour
 // while an exception's cleanup phase is running the caller is unconfirmed
-// at a pinned source, and the A1 tests exercise it.
+// at a pinned source, and the A1 tests exercise it. On arm64 it walks the
+// x29 frame-record chain, so the build keeps frame pointers there
+// (CMakeLists.txt, "frame records on Windows arm64"); without them it
+// returned only ntdll's RtlUserThreadStart.
 
 #include "hosted/host.hpp"
 
