@@ -176,9 +176,12 @@ void structure() {
 
 void limits() {
     JsonLimits shallow;
+    // Depth counts every value level: the outermost value is depth 1, so
+    // the scalar in [[1]] is at depth 3.
     shallow.depth = 3;
-    CHECK(failure_kind("[[[1]]]", shallow) == static_cast<ErrorKind>(0));
-    CHECK(failure_kind("[[[[1]]]]", shallow) == ErrorKind::limit_exceeded);
+    CHECK(failure_kind("[[1]]", shallow) == static_cast<ErrorKind>(0));
+    CHECK(failure_kind("[[[1]]]", shallow) == ErrorKind::limit_exceeded);
+    CHECK(failure_kind("[[[]]]", shallow) == static_cast<ErrorKind>(0));
     JsonLimits small;
     small.input_bytes = 8;
     CHECK(failure_kind("[1,2,3,4,5]", small) == ErrorKind::limit_exceeded);
