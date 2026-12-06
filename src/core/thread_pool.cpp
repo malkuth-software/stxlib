@@ -124,6 +124,14 @@ void run_worker(const StopSignal& stop, void* const address) noexcept {
             if (pool.terminate) return;
         }
 
+        // Claim order (a contract, thread_pool.hpp "Claim order"): tickets
+        // count down from the batch's size, so the first claim of a batch
+        // takes its last task alone and runs it at once, before this worker
+        // claims anything else; a lower ticket is handed out only after
+        // every higher one. GUI.Forms' begin_shared crew puts the task its
+        // other tasks wait for last and relies on this to never fill every
+        // worker with waiters. Keep it, or change that crew and its model
+        // (GUI.Forms proofs/genmc/gui_forms_core_decode_crew.c) with it.
         const u64 ticket = pool.remaining.fetch_sub(1, std::memory_order_acquire);
         if (!valid_ticket(ticket)) continue;
 
@@ -137,6 +145,9 @@ void run_worker(const StopSignal& stop, void* const address) noexcept {
         while (ticket != 1) {
             const u64 claim_end = pool.remaining.fetch_sub(claim_size, std::memory_order_relaxed);
             if (!valid_ticket(claim_end)) break;
+            // Each later claim is below this worker's earlier ones (the
+            // claim order above).
+            STXLIB_REQUIRE(claim_end < ticket, "AtomicPool: a claim above an earlier one (the claim order broke)");
             const u64 claimed = claim_end < claim_size ? claim_end : claim_size;
             const u64 claim_start = claim_end - claimed;
             for (u64 claimed_ticket = claim_end; claimed_ticket > claim_start; --claimed_ticket) {

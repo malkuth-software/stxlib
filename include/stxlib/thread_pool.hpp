@@ -22,9 +22,21 @@
 // Execution: batches are serialized. run returns after every task of the
 // batch has finished. A batch of at most thread_count() * 64 tasks, and
 // every batch of a one-thread pool, runs on the calling thread in index
-// order; larger batches run on the workers only, in unspecified order. begin
-// always uses the workers, including for one task; the thread that called
-// begin must call wait; wait on another thread while that batch is open is
+// order; larger batches run on the workers only, in no fixed order of running
+// (only the claim order below is fixed). begin
+// always uses the workers, including for one task.
+//
+// Claim order (a contract: GUI.Forms' begin_shared crew depends on it,
+// proofs/genmc/gui_forms_core_decode_crew.c in GUI.Forms): on the workers,
+// a batch's tasks are claimed highest index first. The batch's last task is
+// the first one claimed, alone, and the worker that claims it runs it at
+// once; every other task is claimed only after every task above it. So a
+// batch may put a task that others wait for last, and those others never
+// hold every worker while it is unclaimed. A change to this order breaks
+// that batch silently: thread_pool_tests' claim_order and run_worker's
+// check guard it.
+//
+// The thread that called begin must call wait; wait on another thread while that batch is open is
 // refused (PoolFailure::not_batch_owner) and leaves the batch open. Tasks
 // stay borrowed until run or wait returns. A task must not call into its
 // own pool: run, begin and wait called on one of the pool's workers are
