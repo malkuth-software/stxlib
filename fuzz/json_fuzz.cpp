@@ -123,7 +123,8 @@ void check(const View<char> input, const JsonDuplicates duplicates) {
     const JsonReadResult again = JsonDocument::read(again_bytes, limits, selected);
     require(again.succeeded());
     require(same_tape(document, *again.document()));
-    require(written(*again.document()).view() == text.view());
+    const Utf8String rewritten = written(*again.document());
+    require(rewritten.view() == text.view());
 }
 
 } // namespace
