@@ -313,6 +313,30 @@ if(NOT STXLIB_EXCEPTIONS)
 endif()
 message(STATUS "STXlib exception recorder: ${STXLIB_EXCEPTIONS}")
 
+# ---- frame records on Windows arm64 ------------------------------------------
+# The Windows arm64 ABI requires every function to keep the x29 frame-record
+# chain, for fast stack walks, but Clang omits frame pointers on Windows
+# arm64 (as on x64, it counts on the unwind data). Built that way, the
+# capture_stack_trace walk (RtlCaptureStackBackTrace,
+# src/hosted/windows/trace_windows.cpp) skipped every STXlib and program
+# frame and returned only ntdll's RtlUserThreadStart, the frame record the
+# thread's start left in x29 (windows-11-arm, stxlib run 47604473048:
+# images_tests' "captured >= 2"), which is what a frame-chain walk gives when
+# no frame above it keeps a record. So every target defined here keeps frame
+# pointers there; a consumer wanting its own frames in a trace builds with the
+# same flag. The processor is asked of the compiler: cmake may run emulated
+# as x64 there.
+if(WIN32)
+    check_cxx_source_compiles("
+        #if !defined(__aarch64__) && !defined(_M_ARM64)
+        #error not arm64
+        #endif
+        int main() { return 0; }" STXLIB_TARGET_IS_WINDOWS_ARM64)
+    if(STXLIB_TARGET_IS_WINDOWS_ARM64)
+        add_compile_options(-fno-omit-frame-pointer)
+    endif()
+endif()
+
 # ---- outline-atomics helpers --------------------------------------------------
 # Linux and FreeBSD aarch64 only: the compilers turn every atomic
 # read-modify-write into a call to an __aarch64_* helper, which STXlib
