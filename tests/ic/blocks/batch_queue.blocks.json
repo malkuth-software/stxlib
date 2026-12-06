@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "component": "stxlib::detail::BatchQueue",
+  "declaration": "include/stxlib/batch_queue.ic.toml",
+  "generated_by": "tools/ic_declarations.py",
+  "status": "stub: the block bodies are phase IC2 (the engine); each block says what its body must do",
+  "states": [],
+  "initial": null,
+  "state_query": null,
+  "blocks": [
+    {
+      "name": "stxlib.detail.batchqueue.push",
+      "mode": "legal",
+      "call": "push",
+      "kind": "member",
+      "thread": "any",
+      "state": null,
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::detail::BatchQueue"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "bool"
+      }
+    },
+    {
+      "name": "stxlib.detail.batchqueue.take",
+      "mode": "legal",
+      "call": "take",
+      "kind": "member",
+      "thread": "any",
+      "state": null,
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::detail::BatchQueue"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Batch"
+      }
+    },
+    {
+      "name": "stxlib.detail.batchqueue.empty",
+      "mode": "legal",
+      "call": "empty",
+      "kind": "member",
+      "thread": "any",
+      "state": null,
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::detail::BatchQueue"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "bool"
+      }
+    }
+  ]
+}
