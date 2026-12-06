@@ -9,7 +9,9 @@
 //   macro that opens them on every target, as glibc's __USE_MISC does), and
 //   each double, float and long double form is within two units in the
 //   last place of the value computed from the C library's functions (a
-//   quotient of a library result is rounded twice);
+//   quotient of a library result is rounded twice), or, for exp and log
+//   where the library's are less precise than the type (long double on
+//   wasm32), of 40 significant digits;
 // - MAXFLOAT is FLT_MAX;
 // - the host's functions are still declared beside them (std::sqrt, sqrtf,
 //   std::isnan through <cmath>).
@@ -41,18 +43,64 @@ bool within_one_ulp(Real value, Real expected) {
     return value == expected || value == std::nextafter(expected, value);
 }
 
+// Whether the C library's exp and log of Real are as precise as Real. Not
+// on wasm32: Emscripten's musl implements expl and logl for its 128-bit
+// long double as exp and log of double (musl src/math/expl.c and logl.c,
+// "broken implementation to make things compile"), so there they are no
+// oracle for a long double constant.
+template <class Real>
+bool library_exp_log_precise() {
+    if (std::numeric_limits<Real>::digits <= std::numeric_limits<double>::digits) return true;
+    const Real one = 1;
+    const Real two = 2;
+    const bool exp_wide = std::exp(one) != static_cast<Real>(std::exp(1.0));
+    const bool log_wide = std::log(two) != static_cast<Real>(std::log(2.0));
+    return exp_wide && log_wide;
+}
+
+// The five exp and log values: from the C library's functions where they
+// are as precise as Real, else from 40 significant digits (Python's
+// decimal at 50 digits: Decimal(1).exp(), Decimal(2).ln(), Decimal(10).ln()),
+// written here apart from math.h's own digits.
+template <class Real>
+struct ExpLogValues final {
+    Real e;
+    Real log2e;
+    Real log10e;
+    Real ln2;
+    Real ln10;
+};
+
+template <class Real>
+ExpLogValues<Real> exp_log_values() {
+    const Real one = 1;
+    const Real two = 2;
+    const Real ten = 10;
+    if (library_exp_log_precise<Real>()) {
+        const ExpLogValues<Real> computed{std::exp(one), one / std::log(two), one / std::log(ten), std::log(two),
+                                          std::log(ten)};
+        return computed;
+    }
+    const ExpLogValues<Real> digits{static_cast<Real>(2.718281828459045235360287471352662497757L),
+                                    static_cast<Real>(1.442695040888963407359924681001892137427L),
+                                    static_cast<Real>(0.4342944819032518276511289189166050822944L),
+                                    static_cast<Real>(0.6931471805599453094172321214581765680755L),
+                                    static_cast<Real>(2.302585092994045684017991454684364207601L)};
+    return digits;
+}
+
 template <class Real>
 void check_set(Real e, Real log2e, Real log10e, Real ln2, Real ln10, Real pi, Real pi_2, Real pi_4, Real one_pi,
                Real two_pi, Real two_sqrtpi, Real sqrt2, Real sqrt1_2) {
     const Real one = 1;
     const Real two = 2;
-    const Real ten = 10;
     const Real computed_pi = std::acos(-one);
-    CHECK(within_two_ulps(e, std::exp(one)));
-    CHECK(within_two_ulps(log2e, one / std::log(two)));
-    CHECK(within_two_ulps(log10e, one / std::log(ten)));
-    CHECK(within_two_ulps(ln2, std::log(two)));
-    CHECK(within_two_ulps(ln10, std::log(ten)));
+    const ExpLogValues<Real> expected = exp_log_values<Real>();
+    CHECK(within_two_ulps(e, expected.e));
+    CHECK(within_two_ulps(log2e, expected.log2e));
+    CHECK(within_two_ulps(log10e, expected.log10e));
+    CHECK(within_two_ulps(ln2, expected.ln2));
+    CHECK(within_two_ulps(ln10, expected.ln10));
     CHECK(within_two_ulps(pi, computed_pi));
     CHECK(within_two_ulps(pi_2, computed_pi / two));
     CHECK(within_two_ulps(pi_4, computed_pi / (two * two)));

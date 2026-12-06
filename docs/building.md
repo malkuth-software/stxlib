@@ -56,7 +56,10 @@ ctest --test-dir build-web --output-on-failure
 Options: `STXLIB_EMSCRIPTEN_FILESYSTEM` (`js`, MEMFS and IDBFS, the
 default; or `wasmfs`, memory and OPFS), `STXLIB_EMSCRIPTEN_POOL_SIZE` (the
 pthread pool, 8), `STXLIB_EMSCRIPTEN_EXIT_RUNTIME` (on in test builds, off
-for pages). `stxlib_state` is static there; the allocator is stx_minmallocpp, as
+for pages). The main thread's stack is 4 MiB (`STACK_SIZE`, the size
+STXlib gives the threads it starts; Emscripten's own 64 KiB overflows into
+static data unguarded), and test builds link `STACK_OVERFLOW_CHECK=2`.
+`stxlib_state` is static there; the allocator is stx_minmallocpp, as
 elsewhere (`STXLIB_ALLOCATOR=host` is admitted, with the ownership tags on).
 CI: a web job is added after the first green web run on the M4; it will
 run the three commands above after installing emsdk 7.0.3 (`emsdk install

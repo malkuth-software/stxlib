@@ -199,6 +199,9 @@ void test_storage() {
     const Result short_verbs = stxlib::path_data::read(bytes_of(text), verb_view, point_view);
     CHECK(short_verbs.problem == Problem::storage_exceeded);
     CHECK(short_verbs.verb_count == 2U && short_verbs.point_count == 2U);
+    // The offset is the command that did not fit (the arc's letter), not
+    // the end of its arguments.
+    CHECK(short_verbs.error_offset == 13U);
     CHECK(verbs[0] == Verb::move && verbs[1] == Verb::line);
     // Exactly the measured storage reads it whole.
     std::array<Verb, 5> exact_verbs{};

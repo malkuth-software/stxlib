@@ -84,7 +84,10 @@ private:
                    Staged& staged) const noexcept;
     // Writes `staged` whole; false (writing nothing) when it does not fit.
     [[nodiscard]] bool commit(const Staged& staged) noexcept;
+    // The read stopped by `problem` at the current offset, or at `offset`
+    // (the command a problem belongs to, for one found after its letter).
     [[nodiscard]] Result stopped(Problem problem) const noexcept;
+    [[nodiscard]] Result stopped_at(Problem problem, usize offset) const noexcept;
     [[nodiscard]] char at(const usize index) const noexcept { return text_.data()[index]; }
 
     View<char> text_;
@@ -272,11 +275,16 @@ bool Reader::commit(const Staged& staged) noexcept {
 }
 
 Result Reader::stopped(const Problem problem) const noexcept {
+    const Result result = stopped_at(problem, at_);
+    return result;
+}
+
+Result Reader::stopped_at(const Problem problem, const usize offset) const noexcept {
     Result result{};
     result.problem = problem;
     result.verb_count = verb_count_;
     result.point_count = point_count_;
-    result.error_offset = at_;
+    result.error_offset = offset;
     return result;
 }
 
@@ -284,6 +292,10 @@ Result Reader::run() noexcept {
     char command = '\0';
     skip_separators();
     while (at_ < text_.count()) {
+        // Where this command starts: its letter, or the first number of an
+        // implicit repeat. A path that does not start with a move, and a
+        // command that does not fit the storage, stop here.
+        const usize command_start = at_;
         const char character = at(at_);
         if (is_letter(character)) {
             command = character;
@@ -296,7 +308,7 @@ Result Reader::run() noexcept {
         }
         const bool relative = command >= 'a' && command <= 'z';
         const char upper = relative ? static_cast<char>(command - 'a' + 'A') : command;
-        if (verb_count_ == 0U && upper != 'M') return stopped(Problem::syntax);
+        if (verb_count_ == 0U && upper != 'M') return stopped_at(Problem::syntax, command_start);
         Staged staged{};
         // A drawing command after a close starts at the closed subpath's
         // start (SVG 1.1 8.3.3).
@@ -409,7 +421,7 @@ Result Reader::run() noexcept {
             break;
         default: return stopped(Problem::syntax);
         }
-        if (!commit(staged)) return stopped(Problem::storage_exceeded);
+        if (!commit(staged)) return stopped_at(Problem::storage_exceeded, command_start);
         if (upper == 'M') start_ = next_current;
         current_ = next_current;
         closed_ = closes;
