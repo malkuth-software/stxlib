@@ -143,10 +143,14 @@ void list_reserved_cycle_allocates_nothing() {
 
 void list_refused_push_changes_nothing() {
     BatchList<u32> list{};
-    CHECK(list.push_copy(7).succeeded());
-    // Fill the incoming buffer to its capacity, so the next push must grow.
+    // capacity() is the smaller buffer's, so both are reserved alike first:
+    // filling to it then fills the incoming buffer, and the next push must
+    // grow. (Without the reserve the draining buffer has none, capacity()
+    // is 0, and the push under test found room and allocated nothing.)
+    CHECK(list.reserve(8).succeeded());
     while (list.pending_count() < list.capacity()) CHECK(list.push_copy(7).succeeded());
     const usize pending = list.pending_count();
+    CHECK(pending == list.capacity() && pending >= 8);
     stxlib::detail::arm_vocabulary_refusals(0);
     const stxlib::OperationStatus refused = list.push_copy(8);
     stxlib::detail::disarm_vocabulary_refusals();

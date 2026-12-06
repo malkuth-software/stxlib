@@ -13,7 +13,7 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 | Component | Clauses | Calls driven | Blocks (legal + misuse) | States reached | Edges reached | Defects (found / fixed) | Legal false positives | Obligations (discharged / all) |
 |---|---|---|---|---|---|---|---|---|
 | stxlib::AtomicWord | 0 | 4 of 8 | 5 + 0 | 1 of 1 | 5 of 4 | 0 / 0 | 0 | 0 / 0 |
-| stxlib::detail::BatchQueue | 0 | 0 of 5 | 0 + 0 | not driven | not driven | not run | not run | 0 / 1 (1 open, covered by blocks or tests) |
+| stxlib::detail::BatchQueue | 0 | 5 of 5 | 6 + 0 | not run | not run | not run | not run | 0 / 1 (1 open, covered by blocks or tests) |
 | stxlib::Buffer | 1 | 6 of 6 | 7 + 1 | 1 of 1 | 7 of 6 | 0 / 0 | 0 | 1 / 1 |
 | stxlib::Context | 0 | 2 of 2 | 3 + 0 | not run | not run | not run | not run | 1 / 2 (1 open, covered by blocks or tests) |
 | stxlib::fft::Plan32 | 27 | 11 of 12 | 12 + 24 | 2 of 2 | 12 of 16 | 0 / 0 | 0 | 48 / 48 |
@@ -48,7 +48,6 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 - stxlib::AtomicWord wait: it blocks until another thread changes the word, and the engine has one thread; tests/atomic_word_tests.cpp covers it.
 - stxlib::AtomicWord wait_until: a timed wait for a change no other thread makes: each block would wait out its interval; tests/atomic_word_tests.cpp covers it.
 - stxlib::AtomicWord wait_for: a timed wait for a change no other thread makes: each block would wait out its interval; tests/atomic_word_tests.cpp covers it.
-- stxlib::detail::BatchQueue (every call): no [engine] table.
 - stxlib::fft::Plan32 bytes: arguments the engine does not draw (no engine.invoke).
 - stxlib::fft::Plan64 bytes: arguments the engine does not draw (no engine.invoke).
 - stxlib::File create_directory: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.

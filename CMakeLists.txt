@@ -1852,7 +1852,7 @@ if(STXLIB_TESTS)
         # K/N` over the run's cases; tests/ic/ic_run.cpp): whole, it timed out
         # at 180 s on stxlib#16's linux-glibc asan leg once the context and io
         # components came in (STXlib CI budget: no test over a minute). 13 is
-        # prime to the run's natural groups (200 cases, legal and misuse, 28
+        # prime to the run's natural groups (200 cases, legal and misuse, 29
         # components), so each shard takes its share of every component.
         # stxlib_ic_engine_run_partition checks, without running a case, that
         # the shards together hold every case of the run exactly once.

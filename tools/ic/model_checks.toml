@@ -78,7 +78,7 @@ runs = [
 ]
 
 [[check]]
-id = "stxlib.batch_queue.handoff_weak_memory"
+id = "stxlib.detail.batchqueue.handoff_weak_memory"
 declaration = "include/stxlib/batch_queue.ic.toml"
 tool = "GenMC"
 level = "model-checked"

@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "include/stxlib/batch_queue.ic.toml",
-    "sha256": "62482439727bb7ea02dcb257346e8561f1ed7b4d0e745471359ff523279baa86"
+    "sha256": "4823cf3051532ec133ae452a0a74672981484f1099e9dff13e340d6dcfc65e7a"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -19,12 +19,13 @@
         "two producers, two detaches and up to five nodes show every ordering of the protocol's operations on the one head word (every operation is a read-modify-write of that word except the producer's own link and payload writes)"
       ],
       "status": "open",
-      "method": "GenMC (RC11 and IMM) over proofs/genmc/stxlib_batch_queue.c, a step-for-step model of BatchQueue::push and BatchQueue::take with each operation's memory order, in four scenarios (two producers racing two detaches; a detach of an empty queue racing a push; a recycled node pushed again racing a producer; two producers racing a take, a close and a take), and four deliberately broken variants that must fail (a relaxed push; a relaxed take; a take by load then store; a take after the close that unseals and reseals the head in two steps).",
+      "method": "GenMC (RC11 and IMM) over proofs/genmc/stxlib_batch_queue.c, a step-for-step model of BatchQueue::push, BatchQueue::take and BatchQueue::close with each operation's memory order, in four scenarios (two producers racing two detaches; a detach of an empty queue racing a push; a recycled node pushed again racing a producer; two producers racing a take, a close and a take), and four deliberately broken variants that must fail (a relaxed push; a relaxed take; a take by load then store; a take after the close that unseals and reseals the head in two steps).",
       "covered_by": {
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
-      }
+      },
+      "not_deduced": "stated in words only (no given and shows)"
     }
   ]
 }
