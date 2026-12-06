@@ -3,30 +3,35 @@
  * define other constants such are practical and useful").
  *
  * Where the functions come from:
- * - x86_64-pc-windows-msvc (STXlib's own C library headers, found through
- *   the forwarding math.h in src/hosted/windows/crt/include): STXlib's own
- *   declarations (stxlib_math_ucrt.h). Every double function is
- *   ucrtbase.dll's; a float function is ucrtbase.dll's where it exports
- *   one, else STXlib's inline form over the double one; every long double
- *   function is STXlib's inline form (long double is double there).
+ * - {x86_64,aarch64}-pc-windows-msvc (STXlib's own C library headers in
+ *   src/hosted/windows/crt/include): STXlib's own declarations
+ *   (stxlib_math_ucrt.h), which that directory's math.h includes. Every
+ *   double function is ucrtbase.dll's; a float function is ucrtbase.dll's
+ *   where it exports one, else STXlib's inline form over the double one;
+ *   every long double function is STXlib's inline form (long double is
+ *   double there).
  * - macOS: the host's, libsystem_m through Apple's <math.h>.
  * - Linux: the host's, glibc's libm through glibc's <math.h>.
  * - FreeBSD: the host's, msun (libm) through FreeBSD's <math.h>.
  * - Emscripten: the host's, the musl-derived libc in Emscripten's sysroot
  *   (its libm is part of libc) through its <math.h>.
- * On the hosted targets this header comes first and reaches the host's
- * through #include_next, so the host's declarations, classification macros
- * and FP_* values stay the host's; only the constants below are added
- * where the host left them out, with the values glibc uses.
+ * On every target this header reaches the next math.h through
+ * #include_next, so the C library's declarations, classification macros
+ * and FP_* values stay the C library's; only the constants below are added
+ * where the C library left them out, with the values glibc uses.
  *
- * libc++: <cmath> includes <math.h>; libc++'s own math.h reaches the C
- * library's through #include_next. Found before libc++'s (an include
- * directory searched ahead of the toolchain's C++ headers), this header's
- * #include_next reaches libc++'s math.h, which reaches the host's; found
- * after it, libc++'s #include_next reaches this header, which reaches the
- * host's. Either way libc++'s math.h is included once and the C library's
- * last, as <cmath> requires. On Windows the C library's math.h is the end
- * of that chain: this header includes no other math.h there.
+ * libc++: <cmath> includes <math.h> and requires libc++'s own math.h
+ * (_LIBCPP_MATH_H), which reaches the C library's through #include_next.
+ * Found before libc++'s (an include directory searched ahead of the C++
+ * headers, as stxlib_state's is), this header's #include_next reaches
+ * libc++'s math.h, which reaches the C library's; found after it, libc++'s
+ * #include_next reaches this header, which reaches the C library's. Either
+ * way each math.h is included once and the C library's comes last, as
+ * <cmath> requires. On the Windows targets the C library's math.h
+ * (crt/include/math.h) includes its declarations and then this header, by
+ * path, for the constants; this header skips its #include_next there
+ * (STXLIB_MATH_UCRT_H is defined), so a directory order that puts the C
+ * library's math.h first ends the chain at once, with the constants.
  *
  * The constants are visible unless the translation unit asks for strict ISO
  * C or C++ with no feature-test macro that allows more (glibc hides them the
@@ -37,15 +42,9 @@
 #ifndef STXLIB_MATH_H
 #define STXLIB_MATH_H
 
-#if defined(_WIN32) && defined(__has_include)
-#if __has_include(<stxlib_crt_common.h>)
-#define _STXLIB_MATH_OWN_CRT 1
-#endif
-#endif
-
-#if defined(_STXLIB_MATH_OWN_CRT)
-#include <stxlib_math_ucrt.h>
-#else
+/* STXlib's Windows math.h includes this header after its declarations;
+ * everywhere else the next math.h in the search order is reached here. */
+#if !defined(STXLIB_MATH_UCRT_H)
 #include_next <math.h>
 #endif
 
