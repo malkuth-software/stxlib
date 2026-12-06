@@ -833,7 +833,12 @@ void client_stops_reading() {
     // Nobody reads the output. The server answers until the output's pipe,
     // the edge and the lanes are full, then pushes back on its input: it
     // says so (input_holds), with a message it has not read in the window,
-    // so what it has read is short of what was sent.
+    // so what it has read is short of what was sent. The output backed up
+    // first: an input hold alone can be passing (a pump behind under load,
+    // with room still in the pipe), and a stop then would leave nothing
+    // queued to back up (the probe of 2026-12-06: 62 KB written, all of it
+    // in the pipe).
+    wait_for_backed_up(client.server, "the server's output to back up");
     wait_for_counters(client.server, &input_pushed_back, "the server to push back on its input");
     const stxlib::u64 last = client.server.counters().messages_read;
     CHECK(last > 0);
@@ -849,7 +854,7 @@ void client_stops_reading() {
     // backpressure. abort() (the program's escalation) discards, and the
     // edge's blocked write and read are cancelled and joined.
     client.server.stop();
-    wait_for_backed_up(client.server, "the server's output to back up");
+    wait_for_backed_up(client.server, "the server's output to stay backed up");
     client.server.abort();
     CHECK(client.server.wait() == ServeEnd::stopped);
     // The server's input is closed: the flooder's write fails and it ends.
@@ -1017,9 +1022,11 @@ void stop_with_queued_replies(const bool reads) {
     const stxlib::io::StreamId served = (*pair.value()).first;
     const stxlib::io::StreamId peer = (*pair.value()).second;
     CHECK(server.start(loop, served, served).succeeded());
-    // Requests until the server says it stops reading them (its output is
-    // full: the client holds the replies).
-    for (int index = 0; index < 20000 && !input_pushed_back(server.counters()); ++index) {
+    // Requests until the server says it stops reading them with its output
+    // full (the client holds the replies): both, since an input hold alone
+    // can be passing under load (client_stops_reading).
+    for (int index = 0; index < 20000 && !(input_pushed_back(server.counters()) && server.output_backed_up());
+         ++index) {
         const std::string framed = modern(std::to_string(100 + index), "server/discover", "") + "\n";
         const stxlib::io::SendResult sent =
             loop.send(peer, View<Byte>(reinterpret_cast<const Byte*>(framed.data()), framed.size()));
@@ -1027,6 +1034,7 @@ void stop_with_queued_replies(const bool reads) {
         if (sent != stxlib::io::SendResult::accepted) stxlib::sleep_for(Duration::milliseconds(2));
     }
     CHECK(input_pushed_back(server.counters()));
+    CHECK(server.output_backed_up());
     CHECK(server.counters().messages_read > 0);
     server.stop();
     wait_for_backed_up(server, "the server's output to back up");
