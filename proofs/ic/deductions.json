@@ -3469,9 +3469,9 @@
     {
       "id": "stxlib.atomicpool.create.requires.create_some_threads",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3481,15 +3481,15 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/thread_pool.cpp:238"
+        "guard at src/core/thread_pool.cpp:248"
       ]
     },
     {
       "id": "stxlib.atomicpool.create.refusal.create_some_threads",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3499,15 +3499,15 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/thread_pool.cpp:238"
+        "guard at src/core/thread_pool.cpp:248"
       ]
     },
     {
       "id": "stxlib.atomicpool.create.requires.create_thread_limit",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3517,15 +3517,15 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/thread_pool.cpp:241"
+        "guard at src/core/thread_pool.cpp:251"
       ]
     },
     {
       "id": "stxlib.atomicpool.create.refusal.create_thread_limit",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3535,15 +3535,15 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/thread_pool.cpp:241"
+        "guard at src/core/thread_pool.cpp:251"
       ]
     },
     {
       "id": "stxlib.atomicpool.run.requires.batch_task_limit",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3553,15 +3553,15 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/thread_pool.cpp:186"
+        "guard at src/core/thread_pool.cpp:196"
       ]
     },
     {
       "id": "stxlib.atomicpool.run.refusal.batch_task_limit",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3571,15 +3571,15 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/thread_pool.cpp:186"
+        "guard at src/core/thread_pool.cpp:196"
       ]
     },
     {
       "id": "stxlib.atomicpool.begin.requires.begin_some_tasks",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3589,15 +3589,15 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/thread_pool.cpp:330"
+        "guard at src/core/thread_pool.cpp:340"
       ]
     },
     {
       "id": "stxlib.atomicpool.begin.refusal.begin_some_tasks",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3608,16 +3608,16 @@
         "a check that ends the process changes nothing a caller observes when it returns; an output parameter is not the object"
       ],
       "steps": [
-        "guard at src/core/thread_pool.cpp:330",
+        "guard at src/core/thread_pool.cpp:340",
         "check_not_batch_owner precedes the guard: it only reads, returns or ends the process (read from its body)"
       ]
     },
     {
       "id": "stxlib.atomicpool.begin.requires.batch_task_limit",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3627,15 +3627,15 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/thread_pool.cpp:186"
+        "guard at src/core/thread_pool.cpp:196"
       ]
     },
     {
       "id": "stxlib.atomicpool.begin.refusal.batch_task_limit",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3645,15 +3645,15 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/thread_pool.cpp:186"
+        "guard at src/core/thread_pool.cpp:196"
       ]
     },
     {
       "id": "stxlib.atomicpool.run.outside.empty",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3667,16 +3667,16 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "AtomicPool::run read at src/core/thread_pool.cpp:285 in the state empty (state_ == nullptr)",
+        "AtomicPool::run read at src/core/thread_pool.cpp:295 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument, PoolFailure::empty_pool"
       ]
     },
     {
       "id": "stxlib.atomicpool.run.outside.open",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3691,16 +3691,16 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "AtomicPool::run read at src/core/thread_pool.cpp:285 in the state open (state_ != nullptr && (*state_).batch_open && (*state_).batch_owner == current_thread().value())",
+        "AtomicPool::run read at src/core/thread_pool.cpp:295 in the state open (state_ != nullptr && (*state_).batch_open && (*state_).batch_owner == current_thread().value())",
         "path 1: the process ends (a requirement)"
       ]
     },
     {
       "id": "stxlib.atomicpool.begin.outside.empty",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3714,16 +3714,16 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "AtomicPool::begin read at src/core/thread_pool.cpp:325 in the state empty (state_ == nullptr)",
+        "AtomicPool::begin read at src/core/thread_pool.cpp:335 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument, PoolFailure::empty_pool"
       ]
     },
     {
       "id": "stxlib.atomicpool.begin.outside.open",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3738,16 +3738,16 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "AtomicPool::begin read at src/core/thread_pool.cpp:325 in the state open (state_ != nullptr && (*state_).batch_open && (*state_).batch_owner == current_thread().value())",
+        "AtomicPool::begin read at src/core/thread_pool.cpp:335 in the state open (state_ != nullptr && (*state_).batch_open && (*state_).batch_owner == current_thread().value())",
         "path 1: the process ends (a requirement)"
       ]
     },
     {
       "id": "stxlib.atomicpool.begin.moves",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3758,6 +3758,7 @@
         "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
         "current_thread() in a condition only reads",
         "admits_begin_some_tasks() in a condition only reads",
+        "a loop that writes no state member: for (u32 wake = 0; wake < wakes; ++wake) pool.work_cv.notify_one();",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
@@ -3774,9 +3775,9 @@
     {
       "id": "stxlib.atomicpool.wait.outside.empty",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3790,16 +3791,16 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "AtomicPool::wait read at src/core/thread_pool.cpp:353 in the state empty (state_ == nullptr)",
+        "AtomicPool::wait read at src/core/thread_pool.cpp:363 in the state empty (state_ == nullptr)",
         "path 1: names ErrorKind::invalid_argument, PoolFailure::empty_pool"
       ]
     },
     {
       "id": "stxlib.atomicpool.wait.moves",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe",
+      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
       "sources": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -10930,6 +10931,11 @@
   ],
   "open": [
     {
+      "id": "stxlib.detail.batchqueue.handoff_weak_memory",
+      "declaration": "include/stxlib/batch_queue.ic.toml",
+      "why": "stated in words only (no given and shows)"
+    },
+    {
       "id": "stxlib.context.cancel.moves",
       "declaration": "include/stxlib/context.ic.toml",
       "why": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
@@ -10983,6 +10989,11 @@
       "id": "stxlib.memory.identity",
       "declaration": "include/stxlib/memory.ic.toml",
       "why": "a stale identity here is an address, not a state of an object (no represents table): that every address no live block starts at is refused needs the release path's tests read as one condition equal to that, which the deducer does not do"
+    },
+    {
+      "id": "stxlib.atomicpool.batch_wake_never_lost",
+      "declaration": "include/stxlib/thread_pool.ic.toml",
+      "why": "stated in words only (no given and shows)"
     },
     {
       "id": "stxlib.io.detail.lane.protocol_weak_memory",

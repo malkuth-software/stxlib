@@ -24,7 +24,8 @@
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
-      }
+      },
+      "not_deduced": "stated in words only (no given and shows)"
     }
   ]
 }

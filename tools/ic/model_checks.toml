@@ -165,3 +165,29 @@ runs = [
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=1", "-DBROKEN_CHECK_BEFORE_REGISTER", "proofs/genmc/stxlib_context_wake.c"], expect = "fail", failing_text = "Assertion violation: lost_wake == 0" },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=1", "-DBROKEN_UNLOCKED_REGISTERED_CHECK", "proofs/genmc/stxlib_context_wake.c"], expect = "fail", failing_text = "Assertion violation: lost_wake == 0" },
 ]
+
+[[check]]
+id = "stxlib.atomicpool.batch_wake_never_lost"
+declaration = "include/stxlib/thread_pool.ic.toml"
+tool = "GenMC"
+level = "model-checked"
+method = "GenMC (RC11) over proofs/genmc/stxlib_pool_wake.c: three scenarios pass, two broken variants fail (publish and wake without sleep_lock, the store-buffer shape; wakes before the tickets)."
+premises = [
+  "the model's steps are the code's (publish_batch and run_worker in src/core/thread_pool.cpp)",
+  "GenMC explores every execution RC11 allows for the model's bounded threads",
+]
+sources = [
+  "proofs/genmc/stxlib_pool_wake.c",
+  "src/core/thread_pool.cpp",
+  "include/stxlib/thread_pool.hpp",
+]
+passing_text = "No errors were detected"
+failing_status = 42
+failing_text = "Assertion violation"
+runs = [
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=1", "proofs/genmc/stxlib_pool_wake.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=2", "proofs/genmc/stxlib_pool_wake.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=3", "proofs/genmc/stxlib_pool_wake.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=1", "-DBROKEN_UNLOCKED_PUBLISH", "proofs/genmc/stxlib_pool_wake.c"], expect = "fail", failing_text = "Assertion violation: lost_wake == 0" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=3", "-DBROKEN_WAKE_BEFORE_PUBLISH", "proofs/genmc/stxlib_pool_wake.c"], expect = "fail", failing_text = "Assertion violation: lost_wake == 0" },
+]

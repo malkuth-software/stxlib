@@ -169,6 +169,15 @@ void stop_workers(AtomicPool::State& pool) noexcept {
 
 // Publishes a validated batch of `count` tasks to the workers. The caller
 // holds run_lock and sleep_lock; workers wake once sleep_lock is released.
+//
+// The wake is counted: one notify_one per task, at most one per worker, so
+// a batch of two tasks wakes two workers, not every worker behind the one
+// sleep_lock. No wake is lost (proofs/genmc/stxlib_pool_wake.c): the batch
+// is published under sleep_lock, and a worker blocks only after reading
+// work_or_terminate false under the same lock, so a worker not yet asleep
+// sees the batch, and each sleeping one needs no more than the wakes sent;
+// the first worker to wake claims tickets until none is left, so one wake
+// is enough to finish the batch. stop_workers still wakes every worker.
 void publish_batch(AtomicPool::State& pool, const PoolTask* const tasks, const u32 count) noexcept {
     pool.tasks = tasks;
     const u64 target_claims = static_cast<u64>(pool.thread_count) * claims_per_worker_target;
@@ -178,7 +187,8 @@ void publish_batch(AtomicPool::State& pool, const PoolTask* const tasks, const u
     pool.pending.store(count, std::memory_order_relaxed);
     pool.claim_size.store(static_cast<u32>(claim_size), std::memory_order_relaxed);
     pool.remaining.store(count, std::memory_order_release);
-    pool.work_cv.notify_all();
+    const u32 wakes = count < pool.thread_count ? count : pool.thread_count;
+    for (u32 wake = 0; wake < wakes; ++wake) pool.work_cv.notify_one();
 }
 
 // The checks shared by run and begin, which differ only on empty batches.

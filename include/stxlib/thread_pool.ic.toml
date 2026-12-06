@@ -119,3 +119,15 @@ engine = { expect = ["::stxlib_ic::inputs::pool_finished(slot)"] }
 name = "is_worker"
 declarations = ["[[nodiscard]] bool is_worker() const noexcept;"]
 engine = { result_type = "bool", expect = ["!result"] }
+
+# The counted wake's delivery is a property of every weak-memory execution:
+# GenMC's to decide, discharged by the runs tools/ic_record_run.py records.
+[[obligation]]
+id = "batch_wake_never_lost"
+statement = "Under every execution the C11 memory model allows, a batch published with one work_cv.notify_one per task, at most one per worker, while sleep_lock is held, is always finished: a worker that reads no ticket and counts itself asleep under sleep_lock before the publish is reached by a wake, a worker that looks after the publish sees the tickets, and the first worker awake claims every ticket left; every task runs exactly once."
+method = "GenMC (RC11) over proofs/genmc/stxlib_pool_wake.c, a model of publish_batch and run_worker with work_cv as sleeper and wake counts under sleep_lock, in three scenarios (two workers and one task; two workers and two tasks; three workers and one task), with two deliberately broken variants that must fail (the publish and its wakes without sleep_lock, the store-buffer shape; the wakes sent before the tickets are stored). A worker in the model leaves its block only when it finds a wake, as ConditionVariable::wait does; a worker still blocked returns, and main judges whether a wake was owed to it."
+model_check = "tools/ic/model_checks.toml"
+premises = [
+  "the model's steps are the code's (publish_batch and run_worker in src/core/thread_pool.cpp)",
+  "ConditionVariable::notify_one wakes at most one thread blocked in wait and is lost when none is, and wait rechecks its predicate under the mutex after every wake (threads.cpp)",
+]
