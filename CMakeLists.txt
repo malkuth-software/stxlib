@@ -1178,7 +1178,8 @@ if(STXLIB_TESTS)
 
     set(stxlib_boundary_tests vocabulary memory platform path files threads thread_pool local_time rounding
                                owned_vocabulary owned_text ascii_search heap transcode thread_records channels
-                               atomic_word stop_token locks casts trivial_relocation unique_callback math_header)
+                               atomic_word stop_token locks casts trivial_relocation unique_callback math_header
+                               batch_queue)
     if(STXLIB_EXCEPTIONS)
         list(APPEND stxlib_boundary_tests gate trampoline shadow)
     endif()

@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "component": "stxlib::detail::BatchQueue",
+  "generated_by": "tools/ic_declarations.py",
+  "declaration": {
+    "path": "include/stxlib/batch_queue.ic.toml",
+    "sha256": "62482439727bb7ea02dcb257346e8561f1ed7b4d0e745471359ff523279baa86"
+  },
+  "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
+  "obligations": [
+    {
+      "id": "stxlib.detail.batchqueue.handoff_weak_memory",
+      "kind": "stated",
+      "statement": "Under every execution RC11 and IMM allow, the batch queue (push by a compare-exchange of the head, release on success and relaxed on failure; take by an acquire exchange of the head with null, then a private reversal; close by an acquire exchange of the head with the seal, which every later push finds and refuses) hands every pushed node to the consumer exactly once, with the payload and link its producer wrote before the push, each producer's nodes in its push order across batches; a take of an empty queue gives an empty batch; a node taken, recycled and pushed again is handed over again with its new payload (no ABA); and a push racing the close is either refused or handed over once, never stranded.",
+      "level": "none",
+      "tool": null,
+      "premises": [
+        "the model's steps are the code's (push, take and close in include/stxlib/detail/batch_queue.hpp; a change to any changes the model)",
+        "two producers, two detaches and up to five nodes show every ordering of the protocol's operations on the one head word (every operation is a read-modify-write of that word except the producer's own link and payload writes)"
+      ],
+      "status": "open",
+      "method": "GenMC (RC11 and IMM) over proofs/genmc/stxlib_batch_queue.c, a step-for-step model of BatchQueue::push and BatchQueue::take with each operation's memory order, in four scenarios (two producers racing two detaches; a detach of an empty queue racing a push; a recycled node pushed again racing a producer; two producers racing a take, a close and a take), and four deliberately broken variants that must fail (a relaxed push; a relaxed take; a take by load then store; a take after the close that unseals and reseals the head in two steps).",
+      "covered_by": {
+        "mechanism": "model check",
+        "file": "tools/ic/model_checks.toml",
+        "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
+      }
+    }
+  ]
+}
