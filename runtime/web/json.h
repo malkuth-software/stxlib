@@ -29,8 +29,8 @@
 //
 // The result is a tape of tokens in document order. Each container token
 // records where its contents end, so a value is skipped in one step.
-// Strings are decoded once, in place, into the document's own copy of the
-// input.
+// Strings are decoded once into the document's arena (the input's size),
+// each at its own offset.
 
 #ifndef STXLIB_RUNTIME_WEB_JSON_H
 #define STXLIB_RUNTIME_WEB_JSON_H
@@ -120,7 +120,7 @@ class JsonOutcome;
 class JsonDocument;
 [[nodiscard]] JsonOutcome parse_json(std::span<const char> text, JsonDocument& document) noexcept;
 
-// A parsed document. Large (about 56 KiB: its copy of the input, the
+// A parsed document. Large (about 56 KiB: its arena of the input's size, the
 // core's node block and the tokens); the caller owns one, in static
 // storage, and reuses it. It borrows nothing: the input may change after
 // parse_json returns.
@@ -133,7 +133,8 @@ public:
     [[nodiscard]] std::size_t token_count() const noexcept;
     // index below token_count (asserted).
     [[nodiscard]] const JsonToken& token(std::size_t index) const noexcept;
-    // The document's arena: its copy of the input, strings decoded in place.
+    // The document's arena: each string's decoded text and each number's
+    // text at its input offset (nothing else in it is meaningful).
     [[nodiscard]] std::span<const char> text() const noexcept;
 
     // In the object at object_index, the value of the member whose key

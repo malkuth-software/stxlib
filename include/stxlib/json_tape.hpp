@@ -13,24 +13,24 @@
 // The tape. Every value, and every member's name, is one 16-byte node in one
 // array, in document order of its start (a container before its contents).
 // An array's elements, and an object's members, are linked by index; a
-// member's name is the node just before its value. Strings are decoded in
-// place inside the arena, the reader's own copy of the input, so a read
-// holds the input's bytes once and one node per value, whatever the shape.
+// member's name is the node just before its value. Strings are decoded
+// into the arena, a block of the input's size that holds each string's
+// decoded text and each number's text at its own offset, so a read holds
+// the input's bytes once and one node per value, whatever the shape.
 // Nothing recurses.
 //
 // A read in two steps (JsonTapeReader):
-//   1. prepare(): checks the limits and the input's size, copies the input
-//      into the arena (the input's size) and, in the same pass, counts the
-//      bytes that can introduce a node ('[', '{', ',' and ':'). That count
-//      bounds the nodes any parse of this input writes, valid or not
-//      (DESIGN.md, "The node bound"), which sizes the node block.
-//   2. read(): one pass over the arena with an explicit stack of at most
+//   1. prepare(): checks the limits, the input's size and the byte order
+//      mark, and sizes the node block from the input's size alone: the node
+//      bound (DESIGN.md, "The node bound") caps the nodes any parse of n
+//      bytes writes, valid or not. Nothing is read yet.
+//   2. read(): one pass over the input with an explicit stack of at most
 //      JsonLimits::depth frames, kept in the node block, writing nodes,
-//      decoding strings in place and checking every rule and limit.
-// The copy-and-count and the string scanner each have a scalar reference
-// and a 128-bit vector form (SSE2, NEON); the caller picks one (json.hpp
-// picks by stxlib::simd::selected_level). Both give the same tape for every
-// input; the fuzz targets compare them.
+//      decoding strings into the arena and checking every rule and limit.
+// The string scanner has a scalar reference and a 128-bit vector form
+// (SSE2, NEON); the caller picks one (json.hpp picks by
+// stxlib::simd::selected_level). Both give the same tape for every input;
+// the fuzz targets compare them.
 //
 // The rules, beyond RFC 8259's grammar:
 // - the input is UTF-8; a byte order mark is refused (byte_order_mark), as
@@ -45,8 +45,10 @@
 // - an object naming one member twice is refused (duplicate_name) unless
 //   JsonOptions::duplicates is keep, which keeps both in document order;
 //   objects of up to eight members are checked pair by pair as each name is
-//   read, larger ones by sorting their names when they close (no hash an
-//   input could flood);
+//   read, larger ones through a hash table of their names when they close,
+//   whose probing has a budget of twice the member count: past it the
+//   object's names are sorted instead, so no choice of names makes the
+//   check worse than linear work before an O(m log m) sort;
 // - numbers are checked against the grammar only and keep their text
 //   (json_read_signed, json_read_unsigned and json_read_double read them).
 // Each limit, exceeded, gives its own JsonError and where it was met. When
@@ -203,7 +205,10 @@ struct JsonFrame final {
     u32 last_child;
     u32 members;
     JsonNodeKind kind;
-    u8 reserved[3];
+    // json_node_member for an object (its children are member values), 0
+    // for an array.
+    u8 member_flag;
+    u8 reserved[2];
 };
 static_assert(sizeof(JsonFrame) == 16, "a JSON frame is 16 bytes");
 
@@ -217,24 +222,35 @@ inline constexpr u32 json_small_object_members = 8;
 
 // The node bound (DESIGN.md): a parse of an n-byte input, valid or not,
 // writes at most
-//   - 1 + (bytes that are '[', '{', ',' or ':');
 //   - (n + 1 + depth) / 2 + 1;
 //   - 2 * values + 1.
-[[nodiscard]] constexpr usize json_node_capacity(const usize input_bytes, const usize node_bytes,
-                                                 const JsonLimits& limits) noexcept {
-    const usize by_structure = node_bytes + 1;
+[[nodiscard]] constexpr usize json_node_capacity(const usize input_bytes, const JsonLimits& limits) noexcept {
     const usize by_size = (input_bytes + 1 + static_cast<usize>(limits.depth)) / 2 + 1;
     const usize by_values = static_cast<usize>(limits.values) * 2 + 1;
-    const usize capacity = json_smaller(by_structure, json_smaller(by_size, by_values));
+    const usize capacity = json_smaller(by_size, by_values);
     return capacity;
 }
 
-// Names one large object can hold: one per colon, and no more than there
-// are values; none when names are kept or no object can be large.
-[[nodiscard]] constexpr usize json_scratch_capacity(const usize colon_bytes, const JsonLimits& limits,
+// The members one object of an n-byte input can have: each takes at least
+// five bytes ("":0 and a separator) after the braces, so at most
+// (n + 1) / 5 of them, and no more than the value and member limits.
+[[nodiscard]] constexpr usize json_object_member_bound(const usize input_bytes, const JsonLimits& limits) noexcept {
+    const usize by_size = (input_bytes + 1) / 5 + 1;
+    const usize by_limits = json_smaller(static_cast<usize>(limits.values), static_cast<usize>(limits.members));
+    const usize bound = json_smaller(by_size, by_limits);
+    return bound;
+}
+
+// The large-object check's table (u32 entries): a power of two, at least 16
+// and at least twice the most members one object can have; none when names
+// are kept or no object can be large. Its sorted form needs one entry per
+// member, which this covers.
+[[nodiscard]] constexpr usize json_scratch_capacity(const usize input_bytes, const JsonLimits& limits,
                                                     const JsonDuplicates duplicates) noexcept {
-    if (duplicates != JsonDuplicates::refuse || colon_bytes <= json_small_object_members) return 0;
-    const usize capacity = json_smaller(colon_bytes, static_cast<usize>(limits.values));
+    const usize members = json_object_member_bound(input_bytes, limits);
+    if (duplicates != JsonDuplicates::refuse || members <= json_small_object_members) return 0;
+    usize capacity = 16;
+    while (capacity < 2 * members) capacity *= 2;
     return capacity;
 }
 
@@ -271,12 +287,13 @@ struct JsonBlockLayout final {
 }
 
 // The largest node block any input of `input_bytes` asks for under
-// `limits`, whatever it holds (every byte may introduce a node and be a
-// colon). Constant, so fixed storage can be sized at compile time (the web
+// `limits`, whatever it holds: the block prepare() sizes depends on the
+// input's size alone, and repeated names refused is the larger form.
+// Constant, so fixed storage can be sized at compile time (the web
 // interface's document). 0 for invalid limits.
 [[nodiscard]] constexpr usize json_node_block_bound(const usize input_bytes, const JsonLimits& limits) noexcept {
     if (!json_limits_valid(limits)) return 0;
-    const usize nodes = detail::json_node_capacity(input_bytes, input_bytes, limits);
+    const usize nodes = detail::json_node_capacity(input_bytes, limits);
     const usize scratch = detail::json_scratch_capacity(input_bytes, limits, JsonDuplicates::refuse);
     const JsonBlockLayout layout = json_block_layout(limits.depth, nodes, scratch);
     return layout.bytes;
@@ -310,9 +327,10 @@ public:
     JsonTapeReader& operator=(JsonTapeReader&&) = delete;
     ~JsonTapeReader() = default;
 
-    // Step 1. `text` (`text_bytes` bytes) must stay valid until read()
-    // returns (failures quote positions in it); `arena` holds at least
-    // `text_bytes` bytes. `vector_scan` picks the kernels (options.scan is
+    // Step 1. `text` (`text_bytes` bytes) must stay valid and unchanged
+    // until read() returns (the read takes its bytes from it, and failures
+    // quote positions in it); `arena` holds at least `text_bytes` bytes and
+    // does not overlap it. `vector_scan` picks the kernels (options.scan is
     // the caller's to resolve).
     [[nodiscard]] JsonFailure prepare(const char* text, usize text_bytes, const JsonLimits& limits,
                                       const JsonOptions& options, bool vector_scan, char* arena,

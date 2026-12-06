@@ -1,7 +1,8 @@
-// The JSON reader's core (include/stxlib/json_tape.hpp): prepare's
-// copy-and-count, the node bound, and one flat state machine over the arena
-// that writes the tape. No allocation, no host call, no STXlib state: the
-// web interface links this file alone (runtime/web/json.cpp).
+// The JSON reader's core (include/stxlib/json_tape.hpp): prepare's checks
+// and the node bound, then one flat state machine that reads the input once
+// and writes the tape, copying string and number text into the arena as it
+// goes. No allocation, no host call, no STXlib state: the web interface
+// links this file alone (runtime/web/json.cpp).
 
 #include "stxlib/json_tape.hpp"
 
@@ -9,6 +10,7 @@
 #include "stxlib/casts.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cstdint>
 #include <cstring>
 #include <string_view>
@@ -107,14 +109,40 @@ constexpr usize largest_input = static_cast<usize>(u32_max) - 1;
 
 // ---- the tape writer --------------------------------------------------------
 
-[[nodiscard]] bool json_whitespace(const unsigned char byte) noexcept {
-    const bool space = byte == ' ' || byte == '\n' || byte == '\r' || byte == '\t';
-    return space;
-}
+// The name path (a member's name and its string) runs once per member, from
+// two places in the machine: inlined there so a member costs no call and
+// the machine's position stays in a register.
+#if defined(__GNUC__) || defined(__clang__)
+#define STXLIB_JSON_HOT_INLINE __attribute__((always_inline)) inline
+#else
+#define STXLIB_JSON_HOT_INLINE inline
+#endif
 
-[[nodiscard]] bool decimal_digit(const unsigned char byte) noexcept {
+[[nodiscard]] inline bool decimal_digit(const unsigned char byte) noexcept {
     const bool digit = byte >= '0' && byte <= '9';
     return digit;
+}
+
+// Past a run of decimal digits from `at`: eight bytes at a time where eight
+// are left (a byte is a digit when, less '0', it is below 10; the first
+// byte that is not is found by its flag's position), then byte by byte.
+[[nodiscard]] inline std::size_t skip_digits(const char* const text, std::size_t at, const std::size_t size) noexcept {
+    if constexpr (std::endian::native == std::endian::little) {
+        while (size - at >= 8U) {
+            std::uint64_t chunk = 0U;
+            std::memcpy(&chunk, text + at, sizeof(chunk));
+            const std::uint64_t less_zero = chunk ^ 0x3030303030303030U;
+            const std::uint64_t not_digit =
+                (((less_zero & 0x7F7F7F7F7F7F7F7FU) + 0x7676767676767676U) | less_zero) & 0x8080808080808080U;
+            if (not_digit != 0U) {
+                const std::size_t digits = static_cast<std::size_t>(std::countr_zero(not_digit)) / 8U;
+                return at + digits;
+            }
+            at += 8U;
+        }
+    }
+    while (at < size && decimal_digit(static_cast<unsigned char>(text[at]))) at += 1U;
+    return at;
 }
 
 [[nodiscard]] int hex_value(const unsigned char byte) noexcept {
@@ -122,6 +150,70 @@ constexpr usize largest_input = static_cast<usize>(u32_max) - 1;
     if (byte >= 'a' && byte <= 'f') return static_cast<int>(byte - 'a') + 10;
     if (byte >= 'A' && byte <= 'F') return static_cast<int>(byte - 'A') + 10;
     return -1;
+}
+
+// Fixed-size loads (one instruction each, any alignment).
+[[nodiscard]] inline std::uint64_t load_8(const char* const bytes) noexcept {
+    std::uint64_t value = 0U;
+    std::memcpy(&value, bytes, sizeof(value));
+    return value;
+}
+
+[[nodiscard]] inline std::uint32_t load_4(const char* const bytes) noexcept {
+    std::uint32_t value = 0U;
+    std::memcpy(&value, bytes, sizeof(value));
+    return value;
+}
+
+// Whether two texts of `bytes` bytes each are equal. Up to 16 bytes, two
+// overlapping fixed loads per side, all inside [text, text + bytes).
+[[nodiscard]] inline bool same_text(const char* const left, const char* const right, const std::size_t bytes) noexcept {
+    if (bytes >= 8U && bytes <= 16U) {
+        const bool same = load_8(left) == load_8(right) && load_8(left + bytes - 8U) == load_8(right + bytes - 8U);
+        return same;
+    }
+    if (bytes >= 4U && bytes < 8U) {
+        const bool same = load_4(left) == load_4(right) && load_4(left + bytes - 4U) == load_4(right + bytes - 4U);
+        return same;
+    }
+    if (bytes < 4U) {
+        for (std::size_t index = 0U; index < bytes; ++index) {
+            if (left[index] != right[index]) return false;
+        }
+        return true;
+    }
+    const bool same = std::memcmp(left, right, bytes) == 0;
+    return same;
+}
+
+// A name's hash for the large-object check: every byte counts (eight at a
+// time, the last eight overlapping), so names differing anywhere spread.
+// An input can still choose colliding names; the check's probe budget
+// (check_large_object) turns that into its sorted form, never into
+// quadratic work.
+[[nodiscard]] inline std::uint64_t name_hash(const char* const bytes, const std::size_t count) noexcept {
+    constexpr std::uint64_t multiplier = 0x9E3779B97F4A7C15U;
+    std::uint64_t mixed = (static_cast<std::uint64_t>(count) + 1U) * multiplier;
+    if (count >= 8U) {
+        std::size_t at = 0U;
+        while (count - at > 8U) {
+            mixed = (mixed ^ load_8(bytes + at)) * multiplier;
+            mixed ^= mixed >> 32U;
+            at += 8U;
+        }
+        mixed = (mixed ^ load_8(bytes + count - 8U)) * multiplier;
+    } else if (count >= 4U) {
+        const std::uint64_t word =
+            static_cast<std::uint64_t>(load_4(bytes)) | (static_cast<std::uint64_t>(load_4(bytes + count - 4U)) << 32U);
+        mixed = (mixed ^ word) * multiplier;
+    } else if (count > 0U) {
+        const std::uint64_t word = static_cast<std::uint64_t>(static_cast<unsigned char>(bytes[0])) |
+                                   (static_cast<std::uint64_t>(static_cast<unsigned char>(bytes[count / 2U])) << 8U) |
+                                   (static_cast<std::uint64_t>(static_cast<unsigned char>(bytes[count - 1U])) << 16U);
+        mixed = (mixed ^ word) * multiplier;
+    }
+    mixed ^= mixed >> 29U;
+    return mixed;
 }
 
 // Orders a large object's names by their decoded bytes, then by position,
@@ -141,45 +233,182 @@ struct NameOrder final {
     }
 };
 
-// What the state machine expects next.
-enum class Step : std::uint8_t {
-    value = 0,
-    name = 1,
-    after_value = 2,
-    done = 3,
+[[nodiscard]] inline JsonNode node_of(const JsonNodeKind kind, const std::size_t offset, const std::size_t bytes,
+                                      const std::uint8_t flags) noexcept {
+    JsonNode node{};
+    node.offset = static_cast<std::uint32_t>(offset);
+    node.bytes = static_cast<std::uint32_t>(bytes);
+    node.next = 0U;
+    node.kind = kind;
+    node.flags = flags;
+    node.reserved = 0U;
+    return node;
+}
+
+// A string's read: the index just past its closing quote and its decoded
+// length, or an error (the writer's error offset set).
+struct StringRead final {
+    std::size_t end{0U};
+    std::size_t bytes{0U};
+    JsonError error{JsonError::none};
 };
 
+// An escape's read: where reading and writing continue, or an error.
+struct EscapeRead final {
+    std::size_t read{0U};
+    std::size_t write{0U};
+    JsonError error{JsonError::none};
+};
+
+// A number's read: the index just past it and its flags, or an error.
+struct NumberRead final {
+    std::size_t end{0U};
+    std::uint8_t flags{0U};
+    JsonError error{JsonError::none};
+};
+
+// One pass over the input. It reads `text` (never written) and writes the
+// arena at the same offsets: each string's decoded bytes from just after
+// its opening quote, each number's text where it stands. Structure is not
+// copied. The machine's own state (position, depth, counts) is held in
+// locals of run(), so the arena's char stores cannot alias it.
 template <typename ScanPolicy>
 class TapeWriter final {
 public:
-    TapeWriter(char* const arena, const std::size_t size, const JsonLimits& limits, const JsonOptions& options,
-               JsonFrame* const frames, JsonNode* const nodes, const std::size_t node_capacity,
-               std::uint32_t* const scratch, const std::size_t scratch_capacity) noexcept
-        : arena_(arena), size_(size), limits_(limits), options_(options), frames_(frames), nodes_(nodes),
+    TapeWriter(const char* const text, char* const arena, const std::size_t size, const JsonLimits& limits,
+               const JsonOptions& options, JsonFrame* const frames, JsonNode* const nodes,
+               const std::size_t node_capacity, std::uint32_t* const scratch, const std::size_t scratch_capacity) noexcept
+        : text_(text), arena_(arena), size_(size), limits_(limits), options_(options), frames_(frames), nodes_(nodes),
           node_capacity_(node_capacity), scratch_(scratch), scratch_capacity_(scratch_capacity) {}
 
     // Reads the whole input. JsonError::none with node_count() nodes written,
     // or the error and error_offset().
+    //
+    // The machine's states are places in this loop, not a variable: the
+    // outer loop reads one value; after a scalar or a closed container the
+    // inner loop takes separators and closers until a ',' leads to the next
+    // value (an object's member name and ':' read on the way), or the root
+    // closes. Each state still names what any other byte does: a refusal at
+    // that byte.
     [[nodiscard]] JsonError run() noexcept {
-        Step step = Step::value;
+        const char* const text = text_;
+        const std::size_t size = size_;
+        JsonNode* const nodes = nodes_;
+        JsonFrame* const frames = frames_;
+        const std::size_t node_capacity = node_capacity_;
+        const std::uint32_t depth_limit = limits_.depth;
+        const std::uint32_t value_limit = limits_.values;
+        const std::uint32_t member_limit = limits_.members;
+        std::size_t at = 0U;
+        std::uint32_t count = 0U;
+        std::uint32_t depth = 0U;
+        std::uint32_t values = 0U;
+        // Whether the innermost open container is an object.
+        bool in_object = false;
         while (true) {
-            JsonError error = JsonError::none;
-            switch (step) {
-            case Step::value:
-                error = read_value(step);
-                break;
-            case Step::name:
-                error = read_name(step);
-                break;
-            case Step::after_value:
-                error = read_after_value(step);
-                break;
-            case Step::done:
-                return JsonError::none;
-            default:
-                return fail(JsonError::internal, at_);
+            // State: a value.
+            at = ScanPolicy::skip_space(text, at, size);
+            if (at == size) return fail(JsonError::unexpected_end, at);
+            if (depth + 1U > depth_limit) return fail(JsonError::depth_exceeded, at);
+            if (values == value_limit) return fail(JsonError::value_limit_exceeded, at);
+            // Every value writes one node; the block's size rules out passing
+            // the bound (DESIGN.md), so reaching it is a defect.
+            if (count == node_capacity) return fail(JsonError::internal, at);
+            values += 1U;
+            const std::uint32_t index = count;
+            std::uint8_t member = 0U;
+            if (depth != 0U) {
+                JsonFrame& parent = frames[depth - 1U];
+                if (parent.last_child != 0U) nodes[parent.last_child].next = index;
+                parent.last_child = index;
+                parent.members += 1U;
+                member = parent.member_flag;
             }
-            if (error != JsonError::none) return error;
+            const unsigned char first = static_cast<unsigned char>(text[at]);
+            if (first == '"') {
+                const StringRead read = read_string(at + 1U);
+                if (read.error != JsonError::none) return read.error;
+                nodes[index] = node_of(JsonNodeKind::string, at + 1U, read.bytes, member);
+                count += 1U;
+                at = read.end;
+            } else if (first == '-' || decimal_digit(first)) {
+                const NumberRead read = read_number(at);
+                if (read.error != JsonError::none) return read.error;
+                nodes[index] =
+                    node_of(JsonNodeKind::number, at, read.end - at, static_cast<std::uint8_t>(read.flags | member));
+                count += 1U;
+                at = read.end;
+            } else if (first == '{' || first == '[') {
+                const bool object = first == '{';
+                const JsonNodeKind kind = object ? JsonNodeKind::object : JsonNodeKind::array;
+                nodes[index] = node_of(kind, 0U, 0U, member);
+                count += 1U;
+                JsonFrame& frame = frames[depth];
+                frame.container = index;
+                frame.last_child = 0U;
+                frame.members = 0U;
+                frame.kind = kind;
+                frame.member_flag = object ? detail::json_node_member : std::uint8_t{0U};
+                frame.reserved[0] = 0U;
+                frame.reserved[1] = 0U;
+                depth += 1U;
+                in_object = object;
+                at = ScanPolicy::skip_space(text, at + 1U, size);
+                if (at == size) return fail(JsonError::unexpected_end, at);
+                if (text[at] != (object ? '}' : ']')) {
+                    // State: the first member's name, or the first element.
+                    if (object) {
+                        const NameRead name = read_member_name(at, frame, count);
+                        if (name.error != JsonError::none) return name.error;
+                        count += 1U;
+                        at = name.at;
+                    }
+                    continue;
+                }
+                // An empty container closes at once.
+                at += 1U;
+                const JsonError closed = close_container(frame, count, at);
+                if (closed != JsonError::none) return closed;
+                depth -= 1U;
+                in_object = depth != 0U && frames[depth - 1U].member_flag != 0U;
+            } else {
+                const LiteralRead literal = read_literal(at, first);
+                if (literal.length == 0U) return fail(literal.error, at);
+                nodes[index] = node_of(literal.kind, 0U, 0U, member);
+                count += 1U;
+                at += literal.length;
+            }
+            // State: after a value, until the next one.
+            while (true) {
+                at = ScanPolicy::skip_space(text, at, size);
+                if (depth == 0U) {
+                    if (at != size) return fail(JsonError::content_after_value, at);
+                    count_ = count;
+                    return JsonError::none;
+                }
+                if (at == size) return fail(JsonError::unexpected_end, at);
+                const JsonFrame& frame = frames[depth - 1U];
+                const char next = text[at];
+                if (next == ',') {
+                    at += 1U;
+                    if (frame.members >= member_limit) return fail(JsonError::member_limit_exceeded, at);
+                    if (in_object) {
+                        // State: a member's name.
+                        at = ScanPolicy::skip_space(text, at, size);
+                        const NameRead name = read_member_name(at, frame, count);
+                        if (name.error != JsonError::none) return name.error;
+                        count += 1U;
+                        at = name.at;
+                    }
+                    break;
+                }
+                if (next != (in_object ? '}' : ']')) return fail(JsonError::syntax_error, at);
+                at += 1U;
+                const JsonError closed = close_container(frame, count, at);
+                if (closed != JsonError::none) return closed;
+                depth -= 1U;
+                in_object = depth != 0U && frames[depth - 1U].member_flag != 0U;
+            }
         }
     }
 
@@ -187,186 +416,170 @@ public:
     [[nodiscard]] std::size_t error_offset() const noexcept { return error_offset_; }
 
 private:
-    [[nodiscard]] unsigned char byte(const std::size_t at) const noexcept {
-        return static_cast<unsigned char>(arena_[at]);
-    }
+    // A literal's read: its kind and length, or length 0 and the error.
+    struct LiteralRead final {
+        JsonNodeKind kind{JsonNodeKind::null_value};
+        std::size_t length{0U};
+        JsonError error{JsonError::none};
+    };
+
+    // A member name's read: the index just past its ':', or an error.
+    struct NameRead final {
+        std::size_t at{0U};
+        JsonError error{JsonError::none};
+    };
 
     [[nodiscard]] JsonError fail(const JsonError error, const std::size_t at) noexcept {
         error_offset_ = at;
         return error;
     }
 
-    void skip_whitespace() noexcept {
-        while (at_ < size_ && json_whitespace(byte(at_))) at_ += 1U;
+    // A member's name at `at` (whitespace before it skipped), written as
+    // node `name` (the caller counts it on success), checked against the
+    // object's earlier names when the object is small, and its ':'.
+    [[nodiscard]] STXLIB_JSON_HOT_INLINE NameRead read_member_name(const std::size_t at, const JsonFrame& frame,
+                                            const std::uint32_t name) noexcept {
+        NameRead result{};
+        if (at == size_) {
+            result.error = fail(JsonError::unexpected_end, at);
+            return result;
+        }
+        if (text_[at] != '"') {
+            result.error = fail(JsonError::syntax_error, at);
+            return result;
+        }
+        if (name == node_capacity_) {
+            result.error = fail(JsonError::internal, at);
+            return result;
+        }
+        const StringRead read = read_string(at + 1U);
+        if (read.error != JsonError::none) {
+            result.error = read.error;
+            return result;
+        }
+        nodes_[name] = node_of(JsonNodeKind::name, at + 1U, read.bytes, 0U);
+        if (options_.duplicates == JsonDuplicates::refuse && frame.members < json_small_object_members &&
+            repeats_earlier_name(frame, name)) {
+            result.error = fail(JsonError::duplicate_name, at);
+            return result;
+        }
+        const std::size_t colon = ScanPolicy::skip_space(text_, read.end, size_);
+        if (colon == size_) {
+            result.error = fail(JsonError::unexpected_end, colon);
+            return result;
+        }
+        if (text_[colon] != ':') {
+            result.error = fail(JsonError::syntax_error, colon);
+            return result;
+        }
+        result.at = colon + 1U;
+        return result;
     }
 
-    // Adds a node and, unless it is a name, links it into the open
-    // container as its next child. False past the node bound, which the
-    // block's size rules out (DESIGN.md): reaching it is a defect.
-    [[nodiscard]] bool add_node(const JsonNodeKind kind, const std::uint32_t offset, const std::uint32_t bytes,
-                                std::uint8_t flags) noexcept {
-        if (count_ == node_capacity_) return false;
-        const std::uint32_t index = count_;
-        count_ += 1U;
-        if (kind != JsonNodeKind::name && depth_ != 0U) {
-            JsonFrame& parent = frames_[depth_ - 1U];
-            if (parent.last_child != 0U) nodes_[parent.last_child].next = index;
-            parent.last_child = index;
-            parent.members += 1U;
-            if (parent.kind == JsonNodeKind::object) flags = static_cast<std::uint8_t>(flags | detail::json_node_member);
-        }
-        JsonNode& node = nodes_[index];
-        node.offset = offset;
-        node.bytes = bytes;
-        node.next = 0U;
-        node.kind = kind;
-        node.flags = flags;
-        node.reserved = 0U;
-        return true;
-    }
-
-    // The value the state machine needs: a container opens, a scalar is
-    // read whole.
-    [[nodiscard]] JsonError read_value(Step& step) noexcept {
-        skip_whitespace();
-        if (at_ == size_) return fail(JsonError::unexpected_end, at_);
-        if (depth_ + 1U > limits_.depth) return fail(JsonError::depth_exceeded, at_);
-        if (values_ == limits_.values) return fail(JsonError::value_limit_exceeded, at_);
-        values_ += 1U;
-        const unsigned char first = byte(at_);
-        if (first == '{' || first == '[') {
-            const JsonNodeKind kind = first == '{' ? JsonNodeKind::object : JsonNodeKind::array;
-            const std::uint32_t index = count_;
-            if (!add_node(kind, 0U, 0U, 0U)) return fail(JsonError::internal, at_);
-            JsonFrame& frame = frames_[depth_];
-            frame.container = index;
-            frame.last_child = 0U;
-            frame.members = 0U;
-            frame.kind = kind;
-            depth_ += 1U;
-            at_ += 1U;
-            skip_whitespace();
-            if (at_ == size_) return fail(JsonError::unexpected_end, at_);
-            const unsigned char closer = kind == JsonNodeKind::object ? '}' : ']';
-            if (byte(at_) == closer) {
-                at_ += 1U;
-                step = Step::after_value;
-                const JsonError closed = close_container();
-                return closed;
-            }
-            step = kind == JsonNodeKind::object ? Step::name : Step::value;
-            return JsonError::none;
-        }
-        step = Step::after_value;
-        if (first == '"') {
-            const JsonError read = read_string(JsonNodeKind::string);
-            return read;
-        }
-        if (first == '-' || decimal_digit(first)) {
-            const JsonError read = read_number();
-            return read;
-        }
+    // true, false or null at `at`, whose first byte is `first`; anything
+    // else that cannot start a value is a syntax error.
+    [[nodiscard]] LiteralRead read_literal(const std::size_t at, const unsigned char first) const noexcept {
+        const char* const text = text_ + at;
+        const std::size_t left = size_ - at;
+        LiteralRead read{};
+        read.error = JsonError::invalid_literal;
         if (first == 't') {
-            const JsonError read = read_literal("true", JsonNodeKind::true_value);
+            if (left >= 4U && load_4(text) == load_4("true")) {
+                read.kind = JsonNodeKind::true_value;
+                read.length = 4U;
+            }
             return read;
         }
         if (first == 'f') {
-            const JsonError read = read_literal("false", JsonNodeKind::false_value);
+            if (left >= 5U && load_4(text) == load_4("fals") && text[4] == 'e') {
+                read.kind = JsonNodeKind::false_value;
+                read.length = 5U;
+            }
             return read;
         }
         if (first == 'n') {
-            const JsonError read = read_literal("null", JsonNodeKind::null_value);
+            if (left >= 4U && load_4(text) == load_4("null")) {
+                read.kind = JsonNodeKind::null_value;
+                read.length = 4U;
+            }
             return read;
         }
-        return fail(JsonError::syntax_error, at_);
-    }
-
-    // After a value: the end of the document, a separator, or its
-    // container's closer.
-    [[nodiscard]] JsonError read_after_value(Step& step) noexcept {
-        skip_whitespace();
-        if (depth_ == 0U) {
-            if (at_ != size_) return fail(JsonError::content_after_value, at_);
-            step = Step::done;
-            return JsonError::none;
-        }
-        if (at_ == size_) return fail(JsonError::unexpected_end, at_);
-        const JsonFrame& frame = frames_[depth_ - 1U];
-        const unsigned char next = byte(at_);
-        if (next == ',') {
-            at_ += 1U;
-            if (frame.members >= limits_.members) return fail(JsonError::member_limit_exceeded, at_);
-            step = frame.kind == JsonNodeKind::object ? Step::name : Step::value;
-            return JsonError::none;
-        }
-        const unsigned char closer = frame.kind == JsonNodeKind::object ? '}' : ']';
-        if (next != closer) return fail(JsonError::syntax_error, at_);
-        at_ += 1U;
-        step = Step::after_value;
-        const JsonError closed = close_container();
-        return closed;
-    }
-
-    // A member's name, unrepeated in a small object, and its ':'.
-    [[nodiscard]] JsonError read_name(Step& step) noexcept {
-        skip_whitespace();
-        if (at_ == size_) return fail(JsonError::unexpected_end, at_);
-        if (byte(at_) != '"') return fail(JsonError::syntax_error, at_);
-        const std::size_t quote = at_;
-        const std::uint32_t name = count_;
-        const JsonError read = read_string(JsonNodeKind::name);
-        if (read != JsonError::none) return read;
-        const JsonFrame& frame = frames_[depth_ - 1U];
-        if (options_.duplicates == JsonDuplicates::refuse && frame.members < json_small_object_members &&
-            repeats_earlier_name(frame, name)) {
-            return fail(JsonError::duplicate_name, quote);
-        }
-        skip_whitespace();
-        if (at_ == size_) return fail(JsonError::unexpected_end, at_);
-        if (byte(at_) != ':') return fail(JsonError::syntax_error, at_);
-        at_ += 1U;
-        step = Step::value;
-        return JsonError::none;
-    }
-
-    [[nodiscard]] std::string_view node_text(const std::uint32_t index) const noexcept {
-        const JsonNode& node = nodes_[index];
-        const std::string_view text(arena_ + node.offset, node.bytes);
-        return text;
+        read.error = JsonError::syntax_error;
+        return read;
     }
 
     // Whether name node `name` repeats a name of the object's members so
     // far (each the node before its value).
     [[nodiscard]] bool repeats_earlier_name(const JsonFrame& frame, const std::uint32_t name) const noexcept {
-        const std::string_view text = node_text(name);
+        const JsonNode& named = nodes_[name];
+        const char* const name_text = arena_ + named.offset;
         std::uint32_t value = frame.members == 0U ? 0U : frame.container + 2U;
         while (value != 0U) {
-            if (node_text(value - 1U) == text) return true;
+            const JsonNode& other = nodes_[value - 1U];
+            if (other.bytes == named.bytes && same_text(arena_ + other.offset, name_text, named.bytes)) return true;
             value = nodes_[value].next;
         }
         return false;
     }
 
-    // Closes the top container: its end and count, and a large object's
-    // check for a repeated name.
-    [[nodiscard]] JsonError close_container() noexcept {
-        const JsonFrame& frame = frames_[depth_ - 1U];
+    // Closes a container: its end and count, and a large object's check for
+    // a repeated name. `count` is the node count now, `at` just past the
+    // closer. The caller pops the frame.
+    [[nodiscard]] JsonError close_container(const JsonFrame& frame, const std::uint32_t count,
+                                            const std::size_t at) noexcept {
         JsonNode& container = nodes_[frame.container];
-        container.offset = count_;
+        container.offset = count;
         container.bytes = frame.members;
-        if (frame.kind == JsonNodeKind::object && options_.duplicates == JsonDuplicates::refuse &&
+        if (frame.member_flag != 0U && options_.duplicates == JsonDuplicates::refuse &&
             frame.members > json_small_object_members) {
-            const JsonError checked = check_large_object(frame);
-            if (checked != JsonError::none) return checked;
+            const JsonError checked = check_large_object(frame, at);
+            return checked;
         }
-        depth_ -= 1U;
         return JsonError::none;
     }
 
-    // Sorts the object's names into the scratch table and reports the
-    // earliest second occurrence of any name.
-    [[nodiscard]] JsonError check_large_object(const JsonFrame& frame) noexcept {
-        if (frame.members > scratch_capacity_) return fail(JsonError::internal, at_);
+    // A large object's names into a hash table in the scratch block, in
+    // document order: the first name found already there is the earliest
+    // second occurrence of any name. Probing has a budget of twice the
+    // member count (plus 64); an input that spends it (colliding names) is
+    // checked by sorting instead, so the work is at most linear before the
+    // O(m log m) sort, whatever the names.
+    [[nodiscard]] JsonError check_large_object(const JsonFrame& frame, const std::size_t at) noexcept {
+        const std::size_t members = frame.members;
+        std::size_t table_size = 16U;
+        while (table_size < 2U * members) table_size *= 2U;
+        if (table_size > scratch_capacity_) return fail(JsonError::internal, at);
+        std::fill_n(scratch_, table_size, std::uint32_t{0U});
+        const std::size_t mask = table_size - 1U;
+        std::size_t budget = 2U * members + 64U;
+        std::uint32_t value = frame.container + 2U;
+        while (value != 0U) {
+            const std::uint32_t name = value - 1U;
+            const JsonNode& named = nodes_[name];
+            const char* const name_text = arena_ + named.offset;
+            std::size_t slot = static_cast<std::size_t>(name_hash(name_text, named.bytes)) & mask;
+            while (scratch_[slot] != 0U) {
+                const JsonNode& other = nodes_[scratch_[slot]];
+                if (other.bytes == named.bytes && same_text(arena_ + other.offset, name_text, named.bytes)) {
+                    // A name's decoded text starts just after its opening quote.
+                    return fail(JsonError::duplicate_name, named.offset - 1U);
+                }
+                if (budget == 0U) {
+                    const JsonError sorted = check_large_object_sorted(frame);
+                    return sorted;
+                }
+                budget -= 1U;
+                slot = (slot + 1U) & mask;
+            }
+            scratch_[slot] = name;
+            value = nodes_[value].next;
+        }
+        return JsonError::none;
+    }
+
+    // The same answer by sorting the object's names (scratch holds them:
+    // its capacity is at least twice the member count).
+    [[nodiscard]] JsonError check_large_object_sorted(const JsonFrame& frame) noexcept {
         std::uint32_t filled = 0U;
         std::uint32_t value = frame.container + 2U;
         while (value != 0U) {
@@ -380,59 +593,84 @@ private:
         std::sort(scratch_, scratch_ + filled, order);
         std::uint32_t earliest_repeat = 0U;
         for (std::uint32_t index = 1U; index < filled; ++index) {
-            const std::uint32_t earlier = scratch_[index - 1U];
+            const JsonNode& earlier = nodes_[scratch_[index - 1U]];
             const std::uint32_t later = scratch_[index];
-            if (node_text(earlier) != node_text(later)) continue;
+            const JsonNode& later_node = nodes_[later];
+            if (earlier.bytes != later_node.bytes ||
+                !same_text(arena_ + earlier.offset, arena_ + later_node.offset, later_node.bytes)) {
+                continue;
+            }
             if (earliest_repeat == 0U || later < earliest_repeat) earliest_repeat = later;
         }
         if (earliest_repeat == 0U) return JsonError::none;
-        // A name's decoded text starts just after its opening quote.
         return fail(JsonError::duplicate_name, nodes_[earliest_repeat].offset - 1U);
     }
 
-    [[nodiscard]] JsonError read_literal(const std::string_view literal, const JsonNodeKind kind) noexcept {
-        if (size_ - at_ < literal.size() || std::memcmp(arena_ + at_, literal.data(), literal.size()) != 0) {
-            return fail(JsonError::invalid_literal, at_);
-        }
-        if (!add_node(kind, 0U, 0U, 0U)) return fail(JsonError::internal, at_);
-        at_ += literal.size();
-        return JsonError::none;
-    }
-
-    [[nodiscard]] JsonError read_number() noexcept {
-        const std::size_t start = at_;
+    // The number at `start`, checked against the grammar and its text copied
+    // to the arena at the same offset.
+    [[nodiscard]] NumberRead read_number(const std::size_t start) noexcept {
+        const char* const text = text_;
+        const std::size_t size = size_;
+        NumberRead read{};
+        std::size_t cursor = start;
         std::uint8_t flags = detail::json_node_integral;
-        if (byte(at_) == '-') {
+        if (text[cursor] == '-') {
             flags = static_cast<std::uint8_t>(flags | detail::json_node_negative);
-            at_ += 1U;
+            cursor += 1U;
         }
-        if (at_ == size_) return fail(JsonError::invalid_number, at_);
-        if (byte(at_) == '0') {
-            at_ += 1U;
-        } else if (decimal_digit(byte(at_))) {
-            while (at_ < size_ && decimal_digit(byte(at_))) at_ += 1U;
+        if (cursor == size) {
+            read.error = fail(JsonError::invalid_number, cursor);
+            return read;
+        }
+        if (text[cursor] == '0') {
+            cursor += 1U;
+        } else if (decimal_digit(static_cast<unsigned char>(text[cursor]))) {
+            cursor = skip_digits(text, cursor, size);
         } else {
-            return fail(JsonError::invalid_number, at_);
+            read.error = fail(JsonError::invalid_number, cursor);
+            return read;
         }
-        if (at_ < size_ && byte(at_) == '.') {
+        if (cursor < size && text[cursor] == '.') {
             flags = static_cast<std::uint8_t>(flags & ~detail::json_node_integral);
-            at_ += 1U;
-            if (at_ == size_ || !decimal_digit(byte(at_))) return fail(JsonError::invalid_number, at_);
-            while (at_ < size_ && decimal_digit(byte(at_))) at_ += 1U;
+            cursor += 1U;
+            if (cursor == size || !decimal_digit(static_cast<unsigned char>(text[cursor]))) {
+                read.error = fail(JsonError::invalid_number, cursor);
+                return read;
+            }
+            cursor = skip_digits(text, cursor, size);
         }
-        if (at_ < size_ && (byte(at_) == 'e' || byte(at_) == 'E')) {
+        if (cursor < size && (text[cursor] == 'e' || text[cursor] == 'E')) {
             flags = static_cast<std::uint8_t>(flags & ~detail::json_node_integral);
-            at_ += 1U;
-            if (at_ < size_ && (byte(at_) == '+' || byte(at_) == '-')) at_ += 1U;
-            if (at_ == size_ || !decimal_digit(byte(at_))) return fail(JsonError::invalid_number, at_);
-            while (at_ < size_ && decimal_digit(byte(at_))) at_ += 1U;
+            cursor += 1U;
+            if (cursor < size && (text[cursor] == '+' || text[cursor] == '-')) cursor += 1U;
+            if (cursor == size || !decimal_digit(static_cast<unsigned char>(text[cursor]))) {
+                read.error = fail(JsonError::invalid_number, cursor);
+                return read;
+            }
+            while (cursor < size && decimal_digit(static_cast<unsigned char>(text[cursor]))) cursor += 1U;
         }
-        const std::size_t length = at_ - start;
-        if (length > limits_.number_bytes) return fail(JsonError::number_too_long, start);
-        if (!add_node(JsonNodeKind::number, static_cast<std::uint32_t>(start), static_cast<std::uint32_t>(length), flags)) {
-            return fail(JsonError::internal, start);
+        const std::size_t length = cursor - start;
+        if (length > limits_.number_bytes) {
+            read.error = fail(JsonError::number_too_long, start);
+            return read;
         }
-        return JsonError::none;
+        // Fixed 16- or 32-byte copies for the usual numbers (the tail lands
+        // where later text, if any, is written again); a long one copies
+        // exactly.
+        if (length <= 16U && size - start >= 16U) {
+            char block[16];
+            std::memcpy(block, text + start, sizeof(block));
+            std::memcpy(arena_ + start, block, sizeof(block));
+        } else if (length <= 32U && size - start >= 32U) {
+            char block[32];
+            std::memcpy(block, text + start, sizeof(block));
+            std::memcpy(arena_ + start, block, sizeof(block));
+        } else {
+            std::memcpy(arena_ + start, text + start, length);
+        }
+        read.end = cursor;
+        read.flags = flags;
+        return read;
     }
 
     // Four hexadecimal digits at `at`; -1 with the error offset set when
@@ -444,7 +682,7 @@ private:
         }
         int value = 0;
         for (std::size_t index = 0U; index < 4U; ++index) {
-            const int digit = hex_value(byte(at + index));
+            const int digit = hex_value(static_cast<unsigned char>(text_[at + index]));
             if (digit < 0) {
                 error_offset_ = at + index;
                 return -1;
@@ -454,15 +692,19 @@ private:
         return value;
     }
 
-    // The escape at `read` (its backslash), decoded and written at `write`;
-    // both advance. `start` is where the string's decoded text begins.
-    [[nodiscard]] JsonError read_escape(std::size_t& read, std::size_t& write, const std::size_t start) noexcept {
-        const std::size_t escape = read;
-        if (escape + 1U == size_) return fail(JsonError::unexpected_end, escape + 1U);
+    // The escape at `escape` (its backslash), decoded and written to the
+    // arena at `write`. `start` is where the string's decoded text begins.
+    [[nodiscard]] EscapeRead read_escape(const std::size_t escape, const std::size_t write,
+                                         const std::size_t start) noexcept {
+        EscapeRead read{};
+        if (escape + 1U == size_) {
+            read.error = fail(JsonError::unexpected_end, escape + 1U);
+            return read;
+        }
         char decoded[4] = {0, 0, 0, 0};
         std::size_t length = 1U;
         std::size_t consumed = 2U;
-        const unsigned char letter = byte(escape + 1U);
+        const unsigned char letter = static_cast<unsigned char>(text_[escape + 1U]);
         switch (letter) {
         case '"':
             decoded[0] = '"';
@@ -490,23 +732,39 @@ private:
             break;
         case 'u': {
             const int first = read_hex4(escape + 2U);
-            if (first < 0) return JsonError::invalid_escape;
+            if (first < 0) {
+                read.error = JsonError::invalid_escape;
+                return read;
+            }
             std::uint32_t scalar = static_cast<std::uint32_t>(first);
             consumed = 6U;
-            if (scalar >= 0xDC00U && scalar <= 0xDFFFU) return fail(JsonError::invalid_unicode_escape, escape);
+            if (scalar >= 0xDC00U && scalar <= 0xDFFFU) {
+                read.error = fail(JsonError::invalid_unicode_escape, escape);
+                return read;
+            }
             if (scalar >= 0xD800U && scalar <= 0xDBFFU) {
                 const std::size_t pair = escape + 6U;
-                if (size_ - pair < 2U || byte(pair) != '\\' || byte(pair + 1U) != 'u') {
-                    return fail(JsonError::invalid_unicode_escape, escape);
+                if (size_ - pair < 2U || text_[pair] != '\\' || text_[pair + 1U] != 'u') {
+                    read.error = fail(JsonError::invalid_unicode_escape, escape);
+                    return read;
                 }
                 const int second = read_hex4(pair + 2U);
-                if (second < 0) return JsonError::invalid_escape;
+                if (second < 0) {
+                    read.error = JsonError::invalid_escape;
+                    return read;
+                }
                 const std::uint32_t low = static_cast<std::uint32_t>(second);
-                if (low < 0xDC00U || low > 0xDFFFU) return fail(JsonError::invalid_unicode_escape, escape);
+                if (low < 0xDC00U || low > 0xDFFFU) {
+                    read.error = fail(JsonError::invalid_unicode_escape, escape);
+                    return read;
+                }
                 scalar = 0x10000U + ((scalar - 0xD800U) << 10U) + (low - 0xDC00U);
                 consumed = 12U;
             }
-            if (scalar == 0U && options_.refuse_nul) return fail(JsonError::nul_character, escape);
+            if (scalar == 0U && options_.refuse_nul) {
+                read.error = fail(JsonError::nul_character, escape);
+                return read;
+            }
             if (scalar < 0x80U) {
                 decoded[0] = static_cast<char>(scalar);
             } else if (scalar < 0x800U) {
@@ -528,75 +786,129 @@ private:
             break;
         }
         default:
-            return fail(JsonError::invalid_escape, escape);
+            read.error = fail(JsonError::invalid_escape, escape);
+            return read;
         }
-        if (write - start + length > limits_.string_bytes) return fail(JsonError::string_too_long, escape);
-        // The escape's bytes are all read; its decoded form is never longer,
-        // and write <= escape, so writing cannot reach unread input.
+        if (write - start + length > limits_.string_bytes) {
+            read.error = fail(JsonError::string_too_long, escape);
+            return read;
+        }
+        // The decoded form is never longer than the escape, and write <=
+        // escape, so the arena store stays below what is still to be read.
         std::memcpy(arena_ + write, decoded, length);
-        write += length;
-        read = escape + consumed;
-        return JsonError::none;
+        read.write = write + length;
+        read.read = escape + consumed;
+        return read;
     }
 
-    // A string or name from its opening quote at at_, decoded in place:
-    // its text moves down over the escapes' extra bytes, never past what is
-    // still to be read.
-    [[nodiscard]] JsonError read_string(const JsonNodeKind kind) noexcept {
-        const std::size_t start = at_ + 1U;
+    // A string or name whose text starts at `start` (just past its opening
+    // quote), decoded into the arena from `start`: its text moves down over
+    // the escapes' extra bytes, never past what is still to be read.
+    [[nodiscard]] STXLIB_JSON_HOT_INLINE StringRead read_string(const std::size_t start) noexcept {
+        const char* const text = text_;
+        char* const arena = arena_;
+        const std::size_t size = size_;
+        const std::size_t string_limit = limits_.string_bytes;
+        StringRead result{};
         std::size_t read = start;
         std::size_t write = start;
         while (true) {
-            const std::size_t run_end = ScanPolicy::string_run(arena_, read, size_);
-            const std::size_t run = run_end - read;
-            if (run != 0U) {
+            const detail::CopiedRun run = ScanPolicy::copy_run(text, arena, read, write, size);
+            if (run.write - start > string_limit) {
                 const std::size_t held = write - start;
-                if (held + run > limits_.string_bytes) {
-                    return fail(JsonError::string_too_long, read + (limits_.string_bytes - held));
-                }
-                if (write != read) std::memmove(arena_ + write, arena_ + read, run);
-                write += run;
-                read = run_end;
+                result.error = fail(JsonError::string_too_long, read + (string_limit - held));
+                return result;
             }
-            if (read == size_) return fail(JsonError::unexpected_end, read);
-            const unsigned char stop = byte(read);
+            read = run.read;
+            write = run.write;
+            if (read == size) {
+                result.error = fail(JsonError::unexpected_end, read);
+                return result;
+            }
+            const unsigned char stop = static_cast<unsigned char>(text[read]);
             if (stop == '"') break;
             if (stop == '\\') {
-                const JsonError escaped = read_escape(read, write, start);
-                if (escaped != JsonError::none) return escaped;
+                const EscapeRead escaped = read_escape(read, write, start);
+                if (escaped.error != JsonError::none) {
+                    result.error = escaped.error;
+                    return result;
+                }
+                read = escaped.read;
+                write = escaped.write;
                 continue;
             }
-            if (stop == 0U) return fail(JsonError::nul_character, read);
-            if (stop < 0x20U) return fail(JsonError::control_character, read);
+            if (stop == 0U) {
+                result.error = fail(JsonError::nul_character, read);
+                return result;
+            }
+            if (stop < 0x20U) {
+                result.error = fail(JsonError::control_character, read);
+                return result;
+            }
             // At or above 0x80: UTF-8 sequences, while they continue.
-            while (read < size_ && byte(read) >= 0x80U) {
-                const std::size_t length = utf8_sequence_length(arena_, read, size_);
-                if (length == 0U) return fail(JsonError::invalid_utf8, read);
-                if (write - start + length > limits_.string_bytes) return fail(JsonError::string_too_long, read);
-                if (write != read) std::memmove(arena_ + write, arena_ + read, length);
+            while (read < size && static_cast<unsigned char>(text[read]) >= 0x80U) {
+                // Two- and three-byte sequences with four bytes left: one
+                // load gives the continuation bytes, one store copies them
+                // (the fourth lands where later text is written again; write
+                // <= read, so it stays inside the arena). Table 3-7's ranges:
+                // a two-byte lead C2-DF; a three-byte lead E1-EC or EE-EF
+                // takes any continuation, E0 and ED are left to the general
+                // check below, as are four-byte sequences.
+                if (size - read >= 4U) {
+                    const unsigned char lead = static_cast<unsigned char>(text[read]);
+                    const unsigned char second = static_cast<unsigned char>(text[read + 1U]);
+                    const unsigned char third = static_cast<unsigned char>(text[read + 2U]);
+                    const bool second_follows = (second & 0xC0U) == 0x80U;
+                    std::size_t quick = 0U;
+                    if (lead >= 0xC2U && lead <= 0xDFU && second_follows) {
+                        quick = 2U;
+                    } else if (((lead >= 0xE1U && lead <= 0xECU) || lead == 0xEEU || lead == 0xEFU) &&
+                               second_follows && (third & 0xC0U) == 0x80U) {
+                        quick = 3U;
+                    }
+                    if (quick != 0U) {
+                        if (write - start + quick > string_limit) {
+                            result.error = fail(JsonError::string_too_long, read);
+                            return result;
+                        }
+                        char sequence[4];
+                        std::memcpy(sequence, text + read, sizeof(sequence));
+                        std::memcpy(arena + write, sequence, sizeof(sequence));
+                        write += quick;
+                        read += quick;
+                        continue;
+                    }
+                }
+                const std::size_t length = utf8_sequence_length(text, read, size);
+                if (length == 0U) {
+                    result.error = fail(JsonError::invalid_utf8, read);
+                    return result;
+                }
+                if (write - start + length > string_limit) {
+                    result.error = fail(JsonError::string_too_long, read);
+                    return result;
+                }
+                for (std::size_t index = 0U; index < length; ++index) arena[write + index] = text[read + index];
                 write += length;
                 read += length;
             }
         }
-        at_ = read + 1U;
-        const std::uint32_t offset = static_cast<std::uint32_t>(start);
-        const std::uint32_t bytes = static_cast<std::uint32_t>(write - start);
-        if (!add_node(kind, offset, bytes, 0U)) return fail(JsonError::internal, start - 1U);
-        return JsonError::none;
+        result.end = read + 1U;
+        result.bytes = write - start;
+        return result;
     }
 
+    const char* text_;
     char* arena_;
     std::size_t size_;
-    const JsonLimits& limits_;
-    const JsonOptions& options_;
+    // Copies, so each use is one load.
+    const JsonLimits limits_;
+    const JsonOptions options_;
     JsonFrame* frames_;
     JsonNode* nodes_;
     std::size_t node_capacity_;
     std::uint32_t* scratch_;
     std::size_t scratch_capacity_;
-    std::size_t at_{0U};
-    std::uint32_t depth_{0U};
-    std::uint32_t values_{0U};
     std::uint32_t count_{0U};
     std::size_t error_offset_{0U};
 };
@@ -609,11 +921,11 @@ struct TapeOutcome final {
 };
 
 template <typename ScanPolicy>
-[[nodiscard]] TapeOutcome write_tape(char* const arena, const std::size_t size, const JsonLimits& limits,
-                                     const JsonOptions& options, JsonFrame* const frames, JsonNode* const nodes,
-                                     const std::size_t node_capacity, std::uint32_t* const scratch,
-                                     const std::size_t scratch_capacity) noexcept {
-    TapeWriter<ScanPolicy> writer(arena, size, limits, options, frames, nodes, node_capacity, scratch,
+[[nodiscard]] TapeOutcome write_tape(const char* const text, char* const arena, const std::size_t size,
+                                     const JsonLimits& limits, const JsonOptions& options, JsonFrame* const frames,
+                                     JsonNode* const nodes, const std::size_t node_capacity,
+                                     std::uint32_t* const scratch, const std::size_t scratch_capacity) noexcept {
+    TapeWriter<ScanPolicy> writer(text, arena, size, limits, options, frames, nodes, node_capacity, scratch,
                                   scratch_capacity);
     TapeOutcome outcome{};
     outcome.error = writer.run();
@@ -696,22 +1008,14 @@ JsonFailure JsonTapeReader::prepare(const char* const text, const usize text_byt
     if (input.size() >= 3U && input.substr(0U, 3U) == "\xEF\xBB\xBF") {
         return failure_at(JsonError::byte_order_mark, position_of(input, 0U));
     }
-    detail::StructureCount counted{};
-    if (!input.empty()) {
-        if (vector_scan) {
-            counted = detail::VectorScan::copy_count(input.data(), arena, input.size());
-        } else {
-            counted = detail::ScalarScan::copy_count(input.data(), arena, input.size());
-        }
-    }
     text_ = input.data();
     text_bytes_ = input.size();
     limits_ = limits;
     options_ = options;
     vector_scan_ = vector_scan;
     arena_ = arena;
-    node_capacity_ = detail::json_node_capacity(input.size(), counted.node_bytes, limits);
-    name_scratch_capacity_ = detail::json_scratch_capacity(counted.colon_bytes, limits, options.duplicates);
+    node_capacity_ = detail::json_node_capacity(input.size(), limits);
+    name_scratch_capacity_ = detail::json_scratch_capacity(input.size(), limits, options.duplicates);
     node_block_bytes_ = json_block_layout(limits.depth, node_capacity_, name_scratch_capacity_).bytes;
     stage_ = Stage::prepared;
     return no_failure();
@@ -734,11 +1038,11 @@ JsonFailure JsonTapeReader::read(void* const node_block, const usize node_block_
     u32* const scratch = storage_as<u32, json_block_alignment>(base + layout.scratch_offset);
     TapeOutcome outcome{};
     if (vector_scan_) {
-        outcome = write_tape<detail::VectorScan>(arena_, text_bytes_, limits_, options_, frames, nodes, node_capacity_,
-                                                 scratch, name_scratch_capacity_);
+        outcome = write_tape<detail::VectorScan>(text_, arena_, text_bytes_, limits_, options_, frames, nodes,
+                                                 node_capacity_, scratch, name_scratch_capacity_);
     } else {
-        outcome = write_tape<detail::ScalarScan>(arena_, text_bytes_, limits_, options_, frames, nodes, node_capacity_,
-                                                 scratch, name_scratch_capacity_);
+        outcome = write_tape<detail::ScalarScan>(text_, arena_, text_bytes_, limits_, options_, frames, nodes,
+                                                 node_capacity_, scratch, name_scratch_capacity_);
     }
     const std::string_view input = text_bytes_ == 0U ? std::string_view{} : std::string_view(text_, text_bytes_);
     if (outcome.error != JsonError::none) return failure_at(outcome.error, position_of(input, outcome.error_offset));

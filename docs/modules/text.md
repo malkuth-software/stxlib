@@ -88,13 +88,13 @@ bytes never fail. A `Document` belongs to one thread at a time.
 
 The one JSON reader (RFC 8259) of STXlib, GUI.Forms and the stx packages, in
 `stxlib::algorithms` beside XML; stx_json is its standard-typed package. A
-read copies the input into an arena and writes a flat value tape: one
-16-byte node per value and per member name, strings decoded in place, so a
-document is the input's bytes plus one node per value, in two blocks sized
-before the read from a proven node bound (`json_read_bytes_bound`). No
-recursion; one flat state machine. The copy-and-count and the string scan
-have scalar and SSE2/NEON forms, picked by the SIMD level; both give the same
-tape. UTF-8 is checked; a byte order mark, repeated names (unless
+read is one pass over the input that writes a flat value tape: one 16-byte
+node per value and per member name, each string decoded and each number's
+text copied into an arena of the input's size, in two blocks sized before
+the read from the input's size by a proven node bound
+(`json_read_bytes_bound`). No recursion; one flat state machine. The string
+scan and the whitespace skip have scalar and SSE2/NEON forms, picked by the
+SIMD level; both give the same tape. UTF-8 is checked; a byte order mark, repeated names (unless
 `JsonDuplicates::keep`), lone surrogate escapes and raw control characters
 are refused; every limit in `JsonLimits` is its own named `JsonError` with a
 line, column and byte offset. Numbers keep their text: `integer()` reads one

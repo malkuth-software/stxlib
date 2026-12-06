@@ -11,7 +11,8 @@
 // it, GUI.Forms' detail::read_json and the web interface's reader now all
 // read through the core.
 //
-// A document holds the input's bytes once (strings decoded in place) and one
+// A document holds the input's bytes once (an arena of the input's size, with
+// each string decoded and each number's text at its own offset) and one
 // 16-byte node per value and per member name, in two blocks: read()
 // allocates them through STXlib's allocator and the document owns them;
 // JsonReader reads into blocks the caller supplies and the document borrows
@@ -216,7 +217,8 @@ public:
     ~JsonReader() = default;
 
     // Step 1: the arena's size (the input's), then prepare. `bytes` must
-    // stay valid until read() returns.
+    // stay valid and unchanged until read() returns (the read takes its
+    // bytes from it); the arena must not overlap it.
     [[nodiscard]] static usize arena_bytes(const View<char> bytes) noexcept { return bytes.count(); }
     [[nodiscard]] JsonFailure prepare(View<char> bytes, const JsonLimits& limits, const JsonOptions& options,
                                       MutableView<char> arena) noexcept;

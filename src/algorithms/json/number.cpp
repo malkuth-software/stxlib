@@ -116,9 +116,18 @@ struct Product128 final {
     std::uint64_t low{0U};
 };
 
-// The full product of two 64-bit numbers, in 32-bit halves (no compiler
-// extension).
+// The full product of two 64-bit numbers: the compiler's 128-bit integer
+// where it has one (one multiply and one multiply-high), otherwise in
+// 32-bit halves. Both are exact.
 [[nodiscard]] Product128 multiply_64(const std::uint64_t left, const std::uint64_t right) noexcept {
+#if defined(__SIZEOF_INT128__)
+    __extension__ typedef unsigned __int128 Wide;
+    const Wide wide = static_cast<Wide>(left) * static_cast<Wide>(right);
+    Product128 native{};
+    native.low = static_cast<std::uint64_t>(wide);
+    native.high = static_cast<std::uint64_t>(wide >> 64U);
+    return native;
+#else
     const std::uint64_t left_low = left & 0xFFFFFFFFU;
     const std::uint64_t left_high = left >> 32U;
     const std::uint64_t right_low = right & 0xFFFFFFFFU;
@@ -132,6 +141,7 @@ struct Product128 final {
     product.low = (middle << 32U) | (low_low & 0xFFFFFFFFU);
     product.high = high_high + (low_high >> 32U) + (high_low >> 32U) + (middle >> 32U);
     return product;
+#endif
 }
 
 // A double's fields before its sign: the stored mantissa (52 bits) and the
@@ -482,7 +492,146 @@ std::optional<std::uint64_t> read_unsigned(const std::string_view text) noexcept
     return magnitude;
 }
 
+// ---- the short form ---------------------------------------------------------
+
+// Whether eight bytes (little-endian) are all decimal digits.
+[[nodiscard]] bool eight_digits(const std::uint64_t chunk) noexcept {
+    const std::uint64_t high = chunk & 0xF0F0F0F0F0F0F0F0U;
+    const std::uint64_t carried = (chunk + 0x0606060606060606U) & 0xF0F0F0F0F0F0F0F0U;
+    const bool digits = (high | (carried >> 4U)) == 0x3333333333333333U;
+    return digits;
+}
+
+// The value of eight decimal digits (little-endian), by three multiplies
+// (pairs, then quads, then the eight).
+[[nodiscard]] std::uint64_t eight_digit_value(std::uint64_t chunk) noexcept {
+    chunk -= 0x3030303030303030U;
+    chunk = (chunk * 10U) + (chunk >> 8U);
+    chunk = (((chunk & 0x000000FF000000FFU) * 0x000F424000000064U) +
+             (((chunk >> 16U) & 0x000000FF000000FFU) * 0x0000271000000001U)) >>
+            32U;
+    return chunk;
+}
+
+// The same for four bytes.
+[[nodiscard]] bool four_digits(const std::uint32_t chunk) noexcept {
+    const std::uint32_t high = chunk & 0xF0F0F0F0U;
+    const std::uint32_t carried = (chunk + 0x06060606U) & 0xF0F0F0F0U;
+    const bool digits = (high | (carried >> 4U)) == 0x33333333U;
+    return digits;
+}
+
+[[nodiscard]] std::uint64_t four_digit_value(std::uint32_t chunk) noexcept {
+    chunk -= 0x30303030U;
+    chunk = (chunk * 10U) + (chunk >> 8U);
+    const std::uint32_t pairs = chunk & 0x00FF00FFU;
+    const std::uint64_t value = static_cast<std::uint64_t>((pairs & 0xFFU) * 100U + (pairs >> 16U));
+    return value;
+}
+
+// A number of at most 19 digits (leading zeros counted), read in one pass:
+// value = (sign) w x 10^q, w < 10^19. Longer texts are not taken.
+struct ShortForm final {
+    bool taken{false};
+    bool negative{false};
+    std::uint64_t w{0U};
+    std::int64_t q{0};
+};
+
+[[nodiscard]] ShortForm short_form(const std::string_view text) noexcept {
+    ShortForm form{};
+    const char* const bytes = text.data();
+    const std::size_t size = text.size();
+    std::size_t at = 0U;
+    if (at < size && bytes[at] == '-') {
+        form.negative = true;
+        at += 1U;
+    }
+    std::uint64_t w = 0U;
+    const std::size_t integer_start = at;
+    while (at < size && decimal_digit(bytes[at])) {
+        w = w * 10U + static_cast<std::uint64_t>(bytes[at] - '0');
+        at += 1U;
+    }
+    std::size_t digits = at - integer_start;
+    std::size_t fraction = 0U;
+    if (at < size && bytes[at] == '.') {
+        at += 1U;
+        const std::size_t fraction_start = at;
+        if constexpr (std::endian::native == std::endian::little) {
+            // Unsigned wrap is harmless: a text past 19 digits is not taken.
+            while (size - at >= 8U) {
+                std::uint64_t chunk = 0U;
+                std::memcpy(&chunk, bytes + at, sizeof(chunk));
+                if (!eight_digits(chunk)) break;
+                w = w * 100000000U + eight_digit_value(chunk);
+                at += 8U;
+            }
+        }
+        if constexpr (std::endian::native == std::endian::little) {
+            if (size - at >= 4U) {
+                std::uint32_t quad = 0U;
+                std::memcpy(&quad, bytes + at, sizeof(quad));
+                if (four_digits(quad)) {
+                    w = w * 10000U + four_digit_value(quad);
+                    at += 4U;
+                }
+            }
+        }
+        while (at < size && decimal_digit(bytes[at])) {
+            w = w * 10U + static_cast<std::uint64_t>(bytes[at] - '0');
+            at += 1U;
+        }
+        fraction = at - fraction_start;
+        digits += fraction;
+    }
+    if (digits > 19U) return form;
+    std::int64_t written_exponent = 0;
+    if (at < size && (bytes[at] == 'e' || bytes[at] == 'E')) {
+        at += 1U;
+        bool exponent_negative = false;
+        if (at < size && (bytes[at] == '+' || bytes[at] == '-')) {
+            exponent_negative = bytes[at] == '-';
+            at += 1U;
+        }
+        while (at < size && decimal_digit(bytes[at])) {
+            if (written_exponent < exponent_clamp) {
+                written_exponent = written_exponent * 10 + static_cast<std::int64_t>(bytes[at] - '0');
+            }
+            at += 1U;
+        }
+        if (written_exponent > exponent_clamp) written_exponent = exponent_clamp;
+        if (exponent_negative) written_exponent = -written_exponent;
+    }
+    form.taken = true;
+    form.w = w;
+    form.q = written_exponent - static_cast<std::int64_t>(fraction);
+    return form;
+}
+
 std::optional<double> read_double(const std::string_view text) noexcept {
+    // Most numbers: at most 19 digits, so w and q come from one pass and
+    // step 1 or step 2 decides (step 2 is exact for every w below 10^19).
+    // This gives the same w and q as the general path below (leading zeros
+    // add nothing to w; no digit is cut).
+    const ShortForm form = short_form(text);
+    if (form.taken) {
+        if (form.w == 0U) {
+            const double zero = form.negative ? -0.0 : 0.0;
+            return zero;
+        }
+        if (form.w <= (std::uint64_t{1} << 53U) && form.q >= -22 && form.q <= 22) {
+            const double significand = static_cast<double>(form.w);
+            const double power = exact_powers_of_ten[static_cast<std::size_t>(form.q < 0 ? -form.q : form.q)];
+            const double magnitude_value = form.q < 0 ? significand / power : significand * power;
+            const double value = form.negative ? -magnitude_value : magnitude_value;
+            return value;
+        }
+        const BinaryFields fields = eisel_lemire(form.q, form.w);
+        if (fields.biased_exponent == infinite_exponent) return std::nullopt;
+        const double value = assemble(fields.mantissa, fields.biased_exponent, form.negative);
+        return value;
+    }
     const Decimal decimal = split(text);
     if (decimal.significant == 0U) {
         const double zero = decimal.negative ? -0.0 : 0.0;

@@ -43,21 +43,34 @@ Nobody streams: every consumer reads a whole message and then walks it.
 1. **Form: a flat value tape (a document), no streaming reader.** One
    16-byte node per value and per member name, in document order; children
    linked by index; a container records its subtree's end, so skipping it
-   is one step. Strings decode in place in the document's own copy of the
-   input. Memory is the input's bytes plus one node per value, whatever the
-   shape: no per-value allocation, no recursion anywhere (reading, queries,
-   `Writer::copy`, destruction).
-2. **Scanner: a scalar state machine with two vector kernels**, not a SIMD
-   structural index. The state machine is the part a reviewer must prove; it
-   stays one flat loop of four states. The two places where bytes are
-   consumed in bulk are kernels with a scalar reference and a 128-bit form
-   (SSE2, NEON), picked by `stxlib::simd::selected_level()`:
-   copy-and-count (prepare) and the string run (the reader). A full
-   structural index (simdjson's stage 1) was not built: it would need its own
-   proof of the quote and escape carry across blocks, and every consumer's
-   documents are small enough that the string run dominates. Both forms
-   give identical documents; the fuzz target compares them on every input.
-   The choice is to be confirmed by `stx_json_bench` in the stx repository.
+   is one step. Strings decode into an arena of the input's size, each at
+   its own offset, beside each number's text. Memory is the input's bytes
+   plus the node block (sized from the input's size by the node bound),
+   whatever the shape: no per-value allocation, no recursion anywhere
+   (reading, queries, `Writer::copy`, destruction).
+2. **Scanner: one pass of a scalar state machine with two vector
+   kernels**, not a SIMD structural index. The state machine is the part a
+   reviewer must prove; its states are places in one flat loop (a value;
+   after a value; a member's name), held in locals. The input is read once:
+   prepare() sizes the blocks from the input's size alone, and the read
+   copies each string's plain runs and each number's text into the arena as
+   it scans them. The two places where bytes are consumed in bulk are
+   kernels with a scalar reference and a 128-bit form (SSE2, NEON), picked by
+   `stxlib::simd::selected_level()`: the string run (copying as it scans)
+   and the whitespace skip. Both forms give identical documents; the fuzz
+   targets compare them on every input.
+
+   Measured (`stx_json_bench`, M4, best of 101 interleaved rounds, MB/s,
+   2026-12-06; the earlier two-pass reader in brackets): read twitter 1707
+   (588), citm_catalog 2266 (2059), canada 1911 (1133); canada with every
+   number read 964 (438). yyjson on the same runs: 5119, 4892, 1981. The
+   kernels' vector and scalar forms now measure the same: what remains is
+   the cost per value of a byte-at-a-time machine, not the scans. A
+   structural index (simdjson's stage 1: a vector pass that marks every
+   structural byte outside strings, so the machine jumps between them) is
+   the step that would close that gap; it needs its own proof of the quote
+   and escape carry across blocks (an exhaustive check over every pair of
+   block boundaries is small enough to run) and is not built.
 3. **Numbers kept as text, read on demand, exactly.** A read checks the
    grammar only. `integer()`/`unsigned_integer()` read a number written
    without fraction or exponent exactly to 64 bits or answer none.
@@ -73,8 +86,13 @@ Nobody streams: every consumer reads a whole message and then walks it.
    (RFC 8259) unless `Options::refuse_nul` (GUI.Forms sets it).
 5. **Repeated names: refused by default** (`Options::duplicates`), checked
    pairwise as each name is read in an object of up to eight members, and
-   for a larger object by sorting its names when it closes (O(m log m), no
-   hash an input could flood). `Duplicates::keep` is the RFC's latitude.
+   for a larger object when it closes, through a hash table of its names in
+   the scratch block, inserted in document order so the first hit is the
+   earliest second occurrence. Probing has a budget of 2m + 64 for m
+   members; an input that spends it (names chosen to collide) is checked by
+   sorting instead, so no input makes the check worse than linear work
+   before an O(m log m) sort. Both forms report the same name.
+   `Duplicates::keep` is the RFC's latitude.
 6. **Limits, each a named refusal**: input bytes (and 2^32 - 2 at most, so
    offsets fit 32 bits), depth (ceiling 1024), values, members per
    container, string bytes once decoded, number text bytes. The defaults
@@ -83,12 +101,9 @@ Nobody streams: every consumer reads a whole message and then walks it.
 ## The node bound
 
 A parse of an n-byte input, valid or not, writes at most
-min(1 + B, (n + 1 + depth) / 2 + 1, 2 * values + 1) nodes, where B counts
-the input's '[', '{', ',' and ':' bytes (prepare counts them while copying):
+min((n + 1 + depth) / 2 + 1, 2 * values + 1) nodes. prepare() sizes the node
+block from this alone, before reading anything:
 
-- every node but the root is written just after reading one of those bytes
-  (a container's first child after its opener, every later child after ','
-  and every member value after ':');
 - with N nodes, C containers opened of which Cc closed, and O nodes written
   after ',' or ':', every scalar and name takes at least one byte of its
   own, every container its opener and, if closed, its closer, and every one
@@ -96,6 +111,12 @@ the input's '[', '{', ',' and ':' bytes (prepare counts them while copying):
   N <= 1 + C + O, so N <= (n + 1 + (C - Cc)) / 2, with C - Cc at most the
   depth limit;
 - a name is only written before its value, so names <= values + 1.
+
+The large-object check's table needs a power of two at least twice the
+members of the largest object: each member takes at least five bytes
+("":0 and a separator) after the braces, so an object of an n-byte input
+has at most (n + 1) / 5 of them, and no more than the value and member
+limits (`json_scratch_capacity`).
 
 The node block is sized from that bound before the read starts, so the
 read never grows anything. `json_read_bytes_bound()` states the most any input

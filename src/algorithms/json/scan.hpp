@@ -1,22 +1,30 @@
 #pragma once
 
 // The reader's two byte kernels, each with a scalar reference and a 128-bit
-// vector form (SSE2 on x86-64, NEON on arm64; elsewhere the vector form is
-// the reference). The reader is a template over the kernel set, chosen once
-// per read (tape_reader.cpp), so neither kernel is called through a pointer and
-// neither decides its form inside its loop.
+// vector form (SSE2 on x86-64, NEON on arm64; elsewhere the vector form is the
+// reference). The reader is a template over the kernel set, chosen once per
+// read (tape_reader.cpp), so the kernel is never called through a pointer
+// and never decides its form inside its loop.
 //
-// - copy_count copies the input into the arena and counts, in the same
-//   pass, the bytes that can introduce a node ('[', '{', ',', ':') and the
-//   colons among them (each member name is followed by one). Bytes inside
-//   strings are counted too: the counts are upper bounds, which is all the
-//   node block's size needs (json.hpp, step 1).
-// - string_run finds, from `start`, the first byte that ends a string's
-//   plain run: '"', '\\', a byte below 0x20 or a byte at or above 0x80. The
-//   reader handles that byte itself (the end of the string, an escape, a
-//   refusal, or a UTF-8 sequence to validate).
-// Both forms give the same answer for every input; the fuzz target reads
-// every input with both and compares the documents.
+// skip_space finds, from `at`, the first byte that is not JSON whitespace
+// (' ', '\t', '\n', '\r'), or end. Pretty-printed input is mostly runs of
+// it (citm_catalog.json: 71% of its bytes).
+//
+// copy_run copies a string's plain run from the input to the arena and
+// finds where it ends: from `read`, the first byte that is '"', '\\', below
+// 0x20 or at or above 0x80. The reader handles that byte itself (the end of
+// the string, an escape, a refusal, or a UTF-8 sequence to validate). The
+// run's bytes go to the arena from `write`, which is never past `read`
+// (escapes only shorten text), so the copy cannot overtake unread input,
+// and every store stays inside [0, end) of the arena.
+//
+// The vector form stores whole 16-byte blocks: past the run's end it may
+// write up to 15 bytes of input into the arena, inside [write, read + 16),
+// which is inside the arena. Those bytes are not part of any node's text:
+// the string's own decoded bytes before `write` are never touched, and
+// anything after its end is written again by whatever text owns it, if any.
+// Both forms give the same answer and the same node texts for every input;
+// the fuzz targets read every input with both and compare the tapes.
 
 #include "stxlib/casts.hpp"
 
@@ -35,114 +43,100 @@
 
 namespace stxlib::detail {
 
-struct StructureCount final {
-    // Bytes that are '[', '{', ',' or ':'.
-    std::size_t node_bytes{0U};
-    // Bytes that are ':'.
-    std::size_t colon_bytes{0U};
-};
+[[nodiscard]] inline bool json_space(const unsigned char byte) noexcept {
+    constexpr std::uint64_t spaces = (std::uint64_t{1} << ' ') | (std::uint64_t{1} << '\t') |
+                                     (std::uint64_t{1} << '\n') | (std::uint64_t{1} << '\r');
+    const bool space = byte <= ' ' && ((spaces >> byte) & 1U) != 0U;
+    return space;
+}
 
 [[nodiscard]] inline bool ends_plain_run(const unsigned char byte) noexcept {
     const bool ends = byte == '"' || byte == '\\' || byte < 0x20U || byte >= 0x80U;
     return ends;
 }
 
-// The scalar reference kernels.
+// Where a plain run ended: the input index of its stopping byte (or end),
+// and the arena index just past the run's copy.
+struct CopiedRun final {
+    std::size_t read{0U};
+    std::size_t write{0U};
+};
+
+// The scalar reference kernel.
 struct ScalarScan final {
-    // Requirement: [source, source + count) and [destination, destination +
-    // count) do not overlap.
-    [[nodiscard]] static StructureCount copy_count(const char* const source, char* const destination,
-                                                   const std::size_t count) noexcept {
-        StructureCount counted{};
-        for (std::size_t index = 0U; index < count; ++index) {
-            const char byte = source[index];
-            destination[index] = byte;
-            const bool colon = byte == ':';
-            const bool introduces = byte == '[' || byte == '{' || byte == ',' || colon;
-            counted.node_bytes += introduces ? 1U : 0U;
-            counted.colon_bytes += colon ? 1U : 0U;
+    // Requirement: write <= read <= end; the arena holds at least `end`
+    // bytes and does not overlap the input.
+    [[nodiscard]] static CopiedRun copy_run(const char* const text, char* const arena, const std::size_t read,
+                                            const std::size_t write, const std::size_t end) noexcept {
+        CopiedRun run{read, write};
+        while (run.read < end && !ends_plain_run(static_cast<unsigned char>(text[run.read]))) {
+            arena[run.write] = text[run.read];
+            run.read += 1U;
+            run.write += 1U;
         }
-        return counted;
+        return run;
     }
 
-    // The first index in [start, end) whose byte ends a plain run, or end.
-    [[nodiscard]] static std::size_t string_run(const char* const bytes, const std::size_t start,
-                                                const std::size_t end) noexcept {
-        std::size_t at = start;
-        while (at < end && !ends_plain_run(static_cast<unsigned char>(bytes[at]))) ++at;
+    [[nodiscard]] static std::size_t skip_space(const char* const text, std::size_t at, const std::size_t end) noexcept {
+        while (at < end && json_space(static_cast<unsigned char>(text[at]))) at += 1U;
         return at;
     }
 };
 
 #if defined(STXLIB_JSON_VECTOR_SSE2)
 
-// SSE2: sixteen bytes per step. Counts accumulate in byte lanes for at most
-// 255 steps (a lane cannot pass 255), then fold into the totals.
+// SSE2: sixteen bytes per step.
 struct VectorScan final {
-    [[nodiscard]] static StructureCount copy_count(const char* const source, char* const destination,
-                                                   const std::size_t count) noexcept {
-        StructureCount counted{};
-        const __m128i open_square = _mm_set1_epi8('[');
-        const __m128i open_curly = _mm_set1_epi8('{');
-        const __m128i comma = _mm_set1_epi8(',');
-        const __m128i colon = _mm_set1_epi8(':');
-        const __m128i zero = _mm_setzero_si128();
-        const std::size_t whole = count - count % 16U;
-        std::size_t at = 0U;
-        while (at < whole) {
-            const std::size_t steps_left = (whole - at) / 16U;
-            const std::size_t steps = steps_left < 255U ? steps_left : 255U;
-            __m128i node_lanes = zero;
-            __m128i colon_lanes = zero;
-            for (std::size_t step = 0U; step < steps; ++step) {
-                __m128i block;
-                // Unaligned 16-byte load and store (movdqu), without a pointer cast.
-                std::memcpy(&block, source + at, sizeof(block));
-                std::memcpy(destination + at, &block, sizeof(block));
-                const __m128i is_colon = _mm_cmpeq_epi8(block, colon);
-                const __m128i is_open = _mm_or_si128(_mm_cmpeq_epi8(block, open_square),
-                                                     _mm_cmpeq_epi8(block, open_curly));
-                const __m128i is_node = _mm_or_si128(_mm_or_si128(is_open, _mm_cmpeq_epi8(block, comma)), is_colon);
-                // A matching lane is 0xFF (-1): subtracting it adds one.
-                node_lanes = _mm_sub_epi8(node_lanes, is_node);
-                colon_lanes = _mm_sub_epi8(colon_lanes, is_colon);
-                at += 16U;
-            }
-            const __m128i node_sums = _mm_sad_epu8(node_lanes, zero);
-            const __m128i colon_sums = _mm_sad_epu8(colon_lanes, zero);
-            counted.node_bytes += static_cast<std::size_t>(_mm_cvtsi128_si64(node_sums)) +
-                                  static_cast<std::size_t>(_mm_cvtsi128_si64(_mm_unpackhi_epi64(node_sums, node_sums)));
-            counted.colon_bytes +=
-                static_cast<std::size_t>(_mm_cvtsi128_si64(colon_sums)) +
-                static_cast<std::size_t>(_mm_cvtsi128_si64(_mm_unpackhi_epi64(colon_sums, colon_sums)));
-        }
-        const StructureCount tail = ScalarScan::copy_count(source + whole, destination + whole, count - whole);
-        counted.node_bytes += tail.node_bytes;
-        counted.colon_bytes += tail.colon_bytes;
-        return counted;
-    }
-
-    [[nodiscard]] static std::size_t string_run(const char* const bytes, const std::size_t start,
-                                                const std::size_t end) noexcept {
+    [[nodiscard]] static CopiedRun copy_run(const char* const text, char* const arena, const std::size_t read,
+                                            const std::size_t write, const std::size_t end) noexcept {
         const __m128i quote = _mm_set1_epi8('"');
         const __m128i backslash = _mm_set1_epi8('\\');
         // Signed: a byte at or above 0x80 is negative, so below 0x20 too.
         const __m128i plain_floor = _mm_set1_epi8(0x20);
-        std::size_t at = start;
-        while (end - at >= 16U) {
+        CopiedRun run{read, write};
+        while (end - run.read >= 16U) {
             __m128i block;
-            std::memcpy(&block, bytes + at, sizeof(block));
+            // Unaligned 16-byte load and store (movdqu), without a pointer cast.
+            std::memcpy(&block, text + run.read, sizeof(block));
+            std::memcpy(arena + run.write, &block, sizeof(block));
             const __m128i stops = _mm_or_si128(_mm_or_si128(_mm_cmpeq_epi8(block, quote),
                                                             _mm_cmpeq_epi8(block, backslash)),
                                                _mm_cmplt_epi8(block, plain_floor));
             const unsigned int mask = static_cast<unsigned int>(_mm_movemask_epi8(stops));
             if (mask != 0U) {
-                const std::size_t found = at + static_cast<std::size_t>(std::countr_zero(mask));
+                const std::size_t plain = static_cast<std::size_t>(std::countr_zero(mask));
+                run.read += plain;
+                run.write += plain;
+                return run;
+            }
+            run.read += 16U;
+            run.write += 16U;
+        }
+        const CopiedRun tail = ScalarScan::copy_run(text, arena, run.read, run.write, end);
+        return tail;
+    }
+
+    // The usual case, a byte that is not whitespace, costs one test.
+    [[nodiscard]] static std::size_t skip_space(const char* const text, std::size_t at, const std::size_t end) noexcept {
+        if (at < end && !json_space(static_cast<unsigned char>(text[at]))) return at;
+        const __m128i space = _mm_set1_epi8(' ');
+        const __m128i tab = _mm_set1_epi8('\t');
+        const __m128i line_feed = _mm_set1_epi8('\n');
+        const __m128i carriage_return = _mm_set1_epi8('\r');
+        while (end - at >= 16U) {
+            __m128i block;
+            std::memcpy(&block, text + at, sizeof(block));
+            const __m128i blank = _mm_or_si128(_mm_or_si128(_mm_cmpeq_epi8(block, space), _mm_cmpeq_epi8(block, tab)),
+                                               _mm_or_si128(_mm_cmpeq_epi8(block, line_feed),
+                                                            _mm_cmpeq_epi8(block, carriage_return)));
+            const unsigned int other = ~static_cast<unsigned int>(_mm_movemask_epi8(blank)) & 0xFFFFU;
+            if (other != 0U) {
+                const std::size_t found = at + static_cast<std::size_t>(std::countr_zero(other));
                 return found;
             }
             at += 16U;
         }
-        const std::size_t found = ScalarScan::string_run(bytes, at, end);
+        const std::size_t found = ScalarScan::skip_space(text, at, end);
         return found;
     }
 };
@@ -151,64 +145,58 @@ struct VectorScan final {
 
 // NEON: sixteen bytes per step, as the SSE2 form.
 struct VectorScan final {
-    [[nodiscard]] static StructureCount copy_count(const char* const source, char* const destination,
-                                                   const std::size_t count) noexcept {
-        StructureCount counted{};
-        const uint8x16_t open_square = vdupq_n_u8('[');
-        const uint8x16_t open_curly = vdupq_n_u8('{');
-        const uint8x16_t comma = vdupq_n_u8(',');
-        const uint8x16_t colon = vdupq_n_u8(':');
-        const std::size_t whole = count - count % 16U;
-        const std::uint8_t* const from = stxlib::byte_view<const unsigned char>(source);
-        std::uint8_t* const to = stxlib::byte_view<unsigned char>(destination);
-        std::size_t at = 0U;
-        while (at < whole) {
-            const std::size_t steps_left = (whole - at) / 16U;
-            const std::size_t steps = steps_left < 255U ? steps_left : 255U;
-            uint8x16_t node_lanes = vdupq_n_u8(0U);
-            uint8x16_t colon_lanes = vdupq_n_u8(0U);
-            for (std::size_t step = 0U; step < steps; ++step) {
-                const uint8x16_t block = vld1q_u8(from + at);
-                vst1q_u8(to + at, block);
-                const uint8x16_t is_colon = vceqq_u8(block, colon);
-                const uint8x16_t is_open = vorrq_u8(vceqq_u8(block, open_square), vceqq_u8(block, open_curly));
-                const uint8x16_t is_node = vorrq_u8(vorrq_u8(is_open, vceqq_u8(block, comma)), is_colon);
-                // A matching lane is 0xFF: subtracting it adds one.
-                node_lanes = vsubq_u8(node_lanes, is_node);
-                colon_lanes = vsubq_u8(colon_lanes, is_colon);
-                at += 16U;
-            }
-            counted.node_bytes += static_cast<std::size_t>(vaddlvq_u8(node_lanes));
-            counted.colon_bytes += static_cast<std::size_t>(vaddlvq_u8(colon_lanes));
-        }
-        const StructureCount tail = ScalarScan::copy_count(source + whole, destination + whole, count - whole);
-        counted.node_bytes += tail.node_bytes;
-        counted.colon_bytes += tail.colon_bytes;
-        return counted;
-    }
-
-    [[nodiscard]] static std::size_t string_run(const char* const bytes, const std::size_t start,
-                                                const std::size_t end) noexcept {
+    [[nodiscard]] static CopiedRun copy_run(const char* const text, char* const arena, const std::size_t read,
+                                            const std::size_t write, const std::size_t end) noexcept {
         const uint8x16_t quote = vdupq_n_u8('"');
         const uint8x16_t backslash = vdupq_n_u8('\\');
         // Signed: a byte at or above 0x80 is negative, so below 0x20 too.
         const int8x16_t plain_floor = vdupq_n_s8(0x20);
-        const std::uint8_t* const from = stxlib::byte_view<const unsigned char>(bytes);
-        std::size_t at = start;
-        while (end - at >= 16U) {
-            const uint8x16_t block = vld1q_u8(from + at);
+        const std::uint8_t* const from = stxlib::byte_view<const unsigned char>(text);
+        std::uint8_t* const to = stxlib::byte_view<unsigned char>(arena);
+        CopiedRun run{read, write};
+        while (end - run.read >= 16U) {
+            const uint8x16_t block = vld1q_u8(from + run.read);
+            vst1q_u8(to + run.write, block);
             const uint8x16_t stops = vorrq_u8(vorrq_u8(vceqq_u8(block, quote), vceqq_u8(block, backslash)),
                                               vcltq_s8(vreinterpretq_s8_u8(block), plain_floor));
             // Four bits per byte: byte k's stop flag fills bits 4k to 4k+3.
             const uint8x8_t nibbles = vshrn_n_u16(vreinterpretq_u16_u8(stops), 4);
             const std::uint64_t mask = vget_lane_u64(vreinterpret_u64_u8(nibbles), 0);
             if (mask != 0U) {
-                const std::size_t found = at + static_cast<std::size_t>(std::countr_zero(mask)) / 4U;
+                const std::size_t plain = static_cast<std::size_t>(std::countr_zero(mask)) / 4U;
+                run.read += plain;
+                run.write += plain;
+                return run;
+            }
+            run.read += 16U;
+            run.write += 16U;
+        }
+        const CopiedRun tail = ScalarScan::copy_run(text, arena, run.read, run.write, end);
+        return tail;
+    }
+
+    // The usual case, a byte that is not whitespace, costs one test.
+    [[nodiscard]] static std::size_t skip_space(const char* const text, std::size_t at, const std::size_t end) noexcept {
+        if (at < end && !json_space(static_cast<unsigned char>(text[at]))) return at;
+        const uint8x16_t space = vdupq_n_u8(' ');
+        const uint8x16_t tab = vdupq_n_u8('\t');
+        const uint8x16_t line_feed = vdupq_n_u8('\n');
+        const uint8x16_t carriage_return = vdupq_n_u8('\r');
+        const std::uint8_t* const from = stxlib::byte_view<const unsigned char>(text);
+        while (end - at >= 16U) {
+            const uint8x16_t block = vld1q_u8(from + at);
+            const uint8x16_t blank = vorrq_u8(vorrq_u8(vceqq_u8(block, space), vceqq_u8(block, tab)),
+                                              vorrq_u8(vceqq_u8(block, line_feed), vceqq_u8(block, carriage_return)));
+            // Four bits per byte, set where the byte is not whitespace.
+            const uint8x8_t nibbles = vshrn_n_u16(vreinterpretq_u16_u8(vmvnq_u8(blank)), 4);
+            const std::uint64_t other = vget_lane_u64(vreinterpret_u64_u8(nibbles), 0);
+            if (other != 0U) {
+                const std::size_t found = at + static_cast<std::size_t>(std::countr_zero(other)) / 4U;
                 return found;
             }
             at += 16U;
         }
-        const std::size_t found = ScalarScan::string_run(bytes, at, end);
+        const std::size_t found = ScalarScan::skip_space(text, at, end);
         return found;
     }
 };
