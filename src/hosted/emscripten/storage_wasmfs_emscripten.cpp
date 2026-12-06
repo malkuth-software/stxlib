@@ -1,19 +1,26 @@
 // Web storage over WasmFS (hosted/web_backend.hpp;
 // STXLIB_EMSCRIPTEN_FILESYSTEM=wasmfs, linked with -sWASMFS): memory
-// volumes in the root's memory backend and OPFS volumes. WasmFS is marked
-// experimental at the pin (src/settings.js, WASMFS's comment). Facts at
-// emscripten 6.0.13 (system/include/emscripten/wasmfs.h):
+// volumes in the root's memory backend and OPFS volumes. WasmFS is no
+// longer marked experimental at the pin: 7.0.3 dropped the "Experimental
+// feature" line and the [experimental] tag from WASMFS's comment in
+// src/settings.js, and tools/settings.py's EXPERIMENTAL_SETTINGS does not
+// list it. Facts at emscripten 7.0.3 (system/include/emscripten/wasmfs.h):
 //   - wasmfs_get_backend_by_path and wasmfs_get_backend_by_fd (:20, :23);
 //     wasmfs_create_directory mounts a backend at a new directory and
 //     returns 0 or a negative errno (:32-35).
 //   - wasmfs_create_opfs_backend waits for a dedicated worker and "cannot
 //     be called on the browser main thread because it might deadlock"
-//     (:82-91): refused there with invalid_state. The worker is one of the
-//     pool's threads.
+//     (:82-90, declared at :104): refused there with invalid_state. The
+//     worker is one of the pool's threads.
+//   - With pthreads, OPFS opens files with sync access handles, in
+//     readwrite-unsafe mode where the browser supports it, read-only opens
+//     included (backends/opfs_backend.cpp:71-81), and unlink and rename
+//     fail with EIO while the file is open, even read-only (:91-103). New
+//     in 7.0.0: at 6.0.13 a read-only open took a Blob.
 //   - File::sync reaches __wasi_fd_sync, which flushes the file's backend
-//     (system/lib/wasmfs/syscalls.cpp:310-333); OPFS flushes the access
-//     handle (backends/opfs_backend.cpp:241-246). Directories are not
-//     synced (syscalls.cpp:316-317, a TODO), so a durable rename is refused
+//     (system/lib/wasmfs/syscalls.cpp:330-353); OPFS flushes the access
+//     handle (backends/opfs_backend.cpp:251-256). Directories are not
+//     synced (syscalls.cpp:337-338, a TODO), so a durable rename is refused
 //     on any backend but the root's.
 //   - WasmFS has no IndexedDB backend (IDBFS is the JavaScript file
 //     system's, src/lib/libidbfs.js): indexed_db is unsupported here.

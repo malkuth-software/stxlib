@@ -1,5 +1,5 @@
 // The Emscripten runtime's thread facts (hosted/web_backend.hpp), cited at
-// emscripten 6.0.13 (tag eb132757325583b787fe9414b09afea9442b72ad in
+// emscripten 7.0.3 (tag 2762556ab2453559dda8ae47fd0649e65afcf424 in
 // emsdk's emscripten-releases-tags.json; GUI.Forms' pin):
 //   - emscripten_has_threading_support, emscripten_is_main_runtime_thread
 //     and emscripten_is_main_browser_thread: system/include/emscripten/
@@ -7,11 +7,11 @@
 //   - The pool: with PTHREAD_POOL_SIZE_STRICT=2 a browser with no free
 //     pool worker makes pthread_create fail with EAGAIN rather than start a
 //     worker it would have to wait for (src/settings.js, the setting's
-//     comment; src/lib/libpthread.js:563-590 and :714-716). Node ignores
-//     the strict setting and starts workers on demand (libpthread.js:567-570
-//     and :588), so it has no fixed limit.
+//     comment; src/lib/libpthread.js:551-578 and :704-706). Node ignores
+//     the strict setting and starts workers on demand (libpthread.js:555-558
+//     and :576), so it has no fixed limit.
 //   - Without SharedArrayBuffer, pthread_create fails with EAGAIN
-//     (libpthread.js:792-796).
+//     (libpthread.js:776-780).
 // The pool's size is the one CMakeLists.txt links with
 // (-sPTHREAD_POOL_SIZE=STXLIB_EMSCRIPTEN_POOL_SIZE, passed here as a
 // definition), so a program that links its own pool size must keep the

@@ -2,13 +2,14 @@
 // Emscripten's futex over the wasm memory, as the wake channel uses it
 // (wake_emscripten.cpp).
 //
-// Facts at emscripten 6.0.13 (system/include/emscripten/
+// Facts at emscripten 7.0.3 (system/include/emscripten/
 // threading_primitives.h:190-213, as wake_emscripten.cpp cites them):
 // emscripten_futex_wait(address, value, milliseconds) waits while the word
 // equals `value`, for at most the milliseconds given as a double, and
 // returns 0, -ETIMEDOUT or -EWOULDBLOCK (the word already differed), or
 // -ECANCELED; it works on every thread, the main browser thread included,
-// where it busy-waits (site/source/docs/porting/pthreads.rst:75-117).
+// where it busy-waits (site/source/docs/porting/pthreads.rst:75-117, cited
+// at 6.0.13: GitHub has no 7.0.3 tag for the docs).
 // emscripten_futex_wake(address, count) wakes up to `count` waiters and
 // returns how many, or a negative errno.
 //
