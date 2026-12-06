@@ -10930,6 +10930,11 @@
   ],
   "open": [
     {
+      "id": "stxlib.detail.batchqueue.handoff_weak_memory",
+      "declaration": "include/stxlib/batch_queue.ic.toml",
+      "why": "stated in words only (no given and shows)"
+    },
+    {
       "id": "stxlib.context.cancel.moves",
       "declaration": "include/stxlib/context.ic.toml",
       "why": "the declaration has no represents table: its states are not conditions the deducer can read against the code"
