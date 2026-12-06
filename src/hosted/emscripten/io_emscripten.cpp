@@ -1,8 +1,11 @@
 // The I/O layer on Emscripten (src/hosted/io_backend.hpp;
-// docs/dev/io_layer.md, section 4): no backend yet. A page's
-// completion-shaped edges (WebSocket callbacks) come later and fit the core
-// as producers (section 7); until then Loop::create fails with unsupported,
-// so no other call here is reached.
+// docs/dev/io_layer.md, section 4): no backend, by owner ruling (web I/O
+// study, 2026-12-06). Nothing on the web needs the loop: GUI.Forms' browser
+// host takes its input and files through the page and waits on futexes on
+// its worker. A backend comes only when a streaming web feature is
+// proposed; its completion-shaped edges (WebSocket callbacks) would then
+// fit the core as producers (section 7). Loop::create fails with
+// unsupported, so no other call here is reached.
 
 #include "core/host_failure.hpp"
 #include "core/io/io_state.hpp"
