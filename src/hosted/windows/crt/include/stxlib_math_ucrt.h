@@ -1,6 +1,6 @@
 /* math.h's declarations for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll
- * (C17 7.12), included by STXlib's math.h (src/hosted/c_library/include/
- * math.h) on this target; the constants every target shares are there.
+ * (C17 7.12), included by this directory's math.h; the constants every
+ * target shares are in STXlib's math.h (src/hosted/c_library/include/math.h).
  *
  * Every double function is ucrtbase.dll's. A float function is imported
  * where ucrtbase.dll exports it and is otherwise an inline form over the
