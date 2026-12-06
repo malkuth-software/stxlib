@@ -181,8 +181,15 @@
 #define InterlockedCompareExchange64 _InterlockedCompareExchange64
 #define InterlockedExchangePointer _InterlockedExchangePointer
 #define InterlockedCompareExchangePointer _InterlockedCompareExchangePointer
+/* The spin hint and the full barrier: x86's pause and store fence, arm64's
+ * yield and full-system data memory barrier (dmb sy). */
+#if defined(__aarch64__) || defined(_M_ARM64)
+#define YieldProcessor __builtin_arm_yield
+#define MemoryBarrier() __builtin_arm_dmb(0xF)
+#else
 #define YieldProcessor __builtin_ia32_pause
 #define MemoryBarrier __faststorefence
+#endif
 
 /* Memory helpers (Learn: ZeroMemory, CopyMemory, MoveMemory, FillMemory,
  * SecureZeroMemory). The builtins need no C library header. */
