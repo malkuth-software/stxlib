@@ -695,6 +695,18 @@
     },
     {
       "type": "stxlib::detail::BatchQueue",
+      "member": "close",
+      "constraints": "Returns Batch. Transfers every queued node from queue to caller.",
+      "declaration": "include/stxlib/batch_queue.ic.toml"
+    },
+    {
+      "type": "stxlib::detail::BatchQueue",
+      "member": "closed",
+      "constraints": "Returns bool.",
+      "declaration": "include/stxlib/batch_queue.ic.toml"
+    },
+    {
+      "type": "stxlib::detail::BatchQueue",
       "member": "empty",
       "constraints": "Returns bool.",
       "declaration": "include/stxlib/batch_queue.ic.toml"
@@ -702,7 +714,7 @@
     {
       "type": "stxlib::detail::BatchQueue",
       "member": "push",
-      "constraints": "Returns bool. Transfers the node from caller to queue.",
+      "constraints": "Returns BatchPush. Transfers the node from caller to queue.",
       "declaration": "include/stxlib/batch_queue.ic.toml"
     },
     {

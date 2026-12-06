@@ -82,9 +82,9 @@ id = "stxlib.batch_queue.handoff_weak_memory"
 declaration = "include/stxlib/batch_queue.ic.toml"
 tool = "GenMC"
 level = "model-checked"
-method = "GenMC (RC11 and IMM) over proofs/genmc/stxlib_batch_queue.c: three scenarios pass and three broken variants fail, under each model."
+method = "GenMC (RC11 and IMM) over proofs/genmc/stxlib_batch_queue.c: four scenarios pass and four broken variants fail, under each model."
 premises = [
-  "the model's steps are the code's (push and take in include/stxlib/detail/batch_queue.hpp, each operation with its memory order)",
+  "the model's steps are the code's (push, take and close in include/stxlib/detail/batch_queue.hpp, each operation with its memory order)",
   "two producers, two detaches and up to five nodes show every ordering of the protocol's operations on the one head word",
   "GenMC explores every execution RC11 (the default) and IMM (--imm) allow for the model's bounded loops; a push's retry bound exceeds the other writes to the head in every scenario, so no execution leaves a push unplaced (asserted)",
 ]
@@ -102,12 +102,16 @@ runs = [
   { command = ["genmc", "--imm", "--", "-DSCENARIO=1", "proofs/genmc/stxlib_batch_queue.c"], expect = "pass" },
   { command = ["genmc", "--imm", "--", "-DSCENARIO=2", "proofs/genmc/stxlib_batch_queue.c"], expect = "pass" },
   { command = ["genmc", "--imm", "--", "-DSCENARIO=3", "proofs/genmc/stxlib_batch_queue.c"], expect = "pass" },
+  { command = ["genmc", "--", "-DSCENARIO=4", "proofs/genmc/stxlib_batch_queue.c"], expect = "pass" },
+  { command = ["genmc", "--imm", "--", "-DSCENARIO=4", "proofs/genmc/stxlib_batch_queue.c"], expect = "pass" },
   { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_PUSH", "proofs/genmc/stxlib_batch_queue.c"], expect = "fail", failing_text = "Assertion violation: payload_intact" },
   { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_TAKE", "proofs/genmc/stxlib_batch_queue.c"], expect = "fail", failing_text = "Assertion violation: payload_intact" },
   { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_LOAD_STORE_TAKE", "proofs/genmc/stxlib_batch_queue.c"], expect = "fail", failing_text = "Assertion violation: taken_once" },
   { command = ["genmc", "--imm", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_PUSH", "proofs/genmc/stxlib_batch_queue.c"], expect = "fail", failing_text = "Assertion violation: payload_intact" },
   { command = ["genmc", "--imm", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_TAKE", "proofs/genmc/stxlib_batch_queue.c"], expect = "fail", failing_text = "Assertion violation: payload_intact" },
   { command = ["genmc", "--imm", "--", "-DSCENARIO=1", "-DBROKEN_LOAD_STORE_TAKE", "proofs/genmc/stxlib_batch_queue.c"], expect = "fail", failing_text = "Assertion violation: taken_once" },
+  { command = ["genmc", "--", "-DSCENARIO=4", "-DBROKEN_UNSEALED_TAKE", "proofs/genmc/stxlib_batch_queue.c"], expect = "fail", failing_text = "Assertion violation: taken_once" },
+  { command = ["genmc", "--imm", "--", "-DSCENARIO=4", "-DBROKEN_UNSEALED_TAKE", "proofs/genmc/stxlib_batch_queue.c"], expect = "fail", failing_text = "Assertion violation: taken_once" },
 ]
 
 [[check]]

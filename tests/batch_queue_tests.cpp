@@ -4,8 +4,8 @@
 // never move the batch being walked; reserve() makes a push cycle
 // allocation-free; a refused push leaves the list as it was. BatchQueue:
 // single-threaded order and recycling, then stress runs with producers on
-// threads racing the consumer's detaches (run under ThreadSanitizer in the
-// TSan tree). The queue's handoff is model-checked
+// threads racing the consumer's detaches and its close (run under
+// ThreadSanitizer in the TSan tree). The queue's handoff is model-checked
 // (proofs/genmc/stxlib_batch_queue.c, RC11 and IMM); the stress runs are
 // evidence of likely defects only.
 
@@ -31,6 +31,7 @@ using stxlib::u64;
 using stxlib::usize;
 using stxlib::View;
 using stxlib::detail::BatchList;
+using stxlib::detail::BatchPush;
 using stxlib::detail::BatchQueue;
 
 Thread start_or_fail(const Thread::Entry entry, void* const context) {
@@ -186,8 +187,8 @@ void queue_order_and_empty() {
     Item items[4]{};
     for (u32 at = 0; at < 4; ++at) {
         items[at].sequence = at;
-        const bool was_empty = queue.push(items[at]);
-        CHECK(was_empty == (at == 0));
+        const BatchPush pushed = queue.push(items[at]);
+        CHECK(pushed == (at == 0 ? BatchPush::first : BatchPush::behind));
     }
     CHECK(!queue.empty());
     BatchQueue<Item>::Batch batch = queue.take();
@@ -200,10 +201,23 @@ void queue_order_and_empty() {
     CHECK(ordered);
     CHECK(batch.next() == nullptr);
     // Handed back: each node may be pushed again.
-    CHECK(queue.push(items[2]));
+    CHECK(queue.push(items[2]) == BatchPush::first);
     BatchQueue<Item>::Batch again = queue.take();
     CHECK(again.next() == &items[2]);
     CHECK(again.exhausted());
+    // Closed: what was queued is handed over, and every later push refuses.
+    CHECK(queue.push(items[0]) == BatchPush::first);
+    CHECK(!queue.closed());
+    BatchQueue<Item>::Batch last = queue.close();
+    CHECK(last.next() == &items[0]);
+    CHECK(last.exhausted());
+    CHECK(queue.closed());
+    CHECK(queue.empty());
+    CHECK(queue.push(items[1]) == BatchPush::closed);
+    CHECK(items[1].batch_next == nullptr);
+    CHECK(queue.take().exhausted());
+    CHECK(queue.close().exhausted());
+    CHECK(queue.closed());
 }
 
 // ---- BatchQueue, producers on threads ----------------------------------------------------
@@ -272,13 +286,69 @@ void queue_stress() {
     Thread consumer_thread = start_or_fail(consume, &consumer);
     std::vector<Thread> producers{};
     for (u32 at = 0; at < producer_count; ++at) producers.push_back(start_or_fail(produce, &stress));
+    // stxc-wait: join each producer pushes a fixed count and returns
     for (Thread& producer : producers) CHECK(producer.join() == JoinResult::joined);
     stress.producers_done.store(true, std::memory_order_release);
+    // stxc-wait: join the consumer returns once producers_done is set, above
     CHECK(consumer_thread.join() == JoinResult::joined);
     CHECK(consumer.received.total == u64{producer_count} * items_per_producer);
     CHECK(consumer.received.intact);
     CHECK(consumer.received.ordered);
     CHECK(stress.queue.empty());
+}
+
+// Producers racing a close (the class "a push stranded by the close"):
+// every push either placed its node, which the consumer receives once, by a
+// take or by the close, or was refused, and the consumer never receives a
+// refused node.
+struct CloseRace final {
+    BatchQueue<Item> queue{};
+    std::vector<Item> items = std::vector<Item>(producer_count * items_per_producer);
+    std::atomic<u32> next_producer{0};
+    std::atomic<u64> placed{0};
+    std::atomic<bool> refused_received{false};
+};
+
+void produce_until_closed(const StopSignal&, void* const context) noexcept {
+    CloseRace& race = *static_cast<CloseRace*>(context);
+    const u32 producer = race.next_producer.fetch_add(1, std::memory_order_relaxed);
+    for (u32 sequence = 0; sequence < items_per_producer; ++sequence) {
+        Item& item = race.items[producer * items_per_producer + sequence];
+        item.producer = producer;
+        item.sequence = sequence;
+        // A refused node is marked before its push, which leaves it the
+        // producer's: payload 1 names a placed node, 2 a refused one.
+        item.payload = 1U;
+        if (race.queue.push(item) == BatchPush::closed) {
+            item.payload = 2U;
+            continue;
+        }
+        race.placed.fetch_add(1, std::memory_order_relaxed);
+    }
+}
+
+u64 count_batch(BatchQueue<Item>::Batch batch, CloseRace& race) {
+    u64 count = 0;
+    while (Item* const item = batch.next()) {
+        if ((*item).payload != 1U) race.refused_received.store(true, std::memory_order_relaxed);
+        ++count;
+    }
+    return count;
+}
+
+void queue_close_race() {
+    CloseRace race{};
+    std::vector<Thread> producers{};
+    for (u32 at = 0; at < producer_count; ++at) producers.push_back(start_or_fail(produce_until_closed, &race));
+    u64 received = 0;
+    for (u32 round = 0; round < 64; ++round) received += count_batch(race.queue.take(), race);
+    received += count_batch(race.queue.close(), race);
+    // stxc-wait: join each producer pushes a fixed count, refused or not, and returns
+    for (Thread& producer : producers) CHECK(producer.join() == JoinResult::joined);
+    received += count_batch(race.queue.take(), race);
+    CHECK(received == race.placed.load(std::memory_order_relaxed));
+    CHECK(!race.refused_received.load(std::memory_order_relaxed));
+    CHECK(race.queue.closed());
 }
 
 // Recycling through the caller's pool (the ABA shape in practice): a
@@ -334,7 +404,9 @@ void queue_recycling() {
     Recycle recycle{};
     Thread consumer = start_or_fail(recycle_consumer, &recycle);
     Thread producer = start_or_fail(recycle_producer, &recycle);
+    // stxc-wait: join the producer sends a fixed count; the consumer returns every node it takes
     CHECK(producer.join() == JoinResult::joined);
+    // stxc-wait: join the consumer returns after the take that follows producer_done
     CHECK(consumer.join() == JoinResult::joined);
     CHECK(recycle.consumed == recycle_rounds);
     CHECK(recycle.intact);
@@ -352,6 +424,7 @@ int main() {
     list_discards();
     queue_order_and_empty();
     queue_stress();
+    queue_close_race();
     queue_recycling();
     return stxlib_tests::finish("batch_queue");
 }

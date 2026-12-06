@@ -25,7 +25,7 @@
       "requires": [],
       "fails": [],
       "returns": {
-        "type": "bool"
+        "type": "BatchPush"
       }
     },
     {
@@ -46,6 +46,46 @@
       "fails": [],
       "returns": {
         "type": "Batch"
+      }
+    },
+    {
+      "name": "stxlib.detail.batchqueue.close",
+      "mode": "legal",
+      "call": "close",
+      "kind": "member",
+      "thread": "any",
+      "state": null,
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::detail::BatchQueue"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "Batch"
+      }
+    },
+    {
+      "name": "stxlib.detail.batchqueue.closed",
+      "mode": "legal",
+      "call": "closed",
+      "kind": "member",
+      "thread": "any",
+      "state": null,
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::detail::BatchQueue"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "bool"
       }
     },
     {

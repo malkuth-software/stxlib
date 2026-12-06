@@ -37,12 +37,36 @@
 //          changed the head since its load, so some operation always
 //          completes; take is wait-free (one exchange).
 //
-// Thread: push from any thread; take() and the Batch it returns from the one
-// consumer thread only; empty() from any thread, as a hint.
+//   close: exchange the head with the queue's seal, acquire (the consumer
+//          only): the nodes queued are handed over as take() hands them,
+//          and every later push finds the seal and refuses, leaving the
+//          node the caller's. A push either placed its node before the
+//          close (the close hands it over) or finds the seal: the head's
+//          modification order holds both, so none is stranded. A take
+//          after the close finds the seal (the consumer alone writes it,
+//          so no push can be between its load and its exchange) and leaves
+//          it.
+//
+// Node is default-constructible: the queue keeps one as its seal, whose
+// address marks the closed queue and which is never queued or read.
+//
+// Thread: push from any thread; take(), close() and the Batch they return
+// from the one consumer thread only; empty() and closed() from any thread,
+// as hints (closed() true stays true).
 
 #include "stxlib/types.hpp"
 
 namespace stxlib::detail {
+
+// What a push did (BatchQueue::push).
+enum class BatchPush : u8 {
+    // Queued on an empty queue: the push a waiting consumer is woken for.
+    first,
+    // Queued behind others, which a consumer was woken for already.
+    behind,
+    // The queue is closed: nothing queued, the node stays the caller's.
+    closed,
+};
 
 // ic: stxlib::detail::BatchQueue: generated from include/stxlib/batch_queue.ic.toml by tools/ic_declarations.py; edit
 // ic: the declaration, not these lines. Thread: any, unless a call says otherwise.
@@ -77,36 +101,41 @@ public:
     BatchQueue(BatchQueue&&) = delete;
     BatchQueue& operator=(BatchQueue&&) = delete;
 
-    // Queues `node` (any thread). Returns true when the queue was empty
-    // just before (the push a waiting consumer should be woken for: later
-    // pushes before the next take find it non-empty).
-    // ic: Returns bool. Transfers the node from caller to queue.
-    bool push(Node& node) noexcept {
+    // Queues `node` (any thread), or refuses it once the queue is closed.
+    // ic: Returns BatchPush. Transfers the node from caller to queue.
+    [[nodiscard]] BatchPush push(Node& node) noexcept {
         Node* expected = __atomic_load_n(&head_, __ATOMIC_RELAXED);
         while (true) {
+            if (expected == &seal_) return BatchPush::closed;
             node.batch_next = expected;
             const bool placed = __atomic_compare_exchange_n(&head_, &expected, &node, true, __ATOMIC_RELEASE,
                                                             __ATOMIC_RELAXED);
             if (placed) break;
         }
-        const bool was_empty = expected == nullptr;
-        return was_empty;
+        const BatchPush result = expected == nullptr ? BatchPush::first : BatchPush::behind;
+        return result;
     }
 
     // Takes every queued node at once (the consumer thread only), in push
-    // order. An empty queue gives an empty batch.
+    // order. An empty or closed queue gives an empty batch.
     // ic: Returns Batch. Transfers every queued node from queue to caller.
     [[nodiscard]] Batch take() noexcept {
-        Node* taken = __atomic_exchange_n(&head_, static_cast<Node*>(nullptr), __ATOMIC_ACQUIRE);
-        // The stack is newest first: reverse it, privately.
-        Node* ordered = nullptr;
-        while (taken != nullptr) {
-            Node* const following = (*taken).batch_next;
-            (*taken).batch_next = ordered;
-            ordered = taken;
-            taken = following;
-        }
-        const Batch batch(ordered);
+        // Only this thread seals the queue, so a head that is not the seal
+        // now is not the seal at the exchange either.
+        if (__atomic_load_n(&head_, __ATOMIC_RELAXED) == &seal_) return Batch();
+        Node* const taken = __atomic_exchange_n(&head_, static_cast<Node*>(nullptr), __ATOMIC_ACQUIRE);
+        const Batch batch = ordered(taken);
+        return batch;
+    }
+
+    // Closes the queue (the consumer thread only): takes every queued node,
+    // as take() does, and seals the head, so every later push refuses.
+    // Closing a closed queue gives an empty batch.
+    // ic: Returns Batch. Transfers every queued node from queue to caller.
+    [[nodiscard]] Batch close() noexcept {
+        Node* const taken = __atomic_exchange_n(&head_, &seal_, __ATOMIC_ACQUIRE);
+        if (taken == &seal_) return Batch();
+        const Batch batch = ordered(taken);
         return batch;
     }
 
@@ -115,11 +144,38 @@ public:
     // ic: Returns bool.
     [[nodiscard]] bool empty() const noexcept {
         const Node* const head = __atomic_load_n(&head_, __ATOMIC_RELAXED);
-        return head == nullptr;
+        const bool result = head == nullptr || head == &seal_;
+        return result;
+    }
+
+    // Whether the queue was closed when looked at (any thread): once true,
+    // true for ever. The acquire load sees what the consumer did before
+    // close().
+    // ic: Returns bool.
+    [[nodiscard]] bool closed() const noexcept {
+        const Node* const head = __atomic_load_n(&head_, __ATOMIC_ACQUIRE);
+        const bool result = head == &seal_;
+        return result;
     }
 
 private:
+    // The detached stack is newest first: reversed, privately, into push
+    // order.
+    [[nodiscard]] static Batch ordered(Node* taken) noexcept {
+        Node* result = nullptr;
+        while (taken != nullptr) {
+            Node* const following = (*taken).batch_next;
+            (*taken).batch_next = result;
+            result = taken;
+            taken = following;
+        }
+        const Batch batch(result);
+        return batch;
+    }
+
     Node* head_{};
+    // Never queued: its address is the closed head.
+    Node seal_{};
 };
 
 } // namespace stxlib::detail

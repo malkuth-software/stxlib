@@ -9,7 +9,10 @@
 //     read. (The code's compare-exchange is the weak form; a spurious
 //     failure only adds a retry, so the model's strong form explores every
 //     outcome the weak one can reach but those retries.)
-//   take: exchange the head with null, acquire; reverse the detached list.
+//   take: if the head is the seal, nothing (the consumer alone seals);
+//     else exchange the head with null, acquire; reverse the detached list.
+//   close: exchange the head with the seal, acquire; reverse what it
+//     detached. A push that finds the seal refuses.
 //
 // Why each node is handed over once, intact and in order:
 //   - every push and every take is a read-modify-write of the head, so the
@@ -25,7 +28,12 @@
 //     take breaks this: BROKEN_RELAXED_PUSH, BROKEN_RELAXED_TAKE);
 //   - no ABA: a push never reads through the head it replaces, so a node
 //     detached, recycled and pushed again (scenario 3) is a correct top for
-//     the pushes after it.
+//     the pushes after it;
+//   - no push stranded by the close: the close is a read-modify-write of
+//     the head too, so each push is before it (and handed over by it or an
+//     earlier take) or after it (and finds the seal); a take after the
+//     close that unsealed the head and sealed it again in two steps would
+//     lose a push between them (BROKEN_UNSEALED_TAKE).
 //
 // A node's link starts UNSET and its payload 0, and the consumer puts both
 // back when it hands a node over, so a read of either before the producer's
@@ -46,6 +54,9 @@
 //   3  recycling (the ABA shape): the consumer takes, and pushes a node it
 //      took again with a new payload, while a producer pushes; main takes
 //      the rest. Every push is taken once, with the payload of that push.
+//   4  a close racing pushes: two producers push one node each while the
+//      consumer takes, closes and takes again; main takes after the joins.
+//      Every push refused or taken once, never both, with its payload.
 // The checker is shown to see:
 //   -DBROKEN_RELAXED_PUSH     scenario 1: the push's compare-exchange is
 //                             relaxed on success: "payload_intact".
@@ -54,6 +65,9 @@
 //   -DBROKEN_LOAD_STORE_TAKE  scenario 1: the take loads the head and then
 //                             stores null, two steps: a push between them
 //                             is lost: "taken_once".
+//   -DBROKEN_UNSEALED_TAKE    scenario 4: a take after the close exchanges
+//                             the seal for null and stores the seal back:
+//                             a push between them is lost: "taken_once".
 //
 // Run (GenMC 0.20), under RC11 (the default) and under IMM:
 //   genmc -- -DSCENARIO=1 proofs/genmc/stxlib_batch_queue.c
@@ -71,6 +85,8 @@
 
 #define NODES 5
 #define NONE (-1)
+// The closed head: no node's index.
+#define SEAL NODES
 // A link no push has written: a consumer that reads it read a node before
 // its producer's writes reached it.
 #define UNSET (-2)
@@ -89,11 +105,13 @@ static int taken_payload[NODES][2];
 static int taken_order[2 * NODES];
 static int taken_total;
 
-static void push(int node, int payload) {
+// Returns 1 when the node was queued, 0 when the queue was closed.
+static int push(int node, int payload) {
     atomic_store_explicit(&payload_of[node], payload, memory_order_relaxed);
     int expected = atomic_load_explicit(&head, memory_order_relaxed);
     int placed = 0;
     for (int attempt = 0; attempt < ATTEMPTS && !placed; ++attempt) {
+        if (expected == SEAL) return 0;
         atomic_store_explicit(&link_of[node], expected, memory_order_relaxed);
 #ifdef BROKEN_RELAXED_PUSH
         placed = atomic_compare_exchange_strong_explicit(&head, &expected, node, memory_order_relaxed,
@@ -104,19 +122,41 @@ static void push(int node, int payload) {
 #endif
     }
     assert(placed);
+    return 1;
 }
 
 // take(), then the batch's walk: records each node's payload. Returns the
 // count taken.
+static int hand_over(int detached);
+
 static int take(void) {
-#if defined(BROKEN_LOAD_STORE_TAKE)
+#if defined(BROKEN_UNSEALED_TAKE)
+    int detached = atomic_exchange_explicit(&head, NONE, memory_order_acquire);
+    if (detached == SEAL) {
+        atomic_store_explicit(&head, SEAL, memory_order_relaxed);
+        return 0;
+    }
+#elif defined(BROKEN_LOAD_STORE_TAKE)
     int detached = atomic_load_explicit(&head, memory_order_acquire);
     atomic_store_explicit(&head, NONE, memory_order_relaxed);
 #elif defined(BROKEN_RELAXED_TAKE)
     int detached = atomic_exchange_explicit(&head, NONE, memory_order_relaxed);
 #else
+    if (atomic_load_explicit(&head, memory_order_relaxed) == SEAL) return 0;
     int detached = atomic_exchange_explicit(&head, NONE, memory_order_acquire);
 #endif
+    return hand_over(detached);
+}
+
+// close(), then the batch's walk.
+static int close_queue(void) {
+    int detached = atomic_exchange_explicit(&head, SEAL, memory_order_acquire);
+    if (detached == SEAL) return 0;
+    return hand_over(detached);
+}
+
+// Reverses a detached list into push order and records each node.
+static int hand_over(int detached) {
     // Reverse into push order.
     int ordered = NONE;
     int steps = 0;
@@ -264,6 +304,43 @@ int main(void) {
     return 0;
 }
 
+#elif SCENARIO == 4
+
+static int queued[2];
+
+static void* producer(void* argument) {
+    int p = (int)(long)argument;
+    queued[p] = push(p, PAYLOAD(p));
+    return 0;
+}
+
+static void* consumer(void* argument) {
+    (void)argument;
+    (void)take();
+    (void)close_queue();
+    (void)take();
+    return 0;
+}
+
+int main(void) {
+    for (int node = 0; node < NODES; ++node) atomic_init(&link_of[node], UNSET);
+    pthread_t threads[3];
+    pthread_create(&threads[0], 0, producer, (void*)0L);
+    pthread_create(&threads[1], 0, producer, (void*)1L);
+    pthread_create(&threads[2], 0, consumer, 0);
+    for (int t = 0; t < 3; ++t) pthread_join(threads[t], 0);
+    (void)take();
+    for (int node = 0; node < 2; ++node) {
+        int taken_once = taken_count[node] == queued[node];
+        assert(taken_once);
+        int payload_intact = !queued[node] || taken_payload[node][0] == PAYLOAD(node);
+        assert(payload_intact);
+    }
+    int still_closed = atomic_load_explicit(&head, memory_order_relaxed) == SEAL;
+    assert(still_closed);
+    return 0;
+}
+
 #else
-#error "SCENARIO must be 1, 2 or 3"
+#error "SCENARIO must be 1, 2, 3 or 4"
 #endif
