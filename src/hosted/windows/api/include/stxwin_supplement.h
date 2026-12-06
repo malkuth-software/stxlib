@@ -14,6 +14,17 @@
 #error "STXlib's Windows API headers cover x86_64 msvc only (arm64 later)"
 #endif
 
+/* The compiler intrinsics (Learn: "Compiler intrinsics", "ARM64 intrinsics",
+ * "x64 (amd64) intrinsics list": header <intrin.h>). Code written against
+ * windows.h calls them with no include of its own: __yield, __dmb, __isb,
+ * the _Interlocked*_acq/_rel/_nf forms on arm64; _mm_pause, __cpuid and
+ * _BitScanForward on x64. clang's resource <intrin.h> declares them for the
+ * msvc target (arm64intr.h, arm_acle.h, x86intrin.h), so every header here
+ * makes them visible through this file, on both targets alike. */
+#if !defined(RC_INVOKED)
+#include <intrin.h>
+#endif
+
 /* Linkage. */
 #ifdef __cplusplus
 #define STXWIN_EXTERN_C extern "C"
