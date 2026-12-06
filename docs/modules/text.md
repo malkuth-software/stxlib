@@ -84,16 +84,26 @@ re-lexes after an edit only until a line is entered in its old state. It
 does not parse, so it does not tell a variable from a parameter. Malformed
 bytes never fail. A `Document` belongs to one thread at a time.
 
-## JSON (`json.hpp`)
+## JSON (`json.hpp`, `json_tape.hpp`)
 
-RFC 8259 for STXlib's MCP server (target `stxlib::mcp`): a bounded reader
-into a flat document (two allocations whatever its shape; no recursion;
-depth bounded by `JsonLimits` and checked before a level is entered), and a
-writer that appends to a caller's string. A repeated object name and an
-unpaired surrogate escape are refused. Numbers keep their text; an integer
-is one with no fraction or exponent that fits `i64`, or a whole number of
-magnitude at most 2^53. A failure is `invalid_argument` with the byte
-offset, or `limit_exceeded`.
+The one JSON reader (RFC 8259) of STXlib, GUI.Forms and the stx packages, in
+`stxlib::algorithms` beside XML; stx_json is its standard-typed package. A
+read copies the input into an arena and writes a flat value tape: one
+16-byte node per value and per member name, strings decoded in place, so a
+document is the input's bytes plus one node per value, in two blocks sized
+before the read from a proven node bound (`json_read_bytes_bound`). No
+recursion; one flat state machine. The copy-and-count and the string scan
+have scalar and SSE2/NEON forms, picked by the SIMD level; both give the same
+tape. UTF-8 is checked; a byte order mark, repeated names (unless
+`JsonDuplicates::keep`), lone surrogate escapes and raw control characters
+are refused; every limit in `JsonLimits` is its own named `JsonError` with a
+line, column and byte offset. Numbers keep their text: `integer()` reads one
+written as an integer exactly, `number()` is correctly rounded,
+`whole_integer()` is JSON Schema's integer. `JsonReader` reads into caller
+blocks without allocating; the core (`json_tape.hpp`) calls no allocator,
+host or state, so the appliance's web interface links it alone. `JsonWriter`
+appends to a caller's `Utf8String`. Design and proofs:
+`src/algorithms/json/DESIGN.md`.
 
 ## Limits
 

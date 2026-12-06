@@ -115,7 +115,7 @@ std::string text_at(const JsonDocument& document, const std::string& path) {
 i64 integer_at(const JsonDocument& document, const std::string& path) {
     const Optional<JsonRef> found = at(document, path);
     if (found.absent()) return -999999;
-    return document.integer(*found.value()).value_or(-999998);
+    return document.whole_integer(*found.value()).value_or(-999998);
 }
 
 bool boolean_at(const JsonDocument& document, const std::string& path) {

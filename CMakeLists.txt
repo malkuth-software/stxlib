@@ -977,6 +977,15 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/markdown/links.cpp
     src/algorithms/markdown/parse.cpp
     src/algorithms/numeric_text.cpp
+    # stxlib::json (include/stxlib/json.hpp, json_tape.hpp): the one JSON
+    # reader. tape_reader.cpp and number.cpp are its core, which calls no
+    # allocator, host or state (the web interface links them alone);
+    # allocating.cpp is the only file that allocates.
+    src/algorithms/json/allocating.cpp
+    src/algorithms/json/document.cpp
+    src/algorithms/json/number.cpp
+    src/algorithms/json/tape_reader.cpp
+    src/algorithms/json/writer.cpp
     # stxlib::path_data (include/stxlib/path_data.hpp): the one SVG path
     # data reader, shared by stx_svg and GUI.Forms' theme language.
     src/algorithms/path_data.cpp
@@ -1104,11 +1113,10 @@ else()
 endif()
 
 # stx_mcp: a Model Context Protocol server over anonymous pipes
-# (include/stxlib/mcp.hpp, json.hpp; channels and pipes are the
-# boundary's). Its own target, so a program that serves no model links none
-# of it. numeric_text (stxlib_algorithms) reads and writes JSON numbers.
+# (include/stxlib/mcp.hpp; channels and pipes are the boundary's). Its own
+# target, so a program that serves no model links none of it. It reads and
+# writes JSON through stxlib::json (stxlib_algorithms).
 set(STXLIB_MCP_SOURCES
-    src/mcp/json.cpp
     src/mcp/protocol.cpp
     src/mcp/schema.cpp
     src/mcp/server.cpp)
@@ -1622,6 +1630,29 @@ if(STXLIB_TESTS)
             target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
             add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
         endforeach()
+        # stxlib::json's numbers by class (src/algorithms/json/number.hpp):
+        # integer boundaries, correctly rounded hard cases, round trips and,
+        # where the library has one, std::from_chars as the oracle.
+        add_executable(stxlib_json_number_tests tests/json_number_tests.cpp)
+        target_link_libraries(stxlib_json_number_tests PRIVATE stxlib::algorithms)
+        target_include_directories(stxlib_json_number_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_options(stxlib_json_number_tests PRIVATE ${stxlib_test_warnings})
+        add_test(NAME stxlib_json_number_tests COMMAND stxlib_json_number_tests)
+        # The reader core's fuzz target (fuzz/json_fuzz.cpp): the two kernel
+        # sets agree on every input; read, write, read again is stable.
+        add_executable(stxlib_json_fuzz_standalone fuzz/json_fuzz.cpp)
+        target_link_libraries(stxlib_json_fuzz_standalone PRIVATE stxlib::algorithms)
+        target_compile_definitions(stxlib_json_fuzz_standalone PRIVATE STXLIB_JSON_FUZZ_STANDALONE)
+        target_compile_options(stxlib_json_fuzz_standalone PRIVATE ${stxlib_test_warnings})
+        add_test(NAME stxlib_json_fuzz_standalone COMMAND stxlib_json_fuzz_standalone)
+        set_tests_properties(stxlib_json_fuzz_standalone PROPERTIES TIMEOUT 600)
+        option(STXLIB_JSON_FUZZ "Build stxlib::json's libFuzzer driver (Clang)" OFF)
+        if(STXLIB_JSON_FUZZ)
+            add_executable(stxlib_json_fuzz fuzz/json_fuzz.cpp)
+            target_link_libraries(stxlib_json_fuzz PRIVATE stxlib::algorithms)
+            target_compile_options(stxlib_json_fuzz PRIVATE ${stxlib_test_warnings} -fsanitize=fuzzer)
+            target_link_options(stxlib_json_fuzz PRIVATE -fsanitize=fuzzer)
+        endif()
         # mcp_tests also checks the schema subset (src/mcp/schema.hpp).
         target_include_directories(stxlib_mcp_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         set_tests_properties(stxlib_mcp_tests PROPERTIES TIMEOUT 120)

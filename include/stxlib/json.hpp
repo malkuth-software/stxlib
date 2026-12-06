@@ -1,44 +1,38 @@
 #pragma once
 
-// JSON (RFC 8259) for stx_mcp: a bounded reader that parses one text into a
-// flat document, and a writer that appends JSON text to a caller's string.
-// STXlib had no JSON reader or writer, so stx_mcp carries its own (notes
-// planning/studies/MCP_AUTOMATION_STUDY.md, section 6.1, public notes,
-// gui_forms branch). Part of the stxlib::mcp target.
+// stxlib::json: JSON (RFC 8259) for STXlib and everything over it, beside
+// stxlib::xml. A document read through the one JSON reader core
+// (json_tape.hpp, whose header comment states the rules and the tape), with
+// queries in STXlib's types, and a writer that appends JSON text to a
+// caller's Utf8String. stx_json is the standard-typed package over this.
+// Compiled into stxlib::algorithms (src/algorithms/json/).
 //
-// The document is flat: every value is a node in one array, children are
-// linked by index, and every decoded string lives in one byte arena. So a
-// document is two allocations whatever its shape, and neither parsing,
-// reading, copying nor destroying it recurses (house style, section 1: no
-// recursion over runtime-shaped data). Depth is bounded by JsonLimits and
-// checked before a level is entered.
+// Before 2026-12-05 stx_mcp carried its own reader here (src/mcp/json.cpp);
+// it, GUI.Forms' detail::read_json and the web interface's reader now all
+// read through the core.
 //
-// Reading rules (RFC 8259, with the limits below):
-// - the whole text is one value, with insignificant whitespace around it;
-// - strings must be well-formed: the input is a TextView (UTF-8 by
-//   construction), control characters must be escaped, and a \u escape
-//   that is an unpaired surrogate is refused (it names no Unicode scalar
-//   value and could not be held in UTF-8 text);
-// - an object may not repeat a name (RFC 8259 section 4 says names SHOULD
-//   be unique; a repeated name is ambiguous, so it is refused);
-// - numbers keep their text; a number is an integer when it has no fraction
-//   and no exponent and fits i64, or when its value is a whole number of
-//   magnitude at most 2^53 (JSON Schema 2020-12 counts 1.0 as an integer);
-//   every number also reads as the nearest double.
-// A failure is invalid_argument with code = the byte offset of the problem
-// (u32_max when it does not fit), or limit_exceeded for a limit, and the
-// message names the problem.
+// A document holds the input's bytes once (strings decoded in place) and one
+// 16-byte node per value and per member name, in two blocks: read()
+// allocates them through STXlib's allocator and the document owns them;
+// JsonReader reads into blocks the caller supplies and the document borrows
+// them. Neither reading, querying, copying (JsonWriter::copy) nor
+// destroying a document recurses.
 //
-// Identity of values: a JsonRef is an index into its own document, valid
-// for that document only and while it lives. Queries on a ref of another
-// document, or an out-of-range ref, fail as requirements.
+// Identity of values: a JsonRef is an index into its own document, valid for
+// that document while it lives. A ref out of range fails as a requirement.
+//
+// Numbers keep their text. integer() and unsigned_integer() read a number
+// written without fraction or exponent, exactly, when it fits; number() is
+// the correctly rounded double; whole_integer() is JSON Schema 2020-12's
+// integer (a number whose value is whole: 1.0 and 1e2 count), when it fits
+// i64 exactly or is a whole double within 2^53.
 
+#include "stxlib/json_tape.hpp"
 #include "stxlib/optional.hpp"
 #include "stxlib/result.hpp"
 #include "stxlib/text.hpp"
 #include "stxlib/text_view.hpp"
 #include "stxlib/types.hpp"
-#include "stxlib/vector.hpp"
 #include "stxlib/view.hpp"
 
 namespace stxlib {
@@ -53,8 +47,19 @@ enum class JsonKind : u8 {
 };
 
 // A stable lower-case name ("null", "boolean", "number", "string", "array",
-// "object"), for messages.
+// "object"), for messages; "unknown" outside the set.
 [[nodiscard]] TextView json_kind_name(JsonKind kind) noexcept;
+
+// json_error_text as a TextView.
+[[nodiscard]] TextView json_error_name(JsonError error) noexcept;
+
+// A failure as an error record, for callers that report through
+// OperationStatus: limit_exceeded for a limit (input_too_large,
+// number_too_long, string_too_long, depth_exceeded, value_limit_exceeded,
+// member_limit_exceeded), out_of_memory, invalid_argument for the rest. The
+// code is the byte offset (u32_max when it does not fit), the message the
+// error's name.
+[[nodiscard]] ErrorRecord json_failure_record(const JsonFailure& failure) noexcept;
 
 // A value in a JsonDocument: an index, typed so it is not confused with a
 // count or a byte offset.
@@ -65,75 +70,50 @@ struct JsonRef final {
     [[nodiscard]] constexpr bool operator!=(const JsonRef other) const noexcept { return index != other.index; }
 };
 
-// Bounds on one parse, checked before the storage for each value is used.
-struct JsonLimits final {
-    // Bytes of input; a longer text is refused before parsing.
-    usize max_bytes{4 * 1024 * 1024};
-    // Nesting of arrays and objects (the root's own level counts as 1).
-    u32 max_depth{64};
-    // Values in the document.
-    u32 max_nodes{1u << 20};
-    // Members of one object (names are checked for repeats, which costs the
-    // square of this per object at most).
-    u32 max_object_members{1024};
-};
-
-namespace detail {
-
-// One value of a JsonDocument. Fields that do not belong to the node's
-// kind are zero. Private to json.cpp's reader and the document's queries.
-struct JsonNode final {
-    JsonKind kind{JsonKind::null_value};
-    // boolean: its value.
-    bool truth{false};
-    // number: whether it reads as an integer (header comment), and its
-    // integer value then.
-    bool integral{false};
-    // array and object: their children; a member's key is its own field.
-    u32 first_child{0};
-    u32 child_count{0};
-    // The next child of the same parent; 0 for the last (0 is the root,
-    // never a child).
-    u32 next_sibling{0};
-    // A member of an object: its name in the arena.
-    u32 key_offset{0};
-    u32 key_count{0};
-    // string: its decoded text in the arena. number: its source text.
-    u32 text_offset{0};
-    u32 text_count{0};
-    i64 integer{0};
-    double real{0.0};
-};
-
-} // namespace detail
+class JsonReadResult;
+class JsonReader;
 
 class JsonDocument final {
 public:
     // The empty document: one null root.
-    JsonDocument() noexcept = default;
-    JsonDocument(JsonDocument&&) noexcept = default;
-    JsonDocument& operator=(JsonDocument&&) noexcept = default;
+    JsonDocument() noexcept;
+    JsonDocument(JsonDocument&& other) noexcept;
+    JsonDocument& operator=(JsonDocument&& other) noexcept;
     JsonDocument(const JsonDocument&) = delete;
     JsonDocument& operator=(const JsonDocument&) = delete;
-    ~JsonDocument() = default;
+    // Releases the blocks a document from read() owns.
+    ~JsonDocument();
 
-    // Parses `text` as one JSON value. The document owns copies of its
-    // strings; `text` is not borrowed past the call. Failures: header
-    // comment; out_of_memory.
+    // Reads `bytes` (any bytes: UTF-8 is checked) as one JSON value into
+    // blocks this document then owns. `bytes` is not borrowed past the call.
+    // Failures: json_tape.hpp; out_of_memory when a block is refused.
+    [[nodiscard]] static JsonReadResult read(View<char> bytes, const JsonLimits& limits = JsonLimits{},
+                                             const JsonOptions& options = JsonOptions{}) noexcept;
+    [[nodiscard]] static JsonReadResult read(TextView text, const JsonLimits& limits = JsonLimits{},
+                                             const JsonOptions& options = JsonOptions{}) noexcept;
+    // read() reported through OperationResult (json_failure_record).
     [[nodiscard]] static OperationResult<JsonDocument> parse(TextView text, const JsonLimits& limits) noexcept;
     [[nodiscard]] static OperationResult<JsonDocument> parse(TextView text) noexcept;
 
     [[nodiscard]] JsonRef root() const noexcept { return JsonRef{}; }
-    [[nodiscard]] usize node_count() const noexcept { return nodes_.count(); }
+    // Nodes held: values and member names.
+    [[nodiscard]] usize node_count() const noexcept { return tape_.count; }
+    // The bytes the document's blocks hold (arena and node block), for
+    // memory accounting.
+    [[nodiscard]] usize bytes_held() const noexcept { return bytes_held_; }
 
     [[nodiscard]] JsonKind kind(JsonRef value) const noexcept;
     [[nodiscard]] bool is(JsonRef value, JsonKind expected) const noexcept;
 
     // Each answers its value when `value` has that kind, else none.
     [[nodiscard]] Optional<bool> boolean(JsonRef value) const noexcept;
-    // An integer number (header comment), else none.
+    // A number written without fraction or exponent, when it fits.
     [[nodiscard]] Optional<i64> integer(JsonRef value) const noexcept;
-    // Any number, as the nearest double.
+    [[nodiscard]] Optional<u64> unsigned_integer(JsonRef value) const noexcept;
+    // JSON Schema's integer (header comment).
+    [[nodiscard]] Optional<i64> whole_integer(JsonRef value) const noexcept;
+    // Any number as the correctly rounded double; none when not a number or
+    // when its magnitude rounds past the largest finite double.
     [[nodiscard]] Optional<double> number(JsonRef value) const noexcept;
     // A string's decoded text, borrowed from this document (valid while it
     // lives and is not moved from or assigned to).
@@ -145,41 +125,114 @@ public:
 
     // Children of an array or object, in source order; 0 for other kinds.
     [[nodiscard]] usize child_count(JsonRef value) const noexcept;
-    // The first child, or none when there is none or `value` is not a
-    // container.
+    // The first element or member value, or none when there is none or
+    // `value` is not a container.
     [[nodiscard]] Optional<JsonRef> first_child(JsonRef value) const noexcept;
     // The next child of the same container, or none after the last.
     [[nodiscard]] Optional<JsonRef> next_sibling(JsonRef child) const noexcept;
     // An array's element at `position` (counted, so linear), or none.
     [[nodiscard]] Optional<JsonRef> element(JsonRef array, usize position) const noexcept;
-    // An object's member named `name`, or none (also when `value` is not an
-    // object).
+    // The value of the first member named `name` (compared after decoding),
+    // or none (also when `object` is not an object). Linear in the members.
     [[nodiscard]] Optional<JsonRef> member(JsonRef object, TextView name) const noexcept;
-    // The name of an object's member (a child of an object), borrowed as
-    // text(); empty for any other value.
+    // Whether `value` is an object's member value (it has a key).
+    [[nodiscard]] bool is_member(JsonRef value) const noexcept;
+    // The name of an object's member value, borrowed as text(); empty for
+    // any other value.
     [[nodiscard]] TextView key(JsonRef child) const& noexcept;
     TextView key(JsonRef child) const&& = delete;
+    // One past the last node of `value`'s subtree: the nodes [value, end)
+    // are the value and everything inside it, in document order.
+    [[nodiscard]] u32 subtree_end(JsonRef value) const noexcept;
 
-    // Convenience on member(): the member's text, integer, boolean, or none
-    // when absent or of another kind.
+    // Convenience on member(): the member's text, whole_integer(), boolean,
+    // or none when absent or of another kind.
     [[nodiscard]] Optional<TextView> member_text(JsonRef object, TextView name) const& noexcept;
     Optional<TextView> member_text(JsonRef object, TextView name) const&& = delete;
     [[nodiscard]] Optional<i64> member_integer(JsonRef object, TextView name) const noexcept;
     [[nodiscard]] Optional<bool> member_boolean(JsonRef object, TextView name) const noexcept;
 
+    // The tape itself, for walkers that read it in order.
+    [[nodiscard]] View<detail::JsonNode> nodes() const& noexcept;
+    View<detail::JsonNode> nodes() const&& = delete;
+    // A number's, string's or name's text, borrowed as text(); empty for
+    // other nodes.
+    [[nodiscard]] TextView node_text(const detail::JsonNode& node) const& noexcept;
+    TextView node_text(const detail::JsonNode& node) const&& = delete;
+
 private:
-    friend class JsonParser;
+    friend class JsonReader;
 
     [[nodiscard]] const detail::JsonNode& node(JsonRef value) const noexcept;
-    [[nodiscard]] TextView arena_text(u32 offset, u32 count) const noexcept;
+    void forget() noexcept;
 
-    Vector<detail::JsonNode> nodes_{};
-    Vector<char> arena_{};
+    JsonTape tape_{};
+    usize bytes_held_{0};
+    // The blocks a document from read() owns, and their release (set by the
+    // allocating read only, so a borrowing document names no allocator).
+    void* owned_arena_{nullptr};
+    void* owned_nodes_{nullptr};
+    void (*release_)(void* block) noexcept {nullptr};
 };
 
-// The parser's working state, named so the document can befriend it
-// (src/mcp/json.cpp). Not for use outside it.
-class JsonParser;
+// A read's outcome: its document, or why it failed. Never both.
+class JsonReadResult final {
+public:
+    [[nodiscard]] static JsonReadResult from_document(JsonDocument&& document) noexcept;
+    [[nodiscard]] static JsonReadResult from_failure(const JsonFailure& failure) noexcept;
+    JsonReadResult(JsonReadResult&&) noexcept = default;
+    JsonReadResult& operator=(JsonReadResult&&) noexcept = default;
+    JsonReadResult(const JsonReadResult&) = delete;
+    JsonReadResult& operator=(const JsonReadResult&) = delete;
+    ~JsonReadResult() = default;
+
+    [[nodiscard]] bool succeeded() const noexcept { return failure_.error == JsonError::none; }
+    // The document; null on failure. Borrowed from this result (move it out
+    // to keep it).
+    [[nodiscard]] const JsonDocument* document() const& noexcept { return succeeded() ? &document_ : nullptr; }
+    [[nodiscard]] JsonDocument* document() & noexcept { return succeeded() ? &document_ : nullptr; }
+    JsonDocument* document() && = delete;
+    // The failure; null on success.
+    [[nodiscard]] const JsonFailure* failure() const& noexcept { return succeeded() ? nullptr : &failure_; }
+    const JsonFailure* failure() && = delete;
+
+private:
+    JsonReadResult() noexcept = default;
+
+    JsonDocument document_{};
+    JsonFailure failure_{};
+};
+
+// One read over caller blocks, kernels picked by options.scan and STXlib's
+// SIMD level. A reader reads one input; its blocks must outlive the
+// document it gives, which borrows them.
+class JsonReader final {
+public:
+    JsonReader() noexcept = default;
+    JsonReader(const JsonReader&) = delete;
+    JsonReader& operator=(const JsonReader&) = delete;
+    JsonReader(JsonReader&&) = delete;
+    JsonReader& operator=(JsonReader&&) = delete;
+    ~JsonReader() = default;
+
+    // Step 1: the arena's size (the input's), then prepare. `bytes` must
+    // stay valid until read() returns.
+    [[nodiscard]] static usize arena_bytes(const View<char> bytes) noexcept { return bytes.count(); }
+    [[nodiscard]] JsonFailure prepare(View<char> bytes, const JsonLimits& limits, const JsonOptions& options,
+                                      MutableView<char> arena) noexcept;
+
+    // Step 2: the node block's size (a multiple of json_block_alignment);
+    // then read into it. On success `document` borrows both blocks.
+    [[nodiscard]] usize node_block_bytes() const noexcept { return tape_reader_.node_block_bytes(); }
+    [[nodiscard]] JsonFailure read(MutableView<Byte> node_block, JsonDocument& document) noexcept;
+
+private:
+    JsonTapeReader tape_reader_{};
+    usize input_bytes_{0};
+};
+
+// Whether STXlib's SIMD level gives the vector kernels for `options`.
+[[nodiscard]] bool json_vector_scan(const JsonOptions& options) noexcept;
 
 // The most nesting a JsonWriter tracks: room for a reply's own levels
 // around a tool schema of stx_mcp's deepest (32 schema levels, two JSON
@@ -236,7 +289,8 @@ public:
     void copy(const JsonDocument& document, JsonRef value) noexcept;
     // Text that is already one JSON value, appended as it is. Requirement on
     // the caller: `json` is one valid JSON value on one line (stx_mcp uses it
-    // for request ids it parsed and wrote itself).
+    // for request ids it read and wrote itself, and copy() for number texts
+    // the reader checked).
     void raw(TextView json) noexcept;
 
     // key() then the value, for the common member.
