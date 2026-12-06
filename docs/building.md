@@ -39,7 +39,7 @@ both exist. Raising the minimum means changing those runners with it.
 ## Emscripten
 
 The Emscripten family (owner decision 2026-11-15, in 1.0 after M3; for
-GUI.Forms' web host) builds with emsdk 6.0.13 through
+GUI.Forms' web host) builds with emsdk 7.0.3 through
 `cmake/emscripten.cmake`, for wasm32 (owner decision 2026-11-15; no
 `-m64`, as GUI.Forms' cp34 sets none). wasm32 is STXlib's one 32-bit
 target; the pointer-width audit is in `proofs/REPORT.md`. Configure, build
@@ -59,6 +59,6 @@ pthread pool, 8), `STXLIB_EMSCRIPTEN_EXIT_RUNTIME` (on in test builds, off
 for pages). `stxlib_state` is static there; the allocator is stx_minmallocpp, as
 elsewhere (`STXLIB_ALLOCATOR=host` is admitted, with the ownership tags on).
 CI: a web job is added after the first green web run on the M4; it will
-run the three commands above after installing emsdk 6.0.13 (`emsdk install
-6.0.13 && emsdk activate 6.0.13`), once per file system. What a page provides is in
+run the three commands above after installing emsdk 7.0.3 (`emsdk install
+7.0.3 && emsdk activate 7.0.3`), once per file system. What a page provides is in
 `capabilities.hpp`; web storage and its durability per volume in `web.hpp`.
