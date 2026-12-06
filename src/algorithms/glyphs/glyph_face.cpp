@@ -1117,6 +1117,25 @@ void sine_cosine(const i64 degrees, i32& sine, i32& cosine) noexcept {
     return result;
 }
 
+// A glyph row into the run's mask, as the larger coverage (monochrome). The rows never overlap,
+// which __restrict tells the vectorizer, and the count is a local, so the loop is countable:
+// it becomes vector byte maxima.
+void merge_row_max(u8* __restrict target, const u8* __restrict source, const usize count) noexcept {
+    for (usize x = 0; x < count; ++x) target[x] = source[x] > target[x] ? source[x] : target[x];
+}
+
+// A glyph row over the run's mask: fresh + before * (255 - fresh) / 255, with the division
+// exact as (p + 1 + (p >> 8)) >> 8 for every product p <= 255 * 255 (checked over all byte
+// pairs), in 16-bit lanes: p + 1 + (p >> 8) <= 65280.
+void merge_row_over(u8* __restrict target, const u8* __restrict source, const usize count) noexcept {
+    for (usize x = 0; x < count; ++x) {
+        const u16 fresh = source[x];
+        const u16 product = static_cast<u16>(target[x] * (255U - fresh));
+        const u16 quotient = static_cast<u16>((product + 1U + (product >> 8U)) >> 8U);
+        target[x] = static_cast<u8>(fresh + quotient);
+    }
+}
+
 } // namespace
 
 TextMatrix turn_matrix(const i64 degrees) noexcept {
@@ -1645,13 +1664,9 @@ OperationStatus Face::draw_run(const View<RunGlyph> glyphs, const DrawStyle& sty
             u8* const target = run_pixels + (first_row + row) * width + column;
             const u8* const source = glyph_pixels + row * glyph.bounds.width;
             if (monochrome) {
-                for (usize x = 0; x < glyph.bounds.width; ++x) target[x] = source[x] > target[x] ? source[x] : target[x];
+                merge_row_max(target, source, glyph.bounds.width);
             } else {
-                for (usize x = 0; x < glyph.bounds.width; ++x) {
-                    const u32 fresh = source[x];
-                    const u32 before = target[x];
-                    target[x] = static_cast<u8>(fresh + before * (255U - fresh) / 255U);
-                }
+                merge_row_over(target, source, glyph.bounds.width);
             }
         }
     }
