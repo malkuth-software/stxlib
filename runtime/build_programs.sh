@@ -16,7 +16,9 @@
 #   stxsntp                 runtime/net/stxsntp.cpp, sntp.cpp
 #   stxsupervisor-crash     runtime/supervisor/test/crash_supervisor.cpp (test VMs only)
 #   stxweb                  runtime/web/*.cpp with the supervisor's pure
-#                           configuration, protocol and store files, linked
+#                           configuration, protocol and store files and
+#                           STXlib's JSON reader core (src/algorithms/json/
+#                           tape_reader.cpp, number.cpp), linked
 #                           with the sysroot's base OpenSSL (-lssl -lcrypto)
 #
 # Static (no run-time linker for PID 1), stripped (-s), unused sections
@@ -73,6 +75,7 @@ build() {
     "$STXLIB_LLVM_BINDIR/clang++" --target="$triple" --sysroot="$sysroot" \
         -fuse-ld=lld --ld-path="$STXLIB_LLD_BINDIR/ld.lld" \
         -std=c++20 -O2 -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror \
+        -I"$repo/include" -I"$repo/src" \
         -fno-exceptions -fno-rtti -ffunction-sections -fdata-sections \
         -static -s -Wl,--gc-sections \
         -o "$out/$name.new" $sources $libraries >>"$log" 2>&1 || status=$?
@@ -117,6 +120,7 @@ build stxsupervisor-crash runtime/supervisor/test/crash_supervisor.cpp
 build stxweb runtime/web/stxweb.cpp runtime/web/tls_server.cpp runtime/web/system_backend.cpp \
     runtime/web/crypto_system.cpp runtime/web/control_client.cpp runtime/web/api.cpp runtime/web/api_pages.cpp \
     runtime/web/auth.cpp runtime/web/config_edit.cpp runtime/web/http.cpp runtime/web/json.cpp \
+    src/algorithms/json/tape_reader.cpp src/algorithms/json/number.cpp \
     runtime/supervisor/config/boot_config.cpp runtime/supervisor/config/user_config.cpp \
     runtime/supervisor/control/control_protocol.cpp runtime/store/turn_file.cpp runtime/store/turn_file_system.cpp \
     -- -lssl -lcrypto -lpthread

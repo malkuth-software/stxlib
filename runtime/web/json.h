@@ -1,31 +1,36 @@
-// json.h: the web interface's strict JSON reader and writer (C2; design
+// json.h: the web interface's strict JSON reading and writer (C2; design
 // dev/notes/planning/stages/C2-web.md, section 3).
 //
 // Pure code: no system call, no operating-system header, no allocation.
 //
-// The reader accepts RFC 8259 JSON text with these stated limits and
-// strictures, and refuses everything else with a named error:
-//   - at most json_document_bytes_max bytes, json_tokens_max values
-//     (object, array, string, number and literal tokens; member keys
-//     count as string tokens), and containers nested json_depth_max deep;
-//   - whitespace is space, tab, line feed and carriage return only; no
-//     byte order mark;
-//   - numbers are integers only: -?(0|[1-9][0-9]*), within
-//     +-(2^53 - 1) (RFC 7493, I-JSON, section 2.2: the range every JSON
-//     reader holds exactly); a fraction or exponent is refused as
-//     number_not_integer, so no floating point is ever parsed;
-//   - strings are valid UTF-8 (no overlong form, no surrogate, nothing
-//     above U+10FFFF), with no raw control character; \u escapes for
-//     surrogates must form a pair;
+// Reading goes through STXlib's one JSON reader core
+// (include/stxlib/json_tape.hpp; src/algorithms/json/tape_reader.cpp and
+// number.cpp are linked into the program), over fixed blocks inside
+// JsonDocument. Since 2026-12-05 this file has no parser of its own. The
+// core reads RFC 8259 text with these limits and strictures, and this file
+// adds the integer rule:
+//   - at most json_document_bytes_max bytes, json_tokens_max tokens
+//     (object, array, string, number and literal tokens; member keys count
+//     as string tokens), and json_depth_max levels (a scalar counts as the
+//     level inside its container, so json_depth_max empty arrays nest, or
+//     json_depth_max - 1 around a value);
+//   - whitespace is space, tab, line feed and carriage return only; no byte
+//     order mark;
+//   - numbers are integers only: -?(0|[1-9][0-9]*), within +-(2^53 - 1)
+//     (RFC 7493, I-JSON, section 2.2: the range every JSON reader holds
+//     exactly); a fraction or exponent is refused as number_not_integer;
+//   - strings are valid UTF-8 (no overlong form, no surrogate, nothing above
+//     U+10FFFF), with no raw control character; \u escapes for surrogates
+//     must form a pair;
 //   - an object may not repeat a key (compared after unescaping);
 //   - nothing but whitespace may follow the value.
-// The document is read in one pass with an explicit stack of
-// json_depth_max entries: no recursion.
+// The core's refusals are named here in this file's terms (json.cpp,
+// refusal_of), since the API answers with these names.
 //
 // The result is a tape of tokens in document order. Each container token
 // records where its contents end, so a value is skipped in one step.
-// Strings stay in the input, escaped, until decoded on demand into the
-// caller's storage.
+// Strings are decoded once, in place, into the document's own copy of the
+// input.
 
 #ifndef STXLIB_RUNTIME_WEB_JSON_H
 #define STXLIB_RUNTIME_WEB_JSON_H
@@ -36,12 +41,30 @@
 #include <span>
 #include <variant>
 
+#include "stxlib/json_tape.hpp"
+
 namespace stxweb {
 
 constexpr std::size_t json_document_bytes_max = 40960;
 constexpr std::size_t json_tokens_max = 256;
 constexpr std::size_t json_depth_max = 16;
 constexpr std::int64_t json_integer_max = 9007199254740991;  // 2^53 - 1
+
+// The reader core's limits for these bounds.
+[[nodiscard]] constexpr stxlib::JsonLimits json_reader_limits() noexcept {
+    stxlib::JsonLimits limits{};
+    limits.input_bytes = json_document_bytes_max;
+    limits.depth = static_cast<std::uint32_t>(json_depth_max);
+    limits.values = static_cast<std::uint32_t>(json_tokens_max);
+    limits.members = static_cast<std::uint32_t>(json_tokens_max);
+    limits.string_bytes = json_document_bytes_max;
+    limits.number_bytes = 32;
+    return limits;
+}
+
+// The core's node block for the largest read within those limits.
+constexpr std::size_t json_node_block_bytes =
+    stxlib::json_node_block_bound(json_document_bytes_max, json_reader_limits());
 
 enum class JsonKind : std::uint8_t {
     object,
@@ -55,9 +78,9 @@ enum class JsonKind : std::uint8_t {
 
 struct JsonToken {
     JsonKind kind;
-    // The token's bytes in the input: for a string, between its quotes
-    // (escaped); for a number or literal, its text; for a container, from
-    // its opening to its closing bracket.
+    // For a string (a member key included): its decoded bytes in the
+    // document's arena (text()); for a number: its text, at the same offset
+    // as in the input; 0 for containers and literals.
     std::uint32_t offset;
     std::uint32_t length;
     // For a container: the index of the first token after its contents.
@@ -93,8 +116,14 @@ enum class JsonError : std::uint8_t {
 
 [[nodiscard]] const char* json_error_name(JsonError error) noexcept;
 
-// A parsed document. Large (about 6 KiB); the caller owns one and reuses
-// it. It borrows the input text, which must outlive it and stay unchanged.
+class JsonOutcome;
+class JsonDocument;
+[[nodiscard]] JsonOutcome parse_json(std::span<const char> text, JsonDocument& document) noexcept;
+
+// A parsed document. Large (about 56 KiB: its copy of the input, the
+// core's node block and the tokens); the caller owns one, in static
+// storage, and reuses it. It borrows nothing: the input may change after
+// parse_json returns.
 class JsonDocument {
 public:
     JsonDocument() noexcept;
@@ -104,6 +133,7 @@ public:
     [[nodiscard]] std::size_t token_count() const noexcept;
     // index below token_count (asserted).
     [[nodiscard]] const JsonToken& token(std::size_t index) const noexcept;
+    // The document's arena: its copy of the input, strings decoded in place.
     [[nodiscard]] std::span<const char> text() const noexcept;
 
     // In the object at object_index, the value of the member whose key
@@ -112,19 +142,21 @@ public:
     [[nodiscard]] std::optional<std::size_t> member(std::size_t object_index, std::span<const char> key) const noexcept;
     [[nodiscard]] std::optional<std::size_t> member(std::size_t object_index, const char* key) const noexcept;
 
-    // Unescapes the string at index into destination. Returns its byte
+    // Copies the decoded string at index into destination. Returns its byte
     // count, or nothing when it is not a string or does not fit.
     [[nodiscard]] std::optional<std::size_t> decode_string(std::size_t index, std::span<char> destination) const noexcept;
 
-    // Whether the string at index, unescaped, equals bytes.
+    // Whether the string at index, decoded, equals bytes.
     [[nodiscard]] bool string_equals(std::size_t index, std::span<const char> bytes) const noexcept;
 
 private:
-    friend class JsonParser;
+    friend JsonOutcome parse_json(std::span<const char> text, JsonDocument& document) noexcept;
 
-    std::span<const char> text_;
+    char arena_[json_document_bytes_max];
+    alignas(stxlib::json_block_alignment) unsigned char block_[json_node_block_bytes];
     JsonToken tokens_[json_tokens_max];
     std::size_t token_count_;
+    std::size_t arena_bytes_{0};
 };
 
 struct JsonParsed {

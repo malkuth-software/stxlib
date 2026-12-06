@@ -1,8 +1,12 @@
-// json.cpp: the strict JSON reader and the writer (json.h).
+// json.cpp: the web interface's JSON reading over STXlib's one JSON reader
+// core, and the writer (json.h).
 
 #include "json.h"
 
+#include "stxlib/json_tape.hpp"
+
 #include <cassert>
+#include <cstring>
 
 namespace stxweb {
 
@@ -118,161 +122,56 @@ std::size_t utf8_sequence_length(std::span<const char> bytes) noexcept {
     return length;
 }
 
+// ---------------------------------------------------------------------------
+// Reading: the core's tape, then this interface's stricter rules.
+
 namespace {
 
-[[nodiscard]] int hex_digit(char byte) noexcept {
-    if (byte >= '0' && byte <= '9') {
-        return byte - '0';
+[[nodiscard]] JsonKind token_kind(const stxlib::detail::JsonNodeKind kind) noexcept {
+    switch (kind) {
+    case stxlib::detail::JsonNodeKind::object: return JsonKind::object;
+    case stxlib::detail::JsonNodeKind::array: return JsonKind::array;
+    case stxlib::detail::JsonNodeKind::string: return JsonKind::string;
+    case stxlib::detail::JsonNodeKind::name: return JsonKind::string;
+    case stxlib::detail::JsonNodeKind::number: return JsonKind::number;
+    case stxlib::detail::JsonNodeKind::true_value: return JsonKind::boolean_true;
+    case stxlib::detail::JsonNodeKind::false_value: return JsonKind::boolean_false;
+    case stxlib::detail::JsonNodeKind::null_value: return JsonKind::null;
+    default: break;
     }
-    if (byte >= 'a' && byte <= 'f') {
-        return byte - 'a' + 10;
-    }
-    if (byte >= 'A' && byte <= 'F') {
-        return byte - 'A' + 10;
-    }
-    return -1;
+    // Fallback: a node kind outside the enumeration, which the core never
+    // writes.
+    return JsonKind::null;
 }
 
-// Four hex digits at text[at..at+4), or nothing (not hex, or cut off).
-[[nodiscard]] std::optional<unsigned int> hex4(std::span<const char> text, std::size_t at) noexcept {
-    if (at > text.size() || text.size() - at < 4u) {
-        return std::nullopt;
+// The core's refusal as this interface's error (json.h keeps its names,
+// which the API answers with).
+[[nodiscard]] JsonError refusal_of(const stxlib::JsonError error) noexcept {
+    switch (error) {
+    case stxlib::JsonError::input_too_large: return JsonError::too_large;
+    case stxlib::JsonError::string_too_long: return JsonError::too_large;
+    case stxlib::JsonError::byte_order_mark: return JsonError::byte_order_mark;
+    case stxlib::JsonError::invalid_utf8: return JsonError::utf8_malformed;
+    case stxlib::JsonError::unexpected_end: return JsonError::unexpected_end;
+    case stxlib::JsonError::syntax_error: return JsonError::unexpected_byte;
+    case stxlib::JsonError::invalid_literal: return JsonError::literal_malformed;
+    case stxlib::JsonError::invalid_number: return JsonError::number_malformed;
+    case stxlib::JsonError::number_too_long: return JsonError::number_out_of_range;
+    case stxlib::JsonError::invalid_escape: return JsonError::escape_malformed;
+    case stxlib::JsonError::invalid_unicode_escape: return JsonError::surrogate_unpaired;
+    case stxlib::JsonError::control_character: return JsonError::string_control_byte;
+    case stxlib::JsonError::nul_character: return JsonError::string_control_byte;
+    case stxlib::JsonError::depth_exceeded: return JsonError::too_deep;
+    case stxlib::JsonError::value_limit_exceeded: return JsonError::too_many_tokens;
+    case stxlib::JsonError::member_limit_exceeded: return JsonError::too_many_tokens;
+    case stxlib::JsonError::duplicate_name: return JsonError::key_repeated;
+    case stxlib::JsonError::content_after_value: return JsonError::trailing_bytes;
+    default: break;
     }
-    unsigned int value = 0;
-    for (std::size_t index = 0; index < 4u; index += 1) {
-        const int digit = hex_digit(text[at + index]);
-        if (digit < 0) {
-            return std::nullopt;
-        }
-        value = value * 16u + static_cast<unsigned int>(digit);
-    }
-    const std::optional<unsigned int> found = value;
-    return found;
-}
-
-[[nodiscard]] bool is_high_surrogate(unsigned int unit) noexcept {
-    return in_range(unit, 0xd800u, 0xdbffu);
-}
-
-[[nodiscard]] bool is_low_surrogate(unsigned int unit) noexcept {
-    return in_range(unit, 0xdc00u, 0xdfffu);
-}
-
-// Encodes a scalar value (not a surrogate, at most 0x10FFFF) as UTF-8.
-// Returns the byte count, 1..4.
-[[nodiscard]] std::size_t encode_utf8(unsigned int code_point, char (&out)[4]) noexcept {
-    if (code_point <= 0x7fu) {
-        out[0] = static_cast<char>(code_point);
-        return 1;
-    }
-    if (code_point <= 0x7ffu) {
-        out[0] = static_cast<char>(0xc0u | (code_point >> 6u));
-        out[1] = static_cast<char>(0x80u | (code_point & 0x3fu));
-        return 2;
-    }
-    if (code_point <= 0xffffu) {
-        out[0] = static_cast<char>(0xe0u | (code_point >> 12u));
-        out[1] = static_cast<char>(0x80u | ((code_point >> 6u) & 0x3fu));
-        out[2] = static_cast<char>(0x80u | (code_point & 0x3fu));
-        return 3;
-    }
-    out[0] = static_cast<char>(0xf0u | (code_point >> 18u));
-    out[1] = static_cast<char>(0x80u | ((code_point >> 12u) & 0x3fu));
-    out[2] = static_cast<char>(0x80u | ((code_point >> 6u) & 0x3fu));
-    out[3] = static_cast<char>(0x80u | (code_point & 0x3fu));
-    return 4;
-}
-
-// Yields the unescaped bytes of a string the parser has validated (the
-// bytes between its quotes), one at a time.
-class StringCursor {
-public:
-    explicit StringCursor(std::span<const char> raw) noexcept
-        : raw_(raw), position_(0), pending_{}, pending_count_(0), pending_index_(0) {}
-
-    // The next byte, or false at the end.
-    [[nodiscard]] bool next(char& byte) noexcept {
-        if (pending_index_ < pending_count_) {
-            byte = pending_[pending_index_];
-            pending_index_ += 1;
-            return true;
-        }
-        if (position_ >= raw_.size()) {
-            return false;
-        }
-        const char current = raw_[position_];
-        if (current != '\\') {
-            byte = current;
-            position_ += 1;
-            return true;
-        }
-        // Validated: an escape is complete and well formed.
-        const char kind = position_ + 1u < raw_.size() ? raw_[position_ + 1u] : '\0';
-        position_ += 2;
-        switch (kind) {
-        case '"': byte = '"'; return true;
-        case '\\': byte = '\\'; return true;
-        case '/': byte = '/'; return true;
-        case 'b': byte = '\b'; return true;
-        case 'f': byte = '\f'; return true;
-        case 'n': byte = '\n'; return true;
-        case 'r': byte = '\r'; return true;
-        case 't': byte = '\t'; return true;
-        case 'u': break;
-        default:
-            // Fallback: the parser admits no other escape; end the string.
-            position_ = raw_.size();
-            return false;
-        }
-        const std::optional<unsigned int> unit = hex4(raw_, position_);
-        position_ += 4;
-        unsigned int code_point = unit.has_value() ? *unit : 0xfffdu;
-        if (is_high_surrogate(code_point)) {
-            // Validated: "\uDC00".."\uDFFF" follows.
-            const std::optional<unsigned int> low = hex4(raw_, position_ + 2u);
-            position_ += 6;
-            const unsigned int low_unit = low.has_value() ? *low : 0xdc00u;
-            code_point = 0x10000u + ((code_point - 0xd800u) << 10u) + (low_unit - 0xdc00u);
-        }
-        pending_count_ = encode_utf8(code_point, pending_);
-        pending_index_ = 1;
-        byte = pending_[0];
-        return true;
-    }
-
-private:
-    std::span<const char> raw_;
-    std::size_t position_;
-    char pending_[4];
-    std::size_t pending_count_;
-    std::size_t pending_index_;
-};
-
-[[nodiscard]] bool cursors_equal(StringCursor left, StringCursor right) noexcept {
-    // Each step consumes at least one byte of each, so the loop ends.
-    for (;;) {
-        char left_byte = '\0';
-        char right_byte = '\0';
-        const bool left_more = left.next(left_byte);
-        const bool right_more = right.next(right_byte);
-        if (left_more != right_more) {
-            return false;
-        }
-        if (!left_more) {
-            return true;
-        }
-        if (left_byte != right_byte) {
-            return false;
-        }
-    }
-}
-
-[[nodiscard]] bool is_whitespace(char byte) noexcept {
-    return byte == ' ' || byte == '\t' || byte == '\n' || byte == '\r';
-}
-
-[[nodiscard]] bool is_digit(char byte) noexcept {
-    return byte >= '0' && byte <= '9';
+    // invalid_limits, block_too_small, misuse, out_of_memory and internal
+    // cannot happen with this file's fixed limits and blocks; they are
+    // refused as too large rather than accepted.
+    return JsonError::too_large;
 }
 
 }  // namespace
@@ -280,7 +179,7 @@ private:
 // ---------------------------------------------------------------------------
 // JsonDocument.
 
-JsonDocument::JsonDocument() noexcept : text_(), tokens_{}, token_count_(0) {}
+JsonDocument::JsonDocument() noexcept : arena_{}, block_{}, tokens_{}, token_count_(0) {}
 
 std::size_t JsonDocument::token_count() const noexcept {
     return token_count_;
@@ -292,24 +191,24 @@ const JsonToken& JsonDocument::token(std::size_t index) const noexcept {
 }
 
 std::span<const char> JsonDocument::text() const noexcept {
-    return text_;
+    return std::span<const char>(arena_, arena_bytes_);
 }
 
 std::optional<std::size_t> JsonDocument::member(std::size_t object_index, std::span<const char> key) const noexcept {
     if (object_index >= token_count_ || tokens_[object_index].kind != JsonKind::object) {
         return std::nullopt;
     }
-    std::size_t key_index = object_index + 1u;
-    for (std::uint32_t member_number = 0; member_number < tokens_[object_index].count; member_number += 1) {
-        // Each member is a key token, then its value's tokens.
-        if (key_index + 1u >= token_count_) {
+    // Members: a key token, then its value; the next key follows the value's
+    // contents.
+    std::size_t at = object_index + 1u;
+    for (std::uint32_t member = 0; member < tokens_[object_index].count; member += 1) {
+        if (at + 1u >= token_count_) {
             return std::nullopt;
         }
-        if (string_equals(key_index, key)) {
-            const std::optional<std::size_t> value = key_index + 1u;
-            return value;
+        if (string_equals(at, key)) {
+            return at + 1u;
         }
-        key_index = tokens_[key_index + 1u].end;
+        at = tokens_[at + 1u].end;
     }
     return std::nullopt;
 }
@@ -319,25 +218,21 @@ std::optional<std::size_t> JsonDocument::member(std::size_t object_index, const 
     while (key[length] != '\0') {
         length += 1;
     }
-    const std::span<const char> bytes(key, length);
-    return member(object_index, bytes);
+    return member(object_index, std::span<const char>(key, length));
 }
 
 std::optional<std::size_t> JsonDocument::decode_string(std::size_t index, std::span<char> destination) const noexcept {
     if (index >= token_count_ || tokens_[index].kind != JsonKind::string) {
         return std::nullopt;
     }
-    StringCursor cursor(text_.subspan(tokens_[index].offset, tokens_[index].length));
-    std::size_t size = 0;
-    char byte = '\0';
-    while (cursor.next(byte)) {
-        if (size >= destination.size()) {
-            return std::nullopt;
-        }
-        destination[size] = byte;
-        size += 1;
+    const JsonToken& string = tokens_[index];
+    if (string.length > destination.size()) {
+        return std::nullopt;
     }
-    const std::optional<std::size_t> decoded = size;
+    if (string.length != 0u) {
+        std::memcpy(destination.data(), arena_ + string.offset, string.length);
+    }
+    const std::optional<std::size_t> decoded = static_cast<std::size_t>(string.length);
     return decoded;
 }
 
@@ -345,418 +240,84 @@ bool JsonDocument::string_equals(std::size_t index, std::span<const char> bytes)
     if (index >= token_count_ || tokens_[index].kind != JsonKind::string) {
         return false;
     }
-    StringCursor cursor(text_.subspan(tokens_[index].offset, tokens_[index].length));
-    std::size_t position = 0;
-    char byte = '\0';
-    while (cursor.next(byte)) {
-        if (position >= bytes.size() || bytes[position] != byte) {
-            return false;
-        }
-        position += 1;
+    const JsonToken& string = tokens_[index];
+    if (string.length != bytes.size()) {
+        return false;
     }
-    return position == bytes.size();
-}
-
-// ---------------------------------------------------------------------------
-// The parser: one pass, an explicit stack of open containers.
-
-class JsonParser {
-public:
-    JsonParser(std::span<const char> text, JsonDocument& document) noexcept
-        : text_(text), document_(document), position_(0), stack_{}, depth_(0) {}
-
-    [[nodiscard]] JsonOutcome run() noexcept;
-
-private:
-    // What the next non-blank byte may be.
-    enum class Expect : std::uint8_t {
-        value,
-        value_or_array_end,
-        key,
-        key_or_object_end,
-        after_value,
-    };
-
-    [[nodiscard]] static std::optional<JsonRefused> refuse(JsonError error, std::size_t offset) noexcept {
-        JsonRefused refusal{};
-        refusal.error = error;
-        refusal.offset = offset;
-        const std::optional<JsonRefused> result = refusal;
-        return result;
-    }
-
-    void skip_whitespace() noexcept {
-        while (position_ < text_.size() && is_whitespace(text_[position_])) {
-            position_ += 1;
-        }
-    }
-
-    [[nodiscard]] bool at_end() const noexcept {
-        return position_ >= text_.size();
-    }
-
-    // Appends a token at the current position; nothing on overflow.
-    [[nodiscard]] std::optional<std::size_t> add_token(JsonKind kind) noexcept {
-        if (document_.token_count_ >= json_tokens_max) {
-            return std::nullopt;
-        }
-        const std::size_t index = document_.token_count_;
-        JsonToken token{};
-        token.kind = kind;
-        token.offset = static_cast<std::uint32_t>(position_);
-        token.length = 0;
-        token.end = static_cast<std::uint32_t>(index + 1u);
-        token.count = 0;
-        token.integer = 0;
-        document_.tokens_[index] = token;
-        document_.token_count_ += 1;
-        const std::optional<std::size_t> added = index;
-        return added;
-    }
-
-    [[nodiscard]] std::optional<JsonRefused> read_value(Expect& expect) noexcept;
-    [[nodiscard]] std::optional<JsonRefused> read_string() noexcept;
-    [[nodiscard]] std::optional<JsonRefused> read_number(std::size_t index) noexcept;
-    [[nodiscard]] std::optional<JsonRefused> read_literal(std::size_t index) noexcept;
-    [[nodiscard]] std::optional<JsonRefused> close_container(Expect& expect) noexcept;
-    [[nodiscard]] bool keys_distinct(std::size_t object_index) const noexcept;
-
-    std::span<const char> text_;
-    JsonDocument& document_;
-    std::size_t position_;
-    // Token indices of the open containers, outermost first.
-    std::size_t stack_[json_depth_max];
-    std::size_t depth_;
-};
-
-// A string token from the opening quote at position_; position_ ends after
-// the closing quote.
-std::optional<JsonRefused> JsonParser::read_string() noexcept {
-    const std::optional<std::size_t> index = add_token(JsonKind::string);
-    if (!index.has_value()) {
-        return refuse(JsonError::too_many_tokens, position_);
-    }
-    position_ += 1;
-    const std::size_t begin = position_;
-    // Each pass consumes at least one byte, so the loop ends.
-    for (;;) {
-        if (at_end()) {
-            return refuse(JsonError::string_unterminated, position_);
-        }
-        const char byte = text_[position_];
-        if (byte == '"') {
-            document_.tokens_[*index].offset = static_cast<std::uint32_t>(begin);
-            document_.tokens_[*index].length = static_cast<std::uint32_t>(position_ - begin);
-            position_ += 1;
-            return std::nullopt;
-        }
-        if (byte_value(byte) < 0x20u) {
-            return refuse(JsonError::string_control_byte, position_);
-        }
-        if (byte == '\\') {
-            if (position_ + 1u >= text_.size()) {
-                return refuse(JsonError::string_unterminated, position_);
-            }
-            const char kind = text_[position_ + 1u];
-            if (kind == '"' || kind == '\\' || kind == '/' || kind == 'b' || kind == 'f' || kind == 'n' ||
-                kind == 'r' || kind == 't') {
-                position_ += 2;
-                continue;
-            }
-            if (kind != 'u') {
-                return refuse(JsonError::escape_malformed, position_);
-            }
-            const std::optional<unsigned int> unit = hex4(text_, position_ + 2u);
-            if (!unit.has_value()) {
-                return refuse(JsonError::escape_malformed, position_);
-            }
-            if (is_low_surrogate(*unit)) {
-                return refuse(JsonError::surrogate_unpaired, position_);
-            }
-            if (!is_high_surrogate(*unit)) {
-                position_ += 6;
-                continue;
-            }
-            // A high surrogate needs "\u" and a low surrogate next.
-            const std::size_t next = position_ + 6u;
-            if (next + 1u >= text_.size() || text_[next] != '\\' || text_[next + 1u] != 'u') {
-                return refuse(JsonError::surrogate_unpaired, position_);
-            }
-            const std::optional<unsigned int> low = hex4(text_, next + 2u);
-            if (!low.has_value()) {
-                return refuse(JsonError::escape_malformed, next);
-            }
-            if (!is_low_surrogate(*low)) {
-                return refuse(JsonError::surrogate_unpaired, position_);
-            }
-            position_ += 12;
-            continue;
-        }
-        if (byte_value(byte) >= 0x80u) {
-            const std::size_t length = utf8_sequence_length(text_.subspan(position_));
-            if (length == 0u) {
-                return refuse(JsonError::utf8_malformed, position_);
-            }
-            position_ += length;
-            continue;
-        }
-        position_ += 1;
-    }
-}
-
-std::optional<JsonRefused> JsonParser::read_number(std::size_t index) noexcept {
-    const std::size_t begin = position_;
-    bool negative = false;
-    if (text_[position_] == '-') {
-        negative = true;
-        position_ += 1;
-    }
-    if (at_end() || !is_digit(text_[position_])) {
-        return refuse(JsonError::number_malformed, position_);
-    }
-    std::uint64_t magnitude = 0;
-    const std::uint64_t limit = static_cast<std::uint64_t>(json_integer_max);
-    if (text_[position_] == '0') {
-        position_ += 1;
-        if (!at_end() && is_digit(text_[position_])) {
-            return refuse(JsonError::number_malformed, position_);
-        }
-    } else {
-        while (!at_end() && is_digit(text_[position_])) {
-            const std::uint64_t digit = static_cast<std::uint64_t>(text_[position_] - '0');
-            if (magnitude > (limit - digit) / 10u) {
-                return refuse(JsonError::number_out_of_range, begin);
-            }
-            magnitude = magnitude * 10u + digit;
-            position_ += 1;
-        }
-    }
-    if (!at_end() && (text_[position_] == '.' || text_[position_] == 'e' || text_[position_] == 'E')) {
-        return refuse(JsonError::number_not_integer, position_);
-    }
-    const std::int64_t value = static_cast<std::int64_t>(magnitude);
-    document_.tokens_[index].integer = negative ? -value : value;
-    document_.tokens_[index].length = static_cast<std::uint32_t>(position_ - begin);
-    return std::nullopt;
-}
-
-std::optional<JsonRefused> JsonParser::read_literal(std::size_t index) noexcept {
-    const char* literal = nullptr;
-    JsonKind kind = JsonKind::null;
-    switch (text_[position_]) {
-    case 't':
-        literal = "true";
-        kind = JsonKind::boolean_true;
-        break;
-    case 'f':
-        literal = "false";
-        kind = JsonKind::boolean_false;
-        break;
-    case 'n':
-        literal = "null";
-        kind = JsonKind::null;
-        break;
-    default:
-        return refuse(JsonError::unexpected_byte, position_);
-    }
-    const std::size_t begin = position_;
-    std::size_t length = 0;
-    while (literal[length] != '\0') {
-        if (position_ >= text_.size() || text_[position_] != literal[length]) {
-            return refuse(JsonError::literal_malformed, begin);
-        }
-        position_ += 1;
-        length += 1;
-    }
-    document_.tokens_[index].kind = kind;
-    document_.tokens_[index].length = static_cast<std::uint32_t>(length);
-    return std::nullopt;
-}
-
-// A value at position_ (not blank, not the end). A container is opened and
-// expect becomes its first expectation; a scalar is read whole and expect
-// becomes after_value.
-std::optional<JsonRefused> JsonParser::read_value(Expect& expect) noexcept {
-    const char byte = text_[position_];
-    // The value is an element of the array it is in.
-    if (depth_ > 0u && document_.tokens_[stack_[depth_ - 1u]].kind == JsonKind::array) {
-        document_.tokens_[stack_[depth_ - 1u]].count += 1;
-    }
-    if (byte == '{' || byte == '[') {
-        if (depth_ >= json_depth_max) {
-            return refuse(JsonError::too_deep, position_);
-        }
-        const JsonKind kind = byte == '{' ? JsonKind::object : JsonKind::array;
-        const std::optional<std::size_t> index = add_token(kind);
-        if (!index.has_value()) {
-            return refuse(JsonError::too_many_tokens, position_);
-        }
-        stack_[depth_] = *index;
-        depth_ += 1;
-        position_ += 1;
-        expect = kind == JsonKind::object ? Expect::key_or_object_end : Expect::value_or_array_end;
-        return std::nullopt;
-    }
-    expect = Expect::after_value;
-    if (byte == '"') {
-        return read_string();
-    }
-    if (byte == '-' || is_digit(byte)) {
-        const std::optional<std::size_t> index = add_token(JsonKind::number);
-        if (!index.has_value()) {
-            return refuse(JsonError::too_many_tokens, position_);
-        }
-        return read_number(*index);
-    }
-    if (byte == 't' || byte == 'f' || byte == 'n') {
-        const std::optional<std::size_t> index = add_token(JsonKind::null);
-        if (!index.has_value()) {
-            return refuse(JsonError::too_many_tokens, position_);
-        }
-        return read_literal(*index);
-    }
-    return refuse(JsonError::unexpected_byte, position_);
-}
-
-// Whether the object's keys are pairwise distinct after unescaping.
-bool JsonParser::keys_distinct(std::size_t object_index) const noexcept {
-    // At most json_tokens_max / 2 members.
-    std::size_t keys[json_tokens_max / 2u];
-    std::size_t key_count = 0;
-    std::size_t key_index = object_index + 1u;
-    const std::uint32_t members = document_.tokens_[object_index].count;
-    for (std::uint32_t member_number = 0; member_number < members && key_count < json_tokens_max / 2u;
-         member_number += 1) {
-        keys[key_count] = key_index;
-        key_count += 1;
-        key_index = document_.tokens_[key_index + 1u].end;
-    }
-    for (std::size_t first = 0; first < key_count; first += 1) {
-        const JsonToken& left = document_.tokens_[keys[first]];
-        for (std::size_t second = first + 1u; second < key_count; second += 1) {
-            const JsonToken& right = document_.tokens_[keys[second]];
-            const StringCursor left_cursor(text_.subspan(left.offset, left.length));
-            const StringCursor right_cursor(text_.subspan(right.offset, right.length));
-            if (cursors_equal(left_cursor, right_cursor)) {
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
-// Closes the innermost container at its closing bracket (position_).
-std::optional<JsonRefused> JsonParser::close_container(Expect& expect) noexcept {
-    const std::size_t index = stack_[depth_ - 1u];
-    JsonToken& token = document_.tokens_[index];
-    token.end = static_cast<std::uint32_t>(document_.token_count_);
-    token.length = static_cast<std::uint32_t>(position_ + 1u - token.offset);
-    if (token.kind == JsonKind::object && !keys_distinct(index)) {
-        return refuse(JsonError::key_repeated, position_);
-    }
-    depth_ -= 1;
-    position_ += 1;
-    expect = Expect::after_value;
-    return std::nullopt;
-}
-
-JsonOutcome JsonParser::run() noexcept {
-    document_.text_ = text_;
-    document_.token_count_ = 0;
-    if (text_.size() > json_document_bytes_max) {
-        return JsonOutcome::refused(JsonError::too_large, json_document_bytes_max);
-    }
-    if (text_.size() >= 3u && byte_value(text_[0]) == 0xefu && byte_value(text_[1]) == 0xbbu &&
-        byte_value(text_[2]) == 0xbfu) {
-        return JsonOutcome::refused(JsonError::byte_order_mark, 0);
-    }
-    skip_whitespace();
-    if (at_end()) {
-        return JsonOutcome::refused(JsonError::empty, position_);
-    }
-    Expect expect = Expect::value;
-    // Each pass consumes at least one byte or ends, so the loop ends within
-    // text_.size() + 1 passes.
-    for (;;) {
-        skip_whitespace();
-        std::optional<JsonRefused> refusal;
-        if (expect == Expect::after_value && depth_ == 0u) {
-            if (at_end()) {
-                return JsonOutcome::parsed();
-            }
-            refusal = refuse(JsonError::trailing_bytes, position_);
-        } else if (at_end()) {
-            refusal = refuse(JsonError::unexpected_end, position_);
-        } else {
-            const char byte = text_[position_];
-            switch (expect) {
-            case Expect::value_or_array_end:
-                if (byte == ']') {
-                    refusal = close_container(expect);
-                    break;
-                }
-                refusal = read_value(expect);
-                break;
-            case Expect::value:
-                refusal = read_value(expect);
-                break;
-            case Expect::key_or_object_end:
-                if (byte == '}') {
-                    refusal = close_container(expect);
-                    break;
-                }
-                [[fallthrough]];
-            case Expect::key: {
-                if (byte != '"') {
-                    refusal = refuse(JsonError::unexpected_byte, position_);
-                    break;
-                }
-                document_.tokens_[stack_[depth_ - 1u]].count += 1;
-                refusal = read_string();
-                if (refusal.has_value()) {
-                    break;
-                }
-                skip_whitespace();
-                if (at_end()) {
-                    refusal = refuse(JsonError::unexpected_end, position_);
-                    break;
-                }
-                if (text_[position_] != ':') {
-                    refusal = refuse(JsonError::unexpected_byte, position_);
-                    break;
-                }
-                position_ += 1;
-                expect = Expect::value;
-                break;
-            }
-            case Expect::after_value: {
-                const bool in_object = document_.tokens_[stack_[depth_ - 1u]].kind == JsonKind::object;
-                if (byte == ',') {
-                    position_ += 1;
-                    expect = in_object ? Expect::key : Expect::value;
-                } else if ((in_object && byte == '}') || (!in_object && byte == ']')) {
-                    refusal = close_container(expect);
-                } else {
-                    refusal = refuse(JsonError::unexpected_byte, position_);
-                }
-                break;
-            }
-            default:
-                // Fallback: no other expectation exists.
-                refusal = refuse(JsonError::unexpected_byte, position_);
-                break;
-            }
-        }
-        if (refusal.has_value()) {
-            document_.token_count_ = 0;
-            return JsonOutcome::refused((*refusal).error, (*refusal).offset);
-        }
-    }
+    return string.length == 0u || std::memcmp(arena_ + string.offset, bytes.data(), string.length) == 0;
 }
 
 JsonOutcome parse_json(std::span<const char> text, JsonDocument& document) noexcept {
-    JsonParser parser(text, document);
-    return parser.run();
+    document.token_count_ = 0;
+    document.arena_bytes_ = 0;
+    if (text.empty()) {
+        return JsonOutcome::refused(JsonError::empty, 0);
+    }
+    if (text.size() > json_document_bytes_max) {
+        return JsonOutcome::refused(JsonError::too_large, json_document_bytes_max);
+    }
+    const stxlib::JsonLimits limits = json_reader_limits();
+    stxlib::JsonOptions options{};
+    options.duplicates = stxlib::JsonDuplicates::refuse;
+    // The appliance's targets (arm64, amd64) all have the 128-bit kernels.
+    const bool vector_scan = true;
+    stxlib::JsonTapeReader reader{};
+    const stxlib::JsonFailure prepared =
+        reader.prepare(text.data(), text.size(), limits, options, vector_scan, document.arena_, sizeof(document.arena_));
+    if (prepared.error != stxlib::JsonError::none) {
+        return JsonOutcome::refused(refusal_of(prepared.error), prepared.position.byte_offset);
+    }
+    stxlib::JsonTape tape{};
+    const stxlib::JsonFailure read = reader.read(document.block_, sizeof(document.block_), tape);
+    if (read.error != stxlib::JsonError::none) {
+        return JsonOutcome::refused(refusal_of(read.error), read.position.byte_offset);
+    }
+    if (tape.count > json_tokens_max) {
+        return JsonOutcome::refused(JsonError::too_many_tokens, text.size());
+    }
+    // This interface's own rules: integers only, within +-(2^53 - 1). A
+    // number's text sits at its offset in the input (only strings move).
+    for (std::uint32_t index = 0; index < tape.count; index += 1) {
+        const stxlib::detail::JsonNode& node = tape.nodes[index];
+        if (node.kind != stxlib::detail::JsonNodeKind::number) {
+            continue;
+        }
+        if ((node.flags & stxlib::detail::json_node_integral) == 0u) {
+            return JsonOutcome::refused(JsonError::number_not_integer, node.offset);
+        }
+        stxlib::i64 value = 0;
+        if (!stxlib::json_read_signed(document.arena_ + node.offset, node.bytes, value) || value > json_integer_max ||
+            value < -json_integer_max) {
+            return JsonOutcome::refused(JsonError::number_out_of_range, node.offset);
+        }
+    }
+    for (std::uint32_t index = 0; index < tape.count; index += 1) {
+        const stxlib::detail::JsonNode& node = tape.nodes[index];
+        JsonToken& token = document.tokens_[index];
+        token.kind = token_kind(node.kind);
+        token.offset = 0;
+        token.length = 0;
+        token.end = index + 1u;
+        token.count = 0;
+        token.integer = 0;
+        const bool container =
+            node.kind == stxlib::detail::JsonNodeKind::array || node.kind == stxlib::detail::JsonNodeKind::object;
+        if (container) {
+            token.end = node.offset;
+            token.count = node.bytes;
+        } else if (token.kind == JsonKind::string || token.kind == JsonKind::number) {
+            token.offset = node.offset;
+            token.length = node.bytes;
+        }
+        if (token.kind == JsonKind::number) {
+            stxlib::i64 value = 0;
+            static_cast<void>(stxlib::json_read_signed(document.arena_ + node.offset, node.bytes, value));
+            token.integer = static_cast<std::int64_t>(value);
+        }
+    }
+    document.token_count_ = tape.count;
+    document.arena_bytes_ = text.size();
+    return JsonOutcome::parsed();
 }
 
 // ---------------------------------------------------------------------------
