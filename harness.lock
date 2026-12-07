@@ -1,0 +1,8 @@
+# The template_harness commit STXlib's CI takes its pinned LLVM from
+# (harness/linux_llvm.py and harness/pinned_toolchain.py: our llvm-23.1.7-gf1
+# package per host once published, until then LLVM's sha256-pinned release
+# archive on Linux). CI checks it out at ./template_harness
+# (.github/actions/harness-checkout); nothing else of the harness is used.
+[harness]
+repository = "malkuth-software/template_harness"
+commit = "d289757501a7dae877b29e14ae4e843e271341c6"
