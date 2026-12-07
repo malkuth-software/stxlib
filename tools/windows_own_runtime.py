@@ -11,18 +11,19 @@ is its STXlib side, with this checkout as the source.
 
   build     builds static libc++ 22.1.8 against STXlib's C and Windows API headers
             (tools/windows_libcxx/build_libcxx.sh, from the sha256-pinned LLVM source) into
-            <out>/libcxx unless <out>/libcxx-stamp.json records the same inputs (CI restores
-            <out> from a cache keyed by `key`), then builds src/hosted/windows/own_runtime (the
-            startup objects, the C++ runtime, the builtins and the import libraries; small, so
-            always rebuilt from this checkout) into <out>/own-runtime with
-            cmake/windows-msvc-own.cmake in its bootstrap form. Prints the settings the
-            toolchain reads; --github-env appends them to $GITHUB_ENV, with
+            <out>/libcxx, then src/hosted/windows/own_runtime (the startup objects, the C++
+            runtime, the builtins and the import libraries) into <out>/own-runtime with
+            cmake/windows-msvc-own.cmake in its bootstrap form. Each is built only when the
+            stamp.json inside it does not record the same inputs (CI restores both from caches
+            keyed by `key` before configuring, so a warm job builds neither). Prints the
+            settings the toolchain reads; --github-env appends them to $GITHUB_ENV, with
             STXLIB_WINDOWS_TOOLCHAIN naming the toolchain file, so a consumer configures with
             -DCMAKE_TOOLCHAIN_FILE="$STXLIB_WINDOWS_TOOLCHAIN" alone.
-  key       prints the digest of libc++'s stamp (the LLVM source, the architecture, the libc++
-            recipe and the C and Windows API headers it is built against) as key=<digest>, and
-            path=<out relative to the working directory> with --out, to $GITHUB_OUTPUT with
-            --github-output: CI's cache key.
+  key       prints the two cache keys: libcxx_key= (the LLVM source, the architecture, the
+            libc++ recipe and the C and Windows API headers it is built against) and
+            runtime_key= (libc++'s stamp with the own runtime's sources, the toolchain file and
+            this tool), and with --out libcxx_path= and runtime_path= (relative to the working
+            directory); --github-output appends them to $GITHUB_OUTPUT.
   evidence  for a configured and built tree: the compiler's #include search list (clang -v),
             which must be libc++'s, clang's resource, STXlib's C library and Windows API
             directories and nothing else; the link commands (ninja -t commands), which must
@@ -63,6 +64,10 @@ LLVM_SOURCE_PARTS: tuple[str, ...] = ('runtimes/', 'libcxx/', 'libcxxabi/', 'lib
                                       'llvm/utils/', 'third-party/')
 # What libc++'s build reads from this checkout: its recipe and the headers it compiles against.
 LIBCXX_INPUTS: tuple[str, ...] = ('tools/windows_libcxx', 'src/hosted/windows/crt', 'src/hosted/windows/api/include')
+# What the own runtime's build reads from this checkout besides libc++: its sources (the startup,
+# the C++ runtime, the builtins, the import library definitions), the toolchain file and this tool.
+RUNTIME_INPUTS: tuple[str, ...] = ('src/hosted/windows', 'src/hosted/windows_msvc_startup',
+                                   'cmake/windows-msvc-own.cmake', 'tools/windows_own_runtime.py')
 # The Windows targets: architecture -> (triple, CMAKE_SYSTEM_PROCESSOR).
 ARCHES: dict[str, tuple[str, str]] = {'x64': ('x86_64-pc-windows-msvc', 'AMD64'),
                                       'arm64': ('aarch64-pc-windows-msvc', 'ARM64')}
@@ -111,6 +116,14 @@ def libcxx_stamp(arch: str) -> dict[str, str]:
     return stamp
 
 
+def runtime_stamp(arch: str) -> dict[str, str]:
+    stamp: dict[str, str] = {'libcxx': stamp_digest(libcxx_stamp(arch)), 'arch': arch}
+    relative: str
+    for relative in RUNTIME_INPUTS:
+        stamp[relative] = tree_digest(relative)
+    return stamp
+
+
 def stamp_digest(stamp: dict[str, str]) -> str:
     return hashlib.sha256(json.dumps(stamp, sort_keys=True).encode('utf-8')).hexdigest()
 
@@ -124,11 +137,16 @@ def append_github(variable: str, lines: list[str]) -> None:
 
 
 def command_key(arguments: argparse.Namespace) -> None:
-    digest: str = stamp_digest(libcxx_stamp(arguments.arch))
-    print(f'libc++ key: LLVM {LLVM_VERSION}, {arguments.arch}: {digest}', flush=True)
-    lines: list[str] = [f'key=stxlib-windows-libcxx-v1-{arguments.arch}-{digest}']
+    arch: str = arguments.arch
+    libcxx: str = stamp_digest(libcxx_stamp(arch))
+    runtime: str = stamp_digest(runtime_stamp(arch))
+    print(f'libc++ key: LLVM {LLVM_VERSION}, {arch}: {libcxx}; own runtime: {runtime}', flush=True)
+    lines: list[str] = [f'libcxx_key=stxlib-windows-libcxx-v2-{arch}-{libcxx}',
+                        f'runtime_key=stxlib-windows-own-runtime-v1-{arch}-{runtime}']
     if arguments.out is not None:
-        lines.append('path=' + Path(os.path.relpath(arguments.out.resolve(), Path.cwd())).as_posix())
+        base: Path = Path(os.path.relpath(arguments.out.resolve(), Path.cwd()))
+        lines.append('libcxx_path=' + (base / 'libcxx').as_posix())
+        lines.append('runtime_path=' + (base / 'own-runtime').as_posix())
     if arguments.github_output:
         append_github('GITHUB_OUTPUT', lines)
     line: str
@@ -288,26 +306,37 @@ def settings(out: Path, arch: str) -> dict[str, str]:
             'STXLIB_WINDOWS_TOOLCHAIN': TOOLCHAIN.as_posix()}
 
 
+def stamp_matches(folder: Path, stamp: dict[str, str], required: tuple[str, ...]) -> bool:
+    """Whether folder/stamp.json records exactly these inputs and folder holds every required file."""
+    path: Path = folder / 'stamp.json'
+    return (path.is_file() and json.loads(path.read_text(encoding='utf-8')) == stamp
+            and all((folder / name).is_file() for name in required))
+
+
+def write_stamp(folder: Path, stamp: dict[str, str]) -> None:
+    (folder / 'stamp.json').write_text(json.dumps(stamp, indent=2) + '\n', encoding='utf-8')
+
+
 def command_build(arguments: argparse.Namespace) -> None:
     out: Path = arguments.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     arch: str = arguments.arch
+    libcxx: Path = out / 'libcxx'
     stamp: dict[str, str] = libcxx_stamp(arch)
-    stamp_path: Path = out / 'libcxx-stamp.json'
-    current: bool = (stamp_path.is_file()
-                     and json.loads(stamp_path.read_text(encoding='utf-8')) == stamp
-                     and (out / 'libcxx/lib/libc++.lib').is_file()
-                     and (out / 'libcxx/LICENSE.TXT').is_file())
-    if current:
+    if stamp_matches(libcxx, stamp, ('lib/libc++.lib', 'LICENSE.TXT')):
         print(f'libc++: reused (LLVM {LLVM_VERSION}, {arch})', flush=True)
-        libcxx: Path = out / 'libcxx'
     else:
-        stamp_path.unlink(missing_ok=True)
-        libcxx = build_libcxx(out, arguments.jobs, arch)
-        stamp_path.write_text(json.dumps(stamp, indent=2) + '\n', encoding='utf-8')
+        build_libcxx(out, arguments.jobs, arch)
+        write_stamp(libcxx, stamp)
         print(f'libc++: built (LLVM {LLVM_VERSION}, {arch})', flush=True)
-    build_own_runtime(libcxx, out, arch)
-    print(f'own runtime: built from this checkout ({arch})', flush=True)
+    runtime: Path = out / 'own-runtime'
+    stamp = runtime_stamp(arch)
+    if stamp_matches(runtime, stamp, tuple('lib/' + name for name in REQUIRED_RUNTIME)):
+        print(f'own runtime: reused ({arch})', flush=True)
+    else:
+        build_own_runtime(libcxx, out, arch)
+        write_stamp(runtime, stamp)
+        print(f'own runtime: built from this checkout ({arch})', flush=True)
     values: dict[str, str] = settings(out, arch)
     lines: list[str] = [f'{name}={value}' for name, value in values.items()]
     line: str
@@ -432,7 +461,7 @@ def main() -> None:
     build.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
     build.add_argument('--github-env', action='store_true', help='append the settings to $GITHUB_ENV')
     build.add_argument('--arch', choices=tuple(ARCHES), default=None, help='the Windows target (see above)')
-    key: argparse.ArgumentParser = commands.add_parser('key', help="print the digest of libc++'s stamp")
+    key: argparse.ArgumentParser = commands.add_parser('key', help="print the libc++ and own-runtime cache keys")
     key.add_argument('--arch', choices=tuple(ARCHES), default=None, help='as for build')
     key.add_argument('--out', type=Path, help='also print path=<out>, the folder to cache')
     key.add_argument('--github-output', action='store_true', help='append key= (and path=) to $GITHUB_OUTPUT')

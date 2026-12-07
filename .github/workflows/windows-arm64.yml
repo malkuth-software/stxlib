@@ -46,7 +46,8 @@ jobs:
     name: windows-arm64 (plain)
     if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'checkpoint/') }}
     runs-on: windows-11-arm
-    # A cold libc++ build adds about ten minutes once per change of its inputs.
+    # The own runtime and libc++ come from caches (below); a miss, once per
+    # change of their inputs, builds them.
     timeout-minutes: 50
     defaults:
       run:
@@ -86,14 +87,21 @@ jobs:
           llvm-readobj --coff-exports "$SYSTEMROOT/System32/ucrtbase.dll" > "$RUNNER_TEMP/ucrtbase_arm64_exports.txt"
           grep -m1 '^Format:' "$RUNNER_TEMP/ucrtbase_arm64_exports.txt"
           python3 -I -B tools/windows_libcxx/check_crt_headers.py --exports "$RUNNER_TEMP/ucrtbase_arm64_exports.txt"
-      - name: Name the libc++ cache
-        id: libcxx
+      # libc++ and the own runtime are restored before configuring, each from a
+      # cache keyed by its inputs (tools/windows_own_runtime.py key), and built
+      # only on a miss: a warm job builds neither.
+      - name: Name the runtime caches
+        id: runtime
         run: python -B tools/windows_own_runtime.py key --arch arm64 --out .ci/own-runtime --github-output
       - uses: actions/cache@v6
         with:
-          path: ${{ steps.libcxx.outputs.path }}
-          key: ${{ steps.libcxx.outputs.key }}
-      - name: Build STXlib's own runtime (and libc++ when the cache has none)
+          path: ${{ steps.runtime.outputs.libcxx_path }}
+          key: ${{ steps.runtime.outputs.libcxx_key }}
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.runtime.outputs.runtime_path }}
+          key: ${{ steps.runtime.outputs.runtime_key }}
+      - name: STXlib's own runtime (built only on a cache miss)
         run: python -B tools/windows_own_runtime.py build --arch arm64 --out .ci/own-runtime --jobs 4 --github-env
       - name: Configure compiler cache
         run: |

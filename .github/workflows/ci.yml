@@ -632,8 +632,8 @@ jobs:
     # 50, the owner's line. Before the split into trees the Debug tests alone
     # took 22 minutes on a slow runner (run 45008874456) and the one job 55
     # (45511902963); since the split each tree takes 3 to 9 (46368254799,
-    # 46353911235). A cold libc++ build adds about ten minutes once per
-    # change of its inputs.
+    # 46353911235). The own runtime and libc++ come from caches (below); a
+    # miss, once per change of their inputs, builds them.
     timeout-minutes: 50
     strategy:
       fail-fast: false
@@ -676,14 +676,21 @@ jobs:
         run: |
           clang++ --version | head -2
           clang++ --version | head -1 | grep -q ' 22\.1\.8' || { echo "::error::not the pinned LLVM 22.1.8: $(clang++ --version | head -1)"; exit 1; }
-      - name: Name the libc++ cache
-        id: libcxx
+      # libc++ and the own runtime are restored before configuring, each from a
+      # cache keyed by its inputs (tools/windows_own_runtime.py key), and built
+      # only on a miss: a warm job builds neither.
+      - name: Name the runtime caches
+        id: runtime
         run: python -B tools/windows_own_runtime.py key --arch x64 --out .ci/own-runtime --github-output
       - uses: actions/cache@v6
         with:
-          path: ${{ steps.libcxx.outputs.path }}
-          key: ${{ steps.libcxx.outputs.key }}
-      - name: Build STXlib's own runtime (and libc++ when the cache has none)
+          path: ${{ steps.runtime.outputs.libcxx_path }}
+          key: ${{ steps.runtime.outputs.libcxx_key }}
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.runtime.outputs.runtime_path }}
+          key: ${{ steps.runtime.outputs.runtime_key }}
+      - name: STXlib's own runtime (built only on a cache miss)
         run: python -B tools/windows_own_runtime.py build --arch x64 --out .ci/own-runtime --jobs 4 --github-env
       - name: Configure compiler cache
         run: |
