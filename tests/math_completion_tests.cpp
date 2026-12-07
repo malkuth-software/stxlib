@@ -21,6 +21,7 @@
 // screen cannot settle is decided against the reference and listed. The
 // screen also checks that the public function returns that float.
 
+#include "exact_scale.hpp"
 #include "stxlib/math.hpp"
 
 #include "reference/wide.hpp"
@@ -111,7 +112,7 @@ wide::ScaledWide exp2_reference(const double x) {
 }
 
 double scaled_ulps(const double approx, const wide::ScaledWide exact) {
-    const double scaled = std::ldexp(approx, -exact.exponent);
+    const double scaled = stxlib_tests::exact_scale(approx, -exact.exponent);
     const double rounded = std::fabs(exact.mantissa.hi + exact.mantissa.lo);
     const double ulp = std::nextafter(rounded, std::numeric_limits<double>::infinity()) - rounded;
     const wide::Wide difference = wide::add(wide::Wide{scaled, 0.0}, wide::negate(exact.mantissa));
@@ -137,12 +138,12 @@ wide::ScaledWide expm1_reference(const double x) {
         const wide::Wide value = expm1_series_reference(x);
         int exponent = 0;
         (void)std::frexp(value.hi, &exponent);
-        const wide::ScaledWide result{wide::Wide{std::ldexp(value.hi, -exponent), std::ldexp(value.lo, -exponent)},
+        const wide::ScaledWide result{wide::Wide{stxlib_tests::exact_scale(value.hi, -exponent), stxlib_tests::exact_scale(value.lo, -exponent)},
                                       exponent};
         return result;
     }
     const wide::ScaledWide e = wide::exp_reference(x);
-    const wide::Wide one_scaled{-std::ldexp(1.0, -e.exponent), 0.0};
+    const wide::Wide one_scaled{-stxlib_tests::exact_scale(1.0, -e.exponent), 0.0};
     const wide::ScaledWide result{wide::add(e.mantissa, one_scaled), e.exponent};
     return result;
 }
@@ -187,8 +188,8 @@ float correctly_rounded_float(const wide::Wide exact) {
 }
 
 wide::Wide unscaled(const wide::ScaledWide value) {
-    const wide::Wide result{std::ldexp(value.mantissa.hi, value.exponent),
-                            std::ldexp(value.mantissa.lo, value.exponent)};
+    const wide::Wide result{stxlib_tests::exact_scale(value.mantissa.hi, value.exponent),
+                            stxlib_tests::exact_scale(value.mantissa.lo, value.exponent)};
     return result;
 }
 
@@ -397,10 +398,10 @@ void special_values() {
     const float nan_f = std::numeric_limits<float>::quiet_NaN();
     // exp2: exact powers, the ends, the subnormal rule.
     for (int n = -1022; n <= 1023; ++n) {
-        require(math::exp2(static_cast<double>(n)) == std::ldexp(1.0, n), "exp2(double): 2^n is not exact");
+        require(math::exp2(static_cast<double>(n)) == stxlib_tests::exact_scale(1.0, n), "exp2(double): 2^n is not exact");
     }
     for (int n = -126; n <= 127; ++n) {
-        require(math::exp2(static_cast<float>(n)) == std::ldexp(1.0f, n), "exp2(float): 2^n is not exact");
+        require(math::exp2(static_cast<float>(n)) == stxlib_tests::exact_scale(1.0f, n), "exp2(float): 2^n is not exact");
     }
     require(same_bits(math::exp2(0.0), 1.0) && same_bits(math::exp2(-0.0), 1.0) && same_bits(math::exp2(inf), inf) &&
                 same_bits(math::exp2(-inf), 0.0) && std::isnan(math::exp2(nan)) && same_bits(math::exp2(1024.0), inf) &&
@@ -909,7 +910,7 @@ double completion_input(Lcg& lcg) {
     const double sign_part = lcg.unit() - 0.5;
     const double exponent = 24.0 * lcg.unit() - 12.0;
     const double whole = std::floor(exponent);
-    const double scale = std::ldexp(1.0 + (exponent - whole), static_cast<int>(whole));
+    const double scale = stxlib_tests::exact_scale(1.0 + (exponent - whole), static_cast<int>(whole));
     const double result = sign_part * scale;
     return result;
 }

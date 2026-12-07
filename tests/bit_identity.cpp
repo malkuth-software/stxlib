@@ -19,6 +19,7 @@
 // exactly. The inputs are fixed: an item's inputs never change once frozen
 // (a new input set is a new item).
 
+#include "exact_scale.hpp"
 #include "core/float_exact.hpp"
 #include "core/float_reduce.hpp"
 
@@ -129,7 +130,7 @@ double with_exponent(Lcg& generator, const int low, const int high) {
     const double significand = 1.0 + static_cast<double>(bits >> 12) * 0x1.0p-52;
     const int span = high - low + 1;
     const int exponent = low + static_cast<int>((bits >> 1) % static_cast<std::uint64_t>(span));
-    const double magnitude = std::ldexp(significand, exponent);
+    const double magnitude = stxlib_tests::exact_scale(significand, exponent);
     const double result = (bits & 1) != 0 ? -magnitude : magnitude;
     return result;
 }
@@ -139,7 +140,7 @@ float float_with_exponent(Lcg& generator, const int low, const int high) {
     const float significand = 1.0f + static_cast<float>(bits >> 41) * 0x1.0p-23f;
     const int span = high - low + 1;
     const int exponent = low + static_cast<int>((bits >> 1) % static_cast<std::uint64_t>(span));
-    const float magnitude = std::ldexp(significand, exponent);
+    const float magnitude = stxlib_tests::exact_scale(significand, exponent);
     const float result = (bits & 1) != 0 ? -magnitude : magnitude;
     return result;
 }

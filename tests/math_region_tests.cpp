@@ -17,6 +17,7 @@
 // v128 where the build dispatches) and, in stxlib_math_region_dekker_tests,
 // its own copies with Dekker's product; both must print the same hashes.
 
+#include "exact_scale.hpp"
 #include "stxlib/math.hpp"
 
 #include "reference/sincos_worst_cases.hpp"
@@ -130,7 +131,7 @@ float correctly_rounded_float(const wide::Wide exact) {
 }
 
 double scaled_ulps(const double approx, const wide::ScaledWide exact) {
-    const double scaled = std::ldexp(approx, -exact.exponent);
+    const double scaled = stxlib_tests::exact_scale(approx, -exact.exponent);
     const double rounded = std::fabs(exact.mantissa.hi + exact.mantissa.lo);
     const double ulp = std::nextafter(rounded, std::numeric_limits<double>::infinity()) - rounded;
     const wide::Wide difference = wide::add(wide::Wide{scaled, 0.0}, wide::negate(exact.mantissa));
@@ -140,13 +141,13 @@ double scaled_ulps(const double approx, const wide::ScaledWide exact) {
 
 double correctly_rounded_subnormal(const wide::ScaledWide exact) {
     const int shift = exact.exponent + 1074;
-    const double units = std::ldexp(exact.mantissa.hi, shift);
-    const double units_lo = std::ldexp(exact.mantissa.lo, shift);
+    const double units = stxlib_tests::exact_scale(exact.mantissa.hi, shift);
+    const double units_lo = stxlib_tests::exact_scale(exact.mantissa.lo, shift);
     double nearest = std::nearbyint(units);
     const double remainder = (units - nearest) + units_lo;
     if (remainder > 0.5) nearest += 1.0;
     if (remainder < -0.5) nearest -= 1.0;
-    const double result = std::ldexp(nearest, -1074);
+    const double result = stxlib_tests::exact_scale(nearest, -1074);
     return result;
 }
 
@@ -167,7 +168,7 @@ void pow_input(const int region_index, Lcg& lcg, double& x, double& y) {
         y = (lcg.unit() - 0.5) * 200.0;
     } else if (region_index == 1) {
         const double exponent = std::floor(lcg.unit() * 2000.0) - 1000.0;
-        x = std::ldexp(1.0 + lcg.unit(), static_cast<int>(exponent));
+        x = stxlib_tests::exact_scale(1.0 + lcg.unit(), static_cast<int>(exponent));
         y = (lcg.unit() - 0.5) * 1400.0 / std::fabs(stxlib::math::log(x));
     } else if (region_index == 2) {
         x = 1.0 + (lcg.unit() - 0.5) * 2e-10;
@@ -220,7 +221,7 @@ void pow_double_accuracy(const int per_region) {
                             "region pow(double): a normal result flushed");
                 } else {
                     // x^y at least the largest double: half of it at least half of that.
-                    const double half = std::ldexp(exact.mantissa.hi + exact.mantissa.lo, exact.exponent - 1);
+                    const double half = stxlib_tests::exact_scale(exact.mantissa.hi + exact.mantissa.lo, exact.exponent - 1);
                     require(half >= 0x1.fffffffffffffp1022, "region pow(double): overflow below the largest double");
                 }
                 continue;
@@ -289,8 +290,8 @@ void pow_double_special_values() {
 // x^y as mantissa 2^exponent rounded to float, then flushed: valid while the
 // reference's parts stay normal doubles once scaled (results >= 2^-150).
 float pow_float_expected(const wide::ScaledWide exact) {
-    const wide::Wide value{std::ldexp(exact.mantissa.hi, exact.exponent),
-                           std::ldexp(exact.mantissa.lo, exact.exponent)};
+    const wide::Wide value{stxlib_tests::exact_scale(exact.mantissa.hi, exact.exponent),
+                           stxlib_tests::exact_scale(exact.mantissa.lo, exact.exponent)};
     const float result = flushed(correctly_rounded_float(value));
     return result;
 }
@@ -305,7 +306,7 @@ double midpoint_distance(const wide::ScaledWide exact) {
     const double lo = exact.mantissa.lo;
     int exponent = 0;
     (void)std::frexp(hi, &exponent);
-    const double grid = std::ldexp(1.0, exponent - 25);  // half a float ulp of hi's binade
+    const double grid = stxlib_tests::exact_scale(1.0, exponent - 25);  // half a float ulp of hi's binade
     const double nearest_half = std::nearbyint(hi / grid);
     const double odd_half = std::fmod(nearest_half, 2.0) != 0.0 ? nearest_half
                             : (hi / grid > nearest_half ? nearest_half + 1.0 : nearest_half - 1.0);
@@ -378,8 +379,8 @@ void pow_float_accurate_check(const float x, const float y, int& checked, double
     double hi = 0.0;
     double lo = 0.0;
     region::pow_float_accurate_value(x, y, hi, lo);
-    const double exact_hi = std::ldexp(exact.mantissa.hi, exact.exponent);
-    const double exact_lo = std::ldexp(exact.mantissa.lo, exact.exponent);
+    const double exact_hi = stxlib_tests::exact_scale(exact.mantissa.hi, exact.exponent);
+    const double exact_lo = stxlib_tests::exact_scale(exact.mantissa.lo, exact.exponent);
     const double error = std::fabs(((hi - exact_hi) + (lo - exact_lo)) / exact_hi);  // hi - exact_hi exact
     checked += 1;
     if (std::fabs(y) > accurate_checked_y) {
@@ -459,12 +460,12 @@ void pow_float_midpoints() {
     }
     // The same midpoints scaled by powers of two: (259 2^-j)^3 = 259^3 2^-3j.
     for (int j = -40; j <= 40; ++j) {
-        const float x = std::ldexp(259.0f, j);
-        const float expected = std::ldexp(17373980.0f, 3 * j);
+        const float x = stxlib_tests::exact_scale(259.0f, j);
+        const float expected = stxlib_tests::exact_scale(17373980.0f, 3 * j);
         if (!(std::fabs(expected) >= 0x1p-126f) || !std::isfinite(expected)) continue;
         require(same_bits(region::pow(x, 3.0f), expected), "region pow(float): a scaled midpoint");
-        const float x2 = std::ldexp(4097.0f, j);
-        const float expected2 = std::ldexp(16785408.0f, 2 * j);
+        const float x2 = stxlib_tests::exact_scale(4097.0f, j);
+        const float expected2 = stxlib_tests::exact_scale(16785408.0f, 2 * j);
         if (std::fabs(expected2) >= 0x1p-126f && std::isfinite(expected2)) {
             require(same_bits(region::pow(x2, 2.0f), expected2), "region pow(float): a scaled midpoint");
         }
@@ -583,7 +584,7 @@ void log_float_rounding(const std::uint32_t stride) {
 
 void log_float_exact_cases() {
     for (int k = -126; k <= 127; ++k) {
-        const float x = std::ldexp(1.0f, k);
+        const float x = stxlib_tests::exact_scale(1.0f, k);
         require(region::log2(x) == static_cast<float>(k), "region log2(float): log2(2^k) is not k");
     }
     float power = 1.0f;
@@ -608,8 +609,8 @@ float hypot_float_expected(const float x, const float y) {
     const double a = std::fabs(static_cast<double>(x));
     const double b = std::fabs(static_cast<double>(y));
     const wide::ScaledWide exact = wide::hypot_reference(a, b);
-    const double hi = std::ldexp(exact.mantissa.hi, exact.exponent);
-    const double lo = std::ldexp(exact.mantissa.lo, exact.exponent);
+    const double hi = stxlib_tests::exact_scale(exact.mantissa.hi, exact.exponent);
+    const double lo = stxlib_tests::exact_scale(exact.mantissa.lo, exact.exponent);
     const double overflow_point = 0x1.ffffffp127;  // FLT_MAX + half an ulp: ties to even give infinity
     if (hi > overflow_point || (hi == overflow_point && lo >= 0.0)) return std::numeric_limits<float>::infinity();
     const float rounded = correctly_rounded_float(wide::Wide{hi, lo});
@@ -652,11 +653,11 @@ void hypot_float_rounding(const int count) {
             const float even = ((c - 1) / 2) % 2 == 0 ? static_cast<float>(c - 1) : static_cast<float>(c + 1);
             const int scales[] = {-100, -40, 0, 40, 100};
             for (const int scale : scales) {
-                const float x = std::ldexp(static_cast<float>(a), scale);
-                const float y = std::ldexp(static_cast<float>(b), scale);
-                require(same_bits(region::hypot(x, y), std::ldexp(even, scale)),
+                const float x = stxlib_tests::exact_scale(static_cast<float>(a), scale);
+                const float y = stxlib_tests::exact_scale(static_cast<float>(b), scale);
+                require(same_bits(region::hypot(x, y), stxlib_tests::exact_scale(even, scale)),
                         "region hypot(float): an exact midpoint does not round to even");
-                require(same_bits(region::hypot(-y, x), std::ldexp(even, scale)),
+                require(same_bits(region::hypot(-y, x), stxlib_tests::exact_scale(even, scale)),
                         "region hypot(float): an exact midpoint (swapped, negated)");
             }
             ties += 1;
@@ -668,7 +669,7 @@ void hypot_float_rounding(const int count) {
         const float x = std::bit_cast<float>(0x00800000U + static_cast<std::uint32_t>(lcg.bits() % 0x7f000000U));
         const float y = std::bit_cast<float>(0x00800000U + static_cast<std::uint32_t>(lcg.bits() % 0x7f000000U));
         hypot_float_check(x, y, checked);
-        const float close = std::ldexp(static_cast<float>(1.0 + lcg.unit()), static_cast<int>(lcg.bits() % 250) - 125);
+        const float close = stxlib_tests::exact_scale(static_cast<float>(1.0 + lcg.unit()), static_cast<int>(lcg.bits() % 250) - 125);
         const float other = close * static_cast<float>(lcg.unit() * 2.0);
         if (other >= 0x1p-126f) hypot_float_check(close, other, checked);
     }

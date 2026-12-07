@@ -215,14 +215,21 @@ void stxlib_thread_ends_records() {
 // released twice or left armed.
 std::atomic<int> late_created{0};
 std::atomic<int> late_refused{0};
+// Whether the destructor ran at all, and the kind of any other refusal, so a
+// failure below says which of the two went wrong.
+std::atomic<int> late_ran{0};
+std::atomic<int> late_other_kind{-1};
 
 struct AsksAtExit final {
     ~AsksAtExit() {
+        late_ran.fetch_add(1);
         OperationResult<void*> asked = stxlib::thread_record(first_slot);
         if (asked.succeeded()) {
             late_created.fetch_add(1);
         } else if (asked.error()->kind() == ErrorKind::disposed) {
             late_refused.fetch_add(1);
+        } else {
+            late_other_kind.store(static_cast<int>(asked.error()->kind()));
         }
     }
 };
@@ -241,6 +248,10 @@ void thread_local_destructor_order() {
                 "destructors: %s)\n",
                 late_created.load() == 1 ? "got its record" : "was refused",
                 late_created.load() == 1 ? "yes" : "no");
+    if (late_created.load() + late_refused.load() != 1) {
+        std::printf("thread_records: the thread_local destructor ran %d times; other refusal kind %d (-1: none)\n",
+                    late_ran.load(), late_other_kind.load());
+    }
     CHECK(late_created.load() + late_refused.load() == 1);
     CHECK(first_counts.released.load() == late_created.load());
 }
