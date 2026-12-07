@@ -84,6 +84,8 @@ allowed = [
   { symbol = "stack_chk_fail", reason = "stack protector failure exit" },
   { symbol = "stack_chk_guard", reason = "stack protector canary" },
   { symbol = "chkstk_ms", reason = "MinGW stack probe for large frames" },
+  { symbol = "chkstk", reason = "MSVC stack probe for large frames" },
+  { symbol = "fltused", reason = "MSVC floating-point marker; the own runtime defines it, as the CRT does" },
   { symbol = "GLOBAL_OFFSET_TABLE_", reason = "ELF position-independent code base" },
 ]
 

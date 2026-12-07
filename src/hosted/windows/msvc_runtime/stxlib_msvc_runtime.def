@@ -32,3 +32,4 @@ EXPORTS
     ?__ExceptionPtrRethrow@@YAXPEBX@Z
     ?__ExceptionPtrCopyException@@YAXPEAXPEBX1@Z
     stxlib_msvc_unhandled_exception_filter
+    stxlib_msvc_current_exception_type_name

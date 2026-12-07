@@ -121,6 +121,9 @@ void copy_exception_object(const CatchableType& type, uptr image_base, void* des
 
 } // namespace stxlib::msvc_runtime
 
+// --- read by STXlib's exception recorder (throw.cpp) ---------------------------
+extern "C" const char* stxlib_msvc_current_exception_type_name();
+
 // --- the thunks (thunks_x64.S, thunks_arm64.S) ------------------------------------
 extern "C" {
 // Calls target(first, second, third) under the terminate guard: an

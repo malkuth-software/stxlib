@@ -34,7 +34,10 @@ resolve there. GCC's _sync ordering is not one of them.
 
 Toolchain helpers allowed on every host: block set and copy (memset, memcpy,
 memmove, bzero, Apple's memset_pattern4/8/16, and the fortified _chk forms),
-the stack protector's symbols, ___chkstk_ms, the global offset table, and
+the stack protector's symbols, the stack probes (___chkstk_ms, MSVC's
+__chkstk), MSVC's _fltused floating-point marker (an ABI data symbol the
+own runtime defines in src/hosted/windows_msvc_startup/sections.cpp, as the
+CRT does), the global offset table, and
 128-bit division helpers (__udivti3, __divti3, __umodti3, __modti3).
 
 For the web family only, the wasm ABI's globals and table (as
@@ -92,7 +95,7 @@ TOOLCHAIN_HELPERS = frozenset({
     'memset', 'memcpy', 'memmove', 'bzero',
     'memset_pattern4', 'memset_pattern8', 'memset_pattern16',
     'memset_chk', 'memcpy_chk', 'memmove_chk',
-    'stack_chk_fail', 'stack_chk_guard', 'chkstk_ms',
+    'stack_chk_fail', 'stack_chk_guard', 'chkstk_ms', 'chkstk', 'fltused',
     'GLOBAL_OFFSET_TABLE_',
     'udivti3', 'divti3', 'umodti3', 'modti3',
 })

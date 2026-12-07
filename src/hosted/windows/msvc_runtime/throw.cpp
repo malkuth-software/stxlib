@@ -73,4 +73,27 @@ int __uncaught_exceptions() {
     return result;
 }
 
+// The decorated name of the exception the innermost active catch handles
+// (its exact type, catchable type entry 0: ".?AVinvalid_argument@std@@"),
+// or null outside a catch or for a structured exception. STXlib's exception
+// recorder reads it (src/hosted/cxx_runtime/current_exception.cpp), as it
+// reads abi::__cxa_current_exception_type under the Itanium ABI. The text
+// lives in the throwing image's TypeDescriptor.
+const char* stxlib_msvc_current_exception_type_name() {
+    using namespace stxlib::msvc_runtime;
+    const CatchRecord* const active = innermost_catch();
+    if (active == nullptr || (*active).cookie != catch_record_cookie) return nullptr;
+    const HandledException& exception = (*active).exception;
+    if (!is_cxx_exception(exception)) return nullptr;
+    const ThrowInfo* const info = exception_throw_info(exception);
+    if (info == nullptr) return nullptr;
+    const stxlib::uptr image_base = exception_image_base(exception);
+    const CatchableType* const exact = exact_catchable_type(*info, image_base);
+    if (exact == nullptr) return nullptr;
+    const TypeDescriptor* const descriptor = reinterpret_cast<const TypeDescriptor*>(resolve(image_base, (*exact).type));
+    if (descriptor == nullptr) return nullptr;
+    const char* const result = (*descriptor).name;
+    return result;
+}
+
 } // extern "C"

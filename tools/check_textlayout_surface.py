@@ -43,6 +43,9 @@ UNDER = 'src/algorithms/textlayout/'
 TOOLCHAIN_HELPERS = frozenset({
     'memset', 'memcpy', 'memmove', 'bzero',
     'stack_chk_fail', 'stack_chk_guard', 'chkstk_ms', 'GLOBAL_OFFSET_TABLE_',
+    # MSVC ABI: the stack probe, and the floating-point marker the own runtime
+    # defines (src/hosted/windows_msvc_startup/sections.cpp), as the CRT does.
+    'chkstk', 'fltused',
 })
 
 SANITIZER_PREFIXES = ('asan_', 'lsan_', 'msan_', 'tsan_', 'ubsan_', 'sanitizer_')
