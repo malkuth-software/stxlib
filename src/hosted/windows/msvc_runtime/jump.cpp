@@ -28,6 +28,9 @@
 
 #include "system_interim.h"
 
+// std-rules: allow(setjmp) the declaration this file defines longjmp against
+#include <setjmp.h>
+
 #include "stxlib/types.hpp"
 
 namespace stxlib::msvc_runtime {
@@ -102,8 +105,12 @@ extern "C" {
 
 [[noreturn]] void stxlib_msvc_longjmp_restore(const void* buffer, int value);
 
+// The signature is setjmp.h's (jmp_buf, with __declspec(noreturn) as there):
+// on aarch64 the Windows headers reach setjmp.h first, and a definition that
+// differs from that declaration does not compile.
 // std-rules: allow(setjmp) this file implements longjmp for the platform; STXlib's own code never calls it
-[[noreturn]] void __cdecl longjmp(void* const buffer, const int value) {
+_STXLIB_NORETURN void __cdecl longjmp(jmp_buf environment, const int value) {
+    const void* const buffer = static_cast<const void*>(environment);
     const stxlib::msvc_runtime::JumpBuffer& jump = *static_cast<const stxlib::msvc_runtime::JumpBuffer*>(buffer);
     // longjmp(buffer, 0) makes setjmp return 1 (C17 7.13.2.1p4).
     const int result = value == 0 ? 1 : value;
