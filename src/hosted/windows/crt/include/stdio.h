@@ -20,9 +20,17 @@
  *      bit 0 (1)    a truncated result is not null-terminated;
  *      bit 1 (2)    C's snprintf: the result is truncated and terminated and
  *                   the full length is returned.
- *    Bits 2 to 7 changed nothing in that probe. No Microsoft-legacy option is
- *    used here: _CRT_INTERNAL_LOCAL_PRINTF_OPTIONS and
- *    _CRT_INTERNAL_LOCAL_SCANF_OPTIONS are 0, so %s in the wide functions
+ *    Bits 2 to 7 changed nothing in that probe, which printed no number.
+ *      bit 5 (0x20) C's rounding of a decimal conversion: correctly rounded,
+ *                   an exact tie to even (%.8g of 795952.125 is 795952.12).
+ *                   Without it ucrtbase rounds a tie away from zero
+ *                   (795952.13), Microsoft's legacy behaviour, which Visual
+ *                   C++'s startup turns off by setting this bit in its options
+ *                   word unless legacy_stdio_float_rounding.obj is linked
+ *                   (RAVEN, 2026-12-07: numeric_text_tests' host comparison).
+ *    No Microsoft-legacy option is used here:
+ *    _CRT_INTERNAL_LOCAL_PRINTF_OPTIONS is the standard-rounding bit alone and
+ *    _CRT_INTERNAL_LOCAL_SCANF_OPTIONS is 0, so %s in the wide functions
  *    takes a narrow string as C requires (observed), and scanf's %s takes no
  *    size argument. libc++ (src/support/win32/locale_win32.cpp) calls
  *    __stdio_common_vsprintf itself with these names.
@@ -66,7 +74,8 @@ _STXLIB_UCRT FILE* __cdecl __acrt_iob_func(unsigned index);
 #define stdout (__acrt_iob_func(1))
 #define stderr (__acrt_iob_func(2))
 
-#define _CRT_INTERNAL_LOCAL_PRINTF_OPTIONS (0ULL)
+#define _CRT_INTERNAL_PRINTF_STANDARD_ROUNDING (0x20ULL)
+#define _CRT_INTERNAL_LOCAL_PRINTF_OPTIONS (_CRT_INTERNAL_PRINTF_STANDARD_ROUNDING)
 #define _CRT_INTERNAL_LOCAL_SCANF_OPTIONS (0ULL)
 #define _CRT_INTERNAL_PRINTF_LEGACY_VSPRINTF_NULL_TERMINATION (1ULL)
 #define _CRT_INTERNAL_PRINTF_STANDARD_SNPRINTF_BEHAVIOR (2ULL)

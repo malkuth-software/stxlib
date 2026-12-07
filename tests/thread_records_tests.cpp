@@ -213,16 +213,33 @@ void stxlib_thread_ends_records() {
 // the key destructors, so the record is created and then released; in the
 // other order it is refused and never created. Either way nothing is
 // released twice or left armed.
+//
+// Only the worker below counts. An implementation may construct a
+// thread_local on every thread rather than at first use: the windows-msvc
+// startup (src/hosted/windows_msvc_startup/tls.cpp, as Visual C++'s) runs
+// every dynamic thread_local initializer when a thread starts, so this
+// destructor runs on every thread that ends (RAVEN, 2026-12-07: six times).
+// The worker sets its own flag; any other thread's run returns at once.
 std::atomic<int> late_created{0};
 std::atomic<int> late_refused{0};
+// Whether the destructor ran at all, and the kind of any other refusal, so a
+// failure below says which of the two went wrong.
+std::atomic<int> late_ran{0};
+std::atomic<int> late_other_kind{-1};
+// Set by the worker of thread_local_destructor_order alone.
+constinit thread_local bool asks_on_this_thread = false;
 
 struct AsksAtExit final {
     ~AsksAtExit() {
+        if (!asks_on_this_thread) return;
+        late_ran.fetch_add(1);
         OperationResult<void*> asked = stxlib::thread_record(first_slot);
         if (asked.succeeded()) {
             late_created.fetch_add(1);
         } else if (asked.error()->kind() == ErrorKind::disposed) {
             late_refused.fetch_add(1);
+        } else {
+            late_other_kind.store(static_cast<int>(asked.error()->kind()));
         }
     }
 };
@@ -233,6 +250,7 @@ void thread_local_destructor_order() {
     first_counts.initialized.store(0);
     first_counts.released.store(0);
     std::thread worker([] {
+        asks_on_this_thread = true;
         static_cast<void>(&asks_at_exit);
         CHECK(stxlib::thread_record(second_slot).succeeded());
     });
@@ -241,6 +259,10 @@ void thread_local_destructor_order() {
                 "destructors: %s)\n",
                 late_created.load() == 1 ? "got its record" : "was refused",
                 late_created.load() == 1 ? "yes" : "no");
+    if (late_created.load() + late_refused.load() != 1) {
+        std::printf("thread_records: the thread_local destructor ran %d times; other refusal kind %d (-1: none)\n",
+                    late_ran.load(), late_other_kind.load());
+    }
     CHECK(late_created.load() + late_refused.load() == 1);
     CHECK(first_counts.released.load() == late_created.load());
 }

@@ -12,6 +12,7 @@
 // hash with a frozen value: a different architecture, compiler or fma use
 // that changed any bit fails it.
 
+#include "exact_scale.hpp"
 #include "stxlib/math.hpp"
 
 #include "reference/sincos_worst_cases.hpp"
@@ -530,7 +531,7 @@ void determinism() {
 // |approx - exact| in ulps of the correctly rounded double, for a normal
 // approx, compared at the reference's scale (scaling by 2^-exponent is exact).
 double exp_ulps(const double approx, const wide::ScaledWide exact) {
-    const double scaled = std::ldexp(approx, -exact.exponent);
+    const double scaled = stxlib_tests::exact_scale(approx, -exact.exponent);
     const double rounded = std::fabs(exact.mantissa.hi + exact.mantissa.lo);
     const double ulp = std::nextafter(rounded, std::numeric_limits<double>::infinity()) - rounded;
     const wide::Wide difference = wide::add(wide::Wide{scaled, 0.0}, wide::negate(exact.mantissa));
@@ -541,16 +542,16 @@ double exp_ulps(const double approx, const wide::ScaledWide exact) {
 // mantissa * 2^exponent rounded once to float; valid while hi and lo stay
 // normal doubles after scaling (|x| <= 110 here).
 float exp_correctly_rounded_float(const wide::ScaledWide exact) {
-    const wide::Wide value{std::ldexp(exact.mantissa.hi, exact.exponent),
-                           std::ldexp(exact.mantissa.lo, exact.exponent)};
+    const wide::Wide value{stxlib_tests::exact_scale(exact.mantissa.hi, exact.exponent),
+                           stxlib_tests::exact_scale(exact.mantissa.lo, exact.exponent)};
     const float result = correctly_rounded_float(value);
     return result;
 }
 
 void exp_check_reference() {
     const wide::ScaledWide one = wide::exp_reference(1.0);
-    const wide::Wide e_value{std::ldexp(one.mantissa.hi, one.exponent),
-                             std::ldexp(one.mantissa.lo, one.exponent)};
+    const wide::Wide e_value{stxlib_tests::exact_scale(one.mantissa.hi, one.exponent),
+                             stxlib_tests::exact_scale(one.mantissa.lo, one.exponent)};
     const wide::Wide difference = wide::add(e_value, wide::negate(wide::e_constant));
     require(std::fabs(difference.hi + difference.lo) < 1e-31,
             "exp reference: e^1 departs from the independent constant for e");
@@ -560,8 +561,8 @@ void exp_check_reference() {
     for (int n = 1; n <= 600; ++n) {
         power = wide::multiply(power, wide::e_constant);
         const wide::ScaledWide exact = wide::exp_reference(static_cast<double>(n));
-        const wide::Wide scaled{std::ldexp(exact.mantissa.hi, exact.exponent),
-                                std::ldexp(exact.mantissa.lo, exact.exponent)};
+        const wide::Wide scaled{stxlib_tests::exact_scale(exact.mantissa.hi, exact.exponent),
+                                stxlib_tests::exact_scale(exact.mantissa.lo, exact.exponent)};
         const wide::Wide gap = wide::add(scaled, wide::negate(power));
         require(std::fabs(gap.hi + gap.lo) / power.hi < 1e-29,
                 "exp reference: e^n departs from e multiplied n times");
@@ -573,13 +574,13 @@ void exp_check_reference() {
 // normal double-double, rounded here to the nearest integer.
 double exp_correctly_rounded_subnormal(const wide::ScaledWide exact) {
     const int shift = exact.exponent + 1074;
-    const double units = std::ldexp(exact.mantissa.hi, shift);
-    const double units_lo = std::ldexp(exact.mantissa.lo, shift);
+    const double units = stxlib_tests::exact_scale(exact.mantissa.hi, shift);
+    const double units_lo = stxlib_tests::exact_scale(exact.mantissa.lo, shift);
     double nearest = std::nearbyint(units);
     const double remainder = (units - nearest) + units_lo;
     if (remainder > 0.5) nearest += 1.0;
     if (remainder < -0.5) nearest -= 1.0;
-    const double result = std::ldexp(nearest, -1074);
+    const double result = stxlib_tests::exact_scale(nearest, -1074);
     return result;
 }
 
@@ -827,11 +828,11 @@ void log_special_values(const std::vector<LogKernel>& kernels) {
         }
     }
     for (int k = -1074; k <= 1023; ++k) {
-        require(unflushed::log2(std::ldexp(1.0, k)) == static_cast<double>(k),
+        require(unflushed::log2(stxlib_tests::exact_scale(1.0, k)) == static_cast<double>(k),
                 "log2(double): log2(2^k) is not exactly k");
     }
     for (int k = -149; k <= 127; ++k) {
-        require(unflushed::log2(std::ldexp(1.0f, k)) == static_cast<float>(k),
+        require(unflushed::log2(stxlib_tests::exact_scale(1.0f, k)) == static_cast<float>(k),
                 "log2(float): log2(2^k) is not exactly k");
     }
     double power = 1.0;
@@ -853,12 +854,12 @@ void log_special_values(const std::vector<LogKernel>& kernels) {
 double log_input(const int region, Lcg& lcg) {
     if (region == 0) {
         const double exponent = std::floor(lcg.unit() * 2046.0) - 1022.0;
-        return std::ldexp(1.0 + lcg.unit(), static_cast<int>(exponent));
+        return stxlib_tests::exact_scale(1.0 + lcg.unit(), static_cast<int>(exponent));
     }
     if (region == 1) return 0.5 + 1.5 * lcg.unit();
     if (region == 2) return 1.0 + (lcg.unit() - 0.5) * 2e-3;
     const double pattern = std::floor(lcg.unit() * 0x1p52) + 1.0;
-    return std::ldexp(pattern, -1074);
+    return stxlib_tests::exact_scale(pattern, -1074);
 }
 
 const char* const log_region_names[] = {"all exponents", "[0.5, 2]", "1 +- 1e-3", "subnormal"};
@@ -1197,7 +1198,7 @@ void pow_special_values() {
     }
     // Exactly representable results are exact.
     for (int n = -1074; n <= 1023; ++n) {
-        require(unflushed::pow(2.0, static_cast<double>(n)) == std::ldexp(1.0, n),
+        require(unflushed::pow(2.0, static_cast<double>(n)) == stxlib_tests::exact_scale(1.0, n),
                 "pow(double): 2^n is not exact");
     }
     double power = 1.0;
@@ -1279,7 +1280,7 @@ void pow_input(const int region, Lcg& lcg, double& x, double& y) {
         y = (lcg.unit() - 0.5) * 200.0;
     } else if (region == 1) {
         const double exponent = std::floor(lcg.unit() * 2000.0) - 1000.0;
-        x = std::ldexp(1.0 + lcg.unit(), static_cast<int>(exponent));
+        x = stxlib_tests::exact_scale(1.0 + lcg.unit(), static_cast<int>(exponent));
         y = (lcg.unit() - 0.5) * 1400.0 / std::fabs(unflushed::log(x));
     } else if (region == 2) {
         x = 1.0 + (lcg.unit() - 0.5) * 2e-10;
@@ -1526,10 +1527,10 @@ void hypot_special_values() {
     for (const double* const triple : triples) {
         const int scales[] = {-1060, -500, 0, 500, 1010};
         for (const int scale : scales) {
-            const double x = std::ldexp(triple[0], scale);
-            const double y = std::ldexp(triple[1], scale);
-            require(unflushed::hypot(x, y) == std::ldexp(triple[2], scale) &&
-                        unflushed::hypot(-y, x) == std::ldexp(triple[2], scale),
+            const double x = stxlib_tests::exact_scale(triple[0], scale);
+            const double y = stxlib_tests::exact_scale(triple[1], scale);
+            require(unflushed::hypot(x, y) == stxlib_tests::exact_scale(triple[2], scale) &&
+                        unflushed::hypot(-y, x) == stxlib_tests::exact_scale(triple[2], scale),
                     "hypot(double): Pythagorean triple is not exact");
         }
         require(unflushed::hypot(static_cast<float>(triple[0]), static_cast<float>(triple[1])) ==
@@ -1554,20 +1555,24 @@ void hypot_special_values() {
 void hypot_input(const int region, Lcg& lcg, double& x, double& y) {
     if (region == 0) {
         const double exponent = std::floor(lcg.unit() * 2000.0) - 1000.0;
-        x = std::ldexp(lcg.unit(), static_cast<int>(exponent));
-        y = x * std::ldexp(lcg.unit(), -static_cast<int>(lcg.unit() * 30.0));
+        x = stxlib_tests::exact_scale(lcg.unit(), static_cast<int>(exponent));
+        // Draws are named in order: call arguments have no evaluation order
+        // (clang's MS ABI evaluates them right to left).
+        const double ratio = lcg.unit();
+        const int shift = static_cast<int>(lcg.unit() * 30.0);
+        y = x * stxlib_tests::exact_scale(ratio, -shift);
     } else if (region == 1) {
         x = 1.0 + lcg.unit();
         y = x * (1.0 - 1e-3 * lcg.unit());
     } else if (region == 2) {
         x = 1.0 + lcg.unit();
-        y = x * std::ldexp(1.0 + lcg.unit(), -28);
+        y = x * stxlib_tests::exact_scale(1.0 + lcg.unit(), -28);
     } else if (region == 3) {
-        x = std::ldexp(1.0 + lcg.unit(), 1022);
-        y = std::ldexp(1.0 + lcg.unit(), 1021);
+        x = stxlib_tests::exact_scale(1.0 + lcg.unit(), 1022);
+        y = stxlib_tests::exact_scale(1.0 + lcg.unit(), 1021);
     } else {
-        x = std::ldexp(lcg.unit(), -1060);
-        y = std::ldexp(lcg.unit(), -1062);
+        x = stxlib_tests::exact_scale(lcg.unit(), -1060);
+        y = stxlib_tests::exact_scale(lcg.unit(), -1062);
     }
 }
 
@@ -1622,8 +1627,13 @@ void hypot_float_rounding(const int count) {
     Lcg lcg{2033};
     int checked = 0;
     for (int i = 0; i < count; ++i) {
-        const float x = static_cast<float>(std::ldexp(lcg.unit(), static_cast<int>(lcg.unit() * 250.0) - 125));
-        float y = static_cast<float>(x * std::ldexp(lcg.unit(), -static_cast<int>(lcg.unit() * 14.0)));
+        // Draws named in order (call arguments have no evaluation order).
+        const double x_unit = lcg.unit();
+        const int x_exponent = static_cast<int>(lcg.unit() * 250.0) - 125;
+        const float x = static_cast<float>(stxlib_tests::exact_scale(x_unit, x_exponent));
+        const double y_unit = lcg.unit();
+        const int y_shift = static_cast<int>(lcg.unit() * 14.0);
+        float y = static_cast<float>(x * stxlib_tests::exact_scale(y_unit, -y_shift));
         if (i % 3 == 0) y = static_cast<float>(lcg.unit());
         const float result = unflushed::hypot(x, y);
         if (!std::isfinite(result) || result == 0.0f) continue;
@@ -1810,12 +1820,18 @@ void inverse_trig_special_values() {
 
 double inverse_trig_input(const UnaryKernel& kernel, const int region, Lcg& lcg) {
     if (kernel.domain == 0.0) {
-        const double magnitude = std::ldexp(lcg.unit(), static_cast<int>(lcg.unit() * 80.0) - 40);
+        // Draws named in order (call arguments have no evaluation order).
+        const double unit = lcg.unit();
+        const int exponent = static_cast<int>(lcg.unit() * 80.0) - 40;
+        const double magnitude = stxlib_tests::exact_scale(unit, exponent);
         return region == 0 ? magnitude : -magnitude;
     }
     if (region == 0) return 2.0 * lcg.unit() - 1.0;
     // Next to +-1, where 1 - x^2 cancels.
-    const double gap = std::ldexp(lcg.unit(), -static_cast<int>(lcg.unit() * 50.0));
+    // Draws named in order (call arguments have no evaluation order).
+    const double unit = lcg.unit();
+    const int shift = static_cast<int>(lcg.unit() * 50.0);
+    const double gap = stxlib_tests::exact_scale(unit, -shift);
     return lcg.unit() < 0.5 ? 1.0 - gap : gap - 1.0;
 }
 
@@ -1846,8 +1862,13 @@ void inverse_trig_double_accuracy(const int per_region) {
     Lcg lcg{2035};
     double worst = 0.0;
     for (int i = 0; i < per_region; ++i) {
-        const double x = std::ldexp(lcg.unit() - 0.5, static_cast<int>(lcg.unit() * 40.0) - 20);
-        const double y = std::ldexp(lcg.unit() - 0.5, static_cast<int>(lcg.unit() * 40.0) - 20);
+        // Draws named in order (call arguments have no evaluation order).
+        const double x_unit = lcg.unit() - 0.5;
+        const int x_exponent = static_cast<int>(lcg.unit() * 40.0) - 20;
+        const double x = stxlib_tests::exact_scale(x_unit, x_exponent);
+        const double y_unit = lcg.unit() - 0.5;
+        const int y_exponent = static_cast<int>(lcg.unit() * 40.0) - 20;
+        const double y = stxlib_tests::exact_scale(y_unit, y_exponent);
         if (x == 0.0 || y == 0.0) continue;
         worst = std::max(worst, double_ulps(unflushed::atan2(y, x), wide::atan2_reference(y, x)));
     }
@@ -1883,8 +1904,13 @@ void inverse_trig_float_rounding(const std::uint32_t stride) {
     Lcg lcg{2036};
     int checked = 0;
     for (int i = 0; i < 300000; ++i) {
-        const float x = static_cast<float>(std::ldexp(lcg.unit() - 0.5, static_cast<int>(lcg.unit() * 60.0) - 30));
-        const float y = static_cast<float>(std::ldexp(lcg.unit() - 0.5, static_cast<int>(lcg.unit() * 60.0) - 30));
+        // Draws named in order (call arguments have no evaluation order).
+        const double x_unit = lcg.unit() - 0.5;
+        const int x_exponent = static_cast<int>(lcg.unit() * 60.0) - 30;
+        const float x = static_cast<float>(stxlib_tests::exact_scale(x_unit, x_exponent));
+        const double y_unit = lcg.unit() - 0.5;
+        const int y_exponent = static_cast<int>(lcg.unit() * 60.0) - 30;
+        const float y = static_cast<float>(stxlib_tests::exact_scale(y_unit, y_exponent));
         if (x == 0.0f || y == 0.0f) continue;
         const float result = unflushed::atan2(y, x);
         require(result == correctly_rounded_float(wide::atan2_reference(static_cast<double>(y), static_cast<double>(x))),
@@ -1914,8 +1940,13 @@ STXLIB_MODULAR std::uint64_t inverse_trig_output_hash() {
     }
     Lcg lcg{93};
     for (int i = 0; i < 1000000; ++i) {
-        const double x = std::ldexp(lcg.unit() - 0.5, static_cast<int>(lcg.unit() * 40.0) - 20);
-        const double y = std::ldexp(lcg.unit() - 0.5, static_cast<int>(lcg.unit() * 40.0) - 20);
+        // Draws named in order (call arguments have no evaluation order).
+        const double x_unit = lcg.unit() - 0.5;
+        const int x_exponent = static_cast<int>(lcg.unit() * 40.0) - 20;
+        const double x = stxlib_tests::exact_scale(x_unit, x_exponent);
+        const double y_unit = lcg.unit() - 0.5;
+        const int y_exponent = static_cast<int>(lcg.unit() * 40.0) - 20;
+        const double y = stxlib_tests::exact_scale(y_unit, y_exponent);
         const std::uint64_t words[2] = {std::bit_cast<std::uint64_t>(unflushed::atan2(y, x)),
                                         std::bit_cast<std::uint32_t>(unflushed::atan2(
                                             static_cast<float>(y), static_cast<float>(x)))};
@@ -1966,8 +1997,8 @@ double library_cbrt_d(const double x) { return std::cbrt(x); }
 // cbrt's reference as a plain double-double (results stay normal).
 wide::Wide cbrt_exact(const double x) {
     const wide::ScaledWide value = wide::cbrt_reference(x);
-    const wide::Wide result{std::ldexp(value.mantissa.hi, value.exponent),
-                            std::ldexp(value.mantissa.lo, value.exponent)};
+    const wide::Wide result{stxlib_tests::exact_scale(value.mantissa.hi, value.exponent),
+                            stxlib_tests::exact_scale(value.mantissa.lo, value.exponent)};
     return result;
 }
 
@@ -2012,7 +2043,7 @@ const RegionKernel remaining_kernels[] = {
 double region_input(const SampleRegion& region, Lcg& lcg, const int i) {
     if (!region.logarithmic) return region.low + (region.high - region.low) * lcg.unit();
     const double exponent = std::floor(region.low + (region.high - region.low) * lcg.unit());
-    const double magnitude = std::ldexp(0.5 + 0.5 * lcg.unit(), static_cast<int>(exponent));
+    const double magnitude = stxlib_tests::exact_scale(0.5 + 0.5 * lcg.unit(), static_cast<int>(exponent));
     return (i % 2 == 0) ? magnitude : -magnitude;
 }
 
@@ -2427,7 +2458,10 @@ void flush_rule(const bool exhaustive) {
         const double power = -1.0 * (708.0 + 37.5 * lcg.unit()) / unflushed::log(base);
         check_binary_double(flush_binary[0], base, power);
         check_binary_double(flush_binary[0], -base, std::floor(power));
-        check_binary_double(flush_binary[2], std::ldexp(1.0 + lcg.unit(), -1000), std::ldexp(1.0 + lcg.unit(), 100));
+        // Draws named in order (call arguments have no evaluation order).
+        const double low = stxlib_tests::exact_scale(1.0 + lcg.unit(), -1000);
+        const double high = stxlib_tests::exact_scale(1.0 + lcg.unit(), 100);
+        check_binary_double(flush_binary[2], low, high);
     }
     std::printf("subnormal rule  %llu float patterns, %llu subnormal floats, %d rounds of 51 double cases: exact\n",
                 static_cast<unsigned long long>(float_checked),

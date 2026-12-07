@@ -608,6 +608,12 @@ set(STXLIB_BOUNDARY_SOURCES
     src/hosted/c_library/c_library.cpp
     src/hosted/cxx_runtime/clocks.cpp
     src/hosted/cxx_runtime/current_exception.cpp)
+# With STXlib's own MSVC runtime (cmake/windows-msvc-own.cmake) the
+# recorder reads the current exception's type from it
+# (src/hosted/cxx_runtime/current_exception.cpp).
+if(GUI_FORMS_MSVC_RUNTIME STREQUAL "OWN")
+    set_property(SOURCE src/hosted/cxx_runtime/current_exception.cpp APPEND PROPERTY COMPILE_DEFINITIONS STXLIB_OWN_MSVC_RUNTIME)
+endif()
 
 # Interface modules per family. POSIX services shared by macOS, glibc, musl
 # and FreeBSD live in src/hosted/posix/, with small host differences as

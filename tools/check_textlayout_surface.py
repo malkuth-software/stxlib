@@ -10,7 +10,8 @@ removes those the other defines, and fails unless each remaining one is
 
   - a symbol of namespace stxlib (the workspaces' storage goes through
     stxlib's allocation entry, and failures are stxlib's OperationStatus and Error):
-    an Itanium-mangled name with the component "6stxlib"; or
+    an Itanium-mangled name with the component "6stxlib", or a Microsoft-mangled
+    one ("?", windows-msvc objects) whose outermost scope is stxlib ("@stxlib@@"); or
   - a helper the toolchain itself emits: block set and copy (memset,
     memcpy, memmove, bzero), the stack protector's symbols, the global
     offset table.
@@ -42,6 +43,9 @@ UNDER = 'src/algorithms/textlayout/'
 TOOLCHAIN_HELPERS = frozenset({
     'memset', 'memcpy', 'memmove', 'bzero',
     'stack_chk_fail', 'stack_chk_guard', 'chkstk_ms', 'GLOBAL_OFFSET_TABLE_',
+    # MSVC ABI: the stack probe, and the floating-point marker the own runtime
+    # defines (src/hosted/windows_msvc_startup/sections.cpp), as the CRT does.
+    'chkstk', 'fltused',
 })
 
 SANITIZER_PREFIXES = ('asan_', 'lsan_', 'msan_', 'tsan_', 'ubsan_', 'sanitizer_')
@@ -49,13 +53,20 @@ SANITIZER_HELPERS = frozenset({'cxa_atexit', 'dso_handle', 'start_asan_globals',
 
 
 def normalised(name: str) -> str:
-    """The symbol without leading underscores or ELF version."""
+    """The symbol without leading underscores or ELF version; a Microsoft-mangled
+    name ("?...", whose '@' separate its scopes) is kept whole."""
+    if name.startswith('?'):
+        return name
     bare: str = name.split('@', 1)[0].lstrip('_')
     return bare
 
 
 def of_stxlib(name: str) -> bool:
     bare: str = normalised(name)
+    if bare.startswith('?'):
+        # Microsoft mangling lists a name's scopes innermost first and ends
+        # them with "@@": stxlib's outermost scope is "@stxlib@@".
+        return '@stxlib@@' in bare
     result: bool = bare.startswith('Z') and '6stxlib' in bare
     return result
 

@@ -3,3 +3,6 @@
 /dev/
 __pycache__/
 .DS_Store
+/.ci/
+/.toolchain/
+/template_harness/

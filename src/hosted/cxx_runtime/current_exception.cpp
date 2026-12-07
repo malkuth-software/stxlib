@@ -11,28 +11,104 @@
 // __cxa_demangle allocates.
 
 //
-// The MSVC target (x86_64-pc-windows-msvc) has the Microsoft C++ ABI's
-// exception runtime (vcruntime), which has neither function. Its current
-// exception's type sits in the thrown object's throw information, the
-// runtime's own record, which the stage that replaces vcruntime reads (the
-// MSVC EH runtime study, MSVC_ABI_EH_RUNTIME_STUDY.md); until then both
-// functions answer as host.hpp allows when the runtime cannot say.
+// The MSVC target has the Microsoft C++ ABI, whose runtime has neither
+// function. With STXlib's own runtime (src/hosted/windows/msvc_runtime,
+// GUI_FORMS_MSVC_RUNTIME=OWN, which defines STXLIB_OWN_MSVC_RUNTIME here)
+// the current exception's type is the decorated name in its exact
+// TypeDescriptor, which the runtime hands out
+// (stxlib_msvc_current_exception_type_name); it is demangled here, without
+// allocating, for the shapes an exception type takes: a class, struct,
+// union or enum, nested in namespaces or classes (".?AVinvalid_argument@std@@"
+// is std::invalid_argument). A template, a pointer or a scalar is left
+// mangled. Against vcruntime both functions answer as host.hpp allows when
+// the runtime cannot say.
 
 #include "hosted/host.hpp"
 
 #if defined(_MSC_VER)
 
+#if defined(STXLIB_OWN_MSVC_RUNTIME) && !defined(STXLIB_NO_EXCEPTION_RECORDER)
+extern "C" const char* stxlib_msvc_current_exception_type_name();
+#endif
+
 namespace stxlib::host {
 
 #if !defined(STXLIB_NO_EXCEPTION_RECORDER)
+#if defined(STXLIB_OWN_MSVC_RUNTIME)
+const char* current_exception_type_name() noexcept {
+    const char* const result = stxlib_msvc_current_exception_type_name();
+    return result;
+}
+#else
 const char* current_exception_type_name() noexcept { return nullptr; }
 #endif
+#endif
 
+namespace {
+
+// A decorated name has at most this many names in its scope chain here.
+constexpr usize max_scope_names = 16;
+
+struct NamePart final {
+    const char* first;
+    usize count;
+};
+
+} // namespace
+
+// ".?A" then V (class), U (struct), T (union) or W4 (enum), then the
+// innermost name and each enclosing scope, each ended by '@', the chain
+// ended by a second '@'. A digit names an earlier name of the chain again
+// (a back reference). Anything else ("?$" templates, "?A" anonymous
+// namespaces, pointers, scalars) is refused with 0.
 usize demangle_type_name(const char* const mangled, char* const output, const usize capacity) noexcept {
-    static_cast<void>(mangled);
-    static_cast<void>(output);
-    static_cast<void>(capacity);
-    return 0;
+    if (mangled == nullptr || output == nullptr || capacity == 0) return 0;
+    const char* cursor = mangled;
+    if (cursor[0] != '.' || cursor[1] != '?' || cursor[2] != 'A') return 0;
+    cursor += 3;
+    if (*cursor == 'V' || *cursor == 'U' || *cursor == 'T') {
+        cursor += 1;
+    } else if (cursor[0] == 'W' && cursor[1] == '4') {
+        cursor += 2;
+    } else {
+        return 0;
+    }
+    NamePart parts[max_scope_names]{};
+    usize part_count = 0;
+    while (*cursor != '@') {
+        if (*cursor == '\0' || *cursor == '?' || part_count == max_scope_names) return 0;
+        if (*cursor >= '0' && *cursor <= '9') {
+            const usize earlier = static_cast<usize>(*cursor - '0');
+            if (earlier >= part_count) return 0;
+            parts[part_count] = parts[earlier];
+            part_count += 1;
+            cursor += 1;
+            continue;
+        }
+        const char* const first = cursor;
+        while (*cursor != '@' && *cursor != '\0') cursor += 1;
+        if (*cursor != '@') return 0;
+        parts[part_count] = NamePart{first, static_cast<usize>(cursor - first)};
+        part_count += 1;
+        cursor += 1;
+    }
+    if (part_count == 0 || cursor[1] != '\0') return 0;
+    usize written = 0;
+    for (usize index = part_count; index > 0; --index) {
+        const NamePart part = parts[index - 1];
+        if (index != part_count) {
+            if (capacity - written < 2) return written;
+            output[written] = ':';
+            output[written + 1] = ':';
+            written += 2;
+        }
+        for (usize offset = 0; offset < part.count; ++offset) {
+            if (written == capacity) return written;
+            output[written] = part.first[offset];
+            written += 1;
+        }
+    }
+    return written;
 }
 
 } // namespace stxlib::host
