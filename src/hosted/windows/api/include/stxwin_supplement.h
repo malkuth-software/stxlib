@@ -75,6 +75,10 @@
 #define DECLSPEC_NOVTABLE __declspec(novtable)
 #define DECLSPEC_UUID(x) __declspec(uuid(x))
 #define DECLSPEC_SELECTANY __declspec(selectany)
+#define DECLSPEC_NOTHROW __declspec(nothrow)
+/* A COM method that throws no C++ exception (Learn: "nothrow (C++)"); COM interface
+ * implementations put it before STDMETHODIMP. */
+#define COM_DECLSPEC_NOTHROW DECLSPEC_NOTHROW
 
 /* API partitions (Learn: "API partitions", winapifamily.h): a desktop
  * program sees every partition, so the test is the partition mask itself.
@@ -108,6 +112,17 @@
 #define MAKEWPARAM(l, h) ((WPARAM)(DWORD)MAKELONG(l, h))
 #define MAKELPARAM(l, h) ((LPARAM)(DWORD)MAKELONG(l, h))
 #define MAKELRESULT(l, h) ((LRESULT)(DWORD)MAKELONG(l, h))
+
+/* Language and locale identifiers (Learn: MAKELANGID, PRIMARYLANGID, SUBLANGID,
+ * MAKELCID, LANGIDFROMLCID, SORTIDFROMLCID): a LANGID is the primary language in its
+ * low 10 bits and the sublanguage above them; an LCID is the LANGID in its low word
+ * and the sort id in bits 16 to 19. The LANG_ and SUBLANG_ values are winnt.h's. */
+#define MAKELANGID(p, s) ((WORD)((((WORD)(s)) << 10) | (WORD)(p)))
+#define PRIMARYLANGID(lgid) ((WORD)((WORD)(lgid) & 0x3ff))
+#define SUBLANGID(lgid) ((WORD)((WORD)(lgid) >> 10))
+#define MAKELCID(lgid, srtid) ((DWORD)((((DWORD)((WORD)(srtid))) << 16) | ((DWORD)((WORD)(lgid)))))
+#define LANGIDFROMLCID(lcid) ((WORD)(lcid))
+#define SORTIDFROMLCID(lcid) ((WORD)((((DWORD)(lcid)) >> 16) & 0xf))
 
 /* Message parameter unpacking (Learn: GET_X_LPARAM, GET_Y_LPARAM in
  * windowsx.h; GET_WHEEL_DELTA_WPARAM, GET_KEYSTATE_WPARAM,

@@ -15,6 +15,8 @@ VC, mingw-w64, Wine or ReactOS header. Metadata: windows-rs at the pin in
 | WINAPI, CALLBACK, APIENTRY, STDMETHODCALLTYPE, STDAPI, STDMETHODIMP | stxwin_supplement.h | Windows Data Types; Argument Passing and Naming Conventions; COM "Defining COM interfaces" |
 | SUCCEEDED, FAILED, HRESULT_FROM_WIN32, MAKE_HRESULT, HRESULT_CODE | stxwin_supplement.h | Using Macros for Error Handling; HRESULT_FROM_WIN32 macro (winerror.h) |
 | LOWORD, HIWORD, LOBYTE, HIBYTE, MAKEWORD, MAKELONG, MAKEWPARAM, MAKELPARAM, MAKELRESULT | stxwin_supplement.h | the macro pages under Windows and Messages |
+| MAKELANGID, PRIMARYLANGID, SUBLANGID, MAKELCID, LANGIDFROMLCID, SORTIDFROMLCID | stxwin_supplement.h | the macro pages under Internationalization ("Language Identifiers", "Locale Identifiers") |
+| DECLSPEC_NOTHROW, COM_DECLSPEC_NOTHROW | stxwin_supplement.h | "nothrow (C++)" |
 | GET_X_LPARAM, GET_Y_LPARAM, GET_WHEEL_DELTA_WPARAM, GET_KEYSTATE_WPARAM, GET_XBUTTON_WPARAM, GET_POINTERID_WPARAM | stxwin_supplement.h | the macro pages (windowsx.h, winuser.h) |
 | EventRegistrationToken | eventtoken.h | EventRegistrationToken struct (Windows.Foundation; a Windows Runtime type, so not in the Win32 metadata) |
 | RGB, GetRValue, GetGValue, GetBValue | stxwin_supplement.h | the macro pages (wingdi.h) |
