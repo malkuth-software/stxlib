@@ -1,13 +1,13 @@
 # Building STXlib
 
-STXlib is a CMake project in C++20, built with clang (LLVM 22) and Ninja.
+STXlib is a CMake project in C++20, built with clang (LLVM 23) and Ninja.
 Most programs do not build it themselves: stx fetches and builds STXlib at
 the commit its `stxlib.lock` pins, and its install carries STXlib's
 libraries, headers and licences for consumers such as GUI.Forms.
 
 ## Native build
 
-The Linux CI job installs clang 22 and libc++ 22 and configures with
+The Linux CI job installs clang 23 and libc++ 23 and configures with
 libc++ (its Debug leg shown, without the sanitizer flags of the other
 legs):
 

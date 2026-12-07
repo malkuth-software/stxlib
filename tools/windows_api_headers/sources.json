@@ -72,8 +72,8 @@
       "exclude": []
     },
     {
-      "name": "libcxx-22.1.8",
-      "path": "D:/dl/llvm-22.1.8/llvm-project-22.1.8.src",
+      "name": "libcxx-23.1.7",
+      "path": "D:/dl/llvm-23.1.7/llvm-project-23.1.7.src",
       "roots": [
         "libcxx/src",
         "libcxx/include"

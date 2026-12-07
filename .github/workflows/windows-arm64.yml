@@ -19,7 +19,7 @@
 #
 # Toolchain: MSYS2's CLANGARM64 carries only its current LLVM (the same
 # deviation as ci.yml's windows job); the job prints the version and warns
-# when it is not 22.1.8.
+# when it is not 23.1.7.
 name: STXlib windows-arm64
 on:
   pull_request:
@@ -62,7 +62,7 @@ jobs:
       - name: Compiler
         run: |
           clang++ --version | head -2
-          clang++ --version | head -1 | grep -q ' 22\.1\.8' || echo "::warning::LLVM is not 22.1.8 on windows-arm64 (MSYS2 carries only its current LLVM): $(clang++ --version | head -1)"
+          clang++ --version | head -1 | grep -q ' 23\.1\.7' || echo "::warning::LLVM is not 23.1.7 on windows-arm64 (MSYS2 carries only its current LLVM): $(clang++ --version | head -1)"
           clang++ -dumpmachine | grep -q '^aarch64-' || { echo "::error::not an aarch64 compiler: $(clang++ -dumpmachine)"; exit 1; }
       - name: UCRT import list against the arm64 ucrtbase.dll
         run: |

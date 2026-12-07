@@ -1,6 +1,6 @@
 # tools/windows_libcxx
 
-libc++ 22.1.8 for x86_64-pc-windows-msvc (or aarch64-pc-windows-msvc, TARGET) against STXlib's own C and Windows
+libc++ 23.1.7 for x86_64-pc-windows-msvc (or aarch64-pc-windows-msvc, TARGET) against STXlib's own C and Windows
 API headers (`src/hosted/windows/crt/include`, `src/hosted/windows/api/include`).
 
 | File | What it is |
@@ -12,16 +12,16 @@ API headers (`src/hosted/windows/crt/include`, `src/hosted/windows/api/include`)
 
 ## The Windows `__config_site`
 
-The libc++ headers that `build_libcxx.sh` installs equal any other 22.1.8
+The libc++ headers that `build_libcxx.sh` installs equal any other 23.1.7
 header tree except `__config_site`, the one file CMake writes from the build's
-options. `__config_site` here is that file for this build: Homebrew llvm@22's,
+options. `__config_site` here is that file for this build: Homebrew llvm@23's,
 value for value, except four lines (its header comment names them):
 `_LIBCPP_DISABLE_VISIBILITY_ANNOTATIONS` (a static-only Windows libc++),
 `_LIBCPP_HAS_VENDOR_AVAILABILITY_ANNOTATIONS 0`, `_LIBCPP_NO_VCRUNTIME` and
 the std::thread PSTL backend.
 
 A tree of symbolic links to Homebrew's `include/c++/v1` with this file in
-place of Homebrew's is a libc++ prefix GUI.Forms' `llvm22-windows-msvc-own.cmake`
+place of Homebrew's is a libc++ prefix GUI.Forms' `llvm-windows-msvc-own.cmake`
 accepts as `GUI_FORMS_LIBCXX_PREFIX` for compiling, not linking (it has no
 `lib/`). template_harness `harness/win_syntax_check.py` builds that overlay on a
 Mac and runs the Windows sources through `clang++ -fsyntax-only`, so a
