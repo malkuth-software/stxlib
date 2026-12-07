@@ -67,4 +67,10 @@ _STXLIB_UCRT int __cdecl _toupper_l(int character, _locale_t locale);
 
 _STXLIB_CRT_END
 
+/* The wide classification and case functions: Learn names ctype.h as their
+ * header as well as wctype.h ("isalpha, iswalpha, ..." and "tolower,
+ * towlower, ..."). Last, so wctype.h's own include of this header finds
+ * every declaration above already made. */
+#include "wctype.h"
+
 #endif /* STXLIB_CRT_CTYPE_H */

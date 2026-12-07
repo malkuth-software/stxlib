@@ -15,6 +15,9 @@
 #define STXLIB_CRT_STRING_H
 
 #include "stxlib_crt_common.h"
+/* errno: against the MSVC headers string.h makes it visible, and C code
+ * writes strerror(errno) with string.h alone (observed). */
+#include "errno.h"
 
 _STXLIB_CRT_BEGIN
 

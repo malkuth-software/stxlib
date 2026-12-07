@@ -34,6 +34,11 @@
 
 /* clang's own stddef.h: size_t, ptrdiff_t, wchar_t, NULL, max_align_t. */
 #include <stddef.h>
+/* va_list alone (clang's stdarg.h under __need_va_list, without va_start):
+ * against the MSVC headers every C library header makes va_list visible,
+ * and C code declares its own v* functions after stdio.h alone (observed). */
+#define __need_va_list
+#include <stdarg.h>
 
 #ifdef __cplusplus
 #define _STXLIB_CRT_BEGIN extern "C" {

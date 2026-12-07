@@ -18,6 +18,12 @@
 #include "stxlib_crt_common.h"
 #include "stdio.h"
 #include "string.h"
+/* Learn names wchar.h as a header of the wide classification functions
+ * (iswalpha, towlower) and of the stat family, whose types sys/types.h and
+ * sys/stat.h hold. */
+#include "wctype.h"
+#include "sys/types.h"
+#include "sys/stat.h"
 
 _STXLIB_CRT_BEGIN
 
