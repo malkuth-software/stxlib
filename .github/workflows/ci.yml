@@ -21,11 +21,13 @@
 #   deviation: not 22.1.8).
 # - linux-aarch64: the same apt.llvm.org repository on GitHub's arm64
 #   runner (ubuntu-24.04-arm), with the same deviation.
-# - windows: MSYS2's CLANG64 repository carries only its current LLVM.
-#   GUI.Forms gets an exact pin by packaging the toolchain once and restoring
-#   that package; STXlib does not have such a package yet. The job installs
-#   MSYS2's current clang, prints the version, and warns when it is not
-#   22.1.8.
+# - windows: LLVM 22.1.8's own release archive, pinned by sha256 in
+#   template_harness's harness/windows_toolchain.json (harness.lock pins the
+#   harness; its .github/actions/windows-tools restores it, with CMake, Ninja
+#   and ccache), on the runner's Git Bash. The target is
+#   x86_64-pc-windows-msvc on STXlib's own runtime (tools/
+#   windows_own_runtime.py, cmake/windows-msvc-own.cmake): no MinGW, Visual
+#   C++ tools, Windows SDK or MSYS2 (owner, 2026-11-24 and 2026-12-07).
 # Every job prints the compiler version before it builds.
 # Cross-host bit identity (planning/stages/A1-float-discipline.md, section
 # 3): each job's ctest runs stxlib_bit_identity at every SIMD level and in
@@ -611,12 +613,18 @@ jobs:
           retention-days: 3
 
   windows:
-    # MSYS2 CLANG64 with libc++ linked statically into every module (-static),
-    # as GUI.Forms builds; one leg per tree, side by side (STXlib CI budget,
-    # 2026-11-29: the two trees one after another took 59 minutes in run
-    # 46323266735). Debug at -O1, as linux-glibc (debug) gives the reason.
-    # Two-module case 2 (a library gate over an executable throw) runs in the
-    # Debug leg: its output says which kind Windows reports.
+    # x86_64-pc-windows-msvc on STXlib's own runtime (owner, 2026-12-07:
+    # "building through stxlib runtime"; 2026-11-24: no MinGW, Visual C++
+    # tools or Windows SDK): the pinned LLVM 22.1.8 compiles and links, and
+    # every header and library is STXlib's (cmake/windows-msvc-own.cmake;
+    # libc++ 22.1.8 built against STXlib's C and Windows API headers and kept
+    # in a cache, and the startup objects, C++ runtime and import libraries
+    # built from this checkout, tools/windows_own_runtime.py). One leg per
+    # tree, side by side (STXlib CI budget, 2026-11-29: the two trees one
+    # after another took 59 minutes in run 46323266735). Debug at -O1, as
+    # linux-glibc (debug) gives the reason. Two-module case 2 (a library gate
+    # over an executable throw) runs in the Debug leg: its output says which
+    # kind Windows reports.
     name: windows (${{ matrix.tree }})
     needs: coverage
     if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
@@ -624,7 +632,8 @@ jobs:
     # 50, the owner's line. Before the split into trees the Debug tests alone
     # took 22 minutes on a slow runner (run 45008874456) and the one job 55
     # (45511902963); since the split each tree takes 3 to 9 (46368254799,
-    # 46353911235).
+    # 46353911235). A cold libc++ build adds about ten minutes once per
+    # change of its inputs.
     timeout-minutes: 50
     strategy:
       fail-fast: false
@@ -638,28 +647,49 @@ jobs:
             type: Release
     defaults:
       run:
-        shell: msys2 {0}
+        shell: bash
+    env:
+      HARNESS_WORKSPACE: ${{ github.workspace }}
+      # The harness's Windows tools read its project file for the workspace
+      # and the variable prefix (GUI_FORMS_WINDOWS_LLVM_BIN, which the
+      # toolchain file searches first).
+      HARNESS_PROJECT: ${{ github.workspace }}/template_harness/projects/gui_forms.toml
     steps:
       - uses: actions/checkout@v7
-      - uses: msys2/setup-msys2@v2
+      - name: Read the harness pin
+        id: harness
+        run: |
+          echo "repository=$(sed -n 's/^repository = "\(.*\)"$/\1/p' harness.lock)" >> "$GITHUB_OUTPUT"
+          echo "commit=$(sed -n 's/^commit = "\([0-9a-f]\{40\}\)"$/\1/p' harness.lock)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
         with:
-          msystem: CLANG64
-          update: false
-          install: >-
-            mingw-w64-clang-x86_64-clang
-            mingw-w64-clang-x86_64-lld
-            mingw-w64-clang-x86_64-cmake
-            mingw-w64-clang-x86_64-ninja
-            mingw-w64-clang-x86_64-ccache
-            mingw-w64-clang-x86_64-python
+          repository: ${{ steps.harness.outputs.repository }}
+          ref: ${{ steps.harness.outputs.commit }}
+          path: template_harness
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Restore the pinned Windows tools
+        uses: ./template_harness/.github/actions/windows-tools
       - name: Compiler
         run: |
-          clang++ --version | head -1
-          clang++ --version | head -1 | grep -q ' 22\.1\.8' || echo "::warning::LLVM is not 22.1.8 on windows (MSYS2 carries only its current LLVM): $(clang++ --version | head -1)"
+          clang++ --version | head -2
+          clang++ --version | head -1 | grep -q ' 22\.1\.8' || { echo "::error::not the pinned LLVM 22.1.8: $(clang++ --version | head -1)"; exit 1; }
+      - name: Name the libc++ cache
+        id: libcxx
+        run: python -B tools/windows_own_runtime.py key --arch x64 --out .ci/own-runtime --github-output
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.libcxx.outputs.path }}
+          key: ${{ steps.libcxx.outputs.key }}
+      - name: Build STXlib's own runtime (and libc++ when the cache has none)
+        run: python -B tools/windows_own_runtime.py build --arch x64 --out .ci/own-runtime --jobs 4 --github-env
       - name: Configure compiler cache
         run: |
-          echo "CCACHE_DIR=$(cygpath -m "$PWD/.ccache")" >> "$GITHUB_ENV"
-          echo "CCACHE_BASEDIR=$(cygpath -m "$PWD")" >> "$GITHUB_ENV"
+          # As Windows programs read it (D:/a/x), not as Git Bash spells it (/d/a/x).
+          echo "CCACHE_DIR=$(pwd -W)/.ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_BASEDIR=$(pwd -W)" >> "$GITHUB_ENV"
       # Restored and saved as separate steps so a failing run still saves
       # what it compiled.
       - uses: actions/cache/restore@v6
@@ -671,10 +701,13 @@ jobs:
         run: |
           ccache --zero-stats
           echo "STXLIB_BUILD_START=$(date +%s)" >> "$GITHUB_ENV"
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.type }} -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-            "-DCMAKE_C_FLAGS_DEBUG=-g -O1" "-DCMAKE_CXX_FLAGS_DEBUG=-g -O1" \
-            -DCMAKE_EXE_LINKER_FLAGS=-static -DCMAKE_SHARED_LINKER_FLAGS=-static
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=${{ matrix.type }} \
+            -DCMAKE_TOOLCHAIN_FILE="$STXLIB_WINDOWS_TOOLCHAIN" -DGUI_FORMS_LINK_MAP=ON \
+            "-DCMAKE_C_FLAGS_DEBUG=-g -O1" "-DCMAKE_CXX_FLAGS_DEBUG=-g -O1"
           cmake --build build --parallel 4
+      # Every header and library the build read is STXlib's own runtime's.
+      - name: Prove the build read only STXlib's own runtime
+        run: python -B tools/windows_own_runtime.py evidence --build build
       - name: Test
         run: python3 -I tools/ci_ctest.py build ${{ matrix.kind }}
       - name: Two-module case 2 (the Windows result)

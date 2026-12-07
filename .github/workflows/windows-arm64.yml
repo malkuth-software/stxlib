@@ -5,21 +5,26 @@
 # job into ci.yml's matrix). Other pull requests skip it.
 #
 # What, on GitHub's windows-11-arm runner (the test gate, D7):
-# - STXlib's library and tests built natively for arm64 Windows with MSYS2's
-#   CLANGARM64 toolchain, as ci.yml's windows job builds them on x64 with
-#   CLANG64 (libc++ linked statically), the plain tree, through
-#   tools/ci_ctest.py (30-minute runs, 1 minute per test); the bit identity
-#   lines of this host, printed for comparison with the frozen ones;
+# - STXlib's library and tests built natively for aarch64-pc-windows-msvc on
+#   STXlib's own runtime, as ci.yml's windows job builds them for x64 (owner,
+#   2026-12-07: "building through stxlib runtime"; 2026-11-24: no MinGW,
+#   Visual C++ tools or Windows SDK): libc++ 22.1.8 built against STXlib's C
+#   and Windows API headers (kept in a cache), the startup objects, C++
+#   runtime and import libraries from this checkout (tools/
+#   windows_own_runtime.py, cmake/windows-msvc-own.cmake); the plain tree,
+#   through tools/ci_ctest.py (30-minute runs, 1 minute per test); the bit
+#   identity lines of this host, printed for comparison with the frozen ones;
+# - the evidence that the build read only the own runtime's headers and
+#   libraries (tools/windows_own_runtime.py evidence);
 # - the UCRT import list checked against this machine's arm64 ucrtbase.dll
 #   (tools/windows_libcxx/check_crt_headers.py --exports): one list serves
 #   both architectures, and only an arm64 machine has the arm64 DLL.
-# The MSVC-target runtime itself (src/hosted/windows/msvc_runtime) is built
-# for aarch64-pc-windows-msvc and exercised by GUI.Forms' windows-arm64 jobs
-# (its tools/own_runtime.py --arch arm64), which own the toolchain file.
 #
-# Toolchain: MSYS2's CLANGARM64 carries only its current LLVM (the same
-# deviation as ci.yml's windows job); the job prints the version and warns
-# when it is not 22.1.8.
+# Toolchain: LLVM 22.1.8's own native arm64 release archive, with CMake,
+# Ninja and ccache, pinned by sha256 in template_harness's
+# harness/windows_toolchain.json (harness.lock pins the harness) and restored
+# by its .github/actions/windows-tools; every step runs on the runner's Git
+# Bash. No program runs under x64 emulation.
 name: STXlib windows-arm64
 on:
   pull_request:
@@ -41,49 +46,73 @@ jobs:
     name: windows-arm64 (plain)
     if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'checkpoint/') }}
     runs-on: windows-11-arm
+    # A cold libc++ build adds about ten minutes once per change of its inputs.
     timeout-minutes: 50
     defaults:
       run:
-        shell: msys2 {0}
+        shell: bash
+    env:
+      HARNESS_WORKSPACE: ${{ github.workspace }}
+      # The harness's Windows tools read its project file for the workspace
+      # and the variable prefix (GUI_FORMS_WINDOWS_LLVM_BIN, which the
+      # toolchain file searches first).
+      HARNESS_PROJECT: ${{ github.workspace }}/template_harness/projects/gui_forms.toml
+      HARNESS_WINDOWS_ARCH: arm64
     steps:
       - uses: actions/checkout@v7
-      - uses: msys2/setup-msys2@v2
+      - name: Read the harness pin
+        id: harness
+        run: |
+          echo "repository=$(sed -n 's/^repository = "\(.*\)"$/\1/p' harness.lock)" >> "$GITHUB_OUTPUT"
+          echo "commit=$(sed -n 's/^commit = "\([0-9a-f]\{40\}\)"$/\1/p' harness.lock)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
         with:
-          msystem: CLANGARM64
-          update: false
-          install: >-
-            mingw-w64-clang-aarch64-clang
-            mingw-w64-clang-aarch64-lld
-            mingw-w64-clang-aarch64-llvm
-            mingw-w64-clang-aarch64-cmake
-            mingw-w64-clang-aarch64-ninja
-            mingw-w64-clang-aarch64-ccache
-            mingw-w64-clang-aarch64-python
+          repository: ${{ steps.harness.outputs.repository }}
+          ref: ${{ steps.harness.outputs.commit }}
+          path: template_harness
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Restore the pinned Windows tools
+        uses: ./template_harness/.github/actions/windows-tools
       - name: Compiler
         run: |
           clang++ --version | head -2
-          clang++ --version | head -1 | grep -q ' 22\.1\.8' || echo "::warning::LLVM is not 22.1.8 on windows-arm64 (MSYS2 carries only its current LLVM): $(clang++ --version | head -1)"
+          clang++ --version | head -1 | grep -q ' 22\.1\.8' || { echo "::error::not the pinned LLVM 22.1.8: $(clang++ --version | head -1)"; exit 1; }
           clang++ -dumpmachine | grep -q '^aarch64-' || { echo "::error::not an aarch64 compiler: $(clang++ -dumpmachine)"; exit 1; }
       - name: UCRT import list against the arm64 ucrtbase.dll
         run: |
-          llvm-readobj --coff-exports "$(cygpath -u "$SYSTEMROOT")/System32/ucrtbase.dll" > "$RUNNER_TEMP/ucrtbase_arm64_exports.txt"
+          llvm-readobj --coff-exports "$SYSTEMROOT/System32/ucrtbase.dll" > "$RUNNER_TEMP/ucrtbase_arm64_exports.txt"
           grep -m1 '^Format:' "$RUNNER_TEMP/ucrtbase_arm64_exports.txt"
           python3 -I -B tools/windows_libcxx/check_crt_headers.py --exports "$RUNNER_TEMP/ucrtbase_arm64_exports.txt"
+      - name: Name the libc++ cache
+        id: libcxx
+        run: python -B tools/windows_own_runtime.py key --arch arm64 --out .ci/own-runtime --github-output
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.libcxx.outputs.path }}
+          key: ${{ steps.libcxx.outputs.key }}
+      - name: Build STXlib's own runtime (and libc++ when the cache has none)
+        run: python -B tools/windows_own_runtime.py build --arch arm64 --out .ci/own-runtime --jobs 4 --github-env
       - name: Configure compiler cache
         run: |
-          echo "CCACHE_DIR=$(cygpath -m "$PWD/.ccache")" >> "$GITHUB_ENV"
-          echo "CCACHE_BASEDIR=$(cygpath -m "$PWD")" >> "$GITHUB_ENV"
+          # As Windows programs read it (D:/a/x), not as Git Bash spells it (/d/a/x).
+          echo "CCACHE_DIR=$(pwd -W)/.ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_BASEDIR=$(pwd -W)" >> "$GITHUB_ENV"
       - uses: actions/cache/restore@v6
         with:
           path: .ccache
-          key: ccache-v2-windows-arm64-plain-${{ github.sha }}-${{ github.run_attempt }}
-          restore-keys: ccache-v2-windows-arm64-plain-
+          key: ccache-v3-windows-arm64-plain-${{ github.sha }}-${{ github.run_attempt }}
+          restore-keys: ccache-v3-windows-arm64-plain-
       - name: Configure and build
         run: |
           ccache --zero-stats
-          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
-            -DCMAKE_EXE_LINKER_FLAGS=-static -DCMAKE_SHARED_LINKER_FLAGS=-static
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_TOOLCHAIN_FILE="$STXLIB_WINDOWS_TOOLCHAIN" -DGUI_FORMS_LINK_MAP=ON
           cmake --build build --parallel 4
+      - name: Prove the build read only STXlib's own runtime
+        run: python -B tools/windows_own_runtime.py evidence --build build
       - name: Test
         run: python3 -I tools/ci_ctest.py build plain
       - name: Bit identity (this host's lines)
@@ -96,4 +125,4 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           path: .ccache
-          key: ccache-v2-windows-arm64-plain-${{ github.sha }}-${{ github.run_attempt }}
+          key: ccache-v3-windows-arm64-plain-${{ github.sha }}-${{ github.run_attempt }}
