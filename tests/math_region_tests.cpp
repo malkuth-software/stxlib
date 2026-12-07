@@ -669,7 +669,10 @@ void hypot_float_rounding(const int count) {
         const float x = std::bit_cast<float>(0x00800000U + static_cast<std::uint32_t>(lcg.bits() % 0x7f000000U));
         const float y = std::bit_cast<float>(0x00800000U + static_cast<std::uint32_t>(lcg.bits() % 0x7f000000U));
         hypot_float_check(x, y, checked);
-        const float close = stxlib_tests::exact_scale(static_cast<float>(1.0 + lcg.unit()), static_cast<int>(lcg.bits() % 250) - 125);
+        // Draws named in order (call arguments have no evaluation order).
+        const float close_unit = static_cast<float>(1.0 + lcg.unit());
+        const int close_exponent = static_cast<int>(lcg.bits() % 250) - 125;
+        const float close = stxlib_tests::exact_scale(close_unit, close_exponent);
         const float other = close * static_cast<float>(lcg.unit() * 2.0);
         if (other >= 0x1p-126f) hypot_float_check(close, other, checked);
     }

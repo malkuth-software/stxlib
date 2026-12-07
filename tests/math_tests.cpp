@@ -1556,7 +1556,11 @@ void hypot_input(const int region, Lcg& lcg, double& x, double& y) {
     if (region == 0) {
         const double exponent = std::floor(lcg.unit() * 2000.0) - 1000.0;
         x = stxlib_tests::exact_scale(lcg.unit(), static_cast<int>(exponent));
-        y = x * stxlib_tests::exact_scale(lcg.unit(), -static_cast<int>(lcg.unit() * 30.0));
+        // Draws are named in order: call arguments have no evaluation order
+        // (clang's MS ABI evaluates them right to left).
+        const double ratio = lcg.unit();
+        const int shift = static_cast<int>(lcg.unit() * 30.0);
+        y = x * stxlib_tests::exact_scale(ratio, -shift);
     } else if (region == 1) {
         x = 1.0 + lcg.unit();
         y = x * (1.0 - 1e-3 * lcg.unit());
@@ -1623,8 +1627,13 @@ void hypot_float_rounding(const int count) {
     Lcg lcg{2033};
     int checked = 0;
     for (int i = 0; i < count; ++i) {
-        const float x = static_cast<float>(stxlib_tests::exact_scale(lcg.unit(), static_cast<int>(lcg.unit() * 250.0) - 125));
-        float y = static_cast<float>(x * stxlib_tests::exact_scale(lcg.unit(), -static_cast<int>(lcg.unit() * 14.0)));
+        // Draws named in order (call arguments have no evaluation order).
+        const double x_unit = lcg.unit();
+        const int x_exponent = static_cast<int>(lcg.unit() * 250.0) - 125;
+        const float x = static_cast<float>(stxlib_tests::exact_scale(x_unit, x_exponent));
+        const double y_unit = lcg.unit();
+        const int y_shift = static_cast<int>(lcg.unit() * 14.0);
+        float y = static_cast<float>(x * stxlib_tests::exact_scale(y_unit, -y_shift));
         if (i % 3 == 0) y = static_cast<float>(lcg.unit());
         const float result = unflushed::hypot(x, y);
         if (!std::isfinite(result) || result == 0.0f) continue;
@@ -1811,12 +1820,18 @@ void inverse_trig_special_values() {
 
 double inverse_trig_input(const UnaryKernel& kernel, const int region, Lcg& lcg) {
     if (kernel.domain == 0.0) {
-        const double magnitude = stxlib_tests::exact_scale(lcg.unit(), static_cast<int>(lcg.unit() * 80.0) - 40);
+        // Draws named in order (call arguments have no evaluation order).
+        const double unit = lcg.unit();
+        const int exponent = static_cast<int>(lcg.unit() * 80.0) - 40;
+        const double magnitude = stxlib_tests::exact_scale(unit, exponent);
         return region == 0 ? magnitude : -magnitude;
     }
     if (region == 0) return 2.0 * lcg.unit() - 1.0;
     // Next to +-1, where 1 - x^2 cancels.
-    const double gap = stxlib_tests::exact_scale(lcg.unit(), -static_cast<int>(lcg.unit() * 50.0));
+    // Draws named in order (call arguments have no evaluation order).
+    const double unit = lcg.unit();
+    const int shift = static_cast<int>(lcg.unit() * 50.0);
+    const double gap = stxlib_tests::exact_scale(unit, -shift);
     return lcg.unit() < 0.5 ? 1.0 - gap : gap - 1.0;
 }
 
@@ -1847,8 +1862,13 @@ void inverse_trig_double_accuracy(const int per_region) {
     Lcg lcg{2035};
     double worst = 0.0;
     for (int i = 0; i < per_region; ++i) {
-        const double x = stxlib_tests::exact_scale(lcg.unit() - 0.5, static_cast<int>(lcg.unit() * 40.0) - 20);
-        const double y = stxlib_tests::exact_scale(lcg.unit() - 0.5, static_cast<int>(lcg.unit() * 40.0) - 20);
+        // Draws named in order (call arguments have no evaluation order).
+        const double x_unit = lcg.unit() - 0.5;
+        const int x_exponent = static_cast<int>(lcg.unit() * 40.0) - 20;
+        const double x = stxlib_tests::exact_scale(x_unit, x_exponent);
+        const double y_unit = lcg.unit() - 0.5;
+        const int y_exponent = static_cast<int>(lcg.unit() * 40.0) - 20;
+        const double y = stxlib_tests::exact_scale(y_unit, y_exponent);
         if (x == 0.0 || y == 0.0) continue;
         worst = std::max(worst, double_ulps(unflushed::atan2(y, x), wide::atan2_reference(y, x)));
     }
@@ -1884,8 +1904,13 @@ void inverse_trig_float_rounding(const std::uint32_t stride) {
     Lcg lcg{2036};
     int checked = 0;
     for (int i = 0; i < 300000; ++i) {
-        const float x = static_cast<float>(stxlib_tests::exact_scale(lcg.unit() - 0.5, static_cast<int>(lcg.unit() * 60.0) - 30));
-        const float y = static_cast<float>(stxlib_tests::exact_scale(lcg.unit() - 0.5, static_cast<int>(lcg.unit() * 60.0) - 30));
+        // Draws named in order (call arguments have no evaluation order).
+        const double x_unit = lcg.unit() - 0.5;
+        const int x_exponent = static_cast<int>(lcg.unit() * 60.0) - 30;
+        const float x = static_cast<float>(stxlib_tests::exact_scale(x_unit, x_exponent));
+        const double y_unit = lcg.unit() - 0.5;
+        const int y_exponent = static_cast<int>(lcg.unit() * 60.0) - 30;
+        const float y = static_cast<float>(stxlib_tests::exact_scale(y_unit, y_exponent));
         if (x == 0.0f || y == 0.0f) continue;
         const float result = unflushed::atan2(y, x);
         require(result == correctly_rounded_float(wide::atan2_reference(static_cast<double>(y), static_cast<double>(x))),
@@ -1915,8 +1940,13 @@ STXLIB_MODULAR std::uint64_t inverse_trig_output_hash() {
     }
     Lcg lcg{93};
     for (int i = 0; i < 1000000; ++i) {
-        const double x = stxlib_tests::exact_scale(lcg.unit() - 0.5, static_cast<int>(lcg.unit() * 40.0) - 20);
-        const double y = stxlib_tests::exact_scale(lcg.unit() - 0.5, static_cast<int>(lcg.unit() * 40.0) - 20);
+        // Draws named in order (call arguments have no evaluation order).
+        const double x_unit = lcg.unit() - 0.5;
+        const int x_exponent = static_cast<int>(lcg.unit() * 40.0) - 20;
+        const double x = stxlib_tests::exact_scale(x_unit, x_exponent);
+        const double y_unit = lcg.unit() - 0.5;
+        const int y_exponent = static_cast<int>(lcg.unit() * 40.0) - 20;
+        const double y = stxlib_tests::exact_scale(y_unit, y_exponent);
         const std::uint64_t words[2] = {std::bit_cast<std::uint64_t>(unflushed::atan2(y, x)),
                                         std::bit_cast<std::uint32_t>(unflushed::atan2(
                                             static_cast<float>(y), static_cast<float>(x)))};
@@ -2428,7 +2458,10 @@ void flush_rule(const bool exhaustive) {
         const double power = -1.0 * (708.0 + 37.5 * lcg.unit()) / unflushed::log(base);
         check_binary_double(flush_binary[0], base, power);
         check_binary_double(flush_binary[0], -base, std::floor(power));
-        check_binary_double(flush_binary[2], stxlib_tests::exact_scale(1.0 + lcg.unit(), -1000), stxlib_tests::exact_scale(1.0 + lcg.unit(), 100));
+        // Draws named in order (call arguments have no evaluation order).
+        const double low = stxlib_tests::exact_scale(1.0 + lcg.unit(), -1000);
+        const double high = stxlib_tests::exact_scale(1.0 + lcg.unit(), 100);
+        check_binary_double(flush_binary[2], low, high);
     }
     std::printf("subnormal rule  %llu float patterns, %llu subnormal floats, %d rounds of 51 double cases: exact\n",
                 static_cast<unsigned long long>(float_checked),
