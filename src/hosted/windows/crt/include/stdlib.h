@@ -13,6 +13,10 @@
 /* errno: Learn ("errno, _doserrno, _sys_errlist, and _sys_nerr") names
  * stdlib.h as well as errno.h; libc++'s support.cpp relies on that. */
 #include "errno.h"
+/* clang's limits.h: against the MSVC headers stdlib.h makes INT_MAX and the
+ * other limits visible, and C code relies on it (observed: QuickJS uses
+ * INT_MAX with stdlib.h alone). */
+#include <limits.h>
 
 _STXLIB_CRT_BEGIN
 
