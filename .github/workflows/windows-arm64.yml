@@ -28,8 +28,6 @@
 name: STXlib windows-arm64
 on:
   pull_request:
-  schedule:
-    - cron: '41 4 * * *'
   workflow_dispatch:
 permissions:
   contents: read
