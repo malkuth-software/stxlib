@@ -563,9 +563,35 @@ const void* unwinding_object(const EXCEPTION_RECORD& record) noexcept {
     return result;
 }
 
+// A structured exception (a fault, an illegal instruction, RaiseException
+// with a code of its own) rather than a C++ exception or an unwind that
+// carries none: a target unwind (STATUS_UNWIND_CONSOLIDATE, ours or
+// another runtime's), longjmp's (STATUS_LONGJUMP) or a bare RtlUnwind's
+// (STATUS_UNWIND).
+bool is_structured_exception(const EXCEPTION_RECORD& record) noexcept {
+    if (is_cxx_exception(record)) return false;
+    const DWORD code = record.ExceptionCode;
+    if (code == static_cast<DWORD>(STATUS_UNWIND_CONSOLIDATE)) return false;
+    if (code == static_cast<DWORD>(STATUS_LONGJUMP)) return false;
+    if (code == static_cast<DWORD>(STATUS_UNWIND)) return false;
+    return true;
+}
+
 EXCEPTION_DISPOSITION handle_frame(EXCEPTION_RECORD& record, const uptr establisher, DISPATCHER_CONTEXT& dispatcher) noexcept {
     FrameTables tables{};
     if (!read_tables(dispatcher, tables)) return ExceptionContinueSearch;
+    // A function compiled for synchronous exceptions only (the FuncInfo
+    // flag; clang's default, /EHs) neither catches a structured exception
+    // nor destroys its objects when one passes (Learn, "/EH (Exception
+    // handling model)": with /EHs objects in scope are not destroyed for an
+    // asynchronous exception). Its tables say nothing true at a faulting
+    // instruction: states are written only at invoke boundaries, so a trap
+    // block placed after a noreturn call (a release check's __builtin_trap)
+    // carries that call's state, and running its cleanups would destroy
+    // objects never constructed. The frame is passed over in both phases.
+    if (((*tables.info).flags & function_synchronous_only) != 0 && is_structured_exception(record)) {
+        return ExceptionContinueSearch;
+    }
     const Frame frame = identify_frame(tables, dispatcher, establisher);
     const i32 state = current_state(tables, frame, frame_pc(dispatcher));
     if ((record.ExceptionFlags & EXCEPTION_UNWINDING) != 0) {

@@ -41,6 +41,7 @@ CASES = [
     "objects",
     "states",
     "structured_and_jump",
+    "structured_unwind",
 ]
 
 # Cases built only against the shared runtime on the ours side.

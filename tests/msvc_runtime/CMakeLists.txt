@@ -57,7 +57,8 @@ set(conformance_cases
     standard_exceptions
     objects
     states
-    structured_and_jump)
+    structured_and_jump
+    structured_unwind)
 
 set(case_options -fexceptions -fcxx-exceptions -frtti -Wno-unused-variable -Wno-unreachable-code)
 
