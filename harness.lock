@@ -6,4 +6,4 @@
 # by .github/actions/windows-tools). CI checks it out at ./template_harness.
 [harness]
 repository = "malkuth-software/template_harness"
-commit = "d289757501a7dae877b29e14ae4e843e271341c6"
+commit = "4d387edeb8461e95c6f2f057a9ce6dbdd6539e16"
