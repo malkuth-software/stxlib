@@ -52,7 +52,7 @@ bool canonical_id(const JsonDocument& document, const JsonRef id, Utf8String& ou
     if (document.is(id, JsonKind::string)) {
         writer.string(document.text(id).value_or(TextView()));
     } else {
-        const Optional<i64> integral = document.integer(id);
+        const Optional<i64> integral = document.whole_integer(id);
         if (integral.absent()) return false;
         writer.integer(*integral.value());
     }

@@ -454,8 +454,8 @@ struct ServerOptions final {
     // into ClientIdentity::model; empty: none read. The specification
     // defines no such key, so a client and a program agree on one.
     TextView model_meta_key{};
-    // The JSON reader's limits for each message (max_bytes is raised to
-    // message_limit).
+    // The JSON reader's limits for each message (input_bytes and
+    // string_bytes are raised to message_limit).
     JsonLimits json_limits{};
 };
 

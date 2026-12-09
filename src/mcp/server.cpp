@@ -793,7 +793,8 @@ OperationResult<Server> Server::create(const ServerIdentity& identity, const Ser
     if (copied.failed()) return OperationResult<Server>::failure(*copied.error());
     (*state).options = options;
     (*state).options.model_meta_key = TextView();
-    (*state).options.json_limits.max_bytes = options.message_limit;
+    (*state).options.json_limits.input_bytes = options.message_limit;
+    (*state).options.json_limits.string_bytes = options.message_limit;
     (*state).events = events;
     for (usize slot = 0; slot < options.request_limit; ++slot) {
         const OperationStatus pushed = (*state).in_flight.push(detail::InFlight{});

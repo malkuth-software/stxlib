@@ -54,7 +54,7 @@ bool is_scalar(const JsonDocument& document, const JsonRef value) noexcept {
 }
 
 bool is_count(const JsonDocument& document, const JsonRef value) noexcept {
-    const Optional<i64> count = document.integer(value);
+    const Optional<i64> count = document.whole_integer(value);
     const bool result = count.present() && *count.value() >= 0;
     return result;
 }
@@ -196,7 +196,7 @@ struct Visit final {
 
 bool type_matches(const JsonDocument& instance, const JsonRef value, const TextView name) noexcept {
     const JsonKind kind = instance.kind(value);
-    if (name == TextView("integer")) return instance.integer(value).present();
+    if (name == TextView("integer")) return instance.whole_integer(value).present();
     if (name == TextView("number")) return kind == JsonKind::number;
     if (name == TextView("string")) return kind == JsonKind::string;
     if (name == TextView("boolean")) return kind == JsonKind::boolean;
@@ -217,8 +217,8 @@ bool scalars_equal(const JsonDocument& left_document, const JsonRef left, const 
         return left_document.boolean(left).value_or(false) == right_document.boolean(right).value_or(false);
     }
     if (kind == JsonKind::number) {
-        const Optional<i64> left_integer = left_document.integer(left);
-        const Optional<i64> right_integer = right_document.integer(right);
+        const Optional<i64> left_integer = left_document.whole_integer(left);
+        const Optional<i64> right_integer = right_document.whole_integer(right);
         if (left_integer.present() && right_integer.present()) return *left_integer.value() == *right_integer.value();
         return left_document.number(left).value_or(0.0) == right_document.number(right).value_or(1.0);
     }
@@ -299,7 +299,7 @@ OperationResult<Schema> Schema::compile(const TextView text) noexcept {
     // level (a schema object and its properties object), so the reader is
     // given room for that; the schema walk refuses deeper schemas itself.
     JsonLimits limits;
-    limits.max_depth = 2 * schema_depth_limit + 8;
+    limits.depth = 2 * schema_depth_limit + 8;
     OperationResult<JsonDocument> parsed = JsonDocument::parse(text, limits);
     if (parsed.failed()) {
         const ErrorRecord& cause = *parsed.error();

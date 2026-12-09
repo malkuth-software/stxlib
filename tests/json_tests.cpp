@@ -10,6 +10,7 @@
 #include "test_support.hpp"
 
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -63,6 +64,7 @@ void kinds_and_queries() {
     CHECK(document.child_count(root) == 8);
     CHECK(text_of(document.member_text(root, "name").value_or(TextView())) == "tool");
     CHECK(document.member_integer(root, "count").value_or(0) == 3);
+    CHECK(document.integer(document.member(root, "count").value_or(root)).value_or(0) == 3);
     const Optional<JsonRef> ratio = document.member(root, "ratio");
     CHECK(ratio.present() && document.number(*ratio.value()).value_or(0.0) == 0.5);
     CHECK(ratio.present() && document.integer(*ratio.value()).absent());
@@ -97,20 +99,35 @@ void numbers() {
     const JsonRef root = document.root();
     i64 integers[9]{};
     bool integral[9]{};
+    i64 wholes[9]{};
+    bool whole[9]{};
     for (usize index = 0; index < 9; ++index) {
-        const Optional<i64> value = document.integer(document.element(root, index).value_or(root));
+        const JsonRef item = document.element(root, index).value_or(root);
+        const Optional<i64> value = document.integer(item);
         integral[index] = value.present();
         integers[index] = value.value_or(0);
+        const Optional<i64> whole_value = document.whole_integer(item);
+        whole[index] = whole_value.present();
+        wholes[index] = whole_value.value_or(0);
     }
+    // integer(): written without fraction or exponent, and fits i64.
     CHECK(integral[0] && integers[0] == 0);
     CHECK(integral[1] && integers[1] == 0);
     CHECK(integral[2] && integers[2] == 9223372036854775807LL);
     CHECK(integral[3] && integers[3] == (-9223372036854775807LL - 1));
-    CHECK(!integral[4]);                     // past i64, and past 2^53
-    CHECK(integral[5] && integers[5] == 1);  // a whole number counts (JSON Schema)
-    CHECK(integral[6] && integers[6] == 100);
-    CHECK(!integral[7]);                     // past 2^53: not exact
+    CHECK(!integral[4]); // past i64
+    CHECK(!integral[5]); // 1.0 is not written as an integer
+    CHECK(!integral[6]);
+    CHECK(!integral[7]);
     CHECK(!integral[8]);
+    CHECK(document.unsigned_integer(document.element(root, 4).value_or(root)).value_or(0) == 9223372036854775808ULL);
+    // whole_integer(): JSON Schema's integer.
+    CHECK(whole[2] && wholes[2] == 9223372036854775807LL);
+    CHECK(!whole[4]);                   // past i64, and past 2^53
+    CHECK(whole[5] && wholes[5] == 1);  // a whole number counts (JSON Schema)
+    CHECK(whole[6] && wholes[6] == 100);
+    CHECK(!whole[7]);                   // past 2^53: not exact
+    CHECK(!whole[8]);
     const Optional<TextView> kept = document.number_text(document.element(root, 8).value_or(root));
     CHECK(text_of(kept.value_or(TextView())) == "-1.5e-3");
     CHECK(!parses("01"));
@@ -159,18 +176,21 @@ void structure() {
 
 void limits() {
     JsonLimits shallow;
-    shallow.max_depth = 3;
-    CHECK(failure_kind("[[[1]]]", shallow) == static_cast<ErrorKind>(0));
-    CHECK(failure_kind("[[[[1]]]]", shallow) == ErrorKind::limit_exceeded);
+    // Depth counts every value level: the outermost value is depth 1, so
+    // the scalar in [[1]] is at depth 3.
+    shallow.depth = 3;
+    CHECK(failure_kind("[[1]]", shallow) == static_cast<ErrorKind>(0));
+    CHECK(failure_kind("[[[1]]]", shallow) == ErrorKind::limit_exceeded);
+    CHECK(failure_kind("[[[]]]", shallow) == static_cast<ErrorKind>(0));
     JsonLimits small;
-    small.max_bytes = 8;
+    small.input_bytes = 8;
     CHECK(failure_kind("[1,2,3,4,5]", small) == ErrorKind::limit_exceeded);
     JsonLimits few;
-    few.max_nodes = 3;
+    few.values = 3;
     CHECK(failure_kind("[1,2]", few) == static_cast<ErrorKind>(0));
     CHECK(failure_kind("[1,2,3]", few) == ErrorKind::limit_exceeded);
     JsonLimits narrow;
-    narrow.max_object_members = 2;
+    narrow.members = 2;
     CHECK(failure_kind(R"({"a":1,"b":2,"c":3})", narrow) == ErrorKind::limit_exceeded);
     // Deep nesting under the default limit fails as a result, never by
     // exhausting the stack.
@@ -281,6 +301,53 @@ void writer_copy() {
     CHECK(text_of(out.view()) == "[" + source + ",17]");
 }
 
+// The reader over caller blocks (JsonReader): the document borrows them, a
+// block below the size prepare named is refused, steps out of order are
+// misuse, and both kernel sets give the same tape.
+// A node block's unit: json_block_alignment bytes, so aligned to them.
+struct alignas(16) Chunk final {
+    Byte bytes[16];
+};
+
+void caller_blocks() {
+    const std::string text = R"({"a":[1,"x\u00e9",{"b":null}],"c":true})";
+    const View<char> bytes(text.data(), text.size());
+    for (const stxlib::JsonScan scan : {stxlib::JsonScan::selected, stxlib::JsonScan::scalar}) {
+        stxlib::JsonOptions options{};
+        options.scan = scan;
+        stxlib::JsonReader reader{};
+        std::vector<char> arena(stxlib::JsonReader::arena_bytes(bytes));
+        const stxlib::JsonFailure prepared =
+            reader.prepare(bytes, JsonLimits{}, options, stxlib::MutableView<char>(arena.data(), arena.size()));
+        CHECK(prepared.error == stxlib::JsonError::none);
+        CHECK(reader.node_block_bytes() % stxlib::json_block_alignment == 0);
+        CHECK(reader.node_block_bytes() <= stxlib::json_node_block_bound(text.size(), JsonLimits{}));
+        std::vector<Chunk> block(reader.node_block_bytes() / sizeof(Chunk));
+        JsonDocument document;
+        const stxlib::JsonFailure read = reader.read(
+            stxlib::MutableView<Byte>(reinterpret_cast<Byte*>(block.data()), reader.node_block_bytes()), document);
+        CHECK(read.error == stxlib::JsonError::none);
+        CHECK(document.node_count() == 10);
+        const Optional<JsonRef> a = document.member(document.root(), "a");
+        CHECK(a.present() && text_of(document.text(document.element(*a.value(), 1).value_or(*a.value()))
+                                         .value_or(TextView())) == "x\xC3\xA9");
+        CHECK(document.subtree_end(document.root()) == 10);
+        const stxlib::JsonFailure again =
+            reader.read(stxlib::MutableView<Byte>(reinterpret_cast<Byte*>(block.data()), reader.node_block_bytes()),
+                        document);
+        CHECK(again.error == stxlib::JsonError::misuse);
+    }
+    stxlib::JsonReader small{};
+    std::vector<char> arena(text.size());
+    CHECK(small.prepare(bytes, JsonLimits{}, stxlib::JsonOptions{}, stxlib::MutableView<char>(arena.data(), arena.size()))
+              .error == stxlib::JsonError::none);
+    std::vector<Chunk> block(small.node_block_bytes() / sizeof(Chunk));
+    JsonDocument document;
+    const stxlib::JsonFailure refused = small.read(
+        stxlib::MutableView<Byte>(reinterpret_cast<Byte*>(block.data()), small.node_block_bytes() - 16), document);
+    CHECK(refused.error == stxlib::JsonError::block_too_small);
+}
+
 } // namespace
 
 int main() {
@@ -293,5 +360,6 @@ int main() {
     writer_base64();
     writer_refusals();
     writer_copy();
+    caller_blocks();
     return stxlib_tests::finish("json");
 }
