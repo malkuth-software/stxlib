@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "include/stxlib/thread_pool.ic.toml",
-    "sha256": "cafb9700d936f0e38f3ca4dffa0a63a40e20bdc8c394957fb4971ba3e41b4dfe"
+    "sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -22,7 +22,7 @@
       "evidence": "generated check stxlib::detail::ic::thread_pool::admits_create_some_threads, called in src/core/thread_pool.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -38,7 +38,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -55,7 +55,7 @@
       "evidence": "generated check stxlib::detail::ic::thread_pool::admits_create_thread_limit, called in src/core/thread_pool.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -71,7 +71,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -88,7 +88,7 @@
       "evidence": "generated check stxlib::detail::ic::thread_pool::admits_batch_task_limit, called in src/core/thread_pool.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -104,7 +104,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -133,7 +133,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -163,7 +163,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -180,7 +180,7 @@
       "evidence": "generated check stxlib::detail::ic::thread_pool::admits_begin_some_tasks, called in src/core/thread_pool.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -197,7 +197,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -214,7 +214,7 @@
       "evidence": "generated check stxlib::detail::ic::thread_pool::admits_batch_task_limit, called in src/core/thread_pool.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -230,7 +230,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -245,6 +245,7 @@
         "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
         "current_thread() in a condition only reads",
         "admits_begin_some_tasks() in a condition only reads",
+        "a loop that writes no state member: for (u32 wake = 0; wake < wakes; ++wake) pool.work_cv.notify_one();",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
@@ -262,7 +263,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -291,7 +292,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -321,7 +322,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -354,7 +355,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
     },
     {
@@ -383,8 +384,27 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "b134d9778c5a750f8798710649505668c7671d59bda7d4971f0bc25e7f01b8b5"
+        "src/core/thread_pool.cpp": "1586f0032e2d9a3d6d83c1956b3304873cc38d3f0c352da348369c7fdf2e6c72"
       }
+    },
+    {
+      "id": "stxlib.atomicpool.batch_wake_never_lost",
+      "kind": "stated",
+      "statement": "Under every execution the C11 memory model allows, a batch published with one work_cv.notify_one per task, at most one per worker, while sleep_lock is held, is always finished: a worker that reads no ticket and counts itself asleep under sleep_lock before the publish is reached by a wake, a worker that looks after the publish sees the tickets, and the first worker awake claims every ticket left; every task runs exactly once.",
+      "level": "none",
+      "tool": null,
+      "premises": [
+        "the model's steps are the code's (publish_batch and run_worker in src/core/thread_pool.cpp)",
+        "ConditionVariable::notify_one wakes at most one thread blocked in wait and is lost when none is, and wait rechecks its predicate under the mutex after every wake (threads.cpp)"
+      ],
+      "status": "open",
+      "method": "GenMC (RC11) over proofs/genmc/stxlib_pool_wake.c, a model of publish_batch and run_worker with work_cv as sleeper and wake counts under sleep_lock, in three scenarios (two workers and one task; two workers and two tasks; three workers and one task), with two deliberately broken variants that must fail (the publish and its wakes without sleep_lock, the store-buffer shape; the wakes sent before the tickets are stored). A worker in the model leaves its block only when it finds a wake, as ConditionVariable::wait does; a worker still blocked returns, and main judges whether a wake was owed to it.",
+      "covered_by": {
+        "mechanism": "model check",
+        "file": "tools/ic/model_checks.toml",
+        "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
+      },
+      "not_deduced": "stated in words only (no given and shows)"
     }
   ]
 }

@@ -222,6 +222,14 @@ template <typename T>
     return result;
 }
 
+// From this many chunks a worker the pool's batch goes to the workers
+// (begin and wait), below it to AtomicPool::run, which keeps a batch of up
+// to 64 tasks a worker on the calling thread. Measured on an M4 (9
+// workers, 4096 doubles a chunk, counted wake): 32 chunks 12-24 us on the
+// caller against 25-34 us on the workers, 128 chunks 45-97 us against
+// 41-56 us, 256 chunks 89-194 us against 57-117 us.
+inline constexpr usize worker_chunks_per_thread = 8;
+
 // The pool forms: one task per chunk on `pool`, then the chunk results
 // combined in chunk-index order on the calling thread. Identical bits to
 // chunked_sum and chunked_dot for every thread count. The chunk records and
@@ -254,7 +262,13 @@ template <typename T>
         tasks[index].function = &reduce_chunk_task<T>;
         tasks[index].argument = &chunks[index];
     }
-    const OperationStatus ran = pool.run(tasks.view());
+    OperationStatus ran = OperationStatus::success();
+    if (chunks_needed >= worker_chunks_per_thread * static_cast<usize>(pool.thread_count())) {
+        ran = pool.begin(tasks.view());
+        if (ran.succeeded()) ran = pool.wait();
+    } else {
+        ran = pool.run(tasks.view());
+    }
     if (!ran.succeeded()) return OperationResult<T>::failure(*ran.error());
     const T result = combine_chunks(&chunks[0], chunks_needed);
     return OperationResult<T>::success(result);

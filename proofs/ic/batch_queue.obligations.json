@@ -127,7 +127,8 @@
           "ended": "fail",
           "last_line": "WARNING: Atomic xchg support is experimental under dependency-tracking models!"
         }
-      ]
+      ],
+      "not_deduced": "stated in words only (no given and shows)"
     }
   ]
 }

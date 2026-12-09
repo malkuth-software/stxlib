@@ -393,6 +393,23 @@ void calls_from_a_worker() {
     CHECK(calls.load() == 100);
 }
 
+// Batches of one task up to one more than the workers, begun and waited
+// for back to back: the counted wake (publish_batch sends one wake a task,
+// at most one a worker) must never leave a batch with no worker awake to
+// take it. A lost wake hangs the test; every task runs exactly once.
+void small_batches_on_the_workers() {
+    AtomicPool pool = create_or_fail(4);
+    const u32 workers = pool.thread_count();
+    for (u32 round = 0; round < 3000; ++round) {
+        const usize count = static_cast<usize>(round % (workers + 1)) + 1;
+        std::atomic<u32> calls{0};
+        const std::vector<PoolTask> tasks = counting_tasks(calls, count);
+        CHECK(pool.begin(view_of(tasks)).succeeded());
+        CHECK(pool.wait().succeeded());
+        CHECK(calls.load() == count);
+    }
+}
+
 int main() {
     creation();
     empty_pool();
@@ -404,5 +421,6 @@ int main() {
     serialization();
     wait_from_another_thread();
     calls_from_a_worker();
+    small_batches_on_the_workers();
     return stxlib_tests::finish("thread_pool");
 }
