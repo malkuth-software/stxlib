@@ -1,7 +1,7 @@
 // The process module on Emscripten (hosted/process_backend.hpp; owner
-// decision 2026-11-15). Facts at emscripten 6.0.13:
+// decision 2026-11-15). Facts at emscripten 7.0.3:
 //   - Arguments: outside standalone mode they are passed to main and
-//     nowhere else (src/lib/libwasi.js:114-145), so process_arguments is
+//     nowhere else (src/lib/libwasi.js:106-136), so process_arguments is
 //     unsupported (core/capabilities.cpp; core never calls arguments here).
 //   - getpid answers a constant 42 (system/lib/libc/
 //     emscripten_syscall_stubs.c:20): process_id answers 0 and

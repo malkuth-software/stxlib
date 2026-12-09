@@ -3,7 +3,7 @@
 // chain in linear memory to walk, and _Unwind_Backtrace has no wasm
 // implementation STXlib relies on. Emscripten offers
 // emscripten_get_callstack (system/include/emscripten/emscripten.h:159-171
-// at emscripten 6.0.13), which writes a JavaScript stack as text, not
+// at emscripten 7.0.3), which writes a JavaScript stack as text, not
 // return addresses, so it does not fit this interface:
 // Capability::stack_trace is false (core/capabilities.cpp), and
 // fail-fast reports carry their shadow frames only.

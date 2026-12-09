@@ -12,7 +12,7 @@
 // specification, memory instructions: memory.grow, and no shrink). So:
 //
 // Reserving takes the range from the top of linear memory with sbrk
-// (unistd.h; system/lib/libc/sbrk.c at 6.0.13: a compare-exchange on the
+// (unistd.h; system/lib/libc/sbrk.c at 7.0.3: a compare-exchange on the
 // break, growing the memory when the new break is past its size, (void*)-1
 // when it cannot), at the first multiple of the alignment at or after the
 // break. A range the allocator releases goes to a free list here, kept

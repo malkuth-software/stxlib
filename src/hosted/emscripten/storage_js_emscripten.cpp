@@ -1,20 +1,20 @@
 // Web storage over Emscripten's JavaScript file system
 // (hosted/web_backend.hpp; STXLIB_EMSCRIPTEN_FILESYSTEM=js, the default):
-// MEMFS volumes and IDBFS volumes. Facts at emscripten 6.0.13:
+// MEMFS volumes and IDBFS volumes. Facts at emscripten 7.0.3:
 //   - The file system lives on the main runtime thread; file calls from
 //     other threads are proxied to it, synchronously (src/lib/
 //     libsyscall.js, the syscalls' proxy markings). So does every
 //     JavaScript body here: MAIN_THREAD_EM_ASM_INT runs on the main runtime
 //     thread and returns its value to the caller (system/include/
 //     emscripten/em_asm.h:253).
-//   - MEMFS is the root (src/lib/libfs.js:1584). IDBFS needs IndexedDB and
-//     asserts it is present when used (src/lib/libidbfs.js:12-16), so the
+//   - MEMFS is the root (src/lib/libfs.js:1590). IDBFS needs IndexedDB and
+//     asserts it is present when used (src/lib/libidbfs.js:15-19), so the
 //     mount checks first and refuses with unsupported where there is none
-//     (Node). FS.mount (libfs.js:659) with IDBFS's autoPersist option
-//     (libidbfs.js:25-46 and :65-111) persists after changes.
+//     (Node). FS.mount (libfs.js:664) with IDBFS's autoPersist option
+//     (libidbfs.js:26-47 and :66-112) persists after changes.
 //   - FS.syncfs(populate, callback) synchronises every mount, completing
-//     later on the main thread's event loop (libfs.js:614-656); IDBFS does
-//     it in one readwrite transaction (libidbfs.js:357).
+//     later on the main thread's event loop (libfs.js:619-661); IDBFS does
+//     it in one readwrite transaction (libidbfs.js:358).
 //   - The waiting thread uses emscripten_proxy_sync_with_ctx, which returns
 //     once emscripten_proxy_finish is called for the task, and false if the
 //     target thread exits first (system/include/emscripten/proxying.h:69-79

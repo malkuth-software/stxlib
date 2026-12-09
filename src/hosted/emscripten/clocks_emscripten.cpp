@@ -1,10 +1,12 @@
 // The interval and elapsed clocks on Emscripten (include/stxlib/clocks.hpp,
 // owner decision D12 = a; the Emscripten family, owner decision
 // 2026-11-15). Both read emscripten_get_now (system/include/emscripten/
-// emscripten.h:94 at emscripten 6.0.13), milliseconds as a double: with
-// threads, performance.timeOrigin plus performance.now()
-// (src/lib/libcore.js:1490-1494), else performance.now() (:1517); the
-// runtime states it monotonic (nowIsMonotonic, :1538-1546). Whether it
+// emscripten.h:94 at emscripten 7.0.3), milliseconds as a double: with
+// threads, performance.timeOrigin plus performance.now(), the time
+// origin read once per thread (src/lib/libcore.js:1432-1442; since
+// 7.0.1, where 6.0.13 read it on every call and Safari's value could vary
+// between reads), else performance.now() (:1467); the runtime states it
+// monotonic (nowIsMonotonic, :1488-1497). Whether it
 // counts time the device is suspended is not stated, so elapsed_clock is
 // false (core/capabilities.cpp) and ElapsedTime reads the same value, as
 // on FreeBSD (clocks_posix.cpp).
@@ -15,7 +17,7 @@
 // (a NaN included) from being an out-of-range conversion.
 //
 // Early exit: emscripten_get_now is an import implemented in JavaScript
-// that reads performance (libcore.js:1490-1517), which does not throw; no
+// that reads performance (libcore.js:1432-1467), which does not throw; no
 // STXlib state is involved.
 
 #include "stxlib/clocks.hpp"

@@ -132,7 +132,21 @@ operations. GUI.Forms provides `post` per host:
 Chosen when STXlib is built: Linux epoll; macOS and FreeBSD kqueue; `poll`
 where `STXLIB_IO_POLL` is set (any POSIX host; CI is to build it on Linux and
 macOS so the fallback stays tested, an integrator step not yet in `ci.yml`); Windows IOCP; Emscripten `unsupported`
-(its completion-shaped edges come later and fit as producers, §7).
+(below).
+
+**Emscripten: no backend (owner ruling, web I/O study, 2026-12-06).**
+`Loop::create` answers `unsupported` there, on purpose. Nothing on the web
+needs the loop:
+- GUI.Forms' browser host takes its input from the page's events, posted to
+  its own queue;
+- its files are the program's in-memory file system, filled and drained by
+  the page (choosers, drops, saves);
+- its waits are futex waits on the program's worker.
+A page offers sockets, pipes and child processes only as completion-shaped
+browser APIs (WebSocket, WebTransport, fetch streams), so a backend comes
+only when a streaming web feature is proposed. Its callbacks would then
+fit the core as producers (§7), and no waiter would run on the browser's
+main thread (GUI.Forms' web host README).
 
 | | epoll | kqueue | poll | IOCP |
 |---|---|---|---|---|
