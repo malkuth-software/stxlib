@@ -231,6 +231,27 @@ void asynchronous() {
     }
 }
 
+// The claim order (thread_pool.hpp "Claim order"): on the workers, a batch's
+// tasks start highest index first, the last task first of all. One worker
+// shows the whole order; GUI.Forms' begin_shared crew, which puts the task
+// the others wait for last, depends on it.
+void claim_order() {
+    AtomicPool pool = create_or_fail(1);
+    AtomicPool& runner = pool;
+    const usize counts[] = {1, 2, 5, 64, 300};
+    for (const usize count : counts) {
+        Batch batch(pool, count, true);
+        CHECK(runner.begin(view_of(batch.tasks)).succeeded());
+        CHECK(runner.wait().succeeded());
+        CHECK(batch.each_once());
+        bool highest_first = true;
+        for (usize index = 0; index < count; ++index) {
+            highest_first = highest_first && batch.slots[index].position == static_cast<u32>(count - 1 - index);
+        }
+        CHECK(highest_first);
+    }
+}
+
 // Batches are serialized: a run from a second thread waits for an open
 // asynchronous batch to finish.
 struct Contender final {
@@ -418,6 +439,7 @@ int main() {
     caller_path();
     worker_path();
     asynchronous();
+    claim_order();
     serialization();
     wait_from_another_thread();
     calls_from_a_worker();
