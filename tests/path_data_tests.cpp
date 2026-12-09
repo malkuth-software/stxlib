@@ -164,6 +164,10 @@ void test_errors() {
     const ReadPath no_move = read_text("L 0 0");
     CHECK(no_move.result.problem == Problem::syntax && no_move.result.verb_count == 0U);
     CHECK(no_move.result.error_offset == 0U);
+    // The offset is the first command's, wherever it stands.
+    const ReadPath late_line = read_text("  l 1 1");
+    CHECK(late_line.result.problem == Problem::syntax && late_line.result.error_offset == 2U);
+    CHECK(same_counts(late_line.measured, late_line.result));
     const ReadPath truncated = read_text("M 0 0 L");
     CHECK(truncated.result.problem == Problem::syntax && truncated.result.verb_count == 1U);
     CHECK(truncated.result.error_offset == 7U);
