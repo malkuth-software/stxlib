@@ -1,7 +1,7 @@
 # STXlib's MSVC C++ runtime (x86_64-pc-windows-msvc, aarch64-pc-windows-msvc)
 
 STXlib's own clean-room replacement for Microsoft's vcruntime on the MSVC
-target, compiled by the pinned clang 22 (never the MSVC compiler). STXlib
+target, compiled by the pinned clang 23 (never the MSVC compiler). STXlib
 hosts what we do not trust the host with (owner, 2026-11-16); this is the one
 place in STXlib that implements exception machinery, and its own code stays
 exception-free except the two files that construct and throw the C++
@@ -36,7 +36,7 @@ image) and shared (`stxlib_msvc_runtime.dll`, exports in
 process whose exceptions cross DLL boundaries needs the shared form: one
 uncaught count and one chain of active catches per thread for all images.
 
-The C++ library is LLVM's libc++ 22 built with `LIBCXX_NO_VCRUNTIME=ON`, so
+The C++ library is LLVM's libc++ 23 built with `LIBCXX_NO_VCRUNTIME=ON`, so
 std::exception, type_info and the standard exception classes come from
 libc++ and this runtime supplies only the ABI functions.
 
@@ -75,7 +75,7 @@ pieces besides the UCRT:
 | --- | --- | --- |
 | vcstartup, the static startup objects in `msvcrt.lib` / `libcmt.lib` (entry points, `.CRT$X*` initialiser tables, TLS directory and dynamic TLS, thread-safe statics, `/GS` cookie, load configuration, `__chkstk`, `_fltused`, atexit) | the startup shim, `src/hosted/windows_msvc_startup/` (stage 1) | compiles; its probes have not run |
 | vcruntime (`vcruntime140.dll` / `libvcruntime.lib`: exception throwing and `__CxxFrameHandler3`, RTTI, terminate, `exception_ptr`'s functions, memcpy and the string group) | this runtime (stage 2) | compiles against STXlib's headers; the suite has not yet linked |
-| the STL's runtime (`msvcp140.dll`, for `exception_ptr`) | libc++ 22 with `LIBCXX_NO_VCRUNTIME` plus this runtime | as above |
+| the STL's runtime (`msvcp140.dll`, for `exception_ptr`) | libc++ 23 with `LIBCXX_NO_VCRUNTIME` plus this runtime | as above |
 
 The UCRT stays: it is the one host C library on this target, and STXlib
 sideloads alongside it as it does alongside glibc or musl. This is not the
@@ -94,10 +94,10 @@ the GPL and of any EULA.
 | C library headers (`corecrt_startup.h`, `stdlib.h`, `malloc.h`, `process.h`, `eh.h` and the rest libc++ includes) | runtime, startup shim, cases | STXlib, `src/hosted/windows/crt/include` |
 | Windows API headers (`windows.h`: EXCEPTION_RECORD, CONTEXT, DISPATCHER_CONTEXT, RUNTIME_FUNCTION, the kernel32 declarations) | runtime, startup shim, cases | STXlib, `src/hosted/windows/api/include` |
 | `stddef.h`, `stdint.h`, `limits.h`, the intrinsics | runtime and shim | clang's resource headers |
-| libc++ 22 (headers and static archives, `_LIBCPP_NO_VCRUNTIME`) | runtime hooks, cases | LLVM, built against STXlib's headers (`tools/windows_libcxx`) |
+| libc++ 23 (headers and static archives, `_LIBCPP_NO_VCRUNTIME`) | runtime hooks, cases | LLVM, built against STXlib's headers (`tools/windows_libcxx`) |
 | `ucrtbase.lib`, `kernel32.lib` | every image | made at build time from STXlib's export lists by `llvm-dlltool`; the DLLs are part of Windows |
 | vcruntime140.dll, msvcp140.dll, msvcrt.lib, the SDK | the conformance suite's oracle side only (a binary oracle) | Visual C++ tools and the Windows SDK |
-| clang, lld-link, llvm-ar, llvm-dlltool, llvm-readobj, llvm-nm | build and inspection | LLVM 22.1.8 (Apache-2.0 with LLVM exceptions) |
+| clang, lld-link, llvm-ar, llvm-dlltool, llvm-readobj, llvm-nm | build and inspection | LLVM 23.1.7 (Apache-2.0 with LLVM exceptions) |
 | `/guard:cf` symbols (`__guard_*`), `_load_config_used`, `__security_check_cookie`, `__report_gsfailure` | startup shim | defined by the shim itself; lld-link fills the guard tables |
 
 The UCRT stays: it is the one host C library on this target, and STXlib

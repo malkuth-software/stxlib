@@ -6,7 +6,7 @@ PIN.json's `local_checkout` and each sources.json `path` are the defaults
 - STXWIN_METADATA: the windows-rs checkout holding `metadata/` at the pin;
 - STXWIN_SOURCE_<NAME>: the path of the source named <NAME> in sources.json,
   upper-cased with every character other than A-Z and 0-9 turned into `_`
-  (gui_forms -> STXWIN_SOURCE_GUI_FORMS, libcxx-22.1.8 ->
+  (gui_forms -> STXWIN_SOURCE_GUI_FORMS, libcxx-23.1.7 ->
   STXWIN_SOURCE_LIBCXX_22_1_8).
 """
 import os

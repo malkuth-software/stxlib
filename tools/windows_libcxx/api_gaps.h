@@ -1,4 +1,4 @@
-/* Windows API names libc++ 22.1.8 uses that STXlib's Windows API headers
+/* Windows API names libc++ 23.1.7 uses that STXlib's Windows API headers
  * (src/hosted/windows/api/include, at fc43fb6) do not yet declare.
  * toolchain.cmake force-includes this file into every libc++ source, so
  * libc++ builds now; each entry goes once the API headers carry it, and the

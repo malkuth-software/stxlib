@@ -11,17 +11,17 @@
 # each test over 60 s. Long trees run as legs side by side, and the long
 # enumeration tests run as shards and sections (CMakeLists.txt).
 #
-# Toolchain pin: LLVM 22.1.8 (the product pin, FORWARD_PROGRAMME section 4).
+# Toolchain pin: LLVM 23.1.7 (the product pin, FORWARD_PROGRAMME section 4).
 # What each runner can give, and the deviation it carries:
-# - linux-glibc: apt.llvm.org's llvm-toolchain-noble-22 repository, as
-#   GUI.Forms installs it. It serves only the newest 22.x point release, so
-#   the job runs whatever 22.1.x that is and prints it; it is not pinned to
-#   22.1.8.
-# - linux-musl: the clang22 package of Alpine 3.24, 22.1.3-r0 (recorded
-#   deviation: not 22.1.8).
-# - linux-aarch64: the same apt.llvm.org repository on GitHub's arm64
-#   runner (ubuntu-24.04-arm), with the same deviation.
-# - windows: LLVM 22.1.8's own release archive, pinned by sha256 in
+# - linux-glibc: the pinned LLVM of template_harness's linux_llvm.py (at the
+#   commit harness.lock pins), as GUI.Forms installs it: our llvm-23.1.7-gf1
+#   package for the host once published, until then LLVM's own 23.1.7
+#   release archive, sha256-pinned and trimmed; cached on its sha256.
+# - linux-musl: the clang23 package of Alpine edge, 23.1.7-r0 (Alpine 3.24
+#   ships only clang22, 22.1.3).
+# - linux-aarch64: the same pinned LLVM on GitHub's arm64 runner
+#   (ubuntu-24.04-arm).
+# - windows: LLVM 23.1.7's own release archive, pinned by sha256 in
 #   template_harness's harness/windows_toolchain.json (harness.lock pins the
 #   harness; its .github/actions/windows-tools restores it, with CMake, Ninja
 #   and ccache), on the runner's Git Bash. The target is
@@ -183,31 +183,48 @@ jobs:
             kind: tsan
             select: -I 2,,2
     env:
-      CC: clang-22
-      CXX: clang++-22
+      CC: clang-23
+      CXX: clang++-23
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v7
-      - name: Install LLVM 22 from apt.llvm.org
+      # template_harness at the commit harness.lock pins, at ./template_harness:
+      # its linux_llvm.py installs the pinned LLVM.
+      - uses: ./.github/actions/harness-checkout
+        with:
+          product-path: .
+      # The pinned LLVM (template_harness harness/linux_llvm.py): our llvm-23.1.7-gf1
+      # package for this host once published (pinned_toolchain.py), until then LLVM's own
+      # sha256-pinned release archive, trimmed; from actions/cache keyed on its sha256.
+      - name: Key the pinned LLVM cache
+        id: linux-llvm-key
         run: |
-          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key -o "$RUNNER_TEMP/llvm-key.asc"
-          sudo install -m 0644 "$RUNNER_TEMP/llvm-key.asc" /usr/share/keyrings/apt-llvm.asc
-          echo 'deb [signed-by=/usr/share/keyrings/apt-llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-22 main' \
-            | sudo tee /etc/apt/sources.list.d/llvm-22.list
+          echo "HARNESS_TOOLCHAIN_CACHE=$RUNNER_TEMP/linux-llvm" >> "$GITHUB_ENV"
+          python3 template_harness/harness/linux_llvm.py cache-key --cache "$RUNNER_TEMP/linux-llvm" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: linux-llvm
+        if: steps.linux-llvm-key.outputs.key != ''
+        with:
+          path: ${{ steps.linux-llvm-key.outputs.path }}
+          key: ${{ steps.linux-llvm-key.outputs.key }}
+      - name: Install the pinned LLVM 23
+        run: |
           sudo apt-get update
-          # llvm-22 for llvm-symbolizer: TSan's suppressions match function
-          # names, and unsymbolized stacks match none (CI 43504193172).
-          tidy=
-          # debug also builds the STXC passes' stxc_rewrite tool (llvm-22-dev, libclang-22-dev, clang-tools-22).
-          if [ '${{ matrix.leg }}' = debug ]; then tidy='clang-tidy-22 llvm-22-dev libclang-22-dev clang-tools-22'; fi
-          sudo apt-get install -y --no-install-recommends clang-22 $tidy lld-22 llvm-22 \
-            libc++-22-dev libc++abi-22-dev libclang-rt-22-dev ninja-build ccache
-          echo /usr/lib/llvm-22/bin >> "$GITHUB_PATH"
+          sudo apt-get install -y --no-install-recommends ninja-build ccache
+          # The pinned LLVM keeps llvm-symbolizer: TSan's suppressions match
+          # function names, and unsymbolized stacks match none (CI 43504193172).
+          python3 template_harness/harness/linux_llvm.py install
+          echo /usr/lib/llvm-23/bin >> "$GITHUB_PATH"
+      - uses: actions/cache/save@v6
+        if: steps.linux-llvm-key.outputs.key != '' && steps.linux-llvm.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        with:
+          path: ${{ steps.linux-llvm-key.outputs.path }}
+          key: ${{ steps.linux-llvm-key.outputs.key }}
       - name: Compiler
         run: |
-          clang++-22 --version | head -1
-          clang++-22 --version | head -1 | grep -q ' 22\.1\.8' || echo "::warning::LLVM is not 22.1.8 on linux-glibc: $(clang++-22 --version | head -1)"
+          clang++-23 --version | head -1
+          clang++-23 --version | head -1 | grep -q ' 23\.1\.7' || echo "::warning::LLVM is not 23.1.7 on linux-glibc: $(clang++-23 --version | head -1)"
           command -v llvm-symbolizer
       # Restored and saved as separate steps so a failing run still saves
       # what it compiled (actions/cache saves only after a successful job).
@@ -268,7 +285,7 @@ jobs:
           EVENT: ${{ github.event_name }}
           HEAD_REF: ${{ github.head_ref }}
         run: |
-          python3 -B tools/stxc_passes/stxc_passes.py build-tool --llvm-dir /usr/lib/llvm-22/lib/cmake/llvm
+          python3 -B tools/stxc_passes/stxc_passes.py build-tool --llvm-dir /usr/lib/llvm-23/lib/cmake/llvm
           changed=()
           if [ "$EVENT" = pull_request ] && [[ "$HEAD_REF" != checkpoint/* ]]; then
             # The checkout is the merge commit; its first parent is the base.
@@ -295,7 +312,7 @@ jobs:
         if: ${{ !cancelled() && matrix.leg == 'debug' }}
         continue-on-error: true
         run: |
-          run-clang-tidy-22 -p build -j 4 -quiet "$PWD/(src|tests)/" > clang-tidy.log 2>&1 || true
+          run-clang-tidy-23 -p build -j 4 -quiet "$PWD/(src|tests)/" > clang-tidy.log 2>&1 || true
           echo "findings: $(grep -c 'warning:' clang-tidy.log) warnings, $(grep -c 'error:' clang-tidy.log) errors"
           grep -E 'warning:|error:' clang-tidy.log | sed "s|$PWD/||" | sort -u | head -60
       - name: Compiler cache statistics
@@ -342,25 +359,45 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - name: Install LLVM 22 from apt.llvm.org
+      # template_harness at the commit harness.lock pins, at ./template_harness:
+      # its linux_llvm.py installs the pinned LLVM.
+      - uses: ./.github/actions/harness-checkout
+        with:
+          product-path: .
+      # The pinned LLVM (template_harness harness/linux_llvm.py): our llvm-23.1.7-gf1
+      # package for this host once published (pinned_toolchain.py), until then LLVM's own
+      # sha256-pinned release archive, trimmed; from actions/cache keyed on its sha256.
+      - name: Key the pinned LLVM cache
+        id: linux-llvm-key
         run: |
-          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key -o "$RUNNER_TEMP/llvm-key.asc"
-          sudo install -m 0644 "$RUNNER_TEMP/llvm-key.asc" /usr/share/keyrings/apt-llvm.asc
-          echo 'deb [signed-by=/usr/share/keyrings/apt-llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-22 main' \
-            | sudo tee /etc/apt/sources.list.d/llvm-22.list
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-22
+          echo "HARNESS_TOOLCHAIN_CACHE=$RUNNER_TEMP/linux-llvm" >> "$GITHUB_ENV"
+          python3 template_harness/harness/linux_llvm.py cache-key --cache "$RUNNER_TEMP/linux-llvm" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: linux-llvm
+        if: steps.linux-llvm-key.outputs.key != ''
+        with:
+          path: ${{ steps.linux-llvm-key.outputs.path }}
+          key: ${{ steps.linux-llvm-key.outputs.key }}
+      - name: Install the pinned LLVM 23
+        run: |
+          python3 template_harness/harness/linux_llvm.py install
+          echo /usr/lib/llvm-23/bin >> "$GITHUB_PATH"
+      - uses: actions/cache/save@v6
+        if: steps.linux-llvm-key.outputs.key != '' && steps.linux-llvm.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        with:
+          path: ${{ steps.linux-llvm-key.outputs.path }}
+          key: ${{ steps.linux-llvm-key.outputs.key }}
       - name: Compiler
         run: |
-          clang++-22 --version | head -1
-          clang++-22 --version | head -1 | grep -q ' 22\.1\.8' || echo "::warning::LLVM is not 22.1.8 for the census: $(clang++-22 --version | head -1)"
+          clang++-23 --version | head -1
+          clang++-23 --version | head -1 | grep -q ' 23\.1\.7' || echo "::warning::LLVM is not 23.1.7 for the census: $(clang++-23 --version | head -1)"
       - name: Census (tree)
         run: |
           printf '{"stxlib": {"root": "%s"}}\n' "$GITHUB_WORKSPACE" > "$RUNNER_TEMP/sources.json"
           status=0
           python3 proofs/b1/tools/census.py --sources "$RUNNER_TEMP/sources.json" --out "$RUNNER_TEMP/census" \
             --source stxlib --tree --exclude src/hosted/windows --define STXLIB_MATH_VARIANT=native \
-            --clang clang++-22 --fail-on-error > "$RUNNER_TEMP/census.log" 2>&1 || status=$?
+            --clang clang++-23 --fail-on-error > "$RUNNER_TEMP/census.log" 2>&1 || status=$?
           tail -3 "$RUNNER_TEMP/census.log"
           {
             echo '### Census (tree)'
@@ -421,13 +458,13 @@ jobs:
     needs: coverage
     if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
     # Plain (Release) and Debug in an Alpine container, with libc++, LLVM's
-    # unwinder and compiler-rt, as Alpine 3.24 packages them (main, all
-    # 22.1.3-r0, pkgs.alpinelinux.org: libc++, libc++-dev, libc++-static,
+    # unwinder and compiler-rt, as Alpine edge packages them (main, all
+    # 23.1.7-r0, pkgs.alpinelinux.org: libc++, libc++-dev, libc++-static,
     # llvm-libunwind, llvm-libunwind-dev, compiler-rt). The first run linked
     # with -stdlib=libc++ alone and failed at CMake's compiler check.
     runs-on: ubuntu-24.04
     timeout-minutes: 40
-    container: alpine:3.24
+    container: alpine:edge
     env:
       CC: clang
       CXX: clang++
@@ -435,17 +472,17 @@ jobs:
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
     steps:
-      - name: Install clang 22 and libc++ from Alpine
+      - name: Install clang 23 and libc++ from Alpine
         run: |
           apk add --no-cache build-base cmake ninja python3 git ccache tar \
-            clang22 libc++-dev libc++-static llvm-libunwind-dev compiler-rt
-          ln -sf "$(command -v clang-22 || ls /usr/lib/llvm22/bin/clang)" /usr/local/bin/clang
-          ln -sf "$(command -v clang++-22 || ls /usr/lib/llvm22/bin/clang++)" /usr/local/bin/clang++
+            clang23 libc++-dev libc++-static llvm-libunwind-dev compiler-rt
+          ln -sf "$(command -v clang-23 || ls /usr/lib/llvm23/bin/clang)" /usr/local/bin/clang
+          ln -sf "$(command -v clang++-23 || ls /usr/lib/llvm23/bin/clang++)" /usr/local/bin/clang++
       - uses: actions/checkout@v7
       - name: Compiler
         run: |
           clang++ --version | head -1
-          clang++ --version | head -1 | grep -q ' 22\.1\.8' || echo "::warning::LLVM is not 22.1.8 on linux-musl: $(clang++ --version | head -1)"
+          clang++ --version | head -1 | grep -q ' 23\.1\.7' || echo "::warning::LLVM is not 23.1.7 on linux-musl: $(clang++ --version | head -1)"
       # Restored and saved as separate steps so a failing run still saves
       # what it compiled.
       - uses: actions/cache/restore@v6
@@ -522,27 +559,47 @@ jobs:
     # 50, the owner's line. Measured: 4 to 8 min (46368254799, 46360089641).
     timeout-minutes: 50
     env:
-      CC: clang-22
-      CXX: clang++-22
+      CC: clang-23
+      CXX: clang++-23
       LIBCXX: -stdlib=libc++
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_BASEDIR: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@v7
-      - name: Install LLVM 22 from apt.llvm.org
+      # template_harness at the commit harness.lock pins, at ./template_harness:
+      # its linux_llvm.py installs the pinned LLVM.
+      - uses: ./.github/actions/harness-checkout
+        with:
+          product-path: .
+      # The pinned LLVM (template_harness harness/linux_llvm.py): our llvm-23.1.7-gf1
+      # package for this host once published (pinned_toolchain.py), until then LLVM's own
+      # sha256-pinned release archive, trimmed; from actions/cache keyed on its sha256.
+      - name: Key the pinned LLVM cache
+        id: linux-llvm-key
         run: |
-          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key -o "$RUNNER_TEMP/llvm-key.asc"
-          sudo install -m 0644 "$RUNNER_TEMP/llvm-key.asc" /usr/share/keyrings/apt-llvm.asc
-          echo 'deb [signed-by=/usr/share/keyrings/apt-llvm.asc] https://apt.llvm.org/noble/ llvm-toolchain-noble-22 main' \
-            | sudo tee /etc/apt/sources.list.d/llvm-22.list
+          echo "HARNESS_TOOLCHAIN_CACHE=$RUNNER_TEMP/linux-llvm" >> "$GITHUB_ENV"
+          python3 template_harness/harness/linux_llvm.py cache-key --cache "$RUNNER_TEMP/linux-llvm" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: linux-llvm
+        if: steps.linux-llvm-key.outputs.key != ''
+        with:
+          path: ${{ steps.linux-llvm-key.outputs.path }}
+          key: ${{ steps.linux-llvm-key.outputs.key }}
+      - name: Install the pinned LLVM 23
+        run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends clang-22 lld-22 llvm-22 \
-            libc++-22-dev libc++abi-22-dev ninja-build ccache
-          echo /usr/lib/llvm-22/bin >> "$GITHUB_PATH"
+          sudo apt-get install -y --no-install-recommends ninja-build ccache
+          python3 template_harness/harness/linux_llvm.py install
+          echo /usr/lib/llvm-23/bin >> "$GITHUB_PATH"
+      - uses: actions/cache/save@v6
+        if: steps.linux-llvm-key.outputs.key != '' && steps.linux-llvm.outputs.cache-hit != 'true' && github.event_name != 'pull_request'
+        with:
+          path: ${{ steps.linux-llvm-key.outputs.path }}
+          key: ${{ steps.linux-llvm-key.outputs.key }}
       - name: Compiler
         run: |
-          clang++-22 --version | head -1
-          clang++-22 --version | head -1 | grep -q ' 22\.1\.8' || echo "::warning::LLVM is not 22.1.8 on linux-aarch64: $(clang++-22 --version | head -1)"
+          clang++-23 --version | head -1
+          clang++-23 --version | head -1 | grep -q ' 23\.1\.7' || echo "::warning::LLVM is not 23.1.7 on linux-aarch64: $(clang++-23 --version | head -1)"
           uname -m
           grep -m1 -o -w atomics /proc/cpuinfo || echo "no LSE reported in /proc/cpuinfo"
       # Restored and saved as separate steps so a failing run still saves
@@ -675,7 +732,7 @@ jobs:
       - name: Compiler
         run: |
           clang++ --version | head -2
-          clang++ --version | head -1 | grep -q ' 22\.1\.8' || { echo "::error::not the pinned LLVM 22.1.8: $(clang++ --version | head -1)"; exit 1; }
+          clang++ --version | head -1 | grep -q ' 23\.1\.7' || { echo "::error::not the pinned LLVM 23.1.7: $(clang++ --version | head -1)"; exit 1; }
       # libc++ and the own runtime are restored before configuring, each from a
       # cache keyed by its inputs (tools/windows_own_runtime.py key), and built
       # only on a miss: a warm job builds neither.
@@ -831,7 +888,7 @@ jobs:
     if: needs.coverage.outputs.covered == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    container: alpine:3.24
+    container: alpine:edge
     permissions:
       contents: read
       actions: read

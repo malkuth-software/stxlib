@@ -85,8 +85,8 @@ From section 6.1 of the integrity document, the ones in this tree:
 - **WD-5, WD-6.** `linux-glibc` (90 minutes), `windows` (80) and
   `linux-aarch64` (60) exceed the 50-minute line; tests such as
   `stxlib_fft_checked_lanes` (3600 s) keep limits over 60 seconds.
-- **TC-2.** The jobs take the newest LLVM 22.1.x their package source has
-  and warn when it is not 22.1.8.
+- **TC-2.** The jobs take the newest LLVM 23.1.x their package source has
+  and warn when it is not 23.1.7.
 - `proofs/REPORT.md`'s row for the GenMC ownership model still says
   "written, not yet run"; `proofs/ic/model_checks.json` records the run.
 

@@ -5,7 +5,7 @@
 # tools/msvc_runtime/run_conformance.py.
 #
 # A standalone project, configured once per side with the GUI.Forms
-# Windows MSVC-target toolchain file (x64 or arm64, windows_arch.cmake) (clang 22 and lld-link, never the
+# Windows MSVC-target toolchain file (x64 or arm64, windows_arch.cmake) (clang 23 and lld-link, never the
 # MSVC compiler):
 #   oracle: -DSTXLIB_MSVC_RUNTIME_SIDE=oracle -DGUI_FORMS_LIBCXX_PREFIX=<libc++, vcruntime ABI>
 #   ours:   -DSTXLIB_MSVC_RUNTIME_SIDE=ours -DGUI_FORMS_MSVC_RUNTIME=OWN
@@ -81,7 +81,7 @@ endif()
 
 # --- STXlib's runtime -----------------------------------------------------------
 # Configured with the toolchain's own-runtime mode (GUI_FORMS_MSVC_RUNTIME=OWN,
-# cmake/llvm22-windows-msvc-own.cmake) in its bootstrap form, with no
+# cmake/llvm-windows-msvc-own.cmake) in its bootstrap form, with no
 # GUI_FORMS_OWN_RUNTIME_PREFIX: it gives -nostdinc and STXlib's C library and
 # Windows API include folders, libc++'s headers, and a link that names no
 # library. This project then names every library itself: the startup shim,

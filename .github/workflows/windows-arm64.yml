@@ -20,7 +20,7 @@
 #   (tools/windows_libcxx/check_crt_headers.py --exports): one list serves
 #   both architectures, and only an arm64 machine has the arm64 DLL.
 #
-# Toolchain: LLVM 22.1.8's own native arm64 release archive, with CMake,
+# Toolchain: LLVM 23.1.7's own native arm64 release archive, with CMake,
 # Ninja and ccache, pinned by sha256 in template_harness's
 # harness/windows_toolchain.json (harness.lock pins the harness) and restored
 # by its .github/actions/windows-tools; every step runs on the runner's Git
@@ -78,7 +78,7 @@ jobs:
       - name: Compiler
         run: |
           clang++ --version | head -2
-          clang++ --version | head -1 | grep -q ' 22\.1\.8' || { echo "::error::not the pinned LLVM 22.1.8: $(clang++ --version | head -1)"; exit 1; }
+          clang++ --version | head -1 | grep -q ' 23\.1\.7' || { echo "::error::not the pinned LLVM 23.1.7: $(clang++ --version | head -1)"; exit 1; }
           clang++ -dumpmachine | grep -q '^aarch64-' || { echo "::error::not an aarch64 compiler: $(clang++ -dumpmachine)"; exit 1; }
       - name: UCRT import list against the arm64 ucrtbase.dll
         run: |

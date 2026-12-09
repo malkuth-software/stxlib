@@ -6,10 +6,10 @@
 //
 //===----------------------------------------------------------------------===//
 
-// libc++ 22.1.8's __config_site for x86_64-pc-windows-msvc as
+// libc++ 23.1.7's __config_site for x86_64-pc-windows-msvc as
 // build_libcxx.sh configures it (static, LIBCXX_CXX_ABI=vcruntime,
-// LIBCXX_NO_VCRUNTIME=ON). Laid over another 22.1.8 header tree (Homebrew's
-// llvm@22 on macOS), it lets a host without that build compile the Windows
+// LIBCXX_NO_VCRUNTIME=ON). Laid over another 23.1.7 header tree (Homebrew's
+// llvm@23 on macOS), it lets a host without that build compile the Windows
 // sources with -fsyntax-only (template_harness harness/win_syntax_check.py).
 // Homebrew's file, value for value, except:
 //   _LIBCPP_DISABLE_VISIBILITY_ANNOTATIONS: a static-only Windows libc++
@@ -30,12 +30,11 @@
 #define _LIBCPP_ABI_FORCE_MICROSOFT 0
 #define _LIBCPP_HAS_THREADS 1
 #define _LIBCPP_HAS_MONOTONIC_CLOCK 1
-#define _LIBCPP_HAS_TERMINAL 1
 #define _LIBCPP_HAS_MUSL_LIBC 0
 #define _LIBCPP_HAS_THREAD_API_PTHREAD 0
 #define _LIBCPP_HAS_THREAD_API_EXTERNAL 0
 #define _LIBCPP_HAS_THREAD_API_WIN32 0
-#define _LIBCPP_HAS_THREAD_API_C11 0 // FIXME: Is this guarding dead code?
+#define _LIBCPP_HAS_THREAD_API_C11 0
 #define _LIBCPP_DISABLE_VISIBILITY_ANNOTATIONS
 #define _LIBCPP_HAS_VENDOR_AVAILABILITY_ANNOTATIONS 0
 #define _LIBCPP_NO_VCRUNTIME
@@ -60,6 +59,7 @@
 // C libraries
 #define _LIBCPP_LIBC_PICOLIBC 0
 #define _LIBCPP_LIBC_NEWLIB 0
+#define _LIBCPP_LIBC_LLVM_LIBC 0
 
 // __USE_MINGW_ANSI_STDIO gets redefined on MinGW
 #ifdef __clang__

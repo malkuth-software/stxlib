@@ -1,7 +1,9 @@
-# The template_harness commit STXlib's Windows CI takes its tools from: the
-# pinned LLVM 22.1.8, CMake, Ninja and ccache release archives
-# (harness/windows_toolchain.json, restored by .github/actions/windows-tools).
-# CI checks it out at ./template_harness.
+# The template_harness commit STXlib's CI takes its pinned tools from: on
+# Linux harness/linux_llvm.py and on macOS harness/pinned_toolchain.py (our
+# llvm-23.1.7-gf1 package per host once published, until then LLVM's
+# sha256-pinned release archive on Linux); on Windows the pinned LLVM, CMake,
+# Ninja and ccache release archives (harness/windows_toolchain.json, restored
+# by .github/actions/windows-tools). CI checks it out at ./template_harness.
 [harness]
 repository = "malkuth-software/template_harness"
-commit = "4c5dfd15c555d249b77e0139a69912099aceaf12"
+commit = "d289757501a7dae877b29e14ae4e843e271341c6"

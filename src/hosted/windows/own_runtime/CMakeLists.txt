@@ -3,10 +3,10 @@
 # Visual C++ tools, Windows SDK or MinGW folder (the no-MinGW switch, owner
 # 2026-11-17). A standalone project, built before anything that links it,
 # like libc++: its build tree is the prefix the consumer's toolchain names
-# (gui_forms cmake/llvm22-windows-msvc-own.cmake, GUI_FORMS_OWN_RUNTIME_PREFIX).
+# (gui_forms cmake/llvm-windows-msvc-own.cmake, GUI_FORMS_OWN_RUNTIME_PREFIX).
 #
 #   cmake -S src/hosted/windows/own_runtime -B <prefix> -G Ninja
-#         -DCMAKE_TOOLCHAIN_FILE=<gui_forms>/cmake/llvm22-windows-msvc.cmake
+#         -DCMAKE_TOOLCHAIN_FILE=<gui_forms>/cmake/llvm-windows-msvc.cmake
 #         -DGUI_FORMS_MSVC_RUNTIME=OWN -DGUI_FORMS_OWN_RUNTIME_SOURCE=<this STXlib>
 #         -DGUI_FORMS_LIBCXX_PREFIX=<libc++ from tools/windows_libcxx>
 #   cmake --build <prefix>

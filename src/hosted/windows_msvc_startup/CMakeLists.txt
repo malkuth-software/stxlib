@@ -5,7 +5,7 @@
 # statically in place of Microsoft's startup objects. See startup.hpp.
 #
 #   cmake -S src/hosted/windows_msvc_startup -B <tree> -G Ninja
-#         -DCMAKE_TOOLCHAIN_FILE=<gui_forms>/cmake/llvm22-windows-msvc.cmake
+#         -DCMAKE_TOOLCHAIN_FILE=<gui_forms>/cmake/llvm-windows-msvc.cmake
 #         -DGUI_FORMS_LIBCXX_PREFIX=<libc++> -DCMAKE_INSTALL_PREFIX=<prefix>
 #
 # Installs lib/stx_msvc_startup.lib and lib/stx_msvc_startup_vcruntime_mode.lib

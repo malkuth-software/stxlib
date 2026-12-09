@@ -158,7 +158,7 @@ u64 make_process_value() noexcept {
 // The per-process value, drawn on the first tagged allocation. Two states:
 // undrawn (0) and drawn (any other value; make_process_value sets the low
 // four bits, so a drawn value is never 0). Not a function-local static:
-// macOS links the C++ runtime statically (gui_forms cmake/llvm22.cmake), so
+// macOS links the C++ runtime statically (gui_forms cmake/llvm.cmake), so
 // the guard calls (__cxa_guard_acquire, __cxa_guard_release) resolve inside
 // the image, ThreadSanitizer's interposers never see them, and the guard's
 // uninstrumented atomics publish nothing it can see: a thread that passed

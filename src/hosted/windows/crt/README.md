@@ -1,6 +1,6 @@
 # STXlib's C library headers for x86_64-pc-windows-msvc and aarch64-pc-windows-msvc
 
-The C headers that GUI.Forms, stx, STXlib and libc++ 22.1.8 need on
+The C headers that GUI.Forms, stx, STXlib and libc++ 23.1.7 need on
 Windows, written clean-room (REFERENCES.md lists every source and probe)
 and declaring the C runtime that every Windows 10 and 11 installation
 carries, `ucrtbase.dll`. No Windows SDK, Visual C++ or MinGW header or
@@ -92,6 +92,6 @@ formatted console input and output (`_cprintf`, `_cscanf`).
 
 ## libc++
 
-`tools/windows_libcxx/build_libcxx.sh` builds static libc++ 22.1.8 with
+`tools/windows_libcxx/build_libcxx.sh` builds static libc++ 23.1.7 with
 `LIBCXX_NO_VCRUNTIME=ON` against these headers; its opening comment lists
 what the result leaves to STXlib's runtime and startup shim.

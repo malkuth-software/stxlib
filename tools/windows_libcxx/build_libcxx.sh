@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds static libc++ 22.1.8 for x86_64-pc-windows-msvc (or TARGET) with
+# Builds static libc++ 23.1.7 for x86_64-pc-windows-msvc (or TARGET) with
 # LIBCXX_NO_VCRUNTIME=ON (libc++'s headers declare std::exception, the
 # standard exception classes, type_info and the new/delete declarations
 # instead of expecting vcruntime's headers), against STXlib's own C and
@@ -18,10 +18,10 @@
 #   & D:\a\_temp\setup-msys2\msys2.cmd -c "<lock> <owner> <tree> tools/windows_libcxx/build_libcxx.sh"
 #
 # Environment (all optional):
-#   LLVM_SRC      llvm-project 22.1.8 source root (has runtimes/ and libcxx/);
-#                 default D:/dl/llvm-22.1.8/llvm-project-22.1.8.src, the
-#                 release tarball llvm-project-22.1.8.src.tar.xz, sha256
-#                 922f1817a0df7b1489272d18134ee0087a8b068828f87ac63b9861b1a9965888
+#   LLVM_SRC      llvm-project 23.1.7 source root (has runtimes/ and libcxx/);
+#                 default D:/dl/llvm-23.1.7/llvm-project-23.1.7.src, the
+#                 release tarball llvm-project-23.1.7.src.tar.xz, sha256
+#                 dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c
 #   BUILD_DIR     the build tree; default D:/gw_crt_build/libcxx-tree
 #   PREFIX        the install prefix; default D:/gw_crt_build/libcxx-own
 #   API_INCLUDE   the Windows API headers; default this clone's
@@ -30,7 +30,7 @@
 #   TARGET        the triple; default x86_64-pc-windows-msvc, or
 #                 aarch64-pc-windows-msvc for windows-arm64
 #   STXLIB_LLD_LINK  lld-link, when it is neither beside clang nor in
-#                 Homebrew's lld@22 keg (read by toolchain.cmake)
+#                 Homebrew's lld@23 keg (read by toolchain.cmake)
 #
 # Result: $PREFIX/lib/libc++.lib (and libc++experimental.lib),
 # $PREFIX/include/c++/v1 with __config_site carrying _LIBCPP_NO_VCRUNTIME.
@@ -39,7 +39,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../.." && pwd)
-LLVM_SRC=${LLVM_SRC:-D:/dl/llvm-22.1.8/llvm-project-22.1.8.src}
+LLVM_SRC=${LLVM_SRC:-D:/dl/llvm-23.1.7/llvm-project-23.1.7.src}
 BUILD_DIR=${BUILD_DIR:-D:/gw_crt_build/libcxx-tree}
 PREFIX=${PREFIX:-D:/gw_crt_build/libcxx-own}
 API_INCLUDE=${API_INCLUDE:-$root/src/hosted/windows/api/include}

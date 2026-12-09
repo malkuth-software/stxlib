@@ -426,7 +426,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('key: ${{ matrix.prefix }}' + SAVE_KEY + '${{ matrix.suffix }}', saver)
         musl: str = job_text(self.workflow, 'main-cache-musl')
         self.assertIn('key: ' + keys['linux-musl'] + '\n', musl)
-        self.assertIn('container: alpine:3.24', musl)
+        self.assertIn('container: alpine:edge', musl)
 
     def test_only_a_successful_pull_request_hands_its_cache_on(self) -> None:
         # The build jobs are the ones that save a compiler cache (not the savers,
