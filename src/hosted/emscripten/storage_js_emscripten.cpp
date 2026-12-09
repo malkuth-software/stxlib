@@ -263,4 +263,48 @@ OperationStatus persist_on_page_hide() noexcept {
     return OperationStatus::success();
 }
 
+// One FS.syncfs(false) on the main browser thread, from a zero timer so the
+// calls running there (a program writing a temporary file and renaming it
+// over its target) finish first. The queue's state lives on Module: timer
+// (a persist is scheduled), running (FS.syncfs has not called back) and
+// again (a request came while it ran: one more is scheduled when it ends).
+// Nothing waits: the main browser thread only starts the persist, and the
+// requesting thread has already returned.
+OperationStatus request_persist() noexcept {
+    // clang-format off
+    MAIN_THREAD_ASYNC_EM_ASM({
+        try {
+            var queue = Module["stxlibPersistQueue"];
+            if (!queue) {
+                queue = {};
+                queue.timer = 0;
+                queue.running = false;
+                queue.again = false;
+                Module["stxlibPersistQueue"] = queue;
+            }
+            var start = function() {
+                queue.timer = 0;
+                if (queue.running) {
+                    queue.again = true;
+                    return;
+                }
+                queue.running = true;
+                FS.syncfs(false, function(error) {
+                    queue.running = false;
+                    if (error) console.error("stxlib: persisting web storage failed", error);
+                    if (queue.again && !queue.timer) {
+                        queue.again = false;
+                        queue.timer = setTimeout(start, 0);
+                    }
+                });
+            };
+            if (!queue.timer) queue.timer = setTimeout(start, 0);
+        } catch (error) {
+            console.error("stxlib: persisting web storage failed", error);
+        }
+    });
+    // clang-format on
+    return OperationStatus::success();
+}
+
 } // namespace stxlib::web_backend

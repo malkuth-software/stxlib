@@ -22,7 +22,7 @@ inline constexpr stxlib::usize slot_count = 2;
 inline constexpr const char* term_names[] = {""};
 inline constexpr const char* term_reads[] = {""};
 inline constexpr const char* state_names[] = {"closed", "reading", "writing", "appending"};
-inline constexpr const char* call_names[] = {"open", "read", "write_all", "size", "position", "seek", "sync", "close", "read_at", "write_all_at", "information", "set_modified", "set_size", "read_file", "write_file", "inspect", "create_directory", "create_directories", "remove", "remove_tree", "rename", "copy_file", "list_directory", "make"};
+inline constexpr const char* call_names[] = {"open", "read", "write_all", "size", "position", "seek", "sync", "close", "read_at", "write_all_at", "information", "set_modified", "set_size", "read_file", "write_file", "inspect", "identify", "create_directory", "create_directories", "remove", "remove_tree", "rename", "copy_file", "list_directory", "make"};
 
 struct Slots final {
     ObjectHolder holders[slot_count]{};
@@ -1168,7 +1168,7 @@ inline ::stxlib_ic::Outcome run(void* const storage, const stxlib::usize block, 
 }
 
 inline constexpr ::stxlib_ic::BlockInfo blocks[] = {
-    {"legal_make", 23U, ::stxlib_ic::BlockMode::legal, 0xfU, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::none},
+    {"legal_make", 24U, ::stxlib_ic::BlockMode::legal, 0xfU, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::none},
     {"legal_open", 0U, ::stxlib_ic::BlockMode::legal, 0xfU, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::none},
     {"legal_read", 1U, ::stxlib_ic::BlockMode::legal, 0x2U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
     {"outside_read_closed", 1U, ::stxlib_ic::BlockMode::outside, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::failure},
@@ -1211,7 +1211,7 @@ inline constexpr ::stxlib_ic::BlockInfo blocks[] = {
     {"legal_read_file", 13U, ::stxlib_ic::BlockMode::legal, 0xfU, ::stxlib_ic::Needs::none, ::stxlib_ic::Refusal::none},
     {"legal_write_file", 14U, ::stxlib_ic::BlockMode::legal, 0xfU, ::stxlib_ic::Needs::none, ::stxlib_ic::Refusal::none},
     {"legal_inspect", 15U, ::stxlib_ic::BlockMode::legal, 0xfU, ::stxlib_ic::Needs::none, ::stxlib_ic::Refusal::none},
-    {"legal_remove", 18U, ::stxlib_ic::BlockMode::legal, 0xfU, ::stxlib_ic::Needs::none, ::stxlib_ic::Refusal::none},
+    {"legal_remove", 19U, ::stxlib_ic::BlockMode::legal, 0xfU, ::stxlib_ic::Needs::none, ::stxlib_ic::Refusal::none},
 };
 
 inline void* create() noexcept { return ::stxlib_ic::create_slots<Slots>(); }
@@ -1245,7 +1245,7 @@ inline constexpr ::stxlib_ic::Component component{
     4U,
     state_names,
     0U,
-    24U,
+    25U,
     call_names,
     44U,
     blocks,

@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "component": "stxlib::FileLock",
+  "generated_by": "tools/ic_declarations.py",
+  "declaration": {
+    "path": "include/stxlib/file_lock.ic.toml",
+    "sha256": "9da9b14d5479718de6c433a3546387da8bc9aedb0030b4efd6194b919d6b2ffb"
+  },
+  "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
+  "obligations": [
+    {
+      "id": "stxlib.filelock.release.moves",
+      "kind": "transition",
+      "statement": "release succeeding in held, released leaves the object in released.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the state held is handle_ != released (the declaration's represents)",
+        "the state released is handle_ == released (the declaration's represents)",
+        "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
+        "a function called inside a condition only reads",
+        "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
+        "success is every return not seen to be a failure"
+      ],
+      "status": "discharged",
+      "covered_by": {
+        "mechanism": "engine blocks",
+        "blocks": [
+          "stxlib.filelock.release.held",
+          "stxlib.filelock.release.released"
+        ],
+        "file": "tests/ic/blocks/file_lock.blocks.json",
+        "what": "the legal blocks drive release and observe the state after it through held",
+        "run_by": "tests/ic/generated/file_lock.blocks.inc"
+      },
+      "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
+      "proved_against": {
+        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+      }
+    }
+  ]
+}

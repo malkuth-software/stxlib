@@ -23,6 +23,7 @@
 #include "stxlib/pages.hpp"
 #include "stxlib/path.hpp"
 #include "stxlib/process.hpp"
+#include "stxlib/settings.hpp"
 #include "stxlib/simd.hpp"
 #include "stxlib/stack_trace.hpp"
 #include "stxlib/text.hpp"
@@ -232,6 +233,36 @@ void memory_volume() {
     CHECK(kind_of(blocked) == ErrorKind::invalid_argument && code_of(blocked) == HostCode::not_a_directory);
 }
 
+// stxlib::settings on the web family: the store writes at the level the
+// web's volumes honour (settings.cpp, write_level) and queues a persist
+// after each change, so a save, a reopen and a second save all succeed in
+// a page's volume; the known directory falls under HOME, the page's
+// persisted home directory.
+void settings_store_on_the_web() {
+    const Path root = path_of("/stxlib-web/settings");
+    CHECK(stxlib::mount_web_storage(root, StorageKind::memory).succeeded());
+    OperationResult<stxlib::settings::Schema> made = stxlib::settings::Schema::create("preferences", 1);
+    CHECK(made.succeeded());
+    if (made.failed()) return;
+    stxlib::settings::Schema& schema = *made.value();
+    CHECK(schema.add_integer("brush.size", 1, 64, 3).succeeded());
+    {
+        OperationResult<stxlib::settings::Store> opened = stxlib::settings::Store::open_in(root, schema);
+        CHECK(opened.succeeded());
+        if (opened.failed()) return;
+        stxlib::settings::Store& store = *opened.value();
+        CHECK(store.set_integer("brush.size", 12).succeeded());
+        CHECK(store.save().succeeded());
+        CHECK(store.set_integer("brush.size", 13).succeeded());
+        CHECK(store.save().succeeded());
+    }
+    OperationResult<stxlib::settings::Store> reopened = stxlib::settings::Store::open_in(root, schema);
+    CHECK(reopened.succeeded());
+    if (reopened.failed()) return;
+    CHECK((*reopened.value()).integer("brush.size") == 13);
+    CHECK((*reopened.value()).load_state() == stxlib::settings::LoadState::loaded);
+}
+
 // Node has neither IndexedDB nor OPFS: both refuse without changing
 // anything.
 void browser_volumes_absent() {
@@ -256,6 +287,10 @@ void storage_waits_on_main_thread() {
     CHECK(kind_of(persisted) == ErrorKind::invalid_argument && code_of(persisted) == HostCode::invalid_state);
     const OperationStatus restored = stxlib::restore_web_storage();
     CHECK(kind_of(restored) == ErrorKind::invalid_argument && code_of(restored) == HostCode::invalid_state);
+    // A request only queues the persist, so the main thread may make it,
+    // twice in a row (the second joins the first).
+    CHECK(stxlib::request_web_storage_persist().succeeded());
+    CHECK(stxlib::request_web_storage_persist().succeeded());
 }
 
 struct StorageReport final {
@@ -400,6 +435,7 @@ int main() {
     environment_and_home();
     storage_kinds();
     memory_volume();
+    settings_store_on_the_web();
     browser_volumes_absent();
     storage_waits_on_main_thread();
     storage_waits_from_thread();

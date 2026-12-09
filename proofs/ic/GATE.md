@@ -18,7 +18,8 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 | stxlib::Context | 0 | 2 of 2 | 3 + 0 | not run | not run | not run | not run | 1 / 2 (1 open, covered by blocks or tests) |
 | stxlib::fft::Plan32 | 27 | 11 of 12 | 12 + 24 | 2 of 2 | 12 of 16 | 0 / 0 | 0 | 48 / 48 |
 | stxlib::fft::Plan64 | 27 | 11 of 12 | 12 + 24 | 2 of 2 | 12 of 16 | 0 / 0 | 0 | 48 / 48 |
-| stxlib::File | 25 | 17 of 23 | 18 + 26 | 4 of 4 | 58 of 46 | 0 / 0 | 0 | 27 / 31 (4 open, covered by blocks or tests) |
+| stxlib::FileLock | 0 | 2 of 2 | 3 + 0 | not run | not run | not run | not run | 1 / 1 |
+| stxlib::File | 25 | 17 of 24 | 18 + 26 | 4 of 4 | 58 of 46 | 0 / 0 | 0 | 27 / 31 (4 open, covered by blocks or tests) |
 | stxlib::FrozenMap | 2 | 7 of 7 | 8 + 2 | 1 of 1 | 8 of 7 | 0 / 0 | 0 | 2 / 2 |
 | stxlib::FrozenTextMap | 2 | 7 of 7 | 8 + 2 | 1 of 1 | 8 of 7 | 0 / 0 | 0 | 2 / 2 |
 | stxlib::glyphs::GlyphStore | 3 | 7 of 7 | 8 + 3 | 2 of 2 | 14 of 12 | 0 / 0 | 0 | 6 / 6 |
@@ -28,6 +29,8 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 | stxlib::memory | 1 | 4 of 4 | 5 + 1 | 1 of 1 | 5 of 4 | 0 / 0 | 0 | 2 / 3 (1 open, covered by blocks or tests) |
 | stxlib::Mutex | 3 | 3 of 3 | 4 + 3 | 2 of 2 | 5 of 3 | 0 / 0 | 0 | 6 / 6 |
 | stxlib::RecursiveMutex | 1 | 3 of 4 | 4 + 0 | 2 of 2 | 8 of 6 | 0 / 0 | 0 | 3 / 3 |
+| stxlib::settings::Schema | 4 | 5 of 5 | 6 + 4 | not run | not run | not run | not run | 4 / 4 |
+| stxlib::settings::Store | 4 | 5 of 6 | 6 + 4 | not run | not run | not run | not run | 4 / 4 |
 | stxlib::StopCallback | 1 | 1 of 1 | 1 + 1 | 0 of 3 | 0 of 3 | 0 / 0 | 0 | 1 / 1 |
 | stxlib::StopSource | 1 | 5 of 6 | 6 + 1 | 3 of 3 | 17 of 14 | 0 / 0 | 0 | 2 / 2 |
 | stxlib::StopToken | 0 | 2 of 4 | 3 + 0 | 1 of 3 | 3 of 6 | 0 / 0 | 0 | 0 / 0 |
@@ -50,6 +53,7 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 - stxlib::AtomicWord wait_for: a timed wait for a change no other thread makes: each block would wait out its interval; tests/atomic_word_tests.cpp covers it.
 - stxlib::fft::Plan32 bytes: arguments the engine does not draw (no engine.invoke).
 - stxlib::fft::Plan64 bytes: arguments the engine does not draw (no engine.invoke).
+- stxlib::File identify: arguments the engine does not draw (no engine.invoke).
 - stxlib::File create_directory: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.
 - stxlib::File create_directories: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.
 - stxlib::File remove_tree: its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code.
@@ -61,6 +65,7 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 - stxlib::io::Loop claim: a LaneClaim borrows the loop and must end before it, which a block's result does not; tests/io_tests.cpp lanes_and_refusals, claim_debt and producers_keep_order cover it.
 - stxlib::io::LoopThread running: arguments the engine does not draw (no engine.invoke).
 - stxlib::RecursiveMutex unlock: the state after it depends on the depth the thread holds, which no query reports (only the last unlock frees it); tests/locks_tests.cpp and the death case recursive_foreign_unlock cover it.
+- stxlib::settings::Store open: it opens the user's own configuration folder (known_directory), and the engine writes only in its scratch folder; open_in drives the same reading and recovery.
 - stxlib::StopSource StopSource: arguments the engine does not draw (no engine.invoke).
 - stxlib::StopToken StopToken: arguments the engine does not draw (no engine.invoke).
 - stxlib::StopToken same_state: arguments the engine does not draw (no engine.invoke).
