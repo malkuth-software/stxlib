@@ -56,6 +56,48 @@ void literals_and_validation() {
     CHECK(stxlib::validate_utf8(nullptr, 0).succeeded());
 }
 
+// TextView equality against a byte-by-byte reference, at every length up to three blocks and
+// a difference at every position, as a low and as a high bit, in the second view or the first:
+// the class is a block, word or tail boundary that skips or over-reads a byte
+// (detail::bytes_equal's 16-byte blocks and overlapping-word tail). The views sit at odd
+// offsets of their buffers, so no length is aligned. Equality in constant evaluation is the
+// byte loop, checked by the static_asserts.
+static_assert(stxlib::TextView("abc") == stxlib::TextView("abc"));
+static_assert(stxlib::TextView("abc") != stxlib::TextView("abd"));
+static_assert(stxlib::TextView("") == stxlib::TextView(""));
+
+void text_equality_at_every_boundary() {
+    constexpr usize longest = 49;
+    char left[longest + 3]{};
+    char right[longest + 3]{};
+    for (usize index = 0; index < longest + 3; ++index) {
+        left[index] = static_cast<char>('a' + index % 23);
+        right[index] = left[index];
+    }
+    usize wrong = 0;
+    for (usize count = 0; count <= longest; ++count) {
+        const stxlib::TextView same_left = stxlib::detail::TextViewAccess::adopt_validated(left + 1, count);
+        const stxlib::TextView same_right = stxlib::detail::TextViewAccess::adopt_validated(right + 1, count);
+        if (!(same_left == same_right)) ++wrong;
+        for (usize at = 0; at < count; ++at) {
+            const unsigned char flips[2] = {0x01, 0x40};
+            for (const unsigned char flip : flips) {
+                right[1 + at] = static_cast<char>(static_cast<unsigned char>(right[1 + at]) ^ flip);
+                if (same_left == same_right) ++wrong;
+                if (same_right == same_left) ++wrong;
+                right[1 + at] = left[1 + at];
+            }
+        }
+        // A difference just outside the views is not read.
+        right[0] = 'Z';
+        right[1 + count] = 'Z';
+        if (!(same_left == same_right)) ++wrong;
+        right[0] = left[0];
+        right[1 + count] = left[1 + count];
+    }
+    CHECK(wrong == 0);
+}
+
 void strings_own_their_bytes() {
     char source[] = "copy me";
     const stxlib::OperationResult<stxlib::TextView> view = stxlib::validate_utf8(source, 7);
@@ -194,6 +236,7 @@ void results_hold_one_alternative() {
 int main() {
     views_borrow_and_bound();
     literals_and_validation();
+    text_equality_at_every_boundary();
     strings_own_their_bytes();
     buffers_zero_and_refuse();
     identities_never_wrap();

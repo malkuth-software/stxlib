@@ -9,7 +9,8 @@
 //       then the unsigned box, preclip, capacity threshold and shift for the listed windows
 //       (pass B), in the operation order of stx_conv's compile_cell.
 //   K2, preview rows: a row's interior cells (anchor plus raw currents), a tile's vertical
-//       windows, and the vertical values.
+//       windows, the vertical values, and row values at one set of tail weights (the
+//       separated transfers' columns).
 //   K3, canon cells: the G coefficients, node windows, strip primitives Q, Q at a phase,
 //       edge flux points and the moment contraction.
 //
@@ -30,6 +31,8 @@ struct Kernels final {
     void (*tile_windows)(usize queries, const double* const* rows, const double* tau_u, double* const window[8]);
     void (*vertical_linear)(usize queries, const double* const window[8], const double* sv, double* value);
     void (*vertical_admitted)(const double* w3, const double* tau, const double* const admitted[5], double* value, usize m);
+    void (*row_values)(const double* cells, usize cell_stride, usize count, const double* tau, double* out, usize out_stride,
+                       bool accumulate, double weight);
     // K3
     void (*g_coefficients)(const double* raw_columns, const double* anchor_row, double* g);
     void (*node_windows)(const double* controls, usize nodes, const double* b5, double* const window[8]);

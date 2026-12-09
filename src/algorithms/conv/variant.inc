@@ -82,7 +82,7 @@ constexpr std::size_t lanes_channels = 4U;
 } // namespace
 
 const Kernels& kernels() noexcept {
-    static constexpr Kernels table{pass_a, pass_b, row_cells, tile_windows, vertical_linear, vertical_admitted,
+    static constexpr Kernels table{pass_a, pass_b, row_cells, tile_windows, vertical_linear, vertical_admitted, row_values,
                                g_coefficients, node_windows, strip_q, q_at, flux_points, moments_contract};
     return table;
 }

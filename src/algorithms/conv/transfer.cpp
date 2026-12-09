@@ -339,20 +339,11 @@ OperationStatus axis_canon(const FieldState& field, const AxisMap& map, const Mu
             }
             double tauu[5];
             tail_weights(nodes[a].t, tauu);
-            for (usize r = rlo; r <= rhi; ++r) {
-                const double* const cell = row_cells + (r * axis_block + (i - cached)) * 24;
-                for (usize c = 0; c < channel_count; ++c) {
-                    double value = cell[c] + cell[1 * channel_count + c] * tauu[0];
-                    value = value + cell[2 * channel_count + c] * tauu[1];
-                    value = value + cell[3 * channel_count + c] * tauu[2];
-                    value = value + cell[4 * channel_count + c] * tauu[3];
-                    value = value + cell[5 * channel_count + c] * tauu[4];
-                    if (fused) {
-                        column[r * channel_count + c] = column[r * channel_count + c] + nodes[a].weight * value;
-                    } else {
-                        column[r * channel_count + c] = value;
-                    }
-                }
+            // The rows' values at this node, in the tier's lanes (K2 row_values): stored, or
+            // fused, added in at the node's weight.
+            if (rhi >= rlo) {
+                (*field.kernels).row_values(row_cells + (rlo * axis_block + (i - cached)) * 24, axis_block * 24, rhi - rlo + 1, tauu,
+                                            column + rlo * channel_count, channel_count, fused, nodes[a].weight);
             }
             if (fused && a + 1 < node_count) continue;
             const double node_weight = fused ? 1.0 : nodes[a].weight;
@@ -707,16 +698,10 @@ OperationStatus axis_preview(const FieldState& field, const AxisMap& map, const 
             const usize last = cached + axis_block - 1 < width - 2 ? cached + axis_block - 1 : width - 2;
             for (usize r = rlo; r <= rhi; ++r) row_segment(field, r, cached, last, row_cells + r * axis_block * 24, buffers);
         }
-        for (usize r = rlo; r <= rhi; ++r) {
-            const double* const cell = row_cells + (r * axis_block + (i - cached)) * 24;
-            for (usize c = 0; c < channel_count; ++c) {
-                double value = cell[c] + cell[1 * channel_count + c] * tauu[0];
-                value = value + cell[2 * channel_count + c] * tauu[1];
-                value = value + cell[3 * channel_count + c] * tauu[2];
-                value = value + cell[4 * channel_count + c] * tauu[3];
-                value = value + cell[5 * channel_count + c] * tauu[4];
-                column[r * channel_count + c] = value;
-            }
+        // The rows' values at this column, in the tier's lanes (K2 row_values).
+        if (rhi >= rlo) {
+            (*field.kernels).row_values(row_cells + (rlo * axis_block + (i - cached)) * 24, axis_block * 24, rhi - rlo + 1, tauu,
+                                        column + rlo * channel_count, channel_count, false, 0.0);
         }
         if (dense) {
             settle_range(field, jlo, jhi, column, simple, cells, w);
@@ -989,15 +974,7 @@ OperationStatus affine_composited_state(const FieldState& field, const AffineMap
                     locate(u, width - 1, i, t);
                     double tau[5];
                     tail_weights(t, tau);
-                    const double* const cell = row_cells + (i - ilo) * 24;
-                    for (usize c = 0; c < channel_count; ++c) {
-                        double value = cell[c] + cell[1 * channel_count + c] * tau[0];
-                        value = value + cell[2 * channel_count + c] * tau[1];
-                        value = value + cell[3 * channel_count + c] * tau[2];
-                        value = value + cell[4 * channel_count + c] * tau[3];
-                        value = value + cell[5 * channel_count + c] * tau[4];
-                        out[c] = value;
-                    }
+                    (*field.kernels).row_values(row_cells + (i - ilo) * 24, 24, 1, tau, out, channel_count, false, 0.0);
                 } else {
                     const usize count = interval_weights(u - hu, u + hu, width, entries, composite_room);
                     double sum[channel_count]{0.0, 0.0, 0.0, 0.0};

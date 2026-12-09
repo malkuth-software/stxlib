@@ -23,6 +23,49 @@ namespace stxlib {
 
 namespace detail {
 class TextViewAccess;
+
+// Byte equality of two runs of `count` bytes, with no decision per byte, so that it
+// vectorizes (an early return on the first difference may not read past it, and blocks the
+// vectorizer): blocks of 16 bytes compared as the OR of their XORs, a difference ending the walk
+// at its block; then the last few bytes as two overlapping words, which stay inside the runs.
+[[nodiscard]] inline bool bytes_equal(const char* const left, const char* const right, const usize count) noexcept {
+    constexpr usize block = 16;
+    usize index = 0;
+    for (; index + block <= count; index += block) {
+        u32 difference = 0;
+        for (usize offset = 0; offset < block; ++offset) {
+            difference |= static_cast<u32>(static_cast<u8>(left[index + offset]) ^ static_cast<u8>(right[index + offset]));
+        }
+        if (difference != 0) return false;
+    }
+    const usize rest = count - index;
+    if (rest >= 8) {
+        u64 left_first = 0;
+        u64 right_first = 0;
+        u64 left_last = 0;
+        u64 right_last = 0;
+        __builtin_memcpy(&left_first, left + index, 8);
+        __builtin_memcpy(&right_first, right + index, 8);
+        __builtin_memcpy(&left_last, left + count - 8, 8);
+        __builtin_memcpy(&right_last, right + count - 8, 8);
+        return ((left_first ^ right_first) | (left_last ^ right_last)) == 0;
+    }
+    if (rest >= 4) {
+        u32 left_first = 0;
+        u32 right_first = 0;
+        u32 left_last = 0;
+        u32 right_last = 0;
+        __builtin_memcpy(&left_first, left + index, 4);
+        __builtin_memcpy(&right_first, right + index, 4);
+        __builtin_memcpy(&left_last, left + count - 4, 4);
+        __builtin_memcpy(&right_last, right + count - 4, 4);
+        return ((left_first ^ right_first) | (left_last ^ right_last)) == 0;
+    }
+    u32 difference = 0;
+    for (; index < count; ++index) difference |= static_cast<u32>(static_cast<u8>(left[index]) ^ static_cast<u8>(right[index]));
+    return difference == 0;
+}
+
 } // namespace detail
 
 class TextView final {
@@ -45,8 +88,10 @@ public:
 
     // Byte-wise equality: the same bytes in the same order. No
     // normalisation (two spellings of one character are different text).
+    // At run time detail::bytes_equal, which vectorizes; in constant evaluation byte by byte.
     [[nodiscard]] constexpr bool operator==(const TextView& other) const noexcept {
         if (count_ != other.count_) return false;
+        if (!__builtin_is_constant_evaluated()) return detail::bytes_equal(bytes_, other.bytes_, count_);
         for (usize index = 0; index < count_; ++index) {
             if (bytes_[index] != other.bytes_[index]) return false;
         }
