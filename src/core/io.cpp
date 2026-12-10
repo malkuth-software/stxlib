@@ -482,15 +482,19 @@ void finish_close(LoopState& state, StreamRecord& record, const u32 slot) noexce
 }
 
 // Frees the slot once every debt is paid: every lane back in the gate,
-// every grant retired, no record lent.
-void pay_debt(LoopState& state, StreamRecord& record, const u32 slot) noexcept {
-    if (record.life.state() != LifeState::debt_owed) return;
+// every grant retired, no record lent. True when it freed the slot: the
+// record is then another thread's to adopt (take_free_slot), and the
+// caller touches it no more.
+[[nodiscard]] bool pay_debt(LoopState& state, StreamRecord& record, const u32 slot) noexcept {
+    if (record.life.state() != LifeState::debt_owed) return false;
     discard_published(state, record);
-    if (record.receive.state() == ReceiveState::cancelling || record.send.state() == SendState::cancelling) return;
+    if (record.receive.state() == ReceiveState::cancelling || record.send.state() == SendState::cancelling) {
+        return false;
+    }
     const u64 gate = load_acquire(record.gate);
-    if ((gate & detail::gate_lane_bits) != state.all_lanes) return;
+    if ((gate & detail::gate_lane_bits) != state.all_lanes) return false;
     if (record.options.delivery == Delivery::granted && load_acquire(record.retired_end) < record.delivered_end) {
-        return;
+        return false;
     }
     const u32 word = mask_word(slot);
     const u64 bit = mask_bit(slot);
@@ -505,12 +509,17 @@ void pay_debt(LoopState& state, StreamRecord& record, const u32 slot) noexcept {
         // the free mask, and its gate admits nothing.
         note(state, record, record.life.exhausted());
         store_release(record.gate, detail::gate_with_generation(record.generation) | state.all_lanes);
-        return;
+        return false;
     }
     note(state, record, record.life.debt_paid());
     record.generation += 1;
     store_release(record.gate, detail::gate_with_generation(record.generation) | state.all_lanes);
+    // The record's last state is mirrored and checked before the slot is
+    // released, never after.
+    check_stream(record);
+    mirror_stream(record);
     return_free_slot(state, slot);
+    return true;
 }
 
 // ---- Receive (section 5.2) ----
@@ -1041,7 +1050,7 @@ void serve_stream(LoopState& state, const u32 slot, const Facts facts) noexcept 
             finish_close(state, record, slot);
         }
     }
-    pay_debt(state, record, slot);
+    if (pay_debt(state, record, slot)) return;
     // A violation found while closing: counted; the close is already under way.
     record.violated = false;
     check_stream(record);
@@ -1477,7 +1486,7 @@ void shut_down(LoopState& state) noexcept {
         while (live != 0) {
             const u32 slot = word * 64 + lowest_index(live);
             live &= live - 1;
-            pay_debt(state, state.streams[slot], slot);
+            static_cast<void>(pay_debt(state, state.streams[slot], slot));
         }
     }
 }
