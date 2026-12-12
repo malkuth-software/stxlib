@@ -23,6 +23,7 @@
 // `<a>text</a>`, or `<a>` LF, the children one level deeper, `</a>` LF.
 
 #include "algorithms/xml/characters.hpp"
+#include "algorithms/xml/core.hpp"
 #include "stxlib/casts.hpp"
 #include "stxlib/xml.hpp"
 
@@ -61,8 +62,7 @@ Writer::Writer(void* const memory, const usize bytes, const WriteOptions& option
     // of storage_alignment, as bytes of the block written as char.
     static_assert(storage_alignment % alignof(detail::WriterFrame) == 0U, "the block is aligned for frames");
     unsigned char* const base = static_cast<unsigned char*>(memory);
-    ::new (static_cast<void*>(base)) detail::WriterFrame[limits.maximum_depth]();
-    frames_ = storage_as<detail::WriterFrame, storage_alignment>(base);
+    frames_ = detail::create_table<detail::WriterFrame>(base, limits.maximum_depth);
     frame_capacity_ = limits.maximum_depth;
     buffer_ = byte_view<char>(base + frame_bytes);
     buffer_capacity_ = bytes - frame_bytes;
@@ -176,6 +176,22 @@ bool Writer::attribute_written(const View<char> name) const noexcept {
     return false;
 }
 
+// A caller can pass a view into the Utf8String being written. Its address
+// may change on any append. Keep an offset into the old contents and
+// rederive the address after each append. Other inputs retain their address.
+usize Writer::output_source_offset(const View<char> input) const noexcept {
+    if (string_ == nullptr || input.empty()) return usize_max;
+    const usize base = address_value(output_data());
+    const usize source = address_value(input.data());
+    const usize count = output_count();
+    if (source < base || source - base > count || input.count() > count - (source - base)) return usize_max;
+    return source - base;
+}
+
+const char* Writer::output_source(const View<char> input, const usize offset) const noexcept {
+    return offset == usize_max ? input.data() : output_data() + offset;
+}
+
 // Character data escapes '>' as well as '<' and '&', so "]]>" can never
 // appear, and CR as a reference, so the reader's line-end normalization
 // gives it back unchanged. Attribute values also escape '"', and tab, LF
@@ -183,12 +199,11 @@ bool Writer::attribute_written(const View<char> name) const noexcept {
 // keeps; written literally they would read back as spaces. Requirement:
 // `text` is validated UTF-8 (every escape is an ASCII byte, so the runs
 // between escapes stay whole sequences).
-void Writer::append_escaped(const View<char> text, const bool attribute_value) noexcept {
-    const char* const bytes = text.data();
+void Writer::append_escaped(const View<char> text, const bool attribute_value, const usize source_offset) noexcept {
     const usize count = text.count();
     usize run_start = 0;
     for (usize index = 0; index < count; ++index) {
-        const char byte = bytes[index];
+        const char byte = output_source(text, source_offset)[index];
         TextView escape{};
         if (byte == '&') {
             escape = "&amp;";
@@ -207,11 +222,11 @@ void Writer::append_escaped(const View<char> text, const bool attribute_value) n
         } else {
             continue;
         }
-        append_bytes(bytes + run_start, index - run_start);
+        append_bytes(output_source(text, source_offset) + run_start, index - run_start);
         append(escape);
         run_start = index + 1U;
     }
-    append_bytes(bytes + run_start, count - run_start);
+    append_bytes(output_source(text, source_offset) + run_start, count - run_start);
 }
 
 // The indentation of an element at `depth` (the root at depth 1). The
@@ -259,6 +274,7 @@ void Writer::start_element(const View<char> name) noexcept {
         fail(name_error);
         return;
     }
+    const usize source_offset = output_source_offset(name);
     const bool compact = options_.allow_mixed_content && options_.indent_spaces == 0U;
     bool inline_self = compact;
     if (frame_count_ != 0U) {
@@ -279,7 +295,7 @@ void Writer::start_element(const View<char> name) noexcept {
     if (!inline_self) indent(depth);
     append("<");
     const usize name_offset = output_count();
-    append_bytes(name.data(), name.count());
+    append_bytes(output_source(name, source_offset), name.count());
     if (failure_ != Error::none) return;
     detail::WriterFrame frame{};
     frame.name_offset = name_offset;
@@ -312,20 +328,29 @@ void Writer::attribute(const View<char> name, const View<char> value) noexcept {
         fail(Error::value_too_long);
         return;
     }
-    const Error value_error = validate_characters(value);
+    const bool plain = detail::literal_prefix<'"', true>(value.data(), value.count()) == value.count();
+    const Error value_error = plain ? Error::none : validate_characters(value);
     if (value_error != Error::none) {
         fail(value_error);
         return;
     }
-    if (attribute_written(name)) {
+    const usize bit = detail::attribute_bit(name.data(), name.count());
+    if ((frame.attribute_bits & bit) != 0 && attribute_written(name)) {
         fail(Error::duplicate_attribute);
         return;
     }
+    const usize name_offset = output_source_offset(name);
+    const usize value_offset = output_source_offset(value);
     append(" ");
-    append_bytes(name.data(), name.count());
+    append_bytes(output_source(name, name_offset), name.count());
     append("=\"");
-    append_escaped(value, true);
+    if (plain) {
+        append_bytes(output_source(value, value_offset), value.count());
+    } else {
+        append_escaped(value, true, value_offset);
+    }
     append("\"");
+    frame.attribute_bits |= bit;
     ++frame.attribute_count;
 }
 
@@ -341,23 +366,30 @@ void Writer::text(const View<char> characters) noexcept {
         fail(Error::mixed_content);
         return;
     }
-    if (characters.count() > limits_.maximum_value_bytes - frame.run_bytes) {
+    const usize prior = frame.tag_open ? 0U : frame.run_bytes;
+    if (characters.count() > limits_.maximum_value_bytes - prior) {
         fail(Error::value_too_long);
         return;
     }
-    const Error characters_error = validate_characters(characters);
+    const bool plain = detail::literal_prefix<'>', true>(characters.data(), characters.count()) == characters.count();
+    const Error characters_error = plain ? Error::none : validate_characters(characters);
     if (characters_error != Error::none) {
         fail(characters_error);
         return;
     }
-    frame.run_bytes += characters.count();
+    const usize source_offset = output_source_offset(characters);
+    frame.run_bytes = prior + characters.count();
     if (frame.tag_open) {
         frame.tag_open = false;
         append(">");
         // Text first: everything inside goes inline.
         frame.inline_children = true;
     }
-    append_escaped(characters, false);
+    if (plain) {
+        append_bytes(output_source(characters, source_offset), characters.count());
+    } else {
+        append_escaped(characters, false, source_offset);
+    }
     frame.has_text = true;
     frame.ends_with_block_child = false;
 }

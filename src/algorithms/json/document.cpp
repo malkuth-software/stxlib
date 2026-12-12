@@ -285,11 +285,19 @@ Optional<JsonRef> JsonDocument::element(const JsonRef array, const usize positio
 
 Optional<JsonRef> JsonDocument::member(const JsonRef object, const TextView name) const noexcept {
     if (node(object).kind != JsonNodeKind::object) return Optional<JsonRef>::none();
-    Optional<JsonRef> current = first_child(object);
-    while (current.present()) {
-        const JsonRef value = *current.value();
-        if (node_text(tape_.nodes[value.index - 1]) == name) return current;
-        current = next_sibling(value);
+    const usize length = name.count();
+    const char last = length == 0U ? '\0' : name.data()[length - 1U];
+    u32 index = tape_.nodes[object.index].bytes == 0U ? 0U : object.index + 2U;
+    while (index != 0U) {
+        const JsonNode& key = tape_.nodes[index - 1U];
+        if (key.bytes == length) {
+            const char* const text = tape_.arena + key.offset;
+            if ((length == 0U || text[length - 1U] == last) &&
+                detail::bytes_equal(text, name.data(), length)) {
+                return Optional<JsonRef>::of(JsonRef{index});
+            }
+        }
+        index = tape_.nodes[index].next;
     }
     return Optional<JsonRef>::none();
 }

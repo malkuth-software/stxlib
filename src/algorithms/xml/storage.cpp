@@ -43,18 +43,6 @@ private:
     usize used_{0};
 };
 
-// Creates a table of `count` value-initialised Entry objects in `bytes`
-// (an array object, so indexing it is indexing that array), and returns
-// its first element through storage_as: the table starts at a multiple of
-// storage_alignment, which is a multiple of alignof(Entry). Null for none.
-template <typename Entry>
-[[nodiscard]] Entry* create_table(unsigned char* const bytes, const usize count) noexcept {
-    static_assert(storage_alignment % alignof(Entry) == 0U, "every table start is aligned for its entries");
-    if (bytes == nullptr || count == 0U) return nullptr;
-    ::new (static_cast<void*>(bytes)) Entry[count]();
-    Entry* const table = storage_as<Entry, storage_alignment>(bytes);
-    return table;
-}
 
 } // namespace
 
@@ -71,19 +59,19 @@ SetUp Storage::set_up(void* const memory, const usize bytes, const StorageLimits
     // text are bytes of the block, written and read as char.
     Carver carver(static_cast<unsigned char*>(memory));
     detail::ReadTables tables{};
-    tables.nodes = create_table<detail::Node>(carver.take(limits.maximum_nodes, sizeof(detail::Node)),
+    tables.nodes = detail::create_table<detail::Node>(carver.take(limits.maximum_nodes, sizeof(detail::Node)),
                                               limits.maximum_nodes);
     tables.node_capacity = limits.maximum_nodes;
-    tables.attributes = create_table<detail::Attribute>(
+    tables.attributes = detail::create_table<detail::Attribute>(
         carver.take(limits.maximum_attributes, sizeof(detail::Attribute)), limits.maximum_attributes);
     tables.attribute_capacity = limits.maximum_attributes;
     if (limits.locations) {
-        tables.element_locations = create_table<ElementLocation>(
+        tables.element_locations = detail::create_table<ElementLocation>(
             carver.take(limits.maximum_nodes, sizeof(ElementLocation)), limits.maximum_nodes);
-        tables.attribute_locations = create_table<AttributeLocation>(
+        tables.attribute_locations = detail::create_table<AttributeLocation>(
             carver.take(limits.maximum_attributes, sizeof(AttributeLocation)), limits.maximum_attributes);
     }
-    tables.frames = create_table<detail::ReaderFrame>(
+    tables.frames = detail::create_table<detail::ReaderFrame>(
         carver.take(limits.maximum_depth, sizeof(detail::ReaderFrame)), limits.maximum_depth);
     tables.frame_capacity = limits.maximum_depth;
     unsigned char* const arena = carver.take(limits.maximum_arena_bytes, 1);

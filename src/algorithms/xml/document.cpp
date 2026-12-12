@@ -219,10 +219,18 @@ TextView Document::attribute_value(const NodeRef element, const usize index) con
 
 Optional<TextView> Document::find_attribute(const NodeRef element, const TextView attribute_name) const& noexcept {
     const detail::Node& found = element_at(element);
-    const detail::Attribute* const attributes = tables().attributes;
+    // element_at checked the generation and kind. No mutation or call-out
+    // can intervene here. Reject different lengths and suffixes before
+    // comparing whole names (common prefixes such as data-* and xmlns:*).
+    const usize length = attribute_name.count();
+    if (length == 0U || found.attribute_count == 0U) { return Optional<TextView>::none(); }
+    const char last = attribute_name.data()[length - 1U];
+    const detail::Attribute* const attributes = tables_.attributes + found.first_attribute;
     for (u32 index = 0; index < found.attribute_count; ++index) {
-        const detail::Attribute& attribute = attributes[found.first_attribute + index];
-        if (arena_text(attribute.name_offset, attribute.name_count) == attribute_name) {
+        const detail::Attribute& attribute = attributes[index];
+        if (attribute.name_count != length) { continue; }
+        const char* const name = tables_.arena + attribute.name_offset;
+        if (name[length - 1U] == last && stxlib::detail::bytes_equal(name, attribute_name.data(), length)) {
             return Optional<TextView>::of(arena_text(attribute.value_offset, attribute.value_count));
         }
     }

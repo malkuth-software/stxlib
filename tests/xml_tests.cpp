@@ -383,6 +383,46 @@ void limits() {
     require_error("<a>\xF0\x9F\x98\x80" "a</a>", Error::value_too_long, "a multi-byte character crossing", values);
 }
 
+// A writer may be handed a view of the string it appends to. The input
+// must remain readable if adding markup relocates that string.
+void writer_output_input() {
+    Utf8String output;
+    const std::string name(64, 'a');
+    for (unsigned i = 0; i < 64; ++i) CHECK(!output.append_code_point(U'a').failed());
+    WriteOptions options{};
+    options.declaration = false;
+    options.indent_spaces = 0;
+    options.allow_mixed_content = true;
+    Writer writer(output, options, Limits{});
+    const TextView held = output.view();
+    writer.start_element(View<char>(held.data(), held.count()));
+    writer.end_element();
+    CHECK(writer.finish() == Error::none);
+    CHECK(text_of(output.view()) == name + "<" + name + "/>");
+    Utf8String content;
+    for (unsigned i = 0; i < 64; ++i) CHECK(!content.append_code_point(U'a').failed());
+    CHECK(!content.append_code_point(U'&').failed());
+    Writer words(content, options, Limits{});
+    words.start_element(bytes_of("r"));
+    const TextView borrowed = content.view();
+    words.text(View<char>(borrowed.data(), 65));
+    words.end_element();
+    CHECK(words.finish() == Error::none);
+    CHECK(text_of(content.view()) == name + "&<r>" + name + "&amp;</r>");
+    Utf8String attributes;
+    for (unsigned i = 0; i < 64; ++i) CHECK(!attributes.append_code_point(U'a').failed());
+    Writer named(attributes, options, Limits{});
+    named.start_element(bytes_of("r"));
+    const TextView names = attributes.view();
+    const View<char> repeated(names.data(), 64);
+    named.attribute(repeated, repeated);
+    named.end_element();
+    CHECK(named.finish() == Error::none);
+    CHECK(text_of(attributes.view()) == name + "<r " + name + "=\"" + name + "\"/>");
+
+
+}
+
 // The documented form, through the streaming calls.
 std::string write_sample(const WriteOptions& options, const Limits& limits, Error& error) {
     Utf8String output;
@@ -967,6 +1007,7 @@ void seeded_mutation() {
 } // namespace
 
 int main() {
+    writer_output_input();
     conformance();
     malformed();
     truncation();

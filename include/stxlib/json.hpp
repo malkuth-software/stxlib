@@ -325,7 +325,9 @@ private:
     [[nodiscard]] bool before_value() noexcept;
     void after_value() noexcept;
     void append(TextView text) noexcept;
-    void append_escaped(TextView text) noexcept;
+    void append_escaped(TextView text, usize source_offset) noexcept;
+    [[nodiscard]] usize output_source_offset(const void* bytes, usize count) const noexcept;
+    [[nodiscard]] const char* output_source(const void* bytes, usize source_offset) const noexcept;
     void fail(ErrorKind kind, TextView message) noexcept;
 
     Utf8String& output_;

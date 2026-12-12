@@ -449,6 +449,62 @@ Error write_sample(void* const memory, const usize bytes, std::string& text) {
     return error;
 }
 
+// Exercise every alignment of the eight-byte literal scan, including
+// the tails. At a limit the old refusal order matters: storage fails on
+// the byte that does not fit, while an attribute length names its quote.
+void literal_boundaries() {
+    for (usize size = 0; size <= 33; ++size) {
+        const std::string prefix(size, 'x');
+        const std::string attribute = "<a b='" + prefix + "y'/>";
+        const std::string content = "<a>" + prefix + "y</a>";
+        for (unsigned char& byte : block) { byte = 0xA5U; }
+        Storage storage{};
+        CHECK(storage.set_up(block, block_bytes, limits_of(4, 2, size + 2, 2, 0, true)) == SetUp::accepted);
+        Limits limits = read_limits(2);
+        limits.maximum_value_bytes = size;
+        const ReadResult short_arena = storage.read(bytes_of(attribute), limits, ReadMode::strict);
+        const ReadFailure* const arena_error = short_arena.error();
+        CHECK(arena_error && (*arena_error).error == Error::arena_storage_exceeded &&
+              (*arena_error).position.byte_offset == 6U + size);
+        const ReadResult short_text = storage.read(bytes_of(content), limits, ReadMode::strict);
+        const ReadFailure* const text_error = short_text.error();
+        CHECK(text_error && (*text_error).error == Error::value_too_long &&
+              (*text_error).position.byte_offset == 3U + size);
+        const ReadResult complete = storage.read(bytes_of("<a b='" + prefix + "'/>"), limits, ReadMode::strict);
+        CHECK(complete.succeeded());
+        if (complete.succeeded()) {
+            const Document& document = *complete.document();
+            CHECK(text_of(document.attribute_value(document.root(), 0)) == prefix);
+            CHECK(document.child_count(document.root()) == 0);
+        }
+    }
+}
+
+// These names have identical filter bits. Only the full comparison may
+// reject a duplicate, and only among this element's own attributes.
+void colliding_attributes() {
+    Storage storage{};
+    CHECK(storage.set_up(block, block_bytes / 2U, limits_of(8, 8, 256, 4)) == SetUp::accepted);
+    const Limits limits = read_limits(4);
+    const ReadResult good = storage.read(bytes_of("<a abcba='1' axcba='2'><b abcba='3'/></a>"),
+                                         limits, ReadMode::strict);
+    CHECK(good.succeeded());
+    if (!good.succeeded()) { return; }
+    const Document& document = *good.document();
+    const stxlib::Optional<TextView> second = document.find_attribute(document.root(), "axcba");
+    CHECK(second.present() && *second.value() == "2");
+    const ReadResult bad = storage.read(bytes_of("<a abcba='1' axcba='2' abcba='3'/>"), limits, ReadMode::strict);
+    CHECK(bad.error() && (*bad.error()).error == Error::duplicate_attribute);
+    CHECK(!document.current());
+    Writer writer(block + block_bytes / 2U, block_bytes / 2U, WriteOptions{}, limits);
+    writer.start_element(bytes_of("a"));
+    writer.attribute(bytes_of("abcba"), bytes_of("1"));
+    writer.attribute(bytes_of("axcba"), bytes_of("2"));
+    CHECK(writer.error() == Error::none);
+    writer.attribute(bytes_of("abcba"), bytes_of("3"));
+    CHECK(writer.error() == Error::duplicate_attribute);
+}
+
 void bounded_writer() {
     std::string sample;
     CHECK(write_sample(block, block_bytes, sample) == Error::none);
@@ -553,6 +609,8 @@ int main() {
     reuse_and_generations();
     located_and_unlocated();
     walk();
+    literal_boundaries();
+    colliding_attributes();
     bounded_writer();
     bounded_round_trip();
     return stxlib_tests::finish("xml_bounded");

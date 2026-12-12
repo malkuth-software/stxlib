@@ -330,8 +330,12 @@ struct WriterFrame final {
     // line: the end tag is indented.
     bool ends_with_block_child{false};
     u32 attribute_count{0};
-    // Bytes of the current run of text (since the last child).
-    usize run_bytes{0};
+    // Only an open start tag takes attributes. Its duplicate filter
+    // gives way to the text count on the first text or child.
+    union {
+        usize attribute_bits{0};
+        usize run_bytes;
+    };
 };
 
 // The tables a document's queries read: the first node_count nodes, and so
@@ -751,8 +755,9 @@ public:
 
     // Takes `memory` (`bytes` long, aligned to storage_alignment, at least
     // storage_bytes(limits)) for the tables `limits` describe, and creates
-    // the typed tables in it (each entry value-initialised, once, here; a
-    // refusal writes nothing). Once only.
+    // the typed arrays in it. Each read constructs just its live entries.
+    // Unused capacity is left untouched. A refusal writes nothing.
+    // Once only. Keep the input separate from this workspace.
     [[nodiscard]] SetUp set_up(void* memory, usize bytes, const StorageLimits& limits) noexcept;
 
     [[nodiscard]] bool ready() const noexcept { return ready_; }
@@ -910,7 +915,9 @@ private:
     void fail(Error error) noexcept;
     void append(TextView piece) noexcept;
     void append_bytes(const char* bytes, usize count) noexcept;
-    void append_escaped(View<char> text, bool attribute_value) noexcept;
+    void append_escaped(View<char> text, bool attribute_value, usize source_offset) noexcept;
+    [[nodiscard]] usize output_source_offset(View<char> input) const noexcept;
+    [[nodiscard]] const char* output_source(View<char> input, usize offset) const noexcept;
     void indent(usize depth) noexcept;
     [[nodiscard]] usize output_count() const noexcept;
     [[nodiscard]] const char* output_data() const noexcept;
