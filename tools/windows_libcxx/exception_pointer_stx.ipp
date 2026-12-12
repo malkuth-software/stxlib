@@ -1,7 +1,7 @@
 // The STXlib static Windows runtime owns the exception record. LLVM 23
 // supplies the pointer-sized class, its inline moves, swap and equality.
 // Compiled only inside the pinned libc++ exception.cpp on the Microsoft ABI.
-#include <__exception/exception_ptr.h>
+#include <exception>
 
 namespace stxlib::msvc_runtime {
 void* capture_current() noexcept;
@@ -58,5 +58,15 @@ exception_ptr current_exception() noexcept {
         throw bad_exception();
     }
     stxlib::msvc_runtime::rethrow_captured(value.__ptr_);
+}
+nested_exception::nested_exception() noexcept : __ptr_(current_exception()) {}
+
+nested_exception::~nested_exception() noexcept {}
+
+[[noreturn]] void nested_exception::rethrow_nested() const {
+    if (!__ptr_) {
+        terminate();
+    }
+    rethrow_exception(__ptr_);
 }
 } // namespace std
