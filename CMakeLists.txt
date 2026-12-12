@@ -1250,6 +1250,11 @@ if(STXLIB_TESTS)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
     endforeach()
+    # Settings persists values through numeric_text and checks the written
+    # record with BLAKE2s. The settings executable needs both archives.
+    if(TARGET stxlib_settings_tests)
+        target_link_libraries(stxlib_settings_tests PRIVATE stxlib::algorithms)
+    endif()
     # rounding_tests' and heap_tests' sample generators are marked
     # STXLIB_MODULAR (core/checked.hpp).
     target_include_directories(stxlib_rounding_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
