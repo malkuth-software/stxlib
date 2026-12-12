@@ -269,3 +269,36 @@ void __cdecl __ExceptionPtrCopyException(void* storage, const void* object, cons
     add_uncaught(1);
     raise_handled(exception);
 }
+
+// libc++ 23 stores a single owning pointer. Keep the old two-word ABI for
+// existing consumers. Only the block crosses the new boundary, never an
+// address of the caller's one-word exception_ptr. A capture transfers one
+// reference and a rethrow borrows the caller's live reference.
+namespace stxlib::msvc_runtime {
+
+void* capture_current() noexcept {
+    Pointer value{};
+    __ExceptionPtrCurrentException(&value);
+    return value.block;
+}
+
+void* capture_object(const void* object, const void* info) noexcept {
+    Pointer value{};
+    __ExceptionPtrCopyException(&value, object, info);
+    return value.block;
+}
+
+void retain_exception(void* block) noexcept {
+    retain_block(static_cast<ExceptionBlock*>(block));
+}
+
+void release_exception(void* block) noexcept {
+    release_block(static_cast<ExceptionBlock*>(block));
+}
+
+[[noreturn]] void rethrow_captured(void* block) {
+    const Pointer value{static_cast<ExceptionBlock*>(block), nullptr};
+    __ExceptionPtrRethrow(&value);
+}
+
+} // namespace stxlib::msvc_runtime
