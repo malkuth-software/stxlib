@@ -85,7 +85,10 @@ inline constexpr TextView modern_protocol_version = "2026-07-28";
 // The legacy revisions an `initialize` may negotiate, newest first. A client
 // asking for another gets the newest.
 inline constexpr usize legacy_protocol_version_count = 3;
-[[nodiscard]] TextView legacy_protocol_version(usize position) noexcept;
+struct legacy_protocol_version_t final {
+    [[nodiscard]] TextView operator()(usize position) const noexcept;
+};
+inline constexpr legacy_protocol_version_t legacy_protocol_version{};
 
 // JSON-RPC and MCP error codes this server sends.
 enum class RpcError : i32 {
@@ -519,10 +522,16 @@ struct ServerState;
 // newline framing, in-place delivery, options.message_limit, over-long
 // lines skipped (answered -32600, the stream goes on), and the input kept
 // open for replies after the client's end (receive_ended).
-[[nodiscard]] io::StreamOptions stream_options(const ServerOptions& options) noexcept;
+struct stream_options_t final {
+    [[nodiscard]] io::StreamOptions operator()(const ServerOptions& options) const noexcept;
+};
+inline constexpr stream_options_t stream_options{};
 // The receive window (io::LoopLimits::receive_window_bytes) such a stream
 // needs: message_limit and a little slack.
-[[nodiscard]] usize stream_window_bytes(const ServerOptions& options) noexcept;
+struct stream_window_bytes_t final {
+    [[nodiscard]] usize operator()(const ServerOptions& options) const noexcept;
+};
+inline constexpr stream_window_bytes_t stream_window_bytes{};
 
 // One MCP server over one pair of pipes. Move-only; destruction stops it
 // and waits (stop then wait).

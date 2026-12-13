@@ -174,7 +174,7 @@ engine = { ranges = { bytes = "[0, 65536]" } }
 name = "read_file"
 kind = "free"
 thread = "any"
-declarations = ["[[nodiscard]] OperationResult<Buffer<Byte>> read_file(const Path& path, usize limit) noexcept;"]
+declarations = ["[[nodiscard]] OperationResult<Buffer<Byte>> operator()(const Path& path, usize limit) const noexcept;"]
 fails = [
   { failure = "limit_exceeded", when = "too_long: more than limit bytes, checked before allocating, or grown past limit while read" },
   { failure = "not_found" },
@@ -187,7 +187,7 @@ engine = { invoke = "::stxlib::read_file(::stxlib_ic::inputs::scratch_file(slot)
 name = "write_file"
 kind = "free"
 thread = "any"
-declarations = ["[[nodiscard]] OperationStatus write_file(const Path& path, View<Byte> content, Durability level) noexcept;"]
+declarations = ["[[nodiscard]] OperationStatus operator()(const Path& path, View<Byte> content, Durability level) const noexcept;"]
 fails = [
   { failure = "invalid_argument", when = "invalid_name: a path without a final name" },
   { failure = "not_found", when = "the directory does not exist, or another program removed it; nothing is written" },
@@ -201,7 +201,7 @@ engine = { invoke = "::stxlib::write_file(::stxlib_ic::inputs::scratch_file(slot
 name = "inspect"
 kind = "free"
 thread = "any"
-declarations = ["[[nodiscard]] OperationResult<FileInformation> inspect(const Path& path, LinkMode links) noexcept;"]
+declarations = ["[[nodiscard]] OperationResult<FileInformation> operator()(const Path& path, LinkMode links) const noexcept;"]
 fails = [{ failure = "not_found", when = "nothing has that name" }]
 engine = { invoke = "::stxlib::inspect(::stxlib_ic::inputs::scratch_file(slot), static_cast<stxlib::LinkMode>(links))", draws = { links = "u8" }, ranges = { links = "[0, 1]" }, result_type = "stxlib::FileInformation" }
 
@@ -209,14 +209,14 @@ engine = { invoke = "::stxlib::inspect(::stxlib_ic::inputs::scratch_file(slot), 
 name = "identify"
 kind = "free"
 thread = "any"
-declarations = ["[[nodiscard]] OperationResult<FileIdentity> identify(const Path& path) noexcept;"]
+declarations = ["[[nodiscard]] OperationResult<FileIdentity> operator()(const Path& path) const noexcept;"]
 fails = [{ failure = "not_found", when = "nothing has that name" }]
 
 [[call]]
 name = "create_directory"
 kind = "free"
 thread = "any"
-declarations = ["[[nodiscard]] OperationStatus create_directory(const Path& path) noexcept;"]
+declarations = ["[[nodiscard]] OperationStatus operator()(const Path& path) const noexcept;"]
 fails = [{ failure = "already_exists", when = "anything has that name" }]
 engine = { skip = "its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code" }
 
@@ -224,7 +224,7 @@ engine = { skip = "its declaration names some of its failures, not all (not_foun
 name = "create_directories"
 kind = "free"
 thread = "any"
-declarations = ["[[nodiscard]] OperationStatus create_directories(const Path& path) noexcept;"]
+declarations = ["[[nodiscard]] OperationStatus operator()(const Path& path) const noexcept;"]
 fails = [{ failure = "invalid_argument", when = "not_a_directory: the name exists as something else", leaves = "partial" }]
 engine = { skip = "its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code" }
 
@@ -232,7 +232,7 @@ engine = { skip = "its declaration names some of its failures, not all (not_foun
 name = "remove"
 kind = "free"
 thread = "any"
-declarations = ["[[nodiscard]] OperationStatus remove(const Path& path) noexcept;"]
+declarations = ["[[nodiscard]] OperationStatus operator()(const Path& path) const noexcept;"]
 fails = [
   { failure = "not_found", when = "nothing has that name" },
   { failure = "invalid_argument", when = "directory_not_empty" },
@@ -243,7 +243,7 @@ engine = { invoke = "::stxlib::remove(::stxlib_ic::inputs::scratch_file(slot))" 
 name = "remove_tree"
 kind = "free"
 thread = "any"
-declarations = ["[[nodiscard]] OperationResult<u64> remove_tree(const Path& path, const RemoveTreeLimits& limits = {}) noexcept;"]
+declarations = ["[[nodiscard]] OperationResult<u64> operator()(const Path& path, const RemoveTreeLimits& limits = {}) const noexcept;"]
 fails = [
   { failure = "limit_exceeded", when = "too_long: deeper than limits.depth or more than limits.entries_per_directory in one directory; busy: a parent changed", leaves = "partial" },
 ]
@@ -253,7 +253,7 @@ engine = { skip = "its declaration names some of its failures, not all (not_foun
 name = "rename"
 kind = "free"
 thread = "any"
-declarations = ["[[nodiscard]] OperationStatus rename(const Path& from, const Path& to) noexcept;"]
+declarations = ["[[nodiscard]] OperationStatus operator()(const Path& from, const Path& to) const noexcept;"]
 fails = [{ failure = "unsupported", when = "cross_device" }]
 engine = { skip = "its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code" }
 
@@ -261,7 +261,7 @@ engine = { skip = "its declaration names some of its failures, not all (not_foun
 name = "copy_file"
 kind = "free"
 thread = "any"
-declarations = ["[[nodiscard]] OperationStatus copy_file(const Path& from, const Path& to, CopyMode mode,"]
+declarations = ["[[nodiscard]] OperationStatus operator()(const Path& from, const Path& to, CopyMode mode,"]
 fails = [{ failure = "already_exists", when = "fail_if_exists and to exists, or from and to are one file" }]
 engine = { skip = "its declaration names some of its failures, not all (not_found among those left out); driven, it would report the declaration rather than the code" }
 
@@ -269,7 +269,7 @@ engine = { skip = "its declaration names some of its failures, not all (not_foun
 name = "list_directory"
 kind = "free"
 thread = "any"
-declarations = ["[[nodiscard]] OperationResult<DirectoryListing> list_directory(const Path& path, usize limit) noexcept;"]
+declarations = ["[[nodiscard]] OperationResult<DirectoryListing> operator()(const Path& path, usize limit) const noexcept;"]
 fails = [
   { failure = "limit_exceeded", when = "too_long: more than limit entries, unnamed ones included" },
   { failure = "out_of_memory" },

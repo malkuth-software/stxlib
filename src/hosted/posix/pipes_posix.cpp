@@ -124,7 +124,7 @@ OperationStatus PipeWriter::write_all(const View<Byte> bytes) noexcept {
     return OperationStatus::success();
 }
 
-OperationResult<PipePair> create_pipe() noexcept {
+OperationResult<PipePair> create_pipe_t::operator()() const noexcept {
     const Operation operation = "stxlib.pipes.create";
     if (!capability_supported(Capability::anonymous_pipes)) {
         return OperationResult<PipePair>::failure(host_failure::record(ErrorKind::unsupported, operation,
@@ -143,7 +143,7 @@ OperationResult<PipePair> create_pipe() noexcept {
     return OperationResult<PipePair>::success(static_cast<PipePair&&>(pair));
 }
 
-OperationResult<ProtocolStreams> claim_protocol_streams() noexcept {
+OperationResult<ProtocolStreams> claim_protocol_streams_t::operator()() const noexcept {
     const Operation operation = "stxlib.pipes.claim_protocol_streams";
     if (!capability_supported(Capability::anonymous_pipes)) {
         return OperationResult<ProtocolStreams>::failure(host_failure::record(ErrorKind::unsupported, operation,

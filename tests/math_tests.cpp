@@ -13,6 +13,7 @@
 // that changed any bit fails it.
 
 #include "exact_scale.hpp"
+#include "function_object_pointer.hpp"
 #include "stxlib/math.hpp"
 
 #include "reference/sincos_worst_cases.hpp"
@@ -2286,27 +2287,27 @@ struct FlushBinary final {
 };
 
 const FlushUnary flush_unary[] = {
-    {"exp", stxlib::math::exp, unflushed::exp, stxlib::math::exp, unflushed::exp},
-    {"log", stxlib::math::log, unflushed::log, stxlib::math::log, unflushed::log},
-    {"log2", stxlib::math::log2, unflushed::log2, stxlib::math::log2, unflushed::log2},
-    {"log10", stxlib::math::log10, unflushed::log10, stxlib::math::log10, unflushed::log10},
-    {"atan", stxlib::math::atan, unflushed::atan, stxlib::math::atan, unflushed::atan},
-    {"asin", stxlib::math::asin, unflushed::asin, stxlib::math::asin, unflushed::asin},
-    {"acos", stxlib::math::acos, unflushed::acos, stxlib::math::acos, unflushed::acos},
-    {"tan", stxlib::math::tan, unflushed::tan, stxlib::math::tan, unflushed::tan},
-    {"cbrt", stxlib::math::cbrt, unflushed::cbrt, stxlib::math::cbrt, unflushed::cbrt},
-    {"sinh", stxlib::math::sinh, unflushed::sinh, stxlib::math::sinh, unflushed::sinh},
-    {"cosh", stxlib::math::cosh, unflushed::cosh, stxlib::math::cosh, unflushed::cosh},
-    {"tanh", stxlib::math::tanh, unflushed::tanh, stxlib::math::tanh, unflushed::tanh},
-    {"asinh", stxlib::math::asinh, unflushed::asinh, stxlib::math::asinh, unflushed::asinh},
-    {"acosh", stxlib::math::acosh, unflushed::acosh, stxlib::math::acosh, unflushed::acosh},
-    {"atanh", stxlib::math::atanh, unflushed::atanh, stxlib::math::atanh, unflushed::atanh},
+    {"exp", &stxlib_tests::call_float<stxlib::math::exp_t, stxlib::math::exp>, unflushed::exp, &stxlib_tests::call_double<stxlib::math::exp_t, stxlib::math::exp>, unflushed::exp},
+    {"log", &stxlib_tests::call_float<stxlib::math::log_t, stxlib::math::log>, unflushed::log, &stxlib_tests::call_double<stxlib::math::log_t, stxlib::math::log>, unflushed::log},
+    {"log2", &stxlib_tests::call_float<stxlib::math::log2_t, stxlib::math::log2>, unflushed::log2, &stxlib_tests::call_double<stxlib::math::log2_t, stxlib::math::log2>, unflushed::log2},
+    {"log10", &stxlib_tests::call_float<stxlib::math::log10_t, stxlib::math::log10>, unflushed::log10, &stxlib_tests::call_double<stxlib::math::log10_t, stxlib::math::log10>, unflushed::log10},
+    {"atan", &stxlib_tests::call_float<stxlib::math::atan_t, stxlib::math::atan>, unflushed::atan, &stxlib_tests::call_double<stxlib::math::atan_t, stxlib::math::atan>, unflushed::atan},
+    {"asin", &stxlib_tests::call_float<stxlib::math::asin_t, stxlib::math::asin>, unflushed::asin, &stxlib_tests::call_double<stxlib::math::asin_t, stxlib::math::asin>, unflushed::asin},
+    {"acos", &stxlib_tests::call_float<stxlib::math::acos_t, stxlib::math::acos>, unflushed::acos, &stxlib_tests::call_double<stxlib::math::acos_t, stxlib::math::acos>, unflushed::acos},
+    {"tan", &stxlib_tests::call_float<stxlib::math::tan_t, stxlib::math::tan>, unflushed::tan, &stxlib_tests::call_double<stxlib::math::tan_t, stxlib::math::tan>, unflushed::tan},
+    {"cbrt", &stxlib_tests::call_float<stxlib::math::cbrt_t, stxlib::math::cbrt>, unflushed::cbrt, &stxlib_tests::call_double<stxlib::math::cbrt_t, stxlib::math::cbrt>, unflushed::cbrt},
+    {"sinh", &stxlib_tests::call_float<stxlib::math::sinh_t, stxlib::math::sinh>, unflushed::sinh, &stxlib_tests::call_double<stxlib::math::sinh_t, stxlib::math::sinh>, unflushed::sinh},
+    {"cosh", &stxlib_tests::call_float<stxlib::math::cosh_t, stxlib::math::cosh>, unflushed::cosh, &stxlib_tests::call_double<stxlib::math::cosh_t, stxlib::math::cosh>, unflushed::cosh},
+    {"tanh", &stxlib_tests::call_float<stxlib::math::tanh_t, stxlib::math::tanh>, unflushed::tanh, &stxlib_tests::call_double<stxlib::math::tanh_t, stxlib::math::tanh>, unflushed::tanh},
+    {"asinh", &stxlib_tests::call_float<stxlib::math::asinh_t, stxlib::math::asinh>, unflushed::asinh, &stxlib_tests::call_double<stxlib::math::asinh_t, stxlib::math::asinh>, unflushed::asinh},
+    {"acosh", &stxlib_tests::call_float<stxlib::math::acosh_t, stxlib::math::acosh>, unflushed::acosh, &stxlib_tests::call_double<stxlib::math::acosh_t, stxlib::math::acosh>, unflushed::acosh},
+    {"atanh", &stxlib_tests::call_float<stxlib::math::atanh_t, stxlib::math::atanh>, unflushed::atanh, &stxlib_tests::call_double<stxlib::math::atanh_t, stxlib::math::atanh>, unflushed::atanh},
 };
 
 const FlushBinary flush_binary[] = {
-    {"pow", stxlib::math::pow, unflushed::pow, stxlib::math::pow, unflushed::pow},
-    {"hypot", stxlib::math::hypot, unflushed::hypot, stxlib::math::hypot, unflushed::hypot},
-    {"atan2", stxlib::math::atan2, unflushed::atan2, stxlib::math::atan2, unflushed::atan2},
+    {"pow", &stxlib_tests::call_float_pair<stxlib::math::pow_t, stxlib::math::pow>, unflushed::pow, &stxlib_tests::call_double_pair<stxlib::math::pow_t, stxlib::math::pow>, unflushed::pow},
+    {"hypot", &stxlib_tests::call_float_pair<stxlib::math::hypot_t, stxlib::math::hypot>, unflushed::hypot, &stxlib_tests::call_double_pair<stxlib::math::hypot_t, stxlib::math::hypot>, unflushed::hypot},
+    {"atan2", &stxlib_tests::call_float_pair<stxlib::math::atan2_t, stxlib::math::atan2>, unflushed::atan2, &stxlib_tests::call_double_pair<stxlib::math::atan2_t, stxlib::math::atan2>, unflushed::atan2},
 };
 
 // Partners for the two-argument functions: zeros, subnormals at both ends,

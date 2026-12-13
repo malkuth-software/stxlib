@@ -35,7 +35,7 @@ float flush(const float value) noexcept {
 
 } // namespace
 
-void sincos(const float angle, float& s, float& c) noexcept {
+void sincos_t::operator()(const float angle, float& s, float& c) const noexcept {
     float kernel_s = 0.0f;
     float kernel_c = 0.0f;
     unflushed::sincos(flush(angle), kernel_s, kernel_c);
@@ -43,7 +43,7 @@ void sincos(const float angle, float& s, float& c) noexcept {
     c = flush(kernel_c);
 }
 
-void sincos(const double x, double& s, double& c) noexcept {
+void sincos_t::operator()(const double x, double& s, double& c) const noexcept {
     double kernel_s = 0.0;
     double kernel_c = 0.0;
     unflushed::sincos(flush(x), kernel_s, kernel_c);
@@ -53,245 +53,245 @@ void sincos(const double x, double& s, double& c) noexcept {
 
 // sin and cos as single functions (roadmap R1): fronts over sincos above,
 // so their bits and contracts are sincos'.
-float sin(const float angle) noexcept {
+float sin_t::operator()(const float angle) const noexcept {
     float s = 0.0f;
     float c = 0.0f;
     sincos(angle, s, c);
     return s;
 }
 
-float cos(const float angle) noexcept {
+float cos_t::operator()(const float angle) const noexcept {
     float s = 0.0f;
     float c = 0.0f;
     sincos(angle, s, c);
     return c;
 }
 
-double sin(const double x) noexcept {
+double sin_t::operator()(const double x) const noexcept {
     double s = 0.0;
     double c = 0.0;
     sincos(x, s, c);
     return s;
 }
 
-double cos(const double x) noexcept {
+double cos_t::operator()(const double x) const noexcept {
     double s = 0.0;
     double c = 0.0;
     sincos(x, s, c);
     return c;
 }
 
-float exp(const float x) noexcept {
+float exp_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::exp(flush(x)));
     return result;
 }
 
-double exp(const double x) noexcept {
+double exp_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::exp(flush(x)));
     return result;
 }
 
-double log(const double x) noexcept {
+double log_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::log(flush(x)));
     return result;
 }
 
-float log(const float x) noexcept {
+float log_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::log(flush(x)));
     return result;
 }
 
-double log2(const double x) noexcept {
+double log2_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::log2(flush(x)));
     return result;
 }
 
-float log2(const float x) noexcept {
+float log2_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::log2(flush(x)));
     return result;
 }
 
-double log10(const double x) noexcept {
+double log10_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::log10(flush(x)));
     return result;
 }
 
-float log10(const float x) noexcept {
+float log10_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::log10(flush(x)));
     return result;
 }
 
-double pow(const double x, const double y) noexcept {
+double pow_t::operator()(const double x, const double y) const noexcept {
     const double result = flush(unflushed::pow(flush(x), flush(y)));
     return result;
 }
 
-float pow(const float x, const float y) noexcept {
+float pow_t::operator()(const float x, const float y) const noexcept {
     const float result = flush(unflushed::pow(flush(x), flush(y)));
     return result;
 }
 
-double hypot(const double x, const double y) noexcept {
+double hypot_t::operator()(const double x, const double y) const noexcept {
     const double result = flush(unflushed::hypot(flush(x), flush(y)));
     return result;
 }
 
-float hypot(const float x, const float y) noexcept {
+float hypot_t::operator()(const float x, const float y) const noexcept {
     const float result = flush(unflushed::hypot(flush(x), flush(y)));
     return result;
 }
 
-double atan(const double x) noexcept {
+double atan_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::atan(flush(x)));
     return result;
 }
 
-float atan(const float x) noexcept {
+float atan_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::atan(flush(x)));
     return result;
 }
 
-double atan2(const double y, const double x) noexcept {
+double atan2_t::operator()(const double y, const double x) const noexcept {
     const double result = flush(unflushed::atan2(flush(y), flush(x)));
     return result;
 }
 
-float atan2(const float y, const float x) noexcept {
+float atan2_t::operator()(const float y, const float x) const noexcept {
     const float result = flush(unflushed::atan2(flush(y), flush(x)));
     return result;
 }
 
-double asin(const double x) noexcept {
+double asin_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::asin(flush(x)));
     return result;
 }
 
-float asin(const float x) noexcept {
+float asin_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::asin(flush(x)));
     return result;
 }
 
-double acos(const double x) noexcept {
+double acos_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::acos(flush(x)));
     return result;
 }
 
-float acos(const float x) noexcept {
+float acos_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::acos(flush(x)));
     return result;
 }
 
-double tan(const double x) noexcept {
+double tan_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::tan(flush(x)));
     return result;
 }
 
-float tan(const float x) noexcept {
+float tan_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::tan(flush(x)));
     return result;
 }
 
-double cbrt(const double x) noexcept {
+double cbrt_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::cbrt(flush(x)));
     return result;
 }
 
-float cbrt(const float x) noexcept {
+float cbrt_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::cbrt(flush(x)));
     return result;
 }
 
-double sinh(const double x) noexcept {
+double sinh_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::sinh(flush(x)));
     return result;
 }
 
-float sinh(const float x) noexcept {
+float sinh_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::sinh(flush(x)));
     return result;
 }
 
-double cosh(const double x) noexcept {
+double cosh_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::cosh(flush(x)));
     return result;
 }
 
-float cosh(const float x) noexcept {
+float cosh_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::cosh(flush(x)));
     return result;
 }
 
-double tanh(const double x) noexcept {
+double tanh_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::tanh(flush(x)));
     return result;
 }
 
-float tanh(const float x) noexcept {
+float tanh_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::tanh(flush(x)));
     return result;
 }
 
-double asinh(const double x) noexcept {
+double asinh_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::asinh(flush(x)));
     return result;
 }
 
-float asinh(const float x) noexcept {
+float asinh_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::asinh(flush(x)));
     return result;
 }
 
-double acosh(const double x) noexcept {
+double acosh_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::acosh(flush(x)));
     return result;
 }
 
-float acosh(const float x) noexcept {
+float acosh_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::acosh(flush(x)));
     return result;
 }
 
-double atanh(const double x) noexcept {
+double atanh_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::atanh(flush(x)));
     return result;
 }
 
-float atanh(const float x) noexcept {
+float atanh_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::atanh(flush(x)));
     return result;
 }
 
-double exp2(const double x) noexcept {
+double exp2_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::exp2(flush(x)));
     return result;
 }
 
-float exp2(const float x) noexcept {
+float exp2_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::exp2(flush(x)));
     return result;
 }
 
-double expm1(const double x) noexcept {
+double expm1_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::expm1(flush(x)));
     return result;
 }
 
-float expm1(const float x) noexcept {
+float expm1_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::expm1(flush(x)));
     return result;
 }
 
-double log1p(const double x) noexcept {
+double log1p_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::log1p(flush(x)));
     return result;
 }
 
-float log1p(const float x) noexcept {
+float log1p_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::log1p(flush(x)));
     return result;
 }
 
-void sincospi(const float x, float& s, float& c) noexcept {
+void sincospi_t::operator()(const float x, float& s, float& c) const noexcept {
     float kernel_s = 0.0f;
     float kernel_c = 0.0f;
     unflushed::sincospi(flush(x), kernel_s, kernel_c);
@@ -299,7 +299,7 @@ void sincospi(const float x, float& s, float& c) noexcept {
     c = flush(kernel_c);
 }
 
-void sincospi(const double x, double& s, double& c) noexcept {
+void sincospi_t::operator()(const double x, double& s, double& c) const noexcept {
     double kernel_s = 0.0;
     double kernel_c = 0.0;
     unflushed::sincospi(flush(x), kernel_s, kernel_c);
@@ -307,59 +307,59 @@ void sincospi(const double x, double& s, double& c) noexcept {
     c = flush(kernel_c);
 }
 
-double sinpi(const double x) noexcept {
+double sinpi_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::sinpi(flush(x)));
     return result;
 }
 
-float sinpi(const float x) noexcept {
+float sinpi_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::sinpi(flush(x)));
     return result;
 }
 
-double cospi(const double x) noexcept {
+double cospi_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::cospi(flush(x)));
     return result;
 }
 
-float cospi(const float x) noexcept {
+float cospi_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::cospi(flush(x)));
     return result;
 }
 
-double sincpi(const double x) noexcept {
+double sincpi_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::sincpi(flush(x)));
     return result;
 }
 
-float sincpi(const float x) noexcept {
+float sincpi_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::sincpi(flush(x)));
     return result;
 }
 
-double cosm1(const double x) noexcept {
+double cosm1_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::cosm1(flush(x)));
     return result;
 }
 
-float cosm1(const float x) noexcept {
+float cosm1_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::cosm1(flush(x)));
     return result;
 }
 
-double cosm1pi(const double x) noexcept {
+double cosm1pi_t::operator()(const double x) const noexcept {
     const double result = flush(unflushed::cosm1pi(flush(x)));
     return result;
 }
 
-float cosm1pi(const float x) noexcept {
+float cosm1pi_t::operator()(const float x) const noexcept {
     const float result = flush(unflushed::cosm1pi(flush(x)));
     return result;
 }
 
 // sincosd writes every zero as +0 (math.hpp): the flush can make a tiny
 // sine -0, and adding +0 changes -0 alone.
-void sincosd(const double x, double& s, double& c) noexcept {
+void sincosd_t::operator()(const double x, double& s, double& c) const noexcept {
     double kernel_s = 0.0;
     double kernel_c = 0.0;
     unflushed::sincosd(flush(x), kernel_s, kernel_c);
@@ -367,7 +367,7 @@ void sincosd(const double x, double& s, double& c) noexcept {
     c = flush(kernel_c) + 0.0;
 }
 
-void sincosd(const float x, float& s, float& c) noexcept {
+void sincosd_t::operator()(const float x, float& s, float& c) const noexcept {
     float kernel_s = 0.0f;
     float kernel_c = 0.0f;
     unflushed::sincosd(flush(x), kernel_s, kernel_c);

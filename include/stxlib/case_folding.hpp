@@ -47,7 +47,10 @@ inline constexpr u32 case_folding_unicode_update = 0;
 // The simple case folding of one code point. A value that is not a scalar
 // value (a surrogate, or above 0x10FFFF) is returned unchanged, as is every
 // code point the table does not list.
-[[nodiscard]] u32 fold_case_simple(u32 code_point) noexcept;
+struct fold_case_simple_t final {
+    [[nodiscard]] u32 operator()(u32 code_point) const noexcept;
+};
+inline constexpr fold_case_simple_t fold_case_simple{};
 
 // The full case folding of one code point: CaseFolding.txt's mapping with
 // status F where the code point has one (105 code points, each to two or
@@ -66,24 +69,36 @@ struct FullFold final {
     u32 scalars[full_fold_longest]{0, 0, 0};
 };
 
-[[nodiscard]] FullFold fold_case_full(u32 code_point) noexcept;
+struct fold_case_full_t final {
+    [[nodiscard]] FullFold operator()(u32 code_point) const noexcept;
+};
+inline constexpr fold_case_full_t fold_case_full{};
 
 // The most bytes the folding of `byte_count` bytes of text takes: no
 // scalar's UTF-8 form grows by more than half (two bytes to three, the
 // largest growth in the table; tools/gen_case_folding.py checks it).
-[[nodiscard]] constexpr usize maximum_folded_bytes(const usize byte_count) noexcept {
-    return byte_count + byte_count / 2;
-}
+struct maximum_folded_bytes_t final {
+    [[nodiscard]] constexpr usize operator()(const usize byte_count) const noexcept {
+        return byte_count + byte_count / 2;
+    }
+};
+inline constexpr maximum_folded_bytes_t maximum_folded_bytes{};
 
 // The bytes the folding of `text` takes, at most maximum_folded_bytes of its
 // count.
-[[nodiscard]] usize folded_bytes(TextView text) noexcept;
+struct folded_bytes_t final {
+    [[nodiscard]] usize operator()(TextView text) const noexcept;
+};
+inline constexpr folded_bytes_t folded_bytes{};
 
 // Writes the simple case folding of `text`, scalar by scalar, to
 // output[0, n) and returns written(that text, well-formed UTF-8); or writes
 // nothing and returns too_small(n) when n > output.count(). The result is
 // borrowed from `output`. Requirement: `output` does not overlap `text`.
-[[nodiscard]] Formatted fold_case(MutableView<char> output, TextView text) noexcept;
+struct fold_case_t final {
+    [[nodiscard]] Formatted operator()(MutableView<char> output, TextView text) const noexcept;
+};
+inline constexpr fold_case_t fold_case{};
 
 // The order of two texts' foldings, scalar value by scalar value, a proper
 // prefix first; the same as comparing the folded bytes, since UTF-8
@@ -96,9 +111,15 @@ enum class TextOrder : i8 {
 };
 
 // Compares without folding into storage.
-[[nodiscard]] TextOrder compare_folded(TextView left, TextView right) noexcept;
+struct compare_folded_t final {
+    [[nodiscard]] TextOrder operator()(TextView left, TextView right) const noexcept;
+};
+inline constexpr compare_folded_t compare_folded{};
 
 // Whether the texts are equal after simple case folding.
-[[nodiscard]] bool equal_folded(TextView left, TextView right) noexcept;
+struct equal_folded_t final {
+    [[nodiscard]] bool operator()(TextView left, TextView right) const noexcept;
+};
+inline constexpr equal_folded_t equal_folded{};
 
 } // namespace stxlib::text

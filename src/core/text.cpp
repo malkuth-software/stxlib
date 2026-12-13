@@ -24,7 +24,7 @@ void literal_is_not_utf8() noexcept {
 
 } // namespace detail
 
-OperationResult<TextView> validate_utf8(const char* const bytes, const usize count) noexcept {
+OperationResult<TextView> validate_utf8_t::operator()(const char* const bytes, const usize count) const noexcept {
     STXLIB_REQUIRE(bytes != nullptr || count == 0, "validate_utf8: a null pointer with a non-zero count");
     if (count == 0) return OperationResult<TextView>::success(TextView());
     const usize prefix = detail::utf8_prefix(bytes, count, count);
@@ -349,7 +349,7 @@ OperationStatus Utf8String::replace_checked(const usize offset, const usize leng
     return OperationStatus::success();
 }
 
-i32 compare_text(const TextView left, const TextView right) noexcept {
+i32 compare_text_t::operator()(const TextView left, const TextView right) const noexcept {
     const usize shorter = left.count() < right.count() ? left.count() : right.count();
     if (shorter != 0) {
         const i32 order = std::memcmp(left.data(), right.data(), shorter);

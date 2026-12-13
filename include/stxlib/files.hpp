@@ -281,10 +281,13 @@ private:
 // The whole file. Refuses (limit_exceeded, HostCode::too_long) a file of
 // more than `limit` bytes before allocating for it, and a file that grows
 // past `limit` while it is read.
-// ic: Fails limit_exceeded (too_long: more than limit bytes, checked before allocating, or grown past limit while
-// ic: read), unchanged; not_found, unchanged; out_of_memory, unchanged. Thread: any. Returns Buffer<Byte>, owned by the
-// ic: caller.
-[[nodiscard]] OperationResult<Buffer<Byte>> read_file(const Path& path, usize limit) noexcept;
+struct read_file_t final {
+    // ic: Fails limit_exceeded (too_long: more than limit bytes, checked before allocating, or grown past limit while
+    // ic: read), unchanged; not_found, unchanged; out_of_memory, unchanged. Thread: any. Returns Buffer<Byte>, owned by the
+    // ic: caller.
+    [[nodiscard]] OperationResult<Buffer<Byte>> operator()(const Path& path, usize limit) const noexcept;
+};
+inline constexpr read_file_t read_file{};
 
 // An exclusive lock between processes, held on a lock file: while one
 // FileLock holds it, every other acquire on the same file waits, in this
@@ -351,14 +354,17 @@ private:
 // link at the name are not kept (a link is replaced by the file). On
 // Windows it takes the directory's inherited ACL, not the replaced file's
 // own.
-// ic: Fails invalid_argument (invalid_name: a path without a final name), unchanged; not_found (the directory does not
-// ic: exist, or another program removed it; nothing is written), unchanged; limit_exceeded (no_space, or busy: on
-// ic: Windows another handle holds the old file without delete sharing (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION);
-// ic: the old file is unchanged and the temporary file removed), unchanged; io_failure (the old file is unchanged and
-// ic: the temporary file removed), unchanged; permission_denied (the host refuses the replace (on Windows
-// ic: ERROR_ACCESS_DENIED: a read-only, delete-pending or mapped old file); the old file is unchanged and the temporary
-// ic: file removed), unchanged. Thread: any.
-[[nodiscard]] OperationStatus write_file(const Path& path, View<Byte> content, Durability level) noexcept;
+struct write_file_t final {
+    // ic: Fails invalid_argument (invalid_name: a path without a final name), unchanged; not_found (the directory does not
+    // ic: exist, or another program removed it; nothing is written), unchanged; limit_exceeded (no_space, or busy: on
+    // ic: Windows another handle holds the old file without delete sharing (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION);
+    // ic: the old file is unchanged and the temporary file removed), unchanged; io_failure (the old file is unchanged and
+    // ic: the temporary file removed), unchanged; permission_denied (the host refuses the replace (on Windows
+    // ic: ERROR_ACCESS_DENIED: a read-only, delete-pending or mapped old file); the old file is unchanged and the temporary
+    // ic: file removed), unchanged. Thread: any.
+    [[nodiscard]] OperationStatus operator()(const Path& path, View<Byte> content, Durability level) const noexcept;
+};
+inline constexpr write_file_t write_file{};
 
 enum class LinkMode : u8 {
     follow = 0,    // describe what a symbolic link points to
@@ -366,25 +372,40 @@ enum class LinkMode : u8 {
 };
 
 // not_found when nothing has that name.
-// ic: Fails not_found (nothing has that name), unchanged. Thread: any.
-[[nodiscard]] OperationResult<FileInformation> inspect(const Path& path, LinkMode links) noexcept;
+struct inspect_t final {
+    // ic: Fails not_found (nothing has that name), unchanged. Thread: any.
+    [[nodiscard]] OperationResult<FileInformation> operator()(const Path& path, LinkMode links) const noexcept;
+};
+inline constexpr inspect_t inspect{};
 // The identity of the file `path` names, following links (FileIdentity,
 // above). not_found when nothing has that name.
-// ic: Fails not_found (nothing has that name), unchanged. Thread: any.
-[[nodiscard]] OperationResult<FileIdentity> identify(const Path& path) noexcept;
+struct identify_t final {
+    // ic: Fails not_found (nothing has that name), unchanged. Thread: any.
+    [[nodiscard]] OperationResult<FileIdentity> operator()(const Path& path) const noexcept;
+};
+inline constexpr identify_t identify{};
 // Creates one directory; already_exists if anything has that name.
-// ic: Fails already_exists (anything has that name), unchanged. Thread: any.
-[[nodiscard]] OperationStatus create_directory(const Path& path) noexcept;
+struct create_directory_t final {
+    // ic: Fails already_exists (anything has that name), unchanged. Thread: any.
+    [[nodiscard]] OperationStatus operator()(const Path& path) const noexcept;
+};
+inline constexpr create_directory_t create_directory{};
 // Creates a directory and its missing parents; succeeds if it already
 // exists as a directory, and fails with not_a_directory if it exists as
 // something else.
-// ic: Fails invalid_argument (not_a_directory: the name exists as something else), partly changed. Thread: any.
-[[nodiscard]] OperationStatus create_directories(const Path& path) noexcept;
+struct create_directories_t final {
+    // ic: Fails invalid_argument (not_a_directory: the name exists as something else), partly changed. Thread: any.
+    [[nodiscard]] OperationStatus operator()(const Path& path) const noexcept;
+};
+inline constexpr create_directories_t create_directories{};
 // Removes a file, a symbolic link or an empty directory; not_found when
 // nothing has that name.
-// ic: Fails not_found (nothing has that name), unchanged; invalid_argument (directory_not_empty), unchanged. Thread:
-// ic: any.
-[[nodiscard]] OperationStatus remove(const Path& path) noexcept;
+struct remove_t final {
+    // ic: Fails not_found (nothing has that name), unchanged; invalid_argument (directory_not_empty), unchanged. Thread:
+    // ic: any.
+    [[nodiscard]] OperationStatus operator()(const Path& path) const noexcept;
+};
+inline constexpr remove_t remove{};
 // The deepest directory remove_tree descends by default (levels below the
 // top).
 inline constexpr usize maximum_remove_tree_depth = 4096;
@@ -431,12 +452,18 @@ struct RemoveTreeLimits final {
 // HostCode::too_long (what was removed before stays removed). Terminates
 // absent concurrent writers: each pass over a directory removes an entry or
 // finds it empty.
-// ic: Fails limit_exceeded (too_long: deeper than limits.depth or more than limits.entries_per_directory in one
-// ic: directory; busy: a parent changed), partly changed. Thread: any.
-[[nodiscard]] OperationResult<u64> remove_tree(const Path& path, const RemoveTreeLimits& limits = {}) noexcept;
+struct remove_tree_t final {
+    // ic: Fails limit_exceeded (too_long: deeper than limits.depth or more than limits.entries_per_directory in one
+    // ic: directory; busy: a parent changed), partly changed. Thread: any.
+    [[nodiscard]] OperationResult<u64> operator()(const Path& path, const RemoveTreeLimits& limits = {}) const noexcept;
+};
+inline constexpr remove_tree_t remove_tree{};
 // Renames, replacing an existing file at `to`.
-// ic: Fails unsupported (cross_device), unchanged. Thread: any.
-[[nodiscard]] OperationStatus rename(const Path& from, const Path& to) noexcept;
+struct rename_t final {
+    // ic: Fails unsupported (cross_device), unchanged. Thread: any.
+    [[nodiscard]] OperationStatus operator()(const Path& from, const Path& to) const noexcept;
+};
+inline constexpr rename_t rename{};
 
 enum class CopyMode : u8 {
     fail_if_exists = 0,
@@ -450,9 +477,12 @@ enum class CopyPermissions : u8 {
     with_special_bits = 1, // st_mode & 07777: setuid, setgid and sticky too
 };
 
-// ic: Fails already_exists (fail_if_exists and to exists, or from and to are one file), unchanged. Thread: any.
-[[nodiscard]] OperationStatus copy_file(const Path& from, const Path& to, CopyMode mode,
-                                        CopyPermissions permissions = CopyPermissions::ordinary) noexcept;
+struct copy_file_t final {
+    // ic: Fails already_exists (fail_if_exists and to exists, or from and to are one file), unchanged. Thread: any.
+    [[nodiscard]] OperationStatus operator()(const Path& from, const Path& to, CopyMode mode,
+                                            CopyPermissions permissions = CopyPermissions::ordinary) const noexcept;
+};
+inline constexpr copy_file_t copy_file{};
 
 namespace detail {
 
@@ -504,14 +534,23 @@ private:
 
 // The directory's entries. Refuses (limit_exceeded, HostCode::too_long) a
 // directory of more than `limit` entries, unnamed ones included.
-// ic: Fails limit_exceeded (too_long: more than limit entries, unnamed ones included), unchanged; out_of_memory,
-// ic: unchanged. Thread: any. Returns DirectoryListing, owned by the caller.
-[[nodiscard]] OperationResult<DirectoryListing> list_directory(const Path& path, usize limit) noexcept;
+struct list_directory_t final {
+    // ic: Fails limit_exceeded (too_long: more than limit entries, unnamed ones included), unchanged; out_of_memory,
+    // ic: unchanged. Thread: any. Returns DirectoryListing, owned by the caller.
+    [[nodiscard]] OperationResult<DirectoryListing> operator()(const Path& path, usize limit) const noexcept;
+};
+inline constexpr list_directory_t list_directory{};
 
 // The host's directory for temporary files.
-[[nodiscard]] OperationResult<Path> temporary_directory() noexcept;
+struct temporary_directory_t final {
+    [[nodiscard]] OperationResult<Path> operator()() const noexcept;
+};
+inline constexpr temporary_directory_t temporary_directory{};
 // The process's working directory.
-[[nodiscard]] OperationResult<Path> working_directory() noexcept;
+struct working_directory_t final {
+    [[nodiscard]] OperationResult<Path> operator()() const noexcept;
+};
+inline constexpr working_directory_t working_directory{};
 
 // The user's directories (Capability::known_directories; replaces
 // GUI.Forms' HOME, APPDATA and XDG_CONFIG_HOME reading in theme_files.cpp,
@@ -552,17 +591,32 @@ enum class KnownDirectory : u8 {
 // for a value the variable holds that is not a Path; out_of_memory;
 // foreign_failure with the host's code (Windows); unsupported for a value
 // outside the set or a folder on a UNC share (Windows).
-[[nodiscard]] OperationResult<Path> known_directory(KnownDirectory which) noexcept;
+struct known_directory_t final {
+    [[nodiscard]] OperationResult<Path> operator()(KnownDirectory which) const noexcept;
+};
+inline constexpr known_directory_t known_directory{};
 // `path` made absolute against the working directory, lexically: no
 // symbolic link is followed and the path need not exist.
-[[nodiscard]] OperationResult<Path> absolute(const Path& path) noexcept;
+struct absolute_t final {
+    [[nodiscard]] OperationResult<Path> operator()(const Path& path) const noexcept;
+};
+inline constexpr absolute_t absolute{};
 // The existing file's absolute path with every symbolic link resolved.
-[[nodiscard]] OperationResult<Path> resolve(const Path& path) noexcept;
+struct resolve_t final {
+    [[nodiscard]] OperationResult<Path> operator()(const Path& path) const noexcept;
+};
+inline constexpr resolve_t resolve{};
 // The target a symbolic link names, unresolved.
-[[nodiscard]] OperationResult<Path> read_link(const Path& path) noexcept;
+struct read_link_t final {
+    [[nodiscard]] OperationResult<Path> operator()(const Path& path) const noexcept;
+};
+inline constexpr read_link_t read_link{};
 // Creates a symbolic link at `link` naming `target`. Hosts that restrict
 // links (Windows without developer mode) fail with permission_denied or
 // unsupported.
-[[nodiscard]] OperationStatus create_link(const Path& target, const Path& link) noexcept;
+struct create_link_t final {
+    [[nodiscard]] OperationStatus operator()(const Path& target, const Path& link) const noexcept;
+};
+inline constexpr create_link_t create_link{};
 
 } // namespace stxlib

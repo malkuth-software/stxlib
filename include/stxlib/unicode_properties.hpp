@@ -51,21 +51,33 @@ enum class GeneralCategory : u8 {
     unassigned = 29,            // Cn
 };
 
-[[nodiscard]] GeneralCategory general_category(u32 code_point) noexcept;
+struct general_category_t final {
+    [[nodiscard]] GeneralCategory operator()(u32 code_point) const noexcept;
+};
+inline constexpr general_category_t general_category{};
 
 // The canonical combining class (0 for a starter).
-[[nodiscard]] u32 combining_class(u32 code_point) noexcept;
+struct combining_class_t final {
+    [[nodiscard]] u32 operator()(u32 code_point) const noexcept;
+};
+inline constexpr combining_class_t combining_class{};
 
 // One step of canonical decomposition: the one or two code points this one
 // is canonically made of (`second` 0 when it is one), Hangul syllables by
 // their algorithm. False, both 0: it has no canonical decomposition.
-[[nodiscard]] bool canonical_decomposition(u32 code_point, u32& first, u32& second) noexcept;
+struct canonical_decomposition_t final {
+    [[nodiscard]] bool operator()(u32 code_point, u32& first, u32& second) const noexcept;
+};
+inline constexpr canonical_decomposition_t canonical_decomposition{};
 
 // The primary composite of two code points (NFC's pairwise composition):
 // true and `composed` when `first` then `second` compose to one code point
 // (composition exclusions and singletons excluded, as NFC has it; Hangul
 // syllables by their algorithm). False, `composed` 0, otherwise. The order
 // and blocking of NFC (which marks may reach a starter) are the caller's.
-[[nodiscard]] bool canonical_composition(u32 first, u32 second, u32& composed) noexcept;
+struct canonical_composition_t final {
+    [[nodiscard]] bool operator()(u32 first, u32 second, u32& composed) const noexcept;
+};
+inline constexpr canonical_composition_t canonical_composition{};
 
 } // namespace stxlib::text

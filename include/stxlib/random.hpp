@@ -39,11 +39,17 @@ struct Seed final {
 
 // An unpredictable seed from the host's entropy source (stxlib::fill_entropy,
 // entropy.hpp); its failures are fill_entropy's.
-[[nodiscard]] OperationResult<Seed> entropy_seed() noexcept;
+struct entropy_seed_t final {
+    [[nodiscard]] OperationResult<Seed> operator()() const noexcept;
+};
+inline constexpr entropy_seed_t entropy_seed{};
 
 // A seed fixed by one number (a deal number, a level seed, a test case):
 // four successive SplitMix64 outputs from state `number`.
-[[nodiscard]] Seed seed_from_number(u64 number) noexcept;
+struct seed_from_number_t final {
+    [[nodiscard]] Seed operator()(u64 number) const noexcept;
+};
+inline constexpr seed_from_number_t seed_from_number{};
 
 // ChaCha with 12 rounds. Key: the seed's words, each little-endian into
 // two key words. A stream is 2^64 blocks (2^70 bytes) long and repeats
@@ -137,51 +143,63 @@ struct Product final {
 // A uniformly distributed integer in [0, bound), by Lemire's
 // nearly-divisionless method (2019), drawing one output, or more when it
 // rejects. `bound` must be positive; a zero bound yields 0 without drawing.
-template <RandomGenerator Generator>
-[[nodiscard]] u64 uniform_below(Generator& generator, const u64 bound) noexcept {
-    if (bound == 0) return 0;
-    detail::Product product = detail::multiply(generator.next(), bound);
-    if (product.low < bound) {
-        // 2^64 mod bound, as (2^64 - bound) mod bound: u64_max - bound + 1
-        // cannot wrap for bound >= 1.
-        const u64 threshold = (u64_max - bound + 1) % bound;
-        while (product.low < threshold) product = detail::multiply(generator.next(), bound);
+struct uniform_below_t final {
+    template <RandomGenerator Generator>
+    [[nodiscard]] u64 operator()(Generator& generator, const u64 bound) const noexcept {
+        if (bound == 0) return 0;
+        detail::Product product = detail::multiply(generator.next(), bound);
+        if (product.low < bound) {
+            // 2^64 mod bound, as (2^64 - bound) mod bound: u64_max - bound + 1
+            // cannot wrap for bound >= 1.
+            const u64 threshold = (u64_max - bound + 1) % bound;
+            while (product.low < threshold) product = detail::multiply(generator.next(), bound);
+        }
+        return product.high;
     }
-    return product.high;
-}
+};
+inline constexpr uniform_below_t uniform_below{};
 
 // A uniformly distributed integer in [low, high], inclusive; `low` must not
 // exceed `high` (when it does, the result is `low`).
-template <RandomGenerator Generator>
-[[nodiscard]] i64 uniform_between(Generator& generator, const i64 low, const i64 high) noexcept {
-    if (high <= low) return low;
-    const u64 span = detail::distance(low, high);
-    u64 offset = 0;
-    if (span == u64_max) {
-        offset = generator.next();
-    } else {
-        offset = uniform_below(generator, span + 1);
+struct uniform_between_t final {
+    template <RandomGenerator Generator>
+    [[nodiscard]] i64 operator()(Generator& generator, const i64 low, const i64 high) const noexcept {
+        if (high <= low) return low;
+        const u64 span = detail::distance(low, high);
+        u64 offset = 0;
+        if (span == u64_max) {
+            offset = generator.next();
+        } else {
+            offset = uniform_below(generator, span + 1);
+        }
+        const i64 result = detail::advance(low, offset);
+        return result;
     }
-    const i64 result = detail::advance(low, offset);
-    return result;
-}
+};
+inline constexpr uniform_between_t uniform_between{};
 
 // A double in [0, 1): the output's top 53 bits times 2^-53, so every
 // result is a multiple of 2^-53.
-template <RandomGenerator Generator>
-[[nodiscard]] double uniform_unit(Generator& generator) noexcept {
-    const u64 bits = generator.next() >> 11;
-    const double result = static_cast<double>(bits) * 0x1.0p-53;
-    return result;
-}
+struct uniform_unit_t final {
+    template <RandomGenerator Generator>
+    [[nodiscard]] double operator()(Generator& generator) const noexcept {
+        const u64 bits = generator.next() >> 11;
+        const double result = static_cast<double>(bits) * 0x1.0p-53;
+        return result;
+    }
+};
+inline constexpr uniform_unit_t uniform_unit{};
 
 // A float in [0, 1): the output's top 24 bits times 2^-24.
-template <RandomGenerator Generator>
-[[nodiscard]] float uniform_unit_float(Generator& generator) noexcept {
-    const u64 bits = generator.next() >> 40;
-    const float result = static_cast<float>(bits) * 0x1.0p-24f;
-    return result;
-}
+struct uniform_unit_float_t final {
+    template <RandomGenerator Generator>
+    [[nodiscard]] float operator()(Generator& generator) const noexcept {
+        const u64 bits = generator.next() >> 40;
+        const float result = static_cast<float>(bits) * 0x1.0p-24f;
+        return result;
+    }
+};
+inline constexpr uniform_unit_float_t uniform_unit_float{};
 
 // A double in [low, high): low + (high - low) * uniform_unit, with a result
 // that rounds up to `high` moved to the largest double below it. Requires
@@ -190,39 +208,48 @@ template <RandomGenerator Generator>
 // low < high is made on the read bounds, and the result is the read `low`
 // when it fails), and a result that would be subnormal is zero of its sign,
 // or `low` when that zero is not below `high`.
-template <RandomGenerator Generator>
-[[nodiscard]] double uniform_real(Generator& generator, const double low, const double high) noexcept {
-    const double unit = uniform_unit(generator);
-    const double result = detail::scale_into(low, high, unit);
-    return result;
-}
+struct uniform_real_t final {
+    template <RandomGenerator Generator>
+    [[nodiscard]] double operator()(Generator& generator, const double low, const double high) const noexcept {
+        const double unit = uniform_unit(generator);
+        const double result = detail::scale_into(low, high, unit);
+        return result;
+    }
+};
+inline constexpr uniform_real_t uniform_real{};
 
 // True with probability `probability`, compared against uniform_unit;
 // probabilities at or below 0 never, at or above 1 always.
-template <RandomGenerator Generator>
-[[nodiscard]] bool chance(Generator& generator, const double probability) noexcept {
-    const bool result = uniform_unit(generator) < probability;
-    return result;
-}
+struct chance_t final {
+    template <RandomGenerator Generator>
+    [[nodiscard]] bool operator()(Generator& generator, const double probability) const noexcept {
+        const bool result = uniform_unit(generator) < probability;
+        return result;
+    }
+};
+inline constexpr chance_t chance{};
 
 // Fisher-Yates, from the last element down: for i from count - 1 to 1, swap
 // element i with element uniform_below(i + 1). Element must be nothrow
 // move constructible and move assignable.
-template <RandomGenerator Generator, typename Element>
-void shuffle(Generator& generator, const MutableView<Element> elements) noexcept {
-    // Compiler built-in traits, since a public header names no std:: type
-    // (audit A, I2).
-    static_assert(__is_nothrow_constructible(Element, Element&&),
-                  "shuffle: Element must be nothrow move constructible");
-    static_assert(__is_nothrow_assignable(Element&, Element&&), "shuffle: Element must be nothrow move assignable");
-    for (usize index = elements.count(); index > 1; --index) {
-        const usize last = index - 1;
-        const usize other = static_cast<usize>(uniform_below(generator, index));
-        if (other == last) continue;
-        Element held(static_cast<Element&&>(elements[last]));
-        elements[last] = static_cast<Element&&>(elements[other]);
-        elements[other] = static_cast<Element&&>(held);
+struct shuffle_t final {
+    template <RandomGenerator Generator, typename Element>
+    void operator()(Generator& generator, const MutableView<Element> elements) const noexcept {
+        // Compiler built-in traits, since a public header names no std:: type
+        // (audit A, I2).
+        static_assert(__is_nothrow_constructible(Element, Element&&),
+                      "shuffle: Element must be nothrow move constructible");
+        static_assert(__is_nothrow_assignable(Element&, Element&&), "shuffle: Element must be nothrow move assignable");
+        for (usize index = elements.count(); index > 1; --index) {
+            const usize last = index - 1;
+            const usize other = static_cast<usize>(uniform_below(generator, index));
+            if (other == last) continue;
+            Element held(static_cast<Element&&>(elements[last]));
+            elements[last] = static_cast<Element&&>(elements[other]);
+            elements[other] = static_cast<Element&&>(held);
+        }
     }
-}
+};
+inline constexpr shuffle_t shuffle{};
 
 } // namespace stxlib::random

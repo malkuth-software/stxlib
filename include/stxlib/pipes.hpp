@@ -180,7 +180,10 @@ struct PipePair final {
 // Capability::anonymous_pipes is false; limit_exceeded with the host's code
 // when the process or system is out of descriptors or handles;
 // foreign_failure with the host's code otherwise.
-[[nodiscard]] OperationResult<PipePair> create_pipe() noexcept;
+struct create_pipe_t final {
+    [[nodiscard]] OperationResult<PipePair> operator()() const noexcept;
+};
+inline constexpr create_pipe_t create_pipe{};
 
 // The process's standard streams, claimed for a protocol (MCP's stdio
 // transport; study section 4.2: "standard output belongs to MCP").
@@ -209,6 +212,9 @@ struct ProtocolStreams final {
 // limit_exceeded or foreign_failure with the host's code. A failure after
 // the duplicates were made closes them and leaves standard output as it
 // was; the claim then counts as not made.
-[[nodiscard]] OperationResult<ProtocolStreams> claim_protocol_streams() noexcept;
+struct claim_protocol_streams_t final {
+    [[nodiscard]] OperationResult<ProtocolStreams> operator()() const noexcept;
+};
+inline constexpr claim_protocol_streams_t claim_protocol_streams{};
 
 } // namespace stxlib

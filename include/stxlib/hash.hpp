@@ -53,11 +53,20 @@ private:
     usize key_length_{0};
 };
 
-[[nodiscard]] Digest blake2s(View<Byte> input) noexcept;
-[[nodiscard]] Digest blake2s_keyed(View<Byte> key, View<Byte> input) noexcept;
+struct blake2s_t final {
+    [[nodiscard]] Digest operator()(View<Byte> input) const noexcept;
+};
+inline constexpr blake2s_t blake2s{};
+struct blake2s_keyed_t final {
+    [[nodiscard]] Digest operator()(View<Byte> key, View<Byte> input) const noexcept;
+};
+inline constexpr blake2s_keyed_t blake2s_keyed{};
 
 // Overwrites `bytes` with zeros in a way the compiler may not remove, for
 // secrets that must not outlive their use.
-void secure_erase(MutableView<Byte> bytes) noexcept;
+struct secure_erase_t final {
+    void operator()(MutableView<Byte> bytes) const noexcept;
+};
+inline constexpr secure_erase_t secure_erase{};
 
 } // namespace stxlib::hash

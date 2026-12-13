@@ -28,7 +28,7 @@ bool known_kind(const StorageKind kind) noexcept {
 
 } // namespace
 
-Durability web_storage_durability(const StorageKind kind) noexcept {
+Durability web_storage_durability_t::operator()(const StorageKind kind) const noexcept {
     switch (kind) {
     case StorageKind::memory:
         return Durability::none;
@@ -40,7 +40,7 @@ Durability web_storage_durability(const StorageKind kind) noexcept {
     return Durability::none;
 }
 
-OperationStatus mount_web_storage(const Path& path, const StorageKind kind) noexcept {
+OperationStatus mount_web_storage_t::operator()(const Path& path, const StorageKind kind) const noexcept {
     const Operation operation = "stxlib.web.mount";
     if (!capability_supported(Capability::web_storage)) return unsupported(operation);
     if (!known_kind(kind)) return host_failure::failed(ErrorKind::invalid_argument, operation, HostCode::invalid_value);
@@ -59,7 +59,7 @@ OperationStatus mount_web_storage(const Path& path, const StorageKind kind) noex
 #endif
 }
 
-OperationStatus restore_web_storage() noexcept {
+OperationStatus restore_web_storage_t::operator()() const noexcept {
     const Operation operation = "stxlib.web.restore";
     if (!capability_supported(Capability::web_storage)) return unsupported(operation);
 #if defined(__EMSCRIPTEN__)
@@ -70,7 +70,7 @@ OperationStatus restore_web_storage() noexcept {
 #endif
 }
 
-OperationStatus persist_web_storage() noexcept {
+OperationStatus persist_web_storage_t::operator()() const noexcept {
     const Operation operation = "stxlib.web.persist";
     if (!capability_supported(Capability::web_storage)) return unsupported(operation);
 #if defined(__EMSCRIPTEN__)
@@ -81,7 +81,7 @@ OperationStatus persist_web_storage() noexcept {
 #endif
 }
 
-OperationStatus persist_web_storage_on_page_hide() noexcept {
+OperationStatus persist_web_storage_on_page_hide_t::operator()() const noexcept {
     const Operation operation = "stxlib.web.persist_on_page_hide";
     if (!capability_supported(Capability::web_storage)) return unsupported(operation);
 #if defined(__EMSCRIPTEN__)
@@ -92,7 +92,7 @@ OperationStatus persist_web_storage_on_page_hide() noexcept {
 #endif
 }
 
-OperationStatus request_web_storage_persist() noexcept {
+OperationStatus request_web_storage_persist_t::operator()() const noexcept {
     const Operation operation = "stxlib.web.request_persist";
     if (!capability_supported(Capability::web_storage)) return unsupported(operation);
 #if defined(__EMSCRIPTEN__)

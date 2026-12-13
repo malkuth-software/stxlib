@@ -97,7 +97,10 @@ enum class JsonError : u8 {
 
 // A stable lower-case name ("duplicate_name"), NUL-terminated, static;
 // "unknown" for a value outside the set.
-[[nodiscard]] const char* json_error_text(JsonError error) noexcept;
+struct json_error_text_t final {
+    [[nodiscard]] const char* operator()(JsonError error) const noexcept;
+};
+inline constexpr json_error_text_t json_error_text{};
 
 // Every bound a read enforces. Each one, exceeded, gives its own JsonError.
 struct JsonLimits final {
@@ -268,45 +271,57 @@ struct JsonBlockLayout final {
     usize bytes{0};
 };
 
-[[nodiscard]] constexpr JsonBlockLayout json_block_layout(const u32 depth, const usize node_capacity,
-                                                          const usize scratch_capacity) noexcept {
-    JsonBlockLayout layout{};
-    layout.frames_offset = 0;
-    layout.nodes_offset = static_cast<usize>(depth) * sizeof(detail::JsonFrame);
-    layout.scratch_offset = layout.nodes_offset + node_capacity * sizeof(detail::JsonNode);
-    const usize unrounded = layout.scratch_offset + scratch_capacity * sizeof(u32);
-    layout.bytes = (unrounded + json_block_alignment - 1) / json_block_alignment * json_block_alignment;
-    return layout;
-}
+struct json_block_layout_t final {
+    [[nodiscard]] constexpr JsonBlockLayout operator()(const u32 depth, const usize node_capacity,
+                                                              const usize scratch_capacity) const noexcept {
+        JsonBlockLayout layout{};
+        layout.frames_offset = 0;
+        layout.nodes_offset = static_cast<usize>(depth) * sizeof(detail::JsonFrame);
+        layout.scratch_offset = layout.nodes_offset + node_capacity * sizeof(detail::JsonNode);
+        const usize unrounded = layout.scratch_offset + scratch_capacity * sizeof(u32);
+        layout.bytes = (unrounded + json_block_alignment - 1) / json_block_alignment * json_block_alignment;
+        return layout;
+    }
+};
+inline constexpr json_block_layout_t json_block_layout{};
 
 // Whether a read accepts `limits`.
-[[nodiscard]] constexpr bool json_limits_valid(const JsonLimits& limits) noexcept {
-    const bool valid = limits.depth != 0 && limits.depth <= json_depth_ceiling && limits.values != 0 &&
-                       limits.members != 0 && limits.number_bytes != 0;
-    return valid;
-}
+struct json_limits_valid_t final {
+    [[nodiscard]] constexpr bool operator()(const JsonLimits& limits) const noexcept {
+        const bool valid = limits.depth != 0 && limits.depth <= json_depth_ceiling && limits.values != 0 &&
+                           limits.members != 0 && limits.number_bytes != 0;
+        return valid;
+    }
+};
+inline constexpr json_limits_valid_t json_limits_valid{};
 
 // The largest node block any input of `input_bytes` asks for under
 // `limits`, whatever it holds: the block prepare() sizes depends on the
 // input's size alone, and repeated names refused is the larger form.
 // Constant, so fixed storage can be sized at compile time (the web
 // interface's document). 0 for invalid limits.
-[[nodiscard]] constexpr usize json_node_block_bound(const usize input_bytes, const JsonLimits& limits) noexcept {
-    if (!json_limits_valid(limits)) return 0;
-    const usize nodes = detail::json_node_capacity(input_bytes, limits);
-    const usize scratch = detail::json_scratch_capacity(input_bytes, limits, JsonDuplicates::refuse);
-    const JsonBlockLayout layout = json_block_layout(limits.depth, nodes, scratch);
-    return layout.bytes;
-}
+struct json_node_block_bound_t final {
+    [[nodiscard]] constexpr usize operator()(const usize input_bytes, const JsonLimits& limits) const noexcept {
+        if (!json_limits_valid(limits)) return 0;
+        const usize nodes = detail::json_node_capacity(input_bytes, limits);
+        const usize scratch = detail::json_scratch_capacity(input_bytes, limits, JsonDuplicates::refuse);
+        const JsonBlockLayout layout = json_block_layout(limits.depth, nodes, scratch);
+        return layout.bytes;
+    }
+};
+inline constexpr json_node_block_bound_t json_node_block_bound{};
 
 // The most bytes a read of `input_bytes` takes under `limits`: the arena
 // (the input's size, one byte at least) and the node block's bound.
-[[nodiscard]] constexpr usize json_read_bytes_bound(const usize input_bytes, const JsonLimits& limits) noexcept {
-    if (!json_limits_valid(limits)) return 0;
-    const usize arena = input_bytes == 0 ? 1 : input_bytes;
-    const usize bound = arena + json_node_block_bound(input_bytes, limits);
-    return bound;
-}
+struct json_read_bytes_bound_t final {
+    [[nodiscard]] constexpr usize operator()(const usize input_bytes, const JsonLimits& limits) const noexcept {
+        if (!json_limits_valid(limits)) return 0;
+        const usize arena = input_bytes == 0 ? 1 : input_bytes;
+        const usize bound = arena + json_node_block_bound(input_bytes, limits);
+        return bound;
+    }
+};
+inline constexpr json_read_bytes_bound_t json_read_bytes_bound{};
 
 // A read tape: the nodes [0, count) and the arena their texts are in, both
 // in the caller's blocks.
@@ -368,8 +383,17 @@ private:
 // - json_read_double: the correctly rounded double (round to nearest, ties
 //   to even; subnormals and signed zero kept), false when the magnitude
 //   rounds past the largest finite double.
-[[nodiscard]] bool json_read_signed(const char* text, usize bytes, i64& value) noexcept;
-[[nodiscard]] bool json_read_unsigned(const char* text, usize bytes, u64& value) noexcept;
-[[nodiscard]] bool json_read_double(const char* text, usize bytes, double& value) noexcept;
+struct json_read_signed_t final {
+    [[nodiscard]] bool operator()(const char* text, usize bytes, i64& value) const noexcept;
+};
+inline constexpr json_read_signed_t json_read_signed{};
+struct json_read_unsigned_t final {
+    [[nodiscard]] bool operator()(const char* text, usize bytes, u64& value) const noexcept;
+};
+inline constexpr json_read_unsigned_t json_read_unsigned{};
+struct json_read_double_t final {
+    [[nodiscard]] bool operator()(const char* text, usize bytes, double& value) const noexcept;
+};
+inline constexpr json_read_double_t json_read_double{};
 
 } // namespace stxlib

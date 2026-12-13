@@ -105,7 +105,7 @@ ConsoleLine ConsoleLine::end_of_input() noexcept {
     return result;
 }
 
-OperationStatus write_console(const ConsoleStream stream, const TextView text) noexcept {
+OperationStatus write_console_t::operator()(const ConsoleStream stream, const TextView text) const noexcept {
     state::ProcessState& process = state::current_process();
     const detail::CancellationHold no_cancel; // fflush and write are cancellation points (audit E, 4.1)
     const spin::Guard lock(process.console_output_lock);
@@ -116,7 +116,7 @@ OperationStatus write_console(const ConsoleStream stream, const TextView text) n
     return result;
 }
 
-OperationStatus write_console_line(const ConsoleStream stream, const TextView text) noexcept {
+OperationStatus write_console_line_t::operator()(const ConsoleStream stream, const TextView text) const noexcept {
     state::ProcessState& process = state::current_process();
     const detail::CancellationHold no_cancel; // fflush and write are cancellation points (audit E, 4.1)
     const spin::Guard lock(process.console_output_lock);
@@ -129,7 +129,7 @@ OperationStatus write_console_line(const ConsoleStream stream, const TextView te
     return result;
 }
 
-bool console_is_terminal(const ConsoleStream stream) noexcept {
+bool console_is_terminal_t::operator()(const ConsoleStream stream) const noexcept {
     const bool result = console_backend::is_terminal(stream);
     return result;
 }
@@ -137,7 +137,7 @@ bool console_is_terminal(const ConsoleStream stream) noexcept {
 // Takes the next line from the read-ahead bytes, reading more as needed. A
 // line over `limit` is discarded through its ending, so the next call
 // starts at the following line.
-OperationResult<ConsoleLine> read_console_line(const usize limit) noexcept {
+OperationResult<ConsoleLine> read_console_line_t::operator()(const usize limit) const noexcept {
     state::ProcessState& process = state::current_process();
     const detail::CancellationHold no_cancel; // read is a cancellation point (audit E, 4.1)
     const spin::Guard lock(process.console_input_lock);

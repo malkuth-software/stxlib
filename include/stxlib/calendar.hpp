@@ -36,25 +36,46 @@ enum class Weekday : u8 {
     sunday = 7,
 };
 
-[[nodiscard]] bool is_leap_year(i32 year) noexcept;
+struct is_leap_year_t final {
+    [[nodiscard]] bool operator()(i32 year) const noexcept;
+};
+inline constexpr is_leap_year_t is_leap_year{};
 // 0 for a month outside 1 to 12.
-[[nodiscard]] u8 days_in_month(i32 year, u8 month) noexcept;
+struct days_in_month_t final {
+    [[nodiscard]] u8 operator()(i32 year, u8 month) const noexcept;
+};
+inline constexpr days_in_month_t days_in_month{};
 // True when every field is in range (the date exists, hour < 24,
 // minute < 60, second < 60, nanosecond < 10^9); says nothing about whether
 // it fits WallTime.
-[[nodiscard]] bool is_valid_civil_time(const CivilTime& time) noexcept;
+struct is_valid_civil_time_t final {
+    [[nodiscard]] bool operator()(const CivilTime& time) const noexcept;
+};
+inline constexpr is_valid_civil_time_t is_valid_civil_time{};
 // Requirement for the next two: the date exists (is_valid_civil_time, or at
 // least a valid year, month and day).
-[[nodiscard]] Weekday weekday_of(const CivilTime& time) noexcept;
+struct weekday_of_t final {
+    [[nodiscard]] Weekday operator()(const CivilTime& time) const noexcept;
+};
+inline constexpr weekday_of_t weekday_of{};
 // 1 for January 1.
-[[nodiscard]] u16 day_of_year(const CivilTime& time) noexcept;
+struct day_of_year_t final {
+    [[nodiscard]] u16 operator()(const CivilTime& time) const noexcept;
+};
+inline constexpr day_of_year_t day_of_year{};
 
 // The UTC civil time of an instant.
-[[nodiscard]] CivilTime civil_from_wall(WallTime instant) noexcept;
+struct civil_from_wall_t final {
+    [[nodiscard]] CivilTime operator()(WallTime instant) const noexcept;
+};
+inline constexpr civil_from_wall_t civil_from_wall{};
 // The instant of a UTC civil time. Failures: invalid_argument when the time
 // is not valid (is_valid_civil_time); out_of_range when it is valid but
 // outside WallTime's range.
-[[nodiscard]] OperationResult<WallTime> wall_from_civil(const CivilTime& time) noexcept;
+struct wall_from_civil_t final {
+    [[nodiscard]] OperationResult<WallTime> operator()(const CivilTime& time) const noexcept;
+};
+inline constexpr wall_from_civil_t wall_from_civil{};
 
 enum class ZoneDesignator : u8 {
     // No zone ("2026-10-31 21:30:05"), as "%Y-%m-%d %H:%M:%S" prints.
@@ -85,14 +106,20 @@ inline constexpr usize maximum_iso8601_bytes = 1 + 10 + 6 + 1 + 8 + 10 + 6;
 // caller, so check external values with is_valid_civil_time first): the
 // time is valid (is_valid_civil_time), and the offset is less than 100 hours
 // either way, so every field fits its digits.
-[[nodiscard]] text::Formatted format_iso8601(MutableView<char> output, const CivilTime& time, i32 offset_seconds,
-                                             const Iso8601Format& format = {}) noexcept;
+struct format_iso8601_t final {
+    [[nodiscard]] text::Formatted operator()(MutableView<char> output, const CivilTime& time, i32 offset_seconds,
+                                                 const Iso8601Format& format = {}) const noexcept;
+};
+inline constexpr format_iso8601_t format_iso8601{};
 
 // Parses "YYYY-MM-DDTHH:MM:SS[.fraction](Z|+HH:MM|-HH:MM)", with 'T', 't'
 // or ' ' between date and time, up to nine fraction digits, and 'Z' or 'z',
 // as an instant. A zone is required, since text without one names no
 // instant. Failures: empty; invalid for any other form or an invalid civil
 // time; trailing_text after a complete form; out_of_range outside WallTime.
-[[nodiscard]] text::Parsed<WallTime> parse_iso8601(TextView value) noexcept;
+struct parse_iso8601_t final {
+    [[nodiscard]] text::Parsed<WallTime> operator()(TextView value) const noexcept;
+};
+inline constexpr parse_iso8601_t parse_iso8601{};
 
 } // namespace stxlib

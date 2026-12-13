@@ -269,13 +269,13 @@ ZoneReading Zone::at(const WallTime instant) const noexcept {
     return result;
 }
 
-TextView tzdata_version() noexcept {
+TextView tzdata_version_t::operator()() const noexcept {
     const TextView result = detail::TextViewAccess::adopt_validated(tzdata_version_text,
                                                                     sizeof(tzdata_version_text) - 1);
     return result;
 }
 
-LocalTime local_time_in(const Zone& zone, const WallTime instant) noexcept {
+LocalTime local_time_in_t::operator()(const Zone& zone, const WallTime instant) const noexcept {
     const civil::WallSplit split = civil::split_wall(instant);
     const ZoneReading reading = zone.at(instant);
     // Offsets in the database lie within a day of UTC (tzdata's largest is

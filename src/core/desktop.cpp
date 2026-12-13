@@ -71,14 +71,14 @@ bool is_link(const TextView target) noexcept {
 
 } // namespace
 
-OperationStatus open_link_with_desktop(const TextView link) noexcept {
+OperationStatus open_link_with_desktop_t::operator()(const TextView link) const noexcept {
     const Operation operation = "stxlib.desktop.open_link";
     if (has_control_character(link) || !is_link(link) || has_link_separator(link)) return refused(operation);
     const OperationStatus opened = desktop_backend::open_target(link, true);
     return opened;
 }
 
-OperationStatus open_with_desktop(const TextView target) noexcept {
+OperationStatus open_with_desktop_t::operator()(const TextView target) const noexcept {
     const Operation operation = "stxlib.desktop.open";
     if (has_control_character(target)) return refused(operation);
     if (is_link(target)) {
@@ -98,7 +98,7 @@ OperationStatus open_with_desktop(const TextView target) noexcept {
     return result;
 }
 
-OperationStatus reveal_in_file_manager(const Path& path) noexcept {
+OperationStatus reveal_in_file_manager_t::operator()(const Path& path) const noexcept {
     const Operation operation = "stxlib.desktop.reveal";
     if (!acceptable_path(path)) return refused(operation);
     // The file manager is started as a child process, which takes a Path's
@@ -108,7 +108,7 @@ OperationStatus reveal_in_file_manager(const Path& path) noexcept {
     return result;
 }
 
-OperationResult<Path> current_executable() noexcept {
+OperationResult<Path> current_executable_t::operator()() const noexcept {
     const Operation operation = "stxlib.desktop.current_executable";
     Growable<char> text;
     const OperationStatus found = desktop_backend::executable_name(text);

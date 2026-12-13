@@ -43,7 +43,7 @@ ErrorRecord failure_of(const state::RecordStatus status, const Operation operati
 
 } // namespace
 
-OperationResult<ThreadRecordSlot> register_thread_record(const ThreadRecordType& type) noexcept {
+OperationResult<ThreadRecordSlot> register_thread_record_t::operator()(const ThreadRecordType& type) const noexcept {
     const state::ThreadRecordTypeEntry entry{.size = type.size,
                                              .alignment = type.alignment,
                                              .initialize = type.initialize,
@@ -57,7 +57,7 @@ OperationResult<ThreadRecordSlot> register_thread_record(const ThreadRecordType&
     return OperationResult<ThreadRecordSlot>::success(ThreadRecordSlot::from_index(slot));
 }
 
-OperationResult<void*> thread_record(const ThreadRecordSlot slot) noexcept {
+OperationResult<void*> thread_record_t::operator()(const ThreadRecordSlot slot) const noexcept {
     void* record = nullptr;
     const state::RecordStatus status = state::thread_record_get(state::layout_key, slot.index(), &record);
     if (status != state::RecordStatus::ok) {
@@ -66,11 +66,11 @@ OperationResult<void*> thread_record(const ThreadRecordSlot slot) noexcept {
     return OperationResult<void*>::success(record);
 }
 
-void* existing_thread_record(const ThreadRecordSlot slot) noexcept {
+void* existing_thread_record_t::operator()(const ThreadRecordSlot slot) const noexcept {
     void* const result = state::thread_record_existing(state::layout_key, slot.index());
     return result;
 }
 
-void end_thread_records() noexcept { state::thread_records_end(state::layout_key); }
+void end_thread_records_t::operator()() const noexcept { state::thread_records_end(state::layout_key); }
 
 } // namespace stxlib

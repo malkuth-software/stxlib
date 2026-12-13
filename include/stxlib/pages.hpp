@@ -26,7 +26,10 @@ namespace stxlib {
 
 // The host's page size in bytes (sysconf(_SC_PAGESIZE); GetSystemInfo's
 // dwPageSize). Read once per call; never 0 (4096 if the host cannot say).
-[[nodiscard]] usize page_size() noexcept;
+struct page_size_t final {
+    [[nodiscard]] usize operator()() const noexcept;
+};
+inline constexpr page_size_t page_size{};
 
 class PageBlock final {
 public:

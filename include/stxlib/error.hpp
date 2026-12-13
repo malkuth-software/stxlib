@@ -54,7 +54,10 @@ enum class ErrorKind : u16 {
 
 // A stable lower-case name for the kind ("invalid_argument"), for reports.
 // A value outside the set yields "unknown".
-[[nodiscard]] TextView error_kind_name(ErrorKind kind) noexcept;
+struct error_kind_name_t final {
+    [[nodiscard]] TextView operator()(ErrorKind kind) const noexcept;
+};
+inline constexpr error_kind_name_t error_kind_name{};
 
 // Where a foreign code came from. Values of different families are never
 // comparable with each other or with our kinds.
@@ -211,6 +214,9 @@ inline constexpr usize exception_type_display_capacity = 256;
 // allocates its result with malloc (Itanium C++ ABI, section 3.4); it is
 // copied into `output` (cut to its capacity) and freed. A mangled name the
 // record cut at its capacity does not demangle and is shown as recorded.
-[[nodiscard]] TextView exception_type_for_display(const ErrorRecord& record, MutableView<char> output) noexcept;
+struct exception_type_for_display_t final {
+    [[nodiscard]] TextView operator()(const ErrorRecord& record, MutableView<char> output) const noexcept;
+};
+inline constexpr exception_type_for_display_t exception_type_for_display{};
 
 } // namespace stxlib

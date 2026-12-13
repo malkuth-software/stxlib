@@ -679,7 +679,7 @@ std::optional<double> read_double(const std::string_view text) noexcept {
 
 namespace stxlib {
 
-bool json_read_signed(const char* const text, const usize bytes, i64& value) noexcept {
+bool json_read_signed_t::operator()(const char* const text, const usize bytes, i64& value) const noexcept {
     if (text == nullptr) return false;
     const std::optional<std::int64_t> read = detail::json_number::read_signed(std::string_view(text, bytes));
     if (!read.has_value()) return false;
@@ -687,7 +687,7 @@ bool json_read_signed(const char* const text, const usize bytes, i64& value) noe
     return true;
 }
 
-bool json_read_unsigned(const char* const text, const usize bytes, u64& value) noexcept {
+bool json_read_unsigned_t::operator()(const char* const text, const usize bytes, u64& value) const noexcept {
     if (text == nullptr) return false;
     const std::optional<std::uint64_t> read = detail::json_number::read_unsigned(std::string_view(text, bytes));
     if (!read.has_value()) return false;
@@ -695,7 +695,7 @@ bool json_read_unsigned(const char* const text, const usize bytes, u64& value) n
     return true;
 }
 
-bool json_read_double(const char* const text, const usize bytes, double& value) noexcept {
+bool json_read_double_t::operator()(const char* const text, const usize bytes, double& value) const noexcept {
     if (text == nullptr) return false;
     const std::optional<double> read = detail::json_number::read_double(std::string_view(text, bytes));
     if (!read.has_value()) return false;

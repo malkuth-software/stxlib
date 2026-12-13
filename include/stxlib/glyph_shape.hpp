@@ -68,11 +68,14 @@ enum class TextDirection : u8 {
 
 // Four letters as one number: the tag of a script ('L','a','t','n'), of a
 // language system ('T','R','K',' ') or of a feature ('l','i','g','a').
-[[nodiscard]] constexpr u32 text_tag(const char a, const char b, const char c, const char d) noexcept {
-    const u32 result = (static_cast<u32>(static_cast<u8>(a)) << 24) | (static_cast<u32>(static_cast<u8>(b)) << 16) |
-                       (static_cast<u32>(static_cast<u8>(c)) << 8) | static_cast<u32>(static_cast<u8>(d));
-    return result;
-}
+struct text_tag_t final {
+    [[nodiscard]] constexpr u32 operator()(const char a, const char b, const char c, const char d) const noexcept {
+        const u32 result = (static_cast<u32>(static_cast<u8>(a)) << 24) | (static_cast<u32>(static_cast<u8>(b)) << 16) |
+                           (static_cast<u32>(static_cast<u8>(c)) << 8) | static_cast<u32>(static_cast<u8>(d));
+        return result;
+    }
+};
+inline constexpr text_tag_t text_tag{};
 
 // A feature turned on (value 1), off (0) or set to the number of an
 // alternate, for the characters whose clusters are from `start` to before

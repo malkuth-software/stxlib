@@ -673,7 +673,7 @@ constexpr u8 context_started = 0x80;
 
 } // namespace
 
-usize lex_line(const Language language, const View<char> line, LineCursor& cursor, const MutableView<LineToken> tokens) noexcept {
+usize lex_line_t::operator()(const Language language, const View<char> line, LineCursor& cursor, const MutableView<LineToken> tokens) const noexcept {
     if (cursor.done) return 0;
     const detail::Grammar& grammar = detail::grammar_of(language);
     if (language == Language::plain || line.count() > line_byte_limit) {
@@ -718,7 +718,7 @@ usize lex_line(const Language language, const View<char> line, LineCursor& curso
     return written;
 }
 
-LineState line_exit_state(const Language language, const View<char> line, const LineState entry) noexcept {
+LineState line_exit_state_t::operator()(const Language language, const View<char> line, const LineState entry) const noexcept {
     LineCursor cursor = LineCursor::at_line_start(entry);
     LineToken scratch[32];
     while (!cursor.done) {

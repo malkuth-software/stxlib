@@ -90,10 +90,16 @@ struct Features final {
 // wasm build was compiled). Computed on each call, except LSE on Linux and
 // FreeBSD, which is read once per module and remembered (the helpers'
 // memo); a pure function of the machine.
-[[nodiscard]] Features detected_features() noexcept;
+struct detected_features_t final {
+    [[nodiscard]] Features operator()() const noexcept;
+};
+inline constexpr detected_features_t detected_features{};
 
 // The highest level this machine can run and this build can execute.
-[[nodiscard]] Level hardware_level() noexcept;
+struct hardware_level_t final {
+    [[nodiscard]] Level operator()() const noexcept;
+};
+inline constexpr hardware_level_t hardware_level{};
 
 // The level every library uses for the rest of the process: the hardware
 // level, lowered by a request. Fixed at the first call, in any module.
@@ -104,14 +110,20 @@ struct Features final {
 // hardware level is lowered to it: a test that forces avx2_fma on an
 // SSE2-only machine runs vector128, and can see that from selected_level().
 // An unrecognised or unreadable value is ignored.
-[[nodiscard]] Level selected_level() noexcept;
+struct selected_level_t final {
+    [[nodiscard]] Level operator()() const noexcept;
+};
+inline constexpr selected_level_t selected_level{};
 
 // Asks for `level` before selection happens; a later request replaces an
 // earlier one. Returns false, and changes nothing, once selected_level() has
 // fixed the level (a request racing the first selection either lands before
 // it and is honoured, or is refused), or for a value outside Level. A
 // program-level override for tests and benchmarks; libraries never call it.
-[[nodiscard]] bool request_level(Level level) noexcept;
+struct request_level_t final {
+    [[nodiscard]] bool operator()(Level level) const noexcept;
+};
+inline constexpr request_level_t request_level{};
 
 // Whether a kernel running at `level` may use the 128-bit fused multiply-add
 // instructions on this machine: NEON's FMLA and FMLS (every arm64 CPU, at
@@ -122,10 +134,16 @@ struct Features final {
 // FMA is the only tier"): such a kernel runs no wider than 128 bits whatever
 // the level, since wider units throttle the CPU, and runs its exact build
 // where this is false. Computed on each call (detected_features()).
-[[nodiscard]] bool fma128_at(Level level) noexcept;
+struct fma128_at_t final {
+    [[nodiscard]] bool operator()(Level level) const noexcept;
+};
+inline constexpr fma128_at_t fma128_at{};
 
 // "scalar", "sse2-128", "neon-128", "wasm-simd-128" or "avx2-fma-256"
 // (BFFT's names, with wasm's named the same way).
-[[nodiscard]] TextView level_name(Level level) noexcept;
+struct level_name_t final {
+    [[nodiscard]] TextView operator()(Level level) const noexcept;
+};
+inline constexpr level_name_t level_name{};
 
 } // namespace stxlib::simd

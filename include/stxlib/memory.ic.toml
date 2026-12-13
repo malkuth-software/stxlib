@@ -34,19 +34,19 @@ used_in = ["src/state/allocator.cpp"]
 [[call]]
 name = "backend"
 kind = "free"
-declarations = ["[[nodiscard]] Backend backend() noexcept;"]
+declarations = ["[[nodiscard]] Backend operator()() const noexcept;"]
 engine = { needs = "none", result_type = "stxlib::memory::Backend" }
 
 [[call]]
 name = "tags_checked"
 kind = "free"
-declarations = ["[[nodiscard]] bool tags_checked() noexcept;"]
+declarations = ["[[nodiscard]] bool operator()() const noexcept;"]
 engine = { needs = "none" }
 
 [[call]]
 name = "allocate"
 kind = "free"
-declarations = ["[[nodiscard]] STXLIB_NO_UNWIND void* allocate(usize size, usize alignment) noexcept;"]
+declarations = ["[[nodiscard]] STXLIB_NO_UNWIND void* operator()(usize size, usize alignment) const noexcept;"]
 parameters = { alignment = "usize" }
 requires = [
   { holds = "power_of_two(alignment)", refuses = "null" },
@@ -58,6 +58,6 @@ engine = { invoke = "object.keep(::stxlib::memory::allocate(size, alignment), si
 [[call]]
 name = "release"
 kind = "free"
-declarations = ["STXLIB_NO_UNWIND void release(void* address) noexcept;"]
+declarations = ["STXLIB_NO_UNWIND void operator()(void* address) const noexcept;"]
 transfers = [{ what = "the block", from = "caller", to = "the allocator" }]
 engine = { invoke = "object.release_at(which)", needs = "live", draws = { which = "u32" }, result_type = "bool", expect = ["result"] }

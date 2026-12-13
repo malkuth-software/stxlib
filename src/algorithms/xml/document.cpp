@@ -9,7 +9,7 @@
 
 namespace stxlib::xml {
 
-TextView error_name(const Error error) noexcept {
+TextView error_name_t::operator()(const Error error) const noexcept {
     switch (error) {
     case Error::none: return "none";
     case Error::invalid_limits: return "invalid_limits";
@@ -52,7 +52,7 @@ TextView error_name(const Error error) noexcept {
     return "unknown";
 }
 
-TextView set_up_name(const SetUp answer) noexcept {
+TextView set_up_name_t::operator()(const SetUp answer) const noexcept {
     switch (answer) {
     case SetUp::accepted: return "accepted";
     case SetUp::refused_invalid_limits: return "refused_invalid_limits";

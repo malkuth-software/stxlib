@@ -20,6 +20,7 @@
 // (a new input set is a new item).
 
 #include "exact_scale.hpp"
+#include "function_object_pointer.hpp"
 #include "core/float_exact.hpp"
 #include "core/float_reduce.hpp"
 
@@ -270,31 +271,31 @@ void math_items() {
     const std::vector<float> floats = float_inputs(0x666c6f61);
 
     const UnaryDouble unary_doubles[] = {
-        {"math.exp.double", static_cast<DoubleFunction>(&math::exp)},
-        {"math.log.double", static_cast<DoubleFunction>(&math::log)},
-        {"math.log2.double", static_cast<DoubleFunction>(&math::log2)},
-        {"math.log10.double", static_cast<DoubleFunction>(&math::log10)},
-        {"math.atan.double", static_cast<DoubleFunction>(&math::atan)},
-        {"math.asin.double", static_cast<DoubleFunction>(&math::asin)},
-        {"math.acos.double", static_cast<DoubleFunction>(&math::acos)},
-        {"math.tan.double" STXLIB_TRIG_DOUBLE_PATH, static_cast<DoubleFunction>(&math::tan)},
-        {"math.cbrt.double", static_cast<DoubleFunction>(&math::cbrt)},
-        {"math.sinh.double", static_cast<DoubleFunction>(&math::sinh)},
-        {"math.cosh.double", static_cast<DoubleFunction>(&math::cosh)},
-        {"math.tanh.double", static_cast<DoubleFunction>(&math::tanh)},
-        {"math.asinh.double", static_cast<DoubleFunction>(&math::asinh)},
-        {"math.acosh.double", static_cast<DoubleFunction>(&math::acosh)},
-        {"math.atanh.double", static_cast<DoubleFunction>(&math::atanh)},
-        {"math.exp2.double", static_cast<DoubleFunction>(&math::exp2)},
-        {"math.expm1.double", static_cast<DoubleFunction>(&math::expm1)},
-        {"math.log1p.double", static_cast<DoubleFunction>(&math::log1p)},
-        {"math.sin.double" STXLIB_TRIG_DOUBLE_PATH, static_cast<DoubleFunction>(&math::sin)},
-        {"math.cos.double" STXLIB_TRIG_DOUBLE_PATH, static_cast<DoubleFunction>(&math::cos)},
-        {"math.sinpi.double", static_cast<DoubleFunction>(&math::sinpi)},
-        {"math.cospi.double", static_cast<DoubleFunction>(&math::cospi)},
-        {"math.sincpi.double", static_cast<DoubleFunction>(&math::sincpi)},
-        {"math.cosm1.double", static_cast<DoubleFunction>(&math::cosm1)},
-        {"math.cosm1pi.double", static_cast<DoubleFunction>(&math::cosm1pi)},
+        {"math.exp.double", &stxlib_tests::call_double<math::exp_t, math::exp>},
+        {"math.log.double", &stxlib_tests::call_double<math::log_t, math::log>},
+        {"math.log2.double", &stxlib_tests::call_double<math::log2_t, math::log2>},
+        {"math.log10.double", &stxlib_tests::call_double<math::log10_t, math::log10>},
+        {"math.atan.double", &stxlib_tests::call_double<math::atan_t, math::atan>},
+        {"math.asin.double", &stxlib_tests::call_double<math::asin_t, math::asin>},
+        {"math.acos.double", &stxlib_tests::call_double<math::acos_t, math::acos>},
+        {"math.tan.double" STXLIB_TRIG_DOUBLE_PATH, &stxlib_tests::call_double<math::tan_t, math::tan>},
+        {"math.cbrt.double", &stxlib_tests::call_double<math::cbrt_t, math::cbrt>},
+        {"math.sinh.double", &stxlib_tests::call_double<math::sinh_t, math::sinh>},
+        {"math.cosh.double", &stxlib_tests::call_double<math::cosh_t, math::cosh>},
+        {"math.tanh.double", &stxlib_tests::call_double<math::tanh_t, math::tanh>},
+        {"math.asinh.double", &stxlib_tests::call_double<math::asinh_t, math::asinh>},
+        {"math.acosh.double", &stxlib_tests::call_double<math::acosh_t, math::acosh>},
+        {"math.atanh.double", &stxlib_tests::call_double<math::atanh_t, math::atanh>},
+        {"math.exp2.double", &stxlib_tests::call_double<math::exp2_t, math::exp2>},
+        {"math.expm1.double", &stxlib_tests::call_double<math::expm1_t, math::expm1>},
+        {"math.log1p.double", &stxlib_tests::call_double<math::log1p_t, math::log1p>},
+        {"math.sin.double" STXLIB_TRIG_DOUBLE_PATH, &stxlib_tests::call_double<math::sin_t, math::sin>},
+        {"math.cos.double" STXLIB_TRIG_DOUBLE_PATH, &stxlib_tests::call_double<math::cos_t, math::cos>},
+        {"math.sinpi.double", &stxlib_tests::call_double<math::sinpi_t, math::sinpi>},
+        {"math.cospi.double", &stxlib_tests::call_double<math::cospi_t, math::cospi>},
+        {"math.sincpi.double", &stxlib_tests::call_double<math::sincpi_t, math::sincpi>},
+        {"math.cosm1.double", &stxlib_tests::call_double<math::cosm1_t, math::cosm1>},
+        {"math.cosm1pi.double", &stxlib_tests::call_double<math::cosm1pi_t, math::cosm1pi>},
     };
     for (const UnaryDouble& entry : unary_doubles) {
         Digest digest;
@@ -335,9 +336,9 @@ void math_items() {
         print("math.sincosd.double", digest);
     }
     const BinaryDouble binary_doubles[] = {
-        {STXLIB_POW_DOUBLE_ITEM, static_cast<DoublePair>(&math::pow)},
-        {"math.hypot.double", static_cast<DoublePair>(&math::hypot)},
-        {"math.atan2.double", static_cast<DoublePair>(&math::atan2)},
+        {STXLIB_POW_DOUBLE_ITEM, &stxlib_tests::call_double_pair<math::pow_t, math::pow>},
+        {"math.hypot.double", &stxlib_tests::call_double_pair<math::hypot_t, math::hypot>},
+        {"math.atan2.double", &stxlib_tests::call_double_pair<math::atan2_t, math::atan2>},
     };
     for (const BinaryDouble& entry : binary_doubles) {
         Digest digest;
@@ -352,31 +353,31 @@ void math_items() {
     }
 
     const UnaryFloat unary_floats[] = {
-        {"math.exp.float", static_cast<FloatFunction>(&math::exp)},
-        {"math.log.float" STXLIB_LOG_FLOAT_PATH, static_cast<FloatFunction>(&math::log)},
-        {"math.log2.float" STXLIB_LOG_FLOAT_PATH, static_cast<FloatFunction>(&math::log2)},
-        {"math.log10.float" STXLIB_LOG_FLOAT_PATH, static_cast<FloatFunction>(&math::log10)},
-        {"math.atan.float", static_cast<FloatFunction>(&math::atan)},
-        {"math.asin.float", static_cast<FloatFunction>(&math::asin)},
-        {"math.acos.float", static_cast<FloatFunction>(&math::acos)},
-        {"math.tan.float", static_cast<FloatFunction>(&math::tan)},
-        {"math.cbrt.float", static_cast<FloatFunction>(&math::cbrt)},
-        {"math.sinh.float", static_cast<FloatFunction>(&math::sinh)},
-        {"math.cosh.float", static_cast<FloatFunction>(&math::cosh)},
-        {"math.tanh.float", static_cast<FloatFunction>(&math::tanh)},
-        {"math.asinh.float", static_cast<FloatFunction>(&math::asinh)},
-        {"math.acosh.float", static_cast<FloatFunction>(&math::acosh)},
-        {"math.atanh.float", static_cast<FloatFunction>(&math::atanh)},
-        {"math.exp2.float", static_cast<FloatFunction>(&math::exp2)},
-        {"math.expm1.float", static_cast<FloatFunction>(&math::expm1)},
-        {"math.log1p.float", static_cast<FloatFunction>(&math::log1p)},
-        {"math.sin.float", static_cast<FloatFunction>(&math::sin)},
-        {"math.cos.float", static_cast<FloatFunction>(&math::cos)},
-        {"math.sinpi.float", static_cast<FloatFunction>(&math::sinpi)},
-        {"math.cospi.float", static_cast<FloatFunction>(&math::cospi)},
-        {"math.sincpi.float", static_cast<FloatFunction>(&math::sincpi)},
-        {"math.cosm1.float", static_cast<FloatFunction>(&math::cosm1)},
-        {"math.cosm1pi.float", static_cast<FloatFunction>(&math::cosm1pi)},
+        {"math.exp.float", &stxlib_tests::call_float<math::exp_t, math::exp>},
+        {"math.log.float" STXLIB_LOG_FLOAT_PATH, &stxlib_tests::call_float<math::log_t, math::log>},
+        {"math.log2.float" STXLIB_LOG_FLOAT_PATH, &stxlib_tests::call_float<math::log2_t, math::log2>},
+        {"math.log10.float" STXLIB_LOG_FLOAT_PATH, &stxlib_tests::call_float<math::log10_t, math::log10>},
+        {"math.atan.float", &stxlib_tests::call_float<math::atan_t, math::atan>},
+        {"math.asin.float", &stxlib_tests::call_float<math::asin_t, math::asin>},
+        {"math.acos.float", &stxlib_tests::call_float<math::acos_t, math::acos>},
+        {"math.tan.float", &stxlib_tests::call_float<math::tan_t, math::tan>},
+        {"math.cbrt.float", &stxlib_tests::call_float<math::cbrt_t, math::cbrt>},
+        {"math.sinh.float", &stxlib_tests::call_float<math::sinh_t, math::sinh>},
+        {"math.cosh.float", &stxlib_tests::call_float<math::cosh_t, math::cosh>},
+        {"math.tanh.float", &stxlib_tests::call_float<math::tanh_t, math::tanh>},
+        {"math.asinh.float", &stxlib_tests::call_float<math::asinh_t, math::asinh>},
+        {"math.acosh.float", &stxlib_tests::call_float<math::acosh_t, math::acosh>},
+        {"math.atanh.float", &stxlib_tests::call_float<math::atanh_t, math::atanh>},
+        {"math.exp2.float", &stxlib_tests::call_float<math::exp2_t, math::exp2>},
+        {"math.expm1.float", &stxlib_tests::call_float<math::expm1_t, math::expm1>},
+        {"math.log1p.float", &stxlib_tests::call_float<math::log1p_t, math::log1p>},
+        {"math.sin.float", &stxlib_tests::call_float<math::sin_t, math::sin>},
+        {"math.cos.float", &stxlib_tests::call_float<math::cos_t, math::cos>},
+        {"math.sinpi.float", &stxlib_tests::call_float<math::sinpi_t, math::sinpi>},
+        {"math.cospi.float", &stxlib_tests::call_float<math::cospi_t, math::cospi>},
+        {"math.sincpi.float", &stxlib_tests::call_float<math::sincpi_t, math::sincpi>},
+        {"math.cosm1.float", &stxlib_tests::call_float<math::cosm1_t, math::cosm1>},
+        {"math.cosm1pi.float", &stxlib_tests::call_float<math::cosm1pi_t, math::cosm1pi>},
     };
     for (const UnaryFloat& entry : unary_floats) {
         Digest digest;
@@ -417,9 +418,9 @@ void math_items() {
         print("math.sincosd.float", digest);
     }
     const BinaryFloat binary_floats[] = {
-        {STXLIB_POW_FLOAT_ITEM, static_cast<FloatPair>(&math::pow)},
-        {STXLIB_HYPOT_FLOAT_ITEM, static_cast<FloatPair>(&math::hypot)},
-        {"math.atan2.float", static_cast<FloatPair>(&math::atan2)},
+        {STXLIB_POW_FLOAT_ITEM, &stxlib_tests::call_float_pair<math::pow_t, math::pow>},
+        {STXLIB_HYPOT_FLOAT_ITEM, &stxlib_tests::call_float_pair<math::hypot_t, math::hypot>},
+        {"math.atan2.float", &stxlib_tests::call_float_pair<math::atan2_t, math::atan2>},
     };
     for (const BinaryFloat& entry : binary_floats) {
         Digest digest;

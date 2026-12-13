@@ -179,7 +179,7 @@ OperationStatus LineField::evaluate(const double x, const MutableView<double> va
     return OperationStatus::success();
 }
 
-OperationStatus transfer(const LineField& field, const Mode mode, const MutableLineSamples& target) noexcept {
+OperationStatus transfer_t::operator()(const LineField& field, const Mode mode, const MutableLineSamples& target) const noexcept {
     if (!field.ready()) return detail::refused("stxlib.conv.line.transfer", "the field is not compiled");
     const LineFieldState& state = *FieldAccess::state(field);
     if (!detail::target_holds(target) || target.lanes != state.lanes) {
@@ -219,7 +219,7 @@ OperationStatus transfer(const LineField& field, const Mode mode, const MutableL
     return OperationStatus::success();
 }
 
-OperationStatus transfer_points(const LineField& field, const View<double> positions, const MutableLineSamples& target) noexcept {
+OperationStatus transfer_points_t::operator()(const LineField& field, const View<double> positions, const MutableLineSamples& target) const noexcept {
     if (!field.ready()) return detail::refused("stxlib.conv.line.points", "the field is not compiled");
     const LineFieldState& state = *FieldAccess::state(field);
     if (!detail::target_holds(target) || target.lanes != state.lanes || positions.count() != target.nodes) {

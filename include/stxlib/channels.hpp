@@ -394,7 +394,7 @@ private:
     // The live record in slot `index` (laundered: it names the record
     // placed there, not the storage's bytes).
     [[nodiscard]] Record* slot_at(const usize index) noexcept {
-        Record* const result = storage_as(storage_, index);
+        Record* const result = storage_object(storage_, index);
         return result;
     }
     // Under the lock, with room.
@@ -489,7 +489,10 @@ private:
 // receiver may take the record first, so the caller try_receives the ready
 // channel and selects again when it answers empty. Requirement: channels is
 // not empty and holds no null pointer.
-[[nodiscard]] SelectResult select_receivable(View<ChannelCore*> channels, const Context& context) noexcept;
+struct select_receivable_t final {
+    [[nodiscard]] SelectResult operator()(View<ChannelCore*> channels, const Context& context) const noexcept;
+};
+inline constexpr select_receivable_t select_receivable{};
 
 // ---- tasks ------------------------------------------------------------------
 

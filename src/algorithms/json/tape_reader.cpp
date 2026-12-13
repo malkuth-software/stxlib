@@ -936,7 +936,7 @@ template <typename ScanPolicy>
 
 } // namespace
 
-const char* json_error_text(const JsonError error) noexcept {
+const char* json_error_text_t::operator()(const JsonError error) const noexcept {
     switch (error) {
     case JsonError::none:
         return "none";

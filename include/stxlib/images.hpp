@@ -75,8 +75,11 @@ struct AddressDescription final {
 // Failures: not_found
 // with HostCode::no_image when no loaded image holds the address;
 // unsupported where Capability::address_lookup is false.
-[[nodiscard]] OperationResult<AddressDescription> describe_address(uptr address, MutableView<char> image_name_room,
-                                                                   MutableView<char> symbol_name_room) noexcept;
+struct describe_address_t final {
+    [[nodiscard]] OperationResult<AddressDescription> operator()(uptr address, MutableView<char> image_name_room,
+                                                                       MutableView<char> symbol_name_room) const noexcept;
+};
+inline constexpr describe_address_t describe_address{};
 
 // ---- image regions --------------------------------------------------------
 
@@ -128,12 +131,18 @@ using ImageRegionVisitor = bool (*)(const ImageRegion& region, void* context) no
 // format allows (or empty, for the current format), or a null visitor;
 // out_of_memory (the Windows module list); foreign_failure with the
 // host's code; unsupported where Capability::image_regions is false.
-[[nodiscard]] OperationStatus visit_image_regions(const ImageRegionQuery& query, ImageRegionVisitor visitor,
-                                                  void* context) noexcept;
+struct visit_image_regions_t final {
+    [[nodiscard]] OperationStatus operator()(const ImageRegionQuery& query, ImageRegionVisitor visitor,
+                                                      void* context) const noexcept;
+};
+inline constexpr visit_image_regions_t visit_image_regions{};
 
 // As visit_image_regions, for the one image holding `address` only;
 // not_found with HostCode::no_image when none does.
-[[nodiscard]] OperationStatus visit_image_regions_containing(uptr address, const ImageRegionQuery& query,
-                                                             ImageRegionVisitor visitor, void* context) noexcept;
+struct visit_image_regions_containing_t final {
+    [[nodiscard]] OperationStatus operator()(uptr address, const ImageRegionQuery& query,
+                                                                 ImageRegionVisitor visitor, void* context) const noexcept;
+};
+inline constexpr visit_image_regions_containing_t visit_image_regions_containing{};
 
 } // namespace stxlib

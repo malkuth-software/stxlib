@@ -175,17 +175,17 @@ i32 level_from_environment() noexcept {
 
 } // namespace
 
-Features detected_features() noexcept {
+Features detected_features_t::operator()() const noexcept {
     const Features result = detect();
     return result;
 }
 
-Level hardware_level() noexcept {
+Level hardware_level_t::operator()() const noexcept {
     const Level result = level_of(detect());
     return result;
 }
 
-Level selected_level() noexcept {
+Level selected_level_t::operator()() const noexcept {
     std::atomic<i32>& selection = state::current_process().simd_selection;
     i32 current = selection.load(std::memory_order_acquire);
     // Loops only when another thread changed the state in between: a newer
@@ -201,7 +201,7 @@ Level selected_level() noexcept {
     return static_cast<Level>(current);
 }
 
-bool request_level(const Level level) noexcept {
+bool request_level_t::operator()(const Level level) const noexcept {
     const i32 value = static_cast<i32>(level);
     if (!is_selected(value)) return false; // not a Level enumerator
     std::atomic<i32>& selection = state::current_process().simd_selection;
@@ -215,7 +215,7 @@ bool request_level(const Level level) noexcept {
     return false;
 }
 
-bool fma128_at(const Level level) noexcept {
+bool fma128_at_t::operator()(const Level level) const noexcept {
     if (level == Level::scalar) return false;
 #if defined(STXLIB_SIMD_X86_64)
     const bool result = detect().fma;
@@ -227,7 +227,7 @@ bool fma128_at(const Level level) noexcept {
 #endif
 }
 
-TextView level_name(const Level level) noexcept {
+TextView level_name_t::operator()(const Level level) const noexcept {
     switch (level) {
     case Level::scalar:
         return "scalar";

@@ -179,7 +179,10 @@ private:
 };
 
 // Counts `ballots` over candidates 0 to candidate_count - 1.
-[[nodiscard]] PrvOutcome count_preference_ranked(u32 candidate_count, const Ballots& ballots,
-                                                 const PrvOptions& options = {}) noexcept;
+struct count_preference_ranked_t final {
+    [[nodiscard]] PrvOutcome operator()(u32 candidate_count, const Ballots& ballots,
+                                                     const PrvOptions& options = {}) const noexcept;
+};
+inline constexpr count_preference_ranked_t count_preference_ranked{};
 
 } // namespace stxlib::voting

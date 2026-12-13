@@ -106,7 +106,10 @@ private:
 };
 
 // The database's release ("2026f").
-[[nodiscard]] TextView tzdata_version() noexcept;
+struct tzdata_version_t final {
+    [[nodiscard]] TextView operator()() const noexcept;
+};
+inline constexpr tzdata_version_t tzdata_version{};
 
 // The host's zone, by the rules above. Failures: not_found when the name
 // the host gives is not in the database (a POSIX rule string, a misspelt
@@ -117,13 +120,22 @@ private:
 // without ICU, foreign_failure when ICU refuses the key; the failures of
 // read_variable (environment.hpp) for TZ other than not_found, a TZ of
 // more than 1024 bytes included.
-[[nodiscard]] OperationResult<Zone> host_zone() noexcept;
+struct host_zone_t final {
+    [[nodiscard]] OperationResult<Zone> operator()() const noexcept;
+};
+inline constexpr host_zone_t host_zone{};
 
 // The instant in the zone.
-[[nodiscard]] LocalTime local_time_in(const Zone& zone, WallTime instant) noexcept;
+struct local_time_in_t final {
+    [[nodiscard]] LocalTime operator()(const Zone& zone, WallTime instant) const noexcept;
+};
+inline constexpr local_time_in_t local_time_in{};
 
 // The instant in the host's zone: host_zone(), then local_time_in. Failures
 // as host_zone's.
-[[nodiscard]] OperationResult<LocalTime> local_time(WallTime instant) noexcept;
+struct local_time_t final {
+    [[nodiscard]] OperationResult<LocalTime> operator()(WallTime instant) const noexcept;
+};
+inline constexpr local_time_t local_time{};
 
 } // namespace stxlib

@@ -121,12 +121,12 @@ ArgumentText ProcessArguments::argument(const usize index) const& noexcept {
     return result;
 }
 
-u64 process_id() noexcept {
+u64 process_id_t::operator()() const noexcept {
     const u64 result = process_backend::process_id();
     return result;
 }
 
-OperationResult<ProcessArguments> process_arguments(const usize limit) noexcept {
+OperationResult<ProcessArguments> process_arguments_t::operator()(const usize limit) const noexcept {
     if (!capability_supported(Capability::process_arguments)) return unsupported_arguments();
     Growable<char> raw;
     const OperationStatus read = process_backend::arguments(limit, raw);
@@ -144,7 +144,7 @@ OperationResult<ProcessArguments> process_arguments(const usize limit) noexcept 
     return result;
 }
 
-OperationResult<ProcessMemory> process_memory() noexcept {
+OperationResult<ProcessMemory> process_memory_t::operator()() const noexcept {
     if (!capability_supported(Capability::memory_report)) {
         const ErrorRecord record =
             host_failure::record(ErrorKind::unsupported, "stxlib.process.memory", HostCode::none);
@@ -159,7 +159,7 @@ OperationResult<ProcessMemory> process_memory() noexcept {
     return OperationResult<ProcessMemory>::success(memory);
 }
 
-OperationResult<bool> is_main_thread() noexcept {
+OperationResult<bool> is_main_thread_t::operator()() const noexcept {
     if (!capability_supported(Capability::main_thread)) {
         const ErrorRecord record =
             host_failure::record(ErrorKind::unsupported, "stxlib.threads.is_main_thread", HostCode::none);

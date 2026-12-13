@@ -130,6 +130,9 @@ private:
 
 // Makes writes to a closed pipe fail instead of ending the process (POSIX:
 // SIGPIPE is ignored). Windows has no such signal; there it does nothing.
-void ignore_broken_pipes() noexcept;
+struct ignore_broken_pipes_t final {
+    void operator()() const noexcept;
+};
+inline constexpr ignore_broken_pipes_t ignore_broken_pipes{};
 
 } // namespace stxlib

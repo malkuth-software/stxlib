@@ -70,22 +70,22 @@ static_assert(std::is_trivially_destructible_v<std::atomic<const state::Allocato
 
 } // namespace
 
-Backend backend() noexcept {
+Backend backend_t::operator()() const noexcept {
     const Backend result = static_cast<Backend>(module_calls().backend);
     return result;
 }
 
-bool tags_checked() noexcept {
+bool tags_checked_t::operator()() const noexcept {
     const bool result = module_calls().tags_checked;
     return result;
 }
 
-void* allocate(const usize size, const usize alignment) noexcept {
+void* allocate_t::operator()(const usize size, const usize alignment) const noexcept {
     void* const result = module_calls().allocate(size, alignment);
     return result;
 }
 
-void release(void* const address) noexcept {
+void release_t::operator()(void* const address) const noexcept {
     if (address == nullptr) return;
     const state::ReleaseOutcome outcome = module_calls().release(address);
     if (outcome == state::ReleaseOutcome::refused) reject_release();

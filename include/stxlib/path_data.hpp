@@ -72,17 +72,20 @@ enum class Verb : u8 {
 
 // The points each verb takes, in order: move and line their end, quadratic
 // its control and end, cubic its two controls and end, close none.
-[[nodiscard]] constexpr u32 points_of(const Verb verb) noexcept {
-    switch (verb) {
-    case Verb::move:
-    case Verb::line: return 1U;
-    case Verb::quadratic: return 2U;
-    case Verb::cubic: return 3U;
-    case Verb::close:
-    default: break;
+struct points_of_t final {
+    [[nodiscard]] constexpr u32 operator()(const Verb verb) const noexcept {
+        switch (verb) {
+        case Verb::move:
+        case Verb::line: return 1U;
+        case Verb::quadratic: return 2U;
+        case Verb::cubic: return 3U;
+        case Verb::close:
+        default: break;
+        }
+        return 0U;
     }
-    return 0U;
-}
+};
+inline constexpr points_of_t points_of{};
 
 // A point in the path's own coordinates (the text's units; y down, as
 // SVG's user space).
@@ -111,7 +114,10 @@ enum class Problem : u8 {
 
 // A stable lower-case name ("syntax"), for messages; "unknown" outside the
 // set.
-[[nodiscard]] const char* problem_name(Problem problem) noexcept;
+struct problem_name_t final {
+    [[nodiscard]] const char* operator()(Problem problem) const noexcept;
+};
+inline constexpr problem_name_t problem_name{};
 
 // What a measure or a read found: the verbs and points written (or, for
 // measure, that read would write) up to the end or up to the first error,
@@ -130,12 +136,18 @@ struct Result final {
 // Counts what read() writes for `text`, writing nothing. Its counts and its
 // problem are read()'s with storage large enough (storage_exceeded never
 // comes from measure).
-[[nodiscard]] Result measure(View<char> text) noexcept;
+struct measure_t final {
+    [[nodiscard]] Result operator()(View<char> text) const noexcept;
+};
+inline constexpr measure_t measure{};
 
 // Reads `text` into `verbs` and `points` from their starts. The storage
 // must not overlap `text`. On any problem the first verb_count verbs and
 // point_count points hold the whole commands read before it; the rest of
 // the storage is left as it was.
-[[nodiscard]] Result read(View<char> text, MutableView<Verb> verbs, MutableView<Point> points) noexcept;
+struct read_t final {
+    [[nodiscard]] Result operator()(View<char> text, MutableView<Verb> verbs, MutableView<Point> points) const noexcept;
+};
+inline constexpr read_t read{};
 
 } // namespace stxlib::path_data

@@ -40,12 +40,21 @@ enum class ConsoleStream : u8 {
 // or absent; otherwise with the host's code); interrupted, with nothing
 // written, when the process is ending on Windows (ExitProcess has stopped
 // the other threads) and another thread holds the output lock.
-[[nodiscard]] OperationStatus write_console(ConsoleStream stream, TextView text) noexcept;
+struct write_console_t final {
+    [[nodiscard]] OperationStatus operator()(ConsoleStream stream, TextView text) const noexcept;
+};
+inline constexpr write_console_t write_console{};
 // `text` followed by "\n", under the same lock, so no other call's text
 // comes between them.
-[[nodiscard]] OperationStatus write_console_line(ConsoleStream stream, TextView text) noexcept;
+struct write_console_line_t final {
+    [[nodiscard]] OperationStatus operator()(ConsoleStream stream, TextView text) const noexcept;
+};
+inline constexpr write_console_line_t write_console_line{};
 // True when the stream is an interactive terminal rather than a file or pipe.
-[[nodiscard]] bool console_is_terminal(ConsoleStream stream) noexcept;
+struct console_is_terminal_t final {
+    [[nodiscard]] bool operator()(ConsoleStream stream) const noexcept;
+};
+inline constexpr console_is_terminal_t console_is_terminal{};
 
 // One line read from standard input, or the end of input.
 class ConsoleLine final {
@@ -90,6 +99,9 @@ private:
 // Each line is a string of its own, bounded by
 // `limit` (house style §6, audit A, X10): reading a console line is
 // interactive and never a hot path.
-[[nodiscard]] OperationResult<ConsoleLine> read_console_line(usize limit) noexcept;
+struct read_console_line_t final {
+    [[nodiscard]] OperationResult<ConsoleLine> operator()(usize limit) const noexcept;
+};
+inline constexpr read_console_line_t read_console_line{};
 
 } // namespace stxlib

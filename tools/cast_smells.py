@@ -76,9 +76,9 @@ BYTE_TYPES: frozenset[str] = frozenset({
 STORAGE_CUE: re.Pattern[str] = re.compile(
     r"byte|char|storage|buffer|page|memory|raw|data\s*\(|block|slab|arena|region|base|\+")
 LIFETIME_CUE: re.Pattern[str] = re.compile(
-    r"\blaunder\b|\bnew\s*\(|\bconstruct\s*[<(]|start_lifetime_as|storage_as\b|construct_at\b")
+    r"\blaunder\b|\bnew\s*\(|\bconstruct\s*[<(]|start_lifetime_as|storage_as\b|storage_object\b|construct_at\b")
 ALIGNMENT_CUE: re.Pattern[str] = re.compile(
-    r"\balignof\b|is_aligned|assume_aligned|aligned_to|storage_as\b|\balignas\b")
+    r"\balignof\b|is_aligned|assume_aligned|aligned_to|storage_as\b|storage_object\b|\balignas\b")
 INTEGER_CUE: re.Pattern[str] = re.compile(
     r"uintptr|\buptr\b|intptr|address|\baddr\b|usize|size_t|\bword\b|\b0x[0-9a-fA-F]|^\s*\d+\s*$")
 POINTER_CUE: re.Pattern[str] = re.compile(r"&|\bdata\s*\(|\bget\s*\(|->|\bthis\b|_ptr\b|pointer")
