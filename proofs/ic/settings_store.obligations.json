@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "include/stxlib/settings_store.ic.toml",
-    "sha256": "7bc1994bdd489cf5a028f0abcec10f8af73adbbd6f5b14c0902c384803c796ac"
+    "sha256": "c49a456f86f28b0e8e76a596e7107c4e1393513b6b5e55fd6a9a6e3aad0c0123"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -33,7 +33,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/settings.cpp": "54c22051c700f7e5c727f6dddbbf05c29b3a7ae9269913fb6dd0f59670c76c19"
+        "src/algorithms/settings.cpp": "9b48cb3b1ef9a3e91ef671722b56d4522fef48e8c59d4272370d4fe9e9ca20f4"
       }
     },
     {
@@ -61,7 +61,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/settings.cpp": "54c22051c700f7e5c727f6dddbbf05c29b3a7ae9269913fb6dd0f59670c76c19"
+        "src/algorithms/settings.cpp": "9b48cb3b1ef9a3e91ef671722b56d4522fef48e8c59d4272370d4fe9e9ca20f4"
       }
     },
     {
@@ -89,7 +89,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/settings.cpp": "54c22051c700f7e5c727f6dddbbf05c29b3a7ae9269913fb6dd0f59670c76c19"
+        "src/algorithms/settings.cpp": "9b48cb3b1ef9a3e91ef671722b56d4522fef48e8c59d4272370d4fe9e9ca20f4"
       }
     },
     {
@@ -117,7 +117,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/settings.cpp": "54c22051c700f7e5c727f6dddbbf05c29b3a7ae9269913fb6dd0f59670c76c19"
+        "src/algorithms/settings.cpp": "9b48cb3b1ef9a3e91ef671722b56d4522fef48e8c59d4272370d4fe9e9ca20f4"
       }
     }
   ]

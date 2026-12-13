@@ -48,6 +48,13 @@ class Primitives(unittest.TestCase):
     def test_comments_and_strings_are_not_calls(self):
         self.assertEqual(primitives("// thread.join();\nconst char* s = \"x.join()\";"), [])
 
+    def test_literals_keep_line_numbers(self):
+        # Prefixed character literals, digit separators and unterminated
+        # literals leave every line break where it was, so a site's line
+        # (and the registration read beside it) is its own.
+        text = "w = L'\\\\';\nc = u8'x';\nn = 1'000;\nq = 'x\n\"y\n// stxc-wait: join the flag ends it\nthread.join();"
+        self.assertEqual(check_wait_rules.scan_file("x.cpp", text), [(7, "join", "join")])
+
 
 class Registration(unittest.TestCase):
     def test_comment_on_the_line_or_above(self):

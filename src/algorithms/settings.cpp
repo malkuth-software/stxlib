@@ -19,6 +19,7 @@
 #include "stxlib/settings.hpp"
 
 #include "stxlib/capabilities.hpp"
+#include "stxlib/casts.hpp"
 #include "stxlib/clocks.hpp"
 #include "stxlib/hash.hpp"
 #include "stxlib/numeric_text.hpp"
@@ -395,7 +396,7 @@ bool append_text(Vector<char>& output, const TextView text) noexcept {
 }
 
 hash::Digest digest_of(const char* const bytes, const usize count) noexcept {
-    const View<Byte> input(reinterpret_cast<const Byte*>(bytes), count);
+    const View<Byte> input(stxlib::byte_view<const Byte>(bytes), count);
     const hash::Digest result = hash::blake2s(input);
     return result;
 }
@@ -449,7 +450,7 @@ Verdict parse_file(const View<Byte> bytes, ParsedFile& parsed) noexcept {
     parsed.version = 0;
     parsed.checksum_matches = false;
     parsed.table.entries.clear();
-    const char* const data = reinterpret_cast<const char*>(bytes.data());
+    const char* const data = stxlib::byte_view<const char>(bytes.data());
     const usize count = bytes.count();
     if (count == 0 || data[count - 1] != '\n') return Verdict::damaged;
     const OperationResult<TextView> valid = validate_utf8(data, count);
@@ -1213,7 +1214,7 @@ OperationResult<SaveOutcome> save_locked(StoreState& state) noexcept {
         OperationResult<ReadFile> checked = read_snapshot(state.file, schema.file_limit, check);
         if (checked.failed()) return OperationResult<SaveOutcome>::failure(*checked.error());
         if (!same_snapshot(check, now) && found != DiskRead::damaged) continue;
-        const View<Byte> bytes(reinterpret_cast<const Byte*>(text.view().data()), text.count());
+        const View<Byte> bytes(stxlib::byte_view<const Byte>(text.view().data()), text.count());
         const OperationStatus published = write_settings_file(state.file, bytes);
         if (published.failed()) return save_failure(published);
         // The new base: what was written.
@@ -1323,7 +1324,7 @@ OperationStatus write_conflict_copy(StoreState& state) noexcept {
     if (!view_table(state, table) || !serialize(state.identity.view(), schema.part.view(), schema.version, table, text)) {
         return exhausted(finish_operation);
     }
-    const View<Byte> bytes(reinterpret_cast<const Byte*>(text.view().data()), text.count());
+    const View<Byte> bytes(stxlib::byte_view<const Byte>(text.view().data()), text.count());
     const OperationStatus written = write_settings_file(*path.value(), bytes);
     if (written.failed()) return written;
     prune(state.directory, prefix.view(), ".settings");

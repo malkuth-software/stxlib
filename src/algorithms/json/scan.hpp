@@ -35,10 +35,8 @@
 
 #if defined(__SSE2__) || defined(_M_X64)
 #include <emmintrin.h>
-#define STXLIB_JSON_VECTOR_SSE2 1
 #elif defined(__ARM_NEON) || defined(_M_ARM64)
 #include <arm_neon.h>
-#define STXLIB_JSON_VECTOR_NEON 1
 #endif
 
 namespace stxlib::detail {
@@ -83,7 +81,7 @@ struct ScalarScan final {
     }
 };
 
-#if defined(STXLIB_JSON_VECTOR_SSE2)
+#if defined(__SSE2__) || defined(_M_X64)
 
 // SSE2: sixteen bytes per step.
 struct VectorScan final {
@@ -141,7 +139,7 @@ struct VectorScan final {
     }
 };
 
-#elif defined(STXLIB_JSON_VECTOR_NEON)
+#elif defined(__ARM_NEON) || defined(_M_ARM64)
 
 // NEON: sixteen bytes per step, as the SSE2 form.
 struct VectorScan final {

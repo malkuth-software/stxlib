@@ -47,7 +47,7 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=3 proofs/genmc/stxlib_batch_queue.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.04s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation --imm -- -DSCENARIO=1 proofs/genmc/stxlib_batch_queue.c",
@@ -127,8 +127,7 @@
           "ended": "fail",
           "last_line": "WARNING: Atomic xchg support is experimental under dependency-tracking models!"
         }
-      ],
-      "not_deduced": "stated in words only (no given and shows)"
+      ]
     }
   ]
 }

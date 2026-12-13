@@ -2819,6 +2819,10 @@ class BlockWriter:
             return '    step.after.state = ' + str(self.states.index(call.moves)) + 'U;'
         if engine.into and call is not None:
             returned: object = dict(call.returns).get('state')
+            # One returned state, named alone or as a list of one; several
+            # need the engine's state_by.
+            if isinstance(returned, list) and len(returned) == 1:
+                returned = returned[0]
             if isinstance(returned, str):
                 return '    step.after.state = ' + str(self.states.index(returned)) + 'U;'
             if self.declaration.initial:

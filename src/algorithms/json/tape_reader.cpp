@@ -109,15 +109,6 @@ constexpr usize largest_input = static_cast<usize>(u32_max) - 1;
 
 // ---- the tape writer --------------------------------------------------------
 
-// The name path (a member's name and its string) runs once per member, from
-// two places in the machine: inlined there so a member costs no call and
-// the machine's position stays in a register.
-#if defined(__GNUC__) || defined(__clang__)
-#define STXLIB_JSON_HOT_INLINE __attribute__((always_inline)) inline
-#else
-#define STXLIB_JSON_HOT_INLINE inline
-#endif
-
 [[nodiscard]] inline bool decimal_digit(const unsigned char byte) noexcept {
     const bool digit = byte >= '0' && byte <= '9';
     return digit;
@@ -436,9 +427,13 @@ private:
 
     // A member's name at `at` (whitespace before it skipped), written as
     // node `name` (the caller counts it on success), checked against the
-    // object's earlier names when the object is small, and its ':'.
-    [[nodiscard]] STXLIB_JSON_HOT_INLINE NameRead read_member_name(const std::size_t at, const JsonFrame& frame,
-                                            const std::uint32_t name) noexcept {
+    // object's earlier names when the object is small, and its ':'. The name
+    // path (this and read_string) runs once per member, from two places in
+    // the machine: inlined there so a member costs no call and the
+    // machine's position stays in a register.
+    [[nodiscard]] [[gnu::always_inline]] inline NameRead read_member_name(const std::size_t at,
+                                                                          const JsonFrame& frame,
+                                                                          const std::uint32_t name) noexcept {
         NameRead result{};
         if (at == size_) {
             result.error = fail(JsonError::unexpected_end, at);
@@ -804,7 +799,7 @@ private:
     // A string or name whose text starts at `start` (just past its opening
     // quote), decoded into the arena from `start`: its text moves down over
     // the escapes' extra bytes, never past what is still to be read.
-    [[nodiscard]] STXLIB_JSON_HOT_INLINE StringRead read_string(const std::size_t start) noexcept {
+    [[nodiscard]] [[gnu::always_inline]] inline StringRead read_string(const std::size_t start) noexcept {
         const char* const text = text_;
         char* const arena = arena_;
         const std::size_t size = size_;

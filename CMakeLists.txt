@@ -589,7 +589,6 @@ set(STXLIB_BOUNDARY_SOURCES
     src/core/process_info.cpp
     src/core/report.cpp
     src/core/require.cpp
-    src/core/settings.cpp
     src/core/shadow_frames.cpp
     src/core/stack_trace.cpp
     src/core/surface.cpp
@@ -1081,6 +1080,10 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/glyphs/mask.cpp
     src/algorithms/random.cpp
     src/algorithms/row_height_index.cpp
+    # stxlib::settings (include/stxlib/settings.hpp): the settings store. It
+    # writes its values through numeric text and checks each file with
+    # BLAKE2s, both algorithms; its files and web storage are the boundary's.
+    src/algorithms/settings.cpp
     src/algorithms/simd.cpp
     src/algorithms/stx_btree/sequence_revision.cpp
     src/algorithms/syntax/css.cpp
@@ -1242,7 +1245,7 @@ if(STXLIB_TESTS)
     if(stxlib_web_tests)
         list(APPEND stxlib_boundary_tests emscripten)
     else()
-        list(APPEND stxlib_boundary_tests children images pages_wake debugger_anchor pipes io io_machines settings)
+        list(APPEND stxlib_boundary_tests children images pages_wake debugger_anchor pipes io io_machines)
     endif()
     foreach(test_name IN LISTS stxlib_boundary_tests)
         add_executable(stxlib_${test_name}_tests tests/${test_name}_tests.cpp)
@@ -1250,11 +1253,6 @@ if(STXLIB_TESTS)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
     endforeach()
-    # Settings persists values through numeric_text and checks the written
-    # record with BLAKE2s. The settings executable needs both archives.
-    if(TARGET stxlib_settings_tests)
-        target_link_libraries(stxlib_settings_tests PRIVATE stxlib::algorithms)
-    endif()
     # rounding_tests' and heap_tests' sample generators are marked
     # STXLIB_MODULAR (core/checked.hpp).
     target_include_directories(stxlib_rounding_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
@@ -1594,6 +1592,10 @@ if(STXLIB_TESTS)
         xml_bounded)
     if(NOT STXLIB_XML_BOUNDED_ONLY)
         list(APPEND stxlib_algorithms_test_names xml)
+    endif()
+    # The settings store on the web family is tested in emscripten_tests.
+    if(NOT stxlib_web_tests)
+        list(APPEND stxlib_algorithms_test_names settings)
     endif()
     foreach(test_name IN LISTS stxlib_algorithms_test_names)
         add_executable(stxlib_${test_name}_tests tests/${test_name}_tests.cpp)

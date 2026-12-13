@@ -20,7 +20,7 @@ state_query = { call = "valid", observes = { empty = "false", open = "true" } }
 
 [represents]
 states = { empty = "!state_.present()", open = "state_.present()" }
-sources = ["src/core/settings.cpp", "include/stxlib/settings.hpp"]
+sources = ["src/algorithms/settings.cpp", "include/stxlib/settings.hpp"]
 
 # Every store opens one file in the scratch folder with one schema
 # (ic_settings_inputs.hpp): the two slots are two writers of one file.
