@@ -1183,6 +1183,69 @@ target_link_libraries(stxlib_mcp PUBLIC stxlib_algorithms stxlib_boundary)
 # Its headers reach thread state through threads.hpp, as the algorithms do.
 target_compile_definitions(stxlib_mcp PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>)
 
+# stxlib::audio (include/stxlib/audio.hpp): device streams over each host's
+# audio system, the accepted resampler, the stream engine and its state
+# machine. Its own target, so a program that plays nothing links none of it
+# (and on macOS no audio framework). The engine and the protocol code are
+# portable (src/audio/); each host's backend is a hosted module under
+# src/hosted/<family>/. No system audio library is loaded on Linux: the
+# Pulse backend speaks the native protocol over the I/O layer's local
+# sockets, the ALSA backend the kernel's PCM ioctls (<sound/asound.h>, a
+# kernel header). The Haiku backend (src/hosted/haiku/audio_haiku.cpp) is
+# written for a Haiku family STXlib does not have yet, and is in no list.
+set(STXLIB_AUDIO_SOURCES
+    src/audio/engine.cpp
+    src/audio/machine.cpp
+    src/audio/null_backend.cpp
+    src/audio/pulse_session.cpp
+    src/audio/pulse_wire.cpp
+    src/audio/resampler.cpp
+    src/audio/samples.cpp
+    src/audio/stream.cpp)
+if(STXLIB_HOST_FAMILY MATCHES "^(glibc|musl)$")
+    list(APPEND STXLIB_AUDIO_SOURCES
+        src/audio/pulse_backend.cpp
+        src/hosted/linux/audio_alsa_linux.cpp
+        src/hosted/posix/audio_priority_posix.cpp)
+elseif(STXLIB_HOST_FAMILY STREQUAL "macos")
+    list(APPEND STXLIB_AUDIO_SOURCES
+        src/hosted/macos/audio_coreaudio_macos.cpp
+        src/hosted/posix/audio_priority_posix.cpp)
+elseif(STXLIB_HOST_FAMILY STREQUAL "freebsd")
+    list(APPEND STXLIB_AUDIO_SOURCES
+        src/hosted/freebsd/audio_oss_freebsd.cpp
+        src/hosted/posix/audio_priority_posix.cpp)
+elseif(STXLIB_HOST_FAMILY STREQUAL "windows")
+    list(APPEND STXLIB_AUDIO_SOURCES src/hosted/windows/audio_wasapi_windows.cpp)
+elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+    list(APPEND STXLIB_AUDIO_SOURCES src/hosted/emscripten/audio_web_emscripten.cpp)
+endif()
+add_library(stxlib_audio STATIC ${STXLIB_AUDIO_SOURCES})
+add_library(stxlib::audio ALIAS stxlib_audio)
+target_include_directories(stxlib_audio
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_features(stxlib_audio PUBLIC cxx_std_20)
+target_compile_options(stxlib_audio PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_frame_pointers})
+set_target_properties(stxlib_audio PROPERTIES
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
+    POSITION_INDEPENDENT_CODE ON)
+# The resampler's design reads stxlib::math (stxlib_algorithms).
+target_link_libraries(stxlib_audio PUBLIC stxlib_algorithms stxlib_boundary)
+target_compile_definitions(stxlib_audio PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>)
+if(STXLIB_HOST_FAMILY STREQUAL "macos")
+    # AUHAL and the HAL's property calls; CFString for device names.
+    target_link_libraries(stxlib_audio PUBLIC "-framework AudioToolbox" "-framework CoreAudio"
+        "-framework CoreFoundation")
+elseif(STXLIB_HOST_FAMILY STREQUAL "windows")
+    # CoCreateInstance and CoTaskMemFree (ole32); MMCSS (avrt).
+    target_link_libraries(stxlib_audio PUBLIC ole32 avrt)
+endif()
+
 option(STXLIB_BUILD_TOOLS "Build STXlib's table generators" OFF)
 if(STXLIB_BUILD_TOOLS)
     # Each regenerates its family's table header in src/algorithms/math/ byte
@@ -1702,6 +1765,19 @@ if(STXLIB_TESTS)
         target_include_directories(stxlib_mcp_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         set_tests_properties(stxlib_mcp_tests PROPERTIES TIMEOUT 120)
     endif()
+    # stxlib::audio by class (tests/audio_*_tests.cpp): the resampler against
+    # its accepted error bounds over every rate pair; the Pulse protocol's
+    # encoder and decoder against sessions written from the protocol's
+    # definition, and the session machine replaying them; the stream state
+    # machine against every backend's loss signals, and the null backend's
+    # engine through each loss.
+    foreach(test_name IN ITEMS audio_resampler audio_pulse audio_machine)
+        add_executable(stxlib_${test_name}_tests tests/${test_name}_tests.cpp)
+        target_link_libraries(stxlib_${test_name}_tests PRIVATE stxlib::audio)
+        target_include_directories(stxlib_${test_name}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
+        add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
+    endforeach()
     # STXlib's outline-atomics helpers (tests/outline_atomics_tests.cpp):
     # every helper against a plain reference on the loop and, where the CPU
     # has LSE, on the LSE path, the register contract, detection, and a
@@ -2940,7 +3016,7 @@ if(STXLIB_TESTS)
         # the Ninja and Makefile generators lay them out.
         if(CMAKE_NM AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles")
             set(stxlib_exception_free_objects)
-            foreach(library IN ITEMS stxlib_state stxlib_boundary stxlib_algorithms stxlib_math_avx2_fma)
+            foreach(library IN ITEMS stxlib_state stxlib_boundary stxlib_algorithms stxlib_audio stxlib_math_avx2_fma)
                 if(TARGET ${library})
                     list(APPEND stxlib_exception_free_objects
                         --objects ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${library}.dir)
@@ -3036,7 +3112,7 @@ stxlib_check_float_flags()
 # be built without exceptions, except the probe that shows the object check
 # can see them. stxlib_no_exception_symbols checks the objects themselves.
 function(stxlib_check_exception_flags)
-    set(libraries stxlib_state stxlib_boundary stxlib_algorithms)
+    set(libraries stxlib_state stxlib_boundary stxlib_algorithms stxlib_audio)
     foreach(optional IN ITEMS stxlib_math_avx2_fma)
         if(TARGET ${optional})
             list(APPEND libraries ${optional})
