@@ -161,7 +161,7 @@ behind the same factories and queries.
 
 ## A5. Public functions are function objects (extends house style §11, "C++ spelling")
 
-Owner, 2026-12-13: in a program that writes `using namespace std;` and uses
+In a program that writes `using namespace std;` and uses
 STXlib, an unqualified name means STXlib's whenever STXlib has that name, and
 std's only when STXlib does not. If STXlib has a function name at all, only
 STXlib's overloads count: a call std could take and STXlib cannot is refused,
