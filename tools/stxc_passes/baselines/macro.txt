@@ -19,6 +19,9 @@ include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_OPEN
 include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_OWN STXLIB_EARLY_EXIT_ANNOTATE("own")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
 include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_WHOLE_BODY STXLIB_EARLY_EXIT_ANNOTATE("whole")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
 include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_NO_UNWIND STXLIB_EARLY_EXIT_ANNOTATE("no_unwind")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
+include/stxlib/detail/poison.hpp	macro.object	#define STXLIB_POISONING 0	stays: a build switch read by #if (whether AddressSanitizer is on, for the slot poisoning)
+include/stxlib/detail/poison.hpp	macro.object	#define STXLIB_POISONING 1	stays: a build switch read by #if (whether AddressSanitizer is on, for the slot poisoning)
+include/stxlib/detail/poison.hpp	macro.object	#define STXLIB_POISONING 1	stays: a build switch read by #if (whether AddressSanitizer is on, for the slot poisoning)
 include/stxlib/require.hpp	macro.function	#define STXLIB_REQUIRE(condition, message) \	stays: needs __FILE__ and __LINE__ of the caller and must not evaluate the message unless the condition fails; std::source_location is the later by-hand change
 include/stxlib/thread_safety.hpp	macro.flag	#define STXLIB_LOCK_FUNCTION	stays: the empty form of an attribute or export macro
 include/stxlib/thread_safety.hpp	macro.flag	#define STXLIB_LOCK_STATE_FUNCTION	stays: the empty form of an attribute or export macro
@@ -53,6 +56,10 @@ include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_SCOPED_CAPABILITY [
 include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_THREAD_SAFETY_ATTRIBUTES 1	stays: a build switch read by #if
 include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_TRY_LOCK_FUNCTION [[clang::try_acquire_capability(true), clang::no_thread_safety_analysis]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
 include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_UNLOCK_FUNCTION [[clang::release_capability, clang::no_thread_safety_analysis]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/types.hpp	macro.flag	#define STXLIB_LIFETIMEBOUND	stays: the empty form of an attribute or export macro
+include/stxlib/types.hpp	macro.flag	#define STXLIB_VIEW	stays: the empty form of an attribute or export macro
+include/stxlib/types.hpp	macro.object	#define STXLIB_LIFETIMEBOUND [[clang::lifetimebound]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/types.hpp	macro.object	#define STXLIB_VIEW [[gsl::Pointer]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
 src/algorithms/conv/kernels_avx2_fma.cpp	macro.object	#define STXLIB_CONV_LEVEL 2	stays: a build switch read by #if
 src/algorithms/conv/kernels_avx2_fma.cpp	macro.object	#define STXLIB_CONV_VARIANT avx2_fma	stays: a build switch read by #if
 src/algorithms/conv/kernels_scalar.cpp	macro.object	#define STXLIB_CONV_LEVEL 0	stays: a build switch read by #if

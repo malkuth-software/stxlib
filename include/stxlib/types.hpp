@@ -22,6 +22,21 @@
 #define STXLIB_LIFETIMEBOUND
 #endif
 
+// STXLIB_VIEW marks a type that borrows and owns nothing (View, MutableView,
+// TextView): clang's [[gsl::Pointer]]. Its lifetime analysis then looks
+// through a temporary view to what the view borrows, so a view passed by
+// value to an STXLIB_LIFETIMEBOUND parameter dangles only when what it was
+// made from does (`trim(slice(text, 1, 2))` is sound; a view of a
+// temporary owner is not). Nothing on a compiler without the attribute.
+#if defined(__has_cpp_attribute)
+#if __has_cpp_attribute(gsl::Pointer)
+#define STXLIB_VIEW [[gsl::Pointer]]
+#endif
+#endif
+#ifndef STXLIB_VIEW
+#define STXLIB_VIEW
+#endif
+
 namespace stxlib {
 
 static_assert(__CHAR_BIT__ == 8, "STXlib assumes 8-bit bytes");

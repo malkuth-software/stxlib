@@ -135,19 +135,24 @@ stxlib_switch_condition(STXLIB_SHADOW stxlib_shadow_on)
 # which plain std::span and std::string_view never checked. The mode does
 # not change libc++'s ABI, so units built in different modes link. NONE,
 # FAST, EXTENSIVE and DEBUG choose a mode for every configuration; another
-# standard library ignores the definition. GUI.Forms sets the same mode
-# (its cmake/Hardening.cmake).
+# standard library ignores the definition, and any mode but NONE also
+# defines _GLIBCXX_ASSERTIONS, libstdc++'s checked subscripts. GUI.Forms
+# sets the same mode (its cmake/Hardening.cmake).
 set(STXLIB_LIBCXX_HARDENING AUTO CACHE STRING
     "libc++ hardening: AUTO (extensive in Debug and sanitizer builds, else none), NONE, FAST, EXTENSIVE or DEBUG")
 set_property(CACHE STXLIB_LIBCXX_HARDENING PROPERTY STRINGS AUTO NONE FAST EXTENSIVE DEBUG)
 if(STXLIB_LIBCXX_HARDENING STREQUAL "AUTO")
     if(stxlib_sanitized)
-        add_compile_definitions(_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE)
+        add_compile_definitions(_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE _GLIBCXX_ASSERTIONS)
     else()
-        add_compile_definitions($<$<CONFIG:Debug>:_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE>)
+        add_compile_definitions($<$<CONFIG:Debug>:_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE>
+                                $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
     endif()
 elseif(STXLIB_LIBCXX_HARDENING MATCHES "^(NONE|FAST|EXTENSIVE|DEBUG)$")
     add_compile_definitions(_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_${STXLIB_LIBCXX_HARDENING})
+    if(NOT STXLIB_LIBCXX_HARDENING STREQUAL "NONE")
+        add_compile_definitions(_GLIBCXX_ASSERTIONS)
+    endif()
 else()
     message(FATAL_ERROR "STXLIB_LIBCXX_HARDENING must be AUTO, NONE, FAST, EXTENSIVE or DEBUG")
 endif()
@@ -1609,6 +1614,20 @@ if(STXLIB_TESTS)
         add_test(NAME stxlib_thread_safety_gate_refuses
             COMMAND ${stxlib_thread_safety_compile} -DSTXLIB_THREAD_SAFETY_MISUSE)
         set_tests_properties(stxlib_thread_safety_gate_refuses PROPERTIES WILL_FAIL TRUE)
+    endif()
+
+    # The lifetime gate's own check (roadmap item 12): the sound borrows
+    # compile under the gate's flag, each kind of dangling one does not.
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        set(stxlib_lifetime_compile ${CMAKE_CXX_COMPILER} -std=c++20 -fsyntax-only -Werror=dangling
+            -I${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/tests/lifetime_gate_tests.cpp)
+        add_test(NAME stxlib_lifetime_gate COMMAND ${stxlib_lifetime_compile})
+        foreach(stxlib_lifetime_misuse IN ITEMS reference view through)
+            string(TOUPPER ${stxlib_lifetime_misuse} stxlib_lifetime_misuse_macro)
+            add_test(NAME stxlib_lifetime_gate_refuses_${stxlib_lifetime_misuse}
+                COMMAND ${stxlib_lifetime_compile} -DSTXLIB_LIFETIME_MISUSE_${stxlib_lifetime_misuse_macro})
+            set_tests_properties(stxlib_lifetime_gate_refuses_${stxlib_lifetime_misuse} PROPERTIES WILL_FAIL TRUE)
+        endforeach()
     endif()
 
     # The display surface's pure parts (core/surface_*.hpp) and its public
