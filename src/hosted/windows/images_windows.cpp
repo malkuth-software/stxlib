@@ -115,7 +115,7 @@ bool put_code_point(const u32 code_point, const MutableView<char> room, usize& a
 
 // UTF-16 units into the room as WTF-8 (an unpaired surrogate as its
 // three-byte form, D13 a), '\' as '/', cut at a whole code point.
-View<char> narrow_into(const wchar_t* const units, const usize count, const MutableView<char> room,
+View<char> narrow_into(const wchar_t* const units, const usize count, const MutableView<char> room STXLIB_LIFETIMEBOUND,
                        bool& truncated) noexcept {
     usize at = 0;
     usize index = 0;

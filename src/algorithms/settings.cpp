@@ -166,7 +166,7 @@ OperationStatus exhausted(const Operation operation) noexcept {
 }
 
 // A slice of text known to be UTF-8 at ASCII delimiters (always boundaries).
-TextView slice(const TextView text, const usize start, const usize count) noexcept {
+TextView slice(const TextView text STXLIB_LIFETIMEBOUND, const usize start, const usize count) noexcept {
     const TextView result = stxlib::detail::TextViewAccess::adopt_validated(text.data() + start, count);
     return result;
 }

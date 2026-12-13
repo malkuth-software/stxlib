@@ -42,6 +42,16 @@
 // release), a move from the vector, or its destruction. Indexing never
 // grows the vector.
 //
+// Dead slots (sanitizer audit 2026-12-10, slot poisoning): in an
+// AddressSanitizer build the spare capacity, every slot from count() to
+// capacity(), is poisoned (stxlib/detail/poison.hpp), so a read or write
+// through a borrow that outlived a removal (a pointer to a removed last
+// element, end() dereferenced) is reported at the access, although the
+// block is still allocated. Each operation that changes the count or the
+// block opens the spare capacity for its own writes and poisons it again on
+// every exit (SpareSeal); release opens the whole block before freeing it.
+// Other builds compile none of it.
+//
 // Comparison: operator== compares counts, then elements with Element's own
 // operator== in order. For floating-point elements that is IEEE equality:
 // a NaN element makes two vectors unequal, and +0 equals -0.
@@ -92,6 +102,7 @@
 
 #include "stxlib/detail/construct.hpp"
 #include "stxlib/detail/growth.hpp"
+#include "stxlib/detail/poison.hpp"
 #include "stxlib/detail/ic/vector_checks.hpp"
 #include "stxlib/detail/vocabulary_allocation.hpp"
 #include "stxlib/error.hpp"
@@ -307,6 +318,7 @@ public:
     // ic: refuses), unchanged.
     [[nodiscard]] OperationStatus reserve(const usize wanted) noexcept {
         if (wanted <= capacity_) return OperationStatus::success();
+        const SpareSeal seal(*this);
         const usize next = detail::grown_capacity<usize>(capacity_, wanted, sizeof(Element));
         if (next == 0) return OperationStatus::failure(not_representable("stxlib.vector.reserve"));
         Element* const block = allocate_block(next);
@@ -332,6 +344,7 @@ public:
     [[nodiscard]] OperationStatus push_copy(const Element& element) noexcept {
         static_assert(__is_nothrow_constructible(Element, const Element&),
                       "Vector::push_copy needs a nothrow copy constructor");
+        const SpareSeal seal(*this);
         if (count_ < capacity_) {
             detail::construct<Element>(elements_ + count_, element);
             count_ = count_ + 1;
@@ -361,6 +374,7 @@ public:
     [[nodiscard]] OperationStatus emplace(Arguments&&... arguments) noexcept {
         static_assert(__is_nothrow_constructible(Element, Arguments&&...),
                       "Vector::emplace needs a nothrow constructor for these arguments");
+        const SpareSeal seal(*this);
         if (count_ < capacity_) {
             detail::construct<Element>(elements_ + count_, static_cast<Arguments&&>(arguments)...);
             count_ = count_ + 1;
@@ -402,6 +416,7 @@ public:
             return OperationStatus::failure(not_representable("stxlib.vector.append_copies"));
         }
         const usize wanted = count_ + added;
+        const SpareSeal seal(*this);
         if (wanted <= capacity_) {
             // The source is live elements or foreign storage, never the
             // spare capacity being written. The count rises per copy.
@@ -436,6 +451,8 @@ public:
         }
         const OperationStatus reserved = reserve(wanted);
         if (reserved.failed()) return reserved;
+        // After the reserve, whose own seal poisoned the block it left.
+        const SpareSeal seal(*this);
         while (count_ < wanted) {
             detail::construct<Element>(elements_ + count_);
             count_ = count_ + 1;
@@ -460,6 +477,7 @@ public:
     void erase_range(const usize first, const usize length) noexcept {
         STXLIB_REQUIRE(detail::ic::vector::admits_erase_range(first, length, count_), detail::ic::vector::erase_range_message);
         if (length == 0) return;
+        const SpareSeal seal(*this);
         if constexpr (relocates_trivially<Element>) {
             // Form 1: the tail [first + length, count) is uncounted while the
             // erased elements end and it moves down by bytes (relocation).
@@ -499,6 +517,7 @@ public:
     // ic: the caller.
     [[nodiscard]] Element take_last() noexcept {
         STXLIB_REQUIRE(detail::ic::vector::admits_take_last(count_), detail::ic::vector::take_last_message);
+        const SpareSeal seal(*this);
         Element result(static_cast<Element&&>(elements_[count_ - 1]));
         count_ = count_ - 1;
         detail::destroy(elements_ + count_);
@@ -509,6 +528,7 @@ public:
     // ic: Requires count != 0, else requirement ("Vector::remove_last: the vector is empty").
     void remove_last() noexcept {
         STXLIB_REQUIRE(detail::ic::vector::admits_remove_last(count_), detail::ic::vector::remove_last_message);
+        const SpareSeal seal(*this);
         count_ = count_ - 1;
         detail::destroy(elements_ + count_);
     }
@@ -518,6 +538,7 @@ public:
     // ic: Requires smaller <= count, else requirement ("Vector::truncate: count out of range").
     void truncate(const usize smaller) noexcept {
         STXLIB_REQUIRE(detail::ic::vector::admits_truncate(smaller, count_), detail::ic::vector::truncate_message);
+        const SpareSeal seal(*this);
         while (count_ > smaller) {
             count_ = count_ - 1;
             detail::destroy(elements_ + count_);
@@ -530,6 +551,9 @@ public:
     // Destroys every element and frees the storage: the empty vector.
     void release() noexcept {
         clear();
+        // The block goes back to the allocator addressable: clear's seal
+        // poisoned all of it.
+        detail::unpoison_region(elements_, capacity_ * sizeof(Element));
         detail::vocabulary_release(elements_);
         elements_ = nullptr;
         capacity_ = 0;
@@ -627,6 +651,7 @@ private:
 
     // Inserts `element` (moved from only on success) at `index`.
     OperationStatus insert_moved(const usize index, Element& element, const Operation operation) noexcept {
+        const SpareSeal seal(*this);
         if (count_ == capacity_) {
             Element* block = nullptr;
             usize next = 0;
@@ -678,6 +703,32 @@ private:
         }
         return OperationStatus::success();
     }
+
+    // The spare capacity [count, capacity) of the current block, opened for
+    // the operation's own writes, and poisoned again on every exit from it
+    // (an early exit included), for whichever block the vector then holds.
+    // Nested seals (resize's reserve, erase_range's truncate) end before
+    // their caller writes again or at its last statement.
+    void open_spare() noexcept {
+        if constexpr (detail::poisoning) {
+            if (elements_ != nullptr) detail::unpoison_region(elements_ + count_, (capacity_ - count_) * sizeof(Element));
+        }
+    }
+    void seal_spare() noexcept {
+        if constexpr (detail::poisoning) {
+            if (elements_ != nullptr) detail::poison_region(elements_ + count_, (capacity_ - count_) * sizeof(Element));
+        }
+    }
+    class SpareSeal final {
+    public:
+        explicit SpareSeal(Vector& vector) noexcept : vector_(vector) { vector_.open_spare(); }
+        SpareSeal(const SpareSeal&) = delete;
+        SpareSeal& operator=(const SpareSeal&) = delete;
+        ~SpareSeal() { vector_.seal_spare(); }
+
+    private:
+        Vector& vector_;
+    };
 
     Element* elements_{nullptr};
     usize count_{0};

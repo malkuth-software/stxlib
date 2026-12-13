@@ -211,6 +211,7 @@ inline constexpr usize exception_type_display_capacity = 256;
 // allocates its result with malloc (Itanium C++ ABI, section 3.4); it is
 // copied into `output` (cut to its capacity) and freed. A mangled name the
 // record cut at its capacity does not demangle and is shown as recorded.
-[[nodiscard]] TextView exception_type_for_display(const ErrorRecord& record, MutableView<char> output) noexcept;
+[[nodiscard]] TextView exception_type_for_display(const ErrorRecord& record STXLIB_LIFETIMEBOUND,
+                                                  MutableView<char> output STXLIB_LIFETIMEBOUND) noexcept;
 
 } // namespace stxlib

@@ -9,6 +9,19 @@
 // every target. Clang and GCC define __SIZE_TYPE__, __UINTPTR_TYPE__ and
 // __CHAR_BIT__; no other compiler is supported.
 
+// The borrow annotation (roadmap item 12; tools/check_lifetimebound.py): on a
+// parameter whose storage a function's result may borrow, so that clang's
+// -Wdangling reports a result kept past the statement whose temporary
+// argument it borrows. Nothing on a compiler without the attribute.
+#if defined(__has_cpp_attribute)
+#if __has_cpp_attribute(clang::lifetimebound)
+#define STXLIB_LIFETIMEBOUND [[clang::lifetimebound]]
+#endif
+#endif
+#ifndef STXLIB_LIFETIMEBOUND
+#define STXLIB_LIFETIMEBOUND
+#endif
+
 namespace stxlib {
 
 static_assert(__CHAR_BIT__ == 8, "STXlib assumes 8-bit bytes");

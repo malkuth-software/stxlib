@@ -40,7 +40,7 @@ using detail::validate_name;
 constexpr char spaces[] = "                                                                ";
 constexpr usize spaces_count = sizeof(spaces) - 1U;
 
-[[nodiscard]] View<char> view_of(const TextView text) noexcept {
+[[nodiscard]] View<char> view_of(const TextView text STXLIB_LIFETIMEBOUND) noexcept {
     const View<char> result(text.data(), text.count());
     return result;
 }

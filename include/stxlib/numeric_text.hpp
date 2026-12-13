@@ -402,7 +402,7 @@ private:
 // `text` without leading and trailing ASCII whitespace (space, tab, line
 // feed, carriage return, vertical tab, form feed). Borrows what `text`
 // borrows.
-[[nodiscard]] TextView trim(TextView text) noexcept;
+[[nodiscard]] TextView trim(TextView text STXLIB_LIFETIMEBOUND) noexcept;
 
 // Reads consecutive fields from text it borrows, replacing sscanf. Every
 // read either consumes its field and succeeds, or fails and consumes
