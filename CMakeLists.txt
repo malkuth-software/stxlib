@@ -1010,6 +1010,14 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/conv/surface.cpp
     src/algorithms/crc32c.cpp
     src/algorithms/conv/transfer.cpp
+    # stxlib::drape (include/stxlib/drape.hpp): the obstacle-projected plate
+    # relaxation, its two kernels compiled once per SIMD tier
+    # (src/algorithms/drape/variant.inc, as conv's).
+    src/algorithms/drape/kernels.cpp
+    src/algorithms/drape/kernels_avx2_fma.cpp
+    src/algorithms/drape/kernels_scalar.cpp
+    src/algorithms/drape/kernels_v128.cpp
+    src/algorithms/drape/relax.cpp
     src/algorithms/case_folding.cpp
     src/algorithms/textlayout/analysis.cpp
     src/algorithms/textlayout/line_break.cpp
@@ -1585,7 +1593,7 @@ if(STXLIB_TESTS)
     # stxlib::algorithms.
     # xml_tests use read() and the Utf8String writer, which a bounded-only
     # build does not have; xml_bounded_tests run in every build.
-    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c frozen_map hash hash_map numeric_text ordered_map path_data precedence random simd syntax
+    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c drape frozen_map hash hash_map numeric_text ordered_map path_data precedence random simd syntax
         xml_bounded)
     if(NOT STXLIB_XML_BOUNDED_ONLY)
         list(APPEND stxlib_algorithms_test_names xml)
@@ -1596,8 +1604,12 @@ if(STXLIB_TESTS)
         # core/checked.hpp (the modular marker) for the tests' own generators.
         target_include_directories(stxlib_${test_name}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
-        # conv runs as sections (below).
-        if(NOT test_name STREQUAL "conv")
+        # drape_tests run solves on several threads at once.
+        if(test_name STREQUAL "drape")
+            target_link_libraries(stxlib_${test_name}_tests PRIVATE Threads::Threads)
+        endif()
+        # conv runs as sections, drape once per SIMD level (below).
+        if(NOT test_name STREQUAL "conv" AND NOT test_name STREQUAL "drape")
             add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
         endif()
     endforeach()
@@ -1803,6 +1815,14 @@ if(STXLIB_TESTS)
                     ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_conv_tests ${section})
             endforeach()
         endif()
+    endforeach()
+    # stxlib::drape (tests/drape_tests.cpp) once per SIMD level this machine
+    # runs (stxlib_drape_tests_<level>; a level the machine lacks is skipped,
+    # tests/forced_level.hpp). Its tier section runs every tier against the
+    # scalar one itself, whatever level is selected.
+    foreach(level IN ITEMS scalar vector128 avx2_fma)
+        stxlib_add_sanitizer_shards(stxlib_drape_tests_${level} 1 1
+            ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_drape_tests)
     endforeach()
     # stxlib::glyphs: the coverage mask against exact areas (tests/
     # glyph_mask_tests.cpp).

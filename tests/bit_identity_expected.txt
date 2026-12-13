@@ -103,3 +103,4 @@ text.shortest.float 043054c59134d18b 10280
 text.parse fb86e64d45cadf4c 40000
 random.xoshiro256pp 61cd097e9c93871e 140000
 random.chacha12 af7573f443c5df7a 60000
+drape.relax unfrozen
