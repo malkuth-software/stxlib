@@ -56,6 +56,10 @@ env:
   CCACHE_MAXSIZE: 500M
   CMAKE_C_COMPILER_LAUNCHER: ccache
   CMAKE_CXX_COMPILER_LAUNCHER: ccache
+# Runners: a Linux x64 job runs on the self-hosted NUC (the label in the org
+# variable LINUX_X64_RUNNER) for a same-repository event, and on GitHub's
+# ubuntu-24.04 for a fork's pull request or while the variable is unset.
+# The CI freeze (org variable CI_FREEZE=1) skips the jobs that never run on the NUC.
 jobs:
   # The push to main repeats nothing the merged pull request's run did (owner,
   # 2026-11-30: "it runs once on the actual merge and once on the pr. so it is
@@ -73,7 +77,7 @@ jobs:
   # legs save. Any other event, and any failed lookup, runs in full; the pull
   # request's run stays the gate before a merge.
   coverage:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -154,7 +158,7 @@ jobs:
     name: linux-glibc (${{ matrix.leg }})
     needs: coverage
     if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
     # 50, the owner's line (never raised). Measured since the split into legs:
     # 22 min at most (asan, run 46353911235), tsan legs 7 to 14 (46368254799,
     # 46360089641). The debug leg's full-tree STXC passes on a push are new in
@@ -235,8 +239,10 @@ jobs:
           restore-keys: ccache-v2-linux-glibc-${{ matrix.cache }}-
       # Newer runner kernels use more mmap randomisation bits than older TSan
       # runtimes accept; 28 is what they expect.
+      # The self-hosted NUC's kernel already has 28, and its container may not
+      # set it.
       - name: Allow TSan's memory layout
-        if: matrix.cache == 'tsan'
+        if: matrix.cache == 'tsan' && runner.environment == 'github-hosted'
         run: sudo sysctl vm.mmap_rnd_bits=28
       - name: Configure and build
         run: |
@@ -355,7 +361,7 @@ jobs:
     # one of its lines), and writes the per-file summary to the job summary.
     # Excluded: src/hosted/windows (Windows headers); the math sources are
     # censused as the native variant, as CMakeLists.txt builds them on arm64.
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -422,7 +428,7 @@ jobs:
     # WINDOWS_H_UNCOVERED in generate.py). The metadata is fetched at
     # PIN.json's commit, metadata/ only, and its tree is checked against
     # PIN.json's metadata_tree before use. It compiles nothing.
-    runs-on: ubuntu-24.04
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -460,12 +466,14 @@ jobs:
           exit "$status"
   linux-musl:
     needs: coverage
-    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
+    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' && vars.CI_FREEZE != '1' }}
     # Plain (Release) and Debug in an Alpine container, with libc++, LLVM's
     # unwinder and compiler-rt, as Alpine edge packages them (main, all
     # 23.1.7-r0, pkgs.alpinelinux.org: libc++, libc++-dev, libc++-static,
     # llvm-libunwind, llvm-libunwind-dev, compiler-rt). The first run linked
     # with -stdlib=libc++ alone and failed at CMake's compiler check.
+    # GitHub-hosted: a job container needs Docker, which the NUC's rootless
+    # container does not have. The CI freeze (CI_FREEZE=1) skips it.
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     container: alpine:edge
@@ -548,7 +556,7 @@ jobs:
 
   linux-aarch64:
     needs: coverage
-    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
+    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' && vars.CI_FREEZE != '1' }}
     # Linux on arm64 (owner, 2026-11-22; projects tracks/stxlib/
     # own_outline_atomics.md): the one CI host where the compilers call
     # outline-atomics helpers, which STXlib defines itself
@@ -688,7 +696,7 @@ jobs:
     # kind Windows reports.
     name: windows (${{ matrix.tree }})
     needs: coverage
-    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}
+    if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' && vars.CI_FREEZE != '1' }}
     runs-on: windows-2025
     # 50, the owner's line. Before the split into trees the Debug tests alone
     # took 22 minutes on a slow runner (run 45008874456) and the one job 55
@@ -823,7 +831,10 @@ jobs:
     name: main-cache (${{ matrix.entry }})
     needs: coverage
     if: needs.coverage.outputs.covered == 'true'
-    runs-on: ${{ matrix.runner }}
+    # Each entry's cache goes to the scope its build restores from: the NUC's
+    # cache server for the Linux x64 legs, GitHub's for the rest, so
+    # linux-aarch64's x64 entry stays GitHub-hosted (keep-hosted).
+    runs-on: ${{ matrix.runner == 'ubuntu-24.04' && !matrix.keep-hosted && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || matrix.runner }}
     timeout-minutes: 10
     permissions:
       contents: read
@@ -831,39 +842,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - entry: linux-glibc-debug
-            runner: ubuntu-24.04
-            prefix: ccache-v2-linux-glibc-debug-
-            suffix: '-debug'
-          - entry: linux-glibc-no-exceptions
-            runner: ubuntu-24.04
-            prefix: ccache-v2-linux-glibc-no-exceptions-
-            suffix: '-no-exceptions'
-          - entry: linux-glibc-asan
-            runner: ubuntu-24.04
-            prefix: ccache-v2-linux-glibc-asan-
-            suffix: '-asan'
-          - entry: linux-glibc-tsan-1
-            runner: ubuntu-24.04
-            prefix: ccache-v2-linux-glibc-tsan-
-            suffix: '-tsan-1'
-          - entry: linux-glibc-tsan-2
-            runner: ubuntu-24.04
-            prefix: ccache-v2-linux-glibc-tsan-
-            suffix: '-tsan-2'
-          - entry: linux-aarch64
-            runner: ubuntu-24.04
-            prefix: ccache-v2-linux-aarch64-
-            suffix: ''
-          - entry: windows-debug
-            runner: windows-2025
-            prefix: ccache-v2-windows-debug-
-            suffix: ''
-          - entry: windows-plain
-            runner: windows-2025
-            prefix: ccache-v2-windows-plain-
-            suffix: ''
+        # The CI freeze (org variable CI_FREEZE=1) keeps the entries that run on
+        # the self-hosted NUC only: the linux-glibc legs.
+        include: >-
+          ${{ fromJSON(vars.CI_FREEZE == '1'
+          && '[{"entry": "linux-glibc-debug", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-debug-", "suffix": "-debug"},
+          {"entry": "linux-glibc-no-exceptions", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-no-exceptions-", "suffix": "-no-exceptions"},
+          {"entry": "linux-glibc-asan", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-asan-", "suffix": "-asan"},
+          {"entry": "linux-glibc-tsan-1", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-tsan-", "suffix": "-tsan-1"},
+          {"entry": "linux-glibc-tsan-2", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-tsan-", "suffix": "-tsan-2"}]'
+          || '[{"entry": "linux-glibc-debug", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-debug-", "suffix": "-debug"},
+          {"entry": "linux-glibc-no-exceptions", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-no-exceptions-", "suffix": "-no-exceptions"},
+          {"entry": "linux-glibc-asan", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-asan-", "suffix": "-asan"},
+          {"entry": "linux-glibc-tsan-1", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-tsan-", "suffix": "-tsan-1"},
+          {"entry": "linux-glibc-tsan-2", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-glibc-tsan-", "suffix": "-tsan-2"},
+          {"entry": "linux-aarch64", "runner": "ubuntu-24.04", "prefix": "ccache-v2-linux-aarch64-", "suffix": "", "keep-hosted": true},
+          {"entry": "windows-debug", "runner": "windows-2025", "prefix": "ccache-v2-windows-debug-", "suffix": ""},
+          {"entry": "windows-plain", "runner": "windows-2025", "prefix": "ccache-v2-windows-plain-", "suffix": ""}]') }}
     defaults:
       run:
         shell: bash
@@ -889,7 +884,8 @@ jobs:
     # tar (and, as there, no zstd), so actions/cache gives the entry the
     # version linux-musl's restore looks for.
     needs: coverage
-    if: needs.coverage.outputs.covered == 'true'
+    if: needs.coverage.outputs.covered == 'true' && vars.CI_FREEZE != '1'
+    # GitHub-hosted, as linux-musl (a job container); the CI freeze skips it.
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     container: alpine:edge

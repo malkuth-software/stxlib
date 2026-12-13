@@ -42,7 +42,8 @@ env:
 jobs:
   windows-arm64:
     name: windows-arm64 (plain)
-    if: ${{ github.event_name != 'pull_request' || startsWith(github.head_ref, 'checkpoint/') }}
+    # GitHub-hosted, so the CI freeze (org variable CI_FREEZE=1) skips it.
+    if: ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'checkpoint/')) && vars.CI_FREEZE != '1' }}
     runs-on: windows-11-arm
     # The own runtime and libc++ come from caches (below); a miss, once per
     # change of their inputs, builds them.
