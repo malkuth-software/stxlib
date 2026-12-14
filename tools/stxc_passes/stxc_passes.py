@@ -1061,6 +1061,17 @@ def tool_path(config: Config) -> Path:
     return Path(override) if override else config.root / config.tool_build / 'stxc_rewrite'
 
 
+def uses_libcxx(database: list[dict[str, object]]) -> bool:
+    """Whether the build's first unit compiles against libc++."""
+    if not database:
+        return False
+    entry: dict[str, object] = database[0]
+    arguments: object = entry.get('arguments')
+    text: str = ' '.join(str(argument) for argument in arguments) if isinstance(arguments, list) \
+        else str(entry.get('command', ''))
+    return '-stdlib=libc++' in text.split()
+
+
 def tool_extra_arguments(database: list[dict[str, object]]) -> list[str]:
     """The resource directory of the build's own clang, and on macOS the SDK,
     which a LibTooling program needs to find the compiler's headers."""
@@ -1072,6 +1083,11 @@ def tool_extra_arguments(database: list[dict[str, object]]) -> list[str]:
             [clang, '-print-resource-dir'], capture_output=True, text=True)
         if completed.returncode == 0 and completed.stdout.strip():
             extra.append('--extra-arg=-resource-dir=' + completed.stdout.strip())
+        # A build on libc++ finds its headers beside the compiler's real
+        # install (the driver resolves itself); the tool does not, so it is told.
+        libcxx_headers: Path = Path(clang).parent.parent / 'include' / 'c++' / 'v1'
+        if uses_libcxx(database) and (libcxx_headers / '__config').is_file():
+            extra.append('--extra-arg=-stdlib++-isystem' + str(libcxx_headers))
     if platform.system() == 'Darwin':
         completed = subprocess.run(['xcrun', '--show-sdk-path'], capture_output=True, text=True)
         if completed.returncode == 0 and completed.stdout.strip():
