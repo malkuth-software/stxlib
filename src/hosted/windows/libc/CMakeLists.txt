@@ -24,11 +24,46 @@ if(NOT STXLIB_LLVM_LIBC_SOURCE OR NOT EXISTS "${STXLIB_LLVM_LIBC_SOURCE}/shared/
                         "libc folder of the pinned LLVM source")
 endif()
 
+# The heap backend (heap/heap.hpp, README.md "Heap"): stx_minmallocpp, this
+# image's own copy, by default; the sanitizer's allocator when the flags
+# enable AddressSanitizer (compiler-rt then defines malloc and its family);
+# the process heap only when asked.
+if("${CMAKE_C_FLAGS} ${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_INIT}" MATCHES "-fsanitize=[^ ]*address")
+    set(stxlib_libc_heap_default sanitizer)
+else()
+    set(stxlib_libc_heap_default minmallocpp)
+endif()
+set(STXLIB_LIBC_HEAP ${stxlib_libc_heap_default} CACHE STRING "The C library's heap: minmallocpp, sanitizer or process")
+set_property(CACHE STXLIB_LIBC_HEAP PROPERTY STRINGS minmallocpp sanitizer process)
+if(NOT STXLIB_LIBC_HEAP MATCHES "^(minmallocpp|sanitizer|process)$")
+    message(FATAL_ERROR "STXLIB_LIBC_HEAP must be minmallocpp, sanitizer or process")
+endif()
+
+get_filename_component(stxlib_libc_root "${CMAKE_CURRENT_LIST_DIR}/../../../.." ABSOLUTE)
 file(GLOB stxlib_libc_sources LIST_DIRECTORIES false "${CMAKE_CURRENT_LIST_DIR}/*.cpp")
 list(SORT stxlib_libc_sources)
+list(APPEND stxlib_libc_sources "${CMAKE_CURRENT_LIST_DIR}/heap/${STXLIB_LIBC_HEAP}.cpp")
+if(STXLIB_LIBC_HEAP STREQUAL "minmallocpp")
+    # The allocator's own sources, this library's copy: the namespace and the
+    # TLS callback renamed (heap/minmallocpp.cpp says why), the options the
+    # allocator's default build has (no fixed region, no checks).
+    set(stxlib_libc_minmallocpp_sources
+        "${stxlib_libc_root}/src/state/stx_minmallocpp/allocator.cpp"
+        "${stxlib_libc_root}/src/state/stx_minmallocpp/heap.cpp"
+        "${stxlib_libc_root}/src/state/stx_minmallocpp/region.cpp"
+        "${stxlib_libc_root}/src/hosted/windows/minmallocpp_os_windows.cpp")
+    list(APPEND stxlib_libc_sources ${stxlib_libc_minmallocpp_sources})
+endif()
 add_library(stxlib_libc STATIC ${stxlib_libc_sources} "${STXLIB_LLVM_LIBC_SOURCE}/src/time/time_utils.cpp")
 set_target_properties(stxlib_libc PROPERTIES OUTPUT_NAME stxlib_libc)
-target_include_directories(stxlib_libc PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${STXLIB_LLVM_LIBC_SOURCE}")
+target_include_directories(stxlib_libc PRIVATE "${CMAKE_CURRENT_LIST_DIR}" "${STXLIB_LLVM_LIBC_SOURCE}"
+    "${stxlib_libc_root}/src" "${stxlib_libc_root}/include")
+if(STXLIB_LIBC_HEAP STREQUAL "minmallocpp")
+    target_compile_definitions(stxlib_libc PRIVATE stx_minmallocpp=stxlib_libc_minmallocpp STXLIB_MINMALLOCPP_LIBC_COPY)
+elseif(STXLIB_LIBC_HEAP STREQUAL "sanitizer")
+    target_compile_definitions(stxlib_libc PRIVATE STXLIB_LIBC_SANITIZER_ALLOCATOR)
+endif()
+message(STATUS "STXlib C library: heap ${STXLIB_LIBC_HEAP}")
 target_compile_features(stxlib_libc PRIVATE cxx_std_20)
 target_compile_definitions(stxlib_libc PRIVATE
     LIBC_NAMESPACE=__llvm_libc_stxlib

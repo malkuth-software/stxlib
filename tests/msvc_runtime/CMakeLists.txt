@@ -165,8 +165,8 @@ target_link_options(cross_dll_library PRIVATE "LINKER:/ENTRY:_DllMainCRTStartup"
 add_ours_case(case_cross_dll_shared "${suite_dir}/cases/cross_dll.cpp" stxlib_msvc_runtime)
 target_link_libraries(case_cross_dll_shared PRIVATE cross_dll_library)
 
-# c_dll: two images, each with its own copy of the C library, one process
-# heap (compared with the oracle, like cross_dll).
+# c_dll: two images, each with its own copy of the C library and its heap
+# (compared with the oracle, like cross_dll).
 add_library(c_dll_library SHARED "${suite_dir}/cases/c_dll_library.cpp")
 add_dependencies(c_dll_library suite_import_libraries)
 target_compile_options(c_dll_library PRIVATE ${case_options})

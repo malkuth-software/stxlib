@@ -14,7 +14,7 @@ conformance suite, `tests/msvc_runtime`) from `CMakeLists.txt` here.
 | `libc_internal.hpp` | the library's shared declarations: locks, the stream and descriptor helpers, the time conversions |
 | `startup.cpp` | the C entries the startup shim calls (arguments, environment start, `_initterm`, the exit tables), `exit` and its family, `terminate`, `signal` and `raise`, `abort` |
 | `errors.cpp` | `errno`, `_doserrno`, the Win32 error mapping, `strerror` and its family, invalid parameters (`__fastfail`), the library's locks |
-| `memory.cpp`, `new_handler.cpp` | the heap over the process heap, `_aligned_malloc` and its family, `_callnewh` |
+| `memory.cpp`, `heap/`, `new_handler.cpp` | malloc and its family and `_aligned_malloc` and its family over the allocator seam (`heap/heap.hpp`, one backend file each), `_callnewh` |
 | `environment.cpp` | `getenv`, `_putenv` and their wide and secure forms over the process environment |
 | `descriptors.cpp`, `files.cpp` | the `io.h` layer over handles, and the file-system functions (`stat`, `rename`, the find functions, temporary names) |
 | `stdio.cpp`, `format.cpp` | streams, and the `__stdio_common_*` entries the headers' printf and scanf families call |
@@ -52,12 +52,30 @@ gives:
 
 ## Design
 
-- **Heap:** the process heap. A block allocated in one image may be freed
-  in another.
-- **Per image:** `errno`, the descriptor table, the streams, the locale
+- **Heap:** STXlib's own allocator, stx_minmallocpp over `VirtualAlloc`
+  (STUDY.md 2.2), one copy per image like the rest of the library's state.
+  `libc/CMakeLists.txt` compiles the allocator's sources into the library
+  with its namespace and thread-exit callback renamed, so an image that
+  also links stxlib_state statically holds two independent allocators
+  rather than one assembled from objects built with different options.
+  Every block carries a 16-byte header (its backend block and its size, for
+  `_msize`, `realloc` and the aligned family). A block is released by the
+  image that allocated it, Microsoft's documented rule for separate copies
+  of its static runtime; releasing another image's block is an invalid
+  parameter (the process ends by `__fastfail`). The backend sits behind
+  one seam, `heap/heap.hpp`: `STXLIB_LIBC_HEAP` picks `heap/minmallocpp.cpp`
+  (the default), `heap/process.cpp` (the process heap) or
+  `heap/sanitizer.cpp`. In an AddressSanitizer build the allocator is
+  compiler-rt's: the backend becomes the sanitizer's malloc and free, and
+  the library does not define malloc, calloc, realloc, free or `_msize`.
+  Each image reserves its allocator's own regions (address space, committed
+  as used). During `ExitProcess`, stx_minmallocpp serves only what it can
+  without a lock (its allocator.hpp, "Process end"): an allocation made by
+  an atexit function then may fail with `ENOMEM`.
+- **Per image:** the heap, `errno`, the descriptor table, the streams, the locale
   setting, signal handlers. Each image's library keeps its own, as
   Microsoft's static runtime does.
-- **Per process:** the heap, the environment, the console.
+- **Per process:** the environment, the console.
 - **Exit:** a DLL's `exit` hands over to the program's library through the
   function every image exports, `stxlib_libc_program_exit`, so the
   program's atexit functions run first and each DLL's run as it unloads.
@@ -99,6 +117,11 @@ gives:
   sequence); it returns `(size_t)-3` only when such a sequence was split
   across calls. `wcrtomb_s` returns `ERANGE` when the destination is too
   small instead of ending the process.
+- **Heap:** a block freed by another image than the one that allocated
+  it ends the process (Microsoft's static runtimes leave that undefined;
+  ucrtbase.dll, one heap, allowed it). `_msize` returns the size asked
+  for, not the heap's rounded size; `realloc` to a smaller size keeps the
+  block.
 - **Processes:** a child started by `spawn`, `exec` or `system` inherits
   descriptors 0-2 as its standard handles (`STARTF_USESTDHANDLES`), not the
   whole descriptor table.

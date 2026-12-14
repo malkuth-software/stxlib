@@ -6,8 +6,9 @@
 // a program's own replacement, an object file, takes precedence over these
 // archive members ([replacement.functions]).
 //
-// Storage comes from the C library's heap (the process heap): malloc and
-// free, and _aligned_malloc and _aligned_free for alignments above the
+// Storage comes from the C library's heap (this image's stx_minmallocpp,
+// src/hosted/windows/libc/README.md): malloc and free, and _aligned_malloc
+// and _aligned_free for alignments above the
 // default (Microsoft Learn, "_aligned_malloc"). A failed allocation calls the new-handler while one is
 // installed and retries ([new.delete.single]p3); without one, the throwing
 // forms throw std::bad_alloc and the nothrow forms return null.

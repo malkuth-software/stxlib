@@ -174,13 +174,25 @@ bool process_ending() noexcept {
 
 } // namespace stxlib::stx_minmallocpp::os
 
+// The C library's own copy (src/hosted/windows/libc/heap/minmallocpp.cpp,
+// STXLIB_MINMALLOCPP_LIBC_COPY, with the namespace renamed) gives its
+// callback another name, so an image holding both copies keeps both
+// callbacks.
+#if defined(STXLIB_MINMALLOCPP_LIBC_COPY)
+#define STXLIB_MINMALLOCPP_TLS_CALLBACK stxlib_libc_minmallocpp_thread_callback
+#define STXLIB_MINMALLOCPP_TLS_USED stxlib_libc_minmallocpp_tls_used
+#else
+#define STXLIB_MINMALLOCPP_TLS_CALLBACK stx_minmallocpp_thread_callback
+#define STXLIB_MINMALLOCPP_TLS_USED stx_minmallocpp_tls_used
+#endif
+
 #if defined(__MINGW32__)
 extern "C" {
 extern const IMAGE_TLS_DIRECTORY _tls_used;
 // Keeps the C runtime's TLS directory, which holds the callback table, in
 // the image.
-__attribute__((used)) static const void* const stx_minmallocpp_tls_used = &_tls_used;
-__attribute__((used, section(".CRT$XLY"))) PIMAGE_TLS_CALLBACK stx_minmallocpp_thread_callback =
+__attribute__((used)) static const void* const STXLIB_MINMALLOCPP_TLS_USED = &_tls_used;
+__attribute__((used, section(".CRT$XLY"))) PIMAGE_TLS_CALLBACK STXLIB_MINMALLOCPP_TLS_CALLBACK =
     &stxlib::stx_minmallocpp::os::thread_callback;
 }
 #elif defined(_MSC_VER)
@@ -190,11 +202,15 @@ __attribute__((used, section(".CRT$XLY"))) PIMAGE_TLS_CALLBACK stx_minmallocpp_t
 // callback is; the entry is const data in .CRT$XLY, as in
 // thread_exit_windows.cpp.
 #pragma comment(linker, "/INCLUDE:_tls_used")
+#if defined(STXLIB_MINMALLOCPP_LIBC_COPY)
+#pragma comment(linker, "/INCLUDE:stxlib_libc_minmallocpp_thread_callback")
+#else
 #pragma comment(linker, "/INCLUDE:stx_minmallocpp_thread_callback")
+#endif
 extern "C" {
 #pragma const_seg(".CRT$XLY")
-extern const PIMAGE_TLS_CALLBACK stx_minmallocpp_thread_callback;
-const PIMAGE_TLS_CALLBACK stx_minmallocpp_thread_callback = &stxlib::stx_minmallocpp::os::thread_callback;
+extern const PIMAGE_TLS_CALLBACK STXLIB_MINMALLOCPP_TLS_CALLBACK;
+const PIMAGE_TLS_CALLBACK STXLIB_MINMALLOCPP_TLS_CALLBACK = &stxlib::stx_minmallocpp::os::thread_callback;
 #pragma const_seg()
 }
 #else
