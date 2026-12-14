@@ -46,6 +46,17 @@ const char* literal() {
     return text;
 }
 
+// Arms of one length: the conditional is the char[3] that decays.
+const char* chosen_literal(const bool on) {
+    const char* const text = on ? "on" : "no";
+    return text;
+}
+
+const char* nested_literal(const int level) {
+    const char* const text = level == 0 ? "low" : (level == 1 ? "mid" : "top");
+    return text;
+}
+
 const char* function_name() {
     const char* const name = __func__;
     return name;

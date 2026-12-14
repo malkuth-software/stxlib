@@ -62,7 +62,9 @@
 //   against: STXC C2). A helper that is not an extent check registers
 //   nothing. Not reported: the base of a subscript
 //   (a[i] indexes within the bound), a string literal or __func__ (its bound
-//   travels as its terminator), and code the compiler writes (a range for's
+//   travels as its terminator), a conditional of those (`c ? "on" : "no"`,
+//   whose arms of one length make the conditional the array), and code the
+//   compiler writes (a range for's
 //   begin). array-decay-parameter: a parameter declared as an array, which
 //   the language makes a pointer.
 // - dangerous-conversion: an implicit conversion that leaves a view of a
@@ -92,7 +94,11 @@
 //     basic_string_view made, assigned or appended from a character pointer
 //     that may be null (undefined): anything but a string literal, an
 //     array, c_str() or data() of a basic_string, data() of a non-empty
-//     std::array, or a conditional of those.
+//     std::array, what() of a std::exception, a call to a function marked
+//     returns_nonnull or whose visible body returns only these, a named
+//     pointer tested against null before the use, a const pointer variable
+//     initialized with one of these (NonNullText says how), or a
+//     conditional of those.
 //     Copying conversions (std::string from a string_view, a view of a
 //     named string) are not reported.
 // - virtual-base: a derived-to-base conversion, implicit or written, whose
@@ -1331,44 +1337,352 @@ template <typename Attribute>
     return result;
 }
 
-// Whether a character pointer cannot be null: a string literal or __func__,
-// an array, c_str() or data() of a std::basic_string, data() of a non-empty
-// std::array, or a conditional whose both arms are one of those.
-[[nodiscard]] bool null_safe(const clang::Expr& expression) {
-    std::vector<const clang::Expr*> pending;
-    pending.push_back(&expression);
-    while (!pending.empty()) {
-        const clang::Expr* current = (*pending.back()).IgnoreParens();
-        pending.pop_back();
-        bool array = false;
-        const clang::ImplicitCastExpr* cast = llvm::dyn_cast<clang::ImplicitCastExpr>(current);
-        while (cast != nullptr && !array) {
-            array = (*cast).getCastKind() == clang::CK_ArrayToPointerDecay;
-            current = (*(*cast).getSubExpr()).IgnoreParens();
-            cast = llvm::dyn_cast<clang::ImplicitCastExpr>(current);
+// The return statements of one function body, without those of the lambdas,
+// blocks and local classes it holds (they return from something else).
+class ReturnedValues : public clang::RecursiveASTVisitor<ReturnedValues> {
+public:
+    explicit ReturnedValues(std::vector<const clang::ReturnStmt*>& found) : found_(found) {}
+
+    bool VisitReturnStmt(clang::ReturnStmt* statement) {
+        found_.push_back(statement);
+        return true;
+    }
+
+    bool TraverseLambdaExpr(clang::LambdaExpr* lambda) {
+        static_cast<void>(lambda);
+        return true;
+    }
+
+    bool TraverseBlockExpr(clang::BlockExpr* block) {
+        static_cast<void>(block);
+        return true;
+    }
+
+    bool TraverseDecl(clang::Decl* declaration) {
+        if (declaration != nullptr
+            && (llvm::isa<clang::FunctionDecl>(declaration) || llvm::isa<clang::CXXRecordDecl>(declaration))) {
+            return true;
         }
-        if (array || llvm::isa<clang::StringLiteral>(current) || llvm::isa<clang::PredefinedExpr>(current)) {
-            continue;
+        return clang::RecursiveASTVisitor<ReturnedValues>::TraverseDecl(declaration);
+    }
+
+private:
+    std::vector<const clang::ReturnStmt*>& found_;
+};
+
+// Whether a character pointer cannot be null (dangerous-conversion-null-text
+// reports only a pointer that may be). It cannot be when it is:
+// - a string literal or __func__, an array, c_str() or data() of a
+//   std::basic_string, or data() of a non-empty std::array;
+// - what() of std::exception or of a class derived from it (the standard
+//   makes it a null-terminated string, and an override keeps that contract);
+// - a call to a function marked returns_nonnull, or to one whose body this
+//   unit holds, that no override can replace (not virtual, or final), and
+//   whose every return is one of these (the `*_name(value)` tables);
+// - a named pointer (a variable, or a member of this object) inside the arm
+//   of a conditional or the right of && or || that has tested it against
+//   null; inside the branch of an if that has; or after an if, earlier in
+//   the same block, that leaves the block when it is null. The if forms
+//   need the pointer itself const, so nothing sets it between the test and
+//   the use;
+// - a variable whose pointer is itself const (a parameter aside) and whose
+//   initializer is one of these;
+// - a conditional whose both arms are one of these.
+// Anything else may be null: a parameter, a member, an element of an array
+// of pointers (argv's included: its last element is null), getenv's answer.
+class NonNullText final {
+public:
+    explicit NonNullText(clang::ASTContext& context) : context_(context) {}
+
+    [[nodiscard]] bool safe(const clang::Expr& expression) {
+        std::vector<const clang::Expr*> pending;
+        pending.push_back(&expression);
+        while (!pending.empty()) {
+            const clang::Expr* current = (*pending.back()).IgnoreParens();
+            pending.pop_back();
+            bool array = false;
+            const clang::ImplicitCastExpr* cast = llvm::dyn_cast<clang::ImplicitCastExpr>(current);
+            while (cast != nullptr && !array) {
+                array = (*cast).getCastKind() == clang::CK_ArrayToPointerDecay;
+                current = (*(*cast).getSubExpr()).IgnoreParens();
+                cast = llvm::dyn_cast<clang::ImplicitCastExpr>(current);
+            }
+            if (array || llvm::isa<clang::StringLiteral>(current) || llvm::isa<clang::PredefinedExpr>(current)) {
+                continue;
+            }
+            const clang::ConditionalOperator* conditional = llvm::dyn_cast<clang::ConditionalOperator>(current);
+            if (conditional != nullptr) {
+                pending.push_back((*conditional).getTrueExpr());
+                pending.push_back((*conditional).getFalseExpr());
+                continue;
+            }
+            // A pointer variable's braces: `const char* const name{value}`.
+            const clang::InitListExpr* braces = llvm::dyn_cast<clang::InitListExpr>(current);
+            if (braces != nullptr && (*braces).getNumInits() == 1U) {
+                pending.push_back((*braces).getInit(0U));
+                continue;
+            }
+            const clang::CallExpr* call = llvm::dyn_cast<clang::CallExpr>(current);
+            const bool answered = call != nullptr ? call_safe(*call) : (checked(*current) || initialized(*current));
+            if (!answered) {
+                return false;
+            }
         }
-        const clang::ConditionalOperator* conditional = llvm::dyn_cast<clang::ConditionalOperator>(current);
-        if (conditional != nullptr) {
-            pending.push_back((*conditional).getTrueExpr());
-            pending.push_back((*conditional).getFalseExpr());
-            continue;
-        }
-        const clang::CXXMemberCallExpr* call = llvm::dyn_cast<clang::CXXMemberCallExpr>(current);
-        const clang::CXXMethodDecl* method = call == nullptr ? nullptr : (*call).getMethodDecl();
-        const bool string_text = method != nullptr && (*method).getIdentifier() != nullptr
-                                 && ((*method).getName() == "c_str" || (*method).getName() == "data")
-                                 && plain_name(*(*method).getParent()) == "std::basic_string";
-        const bool array_text = method != nullptr && (*method).getIdentifier() != nullptr
-                                && (*method).getName() == "data" && nonempty_std_array(*(*method).getParent());
-        if (!string_text && !array_text) {
+        return true;
+    }
+
+private:
+    clang::ASTContext& context_;
+    // Per function (its canonical declaration): whether every return of its
+    // body cannot be null, and the functions whose bodies are being read (a
+    // function reached again through recursion is answered "may be null").
+    std::map<const clang::FunctionDecl*, bool> answers_;
+    std::set<const clang::FunctionDecl*> open_;
+    // The variables whose initializers are being read (one reached again
+    // through its own initializer is answered "may be null").
+    std::set<const clang::VarDecl*> open_variables_;
+
+    // Whether `use` names a variable whose pointer is itself const and whose
+    // initializer cannot be null: nothing sets it after.
+    [[nodiscard]] bool initialized(const clang::Expr& use) {
+        const clang::DeclRefExpr* reference = llvm::dyn_cast<clang::DeclRefExpr>(use.IgnoreParenImpCasts());
+        const clang::VarDecl* variable =
+            reference == nullptr ? nullptr : llvm::dyn_cast<clang::VarDecl>((*reference).getDecl());
+        if (variable == nullptr || llvm::isa<clang::ParmVarDecl>(variable) || !(*variable).getType().isConstQualified()
+            || (*variable).getInit() == nullptr || open_variables_.count(variable) != 0U) {
             return false;
         }
+        open_variables_.insert(variable);
+        const bool result = safe(*(*variable).getInit());
+        open_variables_.erase(variable);
+        return result;
     }
-    return true;
-}
+
+    [[nodiscard]] bool call_safe(const clang::CallExpr& call) {
+        const clang::CXXMemberCallExpr* member = llvm::dyn_cast<clang::CXXMemberCallExpr>(&call);
+        const clang::CXXMethodDecl* method = member == nullptr ? nullptr : (*member).getMethodDecl();
+        if (method != nullptr && (*method).getIdentifier() != nullptr) {
+            const llvm::StringRef name = (*method).getName();
+            const bool string_text = (name == "c_str" || name == "data")
+                                     && plain_name(*(*method).getParent()) == "std::basic_string";
+            const bool array_text = name == "data" && nonempty_std_array(*(*method).getParent());
+            const bool exception_text = name == "what" && (*method).getNumParams() == 0U && exception_what(*method);
+            if (string_text || array_text || exception_text) {
+                return true;
+            }
+        }
+        const clang::FunctionDecl* callee = call.getDirectCallee();
+        const bool result = callee != nullptr && returns_text(*callee);
+        return result;
+    }
+
+    // Whether `method` is std::exception::what or overrides it.
+    [[nodiscard]] static bool exception_what(const clang::CXXMethodDecl& method) {
+        std::vector<const clang::CXXMethodDecl*> pending;
+        pending.push_back(&method);
+        while (!pending.empty()) {
+            const clang::CXXMethodDecl* current = pending.back();
+            pending.pop_back();
+            if (plain_name(*(*current).getParent()) == "std::exception") {
+                return true;
+            }
+            for (const clang::CXXMethodDecl* overridden : (*current).overridden_methods()) {
+                pending.push_back(overridden);
+            }
+        }
+        return false;
+    }
+
+    [[nodiscard]] bool returns_text(const clang::FunctionDecl& callee) {
+        if (callee.hasAttr<clang::ReturnsNonNullAttr>()
+            || (*callee.getMostRecentDecl()).hasAttr<clang::ReturnsNonNullAttr>()) {
+            return true;
+        }
+        const clang::FunctionDecl* definition = nullptr;
+        if (!callee.hasBody(definition) || definition == nullptr || (*definition).getBody() == nullptr) {
+            return false;
+        }
+        const clang::CXXMethodDecl* method = llvm::dyn_cast<clang::CXXMethodDecl>(definition);
+        if (method != nullptr && (*method).isVirtual() && !(*method).hasAttr<clang::FinalAttr>()
+            && !(*(*method).getParent()).hasAttr<clang::FinalAttr>()) {
+            return false;
+        }
+        const clang::FunctionDecl* key = (*definition).getCanonicalDecl();
+        const std::map<const clang::FunctionDecl*, bool>::const_iterator known = answers_.find(key);
+        if (known != answers_.end()) {
+            return (*known).second;
+        }
+        if (open_.count(key) != 0U) {
+            return false;
+        }
+        open_.insert(key);
+        std::vector<const clang::ReturnStmt*> returns;
+        ReturnedValues collector(returns);
+        collector.TraverseStmt((*definition).getBody());
+        bool result = !returns.empty();
+        for (const clang::ReturnStmt* returned : returns) {
+            const clang::Expr* value = (*returned).getRetValue();
+            if (value == nullptr || !safe(*value)) {
+                result = false;
+                break;
+            }
+        }
+        open_.erase(key);
+        answers_[key] = result;
+        return result;
+    }
+
+    // The variable or member of this object a pointer expression names, or
+    // null.
+    [[nodiscard]] static const clang::ValueDecl* pointer_name(const clang::Expr& expression) {
+        const clang::Expr* current = expression.IgnoreParenImpCasts();
+        const clang::DeclRefExpr* reference = llvm::dyn_cast<clang::DeclRefExpr>(current);
+        if (reference != nullptr) {
+            return (*reference).getDecl();
+        }
+        const clang::MemberExpr* member = llvm::dyn_cast<clang::MemberExpr>(current);
+        if (member != nullptr && llvm::isa<clang::CXXThisExpr>((*(*member).getBase()).IgnoreParenImpCasts())) {
+            return (*member).getMemberDecl();
+        }
+        return nullptr;
+    }
+
+    // Whether `condition`, when it is `when`, proves `name` is not null:
+    // `name`, `name != nullptr`, `!name` and `name == nullptr` (either side),
+    // through && when true and || when false.
+    [[nodiscard]] bool proves(const clang::Expr& condition, const clang::ValueDecl& name, const bool when) const {
+        const clang::Expr* current = condition.IgnoreParenImpCasts();
+        const clang::UnaryOperator* unary = llvm::dyn_cast<clang::UnaryOperator>(current);
+        if (unary != nullptr && (*unary).getOpcode() == clang::UO_LNot) {
+            return proves(*(*unary).getSubExpr(), name, !when);
+        }
+        const clang::BinaryOperator* binary = llvm::dyn_cast<clang::BinaryOperator>(current);
+        if (binary != nullptr) {
+            const clang::BinaryOperatorKind kind = (*binary).getOpcode();
+            if ((kind == clang::BO_LAnd && when) || (kind == clang::BO_LOr && !when)) {
+                const bool either = proves(*(*binary).getLHS(), name, when) || proves(*(*binary).getRHS(), name, when);
+                return either;
+            }
+            if (kind == clang::BO_NE || kind == clang::BO_EQ) {
+                const bool tested = (tests_null(*(*binary).getLHS(), *(*binary).getRHS(), name)
+                                     || tests_null(*(*binary).getRHS(), *(*binary).getLHS(), name));
+                const bool result = tested && (kind == clang::BO_NE) == when;
+                return result;
+            }
+            return false;
+        }
+        const bool result = when && pointer_name(*current) == &name;
+        return result;
+    }
+
+    // Whether `named` names `name` and `null` is a null pointer constant.
+    [[nodiscard]] bool tests_null(const clang::Expr& named, const clang::Expr& null,
+                                  const clang::ValueDecl& name) const {
+        const bool result = pointer_name(named) == &name
+                            && null.isNullPointerConstant(context_, clang::Expr::NPC_ValueDependentIsNotNull)
+                                   != clang::Expr::NPCK_NotNull;
+        return result;
+    }
+
+    // Whether a statement always leaves the block it is in: return, throw,
+    // break, continue, goto, a call to a function that does not return, or a
+    // block that ends in one.
+    [[nodiscard]] static bool leaves(const clang::Stmt& statement) {
+        const clang::Stmt* current = &statement;
+        const clang::CompoundStmt* block = llvm::dyn_cast<clang::CompoundStmt>(current);
+        while (block != nullptr) {
+            if ((*block).body_empty()) {
+                return false;
+            }
+            current = (*block).body_back();
+            block = llvm::dyn_cast<clang::CompoundStmt>(current);
+        }
+        if (llvm::isa<clang::ReturnStmt>(current) || llvm::isa<clang::BreakStmt>(current)
+            || llvm::isa<clang::ContinueStmt>(current) || llvm::isa<clang::GotoStmt>(current)) {
+            return true;
+        }
+        const clang::Expr* expression = llvm::dyn_cast<clang::Expr>(current);
+        if (expression == nullptr) {
+            return false;
+        }
+        const clang::Expr* inner = (*expression).IgnoreImplicit();
+        if (llvm::isa<clang::CXXThrowExpr>(inner)) {
+            return true;
+        }
+        const clang::CallExpr* call = llvm::dyn_cast<clang::CallExpr>(inner);
+        const clang::FunctionDecl* callee = call == nullptr ? nullptr : (*call).getDirectCallee();
+        const bool result = callee != nullptr && (*callee).isNoReturn();
+        return result;
+    }
+
+    // Whether a named pointer has been tested against null on every path to
+    // `use` (the forms in the class comment).
+    [[nodiscard]] bool checked(const clang::Expr& use) const {
+        const clang::ValueDecl* name = pointer_name(use);
+        if (name == nullptr) {
+            return false;
+        }
+        const clang::QualType type = (*name).getType();
+        const bool fixed = llvm::isa<clang::VarDecl>(name) && type.isConstQualified();
+        clang::DynTypedNode child = clang::DynTypedNode::create(use);
+        while (true) {
+            const clang::DynTypedNodeList parents = context_.getParents(child);
+            if (parents.empty()) {
+                return false;
+            }
+            const clang::DynTypedNode parent = parents[0];
+            const clang::Stmt* from = child.get<clang::Stmt>();
+            const clang::Stmt* statement = parent.get<clang::Stmt>();
+            if (statement == nullptr) {
+                // A variable's initializer goes on to its declaration
+                // statement; any other declaration ends the search.
+                if (parent.get<clang::VarDecl>() == nullptr) {
+                    return false;
+                }
+                child = parent;
+                continue;
+            }
+            if (llvm::isa<clang::LambdaExpr>(statement) || llvm::isa<clang::BlockExpr>(statement)) {
+                return false;
+            }
+            const clang::ConditionalOperator* conditional = llvm::dyn_cast<clang::ConditionalOperator>(statement);
+            if (conditional != nullptr && from != nullptr) {
+                if ((from == (*conditional).getTrueExpr() && proves(*(*conditional).getCond(), *name, true))
+                    || (from == (*conditional).getFalseExpr() && proves(*(*conditional).getCond(), *name, false))) {
+                    return true;
+                }
+            }
+            const clang::BinaryOperator* binary = llvm::dyn_cast<clang::BinaryOperator>(statement);
+            if (binary != nullptr && from == (*binary).getRHS()) {
+                if (((*binary).getOpcode() == clang::BO_LAnd && proves(*(*binary).getLHS(), *name, true))
+                    || ((*binary).getOpcode() == clang::BO_LOr && proves(*(*binary).getLHS(), *name, false))) {
+                    return true;
+                }
+            }
+            const clang::IfStmt* branch = llvm::dyn_cast<clang::IfStmt>(statement);
+            if (branch != nullptr && fixed && from != nullptr) {
+                if ((from == (*branch).getThen() && proves(*(*branch).getCond(), *name, true))
+                    || (from == (*branch).getElse() && proves(*(*branch).getCond(), *name, false))) {
+                    return true;
+                }
+            }
+            const clang::CompoundStmt* block = llvm::dyn_cast<clang::CompoundStmt>(statement);
+            if (block != nullptr && fixed && from != nullptr) {
+                for (const clang::Stmt* earlier : (*block).body()) {
+                    if (earlier == from) {
+                        break;
+                    }
+                    const clang::IfStmt* guard = llvm::dyn_cast<clang::IfStmt>(earlier);
+                    if (guard != nullptr && (*guard).getElse() == nullptr && leaves(*(*guard).getThen())
+                        && proves(*(*guard).getCond(), *name, false)) {
+                        return true;
+                    }
+                }
+            }
+            child = parent;
+        }
+    }
+};
 
 // An extent check that registers a local array (array-decay): from the
 // check's declaration to the end of the block that holds it.
@@ -1446,7 +1760,7 @@ class ConversionVisitor : public clang::RecursiveASTVisitor<ConversionVisitor> {
 public:
     ConversionVisitor(clang::ASTContext& context, const Settings& settings, Output& output)
         : context_(context), source_manager_(context.getSourceManager()), settings_(settings),
-          sites_(context.getSourceManager(), settings, output) {}
+          sites_(context.getSourceManager(), settings, output), text_safety_(context) {}
 
     [[nodiscard]] bool shouldVisitTemplateInstantiations() const {
         return true;
@@ -1627,6 +1941,7 @@ private:
     clang::SourceManager& source_manager_;
     const Settings& settings_;
     SiteScope sites_;
+    NonNullText text_safety_;
     std::vector<const clang::FunctionDecl*> functions_;
     std::map<const clang::FunctionDecl*, std::vector<ExtentRegistration>> registrations_;
 
@@ -1742,9 +2057,31 @@ private:
         return made;
     }
 
+    // Whether an array operand is text that carries its bound as its
+    // terminator: a string literal or __func__, or a conditional whose arms
+    // are (literals of one length make the conditional itself the array).
+    [[nodiscard]] static bool terminated_text(const clang::Expr& operand) {
+        std::vector<const clang::Expr*> pending;
+        pending.push_back(&operand);
+        while (!pending.empty()) {
+            const clang::Expr* current = (*pending.back()).IgnoreParens();
+            pending.pop_back();
+            if (llvm::isa<clang::StringLiteral>(current) || llvm::isa<clang::PredefinedExpr>(current)) {
+                continue;
+            }
+            const clang::ConditionalOperator* conditional = llvm::dyn_cast<clang::ConditionalOperator>(current);
+            if (conditional == nullptr) {
+                return false;
+            }
+            pending.push_back((*conditional).getTrueExpr());
+            pending.push_back((*conditional).getFalseExpr());
+        }
+        return true;
+    }
+
     void check_decay(const clang::CastExpr& cast) {
         const clang::Expr* operand = (*cast.getSubExpr()).IgnoreParens();
-        if (llvm::isa<clang::StringLiteral>(operand) || llvm::isa<clang::PredefinedExpr>(operand)) {
+        if (terminated_text(*operand)) {
             return;
         }
         if (subscripted(cast) || in_helper(settings_.decay_helpers) || extent_registered(cast)) {
@@ -1905,7 +2242,7 @@ private:
 
     // dangerous-conversion-null-text: a string or view made from `pointer`.
     void check_null_text(const clang::Expr& pointer) {
-        if (null_safe(pointer)) {
+        if (text_safety_.safe(pointer)) {
             return;
         }
         sites_.report(sites_.site_of(pointer.getExprLoc()), "dangerous-conversion-null-text",
