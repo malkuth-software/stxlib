@@ -41,7 +41,8 @@ def timeouts(tool) -> None:
     check(tool.timeout_for('debug') == 60, 'C1 debug')
     check(tool.timeout_for('asan') > 60, 'C1 asan')
     check(tool.timeout_for('tsan') >= tool.timeout_for('asan'), 'C1 tsan')
-    check(set(tool.MULTIPLIERS) == {'plain', 'debug', 'asan', 'tsan'}, 'C1 kinds')
+    check(tool.timeout_for('msan') > 60, 'C1 msan')
+    check(set(tool.MULTIPLIERS) == {'plain', 'debug', 'asan', 'tsan', 'msan'}, 'C1 kinds')
 
 
 def commands(tool) -> None:
@@ -77,7 +78,7 @@ def slow(tool) -> None:
 
 
 def refusals(tool) -> None:
-    check(tool.main(['build', 'msan']) == 2, 'C4 unknown kind')
+    check(tool.main(['build', 'valgrind']) == 2, 'C4 unknown kind')
     check(tool.main(['build']) == 2, 'C4 no kind')
 
 

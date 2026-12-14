@@ -19,6 +19,7 @@
 #include "stxlib/settings.hpp"
 
 #include "stxlib/capabilities.hpp"
+#include "stxlib/casts.hpp"
 #include "stxlib/clocks.hpp"
 #include "stxlib/hash.hpp"
 #include "stxlib/numeric_text.hpp"
@@ -165,7 +166,7 @@ OperationStatus exhausted(const Operation operation) noexcept {
 }
 
 // A slice of text known to be UTF-8 at ASCII delimiters (always boundaries).
-TextView slice(const TextView text, const usize start, const usize count) noexcept {
+TextView slice(const TextView text STXLIB_LIFETIMEBOUND, const usize start, const usize count) noexcept {
     const TextView result = stxlib::detail::TextViewAccess::adopt_validated(text.data() + start, count);
     return result;
 }
@@ -329,7 +330,7 @@ bool copy_table(const EntryTable& table, EntryTable& output) noexcept {
 
 constexpr char hex_digits[] = "0123456789abcdef";
 
-int hex_value(const char c) noexcept {
+i32 hex_value(const char c) noexcept {
     if (c >= '0' && c <= '9') return c - '0';
     if (c >= 'a' && c <= 'f') return c - 'a' + 10;
     if (c >= 'A' && c <= 'F') return c - 'A' + 10;
@@ -375,8 +376,8 @@ bool unescape(const TextView value, Vector<char>& output) noexcept {
             index = index + 2;
         } else if (kind == 'x') {
             if (index + 3 >= value.count()) return false;
-            const int high = hex_value(value.data()[index + 2]);
-            const int low = hex_value(value.data()[index + 3]);
+            const i32 high = hex_value(value.data()[index + 2]);
+            const i32 low = hex_value(value.data()[index + 3]);
             if (high < 0 || low < 0) return false;
             if (output.push(static_cast<char>((high << 4) | low)).failed()) return false;
             index = index + 4;
@@ -395,7 +396,7 @@ bool append_text(Vector<char>& output, const TextView text) noexcept {
 }
 
 hash::Digest digest_of(const char* const bytes, const usize count) noexcept {
-    const View<Byte> input(reinterpret_cast<const Byte*>(bytes), count);
+    const View<Byte> input(stxlib::byte_view<const Byte>(bytes), count);
     const hash::Digest result = hash::blake2s(input);
     return result;
 }
@@ -449,7 +450,7 @@ Verdict parse_file(const View<Byte> bytes, ParsedFile& parsed) noexcept {
     parsed.version = 0;
     parsed.checksum_matches = false;
     parsed.table.entries.clear();
-    const char* const data = reinterpret_cast<const char*>(bytes.data());
+    const char* const data = stxlib::byte_view<const char>(bytes.data());
     const usize count = bytes.count();
     if (count == 0 || data[count - 1] != '\n') return Verdict::damaged;
     const OperationResult<TextView> valid = validate_utf8(data, count);
@@ -488,8 +489,8 @@ Verdict parse_file(const View<Byte> bytes, ParsedFile& parsed) noexcept {
             const hash::Digest digest = digest_of(data, start);
             bool matches = true;
             for (usize index = 0; index < hash::digest_bytes; ++index) {
-                const int high = hex_value(line.data()[check_prefix.count() + 2 * index]);
-                const int low = hex_value(line.data()[check_prefix.count() + 2 * index + 1]);
+                const i32 high = hex_value(line.data()[check_prefix.count() + 2 * index]);
+                const i32 low = hex_value(line.data()[check_prefix.count() + 2 * index + 1]);
                 if (high < 0 || low < 0) return Verdict::damaged;
                 if (static_cast<Byte>((high << 4) | low) != digest.bytes[index]) matches = false;
             }
@@ -999,29 +1000,40 @@ bool list_copies(StoreState& state) noexcept {
 
 constexpr Operation open_operation = "stxlib.settings.open";
 
+enum class Adopted : u8 {
+    taken,     // absent (fresh) or whole: the store's base
+    damaged,   // damaged or too large: recovery, which writes, needs the lock
+    exhausted, // out of memory
+};
+
+// Takes the file just read into state.snapshot as the store's base when it
+// is absent or whole; a damaged or too large file is left to load.
+Adopted adopt_read(StoreState& state, const ReadFile read) noexcept {
+    if (read == ReadFile::absent) {
+        state.load = LoadState::fresh;
+        if (!view_from(state, state.base, false)) return Adopted::exhausted;
+        return Adopted::taken;
+    }
+    ParsedFile parsed{};
+    Verdict verdict = Verdict::damaged;
+    if (read == ReadFile::read) verdict = parse_file(state.snapshot.bytes.view(), parsed);
+    if (verdict == Verdict::exhausted) return Adopted::exhausted;
+    if (verdict != Verdict::whole) return Adopted::damaged;
+    if (!parsed.checksum_matches && !add_diagnostic(state, Issue::checksum_mismatch, 0, "")) return Adopted::exhausted;
+    if (!take_file(state, parsed, true)) return Adopted::exhausted;
+    state.snapshot_valid = parsed.checksum_matches;
+    state.load = state.read_only ? LoadState::newer : LoadState::loaded;
+    return Adopted::taken;
+}
+
 // Reads the settings file under the lock (the header, "Reading").
 OperationStatus load(StoreState& state) noexcept {
     const SchemaState& schema = *state.schema;
     OperationResult<ReadFile> read = read_snapshot(state.file, schema.file_limit, state.snapshot);
     if (read.failed()) return OperationStatus::failure(*read.error());
-    if (*read.value() == ReadFile::absent) {
-        state.load = LoadState::fresh;
-        if (!view_from(state, state.base, false)) return exhausted(open_operation);
-        return OperationStatus::success();
-    }
-    ParsedFile parsed{};
-    Verdict verdict = Verdict::damaged;
-    if (*read.value() == ReadFile::read) verdict = parse_file(state.snapshot.bytes.view(), parsed);
-    if (verdict == Verdict::exhausted) return exhausted(open_operation);
-    if (verdict == Verdict::whole) {
-        if (!parsed.checksum_matches && !add_diagnostic(state, Issue::checksum_mismatch, 0, "")) {
-            return exhausted(open_operation);
-        }
-        if (!take_file(state, parsed, true)) return exhausted(open_operation);
-        state.snapshot_valid = parsed.checksum_matches;
-        state.load = state.read_only ? LoadState::newer : LoadState::loaded;
-        return OperationStatus::success();
-    }
+    const Adopted adopted = adopt_read(state, *read.value());
+    if (adopted == Adopted::exhausted) return exhausted(open_operation);
+    if (adopted == Adopted::taken) return OperationStatus::success();
     // Damaged: the last good copy, restored over the file; else defaults.
     if (!add_diagnostic(state, Issue::damaged_file, 0, "")) return exhausted(open_operation);
     Snapshot good{};
@@ -1051,6 +1063,31 @@ OperationStatus load(StoreState& state) noexcept {
     if (!view_from(state, state.base, false)) return exhausted(open_operation);
     state.load = LoadState::reset;
     return OperationStatus::success();
+}
+
+// The reads load_unlocked tries before it leaves the file to the lock: a
+// read races a save only when a rename lands between its first and last
+// look, so a second try almost always sees one file throughout.
+constexpr usize unlocked_read_attempts = 4;
+
+// Reads the settings file without the lock, as reload_if_changed does: every
+// writer replaces the whole file by a rename, so a read whose file identity
+// is the same before and after it read one whole file. `taken` when the file
+// is absent or whole; `damaged` when it needs recovery under the lock, or
+// changed under every attempt.
+OperationResult<Adopted> load_unlocked(StoreState& state) noexcept {
+    const SchemaState& schema = *state.schema;
+    for (usize attempt = 0; attempt < unlocked_read_attempts; ++attempt) {
+        OperationResult<ReadFile> read = read_snapshot(state.file, schema.file_limit, state.snapshot);
+        if (read.failed()) return OperationResult<Adopted>::failure(*read.error());
+        if (*read.value() == ReadFile::read) {
+            OperationResult<FileIdentity> after = identify(state.file);
+            if (after.failed() || *after.value() != state.snapshot.identity) continue;
+        }
+        const Adopted adopted = adopt_read(state, *read.value());
+        return OperationResult<Adopted>::success(adopted);
+    }
+    return OperationResult<Adopted>::success(Adopted::damaged);
 }
 
 OperationResult<Path> lock_path_of(const Path& directory) noexcept {
@@ -1158,8 +1195,8 @@ OperationResult<SaveOutcome> save_failure(const OperationStatus status) noexcept
 
 OperationResult<SaveOutcome> save_locked(StoreState& state) noexcept {
     const SchemaState& schema = *state.schema;
-    constexpr int attempts = 3;
-    for (int attempt = 0; attempt < attempts; ++attempt) {
+    constexpr i32 attempts = 3;
+    for (i32 attempt = 0; attempt < attempts; ++attempt) {
         Snapshot now{};
         EntryTable disk{};
         bool disk_valid = false;
@@ -1213,7 +1250,7 @@ OperationResult<SaveOutcome> save_locked(StoreState& state) noexcept {
         OperationResult<ReadFile> checked = read_snapshot(state.file, schema.file_limit, check);
         if (checked.failed()) return OperationResult<SaveOutcome>::failure(*checked.error());
         if (!same_snapshot(check, now) && found != DiskRead::damaged) continue;
-        const View<Byte> bytes(reinterpret_cast<const Byte*>(text.view().data()), text.count());
+        const View<Byte> bytes(stxlib::byte_view<const Byte>(text.view().data()), text.count());
         const OperationStatus published = write_settings_file(state.file, bytes);
         if (published.failed()) return save_failure(published);
         // The new base: what was written.
@@ -1323,7 +1360,7 @@ OperationStatus write_conflict_copy(StoreState& state) noexcept {
     if (!view_table(state, table) || !serialize(state.identity.view(), schema.part.view(), schema.version, table, text)) {
         return exhausted(finish_operation);
     }
-    const View<Byte> bytes(reinterpret_cast<const Byte*>(text.view().data()), text.count());
+    const View<Byte> bytes(stxlib::byte_view<const Byte>(text.view().data()), text.count());
     const OperationStatus written = write_settings_file(*path.value(), bytes);
     if (written.failed()) return written;
     prune(state.directory, prefix.view(), ".settings");
@@ -1653,10 +1690,31 @@ OperationResult<Store> open_directory(const Path& directory, const TextView iden
         }
     }
     {
-        OperationResult<FileLock> held = FileLock::acquire(state.lock, Duration::milliseconds(lock_timeout_milliseconds));
-        if (held.failed()) return OperationResult<Store>::failure(*held.error());
-        const OperationStatus loaded = load(state);
-        if (loaded.failed()) return OperationResult<Store>::failure(*loaded.error());
+        // The lock when it is free. Another process holding it is normal (its
+        // saves follow each other closely enough to keep a waiting opener out
+        // past any timeout), so the file is then read without the lock; only
+        // a damaged file, whose recovery writes, waits for the lock.
+        OperationResult<FileLock> held = FileLock::acquire(state.lock, Duration::milliseconds(0));
+        if (held.failed() && (*held.error()).kind() != ErrorKind::limit_exceeded) {
+            return OperationResult<Store>::failure(*held.error());
+        }
+        if (held.succeeded()) {
+            const OperationStatus loaded = load(state);
+            if (loaded.failed()) return OperationResult<Store>::failure(*loaded.error());
+        } else {
+            OperationResult<Adopted> adopted = load_unlocked(state);
+            if (adopted.failed()) return OperationResult<Store>::failure(*adopted.error());
+            if (*adopted.value() == Adopted::exhausted) {
+                return OperationResult<Store>::failure(ErrorRecord::make(ErrorKind::out_of_memory, open_operation));
+            }
+            if (*adopted.value() == Adopted::damaged) {
+                OperationResult<FileLock> waited =
+                    FileLock::acquire(state.lock, Duration::milliseconds(lock_timeout_milliseconds));
+                if (waited.failed()) return OperationResult<Store>::failure(*waited.error());
+                const OperationStatus loaded = load(state);
+                if (loaded.failed()) return OperationResult<Store>::failure(*loaded.error());
+            }
+        }
     }
     if (!list_copies(state)) {
         return OperationResult<Store>::failure(ErrorRecord::make(ErrorKind::out_of_memory, open_operation));

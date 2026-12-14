@@ -17,6 +17,7 @@
 #include "algorithms/stx_btree/detail/node_stack.hpp"
 #include "algorithms/stx_btree/detail/root_page.hpp"
 #include "algorithms/stx_btree/page_allocator.hpp"
+#include "stxlib/view.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -44,10 +45,10 @@ public:
     }
 
     [[nodiscard]] Key* key_storage() noexcept {
-        return reinterpret_cast<Key*>(key_bytes);
+        return reinterpret_cast<Key*>(MutableView<std::byte>(key_bytes).data());
     }
     [[nodiscard]] Value* value_storage() noexcept {
-        return reinterpret_cast<Value*>(value_bytes);
+        return reinterpret_cast<Value*>(MutableView<std::byte>(value_bytes).data());
     }
     // Called once the node has constructed both.
     void mark_filled() noexcept {
@@ -57,10 +58,10 @@ public:
         return filled;
     }
     [[nodiscard]] Key& key() noexcept {
-        return *std::launder(reinterpret_cast<Key*>(key_bytes));
+        return *std::launder(reinterpret_cast<Key*>(MutableView<std::byte>(key_bytes).data()));
     }
     [[nodiscard]] Value& value() noexcept {
-        return *std::launder(reinterpret_cast<Value*>(value_bytes));
+        return *std::launder(reinterpret_cast<Value*>(MutableView<std::byte>(value_bytes).data()));
     }
 
 private:
@@ -130,14 +131,14 @@ public:
 
     // Fits the prefixes of the stack node's children at `edges` to their
     // fences, reading keys only where what the fences share changed.
-    static void refit_children_to_fences(Host& host, Stack& stack, const std::size_t* edges, std::size_t edge_count) noexcept {
+    static void refit_children_to_fences(Host& host, Stack& stack, const View<std::size_t> edges) noexcept {
         const Internal node = stack.internal();
         const Fences fences = stack.fences();
         const std::size_t shared_length = host.shared_length();
         const std::size_t node_prefix = node.prefix_length();
         const bool leaf_children = node.has_leaf_children();
         std::size_t position = 0;
-        for (position = 0; position < edge_count; position += 1) {
+        for (position = 0; position < edges.count(); position += 1) {
             const std::size_t edge = edges[position];
             const NodePointer child = node.edge(edge);
             const Key* child_low = edge > 0 ? &node.separator_key(edge - 1) : fences.low;
@@ -164,17 +165,18 @@ public:
 
     static void refit_two_children(Host& host, Stack& stack, std::size_t first, std::size_t second) noexcept {
         const std::size_t edges[2] = {first, second};
-        refit_children_to_fences(host, stack, edges, 2);
+        refit_children_to_fences(host, stack, View<std::size_t>(edges));
     }
 
     static void refit_one_child(Host& host, Stack& stack, std::size_t edge) noexcept {
         const std::size_t edges[1] = {edge};
-        refit_children_to_fences(host, stack, edges, 1);
+        refit_children_to_fences(host, stack, View<std::size_t>(edges));
     }
 
     // After a split carried up `levels_climbed` levels, fits both halves at
     // each level, from the leaf up; the stack ends where it started.
-    static void refit_split_halves(Host& host, Stack& stack, const std::size_t* separator_indexes, std::size_t levels_climbed) noexcept {
+    static void refit_split_halves(Host& host, Stack& stack, const std::size_t (&separator_indexes)[node_stack_levels + 1],
+                                   std::size_t levels_climbed) noexcept {
         std::size_t indexes[node_stack_levels + 1];
         indexes[0] = stack.index();
         std::size_t climbed = 0;

@@ -22,6 +22,7 @@
 #include "stxlib/events.hpp"
 #include "stxlib/memory.hpp"
 #include "stxlib/require.hpp"
+#include "stxlib/view.hpp"
 
 #include "core/host_failure.hpp"
 #include "core/io/io_loop_ic_checks.hpp"
@@ -251,6 +252,7 @@ struct StreamSizes final {
             const u64 desired = expected & ~(static_cast<u64>(1) << index);
             if (compare_exchange(state.free_slots[word], expected, desired)) {
                 const u32 result = word * 64 + index;
+                unpoison_taken_stream(state.streams[result]);
                 return result;
             }
         }
@@ -258,7 +260,10 @@ struct StreamSizes final {
     return u32_max;
 }
 
+// Poisons the record's waiter fields first: once the mask publishes the
+// slot, another thread may take it and open them.
 void return_free_slot(LoopState& state, const u32 slot) noexcept {
+    poison_released_stream(state.streams[slot]);
     static_cast<void>(fetch_or_release(state.free_slots[mask_word(slot)], mask_bit(slot)));
 }
 
@@ -883,7 +888,7 @@ void gather_send(LoopState& state, StreamRecord& record, const u32 slot) noexcep
             retire_written(state, record, slot, 0);
             continue;
         }
-        const backend::WriteStep step = backend::write(state, slot, segments, count);
+        const backend::WriteStep step = backend::write(state, slot, View<backend::Segment>(segments).data(), count);
         state.counters.system_calls += 1;
         switch (step.kind) {
         case backend::WriteStep::Kind::wrote:
@@ -1619,6 +1624,8 @@ OperationResult<Loop> Loop::create(const LoopLimits& limits) noexcept {
         (*record).window = block + layout.windows + static_cast<usize>(slot) * layout.window_stride;
         (*record).slab = block + layout.lanes + static_cast<usize>(slot) * layout.lane_stride;
         (*record).gate = detail::gate_with_generation(0) | (*state).all_lanes;
+        // Free from the start, so poisoned like every free slot.
+        poison_released_stream(*record);
         (*state).free_slots[mask_word(slot)] |= mask_bit(slot);
     }
     (*state).streams = storage_as<StreamRecord, 64>(block + layout.streams);
@@ -1651,6 +1658,9 @@ Loop::~Loop() {
                        "stxlib::io: a loop destroyed with a LaneClaim alive or a grant held (spec section 2)");
     }
     backend::close(*state);
+    // The block goes back to the allocator addressable: its free slots'
+    // records are poisoned.
+    stxlib::detail::unpoison_region(state, (*state).block_bytes);
     // Let go before release (AGENTS.md, rule 1).
     state_ = nullptr;
     memory::release(state);

@@ -10,6 +10,7 @@
 #include "core/subnormal.hpp"
 #include "stxlib/entropy.hpp"
 #include "stxlib/types.hpp"
+#include "stxlib/view.hpp"
 
 #include <bit>
 #include <cmath>
@@ -176,7 +177,7 @@ STXLIB_MODULAR void chacha_four_blocks(const u32 (&input)[16], const i32 double_
         if (word == 12) start = counter_low;
         if (word == 13) start = counter_high;
         add_lanes(x[word], start);
-        std::memcpy(word_major + word * 4, &x[word], sizeof(Lanes));
+        std::memcpy(MutableView<u32>(word_major).data() + word * 4, &x[word], sizeof(Lanes));
     }
     for (usize block = 0; block < 4; ++block) {
         for (usize word = 0; word < 16; ++word) output[block * 16 + word] = word_major[word * 4 + block];
@@ -244,7 +245,7 @@ double detail::scale_into(const double given_low, const double given_high, const
     return result;
 }
 
-OperationResult<Seed> entropy_seed() noexcept {
+OperationResult<Seed> entropy_seed_t::operator()() const noexcept {
     Byte bytes[32]{};
     const OperationStatus filled = fill_entropy(MutableView<Byte>(bytes));
     if (filled.failed()) return OperationResult<Seed>::failure(*filled.error());
@@ -260,7 +261,7 @@ OperationResult<Seed> entropy_seed() noexcept {
     return OperationResult<Seed>::success(seed);
 }
 
-Seed seed_from_number(const u64 number) noexcept {
+Seed seed_from_number_t::operator()(const u64 number) const noexcept {
     u64 state = number;
     Seed seed{};
     for (u64& word : seed.words) word = splitmix_step(state);

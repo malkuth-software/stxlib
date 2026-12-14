@@ -6,6 +6,9 @@
 // brought to each state by a path of moved events, then given each event.
 
 #include "core/io/io_machines.hpp"
+#include "core/io/io_state.hpp"
+#include "stxlib/casts.hpp"
+#include "stxlib/detail/poison.hpp"
 
 #include "test_support.hpp"
 
@@ -235,7 +238,49 @@ void cycles() {
 
 } // namespace
 
+// The released-slot poisoning (io_state.hpp, sanitizer audit 2026-12-10,
+// finding 9's class): a released record's waiter fields are poisoned, the
+// fields other threads and late completions read for any slot stay
+// readable, and taking the slot opens every byte. A field added to the
+// waiter section is covered by its range. AddressSanitizer builds only.
+void released_stream_poisoning() {
+    using stxlib::detail::address_poisoned;
+    if (!stxlib::detail::poisoning) {
+        std::puts("released stream poisoning: skipped, no AddressSanitizer");
+        return;
+    }
+    stxlib::io::StreamRecord record{};
+    stxlib::io::poison_released_stream(record);
+    CHECK(address_poisoned(&record.life));
+    CHECK(address_poisoned(&record.receive));
+    CHECK(address_poisoned(&record.send));
+    CHECK(address_poisoned(&record.violated));
+    CHECK(address_poisoned(&record.process_noted));
+    CHECK(address_poisoned(&record.options));
+    CHECK(address_poisoned(&record.end));
+    CHECK(address_poisoned(&record.base));
+    CHECK(address_poisoned(&record.resume_room));
+    CHECK(address_poisoned(&record.send_next));
+    CHECK(address_poisoned(&record.lent_through));
+    CHECK(!address_poisoned(&record.gate));
+    CHECK(!address_poisoned(&record.ring[0]));
+    CHECK(!address_poisoned(&record.retired_end));
+    CHECK(!address_poisoned(&record.process_handle));
+    CHECK(!address_poisoned(&record.handle));
+    CHECK(!address_poisoned(&record.generation));
+    CHECK(!address_poisoned(&record.window));
+    CHECK(!address_poisoned(&record.slab));
+    stxlib::io::unpoison_taken_stream(record);
+    const unsigned char* const bytes = stxlib::byte_view<const unsigned char>(&record);
+    usize poisoned = 0;
+    for (usize index = 0; index < sizeof(record); ++index) {
+        if (address_poisoned(bytes + index)) poisoned += 1;
+    }
+    CHECK(poisoned == 0);
+}
+
 int main() {
+    released_stream_poisoning();
     stream_life();
     receive_direction();
     send_direction();

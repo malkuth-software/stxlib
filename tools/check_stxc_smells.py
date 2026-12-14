@@ -151,9 +151,36 @@ class Source:
         return self.shown[begin:end]
 
 
+# Emscripten's inline JavaScript: EM_ASM, EM_ASM_INT, MAIN_THREAD_EM_ASM_INT and their
+# kin, and EM_JS. The code block is JavaScript, not C++, so a JavaScript `new` (new Map(),
+# new Int32Array(...)) or `==` is no C++ smell. The block is the first brace pair inside the
+# macro's parentheses; the C++ arguments after it stay seen.
+EMBEDDED_SCRIPT = re.compile(r'\b(?:MAIN_THREAD_)?(?:EM_ASM\w*|EM_JS)\s*\(')
+
+
+def blank_embedded_scripts(shown: str) -> str:
+    """shown with every Emscripten JavaScript block blanked (newlines kept, so lines stay)."""
+    pieces: list[str] = []
+    done = 0
+    for match in EMBEDDED_SCRIPT.finditer(shown):
+        if match.start() < done:
+            continue
+        opening = match.end() - 1
+        closing = balanced(shown, opening)
+        brace = shown.find('{', opening, closing)
+        if brace < 0:
+            continue
+        end = balanced(shown, brace, '{', '}')
+        pieces.append(shown[done:brace])
+        pieces.append(''.join(char if char == '\n' else ' ' for char in shown[brace:end]))
+        done = end
+    pieces.append(shown[done:])
+    return ''.join(pieces)
+
+
 def load(root: Path, relative: str) -> Source:
     text = (root / relative).read_text(encoding='utf-8', errors='replace')
-    shown = strip(text)
+    shown = blank_embedded_scripts(strip(text))
     starts = [0]
     for index, char in enumerate(shown):
         if char == '\n':

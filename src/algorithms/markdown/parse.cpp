@@ -68,8 +68,8 @@ void Document::clear() noexcept {
     text.clear();
 }
 
-OperationStatus parse(const View<char> source, const Options& options, const Limits& limits, Document& document,
-                      const StopSignal* const stop) noexcept {
+OperationStatus parse_t::operator()(const View<char> source, const Options& options, const Limits& limits, Document& document,
+                      const StopSignal* const stop) const noexcept {
     const Operation operation("stxlib.markdown.parse");
     document.clear();
     if (source.count() > limits.source_bytes || source.count() > largest_source_bytes) {

@@ -13,6 +13,7 @@
 #include "stxlib/math.hpp"
 #include "stxlib/numeric_text.hpp"
 #include "stxlib/text_view.hpp"
+#include "stxlib/view.hpp"
 
 #include <cmath>
 
@@ -39,8 +40,9 @@ struct Staged final {
 
     // Requirement: room for the verb and its points (the capacities above
     // hold the largest command).
-    void add(const Verb verb, const Point* const operands) noexcept {
+    void add(const Verb verb, const View<Point> operands) noexcept {
         const u32 taken = points_of(verb);
+        STXLIB_REQUIRE(taken <= operands.count(), "path_data: a command with fewer points than its verb takes");
         verbs[verb_count] = verb;
         verb_count = verb_count + 1U;
         for (u32 index = 0U; index < taken; ++index) {
@@ -188,7 +190,7 @@ void Reader::stage_arc(const Point radii, const double rotation_degrees, const b
     double radius_x = std::fabs(radii.x);
     double radius_y = std::fabs(radii.y);
     if (radius_x == 0.0 || radius_y == 0.0) {
-        staged.add(Verb::line, &end);
+        staged.add(Verb::line, View<Point>(&end, 1));
         return;
     }
     double sine = 0.0;
@@ -255,7 +257,7 @@ void Reader::stage_arc(const Point radii, const double rotation_degrees, const b
             placed[point] = Point{centre.x + cosine * across - sine * down, centre.y + sine * across + cosine * down};
         }
         if (index + 1U == pieces) placed[2] = end;
-        staged.add(Verb::cubic, placed);
+        staged.add(Verb::cubic, View<Point>(placed));
     }
 }
 
@@ -313,7 +315,7 @@ Result Reader::run() noexcept {
         // A drawing command after a close starts at the closed subpath's
         // start (SVG 1.1 8.3.3).
         if (closed_ && upper != 'M' && upper != 'Z') {
-            staged.add(Verb::move, &start_);
+            staged.add(Verb::move, View<Point>(&start_, 1));
             current_ = start_;
         }
         const Point origin = relative ? current_ : Point{0.0, 0.0};
@@ -326,7 +328,7 @@ Result Reader::run() noexcept {
         case 'M': {
             if (!read_pair(points[0])) return stopped(Problem::syntax);
             points[0] = Point{origin.x + points[0].x, origin.y + points[0].y};
-            staged.add(Verb::move, points);
+            staged.add(Verb::move, View<Point>(points));
             next_current = points[0];
             // Further pairs after a move are lines.
             command = relative ? 'l' : 'L';
@@ -335,7 +337,7 @@ Result Reader::run() noexcept {
         case 'L': {
             if (!read_pair(points[0])) return stopped(Problem::syntax);
             points[0] = Point{origin.x + points[0].x, origin.y + points[0].y};
-            staged.add(Verb::line, points);
+            staged.add(Verb::line, View<Point>(points));
             next_current = points[0];
             break;
         }
@@ -343,7 +345,7 @@ Result Reader::run() noexcept {
             double x = 0.0;
             if (!read_number(x)) return stopped(Problem::syntax);
             points[0] = Point{origin.x + x, current_.y};
-            staged.add(Verb::line, points);
+            staged.add(Verb::line, View<Point>(points));
             next_current = points[0];
             break;
         }
@@ -351,7 +353,7 @@ Result Reader::run() noexcept {
             double y = 0.0;
             if (!read_number(y)) return stopped(Problem::syntax);
             points[0] = Point{current_.x, origin.y + y};
-            staged.add(Verb::line, points);
+            staged.add(Verb::line, View<Point>(points));
             next_current = points[0];
             break;
         }
@@ -373,7 +375,7 @@ Result Reader::run() noexcept {
                 if (!read_pair(points[index])) return stopped(Problem::syntax);
                 points[index] = Point{origin.x + points[index].x, origin.y + points[index].y};
             }
-            staged.add(Verb::quadratic, points);
+            staged.add(Verb::quadratic, View<Point>(points));
             last_quadratic_control_ = points[0];
             next_current = points[1];
             quadratic = true;
@@ -395,7 +397,7 @@ Result Reader::run() noexcept {
                 if (!read_pair(points[index])) return stopped(Problem::syntax);
                 points[index] = Point{origin.x + points[index].x, origin.y + points[index].y};
             }
-            staged.add(Verb::cubic, points);
+            staged.add(Verb::cubic, View<Point>(points));
             last_cubic_control_ = points[1];
             next_current = points[2];
             cubic = true;
@@ -415,7 +417,7 @@ Result Reader::run() noexcept {
             break;
         }
         case 'Z':
-            staged.add(Verb::close, nullptr);
+            staged.add(Verb::close, View<Point>());
             next_current = start_;
             closes = true;
             break;
@@ -438,7 +440,7 @@ Result Reader::run() noexcept {
 
 } // namespace
 
-const char* problem_name(const Problem problem) noexcept {
+const char* problem_name_t::operator()(const Problem problem) const noexcept {
     switch (problem) {
     case Problem::none: return "none";
     case Problem::syntax: return "syntax";
@@ -448,13 +450,13 @@ const char* problem_name(const Problem problem) noexcept {
     return "unknown";
 }
 
-Result measure(const View<char> text) noexcept {
+Result measure_t::operator()(const View<char> text) const noexcept {
     Reader reader(text, MutableView<Verb>(), MutableView<Point>(), true);
     const Result result = reader.run();
     return result;
 }
 
-Result read(const View<char> text, const MutableView<Verb> verbs, const MutableView<Point> points) noexcept {
+Result read_t::operator()(const View<char> text, const MutableView<Verb> verbs, const MutableView<Point> points) const noexcept {
     Reader reader(text, verbs, points, false);
     const Result result = reader.run();
     return result;

@@ -569,6 +569,7 @@ Outcome replace(const char* const from, const char* const to, const Durability l
         bool refused = false;
         const Outcome renamed = rename_posix(opened.get(), target.data(), target.count(), refused);
         if (renamed.ok()) {
+            // stxc-wait: disk the flush of the regular file write_file just wrote and renamed
             if (level == Durability::durable && !FlushFileBuffers(opened.get())) return last_error();
             return success();
         }

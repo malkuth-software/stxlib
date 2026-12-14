@@ -10,6 +10,7 @@
 #include "hosted/local_time_backend.hpp"
 #include "stxlib/environment.hpp"
 #include "stxlib/text.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib {
 
@@ -87,7 +88,7 @@ bool names_host_zone_file(const char* const bytes, const usize count) noexcept {
 
 } // namespace
 
-OperationResult<Zone> host_zone() noexcept {
+OperationResult<Zone> host_zone_t::operator()() const noexcept {
     const OperationResult<Utf8String> tz = read_variable("TZ", tz_limit);
     bool from_module = false;
     if (tz.succeeded()) {
@@ -113,11 +114,11 @@ OperationResult<Zone> host_zone() noexcept {
             return OperationResult<Zone>::failure(record);
         }
     }
-    OperationResult<Zone> result = zone_of_text(text.bytes, text.count);
+    OperationResult<Zone> result = zone_of_text(View<char>(text.bytes).data(), text.count);
     return result;
 }
 
-OperationResult<LocalTime> local_time(const WallTime instant) noexcept {
+OperationResult<LocalTime> local_time_t::operator()(const WallTime instant) const noexcept {
     const OperationResult<Zone> zone = host_zone();
     if (zone.failed()) return OperationResult<LocalTime>::failure(*zone.error());
     const LocalTime result = local_time_in(*zone.value(), instant);

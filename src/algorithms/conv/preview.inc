@@ -103,7 +103,7 @@ void row_values(const double* cells, std::size_t cell_stride, std::size_t count,
     }
 }
 
-void tile_windows(std::size_t queries, const double* const* rows, const double* tau_u, double* const w[8]) {
+void tile_windows(std::size_t queries, const double* const* rows, const double* tau_u, double* const (&w)[8]) {
     for (std::size_t q = 0U; q < queries; ++q) {
         const double* tau = tau_u + 5U * q;
         for (std::size_t k = 0U; k < 8U; ++k) {
@@ -117,14 +117,14 @@ void tile_windows(std::size_t queries, const double* const* rows, const double* 
 }
 
 // The weights are one query's, broadcast across its channel lanes.
-template<class L> STXLIB_CONV_INLINE void linear_group(const double* const w[8], const double* sv, double* value, std::size_t lane) noexcept {
+template<class L> STXLIB_CONV_INLINE void linear_group(const double* const (&w)[8], const double* sv, double* value, std::size_t lane) noexcept {
     using V = typename L::Value;
     V sum = L::set(0.0);
     for (std::size_t r = 0U; r < 6U; ++r) sum = L::add(sum, L::mul(L::set(sv[r]), L::load(w[r + 1U] + lane)));
     L::store(value + lane, sum);
 }
 
-void vertical_linear(std::size_t queries, const double* const w[8], const double* sv, double* value) {
+void vertical_linear(std::size_t queries, const double* const (&w)[8], const double* sv, double* value) {
     for (std::size_t q = 0U; q < queries; ++q) {
         std::size_t c = 0U;
         for (; c + Lanes::width <= channels; c += Lanes::width) linear_group<Lanes>(w, sv + 6U * q, value, 4U * q + c);
@@ -134,7 +134,7 @@ void vertical_linear(std::size_t queries, const double* const w[8], const double
 
 // Compact windows carry their own tail weights (tau[5 i + k]); scalar lanes, since the weights
 // differ per window and the list is short.
-void vertical_admitted(const double* w3, const double* tau, const double* const admitted[5], double* value, std::size_t m) {
+void vertical_admitted(const double* w3, const double* tau, const double* const (&admitted)[5], double* value, std::size_t m) {
     for (std::size_t i = 0U; i < m; ++i) {
         double sum = w3[i];
         for (std::size_t k = 0U; k < 5U; ++k) sum = sum + admitted[k][i] * tau[5U * i + k];

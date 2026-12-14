@@ -429,13 +429,16 @@ class WorkflowTests(unittest.TestCase):
         self.assertIn('container: alpine:edge', musl)
 
     def test_only_a_successful_pull_request_hands_its_cache_on(self) -> None:
-        # The build jobs are the ones that save a compiler cache (not the savers,
-        # which only download): each hands its cache on exactly once per leg.
+        # The build jobs are the ones that save a compiler cache, .ccache (not
+        # the savers, which only download; a saved toolchain is no compiler
+        # cache): each hands its cache on exactly once per leg.
+        compiler_cache: re.Pattern[str] = re.compile(
+            r"      - uses: actions/cache/save@v\d+\n(?:        [^\n]*\n)*?          path: \.ccache\n")
         builders: list[str] = []
         name: str
         for name in job_names(self.workflow):
             job: str = job_text(self.workflow, name)
-            if name not in SAVERS and 'uses: actions/cache/save@' in job:
+            if name not in SAVERS and compiler_cache.search(job) is not None:
                 builders.append(name)
         self.assertGreater(len(builders), 0)
         hand_step: str = ("      - name: Hand this leg's compiler cache to main\n"

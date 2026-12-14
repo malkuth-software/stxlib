@@ -39,18 +39,19 @@ usize cut_at_sequence(const TextView text, const usize capacity) noexcept {
     return cut;
 }
 
-u8 copy_cut(char* const target, const TextView text) noexcept {
+u8 copy_cut(char (&target)[client_text_capacity], const TextView text) noexcept {
     const usize count = cut_at_sequence(text, client_text_capacity);
     for (usize index = 0; index < count; ++index) target[index] = text.data()[index];
     return static_cast<u8>(count);
 }
 
-TextView stored_text(const char* const bytes, const u8 count) noexcept {
-    const TextView result = ::stxlib::detail::TextViewAccess::adopt_validated(bytes, count);
+TextView stored_text(const char (&bytes STXLIB_LIFETIMEBOUND)[client_text_capacity], const u8 count) noexcept {
+    const TextView result = ::stxlib::detail::TextViewAccess::adopt_validated_prefix(bytes, count);
     return result;
 }
 
-bool same_text(const char* const left, const u8 left_count, const char* const right, const u8 right_count) noexcept {
+bool same_text(const char (&left)[client_text_capacity], const u8 left_count, const char (&right)[client_text_capacity],
+               const u8 right_count) noexcept {
     if (left_count != right_count) return false;
     for (u8 index = 0; index < left_count; ++index) {
         if (left[index] != right[index]) return false;
@@ -422,7 +423,7 @@ void release_state(detail::ServerState* const state) noexcept {
 
 // ---- protocol constants and identities ----------------------------------------------------
 
-TextView legacy_protocol_version(const usize position) noexcept {
+TextView legacy_protocol_version_t::operator()(const usize position) const noexcept {
     STXLIB_REQUIRE(position < legacy_protocol_version_count, "legacy_protocol_version: the position is out of range");
     return legacy_versions[position];
 }
@@ -1073,7 +1074,7 @@ OperationStatus Server::unbind_prompt(const TextView name) noexcept {
     return OperationStatus::success();
 }
 
-io::StreamOptions stream_options(const ServerOptions& options) noexcept {
+io::StreamOptions stream_options_t::operator()(const ServerOptions& options) const noexcept {
     io::StreamOptions result;
     result.framing = io::Framing::newline;
     result.delivery = io::Delivery::in_place;
@@ -1085,7 +1086,7 @@ io::StreamOptions stream_options(const ServerOptions& options) noexcept {
     return result;
 }
 
-usize stream_window_bytes(const ServerOptions& options) noexcept {
+usize stream_window_bytes_t::operator()(const ServerOptions& options) const noexcept {
     const usize result = options.message_limit + window_slack_bytes;
     return result;
 }

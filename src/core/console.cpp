@@ -17,6 +17,7 @@
 #include "hosted/host.hpp"
 #include "state/state.hpp"
 #include "stxlib/memory.hpp"
+#include "stxlib/view.hpp"
 
 #include <cstring>
 
@@ -105,7 +106,7 @@ ConsoleLine ConsoleLine::end_of_input() noexcept {
     return result;
 }
 
-OperationStatus write_console(const ConsoleStream stream, const TextView text) noexcept {
+OperationStatus write_console_t::operator()(const ConsoleStream stream, const TextView text) const noexcept {
     state::ProcessState& process = state::current_process();
     const detail::CancellationHold no_cancel; // fflush and write are cancellation points (audit E, 4.1)
     const spin::Guard lock(process.console_output_lock);
@@ -116,7 +117,7 @@ OperationStatus write_console(const ConsoleStream stream, const TextView text) n
     return result;
 }
 
-OperationStatus write_console_line(const ConsoleStream stream, const TextView text) noexcept {
+OperationStatus write_console_line_t::operator()(const ConsoleStream stream, const TextView text) const noexcept {
     state::ProcessState& process = state::current_process();
     const detail::CancellationHold no_cancel; // fflush and write are cancellation points (audit E, 4.1)
     const spin::Guard lock(process.console_output_lock);
@@ -129,7 +130,7 @@ OperationStatus write_console_line(const ConsoleStream stream, const TextView te
     return result;
 }
 
-bool console_is_terminal(const ConsoleStream stream) noexcept {
+bool console_is_terminal_t::operator()(const ConsoleStream stream) const noexcept {
     const bool result = console_backend::is_terminal(stream);
     return result;
 }
@@ -137,7 +138,7 @@ bool console_is_terminal(const ConsoleStream stream) noexcept {
 // Takes the next line from the read-ahead bytes, reading more as needed. A
 // line over `limit` is discarded through its ending, so the next call
 // starts at the following line.
-OperationResult<ConsoleLine> read_console_line(const usize limit) noexcept {
+OperationResult<ConsoleLine> read_console_line_t::operator()(const usize limit) const noexcept {
     state::ProcessState& process = state::current_process();
     const detail::CancellationHold no_cancel; // read is a cancellation point (audit E, 4.1)
     const spin::Guard lock(process.console_input_lock);
@@ -188,7 +189,8 @@ OperationResult<ConsoleLine> read_console_line(const usize limit) noexcept {
             process.console_pending_count = 0;
         }
         usize transferred = 0;
-        const console_backend::Report report = console_backend::read(chunk, read_chunk_bytes, transferred);
+        const console_backend::Report report =
+            console_backend::read(MutableView<char>(chunk).data(), read_chunk_bytes, transferred);
         if (report.outcome != console_backend::Outcome::ok) {
             const OperationStatus failed = status_of(report, "stxlib.console.read_line");
             return OperationResult<ConsoleLine>::failure(*failed.error());
@@ -203,7 +205,7 @@ OperationResult<ConsoleLine> read_console_line(const usize limit) noexcept {
                 host_failure::record(ErrorKind::out_of_memory, "stxlib.console.read_line", HostCode::none);
             return OperationResult<ConsoleLine>::failure(exhausted);
         }
-        std::memcpy(process.console_pending + process.console_pending_count, chunk, transferred);
+        std::memcpy(process.console_pending + process.console_pending_count, View<char>(chunk).data(), transferred);
         process.console_pending_count = process.console_pending_count + transferred;
     }
     const ErrorRecord too_long =

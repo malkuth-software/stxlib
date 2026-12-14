@@ -1,0 +1,3 @@
+# MemorySanitizer's compile-time ignore list for STXlib (cmake/msan-linux.cmake).
+# Each entry (fun:<mangled name> or src:<path>) leaves code uninstrumented
+# and needs a reason on the line above it. Empty: nothing is left out.

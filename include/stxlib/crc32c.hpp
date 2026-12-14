@@ -30,17 +30,26 @@
 namespace stxlib::crc32c {
 
 // The checksum of `bytes`.
-[[nodiscard]] u32 checksum(View<Byte> bytes) noexcept;
+struct checksum_t final {
+    [[nodiscard]] u32 operator()(View<Byte> bytes) const noexcept;
+};
+inline constexpr checksum_t checksum{};
 
 // The checksum of A followed by `bytes`, given `previous`, the checksum of A.
 // extend(checksum(a), b) == checksum(a followed by b), and checksum(x) ==
 // extend(0, x), so data can be checked in pieces.
-[[nodiscard]] u32 extend(u32 previous, View<Byte> bytes) noexcept;
+struct extend_t final {
+    [[nodiscard]] u32 operator()(u32 previous, View<Byte> bytes) const noexcept;
+};
+inline constexpr extend_t extend{};
 
 // The checksum of A followed by B from the checksum of A, the checksum of B
 // and B's length, without B's bytes. Costs about log2(length_b) small matrix
 // products. For checksums computed in parallel over the pieces of one file.
-[[nodiscard]] u32 combine(u32 first, u32 second, u64 length_second) noexcept;
+struct combine_t final {
+    [[nodiscard]] u32 operator()(u32 first, u32 second, u64 length_second) const noexcept;
+};
+inline constexpr combine_t combine{};
 
 // The ways of computing it.
 enum class Path : u8 {
@@ -53,17 +62,29 @@ enum class Path : u8 {
 };
 
 // The path checksum and extend use in this module. Fixed at the first call.
-[[nodiscard]] Path selected_path() noexcept;
+struct selected_path_t final {
+    [[nodiscard]] Path operator()() const noexcept;
+};
+inline constexpr selected_path_t selected_path{};
 
 // Whether `path` can run on this machine in this build.
-[[nodiscard]] bool path_available(Path path) noexcept;
+struct path_available_t final {
+    [[nodiscard]] bool operator()(Path path) const noexcept;
+};
+inline constexpr path_available_t path_available{};
 
 // extend through `path`, whatever selected_path() says, for tests that
 // compare the paths. Requirement: path_available(path); an unavailable path
 // stops the program through fail_fast.
-[[nodiscard]] u32 extend_through(Path path, u32 previous, View<Byte> bytes) noexcept;
+struct extend_through_t final {
+    [[nodiscard]] u32 operator()(Path path, u32 previous, View<Byte> bytes) const noexcept;
+};
+inline constexpr extend_through_t extend_through{};
 
 // "portable", "arm64-crc32c" or "x86-sse42".
-[[nodiscard]] TextView path_name(Path path) noexcept;
+struct path_name_t final {
+    [[nodiscard]] TextView operator()(Path path) const noexcept;
+};
+inline constexpr path_name_t path_name{};
 
 } // namespace stxlib::crc32c

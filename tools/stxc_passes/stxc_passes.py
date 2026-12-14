@@ -4,8 +4,9 @@
     stxc_passes.py list
     stxc_passes.py check  [--pass ID ...] [--text-only | --build BUILD_DIR]
                           [--changed-from REF] [--jobs N]
-                          [--shard K/N --report FILE]
-    stxc_passes.py check-shards REPORT ... [--pass ID ...]
+                          [--shard K/N --report FILE] [--coverage FILE]
+    stxc_passes.py check-shards REPORT ... [--pass ID ...] [--coverage FILE]
+    stxc_passes.py shrinks --against REF [--pass ID ...]
     stxc_passes.py apply  [--pass ID ...] --build BUILD_DIR [--commit] [--jobs N]
     stxc_passes.py record --pass ID ... [--build BUILD_DIR] [--jobs N]
     stxc_passes.py build-tool [--llvm-dir DIR]
@@ -24,8 +25,13 @@ the rule can be applied mechanically, a fixer. Three kinds:
   a tidy pass with fix = true applies the checks' own fix-its;
 - tool: the rules of tools/stxc_passes/rewrite (stxc_rewrite, a Clang 23
   LibTooling program: `build-tool` builds it): the comma operator, public
-  data in a class, and the basic integer types; its fixes are the class to
-  struct rewrite and the integer rewrite.
+  data in a class, the basic integer types, and the conditional-
+  initialisation trace (cond-init, rewrite/cond_init.hpp); its fixes are
+  the class to struct rewrite and the integer rewrite. The four conversion bans
+  (narrow-multiply, array-decay, dangerous-conversion, virtual-base) are
+  gates only; a pass using array-decay or virtual-base names the functions
+  that may do it in `[pass.options] helpers`, and an array-decay pass the
+  extent checks that register an array in `[pass.options] extent_checks`.
 
 What no fixer can change safely is a finding the gate accepts only from the
 pass's baseline (baselines/<id>.txt): one line per site, with the
@@ -35,7 +41,17 @@ the site was fixed). Sites are keyed by file, rule and the site's source
 line with spaces collapsed, never by line number, so code moving around
 them does not disturb the verdicts. A baseline whose state line says
 `pending` has not been recorded yet: `check` fails until `record` writes
-it.
+it. A pass with `verdicts = "required"` also fails `check` while any of
+its entries still says `unreviewed:`: each site there needs a construction
+fix or a stated reason. A pass with `gate = "after-review"` is left out of
+a check of every pass (no --pass) until its baseline is recorded with a
+verdict on every entry; then it gates with the rest, with nothing to flip.
+`shrinks --against REF` fails when a baseline holds
+a site its recorded version at REF did not.
+
+A pass whose rule reports coverage (cond-init) prints, after its verdict,
+what it traced over how many units and what it cannot see; `--coverage
+FILE` writes the counts per unit as JSON.
 
 Every fixer is idempotent: on a tree it has already fixed it changes
 nothing, so after a merge brings in new code, `apply` fixes only what the
@@ -127,6 +143,11 @@ class Pass:
     # Zones the gate reads but the fixer leaves alone: what a fix-it there
     # would get wrong is written by hand, with the baseline's verdict until then.
     fix_exempt: tuple[str, ...] = ()
+    # `verdicts = "required"`: no baseline entry may stay `unreviewed:`.
+    verdicts_required: bool = False
+    # `gate = "after-review"`: a check of every pass (no --pass) leaves this
+    # one out until its baseline is recorded with a verdict on every entry.
+    gate_after_review: bool = False
 
     def fixer(self) -> 'Pass':
         """This pass as its fixer sees it: its exemptions with the fixer's own."""
@@ -221,15 +242,32 @@ def load_config(path: Path) -> Config:
             raise PassError(f'{path}: pass {identifier}: text rules are {sorted(TEXT_RULES)}')
         if kind == 'tool' and not set(rules) <= TOOL_RULES:
             raise PassError(f'{path}: pass {identifier}: tool rules are {sorted(TOOL_RULES)}')
+        key: str
+        carried: dict[str, str]
+        for key, carried in NAME_LISTS.items():
+            if key not in options:
+                continue
+            names: tuple[str, ...] = strings(options[key], f'pass {identifier} options.{key}')
+            if kind != 'tool' or not set(rules) & set(carried):
+                raise PassError(f'{path}: pass {identifier}: only a tool pass using '
+                                f'{" or ".join(sorted(carried))} names {key}')
+            options = {**options, key: list(names)}
         checks: tuple[str, ...] = strings(entry.get('checks'), f'pass {identifier} checks')
         if kind == 'tidy' and not checks:
             raise PassError(f'{path}: pass {identifier}: a tidy pass names its checks')
+        verdicts: str = str(entry.get('verdicts', ''))
+        if verdicts not in ('', 'required'):
+            raise PassError(f'{path}: pass {identifier}: verdicts is "required" or absent')
+        gate: str = str(entry.get('gate', ''))
+        if gate not in ('', 'after-review'):
+            raise PassError(f'{path}: pass {identifier}: gate is "after-review" or absent')
         passes.append(Pass(identifier=identifier, item=str(entry.get('item', '')), kind=kind,
                            what=str(entry.get('what', '')), rules=rules, checks=checks,
                            warnings=strings(entry.get('warnings'), f'pass {identifier} warnings'),
                            options=dict(options), fix=bool(entry.get('fix', False)),
                            fix_checks=strings(entry.get('fix_checks'), f'pass {identifier} fix_checks') or checks,
-                           exempt=exempt, fix_exempt=fix_exempt))
+                           exempt=exempt, fix_exempt=fix_exempt, verdicts_required=verdicts == 'required',
+                           gate_after_review=gate == 'after-review'))
     return Config(path=path, root=(path.parent / str(data.get('root', '../..'))).resolve(),
                   scanned=strings(data.get('scanned'), 'scanned'), excluded=strings(data.get('excluded'), 'excluded'),
                   zones=zones, spelling=spelling, alias_namespace=alias_namespace, alias_header=alias_header,
@@ -726,7 +764,39 @@ TEXT_RULES: dict[str, object] = {
     'virtual-default-argument': rule_virtual_default_argument,
     'macro': rule_macro,
 }
-TOOL_RULES: frozenset[str] = frozenset(('comma', 'public-data', 'integer'))
+TOOL_RULES: frozenset[str] = frozenset(('comma', 'public-data', 'integer', 'cond-init', 'narrow-multiply',
+                                        'array-decay', 'dangerous-conversion', 'virtual-base'))
+# The conversion bans (integrity upgrade, section 3): gates only, run in
+# their own stxc_rewrite invocation.
+CONVERSION_RULES: frozenset[str] = frozenset(('narrow-multiply', 'array-decay', 'dangerous-conversion',
+                                              'virtual-base'))
+# The tool rules whose pass names helpers (`[pass.options] helpers`), and the
+# stxc_rewrite option that carries them.
+HELPER_OPTIONS: dict[str, str] = {'array-decay': '--decay-helpers', 'virtual-base': '--virtual-base-helpers'}
+# The extent checks an array-decay pass names (`[pass.options]
+# extent_checks`): constructors whose local, made from an array, registers it.
+EXTENT_OPTIONS: dict[str, str] = {'array-decay': '--extent-checks'}
+# Every list of names a pass may carry, by its key in `[pass.options]`.
+NAME_LISTS: dict[str, dict[str, str]] = {'helpers': HELPER_OPTIONS, 'extent_checks': EXTENT_OPTIONS}
+# stxc_rewrite's coverage lines: stxc-coverage<TAB>key<TAB>count.
+COVERAGE_LINE: re.Pattern[str] = re.compile(r'^stxc-coverage\t(?P<key>[\w-]+)\t(?P<count>\d+)$')
+# What the cond-init trace cannot see (rewrite/cond_init.hpp), printed with
+# its counts: its findings are what it saw on the units it read, never more.
+COND_INIT_LIMITS: tuple[str, ...] = (
+    'values whose address escapes (taken, bound to a reference, captured, passed on to a callee not '
+    'summarised as an out-parameter) are not traced: locals-escaped, members-escaped, buffers-escaped',
+    'class types other than std::array are not traced (locals-class-type); std::optional is the construction fix',
+    'aliasing through pointers and references is not followed; a member is traced only inside a constructor, '
+    'and a call that hands `this` on, or a member function without a body in the unit, counts as writing '
+    'every member on some paths (member-calls-unknown)',
+    'out-parameters are summarised only from callees with a body in the unit, outside system headers, '
+    'not virtual (out-arguments-unknown counts as written on some paths)',
+    'templates are traced in their first instantiation only (templates-not-traced, instantiations-not-traced)',
+    'buffer indices that are not constants are judged against the whole buffer (buffer-variable-index)',
+    'conservative joins: conditions dropped past fixed counts (facts-joined-without-conditions), and functions '
+    'too large to trace (functions-not-traced); the first rejects more reads, never fewer',
+    'struct_size is known only from comparisons with constants on the path; a helper that checks it is not followed',
+)
 
 
 def text_findings(config: Config, chosen: Pass, scope: Scope, only: set[str] | None = None) -> list[Finding]:
@@ -880,8 +950,9 @@ def pass_for_check(check: str, by_check: dict[str, Pass]) -> Pass | None:
 
 
 def tidy_command(tidy: str, build: Path, chosen_passes: list[Pass], scope: Scope, fixes: Path | None,
-                 fixing: bool) -> list[str]:
-    """The clang-tidy command line (without the unit) for these passes."""
+                 fixing: bool, headers: list[str] | None = None) -> list[str]:
+    """The clang-tidy command line (without the unit) for these passes;
+    `headers`: where the build compiler's own headers are (header_arguments)."""
     checks: list[str] = []
     warnings: list[str] = []
     options: dict[str, object] = {}
@@ -907,6 +978,7 @@ def tidy_command(tidy: str, build: Path, chosen_passes: list[Pass], scope: Scope
                                                                   str(v) for k, v in options.items()}}))
     if fixes is not None:
         command.append('--export-fixes=' + str(fixes))
+    command.extend(headers or [])
     return command
 
 
@@ -991,6 +1063,47 @@ def tool_path(config: Config) -> Path:
     return Path(override) if override else config.root / config.tool_build / 'stxc_rewrite'
 
 
+def uses_libcxx(database: list[dict[str, object]]) -> bool:
+    """Whether the build's C++ units compile against libc++ (any unit says so:
+    the first may be a C unit, which never does)."""
+    entry: dict[str, object]
+    for entry in database:
+        arguments: object = entry.get('arguments')
+        words: list[str] = [str(argument) for argument in arguments] if isinstance(arguments, list) \
+            else str(entry.get('command', '')).split()
+        if '-stdlib=libc++' in words:
+            return True
+    return False
+
+
+def libcxx_include_directories(clang: str) -> list[str]:
+    """The libc++ header directories the build's clang searches, in its order
+    (from its own include search list): a multiarch LLVM has two, the
+    target's (its __config_site) before the shared headers; none when it names none."""
+    completed: subprocess.CompletedProcess[str] = subprocess.run(
+        [clang, '-x', 'c++', '-stdlib=libc++', '-E', '-v', os.devnull],
+        capture_output=True, text=True, errors='replace')
+    found: list[str] = []
+    searching: bool = False
+    line: str
+    for line in completed.stderr.splitlines():
+        if line.startswith('#include <...> search starts here:'):
+            searching = True
+        elif line.startswith('End of search list.'):
+            break
+        elif searching and line.strip().replace('\\', '/').endswith('c++/v1'):
+            found.append(line.strip())
+    return found
+
+
+def header_arguments(extra: list[str]) -> list[str]:
+    """tool_extra_arguments without -w, for clang-tidy, whose passes read the
+    units' warnings: LibTooling takes its install directory from the compile
+    command's first word without resolving a link, so neither it nor
+    stxc_rewrite finds a symlinked compiler's own headers unaided."""
+    return [argument for argument in extra if argument != '--extra-arg=-w']
+
+
 def tool_extra_arguments(database: list[dict[str, object]]) -> list[str]:
     """The resource directory of the build's own clang, and on macOS the SDK,
     which a LibTooling program needs to find the compiler's headers."""
@@ -1002,6 +1115,11 @@ def tool_extra_arguments(database: list[dict[str, object]]) -> list[str]:
             [clang, '-print-resource-dir'], capture_output=True, text=True)
         if completed.returncode == 0 and completed.stdout.strip():
             extra.append('--extra-arg=-resource-dir=' + completed.stdout.strip())
+        # A build on libc++ finds its headers beside the compiler's real
+        # install (the driver resolves itself); the tool does not, so it is told.
+        directory: str
+        for directory in libcxx_include_directories(clang) if uses_libcxx(database) else []:
+            extra.append('--extra-arg=-stdlib++-isystem' + directory)
     if platform.system() == 'Darwin':
         completed = subprocess.run(['xcrun', '--show-sdk-path'], capture_output=True, text=True)
         if completed.returncode == 0 and completed.stdout.strip():
@@ -1040,12 +1158,33 @@ def spelling_argument(config: Config) -> str:
     return ';'.join(f'{name}={spelling}' for name, spelling in sorted(config.spelling.items()))
 
 
+def helper_arguments(config: Config, rules: list[str]) -> list[str]:
+    """stxc_rewrite's name lists for `rules`: the `helpers` (array-decay,
+    virtual-base) and `extent_checks` (array-decay) of every pass using a
+    rule that has them, joined by ;."""
+    arguments: list[str] = []
+    key: str
+    carried: dict[str, str]
+    for key, carried in NAME_LISTS.items():
+        rule: str
+        for rule in sorted(set(rules) & set(carried)):
+            names: list[str] = []
+            chosen: Pass
+            for chosen in config.passes:
+                if rule in chosen.rules:
+                    names.extend(str(name) for name in chosen.options.get(key, []))
+            if names:
+                arguments.extend([carried[rule], ';'.join(sorted(set(names)))])
+    return arguments
+
+
 def tool_command(config: Config, build: Path, rules: list[str], mode: str, paths_file: Path,
                  extra: list[str], fixes: Path | None = None, names: Path | None = None) -> list[str]:
     """The stxc_rewrite command line (without the unit)."""
     tool: Path = tool_path(config)
     command: list[str] = [str(tool), '-p', str(build), '--mode', mode, '--rules', ','.join(rules),
                           '--paths', str(paths_file), '--spelling', spelling_argument(config)]
+    command.extend(helper_arguments(config, rules))
     if config.alias_namespace:
         command.extend(['--alias-namespace', config.alias_namespace])
     if fixes is not None:
@@ -1076,10 +1215,23 @@ class BuildContext:
         return context
 
 
+def parse_coverage(output: str) -> dict[str, int]:
+    """The coverage counts in one unit's stxc_rewrite output."""
+    counts: dict[str, int] = {}
+    line: str
+    for line in output.splitlines():
+        match: re.Match[str] | None = COVERAGE_LINE.match(line.strip())
+        if match:
+            counts[match.group('key')] = counts.get(match.group('key'), 0) + int(match.group('count'))
+    return counts
+
+
 def clang_findings(config: Config, scope: Scope, chosen_passes: list[Pass], context: BuildContext,
-                   selection: set[Path] | None) -> tuple[list[Finding], set[str]]:
+                   selection: set[Path] | None,
+                   coverage: dict[str, dict[str, int]] | None = None) -> tuple[list[Finding], set[str]]:
     """The findings of the tidy and tool passes over the build's units (only
-    those in `selection`, when given), and the files the units read."""
+    those in `selection`, when given), and the files the units read; the
+    tool's coverage counts per unit go into `coverage`, when given."""
     findings: list[Finding] = []
     text_cache: dict[str, list[str]] = {}
     by_identifier: dict[str, Pass] = {chosen.identifier: chosen for chosen in chosen_passes}
@@ -1097,27 +1249,35 @@ def clang_findings(config: Config, scope: Scope, chosen_passes: list[Pass], cont
         any_scope: Pass = loosest(tidy_passes)
         unit_list: list[Path] = [unit for unit in units(context.database, scope, any_scope, cxx_only=False)
                                  if selection is None or unit in selection]
-        base: list[str] = tidy_command(context.tidy, context.build, tidy_passes, scope, None, fixing=False)
+        base: list[str] = tidy_command(context.tidy, context.build, tidy_passes, scope, None, fixing=False,
+                                         headers=header_arguments(context.extra))
         result: tuple[Path, int, str]
         for result in run_units(lambda unit: [*base, str(unit)], unit_list, context.jobs):
             found, unit_broken = parse_findings(result[2], scope, by_check, text_cache, by_identifier)
             findings.extend(found)
             broken.extend(unit_broken)
             read_paths.add(scope.relative(result[0]) or '')
-    if tool_passes:
+    tool_groups: list[list[Pass]] = [group for group in (
+        [chosen for chosen in tool_passes if set(chosen.rules) <= CONVERSION_RULES],
+        [chosen for chosen in tool_passes if not set(chosen.rules) <= CONVERSION_RULES]) if group]
+    if tool_groups:
         tool: Path = tool_path(config)
         if not tool.is_file():
             raise PassError(f'{tool} is missing: run `stxc_passes.py build-tool` first')
+    # The conversion bans run on their own invocation, with their own scope
+    # file and helper lists, apart from the rules that fix.
+    group: list[Pass]
+    for group in tool_groups:
         by_rule: dict[str, Pass] = {}
-        for chosen in tool_passes:
+        for chosen in group:
             by_rule.update({'stxc-' + rule: chosen for rule in chosen.rules})
             by_rule.update({'stxc-' + rule + '-*': chosen for rule in chosen.rules})
-        rules: list[str] = sorted({rule for chosen in tool_passes for rule in chosen.rules})
-        any_scope = loosest(tool_passes)
+        rules: list[str] = sorted({rule for chosen in group for rule in chosen.rules})
+        any_scope = loosest(group)
         unit_list = [unit for unit in units(context.database, scope, any_scope, cxx_only=True)
                      if selection is None or unit in selection]
         with tempfile.TemporaryDirectory(prefix='stxc-') as temporary:
-            paths_file: Path = write_paths_file(scope, tool_passes, Path(temporary))
+            paths_file: Path = write_paths_file(scope, group, Path(temporary))
             base = tool_command(config, context.build, rules, 'check', paths_file, context.extra)
             for result in run_units(lambda unit: [*base, str(unit)], unit_list, context.jobs):
                 found, unit_broken = parse_findings(result[2], scope, by_rule, text_cache, by_identifier)
@@ -1126,6 +1286,10 @@ def clang_findings(config: Config, scope: Scope, chosen_passes: list[Pass], cont
                 if result[1] != 0:
                     broken.append(f'{result[0]}: stxc_rewrite exited {result[1]}')
                 read_paths.add(scope.relative(result[0]) or '')
+                if coverage is not None:
+                    counts: dict[str, int] = parse_coverage(result[2])
+                    if counts:
+                        coverage[scope.relative(result[0]) or str(result[0])] = counts
     if broken:
         raise PassError('units did not parse:\n  ' + '\n  '.join(sorted(set(broken))[:40]))
     unique: dict[tuple[str, str, int, int, str], Finding] = {}
@@ -1216,7 +1380,8 @@ def apply_fixes(config: Config, scope: Scope, gated: Pass, context: BuildContext
 
             def tidy_fix(unit: Path) -> list[str]:
                 return [*tidy_command(context.tidy, context.build, [chosen], scope,
-                                      directory / f'{numbering[unit]}.yaml', fixing=True), str(unit)]
+                                      directory / f'{numbering[unit]}.yaml', fixing=True,
+                                      headers=header_arguments(context.extra)), str(unit)]
 
             report_broken(run_units(tidy_fix, unit_list, context.jobs))
         elif chosen.kind == 'tool':
@@ -1647,7 +1812,8 @@ def selected_passes(config: Config, names: list[str] | None) -> list[Pass]:
 
 
 def gather(config: Config, chosen_passes: list[Pass], build: Path | None, jobs: int,
-           reference: str = '') -> tuple[dict[str, list[Finding]], dict[str, set[str] | None]]:
+           reference: str = '', coverage: dict[str, dict[str, int]] | None = None
+           ) -> tuple[dict[str, list[Finding]], dict[str, set[str] | None]]:
     """Every chosen pass's findings, and per pass the files read (None: all)."""
     scope: Scope = Scope(config)
     findings: dict[str, list[Finding]] = {chosen.identifier: [] for chosen in chosen_passes}
@@ -1662,7 +1828,7 @@ def gather(config: Config, chosen_passes: list[Pass], build: Path | None, jobs: 
             raise PassError('the tidy and tool passes need --build (or --text-only)')
         context: BuildContext = BuildContext.open(build, jobs)
         selection: set[Path] | None = changed_selection(config, scope, context, reference) if reference else None
-        found, read_paths = clang_findings(config, scope, clang_passes, context, selection)
+        found, read_paths = clang_findings(config, scope, clang_passes, context, selection, coverage)
         finding: Finding
         for finding in found:
             findings[finding.identifier].append(finding)
@@ -1677,6 +1843,7 @@ def gather_shard(config: Config, chosen_passes: list[Pass], build: Path, jobs: i
     units, the text passes in shard 1, written to `report` (gate_shards.py)."""
     scope: Scope = Scope(config)
     findings: list[Finding] = []
+    coverage: dict[str, dict[str, int]] = {}
     chosen: Pass
     if shard[0] == 1:
         for chosen in chosen_passes:
@@ -1696,13 +1863,14 @@ def gather_shard(config: Config, chosen_passes: list[Pass], build: Path, jobs: i
         checked = gate_shards.shard_by_cost(affected, shard[0], shard[1],
                                             gate_shards.unit_costs(context.database, build))
         print(f'stxc_passes: shard {shard[0]}/{shard[1]}: {len(checked)} of {len(affected)} unit(s)', flush=True)
-        found, read_paths = clang_findings(config, scope, clang_passes, context, set(checked))
+        found, read_paths = clang_findings(config, scope, clang_passes, context, set(checked), coverage)
         findings.extend(found)
     gate_shards.write_report(
         report, 'stxc', shard, every, [scope.relative(unit) or str(unit) for unit in affected],
         [scope.relative(unit) or str(unit) for unit in checked], [],
         [dataclasses.asdict(finding) for finding in findings],
-        {'passes': [chosen.identifier for chosen in chosen_passes], 'read': sorted(read_paths)})
+        {'passes': [chosen.identifier for chosen in chosen_passes], 'read': sorted(read_paths),
+         'coverage': coverage})
 
 
 def joined_shards(reports: list[dict[str, object]], chosen_passes: list[Pass]
@@ -1735,7 +1903,7 @@ def joined_shards(reports: list[dict[str, object]], chosen_passes: list[Pass]
 
 
 def command_check_shards(config: Config, arguments: argparse.Namespace) -> int:
-    chosen_passes: list[Pass] = selected_passes(config, arguments.passes)
+    chosen_passes: list[Pass] = checked_passes(config, arguments.passes)
     try:
         by_gate: dict[str, list[dict[str, object]]] = gate_shards.read_reports(list(arguments.reports))
     except (OSError, ValueError, KeyError) as error:
@@ -1749,11 +1917,17 @@ def command_check_shards(config: Config, arguments: argparse.Namespace) -> int:
     passes: set[str] = {str(identifier) for identifier in reports[0].get('passes', [])}
     chosen_passes = [chosen for chosen in chosen_passes if chosen.identifier in passes]
     findings, read = joined_shards(reports, chosen_passes)
-    return report_verdicts(config, chosen_passes, findings, read)
+    coverage: dict[str, dict[str, int]] = {}
+    report: dict[str, object]
+    for report in reports:
+        shard_coverage: object = report.get('coverage') or {}
+        if isinstance(shard_coverage, dict):
+            coverage.update({str(unit): dict(counts) for unit, counts in shard_coverage.items()})
+    return report_verdicts(config, chosen_passes, findings, read, coverage, arguments.coverage)
 
 
 def command_check(config: Config, arguments: argparse.Namespace) -> int:
-    chosen_passes: list[Pass] = selected_passes(config, arguments.passes)
+    chosen_passes: list[Pass] = checked_passes(config, arguments.passes)
     if arguments.text_only:
         chosen_passes = [chosen for chosen in chosen_passes if chosen.kind == 'text']
     if arguments.shard or arguments.report:
@@ -1766,19 +1940,71 @@ def command_check(config: Config, arguments: argparse.Namespace) -> int:
         gather_shard(config, chosen_passes, arguments.build, arguments.jobs, arguments.changed_from or '', shard,
                      arguments.report)
         return 0
-    findings, read = gather(config, chosen_passes, arguments.build, arguments.jobs, arguments.changed_from or '')
-    return report_verdicts(config, chosen_passes, findings, read)
+    coverage: dict[str, dict[str, int]] = {}
+    findings, read = gather(config, chosen_passes, arguments.build, arguments.jobs, arguments.changed_from or '',
+                            coverage)
+    return report_verdicts(config, chosen_passes, findings, read, coverage, arguments.coverage)
+
+
+def unreviewed_entries(baseline: Baseline) -> list[tuple[str, str, str, str]]:
+    """The entries that still carry no verdict."""
+    return [entry for entry in baseline.entries if entry[3].startswith(UNREVIEWED)]
+
+
+def gating(config: Config, chosen: Pass) -> bool:
+    """Whether a check of every pass includes `chosen`: always, unless its gate
+    is after-review and its baseline is pending or holds an entry without a verdict."""
+    if not chosen.gate_after_review:
+        return True
+    baseline: Baseline = read_baseline(config.baseline_path(chosen.identifier))
+    result: bool = baseline.state == RECORDED and not unreviewed_entries(baseline)
+    return result
+
+
+def checked_passes(config: Config, names: list[str] | None) -> list[Pass]:
+    """The passes a check runs: those named, or every pass that gates (`gating`)."""
+    chosen_passes: list[Pass] = selected_passes(config, names)
+    if names:
+        return chosen_passes
+    chosen: Pass
+    for chosen in chosen_passes:
+        if not gating(config, chosen):
+            print(f'{chosen.identifier}: not gating yet (gate = "after-review"): its baseline is pending or has '
+                  f'entries without a verdict; `check --pass {chosen.identifier}` runs it')
+    return [chosen for chosen in chosen_passes if gating(config, chosen)]
+
+
+def coverage_lines(chosen: Pass, coverage: dict[str, dict[str, int]]) -> list[str]:
+    """What a covering pass traced, over how many units, and what it cannot see."""
+    totals: dict[str, int] = {}
+    counts: dict[str, int]
+    for counts in coverage.values():
+        key: str
+        value: int
+        for key, value in counts.items():
+            totals[key] = totals.get(key, 0) + value
+    listed: str = ', '.join(f'{key} {totals[key]}' for key in sorted(totals) if key != 'units')
+    lines: list[str] = [f'{chosen.identifier}: traced {len(coverage)} unit(s): {listed or "nothing"}',
+                        f'{chosen.identifier}: its findings cover what it saw on those units; it cannot see:']
+    lines.extend(f'  - {limit}' for limit in COND_INIT_LIMITS)
+    return lines
 
 
 def report_verdicts(config: Config, chosen_passes: list[Pass], findings: dict[str, list[Finding]],
-                    read: dict[str, set[str] | None]) -> int:
+                    read: dict[str, set[str] | None], coverage: dict[str, dict[str, int]] | None = None,
+                    coverage_file: Path | None = None) -> int:
     """Compares each pass's findings with its baseline, prints the verdicts, and returns the exit status."""
     status: int = 0
+    if coverage_file is not None and coverage is not None:
+        coverage_file.parent.mkdir(parents=True, exist_ok=True)
+        coverage_file.write_text(json.dumps(coverage, indent=1, sort_keys=True) + '\n', encoding='utf-8')
     chosen: Pass
     for chosen in chosen_passes:
         baseline_file: Path = config.baseline_path(chosen.identifier)
-        verdict: Verdict = compare(findings[chosen.identifier], read_baseline(baseline_file),
-                                   read[chosen.identifier])
+        baseline: Baseline = read_baseline(baseline_file)
+        verdict: Verdict = compare(findings[chosen.identifier], baseline, read[chosen.identifier])
+        if 'cond-init' in chosen.rules and coverage is not None:
+            print('\n'.join(coverage_lines(chosen, coverage)))
         if verdict.pending:
             print(f'{chosen.identifier}: the baseline {baseline_file.name} is pending: apply the pass, then '
                   f'`stxc_passes.py record --pass {chosen.identifier}`')
@@ -1794,8 +2020,14 @@ def report_verdicts(config: Config, chosen_passes: list[Pass], findings: dict[st
                   f'site any more: remove it from {baseline_file.name}')
         if verdict.new or verdict.stale:
             status = 1
+        unreviewed: list[tuple[str, str, str, str]] = unreviewed_entries(baseline) if chosen.verdicts_required else []
+        for entry in unreviewed:
+            print(f'{entry[0]}: {chosen.identifier}: the baseline entry "{entry[2]}" ({entry[1]}) has no verdict: '
+                  f'fix the site by construction, or write the reason in {baseline_file.name}')
+        if unreviewed:
+            status = 1
         print(f'{chosen.identifier}: {len(findings[chosen.identifier])} site(s), {len(verdict.new)} new, '
-              f'{len(verdict.stale)} stale')
+              f'{len(verdict.stale)} stale' + (f', {len(unreviewed)} without a verdict' if unreviewed else ''))
     return status
 
 
@@ -1855,6 +2087,52 @@ def command_record(config: Config, arguments: argparse.Namespace) -> int:
     return 0
 
 
+def grown_entries(before: Baseline, after: Baseline) -> list[tuple[str, str, str, str]]:
+    """The entries `after` holds beyond `before`, counted per site key; none
+    when `before` was pending (a first record may hold any site)."""
+    if before.state != RECORDED:
+        return []
+    remaining: collections.Counter[tuple[str, str, str]] = before.keys()
+    grown: list[tuple[str, str, str, str]] = []
+    entry: tuple[str, str, str, str]
+    for entry in after.entries:
+        key: tuple[str, str, str] = (entry[0], entry[1], entry[2])
+        if remaining[key] > 0:
+            remaining[key] -= 1
+        else:
+            grown.append(entry)
+    return grown
+
+
+def baseline_at(config: Config, identifier: str, reference: str) -> Baseline:
+    """A pass's baseline as it was at the git commit `reference`; pending when it did not exist there."""
+    path: Path = config.baseline_path(identifier).resolve()
+    completed: subprocess.CompletedProcess[str] = subprocess.run(
+        ['git', '-C', str(path.parent), 'show', f'{reference}:./{path.name}'], capture_output=True, text=True)
+    if completed.returncode != 0:
+        return Baseline(state=PENDING, entries=[])
+    with tempfile.TemporaryDirectory(prefix='stxc-baseline-') as temporary:
+        copy: Path = Path(temporary) / path.name
+        copy.write_text(completed.stdout, encoding='utf-8')
+        return read_baseline(copy)
+
+
+def command_shrinks(config: Config, arguments: argparse.Namespace) -> int:
+    status: int = 0
+    chosen: Pass
+    for chosen in selected_passes(config, arguments.passes):
+        grown: list[tuple[str, str, str, str]] = grown_entries(
+            baseline_at(config, chosen.identifier, arguments.against),
+            read_baseline(config.baseline_path(chosen.identifier)))
+        entry: tuple[str, str, str, str]
+        for entry in grown:
+            print(f'{entry[0]}: {chosen.identifier}: the baseline grew since {arguments.against}: "{entry[2]}" '
+                  f'({entry[1]}); a new site needs a fix, not a verdict')
+        if grown:
+            status = 1
+    return status
+
+
 def command_list(config: Config, arguments: argparse.Namespace) -> int:
     chosen: Pass
     for chosen in config.passes:
@@ -1898,9 +2176,14 @@ def main(argv: list[str] | None = None) -> int:
     check.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
     check.add_argument('--shard', default='', help='K/N: the clang passes over shard K of N of the selected units')
     check.add_argument('--report', type=Path, default=None, help='with --shard: write the shard\'s findings here')
+    check.add_argument('--coverage', type=Path, default=None, help='write the tool rules\' coverage per unit here')
     check_shards: argparse.ArgumentParser = commands.add_parser('check-shards')
     check_shards.add_argument('reports', type=Path, nargs='+')
     check_shards.add_argument('--pass', dest='passes', action='append')
+    check_shards.add_argument('--coverage', type=Path, default=None)
+    shrinks: argparse.ArgumentParser = commands.add_parser('shrinks')
+    shrinks.add_argument('--against', required=True, help='the git commit whose baselines these may only shrink')
+    shrinks.add_argument('--pass', dest='passes', action='append')
     apply: argparse.ArgumentParser = commands.add_parser('apply')
     apply.add_argument('--pass', dest='passes', action='append')
     apply.add_argument('--build', type=Path, required=True)
@@ -1914,7 +2197,8 @@ def main(argv: list[str] | None = None) -> int:
     build_tool.add_argument('--llvm-dir', default='')
     arguments: argparse.Namespace = parser.parse_args(argv)
     handlers = {'list': command_list, 'check': command_check, 'check-shards': command_check_shards,
-                'apply': command_apply, 'record': command_record, 'build-tool': command_build_tool}
+                'apply': command_apply, 'record': command_record, 'build-tool': command_build_tool,
+                'shrinks': command_shrinks}
     try:
         config: Config = load_config(arguments.config.resolve())
         return handlers[arguments.command](config, arguments)

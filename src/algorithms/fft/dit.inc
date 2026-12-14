@@ -252,6 +252,7 @@ private:
             const V2 a3m = v2_ld(c3 + 4 * m);
             const V2 b3m = v2_ld(c3 + 4 * m + 2);
             V2 oi[8];
+            const CheckedLocalExtent extent_oi(oi);
             butterfly4_v_norm(a0i, b0i, a1i, b1i, a2i, b2i, a3i, b3i,
                               cs2 + 2 * (i - 1), cs1 + 2 * (i - 1), cs1 + 2 * (2 * M - i - 1), oi);
             store_butterfly4_v(vblk, M, i, oi);
@@ -260,6 +261,7 @@ private:
             const V2 a2m = v2_ld(c2 + 4 * m);
             const V2 b2m = v2_ld(c2 + 4 * m + 2);
             V2 om[8];
+            const CheckedLocalExtent extent_om(om);
             butterfly4_v_norm(a0m, b0m, a1m, b1m, a2m, b2m, a3m, b3m,
                               cs2 + 2 * (m - 1), cs1 + 2 * (m - 1), cs1 + 2 * (2 * M - m - 1), om);
             store_butterfly4_v(vblk, M, m, om);
@@ -276,6 +278,7 @@ private:
             const V2 a3i = v2_ld(c3 + 4 * i);
             const V2 b3i = v2_ld(c3 + 4 * i + 2);
             V2 oi[8];
+            const CheckedLocalExtent extent_oi(oi);
             butterfly4_v_norm(a0i, b0i, a1i, b1i, a2i, b2i, a3i, b3i,
                               cs2 + 2 * (i - 1), cs1 + 2 * (i - 1), cs1 + 2 * (2 * M - i - 1), oi);
             store_butterfly4_v(vblk, M, i, oi);
@@ -585,6 +588,7 @@ private:
             const V4F a3m = v4f_ld(c3 + 8 * m);
             const V4F b3m = v4f_ld(c3 + 8 * m + 4);
             V4F oi[8];
+            const CheckedLocalExtent extent_oi(oi);
             butterfly4_v4f(a0i, b0i, a1i, b1i, a2i, b2i, a3i, b3i,
                            cs2 + 2 * (i - 1), cs1 + 2 * (i - 1), cs1 + 2 * (2 * M - i - 1), oi);
             store_butterfly4_v4f(vblk, M, i, oi);
@@ -593,6 +597,7 @@ private:
             const V4F a2m = v4f_ld(c2 + 8 * m);
             const V4F b2m = v4f_ld(c2 + 8 * m + 4);
             V4F om[8];
+            const CheckedLocalExtent extent_om(om);
             butterfly4_v4f(a0m, b0m, a1m, b1m, a2m, b2m, a3m, b3m,
                            cs2 + 2 * (m - 1), cs1 + 2 * (m - 1), cs1 + 2 * (2 * M - m - 1), om);
             store_butterfly4_v4f(vblk, M, m, om);
@@ -609,6 +614,7 @@ private:
             const V4F a3i = v4f_ld(c3 + 8 * i);
             const V4F b3i = v4f_ld(c3 + 8 * i + 4);
             V4F oi[8];
+            const CheckedLocalExtent extent_oi(oi);
             butterfly4_v4f(a0i, b0i, a1i, b1i, a2i, b2i, a3i, b3i,
                            cs2 + 2 * (i - 1), cs1 + 2 * (i - 1), cs1 + 2 * (2 * M - i - 1), oi);
             store_butterfly4_v4f(vblk, M, i, oi);
@@ -773,6 +779,7 @@ private:
             const V4F avM = v4f_ld(fvw + 8 * (M + i));
             const V4F bvM = v4f_ld(fvw + 8 * (M + i) + 4);
             V4F out[4];
+            const CheckedLocalExtent extent_out(out);
             butterfly4_v_norm_f32_v4_inputs(v4f_catlo(avi, bvi),   // c0 = slot i
                                             v4f_catlo(avM, bvM),   // c1 = slot M+i
                                             v4f_cathi(avi, bvi),   // c2 = slot 2M+i
@@ -1070,6 +1077,7 @@ private:
             const V2 mqla = v2_ld(vblk + 4 * (2 * M - m));
             const V2 mqlb = v2_ld(vblk + 4 * (2 * M - m) + 2);
             V2 oi[8];
+            const CheckedLocalExtent extent_oi(oi);
             inv_butterfly4_v_norm(ia, ib, iha, ihb, iqla, iqlb, iqha, iqhb,
                                   cs1 + 2 * (i - 1), cs1 + 2 * (2 * M - i - 1), cs2 + 2 * (i - 1), hv, oi);
             store_inv_butterfly4_v(vblk, M, i, oi);
@@ -1078,6 +1086,7 @@ private:
             const V2 mqha = v2_ld(vblk + 4 * (2 * M + m));
             const V2 mqhb = v2_ld(vblk + 4 * (2 * M + m) + 2);
             V2 om[8];
+            const CheckedLocalExtent extent_om(om);
             inv_butterfly4_v_norm(ma, mb, mha, mhb, mqla, mqlb, mqha, mqhb,
                                   cs1 + 2 * (m - 1), cs1 + 2 * (2 * M - m - 1), cs2 + 2 * (m - 1), hv, om);
             store_inv_butterfly4_v(vblk, M, m, om);
@@ -1094,6 +1103,7 @@ private:
             const V2 iqha = v2_ld(vblk + 4 * (2 * M + i));
             const V2 iqhb = v2_ld(vblk + 4 * (2 * M + i) + 2);
             V2 oi[8];
+            const CheckedLocalExtent extent_oi(oi);
             inv_butterfly4_v_norm(ia, ib, iha, ihb, iqla, iqlb, iqha, iqhb,
                                   cs1 + 2 * (i - 1), cs1 + 2 * (2 * M - i - 1), cs2 + 2 * (i - 1), hv, oi);
             store_inv_butterfly4_v(vblk, M, i, oi);
@@ -1347,6 +1357,7 @@ private:
             const V4F mqla = v4f_ld(vblk + 8 * (2 * M - m));
             const V4F mqlb = v4f_ld(vblk + 8 * (2 * M - m) + 4);
             V4F oi[8];
+            const CheckedLocalExtent extent_oi(oi);
             inv_butterfly4_v4f(ia, ib, iha, ihb, iqla, iqlb, iqha, iqhb,
                                cs1 + 2 * (i - 1), cs1 + 2 * (2 * M - i - 1), cs2 + 2 * (i - 1), oi);
             store_inv_butterfly4_v4f(vblk, M, i, oi);
@@ -1355,6 +1366,7 @@ private:
             const V4F mqha = v4f_ld(vblk + 8 * (2 * M + m));
             const V4F mqhb = v4f_ld(vblk + 8 * (2 * M + m) + 4);
             V4F om[8];
+            const CheckedLocalExtent extent_om(om);
             inv_butterfly4_v4f(ma, mb, mha, mhb, mqla, mqlb, mqha, mqhb,
                                cs1 + 2 * (m - 1), cs1 + 2 * (2 * M - m - 1), cs2 + 2 * (m - 1), om);
             store_inv_butterfly4_v4f(vblk, M, m, om);
@@ -1371,6 +1383,7 @@ private:
             const V4F iqha = v4f_ld(vblk + 8 * (2 * M + i));
             const V4F iqhb = v4f_ld(vblk + 8 * (2 * M + i) + 4);
             V4F oi[8];
+            const CheckedLocalExtent extent_oi(oi);
             inv_butterfly4_v4f(ia, ib, iha, ihb, iqla, iqlb, iqha, iqhb,
                                cs1 + 2 * (i - 1), cs1 + 2 * (2 * M - i - 1), cs2 + 2 * (i - 1), oi);
             store_inv_butterfly4_v4f(vblk, M, i, oi);
@@ -1648,6 +1661,7 @@ private:
 
         for (i32 i = 1; i < M; ++i) {
             V4F out[4];
+            const CheckedLocalExtent extent_out(out);
             inv_butterfly4_v_norm_f32_v4_inputs(v4f_ld(vw + 4 * i),
                                                 v4f_ld(vw + 4 * (4 * M - i)),
                                                 v4f_ld(vw + 4 * (2 * M - i)),

@@ -297,10 +297,10 @@ private:
     friend class Weak;
     template <typename Other>
     friend class SharedFromThis;
-    template <typename To, typename From>
-    friend Shared<To> static_shared_cast(const Shared<From>& from) noexcept;
-    template <typename To, typename From>
-    friend Shared<To> dynamic_shared_cast(const Shared<From>& from) noexcept;
+    template <typename To>
+    friend struct static_shared_cast_t;
+    template <typename To>
+    friend struct dynamic_shared_cast_t;
 
     // Adopts one owner count already added for `header`.
     Shared(Value* const object, detail::SharedHeader* const header) noexcept : object_(object), header_(header) {}
@@ -310,27 +310,39 @@ private:
 };
 
 // Another owner of from's object, as a To (static_cast of the pointer).
-// Requirement, as for static_cast: the object is a To.
-template <typename To, typename From>
-[[nodiscard]] Shared<To> static_shared_cast(const Shared<From>& from) noexcept {
-    if (from.header_ == nullptr) return Shared<To>();
-    To* const object = static_cast<To*>(from.object_);
-    detail::add_owner(from.header_);
-    Shared<To> result(object, from.header_);
-    return result;
-}
+// Requirement, as for static_cast: the object is a To. A variable
+// template of function objects: static_shared_cast<To>(from).
+template <typename To>
+struct static_shared_cast_t final {
+    template <typename From>
+    [[nodiscard]] Shared<To> operator()(const Shared<From>& from) const noexcept {
+        if (from.header_ == nullptr) return Shared<To>();
+        To* const object = static_cast<To*>(from.object_);
+        detail::add_owner(from.header_);
+        Shared<To> result(object, from.header_);
+        return result;
+    }
+};
+template <typename To>
+inline constexpr static_shared_cast_t<To> static_shared_cast{};
 
 // Another owner of from's object as a To when dynamic_cast says it is one;
-// empty otherwise (RTTI, which the constrained mission keeps).
-template <typename To, typename From>
-[[nodiscard]] Shared<To> dynamic_shared_cast(const Shared<From>& from) noexcept {
-    if (from.header_ == nullptr) return Shared<To>();
-    To* const object = dynamic_cast<To*>(from.object_);
-    if (object == nullptr) return Shared<To>();
-    detail::add_owner(from.header_);
-    Shared<To> result(object, from.header_);
-    return result;
-}
+// empty otherwise (RTTI, which the constrained mission keeps). A variable
+// template of function objects: dynamic_shared_cast<To>(from).
+template <typename To>
+struct dynamic_shared_cast_t final {
+    template <typename From>
+    [[nodiscard]] Shared<To> operator()(const Shared<From>& from) const noexcept {
+        if (from.header_ == nullptr) return Shared<To>();
+        To* const object = dynamic_cast<To*>(from.object_);
+        if (object == nullptr) return Shared<To>();
+        detail::add_owner(from.header_);
+        Shared<To> result(object, from.header_);
+        return result;
+    }
+};
+template <typename To>
+inline constexpr dynamic_shared_cast_t<To> dynamic_shared_cast{};
 
 template <typename Value>
 class [[clang::trivial_abi]] Weak final {

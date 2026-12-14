@@ -40,6 +40,9 @@
 //   past a bound) is damaged: the store reads <part>.settings.last-good
 //   instead, restores the settings file from it and sets the damaged file
 //   aside; with no good copy it starts from the defaults. It never guesses.
+// - Opening reads under the FileLock when it is free, and without it while
+//   another process holds it (a save renames a whole file into place); only
+//   the recovery of a damaged file waits for the lock.
 // - Unknown keys are kept and written back unchanged, so an older program
 //   does not erase what a newer one saved.
 // - An older file is migrated step by step (Schema::add_migration). A newer
@@ -142,11 +145,15 @@ class MigrationEntries final {
 public:
     MigrationEntries(const MigrationEntries&) = delete;
     MigrationEntries& operator=(const MigrationEntries&) = delete;
+    MigrationEntries(MigrationEntries&&) = delete;
+    MigrationEntries& operator=(MigrationEntries&&) = delete;
+    ~MigrationEntries() = default;
 
     // How many values `key` has (0 when absent; a list has several).
     [[nodiscard]] usize count(TextView key) const noexcept;
     // The value at `index` among `key`'s values. Borrowed until the next
     // change. Requirement: index < count(key).
+    // lifetimebound: none, the result borrows these settings; the key only selects
     [[nodiscard]] TextView value(TextView key, usize index) const noexcept;
     // Moves every value of `from` to `to`, after removing `to`'s own values.
     // invalid_argument (invalid_name) for a malformed key; out_of_memory.
@@ -284,23 +291,28 @@ class Store final {
 public:
     // Opens <placement's directory>/<identity>/<part>.settings, creating the
     // folder. `identity`: 3 to maximum_identity_bytes bytes of a-z, 0-9, '-'
-    // and '.', in at least three non-empty parts separated by '.'. Holds the
-    // FileLock while it reads (and, for a damaged file, recovers). Fails with
+    // and '.', in at least three non-empty parts separated by '.'. Reads
+    // under the FileLock when it is free; while another process holds it (its
+    // saves), reads without it, as reload_if_changed does (a rename replaces
+    // the whole file), so another writer never makes opening fail. Only a
+    // damaged file, whose recovery writes, waits for the lock. Fails with
     // invalid_argument (invalid_name) for a malformed identity or an invalid
-    // schema; limit_exceeded (busy) when another process holds the lock past
-    // lock_timeout_milliseconds; the known_directory and create_directories
-    // failures; out_of_memory. A damaged or unreadable file is not a
-    // failure: load_state() and diagnostics() say what happened.
+    // schema; limit_exceeded (busy) when a damaged file needs recovery and
+    // another process holds the lock past lock_timeout_milliseconds; the
+    // known_directory and create_directories failures; out_of_memory. A
+    // damaged or unreadable file is not a failure: load_state() and
+    // diagnostics() say what happened.
     // ic: Fails invalid_argument (invalid_name: a malformed identity or an empty schema), unchanged; limit_exceeded
-    // ic: (busy: another process held the lock past lock_timeout_milliseconds), unchanged; not_found (no_home:
-    // ic: known_directory names no home), unchanged; out_of_memory, unchanged. Thread: any. Returns Store in open,
-    // ic: owned by the caller.
+    // ic: (busy: a damaged file needed recovery and another process held the lock past lock_timeout_milliseconds),
+    // ic: unchanged; not_found (no_home: known_directory names no home), unchanged; out_of_memory, unchanged. Thread:
+    // ic: any. Returns Store in open, owned by the caller.
     [[nodiscard]] static OperationResult<Store> open(TextView identity, Placement placement,
                                                      const Schema& schema) noexcept;
     // The same in an existing directory of the caller's choosing (tests,
     // imports from an older layout).
-    // ic: Fails invalid_argument (invalid_name: an empty schema), unchanged; limit_exceeded (busy), unchanged;
-    // ic: out_of_memory, unchanged. Thread: any. Returns Store in open, owned by the caller.
+    // ic: Fails invalid_argument (invalid_name: an empty schema), unchanged; limit_exceeded (busy: a damaged file
+    // ic: needed recovery and the lock was not had in time), unchanged; out_of_memory, unchanged. Thread: any. Returns
+    // ic: Store in open, owned by the caller.
     [[nodiscard]] static OperationResult<Store> open_in(const Path& directory, const Schema& schema) noexcept;
 
     Store() noexcept = default;

@@ -43,6 +43,13 @@
 //   check_or_fail_fast     check_or_fail_fast on a failed status fails fast
 //                          with its record (A3 prep)
 //   vector_index           an out-of-range Vector index is a failed requirement
+//   hardened_span_index    a std::span subscript past its end traps (libc++
+//                          hardening, Debug and sanitized builds; else
+//                          skipped)
+//   vector_dead_slot       a read through a borrow of a removed last element
+//                          is reported by AddressSanitizer: the slot is
+//                          poisoned spare capacity (poison.hpp; AddressSanitizer
+//                          builds, else skipped)
 //   optional_take          take on an absent Optional is a failed requirement
 //   shared_dereference     dereferencing an empty Shared is a failed requirement
 //   unique_callback_empty_call  calling an empty UniqueCallback is a failed
@@ -89,6 +96,7 @@
 // stays proved in the other five modes (proofs/REPORT.md).
 
 #include "stxlib/boundary.hpp"
+#include "stxlib/detail/poison.hpp"
 #include "stxlib/xml.hpp"
 
 #include <atomic>
@@ -97,6 +105,7 @@
 #include <cstring>
 #include <exception>
 #include <new>
+#include <span>
 #include <stdexcept>
 #include <string>
 
@@ -406,6 +415,46 @@ int vector_index() {
     return 0;
 }
 
+// A plain std::span indexed past its end: the libc++ hardening this build
+// sets (CMakeLists.txt, STXLIB_LIBCXX_HARDENING) traps at the subscript.
+int hardened_span_index(const int argc) {
+#if defined(_LIBCPP_HARDENING_MODE) && defined(_LIBCPP_HARDENING_MODE_NONE) && \
+    _LIBCPP_HARDENING_MODE != _LIBCPP_HARDENING_MODE_NONE
+    int numbers[3] = {1, 2, 3};
+    const std::span<const int> view(numbers, 2);
+    // argc keeps the index out of the compiler's sight: 1 + 2 = 3, past the
+    // view's 2 elements.
+    const std::size_t beyond = static_cast<std::size_t>(argc) + 1U;
+    std::printf("indexing past the end\n");
+    const int value = view[beyond];
+    std::printf("survived %d\n", value);
+    return 0;
+#else
+    static_cast<void>(argc);
+    std::puts("skipped");
+    return 0;
+#endif
+}
+
+// A borrow of the last element kept across remove_last: the slot is still
+// allocated, so only the poisoning reports the read.
+int vector_dead_slot() {
+    if (!stxlib::detail::poisoning) {
+        std::puts("skipped");
+        return 0;
+    }
+    stxlib::Vector<long long> numbers;
+    const stxlib::OperationStatus first = numbers.push(7);
+    const stxlib::OperationStatus second = numbers.push(8);
+    std::printf("pushed %d\n", first.succeeded() && second.succeeded() ? 2 : 0);
+    const long long* const last = &numbers.last_element();
+    numbers.remove_last();
+    const volatile long long* const stale = last;
+    const long long value = *stale;
+    std::printf("survived %lld\n", value);
+    return 0;
+}
+
 int optional_take() {
     stxlib::Optional<int> nothing = stxlib::Optional<int>::none();
     const int value = nothing.take();
@@ -711,6 +760,8 @@ int main(const int argc, char** const argv) {
     if (std::strcmp(name, "take_or_fail_fast") == 0) return take_or_fail_fast();
     if (std::strcmp(name, "check_or_fail_fast") == 0) return check_or_fail_fast();
     if (std::strcmp(name, "vector_index") == 0) return vector_index();
+    if (std::strcmp(name, "hardened_span_index") == 0) return hardened_span_index(argc);
+    if (std::strcmp(name, "vector_dead_slot") == 0) return vector_dead_slot();
     if (std::strcmp(name, "optional_take") == 0) return optional_take();
     if (std::strcmp(name, "optional_guarded_copy") == 0) return optional_guarded_copy();
     if (std::strcmp(name, "shared_dereference") == 0) return shared_dereference();

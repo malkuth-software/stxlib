@@ -20,7 +20,7 @@ state_query = { call = "valid", observes = { empty = "false", built = "true" } }
 
 [represents]
 states = { empty = "!state_.present()", built = "state_.present()" }
-sources = ["src/core/settings.cpp", "include/stxlib/settings.hpp"]
+sources = ["src/algorithms/settings.cpp", "include/stxlib/settings.hpp"]
 
 # Keys come from ic_inputs.hpp's text_key table (a small range, so repeats
 # are drawn and refused as declared); ic_settings_inputs.hpp has the step

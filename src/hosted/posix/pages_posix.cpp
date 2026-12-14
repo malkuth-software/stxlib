@@ -30,7 +30,7 @@ ForeignCode errno_code(const int error) noexcept {
 
 } // namespace
 
-usize page_size() noexcept {
+usize page_size_t::operator()() const noexcept {
     const long reported = ::sysconf(_SC_PAGESIZE);
     const usize result = reported > 0 ? static_cast<usize>(reported) : 4096;
     return result;

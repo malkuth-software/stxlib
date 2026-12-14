@@ -238,7 +238,7 @@ usize scalar_count(const TextView text) noexcept {
 }
 
 // A slice of UTF-8 text between two ASCII positions (or the ends) is UTF-8.
-TextView detail_slice(const TextView text, const usize first, const usize last) noexcept {
+TextView detail_slice(const TextView text STXLIB_LIFETIMEBOUND, const usize first, const usize last) noexcept {
     const TextView result = ::stxlib::detail::TextViewAccess::adopt_validated(text.data() + first, last - first);
     return result;
 }

@@ -79,7 +79,7 @@ STXLIB_MODULAR void record_change(state::ProcessState& process) noexcept {
 
 } // namespace
 
-bool is_portable_variable_name(const TextView name) noexcept {
+bool is_portable_variable_name_t::operator()(const TextView name) const noexcept {
     if (name.empty() || !is_letter_or_underscore(name.data()[0])) return false;
     for (usize index = 0; index < name.count(); ++index) {
         const char character = name.data()[index];
@@ -88,7 +88,7 @@ bool is_portable_variable_name(const TextView name) noexcept {
     return true;
 }
 
-OperationResult<Utf8String> read_variable(const TextView name, const usize limit) noexcept {
+OperationResult<Utf8String> read_variable_t::operator()(const TextView name, const usize limit) const noexcept {
     if (!is_portable_variable_name(name)) {
         return OperationResult<Utf8String>::failure(invalid_name("stxlib.environment.read"));
     }
@@ -117,7 +117,7 @@ OperationResult<Utf8String> read_variable(const TextView name, const usize limit
     return result;
 }
 
-OperationStatus set_variable(const TextView name, const TextView value) noexcept {
+OperationStatus set_variable_t::operator()(const TextView name, const TextView value) const noexcept {
     if (!is_portable_variable_name(name)) return OperationStatus::failure(invalid_name("stxlib.environment.set"));
     if (value.count() > maximum_environment_bytes) {
         return host_failure::failed(ErrorKind::limit_exceeded, "stxlib.environment.set", HostCode::too_long);
@@ -143,7 +143,7 @@ OperationStatus set_variable(const TextView name, const TextView value) noexcept
     return OperationStatus::success();
 }
 
-OperationStatus remove_variable(const TextView name) noexcept {
+OperationStatus remove_variable_t::operator()(const TextView name) const noexcept {
     if (!is_portable_variable_name(name)) return OperationStatus::failure(invalid_name("stxlib.environment.remove"));
     Growable<char> host_name;
     if (!terminated_copy(name, host_name)) return OperationStatus::failure(exhausted("stxlib.environment.remove"));

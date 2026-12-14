@@ -8,6 +8,7 @@
 
 #include "stxlib/detail/utf8.hpp"
 #include "stxlib/text.hpp"
+#include "stxlib/view.hpp"
 
 #include <cstring>
 
@@ -43,32 +44,32 @@ namespace detail {
 
 void ErrorRecordWriter::copy_message(ErrorRecord& record, const TextView message) noexcept {
     const usize kept = utf8_prefix(message.data(), message.count(), error_message_capacity);
-    std::memset(record.message_, 0, error_message_capacity);
-    if (kept != 0) std::memcpy(record.message_, message.data(), kept);
+    std::memset(MutableView<char>(record.message_).data(), 0, error_message_capacity);
+    if (kept != 0) std::memcpy(MutableView<char>(record.message_).data(), message.data(), kept);
     record.message_count_ = static_cast<u16>(kept);
     record.message_truncated_ = kept != message.count();
 }
 
 void ErrorRecordWriter::copy_foreign_message(ErrorRecord& record, const char* const text) noexcept {
-    std::memset(record.message_, 0, error_message_capacity);
+    std::memset(MutableView<char>(record.message_).data(), 0, error_message_capacity);
     record.message_count_ = 0;
     record.message_truncated_ = false;
     if (text == nullptr) return;
     // One byte past the capacity tells "exactly full" from "longer".
     const usize length = bounded_length(text, error_message_capacity + 1);
     const usize kept = utf8_prefix(text, length, error_message_capacity);
-    if (kept != 0) std::memcpy(record.message_, text, kept);
+    if (kept != 0) std::memcpy(MutableView<char>(record.message_).data(), text, kept);
     record.message_count_ = static_cast<u16>(kept);
     record.message_truncated_ = kept != length;
 }
 
 void ErrorRecordWriter::copy_exception_type(ErrorRecord& record, const char* const name) noexcept {
-    std::memset(record.exception_type_, 0, error_type_capacity);
+    std::memset(MutableView<char>(record.exception_type_).data(), 0, error_type_capacity);
     record.exception_type_count_ = 0;
     if (name == nullptr) return;
     const usize length = bounded_length(name, error_type_capacity);
     const usize kept = utf8_prefix(name, length, error_type_capacity);
-    if (kept != 0) std::memcpy(record.exception_type_, name, kept);
+    if (kept != 0) std::memcpy(MutableView<char>(record.exception_type_).data(), name, kept);
     record.exception_type_count_ = static_cast<u16>(kept);
 }
 
@@ -93,12 +94,13 @@ ErrorRecord ErrorRecord::make(const ErrorKind kind, const Operation operation) n
     return record;
 }
 
-TextView exception_type_for_display(const ErrorRecord& record, const MutableView<char> output) noexcept {
+TextView exception_type_for_display_t::operator()(const ErrorRecord& record STXLIB_LIFETIMEBOUND,
+                                                 const MutableView<char> output STXLIB_LIFETIMEBOUND) const noexcept {
     const TextView mangled = record.exception_type();
     if (mangled.empty() || output.count() == 0) return mangled;
     char terminated[error_type_capacity + 1]{};
-    std::memcpy(terminated, mangled.data(), mangled.count());
-    const usize written = host::demangle_type_name(terminated, output.data(), output.count());
+    std::memcpy(MutableView<char>(terminated).data(), mangled.data(), mangled.count());
+    const usize written = host::demangle_type_name(MutableView<char>(terminated).data(), output.data(), output.count());
     if (written == 0) return mangled;
     OperationResult<TextView> readable = validate_utf8(output.data(), written);
     if (readable.failed()) return mangled;
@@ -106,7 +108,7 @@ TextView exception_type_for_display(const ErrorRecord& record, const MutableView
     return result;
 }
 
-TextView error_kind_name(const ErrorKind kind) noexcept {
+TextView error_kind_name_t::operator()(const ErrorKind kind) const noexcept {
     switch (kind) {
     case ErrorKind::invalid_argument: return "invalid_argument";
     case ErrorKind::out_of_range: return "out_of_range";

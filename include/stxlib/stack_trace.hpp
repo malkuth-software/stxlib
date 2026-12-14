@@ -60,14 +60,20 @@ inline constexpr usize maximum_stack_trace_addresses = 128;
 // in the caller of capture_stack_trace or deeper (an inlined caller has no
 // frame of its own). Returns how many were written: 0 where
 // Capability::stack_trace is false or the host cannot walk.
-[[nodiscard]] usize capture_stack_trace(MutableView<uptr> addresses) noexcept;
+struct capture_stack_trace_t final {
+    [[nodiscard]] usize operator()(MutableView<uptr> addresses) const noexcept;
+};
+inline constexpr capture_stack_trace_t capture_stack_trace{};
 
 // Writes one line per address to standard error:
 //   "  #<index> 0x<address, 16 hex digits> <image>+0x<offset>[ <symbol>+0x<offset>]\n"
 // with "?" for an image the host cannot name. Control bytes in a host name
 // are written as '?'. Each line is at most stack_trace_line_capacity bytes;
 // longer names are cut.
-void write_stack_trace(View<uptr> addresses) noexcept;
+struct write_stack_trace_t final {
+    void operator()(View<uptr> addresses) const noexcept;
+};
+inline constexpr write_stack_trace_t write_stack_trace{};
 
 inline constexpr usize stack_trace_line_capacity = 512;
 

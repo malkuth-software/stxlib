@@ -7,6 +7,7 @@
 #include "stxlib/images.hpp"
 #include "stxlib/stack_trace.hpp"
 #include "stxlib/types.hpp"
+#include "stxlib/view.hpp"
 
 #include "core/stack_line.hpp"
 #include "hosted/host.hpp"
@@ -22,7 +23,7 @@ constexpr usize symbol_name_room_bytes = 384;
 
 } // namespace
 
-usize capture_stack_trace(const MutableView<uptr> addresses) noexcept {
+usize capture_stack_trace_t::operator()(const MutableView<uptr> addresses) const noexcept {
     if (!capability_supported(Capability::stack_trace)) return 0;
     const usize wanted = addresses.count() < maximum_stack_trace_addresses ? addresses.count()
                                                                            : maximum_stack_trace_addresses;
@@ -31,7 +32,7 @@ usize capture_stack_trace(const MutableView<uptr> addresses) noexcept {
     return result;
 }
 
-void write_stack_trace(const View<uptr> addresses) noexcept {
+void write_stack_trace_t::operator()(const View<uptr> addresses) const noexcept {
     char image_room[image_name_room_bytes]{};
     char symbol_room[symbol_name_room_bytes]{};
     char line[stack_trace_line_capacity]{};
@@ -50,8 +51,8 @@ void write_stack_trace(const View<uptr> addresses) noexcept {
         // the call is the function's last instruction.
         const uptr lookup = address == 0 ? 0 : address - 1;
         const OperationResult<AddressDescription> described =
-            describe_address(lookup, MutableView<char>(image_room, image_name_room_bytes),
-                             MutableView<char>(symbol_room, symbol_name_room_bytes));
+            describe_address(lookup, MutableView<char>(image_room),
+                             MutableView<char>(symbol_room));
         if (described.succeeded()) {
             const AddressDescription& description = *described.value();
             frame.image = description.image_name;
@@ -62,8 +63,8 @@ void write_stack_trace(const View<uptr> addresses) noexcept {
                 frame.symbol_offset = address - description.symbol_address;
             }
         }
-        const usize count = stack_line::format(frame, MutableView<char>(line, stack_trace_line_capacity));
-        host::write_standard_error(line, count);
+        const usize count = stack_line::format(frame, MutableView<char>(line));
+        host::write_standard_error(View<char>(line).data(), count);
     }
     host::restore_cancellation(cancellation);
 }

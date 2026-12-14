@@ -63,14 +63,20 @@ struct FailFastReporter final {
 // with already_exists and leaves the first in place; an unbound reporter
 // fails with invalid_argument. Install before any thread can fail fast;
 // the reporter and its context must stay valid until the process ends.
-[[nodiscard]] OperationStatus install_fail_fast_reporter(FailFastReporter reporter) noexcept;
+struct install_fail_fast_reporter_t final {
+    [[nodiscard]] OperationStatus operator()(FailFastReporter reporter) const noexcept;
+};
+inline constexpr install_fail_fast_reporter_t install_fail_fast_reporter{};
 
 // Reports `record` and ends the process abnormally. Allocates nothing.
 // The report is written with raw host writes (write(2) on descriptor 2,
 // WriteFile on the error handle) and the end raises no handler that could
 // wait: SIGABRT at its default action on POSIX hosts, __fastfail on
 // Windows (std::abort under Emscripten, which traps).
-[[noreturn]] void fail_fast(const ErrorRecord& record) noexcept;
+struct fail_fast_t final {
+    [[noreturn]] void operator()(const ErrorRecord& record) const noexcept;
+};
+inline constexpr fail_fast_t fail_fast{};
 
 // Writes `text` to standard error for a fail-fast report, as STXlib's own
 // report does: raw host writes (write(2) on descriptor 2, retried when
@@ -78,7 +84,10 @@ struct FailFastReporter final {
 // console lock, no C stream flush and no allocation, so it finishes
 // whatever lock another thread holds. A whole line passed in one call is
 // one host write. A failed write is ignored: the process is ending.
-void write_fail_fast_report(TextView text) noexcept;
+struct write_fail_fast_report_t final {
+    void operator()(TextView text) const noexcept;
+};
+inline constexpr write_fail_fast_report_t write_fail_fast_report{};
 
 // For a site that states it cannot handle a failure (survey D8's
 // recommendation: "fail-fast only where a site states it cannot handle
@@ -89,19 +98,25 @@ void write_fail_fast_report(TextView text) noexcept;
 
 // Ends the process through fail_fast when `status` failed; returns
 // otherwise.
-inline void check_or_fail_fast(const OperationStatus& status) noexcept {
-    const ErrorRecord* const failure = status.error();
-    if (failure != nullptr) fail_fast(*failure);
-}
+struct check_or_fail_fast_t final {
+    void operator()(const OperationStatus& status) const noexcept {
+        const ErrorRecord* const failure = status.error();
+        if (failure != nullptr) fail_fast(*failure);
+    }
+};
+inline constexpr check_or_fail_fast_t check_or_fail_fast{};
 
 // The value of a successful `result`; ends the process through fail_fast
 // with the record of a failed one.
-template <typename Value>
-[[nodiscard]] Value take_or_fail_fast(OperationResult<Value>&& result) noexcept {
-    const ErrorRecord* const failure = result.error();
-    if (failure != nullptr) fail_fast(*failure);
-    Value value = static_cast<OperationResult<Value>&&>(result).take_value();
-    return value;
-}
+struct take_or_fail_fast_t final {
+    template <typename Value>
+    [[nodiscard]] Value operator()(OperationResult<Value>&& result) const noexcept {
+        const ErrorRecord* const failure = result.error();
+        if (failure != nullptr) fail_fast(*failure);
+        Value value = static_cast<OperationResult<Value>&&>(result).take_value();
+        return value;
+    }
+};
+inline constexpr take_or_fail_fast_t take_or_fail_fast{};
 
 } // namespace stxlib

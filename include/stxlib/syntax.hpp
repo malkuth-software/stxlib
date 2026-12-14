@@ -70,7 +70,10 @@ enum class TokenKind : u8 {
 inline constexpr usize token_kind_count = 25;
 
 // A stable lower-case name for the kind ("operator_symbol"), for themes and reports.
-[[nodiscard]] TextView token_kind_name(TokenKind kind) noexcept;
+struct token_kind_name_t final {
+    [[nodiscard]] TextView operator()(TokenKind kind) const noexcept;
+};
+inline constexpr token_kind_name_t token_kind_name{};
 
 // One token: the bytes [column, column + length) of one line, and its kind. Tokens of a
 // line come in increasing column order without overlap.
@@ -114,15 +117,27 @@ enum class Language : u8 {
 inline constexpr usize language_count = 19;
 
 // The registry name ("cpp") and what a person reads in a menu ("C++").
-[[nodiscard]] TextView language_name(Language language) noexcept;
-[[nodiscard]] TextView language_display_name(Language language) noexcept;
+struct language_name_t final {
+    [[nodiscard]] TextView operator()(Language language) const noexcept;
+};
+inline constexpr language_name_t language_name{};
+struct language_display_name_t final {
+    [[nodiscard]] TextView operator()(Language language) const noexcept;
+};
+inline constexpr language_display_name_t language_display_name{};
 // The language with that registry name, compared without regard to ASCII case (a Markdown
 // fence's info string: "cpp", "c++", "js", "py" and the other common short names are
 // accepted too); plain when none matches.
-[[nodiscard]] Language language_named(View<char> name) noexcept;
+struct language_named_t final {
+    [[nodiscard]] Language operator()(View<char> name) const noexcept;
+};
+inline constexpr language_named_t language_named{};
 // The language a file name selects by its extension, without regard to ASCII case; plain
 // when none matches.
-[[nodiscard]] Language language_for_file_name(View<char> file_name) noexcept;
+struct language_for_file_name_t final {
+    [[nodiscard]] Language operator()(View<char> file_name) const noexcept;
+};
+inline constexpr language_for_file_name_t language_for_file_name{};
 
 // Where lexing of one line stands. Start a line with its entry state; lex_line advances it.
 struct LineCursor final {
@@ -146,10 +161,16 @@ inline constexpr usize line_byte_limit = usize{1} << 24;
 // Lexes more of `line` (its bytes without the terminator) into `tokens` and returns how many
 // were written. Call again with the same line and cursor until cursor.done; a buffer of one
 // token is enough, 64 is a good size. Never fails; mutates only the cursor and the buffer.
-[[nodiscard]] usize lex_line(Language language, View<char> line, LineCursor& cursor, MutableView<LineToken> tokens) noexcept;
+struct lex_line_t final {
+    [[nodiscard]] usize operator()(Language language, View<char> line, LineCursor& cursor, MutableView<LineToken> tokens) const noexcept;
+};
+inline constexpr lex_line_t lex_line{};
 
 // The state the line after `line` is entered in.
-[[nodiscard]] LineState line_exit_state(Language language, View<char> line, LineState entry) noexcept;
+struct line_exit_state_t final {
+    [[nodiscard]] LineState operator()(Language language, View<char> line, LineState entry) const noexcept;
+};
+inline constexpr line_exit_state_t line_exit_state{};
 
 namespace detail {
 struct DocumentState;

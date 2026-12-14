@@ -35,6 +35,7 @@ void line_at(const LineFieldState& field, const double x, double* out) noexcept 
     double t = 0.0;
     locate(x, field.nodes - 1, i, t);
     double tau[5];
+    const CheckedLocalExtent extent_tau(tau);
     tail_weights(t, tau);
     for (usize l = 0; l < field.lanes; ++l) out[l] = line_value(field, i, tau, l);
 }
@@ -55,6 +56,7 @@ bool target_holds(const MutableLineSamples& target) noexcept {
 
 namespace stxlib::conv {
 
+using detail::CheckedLocalExtent;
 using detail::FieldAccess;
 using detail::LineFieldState;
 
@@ -132,13 +134,16 @@ OperationStatus LineField::compile(const LineSamples& samples) noexcept {
         const bool interior = detail::interior_cell(i, n);
         for (usize l = 0; l < lanes; ++l) {
             double window[8];
+            const CheckedLocalExtent extent_window(window);
             for (usize k = 0; k < 8; ++k) {
                 const i64 x = static_cast<i64>(i) - 3 + static_cast<i64>(k);
                 const usize clamped = x < 0 ? 0 : static_cast<usize>(x) >= n ? n - 1 : static_cast<usize>(x);
                 window[k] = y[clamped * lanes + l];
             }
             double raw[5];
+            const CheckedLocalExtent extent_raw(raw);
             double admitted[5];
+            const CheckedLocalExtent extent_admitted(admitted);
             detail::raw_for_shape(window, shape, raw);
             const usize slot = i * lanes + l;
             double* const k = values + slot * 5;
@@ -179,7 +184,7 @@ OperationStatus LineField::evaluate(const double x, const MutableView<double> va
     return OperationStatus::success();
 }
 
-OperationStatus transfer(const LineField& field, const Mode mode, const MutableLineSamples& target) noexcept {
+OperationStatus transfer_t::operator()(const LineField& field, const Mode mode, const MutableLineSamples& target) const noexcept {
     if (!field.ready()) return detail::refused("stxlib.conv.line.transfer", "the field is not compiled");
     const LineFieldState& state = *FieldAccess::state(field);
     if (!detail::target_holds(target) || target.lanes != state.lanes) {
@@ -190,6 +195,7 @@ OperationStatus transfer(const LineField& field, const Mode mode, const MutableL
     double* const out = target.values.data();
     if (mode == Mode::preview) {
         double value[max_line_lanes];
+        const CheckedLocalExtent extent_value(value);
         for (usize k = 0; k < target.nodes; ++k) {
             const double x = (static_cast<double>(k) + 0.5) * static_cast<double>(n) / static_cast<double>(target.nodes) - 0.5;
             detail::line_at(state, x, value);
@@ -205,12 +211,14 @@ OperationStatus transfer(const LineField& field, const Mode mode, const MutableL
                                                           ErrorDetail{.message = "canon shrinks a line by at most 340 : 1"}));
     }
     detail::FootprintNode nodes[room];
+    const CheckedLocalExtent extent_nodes(nodes);
     for (usize k = 0; k < target.nodes; ++k) {
         const usize count = detail::footprint(k, n, target.nodes, nodes);
         double sum[max_line_lanes];
         for (usize l = 0; l < lanes; ++l) sum[l] = 0.0;
         for (usize a = 0; a < count; ++a) {
             double tau[5];
+            const CheckedLocalExtent extent_tau(tau);
             detail::tail_weights(nodes[a].t, tau);
             for (usize l = 0; l < lanes; ++l) sum[l] = sum[l] + nodes[a].weight * detail::line_value(state, nodes[a].cell, tau, l);
         }
@@ -219,7 +227,7 @@ OperationStatus transfer(const LineField& field, const Mode mode, const MutableL
     return OperationStatus::success();
 }
 
-OperationStatus transfer_points(const LineField& field, const View<double> positions, const MutableLineSamples& target) noexcept {
+OperationStatus transfer_points_t::operator()(const LineField& field, const View<double> positions, const MutableLineSamples& target) const noexcept {
     if (!field.ready()) return detail::refused("stxlib.conv.line.points", "the field is not compiled");
     const LineFieldState& state = *FieldAccess::state(field);
     if (!detail::target_holds(target) || target.lanes != state.lanes || positions.count() != target.nodes) {
@@ -231,6 +239,7 @@ OperationStatus transfer_points(const LineField& field, const View<double> posit
     }
     double* const out = target.values.data();
     double value[max_line_lanes];
+    const CheckedLocalExtent extent_value(value);
     for (usize k = 0; k < target.nodes; ++k) {
         detail::line_at(state, x[k], value);
         for (usize l = 0; l < state.lanes; ++l) out[k * target.node_stride + l] = value[l];

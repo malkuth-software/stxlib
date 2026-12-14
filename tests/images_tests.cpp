@@ -222,7 +222,7 @@ void library_system() {
 
 void describe_own_code() {
     CHECK(stxlib::capability_supported(stxlib::Capability::address_lookup));
-    const uptr address = reinterpret_cast<uptr>(&stxlib::page_size);
+    const uptr address = reinterpret_cast<uptr>(&stxlib::detail::requirement_failed);
     char image_room[1024];
     char symbol_room[256];
     OperationResult<stxlib::AddressDescription> described =

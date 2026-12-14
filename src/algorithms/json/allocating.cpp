@@ -7,6 +7,7 @@
 
 #include "stxlib/json.hpp"
 #include "stxlib/memory.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib {
 
@@ -31,7 +32,8 @@ JsonReadResult JsonDocument::read(const View<char> bytes, const JsonLimits& limi
     // Refused before allocating: an input over its limit asks for no arena.
     if (json_limits_valid(limits) && bytes.count() > limits.input_bytes) {
         char none[1] = {'\0'};
-        const JsonFailure refused = reader.prepare(bytes.data(), bytes.count(), limits, options, false, none, 1);
+        const JsonFailure refused =
+            reader.prepare(bytes.data(), bytes.count(), limits, options, false, MutableView<char>(none).data(), 1);
         return JsonReadResult::from_failure(refused);
     }
     char* const arena = static_cast<char*>(memory::allocate(arena_bytes, 1));

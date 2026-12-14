@@ -16,6 +16,7 @@
 #include "footprint.hpp"
 
 #include "stxlib/memory.hpp"
+#include "stxlib/view.hpp"
 
 #include <new>
 
@@ -125,7 +126,9 @@ OperationStatus combine_rows(const usize height, const usize target_height, cons
             }
             RowCellWeights& e = scratch.rows[scratch.rows.count() - 1];
             double s[6];
+            const CheckedLocalExtent extent_s(s);
             double tau[5];
+            const CheckedLocalExtent extent_tau(tau);
             kernel_weights(nodes[b].t, s);
             tail_weights(nodes[b].t, tau);
             for (usize r = 0; r < 6; ++r) e.linear[r] = e.linear[r] + nodes[b].weight * s[r];
@@ -153,13 +156,16 @@ void settle_range(const FieldState& field, const usize jlo, const usize jhi, con
         const CellShape shape = cell_shape(j, rows);
         for (usize c = 0; c < channel_count; ++c) {
             double win[8];
+            const CheckedLocalExtent extent_win(win);
             for (usize k = 0; k < 8; ++k) {
                 const i64 row = static_cast<i64>(j) - 3 + static_cast<i64>(k);
                 const usize clamped = row < 0 ? 0 : static_cast<usize>(row) >= rows ? rows - 1 : static_cast<usize>(row);
                 win[k] = column[clamped * channel_count + c];
             }
             double raw[5];
+            const CheckedLocalExtent extent_raw(raw);
             double admitted[5];
+            const CheckedLocalExtent extent_admitted(admitted);
             raw_for_shape(win, shape, raw);
             (void)admit_cell(win, shape, raw, admitted, false);
             simple[j * channel_count + c] = 0;
@@ -171,9 +177,11 @@ void settle_range(const FieldState& field, const usize jlo, const usize jhi, con
     if (!(rows >= 6 && first <= last)) return;
     const usize n = (last - first + 1) * channel_count;
     const double* window[8];
+    const CheckedLocalExtent extent_window(window);
     for (usize k = 0; k < 8; ++k) window[k] = column + (static_cast<i64>(first) - 3 + static_cast<i64>(k)) * static_cast<i64>(channel_count);
     double* const raw_base = w.axis_raw.mutable_view().data();
     double* raw[5];
+    const CheckedLocalExtent extent_raw(raw);
     for (usize r = 0; r < 5; ++r) raw[r] = raw_base + r * n;
     u32* const list = w.axis_list.mutable_view().data();
     const Kernels& kernels = *field.kernels;
@@ -186,6 +194,7 @@ void settle_range(const FieldState& field, const usize jlo, const usize jhi, con
     double* cw[4];
     double* cr[5];
     double* ca[5];
+    const CheckedLocalExtent extent_ca(ca);
     for (usize k = 0; k < 4; ++k) cw[k] = gather + k * stride;
     for (usize r = 0; r < 5; ++r) {
         cr[r] = gather + (4 + r) * stride;
@@ -219,6 +228,7 @@ void settle_list(const FieldState& field, const usize* const js, const usize cou
     const usize n = count * channel_count;
     double* const planes = w.axis_windows.mutable_view().data();
     const double* window[8];
+    const CheckedLocalExtent extent_window(window);
     for (usize k = 0; k < 8; ++k) {
         double* const plane = planes + k * n;
         for (usize l = 0; l < count; ++l) {
@@ -229,6 +239,7 @@ void settle_list(const FieldState& field, const usize* const js, const usize cou
     }
     double* const raw_base = w.axis_raw.mutable_view().data();
     double* raw[5];
+    const CheckedLocalExtent extent_raw(raw);
     for (usize r = 0; r < 5; ++r) raw[r] = raw_base + r * n;
     u32* const list = w.axis_list.mutable_view().data();
     const Kernels& kernels = *field.kernels;
@@ -242,6 +253,7 @@ void settle_list(const FieldState& field, const usize* const js, const usize cou
     double* cw[4];
     double* cr[5];
     double* ca[5];
+    const CheckedLocalExtent extent_ca(ca);
     for (usize k = 0; k < 4; ++k) cw[k] = gather + k * m;
     for (usize r = 0; r < 5; ++r) {
         cr[r] = gather + (4 + r) * m;
@@ -338,6 +350,7 @@ OperationStatus axis_canon(const FieldState& field, const AxisMap& map, const Mu
                 for (usize r = rlo; r <= rhi; ++r) row_segment(field, r, cached, last, row_cells + r * axis_block * 24, buffers);
             }
             double tauu[5];
+            const CheckedLocalExtent extent_tauu(tauu);
             tail_weights(nodes[a].t, tauu);
             // The rows' values at this node, in the tier's lanes (K2 row_values): stored, or
             // fused, added in at the node's weight.
@@ -418,7 +431,7 @@ void pull_back(const AnyMap& map, const FieldState& field, const usize x, const 
         mesh_at(*map.mesh, fx, fy, u, v);
         return;
     case MapKind::projective: {
-        const double* const h = (*map.projective).h;
+        const double* const h = View<double>((*map.projective).h).data();
         const double w = h[6] * fx + h[7] * fy + h[8];
         u = (h[0] * fx + h[1] * fy + h[2]) / w;
         v = (h[3] * fx + h[4] * fy + h[5]) / w;
@@ -508,6 +521,7 @@ void preview_tile(const FieldState& field, const AnyMap& map, const MutableRgba8
     if (ncells > limit_cells || r1 - r0 + 1 > limit_rows) {
         for (usize q = 0; q < count; ++q) {
             double value[channel_count];
+            const CheckedLocalExtent extent_value(value);
             field_value(field, us[q], vs[q], value);
             encode(value, pixel_at(destination, tx0 + q % tw, ty0 + q / tw));
         }
@@ -537,7 +551,7 @@ void preview_tile(const FieldState& field, const AnyMap& map, const MutableRgba8
         for (usize k = 0; k < 8; ++k) {
             const i64 row = static_cast<i64>(j) - 3 + static_cast<i64>(k);
             const bool skipped = (interior && (k == 0 || k == 7)) || row < 0 || static_cast<usize>(row) >= height;
-            rows[8 * q + k] = skipped ? zero_cell : local + ((static_cast<usize>(row) - r0) * ncells + (i - imin)) * 24;
+            rows[8 * q + k] = skipped ? View<double>(zero_cell).data() : local + ((static_cast<usize>(row) - r0) * ncells + (i - imin)) * 24;
         }
         query_cell_v[q] = j;
         if (!interior) {
@@ -547,7 +561,9 @@ void preview_tile(const FieldState& field, const AnyMap& map, const MutableRgba8
     }
     double* const planes = w.planes.mutable_view().data();
     double* window[8];
+    const CheckedLocalExtent extent_window(window);
     double* raw[5];
+    const CheckedLocalExtent extent_raw(raw);
     for (usize k = 0; k < 8; ++k) window[k] = planes + k * tile_lanes;
     for (usize k = 0; k < 5; ++k) raw[k] = planes + (8 + k) * tile_lanes;
     double* const value = planes + 13 * tile_lanes;
@@ -563,6 +579,7 @@ void preview_tile(const FieldState& field, const AnyMap& map, const MutableRgba8
     double* cw[8];
     double* cr[5];
     double* ca[5];
+    const CheckedLocalExtent extent_ca(ca);
     for (usize k = 0; k < 8; ++k) cw[k] = compact + k * stride;
     for (usize k = 0; k < 5; ++k) {
         cr[k] = compact + (8 + k) * stride;
@@ -596,9 +613,12 @@ void preview_tile(const FieldState& field, const AnyMap& map, const MutableRgba8
         for (usize c = 0; c < channel_count; ++c) {
             const usize lane = q * channel_count + c;
             double win[8];
+            const CheckedLocalExtent extent_win(win);
             for (usize k = 0; k < 8; ++k) win[k] = window[k][lane];
             double r[5];
+            const CheckedLocalExtent extent_r(r);
             double admitted[5];
+            const CheckedLocalExtent extent_admitted(admitted);
             raw_for_shape(win, shape, r);
             (void)admit_cell(win, shape, r, admitted, false);
             value[lane] = evaluate_cell(win[3], admitted, tau_v + 5 * q);
@@ -692,6 +712,7 @@ OperationStatus axis_preview(const FieldState& field, const AxisMap& map, const 
         double tu = 0.0;
         locate(u, width - 1, i, tu);
         double tauu[5];
+        const CheckedLocalExtent extent_tauu(tauu);
         tail_weights(tu, tauu);
         if (cached == width || i < cached || i >= cached + axis_block) {
             cached = i;
@@ -713,9 +734,11 @@ OperationStatus axis_preview(const FieldState& field, const AxisMap& map, const 
             const double* const sv = weights + y * 11;
             const double* const tauv = sv + 6;
             double value[channel_count];
+            const CheckedLocalExtent extent_value(value);
             if (!interior_cell(j, rows)) {
                 for (usize c = 0; c < channel_count; ++c) {
                     double window[8];
+                    const CheckedLocalExtent extent_window(window);
                     for (usize k = 0; k < 8; ++k) {
                         const i64 row = static_cast<i64>(j) - 3 + static_cast<i64>(k);
                         window[k] = row < 0 || static_cast<usize>(row) >= rows ? 0.0 : column[static_cast<usize>(row) * channel_count + c];
@@ -775,7 +798,9 @@ usize interval_weights(const double left, const double right, const usize nodes,
         RowCellWeights e;
         e.cell = 0;
         double s[6];
+        const CheckedLocalExtent extent_s(s);
         double tau[5];
+        const CheckedLocalExtent extent_tau(tau);
         kernel_weights(0.0, s);
         tail_weights(0.0, tau);
         const double weight = outside_left / length;
@@ -805,7 +830,9 @@ usize interval_weights(const double left, const double right, const usize nodes,
             const double t = mid + half * gauss_x[k] - whole;
             const double weight = gauss_w[k] * half / length;
             double s[6];
+            const CheckedLocalExtent extent_s(s);
             double tau[5];
+            const CheckedLocalExtent extent_tau(tau);
             kernel_weights(t, s);
             tail_weights(t, tau);
             for (usize r = 0; r < 6; ++r) e.linear[r] = e.linear[r] + weight * s[r];
@@ -824,7 +851,9 @@ usize interval_weights(const double left, const double right, const usize nodes,
         }
         RowCellWeights& e = out[count - 1];
         double s[6];
+        const CheckedLocalExtent extent_s(s);
         double tau[5];
+        const CheckedLocalExtent extent_tau(tau);
         kernel_weights(1.0, s);
         tail_weights(1.0, tau);
         const double weight = outside_right / length;
@@ -916,6 +945,7 @@ OperationStatus affine_composited_state(const FieldState& field, const AffineMap
     u8* const simple = w.simple.mutable_view().data();
     double* const cells = w.cells.mutable_view().data();
     RowCellWeights entries[composite_room];
+    const CheckedLocalExtent extent_entries(entries);
     const double fq0 = static_cast<double>(q0);
     const double fq1 = static_cast<double>(q1 - 1);
     for (usize s0 = p0; s0 < p1; s0 += composite_strip) {
@@ -973,6 +1003,7 @@ OperationStatus affine_composited_state(const FieldState& field, const AffineMap
                     double t = 0.0;
                     locate(u, width - 1, i, t);
                     double tau[5];
+                    const CheckedLocalExtent extent_tau(tau);
                     tail_weights(t, tau);
                     (*field.kernels).row_values(row_cells + (i - ilo) * 24, 24, 1, tau, out, channel_count, false, 0.0);
                 } else {
@@ -1002,13 +1033,14 @@ OperationStatus affine_composited_state(const FieldState& field, const AffineMap
             for (usize q = q0; q < q1; ++q) {
                 const double v = base + eps * static_cast<double>(q);
                 double value[channel_count]{0.0, 0.0, 0.0, 0.0};
+                const CheckedLocalExtent extent_value(value);
                 usize count = 1;
                 if (!canon) {
                     double t = 0.0;
                     entries[0] = RowCellWeights{};
                     locate(v, rows - 1, entries[0].cell, t);
-                    kernel_weights(t, entries[0].linear);
-                    tail_weights(t, entries[0].tail);
+                    kernel_weights(t, MutableView<double>(entries[0].linear).data());
+                    tail_weights(t, MutableView<double>(entries[0].tail).data());
                     entries[0].total = 1.0;
                 } else {
                     count = interval_weights(v - hv, v + hv, rows, entries, composite_room);
@@ -1019,11 +1051,13 @@ OperationStatus affine_composited_state(const FieldState& field, const AffineMap
                     const usize j = entries[0].cell;
                     for (usize c = 0; c < channel_count; ++c) {
                         double window[8];
+                        const CheckedLocalExtent extent_window(window);
                         for (usize k = 0; k < 8; ++k) {
                             const i64 row = static_cast<i64>(j) - 3 + static_cast<i64>(k);
                             window[k] = row < 0 || static_cast<usize>(row) >= rows ? 0.0 : column[static_cast<usize>(row) * channel_count + c];
                         }
-                        value[c] = vertical_value(field, j, window, entries[0].linear, entries[0].tail);
+                        value[c] = vertical_value(field, j, window, View<double>(entries[0].linear).data(),
+                                                  View<double>(entries[0].tail).data());
                     }
                     count = 0;
                 }
@@ -1133,8 +1167,8 @@ usize Workspace::storage_bytes() const noexcept {
     return total;
 }
 
-OperationStatus transfer(const Field& field, const AxisMap& map, const Mode mode, const MutableRgba8Image& destination, const Region& region,
-                         Workspace& workspace) noexcept {
+OperationStatus transfer_t::operator()(const Field& field, const AxisMap& map, const Mode mode, const MutableRgba8Image& destination, const Region& region,
+                         Workspace& workspace) const noexcept {
     const OperationStatus common = detail::check_common("stxlib.conv.transfer.axis", field, destination, region, workspace);
     if (common.failed()) return common;
     if (map.target_width != destination.width || map.target_height != destination.height) {
@@ -1175,8 +1209,8 @@ OperationStatus transfer(const Field& field, const AxisMap& map, const Mode mode
     return detail::preview(state, any, destination, region, *FieldAccess::state(workspace));
 }
 
-OperationStatus transfer(const Field& field, const AffineMap& map, const Mode mode, const MutableRgba8Image& destination,
-                         const Region& region, Workspace& workspace) noexcept {
+OperationStatus transfer_t::operator()(const Field& field, const AffineMap& map, const Mode mode, const MutableRgba8Image& destination,
+                         const Region& region, Workspace& workspace) const noexcept {
     const OperationStatus common = detail::check_common("stxlib.conv.transfer.affine", field, destination, region, workspace);
     if (common.failed()) return common;
     const bool valid = detail::finite(map.a11) && detail::finite(map.a12) && detail::finite(map.a21) && detail::finite(map.a22) &&
@@ -1199,8 +1233,8 @@ OperationStatus transfer(const Field& field, const AffineMap& map, const Mode mo
     return detail::affine_field_state(*FieldAccess::state(field), stored, mode, destination, region, *FieldAccess::state(workspace));
 }
 
-OperationStatus transfer(const Field& field, const MeshMap& map, const Mode mode, const MutableRgba8Image& destination, const Region& region,
-                         Workspace& workspace) noexcept {
+OperationStatus transfer_t::operator()(const Field& field, const MeshMap& map, const Mode mode, const MutableRgba8Image& destination, const Region& region,
+                         Workspace& workspace) const noexcept {
     const OperationStatus common = detail::check_common("stxlib.conv.transfer.mesh", field, destination, region, workspace);
     if (common.failed()) return common;
     if (map.nodes_x < 2 || map.nodes_y < 2 || map.nodes_x > max_side || map.nodes_y > max_side || !detail::finite(map.spacing) ||
@@ -1233,8 +1267,8 @@ OperationStatus transfer(const Field& field, const MeshMap& map, const Mode mode
     return detail::preview(*FieldAccess::state(field), any, destination, region, *FieldAccess::state(workspace));
 }
 
-OperationStatus transfer(const Field& field, const ProjectiveMap& map, const Mode mode, const MutableRgba8Image& destination,
-                         const Region& region, Workspace& workspace) noexcept {
+OperationStatus transfer_t::operator()(const Field& field, const ProjectiveMap& map, const Mode mode, const MutableRgba8Image& destination,
+                         const Region& region, Workspace& workspace) const noexcept {
     const OperationStatus common = detail::check_common("stxlib.conv.transfer.projective", field, destination, region, workspace);
     if (common.failed()) return common;
     for (usize k = 0; k < 9; ++k) {
@@ -1279,7 +1313,7 @@ usize clamp_index(const double x, const usize limit) noexcept {
 
 } // namespace
 
-Region affected_region(const NodeBox& box, const AxisMap& map, const usize source_width, const usize source_height) noexcept {
+Region affected_region_t::operator()(const NodeBox& box, const AxisMap& map, const usize source_width, const usize source_height) const noexcept {
     Region region;
     if (box.empty || map.target_width == 0 || map.target_height == 0 || source_width < 2 || source_height < 2) return region;
     const double W = static_cast<double>(map.target_width);
@@ -1311,8 +1345,8 @@ Region affected_region(const NodeBox& box, const AxisMap& map, const usize sourc
     return region;
 }
 
-Region affected_region(const NodeBox& box, const AffineMap& map, const usize source_width, const usize source_height, const usize destination_width,
-                       const usize destination_height) noexcept {
+Region affected_region_t::operator()(const NodeBox& box, const AffineMap& map, const usize source_width, const usize source_height, const usize destination_width,
+                       const usize destination_height) const noexcept {
     Region region;
     if (box.empty || destination_width == 0 || destination_height == 0) return region;
     const double det = map.a11 * map.a22 - map.a12 * map.a21;

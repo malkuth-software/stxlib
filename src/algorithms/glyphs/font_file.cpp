@@ -5,6 +5,7 @@
 // and with every range checked where it is read.
 
 #include "stxlib/font_file.hpp"
+#include "stxlib/view.hpp"
 
 #include "algorithms/glyphs/font_reader.hpp"
 #include "algorithms/glyphs/glyph_checks.hpp"
@@ -273,7 +274,7 @@ void read_os2_numbers(const Span& os2, Font& font) noexcept {
 
 } // namespace
 
-u32 face_count(const View<u8> bytes) noexcept {
+u32 face_count_t::operator()(const View<u8> bytes) const noexcept {
     const Span whole = span_of(bytes);
     if (!has(whole, 0, 12)) return 0;
     const u32 magic = read_u32(whole, 0);
@@ -284,7 +285,7 @@ u32 face_count(const View<u8> bytes) noexcept {
     return faces;
 }
 
-OperationStatus open_font(const View<u8> bytes, const u32 face, Font& font) noexcept {
+OperationStatus open_font_t::operator()(const View<u8> bytes, const u32 face, Font& font) const noexcept {
     const Operation operation("stxlib.glyphs.open_font");
     font = Font{};
     const Span whole = span_of(bytes);
@@ -444,7 +445,7 @@ namespace {
 
 } // namespace
 
-u32 glyph_of(const Font& font, const u32 character) noexcept {
+u32 glyph_of_t::operator()(const Font& font, const u32 character) const noexcept {
     const Span map = table_of(font, font.character_map);
     const u32 format = font.character_map_format;
     if (!map_readable(map, format)) return 0;
@@ -464,7 +465,7 @@ u32 glyph_of(const Font& font, const u32 character) noexcept {
     return result;
 }
 
-bool next_stretch(const Font& font, const u32 from, MappedStretch& stretch) noexcept {
+bool next_stretch_t::operator()(const Font& font, const u32 from, MappedStretch& stretch) const noexcept {
     const Span map = table_of(font, font.character_map);
     const u32 format = font.character_map_format;
     stretch = MappedStretch{};
@@ -535,7 +536,7 @@ bool next_stretch(const Font& font, const u32 from, MappedStretch& stretch) noex
     return true;
 }
 
-u32 glyph_in_stretch(const Font& font, const MappedStretch& stretch, const u32 character) noexcept {
+u32 glyph_in_stretch_t::operator()(const Font& font, const MappedStretch& stretch, const u32 character) const noexcept {
     const Span map = table_of(font, font.character_map);
     const u32 format = font.character_map_format;
     if (!map_readable(map, format) || font.character_map_kind != character_map_unicode) return 0;
@@ -566,7 +567,7 @@ u32 glyph_in_stretch(const Font& font, const MappedStretch& stretch, const u32 c
     return result;
 }
 
-bool has_feature(const Font& font, const u32 wanted) noexcept {
+bool has_feature_t::operator()(const Font& font, const u32 wanted) const noexcept {
     const Span table = table_of(font, font.substitutions);
     // The header: version, then the offsets of the lists of scripts,
     // features and lookups. A feature record is its tag and an offset.
@@ -580,7 +581,7 @@ bool has_feature(const Font& font, const u32 wanted) noexcept {
     return found;
 }
 
-u32 variation_glyph(const Font& font, const u32 character, const u32 selector, bool& use_default) noexcept {
+u32 variation_glyph_t::operator()(const Font& font, const u32 character, const u32 selector, bool& use_default) const noexcept {
     use_default = false;
     const Span map = table_of(font, font.variation_map);
     if (!has(map, 0, 10) || character > 0xFFFFFFU) return 0;
@@ -654,7 +655,7 @@ u32 variation_glyph(const Font& font, const u32 character, const u32 selector, b
     return result;
 }
 
-i32 advance_of(const Font& font, const u32 glyph) noexcept {
+i32 advance_of_t::operator()(const Font& font, const u32 glyph) const noexcept {
     const Span hmtx = table_of(font, font.hmtx);
     const usize count = font.advance_count;
     if (glyph >= font.glyph_count || count == 0 || !has(hmtx, 0, count * 4)) return 0;
@@ -664,7 +665,7 @@ i32 advance_of(const Font& font, const u32 glyph) noexcept {
     return result;
 }
 
-bool glyph_checks_enabled() noexcept {
+bool glyph_checks_enabled_t::operator()() const noexcept {
 #if defined(STXLIB_GLYPHS_CHECKS)
     return true;
 #else
@@ -690,8 +691,8 @@ bool outline_whole(const GlyphOutline& outline) noexcept {
 
 } // namespace detail
 
-OperationStatus load_glyph(const Font& font, const u32 glyph, const FontLimits& limits,
-                           GlyphOutline& outline) noexcept {
+OperationStatus load_glyph_t::operator()(const Font& font, const u32 glyph, const FontLimits& limits,
+                           GlyphOutline& outline) const noexcept {
     const Operation operation("stxlib.glyphs.load_glyph");
     outline.points.clear();
     outline.tags.clear();
@@ -714,8 +715,8 @@ OperationStatus load_glyph(const Font& font, const u32 glyph, const FontLimits& 
     return refuse_font(ErrorKind::invalid_argument, operation);
 }
 
-OperationStatus load_scaled_glyph(const Font& font, const u32 glyph, const i64 x_scale, const i64 y_scale,
-                                  const FontLimits& limits, GlyphOutline& outline) noexcept {
+OperationStatus load_scaled_glyph_t::operator()(const Font& font, const u32 glyph, const i64 x_scale, const i64 y_scale,
+                                  const FontLimits& limits, GlyphOutline& outline) const noexcept {
     const Operation operation("stxlib.glyphs.load_scaled_glyph");
     outline.points.clear();
     outline.tags.clear();
@@ -735,14 +736,14 @@ OperationStatus load_scaled_glyph(const Font& font, const u32 glyph, const i64 x
     return refuse_font(ErrorKind::invalid_argument, operation);
 }
 
-i64 scale_of(const Font& font, const i64 size) noexcept {
+i64 scale_of_t::operator()(const Font& font, const i64 size) const noexcept {
     if (font.units_per_em == 0 || size <= 0) return 0;
     const i64 units = font.units_per_em;
     const i64 result = (size * 65536 + units / 2) / units;
     return result;
 }
 
-OperationStatus scale_outline(GlyphOutline& outline, const i64 x_scale, const i64 y_scale) noexcept {
+OperationStatus scale_outline_t::operator()(GlyphOutline& outline, const i64 x_scale, const i64 y_scale) const noexcept {
     const Operation operation("stxlib.glyphs.scale_outline");
     const i64 most_scale = static_cast<i64>(1) << 32;
     if (x_scale <= 0 || y_scale <= 0 || x_scale > most_scale || y_scale > most_scale) {
@@ -790,7 +791,7 @@ void write(Writer& writer, const Segment segment, const Point* const points, con
 
 } // namespace
 
-OperationStatus to_segments(const GlyphOutline& outline, Vector<Segment>& segments, Vector<Point>& points) noexcept {
+OperationStatus to_segments_t::operator()(const GlyphOutline& outline, Vector<Segment>& segments, Vector<Point>& points) const noexcept {
     const Operation operation("stxlib.glyphs.to_segments");
     segments.clear();
     points.clear();
@@ -841,7 +842,7 @@ OperationStatus to_segments(const GlyphOutline& outline, Vector<Segment>& segmen
                         return refuse_font(ErrorKind::invalid_argument, operation);
                     }
                 }
-                write(writer, Segment::quadratic, curve, 2);
+                write(writer, Segment::quadratic, View<Point>(curve).data(), 2);
             } else {
                 // Two cubic control points, then the end: the next point,
                 // or the start when the contour is over.
@@ -852,7 +853,7 @@ OperationStatus to_segments(const GlyphOutline& outline, Vector<Segment>& segmen
                     curve[2] = all[next];
                     next = next + 1;
                 }
-                write(writer, Segment::cubic, curve, 3);
+                write(writer, Segment::cubic, View<Point>(curve).data(), 3);
             }
         }
         first = last + 1;

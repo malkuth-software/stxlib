@@ -112,7 +112,7 @@ ErrorRecord record_of_errno(const int error, const Operation operation) noexcept
     return result;
 }
 
-pid_t process_id(const i64 process) noexcept {
+pid_t child_pid(const i64 process) noexcept {
     const pid_t result = static_cast<pid_t>(process);
     return result;
 }
@@ -126,7 +126,7 @@ void reap_abandoned() noexcept {
     for (usize index = 0; index < process.abandoned_child_count; ++index) {
         const i64 child = process.abandoned_children[index];
         int status = 0;
-        const pid_t reaped = ::waitpid(process_id(child), &status, WNOHANG);
+        const pid_t reaped = ::waitpid(child_pid(child), &status, WNOHANG);
         // 0: still running. -1 with ECHILD: reaped elsewhere; drop it.
         if (reaped == 0 || (reaped < 0 && errno == EINTR)) {
             process.abandoned_children[kept] = child;
@@ -312,7 +312,7 @@ bool contains_slash(const PathText text) noexcept {
 }
 
 // Sleeps for `interval` (at least 0), retrying interrupted sleeps.
-void sleep_for(const Duration interval) noexcept {
+void sleep_retrying(const Duration interval) noexcept {
     const i64 nanoseconds = interval.count_nanoseconds() < 0 ? 0 : interval.count_nanoseconds();
     struct timespec remaining{};
     remaining.tv_sec = static_cast<time_t>(nanoseconds / 1000000000);
@@ -335,7 +335,7 @@ void Child::release() noexcept {
     if (phase != Phase::running) return;
     // A child that has ended is reaped now; a running one is listed.
     int status = 0;
-    if (::waitpid(process_id(process), &status, WNOHANG) != 0) return;
+    if (::waitpid(child_pid(process), &status, WNOHANG) != 0) return;
     abandon(process);
 }
 
@@ -407,7 +407,7 @@ OperationResult<ChildEnd> Child::wait(const Duration timeout) noexcept {
     Duration pause = Duration::microseconds(200);
     for (;;) {
         int status = 0;
-        const pid_t reaped = ::waitpid(process_id(process_), &status, WNOHANG);
+        const pid_t reaped = ::waitpid(child_pid(process_), &status, WNOHANG);
         if (reaped < 0) {
             const int error = errno;
             if (error == EINTR) continue;
@@ -419,7 +419,7 @@ OperationResult<ChildEnd> Child::wait(const Duration timeout) noexcept {
             if (error == ECHILD) phase_ = Phase::waited;
             return OperationResult<ChildEnd>::failure(record_of_errno(error, operation));
         }
-        if (reaped == process_id(process_)) {
+        if (reaped == child_pid(process_)) {
             phase_ = Phase::waited;
             if (WIFSIGNALED(status)) {
                 return OperationResult<ChildEnd>::success(ChildEnd::signalled(static_cast<u32>(WTERMSIG(status))));
@@ -432,7 +432,7 @@ OperationResult<ChildEnd> Child::wait(const Duration timeout) noexcept {
                 host_failure::record(ErrorKind::limit_exceeded, operation, HostCode::timed_out));
         }
         const Duration left = deadline.since(now);
-        sleep_for(left < pause ? left : pause);
+        sleep_retrying(left < pause ? left : pause);
         if (pause < Duration::milliseconds(10)) pause = pause.plus(pause);
     }
 }
@@ -440,7 +440,7 @@ OperationResult<ChildEnd> Child::wait(const Duration timeout) noexcept {
 OperationStatus Child::kill() noexcept {
     const Operation operation = "stxlib.children.kill";
     if (phase_ != Phase::running) return OperationStatus::failure(children_detail::invalid_state(operation));
-    if (::kill(process_id(process_), SIGKILL) != 0) return OperationStatus::failure(record_of_errno(errno, operation));
+    if (::kill(child_pid(process_), SIGKILL) != 0) return OperationStatus::failure(record_of_errno(errno, operation));
     return OperationStatus::success();
 }
 

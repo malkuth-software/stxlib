@@ -153,6 +153,6 @@ EventSet EventWatch::take() noexcept {
 EventDeferral::EventDeferral(const EventSet) noexcept {}
 EventDeferral::~EventDeferral() {}
 
-void ignore_broken_pipes() noexcept {}
+void ignore_broken_pipes_t::operator()() const noexcept {}
 
 } // namespace stxlib

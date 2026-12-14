@@ -188,11 +188,14 @@ public:
     void close() noexcept;
 
 private:
-    friend OperationResult<Surface> open_surface() noexcept;
+    friend struct open_surface_t;
     explicit Surface(detail::SurfaceState* state) noexcept;
     detail::SurfaceState* state_;
 };
 
-[[nodiscard]] OperationResult<Surface> open_surface() noexcept;
+struct open_surface_t final {
+    [[nodiscard]] OperationResult<Surface> operator()() const noexcept;
+};
+inline constexpr open_surface_t open_surface{};
 
 } // namespace stxlib

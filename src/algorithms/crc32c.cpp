@@ -226,17 +226,17 @@ u32 power_of_x(u64 n, usize k) noexcept {
 
 } // namespace
 
-u32 checksum(const View<Byte> bytes) noexcept {
+u32 checksum_t::operator()(const View<Byte> bytes) const noexcept {
     const u32 result = extend(0, bytes);
     return result;
 }
 
-u32 extend(const u32 previous, const View<Byte> bytes) noexcept {
+u32 extend_t::operator()(const u32 previous, const View<Byte> bytes) const noexcept {
     const u32 result = update_through(selected(), previous ^ all_ones, bytes.data(), bytes.count()) ^ all_ones;
     return result;
 }
 
-u32 combine(const u32 first, const u32 second, const u64 length_second) noexcept {
+u32 combine_t::operator()(const u32 first, const u32 second, const u64 length_second) const noexcept {
     // Appending length_second bytes multiplies the first checksum by
     // x^(8 * length_second); k = 3 makes that x^(length_second * 2^3).
     constexpr usize bits_per_byte_log2 = 3;
@@ -244,23 +244,23 @@ u32 combine(const u32 first, const u32 second, const u64 length_second) noexcept
     return result;
 }
 
-Path selected_path() noexcept {
+Path selected_path_t::operator()() const noexcept {
     const Path result = selected();
     return result;
 }
 
-bool path_available(const Path path) noexcept {
+bool path_available_t::operator()(const Path path) const noexcept {
     const bool result = available(path);
     return result;
 }
 
-u32 extend_through(const Path path, const u32 previous, const View<Byte> bytes) noexcept {
+u32 extend_through_t::operator()(const Path path, const u32 previous, const View<Byte> bytes) const noexcept {
     STXLIB_REQUIRE(available(path), "crc32c::extend_through: the path is not available on this machine");
     const u32 result = update_through(path, previous ^ all_ones, bytes.data(), bytes.count()) ^ all_ones;
     return result;
 }
 
-TextView path_name(const Path path) noexcept {
+TextView path_name_t::operator()(const Path path) const noexcept {
     switch (path) {
     case Path::portable:
         return "portable";

@@ -113,47 +113,59 @@ struct LargestFirst final {
 
 // Requirement: heap[0, count - 1) is a heap under Order and the sequences;
 // heap[count - 1] is the new entry. Afterwards heap[0, count) is a heap.
-template <typename Order, typename Value>
-void stable_heap_push(const MutableView<HeapEntry<Value>> heap) noexcept {
-    static_assert(detail::heap_movable<Value>, "a heap Value needs nothrow move construction, assignment and destruction");
-    const usize count = heap.count();
-    if (count < 2) return;
-    HeapEntry<Value>* const entries = heap.data();
-    usize index = count - 1;
-    HeapEntry<Value> moving = static_cast<HeapEntry<Value>&&>(entries[index]);
-    while (index > 0) {
-        const usize parent = (index - 1) / 2;
-        if (!detail::heap_before<Order>(moving, entries[parent])) break;
-        entries[index] = static_cast<HeapEntry<Value>&&>(entries[parent]);
-        index = parent;
+// Both heap functions are variable templates of function objects:
+// stable_heap_push<Order>(heap), Value deduced.
+template <typename Order>
+struct stable_heap_push_t final {
+    template <typename Value>
+    void operator()(const MutableView<HeapEntry<Value>> heap) const noexcept {
+        static_assert(detail::heap_movable<Value>, "a heap Value needs nothrow move construction, assignment and destruction");
+        const usize count = heap.count();
+        if (count < 2) return;
+        HeapEntry<Value>* const entries = heap.data();
+        usize index = count - 1;
+        HeapEntry<Value> moving = static_cast<HeapEntry<Value>&&>(entries[index]);
+        while (index > 0) {
+            const usize parent = (index - 1) / 2;
+            if (!detail::heap_before<Order>(moving, entries[parent])) break;
+            entries[index] = static_cast<HeapEntry<Value>&&>(entries[parent]);
+            index = parent;
+        }
+        entries[index] = static_cast<HeapEntry<Value>&&>(moving);
     }
-    entries[index] = static_cast<HeapEntry<Value>&&>(moving);
-}
+};
+template <typename Order>
+inline constexpr stable_heap_push_t<Order> stable_heap_push{};
 
 // Requirement: heap[0, count) is a heap. Afterwards the first entry in the
 // combined order is at heap[count - 1] and heap[0, count - 1) is a heap.
-template <typename Order, typename Value>
-void stable_heap_pop(const MutableView<HeapEntry<Value>> heap) noexcept {
-    static_assert(detail::heap_movable<Value>, "a heap Value needs nothrow move construction, assignment and destruction");
-    const usize count = heap.count();
-    if (count < 2) return;
-    HeapEntry<Value>* const entries = heap.data();
-    const usize limit = count - 1;
-    HeapEntry<Value> top = static_cast<HeapEntry<Value>&&>(entries[0]);
-    HeapEntry<Value> moving = static_cast<HeapEntry<Value>&&>(entries[limit]);
-    usize index = 0;
-    // An entry is at least 8 bytes, so 2 * index + 2 does not overflow.
-    while (true) {
-        usize child = 2 * index + 1;
-        if (child >= limit) break;
-        if (child + 1 < limit && detail::heap_before<Order>(entries[child + 1], entries[child])) child = child + 1;
-        if (!detail::heap_before<Order>(entries[child], moving)) break;
-        entries[index] = static_cast<HeapEntry<Value>&&>(entries[child]);
-        index = child;
+template <typename Order>
+struct stable_heap_pop_t final {
+    template <typename Value>
+    void operator()(const MutableView<HeapEntry<Value>> heap) const noexcept {
+        static_assert(detail::heap_movable<Value>, "a heap Value needs nothrow move construction, assignment and destruction");
+        const usize count = heap.count();
+        if (count < 2) return;
+        HeapEntry<Value>* const entries = heap.data();
+        const usize limit = count - 1;
+        HeapEntry<Value> top = static_cast<HeapEntry<Value>&&>(entries[0]);
+        HeapEntry<Value> moving = static_cast<HeapEntry<Value>&&>(entries[limit]);
+        usize index = 0;
+        // An entry is at least 8 bytes, so 2 * index + 2 does not overflow.
+        while (true) {
+            usize child = 2 * index + 1;
+            if (child >= limit) break;
+            if (child + 1 < limit && detail::heap_before<Order>(entries[child + 1], entries[child])) child = child + 1;
+            if (!detail::heap_before<Order>(entries[child], moving)) break;
+            entries[index] = static_cast<HeapEntry<Value>&&>(entries[child]);
+            index = child;
+        }
+        entries[index] = static_cast<HeapEntry<Value>&&>(moving);
+        entries[limit] = static_cast<HeapEntry<Value>&&>(top);
     }
-    entries[index] = static_cast<HeapEntry<Value>&&>(moving);
-    entries[limit] = static_cast<HeapEntry<Value>&&>(top);
-}
+};
+template <typename Order>
+inline constexpr stable_heap_pop_t<Order> stable_heap_pop{};
 
 // A priority queue that removes values in Order, ties in insertion order.
 // Layout: the Vector of entries, then the next sequence. The sequence

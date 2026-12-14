@@ -13,6 +13,7 @@
 #include "core/wtf8.hpp"
 #include "stxlib/detail/utf8.hpp"
 #include "stxlib/require.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib {
 
@@ -147,7 +148,7 @@ OperationStatus append_produced(Utf8String& text, Producer& produce) noexcept {
     usize filled = 0;
     while (produce.more()) {
         if (filled + 4 > sizeof(piece)) {
-            const OperationStatus appended = text.append(detail::TextViewAccess::adopt_validated(piece, filled));
+            const OperationStatus appended = text.append(detail::TextViewAccess::adopt_validated_prefix(piece, filled));
             if (appended.failed()) {
                 const OperationStatus restored = text.truncate(start);
                 STXLIB_REQUIRE(restored.succeeded(), "transcode: restoring the text failed");
@@ -155,10 +156,10 @@ OperationStatus append_produced(Utf8String& text, Producer& produce) noexcept {
             }
             filled = 0;
         }
-        filled = filled + wtf8::encode(produce.next(), piece + filled);
+        filled = filled + wtf8::encode(produce.next(), MutableView<char>(piece).data() + filled);
     }
     if (filled != 0) {
-        const OperationStatus appended = text.append(detail::TextViewAccess::adopt_validated(piece, filled));
+        const OperationStatus appended = text.append(detail::TextViewAccess::adopt_validated_prefix(piece, filled));
         if (appended.failed()) {
             const OperationStatus restored = text.truncate(start);
             STXLIB_REQUIRE(restored.succeeded(), "transcode: restoring the text failed");
@@ -216,7 +217,7 @@ Wtf8Measure measure_wtf8(const char* const bytes, const usize count) noexcept {
 
 // ---- code points ------------------------------------------------------------
 
-usize code_point_count(const TextView text) noexcept {
+usize code_point_count_t::operator()(const TextView text) const noexcept {
     usize result = 0;
     const char* const bytes = text.data();
     for (usize index = 0; index < text.count(); ++index) {
@@ -225,7 +226,7 @@ usize code_point_count(const TextView text) noexcept {
     return result;
 }
 
-OperationResult<DecodedCodePoint> code_point_at(const TextView text, const usize offset) noexcept {
+OperationResult<DecodedCodePoint> code_point_at_t::operator()(const TextView text, const usize offset) const noexcept {
     if (offset >= text.count()) {
         const ErrorRecord refused = ErrorRecord::make(ErrorKind::out_of_range, "stxlib.transcode.code_point_at",
                                                       ErrorDetail{.message = "the offset is not inside the text"});
@@ -245,7 +246,7 @@ OperationResult<DecodedCodePoint> code_point_at(const TextView text, const usize
 
 // ---- UTF-16 -----------------------------------------------------------------
 
-usize utf16_count(const TextView text) noexcept {
+usize utf16_count_t::operator()(const TextView text) const noexcept {
     usize result = 0;
     const char* const bytes = text.data();
     for (usize index = 0; index < text.count(); ++index) {
@@ -258,7 +259,7 @@ usize utf16_count(const TextView text) noexcept {
     return result;
 }
 
-OperationResult<usize> utf8_count_of_utf16(const View<u16> units) noexcept {
+OperationResult<usize> utf8_count_of_utf16_t::operator()(const View<u16> units) const noexcept {
     const UnitsMeasure measured = measure_units(units, true);
     if (!measured.well_formed) {
         return OperationResult<usize>::failure(
@@ -288,7 +289,7 @@ void write_text_as_utf16(const TextView text, u16* const output) noexcept {
 
 } // namespace
 
-OperationResult<usize> write_utf16(const TextView text, const MutableView<u16> output) noexcept {
+OperationResult<usize> write_utf16_t::operator()(const TextView text, const MutableView<u16> output) const noexcept {
     const usize needed = utf16_count(text);
     if (needed > output.count()) {
         return OperationResult<usize>::failure(output_too_short("stxlib.transcode.write_utf16"));
@@ -297,7 +298,7 @@ OperationResult<usize> write_utf16(const TextView text, const MutableView<u16> o
     return OperationResult<usize>::success(needed);
 }
 
-OperationResult<usize> write_utf8_of_utf16(const View<u16> units, const MutableView<char> output) noexcept {
+OperationResult<usize> write_utf8_of_utf16_t::operator()(const View<u16> units, const MutableView<char> output) const noexcept {
     const UnitsMeasure measured = measure_units(units, true);
     if (!measured.well_formed) {
         return OperationResult<usize>::failure(
@@ -310,7 +311,7 @@ OperationResult<usize> write_utf8_of_utf16(const View<u16> units, const MutableV
     return OperationResult<usize>::success(measured.bytes);
 }
 
-OperationResult<Vector<u16>> utf16_of(const TextView text) noexcept {
+OperationResult<Vector<u16>> utf16_of_t::operator()(const TextView text) const noexcept {
     const usize needed = utf16_count(text);
     OperationResult<Vector<u16>> made = Vector<u16>::with_capacity(needed);
     if (made.failed()) return made;
@@ -321,7 +322,7 @@ OperationResult<Vector<u16>> utf16_of(const TextView text) noexcept {
     return OperationResult<Vector<u16>>::success(static_cast<Vector<u16>&&>(result));
 }
 
-OperationStatus append_utf16(Utf8String& text, const View<u16> units) noexcept {
+OperationStatus append_utf16_t::operator()(Utf8String& text, const View<u16> units) const noexcept {
     const UnitsMeasure measured = measure_units(units, true);
     if (!measured.well_formed) {
         return OperationStatus::failure(bad_unit("stxlib.transcode.append_utf16", measured.bad_index,
@@ -334,7 +335,7 @@ OperationStatus append_utf16(Utf8String& text, const View<u16> units) noexcept {
     return result;
 }
 
-OperationResult<Utf8String> text_of_utf16(const View<u16> units) noexcept {
+OperationResult<Utf8String> text_of_utf16_t::operator()(const View<u16> units) const noexcept {
     Utf8String result;
     const OperationStatus appended = append_utf16(result, units);
     if (appended.failed()) return OperationResult<Utf8String>::failure(*appended.error());
@@ -343,7 +344,7 @@ OperationResult<Utf8String> text_of_utf16(const View<u16> units) noexcept {
 
 // ---- UTF-32 -----------------------------------------------------------------
 
-OperationResult<Vector<u32>> utf32_of(const TextView text) noexcept {
+OperationResult<Vector<u32>> utf32_of_t::operator()(const TextView text) const noexcept {
     const usize needed = code_point_count(text);
     OperationResult<Vector<u32>> made = Vector<u32>::with_capacity(needed);
     if (made.failed()) return made;
@@ -356,7 +357,7 @@ OperationResult<Vector<u32>> utf32_of(const TextView text) noexcept {
     return OperationResult<Vector<u32>>::success(static_cast<Vector<u32>&&>(result));
 }
 
-OperationStatus append_utf32(Utf8String& text, const View<u32> code_points) noexcept {
+OperationStatus append_utf32_t::operator()(Utf8String& text, const View<u32> code_points) const noexcept {
     usize bytes = 0;
     for (usize index = 0; index < code_points.count(); ++index) {
         const u32 code_point = code_points[index];
@@ -373,7 +374,7 @@ OperationStatus append_utf32(Utf8String& text, const View<u32> code_points) noex
     return result;
 }
 
-OperationResult<Utf8String> text_of_utf32(const View<u32> code_points) noexcept {
+OperationResult<Utf8String> text_of_utf32_t::operator()(const View<u32> code_points) const noexcept {
     Utf8String result;
     const OperationStatus appended = append_utf32(result, code_points);
     if (appended.failed()) return OperationResult<Utf8String>::failure(*appended.error());
@@ -382,13 +383,13 @@ OperationResult<Utf8String> text_of_utf32(const View<u32> code_points) noexcept 
 
 // ---- WTF-8 ------------------------------------------------------------------
 
-bool is_wtf8(const View<char> bytes) noexcept {
+bool is_wtf8_t::operator()(const View<char> bytes) const noexcept {
     const Wtf8Measure measured = measure_wtf8(bytes.data(), bytes.count());
     const bool result = measured.stopped == bytes.count();
     return result;
 }
 
-OperationResult<Vector<char>> wtf8_of_utf16(const View<u16> units) noexcept {
+OperationResult<Vector<char>> wtf8_of_utf16_t::operator()(const View<u16> units) const noexcept {
     const UnitsMeasure measured = measure_units(units, false);
     OperationResult<Vector<char>> made = Vector<char>::with_capacity(measured.bytes);
     if (made.failed()) return made;
@@ -399,7 +400,7 @@ OperationResult<Vector<char>> wtf8_of_utf16(const View<u16> units) noexcept {
     return OperationResult<Vector<char>>::success(static_cast<Vector<char>&&>(result));
 }
 
-OperationResult<Vector<u16>> utf16_of_wtf8(const View<char> bytes) noexcept {
+OperationResult<Vector<u16>> utf16_of_wtf8_t::operator()(const View<char> bytes) const noexcept {
     const Wtf8Measure measured = measure_wtf8(bytes.data(), bytes.count());
     if (measured.stopped != bytes.count()) {
         return OperationResult<Vector<u16>>::failure(

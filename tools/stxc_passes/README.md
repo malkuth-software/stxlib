@@ -33,6 +33,11 @@ In apply order (`passes.toml`):
 | `special-members` | D1 | tidy | verdicts | special members all or none (`cppcoreguidelines-special-member-functions`) |
 | `unused` | D1 | tidy | verdicts | no unused variable, parameter or function (`-Wunused*`) |
 | `integer-types` | D2 | tool | rewrite | fixed-width integers; container loop counters `std::size_t` |
+| `narrow-multiply` | IU3 | tool | gate | no `*` computed in `int` from a promoted unsigned operand narrower than int that can overflow it |
+| `array-decay` | IU3 | tool | gate | no array-to-pointer decay that no extent check or named helper covers |
+| `dangerous-conversion` | IU3 | tool | gate | no view made implicitly from a temporary that outlives the statement (where -Wdangling does not see it), no `std::unique_ptr` upcast to a base without a virtual destructor, no text from a character pointer that may be null |
+| `virtual-base` | IU3 | tool | gate | no derived-to-base conversion through a virtual base |
+| `cond-init` | I2 | tool | by hand, verdicts required | every path reaching a read establishes its write (below) |
 
 Kinds: **text** passes read source text with comments and literals blanked
 and need no build. **tidy** passes run clang-tidy (the build compiler's
@@ -56,6 +61,120 @@ units including it, and the next pass reported them as not parsing.
 A pass's `fix_exempt` zones are read by its gate but left alone by its
 fixer: the sites there need a hand fix, and carry the baseline's verdict
 until they have one.
+
+### The conversion bans (IU3)
+
+The integrity upgrade's section 3 bans four silent conversions that are
+dangerous or may be undefined, and leaves every conversion that keeps its
+value and leaves nothing pointing at a dead object allowed (`int32_t` to
+`double`, `float` to `double`, unscoped enum to `int`, `T*` to `void*`, a
+widening converting constructor, an upcast to a base with a virtual
+destructor). Implicit narrowing and sign changes are the `narrowing`
+pass's (`-Wconversion`), and a view clang's -Wdangling sees dangle is the
+lifetimebound gate's; the bans report neither again. They are `stxc_rewrite` rules, gates only, run in their own
+invocation; its first lines say what each matches. What they see and what
+they do not:
+
+- They read the units of one build's `compile_commands.json`, templates as
+  instantiated there. Code another target or configuration compiles (the
+  other platforms' hosts, GUI.Forms' checked-borrow build) is not read.
+- `narrow-multiply` judges an operand's range by its constant value or its
+  type; it does not follow values through variables, so `u16 * int` is
+  reported whatever the int holds. Addition, subtraction and shifts are not
+  reported (16-bit sums cannot overflow `int`; shifts are defined).
+- `array-decay` leaves out a subscript's base, a string literal,
+  `__func__`, a constant character array a string literal initializes
+  (`constexpr char message[] = "..."`: the literal under a name), a
+  conditional of those (`c ? "on" : "no"`: arms of one
+  length make the conditional itself the array that decays), and the
+  compiler's own code (a range for's begin). A bound lost without a
+  decay (`&array[0]`, `std::data`) is not seen. The helpers are
+  `[pass.options] helpers`, qualified names without template arguments;
+  `Name::*` admits every member. A decay inside a helper is allowed, and
+  so is a decay of an array an extent check registers: a local made from
+  the array by a constructor in `[pass.options] extent_checks` (the FFT
+  kernels' `CheckedLocalExtent`), declared before
+  the decay in the same function, in a block that still holds it. A helper
+  that is not an extent check registers nothing. The registration is trusted; whether
+  every access stays inside the extent is the checked-lane run's question
+  (STXC C2), not this pass's.
+- `dangerous-conversion` reads implicit conversions through a constructor
+  or a conversion operator, and every construction, `=`, `+=`, `append`,
+  `assign` and `reset` of the standard types it names:
+  - `-view-temporary`: a view (`std::span`, `std::basic_string_view`,
+    `stxlib::View`, `MutableView`, `TextView`, the `gui_forms` borrow
+    types, any `gsl::Pointer`) made from a temporary that is not a view,
+    which then initializes a variable or member, is returned or is
+    assigned. Left to -Wdangling, so never reported twice: a conversion
+    whose parameter or object is `lifetimebound`, and a `gsl::Pointer` view
+    of a `gsl::Owner` (clang marks the standard containers and strings). A
+    view passed as an argument ends with the statement and is not reported;
+    a view carried out through another object's constructor is not seen.
+  - `-owner-upcast`: a `std::unique_ptr<Base>` with `std::default_delete`
+    from a pointer to or owner of a derived class, when `Base`'s
+    destructor is not virtual. STXlib's `Unique` and `Shared` record the
+    destroy function of the type they made, and `std::shared_ptr` its
+    deleter, so their upcasts are safe and not read.
+  - `-null-text`: a `std::basic_string` or `basic_string_view` made,
+    assigned or appended from a character pointer that may be null; one
+    that cannot be is not reported: a literal, an array,
+    `c_str()` or `data()` of a `std::basic_string`, `data()` of a non-empty
+    `std::array` (a text buffer); `what()` of `std::exception` or a class
+    derived from it; a call to a function marked `returns_nonnull` (GUI.Forms
+    spells it `GUI_FORMS_RETURNS_NONNULL`), or to one whose body the unit
+    holds, that no override replaces, and whose every return is one of these (the
+    `*_name(value)` tables); a named pointer inside the arm of a conditional,
+    or the right of `&&` or `||`, that tested it against null; inside an
+    `if` that tested it, or after an `if` in the same block that leaves when
+    it is null (both only for a pointer that is itself `const`); a `const`
+    pointer variable (not a parameter) initialized with one of these; and a
+    conditional of those. An element of an array of pointers (`argv[i]`
+    included: `argv[argc]` is null) may be null and is reported; comparisons,
+    `find` and the other members that take a character pointer are not read.
+- `virtual-base` admits an operand that names an object by value (a
+  variable that is neither a reference nor a pointer, or a temporary) and
+  a conversion inside a named helper; every other conversion through a
+  virtual base is reported, whether or not the object is alive.
+
+Their fixtures (`fixtures/conversions/`) hold each forbidden form, the
+allowed forms, and a regression file of the value-preserving conversions
+no ban may catch.
+### The conditional-initialisation trace (cond-init)
+
+`initialised` gives every variable a value where it is declared, so no read
+sees indeterminate memory; but the value it writes is often a placeholder
+(`0`, `false`, `nullptr`, `{}`) the program never meant to read. cond-init
+(`rewrite/cond_init.hpp` and `.cpp`) checks the meaning: for every read,
+every path reaching it must establish the write. A write under a condition
+accepts only reads whose path carries that condition; any other read is
+reported, and each report is fixed by construction (write unconditionally,
+or carry the condition in a `std::optional` or a state type). Its pass has
+`verdicts = "required"`: `check` fails while any baseline entry still says
+`unreviewed:`; and `gate = "after-review"`: a check of every pass leaves it
+out until its baseline is recorded with a verdict on every entry, so a
+pending or unreviewed first baseline does not fail every other change.
+
+Five stages, each a fixture under `fixtures/cond_init/` and a rule:
+
+| stage | rule | reported |
+|---|---|---|
+| 1 locals | `stxc-cond-init-local` | a read where some path holds the placeholder (or no write at all) and another the write |
+| 2 members | `stxc-cond-init-member`, `-member-state` | a member read during construction before every path wrote it; one a constructor leaves unwritten on some path; one left at its default initialiser on some paths and written on others |
+| 3 buffers | `stxc-cond-init-buffer` | an element read that a path has not written (constant indices tracked per element, others against the whole buffer) |
+| 4 out-parameters | `stxc-cond-init-out` | a read after a call that writes the value through a reference or pointer on some paths, unless the read's path tests the call's result; the callee's per-function summary says when it writes |
+| 5 C ABI records | `stxc-cond-init-abi` | a field of a record with a `struct_size` member accessed beyond the size the path has compared `struct_size` with |
+
+What it cannot see is printed with `check`, beside counts over the units it
+read: values whose address escapes (taken, captured, passed to a callee it
+cannot summarise) are not traced; class types other than `std::array` are
+not traced; aliasing through pointers and references is not followed;
+members are traced inside constructors only, and a call that hands `this`
+on counts as writing every member on some paths; callees without a body in
+the unit, in system headers, or virtual count as writing on some paths, so
+a read after them is reported; templates are traced in their first
+instantiation; past fixed sizes it drops conditions, which reports more,
+never less. A clean run says the trace found no such read on the units it
+read, and no more than that.
 
 ### What the rewrites keep
 
@@ -157,7 +276,9 @@ finding matches (the site was fixed: remove the line). `record` writes the
 first baseline of a pass (state `pending` until then), keeps the verdicts
 of sites already recorded, and refuses to add a site to a recorded
 baseline. New entries carry `unreviewed: <message>` until a person writes
-the verdict.
+the verdict. `shrinks --against <commit>` fails when a recorded baseline
+holds a site its version at that commit did not (RepositoryTests runs it
+against `STXC_SHRINK_BASE`, default `HEAD`).
 
 ## Running
 
@@ -171,6 +292,12 @@ first, so generated headers exist), on the M4 or Linux:
 
     python3 -B tools/stxc_passes/stxc_passes.py build-tool        # once; --llvm-dir if not found
     python3 -B tools/stxc_passes/stxc_passes.py check --build <build>
+
+The cond-init trace's first run records its baseline; then each entry gets
+a construction fix (or, where none is possible yet, a reason):
+
+    python3 -B tools/stxc_passes/stxc_passes.py check --build <build> --pass cond-init --coverage <build>/cond-init-coverage.json
+    python3 -B tools/stxc_passes/stxc_passes.py record --build <build> --pass cond-init
 
 ### The integrator's rerun (rollup 2)
 

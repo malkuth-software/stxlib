@@ -179,16 +179,28 @@ private:
 // Formatting into `output`. Each writes the whole item at output[0, n) and
 // returns written(that text), or writes nothing and returns too_small(n)
 // when n > output.count(). The output is borrowed for the call only.
-[[nodiscard]] Formatted format_signed(MutableView<char> output, i64 value, const IntegerFormat& format = {}) noexcept;
-[[nodiscard]] Formatted format_unsigned(MutableView<char> output, u64 value, const IntegerFormat& format = {}) noexcept;
-[[nodiscard]] Formatted format_real(MutableView<char> output, double value, const RealFormat& format = {}) noexcept;
-// Shortest form here is the shortest that round-trips as a float. Both read
-// a subnormal value as zero of its sign ("0" or "-0" in shortest form;
-// STXlib's subnormal rule, batch 3c9).
-[[nodiscard]] Formatted format_real(MutableView<char> output, float value, const RealFormat& format = {}) noexcept;
+struct format_signed_t final {
+    [[nodiscard]] Formatted operator()(MutableView<char> output, i64 value, const IntegerFormat& format = {}) const noexcept;
+};
+inline constexpr format_signed_t format_signed{};
+struct format_unsigned_t final {
+    [[nodiscard]] Formatted operator()(MutableView<char> output, u64 value, const IntegerFormat& format = {}) const noexcept;
+};
+inline constexpr format_unsigned_t format_unsigned{};
+struct format_real_t final {
+    [[nodiscard]] Formatted operator()(MutableView<char> output, double value, const RealFormat& format = {}) const noexcept;
+    // Shortest form here is the shortest that round-trips as a float. Both read
+    // a subnormal value as zero of its sign ("0" or "-0" in shortest form;
+    // STXlib's subnormal rule, batch 3c9).
+    [[nodiscard]] Formatted operator()(MutableView<char> output, float value, const RealFormat& format = {}) const noexcept;
+};
+inline constexpr format_real_t format_real{};
 // Pads `value` to the field. Requirement: `value` does not overlap `output`.
 // Needs value.count() plus at most maximum_width bytes.
-[[nodiscard]] Formatted format_text(MutableView<char> output, TextView value, const Field& field = {}) noexcept;
+struct format_text_t final {
+    [[nodiscard]] Formatted operator()(MutableView<char> output, TextView value, const Field& field = {}) const noexcept;
+};
+inline constexpr format_text_t format_text{};
 
 namespace detail {
 
@@ -229,17 +241,20 @@ inline constexpr bool same_type<Type, Type> = true;
 template <typename Integer>
 concept IntegerValue = detail::integer_value<Integer>;
 
-template <IntegerValue Integer>
-[[nodiscard]] Formatted format_integer(const MutableView<char> output, const Integer value,
-                                       const IntegerFormat& format = {}) noexcept {
-    if constexpr (detail::signed_value<Integer>) {
-        const Formatted result = format_signed(output, static_cast<i64>(value), format);
-        return result;
-    } else {
-        const Formatted result = format_unsigned(output, static_cast<u64>(value), format);
-        return result;
+struct format_integer_t final {
+    template <IntegerValue Integer>
+    [[nodiscard]] Formatted operator()(const MutableView<char> output, const Integer value,
+                                           const IntegerFormat& format = {}) const noexcept {
+        if constexpr (detail::signed_value<Integer>) {
+            const Formatted result = format_signed(output, static_cast<i64>(value), format);
+            return result;
+        } else {
+            const Formatted result = format_unsigned(output, static_cast<u64>(value), format);
+            return result;
+        }
     }
-}
+};
+inline constexpr format_integer_t format_integer{};
 
 // Several items written one after another into one caller buffer, as
 // appending to a string did. Each write either appends its whole item or,
@@ -292,37 +307,37 @@ public:
 
     // Borrowed from this record.
     [[nodiscard]] TextView view() const& noexcept {
-        const TextView result = stxlib::detail::TextViewAccess::adopt_validated(bytes_, count_);
+        const TextView result = stxlib::detail::TextViewAccess::adopt_validated_prefix(bytes_, count_);
         return result;
     }
     TextView view() const&& = delete;
 
 private:
-    friend NumberText to_text(i64 value) noexcept;
-    friend NumberText to_text(u64 value) noexcept;
-    friend NumberText to_text(double value) noexcept;
-    friend NumberText to_text(float value) noexcept;
+    friend struct to_text_t;
 
     char bytes_[capacity]{};
     usize count_{0};
 };
 
-[[nodiscard]] NumberText to_text(i64 value) noexcept;
-[[nodiscard]] NumberText to_text(u64 value) noexcept;
-[[nodiscard]] NumberText to_text(double value) noexcept;
-[[nodiscard]] NumberText to_text(float value) noexcept;
+struct to_text_t final {
+    [[nodiscard]] NumberText operator()(i64 value) const noexcept;
+    [[nodiscard]] NumberText operator()(u64 value) const noexcept;
+    [[nodiscard]] NumberText operator()(double value) const noexcept;
+    [[nodiscard]] NumberText operator()(float value) const noexcept;
 
-template <IntegerValue Integer>
-    requires(!detail::same_type<Integer, i64> && !detail::same_type<Integer, u64>)
-[[nodiscard]] NumberText to_text(const Integer value) noexcept {
-    if constexpr (detail::signed_value<Integer>) {
-        const NumberText result = to_text(static_cast<i64>(value));
-        return result;
-    } else {
-        const NumberText result = to_text(static_cast<u64>(value));
-        return result;
+    template <IntegerValue Integer>
+        requires(!detail::same_type<Integer, i64> && !detail::same_type<Integer, u64>)
+    [[nodiscard]] NumberText operator()(const Integer value) const noexcept {
+        if constexpr (detail::signed_value<Integer>) {
+            const NumberText result = operator()(static_cast<i64>(value));
+            return result;
+        } else {
+            const NumberText result = operator()(static_cast<u64>(value));
+            return result;
+        }
     }
-}
+};
+inline constexpr to_text_t to_text{};
 
 enum class ParseFailure : u8 {
     empty = 1,
@@ -394,15 +409,30 @@ private:
 // magnitude (after rounding) parses as zero of its sign, on every host;
 // out_of_range is for overflow only (STXlib's subnormal rule, batch 3c9;
 // stx_auxlib reported underflow below the subnormal range as out_of_range).
-[[nodiscard]] Parsed<i64> parse_signed(TextView text, Base base = Base::decimal) noexcept;
-[[nodiscard]] Parsed<u64> parse_unsigned(TextView text, Base base = Base::decimal) noexcept;
-[[nodiscard]] Parsed<double> parse_double(TextView text) noexcept;
-[[nodiscard]] Parsed<float> parse_float(TextView text) noexcept;
+struct parse_signed_t final {
+    [[nodiscard]] Parsed<i64> operator()(TextView text, Base base = Base::decimal) const noexcept;
+};
+inline constexpr parse_signed_t parse_signed{};
+struct parse_unsigned_t final {
+    [[nodiscard]] Parsed<u64> operator()(TextView text, Base base = Base::decimal) const noexcept;
+};
+inline constexpr parse_unsigned_t parse_unsigned{};
+struct parse_double_t final {
+    [[nodiscard]] Parsed<double> operator()(TextView text) const noexcept;
+};
+inline constexpr parse_double_t parse_double{};
+struct parse_float_t final {
+    [[nodiscard]] Parsed<float> operator()(TextView text) const noexcept;
+};
+inline constexpr parse_float_t parse_float{};
 
 // `text` without leading and trailing ASCII whitespace (space, tab, line
 // feed, carriage return, vertical tab, form feed). Borrows what `text`
 // borrows.
-[[nodiscard]] TextView trim(TextView text) noexcept;
+struct trim_t final {
+    [[nodiscard]] TextView operator()(TextView text STXLIB_LIFETIMEBOUND) const noexcept;
+};
+inline constexpr trim_t trim{};
 
 // Reads consecutive fields from text it borrows, replacing sscanf. Every
 // read either consumes its field and succeeds, or fails and consumes

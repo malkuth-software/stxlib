@@ -54,7 +54,10 @@ enum class ErrorKind : u16 {
 
 // A stable lower-case name for the kind ("invalid_argument"), for reports.
 // A value outside the set yields "unknown".
-[[nodiscard]] TextView error_kind_name(ErrorKind kind) noexcept;
+struct error_kind_name_t final {
+    [[nodiscard]] TextView operator()(ErrorKind kind) const noexcept;
+};
+inline constexpr error_kind_name_t error_kind_name{};
 
 // Where a foreign code came from. Values of different families are never
 // comparable with each other or with our kinds.
@@ -156,7 +159,7 @@ public:
 
     // Borrowed from this record: valid while the record is alive.
     [[nodiscard]] TextView message() const& noexcept {
-        const TextView result = detail::TextViewAccess::adopt_validated(message_, message_count_);
+        const TextView result = detail::TextViewAccess::adopt_validated_prefix(message_, message_count_);
         return result;
     }
     TextView message() const&& = delete;
@@ -165,7 +168,7 @@ public:
     // The exception's mangled type name when a gate recorded an exception in
     // a development build; empty otherwise. Borrowed from this record.
     [[nodiscard]] TextView exception_type() const& noexcept {
-        const TextView result = detail::TextViewAccess::adopt_validated(exception_type_, exception_type_count_);
+        const TextView result = detail::TextViewAccess::adopt_validated_prefix(exception_type_, exception_type_count_);
         return result;
     }
     TextView exception_type() const&& = delete;
@@ -211,6 +214,10 @@ inline constexpr usize exception_type_display_capacity = 256;
 // allocates its result with malloc (Itanium C++ ABI, section 3.4); it is
 // copied into `output` (cut to its capacity) and freed. A mangled name the
 // record cut at its capacity does not demangle and is shown as recorded.
-[[nodiscard]] TextView exception_type_for_display(const ErrorRecord& record, MutableView<char> output) noexcept;
+struct exception_type_for_display_t final {
+    [[nodiscard]] TextView operator()(const ErrorRecord& record STXLIB_LIFETIMEBOUND,
+                                      MutableView<char> output STXLIB_LIFETIMEBOUND) const noexcept;
+};
+inline constexpr exception_type_for_display_t exception_type_for_display{};
 
 } // namespace stxlib

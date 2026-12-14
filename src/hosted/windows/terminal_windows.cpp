@@ -57,7 +57,7 @@ struct RawTerminal::HostAccess final {
     }
 };
 
-OperationResult<TerminalSize> terminal_size() noexcept {
+OperationResult<TerminalSize> terminal_size_t::operator()() const noexcept {
     CONSOLE_SCREEN_BUFFER_INFO information{};
     const HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
     if (output == nullptr || output == INVALID_HANDLE_VALUE || !GetConsoleScreenBufferInfo(output, &information)) {

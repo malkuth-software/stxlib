@@ -9,6 +9,7 @@
 #include "stxlib/text.hpp"
 #include "stxlib/types.hpp"
 #include "stxlib/threads.hpp"
+#include "stxlib/view.hpp"
 
 #include "core/files_ic_checks.hpp"
 #include "core/growable.hpp"
@@ -217,10 +218,10 @@ TemporaryName temporary_name() noexcept {
     const u64 serial = process.temporary_serial.fetch_add(1, std::memory_order_relaxed);
     const u64 stamp = static_cast<u64>(IntervalTime::now().count_nanoseconds());
     TemporaryName result{};
-    std::memcpy(result.text, ".stx-write-", 11);
-    append_hexadecimal(result.text + 11, stamp);
+    std::memcpy(MutableView<char>(result.text).data(), ".stx-write-", 11);
+    append_hexadecimal(MutableView<char>(result.text).data() + 11, stamp);
     result.text[27] = '-';
-    append_hexadecimal(result.text + 28, serial);
+    append_hexadecimal(MutableView<char>(result.text).data() + 28, serial);
     return result;
 }
 
@@ -445,7 +446,7 @@ OperationStatus File::set_size(const u64 bytes) noexcept {
 // result without a copy (audit A, X5), so a file that keeps its size costs
 // one block of its size and one extra read; one that grows while it is
 // read costs the doubling's block, under twice the bytes read.
-OperationResult<Buffer<Byte>> read_file(const Path& path, const usize limit) noexcept {
+OperationResult<Buffer<Byte>> read_file_t::operator()(const Path& path, const usize limit) const noexcept {
     const Operation operation = "stxlib.files.read_file";
     OperationResult<File> opened = File::open(path, FileMode::read);
     if (opened.failed()) return OperationResult<Buffer<Byte>>::failure(*opened.error());
@@ -501,7 +502,7 @@ OperationResult<File> open_temporary(const Path& directory, Growable<char>& temp
     constexpr i32 attempts = 16;
     for (i32 attempt = 0; attempt < attempts; ++attempt) {
         const TemporaryName name = temporary_name();
-        OperationResult<Path> name_path = Path::parse_bytes(name.text, sizeof name.text);
+        OperationResult<Path> name_path = Path::parse_bytes(View<char>(name.text).data(), sizeof name.text);
         if (name_path.failed()) return OperationResult<File>::failure(*name_path.error());
         OperationResult<Path> candidate = directory.join(*name_path.value());
         if (candidate.failed()) return OperationResult<File>::failure(record_of_status(FileStatus::name_too_long,
@@ -592,7 +593,7 @@ OperationResult<FileLock> FileLock::acquire(const Path& path, const Duration tim
         host_failure::record(ErrorKind::limit_exceeded, operation, HostCode::busy));
 }
 
-OperationStatus write_file(const Path& path, const View<Byte> content, const Durability level) noexcept {
+OperationStatus write_file_t::operator()(const Path& path, const View<Byte> content, const Durability level) const noexcept {
     const Operation operation = "stxlib.files.write_file";
     if (path.file_name().empty()) return failed(file_backend::failure(FileStatus::invalid_name), operation);
     Growable<char> target;
@@ -611,7 +612,7 @@ OperationStatus write_file(const Path& path, const View<Byte> content, const Dur
 
 // ---- metadata and directories ------------------------------------------------
 
-OperationResult<FileInformation> inspect(const Path& path, const LinkMode links) noexcept {
+OperationResult<FileInformation> inspect_t::operator()(const Path& path, const LinkMode links) const noexcept {
     const Operation operation = "stxlib.files.inspect";
     Growable<char> name;
     const Outcome converted = native_name(path, name);
@@ -622,7 +623,7 @@ OperationResult<FileInformation> inspect(const Path& path, const LinkMode links)
     return OperationResult<FileInformation>::success(information);
 }
 
-OperationResult<FileIdentity> identify(const Path& path) noexcept {
+OperationResult<FileIdentity> identify_t::operator()(const Path& path) const noexcept {
     const Operation operation = "stxlib.files.identify";
     Growable<char> name;
     const Outcome converted = native_name(path, name);
@@ -633,7 +634,7 @@ OperationResult<FileIdentity> identify(const Path& path) noexcept {
     return OperationResult<FileIdentity>::success(identity);
 }
 
-OperationStatus create_directory(const Path& path) noexcept {
+OperationStatus create_directory_t::operator()(const Path& path) const noexcept {
     const Operation operation = "stxlib.files.create_directory";
     Growable<char> name;
     const Outcome converted = native_name(path, name);
@@ -645,7 +646,7 @@ OperationStatus create_directory(const Path& path) noexcept {
 // Creates each prefix of the path that ends at a separator, then the whole
 // path, accepting the ones that exist; then checks that the whole names a
 // directory (std::filesystem::create_directories' outcome).
-OperationStatus create_directories(const Path& path) noexcept {
+OperationStatus create_directories_t::operator()(const Path& path) const noexcept {
     const Operation operation = "stxlib.files.create_directories";
     Growable<char> name;
     const Outcome converted = native_name(path, name);
@@ -671,7 +672,7 @@ OperationStatus create_directories(const Path& path) noexcept {
     return OperationStatus::success();
 }
 
-OperationStatus remove(const Path& path) noexcept {
+OperationStatus remove_t::operator()(const Path& path) const noexcept {
     const Operation operation = "stxlib.files.remove";
     Growable<char> name;
     const Outcome converted = native_name(path, name);
@@ -683,7 +684,7 @@ OperationStatus remove(const Path& path) noexcept {
 // The traversal is the backend's (file_backend::remove_tree): relative to
 // each directory's own descriptor or held handle, so only `path` is looked up
 // by name (files.hpp states the safety and the bounds).
-OperationResult<u64> remove_tree(const Path& path, const RemoveTreeLimits& limits) noexcept {
+OperationResult<u64> remove_tree_t::operator()(const Path& path, const RemoveTreeLimits& limits) const noexcept {
     const Operation operation = "stxlib.files.remove_tree";
     Growable<char> name;
     const Outcome converted = native_name(path, name);
@@ -695,7 +696,7 @@ OperationResult<u64> remove_tree(const Path& path, const RemoveTreeLimits& limit
     return OperationResult<u64>::success(removed);
 }
 
-OperationStatus rename(const Path& from, const Path& to) noexcept {
+OperationStatus rename_t::operator()(const Path& from, const Path& to) const noexcept {
     const Operation operation = "stxlib.files.rename";
     Growable<char> source;
     Growable<char> target;
@@ -706,8 +707,8 @@ OperationStatus rename(const Path& from, const Path& to) noexcept {
     return result;
 }
 
-OperationStatus copy_file(const Path& from, const Path& to, const CopyMode mode,
-                          const CopyPermissions permissions) noexcept {
+OperationStatus copy_file_t::operator()(const Path& from, const Path& to, const CopyMode mode,
+                          const CopyPermissions permissions) const noexcept {
     const Operation operation = "stxlib.files.copy_file";
     Growable<char> source;
     Growable<char> target;
@@ -732,7 +733,7 @@ FileKind DirectoryListing::kind(const usize index) const noexcept {
     return result;
 }
 
-OperationResult<DirectoryListing> list_directory(const Path& path, const usize limit) noexcept {
+OperationResult<DirectoryListing> list_directory_t::operator()(const Path& path, const usize limit) const noexcept {
     const Operation operation = "stxlib.files.list_directory";
     const Outcome no_memory = file_backend::failure(FileStatus::out_of_memory);
     Growable<char> name;
@@ -791,7 +792,7 @@ OperationResult<DirectoryListing> list_directory(const Path& path, const usize l
     return result;
 }
 
-OperationResult<Path> temporary_directory() noexcept {
+OperationResult<Path> temporary_directory_t::operator()() const noexcept {
     const Operation operation = "stxlib.files.temporary_directory";
     Growable<char> text;
     const Outcome outcome = file_backend::temporary_directory(text);
@@ -810,7 +811,7 @@ OperationResult<Path> temporary_directory() noexcept {
     return path;
 }
 
-OperationResult<Path> working_directory() noexcept {
+OperationResult<Path> working_directory_t::operator()() const noexcept {
     const Operation operation = "stxlib.files.working_directory";
     Growable<char> text;
     const Outcome outcome = file_backend::working_directory(text);
@@ -819,7 +820,7 @@ OperationResult<Path> working_directory() noexcept {
     return result;
 }
 
-OperationResult<Path> absolute(const Path& path) noexcept {
+OperationResult<Path> absolute_t::operator()(const Path& path) const noexcept {
     if (path.is_absolute()) {
         OperationResult<Path> same = path.copy();
         return same;
@@ -830,7 +831,7 @@ OperationResult<Path> absolute(const Path& path) noexcept {
     return result;
 }
 
-OperationResult<Path> resolve(const Path& path) noexcept {
+OperationResult<Path> resolve_t::operator()(const Path& path) const noexcept {
     const Operation operation = "stxlib.files.resolve";
     Growable<char> name;
     const Outcome converted = native_name(path, name);
@@ -842,7 +843,7 @@ OperationResult<Path> resolve(const Path& path) noexcept {
     return result;
 }
 
-OperationResult<Path> read_link(const Path& path) noexcept {
+OperationResult<Path> read_link_t::operator()(const Path& path) const noexcept {
     const Operation operation = "stxlib.files.read_link";
     Growable<char> name;
     const Outcome converted = native_name(path, name);
@@ -856,7 +857,7 @@ OperationResult<Path> read_link(const Path& path) noexcept {
 
 // A relative target is resolved against the link's directory, as the host
 // will, to tell whether it names a directory (stx_auxlib's create_link).
-OperationStatus create_link(const Path& target, const Path& link) noexcept {
+OperationStatus create_link_t::operator()(const Path& target, const Path& link) const noexcept {
     const Operation operation = "stxlib.files.create_link";
     Growable<char> native_target;
     Growable<char> native_link;

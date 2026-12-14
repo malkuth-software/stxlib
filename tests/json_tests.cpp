@@ -5,6 +5,7 @@
 // structural checks, reset).
 
 #include "stxlib/json.hpp"
+#include "stxlib/casts.hpp"
 #include "stxlib/text.hpp"
 
 #include "test_support.hpp"
@@ -198,6 +199,38 @@ void limits() {
     CHECK(failure_kind(deep, JsonLimits{}) == ErrorKind::limit_exceeded);
 }
 
+void writer_input_from_output() {
+    Utf8String output;
+    for (unsigned i = 0; i < 40; ++i) CHECK(!output.append_code_point(U'a').failed());
+    CHECK(!output.append_code_point(U'"').failed());
+    for (unsigned i = 0; i < 55; ++i) CHECK(!output.append_code_point(U'a').failed());
+    JsonWriter writer(output);
+    writer.string(output.view());
+    CHECK(writer.status().succeeded());
+    CHECK(text_of(output.view()) == std::string(40, 'a') + "\"" + std::string(55, 'a') + "\"" + std::string(40, 'a') + "\\\"" + std::string(55, 'a') + "\"");
+    Utf8String members;
+    for (unsigned i = 0; i < 96; ++i) CHECK(!members.append_code_point(U'a').failed());
+    JsonWriter object(members);
+    object.begin_object();
+    const TextView source = members.view();
+    object.member_string(source, source);
+    object.end_object();
+    CHECK(object.status().succeeded());
+    const std::string prefix = std::string(96, 'a') + "{";
+    CHECK(text_of(members.view()) == prefix + "\"" + prefix + "\":\"" + prefix + "\"}");
+
+    Utf8String encoded;
+    for (unsigned i = 0; i < 96; ++i) CHECK(!encoded.append_code_point(U'a').failed());
+    JsonWriter binary(encoded);
+    const TextView original = encoded.view();
+    binary.base64(View<Byte>(stxlib::byte_view<const Byte>(original.data()), original.count()));
+    CHECK(binary.status().succeeded());
+    std::string words;
+    for (unsigned i = 0; i < 32; ++i) words += "YWFh";
+    CHECK(text_of(encoded.view()) == std::string(96, 'a') + "\"" + words + "\"");
+
+}
+
 void writer_basics() {
     Utf8String out;
     JsonWriter writer(out);
@@ -356,6 +389,7 @@ int main() {
     strings();
     structure();
     limits();
+    writer_input_from_output();
     writer_basics();
     writer_base64();
     writer_refusals();

@@ -1,0 +1,321 @@
+// stxlib::audio's resampler against its accepted error bounds (the
+// resampler's acceptance, 2026-12-06: the measurements of the research
+// fork's rs_any3 and rs_metrics3, repeated here in STXlib's harness on the
+// port in src/audio/resampler.cpp).
+//
+// The class of defect: any change to the design, the kernels, the clock or
+// the FIFOs that loses accuracy, drops or invents frames, or breaks the
+// proved invariants shows here as a bound missed on some rate pair. Every
+// pair the acceptance measured is run, with the acceptance's method:
+//   - stereo, two tones per run (one per channel) at three placements in
+//     the pass band, fed in pseudo-random calls of 1 to 900 frames, then
+//     flushed; the output against the ideal sine delayed by the latency;
+//     worst error at or below -109 dB (accepted: -109.8 dB worst);
+//   - a tone between the output and the input Nyquist (downsampling): its
+//     output at or below -126 dB (accepted: -126.7 dB worst);
+//   - the frame count: what the input and the latency predict, to within a
+//     frame;
+//   - at 1 kHz, SNR by least-squares fit at or above 132 dB on the 44.1 and
+//     48 kHz family (accepted: 132 to 140 dB);
+//   - passband: within 0.1 dB to 20 kHz on 44.1 <-> 48 kHz (accepted);
+//   - chunking: the same input in one call and in random calls gives the
+//     same output, sample for sample (the kernels are exact, no fused
+//     arithmetic: house style A1);
+//   - the clock: set_ratio within +-1000 ppm (the duplex drift control's
+//     range) keeps the frame count on the new ratio and the error bound.
+
+#include "audio/resampler.hpp"
+
+#include "test_support.hpp"
+
+#include <cmath>
+#include <cstdio>
+#include <vector>
+
+namespace {
+
+using stxlib::u32;
+using stxlib::u64;
+using stxlib::usize;
+using stxlib::audio::detail::Resampler;
+using stxlib::audio::detail::ResamplerConfig;
+using stxlib::audio::detail::ResamplerRefusal;
+
+constexpr double pi = 3.14159265358979323846;
+constexpr double phase = 0.3;
+
+double decibels(const double value) {
+    const double floor_value = value > 1e-300 ? value : 1e-300;
+    return 20.0 * std::log10(floor_value);
+}
+
+// A 32-bit linear congruential generator: deterministic call sizes.
+struct Calls final {
+    u32 state{11U};
+    usize next(const usize limit) {
+        state = state * 1664525U + 1013904223U;
+        const usize result = 1U + static_cast<usize>(state >> 8U) % limit;
+        return result;
+    }
+};
+
+struct Pair final {
+    double input;
+    double output;
+};
+
+// The sixteen pairs of the acceptance (rs_any3.cpp).
+constexpr Pair pairs[] = {{44100, 48000},  {48000, 44100},  {96000, 48000}, {96000, 44100},
+                          {192000, 44100}, {192000, 48000}, {88200, 44000}, {44100, 192000},
+                          {48000, 32000},  {48000, 16000},  {8000, 48000},  {8000, 192000},
+                          {192000, 8000},  {44100, 44100},  {44100, 22050}, {11025, 44100}};
+
+bool make(const double input, const double output, const u32 channels, Resampler& resampler) {
+    ResamplerConfig config{};
+    config.channels = channels;
+    config.input_rate = input;
+    config.output_rate = output;
+    const ResamplerRefusal refusal = Resampler::create(config, resampler);
+    return refusal == ResamplerRefusal::none;
+}
+
+// Feeds `input` in random calls, flushes, returns the output.
+std::vector<float> convert(Resampler& resampler, const std::vector<float>& input, const u32 channels, const double ratio,
+                           const bool random_calls) {
+    const usize frames = input.size() / channels;
+    std::vector<float> output(channels * (static_cast<usize>(static_cast<double>(frames) / ratio) + 400000U));
+    const usize capacity = output.size() / channels;
+    Calls calls{};
+    usize position = 0;
+    usize produced = 0;
+    while (position < frames) {
+        usize count = random_calls ? calls.next(900) : frames - position;
+        if (position + count > frames) count = frames - position;
+        usize used = 0;
+        produced += resampler.process(input.data() + channels * position, count, output.data() + channels * produced,
+                                      capacity - produced, used);
+        position += used;
+        if (used == 0 && produced == capacity) break;
+    }
+    for (;;) {
+        const usize flushed = resampler.flush(output.data() + channels * produced, capacity - produced);
+        if (flushed == 0) break;
+        produced += flushed;
+    }
+    output.resize(produced * channels);
+    return output;
+}
+
+// The acceptance's tone run on one pair.
+void tones_within_bounds(const Pair& pair) {
+    const double input_rate = pair.input;
+    const double output_rate = pair.output;
+    const double ratio = input_rate / output_rate;
+    const double band = (input_rate < output_rate ? input_rate : output_rate) / 2.0;
+    const double pass = 20000.0 < 0.907 * band ? 20000.0 : 0.907 * band;
+    Resampler resampler;
+    CHECK(make(input_rate, output_rate, 2, resampler));
+    if (!resampler.ready()) return;
+    const usize frames = static_cast<usize>(input_rate * 1.5) & ~static_cast<usize>(1);
+    const double placements[3][2] = {{0.02, 1.0}, {0.5, 0.75}, {0.25, 0.95}};
+    double worst = 0.0;
+    for (const double(&placement)[2] : placements) {
+        const double left_hz = placement[0] * pass;
+        const double right_hz = placement[1] * pass;
+        std::vector<float> input(2 * frames);
+        for (usize index = 0; index < frames; ++index) {
+            input[2 * index] = static_cast<float>(std::sin(2.0 * pi * left_hz / input_rate * static_cast<double>(index) + phase));
+            input[2 * index + 1] =
+                static_cast<float>(std::sin(2.0 * pi * right_hz / input_rate * static_cast<double>(index) + phase));
+        }
+        resampler.reset();
+        const std::vector<float> output = convert(resampler, input, 2, ratio, true);
+        CHECK(resampler.ended());
+        CHECK(resampler.invariant());
+        const double latency = resampler.latency_in();
+        const usize produced = output.size() / 2;
+        const usize expected = static_cast<usize>(std::ceil((static_cast<double>(frames) + latency) / ratio));
+        CHECK(produced + 1 >= expected && produced <= expected + 1);
+        const usize first = static_cast<usize>((2.0 * latency + 2000.0) / ratio) + 16U;
+        const usize last = static_cast<usize>((static_cast<double>(frames) - latency - 2000.0) / ratio);
+        for (usize k = first; k < last && k < produced; ++k) {
+            const double t = static_cast<double>(k) * ratio - latency;
+            const double left = std::fabs(output[2 * k] - std::sin(2.0 * pi * left_hz / input_rate * t + phase));
+            const double right = std::fabs(output[2 * k + 1] - std::sin(2.0 * pi * right_hz / input_rate * t + phase));
+            if (left > worst) worst = left;
+            if (right > worst) worst = right;
+        }
+    }
+    const bool tones_ok = decibels(worst) <= -109.0;
+    if (!tones_ok) std::fprintf(stderr, "  %g -> %g: tones %.1f dB\n", input_rate, output_rate, decibels(worst));
+    CHECK(tones_ok);
+    // A tone the output cannot hold.
+    if (output_rate < input_rate) {
+        const double hz = output_rate / 2.0 + 0.35 * (input_rate / 2.0 - output_rate / 2.0);
+        std::vector<float> input(2 * frames);
+        for (usize index = 0; index < frames; ++index) {
+            const float value = static_cast<float>(std::sin(2.0 * pi * hz / input_rate * static_cast<double>(index) + phase));
+            input[2 * index] = value;
+            input[2 * index + 1] = value;
+        }
+        resampler.reset();
+        const std::vector<float> output = convert(resampler, input, 2, ratio, false);
+        const double latency = resampler.latency_in();
+        const usize produced = output.size() / 2;
+        double peak = 0.0;
+        const usize first = static_cast<usize>((2.0 * latency + 2000.0) / ratio) + 16U;
+        const usize margin = static_cast<usize>((latency + 2000.0) / ratio);
+        for (usize k = first; k + margin < produced; ++k) {
+            const double value = std::fabs(output[2 * k]);
+            if (value > peak) peak = value;
+        }
+        const bool above_ok = decibels(peak) <= -126.0;
+        if (!above_ok) std::fprintf(stderr, "  %g -> %g: above %.1f dB\n", input_rate, output_rate, decibels(peak));
+        CHECK(above_ok);
+    }
+}
+
+// A least-squares fit of one tone at `cycles` per output frame over the
+// steady part of a mono run (rs_metrics3.cpp's fit).
+struct Fit final {
+    double amplitude;
+    double residual_rms;
+};
+
+Fit fit_tone(const std::vector<float>& output, const double cycles, const double latency, const double ratio,
+             const usize input_frames) {
+    const usize first = static_cast<usize>((2.0 * latency + 3000.0) / ratio) + 64U;
+    const usize last = static_cast<usize>((static_cast<double>(input_frames) - 2.0 * latency - 3000.0) / ratio);
+    const double w = 2.0 * pi * cycles;
+    double ss = 0.0;
+    double sc = 0.0;
+    double cc = 0.0;
+    double ys = 0.0;
+    double yc = 0.0;
+    for (usize k = first; k < last && k < output.size(); ++k) {
+        const double s = std::sin(w * static_cast<double>(k));
+        const double c = std::cos(w * static_cast<double>(k));
+        ss += s * s;
+        sc += s * c;
+        cc += c * c;
+        ys += output[k] * s;
+        yc += output[k] * c;
+    }
+    const double det = ss * cc - sc * sc;
+    const double a = (ys * cc - yc * sc) / det;
+    const double b = (yc * ss - ys * sc) / det;
+    double energy = 0.0;
+    usize count = 0;
+    for (usize k = first; k < last && k < output.size(); ++k) {
+        const double e = output[k] - a * std::sin(w * static_cast<double>(k)) - b * std::cos(w * static_cast<double>(k));
+        energy += e * e;
+        ++count;
+    }
+    const Fit result{std::sqrt(a * a + b * b), std::sqrt(energy / static_cast<double>(count == 0 ? 1 : count))};
+    return result;
+}
+
+std::vector<float> mono_tone(const double rate, const double hz, const usize frames, const double amplitude) {
+    std::vector<float> result(frames);
+    for (usize index = 0; index < frames; ++index) {
+        result[index] = static_cast<float>(amplitude * std::sin(2.0 * pi * hz / rate * static_cast<double>(index) + phase));
+    }
+    return result;
+}
+
+void snr_and_passband(const double input_rate, const double output_rate, const bool passband) {
+    const double ratio = input_rate / output_rate;
+    const usize frames = static_cast<usize>(input_rate * 1.2) + 40000U;
+    {
+        Resampler resampler;
+        CHECK(make(input_rate, output_rate, 1, resampler));
+        if (!resampler.ready()) return;
+        const std::vector<float> output = convert(resampler, mono_tone(input_rate, 1000.0, frames, 0.9), 1, ratio, false);
+        const Fit fit = fit_tone(output, 1000.0 / output_rate, resampler.latency_in(), ratio, frames);
+        const double snr = decibels(fit.amplitude / std::sqrt(2.0) / fit.residual_rms);
+        const bool snr_ok = snr >= 132.0;
+        if (!snr_ok) std::fprintf(stderr, "  %g -> %g: SNR %.1f dB\n", input_rate, output_rate, snr);
+        CHECK(snr_ok);
+    }
+    if (!passband) return;
+    // 20 kHz and the band below it, in steps of 2 kHz.
+    const usize short_frames = static_cast<usize>(input_rate * 0.5) + 40000U;
+    for (double hz = 2000.0; hz <= 20000.0; hz += 2000.0) {
+        Resampler resampler;
+        CHECK(make(input_rate, output_rate, 1, resampler));
+        if (!resampler.ready()) return;
+        const std::vector<float> output = convert(resampler, mono_tone(input_rate, hz, short_frames, 0.9), 1, ratio, false);
+        const Fit fit = fit_tone(output, hz / output_rate, resampler.latency_in(), ratio, short_frames);
+        const double gain = decibels(fit.amplitude / 0.9);
+        const bool flat = gain > -0.1 && gain < 0.1;
+        if (!flat) std::fprintf(stderr, "  %g -> %g: %g Hz at %+.4f dB\n", input_rate, output_rate, hz, gain);
+        CHECK(flat);
+    }
+}
+
+// The same input in one call and in random calls: the same samples.
+void chunking_is_exact(const double input_rate, const double output_rate) {
+    const double ratio = input_rate / output_rate;
+    const usize frames = static_cast<usize>(input_rate * 0.25);
+    std::vector<float> input(2 * frames);
+    for (usize index = 0; index < frames; ++index) {
+        input[2 * index] = static_cast<float>(std::sin(0.013 * static_cast<double>(index)));
+        input[2 * index + 1] = static_cast<float>(std::cos(0.029 * static_cast<double>(index)));
+    }
+    Resampler whole;
+    Resampler pieces;
+    CHECK(make(input_rate, output_rate, 2, whole));
+    CHECK(make(input_rate, output_rate, 2, pieces));
+    if (!whole.ready() || !pieces.ready()) return;
+    const std::vector<float> one = convert(whole, input, 2, ratio, false);
+    const std::vector<float> many = convert(pieces, input, 2, ratio, true);
+    CHECK(one.size() == many.size());
+    bool same = one.size() == many.size();
+    for (usize index = 0; same && index < one.size(); ++index) same = one[index] == many[index];
+    CHECK(same);
+}
+
+// The clock: a ratio retuned within the drift control's range keeps the
+// tone bound and produces frames at the new ratio.
+void retuned_ratio(const double input_rate, const double output_rate) {
+    const double nominal = input_rate / output_rate;
+    const double offsets[] = {-1.0e-3, -2.5e-4, 2.5e-4, 1.0e-3};
+    for (const double offset : offsets) {
+        Resampler resampler;
+        CHECK(make(input_rate, output_rate, 1, resampler));
+        if (!resampler.ready()) return;
+        const double ratio = nominal * (1.0 + offset);
+        CHECK(resampler.set_ratio(ratio));
+        const usize frames = static_cast<usize>(input_rate) + 40000U;
+        const double hz = 1000.0;
+        const std::vector<float> input = mono_tone(input_rate, hz, frames, 0.9);
+        const std::vector<float> output = convert(resampler, input, 1, ratio, true);
+        CHECK(resampler.invariant());
+        const double latency = resampler.latency_in();
+        const usize expected = static_cast<usize>(std::ceil((static_cast<double>(frames) + latency) / ratio));
+        CHECK(output.size() + 2 >= expected && output.size() <= expected + 2);
+        // The output reads the input at `ratio` per frame: a 1 kHz input
+        // tone is at hz * ratio / input_rate cycles per output frame.
+        const Fit fit = fit_tone(output, hz * ratio / input_rate, latency, ratio, frames);
+        const double error = decibels(fit.residual_rms);
+        const bool clean = error <= -115.0;
+        if (!clean) std::fprintf(stderr, "  %g -> %g at %+g: residual %.1f dB\n", input_rate, output_rate, offset, error);
+        CHECK(clean);
+    }
+}
+
+} // namespace
+
+int main() {
+    for (const Pair& pair : pairs) tones_within_bounds(pair);
+    snr_and_passband(44100.0, 48000.0, true);
+    snr_and_passband(48000.0, 44100.0, true);
+    snr_and_passband(48000.0, 48000.0, false);
+    snr_and_passband(96000.0, 48000.0, false);
+    chunking_is_exact(44100.0, 48000.0);
+    chunking_is_exact(48000.0, 44100.0);
+    chunking_is_exact(192000.0, 44100.0);
+    retuned_ratio(48000.0, 48000.0);
+    retuned_ratio(44100.0, 48000.0);
+    return stxlib_tests::finish("stxlib_audio_resampler_tests");
+}

@@ -86,11 +86,17 @@ enum class StorageKind : u8 {
 // invalid_argument with HostCode::invalid_state for origin_private on the
 // main browser thread; already_exists or foreign_failure with the host's
 // code when the browser refuses the mount (a volume already there).
-[[nodiscard]] OperationStatus mount_web_storage(const Path& path, StorageKind kind) noexcept;
+struct mount_web_storage_t final {
+    [[nodiscard]] OperationStatus operator()(const Path& path, StorageKind kind) const noexcept;
+};
+inline constexpr mount_web_storage_t mount_web_storage{};
 
 // The strongest level that survives the end of the page on a volume of
 // `kind` (the table above): none, ordered or durable.
-[[nodiscard]] Durability web_storage_durability(StorageKind kind) noexcept;
+struct web_storage_durability_t final {
+    [[nodiscard]] Durability operator()(StorageKind kind) const noexcept;
+};
+inline constexpr web_storage_durability_t web_storage_durability{};
 
 // Reads every indexed_db volume back from IndexedDB, replacing what memory
 // holds, and waits until it is done: call once after mounting, before the
@@ -98,13 +104,19 @@ enum class StorageKind : u8 {
 // Failures: unsupported where Capability::web_storage is false;
 // invalid_argument with HostCode::invalid_state on the main runtime or
 // browser thread; io_failure with the host's code when IndexedDB fails.
-[[nodiscard]] OperationStatus restore_web_storage() noexcept;
+struct restore_web_storage_t final {
+    [[nodiscard]] OperationStatus operator()() const noexcept;
+};
+inline constexpr restore_web_storage_t restore_web_storage{};
 
 // The close hook: writes every indexed_db volume to IndexedDB and waits
 // until the transaction completes (ordered: the store holds this snapshot
 // or the one before). OPFS needs no persist: its files are written in
 // place, and File::sync flushes them. Failures as restore_web_storage's.
-[[nodiscard]] OperationStatus persist_web_storage() noexcept;
+struct persist_web_storage_t final {
+    [[nodiscard]] OperationStatus operator()() const noexcept;
+};
+inline constexpr persist_web_storage_t persist_web_storage{};
 
 // From any thread: asks the browser to persist every indexed_db volume
 // whenever the page is hidden or unloaded (the pagehide and
@@ -113,7 +125,10 @@ enum class StorageKind : u8 {
 // persist_web_storage from a thread before letting the page close.
 // Registering twice is harmless. Failures: unsupported where
 // Capability::web_storage is false or the runtime has no page (Node).
-[[nodiscard]] OperationStatus persist_web_storage_on_page_hide() noexcept;
+struct persist_web_storage_on_page_hide_t final {
+    [[nodiscard]] OperationStatus operator()() const noexcept;
+};
+inline constexpr persist_web_storage_on_page_hide_t persist_web_storage_on_page_hide{};
 
 // From any thread: asks for one persist of every indexed_db volume, started
 // on the main browser thread's event loop once the calls running there
@@ -128,6 +143,9 @@ enum class StorageKind : u8 {
 // nothing more where the build's file system has no indexed_db volumes
 // (WasmFS: OPFS is written in place). Failures: unsupported where
 // Capability::web_storage is false.
-[[nodiscard]] OperationStatus request_web_storage_persist() noexcept;
+struct request_web_storage_persist_t final {
+    [[nodiscard]] OperationStatus operator()() const noexcept;
+};
+inline constexpr request_web_storage_persist_t request_web_storage_persist{};
 
 } // namespace stxlib

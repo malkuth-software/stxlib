@@ -25,13 +25,19 @@ namespace stxlib {
 // part of a well-formed sequence (u32_max when the offset does not fit
 // in 32 bits). The view borrows the caller's bytes.
 // Requirement: bytes is non-null unless count is zero.
-[[nodiscard]] OperationResult<TextView> validate_utf8(const char* bytes, usize count) noexcept;
+struct validate_utf8_t final {
+    [[nodiscard]] OperationResult<TextView> operator()(const char* bytes, usize count) const noexcept;
+};
+inline constexpr validate_utf8_t validate_utf8{};
 
 // Byte-wise order of two texts: negative when left sorts first, zero when
 // equal, positive when right sorts first. For well-formed UTF-8 this is the
 // order of the code point sequences (Unicode section 2.5: UTF-8 preserves
 // code point order). No normalisation and no locale (D9 a).
-[[nodiscard]] i32 compare_text(TextView left, TextView right) noexcept;
+struct compare_text_t final {
+    [[nodiscard]] i32 operator()(TextView left, TextView right) const noexcept;
+};
+inline constexpr compare_text_t compare_text{};
 
 // Owned, growable UTF-8 text on STXlib's allocator: the owned vocabulary's
 // replacement for std::string at a public surface (owner, D15 before 1.0).

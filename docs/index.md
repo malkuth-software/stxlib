@@ -15,7 +15,8 @@ it holds, how to build it and the rules it keeps.
   of the house style.
 - [Integrity (STXC)](INTEGRITY.md): where the integrity document lives.
 - [stxlib::textlayout](TEXTLAYOUT.md), [stxlib::xml in bounded
-  memory](XML.md), [the I/O layer](dev/io_layer.md) and the
+  memory](XML.md), [the I/O layer](dev/io_layer.md), [the optimisation
+  divergence builds](dev/divergence_builds.md) and the
   [trivial_abi review](TRIVIAL_ABI_REVIEW.md).
 
 ## Sideloading

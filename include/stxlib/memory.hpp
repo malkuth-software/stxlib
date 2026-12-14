@@ -84,26 +84,38 @@ enum class Backend : u8 {
     stx_minmallocpp = 3,
 };
 
-[[nodiscard]] Backend backend() noexcept;
+struct backend_t final {
+    [[nodiscard]] Backend operator()() const noexcept;
+};
+inline constexpr backend_t backend{};
 
 // True when this build tags its blocks and checks them on release.
-[[nodiscard]] bool tags_checked() noexcept;
+struct tags_checked_t final {
+    [[nodiscard]] bool operator()() const noexcept;
+};
+inline constexpr tags_checked_t tags_checked{};
 
 // Allocates `size` bytes aligned to `alignment`, a power of two. A size of
 // zero yields a unique non-null block. Returns null when alignment is not a
 // power of two, when the size cannot be represented with the alignment's
 // bookkeeping, or when memory is exhausted. Never throws and never calls the
 // new-handler.
-// ic: Requires power_of_two(alignment), else returns null, unchanged. Fails exhausted (memory is exhausted, or the size
-// ic: is not representable with the alignment's bookkeeping: a null result), unchanged. Returns void*, owned by the
-// ic: caller.
-[[nodiscard]] STXLIB_NO_UNWIND void* allocate(usize size, usize alignment) noexcept;
+struct allocate_t final {
+    // ic: Requires power_of_two(alignment), else returns null, unchanged. Fails exhausted (memory is exhausted, or the
+    // ic: size is not representable with the alignment's bookkeeping: a null result), unchanged. Returns void*, owned
+    // ic: by the caller.
+    [[nodiscard]] STXLIB_NO_UNWIND void* operator()(usize size, usize alignment) const noexcept;
+};
+inline constexpr allocate_t allocate{};
 
 // Releases a block from allocate; null is a no-op. A block from anywhere
 // else, or released twice, ends the process with stx_minmallocpp and in the
 // tag-checking mode, which is every default build; it is undefined
 // behaviour only in a host-backend build whose tags were turned OFF.
-// ic: Transfers the block from caller to the allocator.
-STXLIB_NO_UNWIND void release(void* address) noexcept;
+struct release_t final {
+    // ic: Transfers the block from caller to the allocator.
+    STXLIB_NO_UNWIND void operator()(void* address) const noexcept;
+};
+inline constexpr release_t release{};
 
 } // namespace stxlib::memory

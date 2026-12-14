@@ -19,6 +19,9 @@ include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_OPEN
 include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_OWN STXLIB_EARLY_EXIT_ANNOTATE("own")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
 include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_EARLY_EXIT_WHOLE_BODY STXLIB_EARLY_EXIT_ANNOTATE("whole")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
 include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_NO_UNWIND STXLIB_EARLY_EXIT_ANNOTATE("no_unwind")	smell (D1: early_exit.hpp is a smell, not a blind rewrite): an attribute (clang::annotate) under a short name; constexpr cannot carry one
+include/stxlib/detail/poison.hpp	macro.object	#define STXLIB_POISONING 0	stays: a build switch read by #if (whether AddressSanitizer is on, for the slot poisoning)
+include/stxlib/detail/poison.hpp	macro.object	#define STXLIB_POISONING 1	stays: a build switch read by #if (whether AddressSanitizer is on, for the slot poisoning)
+include/stxlib/detail/poison.hpp	macro.object	#define STXLIB_POISONING 1	stays: a build switch read by #if (whether AddressSanitizer is on, for the slot poisoning)
 include/stxlib/require.hpp	macro.function	#define STXLIB_REQUIRE(condition, message) \	stays: needs __FILE__ and __LINE__ of the caller and must not evaluate the message unless the condition fails; std::source_location is the later by-hand change
 include/stxlib/thread_safety.hpp	macro.flag	#define STXLIB_LOCK_FUNCTION	stays: the empty form of an attribute or export macro
 include/stxlib/thread_safety.hpp	macro.flag	#define STXLIB_LOCK_STATE_FUNCTION	stays: the empty form of an attribute or export macro
@@ -72,6 +75,23 @@ src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_WASM 1	stays: a
 src/algorithms/conv/variant.inc	macro.object	#define STXLIB_CONV_X86 1	stays: a build switch read by #if
 src/algorithms/crc32c.cpp	macro.object	#define STXLIB_CRC32C_ARM64_COMPILED 1	stays: a build switch read by #if
 src/algorithms/crc32c.cpp	macro.object	#define STXLIB_CRC32C_X86_COMPILED 1	stays: a build switch read by #if
+src/algorithms/drape/kernels_avx2_fma.cpp	macro.object	#define STXLIB_DRAPE_LEVEL 2	stays: a build switch read by #if
+src/algorithms/drape/kernels_avx2_fma.cpp	macro.object	#define STXLIB_DRAPE_VARIANT avx2_fma	stays: a build switch read by #if
+src/algorithms/drape/kernels_scalar.cpp	macro.object	#define STXLIB_DRAPE_LEVEL 0	stays: a build switch read by #if
+src/algorithms/drape/kernels_scalar.cpp	macro.object	#define STXLIB_DRAPE_VARIANT scalar	stays: a build switch read by #if
+src/algorithms/drape/kernels_v128.cpp	macro.object	#define STXLIB_DRAPE_LEVEL 1	stays: a build switch read by #if
+src/algorithms/drape/kernels_v128.cpp	macro.object	#define STXLIB_DRAPE_VARIANT v128	stays: a build switch read by #if
+src/algorithms/drape/variant.inc	macro.flag	#define STXLIB_DRAPE_TARGET_POP	stays: the empty form of an attribute or export macro
+src/algorithms/drape/variant.inc	macro.flag	#define STXLIB_DRAPE_TARGET_PUSH	stays: the empty form of an attribute or export macro
+src/algorithms/drape/variant.inc	macro.object	#define STXLIB_DRAPE_INLINE __forceinline	stays: an inlining keyword spelled per compiler; constexpr cannot carry one
+src/algorithms/drape/variant.inc	macro.object	#define STXLIB_DRAPE_INLINE inline __attribute__((always_inline))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/algorithms/drape/variant.inc	macro.object	#define STXLIB_DRAPE_NEON 1	stays: a build switch read by #if
+src/algorithms/drape/variant.inc	macro.object	#define STXLIB_DRAPE_RESTRICT __restrict	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/algorithms/drape/variant.inc	macro.object	#define STXLIB_DRAPE_RESTRICT __restrict__	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/algorithms/drape/variant.inc	macro.object	#define STXLIB_DRAPE_TARGET_POP _Pragma("clang attribute pop")	stays: a _Pragma target region opened and closed per compiler; constexpr cannot carry a pragma
+src/algorithms/drape/variant.inc	macro.object	#define STXLIB_DRAPE_TARGET_PUSH _Pragma("clang attribute push(__attribute__((target(\"avx2,fma\"))), apply_to = function)")	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+src/algorithms/drape/variant.inc	macro.object	#define STXLIB_DRAPE_WASM 1	stays: a build switch read by #if
+src/algorithms/drape/variant.inc	macro.object	#define STXLIB_DRAPE_X86 1	stays: a build switch read by #if
 src/algorithms/fft/checked_lanes.hpp	macro.object	#define STXLIB_FFT_CHECKED_LANES_ON 0	stays: a build switch read by #if
 src/algorithms/fft/checked_lanes.hpp	macro.object	#define STXLIB_FFT_CHECKED_LANES_ON 1	stays: a build switch read by #if
 src/algorithms/fft/kernels_avx2_fma.cpp	macro.object	#define STXLIB_FFT_LEVEL 2	stays: a build switch read by #if

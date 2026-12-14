@@ -33,6 +33,7 @@
 
 #include "algorithms/xml/characters.hpp"
 #include "algorithms/xml/core.hpp"
+#include "stxlib/view.hpp"
 #include "stxlib/xml.hpp"
 
 #include <new>
@@ -128,10 +129,10 @@ private:
     // One internal general entity a lenient DOCTYPE declared: its name in
     // the input and its decoded value in tables_.entity_text.
     struct DeclaredEntity final {
-        usize name_offset{0};
-        usize name_count{0};
-        usize value_offset{0};
-        usize value_count{0};
+        usize name_offset;
+        usize name_count;
+        usize value_offset;
+        usize value_count;
     };
 
     // Lines and columns are computed only when a diagnostic is reported, by
@@ -274,7 +275,8 @@ private:
         // Not UTF-8, so compared as bytes rather than as TextView literals.
         constexpr char utf16_big_endian[2] = {static_cast<char>(0xFE), static_cast<char>(0xFF)};
         constexpr char utf16_little_endian[2] = {static_cast<char>(0xFF), static_cast<char>(0xFE)};
-        const bool utf16_mark = looking_at_bytes(utf16_big_endian, 2) || looking_at_bytes(utf16_little_endian, 2);
+        const bool utf16_mark = looking_at_bytes(View<char>(utf16_big_endian).data(), 2) ||
+                                looking_at_bytes(View<char>(utf16_little_endian).data(), 2);
         const bool zero_byte = count_ >= 2U && (bytes_[0] == '\0' || bytes_[1] == '\0');
         if (utf16_mark || zero_byte) return fail(Error::unsupported_encoding, 0);
         return true;
@@ -538,7 +540,7 @@ private:
                 u32 scalar = 0;
                 if (!parse_character_reference(reference, scalar)) return false;
                 char encoded[4] = {};
-                const usize written = encode_utf8(scalar, encoded);
+                const usize written = encode_utf8(scalar, MutableView<char>(encoded).data());
                 for (usize index = 0; index < written; ++index) {
                     if (!push_entity_byte(encoded[index])) return false;
                 }
@@ -559,11 +561,7 @@ private:
         ++offset_;
         if (find_entity(name_start, name_count) != entity_count_) return true;
         if (entity_count_ == declared_entity_ceiling) return fail(Error::entity_refused, start);
-        DeclaredEntity& entity = entities_[entity_count_];
-        entity.name_offset = name_start;
-        entity.name_count = name_count;
-        entity.value_offset = value_offset;
-        entity.value_count = entity_used_ - value_offset;
+        entities_[entity_count_] = DeclaredEntity{name_start, name_count, value_offset, entity_used_ - value_offset};
         ++entity_count_;
         return true;
     }
@@ -711,6 +709,14 @@ private:
         if (at_end()) return fail(Error::unexpected_end, offset_);
         bool first = true;
         while (!at_end()) {
+            const u8 byte = static_cast<u8>(bytes_[offset_]);
+            if (byte < 128U) {
+                if (!detail::ascii_name_byte(byte, first)) { break; }
+                first = false;
+                ++offset_;
+                if (offset_ - start > limits_.maximum_name_bytes) { return fail(Error::name_too_long, start); }
+                continue;
+            }
             const DecodedCharacter decoded = decode_utf8(bytes_, count_, offset_);
             if (decoded.length == 0U) return fail(Error::invalid_utf8, offset_);
             const bool admitted = first ? is_name_start(decoded.scalar) : is_name_character(decoded.scalar);
@@ -830,8 +836,8 @@ private:
         // A reference is at least four bytes ("&#9;") and its UTF-8 at most
         // four, so the arena never runs ahead of the input.
         char encoded[4] = {};
-        const usize written = encode_utf8(value, encoded);
-        const bool appended = append_bytes(encoded, written);
+        const usize written = encode_utf8(value, MutableView<char>(encoded).data());
+        const bool appended = append_bytes(View<char>(encoded).data(), written);
         return appended;
     }
 
@@ -875,6 +881,24 @@ private:
         return true;
     }
 
+    // Do not skip over a refusal. Stop before the first byte that could
+    // exceed either budget. The scalar path then reports exactly its
+    // original error (including attribute and text offset differences).
+    template <char Stop>
+    bool copy_plain(const usize used) noexcept {
+        if (used >= limits_.maximum_value_bytes) { return false; }
+        const usize room = tables_.arena_capacity - arena_used_;
+        const usize value_room = limits_.maximum_value_bytes - used;
+        const usize cap = room < value_room ? room : value_room;
+        const usize rest = count_ - offset_;
+        const usize size = detail::literal_prefix<Stop>(bytes_ + offset_, cap < rest ? cap : rest);
+        if (!size) { return false; }
+        std::memmove(arena() + arena_used_, bytes_ + offset_, size);
+        arena_used_ += size;
+        offset_ += size;
+        return true;
+    }
+
     // Reads a quoted attribute value into the arena, applying XML 1.0
     // attribute-value normalization: a literal tab, CR, LF or CR LF becomes
     // one space; the same characters written as references are kept.
@@ -909,6 +933,16 @@ private:
                 ++offset_;
                 continue;
             }
+            // Values such as x='0' are already fully classified here.
+            // The terminating quote makes the one-byte run definite.
+            if (static_cast<u8>(byte) >= 32U && static_cast<u8>(byte) < 128U &&
+                offset_ + 1U < count_ && bytes_[offset_ + 1U] == quote) {
+                if (!append_byte(byte)) { return false; }
+                ++offset_;
+                continue;
+            }
+            const usize used = arena_used_ - value_offset;
+            if (quote == '"' ? copy_plain<'"'>(used) : copy_plain<'\''>(used)) { continue; }
             const DecodedCharacter decoded = decode_utf8(bytes_, count_, offset_);
             if (decoded.length == 0U) return fail(Error::invalid_utf8, offset_);
             if (!is_xml_character(decoded.scalar)) return fail(Error::invalid_character, offset_);
@@ -1017,6 +1051,7 @@ private:
             parent.has_element_child = true;
             link_child(parent, index);
         }
+        usize attribute_bits = 0;
         while (true) {
             const bool spaced = skip_space();
             if (at_end()) return fail(Error::unexpected_end, offset_);
@@ -1046,18 +1081,21 @@ private:
                 return true;
             }
             if (!spaced) return fail(Error::syntax_error, offset_);
-            if (!read_attribute(index)) return false;
+            if (!read_attribute(index, attribute_bits)) { return false; }
         }
     }
 
     // One attribute of element `index`, at its name.
-    bool read_attribute(const u32 index) noexcept {
+    bool read_attribute(const u32 index, usize& attribute_bits) noexcept {
         const usize attribute_start = offset_;
         usize name_start = 0;
         usize name_count = 0;
         if (!read_name(name_start, name_count)) return false;
         const detail::Node& element = tables_.nodes[index];
-        for (u32 earlier = 0; earlier < element.attribute_count; ++earlier) {
+        const usize bit = detail::attribute_bit(bytes_ + name_start, name_count);
+        const u32 candidates = (attribute_bits & bit) != 0 ? element.attribute_count : 0U;
+        attribute_bits |= bit;
+        for (u32 earlier = 0; earlier < candidates; ++earlier) {
             const detail::Attribute& other = tables_.attributes[element.first_attribute + earlier];
             if (other.name_count != name_count) continue;
             const char* const other_name = arena() + other.name_offset;
@@ -1141,6 +1179,7 @@ private:
         while (!at_end()) {
             const char byte = bytes_[offset_];
             if (byte == '<' || byte == '&') break;
+            if (copy_plain<']'>(run_bytes(current))) { continue; }
             const usize character_offset = offset_;
             if (byte == '\r') {
                 if (!append_byte('\n')) return false;
@@ -1165,6 +1204,7 @@ private:
         offset_ += 9;
         const Frame& current = top_frame();
         while (!at_end()) {
+            if (copy_plain<']'>(run_bytes(current))) { continue; }
             if (looking_at("]]>")) {
                 offset_ += 3;
                 return true;
@@ -1191,32 +1231,32 @@ private:
         while (open_count_ != 0U) {
             if (at_end()) return fail(Error::unexpected_end, offset_);
             const char byte = bytes_[offset_];
-            bool read = false;
+            bool advanced = false;
             if (byte == '&') {
-                read = read_reference(false);
-                if (read && run_bytes(top_frame()) > limits_.maximum_value_bytes) {
+                advanced = read_reference(false);
+                if (advanced && run_bytes(top_frame()) > limits_.maximum_value_bytes) {
                     return fail(Error::value_too_long, offset_);
                 }
             } else if (byte != '<') {
-                read = read_character_data();
+                advanced = read_character_data();
             } else if (looking_at("</")) {
-                read = read_end_tag();
+                advanced = read_end_tag();
             } else if (looking_at("<!--")) {
-                read = read_comment();
+                advanced = read_comment();
             } else if (looking_at("<![CDATA[")) {
                 if (!lenient()) return fail(Error::cdata_refused, offset_);
-                read = read_cdata();
+                advanced = read_cdata();
             } else if (looking_at("<!DOCTYPE")) {
                 return fail(Error::doctype_refused, offset_);
             } else if (looking_at("<!")) {
                 return fail(Error::syntax_error, offset_);
             } else if (looking_at("<?")) {
                 if (!lenient()) return fail(Error::processing_instruction_refused, offset_);
-                read = skip_processing_instruction();
+                advanced = skip_processing_instruction();
             } else {
-                read = read_start_tag();
+                advanced = read_start_tag();
             }
-            if (!read) return false;
+            if (!advanced) return false;
         }
         return true;
     }
@@ -1240,7 +1280,10 @@ private:
     // Lenient entities (relaxation 1): names in the input, decoded values
     // in tables_.entity_text[0, entity_used_), and the bytes expanded so
     // far.
-    DeclaredEntity entities_[declared_entity_ceiling]{};
+    // Only entries below entity_count_ exist logically. Publish each
+    // complete record before increasing the count. Strict reads never
+    // use this workspace, so do not clear 64 records on every read.
+    DeclaredEntity entities_[declared_entity_ceiling];
     u32 entity_count_{0};
     usize entity_used_{0};
     usize expanded_bytes_{0};

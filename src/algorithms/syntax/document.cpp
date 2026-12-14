@@ -20,6 +20,7 @@
 #include "stxlib/memory.hpp"
 #include "stxlib/row_height_index.hpp"
 #include "stxlib/vector.hpp"
+#include "stxlib/view.hpp"
 
 #include <new>
 
@@ -103,7 +104,9 @@ constexpr usize batch_lines = 1024;
         pending = pending + 1;
         lexed = lexed + 1;
         if (pending == batch_lines || !line.terminated) {
-            if (append_rows(document.lines, lengths, pending).failed()) return exhausted("stxlib.syntax.document.reset");
+            if (append_rows(document.lines, View<i64>(lengths).data(), pending).failed()) {
+                return exhausted("stxlib.syntax.document.reset");
+            }
             pending = 0;
         }
         if (!line.terminated) break;

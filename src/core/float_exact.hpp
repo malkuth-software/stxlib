@@ -638,6 +638,43 @@ template <typename T>
 
 namespace detail {
 
+// The array forms the exact predicates below use: each array keeps its
+// bound, and the counts are checked against it before the pointer form
+// runs (array-decay, STXC IU3: these are the pass's named helpers).
+struct bounded_expansion_sum_t final {
+    template <usize E, usize F, usize H>
+    usize operator()(const double (&e)[E], const usize elen, const double (&f)[F], const usize flen,
+                     double (&h)[H]) const noexcept {
+        STXLIB_FLOAT_REQUIRE(elen <= E && flen <= F && elen + flen <= H,
+                             "float_exact::expansion_sum: a count exceeds its array");
+        const usize result = expansion_sum(e, elen, f, flen, h);
+        return result;
+    }
+};
+inline constexpr bounded_expansion_sum_t bounded_expansion_sum{};
+
+struct bounded_expansion_product_t final {
+    template <usize E, usize F, usize H, usize S>
+    usize operator()(const double (&e)[E], const usize elen, const double (&f)[F], const usize flen, double (&h)[H],
+                     double (&scratch)[S]) const noexcept {
+        STXLIB_FLOAT_REQUIRE(elen <= E && flen <= F && 2 * elen * flen <= H && 4 * elen * flen <= S,
+                             "float_exact::expansion_product: a count exceeds its array");
+        const usize result = expansion_product(e, elen, f, flen, h, scratch);
+        return result;
+    }
+};
+inline constexpr bounded_expansion_product_t bounded_expansion_product{};
+
+struct bounded_expansion_sign_t final {
+    template <usize E>
+    [[nodiscard]] i32 operator()(const double (&e)[E], const usize elen) const noexcept {
+        STXLIB_FLOAT_REQUIRE(elen <= E, "float_exact::expansion_sign: the count exceeds the array");
+        const i32 result = expansion_sign(e, elen);
+        return result;
+    }
+};
+inline constexpr bounded_expansion_sign_t bounded_expansion_sign{};
+
 // The exact orient2d determinant's sign: the six products of
 // ax*by - ax*cy - cx*by - ay*bx + ay*cx + cy*bx, each exact as a two-
 // component expansion, summed exactly.
@@ -655,14 +692,14 @@ namespace detail {
     double first[4]{};
     double second[4]{};
     double third[4]{};
-    const usize first_count = expansion_sum(terms[0], 2, terms[1], 2, first);
-    const usize second_count = expansion_sum(terms[2], 2, terms[3], 2, second);
-    const usize third_count = expansion_sum(terms[4], 2, terms[5], 2, third);
+    const usize first_count = bounded_expansion_sum(terms[0], 2, terms[1], 2, first);
+    const usize second_count = bounded_expansion_sum(terms[2], 2, terms[3], 2, second);
+    const usize third_count = bounded_expansion_sum(terms[4], 2, terms[5], 2, third);
     double partial[8]{};
-    const usize partial_count = expansion_sum(first, first_count, second, second_count, partial);
+    const usize partial_count = bounded_expansion_sum(first, first_count, second, second_count, partial);
     double total[12]{};
-    const usize total_count = expansion_sum(partial, partial_count, third, third_count, total);
-    const i32 result = expansion_sign(total, total_count);
+    const usize total_count = bounded_expansion_sum(partial, partial_count, third, third_count, total);
+    const i32 result = bounded_expansion_sign(total, total_count);
     return result;
 }
 
@@ -680,10 +717,10 @@ inline usize cross_term(const double (&x)[2], const double (&y)[2], const double
     double scratch[16]{};
     double left[8]{};
     double right[8]{};
-    const usize left_count = expansion_product(x, 2, y, 2, left, scratch);
-    const usize right_count = expansion_product(z, 2, w, 2, right, scratch);
+    const usize left_count = bounded_expansion_product(x, 2, y, 2, left, scratch);
+    const usize right_count = bounded_expansion_product(z, 2, w, 2, right, scratch);
     for (usize index = 0; index < right_count; ++index) right[index] = -right[index];
-    const usize result = expansion_sum(left, left_count, right, right_count, out);
+    const usize result = bounded_expansion_sum(left, left_count, right, right_count, out);
     return result;
 }
 
@@ -692,9 +729,9 @@ inline usize lift_term(const double (&x)[2], const double (&y)[2], double (&out)
     double scratch[16]{};
     double xx[8]{};
     double yy[8]{};
-    const usize xx_count = expansion_product(x, 2, x, 2, xx, scratch);
-    const usize yy_count = expansion_product(y, 2, y, 2, yy, scratch);
-    const usize result = expansion_sum(xx, xx_count, yy, yy_count, out);
+    const usize xx_count = bounded_expansion_product(x, 2, x, 2, xx, scratch);
+    const usize yy_count = bounded_expansion_product(y, 2, y, 2, yy, scratch);
+    const usize result = bounded_expansion_sum(xx, xx_count, yy, yy_count, out);
     return result;
 }
 
@@ -730,17 +767,17 @@ inline usize lift_term(const double (&x)[2], const double (&y)[2], double (&out)
     usize total_count = 0;
     for (usize index = 0; index < 3; ++index) {
         const usize term_count =
-            expansion_product(lift[index], lift_counts[index], cross[index], cross_counts[index], term, scratch);
+            bounded_expansion_product(lift[index], lift_counts[index], cross[index], cross_counts[index], term, scratch);
         if (total_count == 0) {
             for (usize component = 0; component < term_count; ++component) total[component] = term[component];
             total_count = term_count;
         } else {
-            const usize next_count = expansion_sum(total, total_count, term, term_count, next);
+            const usize next_count = bounded_expansion_sum(total, total_count, term, term_count, next);
             for (usize component = 0; component < next_count; ++component) total[component] = next[component];
             total_count = next_count;
         }
     }
-    const i32 result = expansion_sign(total, total_count);
+    const i32 result = bounded_expansion_sign(total, total_count);
     return result;
 }
 

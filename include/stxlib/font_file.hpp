@@ -192,13 +192,19 @@ struct GlyphOutline final {
 
 // Reads face `face` of the font in `bytes` (0 for a font that is not a
 // collection).
-[[nodiscard]] OperationStatus open_font(View<u8> bytes, u32 face, Font& font) noexcept;
+struct open_font_t final {
+    [[nodiscard]] OperationStatus operator()(View<u8> bytes, u32 face, Font& font) const noexcept;
+};
+inline constexpr open_font_t open_font{};
 
 // How many faces the bytes hold: a collection's count (TTC or OTC), 1 for
 // one font, 0 for bytes that are neither (a collection of no face, or one
 // whose list of faces is not inside the bytes, is neither). Only the
 // header is read: a face counted may still be refused by open_font.
-[[nodiscard]] u32 face_count(View<u8> bytes) noexcept;
+struct face_count_t final {
+    [[nodiscard]] u32 operator()(View<u8> bytes) const noexcept;
+};
+inline constexpr face_count_t face_count{};
 
 // A name of the font, as UTF-8 in `text` (emptied first; empty when the
 // font has no such name). The record is chosen as FreeType 2.14.2 chooses
@@ -212,17 +218,29 @@ struct GlyphOutline final {
 // read as Mac Roman. It ends at a U+0000, as FreeType's does. Linear in
 // the table's records; the text is at most 3 bytes for each byte of the
 // record's string. out_of_memory is the only failure.
-[[nodiscard]] OperationStatus font_name(const Font& font, u32 name_id, Vector<char>& text) noexcept;
+struct font_name_t final {
+    [[nodiscard]] OperationStatus operator()(const Font& font, u32 name_id, Vector<char>& text) const noexcept;
+};
+inline constexpr font_name_t font_name{};
 
 // The family and style names, by FreeType 2.14.2's rule (its
 // family_name and style_name): when OS/2's fsSelection has bit 8, the
 // typographic name (16, 17) and then the plain one (1, 2); otherwise the
 // WWS name (21, 22), then the typographic one, then the plain one.
-[[nodiscard]] OperationStatus family_name(const Font& font, Vector<char>& text) noexcept;
-[[nodiscard]] OperationStatus style_name(const Font& font, Vector<char>& text) noexcept;
+struct family_name_t final {
+    [[nodiscard]] OperationStatus operator()(const Font& font, Vector<char>& text) const noexcept;
+};
+inline constexpr family_name_t family_name{};
+struct style_name_t final {
+    [[nodiscard]] OperationStatus operator()(const Font& font, Vector<char>& text) const noexcept;
+};
+inline constexpr style_name_t style_name{};
 
 // The glyph for a character, or 0 when the font has none.
-[[nodiscard]] u32 glyph_of(const Font& font, u32 character) noexcept;
+struct glyph_of_t final {
+    [[nodiscard]] u32 operator()(const Font& font, u32 character) const noexcept;
+};
+inline constexpr glyph_of_t glyph_of{};
 
 // A stretch of characters in a row that the character map has an entry
 // for: `first` to `last`, and the entry's own number in the map.
@@ -237,59 +255,92 @@ struct MappedStretch final {
 // Unicode characters. One search of the map (by halving: a format 4 map
 // out of order may have stretches passed over). For going through what a font maps without asking for every
 // character there is.
-[[nodiscard]] bool next_stretch(const Font& font, u32 from, MappedStretch& stretch) noexcept;
+struct next_stretch_t final {
+    [[nodiscard]] bool operator()(const Font& font, u32 from, MappedStretch& stretch) const noexcept;
+};
+inline constexpr next_stretch_t next_stretch{};
 
 // The glyph of a character of a stretch next_stretch gave for this font
 // (glyph_of's answer, without the search), or 0.
-[[nodiscard]] u32 glyph_in_stretch(const Font& font, const MappedStretch& stretch, u32 character) noexcept;
+struct glyph_in_stretch_t final {
+    [[nodiscard]] u32 operator()(const Font& font, const MappedStretch& stretch, u32 character) const noexcept;
+};
+inline constexpr glyph_in_stretch_t glyph_in_stretch{};
 
 // Whether the font's table of substitutions lists the feature `tag` (four
 // letters as one number, the first highest: 'smcp' is 0x736D6370).
-[[nodiscard]] bool has_feature(const Font& font, u32 tag) noexcept;
+struct has_feature_t final {
+    [[nodiscard]] bool operator()(const Font& font, u32 tag) const noexcept;
+};
+inline constexpr has_feature_t has_feature{};
 
 // The glyph of a character followed by a variation selector: 0 when the
 // font lists no such sequence; `use_default` set when the font says the
 // sequence is the character's own glyph (glyph_of gives it).
-[[nodiscard]] u32 variation_glyph(const Font& font, u32 character, u32 selector, bool& use_default) noexcept;
+struct variation_glyph_t final {
+    [[nodiscard]] u32 operator()(const Font& font, u32 character, u32 selector, bool& use_default) const noexcept;
+};
+inline constexpr variation_glyph_t variation_glyph{};
 
 // A glyph's advance in font units, or 0 for a glyph the font has not.
-[[nodiscard]] i32 advance_of(const Font& font, u32 glyph) noexcept;
+struct advance_of_t final {
+    [[nodiscard]] i32 operator()(const Font& font, u32 glyph) const noexcept;
+};
+inline constexpr advance_of_t advance_of{};
 
 // Whether this build checks, at run time, that what stxlib::glyphs holds
 // agrees with itself at the end of every call (a checked test build:
 // src/algorithms/glyphs/glyph_checks.hpp).
-[[nodiscard]] bool glyph_checks_enabled() noexcept;
+struct glyph_checks_enabled_t final {
+    [[nodiscard]] bool operator()() const noexcept;
+};
+inline constexpr glyph_checks_enabled_t glyph_checks_enabled{};
 
 // A glyph's outline in font units. An empty glyph (a space) succeeds with
 // no points.
-[[nodiscard]] OperationStatus load_glyph(const Font& font, u32 glyph, const FontLimits& limits,
-                                         GlyphOutline& outline) noexcept;
+struct load_glyph_t final {
+    [[nodiscard]] OperationStatus operator()(const Font& font, u32 glyph, const FontLimits& limits,
+                                             GlyphOutline& outline) const noexcept;
+};
+inline constexpr load_glyph_t load_glyph{};
 
 // A glyph's outline in 26.6 pixels, without hinting, at 16.16 scales
 // (scale_of). For a TrueType glyph put together from others this is not
 // load_glyph's outline scaled: each part's points and each part's offset
 // are scaled and rounded on their own, as TrueType has it, and a point can
 // fall 1/64 of a pixel from where scaling the whole would put it.
-[[nodiscard]] OperationStatus load_scaled_glyph(const Font& font, u32 glyph, i64 x_scale, i64 y_scale,
-                                                const FontLimits& limits, GlyphOutline& outline) noexcept;
+struct load_scaled_glyph_t final {
+    [[nodiscard]] OperationStatus operator()(const Font& font, u32 glyph, i64 x_scale, i64 y_scale,
+                                                    const FontLimits& limits, GlyphOutline& outline) const noexcept;
+};
+inline constexpr load_scaled_glyph_t load_scaled_glyph{};
 
 // The scale that takes font units to 26.6 pixels at a size given in 26.6
 // pixels to the em, as 16.16: size * 65536 / units per em, rounded.
-[[nodiscard]] i64 scale_of(const Font& font, i64 size) noexcept;
+struct scale_of_t final {
+    [[nodiscard]] i64 operator()(const Font& font, i64 size) const noexcept;
+};
+inline constexpr scale_of_t scale_of{};
 
 // Every point times a 16.16 scale, rounded to the nearest unit, halves away
 // from zero: font units to 26.6 pixels. invalid_argument, the outline as it
 // was, for a scale not above 0 or above 2^32, or a point that would come
 // farther than 2^30 from the origin either way (the bound every outline the
 // reader gives keeps, in font units and scaled).
-[[nodiscard]] OperationStatus scale_outline(GlyphOutline& outline, i64 x_scale, i64 y_scale) noexcept;
+struct scale_outline_t final {
+    [[nodiscard]] OperationStatus operator()(GlyphOutline& outline, i64 x_scale, i64 y_scale) const noexcept;
+};
+inline constexpr scale_outline_t scale_outline{};
 
 // The outline as segments, for measure and render (glyph_mask.hpp). Two
 // quadratic control points in a row have a point of the curve between
 // them, their mean with each coordinate rounded down; a contour that
 // begins on a control point begins at its last point if that is on the
 // curve, else between the two.
-[[nodiscard]] OperationStatus to_segments(const GlyphOutline& outline, Vector<Segment>& segments,
-                                          Vector<Point>& points) noexcept;
+struct to_segments_t final {
+    [[nodiscard]] OperationStatus operator()(const GlyphOutline& outline, Vector<Segment>& segments,
+                                              Vector<Point>& points) const noexcept;
+};
+inline constexpr to_segments_t to_segments{};
 
 } // namespace stxlib::glyphs

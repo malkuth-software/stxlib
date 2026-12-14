@@ -180,67 +180,79 @@ enum class Fraction : u8 {
 
 } // namespace detail
 
-[[nodiscard]] constexpr IntegerRounding round_to_i64(const double x, const Rounding rule) noexcept {
-    const u64 bits = __builtin_bit_cast(u64, x);
-    const bool negative = (bits >> 63) != 0;
-    const u32 biased = static_cast<u32>((bits >> 52) & 0x7ffu);
-    const u64 mantissa = bits & ((static_cast<u64>(1) << 52) - 1u);
-    if (biased == 0x7ffu) {
-        if (mantissa != 0) return IntegerRounding::not_a_number();
-        return negative ? IntegerRounding::below_range() : IntegerRounding::above_range();
+struct round_to_i64_t final {
+    [[nodiscard]] constexpr IntegerRounding operator()(const double x, const Rounding rule) const noexcept {
+        const u64 bits = __builtin_bit_cast(u64, x);
+        const bool negative = (bits >> 63) != 0;
+        const u32 biased = static_cast<u32>((bits >> 52) & 0x7ffu);
+        const u64 mantissa = bits & ((static_cast<u64>(1) << 52) - 1u);
+        if (biased == 0x7ffu) {
+            if (mantissa != 0) return IntegerRounding::not_a_number();
+            return negative ? IntegerRounding::below_range() : IntegerRounding::above_range();
+        }
+        // Zero, and a subnormal read as zero.
+        if (biased == 0) return IntegerRounding::of(0);
+        const u64 significand = mantissa | (static_cast<u64>(1) << 52);
+        const IntegerRounding result =
+            detail::round_normal(negative, significand, static_cast<i32>(biased) - 1023, 52, rule);
+        return result;
     }
-    // Zero, and a subnormal read as zero.
-    if (biased == 0) return IntegerRounding::of(0);
-    const u64 significand = mantissa | (static_cast<u64>(1) << 52);
-    const IntegerRounding result =
-        detail::round_normal(negative, significand, static_cast<i32>(biased) - 1023, 52, rule);
-    return result;
-}
 
-[[nodiscard]] constexpr IntegerRounding round_to_i64(const float x, const Rounding rule) noexcept {
-    const u32 bits = __builtin_bit_cast(u32, x);
-    const bool negative = (bits >> 31) != 0;
-    const u32 biased = (bits >> 23) & 0xffu;
-    const u32 mantissa = bits & ((static_cast<u32>(1) << 23) - 1u);
-    if (biased == 0xffu) {
-        if (mantissa != 0) return IntegerRounding::not_a_number();
-        return negative ? IntegerRounding::below_range() : IntegerRounding::above_range();
+    [[nodiscard]] constexpr IntegerRounding operator()(const float x, const Rounding rule) const noexcept {
+        const u32 bits = __builtin_bit_cast(u32, x);
+        const bool negative = (bits >> 31) != 0;
+        const u32 biased = (bits >> 23) & 0xffu;
+        const u32 mantissa = bits & ((static_cast<u32>(1) << 23) - 1u);
+        if (biased == 0xffu) {
+            if (mantissa != 0) return IntegerRounding::not_a_number();
+            return negative ? IntegerRounding::below_range() : IntegerRounding::above_range();
+        }
+        if (biased == 0) return IntegerRounding::of(0);
+        const u64 significand = static_cast<u64>(mantissa | (static_cast<u32>(1) << 23));
+        const IntegerRounding result =
+            detail::round_normal(negative, significand, static_cast<i32>(biased) - 127, 23, rule);
+        return result;
     }
-    if (biased == 0) return IntegerRounding::of(0);
-    const u64 significand = static_cast<u64>(mantissa | (static_cast<u32>(1) << 23));
-    const IntegerRounding result =
-        detail::round_normal(negative, significand, static_cast<i32>(biased) - 127, 23, rule);
-    return result;
-}
+};
+inline constexpr round_to_i64_t round_to_i64{};
 
 // The same, for the 32-bit range (pixel coordinates; Windows' long).
-[[nodiscard]] constexpr IntegerRounding round_to_i32(const double x, const Rounding rule) noexcept {
-    const IntegerRounding wide = round_to_i64(x, rule);
-    const i64* const rounded = wide.value();
-    if (rounded == nullptr) return wide;
-    if (*rounded > detail::i32_highest) return IntegerRounding::above_range();
-    if (*rounded < detail::i32_lowest) return IntegerRounding::below_range();
-    return wide;
-}
+struct round_to_i32_t final {
+    [[nodiscard]] constexpr IntegerRounding operator()(const double x, const Rounding rule) const noexcept {
+        const IntegerRounding wide = round_to_i64(x, rule);
+        const i64* const rounded = wide.value();
+        if (rounded == nullptr) return wide;
+        if (*rounded > detail::i32_highest) return IntegerRounding::above_range();
+        if (*rounded < detail::i32_lowest) return IntegerRounding::below_range();
+        return wide;
+    }
 
-[[nodiscard]] constexpr IntegerRounding round_to_i32(const float x, const Rounding rule) noexcept {
-    const IntegerRounding wide = round_to_i64(x, rule);
-    const i64* const rounded = wide.value();
-    if (rounded == nullptr) return wide;
-    if (*rounded > detail::i32_highest) return IntegerRounding::above_range();
-    if (*rounded < detail::i32_lowest) return IntegerRounding::below_range();
-    return wide;
-}
+    [[nodiscard]] constexpr IntegerRounding operator()(const float x, const Rounding rule) const noexcept {
+        const IntegerRounding wide = round_to_i64(x, rule);
+        const i64* const rounded = wide.value();
+        if (rounded == nullptr) return wide;
+        if (*rounded > detail::i32_highest) return IntegerRounding::above_range();
+        if (*rounded < detail::i32_lowest) return IntegerRounding::below_range();
+        return wide;
+    }
+};
+inline constexpr round_to_i32_t round_to_i32{};
 
 // The saturated readings most callers want: the nearest integer, halves away
 // from zero (lround's rule), clamped to the range, NaN as 0.
-[[nodiscard]] constexpr i64 round_to_i64_saturated(const double x) noexcept {
-    return round_to_i64(x, Rounding::nearest_ties_away).saturated(i64_min, i64_max);
-}
+struct round_to_i64_saturated_t final {
+    [[nodiscard]] constexpr i64 operator()(const double x) const noexcept {
+        return round_to_i64(x, Rounding::nearest_ties_away).saturated(i64_min, i64_max);
+    }
+};
+inline constexpr round_to_i64_saturated_t round_to_i64_saturated{};
 
-[[nodiscard]] constexpr i32 round_to_i32_saturated(const double x) noexcept {
-    const i64 clamped = round_to_i32(x, Rounding::nearest_ties_away).saturated(detail::i32_lowest, detail::i32_highest);
-    return static_cast<i32>(clamped);
-}
+struct round_to_i32_saturated_t final {
+    [[nodiscard]] constexpr i32 operator()(const double x) const noexcept {
+        const i64 clamped = round_to_i32(x, Rounding::nearest_ties_away).saturated(detail::i32_lowest, detail::i32_highest);
+        return static_cast<i32>(clamped);
+    }
+};
+inline constexpr round_to_i32_saturated_t round_to_i32_saturated{};
 
 } // namespace stxlib

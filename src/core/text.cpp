@@ -9,6 +9,7 @@
 #include "stxlib/fail_fast.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/types.hpp"
+#include "stxlib/view.hpp"
 
 #include <cstring>
 
@@ -24,7 +25,7 @@ void literal_is_not_utf8() noexcept {
 
 } // namespace detail
 
-OperationResult<TextView> validate_utf8(const char* const bytes, const usize count) noexcept {
+OperationResult<TextView> validate_utf8_t::operator()(const char* const bytes, const usize count) const noexcept {
     STXLIB_REQUIRE(bytes != nullptr || count == 0, "validate_utf8: a null pointer with a non-zero count");
     if (count == 0) return OperationResult<TextView>::success(TextView());
     const usize prefix = detail::utf8_prefix(bytes, count, count);
@@ -90,11 +91,12 @@ Utf8String::Utf8String(Utf8String&& other) noexcept : count_(other.count_), capa
     if (other.on_heap()) {
         storage_.block = other.storage_.block;
     } else {
-        std::memcpy(storage_.inline_bytes, other.storage_.inline_bytes, inline_capacity + 1);
+        std::memcpy(MutableView<char>(storage_.inline_bytes).data(), View<char>(other.storage_.inline_bytes).data(),
+                    inline_capacity + 1);
     }
     other.count_ = 0;
     other.capacity_ = inline_capacity;
-    std::memset(other.storage_.inline_bytes, 0, inline_capacity + 1);
+    std::memset(MutableView<char>(other.storage_.inline_bytes).data(), 0, inline_capacity + 1);
 }
 
 Utf8String::Utf8String(const Utf8String& other) noexcept : Utf8String(take_or_fail_fast(other.copy())) {}
@@ -114,11 +116,12 @@ Utf8String& Utf8String::operator=(Utf8String&& other) noexcept {
     if (other.on_heap()) {
         storage_.block = other.storage_.block;
     } else {
-        std::memcpy(storage_.inline_bytes, other.storage_.inline_bytes, inline_capacity + 1);
+        std::memcpy(MutableView<char>(storage_.inline_bytes).data(), View<char>(other.storage_.inline_bytes).data(),
+                    inline_capacity + 1);
     }
     other.count_ = 0;
     other.capacity_ = inline_capacity;
-    std::memset(other.storage_.inline_bytes, 0, inline_capacity + 1);
+    std::memset(MutableView<char>(other.storage_.inline_bytes).data(), 0, inline_capacity + 1);
     return *this;
 }
 
@@ -126,12 +129,12 @@ Utf8String::~Utf8String() { release(); }
 
 char* Utf8String::bytes() noexcept {
     if (on_heap()) return storage_.block;
-    return storage_.inline_bytes;
+    return MutableView<char>(storage_.inline_bytes).data();
 }
 
 const char* Utf8String::bytes() const noexcept {
     if (on_heap()) return storage_.block;
-    return storage_.inline_bytes;
+    return View<char>(storage_.inline_bytes).data();
 }
 
 OperationResult<Utf8String> Utf8String::with_capacity(const usize room) noexcept {
@@ -238,7 +241,7 @@ OperationStatus Utf8String::append_code_point(const u32 code_point) noexcept {
     }
     // A scalar value's encoding is well-formed by Table 3-6 (checked for
     // every scalar value by tests/owned_text_exhaustive.cpp).
-    const TextView piece = detail::TextViewAccess::adopt_validated(encoded, length);
+    const TextView piece = detail::TextViewAccess::adopt_validated_prefix(encoded, length);
     const OperationStatus result = replace_checked(count_, 0, piece, "stxlib.text.append_code_point");
     return result;
 }
@@ -276,7 +279,7 @@ void Utf8String::release() noexcept {
     if (on_heap()) detail::vocabulary_release(storage_.block);
     count_ = 0;
     capacity_ = inline_capacity;
-    std::memset(storage_.inline_bytes, 0, inline_capacity + 1);
+    std::memset(MutableView<char>(storage_.inline_bytes).data(), 0, inline_capacity + 1);
 }
 
 // The one editing operation: every change of the text is a replacement of
@@ -321,7 +324,7 @@ OperationStatus Utf8String::replace_checked(const usize offset, const usize leng
         // in separate storage first (on the stack when it fits inline), then
         // copy it back; capacity is kept.
         char local[inline_capacity + 1] = {};
-        char* scratch = local;
+        char* scratch = MutableView<char>(local).data();
         void* scratch_block = nullptr;
         if (new_count > inline_capacity) {
             scratch_block = detail::vocabulary_allocate(new_count + 1, 1);
@@ -349,7 +352,7 @@ OperationStatus Utf8String::replace_checked(const usize offset, const usize leng
     return OperationStatus::success();
 }
 
-i32 compare_text(const TextView left, const TextView right) noexcept {
+i32 compare_text_t::operator()(const TextView left, const TextView right) const noexcept {
     const usize shorter = left.count() < right.count() ? left.count() : right.count();
     if (shorter != 0) {
         const i32 order = std::memcmp(left.data(), right.data(), shorter);

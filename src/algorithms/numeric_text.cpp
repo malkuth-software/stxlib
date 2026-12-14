@@ -22,6 +22,7 @@
 
 #include "stxlib/numeric_text.hpp"
 #include "stxlib/types.hpp"
+#include "stxlib/view.hpp"
 
 #include "algorithms/numeric_text_real.hpp"
 #include "core/subnormal.hpp"
@@ -143,7 +144,7 @@ void raise_letters(char* const first, char* const last) noexcept {
 Formatted write_magnitude(const MutableView<char> output, const u64 magnitude, const bool negative,
                           const IntegerFormat& format) noexcept {
     char scratch[short_scratch_bytes]{};
-    char* const first = scratch;
+    char* const first = MutableView<char>(scratch).data();
     const std::to_chars_result converted =
         std::to_chars(first, first + short_scratch_bytes, magnitude, static_cast<i32>(format.base));
     // 64 binary digits always fit the 128-byte scratch.
@@ -198,8 +199,9 @@ template <typename Real>
 [[gnu::noinline]] Formatted write_long_real(const MutableView<char> output, const Real value, const Piece sign,
                                             const RealFormat& format, const i32 precision) noexcept {
     char scratch[long_scratch_bytes]{};
+    const MutableView<char> room(scratch);
     const Formatted result =
-        write_converted(output, scratch, scratch + long_scratch_bytes, value, sign, format, precision);
+        write_converted(output, room.data(), room.data() + room.count(), value, sign, format, precision);
     return result;
 }
 
@@ -227,8 +229,9 @@ Formatted write_real_value(const MutableView<char> output, const Real given, con
         return result;
     }
     char scratch[short_scratch_bytes]{};
+    const MutableView<char> room(scratch);
     const Formatted result =
-        write_converted(output, scratch, scratch + short_scratch_bytes, value, sign, format, precision);
+        write_converted(output, room.data(), room.data() + room.count(), value, sign, format, precision);
     return result;
 }
 
@@ -378,7 +381,7 @@ Parsed<Value> whole(const Prefix<Value>& prefix, const TextView text) noexcept {
 
 // text[offset, offset + length): whole UTF-8 sequences when the cut points
 // are at sequence starts (callers cut only at ASCII bytes or the ends).
-TextView slice(const TextView text, const usize offset, const usize length) noexcept {
+TextView slice(const TextView text STXLIB_LIFETIMEBOUND, const usize offset, const usize length) noexcept {
     STXLIB_REQUIRE(offset <= text.count() && length <= text.count() - offset, "text: slice out of range");
     const TextView result = stxlib::detail::TextViewAccess::adopt_validated(text.data() + offset, length);
     return result;
@@ -393,27 +396,27 @@ u64 magnitude_of(const i64 value) noexcept {
 
 } // namespace
 
-Formatted format_signed(const MutableView<char> output, const i64 value, const IntegerFormat& format) noexcept {
+Formatted format_signed_t::operator()(const MutableView<char> output, const i64 value, const IntegerFormat& format) const noexcept {
     const Formatted result = write_magnitude(output, magnitude_of(value), value < 0, format);
     return result;
 }
 
-Formatted format_unsigned(const MutableView<char> output, const u64 value, const IntegerFormat& format) noexcept {
+Formatted format_unsigned_t::operator()(const MutableView<char> output, const u64 value, const IntegerFormat& format) const noexcept {
     const Formatted result = write_magnitude(output, value, false, format);
     return result;
 }
 
-Formatted format_real(const MutableView<char> output, const double value, const RealFormat& format) noexcept {
+Formatted format_real_t::operator()(const MutableView<char> output, const double value, const RealFormat& format) const noexcept {
     const Formatted result = write_real_value(output, value, format);
     return result;
 }
 
-Formatted format_real(const MutableView<char> output, const float value, const RealFormat& format) noexcept {
+Formatted format_real_t::operator()(const MutableView<char> output, const float value, const RealFormat& format) const noexcept {
     const Formatted result = write_real_value(output, value, format);
     return result;
 }
 
-Formatted format_text(const MutableView<char> output, const TextView value, const Field& field) noexcept {
+Formatted format_text_t::operator()(const MutableView<char> output, const TextView value, const Field& field) const noexcept {
     const Piece bytes{value.data(), value.count()};
     const Formatted result = write_padded(output, Piece{}, 0, bytes, scalar_values(value), field);
     return result;
@@ -481,51 +484,51 @@ usize number_bytes(const Formatted& formatted) noexcept {
 
 } // namespace
 
-NumberText to_text(const i64 value) noexcept {
+NumberText to_text_t::operator()(const i64 value) const noexcept {
     NumberText result{};
     result.count_ = number_bytes(format_signed(MutableView<char>(result.bytes_), value));
     return result;
 }
 
-NumberText to_text(const u64 value) noexcept {
+NumberText to_text_t::operator()(const u64 value) const noexcept {
     NumberText result{};
     result.count_ = number_bytes(format_unsigned(MutableView<char>(result.bytes_), value));
     return result;
 }
 
-NumberText to_text(const double value) noexcept {
+NumberText to_text_t::operator()(const double value) const noexcept {
     NumberText result{};
     result.count_ = number_bytes(format_real(MutableView<char>(result.bytes_), value));
     return result;
 }
 
-NumberText to_text(const float value) noexcept {
+NumberText to_text_t::operator()(const float value) const noexcept {
     NumberText result{};
     result.count_ = number_bytes(format_real(MutableView<char>(result.bytes_), value));
     return result;
 }
 
-Parsed<i64> parse_signed(const TextView text, const Base base) noexcept {
+Parsed<i64> parse_signed_t::operator()(const TextView text, const Base base) const noexcept {
     const Parsed<i64> result = whole(integer_prefix<i64>(text, base), text);
     return result;
 }
 
-Parsed<u64> parse_unsigned(const TextView text, const Base base) noexcept {
+Parsed<u64> parse_unsigned_t::operator()(const TextView text, const Base base) const noexcept {
     const Parsed<u64> result = whole(integer_prefix<u64>(text, base), text);
     return result;
 }
 
-Parsed<double> parse_double(const TextView text) noexcept {
+Parsed<double> parse_double_t::operator()(const TextView text) const noexcept {
     const Parsed<double> result = whole(real_prefix<double>(text), text);
     return result;
 }
 
-Parsed<float> parse_float(const TextView text) noexcept {
+Parsed<float> parse_float_t::operator()(const TextView text) const noexcept {
     const Parsed<float> result = whole(real_prefix<float>(text), text);
     return result;
 }
 
-TextView trim(const TextView text) noexcept {
+TextView trim_t::operator()(const TextView text STXLIB_LIFETIMEBOUND) const noexcept {
     const char* const bytes = text.data();
     usize first = 0;
     usize last = text.count();
@@ -862,7 +865,7 @@ bool round_decimal(const char* const digits, const usize count, const i64 scale,
     text[length] = '\0';
     u64 significand = 0;
     i64 exponent = 0;
-    decompose<Real>(std::strtod(text, nullptr), significand, exponent);
+    decompose<Real>(std::strtod(MutableView<char>(text).data(), nullptr), significand, exponent);
     // The digits as an integer, nine at a time.
     BigInteger big{};
     usize index = 0;
@@ -985,7 +988,7 @@ RealReadResult<Real> read_real(const char* const first, const char* const last) 
         scale -= 1;
     }
     Real magnitude = 0;
-    if (!round_decimal<Real>(digits, count, scale, magnitude)) {
+    if (!round_decimal<Real>(MutableView<char>(digits).data(), count, scale, magnitude)) {
         result.status = RealRead::overflow;
         return result;
     }

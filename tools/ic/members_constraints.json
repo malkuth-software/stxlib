@@ -1386,13 +1386,13 @@
     {
       "type": "stxlib::settings::Store",
       "member": "open",
-      "constraints": "Fails invalid_argument (invalid_name: a malformed identity or an empty schema), unchanged; limit_exceeded (busy: another process held the lock past lock_timeout_milliseconds), unchanged; not_found (no_home: known_directory names no home), unchanged; out_of_memory, unchanged. Thread: any. Returns Store in open, owned by the caller.",
+      "constraints": "Fails invalid_argument (invalid_name: a malformed identity or an empty schema), unchanged; limit_exceeded (busy: a damaged file needed recovery and another process held the lock past lock_timeout_milliseconds), unchanged; not_found (no_home: known_directory names no home), unchanged; out_of_memory, unchanged. Thread: any. Returns Store in open, owned by the caller.",
       "declaration": "include/stxlib/settings_store.ic.toml"
     },
     {
       "type": "stxlib::settings::Store",
       "member": "open_in",
-      "constraints": "Fails invalid_argument (invalid_name: an empty schema), unchanged; limit_exceeded (busy), unchanged; out_of_memory, unchanged. Thread: any. Returns Store in open, owned by the caller.",
+      "constraints": "Fails invalid_argument (invalid_name: an empty schema), unchanged; limit_exceeded (busy: a damaged file needed recovery and the lock was not had in time), unchanged; out_of_memory, unchanged. Thread: any. Returns Store in open, owned by the caller.",
       "declaration": "include/stxlib/settings_store.ic.toml"
     },
     {

@@ -25,6 +25,7 @@
 #include "state/state.hpp"
 
 #include "stxlib/require.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib {
 
@@ -65,10 +66,10 @@ u32 enter_on(Store& thread, const detail::FramePush& push) noexcept {
         entry.second = push.second;
         entry.sequence = push.sequence;
         u32 flags = 0;
-        if (copy_text(push.subject, entry.subject, shadow_subject_capacity, entry.subject_count)) {
+        if (copy_text(push.subject, MutableView<char>(entry.subject).data(), shadow_subject_capacity, entry.subject_count)) {
             flags = flags | shadow_subject_truncated;
         }
-        if (copy_text(push.name, entry.name, shadow_name_capacity, entry.name_count)) {
+        if (copy_text(push.name, MutableView<char>(entry.name).data(), shadow_name_capacity, entry.name_count)) {
             flags = flags | shadow_name_truncated;
         }
         entry.flags = flags;
@@ -164,16 +165,16 @@ void shadow_frame_leave(const u32 depth, const bool closed) noexcept {
 
 } // namespace detail
 
-ShadowFrameMark enter_shadow_frame(const ShadowFrameText& frame) noexcept {
+ShadowFrameMark enter_shadow_frame_t::operator()(const ShadowFrameText& frame) const noexcept {
     const ShadowFrameMark result{detail::shadow_frame_enter(detail::push_of(frame))};
     return result;
 }
 
-void leave_shadow_frame(const ShadowFrameMark mark, const bool closed) noexcept {
+void leave_shadow_frame_t::operator()(const ShadowFrameMark mark, const bool closed) const noexcept {
     detail::shadow_frame_leave(mark.depth, closed);
 }
 
-bool shadowing_enabled() noexcept {
+bool shadowing_enabled_t::operator()() const noexcept {
 #if defined(STXLIB_SHADOW)
     return true;
 #else
@@ -181,32 +182,32 @@ bool shadowing_enabled() noexcept {
 #endif
 }
 
-usize shadow_depth() noexcept {
+usize shadow_depth_t::operator()() const noexcept {
     const state::ThreadState* const thread = state::current_thread_state();
     const u32 depth = thread != nullptr ? (*thread).shadow.depth : state::current_flags().reserve.depth;
     const usize result = static_cast<usize>(depth);
     return result;
 }
 
-ShadowStackState read_shadow_stack(const MutableView<ShadowFrameRecord> frames) noexcept {
+ShadowStackState read_shadow_stack_t::operator()(const MutableView<ShadowFrameRecord> frames) const noexcept {
     const state::ThreadState* const thread = state::current_thread_state();
     if (thread != nullptr) return read_stack_of((*thread).shadow, frames);
     return read_stack_of(state::current_flags().reserve, frames);
 }
 
-OperationResult<ShadowSummary> read_shadow(const ShadowReference reference, const MutableView<ShadowFrameRecord> frames,
-                                           const MutableView<uptr> trace) noexcept {
+OperationResult<ShadowSummary> read_shadow_t::operator()(const ShadowReference reference, const MutableView<ShadowFrameRecord> frames,
+                                           const MutableView<uptr> trace) const noexcept {
     const state::ThreadState* const thread = state::current_thread_state();
     if (thread != nullptr) return read_record_of((*thread).shadow, reference, frames, trace);
     return read_record_of(state::current_flags().reserve, reference, frames, trace);
 }
 
-ShadowReference park_shadow() noexcept {
+ShadowReference park_shadow_t::operator()() const noexcept {
     const ShadowReference result = shadow_capture::take_for_current_handler();
     return result;
 }
 
-void restore_shadow(const ShadowReference reference) noexcept {
+void restore_shadow_t::operator()(const ShadowReference reference) const noexcept {
     if (!reference.present()) return;
     state::ThreadState* const thread = state::current_thread_state();
     if (thread != nullptr) {
@@ -244,8 +245,8 @@ OperationResult<ParkedShadow> park_into_on(Store& store, const MutableView<Shado
 
 } // namespace
 
-OperationResult<ParkedShadow> park_shadow_into(const MutableView<ShadowFrameRecord> frames,
-                                               const MutableView<uptr> trace) noexcept {
+OperationResult<ParkedShadow> park_shadow_into_t::operator()(const MutableView<ShadowFrameRecord> frames,
+                                               const MutableView<uptr> trace) const noexcept {
     static_assert(state::FullShadow::frame_capacity <= parked_shadow_frame_room &&
                       state::ReserveShadow::frame_capacity <= parked_shadow_frame_room,
                   "a shadow record never holds more frames than parked_shadow_frame_room");
@@ -266,8 +267,8 @@ OperationResult<ParkedShadow> park_shadow_into(const MutableView<ShadowFrameReco
     return park_into_on(state::current_flags().reserve, frames, trace);
 }
 
-ShadowReference restore_shadow_from(const ParkedShadow& parked, const View<ShadowFrameRecord> frames,
-                                    const View<uptr> trace) noexcept {
+ShadowReference restore_shadow_from_t::operator()(const ParkedShadow& parked, const View<ShadowFrameRecord> frames,
+                                    const View<uptr> trace) const noexcept {
     if (!parked.reference.present()) return ShadowReference{};
     const usize frame_count = parked.frame_count < frames.count() ? parked.frame_count : frames.count();
     const usize trace_count = parked.trace_count < trace.count() ? parked.trace_count : trace.count();

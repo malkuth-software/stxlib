@@ -63,6 +63,12 @@ an accepted document can need:
 - entity text: the input in lenient mode, else 0;
 - locations: on.
 
+Setting up storage starts the arrays without filling their reserved
+capacity. Each read constructs its entries as it publishes them. The
+workspace is separate from the input. Leave `locations` off when only
+decoded values and tree structure are needed. Reader diagnostics still
+include their line, column and byte offset.
+
 These bounds are generous. A caller that knows its documents (the
 deepest shipped GUI.Forms document is 5 levels deep) states smaller
 limits, and the failures below tell it when a document does not fit.

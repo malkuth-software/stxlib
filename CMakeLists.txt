@@ -127,6 +127,36 @@ function(stxlib_switch_condition name out)
 endfunction()
 stxlib_switch_condition(STXLIB_SHADOW stxlib_shadow_on)
 
+# libc++ hardening (roadmap item 12; sanitizer audit 2026-12-10, finding 5's
+# class): the net under every plain std container and view. In Debug and in
+# sanitized builds (AUTO) every out-of-range subscript, front() or back() of
+# an empty one and the other checks of the EXTENSIVE mode trap where the
+# access is, which AddressSanitizer cannot see inside an allocation and
+# which plain std::span and std::string_view never checked. The mode does
+# not change libc++'s ABI, so units built in different modes link. NONE,
+# FAST, EXTENSIVE and DEBUG choose a mode for every configuration; another
+# standard library ignores the definition, and any mode but NONE also
+# defines _GLIBCXX_ASSERTIONS, libstdc++'s checked subscripts. GUI.Forms
+# sets the same mode (its cmake/Hardening.cmake).
+set(STXLIB_LIBCXX_HARDENING AUTO CACHE STRING
+    "libc++ hardening: AUTO (extensive in Debug and sanitizer builds, else none), NONE, FAST, EXTENSIVE or DEBUG")
+set_property(CACHE STXLIB_LIBCXX_HARDENING PROPERTY STRINGS AUTO NONE FAST EXTENSIVE DEBUG)
+if(STXLIB_LIBCXX_HARDENING STREQUAL "AUTO")
+    if(stxlib_sanitized)
+        add_compile_definitions(_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE _GLIBCXX_ASSERTIONS)
+    else()
+        add_compile_definitions($<$<CONFIG:Debug>:_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE>
+                                $<$<CONFIG:Debug>:_GLIBCXX_ASSERTIONS>)
+    endif()
+elseif(STXLIB_LIBCXX_HARDENING MATCHES "^(NONE|FAST|EXTENSIVE|DEBUG)$")
+    add_compile_definitions(_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_${STXLIB_LIBCXX_HARDENING})
+    if(NOT STXLIB_LIBCXX_HARDENING STREQUAL "NONE")
+        add_compile_definitions(_GLIBCXX_ASSERTIONS)
+    endif()
+else()
+    message(FATAL_ERROR "STXLIB_LIBCXX_HARDENING must be AUTO, NONE, FAST, EXTENSIVE or DEBUG")
+endif()
+
 # The N parts of an enumeration test, side by side under ctest (STXlib CI
 # budget, owner 2026-11-29: no test over a minute): <name>_0 to <name>_<N-1>,
 # each running the command with `--shard K/N` (tests/shard.hpp). The parts
@@ -228,6 +258,15 @@ if(STXLIB_THREAD_SAFETY)
         message(FATAL_ERROR "STXLIB_THREAD_SAFETY needs Clang (the analysis is Clang's)")
     endif()
     list(APPEND stxlib_warnings -Wthread-safety -Werror=thread-safety)
+endif()
+# The lifetime gate (roadmap item 12): under Clang a view or reference kept
+# past the life of what it borrows, as far as the compiler can see it (a
+# temporary passed to an STXLIB_LIFETIMEBOUND parameter, a returned address
+# of a local, a view member bound to a temporary), fails the build;
+# tools/check_lifetimebound.py holds every view-returning function to its
+# annotation.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    list(APPEND stxlib_warnings -Werror=dangling)
 endif()
 # The floating-point discipline (house style "Floating point", rule 1;
 # planning/stages/A1-float-discipline.md, F1 = 1, 2026-11-13): no
@@ -589,7 +628,6 @@ set(STXLIB_BOUNDARY_SOURCES
     src/core/process_info.cpp
     src/core/report.cpp
     src/core/require.cpp
-    src/core/settings.cpp
     src/core/shadow_frames.cpp
     src/core/stack_trace.cpp
     src/core/surface.cpp
@@ -837,6 +875,29 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "glibc")
     # image_regions_elf.cpp): libc itself from glibc 2.34; CMAKE_DL_LIBS
     # names libdl for older glibc and is empty where none is needed.
     target_link_libraries(stxlib_boundary PUBLIC ${CMAKE_DL_LIBS})
+    # One unwinder per process. glibc runs pthread_exit and cancellation on
+    # libgcc_s's _Unwind_ForcedUnwind (it dlopens libgcc_s.so.1, nptl/unwind.c).
+    # LLVM's release archive (the pinned toolchain, template_harness
+    # linux_llvm.py) builds libc++abi.so.1 against LLVM's libunwind.so.1, and
+    # the driver links libgcc_s only --as-needed, so libunwind's _Unwind_*
+    # come first in the process's symbol scope. libc++abi's personality,
+    # called by libgcc's unwinder during the forced unwind, then reads
+    # libgcc's context through libunwind's accessors, and the thread crashes
+    # before any gate sees the unwind (death case gate_cancelled: SIGSEGV in
+    # place of its report, since the archive's runtimes reached the loader,
+    # template_harness 97ef284). libgcc_s as a direct dependency, ahead of
+    # libc++, puts its _Unwind_* first, so every unwind in the process, the
+    # forced one included, runs on libgcc's.
+    check_cxx_source_compiles([=[
+#include <version>
+#if !defined(_LIBCPP_VERSION)
+#error not libc++
+#endif
+int main() { return 0; }
+]=] stxlib_libcxx_on_glibc)
+    if(stxlib_libcxx_on_glibc)
+        target_link_options(stxlib_boundary INTERFACE "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
+    endif()
 elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     # Settings at emscripten 6.0.13 (src/settings.js, each setting's comment):
     # - -pthread: threads as Web Workers over a SharedArrayBuffer.
@@ -1010,6 +1071,14 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/conv/surface.cpp
     src/algorithms/crc32c.cpp
     src/algorithms/conv/transfer.cpp
+    # stxlib::drape (include/stxlib/drape.hpp): the obstacle-projected plate
+    # relaxation, its two kernels compiled once per SIMD tier
+    # (src/algorithms/drape/variant.inc, as conv's).
+    src/algorithms/drape/kernels.cpp
+    src/algorithms/drape/kernels_avx2_fma.cpp
+    src/algorithms/drape/kernels_scalar.cpp
+    src/algorithms/drape/kernels_v128.cpp
+    src/algorithms/drape/relax.cpp
     src/algorithms/case_folding.cpp
     src/algorithms/textlayout/analysis.cpp
     src/algorithms/textlayout/line_break.cpp
@@ -1081,6 +1150,10 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/glyphs/mask.cpp
     src/algorithms/random.cpp
     src/algorithms/row_height_index.cpp
+    # stxlib::settings (include/stxlib/settings.hpp): the settings store. It
+    # writes its values through numeric text and checks each file with
+    # BLAKE2s, both algorithms; its files and web storage are the boundary's.
+    src/algorithms/settings.cpp
     src/algorithms/simd.cpp
     src/algorithms/stx_btree/sequence_revision.cpp
     src/algorithms/syntax/css.cpp
@@ -1183,6 +1256,82 @@ target_link_libraries(stxlib_mcp PUBLIC stxlib_algorithms stxlib_boundary)
 # Its headers reach thread state through threads.hpp, as the algorithms do.
 target_compile_definitions(stxlib_mcp PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>)
 
+# stxlib::audio (include/stxlib/audio.hpp): device streams over each host's
+# audio system, the accepted resampler, the stream engine and its state
+# machine. Its own target, so a program that plays nothing links none of it
+# (and on macOS no audio framework). The engine and the protocol code are
+# portable (src/audio/); each host's backend is a hosted module under
+# src/hosted/<family>/. No system audio library is loaded on Linux: the
+# Pulse backend speaks the native protocol over the I/O layer's local
+# sockets, the ALSA backend the kernel's PCM ioctls (<sound/asound.h>, a
+# kernel header, where the toolchain has it). The Haiku backend (src/hosted/haiku/audio_haiku.cpp) is
+# written for a Haiku family STXlib does not have yet, and is in no list.
+set(STXLIB_AUDIO_SOURCES
+    src/audio/engine.cpp
+    src/audio/machine.cpp
+    src/audio/null_backend.cpp
+    src/audio/pulse_session.cpp
+    src/audio/pulse_wire.cpp
+    src/audio/resampler.cpp
+    src/audio/samples.cpp
+    src/audio/stream.cpp)
+# The ALSA backend needs the kernel's <sound/asound.h>, which a Linux toolchain
+# need not carry (the musl container's has no kernel headers): where it is
+# missing, ALSA is not built (backend_built(Backend::alsa) is false) and Pulse
+# and null remain. STXLIB_AUDIO_ALSA tells src/audio/stream.cpp.
+set(stxlib_audio_alsa OFF)
+if(STXLIB_HOST_FAMILY MATCHES "^(glibc|musl)$")
+    include(CheckIncludeFileCXX)
+    check_include_file_cxx("sound/asound.h" STXLIB_HAVE_SOUND_ASOUND_H)
+    list(APPEND STXLIB_AUDIO_SOURCES
+        src/audio/pulse_backend.cpp
+        src/hosted/posix/audio_priority_posix.cpp)
+    if(STXLIB_HAVE_SOUND_ASOUND_H)
+        list(APPEND STXLIB_AUDIO_SOURCES src/hosted/linux/audio_alsa_linux.cpp)
+        set(stxlib_audio_alsa ON)
+    else()
+        message(STATUS "stxlib::audio: no <sound/asound.h>; the ALSA backend is not built")
+    endif()
+elseif(STXLIB_HOST_FAMILY STREQUAL "macos")
+    list(APPEND STXLIB_AUDIO_SOURCES
+        src/hosted/macos/audio_coreaudio_macos.cpp
+        src/hosted/posix/audio_priority_posix.cpp)
+elseif(STXLIB_HOST_FAMILY STREQUAL "freebsd")
+    list(APPEND STXLIB_AUDIO_SOURCES
+        src/hosted/freebsd/audio_oss_freebsd.cpp
+        src/hosted/posix/audio_priority_posix.cpp)
+elseif(STXLIB_HOST_FAMILY STREQUAL "windows")
+    list(APPEND STXLIB_AUDIO_SOURCES src/hosted/windows/audio_wasapi_windows.cpp)
+elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+    list(APPEND STXLIB_AUDIO_SOURCES src/hosted/emscripten/audio_web_emscripten.cpp)
+endif()
+add_library(stxlib_audio STATIC ${STXLIB_AUDIO_SOURCES})
+add_library(stxlib::audio ALIAS stxlib_audio)
+target_include_directories(stxlib_audio
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_features(stxlib_audio PUBLIC cxx_std_20)
+target_compile_options(stxlib_audio PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_frame_pointers})
+set_target_properties(stxlib_audio PROPERTIES
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
+    POSITION_INDEPENDENT_CODE ON)
+# The resampler's design reads stxlib::math (stxlib_algorithms).
+target_link_libraries(stxlib_audio PUBLIC stxlib_algorithms stxlib_boundary)
+target_compile_definitions(stxlib_audio PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>
+    $<$<BOOL:${stxlib_audio_alsa}>:STXLIB_AUDIO_ALSA>)
+if(STXLIB_HOST_FAMILY STREQUAL "macos")
+    # AUHAL and the HAL's property calls; CFString for device names.
+    target_link_libraries(stxlib_audio PUBLIC "-framework AudioToolbox" "-framework CoreAudio"
+        "-framework CoreFoundation")
+elseif(STXLIB_HOST_FAMILY STREQUAL "windows")
+    # CoCreateInstance and CoTaskMemFree (ole32); MMCSS (avrt).
+    target_link_libraries(stxlib_audio PUBLIC ole32 avrt)
+endif()
+
 option(STXLIB_BUILD_TOOLS "Build STXlib's table generators" OFF)
 if(STXLIB_BUILD_TOOLS)
     # Each regenerates its family's table header in src/algorithms/math/ byte
@@ -1242,7 +1391,7 @@ if(STXLIB_TESTS)
     if(stxlib_web_tests)
         list(APPEND stxlib_boundary_tests emscripten)
     else()
-        list(APPEND stxlib_boundary_tests children images pages_wake debugger_anchor pipes io io_machines settings)
+        list(APPEND stxlib_boundary_tests children images pages_wake debugger_anchor pipes io io_machines)
     endif()
     foreach(test_name IN LISTS stxlib_boundary_tests)
         add_executable(stxlib_${test_name}_tests tests/${test_name}_tests.cpp)
@@ -1574,6 +1723,20 @@ if(STXLIB_TESTS)
         set_tests_properties(stxlib_thread_safety_gate_refuses PROPERTIES WILL_FAIL TRUE)
     endif()
 
+    # The lifetime gate's own check (roadmap item 12): the sound borrows
+    # compile under the gate's flag, each kind of dangling one does not.
+    if(CMAKE_CXX_COMPILER_ID MATCHES "Clang" AND NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        set(stxlib_lifetime_compile ${CMAKE_CXX_COMPILER} -std=c++20 -fsyntax-only -Werror=dangling
+            -I${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/tests/lifetime_gate_tests.cpp)
+        add_test(NAME stxlib_lifetime_gate COMMAND ${stxlib_lifetime_compile})
+        foreach(stxlib_lifetime_misuse IN ITEMS reference view through)
+            string(TOUPPER ${stxlib_lifetime_misuse} stxlib_lifetime_misuse_macro)
+            add_test(NAME stxlib_lifetime_gate_refuses_${stxlib_lifetime_misuse}
+                COMMAND ${stxlib_lifetime_compile} -DSTXLIB_LIFETIME_MISUSE_${stxlib_lifetime_misuse_macro})
+            set_tests_properties(stxlib_lifetime_gate_refuses_${stxlib_lifetime_misuse} PROPERTIES WILL_FAIL TRUE)
+        endforeach()
+    endif()
+
     # The display surface's pure parts (core/surface_*.hpp) and its public
     # API where the family has none.
     add_executable(stxlib_surface_tests tests/surface_tests.cpp)
@@ -1585,10 +1748,14 @@ if(STXLIB_TESTS)
     # stxlib::algorithms.
     # xml_tests use read() and the Utf8String writer, which a bounded-only
     # build does not have; xml_bounded_tests run in every build.
-    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c frozen_map hash hash_map numeric_text ordered_map path_data precedence random simd syntax
+    set(stxlib_algorithms_test_names calendar conv conv_surface crc32c drape frozen_map hash hash_map numeric_text ordered_map path_data precedence random simd syntax
         xml_bounded)
     if(NOT STXLIB_XML_BOUNDED_ONLY)
         list(APPEND stxlib_algorithms_test_names xml)
+    endif()
+    # The settings store on the web family is tested in emscripten_tests.
+    if(NOT stxlib_web_tests)
+        list(APPEND stxlib_algorithms_test_names settings)
     endif()
     foreach(test_name IN LISTS stxlib_algorithms_test_names)
         add_executable(stxlib_${test_name}_tests tests/${test_name}_tests.cpp)
@@ -1596,8 +1763,12 @@ if(STXLIB_TESTS)
         # core/checked.hpp (the modular marker) for the tests' own generators.
         target_include_directories(stxlib_${test_name}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
-        # conv runs as sections (below).
-        if(NOT test_name STREQUAL "conv")
+        # drape_tests run solves on several threads at once.
+        if(test_name STREQUAL "drape")
+            target_link_libraries(stxlib_${test_name}_tests PRIVATE Threads::Threads)
+        endif()
+        # conv runs as sections, drape once per SIMD level (below).
+        if(NOT test_name STREQUAL "conv" AND NOT test_name STREQUAL "drape")
             add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
         endif()
     endforeach()
@@ -1617,6 +1788,23 @@ if(STXLIB_TESTS)
             COMMAND ${stxlib_xml_bounded_compile} -DSTXLIB_XML_REFUSAL_STRING_WRITER)
         set_tests_properties(stxlib_xml_bounded_only_refuses_read stxlib_xml_bounded_only_refuses_string_writer
             PROPERTIES WILL_FAIL TRUE)
+    endif()
+    # STXlib's names first, std's after (include/stxlib/prefer.hpp; owner,
+    # 2026-12-13): the cases compile, and each refusal does not
+    # (tests/prefer_tests.cpp): std's three-argument remove is never chosen
+    # where STXlib has a remove, and the header refuses the wrong scopes.
+    if(NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        set(stxlib_prefer_compile ${CMAKE_CXX_COMPILER} -std=c++20 -fsyntax-only
+            -I${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/tests/prefer_tests.cpp)
+        add_test(NAME stxlib_prefer_cases COMMAND ${stxlib_prefer_compile})
+        add_test(NAME stxlib_prefer_refuses_three_arguments
+            COMMAND ${stxlib_prefer_compile} -DSTXLIB_PREFER_REFUSAL_THREE_ARGUMENTS)
+        add_test(NAME stxlib_prefer_refuses_global_scope
+            COMMAND ${stxlib_prefer_compile} -DSTXLIB_PREFER_REFUSAL_GLOBAL_SCOPE)
+        add_test(NAME stxlib_prefer_refuses_first_inside
+            COMMAND ${stxlib_prefer_compile} -DSTXLIB_PREFER_REFUSAL_FIRST_INSIDE)
+        set_tests_properties(stxlib_prefer_refuses_three_arguments stxlib_prefer_refuses_global_scope
+            stxlib_prefer_refuses_first_inside PROPERTIES WILL_FAIL TRUE)
     endif()
     # The bounded core's leaves (tools/object_surface/xml_bounded.toml): its
     # objects, built bounded-only, leave undefined nothing but STXlib's
@@ -1702,6 +1890,19 @@ if(STXLIB_TESTS)
         target_include_directories(stxlib_mcp_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         set_tests_properties(stxlib_mcp_tests PROPERTIES TIMEOUT 120)
     endif()
+    # stxlib::audio by class (tests/audio_*_tests.cpp): the resampler against
+    # its accepted error bounds over every rate pair; the Pulse protocol's
+    # encoder and decoder against sessions written from the protocol's
+    # definition, and the session machine replaying them; the stream state
+    # machine against every backend's loss signals, and the null backend's
+    # engine through each loss.
+    foreach(test_name IN ITEMS audio_resampler audio_pulse audio_machine)
+        add_executable(stxlib_${test_name}_tests tests/${test_name}_tests.cpp)
+        target_link_libraries(stxlib_${test_name}_tests PRIVATE stxlib::audio)
+        target_include_directories(stxlib_${test_name}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
+        add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
+    endforeach()
     # STXlib's outline-atomics helpers (tests/outline_atomics_tests.cpp):
     # every helper against a plain reference on the loop and, where the CPU
     # has LSE, on the LSE path, the register contract, detection, and a
@@ -1803,6 +2004,14 @@ if(STXLIB_TESTS)
                     ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_conv_tests ${section})
             endforeach()
         endif()
+    endforeach()
+    # stxlib::drape (tests/drape_tests.cpp) once per SIMD level this machine
+    # runs (stxlib_drape_tests_<level>; a level the machine lacks is skipped,
+    # tests/forced_level.hpp). Its tier section runs every tier against the
+    # scalar one itself, whatever level is selected.
+    foreach(level IN ITEMS scalar vector128 avx2_fma)
+        stxlib_add_sanitizer_shards(stxlib_drape_tests_${level} 1 1
+            ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_drape_tests)
     endforeach()
     # stxlib::glyphs: the coverage mask against exact areas (tests/
     # glyph_mask_tests.cpp).
@@ -2263,6 +2472,15 @@ if(STXLIB_TESTS)
         target_include_directories(${identity} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(${identity} PRIVATE ${stxlib_test_warnings} ${stxlib_math_options})
     endforeach()
+    # The optimisation divergence job's probe (tests/divergence_probe.cpp,
+    # tools/divergence/divergence_builds.py): seeded divergences that the job
+    # must catch and attribute before it runs the real oracle. Not a ctest;
+    # only the job's trees build it.
+    option(STXLIB_DIVERGENCE_PROBE "Build stxlib_divergence_probe for tools/divergence/divergence_builds.py" OFF)
+    if(STXLIB_DIVERGENCE_PROBE)
+        add_executable(stxlib_divergence_probe tests/divergence_probe.cpp)
+        target_compile_options(stxlib_divergence_probe PRIVATE ${stxlib_test_warnings})
+    endif()
 
     # The exact floating-point primitives (src/core/float_exact.hpp) against
     # an exact integer reference, with the range checks on; `--exhaustive`
@@ -2608,6 +2826,8 @@ if(STXLIB_TESTS)
             "xml_stale_document|stxlib: requirement failed: xml::Document: its storage has read again or been reset"
             "take_failed_value|stxlib: requirement failed: OperationResult::take_value on a failure"
             "vector_index|stxlib: requirement failed: Vector: index out of range"
+            "hardened_span_index|ANY"
+            "vector_dead_slot|AddressSanitizer: use-after-poison"
             "optional_take|stxlib: requirement failed: Optional::take on an absent value"
             "optional_guarded_copy|stxlib: fail fast: stxlib\\.optional\\.copy: out_of_memory"
             "shared_dereference|stxlib: requirement failed: Shared: dereference of an empty owner"
@@ -2766,6 +2986,11 @@ if(STXLIB_TESTS)
         add_test(NAME stxlib_public_headers
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_public_headers.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
+        # include/stxlib/prefer.hpp is current, and every public free
+        # function is a function object (tools/generate_prefer_header.py).
+        add_test(NAME stxlib_prefer_header
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_prefer_header.py --check
+                    --root ${CMAKE_CURRENT_SOURCE_DIR})
         # The governance check (R4; audit B, section 3.16): the standard
         # library rules over STXlib's own sources, and the check's own tests.
         add_test(NAME stxlib_std_rules
@@ -2825,6 +3050,21 @@ if(STXLIB_TESTS)
                     src include runtime)
         add_test(NAME stxlib_wait_rules_self_test
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_wait_rules_tests.py)
+        # The lifetimebound gate (roadmap item 12; tools/check_lifetimebound.py,
+        # no baseline): a function that returns a view and takes something it
+        # could borrow from marks the borrowed parameter STXLIB_LIFETIMEBOUND,
+        # deletes its rvalue overload, or says it borrows none. Its own tests
+        # beside it.
+        add_test(NAME stxlib_lifetimebound
+            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_lifetimebound.py
+                    ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        add_test(NAME stxlib_lifetimebound_self_test
+            COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_lifetimebound_tests.py)
+        # The optimisation divergence comparator's own tests
+        # (tools/divergence/compare_divergence.py): seeded divergences of each
+        # class are caught and attributed, the baseline only shrinks.
+        add_test(NAME stxlib_divergence_comparator_self_test
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/compare_divergence_tests.py)
         # STXC group E: the smell triggers (tools/check_stxc_smells.py, GUI.Forms'
         # script; scope and reviewed verdicts in tools/stxc_smells/): recursion
         # bounds (E1), raw new (E3), implicit constructors (E5), dynamic_cast
@@ -2940,7 +3180,7 @@ if(STXLIB_TESTS)
         # the Ninja and Makefile generators lay them out.
         if(CMAKE_NM AND CMAKE_GENERATOR MATCHES "Ninja|Makefiles")
             set(stxlib_exception_free_objects)
-            foreach(library IN ITEMS stxlib_state stxlib_boundary stxlib_algorithms stxlib_math_avx2_fma)
+            foreach(library IN ITEMS stxlib_state stxlib_boundary stxlib_algorithms stxlib_audio stxlib_math_avx2_fma)
                 if(TARGET ${library})
                     list(APPEND stxlib_exception_free_objects
                         --objects ${CMAKE_CURRENT_BINARY_DIR}/CMakeFiles/${library}.dir)
@@ -3036,7 +3276,7 @@ stxlib_check_float_flags()
 # be built without exceptions, except the probe that shows the object check
 # can see them. stxlib_no_exception_symbols checks the objects themselves.
 function(stxlib_check_exception_flags)
-    set(libraries stxlib_state stxlib_boundary stxlib_algorithms)
+    set(libraries stxlib_state stxlib_boundary stxlib_algorithms stxlib_audio)
     foreach(optional IN ITEMS stxlib_math_avx2_fma)
         if(TARGET ${optional})
             list(APPEND libraries ${optional})

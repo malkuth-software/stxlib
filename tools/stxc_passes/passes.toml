@@ -215,3 +215,84 @@ rules = ["integer"]
 fix = true
 what = "fixed-width integer types; container loop counters are usize (JSF AV 209, AUTOSAR A3-9-1)"
 exempt = ["host", "generated", "c_language", "include/stxlib/types.hpp"]
+
+# The four unsafe silent conversions (integrity upgrade, section 3): gates
+# only, with shrink-only baselines. They report what is dangerous or may be
+# undefined; every conversion that keeps its value and leaves nothing
+# pointing at a dead object (int32_t to double, float to double, unscoped
+# enum to int, T* to void*, a widening converting constructor, an upcast
+# to a base with a virtual destructor) stays allowed. Each pass names what
+# implies it: a house style section (notes HOUSE_STYLE.md) or, where none
+# does, the integrity upgrade's section 3 alone.
+
+[[pass]]
+id = "narrow-multiply"
+item = "IU3"
+kind = "tool"
+rules = ["narrow-multiply"]
+what = "no product computed in int from a promoted unsigned operand narrower than int (uint16_t, unsigned short, char16_t) that can overflow it; widen to unsigned int first (house style 3: index types that support the required arithmetic, signed/unsigned conversions; 1: check the whole size calculation)"
+exempt = ["host", "generated"]
+
+[[pass]]
+id = "array-decay"
+item = "IU3"
+kind = "tool"
+rules = ["array-decay"]
+what = "no array-to-pointer decay that no extent check or named helper covers: pass a span or a borrowed view (house style 7: borrowed spans; 3: state array shape and active length)"
+exempt = ["host", "generated"]
+# The functions an array may decay in: the views made from an array with
+# its bound, and the literal and extent types that keep the bound beside
+# the pointer they store. The extent check registers a kernel's local
+# array: the checked-lane build checks every lane access against the
+# extents it registers (STXC C2, proofs/REPORT.md), so the array's decay
+# after it, in its block, is covered. The conv kernels register their local
+# arrays with it too; conv's accesses are not lane-checked, so there the
+# registration is trusted (src/algorithms/conv/kernels.hpp). The other
+# helpers take the array itself and check the count they are given against
+# its bound (adopt_validated_prefix, the exact predicates' expansion forms),
+# or index slots of a StorageFor whose Count bounds the index (casts.hpp).
+[pass.options]
+helpers = [
+    "stxlib::View::View",
+    "stxlib::MutableView::MutableView",
+    "stxlib::TextView::TextView",
+    "stxlib::Operation::Operation",
+    "stxlib::fft::detail::CheckedLocalExtent::CheckedLocalExtent",
+    "stxlib::detail::TextViewAccess::adopt_validated_prefix",
+    "stxlib::float_exact::detail::bounded_expansion_sum_t::*",
+    "stxlib::float_exact::detail::bounded_expansion_product_t::*",
+    "stxlib::float_exact::detail::bounded_expansion_sign_t::*",
+    "stxlib::storage_slot_t::*",
+    "stxlib::storage_object_t::*",
+]
+extent_checks = ["stxlib::fft::detail::CheckedLocalExtent::CheckedLocalExtent"]
+
+[[pass]]
+id = "dangerous-conversion"
+item = "IU3"
+kind = "tool"
+rules = ["dangerous-conversion"]
+what = "no view made implicitly from a temporary that outlives the statement where -Wdangling does not see it; no std::unique_ptr upcast to a base without a virtual destructor; no string or string view from a character pointer that may be null; implicit narrowing stays the narrowing pass's (house style 1: a borrow of an argument refuses temporaries; 11: explicit where an implicit conversion changes meaning; 2: failure at foreign interfaces)"
+exempt = ["host", "generated"]
+
+[[pass]]
+id = "virtual-base"
+item = "IU3"
+kind = "tool"
+rules = ["virtual-base"]
+what = "no derived-to-base conversion through a virtual base, except of an object named by value or inside a named helper (no house style section implies it: integrity upgrade, section 3, item 4)"
+exempt = ["host", "generated"]
+
+[[pass]]
+id = "cond-init"
+item = "I2"
+kind = "tool"
+rules = ["cond-init"]
+verdicts = "required"
+# Out of the every-pass check until its first recorded baseline has a
+# verdict on every entry (stxc_passes.py, gating).
+gate = "after-review"
+what = "every path reaching a read establishes its write (the conditional-initialisation trace)"
+# The trace reads the host surface too: a C ABI record's struct_size check
+# (stage 5) lives there. The FFT kernels are left to C1 and C2 ([zones]).
+exempt = ["generated", "kernels", "objc"]

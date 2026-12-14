@@ -41,18 +41,30 @@ namespace stxlib {
 
 // Opens an http, https or mailto link with the desktop's default handler;
 // any other target (a path included) is refused. For targets from content.
-[[nodiscard]] OperationStatus open_link_with_desktop(TextView link) noexcept;
+struct open_link_with_desktop_t final {
+    [[nodiscard]] OperationStatus operator()(TextView link) const noexcept;
+};
+inline constexpr open_link_with_desktop_t open_link_with_desktop{};
 // Opens a link or an absolute path with the desktop's default handler. A
 // path that names a program runs it: only for paths the program made or the
 // user chose, never for a target from content.
-[[nodiscard]] OperationStatus open_with_desktop(TextView target) noexcept;
+struct open_with_desktop_t final {
+    [[nodiscard]] OperationStatus operator()(TextView target) const noexcept;
+};
+inline constexpr open_with_desktop_t open_with_desktop{};
 // Shows `path` selected in the desktop's file manager (on hosts that cannot
 // select it, its directory opened). `path` must be absolute; a host name
 // that is not valid Unicode (path.hpp) reaches the file manager as the host
 // spells it (children.hpp).
-[[nodiscard]] OperationStatus reveal_in_file_manager(const Path& path) noexcept;
+struct reveal_in_file_manager_t final {
+    [[nodiscard]] OperationStatus operator()(const Path& path) const noexcept;
+};
+inline constexpr reveal_in_file_manager_t reveal_in_file_manager{};
 // The running program's executable, as an absolute Path (its host name
 // carried losslessly, path.hpp).
-[[nodiscard]] OperationResult<Path> current_executable() noexcept;
+struct current_executable_t final {
+    [[nodiscard]] OperationResult<Path> operator()() const noexcept;
+};
+inline constexpr current_executable_t current_executable{};
 
 } // namespace stxlib

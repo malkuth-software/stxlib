@@ -75,7 +75,7 @@ inline ::stxlib_ic::Outcome legal_open_in(::stxlib_ic::Step& step, ObjectHolder&
     if (holder.present()) teardown(*holder.get(), step.before.state);
     holder.replace(static_cast<stxlib::OperationResult<Object>&&>(made).take_value());
     step.after.live = true;
-    step.after.state = 0U;
+    step.after.state = 1U;
     return ::stxlib_ic::Outcome::completed;
 }
 

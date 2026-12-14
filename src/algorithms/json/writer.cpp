@@ -5,6 +5,8 @@
 #include "stxlib/json.hpp"
 
 #include "stxlib/numeric_text.hpp"
+#include "stxlib/casts.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib {
 
@@ -33,13 +35,28 @@ void JsonWriter::append(const TextView text) noexcept {
     if (appended.failed()) fail(ErrorKind::out_of_memory, "the JSON text could not grow");
 }
 
-void JsonWriter::append_escaped(const TextView text) noexcept {
+usize JsonWriter::output_source_offset(const void* const bytes, const usize count) const noexcept {
+    if (bytes == nullptr || count == 0U) return usize_max;
+    const TextView written = output_.view();
+    const usize base = address_value(written.data());
+    const usize source = address_value(bytes);
+    if (source < base || source - base > written.count() || count > written.count() - (source - base)) {
+        return usize_max;
+    }
+    return source - base;
+}
+
+const char* JsonWriter::output_source(const void* const bytes, const usize source_offset) const noexcept {
+    return source_offset == usize_max ? static_cast<const char*>(bytes) : output_.view().data() + source_offset;
+}
+
+void JsonWriter::append_escaped(const TextView text, const usize source_offset) noexcept {
     append("\"");
-    const char* const bytes = text.data();
     const usize count = text.count();
     usize run_start = 0;
     usize index = 0;
     while (index < count && !failure_.present()) {
+        const char* const bytes = output_source(text.data(), source_offset);
         const unsigned char byte = static_cast<unsigned char>(bytes[index]);
         usize escaped_length = 0;
         const char* replacement = nullptr;
@@ -69,7 +86,7 @@ void JsonWriter::append_escaped(const TextView text) noexcept {
             constexpr char digits[] = "0123456789abcdef";
             hex[4] = digits[byte >> 4];
             hex[5] = digits[byte & 0xF];
-            replacement = hex;
+            replacement = View<char>(hex).data();
             escaped_length = 1;
         } else if (byte == 0xE2 && index + 2 < count && static_cast<unsigned char>(bytes[index + 1]) == 0x80 &&
                    (static_cast<unsigned char>(bytes[index + 2]) == 0xA8 ||
@@ -85,7 +102,8 @@ void JsonWriter::append_escaped(const TextView text) noexcept {
         // The run before the escape ends at a whole sequence (it ends before
         // an ASCII byte or before U+2028's lead byte), so it is UTF-8.
         if (index > run_start) {
-            append(detail::TextViewAccess::adopt_validated(bytes + run_start, index - run_start));
+            append(detail::TextViewAccess::adopt_validated(output_source(text.data(), source_offset) + run_start,
+                                                            index - run_start));
         }
         usize replacement_count = 0;
         while (replacement[replacement_count] != 0) replacement_count = replacement_count + 1;
@@ -93,7 +111,10 @@ void JsonWriter::append_escaped(const TextView text) noexcept {
         index = index + escaped_length;
         run_start = index;
     }
-    if (count > run_start) append(detail::TextViewAccess::adopt_validated(bytes + run_start, count - run_start));
+    if (count > run_start) {
+        append(detail::TextViewAccess::adopt_validated(output_source(text.data(), source_offset) + run_start,
+                                                     count - run_start));
+    }
     append("\"");
 }
 
@@ -175,8 +196,9 @@ void JsonWriter::key(const TextView name) noexcept {
         fail(ErrorKind::invalid_argument, "a JSON member name outside an object or before a value");
         return;
     }
+    const usize source_offset = output_source_offset(name.data(), name.count());
     if (has_value_[depth_]) append(",");
-    append_escaped(name);
+    append_escaped(name, source_offset);
     append(":");
     frames_[depth_ - 1] = Frame::object_awaiting_value;
 }
@@ -236,12 +258,14 @@ void JsonWriter::number(const double value) noexcept {
 }
 
 void JsonWriter::string(const TextView value) noexcept {
+    const usize source_offset = output_source_offset(value.data(), value.count());
     if (!before_value()) return;
-    append_escaped(value);
+    append_escaped(value, source_offset);
     after_value();
 }
 
 void JsonWriter::base64(const View<Byte> bytes) noexcept {
+    const usize source_offset = output_source_offset(bytes.data(), bytes.count());
     if (!before_value()) return;
     constexpr char alphabet[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     append("\"");
@@ -250,9 +274,9 @@ void JsonWriter::base64(const View<Byte> bytes) noexcept {
     char chunk[64]{};
     usize filled = 0;
     const usize count = bytes.count();
-    const Byte* const data = bytes.data();
     usize index = 0;
     while (index + 3 <= count && !failure_.present()) {
+        const Byte* const data = byte_view<const Byte>(output_source(bytes.data(), source_offset));
         const u32 triple = (static_cast<u32>(data[index]) << 16) | (static_cast<u32>(data[index + 1]) << 8) |
                            static_cast<u32>(data[index + 2]);
         chunk[filled] = alphabet[(triple >> 18) & 0x3F];
@@ -262,12 +286,13 @@ void JsonWriter::base64(const View<Byte> bytes) noexcept {
         filled = filled + 4;
         index = index + 3;
         if (filled == sizeof chunk) {
-            append(detail::TextViewAccess::adopt_validated(chunk, filled));
+            append(detail::TextViewAccess::adopt_validated_prefix(chunk, filled));
             filled = 0;
         }
     }
     const usize rest = count - index;
     if (rest > 0) {
+        const Byte* const data = byte_view<const Byte>(output_source(bytes.data(), source_offset));
         const u32 first = static_cast<u32>(data[index]) << 16;
         const u32 second = rest == 2 ? static_cast<u32>(data[index + 1]) << 8 : 0;
         const u32 triple = first | second;
@@ -277,14 +302,15 @@ void JsonWriter::base64(const View<Byte> bytes) noexcept {
         chunk[filled + 3] = '=';
         filled = filled + 4;
     }
-    if (filled > 0) append(detail::TextViewAccess::adopt_validated(chunk, filled));
+    if (filled > 0) append(detail::TextViewAccess::adopt_validated_prefix(chunk, filled));
     append("\"");
     after_value();
 }
 
 void JsonWriter::raw(const TextView json) noexcept {
+    const usize source_offset = output_source_offset(json.data(), json.count());
     if (!before_value()) return;
-    append(json);
+    append(detail::TextViewAccess::adopt_validated(output_source(json.data(), source_offset), json.count()));
     after_value();
 }
 
@@ -347,8 +373,11 @@ void JsonWriter::copy(const JsonDocument& document, const JsonRef value) noexcep
 }
 
 void JsonWriter::member_string(const TextView name, const TextView value) noexcept {
+    const usize source_offset = output_source_offset(value.data(), value.count());
     key(name);
-    string(value);
+    if (!before_value()) return;
+    append_escaped(value, source_offset);
+    after_value();
 }
 
 void JsonWriter::member_integer(const TextView name, const i64 value) noexcept {

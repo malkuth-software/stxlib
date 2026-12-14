@@ -1380,7 +1380,7 @@ private:
         const V4F A1v = v4f_catlo(c0b, c1b);
         const V4F B1v = v4f_cathi(c0b, c1b);
 
-        const V4F c2 = v4f_ld(t.c2d);
+        const V4F c2 = v4f_ld(View<float>(t.c2d).data());
         const V4F s2 = v4f_swap_halves(c2);
         const V4F R2 = v4f_sub(v4f_mul(c2, B0v), v4f_mul(s2, B1v));
         const V4F I2 = v4f_add(v4f_mul(s2, B0v), v4f_mul(c2, B1v));
@@ -1399,7 +1399,7 @@ private:
         const V4F A1w = v4f_catlo(qwL, qwH);
         const V4F B1w = v4f_cathi(qwL, qwH);
 
-        const V4F c4 = v4f_ld(t.c4);
+        const V4F c4 = v4f_ld(View<float>(t.c4).data());
         const V4F s4 = v4f_swap_pairs(c4);
         const V4F R3 = v4f_sub(v4f_mul(c4, B0w), v4f_mul(s4, B1w));
         const V4F I3 = v4f_add(v4f_mul(s4, B0w), v4f_mul(c4, B1w));
@@ -1463,7 +1463,7 @@ private:
         const V4F R3  = v4f_mul(hf, v4f_sub(E0, O0));
         const V4F I3  = v4f_mul(hf, v4f_add(E1, O1));
         const V4F A1w = v4f_mul(hf, v4f_sub(E1, O1));
-        const V4F c4 = v4f_ld(t.c4);
+        const V4F c4 = v4f_ld(View<float>(t.c4).data());
         const V4F s4 = v4f_swap_pairs(c4);
         const V4F B0w = v4f_add(v4f_mul(c4, R3), v4f_mul(s4, I3));
         const V4F B1w = v4f_sub(v4f_mul(c4, I3), v4f_mul(s4, R3));
@@ -1482,7 +1482,7 @@ private:
         const V4F R2  = v4f_mul(hf, v4f_sub(P, M));
         const V4F I2  = v4f_mul(hf, v4f_add(Q, W));
         const V4F A1v = v4f_mul(hf, v4f_sub(Q, W));
-        const V4F c2 = v4f_ld(t.c2d);
+        const V4F c2 = v4f_ld(View<float>(t.c2d).data());
         const V4F s2 = v4f_swap_halves(c2);
         const V4F B0v = v4f_add(v4f_mul(c2, R2), v4f_mul(s2, I2));
         const V4F B1v = v4f_sub(v4f_mul(c2, I2), v4f_mul(s2, R2));
@@ -1791,7 +1791,7 @@ private:
         const V4D A1v = v4d_cat128_lohi(c0b, c1b);
         const V4D B1v = v4d_cat128_hihi(c0b, c1b);
 
-        const V4D c2 = v4d_ld2_dup(t.c2);
+        const V4D c2 = v4d_ld2_dup(View<double>(t.c2).data());
         const V4D s2 = v4d_swap_halves(c2);
         const V4D R2 = v4d_sub(v4d_mul(c2, B0v), v4d_mul(s2, B1v));
         const V4D I2 = v4d_add(v4d_mul(s2, B0v), v4d_mul(c2, B1v));
@@ -1806,7 +1806,7 @@ private:
         const V4D A1w = v4d_unplo(Q, W);
         const V4D B1w = v4d_unphi(Q, W);
 
-        const V4D c4 = v4d_ld(t.c4);
+        const V4D c4 = v4d_ld(View<double>(t.c4).data());
         const V4D s4 = v4d_swap_pairs(c4);
         const V4D R3 = v4d_sub(v4d_mul(c4, B0w), v4d_mul(s4, B1w));
         const V4D I3 = v4d_add(v4d_mul(s4, B0w), v4d_mul(c4, B1w));
@@ -1875,7 +1875,7 @@ private:
             const V2 B0 = v2_unphi(ga[g], ga[g + 1]);
             const V2 A1 = v2_unplo(gb[g], gb[g + 1]);
             const V2 B1 = v2_unphi(gb[g], gb[g + 1]);
-            const V2 c = v2_ld(t.c4 + g);
+            const V2 c = v2_ld(View<double>(t.c4).data() + g);
             const V2 s = v2_swap(c);
             const V2 R = v2_sub(v2_mul(c, B0), v2_mul(s, B1));
             const V2 I = v2_add(v2_mul(s, B0), v2_mul(c, B1));
@@ -1925,7 +1925,7 @@ private:
         const __m256d R3  = _mm256_mul_pd(hf, _mm256_sub_pd(E0, O0));
         const __m256d I3  = _mm256_mul_pd(hf, _mm256_add_pd(E1, O1));
         const __m256d A1w = _mm256_mul_pd(hf, _mm256_sub_pd(E1, O1));
-        const V4D c4 = v4d_ld(t.c4);
+        const V4D c4 = v4d_ld(View<double>(t.c4).data());
         const V4D s4 = v4d_swap_pairs(c4);
         const __m256d B0w = _mm256_add_pd(_mm256_mul_pd(c4, R3), _mm256_mul_pd(s4, I3));
         const __m256d B1w = _mm256_sub_pd(_mm256_mul_pd(c4, I3), _mm256_mul_pd(s4, R3));
@@ -1940,7 +1940,7 @@ private:
         const __m256d R2  = _mm256_mul_pd(hf, _mm256_sub_pd(P, M));
         const __m256d I2  = _mm256_mul_pd(hf, _mm256_add_pd(Q, W));
         const __m256d A1v = _mm256_mul_pd(hf, _mm256_sub_pd(Q, W));
-        const V4D c2 = v4d_ld2_dup(t.c2);
+        const V4D c2 = v4d_ld2_dup(View<double>(t.c2).data());
         const V4D s2 = v4d_swap_halves(c2);
         const __m256d B0v = _mm256_add_pd(_mm256_mul_pd(c2, R2), _mm256_mul_pd(s2, I2));
         const __m256d B1v = _mm256_sub_pd(_mm256_mul_pd(c2, I2), _mm256_mul_pd(s2, R2));
@@ -1979,7 +1979,7 @@ private:
             const V2 C1v = v2_unphi(X0, X1);
             const V2 D0v = v2_unplo(Y0, Y1);
             const V2 D1v = v2_unphi(Y0, Y1);
-            const V2 c = v2_ld(t.c4 + g);
+            const V2 c = v2_ld(View<double>(t.c4).data() + g);
             const V2 s = v2_swap(c);
             const V2 R = v2_mul(half, v2_sub(C0v, D0v));
             const V2 I = v2_mul(half, v2_add(C1v, D1v));
@@ -2354,7 +2354,7 @@ private:
         const V4D A1v = v4d_cat128_lohi(c0b, c1b);
         const V4D B1v = v4d_cat128_hihi(c0b, c1b);
 
-        const V4D c2 = v4d_ld2_dup(t.c2);
+        const V4D c2 = v4d_ld2_dup(View<double>(t.c2).data());
         const V4D s2 = v4d_swap_halves(c2);
         const V4D R2 = v4d_sub(v4d_mul(c2, B0v), v4d_mul(s2, B1v));
         const V4D I2 = v4d_add(v4d_mul(s2, B0v), v4d_mul(c2, B1v));
@@ -2369,7 +2369,7 @@ private:
         const V4D A1w = v4d_unplo(Q, W);
         const V4D B1w = v4d_unphi(Q, W);
 
-        const V4D c4 = v4d_ld(t.c4);
+        const V4D c4 = v4d_ld(View<double>(t.c4).data());
         const V4D s4 = v4d_swap_pairs(c4);
         const V4D R3 = v4d_sub(v4d_mul(c4, B0w), v4d_mul(s4, B1w));
         const V4D I3 = v4d_add(v4d_mul(s4, B0w), v4d_mul(c4, B1w));
@@ -2385,7 +2385,7 @@ private:
         const V4D qe = v4d_unplo(re_o, im_o); // leaves 8m+1, 8m+5
         const V4D qh = v4d_unphi(re_o, im_o); // leaves 8m+3, 8m+7
 
-        const i32* __restrict idx = t.idx;
+        const i32* __restrict idx = View<i32>(t.idx).data();
         _mm_storeu_pd(&X[idx[0]].re, _mm256_castpd256_pd128(pe));
         _mm_storeu_pd(&X[idx[4]].re, _mm256_extractf128_pd(pe, 1));
         _mm_storeu_pd(&X[idx[2]].re, _mm256_castpd256_pd128(ph));

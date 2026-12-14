@@ -59,42 +59,54 @@ namespace stxlib::math {
 // 44 it leaves decided exactly); below 2^-27 sin = x and cos = 1, also
 // correctly rounded. A subnormal angle
 // gives sin = zero of its sign and cos = 1.
-void sincos(float angle, float& s, float& c) noexcept;
+struct sincos_t final {
+    void operator()(float angle, float& s, float& c) const noexcept;
 
-// sin and cos of a double, within 0.51 ulp for every double 2^-27 <= |x| <=
-// 2^32 on both paths: proved, not sampled. Today's kernel:
-// tools/math/sincos_certificate.py (the worst-case remainders of every
-// binade, the rotation's interval error analysis and the reduction's exact
-// error bound); the largest error measured over 120 million sampled inputs
-// is 0.500415 ulp, and about 1 in 18,000 results is not the correctly
-// rounded double. Region kernel (the default): the same proof with its own
-// reduction below 2^6 and polynomial chains,
-// tools/math/trig_region_certificate.py; not yet measured. Below 2^-27 sin = x and cos = 1 (correctly
-// rounded, sign of zero kept); a subnormal x gives sin = zero of its sign
-// and cos = 1. No angle in [2^-27, 2^32] has a subnormal sine or cosine, so
-// the bound above holds for the public function unchanged.
-void sincos(double x, double& s, double& c) noexcept;
+    // sin and cos of a double, within 0.51 ulp for every double 2^-27 <= |x| <=
+    // 2^32 on both paths: proved, not sampled. Today's kernel:
+    // tools/math/sincos_certificate.py (the worst-case remainders of every
+    // binade, the rotation's interval error analysis and the reduction's exact
+    // error bound); the largest error measured over 120 million sampled inputs
+    // is 0.500415 ulp, and about 1 in 18,000 results is not the correctly
+    // rounded double. Region kernel (the default): the same proof with its own
+    // reduction below 2^6 and polynomial chains,
+    // tools/math/trig_region_certificate.py; not yet measured. Below 2^-27 sin = x and cos = 1 (correctly
+    // rounded, sign of zero kept); a subnormal x gives sin = zero of its sign
+    // and cos = 1. No angle in [2^-27, 2^32] has a subnormal sine or cosine, so
+    // the bound above holds for the public function unchanged.
+    void operator()(double x, double& s, double& c) const noexcept;
+};
+inline constexpr sincos_t sincos{};
 
 // sin and cos as single functions: the s and c of sincos above, with its
 // contracts and bits (fronts that call it; both are computed).
-[[nodiscard]] float sin(float angle) noexcept;
-[[nodiscard]] float cos(float angle) noexcept;
-[[nodiscard]] double sin(double x) noexcept;
-[[nodiscard]] double cos(double x) noexcept;
+struct sin_t final {
+    [[nodiscard]] float operator()(float angle) const noexcept;
+    [[nodiscard]] double operator()(double x) const noexcept;
+};
+inline constexpr sin_t sin{};
+struct cos_t final {
+    [[nodiscard]] float operator()(float angle) const noexcept;
+    [[nodiscard]] double operator()(double x) const noexcept;
+};
+inline constexpr cos_t cos{};
 
 // e^x for a float, correctly rounded for every float (exhaustively checked,
 // 4,278,190,080 finite floats), overflow to infinity included; a correctly
 // rounded result below 2^-126 (x below about -87.336) returns +0, and a
 // subnormal x gives 1. NaN returns NaN, -infinity returns +0. Owns every
 // input.
-[[nodiscard]] float exp(float x) noexcept;
+struct exp_t final {
+    [[nodiscard]] float operator()(float x) const noexcept;
 
-// e^x for a double, within 0.500001 ulp (100 million inputs measured; about
-// 1 in 6 million results is not the correctly rounded double). Owns every
-// input: above ln(DBL_MAX) it returns +infinity; a result below 2^-1022 (x
-// below about ln(2^-1022) = -708.396) returns +0, and a subnormal x gives
-// 1; NaN returns NaN and -infinity returns +0.
-[[nodiscard]] double exp(double x) noexcept;
+    // e^x for a double, within 0.500001 ulp (100 million inputs measured; about
+    // 1 in 6 million results is not the correctly rounded double). Owns every
+    // input: above ln(DBL_MAX) it returns +infinity; a result below 2^-1022 (x
+    // below about ln(2^-1022) = -708.396) returns +0, and a subnormal x gives
+    // 1; NaN returns NaN and -infinity returns +0.
+    [[nodiscard]] double operator()(double x) const noexcept;
+};
+inline constexpr exp_t exp{};
 
 // Natural, binary and decimal logarithms. Float, region kernel: correctly
 // rounded for every positive normal float, proved: a double-double within
@@ -117,12 +129,21 @@ void sincos(double x, double& s, double& c) noexcept;
 // zero of its sign and so gives -infinity, a negative one included. No
 // result is subnormal. log(1) = +0, log2(2^k) = k and log10(10^n) = n (for the exactly
 // representable powers) are exact.
-[[nodiscard]] double log(double x) noexcept;
-[[nodiscard]] float log(float x) noexcept;
-[[nodiscard]] double log2(double x) noexcept;
-[[nodiscard]] float log2(float x) noexcept;
-[[nodiscard]] double log10(double x) noexcept;
-[[nodiscard]] float log10(float x) noexcept;
+struct log_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr log_t log{};
+struct log2_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr log2_t log2{};
+struct log10_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr log10_t log10{};
 
 // x^y. Owns every input, following C99 Annex F: pow(x, +-0) = 1 and
 // pow(1, y) = 1 even for NaN; negative x is defined for integer y only (NaN
@@ -156,8 +177,11 @@ void sincos(double x, double& s, double& c) noexcept;
 // integer y in [1, 40]. Not proved: a pair within 2^-94 of a midpoint
 // without being one; none is known (no published complete list of binary32
 // pow's hard cases exists to check against).
-[[nodiscard]] double pow(double x, double y) noexcept;
-[[nodiscard]] float pow(float x, float y) noexcept;
+struct pow_t final {
+    [[nodiscard]] double operator()(double x, double y) const noexcept;
+    [[nodiscard]] float operator()(float x, float y) const noexcept;
+};
+inline constexpr pow_t pow{};
 
 // sqrt(x^2 + y^2) without intermediate overflow or underflow. Owns every
 // input: an infinite operand gives +infinity even when the other is NaN
@@ -169,8 +193,11 @@ void sincos(double x, double& s, double& c) noexcept;
 // a^2 + b^2, its square root rounded, and the rounding decided exactly
 // against the midpoint); 2.1 times slower than today's in the R2 bench,
 // with the same results at every tested pair.
-[[nodiscard]] double hypot(double x, double y) noexcept;
-[[nodiscard]] float hypot(float x, float y) noexcept;
+struct hypot_t final {
+    [[nodiscard]] double operator()(double x, double y) const noexcept;
+    [[nodiscard]] float operator()(float x, float y) const noexcept;
+};
+inline constexpr hypot_t hypot{};
 
 // Inverse trigonometric functions. Own every input, following C99 Annex F:
 // atan(+-infinity) = +-pi/2; atan2's zeros, infinities and signs as Annex F
@@ -180,14 +207,26 @@ void sincos(double x, double& s, double& c) noexcept;
 // that zero, acos gives pi/2, atan2 follows its zero cases), and a result
 // that would be subnormal (atan2 of a tiny y over a huge x) is zero of its
 // sign. Accuracy: see tests/math_tests.cpp.
-[[nodiscard]] double atan(double x) noexcept;
-[[nodiscard]] float atan(float x) noexcept;
-[[nodiscard]] double atan2(double y, double x) noexcept;
-[[nodiscard]] float atan2(float y, float x) noexcept;
-[[nodiscard]] double asin(double x) noexcept;
-[[nodiscard]] float asin(float x) noexcept;
-[[nodiscard]] double acos(double x) noexcept;
-[[nodiscard]] float acos(float x) noexcept;
+struct atan_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr atan_t atan{};
+struct atan2_t final {
+    [[nodiscard]] double operator()(double y, double x) const noexcept;
+    [[nodiscard]] float operator()(float y, float x) const noexcept;
+};
+inline constexpr atan2_t atan2{};
+struct asin_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr asin_t asin{};
+struct acos_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr acos_t acos{};
 
 // tan x for |x| <= 2^32 (refused above, as for sincos). Below 2^-27
 // tan x = x (sign of zero kept); a subnormal x gives zero of its sign.
@@ -196,15 +235,21 @@ void sincos(double x, double& s, double& c) noexcept;
 // over the sampled regions; the region kernel, the default, not yet
 // measured). Float: correctly rounded, checked exhaustively
 // against the test reference for |x| <= 2^20, sampled above.
-[[nodiscard]] double tan(double x) noexcept;
-[[nodiscard]] float tan(float x) noexcept;
+struct tan_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr tan_t tan{};
 
 // Cube root. Owns every input: zeros, infinities and NaN are their own cube
 // roots; exact cubes (8, 27, 2^(3k), ...) give exact roots. A subnormal x
 // is read as zero of its sign and gives that zero (its exact cube root
 // would be normal: 2^-1074 has root 2^-358).
-[[nodiscard]] double cbrt(double x) noexcept;
-[[nodiscard]] float cbrt(float x) noexcept;
+struct cbrt_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr cbrt_t cbrt{};
 
 // Hyperbolic functions and their inverses. Own every input: sinh and cosh
 // overflow to infinity, tanh saturates at +-1, acosh(1) = +0, atanh(+-1) =
@@ -212,18 +257,36 @@ void sincos(double x, double& s, double& c) noexcept;
 // zero kept. A subnormal x is read as zero of its sign: sinh, tanh, asinh
 // and atanh give that zero, cosh gives 1, acosh gives NaN. Accuracy: see
 // tests/math_tests.cpp.
-[[nodiscard]] double sinh(double x) noexcept;
-[[nodiscard]] float sinh(float x) noexcept;
-[[nodiscard]] double cosh(double x) noexcept;
-[[nodiscard]] float cosh(float x) noexcept;
-[[nodiscard]] double tanh(double x) noexcept;
-[[nodiscard]] float tanh(float x) noexcept;
-[[nodiscard]] double asinh(double x) noexcept;
-[[nodiscard]] float asinh(float x) noexcept;
-[[nodiscard]] double acosh(double x) noexcept;
-[[nodiscard]] float acosh(float x) noexcept;
-[[nodiscard]] double atanh(double x) noexcept;
-[[nodiscard]] float atanh(float x) noexcept;
+struct sinh_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr sinh_t sinh{};
+struct cosh_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr cosh_t cosh{};
+struct tanh_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr tanh_t tanh{};
+struct asinh_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr asinh_t asinh{};
+struct acosh_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr acosh_t acosh{};
+struct atanh_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr atanh_t atanh{};
 
 // 2^x. Float: correctly rounded for every float (proved: the core's bound,
 // tools/math/r1_certificate.py, and an exhaustive screen of every float on
@@ -232,24 +295,33 @@ void sincos(double x, double& s, double& c) noexcept;
 // integer n with a normal result. Owns every input: +infinity above the
 // range, +0 for -infinity and for results below the smallest normal (the
 // subnormal rule), NaN for NaN; a subnormal x gives 1.
-[[nodiscard]] double exp2(double x) noexcept;
-[[nodiscard]] float exp2(float x) noexcept;
+struct exp2_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr exp2_t exp2{};
 
 // e^x - 1, accurate for x near 0. Float: correctly rounded for every float
 // (proved as exp2's). Double: within 0.5012 ulp, proved (2^-62.8 relative before the one rounding, in the series region below 2^-5). Owns every
 // input: expm1(+-0) = +-0, -1 for x below -38 and for -infinity, +infinity
 // above ln(DBL_MAX) (ln(FLT_MAX) for float), NaN for NaN; a subnormal x is
 // read as zero of its sign and gives that zero.
-[[nodiscard]] double expm1(double x) noexcept;
-[[nodiscard]] float expm1(float x) noexcept;
+struct expm1_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr expm1_t expm1{};
 
 // log(1 + x), accurate for x near 0. Float: correctly rounded for every
 // float (proved as exp2's). Double: within 0.5000001 ulp, proved (2^-75.8 relative). Owns
 // every input: log1p(+-0) = +-0, log1p(-1) = -infinity, NaN below -1 and for
 // NaN, +infinity for +infinity; a subnormal x is read as zero of its sign
 // and gives that zero. No result is subnormal.
-[[nodiscard]] double log1p(double x) noexcept;
-[[nodiscard]] float log1p(float x) noexcept;
+struct log1p_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr log1p_t log1p{};
 
 // Half-turn sine and cosine: sin(pi x) and cos(pi x), for every finite x.
 // The reduction to the nearest multiple of 1/128 is exact, so no multiple of
@@ -264,12 +336,21 @@ void sincos(double x, double& s, double& c) noexcept;
 // rounding of the low parts is not. A subnormal x is read as zero of its
 // sign: sine that zero, cosine 1; no normal x has a subnormal result. Float:
 // the double result of the widened argument, rounded once.
-void sincospi(float x, float& s, float& c) noexcept;
-void sincospi(double x, double& s, double& c) noexcept;
-[[nodiscard]] double sinpi(double x) noexcept;
-[[nodiscard]] float sinpi(float x) noexcept;
-[[nodiscard]] double cospi(double x) noexcept;
-[[nodiscard]] float cospi(float x) noexcept;
+struct sincospi_t final {
+    void operator()(float x, float& s, float& c) const noexcept;
+    void operator()(double x, double& s, double& c) const noexcept;
+};
+inline constexpr sincospi_t sincospi{};
+struct sinpi_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr sinpi_t sinpi{};
+struct cospi_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr cospi_t cospi{};
 
 // Normalized sinc, sin(pi x) / (pi x): even, 1 at zero (and below 2^-28 in
 // magnitude), +0 at every nonzero whole number and at both infinities; NaN
@@ -280,8 +361,11 @@ void sincospi(double x, double& s, double& c) noexcept;
 // 2^-52 in the argument, so the phase error grows with |x| and the result
 // loses accuracy near the zeros and at large |x|; sincpi itself is exact
 // in the half-turn argument it is given.
-[[nodiscard]] double sincpi(double x) noexcept;
-[[nodiscard]] float sincpi(float x) noexcept;
+struct sincpi_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr sincpi_t sincpi{};
 
 // cos(x) - 1 in radians without cancellation, as -2 sin^2(x/2), for
 // |x| <= 2^32 (sin's limit); larger |x|, infinities and NaN give NaN.
@@ -289,16 +373,22 @@ void sincospi(double x, double& s, double& c) noexcept;
 // below the smallest normal (|x| below about 2^-511) returns -0, and a
 // subnormal x gives -0. Float: the double result rounded once, then
 // flushed.
-[[nodiscard]] double cosm1(double x) noexcept;
-[[nodiscard]] float cosm1(float x) noexcept;
+struct cosm1_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr cosm1_t cosm1{};
 
 // cos(pi x) - 1 without cancellation, as -2 sin^2(pi x / 2), for every
 // finite x: -0 at even whole numbers (zero included), -2 exactly at odd
 // ones; infinities and NaN give NaN. Double: measured within 0.5015 ulp (as
 // sinpi). Results below the smallest normal return -0, as for cosm1. Float:
 // the double result rounded once, then flushed.
-[[nodiscard]] double cosm1pi(double x) noexcept;
-[[nodiscard]] float cosm1pi(float x) noexcept;
+struct cosm1pi_t final {
+    [[nodiscard]] double operator()(double x) const noexcept;
+    [[nodiscard]] float operator()(float x) const noexcept;
+};
+inline constexpr cosm1pi_t cosm1pi{};
 
 // Sine and cosine of an angle in degrees, for every finite x (2026-11-22,
 // for GUI.Forms' rotations, arcs and gradient directions). The reduction
@@ -318,7 +408,10 @@ void sincospi(double x, double& s, double& c) noexcept;
 // (+0, 1). A sine that would be subnormal (|x| below about 2^-1016
 // degrees) is +0. Float: the double result of the widened argument,
 // rounded once, flushed, and a zero written as +0.
-void sincosd(double x, double& s, double& c) noexcept;
-void sincosd(float x, float& s, float& c) noexcept;
+struct sincosd_t final {
+    void operator()(double x, double& s, double& c) const noexcept;
+    void operator()(float x, float& s, float& c) const noexcept;
+};
+inline constexpr sincosd_t sincosd{};
 
 } // namespace stxlib::math

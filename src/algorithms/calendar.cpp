@@ -85,19 +85,19 @@ bool wall_from_seconds(const i64 seconds, const u32 nanosecond, WallTime& instan
 
 } // namespace
 
-bool is_leap_year(const i32 year) noexcept {
+bool is_leap_year_t::operator()(const i32 year) const noexcept {
     const bool result = (year % 4 == 0 && year % 100 != 0) || year % 400 == 0;
     return result;
 }
 
-u8 days_in_month(const i32 year, const u8 month) noexcept {
+u8 days_in_month_t::operator()(const i32 year, const u8 month) const noexcept {
     constexpr u8 lengths[12] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
     if (month < 1 || month > 12) return 0;
     if (month == 2 && is_leap_year(year)) return 29;
     return lengths[month - 1];
 }
 
-bool is_valid_civil_time(const CivilTime& time) noexcept {
+bool is_valid_civil_time_t::operator()(const CivilTime& time) const noexcept {
     const bool result = time.day >= 1 && time.day <= days_in_month(time.year, time.month) && time.hour < 24 &&
                         time.minute < 60 && time.second < 60 && time.nanosecond < 1000000000U;
     return result;
@@ -113,7 +113,7 @@ void require_valid_date(const CivilTime& time) noexcept {
 
 } // namespace
 
-Weekday weekday_of(const CivilTime& time) noexcept {
+Weekday weekday_of_t::operator()(const CivilTime& time) const noexcept {
     require_valid_date(time);
     // 1970-01-01 was a Thursday (ISO 4).
     const i64 days = civil::days_from_civil(time.year, time.month, time.day);
@@ -121,7 +121,7 @@ Weekday weekday_of(const CivilTime& time) noexcept {
     return result;
 }
 
-u16 day_of_year(const CivilTime& time) noexcept {
+u16 day_of_year_t::operator()(const CivilTime& time) const noexcept {
     require_valid_date(time);
     const i64 days = civil::days_from_civil(time.year, time.month, time.day);
     const i64 first = civil::days_from_civil(time.year, 1, 1);
@@ -129,14 +129,14 @@ u16 day_of_year(const CivilTime& time) noexcept {
     return result;
 }
 
-CivilTime civil_from_wall(const WallTime instant) noexcept {
+CivilTime civil_from_wall_t::operator()(const WallTime instant) const noexcept {
     const civil::WallSplit split = civil::split_wall(instant);
     CivilTime result = civil::civil_from_seconds(split.seconds);
     result.nanosecond = split.nanosecond;
     return result;
 }
 
-OperationResult<WallTime> wall_from_civil(const CivilTime& time) noexcept {
+OperationResult<WallTime> wall_from_civil_t::operator()(const CivilTime& time) const noexcept {
     if (!is_valid_civil_time(time)) {
         return OperationResult<WallTime>::failure(ErrorRecord::make(ErrorKind::invalid_argument,
                                                                     "stxlib.calendar.wall_from_civil"));
@@ -149,8 +149,8 @@ OperationResult<WallTime> wall_from_civil(const CivilTime& time) noexcept {
     return OperationResult<WallTime>::success(instant);
 }
 
-text::Formatted format_iso8601(const MutableView<char> output, const CivilTime& time, const i32 offset_seconds,
-                               const Iso8601Format& format) noexcept {
+text::Formatted format_iso8601_t::operator()(const MutableView<char> output, const CivilTime& time, const i32 offset_seconds,
+                               const Iso8601Format& format) const noexcept {
     STXLIB_REQUIRE(static_cast<unsigned char>(format.separator) < 0x80U, "format_iso8601: the separator is not ASCII");
     STXLIB_REQUIRE(is_valid_civil_time(time), "format_iso8601: the civil time is not valid");
     STXLIB_REQUIRE(offset_seconds > -100 * 3600 && offset_seconds < 100 * 3600,
@@ -205,7 +205,7 @@ text::Formatted format_iso8601(const MutableView<char> output, const CivilTime& 
 
 // Fixed positions: YYYY-MM-DDTHH:MM:SS at 0..18, then an optional fraction,
 // then the zone.
-text::Parsed<WallTime> parse_iso8601(const TextView value) noexcept {
+text::Parsed<WallTime> parse_iso8601_t::operator()(const TextView value) const noexcept {
     using Parsed = text::Parsed<WallTime>;
     if (value.empty()) return Parsed::failure(text::ParseFailure::empty);
     const char* const bytes = value.data();

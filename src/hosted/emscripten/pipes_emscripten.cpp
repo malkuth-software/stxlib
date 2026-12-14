@@ -23,12 +23,12 @@ OperationStatus PipeWriter::write_all(const View<Byte>) noexcept {
     return host_failure::failed(ErrorKind::unsupported, "stxlib.pipes.write", HostCode::none);
 }
 
-OperationResult<PipePair> create_pipe() noexcept {
+OperationResult<PipePair> create_pipe_t::operator()() const noexcept {
     return OperationResult<PipePair>::failure(
         host_failure::record(ErrorKind::unsupported, "stxlib.pipes.create", HostCode::none));
 }
 
-OperationResult<ProtocolStreams> claim_protocol_streams() noexcept {
+OperationResult<ProtocolStreams> claim_protocol_streams_t::operator()() const noexcept {
     return OperationResult<ProtocolStreams>::failure(
         host_failure::record(ErrorKind::unsupported, "stxlib.pipes.claim_protocol_streams", HostCode::none));
 }

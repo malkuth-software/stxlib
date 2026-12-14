@@ -103,14 +103,14 @@ bool emscripten_supported(const Capability capability) noexcept {
 
 } // namespace
 
-bool capability_supported(const Capability capability) noexcept {
+bool capability_supported_t::operator()(const Capability capability) const noexcept {
     const bool result = emscripten_supported(capability);
     return result;
 }
 
 #else
 
-bool capability_supported(const Capability capability) noexcept {
+bool capability_supported_t::operator()(const Capability capability) const noexcept {
     switch (capability) {
     case Capability::console:
     case Capability::environment:
@@ -205,7 +205,7 @@ bool capability_supported(const Capability capability) noexcept {
 
 #endif
 
-TextView capability_name(const Capability capability) noexcept {
+TextView capability_name_t::operator()(const Capability capability) const noexcept {
     switch (capability) {
     case Capability::child_processes:
         return "child_processes";

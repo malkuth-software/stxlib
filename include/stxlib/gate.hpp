@@ -249,218 +249,239 @@ inline namespace gates_with_exceptions {
 inline namespace gates_without_exceptions {
 #endif
 
-template <typename Target, typename... Arguments>
-[[nodiscard]] typename detail::TargetReturn<Target, Arguments...>::Type call_gate(const GateFrame frame_at,
-                                                                                  Target& target,
-                                                                                  Arguments&... arguments) noexcept {
-    using Return = typename detail::TargetReturn<Target, Arguments...>::Type;
-    static_assert(detail::IsGateResult<Return>::value,
-                  "a gated target returns OperationStatus or OperationResult<Value>");
+struct call_gate_t final {
+    template <typename Target, typename... Arguments>
+    [[nodiscard]] typename detail::TargetReturn<Target, Arguments...>::Type operator()(const GateFrame frame_at,
+                                                                                      Target& target,
+                                                                                      Arguments&... arguments) const noexcept {
+        using Return = typename detail::TargetReturn<Target, Arguments...>::Type;
+        static_assert(detail::IsGateResult<Return>::value,
+                      "a gated target returns OperationStatus or OperationResult<Value>");
 #if defined(__cpp_exceptions)
-    try {
+        try {
+            detail::ShadowFrameScope frame(detail::push_of(frame_at));
+            Return result = target(arguments...);
+            frame.close();
+            return result;
+        } catch (...) {
+            const ErrorRecord record = detail::record_current_exception(frame_at.operation);
+            return Return::failure(record);
+        }
+#else
         detail::ShadowFrameScope frame(detail::push_of(frame_at));
         Return result = target(arguments...);
         frame.close();
         return result;
-    } catch (...) {
-        const ErrorRecord record = detail::record_current_exception(frame_at.operation);
-        return Return::failure(record);
-    }
-#else
-    detail::ShadowFrameScope frame(detail::push_of(frame_at));
-    Return result = target(arguments...);
-    frame.close();
-    return result;
 #endif
-}
+    }
 
-template <typename Target, typename... Arguments>
-[[nodiscard]] typename detail::TargetReturn<Target, Arguments...>::Type call_gate(const Operation operation,
-                                                                                  Target& target,
-                                                                                  Arguments&... arguments) noexcept {
-    const GateFrame frame_at{operation, 0, 0};
-    // Not const: a const local is copied, not moved, on return.
-    typename detail::TargetReturn<Target, Arguments...>::Type result = call_gate(frame_at, target, arguments...);
-    return result;
-}
+    template <typename Target, typename... Arguments>
+    [[nodiscard]] typename detail::TargetReturn<Target, Arguments...>::Type operator()(const Operation operation,
+                                                                                      Target& target,
+                                                                                      Arguments&... arguments) const noexcept {
+        const GateFrame frame_at{operation, 0, 0};
+        // Not const: a const local is copied, not moved, on return.
+        typename detail::TargetReturn<Target, Arguments...>::Type result = operator()(frame_at, target, arguments...);
+        return result;
+    }
+};
+inline constexpr call_gate_t call_gate{};
 
-template <typename Target, typename... Arguments>
-[[nodiscard]] typename detail::TargetReturn<Target, Arguments...>::Type call_gate_classified(
-    const ExceptionClassifier& classifier, const GateFrame frame_at, Target& target, Arguments&... arguments) noexcept {
-    using Return = typename detail::TargetReturn<Target, Arguments...>::Type;
-    static_assert(detail::IsGateResult<Return>::value,
-                  "a gated target returns OperationStatus or OperationResult<Value>");
+struct call_gate_classified_t final {
+    template <typename Target, typename... Arguments>
+    [[nodiscard]] typename detail::TargetReturn<Target, Arguments...>::Type operator()(
+        const ExceptionClassifier& classifier, const GateFrame frame_at, Target& target, Arguments&... arguments) const noexcept {
+        using Return = typename detail::TargetReturn<Target, Arguments...>::Type;
+        static_assert(detail::IsGateResult<Return>::value,
+                      "a gated target returns OperationStatus or OperationResult<Value>");
 #if defined(__cpp_exceptions)
-    try {
+        try {
+            detail::ShadowFrameScope frame(detail::push_of(frame_at));
+            Return result = target(arguments...);
+            frame.close();
+            return result;
+        } catch (...) {
+            const ErrorRecord record = detail::record_current_exception_classified(frame_at.operation, classifier);
+            return Return::failure(record);
+        }
+#else
+        static_cast<void>(classifier);
         detail::ShadowFrameScope frame(detail::push_of(frame_at));
         Return result = target(arguments...);
         frame.close();
         return result;
-    } catch (...) {
-        const ErrorRecord record = detail::record_current_exception_classified(frame_at.operation, classifier);
-        return Return::failure(record);
-    }
-#else
-    static_cast<void>(classifier);
-    detail::ShadowFrameScope frame(detail::push_of(frame_at));
-    Return result = target(arguments...);
-    frame.close();
-    return result;
 #endif
-}
+    }
 
-template <typename Target, typename... Arguments>
-[[nodiscard]] typename detail::TargetReturn<Target, Arguments...>::Type call_gate_classified(
-    const ExceptionClassifier& classifier, const Operation operation, Target& target, Arguments&... arguments) noexcept {
-    const GateFrame frame_at{operation, 0, 0};
-    // Not const: a const local is copied, not moved, on return.
-    typename detail::TargetReturn<Target, Arguments...>::Type result =
-        call_gate_classified(classifier, frame_at, target, arguments...);
-    return result;
-}
+    template <typename Target, typename... Arguments>
+    [[nodiscard]] typename detail::TargetReturn<Target, Arguments...>::Type operator()(
+        const ExceptionClassifier& classifier, const Operation operation, Target& target, Arguments&... arguments) const noexcept {
+        const GateFrame frame_at{operation, 0, 0};
+        // Not const: a const local is copied, not moved, on return.
+        typename detail::TargetReturn<Target, Arguments...>::Type result =
+            operator()(classifier, frame_at, target, arguments...);
+        return result;
+    }
+};
+inline constexpr call_gate_classified_t call_gate_classified{};
 
-template <typename Target, typename... Arguments>
-[[nodiscard]] typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type
-call_as_result(const GateFrame frame_at, Target& target, Arguments&... arguments) noexcept {
-    using Wrapped = typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type;
-    detail::ReturnsAsResult<Target> wrapped{target};
-    // Not const: a const local is copied, not moved, on return.
-    Wrapped result = call_gate(frame_at, wrapped, arguments...);
-    return result;
-}
+struct call_as_result_t final {
+    template <typename Target, typename... Arguments>
+    [[nodiscard]] typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type
+    operator()(const GateFrame frame_at, Target& target, Arguments&... arguments) const noexcept {
+        using Wrapped = typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type;
+        detail::ReturnsAsResult<Target> wrapped{target};
+        // Not const: a const local is copied, not moved, on return.
+        Wrapped result = call_gate(frame_at, wrapped, arguments...);
+        return result;
+    }
 
-template <typename Target, typename... Arguments>
-[[nodiscard]] typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type
-call_as_result(const Operation operation, Target& target, Arguments&... arguments) noexcept {
-    using Wrapped = typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type;
-    const GateFrame frame_at{operation, 0, 0};
-    Wrapped result = call_as_result(frame_at, target, arguments...);
-    return result;
-}
+    template <typename Target, typename... Arguments>
+    [[nodiscard]] typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type
+    operator()(const Operation operation, Target& target, Arguments&... arguments) const noexcept {
+        using Wrapped = typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type;
+        const GateFrame frame_at{operation, 0, 0};
+        Wrapped result = operator()(frame_at, target, arguments...);
+        return result;
+    }
+};
+inline constexpr call_as_result_t call_as_result{};
 
-template <typename Target, typename... Arguments>
-[[nodiscard]] typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type
-call_as_result_classified(const ExceptionClassifier& classifier, const GateFrame frame_at, Target& target,
-                          Arguments&... arguments) noexcept {
-    using Wrapped = typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type;
-    detail::ReturnsAsResult<Target> wrapped{target};
-    Wrapped result = call_gate_classified(classifier, frame_at, wrapped, arguments...);
-    return result;
-}
+struct call_as_result_classified_t final {
+    template <typename Target, typename... Arguments>
+    [[nodiscard]] typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type
+    operator()(const ExceptionClassifier& classifier, const GateFrame frame_at, Target& target,
+                              Arguments&... arguments) const noexcept {
+        using Wrapped = typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type;
+        detail::ReturnsAsResult<Target> wrapped{target};
+        Wrapped result = call_gate_classified(classifier, frame_at, wrapped, arguments...);
+        return result;
+    }
 
-template <typename Target, typename... Arguments>
-[[nodiscard]] typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type
-call_as_result_classified(const ExceptionClassifier& classifier, const Operation operation, Target& target,
-                          Arguments&... arguments) noexcept {
-    using Wrapped = typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type;
-    const GateFrame frame_at{operation, 0, 0};
-    Wrapped result = call_as_result_classified(classifier, frame_at, target, arguments...);
-    return result;
-}
+    template <typename Target, typename... Arguments>
+    [[nodiscard]] typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type
+    operator()(const ExceptionClassifier& classifier, const Operation operation, Target& target,
+                              Arguments&... arguments) const noexcept {
+        using Wrapped = typename detail::AsResultTarget<typename detail::TargetReturn<Target, Arguments...>::Type>::Type;
+        const GateFrame frame_at{operation, 0, 0};
+        Wrapped result = operator()(classifier, frame_at, target, arguments...);
+        return result;
+    }
+};
+inline constexpr call_as_result_classified_t call_as_result_classified{};
 
-template <typename Target, typename... Arguments>
-typename detail::TargetReturn<Target, Arguments...>::Type invoke_callback(const GateFrame frame_at, Target& target,
-                                                                          Arguments&... arguments) noexcept {
-    using Return = typename detail::TargetReturn<Target, Arguments...>::Type;
+struct invoke_callback_t final {
+    template <typename Target, typename... Arguments>
+    typename detail::TargetReturn<Target, Arguments...>::Type operator()(const GateFrame frame_at, Target& target,
+                                                                              Arguments&... arguments) const noexcept {
+        using Return = typename detail::TargetReturn<Target, Arguments...>::Type;
 #if defined(__cpp_exceptions)
-    try {
+        try {
+            if constexpr (detail::SameType<Return, void>::value) {
+                detail::call_in_frame(detail::push_of(frame_at), target, arguments...);
+                return;
+            } else {
+                // Not const: a const local is copied, not moved, on return.
+                Return result = detail::call_in_frame(detail::push_of(frame_at), target, arguments...);
+                return result;
+            }
+        } catch (...) {
+            const ErrorRecord record = detail::record_current_exception(frame_at.operation);
+            fail_fast(record);
+        }
+#else
         if constexpr (detail::SameType<Return, void>::value) {
             detail::call_in_frame(detail::push_of(frame_at), target, arguments...);
-            return;
         } else {
             // Not const: a const local is copied, not moved, on return.
             Return result = detail::call_in_frame(detail::push_of(frame_at), target, arguments...);
             return result;
         }
-    } catch (...) {
-        const ErrorRecord record = detail::record_current_exception(frame_at.operation);
-        fail_fast(record);
-    }
-#else
-    if constexpr (detail::SameType<Return, void>::value) {
-        detail::call_in_frame(detail::push_of(frame_at), target, arguments...);
-    } else {
-        // Not const: a const local is copied, not moved, on return.
-        Return result = detail::call_in_frame(detail::push_of(frame_at), target, arguments...);
-        return result;
-    }
 #endif
-}
-
-template <typename Target, typename... Arguments>
-typename detail::TargetReturn<Target, Arguments...>::Type invoke_callback(const Operation operation, Target& target,
-                                                                          Arguments&... arguments) noexcept {
-    const GateFrame frame_at{operation, 0, 0};
-    using Return = typename detail::TargetReturn<Target, Arguments...>::Type;
-    if constexpr (detail::SameType<Return, void>::value) {
-        invoke_callback(frame_at, target, arguments...);
-    } else {
-        // Not const: a const local is copied, not moved, on return.
-        Return result = invoke_callback(frame_at, target, arguments...);
-        return result;
     }
-}
+
+    template <typename Target, typename... Arguments>
+    typename detail::TargetReturn<Target, Arguments...>::Type operator()(const Operation operation, Target& target,
+                                                                              Arguments&... arguments) const noexcept {
+        const GateFrame frame_at{operation, 0, 0};
+        using Return = typename detail::TargetReturn<Target, Arguments...>::Type;
+        if constexpr (detail::SameType<Return, void>::value) {
+            operator()(frame_at, target, arguments...);
+        } else {
+            // Not const: a const local is copied, not moved, on return.
+            Return result = operator()(frame_at, target, arguments...);
+            return result;
+        }
+    }
+};
+inline constexpr invoke_callback_t invoke_callback{};
 
 // As invoke_callback, with the record made by the consumer's classifier
 // (so its message sink keeps the full message for the fail-fast report).
-template <typename Target, typename... Arguments>
-typename detail::TargetReturn<Target, Arguments...>::Type invoke_callback_classified(
-    const ExceptionClassifier& classifier, const GateFrame frame_at, Target& target, Arguments&... arguments) noexcept {
-    using Return = typename detail::TargetReturn<Target, Arguments...>::Type;
+struct invoke_callback_classified_t final {
+    template <typename Target, typename... Arguments>
+    typename detail::TargetReturn<Target, Arguments...>::Type operator()(
+        const ExceptionClassifier& classifier, const GateFrame frame_at, Target& target, Arguments&... arguments) const noexcept {
+        using Return = typename detail::TargetReturn<Target, Arguments...>::Type;
 #if defined(__cpp_exceptions)
-    try {
+        try {
+            if constexpr (detail::SameType<Return, void>::value) {
+                detail::call_in_frame(detail::push_of(frame_at), target, arguments...);
+                return;
+            } else {
+                // Not const: a const local is copied, not moved, on return.
+                Return result = detail::call_in_frame(detail::push_of(frame_at), target, arguments...);
+                return result;
+            }
+        } catch (...) {
+            const ErrorRecord record = detail::record_current_exception_classified(frame_at.operation, classifier);
+            fail_fast(record);
+        }
+#else
+        static_cast<void>(classifier);
         if constexpr (detail::SameType<Return, void>::value) {
             detail::call_in_frame(detail::push_of(frame_at), target, arguments...);
-            return;
         } else {
             // Not const: a const local is copied, not moved, on return.
             Return result = detail::call_in_frame(detail::push_of(frame_at), target, arguments...);
             return result;
         }
-    } catch (...) {
-        const ErrorRecord record = detail::record_current_exception_classified(frame_at.operation, classifier);
-        fail_fast(record);
-    }
-#else
-    static_cast<void>(classifier);
-    if constexpr (detail::SameType<Return, void>::value) {
-        detail::call_in_frame(detail::push_of(frame_at), target, arguments...);
-    } else {
-        // Not const: a const local is copied, not moved, on return.
-        Return result = detail::call_in_frame(detail::push_of(frame_at), target, arguments...);
-        return result;
-    }
 #endif
-}
+    }
+};
+inline constexpr invoke_callback_classified_t invoke_callback_classified{};
 
 // Requirement: callback.bound(). The arguments are lvalues of the
 // callback's parameter types; Arguments is deduced from the callback alone
 // (a reference parameter such as int& would otherwise conflict with the
 // int deduced from an lvalue argument).
-template <typename Return, typename... Arguments>
-Return invoke_callback_target(const GateFrame frame_at, const CallbackTarget<Return(Arguments...)>& callback,
-                              typename detail::NonDeduced<Arguments>::type&... arguments) noexcept {
-    STXLIB_REQUIRE(callback.bound(), "invoke_callback_target: unbound callback");
-    detail::CallbackCall<Return, Arguments...> call{callback};
-    if constexpr (detail::SameType<Return, void>::value) {
-        invoke_callback(frame_at, call, arguments...);
-    } else {
-        Return result = invoke_callback(frame_at, call, arguments...);
-        return result;
+struct invoke_callback_target_t final {
+    template <typename Return, typename... Arguments>
+    Return operator()(const GateFrame frame_at, const CallbackTarget<Return(Arguments...)>& callback,
+                                  typename detail::NonDeduced<Arguments>::type&... arguments) const noexcept {
+        STXLIB_REQUIRE(callback.bound(), "invoke_callback_target: unbound callback");
+        detail::CallbackCall<Return, Arguments...> call{callback};
+        if constexpr (detail::SameType<Return, void>::value) {
+            invoke_callback(frame_at, call, arguments...);
+        } else {
+            Return result = invoke_callback(frame_at, call, arguments...);
+            return result;
+        }
     }
-}
 
-template <typename Return, typename... Arguments>
-Return invoke_callback_target(const Operation operation, const CallbackTarget<Return(Arguments...)>& callback,
-                              typename detail::NonDeduced<Arguments>::type&... arguments) noexcept {
-    const GateFrame frame_at{operation, 0, 0};
-    if constexpr (detail::SameType<Return, void>::value) {
-        invoke_callback_target(frame_at, callback, arguments...);
-    } else {
-        Return result = invoke_callback_target(frame_at, callback, arguments...);
-        return result;
+    template <typename Return, typename... Arguments>
+    Return operator()(const Operation operation, const CallbackTarget<Return(Arguments...)>& callback,
+                                  typename detail::NonDeduced<Arguments>::type&... arguments) const noexcept {
+        const GateFrame frame_at{operation, 0, 0};
+        if constexpr (detail::SameType<Return, void>::value) {
+            operator()(frame_at, callback, arguments...);
+        } else {
+            Return result = operator()(frame_at, callback, arguments...);
+            return result;
+        }
     }
-}
+};
+inline constexpr invoke_callback_target_t invoke_callback_target{};
 
 } // inline namespace gates_with_exceptions or gates_without_exceptions
 

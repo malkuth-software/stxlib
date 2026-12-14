@@ -4,6 +4,7 @@
 #include "algorithms/glyphs/turn_lattice.hpp"
 
 #include "algorithms/glyphs/glyph_checks.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib::glyphs::detail {
 
@@ -78,7 +79,7 @@ bool build_lattice(const u8* const pixels, const u32 width, const u32 height, Ve
         for (usize cell = 0; cell < down; ++cell) {
             i64 made[5] = {0, 0, 0, 0, 0};
             lattice_cell(from[cell * stride], from[(cell + 1) * stride], from[(cell + 2) * stride], from[(cell + 3) * stride], from[(cell + 4) * stride],
-                         from[(cell + 5) * stride], made);
+                         from[(cell + 5) * stride], MutableView<i64>(made).data());
             for (usize step = 0; step < 5; ++step) kept[(5 * cell + step) * stride + column] = kept_control(made[step]);
         }
         kept[(5 * down) * stride + column] = 0;
@@ -165,8 +166,8 @@ void turn_lattice(const TurnLattice& lattice, const i32 cosine, const i32 sine, 
         i64 u = u0 + first * c;
         i64 v = v0 + first * s;
         for (i64 column = first; column < last; ++column) {
-            const i16* const along = place_weights.of[(u >> 8) & 255];
-            const i16* const across = place_weights.of[(v >> 8) & 255];
+            const i16* const along = View<i16>(place_weights.of[(u >> 8) & 255]).data();
+            const i16* const across = View<i16>(place_weights.of[(v >> 8) & 255]).data();
             const i16* const corner = controls + 5 * static_cast<usize>(v >> 16) * stride + 5 * static_cast<usize>(u >> 16);
             i32 total = 0;
             for (usize a = 0; a < 6; ++a) {

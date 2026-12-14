@@ -7,6 +7,7 @@
 
 #include "stxlib/hash.hpp"
 #include "stxlib/casts.hpp"
+#include "stxlib/view.hpp"
 
 #include "core/checked.hpp"
 
@@ -75,7 +76,7 @@ Blake2s::Blake2s() noexcept { reset(); }
 
 Blake2s::Blake2s(const View<Byte> key) noexcept {
     key_length_ = key.count() < maximum_key_bytes ? key.count() : maximum_key_bytes;
-    if (key_length_ > 0) std::memcpy(key_, key.data(), key_length_);
+    if (key_length_ > 0) std::memcpy(MutableView<Byte>(key_).data(), key.data(), key_length_);
     reset();
 }
 
@@ -90,11 +91,11 @@ Blake2s::~Blake2s() {
 void Blake2s::reset() noexcept {
     for (usize word = 0; word < 8; ++word) state_[word] = initial[word];
     state_[0] ^= 0x01010000U ^ (static_cast<u32>(key_length_) << 8) ^ 32U;
-    std::memset(buffer_, 0, sizeof(buffer_));
+    std::memset(MutableView<Byte>(buffer_).data(), 0, sizeof(buffer_));
     buffered_ = 0;
     counted_ = 0;
     if (key_length_ > 0) {
-        std::memcpy(buffer_, key_, key_length_);
+        std::memcpy(MutableView<Byte>(buffer_).data(), View<Byte>(key_).data(), key_length_);
         buffered_ = sizeof(buffer_);
     }
 }
@@ -104,7 +105,7 @@ void Blake2s::reset() noexcept {
 void Blake2s::compress(const bool last) noexcept {
     counted_ += buffered_;
     u32 message[16]{};
-    for (usize word = 0; word < 16; ++word) message[word] = load_little(buffer_ + 4 * word);
+    for (usize word = 0; word < 16; ++word) message[word] = load_little(View<Byte>(buffer_).data() + 4 * word);
     u32 v[16]{};
     for (usize word = 0; word < 8; ++word) {
         v[word] = state_[word];
@@ -128,8 +129,8 @@ void Blake2s::compress(const bool last) noexcept {
     // seed, a key): erased so they do not outlive the call in the dead frame
     // (audit 2026-11-15, A-stxlib-algorithms-01-F2). Word stores through
     // volatile, as secure_erase does for bytes: 32 stores a block.
-    volatile u32* const message_words = message;
-    volatile u32* const state_words = v;
+    volatile u32* const message_words = MutableView<u32>(message).data();
+    volatile u32* const state_words = MutableView<u32>(v).data();
     for (usize word = 0; word < 16; ++word) {
         message_words[word] = 0;
         state_words[word] = 0;
@@ -148,14 +149,14 @@ void Blake2s::update(const View<Byte> input) noexcept {
         const usize room = sizeof(buffer_) - buffered_;
         const usize left = input.count() - offset;
         const usize taken = left < room ? left : room;
-        std::memcpy(buffer_ + buffered_, input.data() + offset, taken);
+        std::memcpy(MutableView<Byte>(buffer_).data() + buffered_, input.data() + offset, taken);
         buffered_ += taken;
         offset += taken;
     }
 }
 
 Digest Blake2s::finish() noexcept {
-    std::memset(buffer_ + buffered_, 0, sizeof(buffer_) - buffered_);
+    std::memset(MutableView<Byte>(buffer_).data() + buffered_, 0, sizeof(buffer_) - buffered_);
     compress(true);
     Digest result{};
     for (usize word = 0; word < 8; ++word) {
@@ -167,21 +168,21 @@ Digest Blake2s::finish() noexcept {
     return result;
 }
 
-Digest blake2s(const View<Byte> input) noexcept {
+Digest blake2s_t::operator()(const View<Byte> input) const noexcept {
     Blake2s hasher{};
     hasher.update(input);
     const Digest result = hasher.finish();
     return result;
 }
 
-Digest blake2s_keyed(const View<Byte> key, const View<Byte> input) noexcept {
+Digest blake2s_keyed_t::operator()(const View<Byte> key, const View<Byte> input) const noexcept {
     Blake2s hasher(key);
     hasher.update(input);
     const Digest result = hasher.finish();
     return result;
 }
 
-void secure_erase(const MutableView<Byte> bytes) noexcept {
+void secure_erase_t::operator()(const MutableView<Byte> bytes) const noexcept {
     volatile Byte* const target = bytes.data();
     for (usize index = 0; index < bytes.count(); ++index) target[index] = 0;
 }

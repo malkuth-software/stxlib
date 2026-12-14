@@ -1217,20 +1217,20 @@ struct CodePointNext final {
 
 } // namespace
 
-BidiClass bidi_class(const u32 code_point) noexcept {
+BidiClass bidi_class_t::operator()(const u32 code_point) const noexcept {
     // Above 0x10FFFF: left to right, as the tables give unassigned code points.
     if (code_point > tables::highest_code_point) return BidiClass::left_to_right;
     const BidiClass result = static_cast<BidiClass>(tables::record(code_point) & class_bits);
     return result;
 }
 
-bool bidi_mirrored(const u32 code_point) noexcept {
+bool bidi_mirrored_t::operator()(const u32 code_point) const noexcept {
     if (code_point > tables::highest_code_point) return false;
     const bool result = (tables::record(code_point) & tables::mirrored_bit) != 0;
     return result;
 }
 
-u32 bidi_mirroring_glyph(const u32 code_point) noexcept {
+u32 bidi_mirroring_glyph_t::operator()(const u32 code_point) const noexcept {
     usize low = 0;
     usize high = tables::bidi_mirror_count;
     while (low < high) {
@@ -1246,7 +1246,7 @@ u32 bidi_mirroring_glyph(const u32 code_point) noexcept {
     return result;
 }
 
-BidiBracket bidi_paired_bracket(const u32 code_point) noexcept {
+BidiBracket bidi_paired_bracket_t::operator()(const u32 code_point) const noexcept {
     BidiBracket result{};
     result.pair = code_point;
     const usize index = tables::bracket_index(code_point);
@@ -1347,8 +1347,8 @@ Line& Line::operator=(Line&& other) noexcept {
     return *this;
 }
 
-OperationStatus analyse_paragraph(const TextView text, const usize offset, const BaseDirection direction,
-                                  Paragraph& paragraph) noexcept {
+OperationStatus analyse_paragraph_t::operator()(const TextView text, const usize offset, const BaseDirection direction,
+                                  Paragraph& paragraph) const noexcept {
     Access::clear(paragraph);
     if (text.count() > largest_input) {
         return OperationStatus::failure(ErrorRecord::make(ErrorKind::limit_exceeded,
@@ -1378,8 +1378,8 @@ OperationStatus analyse_paragraph(const TextView text, const usize offset, const
     return result;
 }
 
-OperationStatus analyse_paragraph(const View<u32> code_points, const usize offset, const BaseDirection direction,
-                                  Paragraph& paragraph) noexcept {
+OperationStatus analyse_paragraph_t::operator()(const View<u32> code_points, const usize offset, const BaseDirection direction,
+                                  Paragraph& paragraph) const noexcept {
     Access::clear(paragraph);
     if (code_points.count() > largest_input) {
         return OperationStatus::failure(ErrorRecord::make(ErrorKind::limit_exceeded,
@@ -1404,7 +1404,7 @@ OperationStatus analyse_paragraph(const View<u32> code_points, const usize offse
     return result;
 }
 
-OperationStatus analyse_line(const Paragraph& paragraph, const usize offset, const usize length, Line& line) noexcept {
+OperationStatus analyse_line_t::operator()(const Paragraph& paragraph, const usize offset, const usize length, Line& line) const noexcept {
     Access::clear(line);
     const OperationStatus result = Access::line(paragraph, offset, length, line);
     if (result.failed()) Access::clear(line);

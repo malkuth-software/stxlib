@@ -125,7 +125,10 @@ struct Certificate final {
 
 // The digest the epoch's key signs; it binds every field above except the
 // signature and path. Requirement: certificate.info_count <= infos_per_epoch.
-[[nodiscard]] hash::Digest leaf_of(const Anchor& anchor, const Certificate& certificate) noexcept;
+struct leaf_of_t final {
+    [[nodiscard]] hash::Digest operator()(const Anchor& anchor, const Certificate& certificate) const noexcept;
+};
+inline constexpr leaf_of_t leaf_of{};
 
 // Everything a chain needs to continue, for the caller's secure storage
 // (about 9 KB). `seed` is the secret; the rest is public. The destructor
@@ -260,18 +263,27 @@ private:
 
 // ok when `info` is among the certificate's recorded infos, else
 // not_recorded (also for an info_count above infos_per_epoch).
-[[nodiscard]] PrecedenceStatus recorded_in(const Certificate& certificate, const hash::Digest& info) noexcept;
+struct recorded_in_t final {
+    [[nodiscard]] PrecedenceStatus operator()(const Certificate& certificate, const hash::Digest& info) const noexcept;
+};
+inline constexpr recorded_in_t recorded_in{};
 
 // For two certificates the verifier has accepted: true when `earlier`'s
 // epoch precedes `later`'s; `offset` receives later.epoch - earlier.epoch
 // (0 when false).
-[[nodiscard]] bool precedes(const Certificate& earlier, const Certificate& later, u64& offset) noexcept;
+struct precedes_t final {
+    [[nodiscard]] bool operator()(const Certificate& earlier, const Certificate& later, u64& offset) const noexcept;
+};
+inline constexpr precedes_t precedes{};
 
 // True when `later` immediately follows `earlier` in the same chain: its
 // epoch is the next, its previous_leaf is earlier's leaf, and its time is
 // not earlier. False for an `earlier` whose info_count is above
 // infos_per_epoch.
-[[nodiscard]] bool follows_directly(const Anchor& anchor, const Certificate& earlier,
-                                    const Certificate& later) noexcept;
+struct follows_directly_t final {
+    [[nodiscard]] bool operator()(const Anchor& anchor, const Certificate& earlier,
+                                        const Certificate& later) const noexcept;
+};
+inline constexpr follows_directly_t follows_directly{};
 
 } // namespace stxlib::precedence

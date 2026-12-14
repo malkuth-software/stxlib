@@ -15,6 +15,7 @@ namespace stxlib::glyphs::detail {
 namespace {
 
 #include "algorithms/glyphs/hinter_tables.inc"
+#include "stxlib/view.hpp"
 
 inline constexpr usize most_widths = 16;
 inline constexpr usize most_blues = 8;
@@ -394,8 +395,8 @@ void compute_default_blues(const Font& font, const TableScript& script, const Fo
             }
         }
         if (flat_count == 0 && round_count == 0) continue;
-        sort(rounds, round_count);
-        sort(flats, flat_count);
+        sort(MutableView<i32>(rounds).data(), round_count);
+        sort(MutableView<i32>(flats).data(), flat_count);
         // The zone's position is the median flat top, its overshoot the
         // median round one.
         i32 reference = 0;
@@ -508,8 +509,8 @@ void compute_cjk_blues(const Font& font, const TableScript& script, const FontLi
             }
         }
         if (flat_count == 0 && fill_count == 0) continue;
-        sort(fills, fill_count);
-        sort(flats, flat_count);
+        sort(MutableView<i32>(fills).data(), fill_count);
+        sort(MutableView<i32>(flats).data(), flat_count);
         i32 reference = 0;
         i32 shoot = 0;
         if (flat_count == 0) {

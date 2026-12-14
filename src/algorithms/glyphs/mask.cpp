@@ -168,7 +168,7 @@ void write_mask(const i64* const cells, const usize stride, const usize width, c
 
 } // namespace
 
-OperationStatus measure(const Outline& outline, const Point offset, const Limits& limits, Bounds& bounds) noexcept {
+OperationStatus measure_t::operator()(const Outline& outline, const Point offset, const Limits& limits, Bounds& bounds) const noexcept {
     const Operation operation("stxlib.glyphs.measure");
     bool too_many = false;
     if (!well_formed(outline, limits, too_many)) {

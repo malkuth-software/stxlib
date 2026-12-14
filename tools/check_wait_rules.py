@@ -137,6 +137,15 @@ PRIMITIVES = (
 )
 
 
+def digit_separator(text, index):
+    """Whether the quote at `index` is inside a numeric literal (1'000,
+    0xFF'FF): the token before it starts with a digit."""
+    start = index
+    while start > 0 and (text[start - 1].isalnum() or text[start - 1] in "_'."):
+        start -= 1
+    return start < index and text[start].isdigit()
+
+
 def strip(text):
     """`text` with comments, string and character literals blanked, line
     breaks kept, so offsets keep their line numbers."""
@@ -164,17 +173,22 @@ def strip(text):
             out.append(re.sub(r"[^\n]", " ", text[index:end]))
             index = end
         elif character in "\"'":
-            # A digit separator (1'000) is not a character literal.
-            if character == "'" and index > 0 and text[index - 1].isalnum():
+            # A digit separator (1'000) is not a character literal; a
+            # prefixed literal (L'x', u8'x') is one.
+            if character == "'" and digit_separator(text, index):
                 out.append(character)
                 index += 1
                 continue
             end = index + 1
             while end < length and text[end] != character and text[end] != "\n":
                 end += 2 if text[end] == "\\" else 1
-            end = min(end + 1, length)
-            out.append(character + " " * max(0, end - index - 2) + (character if end - index >= 2 else ""))
-            index = end
+            end = min(end, length)
+            closed = end < length and text[end] == character
+            # An unterminated literal ends before its line break; a line
+            # break inside one (after a backslash) is kept.
+            inner = re.sub(r"[^\n]", " ", text[index + 1:end])
+            out.append(character + inner + (character if closed else ""))
+            index = end + 1 if closed else end
         else:
             out.append(character)
             index += 1

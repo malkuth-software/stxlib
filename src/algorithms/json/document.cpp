@@ -18,7 +18,7 @@ constexpr Operation read_operation = "stxlib.json.read";
 
 // The empty document's one node, a null root, and its arena.
 constexpr JsonNode empty_root{0, 0, 0, JsonNodeKind::null_value, 0, 0};
-constexpr char empty_arena[1] = {'\0'};
+constexpr char empty_arena[] = "";
 
 // 2^53: every whole double of smaller magnitude is an exact integer.
 constexpr double integer_exact_limit = 9007199254740992.0;
@@ -76,7 +76,7 @@ constexpr double integer_exact_limit = 9007199254740992.0;
 
 } // namespace
 
-TextView json_kind_name(const JsonKind kind) noexcept {
+TextView json_kind_name_t::operator()(const JsonKind kind) const noexcept {
     switch (kind) {
     case JsonKind::null_value:
         return "null";
@@ -95,12 +95,12 @@ TextView json_kind_name(const JsonKind kind) noexcept {
     }
 }
 
-TextView json_error_name(const JsonError error) noexcept {
+TextView json_error_name_t::operator()(const JsonError error) const noexcept {
     const TextView name = static_text(json_error_text(error));
     return name;
 }
 
-ErrorRecord json_failure_record(const JsonFailure& failure) noexcept {
+ErrorRecord json_failure_record_t::operator()(const JsonFailure& failure) const noexcept {
     const usize offset = failure.position.byte_offset;
     const u32 code = offset <= u32_max ? static_cast<u32>(offset) : u32_max;
     ErrorKind kind = ErrorKind::invalid_argument;
@@ -111,7 +111,7 @@ ErrorRecord json_failure_record(const JsonFailure& failure) noexcept {
     return record;
 }
 
-bool json_vector_scan(const JsonOptions& options) noexcept {
+bool json_vector_scan_t::operator()(const JsonOptions& options) const noexcept {
     if (options.scan == JsonScan::scalar) return false;
     const bool vector = simd::selected_level() >= simd::Level::vector128;
     return vector;
@@ -285,11 +285,19 @@ Optional<JsonRef> JsonDocument::element(const JsonRef array, const usize positio
 
 Optional<JsonRef> JsonDocument::member(const JsonRef object, const TextView name) const noexcept {
     if (node(object).kind != JsonNodeKind::object) return Optional<JsonRef>::none();
-    Optional<JsonRef> current = first_child(object);
-    while (current.present()) {
-        const JsonRef value = *current.value();
-        if (node_text(tape_.nodes[value.index - 1]) == name) return current;
-        current = next_sibling(value);
+    const usize length = name.count();
+    const char last = length == 0U ? '\0' : name.data()[length - 1U];
+    u32 index = tape_.nodes[object.index].bytes == 0U ? 0U : object.index + 2U;
+    while (index != 0U) {
+        const JsonNode& key = tape_.nodes[index - 1U];
+        if (key.bytes == length) {
+            const char* const text = tape_.arena + key.offset;
+            if ((length == 0U || text[length - 1U] == last) &&
+                detail::bytes_equal(text, name.data(), length)) {
+                return Optional<JsonRef>::of(JsonRef{index});
+            }
+        }
+        index = tape_.nodes[index].next;
     }
     return Optional<JsonRef>::none();
 }

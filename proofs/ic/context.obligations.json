@@ -47,33 +47,33 @@
       },
       "proved_against": {
         "proofs/genmc/stxlib_context_wake.c": "bffa2e2769ebbe81c9566e5b2460cd0a569bb7695e9652ed0b713217df69a26d",
-        "src/core/channels.cpp": "e68dcc931f186e045899744755b66bc8b003229c6771f6199765894d21a3e38e",
-        "include/stxlib/channels.hpp": "d86252d97a9dd7d61f7e67beddef9e97750df3da6ef84b928d8d250f48bcb8cf"
+        "src/core/channels.cpp": "917b0fa6843ef1edbc77ed327eb1e582a4c37f492944d9b7ec1108b0ebbc9036",
+        "include/stxlib/channels.hpp": "a1b3115f38ee8089a57b1cbbdd58c0aeb7a4ab4c5c28256fb2cf8084ff4181b6"
       },
       "runs": [
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_context_wake.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.01s"
+          "last_line": "Total wall-clock time: 0.12s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_context_wake.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.01s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_CHECK_BEFORE_REGISTER proofs/genmc/stxlib_context_wake.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.01s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_UNLOCKED_REGISTERED_CHECK proofs/genmc/stxlib_context_wake.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.01s"
+          "last_line": "Total wall-clock time: 0.03s"
         }
       ]
     }

@@ -112,7 +112,7 @@ void write_own_report(const ErrorRecord& record) noexcept {
 
 } // namespace
 
-OperationStatus install_fail_fast_reporter(const FailFastReporter reporter) noexcept {
+OperationStatus install_fail_fast_reporter_t::operator()(const FailFastReporter reporter) const noexcept {
     if (reporter.report == nullptr) {
         const ErrorRecord unbound = ErrorRecord::make(ErrorKind::invalid_argument, "stxlib.fail_fast.install",
                                                       ErrorDetail{.message = "the reporter has no function"});
@@ -137,7 +137,7 @@ OperationStatus install_fail_fast_reporter(const FailFastReporter reporter) noex
     return OperationStatus::success();
 }
 
-void write_fail_fast_report(const TextView text) noexcept {
+void write_fail_fast_report_t::operator()(const TextView text) const noexcept {
     // write(2) is a cancellation point; held off for the write, as
     // write_stack_trace does (fail_fast has turned it off for good already
     // when a reporter calls this).
@@ -146,7 +146,7 @@ void write_fail_fast_report(const TextView text) noexcept {
     host::restore_cancellation(cancellation);
 }
 
-void fail_fast(const ErrorRecord& record) noexcept {
+void fail_fast_t::operator()(const ErrorRecord& record) const noexcept {
     // The report writes, and the reporter may block: with cancellation on,
     // a cancellation point there would unwind this thread out of fail_fast,
     // and the process would go on (audit E, section 4.9).

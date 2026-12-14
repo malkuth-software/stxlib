@@ -68,6 +68,20 @@ class RawNewTests(unittest.TestCase):
         keys = [finding.key for finding in smells.find_raw_new(source(text))]
         self.assertEqual(keys, ['Work* w = new Work{};', 'Work* w = new Work{}; #2'])
 
+    def test_embedded_javascript_is_not_cpp(self) -> None:
+        # The class: Emscripten's inline JavaScript (EM_ASM and its kin, EM_JS) is not C++,
+        # so its `new` is no smell; C++ around and after the block still is.
+        text = ('const int id = MAIN_THREAD_EM_ASM_INT({ return (function () {\n'
+                '    var map = new Map();\n'
+                '    var view = new Int32Array(memory, $0, 4);\n'
+                '    return 1; })(); }, words);\n'
+                'EM_ASM({ var blob = new Blob([source], {}); });\n'
+                'EM_JS(int, probe, (int x), { return new Array(x).length; });\n'
+                'Work* w = new Work{};\n')
+        found = source(text)
+        self.assertEqual(lines(smells.find_raw_new(found)), [7])
+        self.assertEqual(found.shown.count('\n'), text.count('\n'))
+
 
 class ImplicitConstructorTests(unittest.TestCase):
     def test_single_argument_constructor_without_explicit(self) -> None:

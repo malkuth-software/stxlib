@@ -13,6 +13,7 @@
 // languages inside HTML's <script> and <style>.
 
 #include "grammar.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib::syntax {
 
@@ -41,7 +42,7 @@ constexpr StringRule character_quoted{.quote = '\'', .escape = '\\', .character 
     spec.extensions = ".txt";
     return spec;
 }
-constexpr Grammar plain_grammar = make_grammar(plain_spec(), nullptr, 0);
+constexpr Grammar plain_grammar = make_grammar(plain_spec(), View<WordSlot>());
 
 // ---------------------------------------------------------------- C
 
@@ -76,7 +77,7 @@ constexpr WordIndex<256> c_index = make_word_index<256>(c_lists);
     spec.call_functions = true;
     return spec;
 }
-constexpr Grammar c_grammar = make_grammar(c_spec(), c_index.slots, 256);
+constexpr Grammar c_grammar = make_grammar(c_spec(), View<WordSlot>(c_index.slots));
 
 // ---------------------------------------------------------------- C++
 
@@ -117,7 +118,7 @@ constexpr WordIndex<512> cpp_index = make_word_index<512>(cpp_lists);
     spec.call_functions = true;
     return spec;
 }
-constexpr Grammar cpp_grammar = make_grammar(cpp_spec(), cpp_index.slots, 512);
+constexpr Grammar cpp_grammar = make_grammar(cpp_spec(), View<WordSlot>(cpp_index.slots));
 
 // ---------------------------------------------------------------- C#
 
@@ -152,7 +153,7 @@ constexpr WordIndex<256> csharp_index = make_word_index<256>(csharp_lists);
     spec.verbatim_rule = 3;
     return spec;
 }
-constexpr Grammar csharp_grammar = make_grammar(csharp_spec(), csharp_index.slots, 256);
+constexpr Grammar csharp_grammar = make_grammar(csharp_spec(), View<WordSlot>(csharp_index.slots));
 
 // ---------------------------------------------------------------- Java
 
@@ -184,7 +185,7 @@ constexpr WordIndex<256> java_index = make_word_index<256>(java_lists);
     spec.call_functions = true;
     return spec;
 }
-constexpr Grammar java_grammar = make_grammar(java_spec(), java_index.slots, 256);
+constexpr Grammar java_grammar = make_grammar(java_spec(), View<WordSlot>(java_index.slots));
 
 // ---------------------------------------------------------------- JavaScript and TypeScript
 
@@ -221,7 +222,7 @@ constexpr StringRule template_quoted{.quote = '`', .escape = '\\', .multiline = 
     spec.interpolation_nest = '{';
     return spec;
 }
-constexpr Grammar javascript_grammar = make_grammar(javascript_spec(), javascript_index.slots, 128);
+constexpr Grammar javascript_grammar = make_grammar(javascript_spec(), View<WordSlot>(javascript_index.slots));
 
 constexpr WordList typescript_lists[] = {
     {"async await const debugger delete export from get import in instanceof let new of set static super typeof var with as abstract "
@@ -258,7 +259,7 @@ constexpr WordIndex<256> typescript_index = make_word_index<256>(typescript_list
     spec.interpolation_nest = '{';
     return spec;
 }
-constexpr Grammar typescript_grammar = make_grammar(typescript_spec(), typescript_index.slots, 256);
+constexpr Grammar typescript_grammar = make_grammar(typescript_spec(), View<WordSlot>(typescript_index.slots));
 
 // ---------------------------------------------------------------- Go
 
@@ -288,7 +289,7 @@ constexpr WordIndex<128> go_index = make_word_index<128>(go_lists);
     spec.call_functions = true;
     return spec;
 }
-constexpr Grammar go_grammar = make_grammar(go_spec(), go_index.slots, 128);
+constexpr Grammar go_grammar = make_grammar(go_spec(), View<WordSlot>(go_index.slots));
 
 // ---------------------------------------------------------------- Rust
 
@@ -325,7 +326,7 @@ constexpr WordIndex<128> rust_index = make_word_index<128>(rust_lists);
     spec.call_functions = true;
     return spec;
 }
-constexpr Grammar rust_grammar = make_grammar(rust_spec(), rust_index.slots, 128);
+constexpr Grammar rust_grammar = make_grammar(rust_spec(), View<WordSlot>(rust_index.slots));
 
 // ---------------------------------------------------------------- Swift
 
@@ -361,7 +362,7 @@ constexpr WordIndex<256> swift_index = make_word_index<256>(swift_lists);
     spec.interpolation_nest = '(';
     return spec;
 }
-constexpr Grammar swift_grammar = make_grammar(swift_spec(), swift_index.slots, 256);
+constexpr Grammar swift_grammar = make_grammar(swift_spec(), View<WordSlot>(swift_index.slots));
 
 // ---------------------------------------------------------------- Kotlin
 
@@ -399,7 +400,7 @@ constexpr WordIndex<256> kotlin_index = make_word_index<256>(kotlin_lists);
     spec.interpolation_nest = '{';
     return spec;
 }
-constexpr Grammar kotlin_grammar = make_grammar(kotlin_spec(), kotlin_index.slots, 256);
+constexpr Grammar kotlin_grammar = make_grammar(kotlin_spec(), View<WordSlot>(kotlin_index.slots));
 
 // ---------------------------------------------------------------- Python
 
@@ -428,7 +429,7 @@ constexpr WordIndex<256> python_index = make_word_index<256>(python_lists);
     spec.call_functions = true;
     return spec;
 }
-constexpr Grammar python_grammar = make_grammar(python_spec(), python_index.slots, 256);
+constexpr Grammar python_grammar = make_grammar(python_spec(), View<WordSlot>(python_index.slots));
 
 // ---------------------------------------------------------------- SQL
 
@@ -458,7 +459,7 @@ constexpr WordIndex<512> sql_index = make_word_index<512>(sql_lists);
     spec.call_functions = true;
     return spec;
 }
-constexpr Grammar sql_grammar = make_grammar(sql_spec(), sql_index.slots, 512);
+constexpr Grammar sql_grammar = make_grammar(sql_spec(), View<WordSlot>(sql_index.slots));
 
 // ---------------------------------------------------------------- Lua
 
@@ -483,7 +484,7 @@ constexpr WordIndex<64> lua_index = make_word_index<64>(lua_lists);
     spec.long_brackets = true;
     return spec;
 }
-constexpr Grammar lua_grammar = make_grammar(lua_spec(), lua_index.slots, 64);
+constexpr Grammar lua_grammar = make_grammar(lua_spec(), View<WordSlot>(lua_index.slots));
 
 // ---------------------------------------------------------------- JSON
 
@@ -504,7 +505,7 @@ constexpr WordIndex<8> json_index = make_word_index<8>(json_lists);
     spec.string_keys = true;
     return spec;
 }
-constexpr Grammar json_grammar = make_grammar(json_spec(), json_index.slots, 8);
+constexpr Grammar json_grammar = make_grammar(json_spec(), View<WordSlot>(json_index.slots));
 
 // ---------------------------------------------------------------- shell
 
@@ -528,7 +529,7 @@ constexpr WordIndex<128> shell_index = make_word_index<128>(shell_lists);
     spec.comment_needs_space = true;
     return spec;
 }
-constexpr Grammar shell_grammar = make_grammar(shell_spec(), shell_index.slots, 128);
+constexpr Grammar shell_grammar = make_grammar(shell_spec(), View<WordSlot>(shell_index.slots));
 
 // ---------------------------------------------------------------- CSS
 
@@ -549,7 +550,7 @@ constexpr WordIndex<128> css_index = make_word_index<128>(css_lists);
     spec.fold_case = true;
     return spec;
 }
-constexpr Grammar css_grammar = make_grammar(css_spec(), css_index.slots, 128);
+constexpr Grammar css_grammar = make_grammar(css_spec(), View<WordSlot>(css_index.slots));
 
 // ---------------------------------------------------------------- XML and HTML
 
@@ -562,7 +563,7 @@ constexpr Grammar css_grammar = make_grammar(css_spec(), css_index.slots, 128);
     spec.extensions = ".xml .svg .xsd .xsl .xslt .plist .form .control .xaml .csproj .vcxproj";
     return spec;
 }
-constexpr Grammar xml_grammar = make_grammar(xml_spec(), nullptr, 0);
+constexpr Grammar xml_grammar = make_grammar(xml_spec(), View<WordSlot>());
 
 [[nodiscard]] consteval GrammarSpec html_spec() {
     GrammarSpec spec;
@@ -574,7 +575,7 @@ constexpr Grammar xml_grammar = make_grammar(xml_spec(), nullptr, 0);
     spec.html = true;
     return spec;
 }
-constexpr Grammar html_grammar = make_grammar(html_spec(), nullptr, 0);
+constexpr Grammar html_grammar = make_grammar(html_spec(), View<WordSlot>());
 
 // In the order of Language's values.
 constexpr const Grammar* grammars[language_count] = {
@@ -632,7 +633,7 @@ const Grammar& grammar_of(const Language language) noexcept {
 
 } // namespace detail
 
-TextView token_kind_name(const TokenKind kind) noexcept {
+TextView token_kind_name_t::operator()(const TokenKind kind) const noexcept {
     switch (kind) {
     case TokenKind::plain: return "plain";
     case TokenKind::comment: return "comment";
@@ -663,11 +664,11 @@ TextView token_kind_name(const TokenKind kind) noexcept {
     return "unknown";
 }
 
-TextView language_name(const Language language) noexcept { return detail::grammar_of(language).spec.name; }
+TextView language_name_t::operator()(const Language language) const noexcept { return detail::grammar_of(language).spec.name; }
 
-TextView language_display_name(const Language language) noexcept { return detail::grammar_of(language).spec.display_name; }
+TextView language_display_name_t::operator()(const Language language) const noexcept { return detail::grammar_of(language).spec.display_name; }
 
-Language language_named(const View<char> name) noexcept {
+Language language_named_t::operator()(const View<char> name) const noexcept {
     for (usize index = 0; index < language_count; ++index) {
         const detail::GrammarSpec& spec = (*detail::grammars[index]).spec;
         if (detail::listed(spec.name, name.data(), name.count()) || detail::listed(spec.aliases, name.data(), name.count())) {
@@ -677,7 +678,7 @@ Language language_named(const View<char> name) noexcept {
     return Language::plain;
 }
 
-Language language_for_file_name(const View<char> file_name) noexcept {
+Language language_for_file_name_t::operator()(const View<char> file_name) const noexcept {
     Language best = Language::plain;
     usize best_length = 0;
     for (usize index = 0; index < language_count; ++index) {

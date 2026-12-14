@@ -49,10 +49,16 @@ enum class JsonKind : u8 {
 
 // A stable lower-case name ("null", "boolean", "number", "string", "array",
 // "object"), for messages; "unknown" outside the set.
-[[nodiscard]] TextView json_kind_name(JsonKind kind) noexcept;
+struct json_kind_name_t final {
+    [[nodiscard]] TextView operator()(JsonKind kind) const noexcept;
+};
+inline constexpr json_kind_name_t json_kind_name{};
 
 // json_error_text as a TextView.
-[[nodiscard]] TextView json_error_name(JsonError error) noexcept;
+struct json_error_name_t final {
+    [[nodiscard]] TextView operator()(JsonError error) const noexcept;
+};
+inline constexpr json_error_name_t json_error_name{};
 
 // A failure as an error record, for callers that report through
 // OperationStatus: limit_exceeded for a limit (input_too_large,
@@ -60,7 +66,10 @@ enum class JsonKind : u8 {
 // member_limit_exceeded), out_of_memory, invalid_argument for the rest. The
 // code is the byte offset (u32_max when it does not fit), the message the
 // error's name.
-[[nodiscard]] ErrorRecord json_failure_record(const JsonFailure& failure) noexcept;
+struct json_failure_record_t final {
+    [[nodiscard]] ErrorRecord operator()(const JsonFailure& failure) const noexcept;
+};
+inline constexpr json_failure_record_t json_failure_record{};
 
 // A value in a JsonDocument: an index, typed so it is not confused with a
 // count or a byte offset.
@@ -234,7 +243,10 @@ private:
 };
 
 // Whether STXlib's SIMD level gives the vector kernels for `options`.
-[[nodiscard]] bool json_vector_scan(const JsonOptions& options) noexcept;
+struct json_vector_scan_t final {
+    [[nodiscard]] bool operator()(const JsonOptions& options) const noexcept;
+};
+inline constexpr json_vector_scan_t json_vector_scan{};
 
 // The most nesting a JsonWriter tracks: room for a reply's own levels
 // around a tool schema of stx_mcp's deepest (32 schema levels, two JSON
@@ -325,7 +337,9 @@ private:
     [[nodiscard]] bool before_value() noexcept;
     void after_value() noexcept;
     void append(TextView text) noexcept;
-    void append_escaped(TextView text) noexcept;
+    void append_escaped(TextView text, usize source_offset) noexcept;
+    [[nodiscard]] usize output_source_offset(const void* bytes, usize count) const noexcept;
+    [[nodiscard]] const char* output_source(const void* bytes, usize source_offset) const noexcept;
     void fail(ErrorKind kind, TextView message) noexcept;
 
     Utf8String& output_;

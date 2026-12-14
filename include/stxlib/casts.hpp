@@ -99,25 +99,35 @@ inline constexpr bool cast_keeps_cv = (!__is_const(From) || __is_const(To)) && (
 
 // The bytes of the object (or objects) at `object`, as `Byte`, which is
 // char or unsigned char, cv-qualified at least as `object` is. The count
-// of bytes is the caller's, as with any pointer.
-template <typename Byte, typename Object>
-    requires detail::cast_byte_type<Byte> && detail::cast_keeps_cv<Byte, Object> && (!__is_function(Object))
-[[nodiscard]] constexpr Byte* byte_view(Object* const object) noexcept {
-    Byte* const bytes = reinterpret_cast<Byte*>(object);
-    return bytes;
-}
+// of bytes is the caller's, as with any pointer. A variable template of
+// function objects: Byte is named (byte_view<char>(object)), Object is
+// deduced.
+template <typename Byte>
+struct byte_view_t final {
+    template <typename Object>
+        requires detail::cast_byte_type<Byte> && detail::cast_keeps_cv<Byte, Object> && (!__is_function(Object))
+    [[nodiscard]] constexpr Byte* operator()(Object* const object) const noexcept {
+        Byte* const bytes = reinterpret_cast<Byte*>(object);
+        return bytes;
+    }
+};
+template <typename Byte>
+inline constexpr byte_view_t<Byte> byte_view{};
 
 // ---- address_value -----------------------------------------------------------
 
 // The address of `object` as an integer: for ordering, overlap tests,
 // alignment tests and hashing. Never converted back to a pointer (the
 // allocator zone is the only place an integer becomes a pointer).
-template <typename Object>
-    requires(!__is_function(Object))
-[[nodiscard]] constexpr uptr address_value(Object* const object) noexcept {
-    const uptr address = reinterpret_cast<uptr>(object);
-    return address;
-}
+struct address_value_t final {
+    template <typename Object>
+        requires(!__is_function(Object))
+    [[nodiscard]] constexpr uptr operator()(Object* const object) const noexcept {
+        const uptr address = reinterpret_cast<uptr>(object);
+        return address;
+    }
+};
+inline constexpr address_value_t address_value{};
 
 // ---- storage_as --------------------------------------------------------------
 
@@ -132,46 +142,63 @@ struct alignas(Object) StorageFor final {
 
 // The address of slot `index`, for creating an Object there. Requirement:
 // index < Count (the caller's ring or table arithmetic).
-template <typename Object, usize Count>
-[[nodiscard]] constexpr void* storage_slot(StorageFor<Object, Count>& storage, const usize index) noexcept {
-    void* const slot = static_cast<void*>(storage.bytes + index * sizeof(Object));
-    return slot;
-}
+struct storage_slot_t final {
+    template <typename Object, usize Count>
+    [[nodiscard]] constexpr void* operator()(StorageFor<Object, Count>& storage, const usize index) const noexcept {
+        void* const slot = static_cast<void*>(storage.bytes + index * sizeof(Object));
+        return slot;
+    }
+};
+inline constexpr storage_slot_t storage_slot{};
 
 // The live Object in slot `index`. Requirement: index < Count, and an
-// Object was created in that slot and has not been destroyed.
-template <typename Object, usize Count>
-[[nodiscard]] constexpr Object* storage_as(StorageFor<Object, Count>& storage, const usize index) noexcept {
-    static_assert(alignof(StorageFor<Object, Count>) % alignof(Object) == 0, "the storage is aligned for Object");
-    static_assert(sizeof(Object) % alignof(Object) == 0, "every slot is aligned for Object");
-    Object* const slot = reinterpret_cast<Object*>(storage.bytes + index * sizeof(Object));
-    Object* const object = __builtin_launder(slot);
-    return object;
-}
+// Object was created in that slot and has not been destroyed. (This was
+// storage_as(storage, index); storage_as names the form below, whose
+// Object and Alignment are written, and one name cannot be both an object
+// and a variable template.)
+struct storage_object_t final {
+    template <typename Object, usize Count>
+    [[nodiscard]] constexpr Object* operator()(StorageFor<Object, Count>& storage, const usize index) const noexcept {
+        static_assert(alignof(StorageFor<Object, Count>) % alignof(Object) == 0, "the storage is aligned for Object");
+        static_assert(sizeof(Object) % alignof(Object) == 0, "every slot is aligned for Object");
+        Object* const slot = reinterpret_cast<Object*>(storage.bytes + index * sizeof(Object));
+        Object* const object = __builtin_launder(slot);
+        return object;
+    }
 
-template <typename Object, usize Count>
-[[nodiscard]] constexpr const Object* storage_as(const StorageFor<Object, Count>& storage,
-                                                 const usize index) noexcept {
-    static_assert(alignof(StorageFor<Object, Count>) % alignof(Object) == 0, "the storage is aligned for Object");
-    static_assert(sizeof(Object) % alignof(Object) == 0, "every slot is aligned for Object");
-    const Object* const slot = reinterpret_cast<const Object*>(storage.bytes + index * sizeof(Object));
-    const Object* const object = __builtin_launder(slot);
-    return object;
-}
+    template <typename Object, usize Count>
+    [[nodiscard]] constexpr const Object* operator()(const StorageFor<Object, Count>& storage,
+                                                     const usize index) const noexcept {
+        static_assert(alignof(StorageFor<Object, Count>) % alignof(Object) == 0, "the storage is aligned for Object");
+        static_assert(sizeof(Object) % alignof(Object) == 0, "every slot is aligned for Object");
+        const Object* const slot = reinterpret_cast<const Object*>(storage.bytes + index * sizeof(Object));
+        const Object* const object = __builtin_launder(slot);
+        return object;
+    }
+};
+inline constexpr storage_object_t storage_object{};
 
 // The live Object at `bytes`, storage whose alignment the caller
 // guarantees as the constant Alignment (a page's, a block's), which must
 // be a multiple of alignof(Object). Requirement: an Object was created at
 // `bytes` and has not been destroyed. `Byte` is char, unsigned char or
-// std::byte; the result keeps its const.
-template <typename Object, usize Alignment, typename Byte>
-    requires detail::cast_storage_byte<Byte> && detail::cast_keeps_cv<Object, Byte> && (!__is_function(Object)) &&
-             (Alignment > 0) && (Alignment % alignof(Object) == 0)
-[[nodiscard]] constexpr Object* storage_as(Byte* const bytes) noexcept {
-    Object* const place = reinterpret_cast<Object*>(bytes);
-    Object* const object = __builtin_launder(place);
-    return object;
-}
+// std::byte; the result keeps its const. A variable template of function
+// objects: storage_as<Object, Alignment>(bytes), Byte deduced. The
+// requirements stay on the call, so a refused use is a substitution
+// failure (tests/casts_tests.cpp, `placed`), not a hard error.
+template <typename Object, usize Alignment>
+struct storage_as_t final {
+    template <typename Byte>
+        requires detail::cast_storage_byte<Byte> && detail::cast_keeps_cv<Object, Byte> && (!__is_function(Object)) &&
+                 (Alignment > 0) && (Alignment % alignof(Object) == 0)
+    [[nodiscard]] constexpr Object* operator()(Byte* const bytes) const noexcept {
+        Object* const place = reinterpret_cast<Object*>(bytes);
+        Object* const object = __builtin_launder(place);
+        return object;
+    }
+};
+template <typename Object, usize Alignment>
+inline constexpr storage_as_t<Object, Alignment> storage_as{};
 
 // ---- first_member_of ---------------------------------------------------------
 
@@ -182,19 +209,26 @@ template <typename Owner, typename Member>
 inline constexpr bool cast_only_member = __is_standard_layout(Owner) && sizeof(Owner) == sizeof(Member) &&
                                          alignof(Owner) == alignof(Member) && !__is_reference(Member);
 
-template <typename Owner, typename Member>
-    requires(!__is_const(Member)) && cast_only_member<Owner, Member>
-[[nodiscard]] constexpr Owner& first_member_of(Member& member) noexcept {
-    Owner* const owner = reinterpret_cast<Owner*>(__builtin_addressof(member));
-    return *owner;
-}
+// A variable template of function objects: first_member_of<Owner>(member),
+// Member deduced.
+template <typename Owner>
+struct first_member_of_t final {
+    template <typename Member>
+        requires(!__is_const(Member)) && cast_only_member<Owner, Member>
+    [[nodiscard]] constexpr Owner& operator()(Member& member) const noexcept {
+        Owner* const owner = reinterpret_cast<Owner*>(__builtin_addressof(member));
+        return *owner;
+    }
 
-template <typename Owner, typename Member>
-    requires cast_only_member<Owner, Member>
-[[nodiscard]] constexpr const Owner& first_member_of(const Member& member) noexcept {
-    const Owner* const owner = reinterpret_cast<const Owner*>(__builtin_addressof(member));
-    return *owner;
-}
+    template <typename Member>
+        requires cast_only_member<Owner, Member>
+    [[nodiscard]] constexpr const Owner& operator()(const Member& member) const noexcept {
+        const Owner* const owner = reinterpret_cast<const Owner*>(__builtin_addressof(member));
+        return *owner;
+    }
+};
+template <typename Owner>
+inline constexpr first_member_of_t<Owner> first_member_of{};
 
 // ---- the typed function handle -------------------------------------------
 
@@ -202,29 +236,41 @@ template <typename Owner, typename Member>
 // after restore_function gives back the exact type it was made from.
 using ErasedFunction = void (*)();
 
-template <typename Function>
-    requires(__is_function(Function))
-[[nodiscard]] constexpr ErasedFunction erase_function(Function* const function) noexcept {
-    const ErasedFunction erased = reinterpret_cast<ErasedFunction>(function);
-    return erased;
-}
+struct erase_function_t final {
+    template <typename Function>
+        requires(__is_function(Function))
+    [[nodiscard]] constexpr ErasedFunction operator()(Function* const function) const noexcept {
+        const ErasedFunction erased = reinterpret_cast<ErasedFunction>(function);
+        return erased;
+    }
+};
+inline constexpr erase_function_t erase_function{};
 
 // `Function` is the exact type erase_function was given; any other type
-// makes the call through the result undefined.
+// makes the call through the result undefined. A variable template of
+// function objects: restore_function<Function>(erased).
 template <typename Function>
     requires(__is_function(Function))
-[[nodiscard]] constexpr Function* restore_function(const ErasedFunction erased) noexcept {
-    Function* const function = reinterpret_cast<Function*>(erased);
-    return function;
-}
+struct restore_function_t final {
+    [[nodiscard]] constexpr Function* operator()(const ErasedFunction erased) const noexcept {
+        Function* const function = reinterpret_cast<Function*>(erased);
+        return function;
+    }
+};
+template <typename Function>
+    requires(__is_function(Function))
+inline constexpr restore_function_t<Function> restore_function{};
 
 // A function's address as an untyped identity: compared, or looked up in
 // the image that holds it; never dereferenced and never called.
-template <typename Function>
-    requires(__is_function(Function))
-[[nodiscard]] constexpr const void* function_identity(Function* const function) noexcept {
-    const void* const identity = reinterpret_cast<const void*>(function);
-    return identity;
-}
+struct function_identity_t final {
+    template <typename Function>
+        requires(__is_function(Function))
+    [[nodiscard]] constexpr const void* operator()(Function* const function) const noexcept {
+        const void* const identity = reinterpret_cast<const void*>(function);
+        return identity;
+    }
+};
+inline constexpr function_identity_t function_identity{};
 
 } // namespace stxlib

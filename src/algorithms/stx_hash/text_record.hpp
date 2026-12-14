@@ -12,6 +12,7 @@
 // block; keys of this length now end at the record.
 
 #include "stxlib/types.hpp"
+#include "stxlib/view.hpp"
 
 #include <cstring>
 
@@ -35,7 +36,7 @@ struct TextRecord final {
 // The key's bytes (null for the empty key).
 [[nodiscard]] inline const char* text_bytes(const TextRecord& record) noexcept {
     if (record.length == 0) return nullptr;
-    return record.length <= TextRecord::near_bytes ? record.near : record.far;
+    return record.length <= TextRecord::near_bytes ? View<char>(record.near).data() : record.far;
 }
 
 // Makes `record` hold a copy of bytes[0, length), in use. False, with the
@@ -53,8 +54,8 @@ template <typename Blocks>
     record.length = length;
     record.next = text_slot_in_use;
     record.far = far;
-    std::memset(record.near, 0, TextRecord::near_bytes);
-    if (length != 0 && length <= TextRecord::near_bytes) std::memcpy(record.near, bytes, length);
+    std::memset(MutableView<char>(record.near).data(), 0, TextRecord::near_bytes);
+    if (length != 0 && length <= TextRecord::near_bytes) std::memcpy(MutableView<char>(record.near).data(), bytes, length);
     return true;
 }
 

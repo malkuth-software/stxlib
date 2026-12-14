@@ -365,7 +365,7 @@ private:
 
 } // namespace
 
-SelectResult select_receivable(const View<ChannelCore*> channels, const Context& context) noexcept {
+SelectResult select_receivable_t::operator()(const View<ChannelCore*> channels, const Context& context) const noexcept {
     STXLIB_REQUIRE(!channels.empty(), "select_receivable: no channels");
     for (usize index = 0; index < channels.count(); ++index) {
         STXLIB_REQUIRE(channels[index] != nullptr, "select_receivable: a null channel");

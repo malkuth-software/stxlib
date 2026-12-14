@@ -17,6 +17,7 @@
 // made from (a literal: the whole program).
 
 #include "stxlib/detail/utf8.hpp"
+#include "stxlib/require.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib {
@@ -68,7 +69,7 @@ class TextViewAccess;
 
 } // namespace detail
 
-class TextView final {
+class STXLIB_VIEW TextView final {
 public:
     // The empty text.
     constexpr TextView() noexcept = default;
@@ -121,6 +122,17 @@ class TextViewAccess final {
 public:
     // Requirement: bytes[0, count) is well-formed UTF-8 and outlives the view.
     [[nodiscard]] static constexpr TextView adopt_validated(const char* const bytes, const usize count) noexcept {
+        const TextView result(bytes, count);
+        return result;
+    }
+
+    // The first `count` bytes of a stored array, whose bound is checked here.
+    // Requirement: count <= Capacity, and bytes[0, count) is well-formed
+    // UTF-8 and outlives the view.
+    template <usize Capacity>
+    [[nodiscard]] static constexpr TextView adopt_validated_prefix(const char (&bytes STXLIB_LIFETIMEBOUND)[Capacity],
+                                                                   const usize count) noexcept {
+        STXLIB_REQUIRE(count <= Capacity, "TextView: a stored text longer than its array");
         const TextView result(bytes, count);
         return result;
     }

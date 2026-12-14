@@ -431,11 +431,11 @@ bool give_fixed_region_block(void* const memory, const usize bytes) noexcept {
 
 namespace stxlib {
 
-bool give_fixed_region(void* const memory, const usize bytes) noexcept {
+bool give_fixed_region_t::operator()(void* const memory, const usize bytes) const noexcept {
     const bool result = stx_minmallocpp::os::give_fixed_region_block(memory, bytes);
     return result;
 }
 
-usize fixed_region_span_bytes() noexcept { return stx_minmallocpp::os::fixed_region_span(); }
+usize fixed_region_span_bytes_t::operator()() const noexcept { return stx_minmallocpp::os::fixed_region_span(); }
 
 } // namespace stxlib

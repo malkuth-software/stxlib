@@ -68,6 +68,7 @@
 // wrap.
 #include "core/checked.hpp"
 #include "stxlib/require.hpp"
+#include "stxlib/view.hpp"
 
 #include <atomic>
 #include <cstddef>
@@ -416,7 +417,7 @@ public:
         length_ += 1;
     }
     [[nodiscard]] const ChildRef& operator[](std::size_t index) const noexcept { return children_[index]; }
-    [[nodiscard]] const ChildRef* data() const noexcept { return children_; }
+    [[nodiscard]] const ChildRef* data() const noexcept { return View<ChildRef>(children_).data(); }
 
 private:
     ChildRef children_[Capacity]{};
@@ -549,7 +550,7 @@ public:
         std::uint32_t level = height_;
         while (level > 0) {
             const Branch& branch = *static_cast<const Branch*>(node);
-            const std::size_t child = Count::at_most(branch.count_prefix, branch.length, remaining);
+            const std::size_t child = Count::at_most(View<std::uint64_t>(branch.count_prefix).data(), branch.length, remaining);
             if (child > 0) {
                 remaining = remaining - branch.count_prefix[child - 1];
                 offset = offset + static_cast<Units>(branch.height_prefix[child - 1]);
@@ -578,7 +579,7 @@ public:
         while (level > 0) {
             const Branch& branch = *static_cast<const Branch*>(node);
             const std::size_t child =
-                Count::at_most(branch.height_prefix, branch.length, static_cast<std::uint64_t>(remaining));
+                Count::at_most(View<std::uint64_t>(branch.height_prefix).data(), branch.length, static_cast<std::uint64_t>(remaining));
             if (child > 0) {
                 row = row + branch.count_prefix[child - 1];
                 remaining = remaining - static_cast<Units>(branch.height_prefix[child - 1]);
@@ -603,7 +604,7 @@ public:
         std::uint32_t level = height_;
         while (level > 0) {
             const Branch& branch = *static_cast<const Branch*>(node);
-            const std::size_t child = Count::at_most(branch.count_prefix, branch.length, remaining);
+            const std::size_t child = Count::at_most(View<std::uint64_t>(branch.count_prefix).data(), branch.length, remaining);
             if (child > 0) {
                 remaining = remaining - branch.count_prefix[child - 1];
                 top = top + static_cast<Units>(branch.height_prefix[child - 1]);
@@ -650,7 +651,7 @@ public:
         std::uint32_t level = 0;
         while (level < height_) {
             const Branch& branch = *static_cast<const Branch*>(node);
-            const std::size_t child = Count::at_most(branch.count_prefix, branch.length, remaining);
+            const std::size_t child = Count::at_most(View<std::uint64_t>(branch.count_prefix).data(), branch.length, remaining);
             cursor.levels_[level] = CursorLevel{&branch, static_cast<std::uint32_t>(child), row_start, offset_start};
             if (child > 0) {
                 remaining = remaining - branch.count_prefix[child - 1];
@@ -1658,7 +1659,7 @@ private:
         while (at < cursor.depth_) {
             const Branch& branch = *static_cast<const Branch*>(walk);
             const std::size_t child =
-                Count::at_most(branch.height_prefix, branch.length, static_cast<std::uint64_t>(remaining));
+                Count::at_most(View<std::uint64_t>(branch.height_prefix).data(), branch.length, static_cast<std::uint64_t>(remaining));
             cursor.levels_[at] =
                 CursorLevel{&branch, static_cast<std::uint32_t>(child), row_at_start, offset_at_start};
             if (child > 0) {
@@ -1690,12 +1691,12 @@ private:
             Branch& branch = *static_cast<Branch*>(node);
             std::size_t child = 0;
             if (insertion) {
-                child = Count::below(branch.count_prefix, branch.length, remaining);
+                child = Count::below(View<std::uint64_t>(branch.count_prefix).data(), branch.length, remaining);
                 if (child >= branch.length) {
                     child = branch.length - 1;
                 }
             } else {
-                child = Count::at_most(branch.count_prefix, branch.length, remaining);
+                child = Count::at_most(View<std::uint64_t>(branch.count_prefix).data(), branch.length, remaining);
             }
             path_.levels[level] = PathLevel{&branch, static_cast<std::uint32_t>(child)};
             const RowCount before = child > 0 ? branch.count_prefix[child - 1] : 0;
@@ -2098,7 +2099,7 @@ private:
         for (std::size_t index = first; index < first + length && dense; index += 1) {
             dense = dense_eligible(pieces[index]);
         }
-        std::memset(leaf.words, 0, sizeof(leaf.words));
+        std::memset(MutableView<std::uint64_t>(leaf.words).data(), 0, sizeof(leaf.words));
         leaf.length = static_cast<std::uint32_t>(length);
         leaf.dense = dense ? 1U : 0U;
         RowCount rows = 0;

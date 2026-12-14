@@ -149,8 +149,11 @@ struct Limits final {
 
 // The bounds of the outline's mask at `offset`. An outline with no point
 // has an empty mask (width and height 0).
-[[nodiscard]] OperationStatus measure(const Outline& outline, Point offset, const Limits& limits,
-                                      Bounds& bounds) noexcept;
+struct measure_t final {
+    [[nodiscard]] OperationStatus operator()(const Outline& outline, Point offset, const Limits& limits,
+                                          Bounds& bounds) const noexcept;
+};
+inline constexpr measure_t measure{};
 
 // Renders masks. It owns the working storage, kept from one call to the
 // next; it holds nothing else. One thread at a time.

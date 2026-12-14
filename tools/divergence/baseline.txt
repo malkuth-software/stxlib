@@ -1,0 +1,9 @@
+# Known divergences of the optimisation divergence builds
+# (tools/divergence/divergence_builds.py, docs/dev/divergence_builds.md).
+# One line per divergence: output<TAB>key<TAB>class<TAB>reason, the output and
+# key as the report names them, the class as it reports it (A|B=C, A=C|B,
+# A=B|C, A|B|C, nondeterministic, missing). The reason is the reviewed cause
+# and why it is not yet fixed; an `unreviewed` reason is refused.
+# Shrink-only: a line whose divergence no longer appears fails the run until
+# it is removed, and the job's --baseline-base check fails a line the
+# earlier checkpoint did not have. Empty: no divergence is known.

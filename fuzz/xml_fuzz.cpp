@@ -9,6 +9,11 @@
 // Build: STXLIB_XML_FUZZ=ON with Clang (-fsanitize=fuzzer); see
 // CMakeLists.txt. With STXLIB_XML_FUZZ_STANDALONE the same entry runs from a
 // main of its own over seeded bit flips, for a toolchain without libFuzzer.
+// --digest prints one line per thousand inputs, `<name>.<block>` TAB the
+// digest of what those inputs read and wrote (failure codes and positions,
+// or the written bytes) and the input count. The optimisation divergence job
+// (tools/divergence/divergence_builds.py) compares the lines across three
+// builds; the inputs are fixed by the seed, so a difference is in the code.
 // Run: stxlib_xml_fuzz corpus/ -max_len=65536.
 
 #include "stxlib/text.hpp"
@@ -20,6 +25,8 @@
 
 #if defined(STXLIB_XML_FUZZ_STANDALONE)
 #include <array>
+#include <cstdio>
+#include <cstring>
 #include <string>
 #include <string_view>
 #endif
@@ -43,6 +50,25 @@ using stxlib::xml::Writer;
 void require(const bool condition) {
     if (!condition) std::abort();
 }
+
+// FNV-1a over `count` bytes, from `state`: the outcome digest that the
+// standalone run prints with --digest.
+std::uint64_t mix_bytes(std::uint64_t state, const char* const bytes, const usize count) {
+    for (usize index = 0; index < count; ++index) {
+        state = (state ^ static_cast<unsigned char>(bytes[index])) * 0x100000001b3ULL;
+    }
+    return state;
+}
+
+// The same over the eight bytes of `word`, low byte first.
+std::uint64_t mix_word(std::uint64_t state, const std::uint64_t word) {
+    for (unsigned shift = 0; shift < 64U; shift += 8U) {
+        state = (state ^ ((word >> shift) & 0xFFU)) * 0x100000001b3ULL;
+    }
+    return state;
+}
+
+constexpr std::uint64_t digest_start = 0xcbf29ce484222325ULL;
 
 // Node by node in document order (see tests/xml_tests.cpp, same_document).
 bool same_document(const Document& left, const Document& right) {
@@ -73,11 +99,18 @@ Error write_document(const Document& document, const WriteOptions& options, cons
     return error;
 }
 
-void check_mode(const View<char> input, const Limits& limits, const ReadMode mode) {
+// Checks one mode's promises and returns the digest of its outcome.
+std::uint64_t check_mode(const View<char> input, const Limits& limits, const ReadMode mode) {
     const ReadResult result = stxlib::xml::read(input, limits, mode);
     if (result.failed()) {
-        require((*result.error()).position.byte_offset <= input.count());
-        return;
+        const stxlib::xml::ReadFailure& failure = *result.error();
+        require(failure.position.byte_offset <= input.count());
+        std::uint64_t digest = mix_word(digest_start, 1U);
+        digest = mix_word(digest, static_cast<std::uint64_t>(failure.error));
+        digest = mix_word(digest, static_cast<std::uint64_t>(failure.position.byte_offset));
+        digest = mix_word(digest, static_cast<std::uint64_t>(failure.position.line));
+        digest = mix_word(digest, static_cast<std::uint64_t>(failure.position.column));
+        return digest;
     }
     WriteOptions options{};
     if (mode == ReadMode::lenient) {
@@ -93,17 +126,26 @@ void check_mode(const View<char> input, const Limits& limits, const ReadMode mod
     Utf8String rewritten;
     require(write_document(*reread.document(), options, limits, rewritten) == Error::none);
     require(rewritten == written);
+    const std::uint64_t digest = mix_bytes(mix_word(digest_start, 2U), written.view().data(), written.count());
+    return digest;
+}
+
+// Both modes of one input; the digest of both outcomes.
+std::uint64_t fuzz_one(const std::uint8_t* const data, const std::size_t size) {
+    Limits limits{};
+    limits.maximum_input_bytes = static_cast<usize>(1) * 1024 * 1024;
+    const char* const bytes = size == 0U ? nullptr : reinterpret_cast<const char*>(data);
+    const View<char> input(bytes, size);
+    const std::uint64_t strict = check_mode(input, limits, ReadMode::strict);
+    const std::uint64_t lenient = check_mode(input, limits, ReadMode::lenient);
+    const std::uint64_t digest = mix_word(mix_word(digest_start, strict), lenient);
+    return digest;
 }
 
 } // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
-    Limits limits{};
-    limits.maximum_input_bytes = static_cast<usize>(1) * 1024 * 1024;
-    const char* const bytes = size == 0U ? nullptr : reinterpret_cast<const char*>(data);
-    const View<char> input(bytes, size);
-    check_mode(input, limits, ReadMode::strict);
-    check_mode(input, limits, ReadMode::lenient);
+    static_cast<void>(fuzz_one(data, size));
     return 0;
 }
 
@@ -120,7 +162,13 @@ std::uint64_t next_random(std::uint64_t& state) {
 
 } // namespace
 
-int main() {
+int main(const int argument_count, char** const arguments) {
+    const bool digests = argument_count == 2 && std::strcmp(arguments[1], "--digest") == 0;
+    if (argument_count > 1 && !digests) {
+        std::fprintf(stderr, "usage: stxlib_xml_fuzz_standalone [--digest]\n");
+        return 2;
+    }
+    std::uint64_t digest = digest_start;
     const std::array<std::string_view, 4> seeds{
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
         "<dock_layout format=\"2\" application_version=\"1\">\n"
@@ -154,7 +202,11 @@ int main() {
         } else if (run % 7U == 0) {
             input.insert(input.size() / 2U, static_cast<usize>(state % 512U), '<');
         }
-        LLVMFuzzerTestOneInput(reinterpret_cast<const std::uint8_t*>(input.data()), input.size());
+        digest = mix_word(digest, fuzz_one(reinterpret_cast<const std::uint8_t*>(input.data()), input.size()));
+        if (digests && run % 1000U == 999U) {
+            std::printf("xml.flip.%03zu\t%016llx 1000\n", run / 1000U, static_cast<unsigned long long>(digest));
+            digest = digest_start;
+        }
     }
     return 0;
 }

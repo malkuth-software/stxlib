@@ -108,40 +108,40 @@ void break_code_points(const u32* const values, const usize count, LineBreak* co
 
 } // namespace
 
-LineBreakClass line_break_class(const u32 code_point) noexcept {
+LineBreakClass line_break_class_t::operator()(const u32 code_point) const noexcept {
     if (code_point > tables::highest_code_point) return LineBreakClass::alphabetic;
     const u32 symbol = tables::symbol_of(tables::record(code_point));
     const LineBreakClass result = static_cast<LineBreakClass>(tables::lb_symbol_class[symbol]);
     return result;
 }
 
-bool east_asian_wide(const u32 code_point) noexcept {
+bool east_asian_wide_t::operator()(const u32 code_point) const noexcept {
     if (code_point > tables::highest_code_point) return false;
     const u32 symbol = tables::symbol_of(tables::record(code_point));
     const bool result = tables::lb_symbol_east_asian[symbol] != 0;
     return result;
 }
 
-Script script_of(const u32 code_point) noexcept {
+Script script_of_t::operator()(const u32 code_point) const noexcept {
     if (code_point > tables::highest_code_point) return Script::unknown;
     const Script result = static_cast<Script>(tables::script_in(tables::record(code_point)));
     return result;
 }
 
-bool script_extends_to(const u32 code_point, const Script script) noexcept {
+bool script_extends_to_t::operator()(const u32 code_point, const Script script) const noexcept {
     if (code_point > tables::highest_code_point) return script == Script::unknown;
     const bool result = tables::script_extends(tables::record(code_point), static_cast<u32>(script));
     return result;
 }
 
-u32 script_tag(const Script script) noexcept {
+u32 script_tag_t::operator()(const Script script) const noexcept {
     const u32 index = static_cast<u32>(script);
     if (index >= tables::script_count) return tables::script_tags[2];
     const u32 result = tables::script_tags[index];
     return result;
 }
 
-OperationStatus find_line_breaks(const MutableView<LineBreak> output, const TextView text) noexcept {
+OperationStatus find_line_breaks_t::operator()(const MutableView<LineBreak> output, const TextView text) const noexcept {
     if (output.count() != text.count()) {
         return OperationStatus::failure(ErrorRecord::make(ErrorKind::invalid_argument,
                                                           "stxlib.textlayout.find_line_breaks"));
@@ -152,7 +152,7 @@ OperationStatus find_line_breaks(const MutableView<LineBreak> output, const Text
     return OperationStatus::success();
 }
 
-OperationStatus find_line_breaks(const MutableView<LineBreak> output, const View<u32> code_points) noexcept {
+OperationStatus find_line_breaks_t::operator()(const MutableView<LineBreak> output, const View<u32> code_points) const noexcept {
     if (output.count() != code_points.count()) {
         return OperationStatus::failure(ErrorRecord::make(ErrorKind::invalid_argument,
                                                           "stxlib.textlayout.find_line_breaks"));
