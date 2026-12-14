@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "include/stxlib/memory.ic.toml",
-    "sha256": "1e08840e900772dce9f8edca12e756c760e3e7107cd514fdb139332cd077decd"
+    "sha256": "778ddb9897d0869d8e16c9e9b3e836f21bc7a7e0f0233b7c4e89cc96c77ba85b"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [

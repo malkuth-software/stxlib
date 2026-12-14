@@ -101,9 +101,9 @@ inline constexpr tags_checked_t tags_checked{};
 // bookkeeping, or when memory is exhausted. Never throws and never calls the
 // new-handler.
 struct allocate_t final {
-    // ic: Requires power_of_two(alignment), else returns null, unchanged. Fails exhausted (memory is exhausted, or the size
-    // ic: is not representable with the alignment's bookkeeping: a null result), unchanged. Returns void*, owned by the
-    // ic: caller.
+    // ic: Requires power_of_two(alignment), else returns null, unchanged. Fails exhausted (memory is exhausted, or the
+    // ic: size is not representable with the alignment's bookkeeping: a null result), unchanged. Returns void*, owned
+    // ic: by the caller.
     [[nodiscard]] STXLIB_NO_UNWIND void* operator()(usize size, usize alignment) const noexcept;
 };
 inline constexpr allocate_t allocate{};

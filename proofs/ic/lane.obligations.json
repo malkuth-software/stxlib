@@ -791,8 +791,8 @@
       },
       "proved_against": {
         "proofs/genmc/stxlib_io_lanes.c": "842816a858cc1dd6a9e480e621892783abbb5adaccc59f1d336c8a1aeee2aff2",
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda",
-        "src/core/io/io_state.hpp": "2bdab1f259a0d10fe335359876cdc649aff5907ab154d19e1ff19cbeb533c784"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08",
+        "src/core/io/io_state.hpp": "557c8db7e0dc8ec4cad2cecf38c04c73c2b14ae4316449ac76f2890c9cf7fdbf"
       },
       "runs": [
         {

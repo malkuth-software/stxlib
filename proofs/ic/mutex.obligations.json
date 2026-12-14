@@ -35,7 +35,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       }
     },
     {
@@ -64,7 +64,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       }
     },
     {
@@ -94,7 +94,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       }
     },
     {
@@ -123,7 +123,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       }
     },
     {
@@ -136,6 +136,7 @@
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
         "the state held is owner_ == current_thread().value() (the declaration's represents)",
         "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "current_thread() in a condition only reads",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
@@ -153,7 +154,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       }
     },
     {
@@ -166,6 +167,7 @@
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
         "the state free is owner_ != current_thread().value() (the declaration's represents)",
         "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "current_thread() in a condition only reads",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
@@ -182,7 +184,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       }
     }
   ]

@@ -1911,7 +1911,7 @@
       "declaration": "include/stxlib/file_lock.ic.toml",
       "declaration_sha256": "9da9b14d5479718de6c433a3546387da8bc9aedb0030b4efd6194b919d6b2ffb",
       "sources": {
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1934,9 +1934,9 @@
     {
       "id": "stxlib.file.read_at.requires.read_at_offset",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1955,9 +1955,9 @@
     {
       "id": "stxlib.file.read_at.refusal.read_at_offset",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1973,7 +1973,7 @@
     {
       "id": "stxlib.file.write_all_at.exact.write_at_extent",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {},
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1989,9 +1989,9 @@
     {
       "id": "stxlib.file.write_all_at.requires.write_at_extent",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2010,9 +2010,9 @@
     {
       "id": "stxlib.file.write_all_at.refusal.write_at_extent",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2028,9 +2028,9 @@
     {
       "id": "stxlib.file.set_size.requires.set_size_bytes",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2049,9 +2049,9 @@
     {
       "id": "stxlib.file.set_size.refusal.set_size_bytes",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2067,10 +2067,10 @@
     {
       "id": "stxlib.file.read.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2089,10 +2089,10 @@
     {
       "id": "stxlib.file.write_all.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2111,10 +2111,10 @@
     {
       "id": "stxlib.file.write_all.outside.reading",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2133,10 +2133,10 @@
     {
       "id": "stxlib.file.size.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2155,10 +2155,10 @@
     {
       "id": "stxlib.file.position.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2177,10 +2177,10 @@
     {
       "id": "stxlib.file.seek.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2199,10 +2199,10 @@
     {
       "id": "stxlib.file.sync.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2221,10 +2221,10 @@
     {
       "id": "stxlib.file.close.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2243,10 +2243,10 @@
     {
       "id": "stxlib.file.close.moves",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2270,10 +2270,10 @@
     {
       "id": "stxlib.file.read_at.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2292,10 +2292,10 @@
     {
       "id": "stxlib.file.write_all_at.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2314,10 +2314,10 @@
     {
       "id": "stxlib.file.write_all_at.outside.reading",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2336,10 +2336,10 @@
     {
       "id": "stxlib.file.write_all_at.outside.appending",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2358,10 +2358,10 @@
     {
       "id": "stxlib.file.information.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2380,10 +2380,10 @@
     {
       "id": "stxlib.file.set_modified.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2402,10 +2402,10 @@
     {
       "id": "stxlib.file.set_modified.outside.reading",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2424,10 +2424,10 @@
     {
       "id": "stxlib.file.set_size.outside.closed",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2446,10 +2446,10 @@
     {
       "id": "stxlib.file.set_size.outside.reading",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2468,10 +2468,10 @@
     {
       "id": "stxlib.file.set_size.outside.appending",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "include/stxlib/files.hpp": "6aa7712af8fb16b818e59f95590606acbfda2339fbf22183d51839cd6d439356",
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2490,9 +2490,9 @@
     {
       "id": "stxlib.file.identity",
       "declaration": "include/stxlib/files.ic.toml",
-      "declaration_sha256": "702b2d22e8bfd131ee902023523ad5e8d1380d34d67fe1a70c708545ac607836",
+      "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "6473f328081efa8583be8c9a6cdf627376455e434b2767a6401e108cc51e0651"
+        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2524,7 +2524,7 @@
       "declaration": "include/stxlib/frozen_map.ic.toml",
       "declaration_sha256": "da95115591e8e29c0cfc47ade74c463bdf75f3fe0868910cd6948d003531beea",
       "sources": {
-        "src/algorithms/frozen_map.cpp": "0560381e163f05173fbbbb3b91479a3299d8ba98e2cce44c3653992ace04c3fc"
+        "src/algorithms/frozen_map.cpp": "bb8eabded7962485b0081abf45dede104bb9ca97be58dfb9e5f9bd1834d51274"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2544,7 +2544,7 @@
       "declaration": "include/stxlib/frozen_map.ic.toml",
       "declaration_sha256": "da95115591e8e29c0cfc47ade74c463bdf75f3fe0868910cd6948d003531beea",
       "sources": {
-        "src/algorithms/frozen_map.cpp": "0560381e163f05173fbbbb3b91479a3299d8ba98e2cce44c3653992ace04c3fc"
+        "src/algorithms/frozen_map.cpp": "bb8eabded7962485b0081abf45dede104bb9ca97be58dfb9e5f9bd1834d51274"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2564,7 +2564,7 @@
       "declaration": "include/stxlib/frozen_text_map.ic.toml",
       "declaration_sha256": "508b5d20ada3566f3cb9aafbeb558bcefc791a885feef02eb00aa7e35ccba496",
       "sources": {
-        "src/algorithms/frozen_map.cpp": "0560381e163f05173fbbbb3b91479a3299d8ba98e2cce44c3653992ace04c3fc"
+        "src/algorithms/frozen_map.cpp": "bb8eabded7962485b0081abf45dede104bb9ca97be58dfb9e5f9bd1834d51274"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2584,7 +2584,7 @@
       "declaration": "include/stxlib/frozen_text_map.ic.toml",
       "declaration_sha256": "508b5d20ada3566f3cb9aafbeb558bcefc791a885feef02eb00aa7e35ccba496",
       "sources": {
-        "src/algorithms/frozen_map.cpp": "0560381e163f05173fbbbb3b91479a3299d8ba98e2cce44c3653992ace04c3fc"
+        "src/algorithms/frozen_map.cpp": "bb8eabded7962485b0081abf45dede104bb9ca97be58dfb9e5f9bd1834d51274"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2643,7 +2643,7 @@
       "declaration_sha256": "3b1afc96adb5cb22f6a5038cfad12149d26d460ae20b5a7a7129a964efaba800",
       "sources": {
         "src/algorithms/glyphs/glyph_store.cpp": "22013d14e01d9d1fe68b6cb2b1e6ca27d549a3f3e441166dabf8ad4f0a7bbeea",
-        "src/algorithms/glyphs/font_file.cpp": "7caac1966104a0d44b88cab5bbcc3dbed39422f9aac9ec08d2b0e745721928b2"
+        "src/algorithms/glyphs/font_file.cpp": "dd8bc2f12a6f51c97137e29a74562f2b3c6185418ea58a80ce614c5aceccf674"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2668,7 +2668,7 @@
       "declaration_sha256": "3b1afc96adb5cb22f6a5038cfad12149d26d460ae20b5a7a7129a964efaba800",
       "sources": {
         "src/algorithms/glyphs/glyph_store.cpp": "22013d14e01d9d1fe68b6cb2b1e6ca27d549a3f3e441166dabf8ad4f0a7bbeea",
-        "src/algorithms/glyphs/font_file.cpp": "7caac1966104a0d44b88cab5bbcc3dbed39422f9aac9ec08d2b0e745721928b2"
+        "src/algorithms/glyphs/font_file.cpp": "dd8bc2f12a6f51c97137e29a74562f2b3c6185418ea58a80ce614c5aceccf674"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2692,7 +2692,7 @@
       "declaration_sha256": "3b1afc96adb5cb22f6a5038cfad12149d26d460ae20b5a7a7129a964efaba800",
       "sources": {
         "src/algorithms/glyphs/glyph_store.cpp": "22013d14e01d9d1fe68b6cb2b1e6ca27d549a3f3e441166dabf8ad4f0a7bbeea",
-        "src/algorithms/glyphs/font_file.cpp": "7caac1966104a0d44b88cab5bbcc3dbed39422f9aac9ec08d2b0e745721928b2"
+        "src/algorithms/glyphs/font_file.cpp": "dd8bc2f12a6f51c97137e29a74562f2b3c6185418ea58a80ce614c5aceccf674"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2741,7 +2741,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2751,7 +2751,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1566"
+        "guard at src/core/io.cpp:1570"
       ]
     },
     {
@@ -2759,7 +2759,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2769,7 +2769,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1566"
+        "guard at src/core/io.cpp:1570"
       ]
     },
     {
@@ -2777,7 +2777,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2787,7 +2787,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1570"
+        "guard at src/core/io.cpp:1574"
       ]
     },
     {
@@ -2795,7 +2795,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2805,7 +2805,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1570"
+        "guard at src/core/io.cpp:1574"
       ]
     },
     {
@@ -2813,7 +2813,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2823,7 +2823,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1574"
+        "guard at src/core/io.cpp:1578"
       ]
     },
     {
@@ -2831,7 +2831,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2841,7 +2841,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1574"
+        "guard at src/core/io.cpp:1578"
       ]
     },
     {
@@ -2849,7 +2849,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2859,7 +2859,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1578"
+        "guard at src/core/io.cpp:1582"
       ]
     },
     {
@@ -2867,7 +2867,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2877,7 +2877,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1578"
+        "guard at src/core/io.cpp:1582"
       ]
     },
     {
@@ -2885,7 +2885,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2895,7 +2895,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1582"
+        "guard at src/core/io.cpp:1586"
       ]
     },
     {
@@ -2903,7 +2903,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2913,7 +2913,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1582"
+        "guard at src/core/io.cpp:1586"
       ]
     },
     {
@@ -2921,7 +2921,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2934,7 +2934,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::serve read at src/core/io.cpp:1659 in the state empty (state_ == nullptr)",
+        "Loop::serve read at src/core/io.cpp:1668 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -2943,7 +2943,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2956,7 +2956,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::run read at src/core/io.cpp:1667 in the state empty (state_ == nullptr)",
+        "Loop::run read at src/core/io.cpp:1676 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -2965,7 +2965,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2978,7 +2978,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::adopt read at src/core/io.cpp:1746 in the state empty (state_ == nullptr)",
+        "Loop::adopt read at src/core/io.cpp:1755 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -2987,7 +2987,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3000,7 +3000,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::claim read at src/core/io.cpp:1851 in the state empty (state_ == nullptr)",
+        "Loop::claim read at src/core/io.cpp:1860 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3009,7 +3009,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3022,7 +3022,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::send read at src/core/io.cpp:1871 in the state empty (state_ == nullptr)",
+        "Loop::send read at src/core/io.cpp:1880 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3031,7 +3031,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3044,7 +3044,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::close read at src/core/io.cpp:1886 in the state empty (state_ == nullptr)",
+        "Loop::close read at src/core/io.cpp:1895 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3053,7 +3053,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3066,7 +3066,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::retire read at src/core/io.cpp:1914 in the state empty (state_ == nullptr)",
+        "Loop::retire read at src/core/io.cpp:1923 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3075,7 +3075,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3088,7 +3088,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::resume read at src/core/io.cpp:1930 in the state empty (state_ == nullptr)",
+        "Loop::resume read at src/core/io.cpp:1939 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3097,7 +3097,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3110,7 +3110,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::watch_job read at src/core/io.cpp:1948 in the state empty (state_ == nullptr)",
+        "Loop::watch_job read at src/core/io.cpp:1957 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3119,7 +3119,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3132,7 +3132,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::watch_process read at src/core/io.cpp:1967 in the state empty (state_ == nullptr)",
+        "Loop::watch_process read at src/core/io.cpp:1976 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3141,7 +3141,7 @@
       "declaration": "include/stxlib/io_loop_thread.ic.toml",
       "declaration_sha256": "39a65ad97e1dedd63f4d74837936d958a040cf87bcdd210c05652664c1fa8bb5",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3154,7 +3154,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "LoopThread::stop read at src/core/io.cpp:2016 in the state empty (loop_.state_ == nullptr)",
+        "LoopThread::stop read at src/core/io.cpp:2025 in the state empty (loop_.state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3163,7 +3163,7 @@
       "declaration": "include/stxlib/io_stopping.ic.toml",
       "declaration_sha256": "fbc3c53aaaba4b76a6010a17672b1af88a3a6bbe39e57e48ec6f8735e5f74333",
       "sources": {
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3175,14 +3175,14 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Stopping::join read at src/core/io.cpp:2034 in the state empty (loop_.state_ == nullptr)",
+        "Stopping::join read at src/core/io.cpp:2043 in the state empty (loop_.state_ == nullptr)",
         "path 1: returns ::JoinResult::not_joinable"
       ]
     },
     {
       "id": "stxlib.memory.allocate.requires.allocate",
       "declaration": "include/stxlib/memory.ic.toml",
-      "declaration_sha256": "1e08840e900772dce9f8edca12e756c760e3e7107cd514fdb139332cd077decd",
+      "declaration_sha256": "778ddb9897d0869d8e16c9e9b3e836f21bc7a7e0f0233b7c4e89cc96c77ba85b",
       "sources": {
         "src/state/allocator.cpp": "e95005096b6f691ad625906dcf3777618529a7ff82d67ef2ff43d7049b6b28b0"
       },
@@ -3201,7 +3201,7 @@
     {
       "id": "stxlib.memory.allocate.refusal.allocate",
       "declaration": "include/stxlib/memory.ic.toml",
-      "declaration_sha256": "1e08840e900772dce9f8edca12e756c760e3e7107cd514fdb139332cd077decd",
+      "declaration_sha256": "778ddb9897d0869d8e16c9e9b3e836f21bc7a7e0f0233b7c4e89cc96c77ba85b",
       "sources": {
         "src/state/allocator.cpp": "e95005096b6f691ad625906dcf3777618529a7ff82d67ef2ff43d7049b6b28b0"
       },
@@ -3222,7 +3222,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3245,7 +3245,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3269,7 +3269,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3292,7 +3292,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3316,7 +3316,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3325,6 +3325,7 @@
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
         "the state free is owner_ != current_thread().value() (the declaration's represents)",
         "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "current_thread() in a condition only reads",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
@@ -3339,7 +3340,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3348,6 +3349,7 @@
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
         "the state held is owner_ == current_thread().value() (the declaration's represents)",
         "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "current_thread() in a condition only reads",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
@@ -3363,7 +3365,7 @@
       "declaration": "include/stxlib/recursive_mutex.ic.toml",
       "declaration_sha256": "b423c73792626a1acc2602bfe386df502349a29569b7cc2efb0389b32a607382",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3386,7 +3388,7 @@
       "declaration": "include/stxlib/recursive_mutex.ic.toml",
       "declaration_sha256": "b423c73792626a1acc2602bfe386df502349a29569b7cc2efb0389b32a607382",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3409,7 +3411,7 @@
       "declaration": "include/stxlib/recursive_mutex.ic.toml",
       "declaration_sha256": "b423c73792626a1acc2602bfe386df502349a29569b7cc2efb0389b32a607382",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3417,6 +3419,7 @@
       "premises": [
         "the state free is holder_ != current_thread().value() (the declaration's represents)",
         "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "current_thread() in a condition only reads",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
@@ -3431,7 +3434,7 @@
       "declaration": "include/stxlib/settings_schema.ic.toml",
       "declaration_sha256": "aa7abe04c886e14b412c0e61723e0ab86334eb5d1664cf22f93f674cc9af6b6b",
       "sources": {
-        "src/algorithms/settings.cpp": "9b48cb3b1ef9a3e91ef671722b56d4522fef48e8c59d4272370d4fe9e9ca20f4"
+        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3453,7 +3456,7 @@
       "declaration": "include/stxlib/settings_schema.ic.toml",
       "declaration_sha256": "aa7abe04c886e14b412c0e61723e0ab86334eb5d1664cf22f93f674cc9af6b6b",
       "sources": {
-        "src/algorithms/settings.cpp": "9b48cb3b1ef9a3e91ef671722b56d4522fef48e8c59d4272370d4fe9e9ca20f4"
+        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3475,7 +3478,7 @@
       "declaration": "include/stxlib/settings_schema.ic.toml",
       "declaration_sha256": "aa7abe04c886e14b412c0e61723e0ab86334eb5d1664cf22f93f674cc9af6b6b",
       "sources": {
-        "src/algorithms/settings.cpp": "9b48cb3b1ef9a3e91ef671722b56d4522fef48e8c59d4272370d4fe9e9ca20f4"
+        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3497,7 +3500,7 @@
       "declaration": "include/stxlib/settings_schema.ic.toml",
       "declaration_sha256": "aa7abe04c886e14b412c0e61723e0ab86334eb5d1664cf22f93f674cc9af6b6b",
       "sources": {
-        "src/algorithms/settings.cpp": "9b48cb3b1ef9a3e91ef671722b56d4522fef48e8c59d4272370d4fe9e9ca20f4"
+        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3519,7 +3522,7 @@
       "declaration": "include/stxlib/settings_store.ic.toml",
       "declaration_sha256": "c49a456f86f28b0e8e76a596e7107c4e1393513b6b5e55fd6a9a6e3aad0c0123",
       "sources": {
-        "src/algorithms/settings.cpp": "9b48cb3b1ef9a3e91ef671722b56d4522fef48e8c59d4272370d4fe9e9ca20f4"
+        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3541,7 +3544,7 @@
       "declaration": "include/stxlib/settings_store.ic.toml",
       "declaration_sha256": "c49a456f86f28b0e8e76a596e7107c4e1393513b6b5e55fd6a9a6e3aad0c0123",
       "sources": {
-        "src/algorithms/settings.cpp": "9b48cb3b1ef9a3e91ef671722b56d4522fef48e8c59d4272370d4fe9e9ca20f4"
+        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3563,7 +3566,7 @@
       "declaration": "include/stxlib/settings_store.ic.toml",
       "declaration_sha256": "c49a456f86f28b0e8e76a596e7107c4e1393513b6b5e55fd6a9a6e3aad0c0123",
       "sources": {
-        "src/algorithms/settings.cpp": "9b48cb3b1ef9a3e91ef671722b56d4522fef48e8c59d4272370d4fe9e9ca20f4"
+        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3585,7 +3588,7 @@
       "declaration": "include/stxlib/settings_store.ic.toml",
       "declaration_sha256": "c49a456f86f28b0e8e76a596e7107c4e1393513b6b5e55fd6a9a6e3aad0c0123",
       "sources": {
-        "src/algorithms/settings.cpp": "9b48cb3b1ef9a3e91ef671722b56d4522fef48e8c59d4272370d4fe9e9ca20f4"
+        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4028,7 +4031,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4046,7 +4049,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4064,7 +4067,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4082,7 +4085,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4100,7 +4103,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4121,13 +4124,14 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "premises": [
         "the state started is state_ != nullptr && !(*state_).joined (the declaration's represents)",
+        "current_thread() in a condition only reads",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
@@ -4143,7 +4147,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4164,7 +4168,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "d89080c353e361bde4438c9182ed63b13fbc4086e6f31e6a5b277f04b56b83da"
+        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4187,7 +4191,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
+        "include/stxlib/threads.hpp": "d486bba5cabef5fd4cb1aee4f459dc0feb63556df0d326af974478fe51728a40"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4200,7 +4204,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "STXLIB_EARLY_EXIT_LOCK::lock read at include/stxlib/threads.hpp:263 in the state empty (mutex_ == nullptr && !owns_)",
+        "STXLIB_EARLY_EXIT_LOCK::lock read at include/stxlib/threads.hpp:287 in the state empty (mutex_ == nullptr && !owns_)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -4209,7 +4213,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
+        "include/stxlib/threads.hpp": "d486bba5cabef5fd4cb1aee4f459dc0feb63556df0d326af974478fe51728a40"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4222,7 +4226,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "STXLIB_EARLY_EXIT_LOCK::lock read at include/stxlib/threads.hpp:263 in the state locked (mutex_ != nullptr && owns_)",
+        "STXLIB_EARLY_EXIT_LOCK::lock read at include/stxlib/threads.hpp:287 in the state locked (mutex_ != nullptr && owns_)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -4231,7 +4235,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
+        "include/stxlib/threads.hpp": "d486bba5cabef5fd4cb1aee4f459dc0feb63556df0d326af974478fe51728a40"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4253,7 +4257,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
+        "include/stxlib/threads.hpp": "d486bba5cabef5fd4cb1aee4f459dc0feb63556df0d326af974478fe51728a40"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4266,7 +4270,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "STXLIB_EARLY_EXIT_LOCK::try_lock read at include/stxlib/threads.hpp:272 in the state empty (mutex_ == nullptr && !owns_)",
+        "STXLIB_EARLY_EXIT_LOCK::try_lock read at include/stxlib/threads.hpp:296 in the state empty (mutex_ == nullptr && !owns_)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -4275,7 +4279,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
+        "include/stxlib/threads.hpp": "d486bba5cabef5fd4cb1aee4f459dc0feb63556df0d326af974478fe51728a40"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4288,7 +4292,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "STXLIB_EARLY_EXIT_LOCK::try_lock read at include/stxlib/threads.hpp:272 in the state locked (mutex_ != nullptr && owns_)",
+        "STXLIB_EARLY_EXIT_LOCK::try_lock read at include/stxlib/threads.hpp:296 in the state locked (mutex_ != nullptr && owns_)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -4297,7 +4301,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
+        "include/stxlib/threads.hpp": "d486bba5cabef5fd4cb1aee4f459dc0feb63556df0d326af974478fe51728a40"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4319,7 +4323,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
+        "include/stxlib/threads.hpp": "d486bba5cabef5fd4cb1aee4f459dc0feb63556df0d326af974478fe51728a40"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4332,7 +4336,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "STXLIB_EARLY_EXIT_LOCK::unlock read at include/stxlib/threads.hpp:282 in the state empty (mutex_ == nullptr && !owns_)",
+        "STXLIB_EARLY_EXIT_LOCK::unlock read at include/stxlib/threads.hpp:306 in the state empty (mutex_ == nullptr && !owns_)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -4341,7 +4345,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
+        "include/stxlib/threads.hpp": "d486bba5cabef5fd4cb1aee4f459dc0feb63556df0d326af974478fe51728a40"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4354,7 +4358,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "STXLIB_EARLY_EXIT_LOCK::unlock read at include/stxlib/threads.hpp:282 in the state unlocked (mutex_ != nullptr && !owns_)",
+        "STXLIB_EARLY_EXIT_LOCK::unlock read at include/stxlib/threads.hpp:306 in the state unlocked (mutex_ != nullptr && !owns_)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -4363,7 +4367,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
+        "include/stxlib/threads.hpp": "d486bba5cabef5fd4cb1aee4f459dc0feb63556df0d326af974478fe51728a40"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4385,7 +4389,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "1235719f48dbbe87fcea27ac65f3462ee6023563c9aa57d3f91b146fdecff2f6"
+        "include/stxlib/threads.hpp": "d486bba5cabef5fd4cb1aee4f459dc0feb63556df0d326af974478fe51728a40"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4406,7 +4410,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
+        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4417,8 +4421,8 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:265",
-        "guard at include/stxlib/vector.hpp:269"
+        "guard at include/stxlib/vector.hpp:276",
+        "guard at include/stxlib/vector.hpp:280"
       ]
     },
     {
@@ -4426,7 +4430,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
+        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4437,8 +4441,8 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:278",
-        "guard at include/stxlib/vector.hpp:282"
+        "guard at include/stxlib/vector.hpp:289",
+        "guard at include/stxlib/vector.hpp:293"
       ]
     },
     {
@@ -4446,7 +4450,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
+        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4457,8 +4461,8 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:288",
-        "guard at include/stxlib/vector.hpp:292"
+        "guard at include/stxlib/vector.hpp:299",
+        "guard at include/stxlib/vector.hpp:303"
       ]
     },
     {
@@ -4466,7 +4470,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
+        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4477,7 +4481,7 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:387"
+        "guard at include/stxlib/vector.hpp:401"
       ]
     },
     {
@@ -4485,7 +4489,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
+        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4496,7 +4500,7 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:452"
+        "guard at include/stxlib/vector.hpp:469"
       ]
     },
     {
@@ -4520,7 +4524,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
+        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4531,7 +4535,7 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:461"
+        "guard at include/stxlib/vector.hpp:478"
       ]
     },
     {
@@ -4539,7 +4543,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
+        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4550,7 +4554,7 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:501"
+        "guard at include/stxlib/vector.hpp:519"
       ]
     },
     {
@@ -4558,7 +4562,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
+        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4569,7 +4573,7 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:511"
+        "guard at include/stxlib/vector.hpp:530"
       ]
     },
     {
@@ -4577,7 +4581,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "4947bd8d91a186f9f513993d9a5aa40c2bc0efaae287ed7b13e7a1a00d210209"
+        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4588,7 +4592,7 @@
         "STXLIB_REQUIRE ends the process when its condition is false (include/stxlib/require.hpp)"
       ],
       "steps": [
-        "guard at include/stxlib/vector.hpp:520"
+        "guard at include/stxlib/vector.hpp:540"
       ]
     },
     {

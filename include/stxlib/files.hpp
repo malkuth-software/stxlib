@@ -283,8 +283,8 @@ private:
 // past `limit` while it is read.
 struct read_file_t final {
     // ic: Fails limit_exceeded (too_long: more than limit bytes, checked before allocating, or grown past limit while
-    // ic: read), unchanged; not_found, unchanged; out_of_memory, unchanged. Thread: any. Returns Buffer<Byte>, owned by the
-    // ic: caller.
+    // ic: read), unchanged; not_found, unchanged; out_of_memory, unchanged. Thread: any. Returns Buffer<Byte>, owned by
+    // ic: the caller.
     [[nodiscard]] OperationResult<Buffer<Byte>> operator()(const Path& path, usize limit) const noexcept;
 };
 inline constexpr read_file_t read_file{};
@@ -355,13 +355,13 @@ private:
 // Windows it takes the directory's inherited ACL, not the replaced file's
 // own.
 struct write_file_t final {
-    // ic: Fails invalid_argument (invalid_name: a path without a final name), unchanged; not_found (the directory does not
-    // ic: exist, or another program removed it; nothing is written), unchanged; limit_exceeded (no_space, or busy: on
-    // ic: Windows another handle holds the old file without delete sharing (ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION);
-    // ic: the old file is unchanged and the temporary file removed), unchanged; io_failure (the old file is unchanged and
-    // ic: the temporary file removed), unchanged; permission_denied (the host refuses the replace (on Windows
-    // ic: ERROR_ACCESS_DENIED: a read-only, delete-pending or mapped old file); the old file is unchanged and the temporary
-    // ic: file removed), unchanged. Thread: any.
+    // ic: Fails invalid_argument (invalid_name: a path without a final name), unchanged; not_found (the directory does
+    // ic: not exist, or another program removed it; nothing is written), unchanged; limit_exceeded (no_space, or busy:
+    // ic: on Windows another handle holds the old file without delete sharing (ERROR_SHARING_VIOLATION,
+    // ic: ERROR_LOCK_VIOLATION); the old file is unchanged and the temporary file removed), unchanged; io_failure (the
+    // ic: old file is unchanged and the temporary file removed), unchanged; permission_denied (the host refuses the
+    // ic: replace (on Windows ERROR_ACCESS_DENIED: a read-only, delete-pending or mapped old file); the old file is
+    // ic: unchanged and the temporary file removed), unchanged. Thread: any.
     [[nodiscard]] OperationStatus operator()(const Path& path, View<Byte> content, Durability level) const noexcept;
 };
 inline constexpr write_file_t write_file{};
@@ -401,8 +401,8 @@ inline constexpr create_directories_t create_directories{};
 // Removes a file, a symbolic link or an empty directory; not_found when
 // nothing has that name.
 struct remove_t final {
-    // ic: Fails not_found (nothing has that name), unchanged; invalid_argument (directory_not_empty), unchanged. Thread:
-    // ic: any.
+    // ic: Fails not_found (nothing has that name), unchanged; invalid_argument (directory_not_empty), unchanged.
+    // ic: Thread: any.
     [[nodiscard]] OperationStatus operator()(const Path& path) const noexcept;
 };
 inline constexpr remove_t remove{};

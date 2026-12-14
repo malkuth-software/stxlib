@@ -35,6 +35,7 @@
 
 #include "stxlib/ascii.hpp"
 #include "stxlib/atomic_word.hpp"
+#include "stxlib/audio.hpp"
 #include "stxlib/boundary.hpp"
 #include "stxlib/buffer.hpp"
 #include "stxlib/calendar.hpp"
@@ -50,6 +51,7 @@
 #include "stxlib/crc32c.hpp"
 #include "stxlib/debugger_anchor.hpp"
 #include "stxlib/desktop.hpp"
+#include "stxlib/drape.hpp"
 #include "stxlib/entropy.hpp"
 #include "stxlib/environment.hpp"
 #include "stxlib/error.hpp"
@@ -356,6 +358,7 @@ using ::stxlib::ascii_lower;
 using ::stxlib::ascii_lower_t;
 using ::stxlib::ascii_upper;
 using ::stxlib::ascii_upper_t;
+namespace audio = ::stxlib::audio;
 using ::stxlib::byte_view;
 using ::stxlib::byte_view_t;
 using ::stxlib::call_as_result;
@@ -431,6 +434,7 @@ using ::stxlib::default_argument_limit;
 using ::stxlib::default_thread_stack_bytes;
 using ::stxlib::describe_address;
 using ::stxlib::describe_address_t;
+namespace drape = ::stxlib::drape;
 using ::stxlib::dynamic_shared_cast;
 using ::stxlib::dynamic_shared_cast_t;
 using ::stxlib::end_thread_records;

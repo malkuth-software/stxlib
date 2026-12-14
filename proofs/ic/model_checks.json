@@ -59,8 +59,8 @@
       "declaration_sha256": "f5e7eae0846a579264f1fd4d216faf1821fc9753d8b38e689bec8747c77a6321",
       "sources": {
         "proofs/genmc/stxlib_context_wake.c": "bffa2e2769ebbe81c9566e5b2460cd0a569bb7695e9652ed0b713217df69a26d",
-        "src/core/channels.cpp": "e68dcc931f186e045899744755b66bc8b003229c6771f6199765894d21a3e38e",
-        "include/stxlib/channels.hpp": "d86252d97a9dd7d61f7e67beddef9e97750df3da6ef84b928d8d250f48bcb8cf"
+        "src/core/channels.cpp": "917b0fa6843ef1edbc77ed327eb1e582a4c37f492944d9b7ec1108b0ebbc9036",
+        "include/stxlib/channels.hpp": "a1b3115f38ee8089a57b1cbbdd58c0aeb7a4ab4c5c28256fb2cf8084ff4181b6"
       },
       "level": "model-checked",
       "tool": "GenMC",
@@ -69,13 +69,13 @@
         "the model's steps are the code's (Context::cancel, ContextWaiter, select_receivable and ChannelNotifier in src/core/channels.cpp)",
         "GenMC explores every execution RC11 allows for the model's bounded threads"
       ],
-      "recorded": "2026-12-12",
+      "recorded": "2026-12-14",
       "runs": [
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_context_wake.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.12s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_context_wake.c",
@@ -219,8 +219,8 @@
       "declaration_sha256": "851f6c8cea38f65e5d894eb3f084ad7089470d76c8aec9c1fe4d09aabd2c3ddf",
       "sources": {
         "proofs/genmc/stxlib_io_lanes.c": "842816a858cc1dd6a9e480e621892783abbb5adaccc59f1d336c8a1aeee2aff2",
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda",
-        "src/core/io/io_state.hpp": "2bdab1f259a0d10fe335359876cdc649aff5907ab154d19e1ff19cbeb533c784"
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08",
+        "src/core/io/io_state.hpp": "557c8db7e0dc8ec4cad2cecf38c04c73c2b14ae4316449ac76f2890c9cf7fdbf"
       },
       "level": "model-checked",
       "tool": "GenMC",
@@ -230,7 +230,7 @@
         "two lanes, two producers and four messages show every ordering of the protocol's operations on one stream",
         "GenMC explores every execution RC11 allows for the model's bounded loops; the model has no assume: as in the code, a claim that finds no lane is refused and the waiter stops at the first unpublished ticket, and main gathers the rest after the joins"
       ],
-      "recorded": "2026-12-12",
+      "recorded": "2026-12-14",
       "runs": [
         {
           "command": "genmc -- -DSCENARIO=1 proofs/genmc/stxlib_io_lanes.c",
@@ -276,7 +276,7 @@
       "declaration_sha256": "fd22a41e208eae23e06735a5d117c9f8183537752b8cc8a88c6832f1cf49dbbd",
       "sources": {
         "proofs/genmc/stxlib_io_cancel.c": "d5cd05933594f54b157445c22ca49050325097c84d3e9f8ecddd296d5134634e",
-        "src/core/io.cpp": "47165cb64457448920afe7aad0cdd2e7a1c32a4d41ab1563c20850ce93aefeda",
+        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08",
         "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       },
       "level": "model-checked",
@@ -287,7 +287,7 @@
         "the kernel's wait is a count of wakes delivered and taken; IOCP delivers exactly one packet per started operation",
         "GenMC explores every execution RC11 allows for the model's bounded loops"
       ],
-      "recorded": "2026-12-12",
+      "recorded": "2026-12-14",
       "runs": [
         {
           "command": "genmc -- -DSCENARIO=1 proofs/genmc/stxlib_io_cancel.c",
