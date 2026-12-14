@@ -195,7 +195,7 @@ void consider(const Span& table, const usize index, NameChoice& choice) noexcept
 
 } // namespace
 
-OperationStatus font_name(const Font& font, const u32 name_id, Vector<char>& text) noexcept {
+OperationStatus font_name_t::operator()(const Font& font, const u32 name_id, Vector<char>& text) const noexcept {
     const Operation operation("stxlib.glyphs.font_name");
     text.clear();
     const Span table = table_of(font, font.names);
@@ -250,7 +250,7 @@ namespace {
 
 } // namespace
 
-OperationStatus family_name(const Font& font, Vector<char>& text) noexcept {
+OperationStatus family_name_t::operator()(const Font& font, Vector<char>& text) const noexcept {
     const u32 consistent[2] = {name_typographic_family, name_family};
     const u32 otherwise[3] = {name_wws_family, name_typographic_family, name_family};
     const bool wws = wws_consistent(font);
@@ -258,7 +258,7 @@ OperationStatus family_name(const Font& font, Vector<char>& text) noexcept {
     return found;
 }
 
-OperationStatus style_name(const Font& font, Vector<char>& text) noexcept {
+OperationStatus style_name_t::operator()(const Font& font, Vector<char>& text) const noexcept {
     const u32 consistent[2] = {name_typographic_style, name_style};
     const u32 otherwise[3] = {name_wws_style, name_typographic_style, name_style};
     const bool wws = wws_consistent(font);

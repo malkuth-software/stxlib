@@ -249,89 +249,128 @@ namespace detail {
 // not_found. A `from` inside a code point counts from the next boundary.
 // An empty needle matches at that boundary. A `from` beyond the text finds
 // nothing. The result is a code point boundary.
-[[nodiscard]] constexpr usize find(const TextView haystack, const TextView needle, const usize from = 0) noexcept {
-    const usize start = detail::next_boundary(haystack, from);
-    const usize result =
-        detail::search_first<false>(haystack.data(), haystack.count(), needle.data(), needle.count(), start);
-    return result;
-}
+struct find_t final {
+    [[nodiscard]] constexpr usize operator()(const TextView haystack, const TextView needle, const usize from = 0) const noexcept {
+        const usize start = detail::next_boundary(haystack, from);
+        const usize result =
+            detail::search_first<false>(haystack.data(), haystack.count(), needle.data(), needle.count(), start);
+        return result;
+    }
+};
+inline constexpr find_t find{};
 
 // The last position of `needle` in `haystack`, or not_found. An empty
 // needle matches at the end.
-[[nodiscard]] constexpr usize find_last(const TextView haystack, const TextView needle) noexcept {
-    const usize result = detail::search_last<false>(haystack.data(), haystack.count(), needle.data(), needle.count());
-    return result;
-}
+struct find_last_t final {
+    [[nodiscard]] constexpr usize operator()(const TextView haystack, const TextView needle) const noexcept {
+        const usize result = detail::search_last<false>(haystack.data(), haystack.count(), needle.data(), needle.count());
+        return result;
+    }
+};
+inline constexpr find_last_t find_last{};
 
-[[nodiscard]] constexpr bool contains(const TextView haystack, const TextView needle) noexcept {
-    const bool result = find(haystack, needle) != not_found;
-    return result;
-}
+struct contains_t final {
+    [[nodiscard]] constexpr bool operator()(const TextView haystack, const TextView needle) const noexcept {
+        const bool result = find(haystack, needle) != not_found;
+        return result;
+    }
+};
+inline constexpr contains_t contains{};
 
-[[nodiscard]] constexpr bool starts_with(const TextView text, const TextView prefix) noexcept {
-    if (prefix.count() > text.count()) return false;
-    const bool result = detail::same_bytes<false>(text.data(), prefix.data(), prefix.count());
-    return result;
-}
+struct starts_with_t final {
+    [[nodiscard]] constexpr bool operator()(const TextView text, const TextView prefix) const noexcept {
+        if (prefix.count() > text.count()) return false;
+        const bool result = detail::same_bytes<false>(text.data(), prefix.data(), prefix.count());
+        return result;
+    }
+};
+inline constexpr starts_with_t starts_with{};
 
-[[nodiscard]] constexpr bool ends_with(const TextView text, const TextView suffix) noexcept {
-    if (suffix.count() > text.count()) return false;
-    const bool result =
-        detail::same_bytes<false>(text.data() + (text.count() - suffix.count()), suffix.data(), suffix.count());
-    return result;
-}
+struct ends_with_t final {
+    [[nodiscard]] constexpr bool operator()(const TextView text, const TextView suffix) const noexcept {
+        if (suffix.count() > text.count()) return false;
+        const bool result =
+            detail::same_bytes<false>(text.data() + (text.count() - suffix.count()), suffix.data(), suffix.count());
+        return result;
+    }
+};
+inline constexpr ends_with_t ends_with{};
 
 // The same, with ASCII letters compared without case: a `from` inside a
 // code point counts from the next boundary here too, so the result is
 // always a boundary (security audit 2026-11-15, A-stxlib-include-01-F5).
-[[nodiscard]] constexpr usize find_ignoring_ascii_case(const TextView haystack, const TextView needle,
-                                                       const usize from = 0) noexcept {
-    const usize start = detail::next_boundary(haystack, from);
-    const usize result =
-        detail::search_first<true>(haystack.data(), haystack.count(), needle.data(), needle.count(), start);
-    return result;
-}
+struct find_ignoring_ascii_case_t final {
+    [[nodiscard]] constexpr usize operator()(const TextView haystack, const TextView needle,
+                                                           const usize from = 0) const noexcept {
+        const usize start = detail::next_boundary(haystack, from);
+        const usize result =
+            detail::search_first<true>(haystack.data(), haystack.count(), needle.data(), needle.count(), start);
+        return result;
+    }
+};
+inline constexpr find_ignoring_ascii_case_t find_ignoring_ascii_case{};
 
-[[nodiscard]] constexpr usize find_last_ignoring_ascii_case(const TextView haystack, const TextView needle) noexcept {
-    const usize result = detail::search_last<true>(haystack.data(), haystack.count(), needle.data(), needle.count());
-    return result;
-}
+struct find_last_ignoring_ascii_case_t final {
+    [[nodiscard]] constexpr usize operator()(const TextView haystack, const TextView needle) const noexcept {
+        const usize result = detail::search_last<true>(haystack.data(), haystack.count(), needle.data(), needle.count());
+        return result;
+    }
+};
+inline constexpr find_last_ignoring_ascii_case_t find_last_ignoring_ascii_case{};
 
-[[nodiscard]] constexpr bool contains_ignoring_ascii_case(const TextView haystack, const TextView needle) noexcept {
-    const bool result = find_ignoring_ascii_case(haystack, needle) != not_found;
-    return result;
-}
+struct contains_ignoring_ascii_case_t final {
+    [[nodiscard]] constexpr bool operator()(const TextView haystack, const TextView needle) const noexcept {
+        const bool result = find_ignoring_ascii_case(haystack, needle) != not_found;
+        return result;
+    }
+};
+inline constexpr contains_ignoring_ascii_case_t contains_ignoring_ascii_case{};
 
-[[nodiscard]] constexpr bool starts_with_ignoring_ascii_case(const TextView text, const TextView prefix) noexcept {
-    if (prefix.count() > text.count()) return false;
-    const bool result = detail::same_bytes<true>(text.data(), prefix.data(), prefix.count());
-    return result;
-}
+struct starts_with_ignoring_ascii_case_t final {
+    [[nodiscard]] constexpr bool operator()(const TextView text, const TextView prefix) const noexcept {
+        if (prefix.count() > text.count()) return false;
+        const bool result = detail::same_bytes<true>(text.data(), prefix.data(), prefix.count());
+        return result;
+    }
+};
+inline constexpr starts_with_ignoring_ascii_case_t starts_with_ignoring_ascii_case{};
 
-[[nodiscard]] constexpr bool ends_with_ignoring_ascii_case(const TextView text, const TextView suffix) noexcept {
-    if (suffix.count() > text.count()) return false;
-    const bool result =
-        detail::same_bytes<true>(text.data() + (text.count() - suffix.count()), suffix.data(), suffix.count());
-    return result;
-}
+struct ends_with_ignoring_ascii_case_t final {
+    [[nodiscard]] constexpr bool operator()(const TextView text, const TextView suffix) const noexcept {
+        if (suffix.count() > text.count()) return false;
+        const bool result =
+            detail::same_bytes<true>(text.data() + (text.count() - suffix.count()), suffix.data(), suffix.count());
+        return result;
+    }
+};
+inline constexpr ends_with_ignoring_ascii_case_t ends_with_ignoring_ascii_case{};
 
 // ---- bytes --------------------------------------------------------------
 
-[[nodiscard]] constexpr usize find_bytes(const View<u8> haystack, const View<u8> needle, const usize from = 0) noexcept {
-    const usize result =
-        detail::search_first<false>(haystack.data(), haystack.count(), needle.data(), needle.count(), from);
-    return result;
-}
+struct find_bytes_t final {
+    [[nodiscard]] constexpr usize operator()(const View<u8> haystack, const View<u8> needle, const usize from = 0) const noexcept {
+        const usize result =
+            detail::search_first<false>(haystack.data(), haystack.count(), needle.data(), needle.count(), from);
+        return result;
+    }
+};
+inline constexpr find_bytes_t find_bytes{};
 
-[[nodiscard]] constexpr usize find_last_bytes(const View<u8> haystack, const View<u8> needle) noexcept {
-    const usize result = detail::search_last<false>(haystack.data(), haystack.count(), needle.data(), needle.count());
-    return result;
-}
+struct find_last_bytes_t final {
+    [[nodiscard]] constexpr usize operator()(const View<u8> haystack, const View<u8> needle) const noexcept {
+        const usize result = detail::search_last<false>(haystack.data(), haystack.count(), needle.data(), needle.count());
+        return result;
+    }
+};
+inline constexpr find_last_bytes_t find_last_bytes{};
 
-[[nodiscard]] constexpr bool contains_bytes(const View<u8> haystack, const View<u8> needle) noexcept {
-    const bool result = find_bytes(haystack, needle) != not_found;
-    return result;
-}
+struct contains_bytes_t final {
+    [[nodiscard]] constexpr bool operator()(const View<u8> haystack, const View<u8> needle) const noexcept {
+        const bool result = find_bytes(haystack, needle) != not_found;
+        return result;
+    }
+};
+inline constexpr contains_bytes_t contains_bytes{};
 
 // ---- splitting ----------------------------------------------------------
 

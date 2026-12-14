@@ -422,7 +422,7 @@ void release_state(detail::ServerState* const state) noexcept {
 
 // ---- protocol constants and identities ----------------------------------------------------
 
-TextView legacy_protocol_version(const usize position) noexcept {
+TextView legacy_protocol_version_t::operator()(const usize position) const noexcept {
     STXLIB_REQUIRE(position < legacy_protocol_version_count, "legacy_protocol_version: the position is out of range");
     return legacy_versions[position];
 }
@@ -1073,7 +1073,7 @@ OperationStatus Server::unbind_prompt(const TextView name) noexcept {
     return OperationStatus::success();
 }
 
-io::StreamOptions stream_options(const ServerOptions& options) noexcept {
+io::StreamOptions stream_options_t::operator()(const ServerOptions& options) const noexcept {
     io::StreamOptions result;
     result.framing = io::Framing::newline;
     result.delivery = io::Delivery::in_place;
@@ -1085,7 +1085,7 @@ io::StreamOptions stream_options(const ServerOptions& options) noexcept {
     return result;
 }
 
-usize stream_window_bytes(const ServerOptions& options) noexcept {
+usize stream_window_bytes_t::operator()(const ServerOptions& options) const noexcept {
     const usize result = options.message_limit + window_slack_bytes;
     return result;
 }

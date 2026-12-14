@@ -47,23 +47,23 @@ inline constexpr GeneralCategory categories[30] = {
 
 } // namespace
 
-GeneralCategory general_category(const u32 code_point) noexcept {
+GeneralCategory general_category_t::operator()(const u32 code_point) const noexcept {
     const u32 number = unicode::general_category(code_point);
     const GeneralCategory result = number < 30 ? categories[number] : GeneralCategory::unassigned;
     return result;
 }
 
-u32 combining_class(const u32 code_point) noexcept {
+u32 combining_class_t::operator()(const u32 code_point) const noexcept {
     const u32 result = unicode::combining_class(code_point);
     return result;
 }
 
-bool canonical_decomposition(const u32 code_point, u32& first, u32& second) noexcept {
+bool canonical_decomposition_t::operator()(const u32 code_point, u32& first, u32& second) const noexcept {
     const bool result = unicode::decompose(code_point, first, second);
     return result;
 }
 
-bool canonical_composition(const u32 first, const u32 second, u32& composed) noexcept {
+bool canonical_composition_t::operator()(const u32 first, const u32 second, u32& composed) const noexcept {
     const bool result = unicode::compose(first, second, composed);
     return result;
 }

@@ -244,7 +244,7 @@ double detail::scale_into(const double given_low, const double given_high, const
     return result;
 }
 
-OperationResult<Seed> entropy_seed() noexcept {
+OperationResult<Seed> entropy_seed_t::operator()() const noexcept {
     Byte bytes[32]{};
     const OperationStatus filled = fill_entropy(MutableView<Byte>(bytes));
     if (filled.failed()) return OperationResult<Seed>::failure(*filled.error());
@@ -260,7 +260,7 @@ OperationResult<Seed> entropy_seed() noexcept {
     return OperationResult<Seed>::success(seed);
 }
 
-Seed seed_from_number(const u64 number) noexcept {
+Seed seed_from_number_t::operator()(const u64 number) const noexcept {
     u64 state = number;
     Seed seed{};
     for (u64& word : seed.words) word = splitmix_step(state);

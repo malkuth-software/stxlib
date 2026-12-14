@@ -101,10 +101,16 @@ inline constexpr usize capability_count = 36;
 
 // Whether this build on this host provides `capability`. A value outside
 // the set is not supported.
-[[nodiscard]] bool capability_supported(Capability capability) noexcept;
+struct capability_supported_t final {
+    [[nodiscard]] bool operator()(Capability capability) const noexcept;
+};
+inline constexpr capability_supported_t capability_supported{};
 
 // A stable lower-case name ("raw_terminal"), or "unknown".
-[[nodiscard]] TextView capability_name(Capability capability) noexcept;
+struct capability_name_t final {
+    [[nodiscard]] TextView operator()(Capability capability) const noexcept;
+};
+inline constexpr capability_name_t capability_name{};
 
 // The finer reasons a platform-layer failure carries in ErrorRecord::code().
 enum class HostCode : u32 {

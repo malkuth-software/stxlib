@@ -22,7 +22,7 @@ constexpr usize symbol_name_room_bytes = 384;
 
 } // namespace
 
-usize capture_stack_trace(const MutableView<uptr> addresses) noexcept {
+usize capture_stack_trace_t::operator()(const MutableView<uptr> addresses) const noexcept {
     if (!capability_supported(Capability::stack_trace)) return 0;
     const usize wanted = addresses.count() < maximum_stack_trace_addresses ? addresses.count()
                                                                            : maximum_stack_trace_addresses;
@@ -31,7 +31,7 @@ usize capture_stack_trace(const MutableView<uptr> addresses) noexcept {
     return result;
 }
 
-void write_stack_trace(const View<uptr> addresses) noexcept {
+void write_stack_trace_t::operator()(const View<uptr> addresses) const noexcept {
     char image_room[image_name_room_bytes]{};
     char symbol_room[symbol_name_room_bytes]{};
     char line[stack_trace_line_capacity]{};

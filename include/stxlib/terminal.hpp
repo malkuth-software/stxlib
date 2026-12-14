@@ -27,7 +27,10 @@ struct TerminalSize final {
 // The size of the terminal on standard output. Failures: unsupported with
 // HostCode::not_a_terminal when it is redirected; io_failure; unsupported
 // with HostCode::none where Capability::raw_terminal is false (Emscripten).
-[[nodiscard]] OperationResult<TerminalSize> terminal_size() noexcept;
+struct terminal_size_t final {
+    [[nodiscard]] OperationResult<TerminalSize> operator()() const noexcept;
+};
+inline constexpr terminal_size_t terminal_size{};
 
 // Bytes a RawTerminal keeps for the host's saved modes (termios is 60 bytes
 // on glibc and musl and 72 on macOS; two DWORDs on Windows).

@@ -42,7 +42,7 @@ void run_exit_tasks() {
 
 } // namespace
 
-OperationStatus register_exit_task(const CallbackTarget<void()> task) noexcept {
+OperationStatus register_exit_task_t::operator()(const CallbackTarget<void()> task) const noexcept {
     if (!task.bound()) {
         return host_failure::failed(ErrorKind::invalid_argument, "stxlib.process.register_exit_task",
                                     HostCode::empty_request);

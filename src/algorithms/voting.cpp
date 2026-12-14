@@ -827,8 +827,8 @@ void Ballots::clear() noexcept {
     distinct_ = 0;
 }
 
-PrvOutcome count_preference_ranked(const u32 candidate_count, const Ballots& ballots,
-                                   const PrvOptions& options) noexcept {
+PrvOutcome count_preference_ranked_t::operator()(const u32 candidate_count, const Ballots& ballots,
+                                   const PrvOptions& options) const noexcept {
     if (candidate_count < 2) return PrvOutcome::failed(PrvFailure::too_few_candidates, 0);
     const usize count = candidate_count;
     const usize groups = ballots.distinct() == 0 ? 1 : ballots.distinct();

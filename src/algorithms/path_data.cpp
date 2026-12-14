@@ -438,7 +438,7 @@ Result Reader::run() noexcept {
 
 } // namespace
 
-const char* problem_name(const Problem problem) noexcept {
+const char* problem_name_t::operator()(const Problem problem) const noexcept {
     switch (problem) {
     case Problem::none: return "none";
     case Problem::syntax: return "syntax";
@@ -448,13 +448,13 @@ const char* problem_name(const Problem problem) noexcept {
     return "unknown";
 }
 
-Result measure(const View<char> text) noexcept {
+Result measure_t::operator()(const View<char> text) const noexcept {
     Reader reader(text, MutableView<Verb>(), MutableView<Point>(), true);
     const Result result = reader.run();
     return result;
 }
 
-Result read(const View<char> text, const MutableView<Verb> verbs, const MutableView<Point> points) noexcept {
+Result read_t::operator()(const View<char> text, const MutableView<Verb> verbs, const MutableView<Point> points) const noexcept {
     Reader reader(text, verbs, points, false);
     const Result result = reader.run();
     return result;

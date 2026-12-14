@@ -32,7 +32,7 @@ ForeignCode last_error() noexcept {
 
 } // namespace
 
-usize page_size() noexcept {
+usize page_size_t::operator()() const noexcept {
     SYSTEM_INFO information{};
     GetSystemInfo(&information);
     const usize result = information.dwPageSize > 0 ? static_cast<usize>(information.dwPageSize) : 4096;

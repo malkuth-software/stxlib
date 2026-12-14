@@ -167,21 +167,21 @@ Digest Blake2s::finish() noexcept {
     return result;
 }
 
-Digest blake2s(const View<Byte> input) noexcept {
+Digest blake2s_t::operator()(const View<Byte> input) const noexcept {
     Blake2s hasher{};
     hasher.update(input);
     const Digest result = hasher.finish();
     return result;
 }
 
-Digest blake2s_keyed(const View<Byte> key, const View<Byte> input) noexcept {
+Digest blake2s_keyed_t::operator()(const View<Byte> key, const View<Byte> input) const noexcept {
     Blake2s hasher(key);
     hasher.update(input);
     const Digest result = hasher.finish();
     return result;
 }
 
-void secure_erase(const MutableView<Byte> bytes) noexcept {
+void secure_erase_t::operator()(const MutableView<Byte> bytes) const noexcept {
     volatile Byte* const target = bytes.data();
     for (usize index = 0; index < bytes.count(); ++index) target[index] = 0;
 }

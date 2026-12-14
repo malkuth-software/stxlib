@@ -198,7 +198,7 @@ public:
     }
     void end_value(const u32 slot) noexcept {
         Record& record = at(slot);
-        (*storage_as(record.storage, 0)).~Value();
+        (*storage_object(record.storage, 0)).~Value();
         record.live = false;
     }
     // Ends every live value below `slot_end`.
@@ -207,7 +207,7 @@ public:
             if (at(slot).live) end_value(slot);
         }
     }
-    [[nodiscard]] Value* value(const u32 slot) const noexcept { return storage_as(at(slot).storage, 0); }
+    [[nodiscard]] Value* value(const u32 slot) const noexcept { return storage_object(at(slot).storage, 0); }
 
     void release() noexcept {
         for (u32 segment = 0; segment < segment_slots; ++segment) {

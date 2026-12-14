@@ -632,7 +632,7 @@ const Grammar& grammar_of(const Language language) noexcept {
 
 } // namespace detail
 
-TextView token_kind_name(const TokenKind kind) noexcept {
+TextView token_kind_name_t::operator()(const TokenKind kind) const noexcept {
     switch (kind) {
     case TokenKind::plain: return "plain";
     case TokenKind::comment: return "comment";
@@ -663,11 +663,11 @@ TextView token_kind_name(const TokenKind kind) noexcept {
     return "unknown";
 }
 
-TextView language_name(const Language language) noexcept { return detail::grammar_of(language).spec.name; }
+TextView language_name_t::operator()(const Language language) const noexcept { return detail::grammar_of(language).spec.name; }
 
-TextView language_display_name(const Language language) noexcept { return detail::grammar_of(language).spec.display_name; }
+TextView language_display_name_t::operator()(const Language language) const noexcept { return detail::grammar_of(language).spec.display_name; }
 
-Language language_named(const View<char> name) noexcept {
+Language language_named_t::operator()(const View<char> name) const noexcept {
     for (usize index = 0; index < language_count; ++index) {
         const detail::GrammarSpec& spec = (*detail::grammars[index]).spec;
         if (detail::listed(spec.name, name.data(), name.count()) || detail::listed(spec.aliases, name.data(), name.count())) {
@@ -677,7 +677,7 @@ Language language_named(const View<char> name) noexcept {
     return Language::plain;
 }
 
-Language language_for_file_name(const View<char> file_name) noexcept {
+Language language_for_file_name_t::operator()(const View<char> file_name) const noexcept {
     Language best = Language::plain;
     usize best_length = 0;
     for (usize index = 0; index < language_count; ++index) {

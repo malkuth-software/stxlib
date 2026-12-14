@@ -315,28 +315,40 @@ struct TextMatrix final {
 // host; each entry is within one 65536th of the true value, the quarter
 // turns are exact (0, 65536 and -65536), and the turn by minus an angle
 // is this one's transpose, which undoes it.
-[[nodiscard]] TextMatrix turn_matrix(i64 degrees) noexcept;
+struct turn_matrix_t final {
+    [[nodiscard]] TextMatrix operator()(i64 degrees) const noexcept;
+};
+inline constexpr turn_matrix_t turn_matrix{};
 
-inline void set_matrix(DrawStyle& style, const TextMatrix& matrix) noexcept {
-    style.transformed = true;
-    style.xx = matrix.xx;
-    style.xy = matrix.xy;
-    style.yx = matrix.yx;
-    style.yy = matrix.yy;
-}
+struct set_matrix_t final {
+    void operator()(DrawStyle& style, const TextMatrix& matrix) const noexcept {
+        style.transformed = true;
+        style.xx = matrix.xx;
+        style.xy = matrix.xy;
+        style.yx = matrix.yx;
+        style.yy = matrix.yy;
+    }
+};
+inline constexpr set_matrix_t set_matrix{};
 
 // A place on the surface (26.6 pixels from the run's origin, x rightward,
 // y DOWNWARD) through the matrix: where a point of upright text is when
 // the text is turned. Each coordinate rounded to the nearest 64th, halves
 // away from zero. This is the rule a run's places are turned by.
-[[nodiscard]] Point turn_place(const TextMatrix& matrix, Point place) noexcept;
+struct turn_place_t final {
+    [[nodiscard]] Point operator()(const TextMatrix& matrix, Point place) const noexcept;
+};
+inline constexpr turn_place_t turn_place{};
 
 // The matrix that undoes `matrix`, for finding what a point of the surface
 // is in the upright text (hit testing, carets, selection): through
 // turn_place with it. False when the matrix has no inverse or its inverse
 // does not fit. For a turn, turn_matrix of minus the angle is exact;
 // this is within a 65536th an entry.
-[[nodiscard]] bool invert_matrix(const TextMatrix& matrix, TextMatrix& inverse) noexcept;
+struct invert_matrix_t final {
+    [[nodiscard]] bool operator()(const TextMatrix& matrix, TextMatrix& inverse) const noexcept;
+};
+inline constexpr invert_matrix_t invert_matrix{};
 
 // A box on the surface (26.6, y downward): [left, right) by [top, bottom).
 struct PlaceBox final {
@@ -349,7 +361,10 @@ struct PlaceBox final {
 // The box around a box's four corners taken through the matrix: where the
 // upright text's box is when the text is turned (for damage, clipping and
 // what is told of the text's place).
-[[nodiscard]] PlaceBox turn_box(const TextMatrix& matrix, const PlaceBox& box) noexcept;
+struct turn_box_t final {
+    [[nodiscard]] PlaceBox operator()(const TextMatrix& matrix, const PlaceBox& box) const noexcept;
+};
+inline constexpr turn_box_t turn_box{};
 
 // Where a run's ink can be: whole pixels from the run's origin pixel, y
 // downward, [left, right) by [top, bottom). Empty: all 0.
@@ -450,8 +465,11 @@ private:
 
 // A typeface for the program to share: opened, and owned by however many
 // faces and callers hold it.
-[[nodiscard]] OperationResult<Shared<Typeface>> open_typeface(View<u8> bytes, u32 face_index,
-                                                              const TypefaceLimits& limits = TypefaceLimits{}) noexcept;
+struct open_typeface_t final {
+    [[nodiscard]] OperationResult<Shared<Typeface>> operator()(View<u8> bytes, u32 face_index,
+                                                                  const TypefaceLimits& limits = TypefaceLimits{}) const noexcept;
+};
+inline constexpr open_typeface_t open_typeface{};
 
 class Face final {
 public:

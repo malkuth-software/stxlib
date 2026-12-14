@@ -170,7 +170,7 @@ constexpr detail::WriterHost string_host{
 
 } // namespace
 
-ReadResult read(const View<char> utf8, const Limits& limits, const ReadMode mode) noexcept {
+ReadResult read_t::operator()(const View<char> utf8, const Limits& limits, const ReadMode mode) const noexcept {
     detail::ReadTables tables{};
     // The frame table, once: maximum_depth entries. With invalid limits
     // none is made, and the reader refuses them before reading.
@@ -200,7 +200,7 @@ ReadResult read(const View<char> utf8, const Limits& limits, const ReadMode mode
     return result;
 }
 
-ReadResult read(const View<char> utf8) noexcept {
+ReadResult read_t::operator()(const View<char> utf8) const noexcept {
     const Limits limits{};
     ReadResult result = read(utf8, limits, ReadMode::strict);
     return result;

@@ -93,7 +93,7 @@ ErrorRecord ErrorRecord::make(const ErrorKind kind, const Operation operation) n
     return record;
 }
 
-TextView exception_type_for_display(const ErrorRecord& record, const MutableView<char> output) noexcept {
+TextView exception_type_for_display_t::operator()(const ErrorRecord& record, const MutableView<char> output) const noexcept {
     const TextView mangled = record.exception_type();
     if (mangled.empty() || output.count() == 0) return mangled;
     char terminated[error_type_capacity + 1]{};
@@ -106,7 +106,7 @@ TextView exception_type_for_display(const ErrorRecord& record, const MutableView
     return result;
 }
 
-TextView error_kind_name(const ErrorKind kind) noexcept {
+TextView error_kind_name_t::operator()(const ErrorKind kind) const noexcept {
     switch (kind) {
     case ErrorKind::invalid_argument: return "invalid_argument";
     case ErrorKind::out_of_range: return "out_of_range";

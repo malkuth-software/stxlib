@@ -208,46 +208,49 @@ struct Pacing final {
 // `origin` yields {origin, 0}. Saturates at the ends of the range like the
 // rest of this header. Pure and constant-time (proofs/esbmc/time_for_ui.cpp,
 // tests/platform_tests.cpp).
-[[nodiscard]] constexpr Pacing pace(const IntervalTime origin, const Duration period, const IntervalTime now) noexcept {
-    Pacing result{};
-    const i64 step = period.count_nanoseconds();
-    if (step <= 0) {
-        result.next = now;
+struct pace_t final {
+    [[nodiscard]] constexpr Pacing operator()(const IntervalTime origin, const Duration period, const IntervalTime now) const noexcept {
+        Pacing result{};
+        const i64 step = period.count_nanoseconds();
+        if (step <= 0) {
+            result.next = now;
+            return result;
+        }
+        if (now < origin) {
+            result.next = origin;
+            return result;
+        }
+        // now >= origin. When they lie more than i64_max apart (only when origin
+        // is negative), neither the span nor the period count can be held in an
+        // i64: the schedule is taken to have run off the range, and the far end
+        // is returned with the most periods a span can count (the saturation
+        // the contract states; harness_pace asserts it).
+        if (origin.count_nanoseconds() < 0 && now.count_nanoseconds() > i64_max + origin.count_nanoseconds()) {
+            result.next = IntervalTime::from_nanoseconds(i64_max);
+            result.elapsed_periods = i64_max / step;
+            return result;
+        }
+        // Every quantity below is exact. span <= i64_max; periods * step <=
+        // span; the last tick at or before now, origin + periods * step, lies
+        // in [origin, now]. Only the following tick can pass the end of the
+        // range, and it is compared before it is formed. (Scaling periods + 1
+        // by step and adding it to origin saturated the offset even where the
+        // sum fits, with origin negative: the M5 counterexample in
+        // tests/platform_tests.cpp.)
+        const i64 span = now.count_nanoseconds() - origin.count_nanoseconds();
+        const i64 periods = span / step;
+        result.elapsed_periods = periods;
+        const i64 last_tick = origin.count_nanoseconds() + periods * step;
+        if (last_tick > i64_max - step) {
+            result.next = IntervalTime::from_nanoseconds(i64_max);
+            return result;
+        }
+        // span < (periods + 1) * step, so this tick is strictly after now.
+        result.next = IntervalTime::from_nanoseconds(last_tick + step);
         return result;
     }
-    if (now < origin) {
-        result.next = origin;
-        return result;
-    }
-    // now >= origin. When they lie more than i64_max apart (only when origin
-    // is negative), neither the span nor the period count can be held in an
-    // i64: the schedule is taken to have run off the range, and the far end
-    // is returned with the most periods a span can count (the saturation
-    // the contract states; harness_pace asserts it).
-    if (origin.count_nanoseconds() < 0 && now.count_nanoseconds() > i64_max + origin.count_nanoseconds()) {
-        result.next = IntervalTime::from_nanoseconds(i64_max);
-        result.elapsed_periods = i64_max / step;
-        return result;
-    }
-    // Every quantity below is exact. span <= i64_max; periods * step <=
-    // span; the last tick at or before now, origin + periods * step, lies
-    // in [origin, now]. Only the following tick can pass the end of the
-    // range, and it is compared before it is formed. (Scaling periods + 1
-    // by step and adding it to origin saturated the offset even where the
-    // sum fits, with origin negative: the M5 counterexample in
-    // tests/platform_tests.cpp.)
-    const i64 span = now.count_nanoseconds() - origin.count_nanoseconds();
-    const i64 periods = span / step;
-    result.elapsed_periods = periods;
-    const i64 last_tick = origin.count_nanoseconds() + periods * step;
-    if (last_tick > i64_max - step) {
-        result.next = IntervalTime::from_nanoseconds(i64_max);
-        return result;
-    }
-    // span < (periods + 1) * step, so this tick is strictly after now.
-    result.next = IntervalTime::from_nanoseconds(last_tick + step);
-    return result;
-}
+};
+inline constexpr pace_t pace{};
 
 // A reading of the elapsed clock (continues during suspension).
 class ElapsedTime final {

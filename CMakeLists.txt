@@ -1625,6 +1625,23 @@ if(STXLIB_TESTS)
         set_tests_properties(stxlib_xml_bounded_only_refuses_read stxlib_xml_bounded_only_refuses_string_writer
             PROPERTIES WILL_FAIL TRUE)
     endif()
+    # STXlib's names first, std's after (include/stxlib/prefer.hpp; owner,
+    # 2026-12-13): the cases compile, and each refusal does not
+    # (tests/prefer_tests.cpp): std's three-argument remove is never chosen
+    # where STXlib has a remove, and the header refuses the wrong scopes.
+    if(NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
+        set(stxlib_prefer_compile ${CMAKE_CXX_COMPILER} -std=c++20 -fsyntax-only
+            -I${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/tests/prefer_tests.cpp)
+        add_test(NAME stxlib_prefer_cases COMMAND ${stxlib_prefer_compile})
+        add_test(NAME stxlib_prefer_refuses_three_arguments
+            COMMAND ${stxlib_prefer_compile} -DSTXLIB_PREFER_REFUSAL_THREE_ARGUMENTS)
+        add_test(NAME stxlib_prefer_refuses_global_scope
+            COMMAND ${stxlib_prefer_compile} -DSTXLIB_PREFER_REFUSAL_GLOBAL_SCOPE)
+        add_test(NAME stxlib_prefer_refuses_first_inside
+            COMMAND ${stxlib_prefer_compile} -DSTXLIB_PREFER_REFUSAL_FIRST_INSIDE)
+        set_tests_properties(stxlib_prefer_refuses_three_arguments stxlib_prefer_refuses_global_scope
+            stxlib_prefer_refuses_first_inside PROPERTIES WILL_FAIL TRUE)
+    endif()
     # The bounded core's leaves (tools/object_surface/xml_bounded.toml): its
     # objects, built bounded-only, leave undefined nothing but STXlib's
     # requirement report and the compiler's helpers, so no path in them can
@@ -2773,6 +2790,11 @@ if(STXLIB_TESTS)
         add_test(NAME stxlib_public_headers
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_public_headers.py
                     ${CMAKE_CURRENT_SOURCE_DIR})
+        # include/stxlib/prefer.hpp is current, and every public free
+        # function is a function object (tools/generate_prefer_header.py).
+        add_test(NAME stxlib_prefer_header
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/generate_prefer_header.py --check
+                    --root ${CMAKE_CURRENT_SOURCE_DIR})
         # The governance check (R4; audit B, section 3.16): the standard
         # library rules over STXlib's own sources, and the check's own tests.
         add_test(NAME stxlib_std_rules

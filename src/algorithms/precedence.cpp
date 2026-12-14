@@ -273,7 +273,7 @@ bool earlier_than(const WallTime left, const WallTime right) noexcept {
 
 } // namespace
 
-hash::Digest leaf_of(const Anchor& anchor, const Certificate& certificate) noexcept {
+hash::Digest leaf_of_t::operator()(const Anchor& anchor, const Certificate& certificate) const noexcept {
     STXLIB_REQUIRE(certificate.info_count <= infos_per_epoch, "precedence::leaf_of: info_count out of range");
     Input input("stx.precedence.epoch");
     input.digest(anchor.public_seed);
@@ -519,7 +519,7 @@ PrecedenceStatus Verifier::verify(const Certificate& certificate) noexcept {
     return PrecedenceStatus::ok;
 }
 
-PrecedenceStatus recorded_in(const Certificate& certificate, const hash::Digest& info) noexcept {
+PrecedenceStatus recorded_in_t::operator()(const Certificate& certificate, const hash::Digest& info) const noexcept {
     if (certificate.info_count > infos_per_epoch) return PrecedenceStatus::not_recorded;
     for (u32 index = 0; index < certificate.info_count; ++index) {
         if (certificate.infos[index] == info) return PrecedenceStatus::ok;
@@ -527,14 +527,14 @@ PrecedenceStatus recorded_in(const Certificate& certificate, const hash::Digest&
     return PrecedenceStatus::not_recorded;
 }
 
-bool precedes(const Certificate& earlier, const Certificate& later, u64& offset) noexcept {
+bool precedes_t::operator()(const Certificate& earlier, const Certificate& later, u64& offset) const noexcept {
     offset = 0;
     if (earlier.epoch >= later.epoch) return false;
     offset = later.epoch - earlier.epoch;
     return true;
 }
 
-bool follows_directly(const Anchor& anchor, const Certificate& earlier, const Certificate& later) noexcept {
+bool follows_directly_t::operator()(const Anchor& anchor, const Certificate& earlier, const Certificate& later) const noexcept {
     if (earlier.epoch == u64_max) return false;
     if (earlier.info_count > infos_per_epoch) return false;
     const bool result = later.epoch == earlier.epoch + 1 && later.previous_leaf == leaf_of(anchor, earlier) &&

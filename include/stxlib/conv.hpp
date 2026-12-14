@@ -209,9 +209,12 @@ private:
 // destination_height destination. A box touching a source border reaches without limit beyond
 // it (coordinates outside the source clamp to the border). Affine regions are whole 16-pixel
 // canon tiles, grown for the composited passes' slanted reads. A singular affine map gives the whole destination; an empty box an empty region.
-[[nodiscard]] Region affected_region(const NodeBox& box, const AxisMap& map, usize source_width, usize source_height) noexcept;
-[[nodiscard]] Region affected_region(const NodeBox& box, const AffineMap& map, usize source_width, usize source_height,
-                                     usize destination_width, usize destination_height) noexcept;
+struct affected_region_t final {
+    [[nodiscard]] Region operator()(const NodeBox& box, const AxisMap& map, usize source_width, usize source_height) const noexcept;
+    [[nodiscard]] Region operator()(const NodeBox& box, const AffineMap& map, usize source_width, usize source_height,
+                                         usize destination_width, usize destination_height) const noexcept;
+};
+inline constexpr affected_region_t affected_region{};
 
 // ---------------------------------------------------------------- lines (1D)
 //
@@ -268,26 +271,32 @@ private:
     friend struct detail::FieldAccess;
 };
 
+// target sample k = the field at positions[k] (finite; clamped). On failure nothing has been
+// written.
+struct transfer_points_t final {
+    [[nodiscard]] OperationStatus operator()(const LineField& field, View<double> positions, const MutableLineSamples& target) const noexcept;
+};
+inline constexpr transfer_points_t transfer_points{};
+
 // Resamples to target.nodes samples on one lattice: target k covers (k + [0, 1)) n / N - 1/2.
 // Preview reads its centre, (k + 1/2) n / N - 1/2; canon averages over it (exact for the quintic
 // cells). Lanes must match. On failure nothing has been written.
-[[nodiscard]] OperationStatus transfer(const LineField& field, Mode mode, const MutableLineSamples& target) noexcept;
-// target sample k = the field at positions[k] (finite; clamped). On failure nothing has been
-// written.
-[[nodiscard]] OperationStatus transfer_points(const LineField& field, View<double> positions, const MutableLineSamples& target) noexcept;
-
-// Transfers. The destination region must lie inside the destination image; the destination
-// must not overlap the field's storage. Output is straight-alpha RGBA8 (premultiplied value
-// clamped to [0, alpha], alpha to [0, 1], then divided). On failure no pixel of the region has
-// been written.
-[[nodiscard]] OperationStatus transfer(const Field& field, const AxisMap& map, Mode mode, const MutableRgba8Image& destination,
-                                       const Region& region, Workspace& workspace) noexcept;
-[[nodiscard]] OperationStatus transfer(const Field& field, const AffineMap& map, Mode mode, const MutableRgba8Image& destination,
-                                       const Region& region, Workspace& workspace) noexcept;
-[[nodiscard]] OperationStatus transfer(const Field& field, const MeshMap& map, Mode mode, const MutableRgba8Image& destination,
-                                       const Region& region, Workspace& workspace) noexcept;
-[[nodiscard]] OperationStatus transfer(const Field& field, const ProjectiveMap& map, Mode mode, const MutableRgba8Image& destination,
-                                       const Region& region, Workspace& workspace) noexcept;
+struct transfer_t final {
+    [[nodiscard]] OperationStatus operator()(const LineField& field, Mode mode, const MutableLineSamples& target) const noexcept;
+    // Transfers. The destination region must lie inside the destination image; the destination
+    // must not overlap the field's storage. Output is straight-alpha RGBA8 (premultiplied value
+    // clamped to [0, alpha], alpha to [0, 1], then divided). On failure no pixel of the region has
+    // been written.
+    [[nodiscard]] OperationStatus operator()(const Field& field, const AxisMap& map, Mode mode, const MutableRgba8Image& destination,
+                                           const Region& region, Workspace& workspace) const noexcept;
+    [[nodiscard]] OperationStatus operator()(const Field& field, const AffineMap& map, Mode mode, const MutableRgba8Image& destination,
+                                           const Region& region, Workspace& workspace) const noexcept;
+    [[nodiscard]] OperationStatus operator()(const Field& field, const MeshMap& map, Mode mode, const MutableRgba8Image& destination,
+                                           const Region& region, Workspace& workspace) const noexcept;
+    [[nodiscard]] OperationStatus operator()(const Field& field, const ProjectiveMap& map, Mode mode, const MutableRgba8Image& destination,
+                                           const Region& region, Workspace& workspace) const noexcept;
+};
+inline constexpr transfer_t transfer{};
 
 // ---------------------------------------------------------------- surfaces (2D, binary64)
 //

@@ -92,7 +92,7 @@ void Surface::close() noexcept {
     surface_claimed.store(false, std::memory_order_release);
 }
 
-OperationResult<Surface> open_surface() noexcept {
+OperationResult<Surface> open_surface_t::operator()() const noexcept {
     bool expected = false;
     if (!surface_claimed.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) {
         return OperationResult<Surface>::failure(

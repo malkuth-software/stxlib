@@ -17,6 +17,9 @@ namespace stxlib {
 
 // Fills `output`. Failure: foreign_failure with the host's code; `output`
 // is then zeroed.
-[[nodiscard]] OperationStatus fill_entropy(MutableView<Byte> output) noexcept;
+struct fill_entropy_t final {
+    [[nodiscard]] OperationStatus operator()(MutableView<Byte> output) const noexcept;
+};
+inline constexpr fill_entropy_t fill_entropy{};
 
 } // namespace stxlib

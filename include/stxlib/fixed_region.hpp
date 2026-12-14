@@ -18,14 +18,20 @@
 namespace stxlib {
 
 // The bytes a block given from main's frame must hold (main placement).
-[[nodiscard]] usize fixed_region_span_bytes() noexcept;
+struct fixed_region_span_bytes_t final {
+    [[nodiscard]] usize operator()() const noexcept;
+};
+inline constexpr fixed_region_span_bytes_t fixed_region_span_bytes{};
 
 // Main placement: hands the allocator its block, from main's frame, before
 // the first allocation. The block must stay alive until the process ends
 // and hold fixed_region_span_bytes(); it is zeroed here. False in any other
 // placement, when a block was given already, or when it is too small; an
 // allocation before the block is given is refused.
-[[nodiscard]] bool give_fixed_region(void* memory, usize bytes) noexcept;
+struct give_fixed_region_t final {
+    [[nodiscard]] bool operator()(void* memory, usize bytes) const noexcept;
+};
+inline constexpr give_fixed_region_t give_fixed_region{};
 
 } // namespace stxlib
 

@@ -118,7 +118,7 @@ OperationResult<Path> windows_directory(const KnownDirectory which) noexcept {
 
 } // namespace
 
-OperationResult<Path> known_directory(const KnownDirectory which) noexcept {
+OperationResult<Path> known_directory_t::operator()(const KnownDirectory which) const noexcept {
     if (!capability_supported(Capability::known_directories)) {
         return failure_of(ErrorKind::unsupported, HostCode::none);
     }

@@ -393,27 +393,27 @@ u64 magnitude_of(const i64 value) noexcept {
 
 } // namespace
 
-Formatted format_signed(const MutableView<char> output, const i64 value, const IntegerFormat& format) noexcept {
+Formatted format_signed_t::operator()(const MutableView<char> output, const i64 value, const IntegerFormat& format) const noexcept {
     const Formatted result = write_magnitude(output, magnitude_of(value), value < 0, format);
     return result;
 }
 
-Formatted format_unsigned(const MutableView<char> output, const u64 value, const IntegerFormat& format) noexcept {
+Formatted format_unsigned_t::operator()(const MutableView<char> output, const u64 value, const IntegerFormat& format) const noexcept {
     const Formatted result = write_magnitude(output, value, false, format);
     return result;
 }
 
-Formatted format_real(const MutableView<char> output, const double value, const RealFormat& format) noexcept {
+Formatted format_real_t::operator()(const MutableView<char> output, const double value, const RealFormat& format) const noexcept {
     const Formatted result = write_real_value(output, value, format);
     return result;
 }
 
-Formatted format_real(const MutableView<char> output, const float value, const RealFormat& format) noexcept {
+Formatted format_real_t::operator()(const MutableView<char> output, const float value, const RealFormat& format) const noexcept {
     const Formatted result = write_real_value(output, value, format);
     return result;
 }
 
-Formatted format_text(const MutableView<char> output, const TextView value, const Field& field) noexcept {
+Formatted format_text_t::operator()(const MutableView<char> output, const TextView value, const Field& field) const noexcept {
     const Piece bytes{value.data(), value.count()};
     const Formatted result = write_padded(output, Piece{}, 0, bytes, scalar_values(value), field);
     return result;
@@ -481,51 +481,51 @@ usize number_bytes(const Formatted& formatted) noexcept {
 
 } // namespace
 
-NumberText to_text(const i64 value) noexcept {
+NumberText to_text_t::operator()(const i64 value) const noexcept {
     NumberText result{};
     result.count_ = number_bytes(format_signed(MutableView<char>(result.bytes_), value));
     return result;
 }
 
-NumberText to_text(const u64 value) noexcept {
+NumberText to_text_t::operator()(const u64 value) const noexcept {
     NumberText result{};
     result.count_ = number_bytes(format_unsigned(MutableView<char>(result.bytes_), value));
     return result;
 }
 
-NumberText to_text(const double value) noexcept {
+NumberText to_text_t::operator()(const double value) const noexcept {
     NumberText result{};
     result.count_ = number_bytes(format_real(MutableView<char>(result.bytes_), value));
     return result;
 }
 
-NumberText to_text(const float value) noexcept {
+NumberText to_text_t::operator()(const float value) const noexcept {
     NumberText result{};
     result.count_ = number_bytes(format_real(MutableView<char>(result.bytes_), value));
     return result;
 }
 
-Parsed<i64> parse_signed(const TextView text, const Base base) noexcept {
+Parsed<i64> parse_signed_t::operator()(const TextView text, const Base base) const noexcept {
     const Parsed<i64> result = whole(integer_prefix<i64>(text, base), text);
     return result;
 }
 
-Parsed<u64> parse_unsigned(const TextView text, const Base base) noexcept {
+Parsed<u64> parse_unsigned_t::operator()(const TextView text, const Base base) const noexcept {
     const Parsed<u64> result = whole(integer_prefix<u64>(text, base), text);
     return result;
 }
 
-Parsed<double> parse_double(const TextView text) noexcept {
+Parsed<double> parse_double_t::operator()(const TextView text) const noexcept {
     const Parsed<double> result = whole(real_prefix<double>(text), text);
     return result;
 }
 
-Parsed<float> parse_float(const TextView text) noexcept {
+Parsed<float> parse_float_t::operator()(const TextView text) const noexcept {
     const Parsed<float> result = whole(real_prefix<float>(text), text);
     return result;
 }
 
-TextView trim(const TextView text) noexcept {
+TextView trim_t::operator()(const TextView text) const noexcept {
     const char* const bytes = text.data();
     usize first = 0;
     usize last = text.count();

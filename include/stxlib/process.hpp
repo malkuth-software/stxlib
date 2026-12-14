@@ -43,7 +43,10 @@ inline constexpr usize maximum_exit_tasks = 32;
 // the process is ending on Windows (ExitProcess has stopped the other
 // threads) and another thread holds the task table's lock, which also stops
 // the tasks still registered from running.
-[[nodiscard]] OperationStatus register_exit_task(CallbackTarget<void()> task) noexcept;
+struct register_exit_task_t final {
+    [[nodiscard]] OperationStatus operator()(CallbackTarget<void()> task) const noexcept;
+};
+inline constexpr register_exit_task_t register_exit_task{};
 
 // ---- the process's identity, arguments and memory --------------------------
 // (A1 platform-rest; the A0 inventory's "executable path and arguments" and
@@ -56,7 +59,10 @@ inline constexpr usize maximum_exit_tasks = 32;
 // while that process runs: for reports and logs, never as an identity of
 // ours (identity.hpp). 0 where Capability::process_identity is false
 // (Emscripten, whose getpid answers a constant).
-[[nodiscard]] u64 process_id() noexcept;
+struct process_id_t final {
+    [[nodiscard]] u64 operator()() const noexcept;
+};
+inline constexpr process_id_t process_id{};
 
 // One argument, borrowed from the ProcessArguments it came from. Its bytes
 // are the host's, carried losslessly (owner decision D13 a, applied to
@@ -150,7 +156,10 @@ inline constexpr usize default_argument_limit = 4194304; // 4 MiB
 // more than `limit` bytes (refused before copying); out_of_memory;
 // io_failure (with the host's code) when the host cannot be read;
 // unsupported where Capability::process_arguments is false.
-[[nodiscard]] OperationResult<ProcessArguments> process_arguments(usize limit = default_argument_limit) noexcept;
+struct process_arguments_t final {
+    [[nodiscard]] OperationResult<ProcessArguments> operator()(usize limit = default_argument_limit) const noexcept;
+};
+inline constexpr process_arguments_t process_arguments{};
 
 // The process's resident memory, in bytes (Capability::memory_report).
 struct ProcessMemory final {
@@ -167,6 +176,9 @@ struct ProcessMemory final {
 
 // Failures: io_failure or foreign_failure with the host's code; unsupported
 // where Capability::memory_report is false.
-[[nodiscard]] OperationResult<ProcessMemory> process_memory() noexcept;
+struct process_memory_t final {
+    [[nodiscard]] OperationResult<ProcessMemory> operator()() const noexcept;
+};
+inline constexpr process_memory_t process_memory{};
 
 } // namespace stxlib

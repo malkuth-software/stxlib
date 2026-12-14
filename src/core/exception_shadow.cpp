@@ -301,14 +301,14 @@ ErrorRecord record_current_exception_classified(const Operation operation,
 } // namespace detail
 #endif
 
-usize recent_failure_count() noexcept {
+usize recent_failure_count_t::operator()() const noexcept {
     const state::ThreadState* const thread = state::current_thread_state();
     if (thread == nullptr) return 0; // the failure reserve keeps no recent ring
     const usize result = (*thread).recent_count;
     return result;
 }
 
-OperationResult<ErrorRecord> recent_failure(const usize age) noexcept {
+OperationResult<ErrorRecord> recent_failure_t::operator()(const usize age) const noexcept {
     const state::ThreadState* const kept_state = state::current_thread_state();
     if (kept_state == nullptr || age >= (*kept_state).recent_count) {
         const ErrorRecord missing = ErrorRecord::make(
@@ -322,7 +322,7 @@ OperationResult<ErrorRecord> recent_failure(const usize age) noexcept {
     return OperationResult<ErrorRecord>::success(kept);
 }
 
-void clear_recent_failures() noexcept {
+void clear_recent_failures_t::operator()() const noexcept {
     state::ThreadState* const thread = state::current_thread_state();
     if (thread == nullptr) return;
     (*thread).recent_count = 0;

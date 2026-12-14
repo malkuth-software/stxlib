@@ -57,7 +57,7 @@ ForeignCode errno_code() noexcept {
 
 } // namespace
 
-OperationResult<TerminalSize> terminal_size() noexcept {
+OperationResult<TerminalSize> terminal_size_t::operator()() const noexcept {
     if (!capability_supported(Capability::raw_terminal)) {
         const ErrorRecord none = host_failure::record(ErrorKind::unsupported, "stxlib.terminal.size", HostCode::none);
         return OperationResult<TerminalSize>::failure(none);

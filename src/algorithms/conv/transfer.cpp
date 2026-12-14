@@ -1133,8 +1133,8 @@ usize Workspace::storage_bytes() const noexcept {
     return total;
 }
 
-OperationStatus transfer(const Field& field, const AxisMap& map, const Mode mode, const MutableRgba8Image& destination, const Region& region,
-                         Workspace& workspace) noexcept {
+OperationStatus transfer_t::operator()(const Field& field, const AxisMap& map, const Mode mode, const MutableRgba8Image& destination, const Region& region,
+                         Workspace& workspace) const noexcept {
     const OperationStatus common = detail::check_common("stxlib.conv.transfer.axis", field, destination, region, workspace);
     if (common.failed()) return common;
     if (map.target_width != destination.width || map.target_height != destination.height) {
@@ -1175,8 +1175,8 @@ OperationStatus transfer(const Field& field, const AxisMap& map, const Mode mode
     return detail::preview(state, any, destination, region, *FieldAccess::state(workspace));
 }
 
-OperationStatus transfer(const Field& field, const AffineMap& map, const Mode mode, const MutableRgba8Image& destination,
-                         const Region& region, Workspace& workspace) noexcept {
+OperationStatus transfer_t::operator()(const Field& field, const AffineMap& map, const Mode mode, const MutableRgba8Image& destination,
+                         const Region& region, Workspace& workspace) const noexcept {
     const OperationStatus common = detail::check_common("stxlib.conv.transfer.affine", field, destination, region, workspace);
     if (common.failed()) return common;
     const bool valid = detail::finite(map.a11) && detail::finite(map.a12) && detail::finite(map.a21) && detail::finite(map.a22) &&
@@ -1199,8 +1199,8 @@ OperationStatus transfer(const Field& field, const AffineMap& map, const Mode mo
     return detail::affine_field_state(*FieldAccess::state(field), stored, mode, destination, region, *FieldAccess::state(workspace));
 }
 
-OperationStatus transfer(const Field& field, const MeshMap& map, const Mode mode, const MutableRgba8Image& destination, const Region& region,
-                         Workspace& workspace) noexcept {
+OperationStatus transfer_t::operator()(const Field& field, const MeshMap& map, const Mode mode, const MutableRgba8Image& destination, const Region& region,
+                         Workspace& workspace) const noexcept {
     const OperationStatus common = detail::check_common("stxlib.conv.transfer.mesh", field, destination, region, workspace);
     if (common.failed()) return common;
     if (map.nodes_x < 2 || map.nodes_y < 2 || map.nodes_x > max_side || map.nodes_y > max_side || !detail::finite(map.spacing) ||
@@ -1233,8 +1233,8 @@ OperationStatus transfer(const Field& field, const MeshMap& map, const Mode mode
     return detail::preview(*FieldAccess::state(field), any, destination, region, *FieldAccess::state(workspace));
 }
 
-OperationStatus transfer(const Field& field, const ProjectiveMap& map, const Mode mode, const MutableRgba8Image& destination,
-                         const Region& region, Workspace& workspace) noexcept {
+OperationStatus transfer_t::operator()(const Field& field, const ProjectiveMap& map, const Mode mode, const MutableRgba8Image& destination,
+                         const Region& region, Workspace& workspace) const noexcept {
     const OperationStatus common = detail::check_common("stxlib.conv.transfer.projective", field, destination, region, workspace);
     if (common.failed()) return common;
     for (usize k = 0; k < 9; ++k) {
@@ -1279,7 +1279,7 @@ usize clamp_index(const double x, const usize limit) noexcept {
 
 } // namespace
 
-Region affected_region(const NodeBox& box, const AxisMap& map, const usize source_width, const usize source_height) noexcept {
+Region affected_region_t::operator()(const NodeBox& box, const AxisMap& map, const usize source_width, const usize source_height) const noexcept {
     Region region;
     if (box.empty || map.target_width == 0 || map.target_height == 0 || source_width < 2 || source_height < 2) return region;
     const double W = static_cast<double>(map.target_width);
@@ -1311,8 +1311,8 @@ Region affected_region(const NodeBox& box, const AxisMap& map, const usize sourc
     return region;
 }
 
-Region affected_region(const NodeBox& box, const AffineMap& map, const usize source_width, const usize source_height, const usize destination_width,
-                       const usize destination_height) noexcept {
+Region affected_region_t::operator()(const NodeBox& box, const AffineMap& map, const usize source_width, const usize source_height, const usize destination_width,
+                       const usize destination_height) const noexcept {
     Region region;
     if (box.empty || destination_width == 0 || destination_height == 0) return region;
     const double det = map.a11 * map.a22 - map.a12 * map.a21;

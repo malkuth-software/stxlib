@@ -49,8 +49,8 @@ OperationStatus visit(const ImageRegionQuery& query, const bool containing, cons
 
 } // namespace
 
-OperationResult<AddressDescription> describe_address(const uptr address, const MutableView<char> image_name_room,
-                                                     const MutableView<char> symbol_name_room) noexcept {
+OperationResult<AddressDescription> describe_address_t::operator()(const uptr address, const MutableView<char> image_name_room,
+                                                     const MutableView<char> symbol_name_room) const noexcept {
     if (!capability_supported(Capability::address_lookup)) {
         const ErrorRecord record =
             host_failure::record(ErrorKind::unsupported, "stxlib.images.describe_address", HostCode::none);
@@ -62,14 +62,14 @@ OperationResult<AddressDescription> describe_address(const uptr address, const M
     return OperationResult<AddressDescription>::success(description);
 }
 
-OperationStatus visit_image_regions(const ImageRegionQuery& query, const ImageRegionVisitor visitor,
-                                    void* const context) noexcept {
+OperationStatus visit_image_regions_t::operator()(const ImageRegionQuery& query, const ImageRegionVisitor visitor,
+                                    void* const context) const noexcept {
     const OperationStatus result = visit(query, false, 0, visitor, context, "stxlib.images.visit_regions");
     return result;
 }
 
-OperationStatus visit_image_regions_containing(const uptr address, const ImageRegionQuery& query,
-                                               const ImageRegionVisitor visitor, void* const context) noexcept {
+OperationStatus visit_image_regions_containing_t::operator()(const uptr address, const ImageRegionQuery& query,
+                                               const ImageRegionVisitor visitor, void* const context) const noexcept {
     const OperationStatus result = visit(query, true, address, visitor, context,
                                          "stxlib.images.visit_regions_containing");
     return result;

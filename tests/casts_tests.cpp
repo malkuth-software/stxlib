@@ -129,11 +129,11 @@ void address_values() {
 void storage_slots() {
     StorageFor<Pair, 3> storage{};
     Pair* const made = stxlib::detail::construct<Pair>(stxlib::storage_slot(storage, 1), Pair{7, 8});
-    Pair* const found = stxlib::storage_as(storage, 1);
+    Pair* const found = stxlib::storage_object(storage, 1);
     CHECK(found == made);
     CHECK((*found).first == 7 && (*found).second == 8);
     const StorageFor<Pair, 3>& read_only = storage;
-    const Pair* const seen = stxlib::storage_as(read_only, 1);
+    const Pair* const seen = stxlib::storage_object(read_only, 1);
     CHECK((*seen).second == 8);
     static_assert(alignof(StorageFor<Pair, 3>) == alignof(Pair));
     static_assert(sizeof(StorageFor<Pair, 3>) == 3 * sizeof(Pair));

@@ -916,12 +916,15 @@ def call_arguments(lines: list[str], index: int, name: str) -> list[str] | None:
 
 
 def definition(lines: list[str], name: str) -> int | None:
-    """The first line of the function `name` (its last name part) defined in `lines`."""
+    """The first line of the function `name` (its last name part) defined in `lines`. A public
+    function is a function object (include/stxlib/prefer.hpp): `name_t::operator()` defines `name`."""
     index: int
     for index, line in enumerate(lines):
-        if re.search(r'\b' + re.escape(name) + r'\s*\(', line) and function_start(lines, index) == index and \
-                function_name(header_text(lines, index)).split('::')[-1] == name:
-            return index
+        if re.search(r'\b' + re.escape(name) + r'(_t::operator\(\))?\s*\(', line) and \
+                function_start(lines, index) == index:
+            declared: str = function_name(header_text(lines, index))
+            if declared.split('::')[-1] == name or declared.endswith(name + '_t::operator'):
+                return index
     return None
 
 

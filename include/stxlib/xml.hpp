@@ -174,7 +174,10 @@ enum class Error : u8 {
 
 // A stable lower-case name ("unknown_entity"), for messages. A value
 // outside the set yields "unknown".
-[[nodiscard]] TextView error_name(Error error) noexcept;
+struct error_name_t final {
+    [[nodiscard]] TextView operator()(Error error) const noexcept;
+};
+inline constexpr error_name_t error_name{};
 
 // Where a reader diagnostic was found. Lines and columns count from 1. A
 // column counts Unicode scalar values from the start of the line (the bytes
@@ -645,31 +648,37 @@ namespace detail {
 
 // Whether `limits` can describe a Storage: at least one node and a depth
 // of 1 to depth_ceiling.
-[[nodiscard]] constexpr bool storage_limits_valid(const StorageLimits& limits) noexcept {
-    const bool valid = limits.maximum_nodes >= 1U && limits.maximum_depth >= 1U && limits.maximum_depth <= depth_ceiling;
-    return valid;
-}
+struct storage_limits_valid_t final {
+    [[nodiscard]] constexpr bool operator()(const StorageLimits& limits) const noexcept {
+        const bool valid = limits.maximum_nodes >= 1U && limits.maximum_depth >= 1U && limits.maximum_depth <= depth_ceiling;
+        return valid;
+    }
+};
+inline constexpr storage_limits_valid_t storage_limits_valid{};
 
 // The bytes a Storage with `limits` needs, at storage_alignment: the node
 // table, the attribute table, the location tables when asked for, the
 // frame table (maximum_depth), the arena and the entity text, each rounded
 // up to storage_alignment, in that order. Zero when the limits are not
 // valid or the total is not representable.
-[[nodiscard]] constexpr usize storage_bytes(const StorageLimits& limits) noexcept {
-    if (!storage_limits_valid(limits)) return 0;
-    usize total = 0;
-    bool fits = detail::add_table_bytes(total, limits.maximum_nodes, sizeof(detail::Node));
-    fits = fits && detail::add_table_bytes(total, limits.maximum_attributes, sizeof(detail::Attribute));
-    if (limits.locations) {
-        fits = fits && detail::add_table_bytes(total, limits.maximum_nodes, sizeof(ElementLocation));
-        fits = fits && detail::add_table_bytes(total, limits.maximum_attributes, sizeof(AttributeLocation));
+struct storage_bytes_t final {
+    [[nodiscard]] constexpr usize operator()(const StorageLimits& limits) const noexcept {
+        if (!storage_limits_valid(limits)) return 0;
+        usize total = 0;
+        bool fits = detail::add_table_bytes(total, limits.maximum_nodes, sizeof(detail::Node));
+        fits = fits && detail::add_table_bytes(total, limits.maximum_attributes, sizeof(detail::Attribute));
+        if (limits.locations) {
+            fits = fits && detail::add_table_bytes(total, limits.maximum_nodes, sizeof(ElementLocation));
+            fits = fits && detail::add_table_bytes(total, limits.maximum_attributes, sizeof(AttributeLocation));
+        }
+        fits = fits && detail::add_table_bytes(total, limits.maximum_depth, sizeof(detail::ReaderFrame));
+        fits = fits && detail::add_table_bytes(total, limits.maximum_arena_bytes, 1);
+        fits = fits && detail::add_table_bytes(total, limits.maximum_entity_bytes, 1);
+        if (!fits) return 0;
+        return total;
     }
-    fits = fits && detail::add_table_bytes(total, limits.maximum_depth, sizeof(detail::ReaderFrame));
-    fits = fits && detail::add_table_bytes(total, limits.maximum_arena_bytes, 1);
-    fits = fits && detail::add_table_bytes(total, limits.maximum_entity_bytes, 1);
-    if (!fits) return 0;
-    return total;
-}
+};
+inline constexpr storage_bytes_t storage_bytes{};
 
 // StorageLimits under which a Storage never refuses a document that read()
 // accepts under `limits` and `mode` (with locations): every table at the
@@ -683,27 +692,30 @@ namespace detail {
 // maximum_expansion_bytes in lenient mode; the entity text the input in
 // lenient mode, else zero. A caller who knows its documents better states
 // smaller limits.
-[[nodiscard]] constexpr StorageLimits storage_limits_for(const Limits& limits, const ReadMode mode) noexcept {
-    const bool lenient = mode == ReadMode::lenient;
-    const usize input = limits.maximum_input_bytes;
-    const usize nodes_per_element = lenient ? 3U : 2U;
-    usize nodes = detail::capped_product(limits.maximum_elements, nodes_per_element, u32_max);
-    nodes = detail::smaller_of(nodes, input);
-    usize attributes = detail::capped_product(limits.maximum_elements, limits.maximum_attributes_per_element, u32_max);
-    attributes = detail::smaller_of(attributes, input / 4U);
-    usize arena = input;
-    if (lenient) {
-        arena = limits.maximum_expansion_bytes > usize_max - input ? usize_max : input + limits.maximum_expansion_bytes;
+struct storage_limits_for_t final {
+    [[nodiscard]] constexpr StorageLimits operator()(const Limits& limits, const ReadMode mode) const noexcept {
+        const bool lenient = mode == ReadMode::lenient;
+        const usize input = limits.maximum_input_bytes;
+        const usize nodes_per_element = lenient ? 3U : 2U;
+        usize nodes = detail::capped_product(limits.maximum_elements, nodes_per_element, u32_max);
+        nodes = detail::smaller_of(nodes, input);
+        usize attributes = detail::capped_product(limits.maximum_elements, limits.maximum_attributes_per_element, u32_max);
+        attributes = detail::smaller_of(attributes, input / 4U);
+        usize arena = input;
+        if (lenient) {
+            arena = limits.maximum_expansion_bytes > usize_max - input ? usize_max : input + limits.maximum_expansion_bytes;
+        }
+        StorageLimits result{};
+        result.maximum_nodes = static_cast<u32>(nodes == 0U ? 1U : nodes);
+        result.maximum_attributes = static_cast<u32>(attributes);
+        result.maximum_arena_bytes = arena;
+        result.maximum_depth = limits.maximum_depth;
+        result.maximum_entity_bytes = lenient ? input : 0U;
+        result.locations = true;
+        return result;
     }
-    StorageLimits result{};
-    result.maximum_nodes = static_cast<u32>(nodes == 0U ? 1U : nodes);
-    result.maximum_attributes = static_cast<u32>(attributes);
-    result.maximum_arena_bytes = arena;
-    result.maximum_depth = limits.maximum_depth;
-    result.maximum_entity_bytes = lenient ? input : 0U;
-    result.locations = true;
-    return result;
-}
+};
+inline constexpr storage_limits_for_t storage_limits_for{};
 
 // A block for a Storage or a bounded Writer, aligned for it, for static
 // storage or a start-up object: StorageBlock<storage_bytes(limits)>.
@@ -728,7 +740,10 @@ enum class SetUp : u8 {
 };
 
 // A stable lower-case name ("refused_too_small"), for messages.
-[[nodiscard]] TextView set_up_name(SetUp answer) noexcept;
+struct set_up_name_t final {
+    [[nodiscard]] TextView operator()(SetUp answer) const noexcept;
+};
+inline constexpr set_up_name_t set_up_name{};
 
 // Fixed memory for reading XML: the node, attribute, location, frame,
 // arena and entity tables, in one block the caller gives once and keeps
@@ -794,8 +809,11 @@ private:
 // Storage: the arena is sized once to the input's length; nodes and
 // attributes grow within the limits. Not declared in a bounded-only build
 // (STXLIB_XML_BOUNDED_ONLY): use Storage::read.
-[[nodiscard]] ReadResult read(View<char> utf8, const Limits& limits, ReadMode mode) noexcept;
-[[nodiscard]] ReadResult read(View<char> utf8) noexcept;
+struct read_t final {
+    [[nodiscard]] ReadResult operator()(View<char> utf8, const Limits& limits, ReadMode mode) const noexcept;
+    [[nodiscard]] ReadResult operator()(View<char> utf8) const noexcept;
+};
+inline constexpr read_t read{};
 #endif
 
 struct WriteOptions final {
@@ -818,18 +836,24 @@ struct WriteOptions final {
 // elements and `output_bytes` of text: the frame table first, rounded up
 // to storage_alignment, then the output. Zero when maximum_depth is 0 or
 // above depth_ceiling, or the total is not representable.
-[[nodiscard]] constexpr usize writer_frame_bytes(const u32 maximum_depth) noexcept {
-    if (maximum_depth == 0U || maximum_depth > depth_ceiling) return 0;
-    usize total = 0;
-    if (!detail::add_table_bytes(total, maximum_depth, sizeof(detail::WriterFrame))) return 0;
-    return total;
-}
-[[nodiscard]] constexpr usize writer_storage_bytes(const u32 maximum_depth, const usize output_bytes) noexcept {
-    const usize frames = writer_frame_bytes(maximum_depth);
-    if (frames == 0U || output_bytes > usize_max - frames) return 0;
-    const usize total = frames + output_bytes;
-    return total;
-}
+struct writer_frame_bytes_t final {
+    [[nodiscard]] constexpr usize operator()(const u32 maximum_depth) const noexcept {
+        if (maximum_depth == 0U || maximum_depth > depth_ceiling) return 0;
+        usize total = 0;
+        if (!detail::add_table_bytes(total, maximum_depth, sizeof(detail::WriterFrame))) return 0;
+        return total;
+    }
+};
+inline constexpr writer_frame_bytes_t writer_frame_bytes{};
+struct writer_storage_bytes_t final {
+    [[nodiscard]] constexpr usize operator()(const u32 maximum_depth, const usize output_bytes) const noexcept {
+        const usize frames = writer_frame_bytes(maximum_depth);
+        if (frames == 0U || output_bytes > usize_max - frames) return 0;
+        const usize total = frames + output_bytes;
+        return total;
+    }
+};
+inline constexpr writer_storage_bytes_t writer_storage_bytes{};
 
 namespace detail {
 

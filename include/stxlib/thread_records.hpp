@@ -105,7 +105,10 @@ private:
 // leaves a call into unmapped code for the next thread that ends with one
 // of its records, and loading it again registers again, using another of
 // the thread_record_type_capacity entries.
-[[nodiscard]] OperationResult<ThreadRecordSlot> register_thread_record(const ThreadRecordType& type) noexcept;
+struct register_thread_record_t final {
+    [[nodiscard]] OperationResult<ThreadRecordSlot> operator()(const ThreadRecordType& type) const noexcept;
+};
+inline constexpr register_thread_record_t register_thread_record{};
 
 // The calling thread's record of `slot`, created on first access. Failures:
 // invalid_argument (an invalid slot, or a call from inside this slot's own
@@ -114,17 +117,26 @@ private:
 // which holds for the thread's life); unsupported (the host gave the
 // thread no exit hook, for the thread's life); disposed (this thread's
 // records are ending or have ended, or the process is ending).
-[[nodiscard]] OperationResult<void*> thread_record(ThreadRecordSlot slot) noexcept;
+struct thread_record_t final {
+    [[nodiscard]] OperationResult<void*> operator()(ThreadRecordSlot slot) const noexcept;
+};
+inline constexpr thread_record_t thread_record{};
 
 // The calling thread's record of `slot` if it exists and has not been let
 // go, else null. Never allocates and never calls initialize.
-[[nodiscard]] void* existing_thread_record(ThreadRecordSlot slot) noexcept;
+struct existing_thread_record_t final {
+    [[nodiscard]] void* operator()(ThreadRecordSlot slot) const noexcept;
+};
+inline constexpr existing_thread_record_t existing_thread_record{};
 
 // Releases the calling thread's records now, newest type first, as the
 // thread-exit hook would, and ends them: afterwards thread_record fails with
 // disposed on this thread. STXlib itself stays usable on the thread until
 // it exits. Calling it again does nothing.
-void end_thread_records() noexcept;
+struct end_thread_records_t final {
+    void operator()() const noexcept;
+};
+inline constexpr end_thread_records_t end_thread_records{};
 
 // The typed form. `Initialize` and `Release` are the consumer's functions,
 // called with the record (initialize on zero-filled memory: construct the

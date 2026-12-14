@@ -120,16 +120,25 @@ inline constexpr u32 bidi_class_count = 23;
 // The Bidi_Class of one code point; for a value that is not a scalar value
 // (a surrogate, or above 0x10FFFF), left_to_right, as the tables give
 // unassigned code points outside the right-to-left blocks.
-[[nodiscard]] BidiClass bidi_class(u32 code_point) noexcept;
+struct bidi_class_t final {
+    [[nodiscard]] BidiClass operator()(u32 code_point) const noexcept;
+};
+inline constexpr bidi_class_t bidi_class{};
 
 // Whether the code point is Bidi_Mirrored: shown with a mirrored glyph at
 // an odd level (rule L4).
-[[nodiscard]] bool bidi_mirrored(u32 code_point) noexcept;
+struct bidi_mirrored_t final {
+    [[nodiscard]] bool operator()(u32 code_point) const noexcept;
+};
+inline constexpr bidi_mirrored_t bidi_mirrored{};
 
 // The Bidi_Mirroring_Glyph of the code point (U+0028 for U+0029), or the
 // code point itself when it has none: a Bidi_Mirrored character without
 // one (U+221B CUBE ROOT) is the font's to mirror.
-[[nodiscard]] u32 bidi_mirroring_glyph(u32 code_point) noexcept;
+struct bidi_mirroring_glyph_t final {
+    [[nodiscard]] u32 operator()(u32 code_point) const noexcept;
+};
+inline constexpr bidi_mirroring_glyph_t bidi_mirroring_glyph{};
 
 // Bidi_Paired_Bracket_Type and Bidi_Paired_Bracket (BidiBrackets.txt).
 enum class BracketType : u8 {
@@ -146,7 +155,10 @@ struct BidiBracket final {
     u8 reserved[3]{0, 0, 0};
 };
 
-[[nodiscard]] BidiBracket bidi_paired_bracket(u32 code_point) noexcept;
+struct bidi_paired_bracket_t final {
+    [[nodiscard]] BidiBracket operator()(u32 code_point) const noexcept;
+};
+inline constexpr bidi_paired_bracket_t bidi_paired_bracket{};
 
 // The deepest embedding level (BD2): 125.
 inline constexpr u8 bidi_max_depth = 125;
@@ -239,22 +251,31 @@ inline constexpr u32 line_break_class_count = 44;
 
 // The class of one code point after LB1; alphabetic for a value above
 // 0x10FFFF.
-[[nodiscard]] LineBreakClass line_break_class(u32 code_point) noexcept;
+struct line_break_class_t final {
+    [[nodiscard]] LineBreakClass operator()(u32 code_point) const noexcept;
+};
+inline constexpr line_break_class_t line_break_class{};
 
 // Whether East_Asian_Width is F, W or H (the "East Asian" of rules LB19a
 // and LB30).
-[[nodiscard]] bool east_asian_wide(u32 code_point) noexcept;
+struct east_asian_wide_t final {
+    [[nodiscard]] bool operator()(u32 code_point) const noexcept;
+};
+inline constexpr east_asian_wide_t east_asian_wide{};
 
 // The break opportunities of a whole text, taken as one piece from the
 // start of text to the end of text: output[i] says what may happen after
 // byte i. The last entry is mandatory (LB3). invalid_argument, and nothing
 // written, unless output.count() == text.count(). Requirement: `output`
 // does not overlap `text`. No allocation.
-[[nodiscard]] OperationStatus find_line_breaks(MutableView<LineBreak> output, TextView text) noexcept;
+struct find_line_breaks_t final {
+    [[nodiscard]] OperationStatus operator()(MutableView<LineBreak> output, TextView text) const noexcept;
 
-// The same over code points, one entry each (inside_character does not
-// occur). A value that is not a scalar value is taken as U+FFFD.
-[[nodiscard]] OperationStatus find_line_breaks(MutableView<LineBreak> output, View<u32> code_points) noexcept;
+    // The same over code points, one entry each (inside_character does not
+    // occur). A value that is not a scalar value is taken as U+FFFD.
+    [[nodiscard]] OperationStatus operator()(MutableView<LineBreak> output, View<u32> code_points) const noexcept;
+};
+inline constexpr find_line_breaks_t find_line_breaks{};
 
 // ---------------------------------------------------------------------------
 // Scripts.
@@ -268,16 +289,25 @@ enum class Script : u8 {
 };
 
 // The Script of one code point; unknown for a value above 0x10FFFF.
-[[nodiscard]] Script script_of(u32 code_point) noexcept;
+struct script_of_t final {
+    [[nodiscard]] Script operator()(u32 code_point) const noexcept;
+};
+inline constexpr script_of_t script_of{};
 
 // Whether `script` is the code point's Script or among its
 // Script_Extensions.
-[[nodiscard]] bool script_extends_to(u32 code_point, Script script) noexcept;
+struct script_extends_to_t final {
+    [[nodiscard]] bool operator()(u32 code_point, Script script) const noexcept;
+};
+inline constexpr script_extends_to_t script_extends_to{};
 
 // The script's ISO 15924 code as four letters, the first in the highest
 // byte ("Latn" is 0x4C61746E, the form OpenType and HarfBuzz tags take);
 // Zzzz for a value that is no script.
-[[nodiscard]] u32 script_tag(Script script) noexcept;
+struct script_tag_t final {
+    [[nodiscard]] u32 operator()(Script script) const noexcept;
+};
+inline constexpr script_tag_t script_tag{};
 
 // One run of a paragraph in one script: code units [offset, offset +
 // length) of the input. common when the paragraph has no character of a
@@ -387,13 +417,16 @@ private:
 // invalid_argument when offset is not at a code point's first byte,
 // out_of_range when offset >= text.count(), limit_exceeded when the text
 // has more than 2^32 - 2 bytes; out_of_memory when storage cannot grow.
-[[nodiscard]] OperationStatus analyse_paragraph(TextView text, usize offset, BaseDirection direction,
-                                                Paragraph& paragraph) noexcept;
+struct analyse_paragraph_t final {
+    [[nodiscard]] OperationStatus operator()(TextView text, usize offset, BaseDirection direction,
+                                                    Paragraph& paragraph) const noexcept;
 
-// The same over code points, one code unit each. A value that is not a
-// scalar value is taken as U+FFFD (Bidi_Class ON).
-[[nodiscard]] OperationStatus analyse_paragraph(View<u32> code_points, usize offset, BaseDirection direction,
-                                                Paragraph& paragraph) noexcept;
+    // The same over code points, one code unit each. A value that is not a
+    // scalar value is taken as U+FFFD (Bidi_Class ON).
+    [[nodiscard]] OperationStatus operator()(View<u32> code_points, usize offset, BaseDirection direction,
+                                                    Paragraph& paragraph) const noexcept;
+};
+inline constexpr analyse_paragraph_t analyse_paragraph{};
 
 // One line of an analysed paragraph: its levels after rule L1 and its runs
 // in visual order, left to right (rule L2).
@@ -451,6 +484,9 @@ private:
 // paragraph separator. invalid_argument when either end is not at a code
 // point boundary, out_of_range when the line is empty or not within the
 // paragraph; out_of_memory when storage cannot grow.
-[[nodiscard]] OperationStatus analyse_line(const Paragraph& paragraph, usize offset, usize length, Line& line) noexcept;
+struct analyse_line_t final {
+    [[nodiscard]] OperationStatus operator()(const Paragraph& paragraph, usize offset, usize length, Line& line) const noexcept;
+};
+inline constexpr analyse_line_t analyse_line{};
 
 } // namespace stxlib::textlayout

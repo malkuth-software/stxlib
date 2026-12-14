@@ -55,7 +55,7 @@ u64 issue_identity() noexcept {
 
 } // namespace
 
-ThreadIdentity current_thread() noexcept {
+ThreadIdentity current_thread_t::operator()() const noexcept {
     state::ThreadFlags& thread = state::current_flags();
     if (thread.thread_identity == 0) {
         const u64 issued = issue_identity();
@@ -68,12 +68,12 @@ ThreadIdentity current_thread() noexcept {
 
 // Both sleeps end only once IntervalTime has reached the deadline: a host
 // sleep may end early (a Windows sleep is capped below 49.7 days).
-void sleep_for(const Duration interval) noexcept {
+void sleep_for_t::operator()(const Duration interval) const noexcept {
     if (interval <= Duration::nanoseconds(0)) return;
     sleep_until(IntervalTime::now().after(interval));
 }
 
-void sleep_until(const IntervalTime deadline) noexcept {
+void sleep_until_t::operator()(const IntervalTime deadline) const noexcept {
     for (;;) {
         const IntervalTime now = IntervalTime::now();
         if (!(now < deadline)) return;
@@ -81,20 +81,20 @@ void sleep_until(const IntervalTime deadline) noexcept {
     }
 }
 
-void yield_thread() noexcept { host::yield_thread(); }
+void yield_thread_t::operator()() const noexcept { host::yield_thread(); }
 
-u32 processor_count() noexcept {
+u32 processor_count_t::operator()() const noexcept {
     const u32 reported = thread_backend::processor_count();
     if (reported == 0) return 1;
     return reported;
 }
 
-u32 thread_pool_limit() noexcept {
+u32 thread_pool_limit_t::operator()() const noexcept {
     const u32 result = thread_backend::thread_pool_limit();
     return result;
 }
 
-bool lock_checks_enabled() noexcept {
+bool lock_checks_enabled_t::operator()() const noexcept {
 #if defined(STXLIB_LOCK_CHECKS)
     return true;
 #else
@@ -371,7 +371,7 @@ void restore_cancellation(const i32 previous) noexcept { host::restore_cancellat
 // The first caller to take the mutex runs `entry`; later callers wait on the
 // mutex and then see done_. (call_once's inline acquire load lets finished
 // callers skip the mutex.)
-void call_once_slow(OnceFlag& flag, void (*const entry)(void* context) noexcept, void* const context) noexcept {
+void call_once_slow_t::operator()(OnceFlag& flag, void (*const entry)(void* context) noexcept, void* const context) const noexcept {
     const ScopedLock lock(flag.mutex_);
     if (__atomic_load_n(&flag.done_, __ATOMIC_RELAXED) != 0) return;
     entry(context);

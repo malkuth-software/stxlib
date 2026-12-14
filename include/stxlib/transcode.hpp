@@ -50,57 +50,102 @@ struct DecodedCodePoint final {
 };
 
 // The number of code points in the text.
-[[nodiscard]] usize code_point_count(TextView text) noexcept;
+struct code_point_count_t final {
+    [[nodiscard]] usize operator()(TextView text) const noexcept;
+};
+inline constexpr code_point_count_t code_point_count{};
 
 // The code point whose sequence starts at `offset`. out_of_range when
 // offset >= count; invalid_argument when offset is not a boundary.
-[[nodiscard]] OperationResult<DecodedCodePoint> code_point_at(TextView text, usize offset) noexcept;
+struct code_point_at_t final {
+    [[nodiscard]] OperationResult<DecodedCodePoint> operator()(TextView text, usize offset) const noexcept;
+};
+inline constexpr code_point_at_t code_point_at{};
 
 // ---- UTF-16 ---------------------------------------------------------------
 
 // The number of UTF-16 units the text needs.
-[[nodiscard]] usize utf16_count(TextView text) noexcept;
+struct utf16_count_t final {
+    [[nodiscard]] usize operator()(TextView text) const noexcept;
+};
+inline constexpr utf16_count_t utf16_count{};
 
 // The number of UTF-8 bytes the units need; invalid_argument at the first
 // unpaired surrogate.
-[[nodiscard]] OperationResult<usize> utf8_count_of_utf16(View<u16> units) noexcept;
+struct utf8_count_of_utf16_t final {
+    [[nodiscard]] OperationResult<usize> operator()(View<u16> units) const noexcept;
+};
+inline constexpr utf8_count_of_utf16_t utf8_count_of_utf16{};
 
 // Writes the text as UTF-16 to output[0, utf16_count) and returns that
 // count. limit_exceeded when output is shorter; output is then unchanged.
-[[nodiscard]] OperationResult<usize> write_utf16(TextView text, MutableView<u16> output) noexcept;
+struct write_utf16_t final {
+    [[nodiscard]] OperationResult<usize> operator()(TextView text, MutableView<u16> output) const noexcept;
+};
+inline constexpr write_utf16_t write_utf16{};
 
 // Writes the units as UTF-8 to output[0, n) and returns n (the bytes are
 // then well-formed; validate_utf8 adopts them as a TextView).
 // invalid_argument for an unpaired surrogate, limit_exceeded when output is
 // shorter; output is then unchanged.
-[[nodiscard]] OperationResult<usize> write_utf8_of_utf16(View<u16> units, MutableView<char> output) noexcept;
+struct write_utf8_of_utf16_t final {
+    [[nodiscard]] OperationResult<usize> operator()(View<u16> units, MutableView<char> output) const noexcept;
+};
+inline constexpr write_utf8_of_utf16_t write_utf8_of_utf16{};
 
 // Owned forms. out_of_memory when the allocation is refused.
-[[nodiscard]] OperationResult<Vector<u16>> utf16_of(TextView text) noexcept;
-[[nodiscard]] OperationResult<Utf8String> text_of_utf16(View<u16> units) noexcept;
+struct utf16_of_t final {
+    [[nodiscard]] OperationResult<Vector<u16>> operator()(TextView text) const noexcept;
+};
+inline constexpr utf16_of_t utf16_of{};
+struct text_of_utf16_t final {
+    [[nodiscard]] OperationResult<Utf8String> operator()(View<u16> units) const noexcept;
+};
+inline constexpr text_of_utf16_t text_of_utf16{};
 // Appends the units to `text`; on failure `text` is unchanged.
-[[nodiscard]] OperationStatus append_utf16(Utf8String& text, View<u16> units) noexcept;
+struct append_utf16_t final {
+    [[nodiscard]] OperationStatus operator()(Utf8String& text, View<u16> units) const noexcept;
+};
+inline constexpr append_utf16_t append_utf16{};
 
 // ---- UTF-32 ---------------------------------------------------------------
 
-[[nodiscard]] OperationResult<Vector<u32>> utf32_of(TextView text) noexcept;
+struct utf32_of_t final {
+    [[nodiscard]] OperationResult<Vector<u32>> operator()(TextView text) const noexcept;
+};
+inline constexpr utf32_of_t utf32_of{};
 // invalid_argument for a surrogate or a value above U+10FFFF.
-[[nodiscard]] OperationResult<Utf8String> text_of_utf32(View<u32> code_points) noexcept;
+struct text_of_utf32_t final {
+    [[nodiscard]] OperationResult<Utf8String> operator()(View<u32> code_points) const noexcept;
+};
+inline constexpr text_of_utf32_t text_of_utf32{};
 // Appends the code points to `text`; on failure `text` is unchanged.
-[[nodiscard]] OperationStatus append_utf32(Utf8String& text, View<u32> code_points) noexcept;
+struct append_utf32_t final {
+    [[nodiscard]] OperationStatus operator()(Utf8String& text, View<u32> code_points) const noexcept;
+};
+inline constexpr append_utf32_t append_utf32{};
 
 // ---- WTF-8 ----------------------------------------------------------------
 
 // Whether the bytes are well-formed WTF-8 (well-formed UTF-8 is).
-[[nodiscard]] bool is_wtf8(View<char> bytes) noexcept;
+struct is_wtf8_t final {
+    [[nodiscard]] bool operator()(View<char> bytes) const noexcept;
+};
+inline constexpr is_wtf8_t is_wtf8{};
 
 // The units as WTF-8: a high surrogate followed by a low one is one
 // supplementary code point, any other surrogate is encoded alone. Only an
 // allocation can fail.
-[[nodiscard]] OperationResult<Vector<char>> wtf8_of_utf16(View<u16> units) noexcept;
+struct wtf8_of_utf16_t final {
+    [[nodiscard]] OperationResult<Vector<char>> operator()(View<u16> units) const noexcept;
+};
+inline constexpr wtf8_of_utf16_t wtf8_of_utf16{};
 
 // The 16-bit units well-formed WTF-8 names; invalid_argument when the bytes
 // are not WTF-8 (detail code: the offset where reading stopped).
-[[nodiscard]] OperationResult<Vector<u16>> utf16_of_wtf8(View<char> bytes) noexcept;
+struct utf16_of_wtf8_t final {
+    [[nodiscard]] OperationResult<Vector<u16>> operator()(View<char> bytes) const noexcept;
+};
+inline constexpr utf16_of_wtf8_t utf16_of_wtf8{};
 
 } // namespace stxlib

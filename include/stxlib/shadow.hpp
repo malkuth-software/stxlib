@@ -289,68 +289,89 @@ struct ShadowFrameMark final {
 // Pushes `frame` (texts copied and cut, as every frame's) and returns the
 // mark the matching leave takes. Requirement: frame.kind is not
 // shadow_frame_kind_gate.
-[[nodiscard]] ShadowFrameMark enter_shadow_frame(const ShadowFrameText& frame) noexcept;
+struct enter_shadow_frame_t final {
+    [[nodiscard]] ShadowFrameMark operator()(const ShadowFrameText& frame) const noexcept;
+};
+inline constexpr enter_shadow_frame_t enter_shadow_frame{};
 
 // Pops the frame `mark` names. closed: the frame's work returned normally;
 // false: an exception is leaving it, which takes or keeps the throw-site
 // capture exactly as a gate's frame does. Requirement: leaves are strictly
 // nested (the innermost open frame of the calling thread).
-void leave_shadow_frame(ShadowFrameMark mark, bool closed) noexcept;
+struct leave_shadow_frame_t final {
+    void operator()(ShadowFrameMark mark, bool closed) const noexcept;
+};
+inline constexpr leave_shadow_frame_t leave_shadow_frame{};
 
 // Calls target(arguments...) inside one shadow frame and returns its result
 // (any type, or nothing). An exception passes through unchanged; if this
 // is the innermost frame it leaves, the frame captures first. The
 // operation form opens a gate-kind frame named by the operation.
-template <typename Target, typename... Arguments>
-typename detail::FrameTargetReturn<Target, Arguments...>::Type in_shadow_frame(const Operation operation,
-                                                                               const u64 first, const u64 second,
-                                                                               Target& target,
-                                                                               Arguments&... arguments) {
-    const GateFrame frame{operation, first, second};
-    using Return = typename detail::FrameTargetReturn<Target, Arguments...>::Type;
-    if constexpr (detail::ReturnsVoid<Return>::value) {
-        detail::call_in_frame(detail::push_of(frame), target, arguments...);
-    } else {
-        Return result = detail::call_in_frame(detail::push_of(frame), target, arguments...);
-        return result;
+struct in_shadow_frame_t final {
+    template <typename Target, typename... Arguments>
+    typename detail::FrameTargetReturn<Target, Arguments...>::Type operator()(const Operation operation,
+                                                                                   const u64 first, const u64 second,
+                                                                                   Target& target,
+                                                                                   Arguments&... arguments) const {
+        const GateFrame frame{operation, first, second};
+        using Return = typename detail::FrameTargetReturn<Target, Arguments...>::Type;
+        if constexpr (detail::ReturnsVoid<Return>::value) {
+            detail::call_in_frame(detail::push_of(frame), target, arguments...);
+        } else {
+            Return result = detail::call_in_frame(detail::push_of(frame), target, arguments...);
+            return result;
+        }
     }
-}
 
-// The same with a consumer's frame and its texts.
-template <typename Target, typename... Arguments>
-typename detail::FrameTargetReturn<Target, Arguments...>::Type in_shadow_frame(const ShadowFrameText& frame,
-                                                                               Target& target,
-                                                                               Arguments&... arguments) {
-    using Return = typename detail::FrameTargetReturn<Target, Arguments...>::Type;
-    if constexpr (detail::ReturnsVoid<Return>::value) {
-        detail::call_in_frame(detail::push_of(frame), target, arguments...);
-    } else {
-        Return result = detail::call_in_frame(detail::push_of(frame), target, arguments...);
-        return result;
+    // The same with a consumer's frame and its texts.
+    template <typename Target, typename... Arguments>
+    typename detail::FrameTargetReturn<Target, Arguments...>::Type operator()(const ShadowFrameText& frame,
+                                                                                   Target& target,
+                                                                                   Arguments&... arguments) const {
+        using Return = typename detail::FrameTargetReturn<Target, Arguments...>::Type;
+        if constexpr (detail::ReturnsVoid<Return>::value) {
+            detail::call_in_frame(detail::push_of(frame), target, arguments...);
+        } else {
+            Return result = detail::call_in_frame(detail::push_of(frame), target, arguments...);
+            return result;
+        }
     }
-}
+};
+inline constexpr in_shadow_frame_t in_shadow_frame{};
 
 // True in a development build of STXlib: shadow records carry a native
 // trace and gate records the exception's type. Frames are captured in
 // every build.
-[[nodiscard]] bool shadowing_enabled() noexcept;
+struct shadowing_enabled_t final {
+    [[nodiscard]] bool operator()() const noexcept;
+};
+inline constexpr shadowing_enabled_t shadowing_enabled{};
 
 // The calling thread's current shadow depth (frames pushed and not popped,
 // including any beyond the capacity).
-[[nodiscard]] usize shadow_depth() noexcept;
+struct shadow_depth_t final {
+    [[nodiscard]] usize operator()() const noexcept;
+};
+inline constexpr shadow_depth_t shadow_depth{};
 
 // Copies the calling thread's open frames, min(recorded, frames.count())
 // of them, outermost first, and returns the stack's state. Never fails.
-[[nodiscard]] ShadowStackState read_shadow_stack(MutableView<ShadowFrameRecord> frames) noexcept;
+struct read_shadow_stack_t final {
+    [[nodiscard]] ShadowStackState operator()(MutableView<ShadowFrameRecord> frames) const noexcept;
+};
+inline constexpr read_shadow_stack_t read_shadow_stack{};
 
 // Copies the shadow record `reference` names: up to frames.count() frames,
 // outermost first, and up to trace.count() return addresses, innermost
 // first (none in a release build). not_found when it is empty or has been
 // overwritten (each thread keeps shadow_record_capacity in a development
 // build, 1 in a release build).
-[[nodiscard]] OperationResult<ShadowSummary> read_shadow(ShadowReference reference,
-                                                         MutableView<ShadowFrameRecord> frames,
-                                                         MutableView<uptr> trace) noexcept;
+struct read_shadow_t final {
+    [[nodiscard]] OperationResult<ShadowSummary> operator()(ShadowReference reference,
+                                                             MutableView<ShadowFrameRecord> frames,
+                                                             MutableView<uptr> trace) const noexcept;
+};
+inline constexpr read_shadow_t read_shadow{};
 
 // For code that carries an exception as a value and rethrows it later
 // (GUI.Forms' class tables park an exception_ptr; A1 design, section 3.3).
@@ -360,8 +381,14 @@ typename detail::FrameTargetReturn<Target, Arguments...>::Type in_shadow_frame(c
 // restore_shadow, called just before the rethrow, makes it pending again,
 // so the scopes the rethrow unwinds keep it and the outer gate attaches it.
 // Both work in every build (frames are captured in every build).
-[[nodiscard]] ShadowReference park_shadow() noexcept;
-void restore_shadow(ShadowReference reference) noexcept;
+struct park_shadow_t final {
+    [[nodiscard]] ShadowReference operator()() const noexcept;
+};
+inline constexpr park_shadow_t park_shadow{};
+struct restore_shadow_t final {
+    void operator()(ShadowReference reference) const noexcept;
+};
+inline constexpr restore_shadow_t restore_shadow{};
 
 // Parking into frames the caller owns (owner decision 2026-11-15, M1
 // option 2; notes decisions/2026-11-15-thread-local-exit-safety.md). A
@@ -415,8 +442,11 @@ struct ParkedShadow final {
 // - not_found when the thread's shadow sequence is exhausted (2^64 - 1
 //   records) and no record could be filed; the pending capture is
 //   cleared, as park_shadow clears it.
-[[nodiscard]] OperationResult<ParkedShadow> park_shadow_into(MutableView<ShadowFrameRecord> frames,
-                                                             MutableView<uptr> trace) noexcept;
+struct park_shadow_into_t final {
+    [[nodiscard]] OperationResult<ParkedShadow> operator()(MutableView<ShadowFrameRecord> frames,
+                                                                 MutableView<uptr> trace) const noexcept;
+};
+inline constexpr park_shadow_into_t park_shadow_into{};
 
 // Called just before the rethrow, in place of restore_shadow: files the
 // frames and trace park_shadow_into copied (`frames` and `trace` are the
@@ -429,18 +459,30 @@ struct ParkedShadow final {
 // trace. Returns the new record's reference, or none when `parked` holds
 // nothing (its reference is absent) or the thread's shadow sequence is
 // exhausted; nothing is made pending then. Never allocates.
-ShadowReference restore_shadow_from(const ParkedShadow& parked, View<ShadowFrameRecord> frames,
-                                    View<uptr> trace) noexcept;
+struct restore_shadow_from_t final {
+    ShadowReference operator()(const ParkedShadow& parked, View<ShadowFrameRecord> frames,
+                                        View<uptr> trace) const noexcept;
+};
+inline constexpr restore_shadow_from_t restore_shadow_from{};
 
 // The number of gate records the calling thread keeps now (at most
 // recent_failure_capacity; 0 when shadowing is off).
-[[nodiscard]] usize recent_failure_count() noexcept;
+struct recent_failure_count_t final {
+    [[nodiscard]] usize operator()() const noexcept;
+};
+inline constexpr recent_failure_count_t recent_failure_count{};
 
 // A copy of the calling thread's gate record `age` steps back (0 is the
 // newest), or not_found when the thread keeps fewer than age + 1.
-[[nodiscard]] OperationResult<ErrorRecord> recent_failure(usize age) noexcept;
+struct recent_failure_t final {
+    [[nodiscard]] OperationResult<ErrorRecord> operator()(usize age) const noexcept;
+};
+inline constexpr recent_failure_t recent_failure{};
 
 // Forgets the calling thread's kept records.
-void clear_recent_failures() noexcept;
+struct clear_recent_failures_t final {
+    void operator()() const noexcept;
+};
+inline constexpr clear_recent_failures_t clear_recent_failures{};
 
 } // namespace stxlib

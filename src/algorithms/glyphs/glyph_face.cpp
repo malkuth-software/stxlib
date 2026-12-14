@@ -1138,7 +1138,7 @@ void merge_row_over(u8* __restrict target, const u8* __restrict source, const us
 
 } // namespace
 
-TextMatrix turn_matrix(const i64 degrees) noexcept {
+TextMatrix turn_matrix_t::operator()(const i64 degrees) const noexcept {
     // The angle within one turn, the quarter it is in, and how far into
     // that quarter: the first half of a quarter is worked out directly,
     // the second from its complement, so that sines and cosines of angles
@@ -1170,7 +1170,7 @@ TextMatrix turn_matrix(const i64 degrees) noexcept {
     return result;
 }
 
-Point turn_place(const TextMatrix& matrix, const Point place) noexcept {
+Point turn_place_t::operator()(const TextMatrix& matrix, const Point place) const noexcept {
     // The surface's y runs downward, the matrix's upward.
     const i64 x = place.x;
     const i64 up = -static_cast<i64>(place.y);
@@ -1180,7 +1180,7 @@ Point turn_place(const TextMatrix& matrix, const Point place) noexcept {
     return result;
 }
 
-bool invert_matrix(const TextMatrix& matrix, TextMatrix& inverse) noexcept {
+bool invert_matrix_t::operator()(const TextMatrix& matrix, TextMatrix& inverse) const noexcept {
     inverse = TextMatrix{};
     const i64 least = -2147483647LL - 1;
     if (matrix.xx == least || matrix.xy == least || matrix.yx == least || matrix.yy == least) return false;
@@ -1197,7 +1197,7 @@ bool invert_matrix(const TextMatrix& matrix, TextMatrix& inverse) noexcept {
     return true;
 }
 
-PlaceBox turn_box(const TextMatrix& matrix, const PlaceBox& box) noexcept {
+PlaceBox turn_box_t::operator()(const TextMatrix& matrix, const PlaceBox& box) const noexcept {
     const Point corners[4] = {turn_place(matrix, Point{.x = box.left, .y = box.top}), turn_place(matrix, Point{.x = box.right, .y = box.top}),
                               turn_place(matrix, Point{.x = box.left, .y = box.bottom}), turn_place(matrix, Point{.x = box.right, .y = box.bottom})};
     PlaceBox result{.left = corners[0].x, .top = corners[0].y, .right = corners[0].x, .bottom = corners[0].y};
@@ -1404,8 +1404,8 @@ void Typeface::reset_peak() noexcept {
     state.peak = bytes_of(state);
 }
 
-OperationResult<Shared<Typeface>> open_typeface(const View<u8> bytes, const u32 face_index,
-                                                const TypefaceLimits& limits) noexcept {
+OperationResult<Shared<Typeface>> open_typeface_t::operator()(const View<u8> bytes, const u32 face_index,
+                                                const TypefaceLimits& limits) const noexcept {
     OperationResult<Shared<Typeface>> made = Shared<Typeface>::make();
     if (made.failed()) return made;
     const OperationStatus opened = (*(*made.value())).open(bytes, face_index, limits);

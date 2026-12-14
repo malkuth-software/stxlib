@@ -21,7 +21,7 @@ namespace {
 
 } // namespace
 
-u32 fold_case_simple(const u32 code_point) noexcept {
+u32 fold_case_simple_t::operator()(const u32 code_point) const noexcept {
     // Not a scalar value: unchanged (no table entry is a surrogate or lies
     // above 0x10FFFF, so the lookup would agree; stated for the reader).
     if (code_point > core::highest_scalar) return code_point;
@@ -30,7 +30,7 @@ u32 fold_case_simple(const u32 code_point) noexcept {
     return result;
 }
 
-FullFold fold_case_full(const u32 code_point) noexcept {
+FullFold fold_case_full_t::operator()(const u32 code_point) const noexcept {
     FullFold result{};
     // Below the first source and above the last there is no F mapping; the
     // search halves [low, high) each step (at most 7 steps for 105 entries).
@@ -56,12 +56,12 @@ FullFold fold_case_full(const u32 code_point) noexcept {
     return result;
 }
 
-usize folded_bytes(const TextView text) noexcept {
+usize folded_bytes_t::operator()(const TextView text) const noexcept {
     const usize result = core::folded_bytes(text.data(), text.count());
     return result;
 }
 
-Formatted fold_case(const MutableView<char> output, const TextView text) noexcept {
+Formatted fold_case_t::operator()(const MutableView<char> output, const TextView text) const noexcept {
     const usize needed = core::folded_bytes(text.data(), text.count());
     if (needed > output.count()) {
         const Formatted result = Formatted::too_small(needed);
@@ -74,14 +74,14 @@ Formatted fold_case(const MutableView<char> output, const TextView text) noexcep
     return result;
 }
 
-TextOrder compare_folded(const TextView left, const TextView right) noexcept {
+TextOrder compare_folded_t::operator()(const TextView left, const TextView right) const noexcept {
     const i32 order = core::compare(left.data(), left.count(), right.data(), right.count());
     if (order < 0) return TextOrder::before;
     if (order > 0) return TextOrder::after;
     return TextOrder::same;
 }
 
-bool equal_folded(const TextView left, const TextView right) noexcept {
+bool equal_folded_t::operator()(const TextView left, const TextView right) const noexcept {
     const bool result = compare_folded(left, right) == TextOrder::same;
     return result;
 }

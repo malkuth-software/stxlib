@@ -94,17 +94,32 @@ using ThreadIdentity = Identity<ThreadTag>;
 
 // The calling thread's identity, issued on its first call. The issuer is
 // process-wide (stxlib_state); exhausting 2^64 - 1 identities fails fast.
-[[nodiscard]] ThreadIdentity current_thread() noexcept;
+struct current_thread_t final {
+    [[nodiscard]] ThreadIdentity operator()() const noexcept;
+};
+inline constexpr current_thread_t current_thread{};
 
 // Blocks the calling thread for at least `interval`, or until `deadline`; a
 // past deadline or a non-positive interval returns at once.
-void sleep_for(Duration interval) noexcept;
-void sleep_until(IntervalTime deadline) noexcept;
+struct sleep_for_t final {
+    void operator()(Duration interval) const noexcept;
+};
+inline constexpr sleep_for_t sleep_for{};
+struct sleep_until_t final {
+    void operator()(IntervalTime deadline) const noexcept;
+};
+inline constexpr sleep_until_t sleep_until{};
 // Offers the rest of the calling thread's time slice to other threads.
-void yield_thread() noexcept;
+struct yield_thread_t final {
+    void operator()() const noexcept;
+};
+inline constexpr yield_thread_t yield_thread{};
 // The number of threads the host can run at once; at least 1 (when the host
 // reports none).
-[[nodiscard]] u32 processor_count() noexcept;
+struct processor_count_t final {
+    [[nodiscard]] u32 operator()() const noexcept;
+};
+inline constexpr processor_count_t processor_count{};
 // The most threads the program can have running at once, every thread of
 // it counted (STXlib's, the program's and any a library starts), when the
 // host fixes that number in advance; 0 when it does not. Only the
@@ -114,7 +129,10 @@ void yield_thread() noexcept;
 // foreign code) once all are in use, rather than wait for a new one. A
 // program sizes its pools (thread_pool.hpp) within it. Node and the
 // native families answer 0.
-[[nodiscard]] u32 thread_pool_limit() noexcept;
+struct thread_pool_limit_t final {
+    [[nodiscard]] u32 operator()() const noexcept;
+};
+inline constexpr thread_pool_limit_t thread_pool_limit{};
 
 // Whether the calling thread is the process's initial thread, the one that
 // entered main (Capability::main_thread; replaces GUI.Forms' direct
@@ -127,7 +145,10 @@ void yield_thread() noexcept;
 // answer records its own main thread's ThreadIdentity on entry. Emscripten
 // answers unsupported too: under PROXY_TO_PTHREAD main runs on a worker
 // the runtime does not name (core/capabilities.cpp).
-[[nodiscard]] OperationResult<bool> is_main_thread() noexcept;
+struct is_main_thread_t final {
+    [[nodiscard]] OperationResult<bool> operator()() const noexcept;
+};
+inline constexpr is_main_thread_t is_main_thread{};
 
 // D11's stack sizes, in bytes. A caller's size is rounded up to the host's
 // page size; a size outside [minimum, maximum] is refused by Thread::start.
@@ -138,7 +159,10 @@ inline constexpr usize minimum_thread_stack_bytes = 262144;   // 256 KiB
 inline constexpr usize maximum_thread_stack_bytes = 1073741824; // 1 GiB
 
 // True when this build traps recursive locking and foreign unlocks.
-[[nodiscard]] bool lock_checks_enabled() noexcept;
+struct lock_checks_enabled_t final {
+    [[nodiscard]] bool operator()() const noexcept;
+};
+inline constexpr lock_checks_enabled_t lock_checks_enabled{};
 
 class ConditionVariable;
 
@@ -522,7 +546,10 @@ private:
 };
 
 class OnceFlag;
-void call_once_slow(OnceFlag& flag, void (*entry)(void* context) noexcept, void* context) noexcept;
+struct call_once_slow_t final {
+    void operator()(OnceFlag& flag, void (*entry)(void* context) noexcept, void* context) const noexcept;
+};
+inline constexpr call_once_slow_t call_once_slow{};
 
 // Runs an initialization once per flag. Every caller returns only after the
 // one call of `entry` has finished; concurrent callers wait for it. `entry`
@@ -544,7 +571,7 @@ public:
     [[nodiscard]] bool done() const noexcept { return __atomic_load_n(&done_, __ATOMIC_ACQUIRE) != 0; }
 
 private:
-    friend void call_once_slow(OnceFlag& flag, void (*entry)(void* context) noexcept, void* context) noexcept;
+    friend struct call_once_slow_t;
     // 1 once `entry` has returned; stored with release ordering under mutex_.
     u32 done_{0};
     Mutex mutex_{};
@@ -553,10 +580,13 @@ private:
 // Runs `entry` once per flag. `entry` runs under the flag's mutex and must
 // return (AGENTS.md, early exits): no longjmp out and no thread exit or
 // cancellation inside it, or every later caller waits for ever.
-inline void call_once(OnceFlag& flag, void (*const entry)(void* context) noexcept, void* const context) noexcept {
-    if (flag.done()) return;
-    call_once_slow(flag, entry, context);
-}
+struct call_once_t final {
+    void operator()(OnceFlag& flag, void (*const entry)(void* context) noexcept, void* const context) const noexcept {
+        if (flag.done()) return;
+        call_once_slow(flag, entry, context);
+    }
+};
+inline constexpr call_once_t call_once{};
 
 // A permanent request for a thread to stop, observed cooperatively by its
 // entry. A request never interrupts a blocking call. Observing it acquires

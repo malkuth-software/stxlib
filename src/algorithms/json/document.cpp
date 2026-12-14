@@ -76,7 +76,7 @@ constexpr double integer_exact_limit = 9007199254740992.0;
 
 } // namespace
 
-TextView json_kind_name(const JsonKind kind) noexcept {
+TextView json_kind_name_t::operator()(const JsonKind kind) const noexcept {
     switch (kind) {
     case JsonKind::null_value:
         return "null";
@@ -95,12 +95,12 @@ TextView json_kind_name(const JsonKind kind) noexcept {
     }
 }
 
-TextView json_error_name(const JsonError error) noexcept {
+TextView json_error_name_t::operator()(const JsonError error) const noexcept {
     const TextView name = static_text(json_error_text(error));
     return name;
 }
 
-ErrorRecord json_failure_record(const JsonFailure& failure) noexcept {
+ErrorRecord json_failure_record_t::operator()(const JsonFailure& failure) const noexcept {
     const usize offset = failure.position.byte_offset;
     const u32 code = offset <= u32_max ? static_cast<u32>(offset) : u32_max;
     ErrorKind kind = ErrorKind::invalid_argument;
@@ -111,7 +111,7 @@ ErrorRecord json_failure_record(const JsonFailure& failure) noexcept {
     return record;
 }
 
-bool json_vector_scan(const JsonOptions& options) noexcept {
+bool json_vector_scan_t::operator()(const JsonOptions& options) const noexcept {
     if (options.scan == JsonScan::scalar) return false;
     const bool vector = simd::selected_level() >= simd::Level::vector128;
     return vector;
