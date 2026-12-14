@@ -950,8 +950,9 @@ def pass_for_check(check: str, by_check: dict[str, Pass]) -> Pass | None:
 
 
 def tidy_command(tidy: str, build: Path, chosen_passes: list[Pass], scope: Scope, fixes: Path | None,
-                 fixing: bool) -> list[str]:
-    """The clang-tidy command line (without the unit) for these passes."""
+                 fixing: bool, headers: list[str] | None = None) -> list[str]:
+    """The clang-tidy command line (without the unit) for these passes;
+    `headers`: where the build compiler's own headers are (header_arguments)."""
     checks: list[str] = []
     warnings: list[str] = []
     options: dict[str, object] = {}
@@ -977,6 +978,7 @@ def tidy_command(tidy: str, build: Path, chosen_passes: list[Pass], scope: Scope
                                                                   str(v) for k, v in options.items()}}))
     if fixes is not None:
         command.append('--export-fixes=' + str(fixes))
+    command.extend(headers or [])
     return command
 
 
@@ -1074,12 +1076,14 @@ def uses_libcxx(database: list[dict[str, object]]) -> bool:
     return False
 
 
-def libcxx_include_directory(clang: str) -> str:
-    """The libc++ header directory the build's clang searches (from its own
-    include search list); '' when it names none."""
+def libcxx_include_directories(clang: str) -> list[str]:
+    """The libc++ header directories the build's clang searches, in its order
+    (from its own include search list): a multiarch LLVM has two, the
+    target's (its __config_site) before the shared headers; none when it names none."""
     completed: subprocess.CompletedProcess[str] = subprocess.run(
         [clang, '-x', 'c++', '-stdlib=libc++', '-E', '-v', os.devnull],
         capture_output=True, text=True, errors='replace')
+    found: list[str] = []
     searching: bool = False
     line: str
     for line in completed.stderr.splitlines():
@@ -1088,8 +1092,16 @@ def libcxx_include_directory(clang: str) -> str:
         elif line.startswith('End of search list.'):
             break
         elif searching and line.strip().replace('\\', '/').endswith('c++/v1'):
-            return line.strip()
-    return ''
+            found.append(line.strip())
+    return found
+
+
+def header_arguments(extra: list[str]) -> list[str]:
+    """tool_extra_arguments without -w, for clang-tidy, whose passes read the
+    units' warnings: LibTooling takes its install directory from the compile
+    command's first word without resolving a link, so neither it nor
+    stxc_rewrite finds a symlinked compiler's own headers unaided."""
+    return [argument for argument in extra if argument != '--extra-arg=-w']
 
 
 def tool_extra_arguments(database: list[dict[str, object]]) -> list[str]:
@@ -1105,9 +1117,9 @@ def tool_extra_arguments(database: list[dict[str, object]]) -> list[str]:
             extra.append('--extra-arg=-resource-dir=' + completed.stdout.strip())
         # A build on libc++ finds its headers beside the compiler's real
         # install (the driver resolves itself); the tool does not, so it is told.
-        libcxx_headers: str = libcxx_include_directory(clang) if uses_libcxx(database) else ''
-        if libcxx_headers:
-            extra.append('--extra-arg=-stdlib++-isystem' + libcxx_headers)
+        directory: str
+        for directory in libcxx_include_directories(clang) if uses_libcxx(database) else []:
+            extra.append('--extra-arg=-stdlib++-isystem' + directory)
     if platform.system() == 'Darwin':
         completed = subprocess.run(['xcrun', '--show-sdk-path'], capture_output=True, text=True)
         if completed.returncode == 0 and completed.stdout.strip():
@@ -1237,7 +1249,8 @@ def clang_findings(config: Config, scope: Scope, chosen_passes: list[Pass], cont
         any_scope: Pass = loosest(tidy_passes)
         unit_list: list[Path] = [unit for unit in units(context.database, scope, any_scope, cxx_only=False)
                                  if selection is None or unit in selection]
-        base: list[str] = tidy_command(context.tidy, context.build, tidy_passes, scope, None, fixing=False)
+        base: list[str] = tidy_command(context.tidy, context.build, tidy_passes, scope, None, fixing=False,
+                                         headers=header_arguments(context.extra))
         result: tuple[Path, int, str]
         for result in run_units(lambda unit: [*base, str(unit)], unit_list, context.jobs):
             found, unit_broken = parse_findings(result[2], scope, by_check, text_cache, by_identifier)
@@ -1367,7 +1380,8 @@ def apply_fixes(config: Config, scope: Scope, gated: Pass, context: BuildContext
 
             def tidy_fix(unit: Path) -> list[str]:
                 return [*tidy_command(context.tidy, context.build, [chosen], scope,
-                                      directory / f'{numbering[unit]}.yaml', fixing=True), str(unit)]
+                                      directory / f'{numbering[unit]}.yaml', fixing=True,
+                                      headers=header_arguments(context.extra)), str(unit)]
 
             report_broken(run_units(tidy_fix, unit_list, context.jobs))
         elif chosen.kind == 'tool':
