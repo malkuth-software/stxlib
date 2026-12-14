@@ -12,8 +12,9 @@
 //   conflict (decision 1, option a), resolve both ways, finish's conflict
 //   copy and adopting or discarding it, reload adopting only unchanged keys
 //   (decision 7);
-// - the FileLock in one process, and two processes racing their saves (the
-//   test starts itself twice with "race").
+// - the FileLock in one process, opening while the lock is held (read
+//   through it; a damaged file waits and fails busy), and two processes
+//   racing their saves (the test starts itself twice with "race").
 // Tested, not proved (proofs/REPORT.md).
 
 #include "stxlib/capabilities.hpp"
@@ -552,6 +553,51 @@ void two_processes() {
 
 } // namespace
 
+// Opening while another holder has the lock: the lock in another process is
+// the normal state of a store in use (its saves), so every open must read
+// through it; only the recovery of a damaged file waits for the lock and,
+// past lock_timeout_milliseconds, fails busy. This process's own FileLock
+// stands in for the other process (flock and LockFileEx exclude per open
+// file, as file_lock shows).
+void open_while_locked() {
+    Scratch scratch("held");
+    const Schema schema = make_schema(1);
+    const Path lock_path = under(scratch.root, ".lock");
+    Path file{};
+    {
+        OperationResult<FileLock> held = FileLock::acquire(lock_path, Duration::milliseconds(0));
+        CHECK(held.succeeded());
+        Store store = open_store(scratch.root, schema);
+        CHECK(store.load_state() == LoadState::fresh);
+        file = store.file();
+    }
+    {
+        Store store = open_store(scratch.root, schema);
+        CHECK(store.set_integer("font.size", 20).succeeded());
+        CHECK(saved(store));
+    }
+    {
+        OperationResult<FileLock> held = FileLock::acquire(lock_path, Duration::milliseconds(0));
+        CHECK(held.succeeded());
+        Store store = open_store(scratch.root, schema);
+        CHECK(store.load_state() == LoadState::loaded);
+        CHECK(store.integer("font.size") == 20);
+        CHECK(store.diagnostics().count() == 0);
+    }
+    // A damaged file is recovered under the lock: held throughout, busy.
+    const std::string text = read_text(file);
+    CHECK(write_text(file, text.substr(0, text.size() / 2)));
+    {
+        OperationResult<FileLock> held = FileLock::acquire(lock_path, Duration::milliseconds(0));
+        CHECK(held.succeeded());
+        const OperationResult<Store> refused = Store::open_in(scratch.root, schema);
+        CHECK(kind_of(refused) == ErrorKind::limit_exceeded);
+        CHECK(code_of(refused) == HostCode::busy);
+    }
+    Store store = open_store(scratch.root, schema);
+    CHECK(store.load_state() == LoadState::recovered || store.load_state() == LoadState::reset);
+}
+
 int main(const int argument_count, char** const arguments) {
     if (argument_count == 4 && std::strcmp(arguments[1], "race") == 0) return race_child(arguments[2], arguments[3]);
     schema_refusals();
@@ -561,6 +607,7 @@ int main(const int argument_count, char** const arguments) {
     migration_and_versions();
     two_stores();
     file_lock();
+    open_while_locked();
     two_processes();
     return stxlib_tests::finish("settings_tests");
 }

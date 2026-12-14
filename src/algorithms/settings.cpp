@@ -1000,29 +1000,40 @@ bool list_copies(StoreState& state) noexcept {
 
 constexpr Operation open_operation = "stxlib.settings.open";
 
+enum class Adopted : u8 {
+    taken,     // absent (fresh) or whole: the store's base
+    damaged,   // damaged or too large: recovery, which writes, needs the lock
+    exhausted, // out of memory
+};
+
+// Takes the file just read into state.snapshot as the store's base when it
+// is absent or whole; a damaged or too large file is left to load.
+Adopted adopt_read(StoreState& state, const ReadFile read) noexcept {
+    if (read == ReadFile::absent) {
+        state.load = LoadState::fresh;
+        if (!view_from(state, state.base, false)) return Adopted::exhausted;
+        return Adopted::taken;
+    }
+    ParsedFile parsed{};
+    Verdict verdict = Verdict::damaged;
+    if (read == ReadFile::read) verdict = parse_file(state.snapshot.bytes.view(), parsed);
+    if (verdict == Verdict::exhausted) return Adopted::exhausted;
+    if (verdict != Verdict::whole) return Adopted::damaged;
+    if (!parsed.checksum_matches && !add_diagnostic(state, Issue::checksum_mismatch, 0, "")) return Adopted::exhausted;
+    if (!take_file(state, parsed, true)) return Adopted::exhausted;
+    state.snapshot_valid = parsed.checksum_matches;
+    state.load = state.read_only ? LoadState::newer : LoadState::loaded;
+    return Adopted::taken;
+}
+
 // Reads the settings file under the lock (the header, "Reading").
 OperationStatus load(StoreState& state) noexcept {
     const SchemaState& schema = *state.schema;
     OperationResult<ReadFile> read = read_snapshot(state.file, schema.file_limit, state.snapshot);
     if (read.failed()) return OperationStatus::failure(*read.error());
-    if (*read.value() == ReadFile::absent) {
-        state.load = LoadState::fresh;
-        if (!view_from(state, state.base, false)) return exhausted(open_operation);
-        return OperationStatus::success();
-    }
-    ParsedFile parsed{};
-    Verdict verdict = Verdict::damaged;
-    if (*read.value() == ReadFile::read) verdict = parse_file(state.snapshot.bytes.view(), parsed);
-    if (verdict == Verdict::exhausted) return exhausted(open_operation);
-    if (verdict == Verdict::whole) {
-        if (!parsed.checksum_matches && !add_diagnostic(state, Issue::checksum_mismatch, 0, "")) {
-            return exhausted(open_operation);
-        }
-        if (!take_file(state, parsed, true)) return exhausted(open_operation);
-        state.snapshot_valid = parsed.checksum_matches;
-        state.load = state.read_only ? LoadState::newer : LoadState::loaded;
-        return OperationStatus::success();
-    }
+    const Adopted adopted = adopt_read(state, *read.value());
+    if (adopted == Adopted::exhausted) return exhausted(open_operation);
+    if (adopted == Adopted::taken) return OperationStatus::success();
     // Damaged: the last good copy, restored over the file; else defaults.
     if (!add_diagnostic(state, Issue::damaged_file, 0, "")) return exhausted(open_operation);
     Snapshot good{};
@@ -1052,6 +1063,31 @@ OperationStatus load(StoreState& state) noexcept {
     if (!view_from(state, state.base, false)) return exhausted(open_operation);
     state.load = LoadState::reset;
     return OperationStatus::success();
+}
+
+// The reads load_unlocked tries before it leaves the file to the lock: a
+// read races a save only when a rename lands between its first and last
+// look, so a second try almost always sees one file throughout.
+constexpr usize unlocked_read_attempts = 4;
+
+// Reads the settings file without the lock, as reload_if_changed does: every
+// writer replaces the whole file by a rename, so a read whose file identity
+// is the same before and after it read one whole file. `taken` when the file
+// is absent or whole; `damaged` when it needs recovery under the lock, or
+// changed under every attempt.
+OperationResult<Adopted> load_unlocked(StoreState& state) noexcept {
+    const SchemaState& schema = *state.schema;
+    for (usize attempt = 0; attempt < unlocked_read_attempts; ++attempt) {
+        OperationResult<ReadFile> read = read_snapshot(state.file, schema.file_limit, state.snapshot);
+        if (read.failed()) return OperationResult<Adopted>::failure(*read.error());
+        if (*read.value() == ReadFile::read) {
+            OperationResult<FileIdentity> after = identify(state.file);
+            if (after.failed() || *after.value() != state.snapshot.identity) continue;
+        }
+        const Adopted adopted = adopt_read(state, *read.value());
+        return OperationResult<Adopted>::success(adopted);
+    }
+    return OperationResult<Adopted>::success(Adopted::damaged);
 }
 
 OperationResult<Path> lock_path_of(const Path& directory) noexcept {
@@ -1654,10 +1690,31 @@ OperationResult<Store> open_directory(const Path& directory, const TextView iden
         }
     }
     {
-        OperationResult<FileLock> held = FileLock::acquire(state.lock, Duration::milliseconds(lock_timeout_milliseconds));
-        if (held.failed()) return OperationResult<Store>::failure(*held.error());
-        const OperationStatus loaded = load(state);
-        if (loaded.failed()) return OperationResult<Store>::failure(*loaded.error());
+        // The lock when it is free. Another process holding it is normal (its
+        // saves follow each other closely enough to keep a waiting opener out
+        // past any timeout), so the file is then read without the lock; only
+        // a damaged file, whose recovery writes, waits for the lock.
+        OperationResult<FileLock> held = FileLock::acquire(state.lock, Duration::milliseconds(0));
+        if (held.failed() && (*held.error()).kind() != ErrorKind::limit_exceeded) {
+            return OperationResult<Store>::failure(*held.error());
+        }
+        if (held.succeeded()) {
+            const OperationStatus loaded = load(state);
+            if (loaded.failed()) return OperationResult<Store>::failure(*loaded.error());
+        } else {
+            OperationResult<Adopted> adopted = load_unlocked(state);
+            if (adopted.failed()) return OperationResult<Store>::failure(*adopted.error());
+            if (*adopted.value() == Adopted::exhausted) {
+                return OperationResult<Store>::failure(ErrorRecord::make(ErrorKind::out_of_memory, open_operation));
+            }
+            if (*adopted.value() == Adopted::damaged) {
+                OperationResult<FileLock> waited =
+                    FileLock::acquire(state.lock, Duration::milliseconds(lock_timeout_milliseconds));
+                if (waited.failed()) return OperationResult<Store>::failure(*waited.error());
+                const OperationStatus loaded = load(state);
+                if (loaded.failed()) return OperationResult<Store>::failure(*loaded.error());
+            }
+        }
     }
     if (!list_copies(state)) {
         return OperationResult<Store>::failure(ErrorRecord::make(ErrorKind::out_of_memory, open_operation));
