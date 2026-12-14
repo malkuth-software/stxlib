@@ -1,5 +1,5 @@
-/* corecrt_startup.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll: the UCRT
- * exports a program's own startup code calls (here STXlib's startup shim,
+/* corecrt_startup.h for {x86_64,aarch64}-pc-windows-msvc the C library
+ * entries a program's own startup code calls (here STXlib's startup shim,
  * src/hosted/windows_msvc_startup/).
  *
  * The header name is the one Microsoft's startup code includes; its contents
@@ -31,16 +31,16 @@ typedef int(__cdecl* _onexit_t)(void);
 /* A module's exit table: a growable array of _PVFV. _first is the first
  * entry, _last one past the last registered entry, _end one past the
  * allocated capacity; all three null for an empty table before
- * _initialize_onexit_table. The UCRT owns the storage once an entry is
+ * _initialize_onexit_table. The C library owns the storage once an entry is
  * registered and releases it in _execute_onexit_table. Three pointers is the
- * layout the UCRT's functions read (REFERENCES.md, "onexit table"). */
+ * layout Microsoft's startup code hands over (REFERENCES.md, "onexit table"). */
 typedef struct _onexit_table_t {
     _PVFV* _first;
     _PVFV* _last;
     _PVFV* _end;
 } _onexit_table_t;
 
-/* _configure_narrow_argv's argument. ucrtbase accepts 0, 1 and 2 and refuses
+/* _configure_narrow_argv's argument. 0, 1 and 2 are accepted and
  * 3 with EINVAL (probe); the names follow Learn's description: no
  * arguments, arguments as given, arguments with wildcards expanded. */
 typedef enum _crt_argv_mode {
@@ -56,30 +56,30 @@ typedef enum _crt_app_type {
     _crt_gui_app = 2
 } _crt_app_type;
 
-_STXLIB_UCRT void __cdecl _initterm(_PVFV* first, _PVFV* last);
-_STXLIB_UCRT int __cdecl _initterm_e(_PIFV* first, _PIFV* last);
+_STXLIB_LIBC void __cdecl _initterm(_PVFV* first, _PVFV* last);
+_STXLIB_LIBC int __cdecl _initterm_e(_PIFV* first, _PIFV* last);
 
-_STXLIB_UCRT int __cdecl _crt_atexit(_PVFV function);
-_STXLIB_UCRT int __cdecl _crt_at_quick_exit(_PVFV function);
+_STXLIB_LIBC int __cdecl _crt_atexit(_PVFV function);
+_STXLIB_LIBC int __cdecl _crt_at_quick_exit(_PVFV function);
 
-_STXLIB_UCRT int __cdecl _initialize_onexit_table(_onexit_table_t* table);
-_STXLIB_UCRT int __cdecl _register_onexit_function(_onexit_table_t* table, _onexit_t function);
-_STXLIB_UCRT int __cdecl _execute_onexit_table(_onexit_table_t* table);
+_STXLIB_LIBC int __cdecl _initialize_onexit_table(_onexit_table_t* table);
+_STXLIB_LIBC int __cdecl _register_onexit_function(_onexit_table_t* table, _onexit_t function);
+_STXLIB_LIBC int __cdecl _execute_onexit_table(_onexit_table_t* table);
 
-_STXLIB_UCRT errno_t __cdecl _configure_narrow_argv(_crt_argv_mode mode);
-_STXLIB_UCRT errno_t __cdecl _configure_wide_argv(_crt_argv_mode mode);
-_STXLIB_UCRT int __cdecl _initialize_narrow_environment(void);
-_STXLIB_UCRT int __cdecl _initialize_wide_environment(void);
-_STXLIB_UCRT char** __cdecl _get_initial_narrow_environment(void);
-_STXLIB_UCRT wchar_t** __cdecl _get_initial_wide_environment(void);
-_STXLIB_UCRT char* __cdecl _get_narrow_winmain_command_line(void);
-_STXLIB_UCRT wchar_t* __cdecl _get_wide_winmain_command_line(void);
+_STXLIB_LIBC errno_t __cdecl _configure_narrow_argv(_crt_argv_mode mode);
+_STXLIB_LIBC errno_t __cdecl _configure_wide_argv(_crt_argv_mode mode);
+_STXLIB_LIBC int __cdecl _initialize_narrow_environment(void);
+_STXLIB_LIBC int __cdecl _initialize_wide_environment(void);
+_STXLIB_LIBC char** __cdecl _get_initial_narrow_environment(void);
+_STXLIB_LIBC wchar_t** __cdecl _get_initial_wide_environment(void);
+_STXLIB_LIBC char* __cdecl _get_narrow_winmain_command_line(void);
+_STXLIB_LIBC wchar_t* __cdecl _get_wide_winmain_command_line(void);
 
-_STXLIB_UCRT int* __cdecl __p___argc(void);
-_STXLIB_UCRT char*** __cdecl __p___argv(void);
-_STXLIB_UCRT wchar_t*** __cdecl __p___wargv(void);
+_STXLIB_LIBC int* __cdecl __p___argc(void);
+_STXLIB_LIBC char*** __cdecl __p___argv(void);
+_STXLIB_LIBC wchar_t*** __cdecl __p___wargv(void);
 
-_STXLIB_UCRT void __cdecl _set_app_type(_crt_app_type type);
+_STXLIB_LIBC void __cdecl _set_app_type(_crt_app_type type);
 
 _STXLIB_CRT_END
 

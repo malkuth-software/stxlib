@@ -1421,7 +1421,7 @@ if(STXLIB_TESTS)
     endif()
 
     # The host C library's stream lock on stderr held by another thread:
-    # _lock_file/_unlock_file on Windows (STXlib's stdio.h and ucrtbase.def),
+    # _lock_file/_unlock_file on Windows (STXlib's stdio.h and C library),
     # flockfile/funlockfile elsewhere (tests/stream_lock_tests.cpp). Host C
     # library only, no STXlib. A lock never released hangs: the timeout ends
     # it; the case takes about 0.1 s.
@@ -2974,13 +2974,13 @@ if(STXLIB_TESTS)
                     ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
         add_test(NAME stxlib_globals_self_test
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_globals_tests.py)
-        # The UCRT headers' import check (tools/windows_libcxx/check_crt_headers.py):
-        # every _STXLIB_UCRT declaration is a ucrtbase.dll export, and
-        # src/hosted/windows/crt/ucrtbase.def lists exactly those.
+        # The C library's definition check (tools/windows_libcxx/check_crt_headers.py):
+        # every _STXLIB_LIBC and _STXLIB_LIBC_POSIX declaration in
+        # src/hosted/windows/crt/include is defined once in src/hosted/windows/libc,
+        # and the library defines nothing the C++ runtime or libc++ owns.
         add_test(NAME stxlib_crt_headers
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/check_crt_headers.py)
-        # Its export list readers (the snapshot and llvm-readobj's output, which the
-        # windows-arm64 job passes with --exports).
+        # Its readers and findings.
         add_test(NAME stxlib_crt_headers_self_test
             COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/test_check_crt_headers.py)
         # The cast zone gate (STXC B2 G1; tools/check_casts.py, GUI.Forms'

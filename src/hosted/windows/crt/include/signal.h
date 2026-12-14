@@ -1,4 +1,4 @@
-/* signal.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.14).
+/* signal.h for {x86_64,aarch64}-pc-windows-msvc (C17 7.14).
  *
  * Learn, "signal" (ms.date 2018-04-12), lists SIGABRT, SIGFPE, SIGILL,
  * SIGINT, SIGSEGV and SIGTERM without values. Probe: signal() accepts
@@ -33,8 +33,8 @@ typedef void(__cdecl* _crt_signal_t)(int);
 #define SIG_IGN ((_crt_signal_t)1)
 #define SIG_ERR ((_crt_signal_t)-1)
 
-_STXLIB_UCRT _crt_signal_t __cdecl signal(int number, _crt_signal_t handler);
-_STXLIB_UCRT int __cdecl raise(int number);
+_STXLIB_LIBC _crt_signal_t __cdecl signal(int number, _crt_signal_t handler);
+_STXLIB_LIBC int __cdecl raise(int number);
 
 _STXLIB_CRT_END
 

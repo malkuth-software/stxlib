@@ -2,16 +2,17 @@
 # and aarch64-pc-windows-msvc (windows-arm64), with STXlib's own runtime and
 # nothing else (owner, 2026-11-24: no MinGW, no Visual C++ tools, no Windows
 # SDK; 2026-12-07: STXlib's and stx's Windows CI build through STXlib's
-# runtime). The pinned LLVM 22.1.8 clang compiles and lld-link links; every
+# runtime). The pinned LLVM 23.1.7 clang compiles and lld-link links; every
 # header and library is STXlib's:
-#   - the C library headers and the UCRT's export list
-#     (src/hosted/windows/crt/include, crt/ucrtbase.def);
+#   - the C library and its headers (src/hosted/windows/libc,
+#     src/hosted/windows/crt/include), over kernel32 alone: no image imports
+#     ucrtbase.dll or an api-ms-win-crt-* forwarder;
 #   - the Windows API headers and one export list per system DLL
 #     (src/hosted/windows/api/include, api/lib/<dll>.def);
 #   - the startup objects (src/hosted/windows_msvc_startup) and the C++
-#     runtime (src/hosted/windows/msvc_runtime), assembled with the import
-#     libraries by src/hosted/windows/own_runtime;
-#   - libc++ 22, static, built against those headers with
+#     runtime (src/hosted/windows/msvc_runtime), assembled with the C library
+#     and the import libraries by src/hosted/windows/own_runtime;
+#   - libc++ 23, static, built against those headers with
 #     _LIBCPP_NO_VCRUNTIME (tools/windows_libcxx).
 # tools/windows_own_runtime.py build makes the last two and prints the
 # settings below. This file is GUI.Forms' cmake/llvm22-windows-msvc.cmake
@@ -281,7 +282,7 @@ set(_gf_own_libraries "")
 if(GUI_FORMS_OWN_RUNTIME_PREFIX)
     set(_gf_own_lib "${GUI_FORMS_OWN_RUNTIME_PREFIX}/lib")
     foreach(_gf_required IN ITEMS stx_msvc_startup.lib stxlib_msvc_runtime_static.lib
-                                  stxlib_msvc_runtime_module.lib ucrtbase.lib kernel32.lib)
+                                  stxlib_msvc_runtime_module.lib stxlib_libc.lib kernel32.lib)
         if(NOT EXISTS "${_gf_own_lib}/${_gf_required}")
             message(FATAL_ERROR "GUI_FORMS_MSVC_RUNTIME=OWN: ${_gf_own_lib} has no ${_gf_required} "
                                 "(build STXlib's src/hosted/windows/own_runtime into GUI_FORMS_OWN_RUNTIME_PREFIX)")

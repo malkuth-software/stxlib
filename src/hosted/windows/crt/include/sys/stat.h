@@ -4,11 +4,8 @@
  * Probe: of the sixteen single bits as the creation permission, only 0x80
  * made the new file writable; every other bit made it read-only. So
  * _S_IWRITE is 0x80. _S_IREAD has no observable effect (every file is
- * readable on Windows, Learn) and is the traditional 0x100, which ucrtbase
- * accepts (unconfirmed beyond that).
- *
- * struct stat and the stat functions are not provided: no source in the
- * build uses them (libc++'s filesystem uses its own on Windows).
+ * readable on Windows, Learn) and is the traditional 0x100, which Microsoft's
+ * runtime accepted in the probe (unconfirmed beyond that).
  */
 #ifndef STXLIB_CRT_SYS_STAT_H
 #define STXLIB_CRT_SYS_STAT_H
@@ -118,24 +115,18 @@ struct stat {
 #define _wstat _wstat64i32
 #define _wstati64 _wstat64
 
-_STXLIB_UCRT int __cdecl _stat32(const char* path, struct _stat32* status);
-_STXLIB_UCRT int __cdecl _stat32i64(const char* path, struct _stat32i64* status);
-_STXLIB_UCRT int __cdecl _stat64i32(const char* path, struct _stat64i32* status);
-_STXLIB_UCRT int __cdecl _stat64(const char* path, struct _stat64* status);
-_STXLIB_UCRT int __cdecl _wstat32(const wchar_t* path, struct _stat32* status);
-_STXLIB_UCRT int __cdecl _wstat32i64(const wchar_t* path, struct _stat32i64* status);
-_STXLIB_UCRT int __cdecl _wstat64i32(const wchar_t* path, struct _stat64i32* status);
-_STXLIB_UCRT int __cdecl _wstat64(const wchar_t* path, struct _stat64* status);
-_STXLIB_UCRT int __cdecl _fstat32(int descriptor, struct _stat32* status);
-_STXLIB_UCRT int __cdecl _fstat32i64(int descriptor, struct _stat32i64* status);
-_STXLIB_UCRT int __cdecl _fstat64i32(int descriptor, struct _stat64i32* status);
-_STXLIB_UCRT int __cdecl _fstat64(int descriptor, struct _stat64* status);
+_STXLIB_LIBC int __cdecl _stat64i32(const char* path, struct _stat64i32* status);
+_STXLIB_LIBC int __cdecl _stat64(const char* path, struct _stat64* status);
+_STXLIB_LIBC int __cdecl _wstat64i32(const wchar_t* path, struct _stat64i32* status);
+_STXLIB_LIBC int __cdecl _wstat64(const wchar_t* path, struct _stat64* status);
+_STXLIB_LIBC int __cdecl _fstat64i32(int descriptor, struct _stat64i32* status);
+_STXLIB_LIBC int __cdecl _fstat64(int descriptor, struct _stat64* status);
 
 /* The POSIX names (Learn: "The POSIX names ... stat, fstat"): struct stat has
- * _stat64i32's layout, so they import _stat64i32 and _fstat64i32. */
+ * _stat64i32's layout, so they forward to _stat64i32 and _fstat64i32. */
 #if _CRT_DECLARE_NONSTDC_NAMES
-_STXLIB_UCRT_POSIX int __cdecl stat(const char* path, struct stat* status);
-_STXLIB_UCRT_POSIX int __cdecl fstat(int descriptor, struct stat* status);
+_STXLIB_LIBC_POSIX int __cdecl stat(const char* path, struct stat* status);
+_STXLIB_LIBC_POSIX int __cdecl fstat(int descriptor, struct stat* status);
 #endif
 
 _STXLIB_CRT_END

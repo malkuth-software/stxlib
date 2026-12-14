@@ -54,9 +54,9 @@ The targets are in `CMakeLists.txt` beside this file. Two builds add it:
   mode (`-DGUI_FORMS_MSVC_RUNTIME=OWN`, `GUI_FORMS_OWN_RUNTIME_SOURCE` an
   STXlib source holding the crt and api headers, `GUI_FORMS_LIBCXX_PREFIX`
   a libc++ built with `_LIBCPP_NO_VCRUNTIME` against them). It adds the
-  startup shim and this runtime as subprojects and makes `ucrtbase.lib`
-  and `kernel32.lib` from `crt/ucrtbase.def` and `api/lib/kernel32.def`
-  with `llvm-dlltool`; no Windows SDK, Visual C++ or MinGW folder is read;
+  startup shim, this runtime and the C library (`../libc`) as
+  subprojects and makes `kernel32.lib` from `api/lib/kernel32.def` with
+  `llvm-dlltool`; no Windows SDK, Visual C++ or MinGW folder is read;
   `tools/msvc_runtime/run_conformance.py` compares each case with the same
   program linked with vcruntime (the "oracle" side).
 
@@ -95,7 +95,8 @@ the GPL and of any EULA.
 | Windows API headers (`windows.h`: EXCEPTION_RECORD, CONTEXT, DISPATCHER_CONTEXT, RUNTIME_FUNCTION, the kernel32 declarations) | runtime, startup shim, cases | STXlib, `src/hosted/windows/api/include` |
 | `stddef.h`, `stdint.h`, `limits.h`, the intrinsics | runtime and shim | clang's resource headers |
 | libc++ 23 (headers and static archives, `_LIBCPP_NO_VCRUNTIME`) | runtime hooks, cases | LLVM, built against STXlib's headers (`tools/windows_libcxx`) |
-| `ucrtbase.lib`, `kernel32.lib` | every image | made at build time from STXlib's export lists by `llvm-dlltool`; the DLLs are part of Windows |
+| `stxlib_libc.lib` | every image | STXlib's C library (`src/hosted/windows/libc`), static |
+| `kernel32.lib` | every image | made at build time from STXlib's export list by `llvm-dlltool`; the DLL is part of Windows |
 | vcruntime140.dll, msvcp140.dll, msvcrt.lib, the SDK | the conformance suite's oracle side only (a binary oracle) | Visual C++ tools and the Windows SDK |
 | clang, lld-link, llvm-ar, llvm-dlltool, llvm-readobj, llvm-nm | build and inspection | LLVM 23.1.7 (Apache-2.0 with LLVM exceptions) |
 | `/guard:cf` symbols (`__guard_*`), `_load_config_used`, `__security_check_cookie`, `__report_gsfailure` | startup shim | defined by the shim itself; lld-link fills the guard tables |

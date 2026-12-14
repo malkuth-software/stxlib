@@ -7,7 +7,7 @@ API headers (`src/hosted/windows/crt/include`, `src/hosted/windows/api/include`)
 |---|---|
 | `build_libcxx.sh`, `toolchain.cmake` | build static libc++ with `LIBCXX_CXX_ABI=vcruntime` and `LIBCXX_NO_VCRUNTIME=ON` (STXlib's `tools/windows_own_runtime.py` runs it in STXlib's Windows CI, GUI.Forms' `tools/own_runtime.py` in GUI.Forms') |
 | `api_gaps.h` | Windows API names libc++'s own build needs that the API headers lack yet |
-| `check_crt_headers.py`, `gen_math_header.py` | the C headers' import check and `stxlib_math_ucrt.h`'s generated block (the UCRT declarations STXlib's `math.h` includes) |
+| `check_crt_headers.py`, `gen_math_header.py` | the C library's definition check (every declared C function defined once in `src/hosted/windows/libc`) and `stxlib_math_windows.h`'s generated block (the declarations STXlib's `math.h` includes) |
 | `__config_site` | that build's `__config_site`, written out (below) |
 
 ## The Windows `__config_site`

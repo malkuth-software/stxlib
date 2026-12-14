@@ -1,4 +1,4 @@
-/* float.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll: the Microsoft
+/* float.h for {x86_64,aarch64}-pc-windows-msvc: the Microsoft
  * floating-point control part (C17 7.7's limits are clang's).
  *
  * Include order (README.md): clang's resource float.h comes first and, on an
@@ -57,13 +57,5 @@
 #define _SW_INVALID 0x00000010u
 #define _SW_DENORMAL 0x00080000u
 
-_STXLIB_CRT_BEGIN
-
-_STXLIB_UCRT unsigned int __cdecl _controlfp(unsigned int new_value, unsigned int mask);
-_STXLIB_UCRT errno_t __cdecl _controlfp_s(unsigned int* current, unsigned int new_value, unsigned int mask);
-_STXLIB_UCRT unsigned int __cdecl _statusfp(void);
-_STXLIB_UCRT unsigned int __cdecl _clearfp(void);
-
-_STXLIB_CRT_END
 
 #endif /* STXLIB_CRT_FLOAT_H */

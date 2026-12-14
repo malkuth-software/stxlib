@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tests for check_crt_headers.py: the export list readers and the shipped list.
+"""Tests for check_crt_headers.py: its definition reader, its findings, and the shipped headers
+and library.
 
   python3 -B tools/windows_libcxx/test_check_crt_headers.py
 """
@@ -14,28 +15,33 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import check_crt_headers  # noqa: E402
 
 
-class ReadExportsTests(unittest.TestCase):
-    def read(self, text: str) -> set:
+class DefinitionTests(unittest.TestCase):
+    def defined(self, text: str) -> dict:
         with tempfile.TemporaryDirectory() as folder:
-            path = pathlib.Path(folder) / "exports.txt"
+            path = pathlib.Path(folder) / "part.cpp"
             path.write_text(text, encoding="utf-8")
-            return check_crt_headers.read_exports(path)
+            return check_crt_headers.defined([path])
 
-    def test_snapshot_form(self) -> None:
-        names = self.read("# comment\n_Cbuild\nabs\n\n")
-        self.assertEqual(names, {"_Cbuild", "abs"})
+    def test_functions_and_objects(self) -> None:
+        text = ("int __cdecl abs(const int value) {\n    return value;\n}\n"
+                "const fenv_t _Fenv1 = {{0, 0}};\n"
+                "// int __cdecl commented(void) {}\n")
+        self.assertEqual(set(self.defined(text)), {"abs", "_Fenv1"})
 
-    def test_readobj_form(self) -> None:
-        # llvm-readobj --coff-exports prints one block per export; only the Name lines count.
-        text = ("File: ucrtbase.dll\nFormat: COFF-ARM64\nArch: aarch64\nAddressSize: 64bit\n"
-                "Export {\n  Ordinal: 1\n  Name: _Cbuild\n  RVA: 0x1000\n}\n"
-                "Export {\n  Ordinal: 2\n  Name: abs\n  RVA: 0x2000\n}\n")
-        self.assertEqual(self.read(text), {"_Cbuild", "abs"})
+    def test_missing_twice_and_foreign(self) -> None:
+        declarations = {"abs": "stdlib.h", "labs": "stdlib.h", "memcpy": "string.h"}
+        definitions = {"abs": ["a.cpp", "b.cpp"], "memcpy": ["c.cpp"]}
+        problems = check_crt_headers.findings(declarations, definitions)
+        self.assertEqual(len(problems), 3)
+        self.assertIn("defined in a.cpp, b.cpp", problems[0])
+        self.assertIn("labs is declared", problems[1])
+        self.assertIn("memcpy belongs to", problems[2])
 
-    def test_shipped_list_matches_the_headers(self) -> None:
-        exports = check_crt_headers.read_exports(check_crt_headers.EXPORTS)
-        missing = [name for name in check_crt_headers.declared_imports() if name not in exports]
-        self.assertEqual(missing, [])
+    def test_shipped_library_defines_every_declaration(self) -> None:
+        declarations = check_crt_headers.declared()
+        definitions = check_crt_headers.defined(sorted(check_crt_headers.LIBRARY.glob("*.cpp")))
+        self.assertGreater(len(declarations), 600)
+        self.assertEqual(check_crt_headers.findings(declarations, definitions), [])
 
 
 if __name__ == "__main__":

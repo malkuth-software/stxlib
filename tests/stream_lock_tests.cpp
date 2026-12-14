@@ -1,6 +1,6 @@
 // The host C library's stream lock on stderr, taken from another thread:
 // _lock_file and _unlock_file on Windows (declared by STXlib's stdio.h and
-// imported through ucrtbase.def), flockfile and funlockfile elsewhere. A
+// defined by its C library, src/hosted/windows/libc), flockfile and funlockfile elsewhere. A
 // holder thread locks stderr; a writer thread's fputs to stderr must wait
 // until the holder unlocks, and must then finish; afterwards the main thread
 // takes and releases the lock itself. Host C library only, no STXlib.

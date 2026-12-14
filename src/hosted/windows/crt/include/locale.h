@@ -1,4 +1,4 @@
-/* locale.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.11), with
+/* locale.h for {x86_64,aarch64}-pc-windows-msvc (C17 7.11), with
  * the Microsoft locale objects libc++ uses (Learn, "_create_locale",
  * "_free_locale", "_configthreadlocale", "setlocale, _wsetlocale").
  *
@@ -61,14 +61,14 @@ struct lconv {
     wchar_t* _W_negative_sign;
 };
 
-_STXLIB_UCRT char* __cdecl setlocale(int category, const char* locale);
-_STXLIB_UCRT wchar_t* __cdecl _wsetlocale(int category, const wchar_t* locale);
-_STXLIB_UCRT struct lconv* __cdecl localeconv(void);
-_STXLIB_UCRT _locale_t __cdecl _create_locale(int category, const char* locale);
-_STXLIB_UCRT _locale_t __cdecl _wcreate_locale(int category, const wchar_t* locale);
-_STXLIB_UCRT void __cdecl _free_locale(_locale_t locale);
-_STXLIB_UCRT _locale_t __cdecl _get_current_locale(void);
-_STXLIB_UCRT int __cdecl _configthreadlocale(int mode);
+_STXLIB_LIBC char* __cdecl setlocale(int category, const char* locale);
+_STXLIB_LIBC wchar_t* __cdecl _wsetlocale(int category, const wchar_t* locale);
+_STXLIB_LIBC struct lconv* __cdecl localeconv(void);
+_STXLIB_LIBC _locale_t __cdecl _create_locale(int category, const char* locale);
+_STXLIB_LIBC _locale_t __cdecl _wcreate_locale(int category, const wchar_t* locale);
+_STXLIB_LIBC void __cdecl _free_locale(_locale_t locale);
+_STXLIB_LIBC _locale_t __cdecl _get_current_locale(void);
+_STXLIB_LIBC int __cdecl _configthreadlocale(int mode);
 
 _STXLIB_CRT_END
 

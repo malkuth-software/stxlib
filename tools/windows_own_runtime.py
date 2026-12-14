@@ -4,15 +4,16 @@
 STXlib's and stx's Windows CI build for x86_64-pc-windows-msvc and aarch64-pc-windows-msvc on
 STXlib's own runtime (owner, 2026-11-24: no MinGW, no Visual C++ tools, no Windows SDK;
 2026-12-07: "building through stxlib runtime"). Only the compiler binaries come from the pinned
-LLVM 22.1.8 (template_harness harness/windows_toolchain.json, restored by its windows-tools
+LLVM 23.1.7 (template_harness harness/windows_toolchain.json, restored by its windows-tools
 action); every header and library comes from this checkout or what this tool builds from it.
 GUI.Forms' tools/own_runtime.py does the same for GUI.Forms from the STXlib commit stx pins; this
 is its STXlib side, with this checkout as the source.
 
-  build     builds static libc++ 22.1.8 against STXlib's C and Windows API headers
+  build     builds static libc++ 23.1.7 against STXlib's C and Windows API headers
             (tools/windows_libcxx/build_libcxx.sh, from the sha256-pinned LLVM source) into
             <out>/libcxx, then src/hosted/windows/own_runtime (the startup objects, the C++
-            runtime, the builtins and the import libraries) into <out>/own-runtime with
+            runtime, the C library with llvm-libc's portable core from the same LLVM source,
+            the builtins and the import libraries) into <out>/own-runtime with
             cmake/windows-msvc-own.cmake in its bootstrap form. Each is built only when the
             stamp.json inside it does not record the same inputs (CI restores both from caches
             keyed by `key` before configuring, so a warm job builds neither). Prints the
@@ -27,9 +28,11 @@ is its STXlib side, with this checkout as the source.
   evidence  for a configured and built tree: the compiler's #include search list (clang -v),
             which must be libc++'s, clang's resource, STXlib's C library and Windows API
             directories and nothing else; the link commands (ninja -t commands), which must
-            name ucrtbase.lib and libc++.lib and no library in a MinGW, MSYS2, Visual C++ or
-            Windows SDK folder; and every link map (-DGUI_FORMS_LINK_MAP=ON), none naming such
-            a folder.
+            name stxlib_libc.lib and libc++.lib and no library in a MinGW, MSYS2, Visual C++
+            or Windows SDK folder, nor ucrtbase.lib; every link map (-DGUI_FORMS_LINK_MAP=ON),
+            none naming such a folder; and every program's and DLL's import table
+            (llvm-objdump -p), none naming a C or C++ runtime DLL (ucrtbase.dll, any
+            api-ms-win-crt-* forwarder, msvcrt.dll, vcruntime*, msvcp*, libc++.dll).
 
 --arch x64 or arm64 picks the target (default: GUI_FORMS_WINDOWS_ARCH, else HARNESS_WINDOWS_ARCH,
 else HARNESS_WINDOWS_NATIVE_ARCH, which the harness's restore writes, else x64). On a host other
@@ -54,12 +57,13 @@ import urllib.request
 
 ROOT: Path = Path(__file__).resolve().parents[1]
 TOOLCHAIN: Path = ROOT / 'cmake/windows-msvc-own.cmake'
-LLVM_VERSION: str = '22.1.8'
+LLVM_VERSION: str = '23.1.7'
 LLVM_SOURCE_URL: str = (f'https://github.com/llvm/llvm-project/releases/download/llvmorg-{LLVM_VERSION}/'
                         f'llvm-project-{LLVM_VERSION}.src.tar.xz')
 # The same pin as GUI.Forms' tools/own_runtime.py.
-LLVM_SOURCE_SHA256: str = '922f1817a0df7b1489272d18134ee0087a8b068828f87ac63b9861b1a9965888'
-# The parts of the LLVM source a runtimes build of libc++ reads.
+LLVM_SOURCE_SHA256: str = 'dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c'
+# The parts of the LLVM source a runtimes build of libc++ reads; libc/ is also the C library's
+# portable core (src/hosted/windows/libc).
 LLVM_SOURCE_PARTS: tuple[str, ...] = ('runtimes/', 'libcxx/', 'libcxxabi/', 'libc/', 'cmake/', 'llvm/cmake/',
                                       'llvm/utils/', 'third-party/')
 # What libc++'s build reads from this checkout: its recipe and the headers it compiles against.
@@ -73,11 +77,17 @@ ARCHES: dict[str, tuple[str, str]] = {'x64': ('x86_64-pc-windows-msvc', 'AMD64')
                                       'arm64': ('aarch64-pc-windows-msvc', 'ARM64')}
 # The archives and import libraries a usable own-runtime prefix holds (the toolchain checks the same).
 REQUIRED_RUNTIME: tuple[str, ...] = ('stx_msvc_startup.lib', 'stxlib_msvc_runtime_static.lib',
-                                     'stxlib_msvc_runtime_module.lib', 'ucrtbase.lib', 'kernel32.lib')
+                                     'stxlib_msvc_runtime_module.lib', 'stxlib_libc.lib', 'kernel32.lib')
 # Folder names a header or library of a build may never come from: MinGW-w64 and MSYS2 trees (Git for
 # Windows' mingw64 among them), the Windows SDK and Visual C++.
 FORBIDDEN_FOLDERS: re.Pattern[str] = re.compile(
     r'mingw|msys64|clang64|windows kits|microsoft visual studio|vc[/\\]tools[/\\]msvc', re.IGNORECASE)
+# The runtime DLLs an image of an own-runtime build may never import: Microsoft's C runtime and its
+# api-ms-win-crt-* forwarders, the Visual C++ runtimes, MinGW's and LLVM's shared runtimes.
+FORBIDDEN_IMPORTS: re.Pattern[str] = re.compile(
+    r'ucrtbased?\.dll|api-ms-win-crt-.*\.dll|msvcrt\.dll|msvcr\d+d?\.dll|vcruntime\d+(_\d+)?d?\.dll|'
+    r'msvcp\d+(_\w+)?d?\.dll|concrt\d+d?\.dll|libc\+\+\.dll|libunwind\.dll|libgcc_s.*\.dll|libstdc\+\+.*\.dll|'
+    r'libwinpthread.*\.dll', re.IGNORECASE)
 
 
 def run(*command: str | Path, cwd: Path | None = None, environment: dict[str, str] | None = None) -> None:
@@ -274,8 +284,8 @@ def build_libcxx(out: Path, jobs: int, arch: str) -> Path:
     run('sh', script, environment=environment)
     # The licence every image that embeds libc++ ships.
     shutil.copyfile(llvm_source / 'libcxx/LICENSE.TXT', prefix / 'LICENSE.TXT')
-    # The source and the libc++ build tree are not needed again.
-    shutil.rmtree(llvm_source, ignore_errors=True)
+    # The libc++ build tree is not needed again; the source is, for the C library
+    # (command_build removes it).
     shutil.rmtree(out / 'libcxx-tree', ignore_errors=True)
     return prefix
 
@@ -286,11 +296,13 @@ def build_own_runtime(libcxx: Path, out: Path, arch: str) -> Path:
     if platform.system() != 'Windows':
         toolchain = cross_toolchain(out / 'own-runtime-cross.cmake', TOOLCHAIN, '_gf', arch)
     shutil.rmtree(tree, ignore_errors=True)
+    llvm_source: Path = fetch_llvm_source(out)
     environment: dict[str, str] = own_environment()
     run('cmake', '-S', ROOT / 'src/hosted/windows/own_runtime', '-B', tree, '-G', 'Ninja',
         '-DCMAKE_BUILD_TYPE=Release', f'-DCMAKE_TOOLCHAIN_FILE={toolchain.as_posix()}',
         f'-DGUI_FORMS_WINDOWS_ARCH={arch}', f'-DGUI_FORMS_OWN_RUNTIME_SOURCE={ROOT.as_posix()}',
-        f'-DGUI_FORMS_LIBCXX_PREFIX={libcxx.as_posix()}', environment=environment)
+        f'-DGUI_FORMS_LIBCXX_PREFIX={libcxx.as_posix()}',
+        f'-DSTXLIB_LLVM_LIBC_SOURCE={(llvm_source / "libc").as_posix()}', environment=environment)
     run('cmake', '--build', tree, environment=environment)
     missing: list[str] = [name for name in REQUIRED_RUNTIME if not (tree / 'lib' / name).is_file()]
     if missing:
@@ -337,6 +349,8 @@ def command_build(arguments: argparse.Namespace) -> None:
         build_own_runtime(libcxx, out, arch)
         write_stamp(runtime, stamp)
         print(f'own runtime: built from this checkout ({arch})', flush=True)
+    # The LLVM source is not needed again once both are built.
+    shutil.rmtree(out / f'llvm-project-{LLVM_VERSION}.src', ignore_errors=True)
     values: dict[str, str] = settings(out, arch)
     lines: list[str] = [f'{name}={value}' for name, value in values.items()]
     line: str
@@ -417,9 +431,46 @@ def check_link_commands(tree: Path) -> list[str]:
     if not links:
         problems.append('no link command in ' + str(tree))
     required: str
-    for required in ('ucrtbase.lib', 'libc++.lib'):
+    for required in ('stxlib_libc.lib', 'libc++.lib'):
         if links and required not in libraries:
             problems.append(f'no link names {required}: not an own-runtime link')
+    if 'ucrtbase.lib' in libraries:
+        problems.append('a link names ucrtbase.lib: the C library is stxlib_libc.lib')
+    return problems
+
+
+def objdump_tool(tree: Path) -> str:
+    """llvm-objdump beside the tree's compiler, else on PATH."""
+    compiler: Path = Path(cache_values(tree)['CMAKE_C_COMPILER'])
+    beside: Path
+    for beside in (compiler.parent / 'llvm-objdump', compiler.parent / 'llvm-objdump.exe'):
+        if beside.is_file():
+            return str(beside)
+    found: str | None = shutil.which('llvm-objdump')
+    if found is None:
+        raise SystemExit('own runtime evidence: llvm-objdump is needed to read the import tables')
+    return found
+
+
+def check_image_imports(tree: Path) -> list[str]:
+    """Problems in the import tables of the tree's programs and DLLs (CMake's own probes under
+    CMakeFiles left out): any import of a C or C++ runtime DLL (FORBIDDEN_IMPORTS), delay-loaded
+    ones included."""
+    images: list[Path] = sorted(path for pattern in ('*.exe', '*.dll') for path in tree.rglob(pattern)
+                                if 'CMakeFiles' not in path.relative_to(tree).parts)
+    if not images:
+        return ['no program or DLL under ' + str(tree)]
+    objdump: str = objdump_tool(tree)
+    problems: list[str] = []
+    image: Path
+    for image in images:
+        listing: str = subprocess.run([objdump, '-p', str(image)], check=True, capture_output=True,
+                                      text=True).stdout
+        name: str
+        for name in re.findall(r'Name:\s*(\S+\.dll)\b', listing, re.IGNORECASE):
+            if FORBIDDEN_IMPORTS.fullmatch(name):
+                problems.append(f'{image.relative_to(tree)} imports {name}')
+    print(f'images: {len(images)}, {len(problems)} runtime DLL imports', flush=True)
     return problems
 
 
@@ -443,7 +494,8 @@ def check_link_maps(tree: Path) -> list[str]:
 
 def command_evidence(arguments: argparse.Namespace) -> None:
     tree: Path = arguments.build.resolve()
-    problems: list[str] = check_include_list(tree) + check_link_commands(tree) + check_link_maps(tree)
+    problems: list[str] = (check_include_list(tree) + check_link_commands(tree) + check_link_maps(tree)
+                           + check_image_imports(tree))
     problem: str
     for problem in problems:
         print('own runtime evidence: ' + problem, file=sys.stderr)

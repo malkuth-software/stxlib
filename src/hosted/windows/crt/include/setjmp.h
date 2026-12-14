@@ -1,6 +1,6 @@
 /* setjmp.h for {x86_64,aarch64}-pc-windows-msvc (C17 7.13).
  *
- * Neither half comes from ucrtbase.dll: STXlib's C++ runtime supplies
+ * Neither half is the C library's: STXlib's C++ runtime supplies
  * _setjmp, _setjmpex and longjmp in each image (projects queue,
  * claude__windows-msvc-target.md, the owner table), so the buffer's layout
  * is the runtime's and no declaration here carries an import.

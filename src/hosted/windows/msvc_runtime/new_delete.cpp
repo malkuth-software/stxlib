@@ -6,9 +6,9 @@
 // a program's own replacement, an object file, takes precedence over these
 // archive members ([replacement.functions]).
 //
-// Storage comes from the UCRT heap: malloc and free, and _aligned_malloc and
-// _aligned_free for alignments above the default (Microsoft Learn,
-// "_aligned_malloc"). A failed allocation calls the new-handler while one is
+// Storage comes from the C library's heap (the process heap): malloc and
+// free, and _aligned_malloc and _aligned_free for alignments above the
+// default (Microsoft Learn, "_aligned_malloc"). A failed allocation calls the new-handler while one is
 // installed and retries ([new.delete.single]p3); without one, the throwing
 // forms throw std::bad_alloc and the nothrow forms return null.
 //
@@ -36,7 +36,7 @@
 
 namespace {
 
-// The UCRT's malloc already returns storage aligned for every fundamental
+// The C library's malloc already returns storage aligned for every fundamental
 // type (16 bytes on x64); larger alignments need _aligned_malloc, whose
 // blocks only _aligned_free may release.
 [[maybe_unused]] constexpr size_t default_alignment = __STDCPP_DEFAULT_NEW_ALIGNMENT__;

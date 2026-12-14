@@ -1,0 +1,557 @@
+// The formatted I/O entries Microsoft's headers call (the __stdio_common_*
+// family; crt/include/stdio.h and wchar.h hold the inline C forms over them),
+// over llvm-libc's printf and scanf cores.
+//
+// printf: llvm-libc's parser and converters do every conversion but %ls and
+// %lc. Its wide string writer reads wchar_t as UTF-32; here wchar_t is UTF-16,
+// so this file converts those two itself (to UTF-8, a lone surrogate failing
+// with EILSEQ) and hands the bytes to the %s converter. The wide entries
+// narrow the format to UTF-8, format, and widen the result; their counts are
+// UTF-16 units. The specifiers are ISO C's in every entry (%s is char* in
+// the wide functions too): the headers never set Microsoft's legacy wide
+// option bit. %n is not supported (llvm-libc is built without it, as
+// Microsoft's runtime refuses it by default): it prints as written. %p
+// prints 0x and lower-case hexadecimal digits, where Microsoft's runtime
+// prints sixteen upper-case digits. Floating-point output is correctly
+// rounded whatever the rounding option bit says.
+//
+// The bounded entries (option bits, Learn "sprintf, _sprintf_l, ...",
+// "_snprintf_s, ..."): bit 1 is C's snprintf (truncate, terminate, return the
+// full length); bit 0 is Microsoft's legacy _snprintf (an exact fit is not
+// terminated, a longer result returns -1); with neither, a result that does
+// not fit is truncated, terminated, and returns -2.
+//
+// scanf: llvm-libc's parser and converters. An input failure before the first
+// conversion returns EOF, as C requires. The secure option bit (sizes after
+// %c, %s and %[) is refused as an invalid parameter.
+
+#include "libc_internal.hpp"
+
+#include "src/__support/CPP/string_view.h"
+#include "src/__support/arg_list.h"
+#include "src/stdio/printf_core/converter.h"
+#include "src/stdio/printf_core/core_structs.h"
+#include "src/stdio/printf_core/error_mapper.h"
+#include "src/stdio/printf_core/parser.h"
+#include "src/stdio/printf_core/writer.h"
+#include "src/stdio/scanf_core/converter.h"
+#include "src/stdio/scanf_core/core_structs.h"
+#include "src/stdio/scanf_core/parser.h"
+#include "src/stdio/scanf_core/reader.h"
+
+#include <stdarg.h>
+#include <string.h>
+
+namespace stxlib::windows_libc {
+
+namespace {
+
+namespace printf_core = LIBC_NAMESPACE::printf_core;
+namespace scanf_core = LIBC_NAMESPACE::scanf_core;
+using ArgList = LIBC_NAMESPACE::internal::ArgList;
+using StringView = LIBC_NAMESPACE::cpp::string_view;
+using printf_core::WriteMode;
+
+constexpr WriteMode drop_mode = printf_core::Mode<WriteMode::FILL_BUFF_AND_DROP_OVERFLOW>::value;
+constexpr WriteMode flush_mode = printf_core::Mode<WriteMode::FLUSH_TO_STREAM>::value;
+
+constexpr unsigned long long legacy_termination = 1;
+constexpr unsigned long long standard_snprintf = 2;
+constexpr unsigned long long secure_scanf = 1;
+
+int errno_of(const int code) noexcept {
+    if (code == -printf_core::ILLEGAL_WIDE_CHAR || code == -printf_core::MB_CONVERSION_ERROR) return EILSEQ;
+    const int mapped = printf_core::internal_error_to_errno(code);
+    return mapped;
+}
+
+// Text that grows by doubling: a stack buffer first, then the heap.
+class Bytes final {
+public:
+    Bytes() noexcept = default;
+    Bytes(const Bytes&) = delete;
+    Bytes& operator=(const Bytes&) = delete;
+    ~Bytes() {
+        if (data_ != small_) free(data_);
+    }
+
+    [[nodiscard]] bool append(const char* const bytes, const size_t count) noexcept {
+        if (length_ + count + 1 > capacity_) {
+            size_t grown = capacity_ * 2;
+            while (grown < length_ + count + 1) grown = grown * 2;
+            char* const larger = static_cast<char*>(malloc(grown));
+            if (larger == nullptr) return false;
+            memcpy(larger, data_, length_);
+            if (data_ != small_) free(data_);
+            data_ = larger;
+            capacity_ = grown;
+        }
+        memcpy(data_ + length_, bytes, count);
+        length_ = length_ + count;
+        data_[length_] = '\0';
+        return true;
+    }
+
+    [[nodiscard]] char* data() noexcept { return data_; }
+    [[nodiscard]] size_t length() const noexcept { return length_; }
+
+private:
+    char small_[256] = {};
+    char* data_ = small_;
+    size_t capacity_ = sizeof(small_);
+    size_t length_ = 0;
+};
+
+// %ls and %lc: the UTF-16 argument as UTF-8, then the narrow converter. C's
+// precision for %ls counts bytes and never splits a character.
+template <WriteMode mode>
+int convert_wide(printf_core::Writer<mode>& writer, const printf_core::FormatSection& section) noexcept {
+    printf_core::FormatSection narrow = section;
+    narrow.length_modifier = printf_core::LengthModifier::none;
+    if (section.conv_name == 'c') {
+        const wchar_t unit = static_cast<wchar_t>(static_cast<unsigned>(section.conv_val_raw));
+        if (unit >= 0xD800 && unit <= 0xDFFF) return printf_core::ILLEGAL_WIDE_CHAR;
+        if (unit < 0x80) {
+            const int result = printf_core::convert(&writer, narrow);
+            return result;
+        }
+        char bytes[5] = {};
+        const int count = encode_utf8(unit, bytes);
+        narrow.conv_name = 's';
+        narrow.conv_val_ptr = bytes;
+        narrow.precision = count;
+        const int result = printf_core::convert(&writer, narrow);
+        return result;
+    }
+    const wchar_t* wide = static_cast<const wchar_t*>(section.conv_val_ptr);
+    if (wide == nullptr) wide = L"(null)";
+    const size_t limit = section.precision < 0 ? static_cast<size_t>(-1) : static_cast<size_t>(section.precision);
+    Bytes text;
+    for (size_t index = 0; wide[index] != L'\0'; ++index) {
+        char32_t point = wide[index];
+        if (point >= 0xDC00 && point <= 0xDFFF) return printf_core::ILLEGAL_WIDE_CHAR;
+        if (point >= 0xD800 && point <= 0xDBFF) {
+            const char32_t low = wide[index + 1];
+            if (low < 0xDC00 || low > 0xDFFF) return printf_core::ILLEGAL_WIDE_CHAR;
+            point = 0x10000 + ((point - 0xD800) << 10) + (low - 0xDC00);
+            index = index + 1;
+        }
+        char bytes[4];
+        const int count = encode_utf8(point, bytes);
+        if (text.length() + static_cast<size_t>(count) > limit) break;
+        if (!text.append(bytes, static_cast<size_t>(count))) return printf_core::ALLOCATION_ERROR;
+    }
+    narrow.conv_val_ptr = text.data();
+    narrow.precision = static_cast<int>(text.length());
+    const int result = printf_core::convert(&writer, narrow);
+    return result;
+}
+
+// The printf main loop. Returns the bytes written, or -1 with errno set.
+template <WriteMode mode>
+long long run_format(printf_core::Writer<mode>& writer, const char* const text, ArgList& arguments) noexcept {
+    printf_core::Parser<ArgList> parser(text, arguments);
+    for (printf_core::FormatSection section = parser.get_next_section(); !section.raw_string.empty();
+         section = parser.get_next_section()) {
+        int result = 0;
+        if (!section.has_conv) {
+            result = writer.write(section.raw_string);
+        } else if (section.length_modifier == printf_core::LengthModifier::l &&
+                   (section.conv_name == 's' || section.conv_name == 'c')) {
+            result = convert_wide(writer, section);
+        } else {
+            result = printf_core::convert(&writer, section);
+        }
+        if (result < 0) {
+            set_errno(errno_of(-result));
+            return -1;
+        }
+    }
+    const long long written = static_cast<long long>(writer.get_chars_written());
+    return written;
+}
+
+// Formats into memory: at most capacity bytes are stored (no terminator);
+// returns the full length or -1.
+long long format_to_memory(char* const buffer, const size_t capacity, const char* const text,
+                           va_list arguments) noexcept {
+    ArgList list(arguments);
+    printf_core::DropOverflowBuffer sink(buffer, capacity);
+    printf_core::Writer<drop_mode> writer(sink);
+    const long long length = run_format(writer, text, list);
+    return length;
+}
+
+// Formats into a Bytes buffer of the whole result (terminated).
+bool format_whole(Bytes& out, const char* const text, va_list arguments) noexcept {
+    char first[512];
+    const long long length = format_to_memory(first, sizeof(first), text, arguments);
+    if (length < 0) return false;
+    if (static_cast<unsigned long long>(length) <= sizeof(first)) {
+        const bool appended = out.append(first, static_cast<size_t>(length));
+        if (!appended) set_errno(ENOMEM);
+        return appended;
+    }
+    char* const whole = static_cast<char*>(malloc(static_cast<size_t>(length)));
+    if (whole == nullptr) {
+        set_errno(ENOMEM);
+        return false;
+    }
+    const long long again = format_to_memory(whole, static_cast<size_t>(length), text, arguments);
+    const bool appended = again == length && out.append(whole, static_cast<size_t>(length));
+    free(whole);
+    if (!appended && again == length) set_errno(ENOMEM);
+    return appended;
+}
+
+int clamp_count(const long long count) noexcept {
+    if (count > 0x7FFFFFFF) {
+        set_errno(EOVERFLOW);
+        return -1;
+    }
+    return static_cast<int>(count);
+}
+
+// The bounded-buffer rule shared by the narrow and wide entries: length is
+// the full result; the first min(length, count) units are already stored.
+template <class Unit>
+int finish_bounded(const unsigned long long options, Unit* const buffer, const size_t count,
+                   const long long length) noexcept {
+    if (length < 0) {
+        if (buffer != nullptr && count > 0) buffer[0] = 0;
+        return -1;
+    }
+    const unsigned long long full = static_cast<unsigned long long>(length);
+    if ((options & standard_snprintf) != 0) {
+        if (buffer != nullptr && count > 0) buffer[full < count ? full : count - 1] = 0;
+        return clamp_count(length);
+    }
+    if (full < count) {
+        buffer[full] = 0;
+        return clamp_count(length);
+    }
+    if ((options & legacy_termination) != 0) {
+        if (full == count) return clamp_count(length);
+        return -1;
+    }
+    if (count > 0) buffer[count - 1] = 0;
+    return -2;
+}
+
+// The secure rule: count is the buffer size; max_count the most units, or
+// _TRUNCATE. Returns the length, -1 for a permitted truncation; a result
+// that may not be truncated is an invalid parameter.
+template <class Unit>
+int finish_secure(Unit* const buffer, const size_t size, const size_t max_count, const long long length) noexcept {
+    if (length < 0) {
+        buffer[0] = 0;
+        return -1;
+    }
+    const unsigned long long full = static_cast<unsigned long long>(length);
+    const bool truncating = max_count == static_cast<size_t>(-1);
+    const size_t cap = truncating || max_count >= size ? size - 1 : max_count;
+    if (full <= cap) {
+        buffer[full] = 0;
+        return clamp_count(length);
+    }
+    if (truncating || max_count < size) {
+        buffer[cap] = 0;
+        return -1;
+    }
+    buffer[0] = 0;
+    invalid_parameter();
+}
+
+// The UTF-8 format of a wide one.
+bool narrow_format(Bytes& out, const wchar_t* const wide) noexcept {
+    char* const narrowed = narrow(wide);
+    if (narrowed == nullptr) return false;
+    const bool appended = out.append(narrowed, strlen(narrowed));
+    free(narrowed);
+    if (!appended) set_errno(ENOMEM);
+    return appended;
+}
+
+// Widens UTF-8 bytes into at most capacity units; returns the full unit count.
+long long widen_into(const char* const bytes, const size_t length, wchar_t* const out, const size_t capacity) noexcept {
+    if (length == 0) return 0;
+    if (length > 0x7FFFFFFF) {
+        set_errno(EOVERFLOW);
+        return -1;
+    }
+    const int units = MultiByteToWideChar(CP_UTF8, 0, bytes, static_cast<int>(length), nullptr, 0);
+    if (units <= 0) {
+        set_errno(EILSEQ);
+        return -1;
+    }
+    if (out == nullptr || capacity == 0) return units;
+    if (static_cast<size_t>(units) <= capacity) {
+        static_cast<void>(MultiByteToWideChar(CP_UTF8, 0, bytes, static_cast<int>(length), out, units));
+        return units;
+    }
+    wchar_t* const whole = static_cast<wchar_t*>(malloc(static_cast<size_t>(units) * sizeof(wchar_t)));
+    if (whole == nullptr) {
+        set_errno(ENOMEM);
+        return -1;
+    }
+    static_cast<void>(MultiByteToWideChar(CP_UTF8, 0, bytes, static_cast<int>(length), whole, units));
+    memcpy(out, whole, capacity * sizeof(wchar_t));
+    free(whole);
+    return units;
+}
+
+// Formats a wide format into wide memory of capacity units; full count back.
+long long format_wide(wchar_t* const buffer, const size_t capacity, const wchar_t* const text,
+                      va_list arguments) noexcept {
+    Bytes format_text;
+    if (!narrow_format(format_text, text)) return -1;
+    Bytes result;
+    if (!format_whole(result, format_text.data(), arguments)) return -1;
+    const long long units = widen_into(result.data(), result.length(), buffer, capacity);
+    return units;
+}
+
+int write_hook(const StringView bytes, void* const target) {
+    FILE* const stream = static_cast<FILE*>(target);
+    const bool written = write_stream_unlocked(stream, bytes.data(), bytes.size());
+    const int result = written ? printf_core::WRITE_OK : printf_core::FILE_WRITE_ERROR;
+    return result;
+}
+
+int format_to_stream(FILE* const stream, const char* const text, va_list arguments) noexcept {
+    if (stream == nullptr || text == nullptr) invalid_parameter();
+    char chunk[512];
+    lock_stream(stream);
+    ArgList list(arguments);
+    printf_core::FlushingBuffer sink(chunk, sizeof(chunk), &write_hook, stream);
+    printf_core::Writer<flush_mode> writer(sink);
+    long long length = run_format(writer, text, list);
+    if (sink.flush_to_stream() < 0 && length >= 0) {
+        set_errno(EIO);
+        length = -1;
+    }
+    unlock_stream(stream);
+    if (length < 0) return -1;
+    const int result = clamp_count(length);
+    return result;
+}
+
+int format_wide_to_stream(FILE* const stream, const wchar_t* const text, va_list arguments) noexcept {
+    if (stream == nullptr || text == nullptr) invalid_parameter();
+    Bytes format_text;
+    if (!narrow_format(format_text, text)) return -1;
+    Bytes result;
+    if (!format_whole(result, format_text.data(), arguments)) return -1;
+    const long long units = widen_into(result.data(), result.length(), nullptr, 0);
+    if (units < 0) return -1;
+    lock_stream(stream);
+    const bool written = write_stream_unlocked(stream, result.data(), result.length());
+    unlock_stream(stream);
+    if (!written) return -1;
+    const int count = clamp_count(units);
+    return count;
+}
+
+// ---- scanf ---------------------------------------------------------------------------
+
+// A reader over at most limit bytes of a string; '\0' marks the end.
+class BoundedReader final : public scanf_core::Reader<BoundedReader> {
+public:
+    BoundedReader(const char* const text, const size_t limit) noexcept : text_(text), limit_(limit) {}
+
+    char getc() noexcept {
+        if (position_ >= limit_ || text_[position_] == '\0') {
+            ended_ = true;
+            position_ = position_ + 1;
+            return '\0';
+        }
+        const char next = text_[position_];
+        position_ = position_ + 1;
+        return next;
+    }
+    void ungetc(const int character) noexcept {
+        static_cast<void>(character);
+        if (position_ > 0) position_ = position_ - 1;
+    }
+    [[nodiscard]] bool ended() const noexcept { return ended_; }
+
+private:
+    const char* text_;
+    size_t limit_;
+    size_t position_ = 0;
+    bool ended_ = false;
+};
+
+// A reader over a locked stream.
+class StreamReader final : public scanf_core::Reader<StreamReader> {
+public:
+    explicit StreamReader(FILE* const stream) noexcept : stream_(stream) {}
+
+    char getc() noexcept {
+        const int next = getc_stream_unlocked(stream_);
+        if (next == EOF || next == 0) {
+            ended_ = true;
+            return '\0';
+        }
+        return static_cast<char>(next);
+    }
+    void ungetc(const int character) noexcept {
+        if (character != 0) ungetc_stream_unlocked(stream_, static_cast<unsigned char>(character));
+    }
+    [[nodiscard]] bool ended() const noexcept { return ended_; }
+
+private:
+    FILE* stream_;
+    bool ended_ = false;
+};
+
+template <class Source>
+int scan(Source& reader, const char* const text, ArgList& arguments) noexcept {
+    scanf_core::Parser<ArgList> parser(text, arguments);
+    int status = scanf_core::READ_OK;
+    int conversions = 0;
+    for (scanf_core::FormatSection section = parser.get_next_section();
+         !section.raw_string.empty() && status == scanf_core::READ_OK; section = parser.get_next_section()) {
+        if (section.has_conv) {
+            status = scanf_core::convert(&reader, section);
+            if (section.conv_name != 'n' && status == scanf_core::READ_OK) conversions = conversions + 1;
+        } else {
+            status = scanf_core::raw_match(&reader, section.raw_string);
+        }
+    }
+    if (status != scanf_core::READ_OK && conversions == 0 && reader.ended()) return EOF;
+    return conversions;
+}
+
+}  // namespace
+
+}  // namespace stxlib::windows_libc
+
+namespace libc = stxlib::windows_libc;
+
+extern "C" {
+
+int __cdecl __stdio_common_vsprintf(const unsigned long long options, char* const buffer, const size_t count,
+                                    const char* const format, const _locale_t locale, va_list arguments) {
+    static_cast<void>(locale);
+    if (format == nullptr || (buffer == nullptr && count != 0)) libc::invalid_parameter();
+    const long long length = libc::format_to_memory(buffer, buffer == nullptr ? 0 : count, format, arguments);
+    const int result = libc::finish_bounded(options, buffer, count, length);
+    return result;
+}
+
+int __cdecl __stdio_common_vsprintf_s(const unsigned long long options, char* const buffer, const size_t count,
+                                      const char* const format, const _locale_t locale, va_list arguments) {
+    static_cast<void>(options);
+    static_cast<void>(locale);
+    if (format == nullptr || buffer == nullptr || count == 0) libc::invalid_parameter();
+    const long long length = libc::format_to_memory(buffer, count - 1, format, arguments);
+    if (length >= 0 && static_cast<unsigned long long>(length) >= count) {
+        buffer[0] = '\0';
+        libc::invalid_parameter();
+    }
+    const int result = libc::finish_secure(buffer, count, count - 1, length);
+    return result;
+}
+
+int __cdecl __stdio_common_vsnprintf_s(const unsigned long long options, char* const buffer, const size_t count,
+                                       const size_t max_count, const char* const format, const _locale_t locale,
+                                       va_list arguments) {
+    static_cast<void>(options);
+    static_cast<void>(locale);
+    if (format == nullptr || buffer == nullptr || count == 0) libc::invalid_parameter();
+    const long long length = libc::format_to_memory(buffer, count - 1, format, arguments);
+    const int result = libc::finish_secure(buffer, count, max_count, length);
+    return result;
+}
+
+int __cdecl __stdio_common_vfprintf(const unsigned long long options, FILE* const stream, const char* const format,
+                                    const _locale_t locale, va_list arguments) {
+    static_cast<void>(options);
+    static_cast<void>(locale);
+    const int result = libc::format_to_stream(stream, format, arguments);
+    return result;
+}
+
+int __cdecl __stdio_common_vfprintf_s(const unsigned long long options, FILE* const stream, const char* const format,
+                                      const _locale_t locale, va_list arguments) {
+    static_cast<void>(options);
+    static_cast<void>(locale);
+    const int result = libc::format_to_stream(stream, format, arguments);
+    return result;
+}
+
+int __cdecl __stdio_common_vswprintf(const unsigned long long options, wchar_t* const buffer, const size_t count,
+                                     const wchar_t* const format, const _locale_t locale, va_list arguments) {
+    static_cast<void>(locale);
+    if (format == nullptr || (buffer == nullptr && count != 0)) libc::invalid_parameter();
+    const long long units = libc::format_wide(buffer, buffer == nullptr ? 0 : count, format, arguments);
+    const int result = libc::finish_bounded(options, buffer, count, units);
+    return result;
+}
+
+int __cdecl __stdio_common_vswprintf_s(const unsigned long long options, wchar_t* const buffer, const size_t count,
+                                       const wchar_t* const format, const _locale_t locale, va_list arguments) {
+    static_cast<void>(options);
+    static_cast<void>(locale);
+    if (format == nullptr || buffer == nullptr || count == 0) libc::invalid_parameter();
+    const long long units = libc::format_wide(buffer, count - 1, format, arguments);
+    if (units >= 0 && static_cast<unsigned long long>(units) >= count) {
+        buffer[0] = L'\0';
+        libc::invalid_parameter();
+    }
+    const int result = libc::finish_secure(buffer, count, count - 1, units);
+    return result;
+}
+
+int __cdecl __stdio_common_vsnwprintf_s(const unsigned long long options, wchar_t* const buffer, const size_t count,
+                                        const size_t max_count, const wchar_t* const format, const _locale_t locale,
+                                        va_list arguments) {
+    static_cast<void>(options);
+    static_cast<void>(locale);
+    if (format == nullptr || buffer == nullptr || count == 0) libc::invalid_parameter();
+    const long long units = libc::format_wide(buffer, count - 1, format, arguments);
+    const int result = libc::finish_secure(buffer, count, max_count, units);
+    return result;
+}
+
+int __cdecl __stdio_common_vfwprintf(const unsigned long long options, FILE* const stream,
+                                     const wchar_t* const format, const _locale_t locale, va_list arguments) {
+    static_cast<void>(options);
+    static_cast<void>(locale);
+    const int result = libc::format_wide_to_stream(stream, format, arguments);
+    return result;
+}
+
+int __cdecl __stdio_common_vfwprintf_s(const unsigned long long options, FILE* const stream,
+                                       const wchar_t* const format, const _locale_t locale, va_list arguments) {
+    static_cast<void>(options);
+    static_cast<void>(locale);
+    const int result = libc::format_wide_to_stream(stream, format, arguments);
+    return result;
+}
+
+int __cdecl __stdio_common_vsscanf(const unsigned long long options, const char* const buffer, const size_t count,
+                                   const char* const format, const _locale_t locale, va_list arguments) {
+    static_cast<void>(locale);
+    if (buffer == nullptr || format == nullptr || (options & libc::secure_scanf) != 0) libc::invalid_parameter();
+    libc::ArgList list(arguments);
+    libc::BoundedReader reader(buffer, count);
+    const int result = libc::scan(reader, format, list);
+    return result;
+}
+
+int __cdecl __stdio_common_vfscanf(const unsigned long long options, FILE* const stream, const char* const format,
+                                   const _locale_t locale, va_list arguments) {
+    static_cast<void>(locale);
+    if (stream == nullptr || format == nullptr || (options & libc::secure_scanf) != 0) libc::invalid_parameter();
+    libc::ArgList list(arguments);
+    libc::lock_stream(stream);
+    libc::StreamReader reader(stream);
+    int result = libc::scan(reader, format, list);
+    if (result == 0 && libc::stream_failed_unlocked(stream)) result = EOF;
+    libc::unlock_stream(stream);
+    return result;
+}
+
+}  // extern "C"

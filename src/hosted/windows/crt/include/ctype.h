@@ -1,4 +1,4 @@
-/* ctype.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.4), with the
+/* ctype.h for {x86_64,aarch64}-pc-windows-msvc (C17 7.4), with the
  * Microsoft classification table and locale-explicit forms.
  *
  * __pctype_func() returns the current locale's classification table: one
@@ -30,40 +30,40 @@
 
 _STXLIB_CRT_BEGIN
 
-_STXLIB_UCRT const unsigned short* __cdecl __pctype_func(void);
-_STXLIB_UCRT const wctype_t* __cdecl __pwctype_func(void);
+_STXLIB_LIBC const unsigned short* __cdecl __pctype_func(void);
+_STXLIB_LIBC const wctype_t* __cdecl __pwctype_func(void);
 
-_STXLIB_UCRT int __cdecl isalnum(int character);
-_STXLIB_UCRT int __cdecl isalpha(int character);
-_STXLIB_UCRT int __cdecl isblank(int character);
-_STXLIB_UCRT int __cdecl iscntrl(int character);
-_STXLIB_UCRT int __cdecl isdigit(int character);
-_STXLIB_UCRT int __cdecl isgraph(int character);
-_STXLIB_UCRT int __cdecl islower(int character);
-_STXLIB_UCRT int __cdecl isprint(int character);
-_STXLIB_UCRT int __cdecl ispunct(int character);
-_STXLIB_UCRT int __cdecl isspace(int character);
-_STXLIB_UCRT int __cdecl isupper(int character);
-_STXLIB_UCRT int __cdecl isxdigit(int character);
-_STXLIB_UCRT int __cdecl tolower(int character);
-_STXLIB_UCRT int __cdecl toupper(int character);
+_STXLIB_LIBC int __cdecl isalnum(int character);
+_STXLIB_LIBC int __cdecl isalpha(int character);
+_STXLIB_LIBC int __cdecl isblank(int character);
+_STXLIB_LIBC int __cdecl iscntrl(int character);
+_STXLIB_LIBC int __cdecl isdigit(int character);
+_STXLIB_LIBC int __cdecl isgraph(int character);
+_STXLIB_LIBC int __cdecl islower(int character);
+_STXLIB_LIBC int __cdecl isprint(int character);
+_STXLIB_LIBC int __cdecl ispunct(int character);
+_STXLIB_LIBC int __cdecl isspace(int character);
+_STXLIB_LIBC int __cdecl isupper(int character);
+_STXLIB_LIBC int __cdecl isxdigit(int character);
+_STXLIB_LIBC int __cdecl tolower(int character);
+_STXLIB_LIBC int __cdecl toupper(int character);
 
-_STXLIB_UCRT int __cdecl _isctype(int character, int mask);
-_STXLIB_UCRT int __cdecl _isctype_l(int character, int mask, _locale_t locale);
-_STXLIB_UCRT int __cdecl _isalnum_l(int character, _locale_t locale);
-_STXLIB_UCRT int __cdecl _isalpha_l(int character, _locale_t locale);
-_STXLIB_UCRT int __cdecl _isblank_l(int character, _locale_t locale);
-_STXLIB_UCRT int __cdecl _iscntrl_l(int character, _locale_t locale);
-_STXLIB_UCRT int __cdecl _isdigit_l(int character, _locale_t locale);
-_STXLIB_UCRT int __cdecl _isgraph_l(int character, _locale_t locale);
-_STXLIB_UCRT int __cdecl _islower_l(int character, _locale_t locale);
-_STXLIB_UCRT int __cdecl _isprint_l(int character, _locale_t locale);
-_STXLIB_UCRT int __cdecl _ispunct_l(int character, _locale_t locale);
-_STXLIB_UCRT int __cdecl _isspace_l(int character, _locale_t locale);
-_STXLIB_UCRT int __cdecl _isupper_l(int character, _locale_t locale);
-_STXLIB_UCRT int __cdecl _isxdigit_l(int character, _locale_t locale);
-_STXLIB_UCRT int __cdecl _tolower_l(int character, _locale_t locale);
-_STXLIB_UCRT int __cdecl _toupper_l(int character, _locale_t locale);
+_STXLIB_LIBC int __cdecl _isctype(int character, int mask);
+_STXLIB_LIBC int __cdecl _isctype_l(int character, int mask, _locale_t locale);
+_STXLIB_LIBC int __cdecl _isalnum_l(int character, _locale_t locale);
+_STXLIB_LIBC int __cdecl _isalpha_l(int character, _locale_t locale);
+_STXLIB_LIBC int __cdecl _isblank_l(int character, _locale_t locale);
+_STXLIB_LIBC int __cdecl _iscntrl_l(int character, _locale_t locale);
+_STXLIB_LIBC int __cdecl _isdigit_l(int character, _locale_t locale);
+_STXLIB_LIBC int __cdecl _isgraph_l(int character, _locale_t locale);
+_STXLIB_LIBC int __cdecl _islower_l(int character, _locale_t locale);
+_STXLIB_LIBC int __cdecl _isprint_l(int character, _locale_t locale);
+_STXLIB_LIBC int __cdecl _ispunct_l(int character, _locale_t locale);
+_STXLIB_LIBC int __cdecl _isspace_l(int character, _locale_t locale);
+_STXLIB_LIBC int __cdecl _isupper_l(int character, _locale_t locale);
+_STXLIB_LIBC int __cdecl _isxdigit_l(int character, _locale_t locale);
+_STXLIB_LIBC int __cdecl _tolower_l(int character, _locale_t locale);
+_STXLIB_LIBC int __cdecl _toupper_l(int character, _locale_t locale);
 
 _STXLIB_CRT_END
 

@@ -43,7 +43,7 @@ Read 2026-11-16:
 - Slim reader/writer locks and condition variables: <https://learn.microsoft.com/windows/win32/sync/slim-reader-writer--srw--locks>,
   <https://learn.microsoft.com/windows/win32/sync/condition-variables>
 - __fastfail: <https://learn.microsoft.com/cpp/intrinsics/fastfail>
-- terminate, set_terminate, _get_terminate (UCRT): <https://learn.microsoft.com/cpp/c-runtime-library/reference/set-terminate-crt>
+- terminate, set_terminate, _get_terminate (the C library's, as Microsoft's runtime names them): <https://learn.microsoft.com/cpp/c-runtime-library/reference/set-terminate-crt>
 - _initterm, _initterm_e: <https://learn.microsoft.com/cpp/c-runtime-library/initterm-initterm-e>
 - CRT initialization: <https://learn.microsoft.com/cpp/c-runtime-library/crt-initialization>
 - _crt_atexit, _register_onexit_function, _initialize_onexit_table, _execute_onexit_table:
@@ -233,6 +233,5 @@ that made it):
 5. The catch thunk's frame. The funclet's establisher frame is the sp at
    the thunk's call, so the record lies at +0/+8/+16 from it; the thunk's
    own establisher frame is 128 bytes above.
-6. ucrtbase.dll on arm64 exports every name crt/ucrtbase.def lists (the CI
-   job on windows-11-arm checks it, tools/windows_libcxx/check_crt_headers.py
-   --exports).
+6. (Retired 2026-12-14: no image imports ucrtbase.dll; the C library is
+   STXlib's own, src/hosted/windows/libc.)

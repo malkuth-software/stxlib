@@ -1,6 +1,6 @@
-/* errno.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.5).
+/* errno.h for {x86_64,aarch64}-pc-windows-msvc (C17 7.5).
  *
- * errno is per thread; ucrtbase.dll exports _errno(), which returns the
+ * errno is per thread; the C library's _errno() returns the
  * calling thread's errno object, so the macro is (*_errno()) (Learn, "errno,
  * _doserrno, _sys_errlist, and _sys_nerr"; observed: *_errno() reads back
  * the value _set_errno stored). The values are Learn's, "errno constants"
@@ -12,12 +12,12 @@
 #include "stxlib_crt_common.h"
 
 _STXLIB_CRT_BEGIN
-_STXLIB_UCRT int* __cdecl _errno(void);
-_STXLIB_UCRT errno_t __cdecl _set_errno(int value);
-_STXLIB_UCRT errno_t __cdecl _get_errno(int* value);
-_STXLIB_UCRT unsigned long* __cdecl __doserrno(void);
-_STXLIB_UCRT errno_t __cdecl _set_doserrno(unsigned long value);
-_STXLIB_UCRT errno_t __cdecl _get_doserrno(unsigned long* value);
+_STXLIB_LIBC int* __cdecl _errno(void);
+_STXLIB_LIBC errno_t __cdecl _set_errno(int value);
+_STXLIB_LIBC errno_t __cdecl _get_errno(int* value);
+_STXLIB_LIBC unsigned long* __cdecl __doserrno(void);
+_STXLIB_LIBC errno_t __cdecl _set_doserrno(unsigned long value);
+_STXLIB_LIBC errno_t __cdecl _get_doserrno(unsigned long* value);
 _STXLIB_CRT_END
 
 #define errno (*_errno())
