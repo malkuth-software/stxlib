@@ -271,3 +271,17 @@ kind = "tool"
 rules = ["virtual-base"]
 what = "no derived-to-base conversion through a virtual base, except of an object named by value or inside a named helper (no house style section implies it: integrity upgrade, section 3, item 4)"
 exempt = ["host", "generated"]
+
+[[pass]]
+id = "cond-init"
+item = "I2"
+kind = "tool"
+rules = ["cond-init"]
+verdicts = "required"
+# Out of the every-pass check until its first recorded baseline has a
+# verdict on every entry (stxc_passes.py, gating).
+gate = "after-review"
+what = "every path reaching a read establishes its write (the conditional-initialisation trace)"
+# The trace reads the host surface too: a C ABI record's struct_size check
+# (stage 5) lives there. The FFT kernels are left to C1 and C2 ([zones]).
+exempt = ["generated", "kernels", "objc"]
