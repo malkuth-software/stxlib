@@ -11,6 +11,7 @@ and a header differ, the header wins and the page is a defect.
 | [XML reader and writer](xml.md) | `xml.hpp` |
 | [CONV: fields, transfers and surfaces](conv.md) | `conv.hpp` |
 | [FFT](fft.md) | `fft.hpp` |
+| [Drape: a plate over obstacles](drape.md) | `drape.hpp` |
 | [Numeric text](numeric-text.md) | `numeric_text.hpp` |
 | [Hash, ordered and frozen maps](maps.md) | `hash_map.hpp`, `ordered_map.hpp`, `frozen_map.hpp` |
 | [Random numbers and entropy](random.md) | `random.hpp`, `entropy.hpp` |

@@ -26,6 +26,7 @@
 
 #include "core/checked.hpp"
 #include "algorithms/math/paths.hpp"
+#include "stxlib/drape.hpp"
 #include "stxlib/math.hpp"
 #include "stxlib/numeric_text.hpp"
 #include "stxlib/random.hpp"
@@ -768,6 +769,48 @@ void random_items() {
     }
 }
 
+// stxlib::drape: a 37 x 23 sheet (every tail length of every tier on its rows) draped over a
+// pinned, bumped obstacle, relaxed whole for 60 sweeps and then on a box against its held ring
+// for 25 more; the heights and the lookaheads.
+void drape_items() {
+    namespace drape = stxlib::drape;
+    const usize columns = 37;
+    const usize rows = 23;
+    const usize count = columns * rows;
+    std::vector<float> obstacle(count, -1.5f);
+    std::vector<float> load(count, 0.0f);
+    std::vector<float> height(count, 0.0f);
+    std::vector<float> lookahead(count, 0.0f);
+    Lcg generator{2026};
+    for (usize j = 0; j < rows; ++j) {
+        for (usize i = 0; i < columns; ++i) {
+            const usize k = j * columns + i;
+            const float dx = (static_cast<float>(i) - 12.0f) / 6.5f;
+            const float dy = (static_cast<float>(j) - 10.0f) / 5.0f;
+            const float cap = 3.0f * (1.0f - dx * dx - dy * dy);
+            if (cap > obstacle[k]) obstacle[k] = cap;
+            if (generator.bits() % 31 == 0) obstacle[k] = 2.0f + static_cast<float>(generator.unit());
+            load[k] = static_cast<float>(between(generator, -2.0, 2.0));
+        }
+    }
+    const drape::Lattice lattice{columns, rows};
+    const drape::Plate plate{3.7f, 0.523f, 0.01f};
+    const drape::Ground ground{stxlib::View<float>(obstacle.data(), count), stxlib::View<float>(load.data(), count)};
+    const drape::Sheet sheet{stxlib::MutableView<float>(height.data(), count),
+                             stxlib::MutableView<float>(lookahead.data(), count)};
+    drape::Workspace workspace;
+    const stxlib::OperationStatus whole = drape::relax(lattice, drape::Box{0, 0, columns, rows}, 60, plate, ground, sheet, workspace);
+    for (usize k = 0; k < count; ++k) obstacle[k] = obstacle[k] - 0.25f;
+    const stxlib::OperationStatus part = drape::relax(lattice, drape::Box{5, 4, 22, 17}, 25, plate, ground, sheet, workspace);
+    Digest digest;
+    digest.word(whole.succeeded() && part.succeeded() ? 1U : 0U);
+    for (usize k = 0; k < count; ++k) {
+        digest.real(height[k]);
+        digest.real(lookahead[k]);
+    }
+    print("drape.relax", digest);
+}
+
 const char* level_text(const stxlib::simd::Level level) {
     if (level == stxlib::simd::Level::avx2_fma) return "avx2_fma";
     if (level == stxlib::simd::Level::vector128) return "vector128";
@@ -794,5 +837,6 @@ int main() {
     const int reduced = reduce_items();
     text_items();
     random_items();
+    drape_items();
     return reduced;
 }
