@@ -1062,14 +1062,34 @@ def tool_path(config: Config) -> Path:
 
 
 def uses_libcxx(database: list[dict[str, object]]) -> bool:
-    """Whether the build's first unit compiles against libc++."""
-    if not database:
-        return False
-    entry: dict[str, object] = database[0]
-    arguments: object = entry.get('arguments')
-    text: str = ' '.join(str(argument) for argument in arguments) if isinstance(arguments, list) \
-        else str(entry.get('command', ''))
-    return '-stdlib=libc++' in text.split()
+    """Whether the build's C++ units compile against libc++ (any unit says so:
+    the first may be a C unit, which never does)."""
+    entry: dict[str, object]
+    for entry in database:
+        arguments: object = entry.get('arguments')
+        words: list[str] = [str(argument) for argument in arguments] if isinstance(arguments, list) \
+            else str(entry.get('command', '')).split()
+        if '-stdlib=libc++' in words:
+            return True
+    return False
+
+
+def libcxx_include_directory(clang: str) -> str:
+    """The libc++ header directory the build's clang searches (from its own
+    include search list); '' when it names none."""
+    completed: subprocess.CompletedProcess[str] = subprocess.run(
+        [clang, '-x', 'c++', '-stdlib=libc++', '-E', '-v', os.devnull],
+        capture_output=True, text=True, errors='replace')
+    searching: bool = False
+    line: str
+    for line in completed.stderr.splitlines():
+        if line.startswith('#include <...> search starts here:'):
+            searching = True
+        elif line.startswith('End of search list.'):
+            break
+        elif searching and line.strip().replace('\\', '/').endswith('c++/v1'):
+            return line.strip()
+    return ''
 
 
 def tool_extra_arguments(database: list[dict[str, object]]) -> list[str]:
@@ -1085,9 +1105,9 @@ def tool_extra_arguments(database: list[dict[str, object]]) -> list[str]:
             extra.append('--extra-arg=-resource-dir=' + completed.stdout.strip())
         # A build on libc++ finds its headers beside the compiler's real
         # install (the driver resolves itself); the tool does not, so it is told.
-        libcxx_headers: Path = Path(clang).parent.parent / 'include' / 'c++' / 'v1'
-        if uses_libcxx(database) and (libcxx_headers / '__config').is_file():
-            extra.append('--extra-arg=-stdlib++-isystem' + str(libcxx_headers))
+        libcxx_headers: str = libcxx_include_directory(clang) if uses_libcxx(database) else ''
+        if libcxx_headers:
+            extra.append('--extra-arg=-stdlib++-isystem' + libcxx_headers)
     if platform.system() == 'Darwin':
         completed = subprocess.run(['xcrun', '--show-sdk-path'], capture_output=True, text=True)
         if completed.returncode == 0 and completed.stdout.strip():
