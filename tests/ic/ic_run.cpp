@@ -4,7 +4,7 @@
 //
 //   stxlib_ic_run [--component NAME] [--cases N] [--steps N] [--seed S]
 //                 [--gate PATH] [--emit DIR] [--replay FILE] [--no-fork] [--list]
-//                 [--shard K/N] [--check-shards N]
+//                 [--shard K/N] [--check-shards N] [--trace PATH]
 //
 // Each component runs N legal cases (misuse blocks not eligible) and N
 // misuse cases (both eligible), each up to --steps steps. A defect is
@@ -29,6 +29,13 @@
 // `--check-shards N` runs no case: it walks the case numbering of the
 // selected components through each of the N shards and fails unless every
 // case belongs to exactly one (stxlib_ic_engine_run_partition).
+//
+// `--trace PATH` writes one line per case run, `<component>/<legal|misuse>/
+// <case>` TAB what the case did: its finding, the outcome counts it added,
+// and its transcript. The optimisation divergence job
+// (tools/divergence/divergence_builds.py) compares these lines across three
+// builds of the same sources; a run's lines depend only on the seed and the
+// code, so any difference between builds is in what the code did.
 
 #include "ic/engine/ic_engine.hpp"
 #include "ic/engine/ic_inputs.hpp"
@@ -63,6 +70,7 @@ struct Settings final {
     stxlib_tests::Shard shard{};
     bool sharded{false};
     u64 check_shards{0};
+    const char* trace{nullptr};
 };
 
 struct Recorded final {
@@ -111,7 +119,8 @@ bool parse_number(const char* const text, u64& value) {
 
 int usage() {
     std::fprintf(stderr, "usage: stxlib_ic_run [--component NAME] [--cases N] [--steps N] [--seed S] [--gate PATH] "
-                         "[--emit DIR] [--replay FILE] [--no-fork] [--list] [--shard K/N] [--check-shards N]\n");
+                         "[--emit DIR] [--replay FILE] [--no-fork] [--list] [--shard K/N] [--check-shards N] "
+                         "[--trace PATH]\n");
     return 2;
 }
 
@@ -154,6 +163,73 @@ int check_shards(const Settings& settings, const usize chosen) {
                 static_cast<printed>(shared), static_cast<printed>(strays));
     const int status = unowned == 0 && shared == 0 && strays == 0 ? 0 : 1;
     return status;
+}
+
+// The outcome counts of one case: the scalar counts after it minus before.
+struct CaseCounts final {
+    u64 completed{0};
+    u64 declared_failures{0};
+    u64 refused_failure{0};
+    u64 refused_value{0};
+    u64 refused_stops{0};
+    u64 shown_stops{0};
+    u64 bailed{0};
+    u64 skipped{0};
+    u64 defects{0};
+};
+
+CaseCounts scalar_counts(const stxlib_ic::IntegrityCounts& counts) {
+    CaseCounts result{};
+    result.completed = counts.completed;
+    result.declared_failures = counts.declared_failures;
+    result.refused_failure = counts.refused_failure;
+    result.refused_value = counts.refused_value;
+    result.refused_stops = counts.refused_stops;
+    result.shown_stops = counts.shown_stops;
+    result.bailed = counts.bailed;
+    result.skipped = counts.skipped;
+    result.defects = counts.defects;
+    return result;
+}
+
+// A transcript or finding piece on one trace line: tabs and line ends become spaces.
+void trace_text(std::FILE* const file, const char* const text) {
+    for (usize index = 0; text[index] != '\0'; ++index) {
+        const char character = text[index];
+        const bool breaks = character == '\t' || character == '\n' || character == '\r';
+        std::fputc(breaks ? ' ' : character, file);
+    }
+}
+
+// One `--trace` line (the header comment above).
+void write_trace(std::FILE* const file, const stxlib_ic::Component& component, const bool misuse, const u64 index,
+                 const bool defect, const stxlib_ic::Finding& finding, const CaseCounts& before,
+                 const CaseCounts& after, const stxlib_ic::Transcript& transcript) {
+    std::fprintf(file, "%s/%s/%llu\t", component.name, misuse ? "misuse" : "legal", static_cast<printed>(index));
+    if (defect) {
+        std::fprintf(file, "defect %s step %zu block %u: ", stxlib_ic::defect_name(finding.kind), finding.step,
+                     finding.block);
+        trace_text(file, finding.what);
+    } else {
+        std::fprintf(file, "no defect");
+    }
+    std::fprintf(file,
+                 " | completed %llu declared %llu refused %llu %llu %llu shown %llu bailed %llu skipped %llu "
+                 "defects %llu |",
+                 static_cast<printed>(after.completed - before.completed),
+                 static_cast<printed>(after.declared_failures - before.declared_failures),
+                 static_cast<printed>(after.refused_failure - before.refused_failure),
+                 static_cast<printed>(after.refused_value - before.refused_value),
+                 static_cast<printed>(after.refused_stops - before.refused_stops),
+                 static_cast<printed>(after.shown_stops - before.shown_stops),
+                 static_cast<printed>(after.bailed - before.bailed),
+                 static_cast<printed>(after.skipped - before.skipped),
+                 static_cast<printed>(after.defects - before.defects));
+    for (usize line = 0; line < transcript.count(); ++line) {
+        std::fputs(line == 0 ? " " : " ; ", file);
+        trace_text(file, transcript.line(line));
+    }
+    std::fputc('\n', file);
 }
 
 void print_transcript(const stxlib_ic::Transcript& transcript) {
@@ -271,6 +347,8 @@ int main(const int argument_count, char** const arguments) {
             settings.gate = arguments[++index];
         } else if (std::strcmp(argument, "--emit") == 0 && has_value) {
             settings.emit = arguments[++index];
+        } else if (std::strcmp(argument, "--trace") == 0 && has_value) {
+            settings.trace = arguments[++index];
         } else if (std::strcmp(argument, "--replay") == 0 && has_value) {
             settings.replay = arguments[++index];
         } else if (std::strcmp(argument, "--cases") == 0 && has_value && parse_number(arguments[index + 1], number)) {
@@ -326,9 +404,18 @@ int main(const int argument_count, char** const arguments) {
         return 2;
     }
     if (settings.check_shards != 0) return check_shards(settings, chosen);
+    std::FILE* trace = nullptr;
+    if (settings.trace != nullptr) {
+        trace = std::fopen(settings.trace, "w");
+        if (trace == nullptr) {
+            std::fprintf(stderr, "stxlib_ic_run: cannot write %s\n", settings.trace);
+            return 2;
+        }
+    }
     std::vector<Recorded> recorded{};
     std::vector<u8> bytes{};
     stxlib_ic::Transcript transcript{};
+    stxlib_ic::Transcript traced{};
     u64 state = settings.seed;
     usize position = 0;
     for (usize component = 0; component < component_count; ++component) {
@@ -343,11 +430,17 @@ int main(const int argument_count, char** const arguments) {
             stxlib_ic::Options options{};
             options.forks = settings.forks;
             options.maximum_steps = settings.steps;
+            if (trace != nullptr) options.transcript = &traced;
+            const CaseCounts before = scalar_counts(counts[component]);
             stxlib_ic::Finding finding{};
-            if (!stxlib_ic::run_case(stxlib_ic::generated::components, component_count, bytes.data(), bytes.size(),
-                                     options, counts.data(), finding)) {
-                continue;
+            const bool defect = stxlib_ic::run_case(stxlib_ic::generated::components, component_count, bytes.data(),
+                                                    bytes.size(), options, counts.data(), finding);
+            if (trace != nullptr) {
+                write_trace(trace, described, misuse, index, defect, finding, before,
+                            scalar_counts(counts[component]), traced);
+                options.transcript = nullptr;
             }
+            if (!defect) continue;
             found[component] = found[component] + 1;
             if (reported) continue;
             // The first defect of each component: minimised, shown, kept.
@@ -398,6 +491,10 @@ int main(const int argument_count, char** const arguments) {
         position = position + 1;
     }
     stxlib_ic::inputs::remove_scratch();
+    if (trace != nullptr && std::fclose(trace) != 0) {
+        std::fprintf(stderr, "stxlib_ic_run: cannot write %s\n", settings.trace);
+        return 2;
+    }
     if (settings.gate != nullptr
         && !write_gate(settings, counts.data(), found.data(), selected, recorded)) {
         std::fprintf(stderr, "stxlib_ic_run: cannot write %s\n", settings.gate);
