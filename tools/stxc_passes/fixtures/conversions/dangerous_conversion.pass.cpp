@@ -344,9 +344,10 @@ std::size_t after_guard(const char* const text) {
 
 class Site final {
 public:
-    [[nodiscard]] std::string_view site() const noexcept {
+    [[nodiscard]] std::string_view site() const& noexcept {
         return site_ != nullptr ? std::string_view(site_) : std::string_view("none");
     }
+    std::string_view site() const&& = delete;
 
 private:
     const char* site_ = nullptr;
