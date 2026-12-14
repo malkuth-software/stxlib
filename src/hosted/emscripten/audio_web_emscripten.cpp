@@ -89,7 +89,9 @@ bool allocate_ring(Ring& ring, const usize floats) noexcept {
 int page_open(Ring& output, Ring& input, const u32 output_channels, const u32 input_channels, const u32 rate,
               u32& granted_rate) noexcept {
     // clang-format off
-    const int id = MAIN_THREAD_EM_ASM_INT({
+    // The body runs inside a parenthesised function: EM_ASM is a macro, and a comma outside
+    // parentheses (an object or array literal) would split its code into C++ arguments.
+    const int id = MAIN_THREAD_EM_ASM_INT({ return (function () {
         try {
             var Context = globalThis.AudioContext || globalThis.webkitAudioContext;
             if (!Context || !globalThis.AudioWorkletNode) return 0;
@@ -187,7 +189,7 @@ int page_open(Ring& output, Ring& input, const u32 output_channels, const u32 in
         } catch (error) {
             return 0;
         }
-    }, address_number(output.words), address_number(output.data.view().data()), output.mask, output_channels, rate,
+    })(); }, address_number(output.words), address_number(output.data.view().data()), output.mask, output_channels, rate,
        address_number(input.words), address_number(input.data.view().data()), input.mask, input_channels,
        address_number(&granted_rate));
     // clang-format on
