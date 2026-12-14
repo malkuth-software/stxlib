@@ -215,3 +215,14 @@ rules = ["integer"]
 fix = true
 what = "fixed-width integer types; container loop counters are usize (JSF AV 209, AUTOSAR A3-9-1)"
 exempt = ["host", "generated", "c_language", "include/stxlib/types.hpp"]
+
+[[pass]]
+id = "cond-init"
+item = "I2"
+kind = "tool"
+rules = ["cond-init"]
+verdicts = "required"
+what = "every path reaching a read establishes its write (the conditional-initialisation trace)"
+# The trace reads the host surface too: a C ABI record's struct_size check
+# (stage 5) lives there. The FFT kernels are left to C1 and C2 ([zones]).
+exempt = ["generated", "kernels", "objc"]
