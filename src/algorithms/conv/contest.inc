@@ -79,6 +79,7 @@ template<class L> STXLIB_CONV_INLINE std::size_t pass_a_group(const double* cons
                                                        std::size_t count, std::size_t i) noexcept {
     using V = typename L::Value;
     V r[5];
+    const CheckedLocalExtent extent_r(r);
     raw_group<L>(window, i, r);
     for (std::size_t k = 0U; k < 5U; ++k) L::store(raw[k] + i, r[k]);
     const V delta = L::sub(L::load(window[4] + i), L::load(window[3] + i));
