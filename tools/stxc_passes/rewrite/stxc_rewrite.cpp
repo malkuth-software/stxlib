@@ -1845,6 +1845,29 @@ public:
         return true;
     }
 
+    // An aggregate's braces: the traversal reads their syntactic form, but the
+    // conversions that initialize each element (`Framed framed{Buffer{}}` makes
+    // a Window from the Buffer) are only in the semantic form. Those casts are
+    // checked here; the ones the syntactic form also holds were seen already.
+    bool VisitInitListExpr(clang::InitListExpr* list) {
+        clang::InitListExpr* semantic = (*list).isSemanticForm() ? nullptr : (*list).getSemanticForm();
+        if (semantic == nullptr || semantic == list) {
+            return true;
+        }
+        std::set<const clang::Expr*> seen;
+        for (const clang::Expr* written : (*list).inits()) {
+            seen.insert(written);
+        }
+        for (clang::Expr* element : (*semantic).inits()) {
+            clang::ImplicitCastExpr* cast = llvm::dyn_cast_or_null<clang::ImplicitCastExpr>(element);
+            while (cast != nullptr && seen.count(cast) == 0U) {
+                VisitCastExpr(cast);
+                cast = llvm::dyn_cast<clang::ImplicitCastExpr>((*cast).getSubExpr());
+            }
+        }
+        return true;
+    }
+
     // array-decay-parameter: `void f(int values[4])` is `void f(int* values)`.
     bool VisitParmVarDecl(clang::ParmVarDecl* parameter) {
         if (!settings_.array_decay || (*parameter).isImplicit()) {
