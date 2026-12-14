@@ -11,6 +11,7 @@ time. The multipliers live here and nowhere else:
   plain, debug   1   (the Debug trees build with -O1, .github/workflows/ci.yml)
   asan           3   (ASan+UBSan)
   tsan           5   (TSan)
+  msan           3   (MSan with origins, cmake/msan-linux.cmake; no CI leg yet)
 
 ctest runs as many tests at once as the machine has processors.
 
@@ -32,6 +33,7 @@ MULTIPLIERS: dict[str, int] = {
     'debug': 1,
     'asan': 3,
     'tsan': 5,
+    'msan': 3,
 }
 
 # ctest's line for a finished test, e.g.
