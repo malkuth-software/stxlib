@@ -971,6 +971,48 @@ copied:
   MIT/Apache-2.0, which was not copied);
 - the exact fallback is plain big-integer long division.
 
+## stxlib::audio (2026-12-13)
+
+`include/stxlib/audio.hpp`, `src/audio/` and the hosted audio modules
+(`src/hosted/linux/audio_alsa_linux.cpp`, `src/hosted/macos/audio_coreaudio_macos.cpp`,
+`src/hosted/windows/audio_wasapi_windows.cpp`, `src/hosted/emscripten/audio_web_emscripten.cpp`,
+`src/hosted/freebsd/audio_oss_freebsd.cpp`, `src/hosted/haiku/audio_haiku.cpp`,
+`src/hosted/posix/audio_priority_posix.cpp`) are MIT. Their parts and sources:
+
+- **Derived from miniaudio** 0.11.26 (public domain under the Unlicense, or
+  MIT No Attribution, at the user's choice; taken as MIT-0; repository revision `877ea4a7c2601c7b0f2a44e83dfac42e6470fea6`,
+  `miniaudio.h` SHA-256
+  `6b376c7fbb1352ba1e0e432ab66069b335ea9405e45cb6c30b97ef0f3c9c3e0e`,
+  `LICENSE` SHA-256
+  `457f1b500e0adf6bc059edddfa78a2f62012e7c3bb43476c20e0bd23b25ba0eb`): the
+  device model (a device thread per stream that asks the program for fixed
+  blocks), the sample conversions and channel mapping in
+  `src/audio/samples.cpp`, the per-host device-loss and default-change
+  handling the classifiers in `src/audio/machine.cpp` encode, and each
+  backend's sequence of host calls (WASAPI's shared event-driven client,
+  CoreAudio's AUHAL units and property listeners, OSS's ioctls, the Web
+  Audio worklet). Rewritten in STXlib's types and edges; no text is copied.
+  MIT-0 asks for no notice; this entry records the derivation.
+- **The resampler** (`src/audio/resampler.cpp`, `resampler.hpp`,
+  `resampler_control.h`, `proofs/cbmc/audio_resampler/`) is first-party,
+  ported from the accepted research version (2026-12-06) with its proofs.
+  Its design functions use `stxlib::math`.
+- **The PulseAudio native protocol** (`src/audio/pulse_wire.cpp`,
+  `pulse_session.cpp`, `pulse_backend.cpp`) is first-party, written from the
+  protocol as PulseAudio v17.0 defines it (`src/pulsecore/tagstruct.c`,
+  `pstream.c`, `native-common.h`, `protocol-native.c`; LGPL-2.1, revision
+  `1f020889c9aa44ea0f63d7222e8c2b62c3f45f68`). The command numbers, tags and
+  field orders are the protocol's interface; no PulseAudio or libpulse code
+  is copied or linked, and libpulse is not loaded.
+- **Kernel ALSA** (`audio_alsa_linux.cpp`) uses the kernel's UAPI header
+  `<sound/asound.h>` (Linux-syscall-note) for the PCM ioctls; alsa-lib is
+  neither copied nor loaded.
+- **WASAPI's COM interfaces** are declared by hand in vtable order from
+  Microsoft's documented interfaces (`mmdeviceapi.h`, `audioclient.h`); the
+  GUIDs are the documented interface and class identifiers.
+- `tests/audio_pulse_tests.cpp`'s sessions are written byte by byte from the
+  same protocol definition, not recorded from libpulse.
+
 ## Third party
 
 ### mimalloc (removed, 2026-11-15)
