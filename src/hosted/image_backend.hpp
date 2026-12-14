@@ -58,8 +58,8 @@ enum class LoadMode : u8 {
 
 // Copies `count` host bytes into `room`, cut to its capacity; the copied
 // view and whether it was cut. Shared by the families.
-inline View<char> copy_into(const char* const bytes, const usize count, const MutableView<char> room,
-                            bool& truncated) noexcept {
+inline View<char> copy_into(const char* const bytes, const usize count,
+                            const MutableView<char> room STXLIB_LIFETIMEBOUND, bool& truncated) noexcept {
     const usize copied = count < room.count() ? count : room.count();
     for (usize index = 0; index < copied; ++index) room[index] = bytes[index];
     truncated = copied < count;

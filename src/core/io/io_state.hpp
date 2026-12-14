@@ -25,6 +25,8 @@
 //   bits 0..15   the free lanes
 // One compare-exchange on it decides generation, acceptance and lanes.
 
+#include "stxlib/casts.hpp"
+#include "stxlib/detail/poison.hpp"
 #include "stxlib/io.hpp"
 #include "stxlib/types.hpp"
 
@@ -148,6 +150,33 @@ struct alignas(64) StreamRecord final {
     u64 send_offset{0};  // bytes of send_next's message already written
     u64 lent_through{0}; // Windows: the ticket past the last one in the lent write
 };
+
+// A free slot's waiter fields are poisoned in AddressSanitizer builds
+// (stxlib/detail/poison.hpp; sanitizer audit 2026-12-10, finding 9): from
+// return_free_slot, before the free mask publishes the slot, until
+// take_free_slot hands it to its next adopter. A touch of a released record
+// (the serve pass after pay_debt freed it) is then a report on the thread
+// that touches it, with no second thread needed. Poisoned: the machines and
+// flags (life to process_noted), options, events and end, the receive
+// window's offsets and the send side's progress. Left readable: the shared
+// fields, which producers and stale callers read for any slot (the gate),
+// `handle` and `generation`, which a backend compares against a late
+// completion before it looks further, and `window` and `slab`, the slot's
+// own storage that every owner of the slot keeps.
+inline void poison_released_stream(const StreamRecord& record) noexcept {
+    if constexpr (stxlib::detail::poisoning) {
+        const uptr record_end = address_value(&record) + sizeof(StreamRecord);
+        stxlib::detail::poison_region(&record.life, address_value(&record.handle) - address_value(&record.life));
+        stxlib::detail::poison_region(&record.options, address_value(&record.window) - address_value(&record.options));
+        stxlib::detail::poison_region(&record.base, address_value(&record.slab) - address_value(&record.base));
+        stxlib::detail::poison_region(&record.send_next, record_end - address_value(&record.send_next));
+    }
+}
+
+// Opens the whole record again: its slot was taken, or its loop is going.
+inline void unpoison_taken_stream(const StreamRecord& record) noexcept {
+    stxlib::detail::unpoison_region(&record, sizeof(StreamRecord));
+}
 
 struct ListenerRecord final {
     // ---- shared ----

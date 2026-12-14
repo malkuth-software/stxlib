@@ -18,6 +18,7 @@
 // Concurrency (shared_threads) is sampled, not proved.
 
 #include "stxlib/boundary.hpp"
+#include "stxlib/detail/poison.hpp"
 
 #include "test_support.hpp"
 
@@ -232,6 +233,28 @@ struct VectorTally final {
 
 VectorTally vector_tally{};
 
+// The dead-slot invariant (stxlib/detail/poison.hpp, vector.hpp's "Dead
+// slots"): in an AddressSanitizer build every live slot is addressable and
+// every spare one poisoned, whatever sequence of operations led there, so a
+// mutator that forgets to poison what it ended (or poisons what it keeps)
+// fails here, on the first sequence that reaches it. Elements of a whole
+// number of 8-byte granules, so each slot starts on a granule; elsewhere
+// it holds trivially.
+template <typename Element>
+bool slots_poisoned_as_counted(const stxlib::Vector<Element>& vector) {
+    if constexpr (!stxlib::detail::poisoning || sizeof(Element) % 8 != 0) {
+        return true;
+    } else {
+        const Element* const first = vector.begin();
+        for (usize index = 0; index < vector.capacity(); ++index) {
+            const bool poisoned = stxlib::detail::address_poisoned(first + index);
+            const bool live = index < vector.count();
+            if (poisoned == live) return false;
+        }
+        return true;
+    }
+}
+
 template <typename Element>
 bool same_as_model(const stxlib::Vector<Element>& vector, const std::vector<int>& model) {
     if (vector.count() != model.size()) return false;
@@ -239,6 +262,7 @@ bool same_as_model(const stxlib::Vector<Element>& vector, const std::vector<int>
     for (usize index = 0; index < model.size(); ++index) {
         if (vector[index].value != model[index]) return false;
     }
+    if (!slots_poisoned_as_counted(vector)) return false;
     return true;
 }
 

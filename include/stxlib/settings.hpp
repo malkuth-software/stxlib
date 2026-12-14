@@ -147,6 +147,7 @@ public:
     [[nodiscard]] usize count(TextView key) const noexcept;
     // The value at `index` among `key`'s values. Borrowed until the next
     // change. Requirement: index < count(key).
+    // lifetimebound: none, the result borrows these settings; the key only selects
     [[nodiscard]] TextView value(TextView key, usize index) const noexcept;
     // Moves every value of `from` to `to`, after removing `to`'s own values.
     // invalid_argument (invalid_name) for a malformed key; out_of_memory.

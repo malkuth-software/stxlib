@@ -430,7 +430,7 @@ inline constexpr parse_float_t parse_float{};
 // feed, carriage return, vertical tab, form feed). Borrows what `text`
 // borrows.
 struct trim_t final {
-    [[nodiscard]] TextView operator()(TextView text) const noexcept;
+    [[nodiscard]] TextView operator()(TextView text STXLIB_LIFETIMEBOUND) const noexcept;
 };
 inline constexpr trim_t trim{};
 

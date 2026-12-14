@@ -68,7 +68,7 @@ class TextViewAccess;
 
 } // namespace detail
 
-class TextView final {
+class STXLIB_VIEW TextView final {
 public:
     // The empty text.
     constexpr TextView() noexcept = default;

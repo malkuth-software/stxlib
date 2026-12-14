@@ -378,7 +378,7 @@ Parsed<Value> whole(const Prefix<Value>& prefix, const TextView text) noexcept {
 
 // text[offset, offset + length): whole UTF-8 sequences when the cut points
 // are at sequence starts (callers cut only at ASCII bytes or the ends).
-TextView slice(const TextView text, const usize offset, const usize length) noexcept {
+TextView slice(const TextView text STXLIB_LIFETIMEBOUND, const usize offset, const usize length) noexcept {
     STXLIB_REQUIRE(offset <= text.count() && length <= text.count() - offset, "text: slice out of range");
     const TextView result = stxlib::detail::TextViewAccess::adopt_validated(text.data() + offset, length);
     return result;
@@ -525,7 +525,7 @@ Parsed<float> parse_float_t::operator()(const TextView text) const noexcept {
     return result;
 }
 
-TextView trim_t::operator()(const TextView text) const noexcept {
+TextView trim_t::operator()(const TextView text STXLIB_LIFETIMEBOUND) const noexcept {
     const char* const bytes = text.data();
     usize first = 0;
     usize last = text.count();

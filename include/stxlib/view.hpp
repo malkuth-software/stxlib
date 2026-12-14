@@ -20,7 +20,7 @@
 namespace stxlib {
 
 template <typename Element>
-class View final {
+class STXLIB_VIEW View final {
 public:
     constexpr View() noexcept = default;
 
@@ -70,7 +70,7 @@ private:
 };
 
 template <typename Element>
-class MutableView final {
+class STXLIB_VIEW MutableView final {
 public:
     constexpr MutableView() noexcept = default;
 

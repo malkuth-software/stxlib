@@ -38,7 +38,7 @@ i32 log_level_of(const TextView name) noexcept {
     return -1;
 }
 
-TextView slice(const TextView text, const usize first, const usize last) noexcept {
+TextView slice(const TextView text STXLIB_LIFETIMEBOUND, const usize first, const usize last) noexcept {
     const TextView result = ::stxlib::detail::TextViewAccess::adopt_validated(text.data() + first, last - first);
     return result;
 }

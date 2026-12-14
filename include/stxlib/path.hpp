@@ -123,7 +123,7 @@ public:
     // for each surrogate (both are three bytes, so the length is the same).
     // Lossy: use it to show a name, never to name a file. Borrowed from
     // room. Requirement: room.count() >= count().
-    [[nodiscard]] TextView display(MutableView<char> room) const noexcept;
+    [[nodiscard]] TextView display(MutableView<char> room STXLIB_LIFETIMEBOUND) const noexcept;
 
     // Byte-wise, as TextView compares.
     [[nodiscard]] friend constexpr bool operator==(const PathText left, const PathText right) noexcept {

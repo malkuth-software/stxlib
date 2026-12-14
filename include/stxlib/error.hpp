@@ -215,7 +215,8 @@ inline constexpr usize exception_type_display_capacity = 256;
 // copied into `output` (cut to its capacity) and freed. A mangled name the
 // record cut at its capacity does not demangle and is shown as recorded.
 struct exception_type_for_display_t final {
-    [[nodiscard]] TextView operator()(const ErrorRecord& record, MutableView<char> output) const noexcept;
+    [[nodiscard]] TextView operator()(const ErrorRecord& record STXLIB_LIFETIMEBOUND,
+                                      MutableView<char> output STXLIB_LIFETIMEBOUND) const noexcept;
 };
 inline constexpr exception_type_for_display_t exception_type_for_display{};
 

@@ -164,7 +164,7 @@ void destroy_map(void* const map) noexcept {
     memory::release(map);
 }
 
-[[nodiscard]] std::string_view bytes_view(const TextView text) noexcept {
+[[nodiscard]] std::string_view bytes_view(const TextView text STXLIB_LIFETIMEBOUND) noexcept {
     const std::string_view result(text.data(), text.count());
     return result;
 }

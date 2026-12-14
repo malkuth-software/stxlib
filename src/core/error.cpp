@@ -93,7 +93,8 @@ ErrorRecord ErrorRecord::make(const ErrorKind kind, const Operation operation) n
     return record;
 }
 
-TextView exception_type_for_display_t::operator()(const ErrorRecord& record, const MutableView<char> output) const noexcept {
+TextView exception_type_for_display_t::operator()(const ErrorRecord& record STXLIB_LIFETIMEBOUND,
+                                                 const MutableView<char> output STXLIB_LIFETIMEBOUND) const noexcept {
     const TextView mangled = record.exception_type();
     if (mangled.empty() || output.count() == 0) return mangled;
     char terminated[error_type_capacity + 1]{};
