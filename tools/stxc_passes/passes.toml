@@ -245,7 +245,9 @@ exempt = ["host", "generated"]
 # the pointer they store. The extent check registers a kernel's local
 # array: the checked-lane build checks every lane access against the
 # extents it registers (STXC C2, proofs/REPORT.md), so the array's decay
-# after it, in its block, is covered.
+# after it, in its block, is covered. The conv kernels register their local
+# arrays with it too; conv's accesses are not lane-checked, so there the
+# registration is trusted (src/algorithms/conv/kernels.hpp).
 [pass.options]
 helpers = [
     "stxlib::View::View",

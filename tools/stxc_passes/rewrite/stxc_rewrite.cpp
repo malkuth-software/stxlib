@@ -91,7 +91,8 @@
 //   - dangerous-conversion-null-text: a std::basic_string or
 //     basic_string_view made, assigned or appended from a character pointer
 //     that may be null (undefined): anything but a string literal, an
-//     array, c_str() or data() of a basic_string, or a conditional of those.
+//     array, c_str() or data() of a basic_string, data() of a non-empty
+//     std::array, or a conditional of those.
 //     Copying conversions (std::string from a string_view, a view of a
 //     named string) are not reported.
 // - virtual-base: a derived-to-base conversion, implicit or written, whose
@@ -1316,9 +1317,23 @@ template <typename Attribute>
     return result;
 }
 
+// Whether a std::array has at least one element: its data() is then never
+// null (a zero-length array's may be).
+[[nodiscard]] bool nonempty_std_array(const clang::CXXRecordDecl& record) {
+    const clang::ClassTemplateSpecializationDecl* specialization =
+        llvm::dyn_cast<clang::ClassTemplateSpecializationDecl>(&record);
+    if (specialization == nullptr || plain_name(record) != "std::array") {
+        return false;
+    }
+    const clang::TemplateArgumentList& arguments = (*specialization).getTemplateArgs();
+    const bool result = arguments.size() == 2U && arguments[1].getKind() == clang::TemplateArgument::Integral
+                        && arguments[1].getAsIntegral().getBoolValue();
+    return result;
+}
+
 // Whether a character pointer cannot be null: a string literal or __func__,
-// an array, c_str() or data() of a std::basic_string, or a conditional
-// whose both arms are one of those.
+// an array, c_str() or data() of a std::basic_string, data() of a non-empty
+// std::array, or a conditional whose both arms are one of those.
 [[nodiscard]] bool null_safe(const clang::Expr& expression) {
     std::vector<const clang::Expr*> pending;
     pending.push_back(&expression);
@@ -1346,7 +1361,9 @@ template <typename Attribute>
         const bool string_text = method != nullptr && (*method).getIdentifier() != nullptr
                                  && ((*method).getName() == "c_str" || (*method).getName() == "data")
                                  && plain_name(*(*method).getParent()) == "std::basic_string";
-        if (!string_text) {
+        const bool array_text = method != nullptr && (*method).getIdentifier() != nullptr
+                                && (*method).getName() == "data" && nonempty_std_array(*(*method).getParent());
+        if (!string_text && !array_text) {
             return false;
         }
     }

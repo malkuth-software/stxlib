@@ -55,6 +55,7 @@ void row_segment(const FieldState& field, const usize r, const usize imin, const
         const i64 x = static_cast<i64>(imin) - 3 + static_cast<i64>(k);
         const usize clamped = x < 0 ? 0 : static_cast<usize>(x) >= width ? width - 1 : static_cast<usize>(x);
         double value[channel_count];
+        const CheckedLocalExtent extent_value(value);
         decode(row + clamped * 4, value);
         for (usize c = 0; c < channel_count; ++c) b.planes[c * stride + k] = value[c];
     }
@@ -72,20 +73,25 @@ void row_segment(const FieldState& field, const usize r, const usize imin, const
         for (usize c = 0; c < channel_count; ++c) {
             // Lane l is cell lo + l; window[k][l] = y[cell - 3 + k] = plane index (lo - imin) + l + k.
             const double* window[8];
+            const CheckedLocalExtent extent_window(window);
             for (usize k = 0; k < 8; ++k) window[k] = b.planes + c * stride + (lo - imin) + k;
             double* raw[5];
+            const CheckedLocalExtent extent_raw(raw);
             for (usize m = 0; m < 5; ++m) raw[m] = b.raw + m * lanes;
             const usize count = kernels.pass_a(window, raw, b.list, lanes);
             if (count == 0) continue;
             // Pass B reads samples 2 .. 5 of each window and the raw currents, gathered compact.
             const double* gathered_window[8];
+            const CheckedLocalExtent extent_gathered_window(gathered_window);
             for (usize k = 0; k < 4; ++k) gathered_window[k + 2] = b.gathered + k * count;
             gathered_window[0] = gathered_window[2];
             gathered_window[1] = gathered_window[2];
             gathered_window[6] = gathered_window[5];
             gathered_window[7] = gathered_window[5];
             const double* compact_raw[5];
+            const CheckedLocalExtent extent_compact_raw(compact_raw);
             double* admitted[5];
+            const CheckedLocalExtent extent_admitted(admitted);
             for (usize m = 0; m < 5; ++m) {
                 double* const plane = b.compact + m * count;
                 compact_raw[m] = plane;
@@ -114,9 +120,12 @@ void row_segment(const FieldState& field, const usize r, const usize imin, const
         const CellShape shape = cell_shape(i, width);
         for (usize c = 0; c < channel_count; ++c) {
             double window[8];
+            const CheckedLocalExtent extent_window(window);
             for (usize k = 0; k < 8; ++k) window[k] = b.planes[c * stride + (i - imin) + k];
             double raw[5];
+            const CheckedLocalExtent extent_raw(raw);
             double admitted[5];
+            const CheckedLocalExtent extent_admitted(admitted);
             raw_for_shape(window, shape, raw);
             (void)admit_cell(window, shape, raw, admitted, false);
             cell[c] = window[3];
@@ -133,6 +142,7 @@ void row_cell(const FieldState& field, const usize y, const usize i, double* cel
 void row_value(const FieldState& field, const usize y, const usize i, const double* s, const double* tau, double* out) noexcept {
     (void)s;
     double cell[6 * channel_count];
+    const CheckedLocalExtent extent_cell(cell);
     row_cell(field, y, i, cell);
     for (usize c = 0; c < channel_count; ++c) {
         double value = cell[c] + cell[1 * channel_count + c] * tau[0];
@@ -148,7 +158,9 @@ double vertical_value(const FieldState& field, const usize j, const double* w, c
     const usize height = field.height;
     const CellShape shape = cell_shape(j, height);
     double raw[5];
+    const CheckedLocalExtent extent_raw(raw);
     double admitted[5];
+    const CheckedLocalExtent extent_admitted(admitted);
     raw_for_shape(w, shape, raw);
     if (interior_cell(j, height)) {
         if (admit_cell(w, shape, raw, admitted, true)) {
@@ -170,9 +182,13 @@ void field_value(const FieldState& field, const double u, const double v, double
     locate(u, field.width - 1, i, tu);
     locate(v, field.height - 1, j, tv);
     double su[6];
+    const CheckedLocalExtent extent_su(su);
     double tauu[5];
+    const CheckedLocalExtent extent_tauu(tauu);
     double sv[6];
+    const CheckedLocalExtent extent_sv(sv);
     double tauv[5];
+    const CheckedLocalExtent extent_tauv(tauv);
     kernel_weights(tu, su);
     tail_weights(tu, tauu);
     kernel_weights(tv, sv);
@@ -186,6 +202,7 @@ void field_value(const FieldState& field, const double u, const double v, double
     }
     for (usize c = 0; c < channel_count; ++c) {
         double w[8];
+        const CheckedLocalExtent extent_w(w);
         for (usize k = 0; k < 8; ++k) w[k] = h[k][c];
         out[c] = vertical_value(field, j, w, sv, tauv);
     }

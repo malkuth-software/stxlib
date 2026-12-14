@@ -16,6 +16,7 @@
 #include "stxlib/conv.hpp"
 #include "stxlib/types.hpp"
 #include "stxlib/vector.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib::conv::detail {
 
@@ -62,14 +63,14 @@ struct SmallSegment final {
     SegmentBuffers buffers() noexcept {
         SegmentBuffers b;
         b.capacity = cells;
-        b.planes = planes;
-        b.decoded = decoded;
-        b.raw = raw;
-        b.list = list;
-        b.gathered = gathered;
-        b.admitted = admitted;
-        b.compact = compact;
-        b.idle = idle;
+        b.planes = MutableView<double>(planes).data();
+        b.decoded = MutableView<double>(decoded).data();
+        b.raw = MutableView<double>(raw).data();
+        b.list = MutableView<u32>(list).data();
+        b.gathered = MutableView<double>(gathered).data();
+        b.admitted = MutableView<double>(admitted).data();
+        b.compact = MutableView<double>(compact).data();
+        b.idle = MutableView<u8>(idle).data();
         return b;
     }
 };

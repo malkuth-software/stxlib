@@ -17,10 +17,19 @@
 // Layouts are channel innermost (4 channels); windows are structure of arrays
 // (window[k][lane], k = 0..7 for samples y[i-3..i+4]); inputs and outputs never overlap.
 
+#include "../fft/checked_lanes.hpp"
 #include "stxlib/simd.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib::conv::detail {
+
+// A kernel's local array that decays to a pointer is registered for the
+// array-decay pass (tools/stxc_passes, STXC IU3) by the FFT kernels' extent
+// check, from its declaration to the end of its block. The registration is
+// trusted here: conv's loads and stores do not go through the checked-lane
+// helpers, so the checked-lane run (STXC C2) checks none of conv's accesses.
+// In every build but that run's, the registration compiles to nothing.
+using fft::detail::CheckedLocalExtent;
 
 struct Kernels final {
     // K1

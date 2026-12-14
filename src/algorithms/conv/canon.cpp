@@ -432,6 +432,7 @@ struct Sink final {
         const usize width = f.width;
         if (outer_u(iu)) {
             double end_node[cc];
+            const CheckedLocalExtent extent_end_node(end_node);
             node(f, iu < 0 ? 0 : width - 1, r, end_node);
             for (usize c = 0; c < cc; ++c) {
                 for (usize m = 0; m < 6; ++m) P[c][m] = end_node[c];
@@ -442,6 +443,7 @@ struct Sink final {
         // currents; compile's arithmetic).
         const usize i = static_cast<usize>(iu);
         double cell[24];
+        const CheckedLocalExtent extent_cell(cell);
         SmallSegment small;
         row_segment(f, r, i, i, cell, small.buffers());
         for (usize c = 0; c < cc; ++c) {
@@ -454,16 +456,20 @@ struct Sink final {
     static bool scalar_contest(const double P[8][cc][6], const usize c, const CellShape& shape, const bool interior_v, const double tu,
                                double* e) noexcept {
         double b5[6];
+        const CheckedLocalExtent extent_b5(b5);
         bernstein5(tu, b5);
         double w[8];
+        const CheckedLocalExtent extent_w(w);
         for (usize k = 0; k < 8; ++k) {
             double v = 0.0;
             for (usize m = 0; m < 6; ++m) v = v + b5[m] * P[k][c][m];
             w[k] = v;
         }
         double raw[5];
+        const CheckedLocalExtent extent_raw(raw);
         raw_for_shape(w, shape, raw);
         double admitted[5]{0.0, 0.0, 0.0, 0.0, 0.0};
+        const CheckedLocalExtent extent_admitted(admitted);
         const bool idle = admit_cell(w, shape, raw, admitted, interior_v);
         bool any = false;
         for (usize k = 0; k < 5; ++k) {
@@ -485,6 +491,7 @@ struct Sink final {
         bool contested_channel[cc] = {false, false, false, false};
         if (jv < 0 || jv >= static_cast<i64>(cells_v)) {
             double P[cc][6];
+            const CheckedLocalExtent extent_P(P);
             row_controls(jv < 0 ? 0 : height - 1, iu, P);
             for (usize c = 0; c < cc; ++c) {
                 for (usize a = 0; a < 6; ++a) {
@@ -498,6 +505,7 @@ struct Sink final {
             const CellShape shape = cell_shape(j, height);
             const bool interior_v = j >= 2 && j + 4 <= height;
             double P[8][cc][6];
+            const CheckedLocalExtent extent_P(P);
             for (usize k = 0; k < 8; ++k) {
                 const i64 row = static_cast<i64>(j) - 3 + static_cast<i64>(k);
                 const usize r = row < 0 ? 0 : static_cast<usize>(row) >= height ? height - 1 : static_cast<usize>(row);
@@ -507,8 +515,10 @@ struct Sink final {
                 double R[5][6];
                 for (usize m = 0; m < 6; ++m) {
                     double w[8];
+                    const CheckedLocalExtent extent_w(w);
                     for (usize k = 0; k < 8; ++k) w[k] = P[k][c][m];
                     double raw[5];
+                    const CheckedLocalExtent extent_raw(raw);
                     raw_for_shape(w, shape, raw);
                     for (usize k = 0; k < 5; ++k) R[k][m] = raw[k];
                 }
@@ -540,6 +550,7 @@ struct Sink final {
         if (!grow(into, strips * cc * q_terms)) return;
         for (usize s = 0; s < strips; ++s) {
             double coef[6][6];
+            const CheckedLocalExtent extent_coef(coef);
             dyadic_basis(strip_level, s, coef);
             const double t0 = outer ? 0.0 : static_cast<double>(s) / static_cast<double>(strips);
             for (usize c = 0; c < cc; ++c) {
@@ -598,6 +609,7 @@ struct Sink final {
         const usize lanes = nodes * cc;
         const double width = 1.0 / static_cast<double>(usize{1} << strip_level);
         double b5[6 * 6 * strip_count];
+        const CheckedLocalExtent extent_b5(b5);
         for (usize s = 0; s < strip_count; ++s) {
             for (usize g = 0; g < 6; ++g) {
                 const double tu = (static_cast<double>(strips_now[s].k) + tables.gx[g]) * width;
@@ -605,12 +617,15 @@ struct Sink final {
             }
         }
         double* w[8];
-        for (usize k = 0; k < 8; ++k) w[k] = nodes_w + k * lanes;
+        const CheckedLocalExtent extent_w(w);
+        for (usize k = 0; k < 8; ++k) w[k] = MutableView<double>(nodes_w).data() + k * lanes;
         (*kernels).node_windows(P, nodes, b5, w);
         double* raw[5];
-        for (usize k = 0; k < 5; ++k) raw[k] = nodes_raw + k * lanes;
+        const CheckedLocalExtent extent_raw(raw);
+        for (usize k = 0; k < 5; ++k) raw[k] = MutableView<double>(nodes_raw).data() + k * lanes;
         const double* wc[8] = {w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7]};
-        const usize listed = (*kernels).pass_a(wc, raw, nodes_list, lanes);
+        const CheckedLocalExtent extent_wc(wc);
+        const usize listed = (*kernels).pass_a(wc, raw, MutableView<u32>(nodes_list).data(), lanes);
         for (usize s = 0; s < strip_count; ++s) {
             for (usize k = 0; k < 6 * 5 * cc; ++k) strips_now[s].e[k] = 0.0;
             strips_now[s].contested = false;
@@ -620,14 +635,15 @@ struct Sink final {
         double* cw[8];
         double* cr[5];
         double* ca[5];
-        for (usize k = 0; k < 4; ++k) cw[k + 2] = compact + k * stride;
+        const CheckedLocalExtent extent_ca(ca);
+        for (usize k = 0; k < 4; ++k) cw[k + 2] = MutableView<double>(compact).data() + k * stride;
         cw[0] = cw[2];
         cw[1] = cw[2];
         cw[6] = cw[5];
         cw[7] = cw[5];
         for (usize k = 0; k < 5; ++k) {
-            cr[k] = compact + (4 + k) * stride;
-            ca[k] = compact_admitted + k * stride;
+            cr[k] = MutableView<double>(compact).data() + (4 + k) * stride;
+            ca[k] = MutableView<double>(compact_admitted).data() + k * stride;
         }
         for (usize j = 0; j < listed; ++j) {
             const usize lane = nodes_list[j];
@@ -635,8 +651,10 @@ struct Sink final {
             for (usize k = 0; k < 5; ++k) cr[k][j] = raw[k][lane];
         }
         const double* cwc[8] = {cw[0], cw[1], cw[2], cw[3], cw[4], cw[5], cw[6], cw[7]};
+        const CheckedLocalExtent extent_cwc(cwc);
         const double* crc[5] = {cr[0], cr[1], cr[2], cr[3], cr[4]};
-        (*kernels).pass_b(cwc, crc, ca, compact_idle, listed);
+        const CheckedLocalExtent extent_crc(crc);
+        (*kernels).pass_b(cwc, crc, ca, MutableView<u8>(compact_idle).data(), listed);
         for (usize j = 0; j < listed; ++j) {
             if (compact_idle[j] != 0) continue;
             const usize lane = nodes_list[j];
@@ -665,6 +683,7 @@ struct Sink final {
         if (outer_u(iu) || !interior_v) {
             // Scalar build, transposed to channel innermost.
             double scalar_anchor[cc][6];
+            const CheckedLocalExtent extent_scalar_anchor(scalar_anchor);
             if (anchor != nullptr) {
                 for (usize c = 0; c < cc; ++c) {
                     for (usize b = 0; b < 6; ++b) scalar_anchor[c][b] = anchor[b * cc + c];
@@ -689,10 +708,12 @@ struct Sink final {
         }
         // Row controls of the window, channel innermost: P[k][m][c].
         alignas(32) double P[8 * 6 * cc];
+        const CheckedLocalExtent extent_P(P);
         for (usize k = 0; k < 8; ++k) {
             const i64 row = jv - 3 + static_cast<i64>(k);
             const usize r = row < 0 ? 0 : static_cast<usize>(row) >= height ? height - 1 : static_cast<usize>(row);
             double Pr[cc][6];
+            const CheckedLocalExtent extent_Pr(Pr);
             row_controls(r, iu, Pr);
             for (usize m = 0; m < 6; ++m) {
                 for (usize c = 0; c < cc; ++c) P[(k * 6 + m) * cc + c] = Pr[c][m];
@@ -700,14 +721,18 @@ struct Sink final {
         }
         // R: the raw map of every control column, as one 24-lane K1 pass A (lane = m * 4 + c).
         alignas(32) double R[5 * 6 * cc];
+        const CheckedLocalExtent extent_R(R);
         {
             const double* w[8];
+            const CheckedLocalExtent extent_w(w);
             for (usize k = 0; k < 8; ++k) w[k] = P + k * 6 * cc;
             double* raw[5];
+            const CheckedLocalExtent extent_raw(raw);
             for (usize k = 0; k < 5; ++k) raw[k] = R + k * 6 * cc;
-            (void)(*kernels).pass_a(w, raw, nodes_list, 6 * cc);
+            (void)(*kernels).pass_a(w, raw, MutableView<u32>(nodes_list).data(), 6 * cc);
         }
         alignas(32) double g[36 * cc];
+        const CheckedLocalExtent extent_g(g);
         (*kernels).g_coefficients(R, P + 3 * 6 * cc, g);
         // Term-3 node contests: four strips of six Gauss nodes each.
         for (usize k = 0; k < strip_count; ++k) strips_now[k].k = k;
@@ -720,6 +745,7 @@ struct Sink final {
         if (!grow(into, strips * terms)) return;
         double* const to = into.mutable_view().data();
         alignas(32) double next_anchor[6 * cc];
+        const CheckedLocalExtent extent_next_anchor(next_anchor);
         for (usize s = 0; s < strips; ++s) {
             const usize level = contested ? strip_level : 0;
             const usize k = contested ? strips_now[s].k : 0;
@@ -731,8 +757,9 @@ struct Sink final {
                 a_s = next_anchor;
             }
             double coef[6][6];
+            const CheckedLocalExtent extent_coef(coef);
             dyadic_basis(level, k, coef);
-            const double* const es = contested ? strips_now[s].e : nullptr;
+            const double* const es = contested ? View<double>(strips_now[s].e).data() : nullptr;
             (*kernels).strip_q(g, es, &coef[0][0], a_s, t0, to + entry.offset + s * terms);
         }
     }
@@ -762,6 +789,7 @@ struct Sink final {
                 build(i0, jv, entry, pool, nullptr);
             } else {
                 alignas(32) double left[6 * cc];
+                const CheckedLocalExtent extent_left(left);
                 right_anchor(i0 + static_cast<i64>(k) - 1, entries[row * ni + k - 1], pool.view().data(), left);
                 build(i0 + static_cast<i64>(k), jv, entry, pool, left);
             }
@@ -781,8 +809,9 @@ struct Sink final {
                 if (part.n < 3 || !(area(part) > 0.0)) continue;
             }
             double m[6][6];
+            const CheckedLocalExtent extent_m(m);
             moments(part, m);
-            (*kernels).moments_contract(from + entry.offset + s * terms, &m[0][0], weight, sum);
+            (*kernels).moments_contract(from + entry.offset + s * terms, &m[0][0], weight, MutableView<double>(sum).data());
         }
     }
 
@@ -826,6 +855,7 @@ struct Sink final {
                 if (part.n < 3 || !(area(part) > 0.0)) continue;
             }
             double m[7][7];
+            const CheckedLocalExtent extent_m(m);
             moments7(part, m);
             const double* const q = from + (*entry).offset + s * terms;
             for (usize c = 0; c < cc; ++c) {
@@ -845,6 +875,7 @@ struct Sink final {
     // field's point evaluation (a quadrature fallback).
     void dest_piece(const Poly& poly, const Affine& map) noexcept {
         double value[cc];
+        const CheckedLocalExtent extent_value(value);
         for (usize k = 1; k + 1 < poly.n; ++k) {
             const P2 v0 = poly.p[0];
             const P2 v1 = poly.p[k];
@@ -875,6 +906,7 @@ struct Sink final {
         const double dv = b.y - a.y;
         if (dv == 0.0) return;
         double ts[64];
+        const CheckedLocalExtent extent_ts(ts);
         usize nt = 0;
         ts[nt] = 0.0;
         nt = nt + 1;
@@ -929,6 +961,7 @@ struct Sink final {
             const bool outer = outer_u(iu);
             const double* const data = pool.view().data();
             double ss[strip_count + 2];
+            const CheckedLocalExtent extent_ss(ss);
             usize ns = 0;
             ss[ns] = t0;
             ns = ns + 1;
@@ -955,8 +988,11 @@ struct Sink final {
                     while (strip + 1 < entry.strips && !(tum < strip_bound(strip + 1, entry.strips))) strip = strip + 1;
                 }
                 double tu[6];
+                const CheckedLocalExtent extent_tu(tu);
                 double tv[6];
+                const CheckedLocalExtent extent_tv(tv);
                 double wt[6];
+                const CheckedLocalExtent extent_wt(wt);
                 for (usize g = 0; g < 6; ++g) {
                     const double t = s0 + (s1 - s0) * tables.gx[g];
                     tu[g] = a.x + t * du - ou;
@@ -1264,10 +1300,11 @@ bool pixel_in_one_piece(const Geometry& geometry, const usize x, const usize y, 
     const bool upper = lx0 + ly0 >= 1.0;
     if (!lower && !upper) return false;
     Triangle tris[2];
+    const CheckedLocalExtent extent_tris(tris);
     square_triangles(mesh, cx, cy, tris);
     const Triangle& tri = lower ? tris[0] : tris[1];
     id = (cy * mesh.nodes_x + cx) * 2 + (lower ? 0 : 1);
-    map = triangle_map(tri.d, tri.s);
+    map = triangle_map(View<P2>(tri.d).data(), View<P2>(tri.s).data());
     return nonsingular(map, det);
 }
 
@@ -1293,11 +1330,14 @@ double pixel_pieces(const Geometry& geometry, const usize x, const usize y, Sink
     for (usize cy = cy0; cy <= cy1; ++cy) {
         for (usize cx = cx0; cx <= cx1; ++cx) {
             Triangle tris[2];
+            const CheckedLocalExtent extent_tris(tris);
             square_triangles(mesh, cx, cy, tris);
             for (usize t = 0; t < 2; ++t) {
                 Poly dest = pixel_square(x, y);
                 P2 d[3] = {tris[t].d[0], tris[t].d[1], tris[t].d[2]};
+                const CheckedLocalExtent extent_d(d);
                 P2 s[3] = {tris[t].s[0], tris[t].s[1], tris[t].s[2]};
+                const CheckedLocalExtent extent_s(s);
                 const double orient = (d[1].x - d[0].x) * (d[2].y - d[0].y) - (d[2].x - d[0].x) * (d[1].y - d[0].y);
                 if (orient < 0.0) {
                     const P2 swap_d = d[1];
@@ -1426,6 +1466,7 @@ OperationStatus piecewise_affine_canon(const FieldState& field, const Geometry& 
                     usize id = 0;
                     double det = 0.0;
                     P2 corner[4];
+                    const CheckedLocalExtent extent_corner(corner);
                     if (flux_state(geometry, sink, x, y_first - 1, id, det, corner)) {
                         sink.edge_flux(corner[2], corner[3], top_value[x - tx0]);
                         top_piece[x - tx0] = id;
@@ -1434,11 +1475,13 @@ OperationStatus piecewise_affine_canon(const FieldState& field, const Geometry& 
             }
             for (usize y = y_first; y < y_last; ++y) {
                 double right_value[cc]{0.0, 0.0, 0.0, 0.0};
+                const CheckedLocalExtent extent_right_value(right_value);
                 usize right_piece = no_piece;
                 if (x_first > tx0) {
                     usize id = 0;
                     double det = 0.0;
                     P2 corner[4];
+                    const CheckedLocalExtent extent_corner(corner);
                     if (flux_state(geometry, sink, x_first - 1, y, id, det, corner)) {
                         sink.edge_flux(corner[1], corner[2], right_value);
                         right_piece = id;
@@ -1451,11 +1494,16 @@ OperationStatus piecewise_affine_canon(const FieldState& field, const Geometry& 
                     usize id = 0;
                     double det = 0.0;
                     P2 corner[4];
+                    const CheckedLocalExtent extent_corner(corner);
                     if (flux_state(geometry, sink, x, y, id, det, corner)) {
                         double bottom[cc];
+                        const CheckedLocalExtent extent_bottom(bottom);
                         double right[cc];
+                        const CheckedLocalExtent extent_right(right);
                         double top[cc];
+                        const CheckedLocalExtent extent_top(top);
                         double left[cc];
+                        const CheckedLocalExtent extent_left(left);
                         if (y > ty0 && top_piece[col] == id) {
                             for (usize c = 0; c < cc; ++c) bottom[c] = -top_value[col][c];
                         } else {
@@ -1469,6 +1517,7 @@ OperationStatus piecewise_affine_canon(const FieldState& field, const Geometry& 
                         sink.edge_flux(corner[1], corner[2], right);
                         sink.edge_flux(corner[2], corner[3], top);
                         double value[cc];
+                        const CheckedLocalExtent extent_value(value);
                         for (usize c = 0; c < cc; ++c) {
                             value[c] = (bottom[c] + right[c] + top[c] + left[c]) / det;
                             top_value[col][c] = top[c];
@@ -1482,7 +1531,7 @@ OperationStatus piecewise_affine_canon(const FieldState& field, const Geometry& 
                     top_piece[col] = no_piece;
                     right_piece = no_piece;
                     const double covered = pixel_pieces(geometry, x, y, sink);
-                    finish(sink.sum, covered, out);
+                    finish(View<double>(sink.sum).data(), covered, out);
                 }
             }
             if (sink.failed) return exhausted();
@@ -1656,7 +1705,7 @@ OperationStatus projective_canon(const FieldState& field, const ProjectiveMap& m
                     const double fy0 = static_cast<double>(y) - 0.5;
                     perspective_triangle(sink, H, point(fx0, fy0), point(fx0 + 1.0, fy0), point(fx0, fy0 + 1.0), 0);
                     perspective_triangle(sink, H, point(fx0 + 1.0, fy0 + 1.0), point(fx0, fy0 + 1.0), point(fx0 + 1.0, fy0), 0);
-                    finish(sink.sum, 1.0, values + ((y - region.y0) * region_width + (x - region.x0)) * cc);
+                    finish(View<double>(sink.sum).data(), 1.0, values + ((y - region.y0) * region_width + (x - region.x0)) * cc);
                 }
             }
             if (sink.failed) return exhausted();
