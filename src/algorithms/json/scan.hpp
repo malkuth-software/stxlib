@@ -100,7 +100,7 @@ struct VectorScan final {
             const __m128i stops = _mm_or_si128(_mm_or_si128(_mm_cmpeq_epi8(block, quote),
                                                             _mm_cmpeq_epi8(block, backslash)),
                                                _mm_cmplt_epi8(block, plain_floor));
-            const unsigned int mask = static_cast<unsigned int>(_mm_movemask_epi8(stops));
+            const u32 mask = static_cast<u32>(_mm_movemask_epi8(stops));
             if (mask != 0U) {
                 const std::size_t plain = static_cast<std::size_t>(std::countr_zero(mask));
                 run.read += plain;
@@ -127,7 +127,7 @@ struct VectorScan final {
             const __m128i blank = _mm_or_si128(_mm_or_si128(_mm_cmpeq_epi8(block, space), _mm_cmpeq_epi8(block, tab)),
                                                _mm_or_si128(_mm_cmpeq_epi8(block, line_feed),
                                                             _mm_cmpeq_epi8(block, carriage_return)));
-            const unsigned int other = ~static_cast<unsigned int>(_mm_movemask_epi8(blank)) & 0xFFFFU;
+            const u32 other = ~static_cast<u32>(_mm_movemask_epi8(blank)) & 0xFFFFU;
             if (other != 0U) {
                 const std::size_t found = at + static_cast<std::size_t>(std::countr_zero(other));
                 return found;

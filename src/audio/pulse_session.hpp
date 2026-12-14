@@ -77,6 +77,9 @@ public:
     Session() noexcept = default;
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
+    Session(Session&&) = delete;
+    Session& operator=(Session&&) = delete;
+    ~Session() = default;
 
     // Allocates the reassembly and send storage. Failure: out_of_memory.
     [[nodiscard]] OperationStatus allocate() noexcept;

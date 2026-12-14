@@ -4,8 +4,9 @@
  * RS_NMAX (proofs/cbmc/audio_resampler/: prove.sh, and mutate.sh, which shows the proofs fail on eight wrong edits).
  *
  * Provenance: the accepted resampler's rs_control.h (research fork, 2026-12-06; first party, MIT), with pointer
- * member access spelled (*p).m (house style, section 11) and the CBMC pragma kept out of compiler builds. The
- * arithmetic is unchanged, so the proof of the original covers this file; prove.sh runs on this file. */
+ * member access spelled (*p).m (house style, section 11), the four-entry array parameters spelled as the pointers
+ * they are, every local initialised, and the CBMC pragma kept out of compiler builds. The arithmetic is unchanged,
+ * so the proof of the original covers this file; prove.sh runs on this file. */
 #ifndef STXLIB_AUDIO_RESAMPLER_CONTROL_H
 #define STXLIB_AUDIO_RESAMPLER_CONTROL_H
 #include <stdint.h>
@@ -84,20 +85,20 @@ static inline int rs_reader_ok(const rs_reader* r) {
 }
 
 /* Plans one group of four reads. Returns 1 when all four lie inside the valid samples of u and v has room for
- * four outputs; then the group reads u[ci[0]-2 .. ci[3]+3] and writes v[0 .. 3]. */
-static inline int rs_read_plan(const rs_reader* r, const rs_fifo* u, const rs_fifo* v, int32_t ci[4], uint64_t fr[4]) {
-    int l;
+ * four outputs; then the group reads u[ci[0]-2 .. ci[3]+3] and writes v[0 .. 3]. ci and fr hold four entries. */
+static inline int rs_read_plan(const rs_reader* r, const rs_fifo* u, const rs_fifo* v, int32_t* ci, uint64_t* fr) {
+    int l = 1;
     ci[0] = (*r).cell;
     fr[0] = (*r).frac;
     for (l = 1; l < 4; ++l) {
-        int32_t carry;
+        int32_t carry = 0;
         fr[l] = rs_add_carry(fr[l - 1], (*r).step_f, &carry);
         ci[l] = ci[l - 1] + (*r).step_i + carry;
     }
     return ci[3] + 4 <= (*u).len && rs_free(v) >= 4;
 }
-static inline void rs_read_advance(rs_reader* r, const int32_t ci[4], const uint64_t fr[4]) {
-    int32_t carry;
+static inline void rs_read_advance(rs_reader* r, const int32_t* ci, const uint64_t* fr) {
+    int32_t carry = 0;
     const uint64_t f4 = rs_add_carry(fr[3], (*r).step_f, &carry);
     (*r).cell = ci[3] + (*r).step_i + carry;
     (*r).frac = f4;

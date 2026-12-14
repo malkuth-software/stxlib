@@ -14,6 +14,7 @@
 #include "stxlib/detail/utf8.hpp"
 #include "stxlib/error.hpp"
 #include "stxlib/shadow.hpp"
+#include "stxlib/view.hpp"
 
 #include "hosted/host.hpp"
 #include "state/state.hpp"
@@ -67,7 +68,7 @@ ShadowReference capture(Store& store, const CapturePoint point) noexcept {
     record.frame_count = stored;
     record.frames_lost = depth - stored;
     if constexpr (Store::trace_capacity > 0) {
-        record.trace_count = host::capture_return_addresses(record.trace, Store::trace_capacity);
+        record.trace_count = host::capture_return_addresses(MutableView<uptr>(record.trace).data(), Store::trace_capacity);
     } else {
         record.trace_count = 0; // a release build, or the reserve, takes no trace (S5 = 1)
     }
@@ -88,8 +89,8 @@ ShadowReference capture(Store& store, const CapturePoint point) noexcept {
 inline void keep_text_whole(ShadowFrameRecord& frame) noexcept {
     const usize subject = frame.subject_count < shadow_subject_capacity ? frame.subject_count : shadow_subject_capacity;
     const usize name = frame.name_count < shadow_name_capacity ? frame.name_count : shadow_name_capacity;
-    frame.subject_count = static_cast<u32>(detail::utf8_prefix(frame.subject, subject, subject));
-    frame.name_count = static_cast<u32>(detail::utf8_prefix(frame.name, name, name));
+    frame.subject_count = static_cast<u32>(detail::utf8_prefix(View<char>(frame.subject).data(), subject, subject));
+    frame.name_count = static_cast<u32>(detail::utf8_prefix(View<char>(frame.name).data(), name, name));
 }
 
 template <typename Store>

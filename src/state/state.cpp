@@ -49,6 +49,7 @@
 #include "hosted/stack_bounds_backend.hpp"
 #include "hosted/thread_exit_backend.hpp"
 #include "stxlib/detail/early_exit.hpp"
+#include "stxlib/view.hpp"
 
 #include <atomic>
 #include <bit>
@@ -212,7 +213,7 @@ static_assert(sizeof(debugger_anchor_magic) == sizeof(stxlib_debugger_anchor.mag
 u32 claim_debugger_slot(const void* const store, const u32 frame_capacity) noexcept {
     const u64 thread = thread_exit_backend::os_thread_id();
     if (thread == 0) return no_debugger_slot;
-    DebuggerThreadSlot* const slots = process_state_instance.debugger_threads;
+    DebuggerThreadSlot* const slots = MutableView<DebuggerThreadSlot>(process_state_instance.debugger_threads).data();
     const u32 start = static_cast<u32>(thread % debugger_thread_capacity);
     for (u32 step = 0; step < debugger_thread_capacity; ++step) {
         const u32 index = (start + step) % debugger_thread_capacity;

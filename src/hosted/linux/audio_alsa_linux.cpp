@@ -417,6 +417,10 @@ class AlsaBackend final : public DeviceBackend {
 public:
     AlsaBackend() noexcept = default;
     ~AlsaBackend() override;
+    AlsaBackend(const AlsaBackend&) = delete;
+    AlsaBackend& operator=(const AlsaBackend&) = delete;
+    AlsaBackend(AlsaBackend&&) = delete;
+    AlsaBackend& operator=(AlsaBackend&&) = delete;
 
     [[nodiscard]] Backend kind() const noexcept override { return Backend::alsa; }
     [[nodiscard]] OperationStatus open(Engine& engine) noexcept override;

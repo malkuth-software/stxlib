@@ -22,6 +22,7 @@
 
 #include "stxlib/numeric_text.hpp"
 #include "stxlib/types.hpp"
+#include "stxlib/view.hpp"
 
 #include "algorithms/numeric_text_real.hpp"
 #include "core/subnormal.hpp"
@@ -143,7 +144,7 @@ void raise_letters(char* const first, char* const last) noexcept {
 Formatted write_magnitude(const MutableView<char> output, const u64 magnitude, const bool negative,
                           const IntegerFormat& format) noexcept {
     char scratch[short_scratch_bytes]{};
-    char* const first = scratch;
+    char* const first = MutableView<char>(scratch).data();
     const std::to_chars_result converted =
         std::to_chars(first, first + short_scratch_bytes, magnitude, static_cast<i32>(format.base));
     // 64 binary digits always fit the 128-byte scratch.
@@ -198,8 +199,9 @@ template <typename Real>
 [[gnu::noinline]] Formatted write_long_real(const MutableView<char> output, const Real value, const Piece sign,
                                             const RealFormat& format, const i32 precision) noexcept {
     char scratch[long_scratch_bytes]{};
+    const MutableView<char> room(scratch);
     const Formatted result =
-        write_converted(output, scratch, scratch + long_scratch_bytes, value, sign, format, precision);
+        write_converted(output, room.data(), room.data() + room.count(), value, sign, format, precision);
     return result;
 }
 
@@ -227,8 +229,9 @@ Formatted write_real_value(const MutableView<char> output, const Real given, con
         return result;
     }
     char scratch[short_scratch_bytes]{};
+    const MutableView<char> room(scratch);
     const Formatted result =
-        write_converted(output, scratch, scratch + short_scratch_bytes, value, sign, format, precision);
+        write_converted(output, room.data(), room.data() + room.count(), value, sign, format, precision);
     return result;
 }
 
@@ -862,7 +865,7 @@ bool round_decimal(const char* const digits, const usize count, const i64 scale,
     text[length] = '\0';
     u64 significand = 0;
     i64 exponent = 0;
-    decompose<Real>(std::strtod(text, nullptr), significand, exponent);
+    decompose<Real>(std::strtod(MutableView<char>(text).data(), nullptr), significand, exponent);
     // The digits as an integer, nine at a time.
     BigInteger big{};
     usize index = 0;
@@ -985,7 +988,7 @@ RealReadResult<Real> read_real(const char* const first, const char* const last) 
         scale -= 1;
     }
     Real magnitude = 0;
-    if (!round_decimal<Real>(digits, count, scale, magnitude)) {
+    if (!round_decimal<Real>(MutableView<char>(digits).data(), count, scale, magnitude)) {
         result.status = RealRead::overflow;
         return result;
     }

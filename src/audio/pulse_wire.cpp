@@ -6,6 +6,7 @@
 
 #include "stxlib/casts.hpp"
 #include "stxlib/text.hpp"
+#include "stxlib/view.hpp"
 
 #include "core/host_failure.hpp"
 
@@ -405,7 +406,7 @@ bool TagReader::get_format_info() noexcept {
 // ---- control packets ----
 
 ControlPacket::ControlPacket(const Command command, const u32 request_tag) noexcept
-    : writer_(MutableView<Byte>(bytes_ + descriptor_bytes, control_packet_capacity - descriptor_bytes)) {
+    : writer_(MutableView<Byte>(bytes_).from(descriptor_bytes)) {
     writer_.put_u32(static_cast<u32>(command));
     writer_.put_u32(request_tag);
 }
@@ -414,8 +415,8 @@ View<Byte> ControlPacket::finish() noexcept {
     if (!writer_.ok()) return View<Byte>();
     Descriptor descriptor{};
     descriptor.length = static_cast<u32>(writer_.size());
-    encode_descriptor(descriptor, bytes_);
-    const View<Byte> result(bytes_, descriptor_bytes + writer_.size());
+    encode_descriptor(descriptor, MutableView<Byte>(bytes_).data());
+    const View<Byte> result = View<Byte>(bytes_).first(descriptor_bytes + writer_.size());
     return result;
 }
 
@@ -493,7 +494,7 @@ View<Byte> build_create_playback_stream(ControlPacket& packet STXLIB_LIFETIMEBOU
     writer.put_cvolume(request.spec.channels, volume_norm);
     // v12: no_remap, no_remix, fix_format, fix_rate, fix_channels, no_move,
     // variable_rate.
-    for (int flag = 0; flag < 7; ++flag) writer.put_boolean(false);
+    for (i32 flag = 0; flag < 7; ++flag) writer.put_boolean(false);
     // v13: start_muted, adjust_latency, proplist.
     writer.put_boolean(false);
     writer.put_boolean(true);
@@ -523,7 +524,7 @@ View<Byte> build_create_record_stream(ControlPacket& packet STXLIB_LIFETIMEBOUND
     writer.put_boolean(request.corked);
     writer.put_u32(request.attributes.fragsize);
     // v12: the seven remap and move flags.
-    for (int flag = 0; flag < 7; ++flag) writer.put_boolean(false);
+    for (i32 flag = 0; flag < 7; ++flag) writer.put_boolean(false);
     // v13: peak_detect, adjust_latency, proplist, direct_on_input.
     writer.put_boolean(false);
     writer.put_boolean(true);
@@ -537,7 +538,7 @@ View<Byte> build_create_record_stream(ControlPacket& packet STXLIB_LIFETIMEBOUND
     // relative_volume, passthrough.
     writer.put_u8(0);
     writer.put_cvolume(request.spec.channels, volume_norm);
-    for (int flag = 0; flag < 5; ++flag) writer.put_boolean(false);
+    for (i32 flag = 0; flag < 5; ++flag) writer.put_boolean(false);
     return packet.finish();
 }
 
@@ -579,7 +580,7 @@ bool read_client_name_reply(TagReader& reader, u32& client_index) noexcept {
 bool read_server_info(TagReader& reader, ServerInfo& info) noexcept {
     TextView text;
     bool present = false;
-    for (int field = 0; field < 4; ++field) {
+    for (i32 field = 0; field < 4; ++field) {
         if (!reader.get_string(text, present)) return false;
     }
     if (!reader.get_sample_spec(info.spec)) return false;

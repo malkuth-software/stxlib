@@ -5,6 +5,7 @@
 // and style); the text is decoded in full, not cut to ASCII.
 
 #include "stxlib/font_file.hpp"
+#include "stxlib/view.hpp"
 
 #include "algorithms/glyphs/font_reader.hpp"
 
@@ -234,9 +235,8 @@ OperationStatus font_name_t::operator()(const Font& font, const u32 name_id, Vec
 namespace {
 
 // The first of up to three names the font has.
-[[nodiscard]] OperationStatus first_name(const Font& font, const u32* const ids, const usize count,
-                                         Vector<char>& text) noexcept {
-    for (usize index = 0; index < count; ++index) {
+[[nodiscard]] OperationStatus first_name(const Font& font, const View<u32> ids, Vector<char>& text) noexcept {
+    for (usize index = 0; index < ids.count(); ++index) {
         const OperationStatus found = font_name(font, ids[index], text);
         if (found.failed() || !text.empty()) return found;
     }
@@ -254,7 +254,8 @@ OperationStatus family_name_t::operator()(const Font& font, Vector<char>& text) 
     const u32 consistent[2] = {name_typographic_family, name_family};
     const u32 otherwise[3] = {name_wws_family, name_typographic_family, name_family};
     const bool wws = wws_consistent(font);
-    const OperationStatus found = wws ? first_name(font, consistent, 2, text) : first_name(font, otherwise, 3, text);
+    const OperationStatus found = wws ? first_name(font, View<u32>(consistent), text)
+                                         : first_name(font, View<u32>(otherwise), text);
     return found;
 }
 
@@ -262,7 +263,8 @@ OperationStatus style_name_t::operator()(const Font& font, Vector<char>& text) c
     const u32 consistent[2] = {name_typographic_style, name_style};
     const u32 otherwise[3] = {name_wws_style, name_typographic_style, name_style};
     const bool wws = wws_consistent(font);
-    const OperationStatus found = wws ? first_name(font, consistent, 2, text) : first_name(font, otherwise, 3, text);
+    const OperationStatus found = wws ? first_name(font, View<u32>(consistent), text)
+                                         : first_name(font, View<u32>(otherwise), text);
     return found;
 }
 

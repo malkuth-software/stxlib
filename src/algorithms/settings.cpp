@@ -330,7 +330,7 @@ bool copy_table(const EntryTable& table, EntryTable& output) noexcept {
 
 constexpr char hex_digits[] = "0123456789abcdef";
 
-int hex_value(const char c) noexcept {
+i32 hex_value(const char c) noexcept {
     if (c >= '0' && c <= '9') return c - '0';
     if (c >= 'a' && c <= 'f') return c - 'a' + 10;
     if (c >= 'A' && c <= 'F') return c - 'A' + 10;
@@ -376,8 +376,8 @@ bool unescape(const TextView value, Vector<char>& output) noexcept {
             index = index + 2;
         } else if (kind == 'x') {
             if (index + 3 >= value.count()) return false;
-            const int high = hex_value(value.data()[index + 2]);
-            const int low = hex_value(value.data()[index + 3]);
+            const i32 high = hex_value(value.data()[index + 2]);
+            const i32 low = hex_value(value.data()[index + 3]);
             if (high < 0 || low < 0) return false;
             if (output.push(static_cast<char>((high << 4) | low)).failed()) return false;
             index = index + 4;
@@ -489,8 +489,8 @@ Verdict parse_file(const View<Byte> bytes, ParsedFile& parsed) noexcept {
             const hash::Digest digest = digest_of(data, start);
             bool matches = true;
             for (usize index = 0; index < hash::digest_bytes; ++index) {
-                const int high = hex_value(line.data()[check_prefix.count() + 2 * index]);
-                const int low = hex_value(line.data()[check_prefix.count() + 2 * index + 1]);
+                const i32 high = hex_value(line.data()[check_prefix.count() + 2 * index]);
+                const i32 low = hex_value(line.data()[check_prefix.count() + 2 * index + 1]);
                 if (high < 0 || low < 0) return Verdict::damaged;
                 if (static_cast<Byte>((high << 4) | low) != digest.bytes[index]) matches = false;
             }
@@ -1159,8 +1159,8 @@ OperationResult<SaveOutcome> save_failure(const OperationStatus status) noexcept
 
 OperationResult<SaveOutcome> save_locked(StoreState& state) noexcept {
     const SchemaState& schema = *state.schema;
-    constexpr int attempts = 3;
-    for (int attempt = 0; attempt < attempts; ++attempt) {
+    constexpr i32 attempts = 3;
+    for (i32 attempt = 0; attempt < attempts; ++attempt) {
         Snapshot now{};
         EntryTable disk{};
         bool disk_valid = false;

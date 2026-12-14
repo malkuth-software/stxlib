@@ -39,6 +39,7 @@
 #include "core/growable.hpp"
 #include "stxlib/detail/utf8.hpp"
 #include "stxlib/types.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib::wtf8 {
 
@@ -132,8 +133,8 @@ namespace stxlib::wtf8 {
         const char first = bytes[index];
         if (length == 0 || (length == 1 && (first == ':' || first == '\\'))) {
             char escaped[4]{};
-            const usize written = encode(0xdc00U + static_cast<u8>(first), escaped);
-            if (!output.append(escaped, written)) return false;
+            const usize written = encode(0xdc00U + static_cast<u8>(first), MutableView<char>(escaped).data());
+            if (!output.append(View<char>(escaped).data(), written)) return false;
             index = index + 1;
             continue;
         }
@@ -212,8 +213,8 @@ template <typename Unit>
             }
         }
         char encoded[4]{};
-        const usize written = encode(code_point, encoded);
-        if (!output.append(encoded, written)) return false;
+        const usize written = encode(code_point, MutableView<char>(encoded).data());
+        if (!output.append(View<char>(encoded).data(), written)) return false;
     }
     return true;
 }

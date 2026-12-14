@@ -65,6 +65,9 @@ public:
     Engine() noexcept = default;
     Engine(const Engine&) = delete;
     Engine& operator=(const Engine&) = delete;
+    Engine(Engine&&) = delete;
+    Engine& operator=(Engine&&) = delete;
+    ~Engine() = default;
 
     // Validates and keeps the configuration (device names are copied).
     // Failures: invalid_argument with the field in the message.

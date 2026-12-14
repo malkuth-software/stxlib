@@ -39,6 +39,10 @@ class NullBackend final : public DeviceBackend {
 public:
     explicit NullBackend(const NullDeviceSetup& setup) noexcept : setup_(setup) {}
     ~NullBackend() override;
+    NullBackend(const NullBackend&) = delete;
+    NullBackend& operator=(const NullBackend&) = delete;
+    NullBackend(NullBackend&&) = delete;
+    NullBackend& operator=(NullBackend&&) = delete;
 
     [[nodiscard]] Backend kind() const noexcept override { return Backend::null; }
     [[nodiscard]] OperationStatus open(Engine& engine) noexcept override;

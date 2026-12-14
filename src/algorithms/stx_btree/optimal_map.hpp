@@ -422,7 +422,7 @@ private:
 
     [[nodiscard]] STXLIB_BTREE_ALWAYS_INLINE NodeStep search_node(const Node& node, const Query& query) const noexcept {
         const Slot target = window_slot(query, node.prefix);
-        const detail::EqualRange equal = Count::equal_range(node.slots, target, node.length);
+        const detail::EqualRange equal = Count::equal_range(View<Slot>(node.slots).data(), target, node.length);
         if (equal.end == equal.begin) {
             return NodeStep{.found = false, .position = equal.begin};
         }

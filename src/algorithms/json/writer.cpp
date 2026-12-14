@@ -6,6 +6,7 @@
 
 #include "stxlib/numeric_text.hpp"
 #include "stxlib/casts.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib {
 
@@ -85,7 +86,7 @@ void JsonWriter::append_escaped(const TextView text, const usize source_offset) 
             constexpr char digits[] = "0123456789abcdef";
             hex[4] = digits[byte >> 4];
             hex[5] = digits[byte & 0xF];
-            replacement = hex;
+            replacement = View<char>(hex).data();
             escaped_length = 1;
         } else if (byte == 0xE2 && index + 2 < count && static_cast<unsigned char>(bytes[index + 1]) == 0x80 &&
                    (static_cast<unsigned char>(bytes[index + 2]) == 0xA8 ||
@@ -285,7 +286,7 @@ void JsonWriter::base64(const View<Byte> bytes) noexcept {
         filled = filled + 4;
         index = index + 3;
         if (filled == sizeof chunk) {
-            append(detail::TextViewAccess::adopt_validated(chunk, filled));
+            append(detail::TextViewAccess::adopt_validated_prefix(chunk, filled));
             filled = 0;
         }
     }
@@ -301,7 +302,7 @@ void JsonWriter::base64(const View<Byte> bytes) noexcept {
         chunk[filled + 3] = '=';
         filled = filled + 4;
     }
-    if (filled > 0) append(detail::TextViewAccess::adopt_validated(chunk, filled));
+    if (filled > 0) append(detail::TextViewAccess::adopt_validated_prefix(chunk, filled));
     append("\"");
     after_value();
 }

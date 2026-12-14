@@ -19,6 +19,7 @@
 #include "stxlib/require.hpp"
 #include "stxlib/thread_records.hpp"
 #include "stxlib/types.hpp"
+#include "stxlib/view.hpp"
 
 #include <atomic>
 #include <new>
@@ -148,19 +149,19 @@ void require_predicate(const WaitPredicate predicate) noexcept {
 
 } // namespace
 
-Mutex::Mutex() noexcept { thread_backend::mutex_create(storage_); }
+Mutex::Mutex() noexcept { thread_backend::mutex_create(MutableView<unsigned char>(storage_).data()); }
 
 Mutex::~Mutex() {
 #if defined(STXLIB_LOCK_CHECKS)
     if (owner_of(owner_) != 0) lock_defect("a Mutex was destroyed while held");
 #endif
-    thread_backend::mutex_destroy(storage_);
+    thread_backend::mutex_destroy(MutableView<unsigned char>(storage_).data());
 }
 
 void Mutex::lock() noexcept {
 #if defined(STXLIB_LOCK_CHECKS)
     const u64 caller = check_not_held(owner_);
-    thread_backend::mutex_lock(storage_);
+    thread_backend::mutex_lock(MutableView<unsigned char>(storage_).data());
     set_owner(owner_, caller);
 #else
     thread_backend::mutex_lock(storage_);
@@ -172,7 +173,7 @@ bool Mutex::try_lock() noexcept {
     // A try on a mutex the caller holds is the same defect (the host's
     // answer would be EBUSY on one host and EDEADLK or success on another).
     const u64 caller = check_not_held(owner_);
-    const bool result = thread_backend::mutex_try_lock(storage_);
+    const bool result = thread_backend::mutex_try_lock(MutableView<unsigned char>(storage_).data());
     if (result) set_owner(owner_, caller);
 #else
     const bool result = thread_backend::mutex_try_lock(storage_);
@@ -185,20 +186,26 @@ void Mutex::unlock() noexcept {
     check_held(owner_);
     set_owner(owner_, 0);
 #endif
-    thread_backend::mutex_unlock(storage_);
+    thread_backend::mutex_unlock(MutableView<unsigned char>(storage_).data());
 }
 
-ConditionVariable::ConditionVariable() noexcept { thread_backend::condition_create(storage_); }
+ConditionVariable::ConditionVariable() noexcept {
+    thread_backend::condition_create(MutableView<unsigned char>(storage_).data());
+}
 
-ConditionVariable::~ConditionVariable() { thread_backend::condition_destroy(storage_); }
+ConditionVariable::~ConditionVariable() {
+    thread_backend::condition_destroy(MutableView<unsigned char>(storage_).data());
+}
 
 namespace {
 
 // One host wait, interval or not. The host releases the mutex for the wait,
 // so in check builds the owner is cleared before and restored after. True
 // when the host reports a timeout.
-bool host_wait(unsigned char* const condition, unsigned char* const mutex_storage, u64& owner, const bool timed,
+bool host_wait(unsigned char (&condition_storage)[64], unsigned char (&mutex_storage)[64], u64& owner, const bool timed,
                const Duration interval) noexcept {
+    unsigned char* const condition = MutableView<unsigned char>(condition_storage).data();
+    unsigned char* const mutex = MutableView<unsigned char>(mutex_storage).data();
 #if defined(STXLIB_LOCK_CHECKS)
     check_held(owner);
     const u64 caller = owner_of(owner);
@@ -208,9 +215,9 @@ bool host_wait(unsigned char* const condition, unsigned char* const mutex_storag
 #endif
     bool host_timeout = false;
     if (timed) {
-        host_timeout = thread_backend::condition_wait_for(condition, mutex_storage, interval);
+        host_timeout = thread_backend::condition_wait_for(condition, mutex, interval);
     } else {
-        thread_backend::condition_wait(condition, mutex_storage);
+        thread_backend::condition_wait(condition, mutex);
     }
 #if defined(STXLIB_LOCK_CHECKS)
     set_owner(owner, caller);
@@ -287,9 +294,13 @@ WaitResult ConditionVariable::wait_for(UniqueLock& lock, const WaitPredicate pre
     return result;
 }
 
-void ConditionVariable::notify_one() noexcept { thread_backend::condition_notify_one(storage_); }
+void ConditionVariable::notify_one() noexcept {
+    thread_backend::condition_notify_one(MutableView<unsigned char>(storage_).data());
+}
 
-void ConditionVariable::notify_all() noexcept { thread_backend::condition_notify_all(storage_); }
+void ConditionVariable::notify_all() noexcept {
+    thread_backend::condition_notify_all(MutableView<unsigned char>(storage_).data());
+}
 
 // ---- RecursiveMutex -----------------------------------------------------------
 

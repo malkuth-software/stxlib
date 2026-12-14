@@ -25,6 +25,7 @@
 #include "state/state.hpp"
 
 #include "stxlib/require.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib {
 
@@ -65,10 +66,10 @@ u32 enter_on(Store& thread, const detail::FramePush& push) noexcept {
         entry.second = push.second;
         entry.sequence = push.sequence;
         u32 flags = 0;
-        if (copy_text(push.subject, entry.subject, shadow_subject_capacity, entry.subject_count)) {
+        if (copy_text(push.subject, MutableView<char>(entry.subject).data(), shadow_subject_capacity, entry.subject_count)) {
             flags = flags | shadow_subject_truncated;
         }
-        if (copy_text(push.name, entry.name, shadow_name_capacity, entry.name_count)) {
+        if (copy_text(push.name, MutableView<char>(entry.name).data(), shadow_name_capacity, entry.name_count)) {
             flags = flags | shadow_name_truncated;
         }
         entry.flags = flags;

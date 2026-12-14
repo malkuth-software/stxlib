@@ -41,6 +41,9 @@ public:
     FloatRing() noexcept = default;
     FloatRing(const FloatRing&) = delete;
     FloatRing& operator=(const FloatRing&) = delete;
+    FloatRing(FloatRing&&) = delete;
+    FloatRing& operator=(FloatRing&&) = delete;
+    ~FloatRing() = default;
 
     // Allocates at least `floats` floats (rounded up to a power of two).
     // Before any thread uses the ring.

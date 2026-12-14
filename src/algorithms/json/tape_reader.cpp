@@ -8,6 +8,7 @@
 
 #include "algorithms/json/scan.hpp"
 #include "stxlib/casts.hpp"
+#include "stxlib/view.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -136,10 +137,10 @@ constexpr usize largest_input = static_cast<usize>(u32_max) - 1;
     return at;
 }
 
-[[nodiscard]] int hex_value(const unsigned char byte) noexcept {
-    if (byte >= '0' && byte <= '9') return static_cast<int>(byte - '0');
-    if (byte >= 'a' && byte <= 'f') return static_cast<int>(byte - 'a') + 10;
-    if (byte >= 'A' && byte <= 'F') return static_cast<int>(byte - 'A') + 10;
+[[nodiscard]] i32 hex_value(const unsigned char byte) noexcept {
+    if (byte >= '0' && byte <= '9') return static_cast<i32>(byte - '0');
+    if (byte >= 'a' && byte <= 'f') return static_cast<i32>(byte - 'a') + 10;
+    if (byte >= 'A' && byte <= 'F') return static_cast<i32>(byte - 'A') + 10;
     return -1;
 }
 
@@ -218,7 +219,7 @@ struct NameOrder final {
         const JsonNode& right_node = nodes[right];
         const std::string_view left_text(arena + left_node.offset, left_node.bytes);
         const std::string_view right_text(arena + right_node.offset, right_node.bytes);
-        const int order = left_text.compare(right_text);
+        const i32 order = left_text.compare(right_text);
         if (order != 0) return order < 0;
         return left < right;
     }
@@ -654,12 +655,12 @@ private:
         // exactly.
         if (length <= 16U && size - start >= 16U) {
             char block[16];
-            std::memcpy(block, text + start, sizeof(block));
-            std::memcpy(arena_ + start, block, sizeof(block));
+            std::memcpy(MutableView<char>(block).data(), text + start, sizeof(block));
+            std::memcpy(arena_ + start, View<char>(block).data(), sizeof(block));
         } else if (length <= 32U && size - start >= 32U) {
             char block[32];
-            std::memcpy(block, text + start, sizeof(block));
-            std::memcpy(arena_ + start, block, sizeof(block));
+            std::memcpy(MutableView<char>(block).data(), text + start, sizeof(block));
+            std::memcpy(arena_ + start, View<char>(block).data(), sizeof(block));
         } else {
             std::memcpy(arena_ + start, text + start, length);
         }
@@ -670,14 +671,14 @@ private:
 
     // Four hexadecimal digits at `at`; -1 with the error offset set when
     // they are not there.
-    [[nodiscard]] int read_hex4(const std::size_t at) noexcept {
+    [[nodiscard]] i32 read_hex4(const std::size_t at) noexcept {
         if (size_ - at < 4U) {
             error_offset_ = at;
             return -1;
         }
-        int value = 0;
+        i32 value = 0;
         for (std::size_t index = 0U; index < 4U; ++index) {
-            const int digit = hex_value(static_cast<unsigned char>(text_[at + index]));
+            const i32 digit = hex_value(static_cast<unsigned char>(text_[at + index]));
             if (digit < 0) {
                 error_offset_ = at + index;
                 return -1;
@@ -726,7 +727,7 @@ private:
             decoded[0] = '\t';
             break;
         case 'u': {
-            const int first = read_hex4(escape + 2U);
+            const i32 first = read_hex4(escape + 2U);
             if (first < 0) {
                 read.error = JsonError::invalid_escape;
                 return read;
@@ -743,7 +744,7 @@ private:
                     read.error = fail(JsonError::invalid_unicode_escape, escape);
                     return read;
                 }
-                const int second = read_hex4(pair + 2U);
+                const i32 second = read_hex4(pair + 2U);
                 if (second < 0) {
                     read.error = JsonError::invalid_escape;
                     return read;
@@ -790,7 +791,7 @@ private:
         }
         // The decoded form is never longer than the escape, and write <=
         // escape, so the arena store stays below what is still to be read.
-        std::memcpy(arena_ + write, decoded, length);
+        std::memcpy(arena_ + write, View<char>(decoded).data(), length);
         read.write = write + length;
         read.read = escape + consumed;
         return read;
@@ -867,8 +868,8 @@ private:
                             return result;
                         }
                         char sequence[4];
-                        std::memcpy(sequence, text + read, sizeof(sequence));
-                        std::memcpy(arena + write, sequence, sizeof(sequence));
+                        std::memcpy(MutableView<char>(sequence).data(), text + read, sizeof(sequence));
+                        std::memcpy(arena + write, View<char>(sequence).data(), sizeof(sequence));
                         write += quick;
                         read += quick;
                         continue;

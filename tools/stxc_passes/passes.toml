@@ -247,7 +247,10 @@ exempt = ["host", "generated"]
 # extents it registers (STXC C2, proofs/REPORT.md), so the array's decay
 # after it, in its block, is covered. The conv kernels register their local
 # arrays with it too; conv's accesses are not lane-checked, so there the
-# registration is trusted (src/algorithms/conv/kernels.hpp).
+# registration is trusted (src/algorithms/conv/kernels.hpp). The other
+# helpers take the array itself and check the count they are given against
+# its bound (adopt_validated_prefix, the exact predicates' expansion forms),
+# or index slots of a StorageFor whose Count bounds the index (casts.hpp).
 [pass.options]
 helpers = [
     "stxlib::View::View",
@@ -255,6 +258,12 @@ helpers = [
     "stxlib::TextView::TextView",
     "stxlib::Operation::Operation",
     "stxlib::fft::detail::CheckedLocalExtent::CheckedLocalExtent",
+    "stxlib::detail::TextViewAccess::adopt_validated_prefix",
+    "stxlib::float_exact::detail::bounded_expansion_sum_t::*",
+    "stxlib::float_exact::detail::bounded_expansion_product_t::*",
+    "stxlib::float_exact::detail::bounded_expansion_sign_t::*",
+    "stxlib::storage_slot_t::*",
+    "stxlib::storage_object_t::*",
 ]
 extent_checks = ["stxlib::fft::detail::CheckedLocalExtent::CheckedLocalExtent"]
 

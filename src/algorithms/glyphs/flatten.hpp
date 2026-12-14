@@ -15,6 +15,7 @@
 
 #include "algorithms/glyphs/chords.hpp"
 #include "stxlib/glyph_mask.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib::glyphs::detail {
 
@@ -162,7 +163,7 @@ inline void add_cubic(Target& work, const Fixed start, const Fixed first, const 
     usize arc = 0;
     Fixed current = start;
     for (;;) {
-        Fixed* const a = stack + arc;
+        Fixed* const a = MutableView<Fixed>(stack).data() + arc;
         const bool flat = magnitude(2 * a[0].x - 3 * a[1].x + a[3].x) <= half_pixel &&
                           magnitude(2 * a[0].y - 3 * a[1].y + a[3].y) <= half_pixel &&
                           magnitude(a[0].x - 3 * a[2].x + 2 * a[3].x) <= half_pixel &&

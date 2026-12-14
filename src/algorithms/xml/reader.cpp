@@ -33,6 +33,7 @@
 
 #include "algorithms/xml/characters.hpp"
 #include "algorithms/xml/core.hpp"
+#include "stxlib/view.hpp"
 #include "stxlib/xml.hpp"
 
 #include <new>
@@ -274,7 +275,8 @@ private:
         // Not UTF-8, so compared as bytes rather than as TextView literals.
         constexpr char utf16_big_endian[2] = {static_cast<char>(0xFE), static_cast<char>(0xFF)};
         constexpr char utf16_little_endian[2] = {static_cast<char>(0xFF), static_cast<char>(0xFE)};
-        const bool utf16_mark = looking_at_bytes(utf16_big_endian, 2) || looking_at_bytes(utf16_little_endian, 2);
+        const bool utf16_mark = looking_at_bytes(View<char>(utf16_big_endian).data(), 2) ||
+                                looking_at_bytes(View<char>(utf16_little_endian).data(), 2);
         const bool zero_byte = count_ >= 2U && (bytes_[0] == '\0' || bytes_[1] == '\0');
         if (utf16_mark || zero_byte) return fail(Error::unsupported_encoding, 0);
         return true;
@@ -538,7 +540,7 @@ private:
                 u32 scalar = 0;
                 if (!parse_character_reference(reference, scalar)) return false;
                 char encoded[4] = {};
-                const usize written = encode_utf8(scalar, encoded);
+                const usize written = encode_utf8(scalar, MutableView<char>(encoded).data());
                 for (usize index = 0; index < written; ++index) {
                     if (!push_entity_byte(encoded[index])) return false;
                 }
@@ -834,8 +836,8 @@ private:
         // A reference is at least four bytes ("&#9;") and its UTF-8 at most
         // four, so the arena never runs ahead of the input.
         char encoded[4] = {};
-        const usize written = encode_utf8(value, encoded);
-        const bool appended = append_bytes(encoded, written);
+        const usize written = encode_utf8(value, MutableView<char>(encoded).data());
+        const bool appended = append_bytes(View<char>(encoded).data(), written);
         return appended;
     }
 
@@ -1229,32 +1231,32 @@ private:
         while (open_count_ != 0U) {
             if (at_end()) return fail(Error::unexpected_end, offset_);
             const char byte = bytes_[offset_];
-            bool read = false;
+            bool advanced = false;
             if (byte == '&') {
-                read = read_reference(false);
-                if (read && run_bytes(top_frame()) > limits_.maximum_value_bytes) {
+                advanced = read_reference(false);
+                if (advanced && run_bytes(top_frame()) > limits_.maximum_value_bytes) {
                     return fail(Error::value_too_long, offset_);
                 }
             } else if (byte != '<') {
-                read = read_character_data();
+                advanced = read_character_data();
             } else if (looking_at("</")) {
-                read = read_end_tag();
+                advanced = read_end_tag();
             } else if (looking_at("<!--")) {
-                read = read_comment();
+                advanced = read_comment();
             } else if (looking_at("<![CDATA[")) {
                 if (!lenient()) return fail(Error::cdata_refused, offset_);
-                read = read_cdata();
+                advanced = read_cdata();
             } else if (looking_at("<!DOCTYPE")) {
                 return fail(Error::doctype_refused, offset_);
             } else if (looking_at("<!")) {
                 return fail(Error::syntax_error, offset_);
             } else if (looking_at("<?")) {
                 if (!lenient()) return fail(Error::processing_instruction_refused, offset_);
-                read = skip_processing_instruction();
+                advanced = skip_processing_instruction();
             } else {
-                read = read_start_tag();
+                advanced = read_start_tag();
             }
-            if (!read) return false;
+            if (!advanced) return false;
         }
         return true;
     }

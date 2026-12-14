@@ -21,6 +21,7 @@
 #include "stxlib/path.hpp"
 #include "stxlib/text.hpp"
 #include "stxlib/threads.hpp"
+#include "stxlib/view.hpp"
 
 #include "core/host_failure.hpp"
 
@@ -175,6 +176,10 @@ class PulseBackend final : public DeviceBackend {
 public:
     PulseBackend() noexcept = default;
     ~PulseBackend() override;
+    PulseBackend(const PulseBackend&) = delete;
+    PulseBackend& operator=(const PulseBackend&) = delete;
+    PulseBackend(PulseBackend&&) = delete;
+    PulseBackend& operator=(PulseBackend&&) = delete;
 
     [[nodiscard]] Backend kind() const noexcept override { return Backend::pulse; }
     [[nodiscard]] OperationStatus open(Engine& engine) noexcept override;
@@ -430,8 +435,8 @@ void PulseBackend::run(const StopSignal& stop, void* const context) noexcept {
 OperationStatus PulseBackend::connect(const SessionSetup& setup, const StopSignal* const stop) noexcept {
     char path[path_capacity]{};
     usize path_count = 0;
-    if (!server_path(path, path_count)) return no_server();
-    const OperationResult<TextView> name = validate_utf8(path, path_count);
+    if (!server_path(MutableView<char>(path).data(), path_count)) return no_server();
+    const OperationResult<TextView> name = validate_utf8(View<char>(path).data(), path_count);
     if (name.failed()) return no_server();
     const OperationStatus allocated = session_.allocate();
     if (allocated.failed()) return allocated;
@@ -463,7 +468,7 @@ OperationStatus PulseBackend::connect(const SessionSetup& setup, const StopSigna
     ended_ = false;
     Byte cookie[pulse::cookie_bytes]{};
     SessionSetup with_cookie = setup;
-    if (read_cookie(cookie)) with_cookie.cookie = View<Byte>(cookie, pulse::cookie_bytes);
+    if (read_cookie(MutableView<Byte>(cookie).data())) with_cookie.cookie = View<Byte>(cookie);
     const SessionHandler handler{.context = this,
                                  .recorded = &PulseBackend::on_recorded,
                                  .signal = &PulseBackend::on_signal,

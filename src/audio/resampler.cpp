@@ -7,6 +7,7 @@
 #include "audio/resampler.hpp"
 
 #include "stxlib/math.hpp"
+#include "stxlib/view.hpp"
 
 #include <cstring>
 
@@ -485,8 +486,8 @@ void run_up(const UpStage& stage, const float* const x, const i32 k, float* cons
     for (; j + 16 <= k; j += 16) {
         V4 even[4];
         V4 odd[4];
-        up_even_x4(stage, x + j, even);
-        up_odd_x4(stage, x + j, odd);
+        up_even_x4(stage, x + j, MutableView<V4>(even).data());
+        up_odd_x4(stage, x + j, MutableView<V4>(odd).data());
         for (i32 v = 0; v < 4; ++v) store_zipped(u + 2 * j + 8 * v, even[v], odd[v]);
     }
     for (; j < k; j += 4) store_zipped(u + 2 * j, up_even(stage, x + j), up_odd(stage, x + j));
@@ -575,7 +576,7 @@ void read4(const float* const u, const i32* const cell, const float* const fract
     for (i32 r = 0; r < 6; ++r) {
         float gathered[4];
         for (i32 lane = 0; lane < 4; ++lane) gathered[lane] = u[cell[lane] + r - 2];
-        accumulator = multiply_add4(accumulator, weights[r], load4(gathered));
+        accumulator = multiply_add4(accumulator, weights[r], load4(View<float>(gathered).data()));
     }
     store4(out, accumulator);
 }
@@ -834,7 +835,7 @@ usize Resampler::run(const float* const in, const usize frames, float* const out
         }
         i32 i = 0;
         // Halving stages (prove_dec).
-        for (i32 j = 0; j < halving_; ++j, ++i) {
+        for (i32 j = 0; j < halving_; ++j) {
             const i32 k = rs_dec_count(&fifos_[i], &fifos_[i + 1]);
             if (k > 0) {
                 for (u32 channel = 0; channel < channels_; ++channel) {
@@ -844,9 +845,10 @@ usize Resampler::run(const float* const in, const usize frames, float* const out
                 rs_produce(&fifos_[i + 1], k);
                 moved = true;
             }
+            i = i + 1;
         }
         // The four x2 stages (prove_up).
-        for (i32 s = 0; s < 4; ++s, ++i) {
+        for (i32 s = 0; s < 4; ++s) {
             const i32 k = rs_up_count(&fifos_[i], &fifos_[i + 1]);
             if (k > 0) {
                 for (u32 channel = 0; channel < channels_; ++channel) {
@@ -856,6 +858,7 @@ usize Resampler::run(const float* const in, const usize frames, float* const out
                 rs_produce(&fifos_[i + 1], 2 * k);
                 moved = true;
             }
+            i = i + 1;
         }
         // The read (prove_read).
         {
@@ -863,17 +866,19 @@ usize Resampler::run(const float* const in, const usize frames, float* const out
             rs_fifo& v = fifos_[i + 1];
             int32_t cells[4];
             uint64_t fractions[4];
+            const MutableView<int32_t> cell_view(cells);
+            const MutableView<uint64_t> fraction_view(fractions);
             bool any = false;
-            while (rs_read_plan(&reader_, &u, &v, cells, fractions) != 0) {
+            while (rs_read_plan(&reader_, &u, &v, cell_view.data(), fraction_view.data()) != 0) {
                 float tail[4];
                 for (i32 lane = 0; lane < 4; ++lane) {
                     // The top 24 bits of the fraction, exact in a float.
                     tail[lane] = static_cast<float>(fractions[lane] >> 40) * (1.0F / 16777216.0F);
                 }
                 for (u32 channel = 0; channel < channels_; ++channel) {
-                    read4(read_pointer(channel, i), cells, tail, write_pointer(channel, i + 1));
+                    read4(read_pointer(channel, i), cell_view.data(), View<float>(tail).data(), write_pointer(channel, i + 1));
                 }
-                rs_read_advance(&reader_, cells, fractions);
+                rs_read_advance(&reader_, cell_view.data(), fraction_view.data());
                 rs_produce(&v, 4);
                 any = true;
             }

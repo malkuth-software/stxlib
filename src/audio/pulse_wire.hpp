@@ -274,6 +274,9 @@ public:
     ControlPacket(Command command, u32 request_tag) noexcept;
     ControlPacket(const ControlPacket&) = delete;
     ControlPacket& operator=(const ControlPacket&) = delete;
+    ControlPacket(ControlPacket&&) = delete;
+    ControlPacket& operator=(ControlPacket&&) = delete;
+    ~ControlPacket() = default;
 
     [[nodiscard]] TagWriter& writer() noexcept { return writer_; }
     // The whole frame; empty when a put did not fit.

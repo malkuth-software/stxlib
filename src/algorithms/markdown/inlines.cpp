@@ -28,6 +28,7 @@
 //   nothing is copied to put "mailto:" before it.
 
 #include "algorithms/markdown/internal.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib::markdown::detail {
 
@@ -137,7 +138,7 @@ struct CodeSpan final {
 // that closed nothing, and `reached_end` whether a search has already run
 // to the block's end: together they keep the searches linear.
 [[nodiscard]] bool find_code_span(const Context& ctx, const Inline& state, const u32 line, const u32 begin, CodeSpan& span,
-                                  u32* const last_closers, bool& reached_end) noexcept {
+                                  u32 (&last_closers)[code_span_longest], bool& reached_end) noexcept {
     u32 line_end = ctx.lines[line].end;
     u32 opener_end = begin;
     while (opener_end < line_end && ctx.text[opener_end] == '`') opener_end = opener_end + 1;
@@ -263,7 +264,8 @@ struct CodeSpan final {
 // Reads the block once and adds a mark for every byte that may mean
 // something. Ends with the sentinel.
 [[nodiscard]] bool collect_marks(Context& ctx, const Inline& state) noexcept {
-    const bool* const is_mark = ctx.options.strikethrough ? strikethrough_marks.is_mark : plain_marks.is_mark;
+    const bool* const is_mark =
+        View<bool>(ctx.options.strikethrough ? strikethrough_marks.is_mark : plain_marks.is_mark).data();
     u32 last_closers[code_span_longest] = {};
     bool reached_end = false;
     const u32 block_end = ctx.lines[state.line_limit - 1].end;
@@ -352,7 +354,8 @@ struct CodeSpan final {
             if (ch == '&') {
                 u32 end = 0;
                 char decoded[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-                if (reference_at(ctx.text, offset, line_end, end) && decode_reference(ctx.text, offset, end, decoded) != 0) {
+                if (reference_at(ctx.text, offset, line_end, end) &&
+                    decode_reference(ctx.text, offset, end, MutableView<char>(decoded).data()) != 0) {
                     if (!add_mark(ctx, ch, offset, end, mark_flags::resolved)) return false;
                     offset = end;
                     continue;
@@ -775,9 +778,9 @@ void analyze_tilde(Inline& state, const u32 index) noexcept {
 // A character reference: its decoded text goes to the document's text.
 [[nodiscard]] bool emit_reference(Context& ctx, const u32 begin, const u32 end) noexcept {
     char decoded[8] = {0, 0, 0, 0, 0, 0, 0, 0};
-    const u32 length = decode_reference(ctx.text, begin, end, decoded);
+    const u32 length = decode_reference(ctx.text, begin, end, MutableView<char>(decoded).data());
     TextRange range{};
-    if (!append_text(ctx, decoded, length, range)) return false;
+    if (!append_text(ctx, View<char>(decoded).data(), length, range)) return false;
     if (!reserve_events(ctx, 1)) return false;
     const Event event{.kind = EventKind::text,
                       .type = static_cast<u8>(TextType::reference),

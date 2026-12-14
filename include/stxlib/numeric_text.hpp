@@ -307,7 +307,7 @@ public:
 
     // Borrowed from this record.
     [[nodiscard]] TextView view() const& noexcept {
-        const TextView result = stxlib::detail::TextViewAccess::adopt_validated(bytes_, count_);
+        const TextView result = stxlib::detail::TextViewAccess::adopt_validated_prefix(bytes_, count_);
         return result;
     }
     TextView view() const&& = delete;

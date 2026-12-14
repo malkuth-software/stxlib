@@ -16,6 +16,7 @@
 #include "footprint.hpp"
 
 #include "stxlib/memory.hpp"
+#include "stxlib/view.hpp"
 
 #include <new>
 
@@ -1038,8 +1039,8 @@ OperationStatus affine_composited_state(const FieldState& field, const AffineMap
                     double t = 0.0;
                     entries[0] = RowCellWeights{};
                     locate(v, rows - 1, entries[0].cell, t);
-                    kernel_weights(t, entries[0].linear);
-                    tail_weights(t, entries[0].tail);
+                    kernel_weights(t, MutableView<double>(entries[0].linear).data());
+                    tail_weights(t, MutableView<double>(entries[0].tail).data());
                     entries[0].total = 1.0;
                 } else {
                     count = interval_weights(v - hv, v + hv, rows, entries, composite_room);
@@ -1055,7 +1056,8 @@ OperationStatus affine_composited_state(const FieldState& field, const AffineMap
                             const i64 row = static_cast<i64>(j) - 3 + static_cast<i64>(k);
                             window[k] = row < 0 || static_cast<usize>(row) >= rows ? 0.0 : column[static_cast<usize>(row) * channel_count + c];
                         }
-                        value[c] = vertical_value(field, j, window, entries[0].linear, entries[0].tail);
+                        value[c] = vertical_value(field, j, window, View<double>(entries[0].linear).data(),
+                                                  View<double>(entries[0].tail).data());
                     }
                     count = 0;
                 }

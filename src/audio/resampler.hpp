@@ -97,6 +97,7 @@ public:
     Resampler& operator=(const Resampler&) = delete;
     Resampler(Resampler&& other) noexcept;
     Resampler& operator=(Resampler&& other) noexcept;
+    ~Resampler() = default;
 
     // Designs the chain. On a refusal `result` is left empty (not ready).
     [[nodiscard]] static ResamplerRefusal create(const ResamplerConfig& config, Resampler& result) noexcept;

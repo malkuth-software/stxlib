@@ -18,7 +18,7 @@ constexpr Operation read_operation = "stxlib.json.read";
 
 // The empty document's one node, a null root, and its arena.
 constexpr JsonNode empty_root{0, 0, 0, JsonNodeKind::null_value, 0, 0};
-constexpr char empty_arena[1] = {'\0'};
+constexpr char empty_arena[] = "";
 
 // 2^53: every whole double of smaller magnitude is an exact integer.
 constexpr double integer_exact_limit = 9007199254740992.0;

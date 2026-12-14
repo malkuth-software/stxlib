@@ -1,5 +1,6 @@
 #include "algorithms/json/number.hpp"
 #include "stxlib/json_tape.hpp"
+#include "stxlib/types.hpp"
 
 #include <array>
 #include <bit>
@@ -44,11 +45,11 @@ constexpr std::int64_t exponent_clamp = 1000000;
 
 // The digit at significant-digit position `position` (counting the
 // leading zeros) of integer_digits + fraction_digits.
-[[nodiscard]] unsigned int digit_at(const Decimal& decimal, const std::size_t position) noexcept {
+[[nodiscard]] u32 digit_at(const Decimal& decimal, const std::size_t position) noexcept {
     const std::size_t integer_count = decimal.integer_digits.size();
     const char character = position < integer_count ? decimal.integer_digits[position]
                                                     : decimal.fraction_digits[position - integer_count];
-    const unsigned int digit = static_cast<unsigned int>(character - '0');
+    const u32 digit = static_cast<u32>(character - '0');
     return digit;
 }
 
@@ -153,10 +154,6 @@ struct BinaryFields final {
     [[nodiscard]] bool operator==(const BinaryFields& other) const noexcept {
         return mantissa == other.mantissa && biased_exponent == other.biased_exponent;
     }
-    [[nodiscard]] bool operator!=(const BinaryFields& other) const noexcept {
-        const bool equal = *this == other;
-        return !equal;
-    }
 };
 
 constexpr std::uint64_t infinite_exponent = 0x7FFU;
@@ -170,8 +167,8 @@ constexpr std::uint64_t infinite_exponent = 0x7FFU;
         fields.biased_exponent = infinite_exponent;
         return fields;
     }
-    const int leading = std::countl_zero(w);
-    w <<= static_cast<unsigned int>(leading);
+    const i32 leading = std::countl_zero(w);
+    w <<= static_cast<u32>(leading);
     const std::size_t row = static_cast<std::size_t>(q - pow5_smallest_exponent);
     Product128 product = multiply_64(w, pow5_table[row][0]);
     // 55 bits are needed (52 stored, the implicit one, a rounding bit and
@@ -184,7 +181,7 @@ constexpr std::uint64_t infinite_exponent = 0x7FFU;
         if (second.high > product.low) product.high += 1U;
     }
     const std::uint64_t upper_bit = product.high >> 63U;
-    const unsigned int shift = static_cast<unsigned int>(upper_bit + 64U - 52U - 3U);
+    const u32 shift = static_cast<u32>(upper_bit + 64U - 52U - 3U);
     std::uint64_t mantissa = product.high >> shift;
     // floor(q log2(10)) + 63 by the fixed-point 217706 / 2^16, exact over
     // the table's range.
@@ -192,7 +189,7 @@ constexpr std::uint64_t infinite_exponent = 0x7FFU;
     std::int64_t biased = power + static_cast<std::int64_t>(upper_bit) - leading + 1023;
     if (biased <= 0) {
         if (-biased + 1 >= 64) return fields;
-        mantissa >>= static_cast<unsigned int>(-biased + 1);
+        mantissa >>= static_cast<u32>(-biased + 1);
         mantissa += mantissa & 1U;
         mantissa >>= 1U;
         fields.mantissa = mantissa & ((std::uint64_t{1} << 52U) - 1U);
@@ -278,7 +275,7 @@ void multiply_power_of_ten(BigInteger& value, std::int64_t exponent) noexcept {
 void shift_left(BigInteger& value, const std::size_t bits) noexcept {
     if (value.count == 0U || bits == 0U) return;
     const std::size_t limb_shift = bits / 32U;
-    const unsigned int bit_shift = static_cast<unsigned int>(bits % 32U);
+    const u32 bit_shift = static_cast<u32>(bits % 32U);
     const std::size_t grown = value.count + limb_shift + 1U;
     if (!fits(value, grown)) return;
     std::array<std::uint32_t, big_limb_capacity> shifted{};
@@ -308,7 +305,7 @@ void shift_right_one(BigInteger& value) noexcept {
 }
 
 // -1, 0 or 1 as left is below, equal to or above right.
-[[nodiscard]] int compare(const BigInteger& left, const BigInteger& right) noexcept {
+[[nodiscard]] i32 compare(const BigInteger& left, const BigInteger& right) noexcept {
     if (left.count != right.count) return left.count < right.count ? -1 : 1;
     std::size_t index = left.count;
     while (index != 0U) {
@@ -396,8 +393,8 @@ struct BigDigits final {
                                static_cast<std::int64_t>(bit_length(denominator)));
     BigInteger dividend{};
     BigInteger divisor{};
-    const int attempts = scale >= 1074 ? 0 : 2;
-    for (int attempt = 0; attempt < attempts; ++attempt) {
+    const i32 attempts = scale >= 1074 ? 0 : 2;
+    for (i32 attempt = 0; attempt < attempts; ++attempt) {
         dividend = numerator;
         divisor = denominator;
         if (scale >= 0) {
@@ -423,10 +420,10 @@ struct BigDigits final {
     BigInteger step_divisor = divisor;
     shift_left(step_divisor, 53U);
     std::uint64_t quotient = 0U;
-    for (int bit = 53; bit >= 0; --bit) {
+    for (i32 bit = 53; bit >= 0; --bit) {
         if (compare(dividend, step_divisor) >= 0) {
             subtract(dividend, step_divisor);
-            quotient |= std::uint64_t{1} << static_cast<unsigned int>(bit);
+            quotient |= std::uint64_t{1} << static_cast<u32>(bit);
         }
         shift_right_one(step_divisor);
     }
@@ -436,7 +433,7 @@ struct BigDigits final {
     const bool overflowed = numerator.overflowed || denominator.overflowed || dividend.overflowed ||
                             divisor.overflowed || step_divisor.overflowed || twice_remainder.overflowed;
     if (overflowed) return std::nullopt;
-    const int against_half = compare(twice_remainder, divisor);
+    const i32 against_half = compare(twice_remainder, divisor);
     if (against_half > 0 || (against_half == 0 && (quotient & 1U) != 0U)) quotient += 1U;
     if (quotient == (std::uint64_t{1} << 53U)) {
         quotient >>= 1U;
@@ -445,7 +442,7 @@ struct BigDigits final {
     // quotient x 2^-scale is below 2^53 x 2^971 = 2^1024 exactly when
     // -scale <= 971.
     if (-scale > 971) return std::nullopt;
-    const double magnitude = std::ldexp(static_cast<double>(quotient), static_cast<int>(-scale));
+    const double magnitude = std::ldexp(static_cast<double>(quotient), static_cast<i32>(-scale));
     const double value = decimal.negative ? -magnitude : magnitude;
     return value;
 }

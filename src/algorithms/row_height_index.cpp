@@ -12,6 +12,7 @@
 #include "stxlib/error.hpp"
 #include "stxlib/memory.hpp"
 #include "stxlib/require.hpp"
+#include "stxlib/view.hpp"
 
 #include <cstdint>
 #include <cstring>
@@ -90,8 +91,8 @@ void destroy(void* const tree) noexcept {
 RowHeightIndex::Cursor::Cursor() noexcept {
     // The whole storage is defined, so a copy never reads indeterminate
     // bytes past the tree's cursor.
-    std::memset(path_, 0, sizeof(path_));
-    ::new (static_cast<void*>(path_)) TreeCursor();
+    std::memset(MutableView<Byte>(path_).data(), 0, sizeof(path_));
+    ::new (static_cast<void*>(MutableView<Byte>(path_).data())) TreeCursor();
 }
 
 void RowHeightIndex::settle(Cursor& cursor) noexcept {

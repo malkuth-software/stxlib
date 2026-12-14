@@ -40,6 +40,7 @@
 
 #include "stxlib/memory.hpp"
 #include "stxlib/require.hpp"
+#include "stxlib/view.hpp"
 
 #include <new>
 
@@ -185,7 +186,7 @@ double area(const Poly& q) noexcept {
 }
 
 // m[p][q] = integral of x^p y^q over a counterclockwise polygon, p, q <= 5.
-void moments(const Poly& poly, double m[6][6]) noexcept {
+void moments(const Poly& poly, double (&m)[6][6]) noexcept {
     for (usize p = 0; p < 6; ++p) {
         for (usize q = 0; q < 6; ++q) m[p][q] = 0.0;
     }
@@ -225,7 +226,7 @@ void moments(const Poly& poly, double m[6][6]) noexcept {
 }
 
 // m[p][q] = integral of x^p y^q, p, q <= 6, over a counterclockwise polygon.
-void moments7(const Poly& poly, double m[7][7]) noexcept {
+void moments7(const Poly& poly, double (&m)[7][7]) noexcept {
     for (usize p = 0; p < 7; ++p) {
         for (usize q = 0; q < 7; ++q) m[p][q] = 0.0;
     }
@@ -331,7 +332,7 @@ constexpr usize batch = strip_count * 6 * cc;
 // The Lagrange basis of the six Gauss nodes on the dyadic strip (level 0: the whole cell; level 2:
 // the four strips) [k w, (k + 1) w], w = 2^-level,
 // as power polynomials in tu: lambda = tu / w - k.
-void dyadic_basis(const usize level, const usize k, double coef[6][6]) noexcept {
+void dyadic_basis(const usize level, const usize k, double (&coef)[6][6]) noexcept {
     double lp[6][6]{};
     for (usize n = 0; n < 6; ++n) {
         double poly[6] = {1.0, 0.0, 0.0, 0.0, 0.0, 0.0};
@@ -427,7 +428,7 @@ struct Sink final {
 
     // Row r's cell controls at region iu, per channel: anchor and prefix sums of the admitted
     // currents (outside along u: the end node, constant).
-    void row_controls(const usize r, const i64 iu, double P[cc][6]) const noexcept {
+    void row_controls(const usize r, const i64 iu, double (&P)[cc][6]) const noexcept {
         const FieldState& f = *field;
         const usize width = f.width;
         if (outer_u(iu)) {
@@ -453,8 +454,8 @@ struct Sink final {
     }
 
     // e = admitted - raw of the vertical cell at phase tu; true if nonzero.
-    static bool scalar_contest(const double P[8][cc][6], const usize c, const CellShape& shape, const bool interior_v, const double tu,
-                               double* e) noexcept {
+    static bool scalar_contest(const double (&P)[8][cc][6], const usize c, const CellShape& shape, const bool interior_v, const double tu,
+                               double (&e)[5]) noexcept {
         double b5[6];
         const CheckedLocalExtent extent_b5(b5);
         bernstein5(tu, b5);
@@ -1468,7 +1469,7 @@ OperationStatus piecewise_affine_canon(const FieldState& field, const Geometry& 
                     P2 corner[4];
                     const CheckedLocalExtent extent_corner(corner);
                     if (flux_state(geometry, sink, x, y_first - 1, id, det, corner)) {
-                        sink.edge_flux(corner[2], corner[3], top_value[x - tx0]);
+                        sink.edge_flux(corner[2], corner[3], MutableView<double>(top_value[x - tx0]).data());
                         top_piece[x - tx0] = id;
                     }
                 }

@@ -11,7 +11,7 @@ template<class L> struct Raw final {
 };
 
 // Interior raw currents from w[1..6] at lane offset i (surface_kernel.hpp compile_cell).
-template<class L> STXLIB_CONV_INLINE void raw_group(const double* const window[8], std::size_t i, typename L::Value* r) noexcept {
+template<class L> STXLIB_CONV_INLINE void raw_group(const double* const* window, std::size_t i, typename L::Value* r) noexcept {
     using V = typename L::Value;
     const V w1 = L::load(window[1] + i);
     const V w2 = L::load(window[2] + i);
@@ -75,7 +75,7 @@ template<class L> STXLIB_CONV_INLINE typename L::Mask one_signed_group(const typ
     return L::either(L::either(rising, falling), flat);
 }
 
-template<class L> STXLIB_CONV_INLINE std::size_t pass_a_group(const double* const window[8], const Out* raw, u32* __restrict list,
+template<class L> STXLIB_CONV_INLINE std::size_t pass_a_group(const double* const* window, const Out* raw, u32* __restrict list,
                                                        std::size_t count, std::size_t i) noexcept {
     using V = typename L::Value;
     V r[5];
@@ -92,7 +92,7 @@ template<class L> STXLIB_CONV_INLINE std::size_t pass_a_group(const double* cons
     return count;
 }
 
-std::size_t pass_a(const double* const window[8], double* const raw[5], u32* __restrict list, std::size_t n) {
+std::size_t pass_a(const double* const (&window)[8], double* const (&raw)[5], u32* __restrict list, std::size_t n) {
     // Window planes may overlap each other (shifted views of one row), never the outputs.
     const std::array<const double*, 8> w{window[0], window[1], window[2], window[3], window[4], window[5], window[6], window[7]};
     const std::array<Out, 5> r{raw[0], raw[1], raw[2], raw[3], raw[4]};
@@ -169,7 +169,7 @@ template<class L> STXLIB_CONV_INLINE void pass_b_compute(const PassBIn<L>& in, P
     using V = typename L::Value;
     using M = typename L::Mask;
     const V zero = L::set(0.0);
-    const V* r = in.r;
+    const V (&r)[5] = in.r;
     const V delta = L::sub(in.w4, in.w3);
     const V previous_delta = L::sub(in.w3, in.w2);
     const V next_delta = L::sub(in.w5, in.w4);
@@ -262,7 +262,8 @@ template<class L> STXLIB_CONV_INLINE void pass_b_pair(const In* window, const In
     pass_b_store<L>(ob, admitted, idle, i + L::width);
 }
 
-void pass_b(const double* const window[8], const double* const raw[5], double* const admitted[5], u8* __restrict idle, std::size_t m) {
+void pass_b(const double* const (&window)[8], const double* const (&raw)[5], double* const (&admitted)[5], u8* __restrict idle,
+            std::size_t m) {
     const std::array<In, 8> w{window[0], window[1], window[2], window[3], window[4], window[5], window[6], window[7]};
     const std::array<In, 5> r{raw[0], raw[1], raw[2], raw[3], raw[4]};
     const std::array<Out, 5> a{admitted[0], admitted[1], admitted[2], admitted[3], admitted[4]};

@@ -22,6 +22,7 @@
 #include "stxlib/events.hpp"
 #include "stxlib/memory.hpp"
 #include "stxlib/require.hpp"
+#include "stxlib/view.hpp"
 
 #include "core/host_failure.hpp"
 #include "core/io/io_loop_ic_checks.hpp"
@@ -887,7 +888,7 @@ void gather_send(LoopState& state, StreamRecord& record, const u32 slot) noexcep
             retire_written(state, record, slot, 0);
             continue;
         }
-        const backend::WriteStep step = backend::write(state, slot, segments, count);
+        const backend::WriteStep step = backend::write(state, slot, View<backend::Segment>(segments).data(), count);
         state.counters.system_calls += 1;
         switch (step.kind) {
         case backend::WriteStep::Kind::wrote:

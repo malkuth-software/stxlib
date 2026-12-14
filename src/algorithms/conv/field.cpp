@@ -12,6 +12,7 @@
 
 #include "stxlib/memory.hpp"
 #include "stxlib/simd.hpp"
+#include "stxlib/view.hpp"
 
 #include <new>
 
@@ -198,7 +199,7 @@ void field_value(const FieldState& field, const double u, const double v, double
         for (usize c = 0; c < channel_count; ++c) h[k][c] = 0.0;
         const i64 row = static_cast<i64>(j) - 3 + static_cast<i64>(k);
         if (row < 0 || static_cast<usize>(row) >= field.height) continue;
-        row_value(field, static_cast<usize>(row), i, su, tauu, h[k]);
+        row_value(field, static_cast<usize>(row), i, su, tauu, MutableView<double>(h[k]).data());
     }
     for (usize c = 0; c < channel_count; ++c) {
         double w[8];

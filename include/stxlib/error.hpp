@@ -159,7 +159,7 @@ public:
 
     // Borrowed from this record: valid while the record is alive.
     [[nodiscard]] TextView message() const& noexcept {
-        const TextView result = detail::TextViewAccess::adopt_validated(message_, message_count_);
+        const TextView result = detail::TextViewAccess::adopt_validated_prefix(message_, message_count_);
         return result;
     }
     TextView message() const&& = delete;
@@ -168,7 +168,7 @@ public:
     // The exception's mangled type name when a gate recorded an exception in
     // a development build; empty otherwise. Borrowed from this record.
     [[nodiscard]] TextView exception_type() const& noexcept {
-        const TextView result = detail::TextViewAccess::adopt_validated(exception_type_, exception_type_count_);
+        const TextView result = detail::TextViewAccess::adopt_validated_prefix(exception_type_, exception_type_count_);
         return result;
     }
     TextView exception_type() const&& = delete;

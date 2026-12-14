@@ -10,6 +10,7 @@
 #include "hosted/local_time_backend.hpp"
 #include "stxlib/environment.hpp"
 #include "stxlib/text.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib {
 
@@ -113,7 +114,7 @@ OperationResult<Zone> host_zone_t::operator()() const noexcept {
             return OperationResult<Zone>::failure(record);
         }
     }
-    OperationResult<Zone> result = zone_of_text(text.bytes, text.count);
+    OperationResult<Zone> result = zone_of_text(View<char>(text.bytes).data(), text.count);
     return result;
 }
 

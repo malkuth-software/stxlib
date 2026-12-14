@@ -39,18 +39,19 @@ usize cut_at_sequence(const TextView text, const usize capacity) noexcept {
     return cut;
 }
 
-u8 copy_cut(char* const target, const TextView text) noexcept {
+u8 copy_cut(char (&target)[client_text_capacity], const TextView text) noexcept {
     const usize count = cut_at_sequence(text, client_text_capacity);
     for (usize index = 0; index < count; ++index) target[index] = text.data()[index];
     return static_cast<u8>(count);
 }
 
-TextView stored_text(const char* const bytes, const u8 count) noexcept {
-    const TextView result = ::stxlib::detail::TextViewAccess::adopt_validated(bytes, count);
+TextView stored_text(const char (&bytes)[client_text_capacity], const u8 count) noexcept {
+    const TextView result = ::stxlib::detail::TextViewAccess::adopt_validated_prefix(bytes, count);
     return result;
 }
 
-bool same_text(const char* const left, const u8 left_count, const char* const right, const u8 right_count) noexcept {
+bool same_text(const char (&left)[client_text_capacity], const u8 left_count, const char (&right)[client_text_capacity],
+               const u8 right_count) noexcept {
     if (left_count != right_count) return false;
     for (u8 index = 0; index < left_count; ++index) {
         if (left[index] != right[index]) return false;

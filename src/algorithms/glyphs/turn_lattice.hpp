@@ -107,6 +107,7 @@
 #include "stxlib/glyph_mask.hpp"
 #include "stxlib/types.hpp"
 #include "stxlib/vector.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib::glyphs::detail {
 
@@ -236,7 +237,7 @@ constexpr void lattice_cell(const i64 a, const i64 b, const i64 c, const i64 d, 
     // The sum brought back to delta.
     const i64 over = sum - delta;
     const bool lowering = over > 0;
-    const i64* const distance = lowering ? to_low : to_high;
+    const i64* const distance = View<i64>(lowering ? to_low : to_high).data();
     const i64 level = level_of(distance, lowering ? over : -over);
     i64 control = cell_unit * c;
     for (usize j = 0; j < 5; ++j) {

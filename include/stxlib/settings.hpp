@@ -142,6 +142,9 @@ class MigrationEntries final {
 public:
     MigrationEntries(const MigrationEntries&) = delete;
     MigrationEntries& operator=(const MigrationEntries&) = delete;
+    MigrationEntries(MigrationEntries&&) = delete;
+    MigrationEntries& operator=(MigrationEntries&&) = delete;
+    ~MigrationEntries() = default;
 
     // How many values `key` has (0 when absent; a list has several).
     [[nodiscard]] usize count(TextView key) const noexcept;

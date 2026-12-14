@@ -9,6 +9,7 @@
 #include "stxlib/text.hpp"
 #include "stxlib/types.hpp"
 #include "stxlib/threads.hpp"
+#include "stxlib/view.hpp"
 
 #include "core/files_ic_checks.hpp"
 #include "core/growable.hpp"
@@ -217,10 +218,10 @@ TemporaryName temporary_name() noexcept {
     const u64 serial = process.temporary_serial.fetch_add(1, std::memory_order_relaxed);
     const u64 stamp = static_cast<u64>(IntervalTime::now().count_nanoseconds());
     TemporaryName result{};
-    std::memcpy(result.text, ".stx-write-", 11);
-    append_hexadecimal(result.text + 11, stamp);
+    std::memcpy(MutableView<char>(result.text).data(), ".stx-write-", 11);
+    append_hexadecimal(MutableView<char>(result.text).data() + 11, stamp);
     result.text[27] = '-';
-    append_hexadecimal(result.text + 28, serial);
+    append_hexadecimal(MutableView<char>(result.text).data() + 28, serial);
     return result;
 }
 
@@ -501,7 +502,7 @@ OperationResult<File> open_temporary(const Path& directory, Growable<char>& temp
     constexpr i32 attempts = 16;
     for (i32 attempt = 0; attempt < attempts; ++attempt) {
         const TemporaryName name = temporary_name();
-        OperationResult<Path> name_path = Path::parse_bytes(name.text, sizeof name.text);
+        OperationResult<Path> name_path = Path::parse_bytes(View<char>(name.text).data(), sizeof name.text);
         if (name_path.failed()) return OperationResult<File>::failure(*name_path.error());
         OperationResult<Path> candidate = directory.join(*name_path.value());
         if (candidate.failed()) return OperationResult<File>::failure(record_of_status(FileStatus::name_too_long,

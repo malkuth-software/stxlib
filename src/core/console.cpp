@@ -17,6 +17,7 @@
 #include "hosted/host.hpp"
 #include "state/state.hpp"
 #include "stxlib/memory.hpp"
+#include "stxlib/view.hpp"
 
 #include <cstring>
 
@@ -188,7 +189,8 @@ OperationResult<ConsoleLine> read_console_line_t::operator()(const usize limit) 
             process.console_pending_count = 0;
         }
         usize transferred = 0;
-        const console_backend::Report report = console_backend::read(chunk, read_chunk_bytes, transferred);
+        const console_backend::Report report =
+            console_backend::read(MutableView<char>(chunk).data(), read_chunk_bytes, transferred);
         if (report.outcome != console_backend::Outcome::ok) {
             const OperationStatus failed = status_of(report, "stxlib.console.read_line");
             return OperationResult<ConsoleLine>::failure(*failed.error());
@@ -203,7 +205,7 @@ OperationResult<ConsoleLine> read_console_line_t::operator()(const usize limit) 
                 host_failure::record(ErrorKind::out_of_memory, "stxlib.console.read_line", HostCode::none);
             return OperationResult<ConsoleLine>::failure(exhausted);
         }
-        std::memcpy(process.console_pending + process.console_pending_count, chunk, transferred);
+        std::memcpy(process.console_pending + process.console_pending_count, View<char>(chunk).data(), transferred);
         process.console_pending_count = process.console_pending_count + transferred;
     }
     const ErrorRecord too_long =

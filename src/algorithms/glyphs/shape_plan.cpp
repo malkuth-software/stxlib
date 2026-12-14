@@ -56,7 +56,7 @@ void enable_feature(Collecting& collecting, const u32 tag, const u32 flags, cons
 // The OpenType script tags to look for, most wanted first: the tags of the
 // later shaping models of the scripts that have them, then the script's
 // own tag in small letters, with the handful of exceptions.
-usize script_tags(const u32 script, u32 tags[3]) noexcept {
+usize script_tags(const u32 script, u32 (&tags)[3]) noexcept {
     usize count = 0;
     if (script == 0) return count;
     u32 later = 0;
@@ -100,7 +100,7 @@ struct Chosen final {
     LanguageSystem system{};
 };
 
-void choose_script(const LayoutTable& layout, const u32 tags[3], const usize tag_count, const u32 language, const usize table, ShapePlan& plan,
+void choose_script(const LayoutTable& layout, const u32 (&tags)[3], const usize tag_count, const u32 language, const usize table, ShapePlan& plan,
                    Chosen& chosen) noexcept {
     chosen = Chosen{};
     if (layout.table.size == 0) return;

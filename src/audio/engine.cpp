@@ -17,7 +17,6 @@ constexpr u32 notice_server = 1U << 3U;
 
 constexpr u32 flag_output_underflow = 1U << 0U;
 constexpr u32 flag_input_overflow = 1U << 1U;
-constexpr u32 flag_input_underflow = 1U << 2U;
 
 // The block a variable-block stream asks for when the device does not say.
 constexpr u32 default_variable_block = 256;

@@ -33,18 +33,19 @@ using fft::detail::CheckedLocalExtent;
 
 struct Kernels final {
     // K1
-    usize (*pass_a)(const double* const window[8], double* const raw[5], u32* list, usize n);
-    void (*pass_b)(const double* const window[8], const double* const raw[5], double* const admitted[5], u8* idle, usize m);
+    usize (*pass_a)(const double* const (&window)[8], double* const (&raw)[5], u32* list, usize n);
+    void (*pass_b)(const double* const (&window)[8], const double* const (&raw)[5], double* const (&admitted)[5], u8* idle,
+                   usize m);
     // K2
     void (*row_cells)(const double* decoded, usize count, double* local);
-    void (*tile_windows)(usize queries, const double* const* rows, const double* tau_u, double* const window[8]);
-    void (*vertical_linear)(usize queries, const double* const window[8], const double* sv, double* value);
-    void (*vertical_admitted)(const double* w3, const double* tau, const double* const admitted[5], double* value, usize m);
+    void (*tile_windows)(usize queries, const double* const* rows, const double* tau_u, double* const (&window)[8]);
+    void (*vertical_linear)(usize queries, const double* const (&window)[8], const double* sv, double* value);
+    void (*vertical_admitted)(const double* w3, const double* tau, const double* const (&admitted)[5], double* value, usize m);
     void (*row_values)(const double* cells, usize cell_stride, usize count, const double* tau, double* out, usize out_stride,
                        bool accumulate, double weight);
     // K3
     void (*g_coefficients)(const double* raw_columns, const double* anchor_row, double* g);
-    void (*node_windows)(const double* controls, usize nodes, const double* b5, double* const window[8]);
+    void (*node_windows)(const double* controls, usize nodes, const double* b5, double* const (&window)[8]);
     void (*strip_q)(const double* g, const double* e, const double* basis, const double* anchor, double t0, double* q);
     void (*q_at)(const double* q, double t, double* out);
     void (*flux_points)(const double* q, usize points, const double* tu, const double* tv, const double* weight, double* sum4);

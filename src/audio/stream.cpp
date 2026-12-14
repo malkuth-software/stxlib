@@ -7,6 +7,7 @@
 #include "stxlib/memory.hpp"
 #include "stxlib/text.hpp"
 #include "stxlib/threads.hpp"
+#include "stxlib/view.hpp"
 
 #include "audio/backend.hpp"
 #include "audio/engine.hpp"
@@ -154,14 +155,14 @@ DeviceText DeviceText::of(const TextView text) noexcept {
         // continuation byte is 10xxxxxx.
         while (count > 0 && (static_cast<u8>(text.data()[count]) & 0xC0U) == 0x80U) --count;
     }
-    if (count != 0) __builtin_memcpy(result.bytes_, text.data(), count);
+    if (count != 0) __builtin_memcpy(MutableView<char>(result.bytes_).data(), text.data(), count);
     result.count_ = static_cast<u16>(count);
     return result;
 }
 
 TextView DeviceText::view() const& noexcept {
     // The bytes came from a TextView, cut at a sequence boundary.
-    const TextView result = stxlib::detail::TextViewAccess::adopt_validated(bytes_, count_);
+    const TextView result = stxlib::detail::TextViewAccess::adopt_validated_prefix(bytes_, count_);
     return result;
 }
 
@@ -291,7 +292,7 @@ OperationStatus list_devices_t::operator()(const Backend backend, DeviceList& de
     devices.clear();
     if (backend != Backend::automatic) return detail::list_backend_devices(backend, devices);
     Backend order[8]{};
-    const usize count = detail::host_backends(order, 8);
+    const usize count = detail::host_backends(MutableView<Backend>(order).data(), 8);
     OperationStatus last = host_failure::failed(ErrorKind::not_found, "stxlib.audio.list_devices", HostCode::none);
     for (usize index = 0; index < count; ++index) {
         devices.clear();
@@ -376,7 +377,7 @@ OperationResult<Stream> Stream::open(const StreamConfig& config, const StreamCal
         opened = open_backend(*state, config.backend);
     } else {
         Backend order[8]{};
-        const usize count = detail::host_backends(order, 8);
+        const usize count = detail::host_backends(MutableView<Backend>(order).data(), 8);
         opened = host_failure::failed(ErrorKind::not_found, "stxlib.audio.stream.open", HostCode::none);
         for (usize index = 0; index < count; ++index) {
             opened = open_backend(*state, order[index]);

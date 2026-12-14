@@ -1,6 +1,7 @@
 // A PulseAudio client session (pulse_session.hpp).
 
 #include "audio/pulse_session.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib::audio::detail::pulse {
 
@@ -40,8 +41,10 @@ void Session::begin(const SessionSetup& setup, const SessionHandler& handler) no
     setup_.playback_request.media_name = media_name_.view();
     setup_.capture_request.media_name = media_name_.view();
     for (usize index = 0; index < cookie_bytes; ++index) cookie_[index] = 0;
-    if (setup.cookie.count() == cookie_bytes) __builtin_memcpy(cookie_, setup.cookie.data(), cookie_bytes);
-    setup_.cookie = View<Byte>(cookie_, cookie_bytes);
+    if (setup.cookie.count() == cookie_bytes) {
+        __builtin_memcpy(MutableView<Byte>(cookie_).data(), setup.cookie.data(), cookie_bytes);
+    }
+    setup_.cookie = View<Byte>(cookie_);
 
     phase_ = SessionPhase::authorizing;
     {

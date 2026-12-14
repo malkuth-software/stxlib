@@ -107,12 +107,12 @@ struct ShadowFrameRecord final {
 
     // Borrowed from this record.
     [[nodiscard]] TextView subject_text() const& noexcept {
-        const TextView result = detail::TextViewAccess::adopt_validated(subject, subject_count);
+        const TextView result = detail::TextViewAccess::adopt_validated_prefix(subject, subject_count);
         return result;
     }
     TextView subject_text() const&& = delete;
     [[nodiscard]] TextView name_text() const& noexcept {
-        const TextView result = detail::TextViewAccess::adopt_validated(name, name_count);
+        const TextView result = detail::TextViewAccess::adopt_validated_prefix(name, name_count);
         return result;
     }
     TextView name_text() const&& = delete;

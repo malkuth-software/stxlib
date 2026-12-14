@@ -42,6 +42,8 @@ public:
     DeviceBackend() noexcept = default;
     DeviceBackend(const DeviceBackend&) = delete;
     DeviceBackend& operator=(const DeviceBackend&) = delete;
+    DeviceBackend(DeviceBackend&&) = delete;
+    DeviceBackend& operator=(DeviceBackend&&) = delete;
     virtual ~DeviceBackend() = default;
 
     [[nodiscard]] virtual Backend kind() const noexcept = 0;

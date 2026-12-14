@@ -23,6 +23,7 @@
 // state, stated here so nobody takes the nesting for exact.
 
 #include "scan.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib::syntax {
 
@@ -722,7 +723,7 @@ LineState line_exit_state_t::operator()(const Language language, const View<char
     LineCursor cursor = LineCursor::at_line_start(entry);
     LineToken scratch[32];
     while (!cursor.done) {
-        const usize written = lex_line(language, line, cursor, MutableView<LineToken>(scratch, 32));
+        const usize written = lex_line(language, line, cursor, MutableView<LineToken>(scratch));
         (void)written;
     }
     return cursor.state;

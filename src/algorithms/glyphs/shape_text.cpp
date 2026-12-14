@@ -6,6 +6,7 @@
 
 #include "algorithms/glyphs/font_reader.hpp"
 #include "algorithms/glyphs/shape_unicode.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib::glyphs::detail {
 
@@ -288,7 +289,7 @@ void preprocess_hangul(Shaping& shaping) noexcept {
                 if (nominal_glyph(shaping, letters[0]) != 0 && nominal_glyph(shaping, letters[1]) != 0 &&
                     (t_index == 0 || nominal_glyph(shaping, letters[2]) != 0)) {
                     usize written = t_index != 0 ? 3 : 2;
-                    buffer.replace_glyphs(1, View<u32>(letters, written));
+                    buffer.replace_glyphs(1, View<u32>(letters).first(written));
                     if (has_glyph && t_index == 0) {
                         // The final letter that follows is the syllable's.
                         buffer.next_glyph();

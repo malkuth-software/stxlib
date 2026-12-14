@@ -17,6 +17,7 @@
 #include "core/wtf8.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/text.hpp"
+#include "stxlib/view.hpp"
 
 #include <cstring>
 
@@ -115,7 +116,7 @@ Normalized normalize(const char* const bytes, const usize count, Growable<char>&
         if (!segments.push(segment)) return Normalized::out_of_memory;
     }
     output.clear();
-    if (!output.append(root.spelling, root.spelling_count)) return Normalized::out_of_memory;
+    if (!output.append(View<char>(root.spelling).data(), root.spelling_count)) return Normalized::out_of_memory;
     for (usize index = 0; index < segments.count(); ++index) {
         if (index > 0 && !output.push('/')) return Normalized::out_of_memory;
         const Segment segment = segments[index];

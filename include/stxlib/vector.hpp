@@ -724,6 +724,8 @@ private:
         explicit SpareSeal(Vector& vector) noexcept : vector_(vector) { vector_.open_spare(); }
         SpareSeal(const SpareSeal&) = delete;
         SpareSeal& operator=(const SpareSeal&) = delete;
+        SpareSeal(SpareSeal&&) = delete;
+        SpareSeal& operator=(SpareSeal&&) = delete;
         ~SpareSeal() { vector_.seal_spare(); }
 
     private:

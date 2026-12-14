@@ -12,6 +12,7 @@
 #include "stxlib/syntax.hpp"
 #include "stxlib/text_view.hpp"
 #include "stxlib/types.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib::syntax::detail {
 
@@ -191,11 +192,13 @@ struct Grammar final {
     u32 slot_mask{0};
 };
 
-[[nodiscard]] consteval Grammar make_grammar(const GrammarSpec& spec, const WordSlot* const slots, const usize slot_count) {
+// `slots`: a word index's table (WordIndex::slots, borrowed for the program),
+// or empty for a grammar without words.
+[[nodiscard]] consteval Grammar make_grammar(const GrammarSpec& spec, const View<WordSlot> slots) {
     Grammar grammar;
     grammar.spec = spec;
-    grammar.slots = slots;
-    grammar.slot_mask = slot_count == 0 ? 0 : static_cast<u32>(slot_count - 1);
+    grammar.slots = slots.data();
+    grammar.slot_mask = slots.count() == 0 ? 0 : static_cast<u32>(slots.count() - 1);
     for (usize byte = 0; byte < 256; ++byte) {
         ByteClass kind = ByteClass::other;
         const bool letter = (byte >= 'a' && byte <= 'z') || (byte >= 'A' && byte <= 'Z');

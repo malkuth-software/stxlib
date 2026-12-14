@@ -7,6 +7,7 @@
 #include "stxlib/images.hpp"
 #include "stxlib/stack_trace.hpp"
 #include "stxlib/types.hpp"
+#include "stxlib/view.hpp"
 
 #include "core/stack_line.hpp"
 #include "hosted/host.hpp"
@@ -50,8 +51,8 @@ void write_stack_trace_t::operator()(const View<uptr> addresses) const noexcept 
         // the call is the function's last instruction.
         const uptr lookup = address == 0 ? 0 : address - 1;
         const OperationResult<AddressDescription> described =
-            describe_address(lookup, MutableView<char>(image_room, image_name_room_bytes),
-                             MutableView<char>(symbol_room, symbol_name_room_bytes));
+            describe_address(lookup, MutableView<char>(image_room),
+                             MutableView<char>(symbol_room));
         if (described.succeeded()) {
             const AddressDescription& description = *described.value();
             frame.image = description.image_name;
@@ -62,8 +63,8 @@ void write_stack_trace_t::operator()(const View<uptr> addresses) const noexcept 
                 frame.symbol_offset = address - description.symbol_address;
             }
         }
-        const usize count = stack_line::format(frame, MutableView<char>(line, stack_trace_line_capacity));
-        host::write_standard_error(line, count);
+        const usize count = stack_line::format(frame, MutableView<char>(line));
+        host::write_standard_error(View<char>(line).data(), count);
     }
     host::restore_cancellation(cancellation);
 }

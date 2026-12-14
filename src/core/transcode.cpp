@@ -13,6 +13,7 @@
 #include "core/wtf8.hpp"
 #include "stxlib/detail/utf8.hpp"
 #include "stxlib/require.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib {
 
@@ -147,7 +148,7 @@ OperationStatus append_produced(Utf8String& text, Producer& produce) noexcept {
     usize filled = 0;
     while (produce.more()) {
         if (filled + 4 > sizeof(piece)) {
-            const OperationStatus appended = text.append(detail::TextViewAccess::adopt_validated(piece, filled));
+            const OperationStatus appended = text.append(detail::TextViewAccess::adopt_validated_prefix(piece, filled));
             if (appended.failed()) {
                 const OperationStatus restored = text.truncate(start);
                 STXLIB_REQUIRE(restored.succeeded(), "transcode: restoring the text failed");
@@ -155,10 +156,10 @@ OperationStatus append_produced(Utf8String& text, Producer& produce) noexcept {
             }
             filled = 0;
         }
-        filled = filled + wtf8::encode(produce.next(), piece + filled);
+        filled = filled + wtf8::encode(produce.next(), MutableView<char>(piece).data() + filled);
     }
     if (filled != 0) {
-        const OperationStatus appended = text.append(detail::TextViewAccess::adopt_validated(piece, filled));
+        const OperationStatus appended = text.append(detail::TextViewAccess::adopt_validated_prefix(piece, filled));
         if (appended.failed()) {
             const OperationStatus restored = text.truncate(start);
             STXLIB_REQUIRE(restored.succeeded(), "transcode: restoring the text failed");

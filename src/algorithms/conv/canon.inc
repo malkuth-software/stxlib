@@ -56,7 +56,7 @@ void g_coefficients(const double* R, const double* P3, double* g) {
     for (; c < ch; ++c) g_group<ScalarLanes>(R, P3, g, c);
 }
 
-template<class L> STXLIB_CONV_INLINE void window_group(const double* P, const double* b5, double* const w[8], std::size_t n, std::size_t c) noexcept {
+template<class L> STXLIB_CONV_INLINE void window_group(const double* P, const double* b5, double* const (&w)[8], std::size_t n, std::size_t c) noexcept {
     using V = typename L::Value;
     for (std::size_t k = 0U; k < 8U; ++k) {
         V v = L::set(0.0);
@@ -65,7 +65,7 @@ template<class L> STXLIB_CONV_INLINE void window_group(const double* P, const do
     }
 }
 
-void node_windows(const double* P, std::size_t nodes, const double* b5, double* const w[8]) {
+void node_windows(const double* P, std::size_t nodes, const double* b5, double* const (&w)[8]) {
     for (std::size_t n = 0U; n < nodes; ++n) {
         std::size_t c = 0U;
         for (; c + Lanes::width <= ch; c += Lanes::width) window_group<Lanes>(P, b5, w, n, c);

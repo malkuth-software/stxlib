@@ -23,6 +23,7 @@
 // uses seac is refused.
 
 #include "algorithms/glyphs/font_reader.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib::glyphs::detail {
 
@@ -607,7 +608,7 @@ void curve_by(Machine& machine, const i64 dx1, const i64 dy1, const i64 dx2, con
 // drop two at the front when the count is two more than they take, as
 // FreeType does). A curve that would read past the operands is refused.
 [[nodiscard]] bool draw(Machine& machine, const u32 operation) noexcept {
-    const i64* const a = machine.arguments;
+    const i64* const a = View<i64>(machine.arguments).data();
     const usize n = machine.count;
     if (operation == 5) {
         // rlineto
@@ -710,7 +711,7 @@ void curve_by(Machine& machine, const i64 dx1, const i64 dy1, const i64 dx2, con
 // The flex operators: two curves, from the first operands (the flex depth
 // and any more are not read).
 [[nodiscard]] bool flex(Machine& machine, const u32 operation) noexcept {
-    const i64* const a = machine.arguments;
+    const i64* const a = View<i64>(machine.arguments).data();
     const usize n = machine.count;
     const i64 start_x = machine.x;
     const i64 start_y = machine.y;
@@ -796,7 +797,7 @@ void curve_by(Machine& machine, const i64 dx1, const i64 dy1, const i64 dx2, con
             continue;
         }
         const usize n = machine.count;
-        const i64* const a = machine.arguments;
+        const i64* const a = View<i64>(machine.arguments).data();
         if (first == 1 || first == 3 || first == 18 || first == 23) {
             // Stems: pairs, after a width if the count is odd.
             machine.stems = machine.stems + n / 2;

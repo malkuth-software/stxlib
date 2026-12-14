@@ -24,6 +24,7 @@
 
 #include "algorithms/markdown/entities.hpp"
 #include "stxlib/case_folding.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib::markdown::detail {
 
@@ -328,12 +329,12 @@ void sift_down(const Context& ctx, u32* const order, const usize root, const usi
         u32 piece_length = 0;
         u32 after = offset;
         if (ch == '\0') {
-            piece_length = encode_utf8(0xfffd, piece);
+            piece_length = encode_utf8(0xfffd, MutableView<char>(piece).data());
             after = offset + 1;
         } else if (ch == '&') {
             u32 reference_end = 0;
             if (reference_at(ctx.text, offset, end, reference_end)) {
-                piece_length = decode_reference(ctx.text, offset, reference_end, piece);
+                piece_length = decode_reference(ctx.text, offset, reference_end, MutableView<char>(piece).data());
                 if (piece_length != 0) after = reference_end;
             }
         } else if (escapes && offset + 1 < end &&
@@ -350,7 +351,7 @@ void sift_down(const Context& ctx, u32* const order, const usize root, const usi
             continue;
         }
         if (!append_text(ctx, ctx.text + plain, offset - plain, ignored)) return false;
-        if (!append_text(ctx, piece, piece_length, ignored)) return false;
+        if (!append_text(ctx, View<char>(piece).data(), piece_length, ignored)) return false;
         offset = after;
         plain = after;
     }
@@ -519,7 +520,8 @@ i32 take_definition(Context& ctx, const u32 first_line, const u32 line_count) no
     if (offset < ctx.lines[line].end) return 0;
 
     char form[label_form_bytes];
-    const u32 form_length = label_form(ctx, label.begin_line, line_limit, label.contents_begin, label.contents_end, form);
+    const u32 form_length = label_form(ctx, label.begin_line, line_limit, label.contents_begin, label.contents_end,
+                                       MutableView<char>(form).data());
     if (form_length == 0) return 0;
     if (ctx.definitions.count() >= ctx.limits.definitions) {
         static_cast<void>(fail(ctx, ErrorKind::limit_exceeded));
@@ -538,10 +540,10 @@ i32 take_definition(Context& ctx, const u32 first_line, const u32 line_count) no
     if (target.title_line != none) {
         if (!target_attributes(ctx, target, attribute)) return -1;
     }
-    const View<char> form_view(form, form_length);
+    const View<char> form_view = View<char>(form).first(form_length);
     const Definition definition{.label_begin = static_cast<u32>(label_begin),
                                 .label_end = static_cast<u32>(label_begin + form_length),
-                                .hash = hash_bytes(form, form_length),
+                                .hash = hash_bytes(View<char>(form).data(), form_length),
                                 .target = target,
                                 .attribute = attribute};
     if (ctx.label_text.append_copies(form_view).failed() || ctx.definitions.push_copy(definition).failed()) {
@@ -574,9 +576,9 @@ u32 find_definition(Context& ctx, const u32 first_line, const u32 line_count, co
     if (count == 0 || begin >= end) return none;
     char form[label_form_bytes];
     const u32 line = line_at(ctx, first_line, line_count, begin);
-    const u32 length = label_form(ctx, line, first_line + line_count, begin, end, form);
+    const u32 length = label_form(ctx, line, first_line + line_count, begin, end, MutableView<char>(form).data());
     if (length == 0) return none;
-    const u32 hash = hash_bytes(form, length);
+    const u32 hash = hash_bytes(View<char>(form).data(), length);
     const char* const text = ctx.label_text.view().data();
     const u32* const order = ctx.definition_order.view().data();
     // The first definition, in the sorted order, that is not before the key.
@@ -592,7 +594,7 @@ u32 find_definition(Context& ctx, const u32 first_line, const u32 line_count, co
         } else if (candidate_length != length) {
             candidate_first = candidate_length < length;
         } else {
-            candidate_first = __builtin_memcmp(text + candidate.label_begin, form, length) < 0;
+            candidate_first = __builtin_memcmp(text + candidate.label_begin, View<char>(form).data(), length) < 0;
         }
         if (candidate_first) {
             low = middle + 1;
@@ -604,7 +606,7 @@ u32 find_definition(Context& ctx, const u32 first_line, const u32 line_count, co
     const u32 found = order[low];
     const Definition& candidate = ctx.definitions[found];
     if (candidate.hash != hash || candidate.label_end - candidate.label_begin != length) return none;
-    if (__builtin_memcmp(text + candidate.label_begin, form, length) != 0) return none;
+    if (__builtin_memcmp(text + candidate.label_begin, View<char>(form).data(), length) != 0) return none;
     return found;
 }
 

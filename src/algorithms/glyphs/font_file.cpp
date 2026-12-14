@@ -5,6 +5,7 @@
 // and with every range checked where it is read.
 
 #include "stxlib/font_file.hpp"
+#include "stxlib/view.hpp"
 
 #include "algorithms/glyphs/font_reader.hpp"
 #include "algorithms/glyphs/glyph_checks.hpp"
@@ -841,7 +842,7 @@ OperationStatus to_segments_t::operator()(const GlyphOutline& outline, Vector<Se
                         return refuse_font(ErrorKind::invalid_argument, operation);
                     }
                 }
-                write(writer, Segment::quadratic, curve, 2);
+                write(writer, Segment::quadratic, View<Point>(curve).data(), 2);
             } else {
                 // Two cubic control points, then the end: the next point,
                 // or the start when the contour is over.
@@ -852,7 +853,7 @@ OperationStatus to_segments_t::operator()(const GlyphOutline& outline, Vector<Se
                     curve[2] = all[next];
                     next = next + 1;
                 }
-                write(writer, Segment::cubic, curve, 3);
+                write(writer, Segment::cubic, View<Point>(curve).data(), 3);
             }
         }
         first = last + 1;
