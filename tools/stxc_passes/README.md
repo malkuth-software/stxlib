@@ -83,13 +83,15 @@ they do not:
   reported whatever the int holds. Addition, subtraction and shifts are not
   reported (16-bit sums cannot overflow `int`; shifts are defined).
 - `array-decay` leaves out a subscript's base, a string literal and
-  `__func__`, and the compiler's own code (a range for's begin). A bound
-  lost without a decay (`&array[0]`, `std::data`) is not seen. The helpers
-  are `[pass.options] helpers`, qualified names without template
-  arguments; `Name::*` admits every member. A decay inside a helper is
-  allowed, and so is a decay of an array an extent check registers: a
-  local made from the array by a constructor in `[pass.options]
-  extent_checks` (the FFT kernels' `CheckedLocalExtent`), declared before
+  `__func__`, a conditional of those (`c ? "on" : "no"`: arms of one
+  length make the conditional itself the array that decays), and the
+  compiler's own code (a range for's begin). A bound lost without a
+  decay (`&array[0]`, `std::data`) is not seen. The helpers are
+  `[pass.options] helpers`, qualified names without template arguments;
+  `Name::*` admits every member. A decay inside a helper is allowed, and
+  so is a decay of an array an extent check registers: a local made from
+  the array by a constructor in `[pass.options] extent_checks` (the FFT
+  kernels' `CheckedLocalExtent`), declared before
   the decay in the same function, in a block that still holds it. A helper
   that is not an extent check registers nothing. The registration is trusted; whether
   every access stays inside the extent is the checked-lane run's question
@@ -112,11 +114,21 @@ they do not:
     destroy function of the type they made, and `std::shared_ptr` its
     deleter, so their upcasts are safe and not read.
   - `-null-text`: a `std::basic_string` or `basic_string_view` made,
-    assigned or appended from a character pointer that is not a literal,
-    an array, `c_str()` or `data()` of a `std::basic_string`, `data()` of
-    a non-empty `std::array` (a text buffer), or a conditional of those. A check for null before the use is not followed
-    (the site is still reported); comparisons, `find` and the other members
-    that take a character pointer are not read.
+    assigned or appended from a character pointer that may be null; one
+    that cannot be is not reported: a literal, an array,
+    `c_str()` or `data()` of a `std::basic_string`, `data()` of a non-empty
+    `std::array` (a text buffer); `what()` of `std::exception` or a class
+    derived from it; a call to a function marked `returns_nonnull` (GUI.Forms
+    spells it `GUI_FORMS_RETURNS_NONNULL`), or to one whose body the unit
+    holds, that no override replaces, and whose every return is one of these (the
+    `*_name(value)` tables); a named pointer inside the arm of a conditional,
+    or the right of `&&` or `||`, that tested it against null; inside an
+    `if` that tested it, or after an `if` in the same block that leaves when
+    it is null (both only for a pointer that is itself `const`); a `const`
+    pointer variable (not a parameter) initialized with one of these; and a
+    conditional of those. An element of an array of pointers (`argv[i]`
+    included: `argv[argc]` is null) may be null and is reported; comparisons,
+    `find` and the other members that take a character pointer are not read.
 - `virtual-base` admits an operand that names an object by value (a
   variable that is neither a reference nor a pointer, or a temporary) and
   a conversion inside a named helper; every other conversion through a

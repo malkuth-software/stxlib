@@ -24,6 +24,15 @@ int sum_pointer(const int* const values, const unsigned long count) {
     return total;
 }
 
+// A conditional of named arrays of one length: the conditional is the
+// array that decays, and neither arm is a literal.
+const char* chosen_array(const bool first) {
+    static const char left[3] = {'a', 'b', '\0'};
+    static const char right[3] = {'c', 'd', '\0'};
+    const char* const text = first ? left : right; // expect: stxc-array-decay
+    return text;
+}
+
 int passed_as_pointer() {
     const int table[4] = {1, 2, 3, 4};
     const int total = sum_pointer(table, 4U); // expect: stxc-array-decay

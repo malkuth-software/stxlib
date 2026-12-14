@@ -4,11 +4,16 @@
 // views -Wdangling sees (the lifetimebound gate reports those, so this
 // rule does not), owner upcasts that destroy as the type they made, and
 // text from a pointer that cannot be null (an array is one too: the
-// array-decay fixture holds it, since its decay is that rule's).
+// array-decay fixture holds it, since its decay is that rule's): literals,
+// string and array buffers, what() of an exception, calls whose every
+// return is one of those or that are marked returns_nonnull, and a pointer
+// tested against null before the use.
 #include <array>
 #include <cstddef>
+#include <exception>
 #include <memory>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -242,5 +247,109 @@ std::size_t safe_text(const std::string& named, const bool choice) {
                                + chosen.size() + function.size() + from_buffer.size();
     return result;
 }
+
+// what() of std::exception and of the classes derived from it: the standard
+// makes it a null-terminated string.
+class Refused final : public std::runtime_error {
+public:
+    explicit Refused(const std::string& reason) : std::runtime_error(reason) {}
+};
+
+std::string exception_texts(const std::exception& failure, const Refused& refused,
+                            const std::invalid_argument& invalid) {
+    std::string text(failure.what());
+    text += refused.what();
+    text.append(invalid.what());
+    return text;
+}
+
+// A function whose every return is a literal (a name table), one that
+// returns another such call, and one marked returns_nonnull.
+enum class Shade : unsigned char { light, dark, unset };
+
+const char* shade_name(const Shade shade) noexcept {
+    switch (shade) {
+    case Shade::light:
+        return "light";
+    case Shade::dark:
+        return "dark";
+    default:
+        // unset, and a value outside the enumeration: a name either way.
+        return shade == Shade::unset ? "unset" : "unknown";
+    }
+}
+
+const char* shade_or_default(const Shade shade, const bool known) noexcept {
+    if (!known) {
+        return "default";
+    }
+    return shade_name(shade);
+}
+
+[[gnu::returns_nonnull]] const char* declared_name(int value) noexcept;
+
+class Names final {
+public:
+    [[nodiscard]] const char* name() const noexcept {
+        return "named";
+    }
+};
+
+std::size_t named_texts(const Shade shade, const Names& names) {
+    const std::string first(shade_name(shade));
+    const std::string_view second = shade_or_default(shade, true);
+    std::string third;
+    third += declared_name(3);
+    third += names.name();
+    const std::size_t result = first.size() + second.size() + third.size();
+    return result;
+}
+
+// A pointer tested against null before the use: the arm of a conditional,
+// the right of && and ||, an if's branch, and after an if that leaves.
+std::size_t checked_texts(const char* const text, const char* loose) {
+    const std::string_view chosen = text != nullptr ? std::string_view(text) : std::string_view{};
+    const std::string_view other = loose == nullptr ? std::string_view{} : std::string_view(loose);
+    const bool same = text != nullptr && std::string_view(text) == "same";
+    const bool empty = !text || std::string_view(text).empty();
+    std::size_t result = chosen.size() + other.size();
+    if (text) {
+        const std::string copy(text);
+        result += copy.size();
+    } else {
+        result += 1U;
+    }
+    if (same || empty) {
+        result += 1U;
+    }
+    return result;
+}
+
+std::size_t kept_name(const Shade shade) {
+    const char* const name = shade_name(shade);
+    const char* const braced{"braced"};
+    const std::string copy(name);
+    const std::string_view view = braced;
+    const std::size_t result = copy.size() + view.size();
+    return result;
+}
+
+std::size_t after_guard(const char* const text) {
+    if (text == nullptr) {
+        return 0U;
+    }
+    const std::string copy(text);
+    return copy.size();
+}
+
+class Site final {
+public:
+    [[nodiscard]] std::string_view site() const noexcept {
+        return site_ != nullptr ? std::string_view(site_) : std::string_view("none");
+    }
+
+private:
+    const char* site_ = nullptr;
+};
 
 } // namespace fixtures
