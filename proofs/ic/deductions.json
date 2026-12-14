@@ -1911,7 +1911,7 @@
       "declaration": "include/stxlib/file_lock.ic.toml",
       "declaration_sha256": "9da9b14d5479718de6c433a3546387da8bc9aedb0030b4efd6194b919d6b2ffb",
       "sources": {
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1936,7 +1936,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1944,12 +1944,12 @@
       "premises": [
         "the generated predicate is the clause (tools/ic_declarations.py writes both from one text)",
         "the guard's arguments are the declared parameters (as read at each site)",
-        "the functions between the guard and record_of pass the status through unchanged (read at src/core/files.cpp:192)"
+        "the functions between the guard and record_of pass the status through unchanged (read at src/core/files.cpp:193)"
       ],
       "steps": [
-        "guard at src/core/files.cpp:383",
-        "FileStatus::too_large maps to failure limit_exceeded (too_long) in record_of (src/core/files.cpp:88)",
-        "record_of_status (src/core/files.cpp:192) passes it to record_of"
+        "guard at src/core/files.cpp:384",
+        "FileStatus::too_large maps to failure limit_exceeded (too_long) in record_of (src/core/files.cpp:89)",
+        "record_of_status (src/core/files.cpp:193) passes it to record_of"
       ]
     },
     {
@@ -1957,7 +1957,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1967,7 +1967,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/files.cpp:383"
+        "guard at src/core/files.cpp:384"
       ]
     },
     {
@@ -1991,7 +1991,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -1999,12 +1999,12 @@
       "premises": [
         "the generated predicate is the clause (tools/ic_declarations.py writes both from one text)",
         "the guard's arguments are the declared parameters (as read at each site)",
-        "the functions between the guard and record_of pass the status through unchanged (read at src/core/files.cpp:123)"
+        "the functions between the guard and record_of pass the status through unchanged (read at src/core/files.cpp:124)"
       ],
       "steps": [
-        "guard at src/core/files.cpp:396",
-        "FileStatus::too_large maps to failure limit_exceeded (too_long) in record_of (src/core/files.cpp:88)",
-        "failed (src/core/files.cpp:123) passes it to record_of"
+        "guard at src/core/files.cpp:397",
+        "FileStatus::too_large maps to failure limit_exceeded (too_long) in record_of (src/core/files.cpp:89)",
+        "failed (src/core/files.cpp:124) passes it to record_of"
       ]
     },
     {
@@ -2012,7 +2012,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2022,7 +2022,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/files.cpp:396"
+        "guard at src/core/files.cpp:397"
       ]
     },
     {
@@ -2030,7 +2030,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2038,12 +2038,12 @@
       "premises": [
         "the generated predicate is the clause (tools/ic_declarations.py writes both from one text)",
         "the guard's arguments are the declared parameters (as read at each site)",
-        "the functions between the guard and record_of pass the status through unchanged (read at src/core/files.cpp:123)"
+        "the functions between the guard and record_of pass the status through unchanged (read at src/core/files.cpp:124)"
       ],
       "steps": [
-        "guard at src/core/files.cpp:432",
-        "FileStatus::too_large maps to failure limit_exceeded (too_long) in record_of (src/core/files.cpp:88)",
-        "failed (src/core/files.cpp:123) passes it to record_of"
+        "guard at src/core/files.cpp:433",
+        "FileStatus::too_large maps to failure limit_exceeded (too_long) in record_of (src/core/files.cpp:89)",
+        "failed (src/core/files.cpp:124) passes it to record_of"
       ]
     },
     {
@@ -2051,7 +2051,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2061,7 +2061,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/files.cpp:432"
+        "guard at src/core/files.cpp:433"
       ]
     },
     {
@@ -2070,7 +2070,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2082,8 +2082,8 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::read read at src/core/files.cpp:313 in the state closed (handle_ == closed)",
-        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:111)"
+        "File::read read at src/core/files.cpp:314 in the state closed (handle_ == closed)",
+        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:112)"
       ]
     },
     {
@@ -2092,7 +2092,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2104,8 +2104,8 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::write_all read at src/core/files.cpp:322 in the state closed (handle_ == closed)",
-        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:111)"
+        "File::write_all read at src/core/files.cpp:323 in the state closed (handle_ == closed)",
+        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:112)"
       ]
     },
     {
@@ -2114,7 +2114,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2126,7 +2126,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::write_all read at src/core/files.cpp:322 in the state reading (handle_ != closed && mode_ == FileMode::read)",
+        "File::write_all read at src/core/files.cpp:323 in the state reading (handle_ != closed && mode_ == FileMode::read)",
         "path 1: names ErrorKind::invalid_argument, HostCode::invalid_state"
       ]
     },
@@ -2136,7 +2136,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2148,8 +2148,8 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::size read at src/core/files.cpp:337 in the state closed (handle_ == closed)",
-        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:111)"
+        "File::size read at src/core/files.cpp:338 in the state closed (handle_ == closed)",
+        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:112)"
       ]
     },
     {
@@ -2158,7 +2158,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2170,8 +2170,8 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::position read at src/core/files.cpp:346 in the state closed (handle_ == closed)",
-        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:111)"
+        "File::position read at src/core/files.cpp:347 in the state closed (handle_ == closed)",
+        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:112)"
       ]
     },
     {
@@ -2180,7 +2180,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2192,8 +2192,8 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::seek read at src/core/files.cpp:355 in the state closed (handle_ == closed)",
-        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:111)"
+        "File::seek read at src/core/files.cpp:356 in the state closed (handle_ == closed)",
+        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:112)"
       ]
     },
     {
@@ -2202,7 +2202,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2214,8 +2214,8 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::sync read at src/core/files.cpp:362 in the state closed (handle_ == closed)",
-        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:111)"
+        "File::sync read at src/core/files.cpp:363 in the state closed (handle_ == closed)",
+        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:112)"
       ]
     },
     {
@@ -2224,7 +2224,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2236,8 +2236,8 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::close read at src/core/files.cpp:369 in the state closed (handle_ == closed)",
-        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:111)"
+        "File::close read at src/core/files.cpp:370 in the state closed (handle_ == closed)",
+        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:112)"
       ]
     },
     {
@@ -2246,7 +2246,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2273,7 +2273,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2285,8 +2285,8 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::read_at read at src/core/files.cpp:380 in the state closed (handle_ == closed)",
-        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:111)"
+        "File::read_at read at src/core/files.cpp:381 in the state closed (handle_ == closed)",
+        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:112)"
       ]
     },
     {
@@ -2295,7 +2295,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2307,8 +2307,8 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::write_all_at read at src/core/files.cpp:392 in the state closed (handle_ == closed)",
-        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:111)"
+        "File::write_all_at read at src/core/files.cpp:393 in the state closed (handle_ == closed)",
+        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:112)"
       ]
     },
     {
@@ -2317,7 +2317,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2329,7 +2329,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::write_all_at read at src/core/files.cpp:392 in the state reading (handle_ != closed && mode_ == FileMode::read)",
+        "File::write_all_at read at src/core/files.cpp:393 in the state reading (handle_ != closed && mode_ == FileMode::read)",
         "path 1: names ErrorKind::invalid_argument, HostCode::invalid_state"
       ]
     },
@@ -2339,7 +2339,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2351,7 +2351,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::write_all_at read at src/core/files.cpp:392 in the state appending (handle_ != closed && mode_ == FileMode::append)",
+        "File::write_all_at read at src/core/files.cpp:393 in the state appending (handle_ != closed && mode_ == FileMode::append)",
         "path 1: names ErrorKind::invalid_argument, HostCode::invalid_state"
       ]
     },
@@ -2361,7 +2361,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2373,8 +2373,8 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::information read at src/core/files.cpp:411 in the state closed (handle_ == closed)",
-        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:111)"
+        "File::information read at src/core/files.cpp:412 in the state closed (handle_ == closed)",
+        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:112)"
       ]
     },
     {
@@ -2383,7 +2383,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2395,8 +2395,8 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::set_modified read at src/core/files.cpp:420 in the state closed (handle_ == closed)",
-        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:111)"
+        "File::set_modified read at src/core/files.cpp:421 in the state closed (handle_ == closed)",
+        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:112)"
       ]
     },
     {
@@ -2405,7 +2405,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2417,7 +2417,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::set_modified read at src/core/files.cpp:420 in the state reading (handle_ != closed && mode_ == FileMode::read)",
+        "File::set_modified read at src/core/files.cpp:421 in the state reading (handle_ != closed && mode_ == FileMode::read)",
         "path 1: names ErrorKind::invalid_argument, HostCode::invalid_state"
       ]
     },
@@ -2427,7 +2427,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2439,8 +2439,8 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::set_size read at src/core/files.cpp:428 in the state closed (handle_ == closed)",
-        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:111)"
+        "File::set_size read at src/core/files.cpp:429 in the state closed (handle_ == closed)",
+        "path 1: FileStatus::bad_handle maps to ErrorKind::disposed, HostCode::closed_handle (src/core/files.cpp:112)"
       ]
     },
     {
@@ -2449,7 +2449,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2461,7 +2461,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::set_size read at src/core/files.cpp:428 in the state reading (handle_ != closed && mode_ == FileMode::read)",
+        "File::set_size read at src/core/files.cpp:429 in the state reading (handle_ != closed && mode_ == FileMode::read)",
         "path 1: names ErrorKind::invalid_argument, HostCode::invalid_state"
       ]
     },
@@ -2471,7 +2471,7 @@
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
         "include/stxlib/files.hpp": "5b70190dca7503a806e0d74a4c953067be765f3a7b29907768903dadfb58bc02",
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2483,7 +2483,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "File::set_size read at src/core/files.cpp:428 in the state appending (handle_ != closed && mode_ == FileMode::append)",
+        "File::set_size read at src/core/files.cpp:429 in the state appending (handle_ != closed && mode_ == FileMode::append)",
         "path 1: names ErrorKind::invalid_argument, HostCode::invalid_state"
       ]
     },
@@ -2492,7 +2492,7 @@
       "declaration": "include/stxlib/files.ic.toml",
       "declaration_sha256": "2293e45e77fc656b2b9da2d7e53a78b59f74a2b35b73ccf472f7cb8e734edcf1",
       "sources": {
-        "src/core/files.cpp": "cae95db1f6dc6dce199daba265c3f7196bc5650e9c9d5eeafc6eb72f57d3ae82"
+        "src/core/files.cpp": "7da128fdc0430fb262a91aca9c801d8a1ab77fce0387c28a259138b4cec782e6"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2502,8 +2502,8 @@
         "a self-move returns before it changes anything (the move assignment's first statement)"
       ],
       "steps": [
-        "File::File(File&&) at src/core/files.cpp:289 writes other.handle_ = closed: other is then closed",
-        "File::operator=(File&&) at src/core/files.cpp:291 writes other.handle_ = closed: other is then closed",
+        "File::File(File&&) at src/core/files.cpp:290 writes other.handle_ = closed: other is then closed",
+        "File::operator=(File&&) at src/core/files.cpp:292 writes other.handle_ = closed: other is then closed",
         "read in closed: read.outside.closed (discharged)",
         "write_all in closed: write_all.outside.closed (discharged)",
         "size in closed: size.outside.closed (discharged)",
@@ -2643,7 +2643,7 @@
       "declaration_sha256": "3b1afc96adb5cb22f6a5038cfad12149d26d460ae20b5a7a7129a964efaba800",
       "sources": {
         "src/algorithms/glyphs/glyph_store.cpp": "22013d14e01d9d1fe68b6cb2b1e6ca27d549a3f3e441166dabf8ad4f0a7bbeea",
-        "src/algorithms/glyphs/font_file.cpp": "dd8bc2f12a6f51c97137e29a74562f2b3c6185418ea58a80ce614c5aceccf674"
+        "src/algorithms/glyphs/font_file.cpp": "79272c0a40b88c73a1fdce3ead0a00e63bfe7b3d8a9a7b1e941f205433b70581"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2668,7 +2668,7 @@
       "declaration_sha256": "3b1afc96adb5cb22f6a5038cfad12149d26d460ae20b5a7a7129a964efaba800",
       "sources": {
         "src/algorithms/glyphs/glyph_store.cpp": "22013d14e01d9d1fe68b6cb2b1e6ca27d549a3f3e441166dabf8ad4f0a7bbeea",
-        "src/algorithms/glyphs/font_file.cpp": "dd8bc2f12a6f51c97137e29a74562f2b3c6185418ea58a80ce614c5aceccf674"
+        "src/algorithms/glyphs/font_file.cpp": "79272c0a40b88c73a1fdce3ead0a00e63bfe7b3d8a9a7b1e941f205433b70581"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2692,7 +2692,7 @@
       "declaration_sha256": "3b1afc96adb5cb22f6a5038cfad12149d26d460ae20b5a7a7129a964efaba800",
       "sources": {
         "src/algorithms/glyphs/glyph_store.cpp": "22013d14e01d9d1fe68b6cb2b1e6ca27d549a3f3e441166dabf8ad4f0a7bbeea",
-        "src/algorithms/glyphs/font_file.cpp": "dd8bc2f12a6f51c97137e29a74562f2b3c6185418ea58a80ce614c5aceccf674"
+        "src/algorithms/glyphs/font_file.cpp": "79272c0a40b88c73a1fdce3ead0a00e63bfe7b3d8a9a7b1e941f205433b70581"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2741,7 +2741,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2751,7 +2751,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1570"
+        "guard at src/core/io.cpp:1571"
       ]
     },
     {
@@ -2759,7 +2759,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2769,7 +2769,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1570"
+        "guard at src/core/io.cpp:1571"
       ]
     },
     {
@@ -2777,7 +2777,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2787,7 +2787,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1574"
+        "guard at src/core/io.cpp:1575"
       ]
     },
     {
@@ -2795,7 +2795,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2805,7 +2805,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1574"
+        "guard at src/core/io.cpp:1575"
       ]
     },
     {
@@ -2813,7 +2813,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2823,7 +2823,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1578"
+        "guard at src/core/io.cpp:1579"
       ]
     },
     {
@@ -2831,7 +2831,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2841,7 +2841,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1578"
+        "guard at src/core/io.cpp:1579"
       ]
     },
     {
@@ -2849,7 +2849,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2859,7 +2859,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1582"
+        "guard at src/core/io.cpp:1583"
       ]
     },
     {
@@ -2867,7 +2867,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2877,7 +2877,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1582"
+        "guard at src/core/io.cpp:1583"
       ]
     },
     {
@@ -2885,7 +2885,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2895,7 +2895,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1586"
+        "guard at src/core/io.cpp:1587"
       ]
     },
     {
@@ -2903,7 +2903,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2913,7 +2913,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/io.cpp:1586"
+        "guard at src/core/io.cpp:1587"
       ]
     },
     {
@@ -2921,7 +2921,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2934,7 +2934,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::serve read at src/core/io.cpp:1668 in the state empty (state_ == nullptr)",
+        "Loop::serve read at src/core/io.cpp:1669 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -2943,7 +2943,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2956,7 +2956,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::run read at src/core/io.cpp:1676 in the state empty (state_ == nullptr)",
+        "Loop::run read at src/core/io.cpp:1677 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -2965,7 +2965,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -2978,7 +2978,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::adopt read at src/core/io.cpp:1755 in the state empty (state_ == nullptr)",
+        "Loop::adopt read at src/core/io.cpp:1756 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -2987,7 +2987,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3000,7 +3000,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::claim read at src/core/io.cpp:1860 in the state empty (state_ == nullptr)",
+        "Loop::claim read at src/core/io.cpp:1861 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3009,7 +3009,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3022,7 +3022,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::send read at src/core/io.cpp:1880 in the state empty (state_ == nullptr)",
+        "Loop::send read at src/core/io.cpp:1881 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3031,7 +3031,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3044,7 +3044,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::close read at src/core/io.cpp:1895 in the state empty (state_ == nullptr)",
+        "Loop::close read at src/core/io.cpp:1896 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3053,7 +3053,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3066,7 +3066,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::retire read at src/core/io.cpp:1923 in the state empty (state_ == nullptr)",
+        "Loop::retire read at src/core/io.cpp:1924 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3075,7 +3075,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3088,7 +3088,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::resume read at src/core/io.cpp:1939 in the state empty (state_ == nullptr)",
+        "Loop::resume read at src/core/io.cpp:1940 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3097,7 +3097,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3110,7 +3110,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::watch_job read at src/core/io.cpp:1957 in the state empty (state_ == nullptr)",
+        "Loop::watch_job read at src/core/io.cpp:1958 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3119,7 +3119,7 @@
       "declaration": "include/stxlib/io_loop.ic.toml",
       "declaration_sha256": "f7bb99297e468c09ee40a8cb36ffcea68f08d2a8c393502e8324d1da0d79ef5b",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3132,7 +3132,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Loop::watch_process read at src/core/io.cpp:1976 in the state empty (state_ == nullptr)",
+        "Loop::watch_process read at src/core/io.cpp:1977 in the state empty (state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3141,7 +3141,7 @@
       "declaration": "include/stxlib/io_loop_thread.ic.toml",
       "declaration_sha256": "39a65ad97e1dedd63f4d74837936d958a040cf87bcdd210c05652664c1fa8bb5",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3154,7 +3154,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "LoopThread::stop read at src/core/io.cpp:2025 in the state empty (loop_.state_ == nullptr)",
+        "LoopThread::stop read at src/core/io.cpp:2026 in the state empty (loop_.state_ == nullptr)",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3163,7 +3163,7 @@
       "declaration": "include/stxlib/io_stopping.ic.toml",
       "declaration_sha256": "fbc3c53aaaba4b76a6010a17672b1af88a3a6bbe39e57e48ec6f8735e5f74333",
       "sources": {
-        "src/core/io.cpp": "95b799687cfb2002c4b641eb37d2b0f8b7507ff2d347af79d5f758d50df75c08"
+        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3175,7 +3175,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Stopping::join read at src/core/io.cpp:2043 in the state empty (loop_.state_ == nullptr)",
+        "Stopping::join read at src/core/io.cpp:2044 in the state empty (loop_.state_ == nullptr)",
         "path 1: returns ::JoinResult::not_joinable"
       ]
     },
@@ -3222,7 +3222,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3236,7 +3236,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Mutex::lock read at src/core/threads.cpp:160 in the state held (owner_ == current_thread().value()) with STXLIB_LOCK_CHECKS defined",
+        "Mutex::lock read at src/core/threads.cpp:161 in the state held (owner_ == current_thread().value()) with STXLIB_LOCK_CHECKS defined",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3245,7 +3245,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3269,7 +3269,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3283,7 +3283,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Mutex::try_lock read at src/core/threads.cpp:170 in the state held (owner_ == current_thread().value()) with STXLIB_LOCK_CHECKS defined",
+        "Mutex::try_lock read at src/core/threads.cpp:171 in the state held (owner_ == current_thread().value()) with STXLIB_LOCK_CHECKS defined",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3292,7 +3292,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3308,7 +3308,7 @@
       ],
       "steps": [
         "Mutex::try_lock read in src/core/threads.cpp with STXLIB_LOCK_CHECKS defined",
-        "in free, path 1: returns thread_backend::mutex_try_lock(storage_); after it owner_ == current_thread().value() holds (writes: owner_ = current_thread().value())"
+        "in free, path 1: returns thread_backend::mutex_try_lock(MutableView<unsigne; after it owner_ == current_thread().value() holds (writes: owner_ = current_thread().value())"
       ]
     },
     {
@@ -3316,7 +3316,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3331,7 +3331,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Mutex::unlock read at src/core/threads.cpp:183 in the state free (owner_ != current_thread().value()) with STXLIB_LOCK_CHECKS defined",
+        "Mutex::unlock read at src/core/threads.cpp:184 in the state free (owner_ != current_thread().value()) with STXLIB_LOCK_CHECKS defined",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3340,7 +3340,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3365,7 +3365,7 @@
       "declaration": "include/stxlib/recursive_mutex.ic.toml",
       "declaration_sha256": "b423c73792626a1acc2602bfe386df502349a29569b7cc2efb0389b32a607382",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3388,7 +3388,7 @@
       "declaration": "include/stxlib/recursive_mutex.ic.toml",
       "declaration_sha256": "b423c73792626a1acc2602bfe386df502349a29569b7cc2efb0389b32a607382",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3411,7 +3411,7 @@
       "declaration": "include/stxlib/recursive_mutex.ic.toml",
       "declaration_sha256": "b423c73792626a1acc2602bfe386df502349a29569b7cc2efb0389b32a607382",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3425,7 +3425,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "RecursiveMutex::unlock read at src/core/threads.cpp:344 in the state free (holder_ != current_thread().value())",
+        "RecursiveMutex::unlock read at src/core/threads.cpp:355 in the state free (holder_ != current_thread().value())",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3434,7 +3434,7 @@
       "declaration": "include/stxlib/settings_schema.ic.toml",
       "declaration_sha256": "aa7abe04c886e14b412c0e61723e0ab86334eb5d1664cf22f93f674cc9af6b6b",
       "sources": {
-        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
+        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3456,7 +3456,7 @@
       "declaration": "include/stxlib/settings_schema.ic.toml",
       "declaration_sha256": "aa7abe04c886e14b412c0e61723e0ab86334eb5d1664cf22f93f674cc9af6b6b",
       "sources": {
-        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
+        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3478,7 +3478,7 @@
       "declaration": "include/stxlib/settings_schema.ic.toml",
       "declaration_sha256": "aa7abe04c886e14b412c0e61723e0ab86334eb5d1664cf22f93f674cc9af6b6b",
       "sources": {
-        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
+        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3500,7 +3500,7 @@
       "declaration": "include/stxlib/settings_schema.ic.toml",
       "declaration_sha256": "aa7abe04c886e14b412c0e61723e0ab86334eb5d1664cf22f93f674cc9af6b6b",
       "sources": {
-        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
+        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3522,7 +3522,7 @@
       "declaration": "include/stxlib/settings_store.ic.toml",
       "declaration_sha256": "c49a456f86f28b0e8e76a596e7107c4e1393513b6b5e55fd6a9a6e3aad0c0123",
       "sources": {
-        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
+        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3544,7 +3544,7 @@
       "declaration": "include/stxlib/settings_store.ic.toml",
       "declaration_sha256": "c49a456f86f28b0e8e76a596e7107c4e1393513b6b5e55fd6a9a6e3aad0c0123",
       "sources": {
-        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
+        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3566,7 +3566,7 @@
       "declaration": "include/stxlib/settings_store.ic.toml",
       "declaration_sha256": "c49a456f86f28b0e8e76a596e7107c4e1393513b6b5e55fd6a9a6e3aad0c0123",
       "sources": {
-        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
+        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3588,7 +3588,7 @@
       "declaration": "include/stxlib/settings_store.ic.toml",
       "declaration_sha256": "c49a456f86f28b0e8e76a596e7107c4e1393513b6b5e55fd6a9a6e3aad0c0123",
       "sources": {
-        "src/algorithms/settings.cpp": "78fe58eb97c2c22b5f811590425d73b2a1efe536a2bc9d475d79aa7e2dcf8acc"
+        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4031,7 +4031,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4041,7 +4041,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/threads.cpp:473"
+        "guard at src/core/threads.cpp:484"
       ]
     },
     {
@@ -4049,7 +4049,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4059,7 +4059,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/threads.cpp:473"
+        "guard at src/core/threads.cpp:484"
       ]
     },
     {
@@ -4067,7 +4067,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4077,7 +4077,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/threads.cpp:479"
+        "guard at src/core/threads.cpp:490"
       ]
     },
     {
@@ -4085,7 +4085,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4095,7 +4095,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/threads.cpp:479"
+        "guard at src/core/threads.cpp:490"
       ]
     },
     {
@@ -4103,7 +4103,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4115,7 +4115,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Thread::join read at src/core/threads.cpp:522 in the state empty (state_ == nullptr || (*state_).joined)",
+        "Thread::join read at src/core/threads.cpp:533 in the state empty (state_ == nullptr || (*state_).joined)",
         "path 1: returns JoinResult::not_joinable"
       ]
     },
@@ -4124,7 +4124,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4147,7 +4147,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4159,7 +4159,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Thread::abandon read at src/core/threads.cpp:535 in the state empty (state_ == nullptr || (*state_).joined)",
+        "Thread::abandon read at src/core/threads.cpp:546 in the state empty (state_ == nullptr || (*state_).joined)",
         "path 1: returns AbandonResult::not_joinable"
       ]
     },
@@ -4168,7 +4168,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "37e9fc46ddcb9a8afa85e699c4972a619f9346054031bec0e89a076107dfa9e4"
+        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4410,7 +4410,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
+        "include/stxlib/vector.hpp": "697f619b9342c6b3447d33219854c8686a5ac13ed70833e534b61e3ae6692927"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4430,7 +4430,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
+        "include/stxlib/vector.hpp": "697f619b9342c6b3447d33219854c8686a5ac13ed70833e534b61e3ae6692927"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4450,7 +4450,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
+        "include/stxlib/vector.hpp": "697f619b9342c6b3447d33219854c8686a5ac13ed70833e534b61e3ae6692927"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4470,7 +4470,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
+        "include/stxlib/vector.hpp": "697f619b9342c6b3447d33219854c8686a5ac13ed70833e534b61e3ae6692927"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4489,7 +4489,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
+        "include/stxlib/vector.hpp": "697f619b9342c6b3447d33219854c8686a5ac13ed70833e534b61e3ae6692927"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4524,7 +4524,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
+        "include/stxlib/vector.hpp": "697f619b9342c6b3447d33219854c8686a5ac13ed70833e534b61e3ae6692927"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4543,7 +4543,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
+        "include/stxlib/vector.hpp": "697f619b9342c6b3447d33219854c8686a5ac13ed70833e534b61e3ae6692927"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4562,7 +4562,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
+        "include/stxlib/vector.hpp": "697f619b9342c6b3447d33219854c8686a5ac13ed70833e534b61e3ae6692927"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4581,7 +4581,7 @@
       "declaration": "include/stxlib/vector.ic.toml",
       "declaration_sha256": "57eeefe81ae686c4f040e31293d20ebef5a7d4039fc1c5f64b409f09c12ab7e9",
       "sources": {
-        "include/stxlib/vector.hpp": "adb6075bc5709e4dd9a8d44382b3205ca3d55e5b8de4016e1d96daa92038c1bb"
+        "include/stxlib/vector.hpp": "697f619b9342c6b3447d33219854c8686a5ac13ed70833e534b61e3ae6692927"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",

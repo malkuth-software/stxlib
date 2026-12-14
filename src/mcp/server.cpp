@@ -45,7 +45,7 @@ u8 copy_cut(char (&target)[client_text_capacity], const TextView text) noexcept 
     return static_cast<u8>(count);
 }
 
-TextView stored_text(const char (&bytes)[client_text_capacity], const u8 count) noexcept {
+TextView stored_text(const char (&bytes)[client_text_capacity] STXLIB_LIFETIMEBOUND, const u8 count) noexcept {
     const TextView result = ::stxlib::detail::TextViewAccess::adopt_validated_prefix(bytes, count);
     return result;
 }

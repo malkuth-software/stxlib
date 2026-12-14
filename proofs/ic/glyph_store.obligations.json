@@ -37,7 +37,7 @@
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
         "src/algorithms/glyphs/glyph_store.cpp": "22013d14e01d9d1fe68b6cb2b1e6ca27d549a3f3e441166dabf8ad4f0a7bbeea",
-        "src/algorithms/glyphs/font_file.cpp": "dd8bc2f12a6f51c97137e29a74562f2b3c6185418ea58a80ce614c5aceccf674"
+        "src/algorithms/glyphs/font_file.cpp": "79272c0a40b88c73a1fdce3ead0a00e63bfe7b3d8a9a7b1e941f205433b70581"
       }
     },
     {
@@ -67,7 +67,7 @@
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
         "src/algorithms/glyphs/glyph_store.cpp": "22013d14e01d9d1fe68b6cb2b1e6ca27d549a3f3e441166dabf8ad4f0a7bbeea",
-        "src/algorithms/glyphs/font_file.cpp": "dd8bc2f12a6f51c97137e29a74562f2b3c6185418ea58a80ce614c5aceccf674"
+        "src/algorithms/glyphs/font_file.cpp": "79272c0a40b88c73a1fdce3ead0a00e63bfe7b3d8a9a7b1e941f205433b70581"
       }
     },
     {
@@ -133,7 +133,7 @@
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
         "src/algorithms/glyphs/glyph_store.cpp": "22013d14e01d9d1fe68b6cb2b1e6ca27d549a3f3e441166dabf8ad4f0a7bbeea",
-        "src/algorithms/glyphs/font_file.cpp": "dd8bc2f12a6f51c97137e29a74562f2b3c6185418ea58a80ce614c5aceccf674"
+        "src/algorithms/glyphs/font_file.cpp": "79272c0a40b88c73a1fdce3ead0a00e63bfe7b3d8a9a7b1e941f205433b70581"
       }
     },
     {

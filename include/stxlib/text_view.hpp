@@ -130,7 +130,7 @@ public:
     // Requirement: count <= Capacity, and bytes[0, count) is well-formed
     // UTF-8 and outlives the view.
     template <usize Capacity>
-    [[nodiscard]] static constexpr TextView adopt_validated_prefix(const char (&bytes)[Capacity],
+    [[nodiscard]] static constexpr TextView adopt_validated_prefix(const char (&bytes)[Capacity] STXLIB_LIFETIMEBOUND,
                                                                    const usize count) noexcept {
         STXLIB_REQUIRE(count <= Capacity, "TextView: a stored text longer than its array");
         const TextView result(bytes, count);
