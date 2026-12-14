@@ -3434,7 +3434,7 @@
       "declaration": "include/stxlib/settings_schema.ic.toml",
       "declaration_sha256": "aa7abe04c886e14b412c0e61723e0ab86334eb5d1664cf22f93f674cc9af6b6b",
       "sources": {
-        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
+        "src/algorithms/settings.cpp": "35708f8bb02f3d8f2868b891d567214efb27e02d0991b457f05db8eeae71e0f2"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3447,7 +3447,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Schema::add_boolean read at src/algorithms/settings.cpp:1464 in the state empty (!state_.present())",
+        "Schema::add_boolean read at src/algorithms/settings.cpp:1500 in the state empty (!state_.present())",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3456,7 +3456,7 @@
       "declaration": "include/stxlib/settings_schema.ic.toml",
       "declaration_sha256": "aa7abe04c886e14b412c0e61723e0ab86334eb5d1664cf22f93f674cc9af6b6b",
       "sources": {
-        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
+        "src/algorithms/settings.cpp": "35708f8bb02f3d8f2868b891d567214efb27e02d0991b457f05db8eeae71e0f2"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3469,7 +3469,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Schema::add_integer read at src/algorithms/settings.cpp:1477 in the state empty (!state_.present())",
+        "Schema::add_integer read at src/algorithms/settings.cpp:1513 in the state empty (!state_.present())",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3478,7 +3478,7 @@
       "declaration": "include/stxlib/settings_schema.ic.toml",
       "declaration_sha256": "aa7abe04c886e14b412c0e61723e0ab86334eb5d1664cf22f93f674cc9af6b6b",
       "sources": {
-        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
+        "src/algorithms/settings.cpp": "35708f8bb02f3d8f2868b891d567214efb27e02d0991b457f05db8eeae71e0f2"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3491,7 +3491,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Schema::add_text read at src/algorithms/settings.cpp:1516 in the state empty (!state_.present())",
+        "Schema::add_text read at src/algorithms/settings.cpp:1552 in the state empty (!state_.present())",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3500,7 +3500,7 @@
       "declaration": "include/stxlib/settings_schema.ic.toml",
       "declaration_sha256": "aa7abe04c886e14b412c0e61723e0ab86334eb5d1664cf22f93f674cc9af6b6b",
       "sources": {
-        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
+        "src/algorithms/settings.cpp": "35708f8bb02f3d8f2868b891d567214efb27e02d0991b457f05db8eeae71e0f2"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3513,16 +3513,16 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Schema::add_migration read at src/algorithms/settings.cpp:1581 in the state empty (!state_.present())",
+        "Schema::add_migration read at src/algorithms/settings.cpp:1617 in the state empty (!state_.present())",
         "path 1: the process ends (a requirement)"
       ]
     },
     {
       "id": "stxlib.settings.store.save.outside.empty",
       "declaration": "include/stxlib/settings_store.ic.toml",
-      "declaration_sha256": "c49a456f86f28b0e8e76a596e7107c4e1393513b6b5e55fd6a9a6e3aad0c0123",
+      "declaration_sha256": "2caa2dc962b3c01aefe05f0426545f33c128fbe35632d2e1921f96f2190b5ee3",
       "sources": {
-        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
+        "src/algorithms/settings.cpp": "35708f8bb02f3d8f2868b891d567214efb27e02d0991b457f05db8eeae71e0f2"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3535,16 +3535,16 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Store::save read at src/algorithms/settings.cpp:1847 in the state empty (!state_.present())",
+        "Store::save read at src/algorithms/settings.cpp:1904 in the state empty (!state_.present())",
         "path 1: the process ends (a requirement)"
       ]
     },
     {
       "id": "stxlib.settings.store.reload_if_changed.outside.empty",
       "declaration": "include/stxlib/settings_store.ic.toml",
-      "declaration_sha256": "c49a456f86f28b0e8e76a596e7107c4e1393513b6b5e55fd6a9a6e3aad0c0123",
+      "declaration_sha256": "2caa2dc962b3c01aefe05f0426545f33c128fbe35632d2e1921f96f2190b5ee3",
       "sources": {
-        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
+        "src/algorithms/settings.cpp": "35708f8bb02f3d8f2868b891d567214efb27e02d0991b457f05db8eeae71e0f2"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3557,16 +3557,16 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Store::reload_if_changed read at src/algorithms/settings.cpp:1859 in the state empty (!state_.present())",
+        "Store::reload_if_changed read at src/algorithms/settings.cpp:1916 in the state empty (!state_.present())",
         "path 1: the process ends (a requirement)"
       ]
     },
     {
       "id": "stxlib.settings.store.finish.outside.empty",
       "declaration": "include/stxlib/settings_store.ic.toml",
-      "declaration_sha256": "c49a456f86f28b0e8e76a596e7107c4e1393513b6b5e55fd6a9a6e3aad0c0123",
+      "declaration_sha256": "2caa2dc962b3c01aefe05f0426545f33c128fbe35632d2e1921f96f2190b5ee3",
       "sources": {
-        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
+        "src/algorithms/settings.cpp": "35708f8bb02f3d8f2868b891d567214efb27e02d0991b457f05db8eeae71e0f2"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3579,16 +3579,16 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Store::finish read at src/algorithms/settings.cpp:1908 in the state empty (!state_.present())",
+        "Store::finish read at src/algorithms/settings.cpp:1965 in the state empty (!state_.present())",
         "path 1: the process ends (a requirement)"
       ]
     },
     {
       "id": "stxlib.settings.store.resolve.outside.empty",
       "declaration": "include/stxlib/settings_store.ic.toml",
-      "declaration_sha256": "c49a456f86f28b0e8e76a596e7107c4e1393513b6b5e55fd6a9a6e3aad0c0123",
+      "declaration_sha256": "2caa2dc962b3c01aefe05f0426545f33c128fbe35632d2e1921f96f2190b5ee3",
       "sources": {
-        "src/algorithms/settings.cpp": "91cc75ea78a73328e85ae89e8644f2635a485e9accf1cf504f907500341c5925"
+        "src/algorithms/settings.cpp": "35708f8bb02f3d8f2868b891d567214efb27e02d0991b457f05db8eeae71e0f2"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3601,7 +3601,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Store::resolve read at src/algorithms/settings.cpp:1943 in the state empty (!state_.present())",
+        "Store::resolve read at src/algorithms/settings.cpp:2000 in the state empty (!state_.present())",
         "path 1: the process ends (a requirement)"
       ]
     },

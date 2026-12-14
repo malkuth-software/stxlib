@@ -29,7 +29,7 @@
         },
         {
           "failure": "limit_exceeded",
-          "when": "busy: another process held the lock past lock_timeout_milliseconds",
+          "when": "busy: a damaged file needed recovery and another process held the lock past lock_timeout_milliseconds",
           "leaves": "unchanged"
         },
         {
@@ -69,7 +69,7 @@
         },
         {
           "failure": "limit_exceeded",
-          "when": "busy",
+          "when": "busy: a damaged file needed recovery and the lock was not had in time",
           "leaves": "unchanged"
         },
         {
