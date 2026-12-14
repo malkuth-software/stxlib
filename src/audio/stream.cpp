@@ -559,7 +559,8 @@ OperationResult<BlockingStream> BlockingStream::open(const StreamConfig& config)
     const StreamCallbacks callbacks{.context = state, .process = &blocking_process, .changed = &blocking_changed};
     OperationResult<Stream> opened = Stream::open(config, callbacks);
     if (opened.failed()) {
-        const ErrorRecord record = *opened.status().error();
+        const OperationStatus status = opened.status();
+        const ErrorRecord record = *status.error();
         release_blocking_state(state);
         return OperationResult<BlockingStream>::failure(record);
     }
@@ -598,7 +599,10 @@ OperationStatus BlockingStream::stop() noexcept {
 }
 
 OperationResult<usize> BlockingStream::write(const View<float> frames, const Duration timeout) noexcept {
-    if (state_ == nullptr) return OperationResult<usize>::failure(*disposed().error());
+    if (state_ == nullptr) {
+        const OperationStatus status = disposed();
+        return OperationResult<usize>::failure(*status.error());
+    }
     State& state = *state_;
     if (state.output_channels == 0) {
         return OperationResult<usize>::failure(
@@ -627,7 +631,10 @@ OperationResult<usize> BlockingStream::write(const View<float> frames, const Dur
 }
 
 OperationResult<usize> BlockingStream::read(const MutableView<float> frames, const Duration timeout) noexcept {
-    if (state_ == nullptr) return OperationResult<usize>::failure(*disposed().error());
+    if (state_ == nullptr) {
+        const OperationStatus status = disposed();
+        return OperationResult<usize>::failure(*status.error());
+    }
     State& state = *state_;
     if (state.input_channels == 0) {
         return OperationResult<usize>::failure(

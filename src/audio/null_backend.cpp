@@ -209,7 +209,10 @@ void NullBackend::period() noexcept {
 OperationResult<Unique<DeviceBackend>> make_null_backend() noexcept {
     const NullDeviceSetup setup{};
     OperationResult<Unique<NullBackend>> made = Unique<NullBackend>::make(setup);
-    if (made.failed()) return OperationResult<Unique<DeviceBackend>>::failure(*made.status().error());
+    if (made.failed()) {
+        const OperationStatus status = made.status();
+        return OperationResult<Unique<DeviceBackend>>::failure(*status.error());
+    }
     Unique<DeviceBackend> result = static_cast<OperationResult<Unique<NullBackend>>&&>(made).take_value();
     return OperationResult<Unique<DeviceBackend>>::success(static_cast<Unique<DeviceBackend>&&>(result));
 }

@@ -698,7 +698,10 @@ void AlsaBackend::run(const StopSignal& stop, void* const context) noexcept {
 
 OperationResult<Unique<DeviceBackend>> make_alsa_backend() noexcept {
     OperationResult<Unique<AlsaBackend>> made = Unique<AlsaBackend>::make();
-    if (made.failed()) return OperationResult<Unique<DeviceBackend>>::failure(*made.status().error());
+    if (made.failed()) {
+        const OperationStatus status = made.status();
+        return OperationResult<Unique<DeviceBackend>>::failure(*status.error());
+    }
     Unique<DeviceBackend> result = static_cast<OperationResult<Unique<AlsaBackend>>&&>(made).take_value();
     return OperationResult<Unique<DeviceBackend>>::success(static_cast<Unique<DeviceBackend>&&>(result));
 }

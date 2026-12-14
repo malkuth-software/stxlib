@@ -406,7 +406,8 @@ void PulseBackend::run(const StopSignal& stop, void* const context) noexcept {
         if (served.failed()) {
             if (backend.engine_ != nullptr) {
                 Engine& engine = *backend.engine_;
-                engine.record_failure(*served.status().error());
+                const OperationStatus status = served.status();
+                engine.record_failure(*status.error());
                 backend.act(engine.apply(MachineInput::backend_failure, Direction::playback), Direction::playback);
             }
             break;
@@ -452,8 +453,9 @@ OperationStatus PulseBackend::connect(const SessionSetup& setup, const StopSigna
                                   .ended = &PulseBackend::on_ended};
     OperationResult<io::StreamId> connected = (*loop_).connect_local(*name.value(), options, events);
     if (connected.failed()) {
-        const ErrorRecord* const record = connected.status().error();
-        if ((*record).kind() == ErrorKind::permission_denied) return connected.status();
+        const OperationStatus status = connected.status();
+        const ErrorRecord* const record = status.error();
+        if ((*record).kind() == ErrorKind::permission_denied) return status;
         return no_server();
     }
     stream_ = *connected.value();
@@ -593,7 +595,10 @@ void PulseBackend::close() noexcept {
 
 OperationResult<Unique<DeviceBackend>> make_pulse_backend() noexcept {
     OperationResult<Unique<PulseBackend>> made = Unique<PulseBackend>::make();
-    if (made.failed()) return OperationResult<Unique<DeviceBackend>>::failure(*made.status().error());
+    if (made.failed()) {
+        const OperationStatus status = made.status();
+        return OperationResult<Unique<DeviceBackend>>::failure(*status.error());
+    }
     Unique<DeviceBackend> result = static_cast<OperationResult<Unique<PulseBackend>>&&>(made).take_value();
     return OperationResult<Unique<DeviceBackend>>::success(static_cast<Unique<DeviceBackend>&&>(result));
 }

@@ -542,7 +542,10 @@ void CoreAudioBackend::close() noexcept {
 
 OperationResult<Unique<DeviceBackend>> make_core_audio_backend() noexcept {
     OperationResult<Unique<CoreAudioBackend>> made = Unique<CoreAudioBackend>::make();
-    if (made.failed()) return OperationResult<Unique<DeviceBackend>>::failure(*made.status().error());
+    if (made.failed()) {
+        const OperationStatus status = made.status();
+        return OperationResult<Unique<DeviceBackend>>::failure(*status.error());
+    }
     Unique<DeviceBackend> result = static_cast<OperationResult<Unique<CoreAudioBackend>>&&>(made).take_value();
     return OperationResult<Unique<DeviceBackend>>::success(static_cast<Unique<DeviceBackend>&&>(result));
 }

@@ -56,6 +56,7 @@ bool target_holds(const MutableLineSamples& target) noexcept {
 
 namespace stxlib::conv {
 
+using detail::CheckedLocalExtent;
 using detail::FieldAccess;
 using detail::LineFieldState;
 

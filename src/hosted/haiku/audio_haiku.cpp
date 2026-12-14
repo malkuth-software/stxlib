@@ -151,7 +151,10 @@ void HaikuBackend::close() noexcept {
 
 OperationResult<Unique<DeviceBackend>> make_haiku_backend() noexcept {
     OperationResult<Unique<HaikuBackend>> made = Unique<HaikuBackend>::make();
-    if (made.failed()) return OperationResult<Unique<DeviceBackend>>::failure(*made.status().error());
+    if (made.failed()) {
+        const OperationStatus status = made.status();
+        return OperationResult<Unique<DeviceBackend>>::failure(*status.error());
+    }
     Unique<DeviceBackend> result = static_cast<OperationResult<Unique<HaikuBackend>>&&>(made).take_value();
     return OperationResult<Unique<DeviceBackend>>::success(static_cast<Unique<DeviceBackend>&&>(result));
 }

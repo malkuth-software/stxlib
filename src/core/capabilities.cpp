@@ -110,7 +110,7 @@ bool capability_supported_t::operator()(const Capability capability) const noexc
 
 #else
 
-bool capability_supported(const Capability capability) noexcept {
+bool capability_supported_t::operator()(const Capability capability) const noexcept {
     switch (capability) {
     case Capability::console:
     case Capability::environment:

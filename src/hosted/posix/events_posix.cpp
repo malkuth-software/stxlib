@@ -177,7 +177,7 @@ EventDeferral::~EventDeferral() {
     static_cast<void>(::pthread_sigmask(SIG_SETMASK, &previous, nullptr));
 }
 
-void ignore_broken_pipes() noexcept {
+void ignore_broken_pipes_t::operator()() const noexcept {
     struct sigaction action{};
     action.sa_handler = SIG_IGN;
     static_cast<void>(sigemptyset(&action.sa_mask));

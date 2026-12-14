@@ -506,7 +506,8 @@ bool WasapiBackend::handle_result(Side& side, const HRESULT result) noexcept {
     const Classification classification = classify_wasapi_result(static_cast<u32>(result));
     if (classification.kind != Classified::input) return true;
     if (classification.input == MachineInput::backend_failure) {
-        engine.record_failure(*hresult_failure(result, "stxlib.audio.wasapi.transfer").error());
+        const OperationStatus status = hresult_failure(result, "stxlib.audio.wasapi.transfer");
+        engine.record_failure(*status.error());
     }
     act(engine.apply(classification.input, side.direction), side);
     return !lost_ && side.client != nullptr;
@@ -787,7 +788,10 @@ void WasapiBackend::close() noexcept {
 
 OperationResult<Unique<DeviceBackend>> make_wasapi_backend() noexcept {
     OperationResult<Unique<WasapiBackend>> made = Unique<WasapiBackend>::make();
-    if (made.failed()) return OperationResult<Unique<DeviceBackend>>::failure(*made.status().error());
+    if (made.failed()) {
+        const OperationStatus status = made.status();
+        return OperationResult<Unique<DeviceBackend>>::failure(*status.error());
+    }
     Unique<DeviceBackend> result = static_cast<OperationResult<Unique<WasapiBackend>>&&>(made).take_value();
     return OperationResult<Unique<DeviceBackend>>::success(static_cast<Unique<DeviceBackend>&&>(result));
 }

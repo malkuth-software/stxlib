@@ -453,7 +453,10 @@ void WebAudioBackend::run(const StopSignal& stop, void* const context) noexcept 
 
 OperationResult<Unique<DeviceBackend>> make_web_audio_backend() noexcept {
     OperationResult<Unique<WebAudioBackend>> made = Unique<WebAudioBackend>::make();
-    if (made.failed()) return OperationResult<Unique<DeviceBackend>>::failure(*made.status().error());
+    if (made.failed()) {
+        const OperationStatus status = made.status();
+        return OperationResult<Unique<DeviceBackend>>::failure(*status.error());
+    }
     Unique<DeviceBackend> result = static_cast<OperationResult<Unique<WebAudioBackend>>&&>(made).take_value();
     return OperationResult<Unique<DeviceBackend>>::success(static_cast<Unique<DeviceBackend>&&>(result));
 }
