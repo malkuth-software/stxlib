@@ -2263,6 +2263,15 @@ if(STXLIB_TESTS)
         target_include_directories(${identity} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(${identity} PRIVATE ${stxlib_test_warnings} ${stxlib_math_options})
     endforeach()
+    # The optimisation divergence job's probe (tests/divergence_probe.cpp,
+    # tools/divergence/divergence_builds.py): seeded divergences that the job
+    # must catch and attribute before it runs the real oracle. Not a ctest;
+    # only the job's trees build it.
+    option(STXLIB_DIVERGENCE_PROBE "Build stxlib_divergence_probe for tools/divergence/divergence_builds.py" OFF)
+    if(STXLIB_DIVERGENCE_PROBE)
+        add_executable(stxlib_divergence_probe tests/divergence_probe.cpp)
+        target_compile_options(stxlib_divergence_probe PRIVATE ${stxlib_test_warnings})
+    endif()
 
     # The exact floating-point primitives (src/core/float_exact.hpp) against
     # an exact integer reference, with the range checks on; `--exhaustive`
@@ -2825,6 +2834,11 @@ if(STXLIB_TESTS)
                     src include runtime)
         add_test(NAME stxlib_wait_rules_self_test
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_wait_rules_tests.py)
+        # The optimisation divergence comparator's own tests
+        # (tools/divergence/compare_divergence.py): seeded divergences of each
+        # class are caught and attributed, the baseline only shrinks.
+        add_test(NAME stxlib_divergence_comparator_self_test
+            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/compare_divergence_tests.py)
         # STXC group E: the smell triggers (tools/check_stxc_smells.py, GUI.Forms'
         # script; scope and reviewed verdicts in tools/stxc_smells/): recursion
         # bounds (E1), raw new (E3), implicit constructors (E5), dynamic_cast

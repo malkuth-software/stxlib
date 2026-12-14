@@ -15,6 +15,11 @@
 // CMakeLists.txt. With STXLIB_JSON_FUZZ_STANDALONE the same entry runs from
 // a main of its own over seeded mutations of a small corpus (ctest
 // stxlib_json_fuzz_standalone).
+// --digest prints one line per seed and thousand inputs, `<name>.<block>`
+// TAB the digest of what those inputs read and wrote (failure codes and
+// positions, or the written bytes) and the input count. The optimisation divergence job
+// (tools/divergence/divergence_builds.py) compares the lines across three
+// builds; the inputs are fixed by the seed, so a difference is in the code.
 // Run: stxlib_json_fuzz corpus/ -max_len=65536.
 
 #include "stxlib/json.hpp"
@@ -26,6 +31,8 @@
 
 #if defined(STXLIB_JSON_FUZZ_STANDALONE)
 #include <array>
+#include <cstdio>
+#include <cstring>
 #include <string>
 #include <string_view>
 #endif
@@ -53,6 +60,25 @@ using stxlib::detail::JsonNodeKind;
 void require(const bool condition) {
     if (!condition) std::abort();
 }
+
+// FNV-1a over `count` bytes, from `state`: the outcome digest that the
+// standalone run prints with --digest.
+std::uint64_t mix_bytes(std::uint64_t state, const char* const bytes, const usize count) {
+    for (usize index = 0; index < count; ++index) {
+        state = (state ^ static_cast<unsigned char>(bytes[index])) * 0x100000001b3ULL;
+    }
+    return state;
+}
+
+// The same over the eight bytes of `word`, low byte first.
+std::uint64_t mix_word(std::uint64_t state, const std::uint64_t word) {
+    for (unsigned shift = 0; shift < 64U; shift += 8U) {
+        state = (state ^ ((word >> shift) & 0xFFU)) * 0x100000001b3ULL;
+    }
+    return state;
+}
+
+constexpr std::uint64_t digest_start = 0xcbf29ce484222325ULL;
 
 bool same_tape(const JsonDocument& left, const JsonDocument& right) {
     const View<JsonNode> left_nodes = left.nodes();
@@ -101,7 +127,8 @@ void check_numbers(const JsonDocument& document) {
     }
 }
 
-void check(const View<char> input, const JsonDuplicates duplicates) {
+// Checks one reading's promises and returns the digest of its outcome.
+std::uint64_t check(const View<char> input, const JsonDuplicates duplicates) {
     JsonLimits limits{};
     limits.input_bytes = static_cast<usize>(1) * 1024 * 1024;
     JsonOptions selected{};
@@ -112,9 +139,15 @@ void check(const View<char> input, const JsonDuplicates duplicates) {
     const JsonReadResult reference = JsonDocument::read(input, limits, scalar);
     require(same_outcome(fast, reference));
     if (!fast.succeeded()) {
-        require((*fast.failure()).position.byte_offset <= input.count());
-        require((*fast.failure()).error != JsonError::internal);
-        return;
+        const JsonFailure& failure = *fast.failure();
+        require(failure.position.byte_offset <= input.count());
+        require(failure.error != JsonError::internal);
+        std::uint64_t digest = mix_word(digest_start, 1U);
+        digest = mix_word(digest, static_cast<std::uint64_t>(failure.error));
+        digest = mix_word(digest, static_cast<std::uint64_t>(failure.position.byte_offset));
+        digest = mix_word(digest, static_cast<std::uint64_t>(failure.position.line));
+        digest = mix_word(digest, static_cast<std::uint64_t>(failure.position.column));
+        return digest;
     }
     const JsonDocument& document = *fast.document();
     check_numbers(document);
@@ -125,15 +158,24 @@ void check(const View<char> input, const JsonDuplicates duplicates) {
     require(same_tape(document, *again.document()));
     const Utf8String rewritten = written(*again.document());
     require(rewritten.view() == text.view());
+    const std::uint64_t digest = mix_bytes(mix_word(digest_start, 2U), text.view().data(), text.view().count());
+    return digest;
+}
+
+// Both readings of one input; the digest of both outcomes.
+std::uint64_t fuzz_one(const std::uint8_t* const data, const std::size_t size) {
+    const char* const bytes = size == 0U ? "" : reinterpret_cast<const char*>(data);
+    const View<char> input(bytes, size);
+    const std::uint64_t refusing = check(input, JsonDuplicates::refuse);
+    const std::uint64_t keeping = check(input, JsonDuplicates::keep);
+    const std::uint64_t digest = mix_word(mix_word(digest_start, refusing), keeping);
+    return digest;
 }
 
 } // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
-    const char* const bytes = size == 0U ? "" : reinterpret_cast<const char*>(data);
-    const View<char> input(bytes, size);
-    check(input, JsonDuplicates::refuse);
-    check(input, JsonDuplicates::keep);
+    static_cast<void>(fuzz_one(data, size));
     return 0;
 }
 
@@ -150,7 +192,14 @@ std::uint64_t next_random(std::uint64_t& state) {
 
 } // namespace
 
-int main() {
+int main(const int argument_count, char** const arguments) {
+    const bool digests = argument_count == 2 && std::strcmp(arguments[1], "--digest") == 0;
+    if (argument_count > 1 && !digests) {
+        std::fprintf(stderr, "usage: stxlib_json_fuzz_standalone [--digest]\n");
+        return 2;
+    }
+    std::uint64_t digest = digest_start;
+    std::size_t seed_number = 0U;
     const std::array<std::string_view, 8> seeds{{
         "{\"a\":[1,2.5e-3,true,false,null],\"b\":{\"c\":\"d\\u00e9\\n\"}}",
         "[\"\\uD834\\uDD1E\",\"caf\xC3\xA9\",-0,1e400,123456789012345678901234567890]",
@@ -163,7 +212,7 @@ int main() {
     }};
     std::uint64_t state = 0x243F6A8885A308D3U;
     for (const std::string_view seed : seeds) {
-        LLVMFuzzerTestOneInput(reinterpret_cast<const std::uint8_t*>(seed.data()), seed.size());
+        digest = mix_word(digest, fuzz_one(reinterpret_cast<const std::uint8_t*>(seed.data()), seed.size()));
         for (int round = 0; round < 4000; ++round) {
             std::string mutated(seed);
             const std::uint64_t edits = 1U + next_random(state) % 4U;
@@ -187,8 +236,14 @@ int main() {
                     break;
                 }
             }
-            LLVMFuzzerTestOneInput(reinterpret_cast<const std::uint8_t*>(mutated.data()), mutated.size());
+            digest = mix_word(digest, fuzz_one(reinterpret_cast<const std::uint8_t*>(mutated.data()), mutated.size()));
+            if (digests && round % 1000 == 999) {
+                std::printf("json.flip.%zu.%d\t%016llx 1000\n", seed_number, round / 1000,
+                            static_cast<unsigned long long>(digest));
+                digest = digest_start;
+            }
         }
+        seed_number = seed_number + 1U;
     }
     return 0;
 }
