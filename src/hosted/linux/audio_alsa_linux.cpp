@@ -500,6 +500,7 @@ OperationStatus AlsaBackend::start() noexcept {
         if (error != 0 && error != EBADFD) return open_failure(error);
     }
     u64 drained = 0;
+    // stxc-wait: peer the eventfd is non-blocking (EFD_NONBLOCK): never blocks
     static_cast<void>(::read(wake_fd_, &drained, sizeof(drained)));
     OperationResult<Thread> started = Thread::start(&AlsaBackend::run, this, device_thread_stack);
     if (started.failed()) return started.status();
@@ -512,7 +513,9 @@ void AlsaBackend::stop() noexcept {
     if (!thread_running_) return;
     thread_.request_stop();
     const u64 one = 1;
+    // stxc-wait: peer the eventfd is non-blocking (EFD_NONBLOCK): never blocks
     static_cast<void>(::write(wake_fd_, &one, sizeof(one)));
+    // stxc-wait: join stop then join: request_stop() and the eventfd write just above end the thread's poll
     static_cast<void>(thread_.join());
     thread_running_ = false;
     // Drop what is queued and make the PCMs ready for the next start.

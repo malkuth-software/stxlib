@@ -4,6 +4,7 @@
 
 #include "audio/pulse_wire.hpp"
 
+#include "stxlib/casts.hpp"
 #include "stxlib/text.hpp"
 
 #include "core/host_failure.hpp"
@@ -158,7 +159,7 @@ void TagWriter::put_boolean(const bool value) noexcept { raw_u8(value ? tag::boo
 
 void TagWriter::put_string(const TextView text) noexcept {
     raw_u8(tag::string);
-    raw_bytes(reinterpret_cast<const Byte*>(text.data()), text.count());
+    raw_bytes(stxlib::byte_view<const Byte>(text.data()), text.count());
     raw_u8(0);
 }
 
@@ -208,7 +209,7 @@ void TagWriter::put_proplist(const View<TextView> keys, const View<TextView> val
         put_u32(length);
         raw_u8(tag::arbitrary);
         raw_u32(length);
-        raw_bytes(reinterpret_cast<const Byte*>(value.data()), value.count());
+        raw_bytes(stxlib::byte_view<const Byte>(value.data()), value.count());
         raw_u8(0);
     }
     put_null_string();
@@ -313,7 +314,7 @@ bool TagReader::get_string(TextView& text, bool& present) noexcept {
     while (end < payload_.count() && payload_[end] != 0) ++end;
     if (end == payload_.count()) return fail();
     const OperationResult<TextView> checked =
-        validate_utf8(reinterpret_cast<const char*>(payload_.data() + start), end - start);
+        validate_utf8(stxlib::byte_view<const char>(payload_.data() + start), end - start);
     if (checked.failed()) return fail();
     text = *checked.value();
     present = true;
@@ -384,7 +385,7 @@ bool TagReader::get_proplist(const TextView key, TextView& value, bool& found) n
         if (bytes.count() != length) return fail();
         if (!key.empty() && name == key && length >= 1 && bytes[bytes.count() - 1] == 0) {
             const OperationResult<TextView> checked =
-                validate_utf8(reinterpret_cast<const char*>(bytes.data()), bytes.count() - 1);
+                validate_utf8(stxlib::byte_view<const char>(bytes.data()), bytes.count() - 1);
             if (checked.succeeded()) {
                 value = *checked.value();
                 found = true;
@@ -420,7 +421,7 @@ View<Byte> ControlPacket::finish() noexcept {
 
 // command_auth: version, then the 256-byte cookie (arbitrary). No SHM or
 // memfd bit: inline transport on every server.
-View<Byte> build_auth(ControlPacket& packet, const View<Byte> cookie) noexcept {
+View<Byte> build_auth(ControlPacket& packet STXLIB_LIFETIMEBOUND, const View<Byte> cookie) noexcept {
     TagWriter& writer = packet.writer();
     writer.put_u32(protocol_version);
     writer.put_arbitrary(cookie);
@@ -428,16 +429,16 @@ View<Byte> build_auth(ControlPacket& packet, const View<Byte> cookie) noexcept {
 }
 
 // command_set_client_name (v13+): one proplist.
-View<Byte> build_set_client_name(ControlPacket& packet, const TextView application_name) noexcept {
+View<Byte> build_set_client_name(ControlPacket& packet STXLIB_LIFETIMEBOUND, const TextView application_name) noexcept {
     const TextView keys[1] = {TextView("application.name")};
     const TextView values[1] = {application_name};
     packet.writer().put_proplist(View<TextView>(keys), View<TextView>(values));
     return packet.finish();
 }
 
-View<Byte> build_simple(ControlPacket& packet) noexcept { return packet.finish(); }
+View<Byte> build_simple(ControlPacket& packet STXLIB_LIFETIMEBOUND) noexcept { return packet.finish(); }
 
-View<Byte> build_subscribe(ControlPacket& packet, const u32 mask) noexcept {
+View<Byte> build_subscribe(ControlPacket& packet STXLIB_LIFETIMEBOUND, const u32 mask) noexcept {
     packet.writer().put_u32(mask);
     return packet.finish();
 }
@@ -478,7 +479,7 @@ void put_media_name(TagWriter& writer, const TextView media_name) noexcept {
 // command_create_playback_stream for a client of version 32. Flags: the
 // server may remap, remix, move and convert; adjust_latency on, so tlength
 // is the whole latency; no early requests; volume not set (the server's).
-View<Byte> build_create_playback_stream(ControlPacket& packet, const StreamRequest& request) noexcept {
+View<Byte> build_create_playback_stream(ControlPacket& packet STXLIB_LIFETIMEBOUND, const StreamRequest& request) noexcept {
     TagWriter& writer = packet.writer();
     writer.put_sample_spec(request.spec);
     put_positions(writer, request.spec.channels);
@@ -513,7 +514,7 @@ View<Byte> build_create_playback_stream(ControlPacket& packet, const StreamReque
 }
 
 // command_create_record_stream for a client of version 32.
-View<Byte> build_create_record_stream(ControlPacket& packet, const StreamRequest& request) noexcept {
+View<Byte> build_create_record_stream(ControlPacket& packet STXLIB_LIFETIMEBOUND, const StreamRequest& request) noexcept {
     TagWriter& writer = packet.writer();
     writer.put_sample_spec(request.spec);
     put_positions(writer, request.spec.channels);
@@ -540,12 +541,12 @@ View<Byte> build_create_record_stream(ControlPacket& packet, const StreamRequest
     return packet.finish();
 }
 
-View<Byte> build_stream_command(ControlPacket& packet, const u32 channel) noexcept {
+View<Byte> build_stream_command(ControlPacket& packet STXLIB_LIFETIMEBOUND, const u32 channel) noexcept {
     packet.writer().put_u32(channel);
     return packet.finish();
 }
 
-View<Byte> build_cork(ControlPacket& packet, const u32 channel, const bool corked) noexcept {
+View<Byte> build_cork(ControlPacket& packet STXLIB_LIFETIMEBOUND, const u32 channel, const bool corked) noexcept {
     packet.writer().put_u32(channel);
     packet.writer().put_boolean(corked);
     return packet.finish();

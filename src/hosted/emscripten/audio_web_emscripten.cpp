@@ -344,6 +344,7 @@ void WebAudioBackend::stop() noexcept {
     thread_.request_stop();
     output_.head().notify_all();
     input_.tail().notify_all();
+    // stxc-wait: join stop then join: request_stop() and the ring notifications just above end the thread's waits
     static_cast<void>(thread_.join());
     thread_running_ = false;
 }

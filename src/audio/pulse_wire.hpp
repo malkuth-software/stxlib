@@ -286,10 +286,11 @@ private:
 
 // The requests the client sends. Each returns the finished frame borrowed
 // from `packet`, or an empty view when it did not fit.
-View<Byte> build_auth(ControlPacket& packet, View<Byte> cookie) noexcept;
-View<Byte> build_set_client_name(ControlPacket& packet, TextView application_name) noexcept;
-View<Byte> build_simple(ControlPacket& packet) noexcept; // a command with no fields (server info, the lists)
-View<Byte> build_subscribe(ControlPacket& packet, u32 mask) noexcept;
+View<Byte> build_auth(ControlPacket& packet STXLIB_LIFETIMEBOUND, View<Byte> cookie) noexcept;
+View<Byte> build_set_client_name(ControlPacket& packet STXLIB_LIFETIMEBOUND, TextView application_name) noexcept;
+// A command with no fields (server info, the lists).
+View<Byte> build_simple(ControlPacket& packet STXLIB_LIFETIMEBOUND) noexcept;
+View<Byte> build_subscribe(ControlPacket& packet STXLIB_LIFETIMEBOUND, u32 mask) noexcept;
 
 struct StreamRequest final {
     SampleSpec spec{};
@@ -298,12 +299,12 @@ struct StreamRequest final {
     bool corked{true};
     TextView media_name{}; // media.name
 };
-View<Byte> build_create_playback_stream(ControlPacket& packet, const StreamRequest& request) noexcept;
-View<Byte> build_create_record_stream(ControlPacket& packet, const StreamRequest& request) noexcept;
+View<Byte> build_create_playback_stream(ControlPacket& packet STXLIB_LIFETIMEBOUND, const StreamRequest& request) noexcept;
+View<Byte> build_create_record_stream(ControlPacket& packet STXLIB_LIFETIMEBOUND, const StreamRequest& request) noexcept;
 // CORK, DELETE, DRAIN, FLUSH, TRIGGER on one stream: the channel, and for
 // CORK the corked flag.
-View<Byte> build_stream_command(ControlPacket& packet, u32 channel) noexcept;
-View<Byte> build_cork(ControlPacket& packet, u32 channel, bool corked) noexcept;
+View<Byte> build_stream_command(ControlPacket& packet STXLIB_LIFETIMEBOUND, u32 channel) noexcept;
+View<Byte> build_cork(ControlPacket& packet STXLIB_LIFETIMEBOUND, u32 channel, bool corked) noexcept;
 
 // ---- parsing what the server sends ----
 

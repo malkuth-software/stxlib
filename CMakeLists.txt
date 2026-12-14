@@ -875,6 +875,29 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "glibc")
     # image_regions_elf.cpp): libc itself from glibc 2.34; CMAKE_DL_LIBS
     # names libdl for older glibc and is empty where none is needed.
     target_link_libraries(stxlib_boundary PUBLIC ${CMAKE_DL_LIBS})
+    # One unwinder per process. glibc runs pthread_exit and cancellation on
+    # libgcc_s's _Unwind_ForcedUnwind (it dlopens libgcc_s.so.1, nptl/unwind.c).
+    # LLVM's release archive (the pinned toolchain, template_harness
+    # linux_llvm.py) builds libc++abi.so.1 against LLVM's libunwind.so.1, and
+    # the driver links libgcc_s only --as-needed, so libunwind's _Unwind_*
+    # come first in the process's symbol scope. libc++abi's personality,
+    # called by libgcc's unwinder during the forced unwind, then reads
+    # libgcc's context through libunwind's accessors, and the thread crashes
+    # before any gate sees the unwind (death case gate_cancelled: SIGSEGV in
+    # place of its report, since the archive's runtimes reached the loader,
+    # template_harness 97ef284). libgcc_s as a direct dependency, ahead of
+    # libc++, puts its _Unwind_* first, so every unwind in the process, the
+    # forced one included, runs on libgcc's.
+    check_cxx_source_compiles([=[
+#include <version>
+#if !defined(_LIBCPP_VERSION)
+#error not libc++
+#endif
+int main() { return 0; }
+]=] stxlib_libcxx_on_glibc)
+    if(stxlib_libcxx_on_glibc)
+        target_link_options(stxlib_boundary INTERFACE "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
+    endif()
 elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     # Settings at emscripten 6.0.13 (src/settings.js, each setting's comment):
     # - -pthread: threads as Web Workers over a SharedArrayBuffer.
@@ -1241,7 +1264,7 @@ target_compile_definitions(stxlib_mcp PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXL
 # src/hosted/<family>/. No system audio library is loaded on Linux: the
 # Pulse backend speaks the native protocol over the I/O layer's local
 # sockets, the ALSA backend the kernel's PCM ioctls (<sound/asound.h>, a
-# kernel header). The Haiku backend (src/hosted/haiku/audio_haiku.cpp) is
+# kernel header, where the toolchain has it). The Haiku backend (src/hosted/haiku/audio_haiku.cpp) is
 # written for a Haiku family STXlib does not have yet, and is in no list.
 set(STXLIB_AUDIO_SOURCES
     src/audio/engine.cpp
@@ -1252,11 +1275,23 @@ set(STXLIB_AUDIO_SOURCES
     src/audio/resampler.cpp
     src/audio/samples.cpp
     src/audio/stream.cpp)
+# The ALSA backend needs the kernel's <sound/asound.h>, which a Linux toolchain
+# need not carry (the musl container's has no kernel headers): where it is
+# missing, ALSA is not built (backend_built(Backend::alsa) is false) and Pulse
+# and null remain. STXLIB_AUDIO_ALSA tells src/audio/stream.cpp.
+set(stxlib_audio_alsa OFF)
 if(STXLIB_HOST_FAMILY MATCHES "^(glibc|musl)$")
+    include(CheckIncludeFileCXX)
+    check_include_file_cxx("sound/asound.h" STXLIB_HAVE_SOUND_ASOUND_H)
     list(APPEND STXLIB_AUDIO_SOURCES
         src/audio/pulse_backend.cpp
-        src/hosted/linux/audio_alsa_linux.cpp
         src/hosted/posix/audio_priority_posix.cpp)
+    if(STXLIB_HAVE_SOUND_ASOUND_H)
+        list(APPEND STXLIB_AUDIO_SOURCES src/hosted/linux/audio_alsa_linux.cpp)
+        set(stxlib_audio_alsa ON)
+    else()
+        message(STATUS "stxlib::audio: no <sound/asound.h>; the ALSA backend is not built")
+    endif()
 elseif(STXLIB_HOST_FAMILY STREQUAL "macos")
     list(APPEND STXLIB_AUDIO_SOURCES
         src/hosted/macos/audio_coreaudio_macos.cpp
@@ -1286,7 +1321,8 @@ set_target_properties(stxlib_audio PROPERTIES
     POSITION_INDEPENDENT_CODE ON)
 # The resampler's design reads stxlib::math (stxlib_algorithms).
 target_link_libraries(stxlib_audio PUBLIC stxlib_algorithms stxlib_boundary)
-target_compile_definitions(stxlib_audio PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>)
+target_compile_definitions(stxlib_audio PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>
+    $<$<BOOL:${stxlib_audio_alsa}>:STXLIB_AUDIO_ALSA>)
 if(STXLIB_HOST_FAMILY STREQUAL "macos")
     # AUHAL and the HAL's property calls; CFString for device names.
     target_link_libraries(stxlib_audio PUBLIC "-framework AudioToolbox" "-framework CoreAudio"

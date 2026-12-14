@@ -778,6 +778,7 @@ void WasapiBackend::close() noexcept {
         go_.store(2U, MemoryOrder::release);
         go_.notify_all();
         if (wake_ != nullptr) static_cast<void>(SetEvent(wake_));
+        // stxc-wait: join stop then join: request_stop(), go_ and the wake event just above end the thread's waits
         static_cast<void>(thread_.join());
         thread_running_ = false;
     }

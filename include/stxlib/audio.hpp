@@ -77,8 +77,14 @@ enum class SampleFormat : u8 {
 };
 
 // Bytes of one sample; 0 for a value outside the set.
-[[nodiscard]] u32 sample_bytes(SampleFormat format) noexcept;
-[[nodiscard]] TextView sample_format_name(SampleFormat format) noexcept;
+struct sample_bytes_t final {
+    [[nodiscard]] u32 operator()(SampleFormat format) const noexcept;
+};
+inline constexpr sample_bytes_t sample_bytes{};
+struct sample_format_name_t final {
+    [[nodiscard]] TextView operator()(SampleFormat format) const noexcept;
+};
+inline constexpr sample_format_name_t sample_format_name{};
 
 enum class Backend : u8 {
     automatic = 0, // the host's order: Linux tries pulse, then alsa
@@ -92,10 +98,16 @@ enum class Backend : u8 {
     haiku = 8,
 };
 
-[[nodiscard]] TextView backend_name(Backend backend) noexcept;
+struct backend_name_t final {
+    [[nodiscard]] TextView operator()(Backend backend) const noexcept;
+};
+inline constexpr backend_name_t backend_name{};
 // Whether this build has the backend's code (it may still find no server
 // or device at run time). automatic and null are always true.
-[[nodiscard]] bool backend_built(Backend backend) noexcept;
+struct backend_built_t final {
+    [[nodiscard]] bool operator()(Backend backend) const noexcept;
+};
+inline constexpr backend_built_t backend_built{};
 
 enum class Direction : u8 {
     playback = 0,
@@ -166,7 +178,10 @@ private:
 // Fills `devices` (cleared first). Failures: unsupported when the backend
 // is not built; not_found when no server or device answers (Pulse: no
 // socket; ALSA: no card); foreign_failure with the host's code.
-[[nodiscard]] OperationStatus list_devices(Backend backend, DeviceList& devices) noexcept;
+struct list_devices_t final {
+    [[nodiscard]] OperationStatus operator()(Backend backend, DeviceList& devices) const noexcept;
+};
+inline constexpr list_devices_t list_devices{};
 
 // ---- layer (a): the device stream ----
 
@@ -204,7 +219,10 @@ enum class StreamState : u8 {
     failed = 4,   // the backend failed in a way that is not a loss (an error record says why)
 };
 
-[[nodiscard]] TextView stream_state_name(StreamState state) noexcept;
+struct stream_state_name_t final {
+    [[nodiscard]] TextView operator()(StreamState state) const noexcept;
+};
+inline constexpr stream_state_name_t stream_state_name{};
 
 enum class NoticeKind : u8 {
     state_changed = 0,

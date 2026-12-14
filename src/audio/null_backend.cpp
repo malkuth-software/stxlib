@@ -84,6 +84,7 @@ void NullBackend::stop() noexcept {
     delivering_.store(0U, MemoryOrder::release);
     if (!thread_running_) return;
     thread_.request_stop();
+    // stxc-wait: join stop then join: request_stop() just above; the delivery loop reads it after each sleep of one period at most
     static_cast<void>(thread_.join());
     thread_running_ = false;
 }

@@ -12,10 +12,8 @@
 
 #if defined(__aarch64__) || defined(_M_ARM64)
 #include <arm_neon.h>
-#define STXLIB_AUDIO_V4_NEON 1
 #elif defined(__x86_64__) || defined(_M_X64)
 #include <emmintrin.h>
-#define STXLIB_AUDIO_V4_SSE2 1
 #endif
 
 namespace stxlib::audio::detail {
@@ -26,7 +24,7 @@ constexpr double pi = 3.14159265358979323846;
 
 // ---- four float lanes: multiply, then add (the exact build) ----
 
-#if defined(STXLIB_AUDIO_V4_NEON)
+#if defined(__aarch64__) || defined(_M_ARM64)
 struct V4 final {
     float32x4_t lanes;
 };
@@ -50,7 +48,7 @@ inline void load_unzipped(const float* const p, V4& even, V4& odd) noexcept {
     even.lanes = vuzp1q_f32(x, y);
     odd.lanes = vuzp2q_f32(x, y);
 }
-#elif defined(STXLIB_AUDIO_V4_SSE2)
+#elif defined(__x86_64__) || defined(_M_X64)
 struct V4 final {
     __m128 lanes;
 };

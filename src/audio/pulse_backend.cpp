@@ -584,6 +584,7 @@ void PulseBackend::close() noexcept {
         go_.store(go_quit, MemoryOrder::release);
         go_.notify_all();
         if (ready_.load(MemoryOrder::acquire) == ready_connected && !loop_.empty()) (*loop_).wake();
+        // stxc-wait: join stop then join: request_stop(), go_quit and the loop's wake just above end the thread's waits
         static_cast<void>(thread_.join());
         thread_running_ = false;
     }

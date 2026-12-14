@@ -10,9 +10,11 @@
 #define STXLIB_AUDIO_RESAMPLER_CONTROL_H
 #include <stdint.h>
 
-#define RS_NMAX 4096        /* largest filter degree creation accepts */
-#define RS_CAPMAX (1 << 20) /* largest FIFO capacity */
-#define RS_STEPMAX 40       /* largest whole part of the read step */
+/* The limits are typed constants, not macros: static const is a constant expression in C++ (as constexpr would be)
+ * and a read-only object in C, which is all CBMC and the proofs need; no #if reads them. */
+static const int32_t RS_NMAX = 4096;      /* largest filter degree creation accepts */
+static const int32_t RS_CAPMAX = 1 << 20; /* largest FIFO capacity */
+static const int32_t RS_STEPMAX = 40;     /* largest whole part of the read step */
 
 /* A FIFO of floats. Storage is hist + cap floats. From its read pointer (storage + hist) the valid samples are
  * [-hist, len): `hist` already-consumed samples a filter still reaches back to, then `len` unconsumed ones.
@@ -31,7 +33,7 @@ static inline int rs_fifo_ok(const rs_fifo* f) {
 /* History the consumer of a FIFO needs, by the consumer's kind and degree n (1 <= n <= RS_NMAX). */
 static inline int32_t rs_hist_up(int32_t n) { return (2 * n + 1 + 3) & ~3; } /* >= 2n + 1 */
 static inline int32_t rs_hist_dec(int32_t n) { return 4 * n + 4; }           /* >= 4n + 2 */
-#define RS_HIST_READ 4                                                      /* >= 2 */
+static const int32_t RS_HIST_READ = 4;                                      /* >= 2 */
 
 /* x2 interpolating stage of degree n. Processes k input samples (a multiple of 4):
  *   reads  in[-(2n+1) .. k-1]   writes out[0 .. 2k-1]   then consumes k, produces 2k. */

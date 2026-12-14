@@ -19,7 +19,7 @@ namespace stxlib::audio {
 
 // ---- names ----
 
-u32 sample_bytes(const SampleFormat format) noexcept {
+u32 sample_bytes_t::operator()(const SampleFormat format) const noexcept {
     switch (format) {
     case SampleFormat::s16:
         return 2;
@@ -33,7 +33,7 @@ u32 sample_bytes(const SampleFormat format) noexcept {
     return 0;
 }
 
-TextView sample_format_name(const SampleFormat format) noexcept {
+TextView sample_format_name_t::operator()(const SampleFormat format) const noexcept {
     switch (format) {
     case SampleFormat::s16:
         return "s16";
@@ -49,7 +49,7 @@ TextView sample_format_name(const SampleFormat format) noexcept {
     return "unknown";
 }
 
-TextView backend_name(const Backend backend) noexcept {
+TextView backend_name_t::operator()(const Backend backend) const noexcept {
     switch (backend) {
     case Backend::automatic:
         return "automatic";
@@ -73,7 +73,7 @@ TextView backend_name(const Backend backend) noexcept {
     return "unknown";
 }
 
-TextView stream_state_name(const StreamState state) noexcept {
+TextView stream_state_name_t::operator()(const StreamState state) const noexcept {
     switch (state) {
     case StreamState::stopped:
         return "stopped";
@@ -91,14 +91,20 @@ TextView stream_state_name(const StreamState state) noexcept {
 
 // Which backends each host builds (CMakeLists.txt adds their sources by
 // the same conditions).
-bool backend_built(const Backend backend) noexcept {
+bool backend_built_t::operator()(const Backend backend) const noexcept {
     switch (backend) {
     case Backend::automatic:
     case Backend::null:
         return true;
     case Backend::pulse:
-    case Backend::alsa:
 #if defined(__linux__)
+        return true;
+#else
+        return false;
+#endif
+    case Backend::alsa:
+        // Built where the toolchain has the kernel's <sound/asound.h> (CMakeLists.txt).
+#if defined(__linux__) && defined(STXLIB_AUDIO_ALSA)
         return true;
 #else
         return false;
@@ -207,6 +213,8 @@ OperationResult<Unique<DeviceBackend>> make_backend(const Backend kind) noexcept
 #if defined(__linux__)
     case Backend::pulse:
         return make_pulse_backend();
+#endif
+#if defined(__linux__) && defined(STXLIB_AUDIO_ALSA)
     case Backend::alsa:
         return make_alsa_backend();
 #endif
@@ -244,6 +252,8 @@ OperationStatus list_backend_devices(const Backend kind, DeviceList& devices) no
 #if defined(__linux__)
     case Backend::pulse:
         return list_pulse_devices(devices);
+#endif
+#if defined(__linux__) && defined(STXLIB_AUDIO_ALSA)
     case Backend::alsa:
         return list_alsa_devices(devices);
 #endif
@@ -277,7 +287,7 @@ OperationStatus list_backend_devices(const Backend kind, DeviceList& devices) no
 
 namespace stxlib::audio {
 
-OperationStatus list_devices(const Backend backend, DeviceList& devices) noexcept {
+OperationStatus list_devices_t::operator()(const Backend backend, DeviceList& devices) const noexcept {
     devices.clear();
     if (backend != Backend::automatic) return detail::list_backend_devices(backend, devices);
     Backend order[8]{};

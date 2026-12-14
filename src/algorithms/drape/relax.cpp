@@ -19,6 +19,7 @@
 #include "relax.hpp"
 
 #include "core/subnormal.hpp"
+#include "stxlib/casts.hpp"
 #include "stxlib/error.hpp"
 #include "stxlib/simd.hpp"
 #include "stxlib/text_view.hpp"
@@ -52,7 +53,7 @@ struct Extent final {
 };
 
 [[nodiscard]] Extent extent_of(const float* const values, const usize count) noexcept {
-    const std::uintptr_t first = reinterpret_cast<std::uintptr_t>(values);
+    const std::uintptr_t first = stxlib::address_value(values);
     const Extent result{first, first + count * sizeof(float)};
     return result;
 }

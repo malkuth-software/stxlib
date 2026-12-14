@@ -56,10 +56,6 @@ include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_SCOPED_CAPABILITY [
 include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_THREAD_SAFETY_ATTRIBUTES 1	stays: a build switch read by #if
 include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_TRY_LOCK_FUNCTION [[clang::try_acquire_capability(true), clang::no_thread_safety_analysis]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
 include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_UNLOCK_FUNCTION [[clang::release_capability, clang::no_thread_safety_analysis]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
-include/stxlib/types.hpp	macro.flag	#define STXLIB_LIFETIMEBOUND	stays: the empty form of an attribute or export macro
-include/stxlib/types.hpp	macro.flag	#define STXLIB_VIEW	stays: the empty form of an attribute or export macro
-include/stxlib/types.hpp	macro.object	#define STXLIB_LIFETIMEBOUND [[clang::lifetimebound]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
-include/stxlib/types.hpp	macro.object	#define STXLIB_VIEW [[gsl::Pointer]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
 src/algorithms/conv/kernels_avx2_fma.cpp	macro.object	#define STXLIB_CONV_LEVEL 2	stays: a build switch read by #if
 src/algorithms/conv/kernels_avx2_fma.cpp	macro.object	#define STXLIB_CONV_VARIANT avx2_fma	stays: a build switch read by #if
 src/algorithms/conv/kernels_scalar.cpp	macro.object	#define STXLIB_CONV_LEVEL 0	stays: a build switch read by #if

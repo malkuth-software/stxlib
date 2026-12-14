@@ -1263,6 +1263,21 @@ def matching_line(lines: list[str], start: str, where: str, low: int = 0, high: 
     return found[0]
 
 
+def function_object_scope(lines: list[str], call: Call, low: int, high: int) -> tuple[int, int]:
+    """Where a free call's declarations are looked for. A free function written as a function
+    object (`struct name_t final { ... operator()(...) const ...; };`, the house form) declares
+    its call inside the struct, and every such call reads alike (`operator()(const Path& path)
+    const noexcept;`), so a call whose declaration is an operator() is looked for inside its own
+    struct; otherwise (and when no one struct is found) anywhere in [low, high)."""
+    if 'operator()' not in call.declarations[0]:
+        return low, high
+    heads: tuple[str, ...] = ('struct ' + call.identifier + '_t ', 'struct ' + call.identifier + '_t{')
+    found: list[int] = [index for index, line in enumerate(lines) if line.strip().startswith(heads)]
+    if len(found) != 1:
+        return low, high
+    return found[0], class_end(lines, found[0])
+
+
 def class_end(lines: list[str], anchor_index: int) -> int:
     """The line after the anchor's class: its first `};` at the anchor's indentation, or, for a C
     `typedef struct name {`, its first `} name;` there (a C ABI's function table)."""
@@ -1310,6 +1325,8 @@ def header_text(project: Project, header: str, declarations: list[Declaration]) 
             # anywhere in the header.
             call_low: int = low if call.kind != 'free' else 0
             call_high: int = high if call.kind != 'free' else -1
+            if call.kind == 'free':
+                call_low, call_high = function_object_scope(lines, call, call_low, call_high)
             first: int = matching_line(lines, call.declarations[0], where, call_low, call_high)
             other: str
             for other in call.declarations[1:]:

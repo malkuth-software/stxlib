@@ -238,10 +238,13 @@ void OssBackend::stop() noexcept {
     if (!thread_running_) return;
     thread_.request_stop();
     const Byte one = 1;
+    // stxc-wait: peer the wake pipe is non-blocking (pipe2 O_NONBLOCK): never blocks
     static_cast<void>(::write(wake_[1], &one, 1));
+    // stxc-wait: join stop then join: request_stop() and the wake pipe's byte just above end the thread's poll
     static_cast<void>(thread_.join());
     thread_running_ = false;
     Byte drained[16]{};
+    // stxc-wait: peer the wake pipe is non-blocking (pipe2 O_NONBLOCK): the drain ends at EAGAIN
     while (::read(wake_[0], drained, sizeof(drained)) > 0) {
     }
     // Drop what is queued.
@@ -305,6 +308,7 @@ bool OssBackend::write_period(Unit& unit) noexcept {
     const usize total = static_cast<usize>(frames) * unit.frame_bytes;
     usize written = 0;
     while (written < total) {
+        // stxc-wait: peer the unit is opened O_NONBLOCK: EAGAIN waits in the bounded poll below, which the wake pipe ends
         const ssize_t wrote = ::write(unit.fd, unit.bytes.view().data() + written, total - written);
         if (wrote > 0) {
             written += static_cast<usize>(wrote);
@@ -326,6 +330,7 @@ bool OssBackend::write_period(Unit& unit) noexcept {
 bool OssBackend::read_available(Unit& unit) noexcept {
     Engine& engine = *engine_;
     for (;;) {
+        // stxc-wait: peer the unit is opened O_NONBLOCK: the read returns EAGAIN when nothing is captured
         const ssize_t got = ::read(unit.fd, unit.bytes.mutable_view().data(), unit.bytes.count());
         if (got < 0) {
             const int error = errno;
