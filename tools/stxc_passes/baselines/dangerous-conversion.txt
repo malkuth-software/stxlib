@@ -1,0 +1,3 @@
+# STXC IU3 dangerous-conversion: no view made implicitly from a temporary that outlives the statement where -Wdangling does not see it; no std::unique_ptr upcast to a base without a virtual destructor; no string or string view from a character pointer that may be null; implicit narrowing stays the narrowing pass's (house style 1: a borrow of an argument refuses temporaries; 11: explicit where an implicit conversion changes meaning; 2: failure at foreign interfaces)
+# Shrink-only verdicts (tools/stxc_passes/README.md): path<TAB>rule<TAB>source line<TAB>verdict.
+# state: recorded

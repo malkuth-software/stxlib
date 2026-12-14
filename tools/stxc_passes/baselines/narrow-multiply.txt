@@ -1,0 +1,3 @@
+# STXC IU3 narrow-multiply: no product computed in int from a promoted unsigned operand narrower than int (uint16_t, unsigned short, char16_t) that can overflow it; widen to unsigned int first (house style 3: index types that support the required arithmetic, signed/unsigned conversions; 1: check the whole size calculation)
+# Shrink-only verdicts (tools/stxc_passes/README.md): path<TAB>rule<TAB>source line<TAB>verdict.
+# state: recorded

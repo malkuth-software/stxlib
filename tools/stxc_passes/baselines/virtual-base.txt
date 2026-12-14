@@ -1,0 +1,3 @@
+# STXC IU3 virtual-base: no derived-to-base conversion through a virtual base, except of an object named by value or inside a named helper (no house style section implies it: integrity upgrade, section 3, item 4)
+# Shrink-only verdicts (tools/stxc_passes/README.md): path<TAB>rule<TAB>source line<TAB>verdict.
+# state: recorded
