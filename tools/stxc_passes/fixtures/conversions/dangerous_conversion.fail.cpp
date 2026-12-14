@@ -2,6 +2,7 @@
 // temporary that outlives the statement (where -Wdangling does not see
 // it), a std::unique_ptr upcast to a base without a virtual destructor,
 // and text made from a character pointer that may be null.
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -97,6 +98,13 @@ int assigned_owner() {
 // Text from a pointer that may be null.
 std::size_t copied_pointer(const char* const text) {
     const std::string copy(text); // expect: stxc-dangerous-conversion-null-text
+    return copy.size();
+}
+
+// A zero-length std::array's data() may be null.
+std::size_t empty_buffer() {
+    const std::array<char, 0> buffer{};
+    const std::string copy(buffer.data()); // expect: stxc-dangerous-conversion-null-text
     return copy.size();
 }
 

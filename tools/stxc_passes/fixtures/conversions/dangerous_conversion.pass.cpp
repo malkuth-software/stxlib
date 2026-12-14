@@ -5,6 +5,7 @@
 // rule does not), owner upcasts that destroy as the type they made, and
 // text from a pointer that cannot be null (an array is one too: the
 // array-decay fixture holds it, since its decay is that rule's).
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <span>
@@ -235,8 +236,10 @@ std::size_t safe_text(const std::string& named, const bool choice) {
     const std::string from_data(named.data());
     const std::string_view chosen = choice ? "yes" : "no";
     const std::string function(__func__);
+    const std::array<char, 8> buffer{};
+    const std::string from_buffer(buffer.data());
     const std::size_t result = literal.size() + from_string.size() + from_data.size()
-                               + chosen.size() + function.size();
+                               + chosen.size() + function.size() + from_buffer.size();
     return result;
 }
 

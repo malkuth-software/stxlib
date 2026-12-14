@@ -112,8 +112,8 @@ they do not:
     deleter, so their upcasts are safe and not read.
   - `-null-text`: a `std::basic_string` or `basic_string_view` made,
     assigned or appended from a character pointer that is not a literal,
-    an array, `c_str()` or `data()` of a `std::basic_string`, or a
-    conditional of those. A check for null before the use is not followed
+    an array, `c_str()` or `data()` of a `std::basic_string`, `data()` of
+    a non-empty `std::array` (a text buffer), or a conditional of those. A check for null before the use is not followed
     (the site is still reported); comparisons, `find` and the other members
     that take a character pointer are not read.
 - `virtual-base` admits an operand that names an object by value (a
