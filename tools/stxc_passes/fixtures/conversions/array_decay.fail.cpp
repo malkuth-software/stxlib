@@ -1,6 +1,20 @@
 // STXC array-decay, forbidden forms: an array becomes a pointer to its
-// first element and its bound is lost.
+// first element and its bound is lost, and no extent check or named
+// helper re-establishes it.
+#include <string>
+
 namespace fixtures {
+
+// The named extent check (the test's lists name it a decay helper and an
+// extent check) that registers an array, as the FFT kernels'
+// CheckedLocalExtent does.
+struct Bounded final {
+    template <unsigned long Count>
+    explicit Bounded(const int (&array)[Count]) noexcept : data(array), count(Count) {}
+
+    const int* data = nullptr;
+    unsigned long count = 0U;
+};
 
 int sum_pointer(const int* const values, const unsigned long count) {
     int total = 0;
@@ -51,6 +65,56 @@ int decayed_in_macro() {
     const int table[1] = {7};
     const int first = FIXTURE_FIRST(table); // expect: stxc-array-decay
     return first;
+}
+
+int decayed_before_its_check() {
+    const int table[2] = {1, 2};
+    const int total = sum_pointer(table, 2U); // expect: stxc-array-decay
+    const Bounded extent(table);
+    return total + static_cast<int>(extent.count);
+}
+
+int decayed_after_its_check_ended() {
+    const int table[2] = {1, 2};
+    {
+        const Bounded extent(table);
+        static_cast<void>(extent);
+    }
+    const int total = sum_pointer(table, 2U); // expect: stxc-array-decay
+    return total;
+}
+
+int other_array_registered() {
+    const int table[2] = {1, 2};
+    const int other[2] = {3, 4};
+    const Bounded extent(other);
+    const int total = sum_pointer(table, 2U) + static_cast<int>(extent.count); // expect: stxc-array-decay
+    return total;
+}
+
+// A helper that keeps the bound beside its pointer, but is not an extent
+// check (the test names it a decay helper only): it registers nothing.
+struct Viewed final {
+    template <unsigned long Count>
+    explicit Viewed(const int (&array)[Count]) noexcept : data(array), count(Count) {}
+
+    const int* data = nullptr;
+    unsigned long count = 0U;
+};
+
+int helper_is_not_a_check() {
+    const int table[2] = {1, 2};
+    const Viewed viewed(table);
+    const int total = sum_pointer(table, viewed.count); // expect: stxc-array-decay
+    return total;
+}
+
+// An array is never null, so text from one is not dangerous-conversion's;
+// its decay still loses the bound.
+unsigned long text_from_array() {
+    const char letters[4] = {'a', 'b', 'c', '\0'};
+    const std::string text(letters); // expect: stxc-array-decay
+    return text.size();
 }
 
 } // namespace fixtures

@@ -1158,6 +1158,7 @@ class ConversionConfigTests(unittest.TestCase):
         exempt = ["host", "generated"]
         [pass.options]
         helpers = ["lib::View::View", "lib::Array::*"]
+        extent_checks = ["lib::Extent::Extent"]
 
         [[pass]]
         id = "virtual-base"
@@ -1168,32 +1169,40 @@ class ConversionConfigTests(unittest.TestCase):
         exempt = ["host", "generated"]
 
         [[pass]]
-        id = "implicit-conversion"
+        id = "dangerous-conversion"
         item = "IU3"
         kind = "tool"
-        rules = ["implicit-conversion"]
-        what = "explicit"
+        rules = ["dangerous-conversion"]
+        what = "dangerous"
         exempt = ["host", "generated"]
         ''')
 
     def test_helpers_reach_the_tool_for_their_rule_only(self) -> None:
         tree: Tree = Tree({'src/a.cpp': 'int a;\n'}, self.CONFIG)
         try:
-            command: list[str] = passes.tool_command(tree.config, tree.root, ['array-decay', 'implicit-conversion',
+            command: list[str] = passes.tool_command(tree.config, tree.root, ['array-decay', 'dangerous-conversion',
                                                                               'virtual-base'], 'check',
                                                      tree.root / 'scope.txt', [])
             self.assertIn('--decay-helpers', command)
             self.assertEqual(command[command.index('--decay-helpers') + 1], 'lib::Array::*;lib::View::View')
+            self.assertEqual(command[command.index('--extent-checks') + 1], 'lib::Extent::Extent')
             # virtual-base names no helpers here, so its option is left out.
             self.assertNotIn('--virtual-base-helpers', command)
-            command = passes.tool_command(tree.config, tree.root, ['implicit-conversion'], 'check',
+            command = passes.tool_command(tree.config, tree.root, ['dangerous-conversion'], 'check',
                                           tree.root / 'scope.txt', [])
             self.assertNotIn('--decay-helpers', command)
+            self.assertNotIn('--extent-checks', command)
         finally:
             tree.close()
 
     def test_helpers_only_on_a_pass_whose_rule_has_them(self) -> None:
-        text: str = self.CONFIG.replace('what = "explicit"', 'what = "explicit"\n[pass.options]\nhelpers = ["x"]')
+        text: str = self.CONFIG.replace('what = "dangerous"', 'what = "dangerous"\n[pass.options]\nhelpers = ["x"]')
+        with self.assertRaises(passes.PassError):
+            Tree({'src/a.cpp': 'int a;\n'}, text)
+
+    def test_extent_checks_only_on_an_array_decay_pass(self) -> None:
+        text: str = self.CONFIG.replace('what = "no virtual base"',
+                                        'what = "no virtual base"\n[pass.options]\nextent_checks = ["x"]')
         with self.assertRaises(passes.PassError):
             Tree({'src/a.cpp': 'int a;\n'}, text)
 
@@ -1211,16 +1220,16 @@ class ConversionConfigTests(unittest.TestCase):
             output: str = '\n'.join([
                 f'{root}/src/a.cpp:2:10: warning: an array decays [stxc-array-decay]',
                 f'{root}/src/a.cpp:1:5: warning: an array parameter [stxc-array-decay-parameter]',
-                f'{root}/src/a.cpp:1:1: warning: an operator [stxc-implicit-conversion-operator]',
-                f'{root}/src/a.cpp:1:1: warning: a use [stxc-implicit-conversion-use]',
+                f'{root}/src/a.cpp:1:1: warning: a narrowing [stxc-dangerous-conversion-narrowing]',
+                f'{root}/src/a.cpp:1:1: warning: a view [stxc-dangerous-conversion-view-temporary]',
             ])
             found, broken = passes.parse_findings(output, tree.scope, by_rule, {},
                                                   {chosen.identifier: chosen for chosen in tree.config.passes})
             self.assertEqual(broken, [])
             self.assertEqual([(f.identifier, f.rule) for f in found],
                              [('array-decay', 'stxc-array-decay'), ('array-decay', 'stxc-array-decay-parameter'),
-                              ('implicit-conversion', 'stxc-implicit-conversion-operator'),
-                              ('implicit-conversion', 'stxc-implicit-conversion-use')])
+                              ('dangerous-conversion', 'stxc-dangerous-conversion-narrowing'),
+                              ('dangerous-conversion', 'stxc-dangerous-conversion-view-temporary')])
         finally:
             tree.close()
 
@@ -1239,7 +1248,8 @@ class ConversionConfigTests(unittest.TestCase):
 
 # The fixtures of the four conversion bans (fixtures/conversions/README.md).
 CONVERSION_FIXTURES: Path = Path(__file__).resolve().parent / 'fixtures' / 'conversions'
-CONVERSION_HELPERS: dict[str, str] = {'--decay-helpers': 'fixtures::Bounded::Bounded',
+CONVERSION_HELPERS: dict[str, str] = {'--decay-helpers': 'fixtures::Bounded::Bounded;fixtures::Viewed::Viewed',
+                                      '--extent-checks': 'fixtures::Bounded::Bounded',
                                       '--virtual-base-helpers': 'fixtures::read_through'}
 EXPECT_MARK: re.Pattern[str] = re.compile(r'// expect: (stxc-[a-z-]+)')
 
@@ -1274,9 +1284,9 @@ class ConversionBanTests(unittest.TestCase):
                                               'arguments': arguments + ['-c', str(unit), '-o', 'unit.o']}]
         (build / 'compile_commands.json').write_text(json.dumps(database), encoding='utf-8')
         scope_file: Path = build / 'scope.txt'
-        scope_file.write_text(f'root {self.root}\nscope src\nexempt src/conversions/host\n', encoding='utf-8')
+        scope_file.write_text(f'root {self.root}\nscope src\n', encoding='utf-8')
         command: list[str] = [str(self.tool), '-p', str(build), '--mode', 'check', '--rules',
-                              'narrow-multiply,array-decay,implicit-conversion,virtual-base', '--paths',
+                              'narrow-multiply,array-decay,dangerous-conversion,virtual-base', '--paths',
                               str(scope_file)]
         option: str
         value: str

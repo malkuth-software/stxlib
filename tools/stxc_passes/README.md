@@ -34,8 +34,8 @@ In apply order (`passes.toml`):
 | `unused` | D1 | tidy | verdicts | no unused variable, parameter or function (`-Wunused*`) |
 | `integer-types` | D2 | tool | rewrite | fixed-width integers; container loop counters `std::size_t` |
 | `narrow-multiply` | IU3 | tool | gate | no `*` computed in `int` from a promoted unsigned operand narrower than int that can overflow it |
-| `array-decay` | IU3 | tool | gate | no array-to-pointer decay outside the named helpers |
-| `implicit-conversion` | IU3 | tool | gate | every converting constructor and conversion operator `explicit` (E5 as a gate) |
+| `array-decay` | IU3 | tool | gate | no array-to-pointer decay that no extent check or named helper covers |
+| `dangerous-conversion` | IU3 | tool | gate | no view made implicitly from a temporary that outlives the statement (where -Wdangling does not see it), no `std::unique_ptr` upcast to a base without a virtual destructor, no text from a character pointer that may be null |
 | `virtual-base` | IU3 | tool | gate | no derived-to-base conversion through a virtual base |
 
 Kinds: **text** passes read source text with comments and literals blanked
@@ -63,10 +63,14 @@ until they have one.
 
 ### The conversion bans (IU3)
 
-The integrity upgrade's section 3 bans four silent conversions and leaves
-every other value-preserving one allowed (`int32_t` to `double`, `float`
-to `double`, unscoped enum to `int`, `T*` to `void*`, comparisons between
-them). They are `stxc_rewrite` rules, gates only, run in their own
+The integrity upgrade's section 3 bans four silent conversions that are
+dangerous or may be undefined, and leaves every conversion that keeps its
+value and leaves nothing pointing at a dead object allowed (`int32_t` to
+`double`, `float` to `double`, unscoped enum to `int`, `T*` to `void*`, a
+widening converting constructor, an upcast to a base with a virtual
+destructor). Implicit narrowing and sign changes are the `narrowing`
+pass's (`-Wconversion`), and a view clang's -Wdangling sees dangle is the
+lifetimebound gate's; the bans report neither again. They are `stxc_rewrite` rules, gates only, run in their own
 invocation; its first lines say what each matches. What they see and what
 they do not:
 
@@ -81,13 +85,37 @@ they do not:
   `__func__`, and the compiler's own code (a range for's begin). A bound
   lost without a decay (`&array[0]`, `std::data`) is not seen. The helpers
   are `[pass.options] helpers`, qualified names without template
-  arguments; `Name::*` admits every member.
-- `implicit-conversion` reports declarations, and the implicit uses of a
-  conversion declared in an exempt zone; implicit uses of a foreign
-  conversion (the standard library's, an SDK's) are not reported. A
-  conditional `explicit(expr)` is a stated choice and is not reported.
-  A constructor that needs two or more arguments is left alone, though
-  copy-list-initialisation (`T t = {a, b}`) can use it.
+  arguments; `Name::*` admits every member. A decay inside a helper is
+  allowed, and so is a decay of an array an extent check registers: a
+  local made from the array by a constructor in `[pass.options]
+  extent_checks` (the FFT kernels' `CheckedLocalExtent`), declared before
+  the decay in the same function, in a block that still holds it. A helper
+  that is not an extent check registers nothing. The registration is trusted; whether
+  every access stays inside the extent is the checked-lane run's question
+  (STXC C2), not this pass's.
+- `dangerous-conversion` reads implicit conversions through a constructor
+  or a conversion operator, and every construction, `=`, `+=`, `append`,
+  `assign` and `reset` of the standard types it names:
+  - `-view-temporary`: a view (`std::span`, `std::basic_string_view`,
+    `stxlib::View`, `MutableView`, `TextView`, the `gui_forms` borrow
+    types, any `gsl::Pointer`) made from a temporary that is not a view,
+    which then initializes a variable or member, is returned or is
+    assigned. Left to -Wdangling, so never reported twice: a conversion
+    whose parameter or object is `lifetimebound`, and a `gsl::Pointer` view
+    of a `gsl::Owner` (clang marks the standard containers and strings). A
+    view passed as an argument ends with the statement and is not reported;
+    a view carried out through another object's constructor is not seen.
+  - `-owner-upcast`: a `std::unique_ptr<Base>` with `std::default_delete`
+    from a pointer to or owner of a derived class, when `Base`'s
+    destructor is not virtual. STXlib's `Unique` and `Shared` record the
+    destroy function of the type they made, and `std::shared_ptr` its
+    deleter, so their upcasts are safe and not read.
+  - `-null-text`: a `std::basic_string` or `basic_string_view` made,
+    assigned or appended from a character pointer that is not a literal,
+    an array, `c_str()` or `data()` of a `std::basic_string`, or a
+    conditional of those. A check for null before the use is not followed
+    (the site is still reported); comparisons, `find` and the other members
+    that take a character pointer are not read.
 - `virtual-base` admits an operand that names an object by value (a
   variable that is neither a reference nor a pointer, or a temporary) and
   a conversion inside a named helper; every other conversion through a

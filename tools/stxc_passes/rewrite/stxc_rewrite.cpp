@@ -29,9 +29,11 @@
 //   `using i32 = int;` became `using i32 = i32;` when a unit reached the
 //   alias header through an include (rollup 2).
 //
-// The four conversion bans (integrity upgrade, section 3), reported only;
-// every other value-preserving conversion stays allowed. Templates are read
-// as instantiated, so a dependent operand is judged with its real type.
+// The four conversion bans (integrity upgrade, section 3), reported only:
+// conversions that are dangerous or may be undefined. A conversion that
+// keeps its value and leaves nothing pointing at a dead object stays
+// allowed. Templates are read as instantiated, so a dependent operand is
+// judged with its real type.
 //
 // - narrow-multiply: `*` or `*=` computed in `int` after an operand of an
 //   unsigned type narrower than int (uint16_t, unsigned short, char16_t;
@@ -42,20 +44,48 @@
 //   operand to unsigned int or wider makes the product unsigned and the
 //   finding goes; so does a constant small enough (u16 * 2).
 // - array-decay: an array converted to a pointer to its first element,
-//   which keeps the value and loses the bound; outside the named helpers
-//   (--decay-helpers). Not reported: the base of a subscript (a[i] indexes
-//   within the bound), a string literal or __func__ (its bound travels as
-//   its terminator), and code the compiler writes (a range for's begin).
-//   array-decay-parameter: a parameter declared as an array, which the
-//   language makes a pointer.
-// - implicit-conversion: a constructor callable with one argument (copy and
-//   move excepted) that is not explicit; implicit-conversion-operator: a
-//   conversion operator that is not explicit; implicit-conversion-use: an
-//   implicit use of a conversion declared in the repository's scanned
-//   directories but outside the gate (an exempt zone), whose declaration
-//   this rule cannot see. A conditional explicit(expr) is a stated choice
-//   and is not reported. Implicit uses of foreign conversions (the standard
-//   library's, the SDK's) are not reported.
+//   which keeps the value and loses the bound, where nothing re-establishes
+//   the bound. The bound is re-established inside a named helper
+//   (--decay-helpers), and by an extent check that registers the array: a
+//   local declared in the same function, before the decay and in a block
+//   that holds it, whose constructor is a named extent check
+//   (--extent-checks) taking the array (the FFT kernels'
+//   CheckedLocalExtent, which the checked-lane build checks every access
+//   against: STXC C2). A helper that is not an extent check registers
+//   nothing. Not reported: the base of a subscript
+//   (a[i] indexes within the bound), a string literal or __func__ (its bound
+//   travels as its terminator), and code the compiler writes (a range for's
+//   begin). array-decay-parameter: a parameter declared as an array, which
+//   the language makes a pointer.
+// - dangerous-conversion: an implicit conversion that leaves a view of a
+//   dead object, and the conversions with undefined behaviour beside it.
+//   An implicit conversion that narrows or changes sign, a user-defined
+//   one's argument, body or result included, is a standard conversion the
+//   D1 narrowing pass already gates (-Wconversion, -Wsign-conversion), so
+//   this rule does not report it again.
+//   - dangerous-conversion-view-temporary: a view (std::span,
+//     std::basic_string_view, stxlib::View, MutableView and TextView, the
+//     gui_forms borrow types, anything marked gsl::Pointer) made implicitly
+//     from a temporary that is not itself a view, when the view outlives
+//     the statement: it initializes a variable or a member, is returned or
+//     is assigned. Not reported where clang's -Wdangling sees the same site
+//     (the lifetimebound gate), so no site is reported twice: the
+//     conversion's parameter or object is marked lifetimebound, or the view
+//     is a gsl::Pointer and the temporary a gsl::Owner (clang marks the
+//     standard containers and strings). A view passed as an argument ends
+//     with the statement and is not reported.
+//   - dangerous-conversion-owner-upcast: a std::unique_ptr<Base> with the
+//     default deleter made, assigned or reset from an owner of, or a
+//     pointer to, a class derived from Base whose destructor is not
+//     virtual: the deleter deletes through Base, which is undefined.
+//     STXlib's Unique and Shared and std::shared_ptr destroy their object
+//     as the type they made, so their upcasts are not reported.
+//   - dangerous-conversion-null-text: a std::basic_string or
+//     basic_string_view made, assigned or appended from a character pointer
+//     that may be null (undefined): anything but a string literal, an
+//     array, c_str() or data() of a basic_string, or a conditional of those.
+//     Copying conversions (std::string from a string_view, a view of a
+//     named string) are not reported.
 // - virtual-base: a derived-to-base conversion, implicit or written, whose
 //   path goes through a virtual base (it reads the object to find the base,
 //   so converting a dangling pointer is itself undefined), member access on
@@ -84,6 +114,7 @@
 
 #include "clang/AST/ASTConsumer.h"
 #include "clang/AST/ASTContext.h"
+#include "clang/AST/Attr.h"
 #include "clang/AST/DeclCXX.h"
 #include "clang/AST/DeclTemplate.h"
 #include "clang/AST/Expr.h"
@@ -103,6 +134,8 @@
 #include "clang/Tooling/Core/Replacement.h"
 #include "clang/Tooling/ReplacementsYaml.h"
 #include "clang/Tooling/Tooling.h"
+#include "llvm/ADT/APFloat.h"
+#include "llvm/ADT/APSInt.h"
 #include "llvm/ADT/SmallString.h"
 #include "llvm/ADT/StringRef.h"
 #include "llvm/Support/CommandLine.h"
@@ -129,7 +162,7 @@ llvm::cl::opt<std::string> mode_option("mode", llvm::cl::init("check"),
                                        llvm::cl::desc("check, collect or fix"), llvm::cl::cat(rewrite_category));
 llvm::cl::opt<std::string> rules_option("rules", llvm::cl::Required,
                                         llvm::cl::desc("Comma-separated rules: comma, public-data, integer, "
-                                                       "narrow-multiply, array-decay, implicit-conversion, "
+                                                       "narrow-multiply, array-decay, dangerous-conversion, "
                                                        "virtual-base"),
                                         llvm::cl::cat(rewrite_category));
 llvm::cl::opt<std::string> paths_option("paths", llvm::cl::Required, llvm::cl::desc("The scope file"),
@@ -151,6 +184,10 @@ llvm::cl::opt<std::string> decay_helpers_option(
     "decay-helpers", llvm::cl::init(""),
     llvm::cl::desc("array-decay: the functions an array may decay in, qualified names separated by ;"),
     llvm::cl::cat(rewrite_category));
+llvm::cl::opt<std::string> extent_checks_option(
+    "extent-checks", llvm::cl::init(""),
+    llvm::cl::desc("array-decay: the constructors whose local, made from an array, registers it, separated by ;"),
+    llvm::cl::cat(rewrite_category));
 llvm::cl::opt<std::string> virtual_base_helpers_option(
     "virtual-base-helpers", llvm::cl::init(""),
     llvm::cl::desc("virtual-base: the functions that may convert through a virtual base, separated by ;"),
@@ -166,7 +203,7 @@ struct Settings {
     bool integer = false;
     bool narrow_multiply = false;
     bool array_decay = false;
-    bool implicit_conversion = false;
+    bool dangerous_conversion = false;
     bool virtual_base = false;
     std::string root;
     std::vector<std::string> scope_directories;
@@ -178,6 +215,7 @@ struct Settings {
     // Qualified names without template arguments (stxlib::View::View); an
     // entry ending in ::* names every member of a class or namespace.
     std::vector<std::string> decay_helpers;
+    std::vector<std::string> extent_checks;
     std::vector<std::string> virtual_base_helpers;
 };
 
@@ -252,8 +290,8 @@ void split_names(llvm::StringRef text, std::vector<std::string>& names) {
             settings.narrow_multiply = true;
         } else if (rule == "array-decay") {
             settings.array_decay = true;
-        } else if (rule == "implicit-conversion") {
-            settings.implicit_conversion = true;
+        } else if (rule == "dangerous-conversion") {
+            settings.dangerous_conversion = true;
         } else if (rule == "virtual-base") {
             settings.virtual_base = true;
         } else {
@@ -290,6 +328,7 @@ void split_names(llvm::StringRef text, std::vector<std::string>& names) {
     }
     settings.alias_namespace = alias_namespace_option;
     split_names(decay_helpers_option, settings.decay_helpers);
+    split_names(extent_checks_option, settings.extent_checks);
     split_names(virtual_base_helpers_option, settings.virtual_base_helpers);
     if (!names_option.empty()) {
         std::vector<std::string> names;
@@ -418,20 +457,6 @@ public:
             }
         }
         writable_files_[file] = result;
-        return result;
-    }
-
-    // Whether `location` is first-party code the run does not report: in a
-    // scope directory under the root, but in an exempt zone or directory
-    // (the host surface, generated files). Vendored code is not first-party.
-    [[nodiscard]] bool ungated_first_party(const clang::SourceLocation location) {
-        if (location.isInvalid()) {
-            return false;
-        }
-        const clang::FileID file = source_manager_.getFileID(source_manager_.getSpellingLoc(location));
-        const std::string relative = relative_path(file);
-        const bool vendored = llvm::StringRef(relative).contains("third_party/");
-        const bool result = !relative.empty() && !vendored && scanned(relative) && !writable(location);
         return result;
     }
 
@@ -1105,6 +1130,275 @@ private:
     return false;
 }
 
+// The class a type names, through a reference, or null.
+[[nodiscard]] const clang::CXXRecordDecl* record_of(const clang::QualType type) {
+    if (type.isNull()) {
+        return nullptr;
+    }
+    return (*type.getNonReferenceType()).getAsCXXRecordDecl();
+}
+
+// Whether a class carries a gsl attribute, written or inferred by clang;
+// a specialization is judged by its primary template, as -Wdangling
+// judges it.
+template <typename Attribute>
+[[nodiscard]] bool record_marked(const clang::CXXRecordDecl& record) {
+    const clang::ClassTemplateSpecializationDecl* specialization =
+        llvm::dyn_cast<clang::ClassTemplateSpecializationDecl>(&record);
+    if (specialization == nullptr) {
+        return record.hasAttr<Attribute>();
+    }
+    const clang::CXXRecordDecl* primary = (*(*specialization).getSpecializedTemplate()).getTemplatedDecl();
+    const bool result = record.hasAttr<Attribute>() || (primary != nullptr && (*primary).hasAttr<Attribute>());
+    return result;
+}
+
+// Whether a class is a non-owning view: marked gsl::Pointer, or one of the
+// standard, STXlib and GUI.Forms views by name (the borrow types are not
+// marked in every build).
+[[nodiscard]] bool view_class(const clang::CXXRecordDecl& record) {
+    if (record_marked<clang::PointerAttr>(record)) {
+        return true;
+    }
+    const std::string name = plain_name(record);
+    const bool result = name == "std::span" || name == "std::basic_string_view" || name == "stxlib::View"
+                        || name == "stxlib::MutableView" || name == "stxlib::TextView"
+                        || name == "gui_forms::BasicBorrowedSpan" || name == "gui_forms::BorrowedText"
+                        || name == "gui_forms::BorrowedPointer";
+    return result;
+}
+
+// Whether any declaration of a function marks its first parameter, or its
+// object (an attribute after the parameter list), lifetimebound.
+[[nodiscard]] bool lifetimebound_source(const clang::FunctionDecl& function, const bool object) {
+    for (const clang::FunctionDecl* declaration : function.redecls()) {
+        if (!object) {
+            if ((*declaration).getNumParams() > 0U
+                && (*(*declaration).getParamDecl(0U)).hasAttr<clang::LifetimeBoundAttr>()) {
+                return true;
+            }
+            continue;
+        }
+        const clang::TypeSourceInfo* written = (*declaration).getTypeSourceInfo();
+        if (written == nullptr) {
+            continue;
+        }
+        clang::AttributedTypeLoc attributed = (*written).getTypeLoc().getAsAdjusted<clang::AttributedTypeLoc>();
+        while (!attributed.isNull()) {
+            if (attributed.getAttrAs<clang::LifetimeBoundAttr>() != nullptr) {
+                return true;
+            }
+            attributed = attributed.getModifiedLoc().getAsAdjusted<clang::AttributedTypeLoc>();
+        }
+    }
+    return false;
+}
+
+// Whether an expression is a temporary of class type: what a reference
+// parameter or an object argument binds to that ends with the statement.
+[[nodiscard]] bool temporary_object(const clang::Expr& expression) {
+    const clang::Expr* current = expression.IgnoreParens();
+    while (current != nullptr) {
+        if (llvm::isa<clang::MaterializeTemporaryExpr>(current) || llvm::isa<clang::CXXBindTemporaryExpr>(current)) {
+            return true;
+        }
+        const clang::ImplicitCastExpr* cast = llvm::dyn_cast<clang::ImplicitCastExpr>(current);
+        if (cast == nullptr) {
+            break;
+        }
+        current = (*(*cast).getSubExpr()).IgnoreParens();
+    }
+    const bool result = current != nullptr && (*current).isPRValue() && (*(*current).getType()).isRecordType();
+    return result;
+}
+
+// A std::unique_ptr specialization, or null.
+[[nodiscard]] const clang::ClassTemplateSpecializationDecl* unique_pointer(const clang::CXXRecordDecl* record) {
+    const clang::ClassTemplateSpecializationDecl* specialization =
+        llvm::dyn_cast_or_null<clang::ClassTemplateSpecializationDecl>(record);
+    if (specialization == nullptr || plain_name(*specialization) != "std::unique_ptr"
+        || (*specialization).getTemplateArgs().size() < 2U) {
+        return nullptr;
+    }
+    return specialization;
+}
+
+// The class a template argument names, or null.
+[[nodiscard]] const clang::CXXRecordDecl* argument_class(const clang::TemplateArgument& argument) {
+    if (argument.getKind() != clang::TemplateArgument::Type) {
+        return nullptr;
+    }
+    return (*argument.getAsType()).getAsCXXRecordDecl();
+}
+
+// The class whose object an expression carries the address of: a
+// pointer's pointee, or what a std::unique_ptr owns; null otherwise.
+[[nodiscard]] const clang::CXXRecordDecl* carried_class(const clang::Expr& expression) {
+    const clang::QualType type = (*expression.IgnoreParenImpCasts()).getType();
+    if (type.isNull()) {
+        return nullptr;
+    }
+    if ((*type).isPointerType()) {
+        return (*(*type).getPointeeType()).getAsCXXRecordDecl();
+    }
+    const clang::ClassTemplateSpecializationDecl* owner = unique_pointer(record_of(type));
+    if (owner == nullptr) {
+        return nullptr;
+    }
+    return argument_class((*owner).getTemplateArgs()[0U]);
+}
+
+// Whether a class's destructor is virtual: declared virtual, or not
+// declared and a base's virtual (the implicit one then is).
+[[nodiscard]] bool virtual_destructor(const clang::CXXRecordDecl& record) {
+    std::vector<const clang::CXXRecordDecl*> pending;
+    pending.push_back(&record);
+    while (!pending.empty()) {
+        const clang::CXXRecordDecl* definition = (*pending.back()).getDefinition();
+        pending.pop_back();
+        if (definition == nullptr) {
+            continue;
+        }
+        const clang::CXXDestructorDecl* destructor = (*definition).getDestructor();
+        if (destructor != nullptr) {
+            if ((*destructor).isVirtual()) {
+                return true;
+            }
+            continue;
+        }
+        for (const clang::CXXBaseSpecifier& base : (*definition).bases()) {
+            const clang::CXXRecordDecl* parent = (*base.getType()).getAsCXXRecordDecl();
+            if (parent != nullptr) {
+                pending.push_back(parent);
+            }
+        }
+    }
+    return false;
+}
+
+// Whether a type is a pointer to a character type.
+[[nodiscard]] bool character_pointer(const clang::QualType type) {
+    const bool result = !type.isNull() && (*type).isPointerType() && (*(*type).getPointeeType()).isAnyCharacterType();
+    return result;
+}
+
+// Whether a class is std::basic_string or std::basic_string_view.
+[[nodiscard]] bool text_class(const clang::CXXRecordDecl* record) {
+    if (record == nullptr) {
+        return false;
+    }
+    const std::string name = plain_name(*record);
+    const bool result = name == "std::basic_string" || name == "std::basic_string_view";
+    return result;
+}
+
+// Whether a character pointer cannot be null: a string literal or __func__,
+// an array, c_str() or data() of a std::basic_string, or a conditional
+// whose both arms are one of those.
+[[nodiscard]] bool null_safe(const clang::Expr& expression) {
+    std::vector<const clang::Expr*> pending;
+    pending.push_back(&expression);
+    while (!pending.empty()) {
+        const clang::Expr* current = (*pending.back()).IgnoreParens();
+        pending.pop_back();
+        bool array = false;
+        const clang::ImplicitCastExpr* cast = llvm::dyn_cast<clang::ImplicitCastExpr>(current);
+        while (cast != nullptr && !array) {
+            array = (*cast).getCastKind() == clang::CK_ArrayToPointerDecay;
+            current = (*(*cast).getSubExpr()).IgnoreParens();
+            cast = llvm::dyn_cast<clang::ImplicitCastExpr>(current);
+        }
+        if (array || llvm::isa<clang::StringLiteral>(current) || llvm::isa<clang::PredefinedExpr>(current)) {
+            continue;
+        }
+        const clang::ConditionalOperator* conditional = llvm::dyn_cast<clang::ConditionalOperator>(current);
+        if (conditional != nullptr) {
+            pending.push_back((*conditional).getTrueExpr());
+            pending.push_back((*conditional).getFalseExpr());
+            continue;
+        }
+        const clang::CXXMemberCallExpr* call = llvm::dyn_cast<clang::CXXMemberCallExpr>(current);
+        const clang::CXXMethodDecl* method = call == nullptr ? nullptr : (*call).getMethodDecl();
+        const bool string_text = method != nullptr && (*method).getIdentifier() != nullptr
+                                 && ((*method).getName() == "c_str" || (*method).getName() == "data")
+                                 && plain_name(*(*method).getParent()) == "std::basic_string";
+        if (!string_text) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// An extent check that registers a local array (array-decay): from the
+// check's declaration to the end of the block that holds it.
+struct ExtentRegistration {
+    const clang::VarDecl* array = nullptr;
+    clang::SourceLocation from{};
+    clang::SourceLocation until{};
+};
+
+// Collects, in one function body, the locals whose constructor is a named
+// extent check (--extent-checks) taking a local array: each registers that
+// array.
+class ExtentRegistrations : public clang::RecursiveASTVisitor<ExtentRegistrations> {
+public:
+    ExtentRegistrations(clang::ASTContext& context, const std::vector<std::string>& helpers,
+                        std::vector<ExtentRegistration>& found)
+        : context_(context), helpers_(helpers), found_(found) {}
+
+    bool VisitVarDecl(clang::VarDecl* holder) {
+        const clang::Expr* initializer = (*holder).getInit();
+        if (initializer == nullptr) {
+            return true;
+        }
+        const clang::CXXConstructExpr* construct =
+            llvm::dyn_cast<clang::CXXConstructExpr>((*initializer).IgnoreImplicit());
+        if (construct == nullptr || !helper_named(plain_name(*(*construct).getConstructor()), helpers_)) {
+            return true;
+        }
+        const clang::CompoundStmt* block = enclosing_block(*holder);
+        if (block == nullptr) {
+            return true;
+        }
+        for (const clang::Expr* argument : (*construct).arguments()) {
+            const clang::DeclRefExpr* reference = llvm::dyn_cast<clang::DeclRefExpr>((*argument).IgnoreParenImpCasts());
+            if (reference == nullptr) {
+                continue;
+            }
+            const clang::VarDecl* array = llvm::dyn_cast<clang::VarDecl>((*reference).getDecl());
+            if (array != nullptr && (*(*array).getType()).isArrayType()) {
+                ExtentRegistration registration{};
+                registration.array = array;
+                registration.from = (*holder).getLocation();
+                registration.until = (*block).getRBracLoc();
+                found_.push_back(registration);
+            }
+        }
+        return true;
+    }
+
+private:
+    clang::ASTContext& context_;
+    const std::vector<std::string>& helpers_;
+    std::vector<ExtentRegistration>& found_;
+
+    [[nodiscard]] const clang::CompoundStmt* enclosing_block(const clang::VarDecl& holder) {
+        const clang::DynTypedNodeList statements = context_.getParents(holder);
+        if (statements.empty()) {
+            return nullptr;
+        }
+        const clang::DeclStmt* statement = statements[0].get<clang::DeclStmt>();
+        if (statement == nullptr) {
+            return nullptr;
+        }
+        const clang::DynTypedNodeList blocks = context_.getParents(*statement);
+        if (blocks.empty()) {
+            return nullptr;
+        }
+        return blocks[0].get<clang::CompoundStmt>();
+    }
+};
+
 // The four conversion bans (see the file's first lines). Templates are read
 // as instantiated; declarations in system headers are not read at all.
 class ConversionVisitor : public clang::RecursiveASTVisitor<ConversionVisitor> {
@@ -1186,9 +1480,12 @@ public:
         if (settings_.virtual_base && (kind == clang::CK_DerivedToBase || kind == clang::CK_UncheckedDerivedToBase)) {
             check_virtual_base(*cast);
         }
-        if (settings_.implicit_conversion && llvm::isa<clang::ImplicitCastExpr>(cast)
+        if (settings_.dangerous_conversion
             && (kind == clang::CK_ConstructorConversion || kind == clang::CK_UserDefinedConversion)) {
-            check_conversion_use(*cast);
+            const clang::ImplicitCastExpr* implicit = llvm::dyn_cast<clang::ImplicitCastExpr>(cast);
+            if (implicit != nullptr) {
+                check_conversion_use(*implicit);
+            }
         }
         return true;
     }
@@ -1215,33 +1512,72 @@ public:
         return true;
     }
 
-    bool VisitCXXConstructorDecl(clang::CXXConstructorDecl* constructor) {
-        if (!settings_.implicit_conversion || !written_by_hand(*constructor)) {
+    // dangerous-conversion-owner-upcast and -null-text, made: implicit
+    // and written constructions alike.
+    bool VisitCXXConstructExpr(clang::CXXConstructExpr* construct) {
+        if (!settings_.dangerous_conversion || (*construct).getNumArgs() == 0U) {
             return true;
         }
-        if ((*constructor).isCopyOrMoveConstructor() || (*constructor).getNumParams() == 0U
-            || (*constructor).getMinRequiredArguments() > 1U) {
+        const clang::CXXConstructorDecl* constructor = (*construct).getConstructor();
+        if (constructor == nullptr) {
             return true;
         }
-        if ((*constructor).getExplicitSpecifier().getKind() != clang::ExplicitSpecKind::ResolvedFalse) {
-            return true;
+        const clang::CXXRecordDecl* made = (*constructor).getParent();
+        check_owner_upcast(made, *(*construct).getArg(0U));
+        if (text_class(made) && (*constructor).getNumParams() > 0U
+            && character_pointer((*(*constructor).getParamDecl(0U)).getType())) {
+            // (pointer) or (pointer, allocator): the forms that read to the
+            // terminator; (pointer, count) and (first, last) do not.
+            const bool terminated =
+                (*constructor).getNumParams() == 1U
+                || ((*constructor).getNumParams() == 2U
+                    && (*(*(*constructor).getParamDecl(1U)).getType().getNonReferenceType()).isRecordType());
+            if (terminated) {
+                check_null_text(*(*construct).getArg(0U));
+            }
         }
-        sites_.report(sites_.site_of((*constructor).getLocation()), "implicit-conversion",
-                      "a converting constructor that is not explicit: make it explicit (it runs code and makes "
-                      "temporaries wherever a conversion is implied)");
         return true;
     }
 
-    bool VisitCXXConversionDecl(clang::CXXConversionDecl* conversion) {
-        if (!settings_.implicit_conversion || !written_by_hand(*conversion)) {
+    // The same, assigned: `owner = std::move(derived)`, `text = pointer`,
+    // `text += pointer`.
+    bool VisitCXXOperatorCallExpr(clang::CXXOperatorCallExpr* call) {
+        if (!settings_.dangerous_conversion || (*call).getNumArgs() != 2U) {
             return true;
         }
-        if ((*conversion).getExplicitSpecifier().getKind() != clang::ExplicitSpecKind::ResolvedFalse) {
+        const clang::OverloadedOperatorKind kind = (*call).getOperator();
+        const clang::CXXMethodDecl* method = llvm::dyn_cast_or_null<clang::CXXMethodDecl>((*call).getDirectCallee());
+        if (method == nullptr || (kind != clang::OO_Equal && kind != clang::OO_PlusEqual)) {
             return true;
         }
-        sites_.report(sites_.site_of((*conversion).getLocation()), "implicit-conversion-operator",
-                      "a conversion operator that is not explicit: make it explicit, or name the conversion as "
-                      "a member function");
+        if (kind == clang::OO_Equal) {
+            check_owner_upcast((*method).getParent(), *(*call).getArg(1U));
+        }
+        if (text_class((*method).getParent()) && (*method).getNumParams() == 1U
+            && character_pointer((*(*method).getParamDecl(0U)).getType())) {
+            check_null_text(*(*call).getArg(1U));
+        }
+        return true;
+    }
+
+    // The same, by member: `owner.reset(pointer)`, `text.append(pointer)`,
+    // `text.assign(pointer)`.
+    bool VisitCXXMemberCallExpr(clang::CXXMemberCallExpr* call) {
+        if (!settings_.dangerous_conversion || (*call).getNumArgs() != 1U) {
+            return true;
+        }
+        const clang::CXXMethodDecl* method = (*call).getMethodDecl();
+        if (method == nullptr || (*method).getIdentifier() == nullptr) {
+            return true;
+        }
+        const llvm::StringRef name = (*method).getName();
+        if (name == "reset") {
+            check_owner_upcast((*method).getParent(), *(*call).getArg(0U));
+        }
+        if ((name == "append" || name == "assign") && text_class((*method).getParent())
+            && (*method).getNumParams() == 1U && character_pointer((*(*method).getParamDecl(0U)).getType())) {
+            check_null_text(*(*call).getArg(0U));
+        }
         return true;
     }
 
@@ -1251,6 +1587,7 @@ private:
     const Settings& settings_;
     SiteScope sites_;
     std::vector<const clang::FunctionDecl*> functions_;
+    std::map<const clang::FunctionDecl*, std::vector<ExtentRegistration>> registrations_;
 
     // Whether `type` is int: the type a narrow operand is promoted to.
     [[nodiscard]] static bool promoted_int(const clang::QualType type) {
@@ -1322,17 +1659,59 @@ private:
         return result;
     }
 
+    // Whether the decayed array is registered by an extent check in scope
+    // here: in the same function, after the check's declaration and before
+    // the end of its block.
+    [[nodiscard]] bool extent_registered(const clang::CastExpr& cast) {
+        const clang::DeclRefExpr* reference = llvm::dyn_cast<clang::DeclRefExpr>((*cast.getSubExpr()).IgnoreParens());
+        if (reference == nullptr || functions_.empty()) {
+            return false;
+        }
+        const clang::VarDecl* array = llvm::dyn_cast<clang::VarDecl>((*reference).getDecl());
+        if (array == nullptr) {
+            return false;
+        }
+        const clang::SourceLocation at = source_manager_.getFileLoc(cast.getExprLoc());
+        for (const ExtentRegistration& registration : registrations_of(*functions_.back())) {
+            if (registration.array != array) {
+                continue;
+            }
+            const clang::SourceLocation from = source_manager_.getFileLoc(registration.from);
+            const clang::SourceLocation until = source_manager_.getFileLoc(registration.until);
+            if (source_manager_.isBeforeInTranslationUnit(from, at)
+                && !source_manager_.isBeforeInTranslationUnit(until, at)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    [[nodiscard]] const std::vector<ExtentRegistration>& registrations_of(const clang::FunctionDecl& function) {
+        const std::map<const clang::FunctionDecl*, std::vector<ExtentRegistration>>::const_iterator found =
+            registrations_.find(&function);
+        if (found != registrations_.end()) {
+            return (*found).second;
+        }
+        std::vector<ExtentRegistration>& made = registrations_[&function];
+        clang::Stmt* body = function.getBody();
+        if (!settings_.extent_checks.empty() && body != nullptr) {
+            ExtentRegistrations collector(context_, settings_.extent_checks, made);
+            collector.TraverseStmt(body);
+        }
+        return made;
+    }
+
     void check_decay(const clang::CastExpr& cast) {
         const clang::Expr* operand = (*cast.getSubExpr()).IgnoreParens();
         if (llvm::isa<clang::StringLiteral>(operand) || llvm::isa<clang::PredefinedExpr>(operand)) {
             return;
         }
-        if (subscripted(cast) || in_helper(settings_.decay_helpers)) {
+        if (subscripted(cast) || in_helper(settings_.decay_helpers) || extent_registered(cast)) {
             return;
         }
         sites_.report(sites_.site_of(cast.getExprLoc()), "array-decay",
-                      "an array decays to a pointer and loses its bound: pass a span or a borrowed view, or "
-                      "decay it in a named helper");
+                      "an array decays to a pointer and loses its bound, and no extent check or named helper "
+                      "re-establishes it: pass a span or a borrowed view, or register the array");
     }
 
     // Whether the converted operand names a live object by value: a
@@ -1370,25 +1749,127 @@ private:
                       "dangling pointer): convert a named object, or go through a named helper");
     }
 
-    void check_conversion_use(const clang::CastExpr& cast) {
-        const clang::NamedDecl* conversion = cast.getConversionFunction();
-        if (conversion == nullptr || !sites_.ungated_first_party((*conversion).getLocation())) {
+    // An implicit conversion through a constructor or a conversion operator:
+    // dangerous-conversion-view-temporary.
+    void check_conversion_use(const clang::ImplicitCastExpr& cast) {
+        const clang::Expr* converted = (*cast.getSubExpr()).IgnoreImplicit();
+        if (cast.getCastKind() == clang::CK_ConstructorConversion) {
+            const clang::CXXConstructExpr* construct = llvm::dyn_cast<clang::CXXConstructExpr>(converted);
+            if (construct != nullptr && (*construct).getNumArgs() > 0U && (*construct).getConstructor() != nullptr) {
+                check_view_from_temporary(cast, *(*construct).getArg(0U),
+                                          lifetimebound_source(*(*construct).getConstructor(), false));
+            }
             return;
         }
-        sites_.report(sites_.site_of(cast.getExprLoc()), "implicit-conversion-use",
-                      "an implicit conversion through " + plain_name(*conversion)
-                          + ", declared outside the gate: make it explicit there, or convert by name here");
+        const clang::CXXMemberCallExpr* call = llvm::dyn_cast<clang::CXXMemberCallExpr>(converted);
+        if (call == nullptr) {
+            return;
+        }
+        const clang::Expr* object = (*call).getImplicitObjectArgument();
+        const clang::CXXMethodDecl* method = (*call).getMethodDecl();
+        if (object != nullptr && method != nullptr) {
+            check_view_from_temporary(cast, *object, lifetimebound_source(*method, true));
+        }
     }
 
-    // A function the program's author wrote, at its first declaration (an
-    // out-of-line definition repeats it, and explicit is the first one's):
-    // not made by the compiler, not deleted, not an instantiation (its
-    // template is read instead), not a lambda's.
-    [[nodiscard]] static bool written_by_hand(const clang::CXXMethodDecl& method) {
-        const clang::CXXRecordDecl* parent = method.getParent();
-        const bool result = method.isFirstDecl() && !method.isImplicit() && !method.isDeleted()
-                            && !method.isTemplateInstantiation() && (parent == nullptr || !(*parent).isLambda());
-        return result;
+    // Whether a view outlives the statement that made it: it initializes a
+    // variable or a member (in a constructor's initializers or the member's
+    // own), is returned, or is assigned; copied or moved on the way, or
+    // placed in an initializer list.
+    [[nodiscard]] bool outlives_statement(const clang::Expr& expression) {
+        const clang::Expr* current = &expression;
+        while (current != nullptr) {
+            const clang::DynTypedNodeList parents = context_.getParents(*current);
+            if (parents.empty()) {
+                return false;
+            }
+            const clang::DynTypedNode& parent = parents[0];
+            if (parent.get<clang::VarDecl>() != nullptr || parent.get<clang::FieldDecl>() != nullptr
+                || parent.get<clang::ReturnStmt>() != nullptr || parent.get<clang::CXXCtorInitializer>() != nullptr) {
+                return true;
+            }
+            const clang::BinaryOperator* binary = parent.get<clang::BinaryOperator>();
+            if (binary != nullptr) {
+                return (*binary).isAssignmentOp() && (*binary).getRHS() == current;
+            }
+            const clang::CXXOperatorCallExpr* assignment = parent.get<clang::CXXOperatorCallExpr>();
+            if (assignment != nullptr) {
+                return (*assignment).getOperator() == clang::OO_Equal && (*assignment).getNumArgs() == 2U
+                       && (*assignment).getArg(1U) == current;
+            }
+            const clang::CXXConstructExpr* copy = parent.get<clang::CXXConstructExpr>();
+            const bool carried = parent.get<clang::ImplicitCastExpr>() != nullptr
+                                 || parent.get<clang::ParenExpr>() != nullptr
+                                 || parent.get<clang::MaterializeTemporaryExpr>() != nullptr
+                                 || parent.get<clang::ExprWithCleanups>() != nullptr
+                                 || parent.get<clang::CXXBindTemporaryExpr>() != nullptr
+                                 || parent.get<clang::InitListExpr>() != nullptr
+                                 || (copy != nullptr && (*copy).getConstructor() != nullptr
+                                     && (*(*copy).getConstructor()).isCopyOrMoveConstructor());
+            if (!carried) {
+                return false;
+            }
+            current = parent.get<clang::Expr>();
+        }
+        return false;
+    }
+
+    // dangerous-conversion-view-temporary: a view made implicitly from a
+    // temporary that outlives the statement, where -Wdangling does not see
+    // it (`annotated`: the conversion's source is marked lifetimebound).
+    void check_view_from_temporary(const clang::ImplicitCastExpr& cast, const clang::Expr& source,
+                                   const bool annotated) {
+        const clang::CXXRecordDecl* view = record_of(cast.getType());
+        const clang::CXXRecordDecl* owner = record_of(source.getType());
+        if (view == nullptr || owner == nullptr || !view_class(*view) || view_class(*owner)
+            || !temporary_object(source)) {
+            return;
+        }
+        const bool seen_by_dangling =
+            annotated || (record_marked<clang::PointerAttr>(*view) && record_marked<clang::OwnerAttr>(*owner));
+        if (seen_by_dangling || !outlives_statement(cast)) {
+            return;
+        }
+        sites_.report(sites_.site_of(cast.getExprLoc()), "dangerous-conversion-view-temporary",
+                      "a view made implicitly from a temporary outlives the statement and points at a dead "
+                      "object: keep the owner in a variable first, or mark the conversion lifetimebound");
+    }
+
+    // dangerous-conversion-owner-upcast: `made` is the owner being made or
+    // assigned, `source` what it takes.
+    void check_owner_upcast(const clang::CXXRecordDecl* made, const clang::Expr& source) {
+        const clang::ClassTemplateSpecializationDecl* target = unique_pointer(made);
+        if (target == nullptr) {
+            return;
+        }
+        const clang::CXXRecordDecl* deleter = argument_class((*target).getTemplateArgs()[1U]);
+        if (deleter == nullptr || plain_name(*deleter) != "std::default_delete") {
+            return;
+        }
+        const clang::CXXRecordDecl* base = argument_class((*target).getTemplateArgs()[0U]);
+        const clang::CXXRecordDecl* derived = carried_class(source);
+        if (base == nullptr || derived == nullptr || (*base).getDefinition() == nullptr
+            || (*derived).getDefinition() == nullptr) {
+            return;
+        }
+        if ((*base).getCanonicalDecl() == (*derived).getCanonicalDecl()
+            || !(*(*derived).getDefinition()).isDerivedFrom((*base).getDefinition()) || virtual_destructor(*base)) {
+            return;
+        }
+        sites_.report(sites_.site_of(source.getExprLoc()), "dangerous-conversion-owner-upcast",
+                      "a std::unique_ptr to " + plain_name(*base) + " takes a " + plain_name(*derived)
+                          + " and will delete it through a base without a virtual destructor (undefined): give "
+                            "the base a virtual destructor, or keep the derived owner");
+    }
+
+    // dangerous-conversion-null-text: a string or view made from `pointer`.
+    void check_null_text(const clang::Expr& pointer) {
+        if (null_safe(pointer)) {
+            return;
+        }
+        sites_.report(sites_.site_of(pointer.getExprLoc()), "dangerous-conversion-null-text",
+                      "a string or string view made from a character pointer that may be null (undefined): "
+                      "check it first, or take a string view or a literal");
     }
 };
 
@@ -1401,7 +1882,7 @@ public:
             Visitor visitor(context, settings_, output_);
             visitor.TraverseDecl(context.getTranslationUnitDecl());
         }
-        if (settings_.narrow_multiply || settings_.array_decay || settings_.implicit_conversion
+        if (settings_.narrow_multiply || settings_.array_decay || settings_.dangerous_conversion
             || settings_.virtual_base) {
             ConversionVisitor conversions(context, settings_, output_);
             conversions.TraverseDecl(context.getTranslationUnitDecl());

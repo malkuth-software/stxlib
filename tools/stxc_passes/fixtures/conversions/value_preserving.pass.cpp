@@ -1,5 +1,10 @@
 // The regression fixture: the value-preserving conversions the four bans
-// leave allowed (integrity upgrade, section 3). No rule reports any of them.
+// leave allowed (integrity upgrade, section 3), implicit user-defined ones
+// included. No rule reports any of them.
+#include <memory>
+#include <string>
+#include <string_view>
+
 namespace fixtures {
 
 enum Colour { red, green, blue };
@@ -57,6 +62,41 @@ const Shape& non_virtual_base(const Circle& circle) {
 
 double product_of_doubles(const float scale, const double value) {
     const double result = scale * value;
+    return result;
+}
+
+class Distance final {
+public:
+    Distance(const double metres) noexcept : metres_(metres) {}
+
+    operator double() const noexcept {
+        return metres_;
+    }
+
+private:
+    double metres_ = 0.0;
+};
+
+double implicit_widening(const int metres) {
+    const Distance distance = metres;
+    const double result = distance;
+    return result;
+}
+
+struct Node {
+    virtual ~Node() = default;
+};
+
+struct Leaf final : Node {};
+
+bool owner_to_virtual_base() {
+    const std::unique_ptr<Node> node = std::make_unique<Leaf>();
+    const bool result = node != nullptr;
+    return result;
+}
+
+std::string copied_text(const std::string_view text) {
+    const std::string result(text);
     return result;
 }
 

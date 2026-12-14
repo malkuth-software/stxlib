@@ -26,9 +26,10 @@ the rule can be applied mechanically, a fixer. Three kinds:
   LibTooling program: `build-tool` builds it): the comma operator, public
   data in a class, and the basic integer types; its fixes are the class to
   struct rewrite and the integer rewrite. The four conversion bans
-  (narrow-multiply, array-decay, implicit-conversion, virtual-base) are
+  (narrow-multiply, array-decay, dangerous-conversion, virtual-base) are
   gates only; a pass using array-decay or virtual-base names the functions
-  that may do it in `[pass.options] helpers`.
+  that may do it in `[pass.options] helpers`, and an array-decay pass the
+  extent checks that register an array in `[pass.options] extent_checks`.
 
 What no fixer can change safely is a finding the gate accepts only from the
 pass's baseline (baselines/<id>.txt): one line per site, with the
@@ -224,12 +225,16 @@ def load_config(path: Path) -> Config:
             raise PassError(f'{path}: pass {identifier}: text rules are {sorted(TEXT_RULES)}')
         if kind == 'tool' and not set(rules) <= TOOL_RULES:
             raise PassError(f'{path}: pass {identifier}: tool rules are {sorted(TOOL_RULES)}')
-        if 'helpers' in options:
-            helpers: tuple[str, ...] = strings(options['helpers'], f'pass {identifier} options.helpers')
-            if kind != 'tool' or not set(rules) & set(HELPER_OPTIONS):
+        key: str
+        carried: dict[str, str]
+        for key, carried in NAME_LISTS.items():
+            if key not in options:
+                continue
+            names: tuple[str, ...] = strings(options[key], f'pass {identifier} options.{key}')
+            if kind != 'tool' or not set(rules) & set(carried):
                 raise PassError(f'{path}: pass {identifier}: only a tool pass using '
-                                f'{" or ".join(sorted(HELPER_OPTIONS))} names helpers')
-            options = {**options, 'helpers': list(helpers)}
+                                f'{" or ".join(sorted(carried))} names {key}')
+            options = {**options, key: list(names)}
         checks: tuple[str, ...] = strings(entry.get('checks'), f'pass {identifier} checks')
         if kind == 'tidy' and not checks:
             raise PassError(f'{path}: pass {identifier}: a tidy pass names its checks')
@@ -736,14 +741,19 @@ TEXT_RULES: dict[str, object] = {
     'macro': rule_macro,
 }
 TOOL_RULES: frozenset[str] = frozenset(('comma', 'public-data', 'integer', 'narrow-multiply', 'array-decay',
-                                        'implicit-conversion', 'virtual-base'))
+                                        'dangerous-conversion', 'virtual-base'))
 # The conversion bans (integrity upgrade, section 3): gates only, run in
 # their own stxc_rewrite invocation.
-CONVERSION_RULES: frozenset[str] = frozenset(('narrow-multiply', 'array-decay', 'implicit-conversion',
+CONVERSION_RULES: frozenset[str] = frozenset(('narrow-multiply', 'array-decay', 'dangerous-conversion',
                                               'virtual-base'))
 # The tool rules whose pass names helpers (`[pass.options] helpers`), and the
 # stxc_rewrite option that carries them.
 HELPER_OPTIONS: dict[str, str] = {'array-decay': '--decay-helpers', 'virtual-base': '--virtual-base-helpers'}
+# The extent checks an array-decay pass names (`[pass.options]
+# extent_checks`): constructors whose local, made from an array, registers it.
+EXTENT_OPTIONS: dict[str, str] = {'array-decay': '--extent-checks'}
+# Every list of names a pass may carry, by its key in `[pass.options]`.
+NAME_LISTS: dict[str, dict[str, str]] = {'helpers': HELPER_OPTIONS, 'extent_checks': EXTENT_OPTIONS}
 
 
 def text_findings(config: Config, chosen: Pass, scope: Scope, only: set[str] | None = None) -> list[Finding]:
@@ -1058,18 +1068,22 @@ def spelling_argument(config: Config) -> str:
 
 
 def helper_arguments(config: Config, rules: list[str]) -> list[str]:
-    """stxc_rewrite's helper lists for `rules`: the `helpers` of every pass
-    using a rule that has them (array-decay, virtual-base), joined by ;."""
+    """stxc_rewrite's name lists for `rules`: the `helpers` (array-decay,
+    virtual-base) and `extent_checks` (array-decay) of every pass using a
+    rule that has them, joined by ;."""
     arguments: list[str] = []
-    rule: str
-    for rule in sorted(set(rules) & set(HELPER_OPTIONS)):
-        names: list[str] = []
-        chosen: Pass
-        for chosen in config.passes:
-            if rule in chosen.rules:
-                names.extend(str(name) for name in chosen.options.get('helpers', []))
-        if names:
-            arguments.extend([HELPER_OPTIONS[rule], ';'.join(sorted(set(names)))])
+    key: str
+    carried: dict[str, str]
+    for key, carried in NAME_LISTS.items():
+        rule: str
+        for rule in sorted(set(rules) & set(carried)):
+            names: list[str] = []
+            chosen: Pass
+            for chosen in config.passes:
+                if rule in chosen.rules:
+                    names.extend(str(name) for name in chosen.options.get(key, []))
+            if names:
+                arguments.extend([carried[rule], ';'.join(sorted(set(names)))])
     return arguments
 
 
@@ -1145,9 +1159,8 @@ def clang_findings(config: Config, scope: Scope, chosen_passes: list[Pass], cont
         tool: Path = tool_path(config)
         if not tool.is_file():
             raise PassError(f'{tool} is missing: run `stxc_passes.py build-tool` first')
-    # The conversion bans run on their own, with their own scope file: their
-    # implicit-conversion-use rule needs the host and generated zones exempt
-    # in it to tell a conversion declared there from one the gate reads.
+    # The conversion bans run on their own invocation, with their own scope
+    # file and helper lists, apart from the rules that fix.
     group: list[Pass]
     for group in tool_groups:
         by_rule: dict[str, Pass] = {}

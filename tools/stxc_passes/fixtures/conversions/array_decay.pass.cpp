@@ -1,7 +1,9 @@
 // STXC array-decay, allowed forms: indexing keeps the bound, a range for
 // and sizeof read it, a string literal carries it as its terminator, and
 // a named helper (fixtures::Bounded, in the test's helper list) keeps it
-// beside the pointer.
+// beside the pointer, and an extent check (a local Bounded made from the
+// array: the test also names it an extent check) registers the array for
+// the rest of its block.
 namespace fixtures {
 
 struct Bounded final {
@@ -54,6 +56,31 @@ int through_helper() {
     const Bounded bounded(table);
     const int last = bounded.data[bounded.count - 1U];
     return last;
+}
+
+int sum_pointer(const int* const values, const unsigned long count) {
+    int total = 0;
+    for (unsigned long index = 0U; index < count; ++index) {
+        total += values[index];
+    }
+    return total;
+}
+
+int registered_by_extent_check() {
+    const int table[2] = {1, 2};
+    const Bounded extent(table);
+    const int total = sum_pointer(table, 2U) + static_cast<int>(extent.count);
+    return total;
+}
+
+int registered_in_a_block() {
+    int total = 0;
+    {
+        const int table[2] = {1, 2};
+        const Bounded extent(table);
+        total = sum_pointer(table, extent.count);
+    }
+    return total;
 }
 
 int reference_parameter(const int (&values)[4]) {
