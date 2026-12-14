@@ -29,6 +29,44 @@
 //   `using i32 = int;` became `using i32 = i32;` when a unit reached the
 //   alias header through an include (rollup 2).
 //
+// The four conversion bans (integrity upgrade, section 3), reported only;
+// every other value-preserving conversion stays allowed. Templates are read
+// as instantiated, so a dependent operand is judged with its real type.
+//
+// - narrow-multiply: `*` or `*=` computed in `int` after an operand of an
+//   unsigned type narrower than int (uint16_t, unsigned short, char16_t;
+//   wchar_t where it is 16 bits) was promoted to it, when the product of
+//   the operands' ranges can exceed INT_MAX: the overflow is undefined
+//   although both operands were unsigned. An operand's range is its
+//   constant value when it has one, otherwise its type's. Widening either
+//   operand to unsigned int or wider makes the product unsigned and the
+//   finding goes; so does a constant small enough (u16 * 2).
+// - array-decay: an array converted to a pointer to its first element,
+//   which keeps the value and loses the bound; outside the named helpers
+//   (--decay-helpers). Not reported: the base of a subscript (a[i] indexes
+//   within the bound), a string literal or __func__ (its bound travels as
+//   its terminator), and code the compiler writes (a range for's begin).
+//   array-decay-parameter: a parameter declared as an array, which the
+//   language makes a pointer.
+// - implicit-conversion: a constructor callable with one argument (copy and
+//   move excepted) that is not explicit; implicit-conversion-operator: a
+//   conversion operator that is not explicit; implicit-conversion-use: an
+//   implicit use of a conversion declared in the repository's scanned
+//   directories but outside the gate (an exempt zone), whose declaration
+//   this rule cannot see. A conditional explicit(expr) is a stated choice
+//   and is not reported. Implicit uses of foreign conversions (the standard
+//   library's, the SDK's) are not reported.
+// - virtual-base: a derived-to-base conversion, implicit or written, whose
+//   path goes through a virtual base (it reads the object to find the base,
+//   so converting a dangling pointer is itself undefined), member access on
+//   a base's member included. Allowed inside the named helpers
+//   (--virtual-base-helpers), and where the operand names an object by
+//   value (a variable that is not a reference or pointer, or a temporary),
+//   whose liveness its own expression establishes.
+//
+// A finding inside a macro is placed where its code was written: a macro
+// argument at the argument, a macro body at the macro's use.
+//
 // Modes:
 //   check    print each finding: path:line:column: warning: message [stxc-rule]
 //   collect  print `candidate<TAB>usr<TAB>qualified name` for each class the
@@ -90,7 +128,9 @@ llvm::cl::OptionCategory rewrite_category("stxc_rewrite options");
 llvm::cl::opt<std::string> mode_option("mode", llvm::cl::init("check"),
                                        llvm::cl::desc("check, collect or fix"), llvm::cl::cat(rewrite_category));
 llvm::cl::opt<std::string> rules_option("rules", llvm::cl::Required,
-                                        llvm::cl::desc("Comma-separated rules: comma, public-data, integer"),
+                                        llvm::cl::desc("Comma-separated rules: comma, public-data, integer, "
+                                                       "narrow-multiply, array-decay, implicit-conversion, "
+                                                       "virtual-base"),
                                         llvm::cl::cat(rewrite_category));
 llvm::cl::opt<std::string> paths_option("paths", llvm::cl::Required, llvm::cl::desc("The scope file"),
                                         llvm::cl::cat(rewrite_category));
@@ -107,6 +147,14 @@ llvm::cl::opt<std::string> export_fixes_option("export-fixes", llvm::cl::init(""
 llvm::cl::opt<std::string> names_option("names", llvm::cl::init(""),
                                         llvm::cl::desc("fix mode: the collected classes, one USR per line"),
                                         llvm::cl::cat(rewrite_category));
+llvm::cl::opt<std::string> decay_helpers_option(
+    "decay-helpers", llvm::cl::init(""),
+    llvm::cl::desc("array-decay: the functions an array may decay in, qualified names separated by ;"),
+    llvm::cl::cat(rewrite_category));
+llvm::cl::opt<std::string> virtual_base_helpers_option(
+    "virtual-base-helpers", llvm::cl::init(""),
+    llvm::cl::desc("virtual-base: the functions that may convert through a virtual base, separated by ;"),
+    llvm::cl::cat(rewrite_category));
 
 enum class Mode { check, collect, fix };
 
@@ -116,6 +164,10 @@ struct Settings {
     bool comma = false;
     bool public_data = false;
     bool integer = false;
+    bool narrow_multiply = false;
+    bool array_decay = false;
+    bool implicit_conversion = false;
+    bool virtual_base = false;
     std::string root;
     std::vector<std::string> scope_directories;
     std::vector<std::string> exempt_paths;
@@ -123,6 +175,10 @@ struct Settings {
     std::map<std::string, std::string> spellings;
     std::string alias_namespace;
     std::set<std::string> class_names;
+    // Qualified names without template arguments (stxlib::View::View); an
+    // entry ending in ::* names every member of a class or namespace.
+    std::vector<std::string> decay_helpers;
+    std::vector<std::string> virtual_base_helpers;
 };
 
 // Everything the run writes for one file position, kept once.
@@ -161,6 +217,17 @@ struct Output {
     return true;
 }
 
+void split_names(llvm::StringRef text, std::vector<std::string>& names) {
+    llvm::SmallVector<llvm::StringRef, 8> parts;
+    text.split(parts, ';', -1, false);
+    for (const llvm::StringRef part : parts) {
+        const std::string name = trimmed(part);
+        if (!name.empty()) {
+            names.push_back(name);
+        }
+    }
+}
+
 [[nodiscard]] bool read_settings(Settings& settings) {
     if (mode_option == "check") {
         settings.mode = Mode::check;
@@ -181,6 +248,14 @@ struct Output {
             settings.public_data = true;
         } else if (rule == "integer") {
             settings.integer = true;
+        } else if (rule == "narrow-multiply") {
+            settings.narrow_multiply = true;
+        } else if (rule == "array-decay") {
+            settings.array_decay = true;
+        } else if (rule == "implicit-conversion") {
+            settings.implicit_conversion = true;
+        } else if (rule == "virtual-base") {
+            settings.virtual_base = true;
         } else {
             llvm::errs() << "stxc_rewrite: unknown rule " << rule << "\n";
             return false;
@@ -214,6 +289,8 @@ struct Output {
         settings.spellings[trimmed(halves.first)] = trimmed(halves.second);
     }
     settings.alias_namespace = alias_namespace_option;
+    split_names(decay_helpers_option, settings.decay_helpers);
+    split_names(virtual_base_helpers_option, settings.virtual_base_helpers);
     if (!names_option.empty()) {
         std::vector<std::string> names;
         if (!read_lines(names_option, names)) {
@@ -296,11 +373,126 @@ struct Output {
     return result;
 }
 
+// Where a site is and whether the run reports it: the scope file's root,
+// scope directories and exemptions, applied to the file a location is in.
+class SiteScope {
+public:
+    SiteScope(clang::SourceManager& source_manager, const Settings& settings, Output& output)
+        : source_manager_(source_manager), settings_(settings), output_(output) {}
+
+    [[nodiscard]] std::string path_of(const clang::FileID file) {
+        const std::map<clang::FileID, std::string>::const_iterator found = file_paths_.find(file);
+        if (found != file_paths_.end()) {
+            return (*found).second;
+        }
+        std::string result;
+        const clang::OptionalFileEntryRef entry = source_manager_.getFileEntryRefForID(file);
+        if (entry) {
+            const llvm::StringRef real = (*entry).getFileEntry().tryGetRealPathName();
+            llvm::SmallString<256> path(real.empty() ? (*entry).getName() : real);
+            static_cast<void>(llvm::sys::fs::make_absolute(path));
+            llvm::sys::path::remove_dots(path, true);
+            result = std::string(path.str());
+        }
+        file_paths_[file] = result;
+        return result;
+    }
+
+    // Whether the file holding `location` is in scope: under the root and a
+    // scope directory, and under no exempt path.
+    [[nodiscard]] bool writable(const clang::SourceLocation location) {
+        const clang::FileID file = source_manager_.getFileID(source_manager_.getSpellingLoc(location));
+        const std::map<clang::FileID, bool>::const_iterator found = writable_files_.find(file);
+        if (found != writable_files_.end()) {
+            return (*found).second;
+        }
+        bool result = false;
+        const std::string relative = relative_path(file);
+        if (!relative.empty()) {
+            result = scanned(relative);
+            for (const std::string& exempt : settings_.exempt_paths) {
+                result = result && !path_under(relative, exempt);
+            }
+            for (const std::string& suffix : settings_.exempt_suffixes) {
+                result = result && !llvm::StringRef(relative).ends_with(suffix);
+            }
+        }
+        writable_files_[file] = result;
+        return result;
+    }
+
+    // Whether `location` is first-party code the run does not report: in a
+    // scope directory under the root, but in an exempt zone or directory
+    // (the host surface, generated files). Vendored code is not first-party.
+    [[nodiscard]] bool ungated_first_party(const clang::SourceLocation location) {
+        if (location.isInvalid()) {
+            return false;
+        }
+        const clang::FileID file = source_manager_.getFileID(source_manager_.getSpellingLoc(location));
+        const std::string relative = relative_path(file);
+        const bool vendored = llvm::StringRef(relative).contains("third_party/");
+        const bool result = !relative.empty() && !vendored && scanned(relative) && !writable(location);
+        return result;
+    }
+
+    // The file location a finding is placed at: a macro argument where it
+    // was written, a macro body at the macro's use.
+    [[nodiscard]] clang::SourceLocation site_of(const clang::SourceLocation location) const {
+        if (location.isInvalid() || !location.isMacroID()) {
+            return location;
+        }
+        return source_manager_.getFileLoc(location);
+    }
+
+    void report(const clang::SourceLocation location, llvm::StringRef rule, const std::string& message) {
+        if (location.isInvalid() || location.isMacroID() || !writable(location)) {
+            return;
+        }
+        const clang::PresumedLoc presumed = source_manager_.getPresumedLoc(location, false);
+        if (presumed.isInvalid()) {
+            return;
+        }
+        const std::string path = path_of(source_manager_.getFileID(location));
+        std::string line;
+        llvm::raw_string_ostream stream(line);
+        stream << path << ":" << presumed.getLine() << ":" << presumed.getColumn() << ": warning: " << message
+               << " [stxc-" << rule << "]";
+        output_.findings.insert(stream.str());
+    }
+
+private:
+    clang::SourceManager& source_manager_;
+    const Settings& settings_;
+    Output& output_;
+    std::map<clang::FileID, std::string> file_paths_;
+    std::map<clang::FileID, bool> writable_files_;
+
+    // The file's path relative to the root, or "" when it is not under it.
+    [[nodiscard]] std::string relative_path(const clang::FileID file) {
+        const std::string path = path_of(file);
+        const llvm::StringRef text(path);
+        const std::string prefix = settings_.root + "/";
+        if (!text.starts_with(prefix)) {
+            return "";
+        }
+        return text.drop_front(prefix.size()).str();
+    }
+
+    [[nodiscard]] bool scanned(llvm::StringRef relative) const {
+        bool result = false;
+        for (const std::string& directory : settings_.scope_directories) {
+            result = result || path_under(relative, directory);
+        }
+        return result;
+    }
+};
+
 class Visitor : public clang::RecursiveASTVisitor<Visitor> {
 public:
     Visitor(clang::ASTContext& context, const Settings& settings, Output& output)
         : context_(context), source_manager_(context.getSourceManager()), settings_(settings), output_(output),
-          spellings_valid_(target_matches_spellings(context.getTargetInfo())) {}
+          spellings_valid_(target_matches_spellings(context.getTargetInfo())),
+          sites_(context.getSourceManager(), settings, output) {}
 
     bool TraverseLinkageSpecDecl(clang::LinkageSpecDecl* declaration) {
         const bool c_linkage = (*declaration).getLanguage() == clang::LinkageSpecLanguageIDs::C;
@@ -515,69 +707,18 @@ private:
     int spelling_definition_depth_ = 0;
     std::set<clang::SourceLocation::UIntTy> handled_;
     std::vector<std::pair<clang::SourceLocation, clang::SourceLocation>> skipped_ranges_;
-    std::map<clang::FileID, std::string> file_paths_;
-    std::map<clang::FileID, bool> writable_files_;
+    SiteScope sites_;
 
     [[nodiscard]] std::string path_of(const clang::FileID file) {
-        const std::map<clang::FileID, std::string>::const_iterator found = file_paths_.find(file);
-        if (found != file_paths_.end()) {
-            return (*found).second;
-        }
-        std::string result;
-        const clang::OptionalFileEntryRef entry = source_manager_.getFileEntryRefForID(file);
-        if (entry) {
-            const llvm::StringRef real = (*entry).getFileEntry().tryGetRealPathName();
-            llvm::SmallString<256> path(real.empty() ? (*entry).getName() : real);
-            static_cast<void>(llvm::sys::fs::make_absolute(path));
-            llvm::sys::path::remove_dots(path, true);
-            result = std::string(path.str());
-        }
-        file_paths_[file] = result;
-        return result;
+        return sites_.path_of(file);
     }
 
-    // Whether the file holding `location` is in scope: under the root and a
-    // scope directory, and under no exempt path.
     [[nodiscard]] bool writable(const clang::SourceLocation location) {
-        const clang::FileID file = source_manager_.getFileID(source_manager_.getSpellingLoc(location));
-        const std::map<clang::FileID, bool>::const_iterator found = writable_files_.find(file);
-        if (found != writable_files_.end()) {
-            return (*found).second;
-        }
-        bool result = false;
-        const std::string path = path_of(file);
-        const llvm::StringRef text(path);
-        const std::string prefix = settings_.root + "/";
-        if (text.starts_with(prefix)) {
-            const llvm::StringRef relative = text.drop_front(prefix.size());
-            for (const std::string& directory : settings_.scope_directories) {
-                result = result || path_under(relative, directory);
-            }
-            for (const std::string& exempt : settings_.exempt_paths) {
-                result = result && !path_under(relative, exempt);
-            }
-            for (const std::string& suffix : settings_.exempt_suffixes) {
-                result = result && !relative.ends_with(suffix);
-            }
-        }
-        writable_files_[file] = result;
-        return result;
+        return sites_.writable(location);
     }
 
     void report(const clang::SourceLocation location, llvm::StringRef rule, const std::string& message) {
-        if (location.isInvalid() || location.isMacroID() || !writable(location)) {
-            return;
-        }
-        const clang::PresumedLoc presumed = source_manager_.getPresumedLoc(location, false);
-        if (presumed.isInvalid()) {
-            return;
-        }
-        const std::string path = path_of(source_manager_.getFileID(location));
-        std::string line;
-        llvm::raw_string_ostream stream(line);
-        stream << path << ":" << presumed.getLine() << ":" << presumed.getColumn() << ": warning: " << message
-               << " [stxc-" << rule << "]";
-        output_.findings.insert(stream.str());
+        sites_.report(location, rule, message);
     }
 
     void add_edit(const clang::SourceLocation location, const unsigned length, const std::string& text) {
@@ -919,13 +1060,352 @@ private:
     }
 };
 
+// A declaration's qualified name without template arguments, inline or
+// anonymous namespaces: stxlib::View::View for every View<Element>'s
+// constructor, the form the helper lists use.
+[[nodiscard]] std::string plain_name(const clang::NamedDecl& declaration) {
+    std::vector<std::string> parts;
+    parts.push_back(declaration.getNameAsString());
+    const clang::DeclContext* context = declaration.getDeclContext();
+    while (context != nullptr && !(*context).isTranslationUnit()) {
+        const clang::NamespaceDecl* space = llvm::dyn_cast<clang::NamespaceDecl>(context);
+        const clang::NamedDecl* named = llvm::dyn_cast<clang::NamedDecl>(context);
+        const bool skipped = named == nullptr || (space != nullptr && ((*space).isInline()
+                                                                        || (*space).isAnonymousNamespace()));
+        if (!skipped) {
+            const std::string name = (*named).getNameAsString();
+            if (!name.empty()) {
+                parts.push_back(name);
+            }
+        }
+        context = (*context).getParent();
+    }
+    std::string result;
+    for (std::vector<std::string>::const_reverse_iterator part = parts.crbegin(); part != parts.crend(); ++part) {
+        if (!result.empty()) {
+            result += "::";
+        }
+        result += *part;
+    }
+    return result;
+}
+
+// Whether `name` is one of `helpers`: equal, or under an entry ending in ::*.
+[[nodiscard]] bool helper_named(const std::string& name, const std::vector<std::string>& helpers) {
+    for (const std::string& helper : helpers) {
+        const llvm::StringRef entry(helper);
+        if (entry.ends_with("::*")) {
+            if (llvm::StringRef(name).starts_with(entry.drop_back(1U))) {
+                return true;
+            }
+        } else if (name == helper) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// The four conversion bans (see the file's first lines). Templates are read
+// as instantiated; declarations in system headers are not read at all.
+class ConversionVisitor : public clang::RecursiveASTVisitor<ConversionVisitor> {
+public:
+    ConversionVisitor(clang::ASTContext& context, const Settings& settings, Output& output)
+        : context_(context), source_manager_(context.getSourceManager()), settings_(settings),
+          sites_(context.getSourceManager(), settings, output) {}
+
+    [[nodiscard]] bool shouldVisitTemplateInstantiations() const {
+        return true;
+    }
+
+    bool TraverseDecl(clang::Decl* declaration) {
+        if (declaration == nullptr) {
+            return true;
+        }
+        const clang::SourceLocation location = (*declaration).getLocation();
+        if (!llvm::isa<clang::TranslationUnitDecl>(declaration) && location.isValid()
+            && source_manager_.isInSystemHeader(location)) {
+            return true;
+        }
+        const clang::FunctionDecl* function = llvm::dyn_cast<clang::FunctionDecl>(declaration);
+        if (function != nullptr) {
+            functions_.push_back(function);
+        }
+        const bool result = clang::RecursiveASTVisitor<ConversionVisitor>::TraverseDecl(declaration);
+        if (function != nullptr) {
+            functions_.pop_back();
+        }
+        return result;
+    }
+
+    // narrow-multiply: `*` and `*=` (a compound assignment is a binary
+    // operator too, so this sees both).
+    bool VisitBinaryOperator(clang::BinaryOperator* expression) {
+        if (!settings_.narrow_multiply || (*expression).isTypeDependent() || (*expression).isValueDependent()) {
+            return true;
+        }
+        const clang::BinaryOperatorKind kind = (*expression).getOpcode();
+        clang::QualType computed;
+        if (kind == clang::BO_Mul) {
+            computed = (*expression).getType();
+        } else if (kind == clang::BO_MulAssign) {
+            const clang::CompoundAssignOperator* compound = llvm::dyn_cast<clang::CompoundAssignOperator>(expression);
+            if (compound == nullptr) {
+                return true;
+            }
+            computed = (*compound).getComputationResultType();
+        } else {
+            return true;
+        }
+        if (computed.isNull() || !promoted_int(computed)) {
+            return true;
+        }
+        const clang::Expr* left = (*(*expression).getLHS()).IgnoreParenImpCasts();
+        const clang::Expr* right = (*(*expression).getRHS()).IgnoreParenImpCasts();
+        if (!narrow_unsigned(*left) && !narrow_unsigned(*right)) {
+            return true;
+        }
+        const unsigned width = context_.getIntWidth(computed);
+        const std::uint64_t limit = (std::uint64_t{1} << (width - 1U)) - 1U;
+        const std::uint64_t left_bound = bound_of(*left);
+        const std::uint64_t right_bound = bound_of(*right);
+        const bool exceeds = left_bound != 0U && right_bound != 0U && left_bound > limit / right_bound;
+        if (!exceeds) {
+            return true;
+        }
+        sites_.report(sites_.site_of((*expression).getOperatorLoc()), "narrow-multiply",
+                      "a product of a narrow unsigned operand promoted to int can overflow int (undefined): "
+                      "widen an operand to an unsigned type at least as wide as unsigned int first");
+        return true;
+    }
+
+    bool VisitCastExpr(clang::CastExpr* cast) {
+        const clang::CastKind kind = (*cast).getCastKind();
+        if (settings_.array_decay && kind == clang::CK_ArrayToPointerDecay) {
+            check_decay(*cast);
+        }
+        if (settings_.virtual_base && (kind == clang::CK_DerivedToBase || kind == clang::CK_UncheckedDerivedToBase)) {
+            check_virtual_base(*cast);
+        }
+        if (settings_.implicit_conversion && llvm::isa<clang::ImplicitCastExpr>(cast)
+            && (kind == clang::CK_ConstructorConversion || kind == clang::CK_UserDefinedConversion)) {
+            check_conversion_use(*cast);
+        }
+        return true;
+    }
+
+    // array-decay-parameter: `void f(int values[4])` is `void f(int* values)`.
+    bool VisitParmVarDecl(clang::ParmVarDecl* parameter) {
+        if (!settings_.array_decay || (*parameter).isImplicit()) {
+            return true;
+        }
+        const clang::QualType original = (*parameter).getOriginalType();
+        if (original.isNull() || !(*original).isArrayType()) {
+            return true;
+        }
+        const clang::FunctionDecl* function = llvm::dyn_cast<clang::FunctionDecl>((*parameter).getDeclContext());
+        if (function != nullptr) {
+            if ((*function).isMain() || (*function).isTemplateInstantiation()
+                || helper_named(plain_name(*function), settings_.decay_helpers)) {
+                return true;
+            }
+        }
+        sites_.report(sites_.site_of((*parameter).getLocation()), "array-decay-parameter",
+                      "an array parameter is a pointer, and its bound is lost at every call: take a span, a "
+                      "borrowed view or a reference to the array");
+        return true;
+    }
+
+    bool VisitCXXConstructorDecl(clang::CXXConstructorDecl* constructor) {
+        if (!settings_.implicit_conversion || !written_by_hand(*constructor)) {
+            return true;
+        }
+        if ((*constructor).isCopyOrMoveConstructor() || (*constructor).getNumParams() == 0U
+            || (*constructor).getMinRequiredArguments() > 1U) {
+            return true;
+        }
+        if ((*constructor).getExplicitSpecifier().getKind() != clang::ExplicitSpecKind::ResolvedFalse) {
+            return true;
+        }
+        sites_.report(sites_.site_of((*constructor).getLocation()), "implicit-conversion",
+                      "a converting constructor that is not explicit: make it explicit (it runs code and makes "
+                      "temporaries wherever a conversion is implied)");
+        return true;
+    }
+
+    bool VisitCXXConversionDecl(clang::CXXConversionDecl* conversion) {
+        if (!settings_.implicit_conversion || !written_by_hand(*conversion)) {
+            return true;
+        }
+        if ((*conversion).getExplicitSpecifier().getKind() != clang::ExplicitSpecKind::ResolvedFalse) {
+            return true;
+        }
+        sites_.report(sites_.site_of((*conversion).getLocation()), "implicit-conversion-operator",
+                      "a conversion operator that is not explicit: make it explicit, or name the conversion as "
+                      "a member function");
+        return true;
+    }
+
+private:
+    clang::ASTContext& context_;
+    clang::SourceManager& source_manager_;
+    const Settings& settings_;
+    SiteScope sites_;
+    std::vector<const clang::FunctionDecl*> functions_;
+
+    // Whether `type` is int: the type a narrow operand is promoted to.
+    [[nodiscard]] static bool promoted_int(const clang::QualType type) {
+        const clang::BuiltinType* builtin = (*type.getCanonicalType()).getAs<clang::BuiltinType>();
+        const bool result = builtin != nullptr && (*builtin).getKind() == clang::BuiltinType::Int;
+        return result;
+    }
+
+    // Whether an operand, before promotion, is unsigned and narrower than int.
+    [[nodiscard]] bool narrow_unsigned(const clang::Expr& operand) const {
+        const clang::QualType type = operand.getType().getCanonicalType();
+        if (type.isNull() || (*type).isDependentType() || (*type).isBooleanType() || !(*type).isIntegerType()) {
+            return false;
+        }
+        const bool result = (*type).isUnsignedIntegerType()
+                            && context_.getIntWidth(type) < context_.getIntWidth(context_.IntTy);
+        return result;
+    }
+
+    // The largest magnitude an operand can have: its value when it is a
+    // constant, otherwise its type's; unbounded for what is not an integer.
+    [[nodiscard]] std::uint64_t bound_of(const clang::Expr& operand) const {
+        const std::uint64_t unbounded = ~std::uint64_t{0};
+        if (operand.isTypeDependent() || operand.isValueDependent()) {
+            return unbounded;
+        }
+        clang::Expr::EvalResult evaluated;
+        if (operand.EvaluateAsInt(evaluated, context_)) {
+            const llvm::APSInt value = evaluated.Val.getInt();
+            const llvm::APSInt magnitude = value.isSigned() && value.isNegative() ? -value : value;
+            if (magnitude.getActiveBits() > 63U) {
+                return unbounded;
+            }
+            return magnitude.getZExtValue();
+        }
+        const clang::QualType type = operand.getType().getCanonicalType();
+        if ((*type).isBooleanType()) {
+            return 1U;
+        }
+        if (!(*type).isIntegerType()) {
+            return unbounded;
+        }
+        const unsigned width = context_.getIntWidth(type);
+        if (width >= 64U) {
+            return unbounded;
+        }
+        if ((*type).isUnsignedIntegerType()) {
+            return (std::uint64_t{1} << width) - 1U;
+        }
+        return std::uint64_t{1} << (width - 1U);
+    }
+
+    [[nodiscard]] bool in_helper(const std::vector<std::string>& helpers) const {
+        if (functions_.empty() || helpers.empty()) {
+            return false;
+        }
+        const bool result = helper_named(plain_name(*functions_.back()), helpers);
+        return result;
+    }
+
+    // Whether the decayed array is the base of a subscript, a[i].
+    [[nodiscard]] bool subscripted(const clang::CastExpr& cast) const {
+        const clang::DynTypedNodeList parents = context_.getParents(cast);
+        if (parents.empty()) {
+            return false;
+        }
+        const clang::ArraySubscriptExpr* subscript = parents[0].get<clang::ArraySubscriptExpr>();
+        const bool result = subscript != nullptr && (*subscript).getBase() == static_cast<const clang::Expr*>(&cast);
+        return result;
+    }
+
+    void check_decay(const clang::CastExpr& cast) {
+        const clang::Expr* operand = (*cast.getSubExpr()).IgnoreParens();
+        if (llvm::isa<clang::StringLiteral>(operand) || llvm::isa<clang::PredefinedExpr>(operand)) {
+            return;
+        }
+        if (subscripted(cast) || in_helper(settings_.decay_helpers)) {
+            return;
+        }
+        sites_.report(sites_.site_of(cast.getExprLoc()), "array-decay",
+                      "an array decays to a pointer and loses its bound: pass a span or a borrowed view, or "
+                      "decay it in a named helper");
+    }
+
+    // Whether the converted operand names a live object by value: a
+    // variable that is neither a reference nor a pointer, or a temporary.
+    [[nodiscard]] static bool names_object_by_value(const clang::Expr& operand) {
+        const clang::Expr* inner = operand.IgnoreParens();
+        if (llvm::isa<clang::MaterializeTemporaryExpr>(inner) || llvm::isa<clang::CXXTemporaryObjectExpr>(inner)
+            || llvm::isa<clang::CXXBindTemporaryExpr>(inner)) {
+            return true;
+        }
+        const clang::DeclRefExpr* reference = llvm::dyn_cast<clang::DeclRefExpr>(inner);
+        if (reference == nullptr) {
+            return false;
+        }
+        const clang::VarDecl* variable = llvm::dyn_cast<clang::VarDecl>((*reference).getDecl());
+        if (variable == nullptr) {
+            return false;
+        }
+        const clang::QualType type = (*variable).getType();
+        const bool result = !(*type).isReferenceType() && !(*type).isPointerType();
+        return result;
+    }
+
+    void check_virtual_base(const clang::CastExpr& cast) {
+        bool through_virtual = false;
+        for (clang::CastExpr::path_const_iterator step = cast.path_begin(); step != cast.path_end(); ++step) {
+            through_virtual = through_virtual || (**step).isVirtual();
+        }
+        if (!through_virtual || names_object_by_value(*cast.getSubExpr())
+            || in_helper(settings_.virtual_base_helpers)) {
+            return;
+        }
+        sites_.report(sites_.site_of(cast.getExprLoc()), "virtual-base",
+                      "a conversion through a virtual base reads the object to find the base (undefined on a "
+                      "dangling pointer): convert a named object, or go through a named helper");
+    }
+
+    void check_conversion_use(const clang::CastExpr& cast) {
+        const clang::NamedDecl* conversion = cast.getConversionFunction();
+        if (conversion == nullptr || !sites_.ungated_first_party((*conversion).getLocation())) {
+            return;
+        }
+        sites_.report(sites_.site_of(cast.getExprLoc()), "implicit-conversion-use",
+                      "an implicit conversion through " + plain_name(*conversion)
+                          + ", declared outside the gate: make it explicit there, or convert by name here");
+    }
+
+    // A function the program's author wrote, at its first declaration (an
+    // out-of-line definition repeats it, and explicit is the first one's):
+    // not made by the compiler, not deleted, not an instantiation (its
+    // template is read instead), not a lambda's.
+    [[nodiscard]] static bool written_by_hand(const clang::CXXMethodDecl& method) {
+        const clang::CXXRecordDecl* parent = method.getParent();
+        const bool result = method.isFirstDecl() && !method.isImplicit() && !method.isDeleted()
+                            && !method.isTemplateInstantiation() && (parent == nullptr || !(*parent).isLambda());
+        return result;
+    }
+};
+
 class Consumer : public clang::ASTConsumer {
 public:
     Consumer(const Settings& settings, Output& output) : settings_(settings), output_(output) {}
 
     void HandleTranslationUnit(clang::ASTContext& context) override {
-        Visitor visitor(context, settings_, output_);
-        visitor.TraverseDecl(context.getTranslationUnitDecl());
+        if (settings_.comma || settings_.public_data || settings_.integer) {
+            Visitor visitor(context, settings_, output_);
+            visitor.TraverseDecl(context.getTranslationUnitDecl());
+        }
+        if (settings_.narrow_multiply || settings_.array_decay || settings_.implicit_conversion
+            || settings_.virtual_base) {
+            ConversionVisitor conversions(context, settings_, output_);
+            conversions.TraverseDecl(context.getTranslationUnitDecl());
+        }
     }
 
 private:

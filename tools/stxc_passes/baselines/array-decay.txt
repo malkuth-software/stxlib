@@ -1,0 +1,3 @@
+# STXC IU3 array-decay: no array-to-pointer decay outside the named helpers: pass a span or a borrowed view (house style 7: borrowed spans; 3: state array shape and active length)
+# Shrink-only verdicts (tools/stxc_passes/README.md): path<TAB>rule<TAB>source line<TAB>verdict.
+# state: recorded

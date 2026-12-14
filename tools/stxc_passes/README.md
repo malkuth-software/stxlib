@@ -33,6 +33,10 @@ In apply order (`passes.toml`):
 | `special-members` | D1 | tidy | verdicts | special members all or none (`cppcoreguidelines-special-member-functions`) |
 | `unused` | D1 | tidy | verdicts | no unused variable, parameter or function (`-Wunused*`) |
 | `integer-types` | D2 | tool | rewrite | fixed-width integers; container loop counters `std::size_t` |
+| `narrow-multiply` | IU3 | tool | gate | no `*` computed in `int` from a promoted unsigned operand narrower than int that can overflow it |
+| `array-decay` | IU3 | tool | gate | no array-to-pointer decay outside the named helpers |
+| `implicit-conversion` | IU3 | tool | gate | every converting constructor and conversion operator `explicit` (E5 as a gate) |
+| `virtual-base` | IU3 | tool | gate | no derived-to-base conversion through a virtual base |
 
 Kinds: **text** passes read source text with comments and literals blanked
 and need no build. **tidy** passes run clang-tidy (the build compiler's
@@ -56,6 +60,42 @@ units including it, and the next pass reported them as not parsing.
 A pass's `fix_exempt` zones are read by its gate but left alone by its
 fixer: the sites there need a hand fix, and carry the baseline's verdict
 until they have one.
+
+### The conversion bans (IU3)
+
+The integrity upgrade's section 3 bans four silent conversions and leaves
+every other value-preserving one allowed (`int32_t` to `double`, `float`
+to `double`, unscoped enum to `int`, `T*` to `void*`, comparisons between
+them). They are `stxc_rewrite` rules, gates only, run in their own
+invocation; its first lines say what each matches. What they see and what
+they do not:
+
+- They read the units of one build's `compile_commands.json`, templates as
+  instantiated there. Code another target or configuration compiles (the
+  other platforms' hosts, GUI.Forms' checked-borrow build) is not read.
+- `narrow-multiply` judges an operand's range by its constant value or its
+  type; it does not follow values through variables, so `u16 * int` is
+  reported whatever the int holds. Addition, subtraction and shifts are not
+  reported (16-bit sums cannot overflow `int`; shifts are defined).
+- `array-decay` leaves out a subscript's base, a string literal and
+  `__func__`, and the compiler's own code (a range for's begin). A bound
+  lost without a decay (`&array[0]`, `std::data`) is not seen. The helpers
+  are `[pass.options] helpers`, qualified names without template
+  arguments; `Name::*` admits every member.
+- `implicit-conversion` reports declarations, and the implicit uses of a
+  conversion declared in an exempt zone; implicit uses of a foreign
+  conversion (the standard library's, an SDK's) are not reported. A
+  conditional `explicit(expr)` is a stated choice and is not reported.
+  A constructor that needs two or more arguments is left alone, though
+  copy-list-initialisation (`T t = {a, b}`) can use it.
+- `virtual-base` admits an operand that names an object by value (a
+  variable that is neither a reference nor a pointer, or a temporary) and
+  a conversion inside a named helper; every other conversion through a
+  virtual base is reported, whether or not the object is alive.
+
+Their fixtures (`fixtures/conversions/`) hold each forbidden form, the
+allowed forms, and a regression file of the value-preserving conversions
+no ban may catch.
 
 ### What the rewrites keep
 

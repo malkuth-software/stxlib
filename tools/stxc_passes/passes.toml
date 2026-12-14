@@ -215,3 +215,53 @@ rules = ["integer"]
 fix = true
 what = "fixed-width integer types; container loop counters are usize (JSF AV 209, AUTOSAR A3-9-1)"
 exempt = ["host", "generated", "c_language", "include/stxlib/types.hpp"]
+
+# The four unsafe silent conversions (integrity upgrade, section 3): gates
+# only, with shrink-only baselines. Every other value-preserving conversion
+# (int32_t to double, float to double, unscoped enum to int, T* to void*,
+# comparisons between them) stays allowed. Each pass names what implies it:
+# a house style section (notes HOUSE_STYLE.md) or, where none does, the
+# integrity upgrade's section 3 alone.
+
+[[pass]]
+id = "narrow-multiply"
+item = "IU3"
+kind = "tool"
+rules = ["narrow-multiply"]
+what = "no product computed in int from a promoted unsigned operand narrower than int (uint16_t, unsigned short, char16_t) that can overflow it; widen to unsigned int first (house style 3: index types that support the required arithmetic, signed/unsigned conversions; 1: check the whole size calculation)"
+exempt = ["host", "generated"]
+
+[[pass]]
+id = "array-decay"
+item = "IU3"
+kind = "tool"
+rules = ["array-decay"]
+what = "no array-to-pointer decay outside the named helpers: pass a span or a borrowed view (house style 7: borrowed spans; 3: state array shape and active length)"
+exempt = ["host", "generated"]
+# The functions an array may decay in: the views made from an array with
+# its bound, and the literal and extent types that keep the bound beside
+# the pointer they store.
+[pass.options]
+helpers = [
+    "stxlib::View::View",
+    "stxlib::MutableView::MutableView",
+    "stxlib::TextView::TextView",
+    "stxlib::Operation::Operation",
+    "stxlib::fft::detail::CheckedLocalExtent::CheckedLocalExtent",
+]
+
+[[pass]]
+id = "implicit-conversion"
+item = "IU3"
+kind = "tool"
+rules = ["implicit-conversion"]
+what = "every converting constructor and conversion operator is explicit; extends STXC E5 (CAST-5) from verdicts to a gate (house style 11 and 9 ask it where an implicit conversion changes meaning; this gate asks it of every one)"
+exempt = ["host", "generated"]
+
+[[pass]]
+id = "virtual-base"
+item = "IU3"
+kind = "tool"
+rules = ["virtual-base"]
+what = "no derived-to-base conversion through a virtual base, except of an object named by value or inside a named helper (no house style section implies it: integrity upgrade, section 3, item 4)"
+exempt = ["host", "generated"]
