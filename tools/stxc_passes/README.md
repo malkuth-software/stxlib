@@ -82,8 +82,10 @@ they do not:
   type; it does not follow values through variables, so `u16 * int` is
   reported whatever the int holds. Addition, subtraction and shifts are not
   reported (16-bit sums cannot overflow `int`; shifts are defined).
-- `array-decay` leaves out a subscript's base, a string literal and
-  `__func__`, a conditional of those (`c ? "on" : "no"`: arms of one
+- `array-decay` leaves out a subscript's base, a string literal,
+  `__func__`, a constant character array a string literal initializes
+  (`constexpr char message[] = "..."`: the literal under a name), a
+  conditional of those (`c ? "on" : "no"`: arms of one
   length make the conditional itself the array that decays), and the
   compiler's own code (a range for's begin). A bound lost without a
   decay (`&array[0]`, `std::data`) is not seen. The helpers are

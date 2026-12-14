@@ -33,6 +33,14 @@ const char* chosen_array(const bool first) {
     return text;
 }
 
+// A mutable array a literal initializes is a buffer, not a literal: a
+// write can remove its terminator.
+const char* mutable_literal_copy() {
+    static char buffer[] = "abc";
+    const char* const text = buffer; // expect: stxc-array-decay
+    return text;
+}
+
 int passed_as_pointer() {
     const int table[4] = {1, 2, 3, 4};
     const int total = sum_pointer(table, 4U); // expect: stxc-array-decay

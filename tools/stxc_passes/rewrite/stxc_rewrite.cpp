@@ -2080,16 +2080,50 @@ private:
         return made;
     }
 
+    // Whether `operand` names a constant character array initialized by a
+    // string literal (`constexpr char message[] = "...";`): the literal
+    // under a name, as terminated as the literal itself, since a const
+    // array cannot lose its terminator. A mutable array, or one made from a
+    // braced list, is not.
+    [[nodiscard]] static bool named_literal(const clang::Expr& operand) {
+        const clang::DeclRefExpr* reference = llvm::dyn_cast<clang::DeclRefExpr>(&operand);
+        if (reference == nullptr) {
+            return false;
+        }
+        const clang::VarDecl* variable = llvm::dyn_cast<clang::VarDecl>((*reference).getDecl());
+        if (variable == nullptr || llvm::isa<clang::ParmVarDecl>(variable)) {
+            return false;
+        }
+        const clang::QualType type = (*variable).getType();
+        const clang::ArrayType* array = (*type).getAsArrayTypeUnsafe();
+        if (array == nullptr) {
+            return false;
+        }
+        // The const of `const char name[]` is the element's.
+        const clang::QualType element = (*array).getElementType();
+        if (!(type.isConstQualified() || element.isConstQualified()) || !(*element).isAnyCharacterType()) {
+            return false;
+        }
+        const clang::Expr* initializer = (*variable).getAnyInitializer();
+        if (initializer == nullptr) {
+            return false;
+        }
+        const bool result = llvm::isa<clang::StringLiteral>((*initializer).IgnoreImplicit());
+        return result;
+    }
+
     // Whether an array operand is text that carries its bound as its
-    // terminator: a string literal or __func__, or a conditional whose arms
-    // are (literals of one length make the conditional itself the array).
+    // terminator: a string literal or __func__, a constant array a string
+    // literal initializes (named_literal), or a conditional whose arms are
+    // (literals of one length make the conditional itself the array).
     [[nodiscard]] static bool terminated_text(const clang::Expr& operand) {
         std::vector<const clang::Expr*> pending;
         pending.push_back(&operand);
         while (!pending.empty()) {
             const clang::Expr* current = (*pending.back()).IgnoreParens();
             pending.pop_back();
-            if (llvm::isa<clang::StringLiteral>(current) || llvm::isa<clang::PredefinedExpr>(current)) {
+            if (llvm::isa<clang::StringLiteral>(current) || llvm::isa<clang::PredefinedExpr>(current)
+                || named_literal(*current)) {
                 continue;
             }
             const clang::ConditionalOperator* conditional = llvm::dyn_cast<clang::ConditionalOperator>(current);

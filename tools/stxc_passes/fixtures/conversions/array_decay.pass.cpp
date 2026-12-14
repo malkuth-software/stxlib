@@ -1,5 +1,6 @@
 // STXC array-decay, allowed forms: indexing keeps the bound, a range for
 // and sizeof read it, a string literal carries it as its terminator, and
+// a constant array a literal initializes is that literal under a name,
 // a named helper (fixtures::Bounded, in the test's helper list) keeps it
 // beside the pointer, and an extent check (a local Bounded made from the
 // array: the test also names it an extent check) registers the array for
@@ -54,6 +55,22 @@ const char* chosen_literal(const bool on) {
 
 const char* nested_literal(const int level) {
     const char* const text = level == 0 ? "low" : (level == 1 ? "mid" : "top");
+    return text;
+}
+
+// A constant array a string literal initializes is that literal under a
+// name: as terminated, and it cannot change.
+inline constexpr char named_message[] = "index out of range";
+
+const char* named_literal() {
+    const char* const text = named_message;
+    return text;
+}
+
+const char* local_named_literal(const bool posix) {
+    constexpr char posix_directory[] = "posix/";
+    static const char right_directory[] = "right/";
+    const char* const text = posix ? posix_directory : right_directory;
     return text;
 }
 
