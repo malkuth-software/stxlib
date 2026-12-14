@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Compares the oracle outputs of the optimisation divergence builds.
 
-The same sources are built three ways (tools/divergence/divergence_builds.py,
-docs/dev/divergence_builds.md):
+Kept identical in STXlib and gui_forms_tests (tools/divergence/
+compare_divergence.py in each); change both together.
+
+The same sources are built three ways (tools/divergence/divergence_builds.py
+and its documentation):
 
   A  the shipped flags plus -ftrivial-auto-var-init=zero;
   B  the same optimisation level without the undefined-behaviour licences

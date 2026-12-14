@@ -27,8 +27,10 @@
 namespace {
 
 // Kept out of line so the optimiser cannot see that the bytes were never
-// written and fold the read away.
-[[gnu::noinline]] std::uint64_t read_word(const unsigned char* const bytes) {
+// written and fold the read away. Not a pointer to const, so the compiler
+// takes the call as one that may write them (no uninitialised-argument
+// warning).
+[[gnu::noinline]] std::uint64_t read_word(unsigned char* const bytes) {
     std::uint64_t word = 0;
     std::memcpy(&word, bytes, sizeof(word));
     return word;

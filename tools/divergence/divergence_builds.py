@@ -131,6 +131,23 @@ def configure(options, name, tree):
             ("link flags", link), ("unstable order seed", UNSTABLE_ORDER_SEED)]
 
 
+CACHED_FLAGS = ("CMAKE_C_FLAGS", "CMAKE_CXX_FLAGS", "CMAKE_C_FLAGS_RELEASE", "CMAKE_CXX_FLAGS_RELEASE",
+                "CMAKE_CXX_COMPILER")
+
+
+def cached_flags(tree):
+    """The flags the tree was configured with, as CMake's cache holds them."""
+    found = []
+    cache = tree / "CMakeCache.txt"
+    if not cache.is_file():
+        return found
+    for line in cache.read_text(encoding="utf-8", errors="replace").split("\n"):
+        name = line.split(":", 1)[0]
+        if name in CACHED_FLAGS and "=" in line:
+            found.append(("cache " + name, line.split("=", 1)[1]))
+    return found
+
+
 def build_tree(options, name, tree):
     say("build %s" % name)
     command = ["cmake", "--build", str(tree), "--parallel", str(options.jobs)]
@@ -304,7 +321,7 @@ def main(arguments):
             identity = configure(options, name, tree) if not options.skip_build else [("build", name)]
             (results / name).mkdir(parents=True, exist_ok=True)
             if not options.skip_build:
-                write_tsv(results / name / "identity.tsv", identity + common)
+                write_tsv(results / name / "identity.tsv", identity + cached_flags(tree) + common)
                 build_tree(options, name, tree)
         if not self_check(options, trees, work, environment):
             say("self-check failed: the comparison cannot be trusted to see divergences; stopping")
