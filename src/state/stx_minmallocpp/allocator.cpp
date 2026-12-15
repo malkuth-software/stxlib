@@ -92,8 +92,14 @@ namespace {
 [[gnu::noinline]] Release release_general(Heap& heap, void* const address) noexcept {
     // A huge release, a release into another thread's page and an emptied
     // page may each take a lock: from the process's end on, the block stays
-    // where it is (allocator.hpp, "Process end").
-    if (os::process_ending()) return Release::released;
+    // where it is (allocator.hpp, "Process end"). usable_size's tests take
+    // no lock, so an address that is no live block of this allocator (one
+    // from another image's copy, or one released already) is still
+    // refused then.
+    if (os::process_ending()) {
+        const Release ending = usable_size(address) != 0 ? Release::released : Release::refused;
+        return ending;
+    }
     const uptr value = reinterpret_cast<uptr>(address);
     if ((value >> address_bits) != 0) return Release::refused;
     const u32 cell = directory_cell(static_cast<usize>(value >> region_shift));

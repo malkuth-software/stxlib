@@ -80,8 +80,12 @@ gives:
   or `_msize`.
   Each image reserves its allocator's own regions (address space, committed
   as used). During `ExitProcess`, stx_minmallocpp serves only what it can
-  without a lock (its allocator.hpp, "Process end"): an allocation made by
-  an atexit function then may fail with `ENOMEM`.
+  without a lock (its allocator.hpp, "Process end"); any other allocation
+  made then (a DLL's detach code, its atexit functions and static
+  destructors) comes from an exit arena of the image's, a lock-free bump
+  reservation with its own block records, so `fopen` and `malloc` keep
+  working at detach and `free` still refuses what is not a live block
+  (`heap/minmallocpp.cpp`).
 - **Per image:** the heap, `errno`, the descriptor table, the streams, the locale
   setting, signal handlers. Each image's library keeps its own, as
   Microsoft's static runtime does.

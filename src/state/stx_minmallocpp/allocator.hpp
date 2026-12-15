@@ -37,9 +37,10 @@
 // locks, which nothing will ever let go. Once os::process_ending() says so,
 // the allocator takes no lock: allocate still serves a block its common
 // path can take (it takes no lock) and returns null for anything else;
-// release finishes on its common path and otherwise returns released at
-// once, leaving the block where it is, and no longer refuses what it
-// cannot check; trim and end_thread return having given back nothing. The
+// release finishes on its common path, and otherwise refuses what
+// usable_size refuses (its tests take no lock) and returns released at
+// once, leaving the block where it is; trim and end_thread return having
+// given back nothing. The
 // memory goes with the process, as termination's rule says (rule 1:
 // termination releases nothing). Only the exiting thread runs then, so the
 // moment the answer turns true needs no ordering with other threads.
