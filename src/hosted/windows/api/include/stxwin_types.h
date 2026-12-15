@@ -17665,7 +17665,7 @@ typedef LPWNDCLASSEXA LPWNDCLASSEX;
 #endif
 
 /* minwindef.h */
-typedef WCHAR *LPWORD;
+typedef WORD *LPWORD;
 
 /* wingdi.h */
 typedef XFORM *LPXFORM;

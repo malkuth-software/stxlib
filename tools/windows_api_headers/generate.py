@@ -90,6 +90,9 @@ NATIVE_TYPEDEFS = {
     'LPOLESTR': 'OLECHAR *', 'LPCOLESTR': 'const OLECHAR *', 'BSTR': 'OLECHAR *',
     'PCHAR': 'CHAR *', 'PWCHAR': 'WCHAR *', 'PDWORD': 'DWORD *', 'LPDWORD': 'DWORD *',
     'PULONG': 'ULONG *', 'PLONG': 'LONG *', 'LPLONG': 'LONG *',
+    # The metadata types these as pointers to u16, which the spelling rules print as WCHAR *;
+    # minwindef.h's are WORD *, and a WORD array does not convert to wchar_t *.
+    'PWORD': 'WORD *', 'LPWORD': 'WORD *',
 }
 # Each override names the typedefs its definition uses, so they are emitted first.
 NATIVE_TYPEDEF_DEPENDENCIES = {
@@ -99,6 +102,7 @@ NATIVE_TYPEDEF_DEPENDENCIES = {
     'PCWSTR': ['WCHAR'], 'LPCWSTR': ['WCHAR'], 'LPOLESTR': ['OLECHAR'], 'LPCOLESTR': ['OLECHAR'],
     'BSTR': ['OLECHAR'], 'PCHAR': ['CHAR'], 'PWCHAR': ['WCHAR'], 'PDWORD': ['DWORD'],
     'LPDWORD': ['DWORD'], 'PULONG': ['ULONG'], 'PLONG': ['LONG'], 'LPLONG': ['LONG'],
+    'PWORD': ['WORD'], 'LPWORD': ['WORD'],
 }
 # C library names the metadata also declares. The crt stream owns them: they
 # are spelled by name, never defined here, and the types header includes the

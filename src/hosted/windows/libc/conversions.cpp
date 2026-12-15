@@ -65,7 +65,7 @@ Integer to_integer(const Unit* const text, Unit** const end, const int base) noe
         if (end != nullptr) *end = const_cast<Unit*>(zero + 1);
         return 0;
     }
-    const internal::StrToNumResult<Integer> result = internal::strtointeger<Integer>(text, base);
+    const LIBC_NAMESPACE::StrToNumResult<Integer> result = internal::strtointeger<Integer>(text, base);
     if (result.error != 0) set_errno(result.error);
     if (end != nullptr) *end = const_cast<Unit*>(text + result.parsed_len);
     return result.value;
@@ -74,7 +74,7 @@ Integer to_integer(const Unit* const text, Unit** const end, const int base) noe
 template <class Real, class Unit>
 Real to_real(const Unit* const text, Unit** const end) noexcept {
     if (text == nullptr) invalid_parameter();
-    const internal::StrToNumResult<Real> result = internal::strtofloatingpoint<Real>(text);
+    const LIBC_NAMESPACE::StrToNumResult<Real> result = internal::strtofloatingpoint<Real>(text);
     if (result.error != 0) set_errno(result.error);
     if (end != nullptr) *end = const_cast<Unit*>(text + result.parsed_len);
     return result.value;
