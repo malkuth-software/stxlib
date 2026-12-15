@@ -1,0 +1,15 @@
+# The test host's display (appended to config.txt by build_image.sh under
+# [all]). The firmware sets up the framebuffer once, at power-on, and
+# FreeBSD keeps it (no mode setting on the Pi 4): hdmi_force_hotplug makes
+# the first HDMI port live even with nothing attached, so a monitor or the
+# touch panel plugged in after boot shows the console. With a screen at
+# power-on the mode is the one below either way: hdmi_group/hdmi_mode set
+# it in place of EDID's preferred mode. It is the test host's touch panel's
+# native 1280x800 at 60 Hz (WaveShare 10.1-inch; a CVT mode, hdmi_mode=87
+# with hdmi_cvt), which ordinary monitors also accept. The release image's
+# [pi4] hdmi_safe=1 would force 640x480 over it, so build_image.sh drops it.
+hdmi_force_hotplug=1
+hdmi_group=2
+hdmi_mode=87
+hdmi_cvt=1280 800 60 6 0 0 0
+disable_overscan=1

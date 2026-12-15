@@ -6,8 +6,8 @@
 // first two), and the unhandled-exception filter a startup installs so that
 // an exception no handler takes ends in std::terminate ([except.handle]p9).
 //
-// terminate itself, set_terminate and _get_terminate are the UCRT's,
-// documented exports of ucrtbase (Microsoft Learn, "terminate (CRT)",
+// terminate itself, set_terminate and _get_terminate are the C library's
+// (src/hosted/windows/libc/startup.cpp; Microsoft Learn, "terminate (CRT)",
 // "set_terminate (CRT)"); libc++ routes std::set_terminate there too, so
 // one handler serves both.
 
@@ -35,7 +35,7 @@ namespace {
 
 using UnexpectedHandler = void(__cdecl*)();
 
-// Process-wide, like the UCRT's terminate handler. One copy per runtime
+// Process-wide, like the C library's terminate handler. One copy per runtime
 // instance: the shared runtime has one for the program.
 static_assert(std::atomic<UnexpectedHandler>::is_always_lock_free, "atomic<UnexpectedHandler> must be lock-free");
 constinit std::atomic<UnexpectedHandler> unexpected_handler{nullptr};

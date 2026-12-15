@@ -571,6 +571,67 @@ unwinds. Memory that libufs and OpenSSL allocate is left to process exit.
 | Surface open | U | `undo_open` reverses each step in order. Modes are set, not toggled, so the next open restores a terminal left in graphics mode. |
 | OpenSSL, libufs and resolver calls in stxpkg and stxsntp | U | They run in short-lived processes that write nothing until their checks pass, so an early exit is a failed job. |
 
+## Remote operation
+
+The owner's rule (2026-12-15): a unit with any monitor or the touch panel
+attached, or none, is safely and correctly resettable and fully
+configurable from the network. Every path goes through the supervisor's
+control interface; SSH and the web configuration reach the same commands.
+
+| Need | How | Where |
+| --- | --- | --- |
+| Reboot, power off | `stxctl reboot`, `stxctl poweroff`: control commands 11 and 19; the supervisor stops every service first | `runtime/supervisor/stxsupervisor.cpp` (`StopThen`) |
+| A hung unit resets | the kernel's watchdog (`/dev/fido`), opened before the device ruleset, armed when the main loop starts, patted every turn; no wait longer than 2 s while armed; 8 s timeout (the Pi 4's driver takes 1 to 15 s). Disarmed only on power-off | `watchdog_plan.h`, `watchdog_system.cpp` |
+| Power loss is safe | read-only root slots, UFS soft updates on `/data`, the user configuration and every record on `/user` as two turn files (a write leaves the old or the new, `store/turn_file.h`); A/B slots and the failsafe path as before | `LAYOUT.md`, `store/` |
+| Factory configuration | `stxctl factory` (command 22): the next user turn is a comment alone, so the factory configuration runs alone from the next boot; DHCP, sshd and the SSH keys on the user partition stay | `config/network_guard.h` (`factory_text`) |
+| A network change that loses the unit rolls back | `stxctl set --guarded ...` (command 20) records the turn as pending before it writes it; the boot that runs it arms a 5-minute deadline after the init section; `stxctl confirm` (command 21) from a new SSH session keeps it; otherwise the record becomes reverted, the turn before (or the factory text) is written again and the unit reboots. A power cut at any point leaves at most one rollback | `config/network_guard.h`, `guard_system.cpp` |
+| Configuration, UCI style | `stxctl show/get/set/delete` on dotted paths (`system.hostname`, `network.mode`, `access.ssh-key-N`, `display.*`, `touch.*`, `time.*`, `testhost.*`, `target.<name>.<key>`, `service.<name>.<key>`, `init.start.<name>`); stateless, the text is the supervisor's, authority is root over SSH (`stxconfd` serves only uid 0) | `runtime/ctl/` |
+
+Host tests (by class): `supervisor/config/test/test_network_guard.cpp`
+(every record against every event sequence up to six, power cuts
+included; the record text's mutations; the factory text against the user
+rules; the watchdog's wait bound), `supervisor/control/test/test_control_server.cpp`
+(the new commands' authority and routing), `runtime/ctl/test/test_ctl_paths.cpp`
+(paths both ways, mutations, the editor and the reader agree).
+On the device (no host test can show them): the watchdog resets a stalled
+supervisor (`kill -STOP` the supervisor over SSH; the unit is back within
+about 8 s plus a boot), a guarded change to a wrong static address comes
+back after 5 minutes, a power cut during `stxctl set` leaves the old or the
+new text (`stxctl show`), `stxctl factory` then reboot keeps SSH.
+
+## Test host
+
+The test host is this appliance, built with the test host's factory
+configuration (`disk/testhost-appliance.conf`): the Raspberry Pi 4
+(`vm/testhost_pi4_image.sh`, the first BSD host of GUI.Forms' CI) and the
+x86-64 image under KVM on the NUC (`vm/testhost_amd64_image.sh`). The NUC
+builds the tests in its container, copies a job (binaries, data,
+`run.tsv`) into `/data/stxtest/<job>` over SSH as root, runs
+`stxtest run <job> --jobs 4` and copies `<job>/results/` back
+(template_harness `runner/freebsd-pi/`). No GitHub runner runs on the
+unit, and nothing but the job's folder persists.
+
+- `stxtest` (`runtime/testhost/`): each test as the test user (uid 29999),
+  in its own session, with the run list's environment, killed with its
+  session at its timeout; exit 77 is a skip. The run list is checked whole
+  first (`run_list.h`; host test `test/test_run_list.cpp`).
+- Not a target: the jobs' binaries change every run and are not signed
+  packages; a target per job would need a CI signing key and a package per
+  job. The runner is a base program run over SSH.
+- Tools for diagnosis over SSH: `disk/root_manifest_tools.txt`, each with
+  its reason (no DTrace: the kernel cuts it; no lldb: too large for a
+  slot; no multiplexer in base). `stxdiag` lists the evdev nodes and
+  framebuffers and prints input events (touch calibration, hot-plug).
+- Screens: `config-txt-testhost` keeps HDMI live with nothing attached, so
+  a monitor or the touch panel attached after boot shows the console; the
+  framebuffer's mode is the one set at power-on (no mode setting on the
+  Pi 4). The touch panel's USB HID appears as an evdev node whenever it is
+  plugged in. The devices are shown through the never-started foreground
+  declaration `target-screen`.
+- No X server: the base has none and the root takes no packages. GUI.Forms
+  display tests stay off the unit; its non-display tests and STXlib's run.
+- First boot grows the data partition to the medium (`disk/grow-data.sh`).
+
 ## Known limits
 
 - A merged configuration larger than 16384 bytes (`config_size_max`) is not

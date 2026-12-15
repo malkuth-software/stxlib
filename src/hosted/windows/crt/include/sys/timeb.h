@@ -1,4 +1,4 @@
-/* sys/timeb.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll: the current time
+/* sys/timeb.h for {x86_64,aarch64}-pc-windows-msvc: the current time
  * with milliseconds (Learn, "_ftime, _ftime32, _ftime64" and
  * "_ftime_s, _ftime32_s, _ftime64_s"); with a 64-bit time_t, _ftime is
  * _ftime64 and struct _timeb is __timeb64's layout.
@@ -37,14 +37,12 @@ struct timeb {
 #define _ftime _ftime64
 #define _ftime_s _ftime64_s
 
-_STXLIB_UCRT void __cdecl _ftime32(struct __timeb32* now);
-_STXLIB_UCRT void __cdecl _ftime64(struct __timeb64* now);
-_STXLIB_UCRT errno_t __cdecl _ftime32_s(struct __timeb32* now);
-_STXLIB_UCRT errno_t __cdecl _ftime64_s(struct __timeb64* now);
+_STXLIB_LIBC void __cdecl _ftime64(struct __timeb64* now);
+_STXLIB_LIBC errno_t __cdecl _ftime64_s(struct __timeb64* now);
 
 /* The POSIX name (Learn: "ftime"): struct timeb has __timeb64's layout. */
 #if _CRT_DECLARE_NONSTDC_NAMES
-_STXLIB_UCRT_POSIX void __cdecl ftime(struct timeb* now);
+_STXLIB_LIBC_POSIX void __cdecl ftime(struct timeb* now);
 #endif
 
 _STXLIB_CRT_END

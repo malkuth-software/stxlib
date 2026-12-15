@@ -429,6 +429,7 @@ void* allocate_huge(const usize bytes) noexcept {
     }
     HugeRecord& record = structure.huge[index];
     record.reserved_bytes = reserved;
+    record.committed_bytes = committed;
     record.block.store(address);
     const usize first_cell = static_cast<usize>(address >> region_shift);
     const usize cells = huge_cells(reserved);
@@ -455,6 +456,15 @@ bool release_huge(const u32 cell, const uptr address) noexcept {
     os::release(reinterpret_cast<void*>(address), reserved);
     give_huge_record(index);
     return true;
+}
+
+usize huge_usable_size(const u32 cell, const uptr address) noexcept {
+    const usize index = static_cast<usize>(cell - cell_huge_first);
+    if (index >= huge_capacity || address == 0) return 0;
+    const HugeRecord& record = structure.huge[index];
+    if (record.block.load(std::memory_order_acquire) != address) return 0;
+    const usize bytes = record.committed_bytes;
+    return bytes;
 }
 
 } // namespace stxlib::stx_minmallocpp

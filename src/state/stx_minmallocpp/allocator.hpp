@@ -37,9 +37,10 @@
 // locks, which nothing will ever let go. Once os::process_ending() says so,
 // the allocator takes no lock: allocate still serves a block its common
 // path can take (it takes no lock) and returns null for anything else;
-// release finishes on its common path and otherwise returns released at
-// once, leaving the block where it is, and no longer refuses what it
-// cannot check; trim and end_thread return having given back nothing. The
+// release finishes on its common path, and otherwise refuses what
+// usable_size refuses (its tests take no lock) and returns released at
+// once, leaving the block where it is; trim and end_thread return having
+// given back nothing. The
 // memory goes with the process, as termination's rule says (rule 1:
 // termination releases nothing). Only the exiting thread runs then, so the
 // moment the answer turns true needs no ordering with other threads.
@@ -79,6 +80,15 @@ enum class Release : u8 {
 // that is not a block's start, and a block that is already free.
 // ic: Transfers the block from caller to allocator.
 [[nodiscard]] Release release(void* address) noexcept;
+
+// The usable bytes of a live block from allocate: at least the size asked
+// for, and every byte of it the caller's. 0 for anything release refuses,
+// decided the same way, from the allocator's own page and huge-block
+// records, without reading or writing the address or anything near it and
+// without a lock. Changes nothing. The answer about a block another thread
+// releases at the same moment may be either.
+// ic: Returns usize.
+[[nodiscard]] usize usable_size(const void* address) noexcept;
 
 // Merges releases from other threads into the calling thread's pages,
 // frees its empty pages, and returns idle memory to the host. A

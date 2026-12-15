@@ -5,11 +5,10 @@
  * Where the functions come from:
  * - {x86_64,aarch64}-pc-windows-msvc (STXlib's own C library headers in
  *   src/hosted/windows/crt/include): STXlib's own declarations
- *   (stxlib_math_ucrt.h), which that directory's math.h includes. Every
- *   double function is ucrtbase.dll's; a float function is ucrtbase.dll's
- *   where it exports one, else STXlib's inline form over the double one;
- *   every long double function is STXlib's inline form (long double is
- *   double there).
+ *   (stxlib_math_windows.h), which that directory's math.h includes. Every
+ *   double and float function is STXlib's C library's (over llvm-libc's
+ *   math); every long double function is STXlib's inline form (long double
+ *   is double there).
  * - macOS: the host's, libsystem_m through Apple's <math.h>.
  * - Linux: the host's, glibc's libm through glibc's <math.h>.
  * - FreeBSD: the host's, msun (libm) through FreeBSD's <math.h>.
@@ -30,7 +29,7 @@
  * <cmath> requires. On the Windows targets the C library's math.h
  * (crt/include/math.h) includes its declarations and then this header, by
  * path, for the constants; this header skips its #include_next there
- * (STXLIB_MATH_UCRT_H is defined), so a directory order that puts the C
+ * (STXLIB_MATH_WINDOWS_H is defined), so a directory order that puts the C
  * library's math.h first ends the chain at once, with the constants.
  *
  * The constants are visible unless the translation unit asks for strict ISO
@@ -44,7 +43,7 @@
 
 /* STXlib's Windows math.h includes this header after its declarations;
  * everywhere else the next math.h in the search order is reached here. */
-#if !defined(STXLIB_MATH_UCRT_H)
+#if !defined(STXLIB_MATH_WINDOWS_H)
 #include_next <math.h>
 #endif
 

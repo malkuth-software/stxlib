@@ -49,6 +49,8 @@
 #include "stxlib/console.hpp"
 #include "stxlib/conv.hpp"
 #include "stxlib/crc32c.hpp"
+#include "stxlib/dbus.hpp"
+#include "stxlib/dbus_connection.hpp"
 #include "stxlib/debugger_anchor.hpp"
 #include "stxlib/desktop.hpp"
 #include "stxlib/drape.hpp"
@@ -427,6 +429,7 @@ using ::stxlib::day_of_year;
 using ::stxlib::day_of_year_t;
 using ::stxlib::days_in_month;
 using ::stxlib::days_in_month_t;
+namespace dbus = ::stxlib::dbus;
 using ::stxlib::debugger_anchor_magic;
 using ::stxlib::debugger_anchor_section_name;
 using ::stxlib::debugger_thread_capacity;

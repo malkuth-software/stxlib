@@ -1,0 +1,98 @@
+# tools/macos_api: STXlib's macOS API declarations, the Go method
+
+STXlib builds macOS programs on Linux and Windows the way Go's toolchain
+does (CrossCompileOSX provenance/policy.json, amendment 4): a generator of
+ours runs on a Mac we own, against the SDK installed there, and observes
+facts — constant values, sizes, alignments and offsets, enumerator values,
+symbol spellings (x86_64's `$INODE64` and `$UNIX2003` included), Objective-C
+classes, selectors and method types, install names. The facts are written as
+our own source: our declarations, our order, our comments, under
+`src/hosted/macos/api/`. A program links by name: the linker writes each
+library's install name from our table, as Go's linker does. No Apple header
+text, text stub, module map, library or SDK-built object leaves the Mac.
+
+| File | Role |
+| --- | --- |
+| `scan.py` | the roots: the system headers our sources include and the identifiers of every macOS-facing file (`roots.txt`) |
+| `sources.json` | what scan.py reads, at pinned revisions: STXlib, GUI.Forms, stx, the devkit, and LLVM 23.1.7's libc++, libc++abi, libunwind and compiler-rt builtins |
+| `PIN.json` | the minimum macOS (14.0), the architectures, the compiler, the frameworks the probes link |
+| `generate.py` | the generator: reads the SDK through the probes and writes the tree below |
+| `probes.py` | the probes: AST dumps, trial compiles, the values, symbols and Objective-C runtime programs |
+| `ast_stream.py`, `model.py`, `emit.py` | the dump reader, the declaration model and selection, the writer and the per-variant merge |
+| `link_by_name.py` | the link launcher: the consumer request (one text stub per library, our imports only) |
+| `facts_check.sh` | builds `check/` on both sides and compares |
+| `test_tools.py` | unit tests of the rules on synthetic data (any host) |
+
+Outputs, `src/hosted/macos/api/`:
+
+- `include/stxmac/system.h`, `include/stxmac/frameworks.h`: the declarations,
+  one text for arm64 and x86_64, Objective-C++ and C++, with `#if` where they
+  differ;
+- `include/<header>`: one header per SDK header name our sources include,
+  each including one of the two;
+- `include/stxmac/supplement.h`: hand-written compiler glue (nil, YES/NO
+  through clang's keywords, the nullability pragmas, Block_copy); no fact;
+- `install_names.json`, `frameworks/<Name>.framework/INSTALL_NAME`;
+- `check/layout_check.mm`, `check/facts_check.mm`, `facts.json`;
+- `GENERATION.json` (SDK version, generator commit, command, triples, minimum
+  macOS, input and output hashes), `generated_report.txt` (what was asked for
+  and not emitted).
+
+## What is generated, and how
+
+- **Declarations** come from clang's JSON AST of an umbrella of the headers
+  our sources include, dumped four times (arm64 and x86_64, Objective-C++
+  and C++). Only what the roots reach is emitted: a root name selects its
+  typedef, record, enum, function, variable, class or protocol, and each
+  selected declaration brings the types it spells. Objective-C classes keep
+  only the methods and properties whose name is a root, and protocols
+  declare every method `@optional`; categories are merged per class and
+  framework. Nullability is not emitted.
+- **Object-like macros** our sources name are classified by trial compiles
+  and their values printed by a program run on the Mac: integers, floats and
+  strings become our `#define`s of the values; an address (`stdout`,
+  `DISPATCH_SOURCE_TYPE_TIMER`) becomes a reference to the symbol dladdr
+  names; an lvalue through a call (`errno`) names the called function; a
+  member name (`sa_handler`) names the member path with the observed offset.
+- **Function-like macros** are ours, each solved from the SDK macro's
+  behaviour over every 16-bit input: a field or a predicate on a field
+  (`WEXITSTATUS`, `WIFEXITED`, `S_ISDIR`), or a record filler found by
+  sentinels (`EV_SET`). `generate.py FORMS` lists them.
+- **Inline functions** the SDK defines in headers are declared `extern` when
+  a library exports them (the link probe shows the bind), else defined by
+  our helper table (`generate.py HELPERS`), whose results `facts_check.mm`
+  compares with the SDK's.
+- **Symbols**: each function's and variable's spelling per architecture from
+  the relocations of a table of their addresses; weak imports from the
+  object's symbol table (introduced after 14.0); install names and library
+  versions from a native link's bind table and load commands.
+
+A name the roots ask for and the SDK lacks falls away; one the SDK has and
+the generator cannot express is listed in `generated_report.txt`.
+
+## Running it (the M4)
+
+The generator runs only on a Mac with the SDK (macOS 15 SDK, Xcode 16.4)
+and LLVM 23.1.7 (Homebrew `llvm@23`, or `PIN.json` `clang`). From an STXlib
+checkout with GUI.Forms, stx and the devkit at the `sources.json` paths
+(`STXMAC_SOURCE_<NAME>` overrides one) and LLVM's source unpacked:
+
+    python3 -I tools/macos_api/test_tools.py
+    python3 -I tools/macos_api/scan.py
+    python3 -I tools/macos_api/generate.py --work /tmp/stxmac-work
+    python3 -I tools/macos_api/generate.py --check --work /tmp/stxmac-work
+    tools/macos_api/facts_check.sh native arm64 /tmp/facts-native-arm64.txt
+    tools/macos_api/facts_check.sh native x86_64 /tmp/facts-native-x86_64.txt
+
+Then, on the Linux side, `tools/macos_runtimes/build_runtimes.sh` and
+`facts_check.sh cross <arch> <exe>`; the programs come back to the Mac for
+`facts_check.sh run` and `compare`. Commit roots.txt and the whole
+`src/hosted/macos/api/` tree together.
+
+## Adding an API
+
+Use it in our sources and regenerate: the scan finds the name. A name the
+sources reach only indirectly (a selector the compiler calls for a literal)
+goes in `sources.json` `extra_roots`. A function-like macro needs a form in
+`FORMS`; an inline function no library exports needs a `HELPERS` entry.
+Never write an Apple fact by hand.

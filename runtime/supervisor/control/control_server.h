@@ -13,7 +13,8 @@
 //   3. That service's definition grants control: read for queries,
 //      operate for every command that changes something (start, stop,
 //      restart, config_write, reboot, the program commands but
-//      program_state, system_update: command_operates; config/boot_config.h,
+//      program_state, system_update, poweroff and the guarded and factory
+//      configuration commands: command_operates; config/boot_config.h,
 //      ControlAccess); otherwise not_permitted.
 //   4. A service may not stop itself (status refused_self): the web
 //      interface would cut off the only way to start it again. It may
@@ -168,12 +169,23 @@ public:
                                                      const stxconfig::BootConfig& factory,
                                                      std::span<const char> text, std::span<char> out) noexcept = 0;
     // Writes text, already checked, as the next turn. ok with the record,
-    // or store_failed.
-    [[nodiscard]] virtual Status write_user_config(std::span<const char> text, ConfigWritten& written) noexcept = 0;
+    // or store_failed. guarded (config_write_guarded): the turn's sequence
+    // is recorded pending before the turn is written; unguarded, a pending
+    // record for that sequence (a guarded write that failed after its
+    // record) is cleared first, so it can never roll back this turn
+    // (config/network_guard.h).
+    [[nodiscard]] virtual Status write_user_config(std::span<const char> text, bool guarded,
+                                                   ConfigWritten& written) noexcept = 0;
 
     // Stop every service, then reboot, after this request's response has
     // been sent (the supervisor's loop does it on its next round).
     virtual void request_reboot() noexcept = 0;
+    // As request_reboot, then power off (the watchdog disarmed first).
+    virtual void request_poweroff() noexcept = 0;
+    // A confirm of the guarded change this boot runs: ok, or unavailable
+    // when none is pending and running (or the confirm could not be
+    // stored).
+    [[nodiscard]] virtual Status confirm_guarded_change() noexcept = 0;
 
     // The host side's targets, packages and updater (sb2's C2 note, K5 and
     // K11 to K14). Until that side implements them they answer
@@ -244,7 +256,8 @@ private:
                                                std::span<std::uint8_t> out) const noexcept;
     // config_read and config_write: the status, with the payload's size.
     [[nodiscard]] Status read_config(std::size_t& payload_size) noexcept;
-    [[nodiscard]] Status write_config(std::span<const std::uint8_t> text, std::size_t& payload_size) noexcept;
+    [[nodiscard]] Status write_config(std::span<const std::uint8_t> text, bool guarded,
+                                      std::size_t& payload_size) noexcept;
     // The program commands.
     [[nodiscard]] Status program(const Request& request, std::size_t& payload_size) noexcept;
 

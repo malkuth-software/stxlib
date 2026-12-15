@@ -1,0 +1,91 @@
+# root_manifest_tools.txt -- the test host's tools from the pinned base,
+# beyond root_manifest.txt (the owner's checklist, 2026-12-15: a few more
+# tools; appliance/C2_DESIGN.md, "Test host"). The test-host image scripts
+# pass it as STXLIB_EXTRA_MANIFEST; build_image.sh copies each path and the
+# libraries it needs, and check_root.sh holds the root to the list.
+# Each path with its reason.
+#
+# Not here, with the reason:
+#   dtrace    STXLIB-PI4 cuts the kernel's DTrace hooks (nooptions
+#             KDTRACE_HOOKS, KDTRACE_FRAME, DDB_CTF): it cannot attach
+#   lldb      tens of MiB with its libraries; a root slot is 64 MiB. Cores
+#             come back to the NUC (kern.corefile in the job) and are read
+#             there with the toolchain's lldb
+#   tmux      not in base (a package); every command here is stateless, and
+#             a session that must outlive SSH runs as a job of stxtest
+#
+# Processes and load
+/usr/bin/top
+/usr/bin/systat
+/usr/bin/vmstat
+/bin/ps
+/usr/bin/procstat
+/bin/kill
+/usr/bin/truss
+/usr/bin/ktrace
+/usr/bin/kdump
+# Network (sockstat: the listeners; tcpdump: what the NUC's jobs send)
+/usr/bin/netstat
+/usr/bin/sockstat
+/usr/sbin/tcpdump
+/sbin/ping
+# Devices: the bus tree, USB (the touch panel), disks, the kernel's messages
+/usr/sbin/devinfo
+/usr/sbin/usbconfig
+/usr/sbin/gstat
+/sbin/dmesg
+/sbin/gpart
+/lib/geom/geom_part.so
+/sbin/growfs
+# The console's video mode (vt(4)) when a monitor is attached
+/usr/sbin/vidcontrol
+# Files and space
+/bin/df
+/bin/ls
+/usr/bin/du
+/usr/bin/less
+/usr/bin/awk
+/usr/bin/bsdtar
+/usr/bin/tar
+/usr/bin/find
+/usr/bin/grep
+/usr/bin/head
+/usr/bin/tail
+/sbin/sha256
+/usr/bin/uname
+/bin/date
+/usr/bin/env
+/bin/test
+# Repair and update on the unit itself (owner, 2026-12-15: devices like
+# this are always locally formattable and updatable): raw copies (a root
+# slot, the ESP, backups to /data), mounting and unmounting the ESP and the
+# user partition, relabelling a written slot, remaking a file system,
+# checking FAT, and the loader's view of the boot (stx.boot.* in kenv)
+/bin/dd
+/sbin/mount_msdosfs
+/sbin/umount
+/sbin/tunefs
+/sbin/newfs
+/sbin/newfs_msdos
+/sbin/fsck_msdosfs
+/bin/kenv
+# Files to and from the unit: scp(1) runs over the SFTP server
+/usr/libexec/sftp-server
+/usr/bin/hexdump
+/usr/bin/uptime
+# The C.UTF-8 locale: FreeBSD's default login class sets lang=C.UTF-8, and
+# without it bsdtar and others warn "Failed to set default locale"
+/usr/share/locale/C.UTF-8/LC_CTYPE
+# The shell's everyday tools, for scripts and repair on the unit (an
+# in-place update on 2026-12-15 lacked tr, wc and sync)
+/bin/sync
+/usr/bin/tr
+/usr/bin/wc
+/usr/bin/cut
+/usr/bin/sort
+/usr/bin/uniq
+/usr/bin/xargs
+/usr/bin/mktemp
+/usr/bin/stat
+/usr/bin/od
+/usr/bin/diff

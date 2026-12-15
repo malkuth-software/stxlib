@@ -1,14 +1,14 @@
-/* signal.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.14).
+/* signal.h for {x86_64,aarch64}-pc-windows-msvc (C17 7.14).
  *
  * Learn, "signal" (ms.date 2018-04-12), lists SIGABRT, SIGFPE, SIGILL,
- * SIGINT, SIGSEGV and SIGTERM without values. Probe: signal() accepts
- * exactly 2, 4, 6, 8, 11, 15, 21 and 22; a handler installed on all of them
- * receives 22 when abort() runs, so SIGABRT is 22. The others carry the
- * traditional numbers (SIGINT 2, SIGILL 4, SIGFPE 8, SIGSEGV 11, SIGTERM
- * 15); 6 is the older abort number and 21 the console break; which accepted
- * number is which of these is not separately observable (unconfirmed).
- * SIG_DFL is 0 (probe: the initial handler of every signal) and SIG_ERR is
- * -1 (probe: the result for a refused number); SIG_IGN is 1 (probe3).
+ * SIGINT, SIGSEGV and SIGTERM without values. Microsoft's signal() accepts
+ * exactly 2, 4, 6, 8, 11, 15, 21 and 22, and abort() raises 22, so SIGABRT
+ * is 22 (crt/REFERENCES.md). The others carry the traditional numbers
+ * (SIGINT 2, SIGILL 4, SIGFPE 8, SIGSEGV 11, SIGTERM 15); 6 is the older
+ * abort number and 21 the console break (crt/REFERENCES.md, "Unconfirmed",
+ * for which number is which). SIG_DFL is 0 (every signal's initial
+ * handler), SIG_ERR is -1 (the result for a refused number) and SIG_IGN
+ * is 1.
  */
 #ifndef STXLIB_CRT_SIGNAL_H
 #define STXLIB_CRT_SIGNAL_H
@@ -33,8 +33,8 @@ typedef void(__cdecl* _crt_signal_t)(int);
 #define SIG_IGN ((_crt_signal_t)1)
 #define SIG_ERR ((_crt_signal_t)-1)
 
-_STXLIB_UCRT _crt_signal_t __cdecl signal(int number, _crt_signal_t handler);
-_STXLIB_UCRT int __cdecl raise(int number);
+_STXLIB_LIBC _crt_signal_t __cdecl signal(int number, _crt_signal_t handler);
+_STXLIB_LIBC int __cdecl raise(int number);
 
 _STXLIB_CRT_END
 

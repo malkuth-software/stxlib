@@ -1,5 +1,5 @@
 /* fcntl.h for {x86_64,aarch64}-pc-windows-msvc: the _open flags (Learn, "_open,
- * _wopen", names only; values observed from ucrtbase.dll):
+ * _wopen", names only; the values are Microsoft's, crt/REFERENCES.md):
  * - access: a file opened with 0 reads and refuses writes, with 1 writes and
  *   refuses reads, with 2 does both;
  * - 0x8 moves every write to the end (the position after writing one byte
@@ -7,9 +7,8 @@
  * - 0x100 creates a missing file (the only single bit that opens one);
  * - 0x200 alone is refused with EINVAL, as Learn says _O_TRUNC is with
  *   read-only access;
- * - 0x40 deletes the file when the last descriptor closes (the file was gone
- *   after the next open);
- * - 0x400 makes creating an existing file fail with EEXIST (probe3);
+ * - 0x40 deletes the file when the last descriptor closes;
+ * - 0x400 makes creating an existing file fail with EEXIST;
  * - _setmode accepts 0x4000, 0x8000, 0x10000, 0x20000 and 0x40000 and
  *   reports 0x4000 as the default mode of a newly opened file.
  * The POSIX names libc++ uses (src/filesystem) are the same values.

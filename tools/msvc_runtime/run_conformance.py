@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
-"""Runs the MSVC C++ runtime conformance suite (tests/msvc_runtime) and
-compares STXlib's runtime with Microsoft's vcruntime, case by case.
+"""Runs the MSVC runtime conformance suite (tests/msvc_runtime) and
+compares STXlib's C++ runtime and C library with Microsoft's vcruntime and
+UCRT, case by case.
 
 Each case was built twice from one source: in the oracle tree against
-vcruntime and in the ours tree against STXlib's runtime, static
-(case_<name>.exe) and shared (case_<name>_shared.exe). A case matches when
-its stdout and exit code equal the oracle's. The import scan then checks
-that no program or DLL of the ours tree imports vcruntime140*.dll or
-msvcp140*.dll.
+vcruntime and the UCRT and in the ours tree against STXlib's runtime and C
+library, static (case_<name>.exe) and shared (case_<name>_shared.exe). A
+case matches when its stdout and exit code equal the oracle's. A case in
+EXPECTED_CASES is built on the ours side only and compared with
+tests/msvc_runtime/cases/<name>.expected instead (exit code 0; a line
+"a || b" accepts either). The import scan then checks that no program or
+DLL of the ours tree imports a C or C++ runtime DLL: vcruntime140*,
+msvcp140*, ucrtbase*, msvcrt or an api-ms-win-crt-* forwarder.
+
+Run it once per architecture, x64 and arm64, each on a host of that
+architecture with trees built for it.
 
 Prints one line per comparison and per scanned image, then a summary line;
 each program's output is kept under --log-dir. Exits 0 only when every case
@@ -44,10 +51,17 @@ CASES = [
     "structured_unwind",
 ]
 
-# Cases built only against the shared runtime on the ours side.
-SHARED_ONLY_CASES = ["cross_dll"]
+CASES = CASES + ["c_format", "c_threads", "c_spawn"]
 
-FORBIDDEN_IMPORT_PREFIXES = ("vcruntime140", "msvcp140")
+# Cases built only against the shared runtime on the ours side.
+SHARED_ONLY_CASES = ["cross_dll", "c_dll"]
+
+# Cases with an expected output in the suite instead of an oracle run.
+EXPECTED_CASES = ["c_text", "c_rules", "c_heap_guard"]
+
+CASES_DIR = pathlib.Path(__file__).resolve().parents[2] / "tests" / "msvc_runtime" / "cases"
+
+FORBIDDEN_IMPORT_PREFIXES = ("vcruntime", "msvcp", "ucrtbase", "msvcrt", "api-ms-win-crt-")
 
 TIMEOUT_SECONDS = 120
 
@@ -100,6 +114,27 @@ def compare(case: str, oracle: tuple[str, int], ours_bin: pathlib.Path, suffix: 
     return False
 
 
+def matches_expected(case: str, ours_bin: pathlib.Path, log_dir: pathlib.Path) -> bool:
+    program = ours_bin / f"case_{case}.exe"
+    if not program.exists():
+        print(f"MISSING {case}: {program.name}")
+        return False
+    output, code = run_program(program, log_dir, f"ours_{case}")
+    expected = (CASES_DIR / f"{case}.expected").read_text(encoding="utf-8").rstrip("\n").split("\n")
+    actual = output.rstrip("\n").split("\n")
+    for index in range(max(len(expected), len(actual))):
+        wanted = expected[index] if index < len(expected) else "<end>"
+        got = actual[index] if index < len(actual) else "<end>"
+        if got not in wanted.split(" || "):
+            print(f"DIFFER  {case}: line {index + 1}: expected {wanted!r} ours {got!r}")
+            return False
+    if code != 0:
+        print(f"DIFFER  {case}: exit {code}")
+        return False
+    print(f"match   {case} expected (exit 0)")
+    return True
+
+
 def imports_of(readobj: pathlib.Path, image: pathlib.Path) -> list[str]:
     completed = subprocess.run([str(readobj), "--coff-imports", str(image)], capture_output=True, text=True)
     names = []
@@ -119,7 +154,7 @@ def scan(readobj: pathlib.Path, ours_bin: pathlib.Path, oracle_bin: pathlib.Path
         if forbidden:
             clean = False
             print(f"IMPORTS {image.name}: {', '.join(forbidden)}")
-    print(f"scanned {len(images)} ours images: {'no vcruntime140/msvcp140 import' if clean else 'forbidden imports found'}")
+    print(f"scanned {len(images)} ours images: {'no C or C++ runtime DLL import' if clean else 'forbidden imports found'}")
     sample = oracle_bin / "case_exception_pointer.exe"
     if sample.exists():
         print(f"oracle  {sample.name} imports {', '.join(imports_of(readobj, sample))}")
@@ -152,6 +187,12 @@ def main() -> int:
             total = total + 1
             if compare(case, oracle, arguments.ours_bin, suffix, arguments.log_dir):
                 matched = matched + 1
+    for case in EXPECTED_CASES:
+        if selected and case not in selected:
+            continue
+        total = total + 1
+        if matches_expected(case, arguments.ours_bin, arguments.log_dir):
+            matched = matched + 1
     clean = scan(arguments.readobj, arguments.ours_bin, arguments.oracle_bin)
     print(f"summary: {matched}/{total} comparisons match; import scan {'clean' if clean else 'FAILED'}")
     return 0 if matched == total and clean else 1

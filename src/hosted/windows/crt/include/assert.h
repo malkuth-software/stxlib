@@ -1,6 +1,6 @@
-/* assert.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.2).
+/* assert.h for {x86_64,aarch64}-pc-windows-msvc (C17 7.2).
  *
- * A failed assertion calls ucrtbase.dll's _wassert with the expression, the
+ * A failed assertion calls the C library's _wassert with the expression, the
  * file and the line (Learn, "_assert, _wassert"); _wassert reports and
  * aborts. The two narrow literals become wide by concatenation with L"".
  * Like every assert.h, this one has no include guard: each inclusion
@@ -11,8 +11,8 @@
 #undef assert
 
 _STXLIB_CRT_BEGIN
-_STXLIB_UCRT void __cdecl _wassert(const wchar_t* message, const wchar_t* file, unsigned line);
-_STXLIB_UCRT void __cdecl _assert(const char* message, const char* file, unsigned line);
+_STXLIB_LIBC void __cdecl _wassert(const wchar_t* message, const wchar_t* file, unsigned line);
+_STXLIB_LIBC void __cdecl _assert(const char* message, const char* file, unsigned line);
 _STXLIB_CRT_END
 
 #ifdef NDEBUG

@@ -1,0 +1,509 @@
+"""The probes the generator runs on the Mac, against the SDK installed there, and the readers of
+their outputs.
+
+Each probe is a program or a compile we write. Nothing a probe reads or
+writes leaves the Mac; the generator keeps only the facts parsed here:
+
+- `ast_dump`: clang's JSON AST of the umbrella unit, per architecture and
+  language (Objective-C++ and C++), streamed through ast_stream.py.
+- `macro_names`: the names of the macros the SDK headers define, with the
+  header each comes from and whether it takes arguments (`-E -dD`; only the
+  name, the argument flag and the line marker are read).
+- `trial`: a unit of one candidate declaration per line, compiled until no
+  line fails (each failing line's candidate is dropped): decides which
+  macros are constants, lvalues, strings or member names.
+- `declared_types`: the type clang gives each probe variable
+  (`-ast-dump-filter=stxmac_`, so only our own declarations are dumped).
+- `values`: a program that prints sizes, alignments, offsets, enumerator
+  and constant values, macro values (with dladdr for addresses), function-
+  like macro tables over their inputs, and our inline helpers' results.
+  Built per architecture; the x86_64 build runs under Rosetta.
+- `symbols`: an object holding a table of addresses of every function and
+  variable used, whose relocations give each name's symbol spelling on
+  each architecture (the `$INODE64` and `$UNIX2003` families); `llvm-nm -m`
+  marks the weak imports (newer than the minimum). Linked against the SDK,
+  its bind table gives each symbol's install name, and its load commands
+  each library's versions.
+- `objc_methods`: a program that asks the Objective-C runtime for every
+  used method's type encoding.
+"""
+
+import json
+import os
+import pathlib
+import re
+import shlex
+import subprocess
+from typing import Iterable, Optional
+
+LINE_MARKER = re.compile(r'^# (\d+) "((?:[^"\\]|\\.)*)"')
+DEFINE = re.compile(r'^#define ([A-Za-z_][A-Za-z0-9_]*)(\()?')
+ERROR_LINE = re.compile(r'^(.*?):(\d+):\d+: (?:fatal )?error:')
+RELOCATION_SECTION = re.compile(r'^Relocation information \(([^,]+),([^)]+)\) (\d+) entries')
+CALL_TARGET = re.compile(r'^\s+(?:bl|callq|call|b|jmp|jmpq)\s+"?(_[A-Za-z0-9_$.]+)"?\s*$')
+DYLIB_USED = re.compile(r'^\s+(\S.*?) \(compatibility version ([0-9.]+), current version ([0-9.]+)\)')
+
+
+class ProbeError(RuntimeError):
+    pass
+
+
+def run(command: list, cwd: Optional[pathlib.Path] = None, check: bool = True,
+        stdout_path: Optional[pathlib.Path] = None) -> subprocess.CompletedProcess:
+    if stdout_path is not None:
+        with open(stdout_path, 'wb') as handle:
+            result = subprocess.run([str(part) for part in command], cwd=cwd, stdout=handle,
+                                    stderr=subprocess.PIPE)
+    else:
+        result = subprocess.run([str(part) for part in command], cwd=cwd, capture_output=True)
+    if check and result.returncode != 0:
+        raise ProbeError('%s\n%s' % (shlex.join(str(part) for part in command),
+                                     result.stderr.decode('utf-8', 'replace')[-6000:]))
+    return result
+
+
+class Toolchain:
+    """The Mac's compiler and SDK for one probe run."""
+
+    def __init__(self, clang: str, sdk: str, minimum: str, llvm_bin: str) -> None:
+        self.clang = clang
+        self.clangxx = str(pathlib.Path(clang).with_name('clang++'))
+        self.sdk = sdk
+        self.minimum = minimum
+        self.llvm_bin = llvm_bin
+
+    def tool(self, name: str) -> str:
+        return str(pathlib.Path(self.llvm_bin) / name)
+
+    def target(self, arch: str) -> str:
+        return '%s-apple-macos%s' % (arch, self.minimum)
+
+    def compile_flags(self, arch: str, language: str) -> list:
+        flags = ['-target', self.target(arch), '-isysroot', self.sdk, '-fno-modules', '-nostdinc++',
+                 '-Wno-everything', '-ferror-limit=0']
+        if language == 'objc':
+            flags = ['-x', 'objective-c++', '-std=gnu++20', '-fobjc-arc'] + flags
+        else:
+            flags = ['-x', 'c++', '-std=gnu++20'] + flags
+        return flags
+
+
+def umbrella_text(headers: Iterable[str]) -> str:
+    lines = ['// The SDK headers our sources include (tools/macos_api/roots.txt), for the probes.']
+    for header in sorted(headers):
+        lines.append('#include <%s>' % header)
+    return '\n'.join(lines) + '\n'
+
+
+def existing_headers(sdk: str, headers: Iterable[str]) -> list:
+    """The header names that exist in the SDK: usr/include/<name>, or <Framework>/<file> under
+    System/Library/Frameworks/<Framework>.framework/Headers (sub-frameworks included)."""
+    root = pathlib.Path(sdk)
+    found = []
+    for header in sorted(set(headers)):
+        if (root / 'usr/include' / header).is_file():
+            found.append(header)
+            continue
+        if '/' in header:
+            framework, rest = header.split('/', 1)
+            base = root / 'System/Library/Frameworks' / (framework + '.framework') / 'Headers' / rest
+            if base.is_file():
+                found.append(header)
+                continue
+            # Sub-frameworks (ApplicationServices' HIServices, CoreServices' CarbonCore).
+            nested = list((root / 'System/Library/Frameworks').glob(
+                '*.framework/Frameworks/%s.framework/Headers/%s' % (framework, rest)))
+            if nested:
+                found.append(header)
+    return found
+
+
+def ast_dump(toolchain: Toolchain, arch: str, language: str, umbrella: pathlib.Path,
+             out: pathlib.Path) -> pathlib.Path:
+    run([toolchain.clangxx] + toolchain.compile_flags(arch, language) +
+        ['-fsyntax-only', '-Xclang', '-ast-dump=json', str(umbrella)], stdout_path=out)
+    return out
+
+
+def parse_macro_definitions(text: str) -> dict:
+    """{name: {'file': header, 'function_like': bool}} from `-E -dD` output: only each
+    directive's name, whether a parameter list follows, and the line marker before it."""
+    macros = {}
+    current = ''
+    for line in text.splitlines():
+        marker = LINE_MARKER.match(line)
+        if marker:
+            current = json.loads('"' + marker.group(2) + '"')
+            continue
+        match = DEFINE.match(line)
+        if match:
+            macros[match.group(1)] = {'file': current, 'function_like': match.group(2) is not None}
+    return macros
+
+
+def macro_names(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: pathlib.Path) -> dict:
+    out = work / ('macros-%s.txt' % arch)
+    run([toolchain.clangxx] + toolchain.compile_flags(arch, 'objc') + ['-E', '-dD', str(umbrella)],
+        stdout_path=out)
+    return parse_macro_definitions(out.read_text(encoding='utf-8', errors='replace'))
+
+
+def failing_lines(stderr: str, source_name: str) -> set:
+    lines = set()
+    for line in stderr.splitlines():
+        match = ERROR_LINE.match(line)
+        if match and match.group(1).endswith(source_name):
+            lines.add(int(match.group(2)))
+    return lines
+
+
+def trial(toolchain: Toolchain, arch: str, language: str, umbrella: pathlib.Path, work: pathlib.Path,
+          name: str, candidates: dict, extra_flags: Iterable[str] = (), prefix: str = '') -> dict:
+    """Of {key: line text}, the candidates whose line compiles after the umbrella (and `prefix`,
+    fixed text of our own). Rounds drop every failing line until a round has none (at most 8)."""
+    remaining = dict(candidates)
+    head = ['#include "%s"' % umbrella] + (prefix.rstrip('\n').split('\n') if prefix else [])
+    for _ in range(8):
+        if not remaining:
+            return remaining
+        keys = sorted(remaining)
+        source = work / ('%s.mm' % name)
+        source.write_text('\n'.join(head + [remaining[key] for key in keys]) + '\n', encoding='utf-8')
+        result = run([toolchain.clangxx] + toolchain.compile_flags(arch, language) + list(extra_flags) +
+                     ['-fsyntax-only', str(source)], check=False)
+        if result.returncode == 0:
+            return remaining
+        failed = failing_lines(result.stderr.decode('utf-8', 'replace'), source.name)
+        if not failed or any(line <= len(head) for line in failed):
+            raise ProbeError('trial %s fails outside its candidate lines:\n%s'
+                             % (name, result.stderr.decode('utf-8', 'replace')[-4000:]))
+        for line in failed:
+            index = line - len(head) - 1
+            if 0 <= index < len(keys):
+                remaining.pop(keys[index], None)
+    raise ProbeError('trial %s did not settle' % name)
+
+
+def declared_types(toolchain: Toolchain, arch: str, language: str, umbrella: pathlib.Path,
+                   work: pathlib.Path, name: str, lines: dict) -> dict:
+    """{key: (qualType, desugaredQualType)} of `stxmac_<name>_<key>` variables declared by lines."""
+    source = work / ('%s.mm' % name)
+    keys = sorted(lines)
+    source.write_text('#include "%s"\n' % umbrella + '\n'.join(lines[key] for key in keys) + '\n',
+                      encoding='utf-8')
+    out = work / ('%s.json' % name)
+    run([toolchain.clangxx] + toolchain.compile_flags(arch, language) +
+        ['-fsyntax-only', '-Xclang', '-ast-dump=json', '-Xclang', '-ast-dump-filter=stxmac_' + name + '_',
+         str(source)], stdout_path=out)
+    return parse_filtered_dump(out.read_text(encoding='utf-8'), 'stxmac_' + name + '_')
+
+
+def parse_filtered_dump(text: str, prefix: str) -> dict:
+    """The filtered dump is a sequence of JSON objects (one per matching declaration)."""
+    decoder = json.JSONDecoder()
+    result = {}
+    index = 0
+    length = len(text)
+    while index < length:
+        while index < length and text[index] in ' \t\r\n':
+            index += 1
+        if index >= length:
+            break
+        if text[index] != '{':
+            # "Dumping <name>:" headers between the objects.
+            newline = text.find('\n', index)
+            index = length if newline < 0 else newline + 1
+            continue
+        node, index = decoder.raw_decode(text, index)
+        name = node.get('name', '')
+        if name.startswith(prefix):
+            spelling = node.get('type', {})
+            result[name[len(prefix):]] = (spelling.get('qualType', ''),
+                                          spelling.get('desugaredQualType', spelling.get('qualType', '')))
+    return result
+
+
+# --- the values program --------------------------------------------------------------------------
+VALUES_PRELUDE = r'''
+#include <dlfcn.h>
+#include <stdio.h>
+#include <string.h>
+static void stxmac_u(const char *key, __UINT64_TYPE__ value, int negative) {
+    printf("%s\tint\t%d\t%llu\n", key, negative, value);
+}
+static void stxmac_f(const char *key, double value) {
+    __UINT64_TYPE__ bits; memcpy(&bits, &value, sizeof bits);
+    printf("%s\tfloat\t%016llx\n", key, bits);
+}
+static void stxmac_s(const char *key, const char *text, __SIZE_TYPE__ size) {
+    printf("%s\tstring\t", key);
+    for (__SIZE_TYPE__ index = 0; index < size; ++index) { printf("%02x", (unsigned char)text[index]); }
+    printf("\n");
+}
+static void stxmac_p(const char *key, const void *pointer) {
+    Dl_info info; memset(&info, 0, sizeof info);
+    const char *symbol = "";
+    __UINT64_TYPE__ offset = 0;
+    /* Only a library's own symbol names an address: a pointer into this program is not one. */
+    if (pointer != 0 && dladdr(pointer, &info) != 0 && info.dli_sname != 0 && info.dli_saddr != 0 &&
+        info.dli_fname != 0 && (strncmp(info.dli_fname, "/usr/lib/", 9) == 0 ||
+                                strncmp(info.dli_fname, "/System/", 8) == 0)) {
+        symbol = info.dli_sname;
+        offset = (__UINT64_TYPE__)((const char *)pointer - (const char *)info.dli_saddr);
+    }
+    printf("%s\tpointer\t%llu\t%s\t%llu\n", key, (__UINT64_TYPE__)(__UINTPTR_TYPE__)pointer, symbol, offset);
+}
+static void stxmac_b(const char *key, const void *bytes, __SIZE_TYPE__ size) {
+    printf("%s\tbytes\t", key);
+    for (__SIZE_TYPE__ index = 0; index < size; ++index) { printf("%02x", ((const unsigned char *)bytes)[index]); }
+    printf("\n");
+}
+'''
+
+
+def values_source(umbrella: pathlib.Path, statements: list) -> str:
+    return ('#include "%s"\n' % umbrella + VALUES_PRELUDE + 'int main(void) {\n' +
+            ''.join('    %s\n' % statement for statement in statements) + '    return 0;\n}\n')
+
+
+def parse_values(text: str) -> dict:
+    values = {}
+    for line in text.splitlines():
+        parts = line.split('\t')
+        if len(parts) < 3:
+            continue
+        key, kind = parts[0], parts[1]
+        if kind == 'int':
+            magnitude = int(parts[3])
+            values[key] = ('int', magnitude - (1 << 64) if parts[2] == '1' else magnitude)
+        elif kind == 'float':
+            values[key] = ('float', parts[2])
+        elif kind == 'string':
+            values[key] = ('string', bytes.fromhex(parts[2]))
+        elif kind == 'pointer':
+            values[key] = ('pointer', int(parts[2]), parts[3], int(parts[4]))
+        elif kind == 'bytes':
+            values[key] = ('bytes', bytes.fromhex(parts[2]))
+    return values
+
+
+def build_and_run(toolchain: Toolchain, arch: str, language: str, source: pathlib.Path,
+                  executable: pathlib.Path, link_flags: Iterable[str]) -> str:
+    flags = toolchain.compile_flags(arch, language)
+    run([toolchain.clangxx] + flags + [str(source), '-o', str(executable)] + list(link_flags))
+    command = [str(executable)]
+    if arch == 'x86_64' and os.uname().machine == 'arm64':
+        command = ['arch', '-x86_64'] + command
+    return run(command).stdout.decode('utf-8')
+
+
+def values(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: pathlib.Path, statements: list,
+           link_flags: Iterable[str], name: str = 'values') -> dict:
+    source = work / ('%s-%s.mm' % (name, arch))
+    source.write_text(values_source(umbrella, statements), encoding='utf-8')
+    output = build_and_run(toolchain, arch, 'objc', source, work / ('%s-%s' % (name, arch)), link_flags)
+    return parse_values(output)
+
+
+# --- symbols -------------------------------------------------------------------------------------
+def symbols_source(umbrella: pathlib.Path, names: list, raw: list, classes: list) -> str:
+    """A table of the address of every C name (spelling probe), raw symbol names declared by asm
+    label, and a class reference per Objective-C class (weak-import probe)."""
+    lines = ['#include "%s"' % umbrella]
+    for index, symbol in enumerate(raw):
+        lines.append('extern "C" char stxmac_raw_%d __asm__("%s");' % (index, symbol))
+    lines.append('extern "C" __attribute__((used)) const void *const stxmac_refs[] = {')
+    for name in names:
+        lines.append('    (const void *)&%s,' % name)
+    for index in range(len(raw)):
+        lines.append('    (const void *)&stxmac_raw_%d,' % index)
+    lines.append('    0};')
+    for index, name in enumerate(classes):
+        lines.append('extern "C" __attribute__((used)) const void *stxmac_class_%d(void) '
+                     '{ return (__bridge const void *)[%s class]; }' % (index, name))
+    lines.append('int main(void) { return stxmac_refs[0] == 0; }')
+    return '\n'.join(lines) + '\n'
+
+
+def parse_relocations(text: str) -> dict:
+    """{section: [(address, symbol)]} from `llvm-objdump --macho -r`."""
+    sections = {}
+    current = None
+    for line in text.splitlines():
+        header = RELOCATION_SECTION.match(line.strip())
+        if header:
+            current = '%s,%s' % (header.group(1).strip(), header.group(2).strip())
+            sections[current] = []
+            continue
+        parts = line.split()
+        if current is None or len(parts) < 7 or not re.fullmatch(r'[0-9a-fA-F]+', parts[0]):
+            continue
+        sections[current].append((int(parts[0], 16), parts[-1]))
+    return sections
+
+
+def parse_weak_undefined(text: str) -> set:
+    """Weak-import undefined symbols from `llvm-nm -m`."""
+    weak = set()
+    for line in text.splitlines():
+        if '(undefined)' in line and 'weak' in line.split('(undefined)', 1)[1].split('external')[0]:
+            weak.add(line.split()[-1])
+    return weak
+
+
+def library_short_name(path: str) -> str:
+    """The short name llvm-objdump's bind table uses for a library (its guess from the install
+    name): the framework's name, or the file name without lib's version and extension."""
+    match = re.search(r'/([A-Za-z0-9_]+)\.framework/', path)
+    if match:
+        return match.group(1)
+    base = path.rsplit('/', 1)[-1]
+    base = re.sub(r'\.dylib$', '', base)
+    base = re.sub(r'\.[A-Z]$', '', base)
+    return base
+
+
+def parse_dylibs_used(text: str) -> dict:
+    libraries = {}
+    for line in text.splitlines():
+        match = DYLIB_USED.match(line)
+        if match:
+            libraries[match.group(1)] = {'compatibility_version': match.group(2), 'current_version': match.group(3)}
+    return libraries
+
+
+def parse_binds(text: str) -> dict:
+    """{symbol: short library name} from `llvm-objdump --macho --bind --lazy-bind --weak-bind`."""
+    binds = {}
+    for line in text.splitlines():
+        parts = line.split()
+        if not parts or not parts[0].startswith('__') or not parts[-1].startswith('_'):
+            continue
+        if len(parts) >= 7:
+            binds.setdefault(parts[-1], parts[-2])   # bind: segment section address type addend dylib symbol
+        elif len(parts) == 5:
+            binds.setdefault(parts[-1], parts[3])    # lazy bind: segment section address dylib symbol
+    return binds
+
+
+def symbols(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: pathlib.Path, names: list,
+            raw: list, classes: list, link_flags: Iterable[str]) -> dict:
+    """{'spellings': {name: symbol}, 'raw': {raw: symbol}, 'weak': set, 'install': {symbol: path},
+    'libraries': {path: versions}} for one architecture."""
+    source = work / ('symbols-%s.mm' % arch)
+    source.write_text(symbols_source(umbrella, names, raw, classes), encoding='utf-8')
+    obj = work / ('symbols-%s.o' % arch)
+    run([toolchain.clangxx] + toolchain.compile_flags(arch, 'objc') + ['-c', str(source), '-o', str(obj)])
+    relocations = parse_relocations(run([toolchain.tool('llvm-objdump'), '--macho', '-r', str(obj)]).stdout
+                                    .decode('utf-8'))
+    entries = None
+    for section, items in relocations.items():
+        if len(items) == len(names) + len(raw):
+            entries = sorted(items)
+    if entries is None:
+        raise ProbeError('no relocation section of %d entries in %s' % (len(names) + len(raw), obj))
+    # Each pointer is eight bytes; the table's relocations, by address, are the names in order.
+    spellings = {}
+    for index, name in enumerate(names):
+        spellings[name] = entries[index][1]
+    raw_spellings = {}
+    for index, symbol in enumerate(raw):
+        raw_spellings[symbol] = entries[len(names) + index][1]
+    weak = parse_weak_undefined(run([toolchain.tool('llvm-nm'), '-m', str(obj)]).stdout.decode('utf-8'))
+    executable = work / ('symbols-%s' % arch)
+    run([toolchain.clangxx, '-target', toolchain.target(arch), '-isysroot', toolchain.sdk, str(obj), '-o',
+         str(executable), '-Wl,-undefined,dynamic_lookup', '-Wl,-no_fixup_chains'] + list(link_flags))
+    binds = parse_binds(run([toolchain.tool('llvm-objdump'), '--macho', '--bind', '--lazy-bind', '--weak-bind',
+                             str(executable)]).stdout.decode('utf-8'))
+    libraries = parse_dylibs_used(run([toolchain.tool('llvm-objdump'), '--macho', '--dylibs-used',
+                                       str(executable)]).stdout.decode('utf-8'))
+    by_short = {library_short_name(path): path for path in libraries}
+    install = {}
+    for symbol, short in binds.items():
+        if short in by_short:
+            install[symbol] = by_short[short]
+    return {'spellings': spellings, 'raw': raw_spellings, 'weak': weak, 'install': install,
+            'libraries': libraries}
+
+
+def call_targets(text: str) -> dict:
+    """{function label: [called symbols]} from an assembly listing."""
+    calls = {}
+    current = None
+    for line in text.splitlines():
+        if re.match(r'^_[A-Za-z0-9_]+:', line):
+            current = line.split(':', 1)[0]
+            calls[current] = []
+            continue
+        match = CALL_TARGET.match(line)
+        if match and current is not None:
+            calls[current].append(match.group(1))
+    return calls
+
+
+def lvalue_calls(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: pathlib.Path,
+                 names: list) -> dict:
+    """For macros that are lvalues reached through a call (errno): {macro: called symbol}."""
+    source = work / ('lvalue-calls-%s.mm' % arch)
+    lines = ['#include "%s"' % umbrella]
+    for index, name in enumerate(names):
+        lines.append('extern "C" __attribute__((used)) void *stxmac_lc_%d(void) { return (void *)&(%s); }'
+                     % (index, name))
+    source.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    listing = work / ('lvalue-calls-%s.s' % arch)
+    run([toolchain.clangxx] + toolchain.compile_flags(arch, 'objc') + ['-O1', '-S', str(source), '-o',
+                                                                         str(listing)])
+    calls = call_targets(listing.read_text(encoding='utf-8'))
+    result = {}
+    for index, name in enumerate(names):
+        targets = calls.get('_stxmac_lc_%d' % index, [])
+        if len(targets) == 1:
+            result[name] = targets[0]
+    return result
+
+
+# --- the Objective-C runtime ----------------------------------------------------------------------
+def objc_source(umbrella: pathlib.Path, queries: list) -> str:
+    lines = ['#include "%s"' % umbrella, '#include <objc/runtime.h>', '#include <stdio.h>',
+             'static void stxmac_m(const char *owner, int protocol, int instance, const char *name) {',
+             '    SEL selector = sel_registerName(name);',
+             '    const char *types = 0;',
+             '    if (protocol) {',
+             '        Protocol *found = objc_getProtocol(owner);',
+             '        if (found != 0) {',
+             '            struct objc_method_description d = protocol_getMethodDescription(found, selector, YES, instance);',
+             '            if (d.types == 0) { d = protocol_getMethodDescription(found, selector, NO, instance); }',
+             '            types = d.types;',
+             '        }',
+             '    } else {',
+             '        Class found = objc_getClass(owner);',
+             '        Method method = 0;',
+             '        if (found != 0) { method = instance ? class_getInstanceMethod(found, selector) : class_getClassMethod(found, selector); }',
+             '        if (method != 0) { types = method_getTypeEncoding(method); }',
+             '    }',
+             '    printf("%s\\t%d\\t%d\\t%s\\t%s\\n", owner, protocol, instance, name, types ? types : "");',
+             '}',
+             'int main(void) {']
+    for owner, protocol, instance, selector in queries:
+        lines.append('    stxmac_m("%s", %d, %d, "%s");' % (owner, int(protocol), int(instance), selector))
+    lines.append('    return 0;\n}')
+    return '\n'.join(lines) + '\n'
+
+
+def objc_methods(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: pathlib.Path, queries: list,
+                 link_flags: Iterable[str]) -> dict:
+    source = work / ('objc-%s.mm' % arch)
+    source.write_text(objc_source(umbrella, queries), encoding='utf-8')
+    output = build_and_run(toolchain, arch, 'objc', source, work / ('objc-%s' % arch), link_flags)
+    result = {}
+    for line in output.splitlines():
+        parts = line.split('\t')
+        if len(parts) == 5:
+            result[(parts[0], parts[1] == '1', parts[2] == '1', parts[3])] = parts[4]
+    return result
+
+
+def strip_offsets(encoding: str) -> str:
+    """A method type encoding without its frame offsets (`v24@0:8@16` -> `v@:@`)."""
+    # Digits after '[' (an array's count) or 'b' (a bit-field's width) are part of a type.
+    return re.sub(r'(?<![\[0-9b])\d+', '', encoding)

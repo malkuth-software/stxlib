@@ -32,7 +32,8 @@ find_package(Threads REQUIRED)
 # FreeBSD 15.2 joins with A1 platform-rest). Linux is glibc or musl by the C
 # library's own macro. FreeBSD is named by CMAKE_SYSTEM_NAME, which CMake
 # sets on a FreeBSD host and a cross toolchain file sets for a cross-build
-# (the integrator's aarch64-freebsd.cmake). Emscripten (owner decision
+# (template_harness harness/cmake/llvm-freebsd-x64.cmake and
+# llvm-freebsd-arm64.cmake, over the appliance's sysroots). Emscripten (owner decision
 # 2026-11-15, in 1.0 after M3) is named by the same variable, which
 # Emscripten's own platform file sets (cmake/Modules/Platform/
 # Emscripten.cmake:17 at emscripten 6.0.13); cmake/emscripten.cmake is the
@@ -691,7 +692,7 @@ set(STXLIB_HOSTED_FREEBSD_SOURCES
     src/hosted/elf/image_regions_elf.cpp
     src/hosted/freebsd/atomic_wait_freebsd.cpp
     src/hosted/freebsd/process_freebsd.cpp
-    src/hosted/cache_default.cpp)
+    src/hosted/freebsd/cache_freebsd.cpp)
 # Emscripten (owner decision 2026-11-15): the POSIX modules that hold on
 # Emscripten's musl and file system, and emscripten/ for the services a page
 # provides differently (clocks, traces, the wake channel, the zone name, the
@@ -1256,6 +1257,31 @@ target_link_libraries(stxlib_mcp PUBLIC stxlib_algorithms stxlib_boundary)
 # Its headers reach thread state through threads.hpp, as the algorithms do.
 target_compile_definitions(stxlib_mcp PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>)
 
+# stx_dbus (include/stxlib/dbus.hpp, dbus_connection.hpp): a D-Bus client
+# of its own, the wire, SASL EXTERNAL and the bus conversation, over an
+# io::Loop stream (the boundary's). No libdbus, GLib or GObject. Its own
+# target, so a program that talks to no bus links none of it.
+set(STXLIB_DBUS_SOURCES
+    src/dbus/wire.cpp
+    src/dbus/connection.cpp
+    src/dbus/bus.cpp)
+add_library(stxlib_dbus STATIC ${STXLIB_DBUS_SOURCES})
+add_library(stxlib::dbus ALIAS stxlib_dbus)
+target_include_directories(stxlib_dbus
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_features(stxlib_dbus PUBLIC cxx_std_20)
+target_compile_options(stxlib_dbus PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_frame_pointers})
+set_target_properties(stxlib_dbus PROPERTIES
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
+    POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(stxlib_dbus PUBLIC stxlib_algorithms stxlib_boundary)
+target_compile_definitions(stxlib_dbus PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>)
+
 # stxlib::audio (include/stxlib/audio.hpp): device streams over each host's
 # audio system, the accepted resampler, the stream engine and its state
 # machine. Its own target, so a program that plays nothing links none of it
@@ -1457,7 +1483,7 @@ if(STXLIB_TESTS)
     endif()
 
     # The host C library's stream lock on stderr held by another thread:
-    # _lock_file/_unlock_file on Windows (STXlib's stdio.h and ucrtbase.def),
+    # _lock_file/_unlock_file on Windows (STXlib's stdio.h and C library),
     # flockfile/funlockfile elsewhere (tests/stream_lock_tests.cpp). Host C
     # library only, no STXlib. A lock never released hangs: the timeout ends
     # it; the case takes about 0.1 s.
@@ -1903,6 +1929,18 @@ if(STXLIB_TESTS)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
     endforeach()
+    # stxlib::dbus by class (tests/dbus_tests.cpp): every type's encoding
+    # byte for byte against the specification's layout, malformed input of
+    # each kind refused, recorded bus conversations replayed at every cut,
+    # and a client against a fake bus over a socket pair. Sockets are not a
+    # page's, so it is not built for the web.
+    if(NOT stxlib_web_tests)
+        add_executable(stxlib_dbus_tests tests/dbus_tests.cpp)
+        target_link_libraries(stxlib_dbus_tests PRIVATE stxlib::dbus)
+        target_compile_options(stxlib_dbus_tests PRIVATE ${stxlib_test_warnings})
+        add_test(NAME stxlib_dbus_tests COMMAND stxlib_dbus_tests)
+        set_tests_properties(stxlib_dbus_tests PROPERTIES TIMEOUT 60)
+    endif()
     # STXlib's outline-atomics helpers (tests/outline_atomics_tests.cpp):
     # every helper against a plain reference on the loop and, where the CPU
     # has LSE, on the LSE path, the register contract, detection, and a
@@ -2996,9 +3034,14 @@ if(STXLIB_TESTS)
         add_test(NAME stxlib_std_rules
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_std_rules.py
                     --profile stxlib --root ${CMAKE_CURRENT_SOURCE_DIR}
-                    # The Windows C library headers declare the functions the
-                    # rules forbid using; declaring them is their purpose.
-                    --exclude src/hosted/windows/crt/*
+                    # The Windows C library headers and the generated macOS
+                    # declarations declare the functions the rules forbid
+                    # using; declaring them is their purpose. The Windows C
+                    # library itself (src/hosted/windows/libc) defines them:
+                    # rand, qsort, atoi, strtok, setlocale and the rest there
+                    # are the C library's definitions, not calls.
+                    --exclude src/hosted/windows/crt/* --exclude src/hosted/windows/libc/*
+                    --exclude src/hosted/macos/api/*
                     ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
         # The globals gate (STXC F4; tools/check_globals.py, shrink-only
         # allowance tools/globals_allowance.txt) and its own tests.
@@ -3006,17 +3049,17 @@ if(STXLIB_TESTS)
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_globals.py
                     --root ${CMAKE_CURRENT_SOURCE_DIR}
                     --allowance ${CMAKE_CURRENT_SOURCE_DIR}/tools/globals_allowance.txt
-                    --exclude src/hosted/windows/crt/*
+                    --exclude src/hosted/windows/crt/* --exclude src/hosted/macos/api/*
                     ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
         add_test(NAME stxlib_globals_self_test
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_globals_tests.py)
-        # The UCRT headers' import check (tools/windows_libcxx/check_crt_headers.py):
-        # every _STXLIB_UCRT declaration is a ucrtbase.dll export, and
-        # src/hosted/windows/crt/ucrtbase.def lists exactly those.
+        # The C library's definition check (tools/windows_libcxx/check_crt_headers.py):
+        # every _STXLIB_LIBC and _STXLIB_LIBC_POSIX declaration in
+        # src/hosted/windows/crt/include is defined once in src/hosted/windows/libc,
+        # and the library defines nothing the C++ runtime or libc++ owns.
         add_test(NAME stxlib_crt_headers
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/check_crt_headers.py)
-        # Its export list readers (the snapshot and llvm-readobj's output, which the
-        # windows-arm64 job passes with --exports).
+        # Its readers and findings.
         add_test(NAME stxlib_crt_headers_self_test
             COMMAND ${Python3_EXECUTABLE} -I -B ${CMAKE_CURRENT_SOURCE_DIR}/tools/windows_libcxx/test_check_crt_headers.py)
         # The cast zone gate (STXC B2 G1; tools/check_casts.py, GUI.Forms'
@@ -3046,6 +3089,7 @@ if(STXLIB_TESTS)
                     --baseline tools/wait_baseline.txt
                     --exclude src/hosted/*/io_*.cpp --exclude src/hosted/io_*.hpp
                     --exclude src/hosted/windows/crt/* --exclude src/hosted/windows/api/include/*
+                    --exclude src/hosted/macos/api/*
                     --exclude runtime/*/test/*
                     src include runtime)
         add_test(NAME stxlib_wait_rules_self_test

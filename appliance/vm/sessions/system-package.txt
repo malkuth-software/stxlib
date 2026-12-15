@@ -1,0 +1,9 @@
+# The test host's system package (testhost_system_package.sh): root slot A
+# of the image on vtbd1 (MBR, slice 2, partition d), relabelled STXROOTNEW,
+# packaged as "system" version {version} and signed; the key is deleted
+# before the package leaves.
+fetch -q -o /tmp/make_package.sh {http}/make_package.sh && test "$(sha256 -q /tmp/make_package.sh)" = "{package_sha256}"
+mkdir -m 700 /tmp/sp && fetch -q -o /tmp/sp/key.pem {http}/key.pem && chmod 600 /tmp/sp/key.pem && mkdir -p /tmp/sp/src/system
+dd if=/dev/vtbd1s2d of=/tmp/sp/src/system/root.img bs=1m status=none && md=$(mdconfig -a -t vnode -f /tmp/sp/src/system/root.img) && tunefs -L STXROOTNEW /dev/$md >/dev/null && mkdir -p /tmp/sp/m && mount -o ro /dev/$md /tmp/sp/m && test "$(cat /tmp/sp/m/etc/stx/version)" = "{version}" && umount /tmp/sp/m && mdconfig -d -u $md && chmod 444 /tmp/sp/src/system/root.img
+sh /tmp/make_package.sh package /tmp/sp/key.pem system {version} /tmp/sp/src/system /tmp/sp/system.stxpkg && rm -f /tmp/sp/key.pem
+test ! -e /tmp/sp/key.pem && nc -N {recv} < /tmp/sp/system.stxpkg

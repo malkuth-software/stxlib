@@ -49,7 +49,8 @@
 // - stx_minmallocpp (the default): an allocation its lock-free common path
 //   can serve from the thread's own cached blocks still succeeds, any other
 //   returns null; a release its common path can finish still frees the
-//   block, any other returns at once and leaves the block in place
+//   block, one of an address that is no live block is refused as before,
+//   any other returns at once and leaves the block in place
 //   (src/state/stx_minmallocpp/allocator.hpp, "Process end"). Only blocks
 //   the calling thread already has cached can be served: a thread that
 //   never allocated before (its heap is the unbound sentinel, with nothing

@@ -1,14 +1,12 @@
-/* time.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.27).
+/* time.h for {x86_64,aarch64}-pc-windows-msvc (C17 7.27).
  *
- * time_t is 64 bits. ucrtbase.dll exports the 64-bit forms under Microsoft
+ * time_t is 64 bits. The library defines the 64-bit forms under Microsoft
  * names (_time64, _mktime64, _gmtime64, ...) and not the standard names, so
  * each standard function is an inline form over its 64-bit export (Learn,
  * "time, _time32, _time64" and the matching pages).
  *
  * clock_t is a 32-bit long and CLOCKS_PER_SEC is 1000 (Learn, "clock"). The
- * members of struct tm are in the C standard's order (probe: _gmtime64 of
- * 365 days + 3661 s gives sec 1, min 1, hour 1, mday 1, mon 0, year 71,
- * wday 5, yday 0, isdst 0).
+ * members of struct tm are in the C standard's order (crt/REFERENCES.md).
  */
 #ifndef STXLIB_CRT_TIME_H
 #define STXLIB_CRT_TIME_H
@@ -41,23 +39,23 @@ struct timespec {
     long tv_nsec;
 };
 
-_STXLIB_UCRT clock_t __cdecl clock(void);
-_STXLIB_UCRT __time64_t __cdecl _time64(__time64_t* result);
-_STXLIB_UCRT double __cdecl _difftime64(__time64_t later, __time64_t earlier);
-_STXLIB_UCRT __time64_t __cdecl _mktime64(struct tm* time);
-_STXLIB_UCRT __time64_t __cdecl _mkgmtime64(struct tm* time);
-_STXLIB_UCRT struct tm* __cdecl _gmtime64(const __time64_t* time);
-_STXLIB_UCRT struct tm* __cdecl _localtime64(const __time64_t* time);
-_STXLIB_UCRT errno_t __cdecl _gmtime64_s(struct tm* result, const __time64_t* time);
-_STXLIB_UCRT errno_t __cdecl _localtime64_s(struct tm* result, const __time64_t* time);
-_STXLIB_UCRT char* __cdecl _ctime64(const __time64_t* time);
-_STXLIB_UCRT int __cdecl _timespec64_get(struct timespec* result, int base);
-_STXLIB_UCRT char* __cdecl asctime(const struct tm* time);
-_STXLIB_UCRT size_t __cdecl strftime(char* buffer, size_t size, const char* format, const struct tm* time);
-_STXLIB_UCRT size_t __cdecl _strftime_l(char* buffer, size_t size, const char* format, const struct tm* time,
+_STXLIB_LIBC clock_t __cdecl clock(void);
+_STXLIB_LIBC __time64_t __cdecl _time64(__time64_t* result);
+_STXLIB_LIBC double __cdecl _difftime64(__time64_t later, __time64_t earlier);
+_STXLIB_LIBC __time64_t __cdecl _mktime64(struct tm* time);
+_STXLIB_LIBC __time64_t __cdecl _mkgmtime64(struct tm* time);
+_STXLIB_LIBC struct tm* __cdecl _gmtime64(const __time64_t* time);
+_STXLIB_LIBC struct tm* __cdecl _localtime64(const __time64_t* time);
+_STXLIB_LIBC errno_t __cdecl _gmtime64_s(struct tm* result, const __time64_t* time);
+_STXLIB_LIBC errno_t __cdecl _localtime64_s(struct tm* result, const __time64_t* time);
+_STXLIB_LIBC char* __cdecl _ctime64(const __time64_t* time);
+_STXLIB_LIBC int __cdecl _timespec64_get(struct timespec* result, int base);
+_STXLIB_LIBC char* __cdecl asctime(const struct tm* time);
+_STXLIB_LIBC size_t __cdecl strftime(char* buffer, size_t size, const char* format, const struct tm* time);
+_STXLIB_LIBC size_t __cdecl _strftime_l(char* buffer, size_t size, const char* format, const struct tm* time,
                                         _locale_t locale);
-_STXLIB_UCRT size_t __cdecl wcsftime(wchar_t* buffer, size_t size, const wchar_t* format, const struct tm* time);
-_STXLIB_UCRT void __cdecl _tzset(void);
+_STXLIB_LIBC size_t __cdecl wcsftime(wchar_t* buffer, size_t size, const wchar_t* format, const struct tm* time);
+_STXLIB_LIBC void __cdecl _tzset(void);
 
 _STXLIB_CRT_INLINE time_t __cdecl time(time_t* result) {
     const time_t now = _time64(result);
@@ -102,29 +100,25 @@ _STXLIB_CRT_INLINE errno_t __cdecl localtime_s(struct tm* result, const time_t* 
  * return their addresses), "_get_daylight", "_get_timezone",
  * "_get_tzname", "_get_dstbias", "asctime_s, _wasctime_s", "_strdate",
  * "_strtime". */
-_STXLIB_UCRT int* __cdecl __daylight(void);
-_STXLIB_UCRT long* __cdecl __dstbias(void);
-_STXLIB_UCRT long* __cdecl __timezone(void);
-_STXLIB_UCRT char** __cdecl __tzname(void);
+_STXLIB_LIBC int* __cdecl __daylight(void);
+_STXLIB_LIBC long* __cdecl __dstbias(void);
+_STXLIB_LIBC long* __cdecl __timezone(void);
+_STXLIB_LIBC char** __cdecl __tzname(void);
 #define _daylight (*__daylight())
 #define _dstbias (*__dstbias())
 #define _timezone (*__timezone())
 #define _tzname (__tzname())
-_STXLIB_UCRT errno_t __cdecl _get_daylight(int* hours);
-_STXLIB_UCRT errno_t __cdecl _get_dstbias(long* seconds);
-_STXLIB_UCRT errno_t __cdecl _get_timezone(long* seconds);
-_STXLIB_UCRT errno_t __cdecl _get_tzname(size_t* length, char* buffer, size_t size, int index);
-_STXLIB_UCRT errno_t __cdecl asctime_s(char* buffer, size_t size, const struct tm* time);
-_STXLIB_UCRT char* __cdecl _strdate(char* buffer);
-_STXLIB_UCRT char* __cdecl _strtime(char* buffer);
-_STXLIB_UCRT errno_t __cdecl _strdate_s(char* buffer, size_t size);
-_STXLIB_UCRT errno_t __cdecl _strtime_s(char* buffer, size_t size);
+_STXLIB_LIBC errno_t __cdecl _get_daylight(int* hours);
+_STXLIB_LIBC errno_t __cdecl _get_dstbias(long* seconds);
+_STXLIB_LIBC errno_t __cdecl _get_timezone(long* seconds);
+_STXLIB_LIBC errno_t __cdecl _get_tzname(size_t* length, char* buffer, size_t size, int index);
+_STXLIB_LIBC errno_t __cdecl asctime_s(char* buffer, size_t size, const struct tm* time);
 
 /* The POSIX name tzset (Learn: "_tzset"). The variables' POSIX names
- * (daylight, timezone, tzname) are not declared: ucrtbase.dll exports no
+ * (daylight, timezone, tzname) are not declared: the library defines no
  * variable to alias, and a macro would rename struct timeb's timezone. */
 #if _CRT_DECLARE_NONSTDC_NAMES
-_STXLIB_UCRT_POSIX void __cdecl tzset(void);
+_STXLIB_LIBC_POSIX void __cdecl tzset(void);
 #endif
 
 _STXLIB_CRT_END

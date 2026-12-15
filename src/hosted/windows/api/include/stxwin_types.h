@@ -17665,7 +17665,7 @@ typedef LPWNDCLASSEXA LPWNDCLASSEX;
 #endif
 
 /* minwindef.h */
-typedef WCHAR *LPWORD;
+typedef WORD *LPWORD;
 
 /* wingdi.h */
 typedef XFORM *LPXFORM;
@@ -30027,6 +30027,13 @@ struct STATDATA {
 };
 #pragma pack(pop)
 
+/* wtypes.h */
+typedef enum STATFLAG {
+    STATFLAG_DEFAULT = 0,
+    STATFLAG_NONAME = 1,
+    STATFLAG_NOOPEN = 2,
+} STATFLAG;
+
 /* propidlbase.h */
 #pragma pack(push, 8)
 struct STATPROPSETSTG {
@@ -30085,6 +30092,14 @@ struct STGOPTIONS {
 };
 #pragma pack(pop)
 
+/* objidlbase.h */
+typedef enum STGTY {
+    STGTY_STORAGE = 1,
+    STGTY_STREAM = 2,
+    STGTY_LOCKBYTES = 3,
+    STGTY_PROPERTY = 4,
+} STGTY;
+
 /* winuser.h */
 struct STICKYKEYS {
     UINT cbSize;
@@ -30096,6 +30111,13 @@ typedef enum STREAM_INFO_LEVELS {
     FindStreamInfoStandard = 0,
     FindStreamInfoMaxInfoLevel = 1,
 } STREAM_INFO_LEVELS;
+
+/* objidlbase.h */
+typedef enum STREAM_SEEK {
+    STREAM_SEEK_SET = 0,
+    STREAM_SEEK_CUR = 1,
+    STREAM_SEEK_END = 2,
+} STREAM_SEEK;
 
 /* imm.h */
 #ifdef UNICODE

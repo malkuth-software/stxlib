@@ -16,6 +16,9 @@
 //   - releases from another thread, a thread that exits holding blocks, a
 //     thread that exits leaving a part-used page, and threads that hand
 //     blocks round a ring;
+//   - usable_size agrees with release: at least the request for every
+//     live block at every size and alignment, and 0 for every address
+//     release refuses, before and after the release;
 //   - exhaustion and bad arguments as null; trim.
 
 #include "state/stx_minmallocpp/allocator.hpp"
@@ -37,6 +40,7 @@ using stxlib::usize;
 using stxlib::stx_minmallocpp::allocate;
 using stxlib::stx_minmallocpp::Release;
 using stxlib::stx_minmallocpp::release;
+using stxlib::stx_minmallocpp::usable_size;
 
 [[nodiscard]] bool aligned_to(const void* const block, const usize alignment) {
     const std::uintptr_t address = reinterpret_cast<std::uintptr_t>(block);
@@ -194,6 +198,45 @@ void refusals() {
     CHECK(release(mapped + 4096) == Release::refused);
     CHECK(release(mapped) == Release::released);
     CHECK(release(mapped) == Release::refused);
+}
+
+// usable_size answers as release decides: a live block's start gives at
+// least its request; every address release refuses gives 0.
+void sizes_agree_with_release() {
+    const usize sizes[] = {0, 1, 16, 17, 100, 129, 1000, 8193, 65537, 524289, 600000, 5000000, 40000000};
+    bool live_sizes = true;
+    bool refused_zero = true;
+    for (const usize size : sizes) {
+        for (usize alignment = 16; alignment <= static_cast<usize>(1) << 16; alignment *= 2) {
+            unsigned char* const block = static_cast<unsigned char*>(allocate(size, alignment));
+            if (block == nullptr) {
+                live_sizes = false;
+                continue;
+            }
+            const usize usable = usable_size(block);
+            if (usable < size || usable == 0) live_sizes = false;
+            if (usable_size(block + 16) != 0 || usable_size(block + 8) != 0) refused_zero = false;
+            if (release(block) != Release::released) live_sizes = false;
+            if (usable_size(block) != 0) refused_zero = false;
+        }
+    }
+    CHECK(live_sizes);
+    CHECK(refused_zero);
+    int on_the_stack = 0;
+    static int in_the_image = 0;
+    CHECK(usable_size(nullptr) == 0);
+    CHECK(usable_size(&on_the_stack) == 0);
+    CHECK(usable_size(&in_the_image) == 0);
+    unsigned char* const block = static_cast<unsigned char*>(allocate(100, 16));
+    CHECK(block != nullptr);
+    if (block == nullptr) return;
+    const std::uintptr_t address = reinterpret_cast<std::uintptr_t>(block);
+    const std::uintptr_t region = address & ~static_cast<std::uintptr_t>(stxlib::stx_minmallocpp::region_bytes - 1);
+    CHECK(usable_size(reinterpret_cast<void*>(region)) == 0);
+    const std::uintptr_t page = address & ~static_cast<std::uintptr_t>(stxlib::stx_minmallocpp::slice_bytes - 1);
+    CHECK(usable_size(reinterpret_cast<void*>(page + 585 * 112)) == 0);
+    CHECK(usable_size(block) == 112);
+    CHECK(release(block) == Release::released);
 }
 
 void bad_requests() {
@@ -422,6 +465,7 @@ int main() {
     every_class();
     pages_fill_and_drain();
     refusals();
+    sizes_agree_with_release();
     bad_requests();
     large_alignments();
     released_by_another_thread();

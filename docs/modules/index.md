@@ -24,7 +24,7 @@ and a header differ, the header wins and the page is a defect.
 | [Text processing](text.md) | `ascii.hpp`, `case_folding.hpp`, `transcode.hpp`, `unicode_properties.hpp`, `search.hpp`, `textlayout.hpp`, `markdown.hpp`, `syntax.hpp`, `json.hpp` |
 | [Glyphs: fonts, shaping, hinting and rasterizing](glyphs.md) | `font_file.hpp`, `glyph_store.hpp`, `glyph_shape.hpp`, `glyph_hinter.hpp`, `glyph_mask.hpp`, `glyph_face.hpp` |
 | [Other algorithms](algorithms.md) | `hash.hpp`, `crc32c.hpp`, `math.hpp`, `rounding.hpp`, `simd.hpp`, `heap.hpp`, `calendar.hpp`, `precedence.hpp`, `voting.hpp`, `row_height_index.hpp` |
-| [Platform services](platform.md) | `capabilities.hpp`, `clocks.hpp`, `local_time.hpp`, `console.hpp`, `environment.hpp`, `events.hpp`, `children.hpp`, `desktop.hpp`, `process.hpp`, `terminal.hpp`, `pipes.hpp`, `wake.hpp`, `library.hpp`, `images.hpp`, `stack_trace.hpp`, `web.hpp`, `surface.hpp`, `channels.hpp`, `mcp.hpp` |
+| [Platform services](platform.md) | `capabilities.hpp`, `clocks.hpp`, `local_time.hpp`, `console.hpp`, `environment.hpp`, `events.hpp`, `children.hpp`, `desktop.hpp`, `process.hpp`, `terminal.hpp`, `pipes.hpp`, `wake.hpp`, `library.hpp`, `images.hpp`, `stack_trace.hpp`, `web.hpp`, `surface.hpp`, `channels.hpp`, `mcp.hpp`, `dbus.hpp`, `dbus_connection.hpp` |
 | [The boundary: gates, shadow frames and trampolines](boundary.md) | `boundary.hpp`, `gate.hpp`, `shadow.hpp`, `trampoline.hpp`, `debugger_anchor.hpp` |
 
 [Modules](../modules.md) lists the ported modules and their state.

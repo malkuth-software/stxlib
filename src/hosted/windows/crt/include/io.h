@@ -1,4 +1,4 @@
-/* io.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll: the low-level file
+/* io.h for {x86_64,aarch64}-pc-windows-msvc: the low-level file
  * descriptor functions (Learn, "_open, _wopen", "_close", "_read", "_write",
  * "_lseek, _lseeki64", "_get_osfhandle", "_open_osfhandle", "_setmode",
  * "_isatty", "_dup, _dup2", "_commit", "_filelength, _filelengthi64",
@@ -18,30 +18,30 @@
 
 _STXLIB_CRT_BEGIN
 
-_STXLIB_UCRT int __cdecl _open(const char* path, int flags, ...);
-_STXLIB_UCRT int __cdecl _wopen(const wchar_t* path, int flags, ...);
-_STXLIB_UCRT errno_t __cdecl _sopen_s(int* descriptor, const char* path, int flags, int share, int permission);
-_STXLIB_UCRT errno_t __cdecl _wsopen_s(int* descriptor, const wchar_t* path, int flags, int share, int permission);
-_STXLIB_UCRT int __cdecl _close(int descriptor);
-_STXLIB_UCRT int __cdecl _read(int descriptor, void* buffer, unsigned count);
-_STXLIB_UCRT int __cdecl _write(int descriptor, const void* buffer, unsigned count);
-_STXLIB_UCRT long __cdecl _lseek(int descriptor, long offset, int origin);
-_STXLIB_UCRT long long __cdecl _lseeki64(int descriptor, long long offset, int origin);
-_STXLIB_UCRT long long __cdecl _filelengthi64(int descriptor);
-_STXLIB_UCRT errno_t __cdecl _chsize_s(int descriptor, long long size);
-_STXLIB_UCRT int __cdecl _commit(int descriptor);
-_STXLIB_UCRT int __cdecl _dup(int descriptor);
-_STXLIB_UCRT int __cdecl _dup2(int descriptor, int target);
-_STXLIB_UCRT int __cdecl _isatty(int descriptor);
-_STXLIB_UCRT int __cdecl _setmode(int descriptor, int mode);
-_STXLIB_UCRT intptr_t __cdecl _get_osfhandle(int descriptor);
-_STXLIB_UCRT int __cdecl _open_osfhandle(intptr_t handle, int flags);
-_STXLIB_UCRT int __cdecl _access(const char* path, int mode);
-_STXLIB_UCRT int __cdecl _waccess(const wchar_t* path, int mode);
-_STXLIB_UCRT int __cdecl _chmod(const char* path, int permission);
-_STXLIB_UCRT int __cdecl _wchmod(const wchar_t* path, int permission);
-_STXLIB_UCRT int __cdecl _unlink(const char* path);
-_STXLIB_UCRT int __cdecl _wunlink(const wchar_t* path);
+_STXLIB_LIBC int __cdecl _open(const char* path, int flags, ...);
+_STXLIB_LIBC int __cdecl _wopen(const wchar_t* path, int flags, ...);
+_STXLIB_LIBC errno_t __cdecl _sopen_s(int* descriptor, const char* path, int flags, int share, int permission);
+_STXLIB_LIBC errno_t __cdecl _wsopen_s(int* descriptor, const wchar_t* path, int flags, int share, int permission);
+_STXLIB_LIBC int __cdecl _close(int descriptor);
+_STXLIB_LIBC int __cdecl _read(int descriptor, void* buffer, unsigned count);
+_STXLIB_LIBC int __cdecl _write(int descriptor, const void* buffer, unsigned count);
+_STXLIB_LIBC long __cdecl _lseek(int descriptor, long offset, int origin);
+_STXLIB_LIBC long long __cdecl _lseeki64(int descriptor, long long offset, int origin);
+_STXLIB_LIBC long long __cdecl _filelengthi64(int descriptor);
+_STXLIB_LIBC errno_t __cdecl _chsize_s(int descriptor, long long size);
+_STXLIB_LIBC int __cdecl _commit(int descriptor);
+_STXLIB_LIBC int __cdecl _dup(int descriptor);
+_STXLIB_LIBC int __cdecl _dup2(int descriptor, int target);
+_STXLIB_LIBC int __cdecl _isatty(int descriptor);
+_STXLIB_LIBC int __cdecl _setmode(int descriptor, int mode);
+_STXLIB_LIBC intptr_t __cdecl _get_osfhandle(int descriptor);
+_STXLIB_LIBC int __cdecl _open_osfhandle(intptr_t handle, int flags);
+_STXLIB_LIBC int __cdecl _access(const char* path, int mode);
+_STXLIB_LIBC int __cdecl _waccess(const wchar_t* path, int mode);
+_STXLIB_LIBC int __cdecl _chmod(const char* path, int permission);
+_STXLIB_LIBC int __cdecl _wchmod(const wchar_t* path, int permission);
+_STXLIB_LIBC int __cdecl _unlink(const char* path);
+_STXLIB_LIBC int __cdecl _wunlink(const wchar_t* path);
 
 /* Learn: "_creat, _wcreat", "_chsize", "_eof", "_filelength", "_locking",
  * "_sopen, _wsopen", "_tell, _telli64", "_umask", "_mktemp, _wmktemp",
@@ -100,59 +100,59 @@ struct _wfinddata64i32_t {
 #define _wfindfirsti64 _wfindfirst64
 #define _wfindnexti64 _wfindnext64
 
-_STXLIB_UCRT int __cdecl _creat(const char* path, int permission);
-_STXLIB_UCRT int __cdecl _wcreat(const wchar_t* path, int permission);
-_STXLIB_UCRT int __cdecl _chsize(int descriptor, long size);
-_STXLIB_UCRT int __cdecl _eof(int descriptor);
-_STXLIB_UCRT long __cdecl _filelength(int descriptor);
-_STXLIB_UCRT int __cdecl _locking(int descriptor, int mode, long count);
-_STXLIB_UCRT int __cdecl _sopen(const char* path, int flags, int share, ...);
-_STXLIB_UCRT int __cdecl _wsopen(const wchar_t* path, int flags, int share, ...);
-_STXLIB_UCRT long __cdecl _tell(int descriptor);
-_STXLIB_UCRT long long __cdecl _telli64(int descriptor);
-_STXLIB_UCRT int __cdecl _umask(int mask);
-_STXLIB_UCRT errno_t __cdecl _umask_s(int mask, int* previous);
-_STXLIB_UCRT char* __cdecl _mktemp(char* name_template);
-_STXLIB_UCRT wchar_t* __cdecl _wmktemp(wchar_t* name_template);
-_STXLIB_UCRT errno_t __cdecl _mktemp_s(char* name_template, size_t size);
-_STXLIB_UCRT errno_t __cdecl _wmktemp_s(wchar_t* name_template, size_t size);
-_STXLIB_UCRT errno_t __cdecl _access_s(const char* path, int mode);
-_STXLIB_UCRT errno_t __cdecl _waccess_s(const wchar_t* path, int mode);
-_STXLIB_UCRT int __cdecl _pipe(int* descriptors, unsigned size, int text_mode);
-_STXLIB_UCRT intptr_t __cdecl _findfirst64(const char* pattern, struct _finddata64_t* found);
-_STXLIB_UCRT intptr_t __cdecl _wfindfirst64(const wchar_t* pattern, struct _wfinddata64_t* found);
-_STXLIB_UCRT intptr_t __cdecl _findfirst64i32(const char* pattern, struct _finddata64i32_t* found);
-_STXLIB_UCRT intptr_t __cdecl _wfindfirst64i32(const wchar_t* pattern, struct _wfinddata64i32_t* found);
-_STXLIB_UCRT int __cdecl _findnext64(intptr_t handle, struct _finddata64_t* found);
-_STXLIB_UCRT int __cdecl _wfindnext64(intptr_t handle, struct _wfinddata64_t* found);
-_STXLIB_UCRT int __cdecl _findnext64i32(intptr_t handle, struct _finddata64i32_t* found);
-_STXLIB_UCRT int __cdecl _wfindnext64i32(intptr_t handle, struct _wfinddata64i32_t* found);
-_STXLIB_UCRT int __cdecl _findclose(intptr_t handle);
+_STXLIB_LIBC int __cdecl _creat(const char* path, int permission);
+_STXLIB_LIBC int __cdecl _wcreat(const wchar_t* path, int permission);
+_STXLIB_LIBC int __cdecl _chsize(int descriptor, long size);
+_STXLIB_LIBC int __cdecl _eof(int descriptor);
+_STXLIB_LIBC long __cdecl _filelength(int descriptor);
+_STXLIB_LIBC int __cdecl _locking(int descriptor, int mode, long count);
+_STXLIB_LIBC int __cdecl _sopen(const char* path, int flags, int share, ...);
+_STXLIB_LIBC int __cdecl _wsopen(const wchar_t* path, int flags, int share, ...);
+_STXLIB_LIBC long __cdecl _tell(int descriptor);
+_STXLIB_LIBC long long __cdecl _telli64(int descriptor);
+_STXLIB_LIBC int __cdecl _umask(int mask);
+_STXLIB_LIBC errno_t __cdecl _umask_s(int mask, int* previous);
+_STXLIB_LIBC char* __cdecl _mktemp(char* name_template);
+_STXLIB_LIBC wchar_t* __cdecl _wmktemp(wchar_t* name_template);
+_STXLIB_LIBC errno_t __cdecl _mktemp_s(char* name_template, size_t size);
+_STXLIB_LIBC errno_t __cdecl _wmktemp_s(wchar_t* name_template, size_t size);
+_STXLIB_LIBC errno_t __cdecl _access_s(const char* path, int mode);
+_STXLIB_LIBC errno_t __cdecl _waccess_s(const wchar_t* path, int mode);
+_STXLIB_LIBC int __cdecl _pipe(int* descriptors, unsigned size, int text_mode);
+_STXLIB_LIBC intptr_t __cdecl _findfirst64(const char* pattern, struct _finddata64_t* found);
+_STXLIB_LIBC intptr_t __cdecl _wfindfirst64(const wchar_t* pattern, struct _wfinddata64_t* found);
+_STXLIB_LIBC intptr_t __cdecl _findfirst64i32(const char* pattern, struct _finddata64i32_t* found);
+_STXLIB_LIBC intptr_t __cdecl _wfindfirst64i32(const wchar_t* pattern, struct _wfinddata64i32_t* found);
+_STXLIB_LIBC int __cdecl _findnext64(intptr_t handle, struct _finddata64_t* found);
+_STXLIB_LIBC int __cdecl _wfindnext64(intptr_t handle, struct _wfinddata64_t* found);
+_STXLIB_LIBC int __cdecl _findnext64i32(intptr_t handle, struct _finddata64i32_t* found);
+_STXLIB_LIBC int __cdecl _wfindnext64i32(intptr_t handle, struct _wfinddata64i32_t* found);
+_STXLIB_LIBC int __cdecl _findclose(intptr_t handle);
 
 /* The POSIX names (Learn: each function's page, "The POSIX name ... is
  * deprecated"), imported under the Microsoft names (stxlib_crt_common.h). */
 #if _CRT_DECLARE_NONSTDC_NAMES
-_STXLIB_UCRT_POSIX int __cdecl access(const char* path, int mode);
-_STXLIB_UCRT_POSIX int __cdecl chmod(const char* path, int permission);
-_STXLIB_UCRT_POSIX int __cdecl chsize(int descriptor, long size);
-_STXLIB_UCRT_POSIX int __cdecl close(int descriptor);
-_STXLIB_UCRT_POSIX int __cdecl creat(const char* path, int permission);
-_STXLIB_UCRT_POSIX int __cdecl dup(int descriptor);
-_STXLIB_UCRT_POSIX int __cdecl dup2(int descriptor, int target);
-_STXLIB_UCRT_POSIX int __cdecl eof(int descriptor);
-_STXLIB_UCRT_POSIX long __cdecl filelength(int descriptor);
-_STXLIB_UCRT_POSIX int __cdecl isatty(int descriptor);
-_STXLIB_UCRT_POSIX int __cdecl locking(int descriptor, int mode, long count);
-_STXLIB_UCRT_POSIX long __cdecl lseek(int descriptor, long offset, int origin);
-_STXLIB_UCRT_POSIX char* __cdecl mktemp(char* name_template);
-_STXLIB_UCRT_POSIX int __cdecl open(const char* path, int flags, ...);
-_STXLIB_UCRT_POSIX int __cdecl read(int descriptor, void* buffer, unsigned count);
-_STXLIB_UCRT_POSIX int __cdecl setmode(int descriptor, int mode);
-_STXLIB_UCRT_POSIX int __cdecl sopen(const char* path, int flags, int share, ...);
-_STXLIB_UCRT_POSIX long __cdecl tell(int descriptor);
-_STXLIB_UCRT_POSIX int __cdecl umask(int mask);
-_STXLIB_UCRT_POSIX int __cdecl unlink(const char* path);
-_STXLIB_UCRT_POSIX int __cdecl write(int descriptor, const void* buffer, unsigned count);
+_STXLIB_LIBC_POSIX int __cdecl access(const char* path, int mode);
+_STXLIB_LIBC_POSIX int __cdecl chmod(const char* path, int permission);
+_STXLIB_LIBC_POSIX int __cdecl chsize(int descriptor, long size);
+_STXLIB_LIBC_POSIX int __cdecl close(int descriptor);
+_STXLIB_LIBC_POSIX int __cdecl creat(const char* path, int permission);
+_STXLIB_LIBC_POSIX int __cdecl dup(int descriptor);
+_STXLIB_LIBC_POSIX int __cdecl dup2(int descriptor, int target);
+_STXLIB_LIBC_POSIX int __cdecl eof(int descriptor);
+_STXLIB_LIBC_POSIX long __cdecl filelength(int descriptor);
+_STXLIB_LIBC_POSIX int __cdecl isatty(int descriptor);
+_STXLIB_LIBC_POSIX int __cdecl locking(int descriptor, int mode, long count);
+_STXLIB_LIBC_POSIX long __cdecl lseek(int descriptor, long offset, int origin);
+_STXLIB_LIBC_POSIX char* __cdecl mktemp(char* name_template);
+_STXLIB_LIBC_POSIX int __cdecl open(const char* path, int flags, ...);
+_STXLIB_LIBC_POSIX int __cdecl read(int descriptor, void* buffer, unsigned count);
+_STXLIB_LIBC_POSIX int __cdecl setmode(int descriptor, int mode);
+_STXLIB_LIBC_POSIX int __cdecl sopen(const char* path, int flags, int share, ...);
+_STXLIB_LIBC_POSIX long __cdecl tell(int descriptor);
+_STXLIB_LIBC_POSIX int __cdecl umask(int mask);
+_STXLIB_LIBC_POSIX int __cdecl unlink(const char* path);
+_STXLIB_LIBC_POSIX int __cdecl write(int descriptor, const void* buffer, unsigned count);
 #endif
 
 _STXLIB_CRT_END

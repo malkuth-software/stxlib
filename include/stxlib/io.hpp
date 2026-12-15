@@ -484,7 +484,9 @@ public:
     // user's connection, or one whose user the host does not say, is closed
     // unread and ListenerEvents::refused says why. connect_local refuses an
     // endpoint served by another user (permission_denied): a client never
-    // talks to an impostor that took the name first.
+    // talks to an impostor that took the name first. On Linux, a name that
+    // starts with a NUL byte (and holds no other) names an abstract socket,
+    // which connect_local reaches and listen_local refuses.
     [[nodiscard]] OperationResult<StreamId> connect_local(TextView name, const StreamOptions& options,
                                                           const StreamEvents& events) noexcept;
     [[nodiscard]] OperationResult<ListenerId> listen_local(TextView name, const ListenerOptions& options) noexcept;

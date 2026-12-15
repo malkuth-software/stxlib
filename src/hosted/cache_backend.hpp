@@ -1,8 +1,9 @@
 #pragma once
 
 // The machine's data caches, as each family's cache module reports them
-// (macos/cache_macos.cpp, linux/cache_linux.cpp; cache_default.cpp for the
-// families that report nothing); exactly one is linked. stx_fft's walk lays
+// (macos/cache_macos.cpp, linux/cache_linux.cpp, freebsd/cache_freebsd.cpp;
+// cache_default.cpp for the families that report nothing); exactly one is
+// linked. stx_fft's walk lays
 // out its work buffers by them (src/algorithms/fft/walk_plan.cpp): the block
 // size of its depth-first passes and the gaps that keep runs a power of two
 // apart out of the same cache sets. The layout changes the order of

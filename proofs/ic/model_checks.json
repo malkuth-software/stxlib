@@ -324,7 +324,7 @@
     {
       "id": "stxlib.stx_minmallocpp.ownership_weak_memory",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "6512741b2ff571d85652fcce11d316a95ec90ebdad9aaa7ff260ccaac0dccaf0",
+      "declaration_sha256": "598fd023facf8633d11a04a8196dba8f630a591c6254714d7c71945c3264c12e",
       "sources": {
         "proofs/genmc/stx_minmallocpp_ownership.c": "4ace14826c29b35a221afa9962aa482fd118b4ea83b54bfa890995178a1ed482",
         "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5",
@@ -338,7 +338,7 @@
         "one page of one bitmap word and two releasing threads show every ordering of the protocol's operations on a page",
         "GenMC explores every execution RC11 allows for the model's bounded loops"
       ],
-      "recorded": "2026-12-12",
+      "recorded": "2026-12-15",
       "runs": [
         {
           "command": "genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_ownership.c",

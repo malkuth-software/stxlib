@@ -181,6 +181,10 @@ const char* command_name(Command command) noexcept {
     case Command::system_update: return "system-update";
     case Command::operation_state: return "operation-state";
     case Command::target_log_tail: return "target-log-tail";
+    case Command::poweroff: return "poweroff";
+    case Command::config_write_guarded: return "config-write-guarded";
+    case Command::config_confirm: return "config-confirm";
+    case Command::config_factory: return "config-factory";
     default: break;
     }
     // Fallback: a value outside the enumeration.
@@ -208,6 +212,10 @@ bool command_takes_name(Command command) noexcept {
     case Command::reboot:
     case Command::system_update:
     case Command::operation_state:
+    case Command::poweroff:
+    case Command::config_write_guarded:
+    case Command::config_confirm:
+    case Command::config_factory:
         return false;
     default:
         break;
@@ -227,6 +235,10 @@ bool command_operates(Command command) noexcept {
     case Command::program_rollback:
     case Command::program_check:
     case Command::system_update:
+    case Command::poweroff:
+    case Command::config_write_guarded:
+    case Command::config_confirm:
+    case Command::config_factory:
         return true;
     case Command::supervisor_state:
     case Command::list_services:
@@ -249,6 +261,7 @@ bool command_operates(Command command) noexcept {
 PayloadRule command_payload(Command command) noexcept {
     switch (command) {
     case Command::config_write:
+    case Command::config_write_guarded:
         return PayloadRule::config_text;
     case Command::program_install:
         return PayloadRule::install_source;
@@ -268,6 +281,9 @@ PayloadRule command_payload(Command command) noexcept {
     case Command::system_update:
     case Command::operation_state:
     case Command::target_log_tail:
+    case Command::poweroff:
+    case Command::config_confirm:
+    case Command::config_factory:
         return PayloadRule::none;
     default:
         break;

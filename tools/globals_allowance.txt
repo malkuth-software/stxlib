@@ -13,6 +13,91 @@ src/hosted/posix/minmallocpp_os_posix.cpp exit_key
 src/hosted/posix/minmallocpp_os_posix.cpp ended_mark
 src/hosted/posix/thread_exit_posix.cpp key
 src/hosted/posix/thread_exit_posix.cpp ended_mark
+# The Windows C library (src/hosted/windows/libc) owns the process state
+# the C standard gives it: the descriptor table, stdio streams, errno text,
+# the locale and multibyte state, environment and time caches, the console
+# and the startup records (arguments, exit tables, signal handlers). Each is
+# behind the library's own Lock, made once through an INIT_ONCE, or written
+# during startup; the gate's kinds do not know Lock or INIT_ONCE. They leave
+# the list as Lock carries the capability marks and each field its
+# GUARDED_BY, or its before-threads flag.
+src/hosted/windows/libc/conio.cpp console_lock
+src/hosted/windows/libc/conio.cpp console_input
+src/hosted/windows/libc/conio.cpp console_output
+src/hosted/windows/libc/conio.cpp pending_units
+src/hosted/windows/libc/conio.cpp pending_unit_count
+src/hosted/windows/libc/conio.cpp pending_bytes
+src/hosted/windows/libc/conio.cpp pending_byte_count
+src/hosted/windows/libc/conio.cpp pushed_byte
+src/hosted/windows/libc/conio.cpp key_prefix
+src/hosted/windows/libc/conio.cpp output_bytes
+src/hosted/windows/libc/conio.cpp output_byte_count
+src/hosted/windows/libc/conio.cpp output_high
+src/hosted/windows/libc/conversions.cpp prng_once
+src/hosted/windows/libc/conversions.cpp process_prng
+src/hosted/windows/libc/ctype.cpp wide_table
+src/hosted/windows/libc/ctype.cpp wide_table_once
+src/hosted/windows/libc/descriptors.cpp table_lock
+src/hosted/windows/libc/descriptors.cpp blocks
+src/hosted/windows/libc/descriptors.cpp standard_ready
+src/hosted/windows/libc/descriptors.cpp permission_mask
+src/hosted/windows/libc/environment.cpp cache_lock
+src/hosted/windows/libc/environment.cpp narrow_cache
+src/hosted/windows/libc/environment.cpp wide_cache
+src/hosted/windows/libc/errors.cpp errlist_storage
+src/hosted/windows/libc/errors.cpp errlist_once
+src/hosted/windows/libc/errors.cpp sys_nerr_value
+src/hosted/windows/libc/files.cpp temporary_counter
+src/hosted/windows/libc/locale.cpp only_locale
+src/hosted/windows/libc/locale.cpp locale_name
+src/hosted/windows/libc/locale.cpp wide_locale_name
+src/hosted/windows/libc/locale.cpp decimal_point
+src/hosted/windows/libc/locale.cpp empty_text
+src/hosted/windows/libc/locale.cpp wide_decimal_point
+src/hosted/windows/libc/locale.cpp wide_empty_text
+src/hosted/windows/libc/locale.cpp c_conventions
+src/hosted/windows/libc/multibyte.cpp mbrtowc_state
+src/hosted/windows/libc/multibyte.cpp mbrlen_state
+src/hosted/windows/libc/multibyte.cpp wcrtomb_state
+src/hosted/windows/libc/multibyte.cpp mbsrtowcs_state
+src/hosted/windows/libc/multibyte.cpp wcsrtombs_state
+src/hosted/windows/libc/multibyte.cpp mbrtoc16_state
+src/hosted/windows/libc/multibyte.cpp mbrtoc32_state
+src/hosted/windows/libc/multibyte.cpp c16rtomb_state
+src/hosted/windows/libc/multibyte.cpp c32rtomb_state
+src/hosted/windows/libc/multibyte.cpp mbtowc_state
+src/hosted/windows/libc/process.cpp own_thread_handle
+src/hosted/windows/libc/startup.cpp argument_count
+src/hosted/windows/libc/startup.cpp narrow_arguments
+src/hosted/windows/libc/startup.cpp wide_arguments
+src/hosted/windows/libc/startup.cpp narrow_environment
+src/hosted/windows/libc/startup.cpp wide_environment
+src/hosted/windows/libc/startup.cpp narrow_winmain_line
+src/hosted/windows/libc/startup.cpp program_image
+src/hosted/windows/libc/startup.cpp table_lock
+src/hosted/windows/libc/startup.cpp program_exit_table
+src/hosted/windows/libc/startup.cpp program_quick_exit_table
+src/hosted/windows/libc/startup.cpp thread_local_exit_callback
+src/hosted/windows/libc/startup.cpp exit_lock
+src/hosted/windows/libc/startup.cpp exiting_thread
+src/hosted/windows/libc/startup.cpp abort_behavior
+src/hosted/windows/libc/startup.cpp terminate_function
+src/hosted/windows/libc/startup.cpp signal_handlers
+src/hosted/windows/libc/startup.cpp console_handler_installed
+src/hosted/windows/libc/stdio.cpp standard_streams
+src/hosted/windows/libc/stdio.cpp list_lock
+src/hosted/windows/libc/stdio.cpp open_streams
+src/hosted/windows/libc/stdio.cpp exit_flush_once
+src/hosted/windows/libc/time.cpp zone
+src/hosted/windows/libc/time.cpp zone_daylight
+src/hosted/windows/libc/time.cpp zone_timezone
+src/hosted/windows/libc/time.cpp zone_dstbias
+src/hosted/windows/libc/time.cpp zone_names
+src/hosted/windows/libc/time.cpp zone_lock
+src/hosted/windows/libc/time.cpp zone_once
+src/hosted/windows/libc/time.cpp shared_tm
+src/hosted/windows/libc/time.cpp clock_start
+src/hosted/windows/libc/time.cpp clock_once
 src/hosted/windows/msvc_runtime/exception_ptr.cpp bad_alloc_block
 src/hosted/windows/msvc_runtime/runtime_state.cpp slots
 src/hosted/windows_msvc_startup/exit_table.cpp module_exit_table

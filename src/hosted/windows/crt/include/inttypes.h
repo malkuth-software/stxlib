@@ -1,9 +1,9 @@
-/* inttypes.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.8).
+/* inttypes.h for {x86_64,aarch64}-pc-windows-msvc (C17 7.8).
  *
  * The integer types are clang's own stdint.h's (this folder has no
  * stdint.h); so the format macros are clang's predefined __*_FMT*__ strings
- * for the same types, which keeps the two in step by construction. The UCRT
- * printf and scanf accept the hh, h, ll and no-prefix length modifiers these
+ * for the same types, which keeps the two in step by construction. The
+ * library's printf and scanf (llvm-libc's cores) accept the hh, h, ll and no-prefix length modifiers these
  * produce (C99 conformance, Learn "Format specification syntax").
  *
  * clang's inttypes.h includes this file unconditionally on this target.
@@ -21,12 +21,12 @@ typedef struct _imaxdiv_t {
     intmax_t rem;
 } imaxdiv_t;
 
-_STXLIB_UCRT intmax_t __cdecl imaxabs(intmax_t value);
-_STXLIB_UCRT imaxdiv_t __cdecl imaxdiv(intmax_t numerator, intmax_t denominator);
-_STXLIB_UCRT intmax_t __cdecl strtoimax(const char* text, char** end, int base);
-_STXLIB_UCRT uintmax_t __cdecl strtoumax(const char* text, char** end, int base);
-_STXLIB_UCRT intmax_t __cdecl wcstoimax(const wchar_t* text, wchar_t** end, int base);
-_STXLIB_UCRT uintmax_t __cdecl wcstoumax(const wchar_t* text, wchar_t** end, int base);
+_STXLIB_LIBC intmax_t __cdecl imaxabs(intmax_t value);
+_STXLIB_LIBC imaxdiv_t __cdecl imaxdiv(intmax_t numerator, intmax_t denominator);
+_STXLIB_LIBC intmax_t __cdecl strtoimax(const char* text, char** end, int base);
+_STXLIB_LIBC uintmax_t __cdecl strtoumax(const char* text, char** end, int base);
+_STXLIB_LIBC intmax_t __cdecl wcstoimax(const wchar_t* text, wchar_t** end, int base);
+_STXLIB_LIBC uintmax_t __cdecl wcstoumax(const wchar_t* text, wchar_t** end, int base);
 
 _STXLIB_CRT_END
 

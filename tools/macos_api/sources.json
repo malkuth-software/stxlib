@@ -1,0 +1,41 @@
+{
+  "comment": "Inputs of scan.py. Git sources are read at the revision, never from the working tree; a source without a revision is a plain directory whose every file is macOS-facing. STXMAC_SOURCE_<NAME> overrides a path (scan.py source_path).",
+  "first_party": ["stxlib/", "gui_forms/", "stx/", "stx_", "stxmac/", "devkit/", "pocket_reference/", "harness/"],
+  "sources": [
+    {"name": "stxlib", "path": "~/Developer/stxlib", "revision": "ad2214a43",
+     "roots": ["src", "include", "runtime"], "exclude": ["src/hosted/windows/", "src/hosted/macos/api/"]},
+    {"name": "gui_forms", "path": "~/Developer/gui_forms", "revision": "9f884bb1e",
+     "roots": ["src", "include", "demo", "examples"], "exclude": []},
+    {"name": "stx", "path": "~/Developer/stx", "revision": "35558afead7f5e5b0c10026153a21b6becb23b43",
+     "roots": [], "exclude": ["stx_conv/results/", "stx_vorbis/bench/results/"]},
+    {"name": "gui_forms_devkit", "path": "~/Developer/gui_forms_devkit", "revision": "13045b0a2b297c2368130e929194ac7c3b0acd3c",
+     "roots": ["programs", "views", "pocket_reference"], "exclude": []},
+    {"name": "llvm", "path": "~/Developer/work/llvm-23.1.7/llvm-project-23.1.7.src",
+     "roots": ["libcxx/include", "libcxx/src", "libcxxabi/src", "libcxxabi/include", "libunwind/src",
+               "libunwind/include", "compiler-rt/lib/builtins"],
+     "exclude": ["libcxx/src/support/win32/", "libcxx/src/support/ibm/", "libcxx/include/__support/ibm/",
+                 "libcxx/include/__support/win32/", "libcxx/include/__support/musl/",
+                 "libcxx/include/__support/newlib/", "libcxx/include/__support/openbsd/",
+                 "libcxx/include/__support/android/", "libcxx/include/__support/fuchsia/",
+                 "libcxx/include/__support/xlocale/"]}
+  ],
+  "extra_headers": ["TargetConditionals.h", "Availability.h", "AvailabilityMacros.h", "objc/objc.h",
+                    "objc/runtime.h", "objc/message.h", "Block.h", "dispatch/dispatch.h", "inttypes.h",
+                    "Foundation/Foundation.h", "AppKit/AppKit.h", "CoreFoundation/CoreFoundation.h"],
+  "extra_roots": [
+    "NSArray", "NSDictionary", "NSNumber", "NSValue", "NSString", "NSConstantString", "NSObject",
+    "arrayWithObjects", "dictionaryWithObjects", "objectAtIndexedSubscript", "setObject",
+    "objectForKeyedSubscript", "countByEnumeratingWithState", "NSFastEnumerationState",
+    "objc_enumerationMutation", "stringWithUTF8String", "valueWithBytes",
+    "numberWithBool", "numberWithChar", "numberWithUnsignedChar", "numberWithShort",
+    "numberWithUnsignedShort", "numberWithInt", "numberWithUnsignedInt", "numberWithLong",
+    "numberWithUnsignedLong", "numberWithLongLong", "numberWithUnsignedLongLong", "numberWithFloat",
+    "numberWithDouble", "numberWithInteger", "numberWithUnsignedInteger",
+    "alloc", "init", "new", "class", "self", "dealloc", "copy", "mutableCopy", "description",
+    "_Block_copy", "_Block_release", "BOOL", "IMP", "SEL", "Class", "id"
+  ],
+  "excluded_tokens": [
+    "check", "require", "verify", "nil", "Nil", "NULL", "YES", "NO", "assert", "offsetof",
+    "va_start", "va_end", "va_arg", "va_copy", "bool", "true", "false"
+  ]
+}
