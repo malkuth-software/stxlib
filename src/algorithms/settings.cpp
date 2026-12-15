@@ -91,6 +91,13 @@ struct Pending final {
     Vector<Utf8String> original{};
 };
 
+// A key the schema does not declare, to leave the file at the next save
+// (Store::remove_undeclared): where the file still holds `original`.
+struct Removal final {
+    Utf8String key{};
+    Vector<Utf8String> original{};
+};
+
 // A file as read: absent, or present with its identity, time and bytes.
 struct Snapshot final {
     bool present{false};
@@ -108,6 +115,7 @@ struct StoreState final {
     Path lock{};
     Vector<Value> values{};
     Vector<Pending> pending{};
+    Vector<Removal> removals{};
     EntryTable base{};
     u32 base_version{0}; // the version the file had on disk when read
     Snapshot snapshot{};
@@ -125,7 +133,9 @@ public:
     // Returned as a prvalue: MigrationEntries is neither copyable nor
     // movable (a borrow for one step), so only guaranteed elision builds it
     // in the caller.
-    [[nodiscard]] static MigrationEntries entries_of(EntryTable& table) noexcept { return MigrationEntries(table); }
+    [[nodiscard]] static MigrationEntries entries_of(EntryTable& table, const SchemaState& schema) noexcept {
+        return MigrationEntries(table, schema);
+    }
     [[nodiscard]] static const SchemaState* schema_of(const Schema& schema) noexcept {
         const SchemaState* const result = schema.state_.get();
         return result;
@@ -143,6 +153,7 @@ using detail::Entry;
 using detail::EntryTable;
 using detail::KeySpec;
 using detail::Pending;
+using detail::Removal;
 using detail::SchemaState;
 using detail::Snapshot;
 using detail::StoreState;
@@ -532,6 +543,32 @@ bool default_value(const KeySpec& spec, Value& value) noexcept {
     return assigned.succeeded();
 }
 
+// Whether `value` is the key's declared default. A key at its default has
+// no line in the file, so a later default reaches it.
+bool at_default(const KeySpec& spec, const Value& value) noexcept {
+    switch (spec.type) {
+    case ValueType::boolean:
+        return value.boolean == spec.boolean_default;
+    case ValueType::integer:
+        return value.integer == spec.integer_default;
+    case ValueType::real: {
+        // As written: 0 and -0 are two values in the file.
+        const text::NumberText mine = text::to_text(value.real);
+        const text::NumberText fallback = text::to_text(spec.real_default);
+        const bool result = mine.view() == fallback.view();
+        return result;
+    }
+    case ValueType::text:
+        return value.text.equals(spec.text_default.view());
+    case ValueType::choice:
+        return value.choice == spec.choice_default;
+    case ValueType::text_list:
+        return value.items.empty();
+    default:
+        return false;
+    }
+}
+
 // The value's text form, one entry per value (a list: one per item).
 bool serialize_value(const KeySpec& spec, const Value& value, Vector<Utf8String>& output) noexcept {
     output.clear();
@@ -568,6 +605,15 @@ bool serialize_value(const KeySpec& spec, const Value& value, Vector<Utf8String>
     OperationResult<Utf8String> copied = Utf8String::copy_of(single);
     if (copied.failed()) return false;
     const bool result = output.push(static_cast<OperationResult<Utf8String>&&>(copied).take_value()).succeeded();
+    return result;
+}
+
+// The lines the file holds for the key: none at its default, else its
+// text form.
+bool file_values(const KeySpec& spec, const Value& value, Vector<Utf8String>& output) noexcept {
+    output.clear();
+    if (at_default(spec, value)) return true;
+    const bool result = serialize_value(spec, value, output);
     return result;
 }
 
@@ -917,7 +963,7 @@ Migrated migrate(const SchemaState& schema, ParsedFile& parsed) noexcept {
     for (u32 from = parsed.version; from < schema.version; ++from) {
         const MigrationStep step = step_from(schema, from);
         if (step == nullptr) return Migrated::failed;
-        MigrationEntries entries = detail::SettingsAccess::entries_of(parsed.table);
+        MigrationEntries entries = detail::SettingsAccess::entries_of(parsed.table, schema);
         // STXLIB_EARLY_EXIT_WHOLE: the step runs on this table alone; no lock
         // is held and no store state is half-updated (the header).
         const OperationStatus stepped = step(entries);
@@ -1100,7 +1146,7 @@ OperationResult<Path> lock_path_of(const Path& directory) noexcept {
 constexpr Operation save_operation = "stxlib.settings.save";
 
 usize pending_count(const StoreState& state) noexcept {
-    usize result = 0;
+    usize result = state.removals.count();
     for (usize index = 0; index < state.pending.count(); ++index) {
         if (state.pending[index].changed) result = result + 1;
     }
@@ -1178,11 +1224,23 @@ bool merge(StoreState& state, const EntryTable& disk, EntryTable& merged, Vector
             if (!note_conflict(state, index)) return false;
             continue;
         }
-        if (!serialize_value(schema.keys[index], state.values[index], mine)) return false;
+        if (!file_values(schema.keys[index], state.values[index], mine)) return false;
         if (!replace_values(merged, key, mine, next)) return false;
         merged.entries = static_cast<Vector<Entry>&&>(next.entries);
         next.entries = Vector<Entry>();
         applied[index] = true;
+        written = written + 1;
+    }
+    // An undeclared key leaves where the disk still holds what this store
+    // read for it; another writer's newer value stays.
+    mine.clear();
+    for (usize index = 0; index < state.removals.count(); ++index) {
+        const TextView key = state.removals[index].key.view();
+        if (!values_of(disk, key, on_disk)) return false;
+        if (on_disk.empty() || !same_values(on_disk, state.removals[index].original)) continue;
+        if (!replace_values(merged, key, mine, next)) return false;
+        merged.entries = static_cast<Vector<Entry>&&>(next.entries);
+        next.entries = Vector<Entry>();
         written = written + 1;
     }
     return true;
@@ -1261,6 +1319,7 @@ OperationResult<SaveOutcome> save_locked(StoreState& state) noexcept {
         state.snapshot_valid = true;
         state.base.entries = static_cast<Vector<Entry>&&>(merged.entries);
         state.base_version = schema.version;
+        state.removals.clear();
         SaveOutcome outcome{};
         outcome.written = written;
         for (usize index = 0; index < state.pending.count(); ++index) {
@@ -1304,7 +1363,14 @@ OperationStatus change(StoreState& state, const usize index, Value& candidate, c
     if (!serialize_value(spec, state.values[index], before) || !serialize_value(spec, candidate, after)) {
         return exhausted(operation);
     }
-    if (same_values(before, after)) return OperationStatus::success();
+    if (same_values(before, after)) {
+        // The default where the file still holds a line for the key (one
+        // written equal to the default, or one refused when read): a change,
+        // so the save removes the line.
+        const bool line_left = !state.pending[index].changed && at_default(spec, candidate) &&
+                               count_of(state.base, spec.key.view()) != 0;
+        if (!line_left) return OperationStatus::success();
+    }
     if (!mark_changed(state, index)) return exhausted(operation);
     state.values[index] = static_cast<Value&&>(candidate);
     return OperationStatus::success();
@@ -1336,8 +1402,14 @@ bool view_table(const StoreState& state, EntryTable& output) noexcept {
     Vector<Utf8String> values;
     EntryTable next{};
     for (usize index = 0; index < schema.keys.count(); ++index) {
-        if (!serialize_value(schema.keys[index], state.values[index], values)) return false;
+        if (!file_values(schema.keys[index], state.values[index], values)) return false;
         if (!replace_values(output, schema.keys[index].key.view(), values, next)) return false;
+        output.entries = static_cast<Vector<Entry>&&>(next.entries);
+        next.entries = Vector<Entry>();
+    }
+    values.clear();
+    for (usize index = 0; index < state.removals.count(); ++index) {
+        if (!replace_values(output, state.removals[index].key.view(), values, next)) return false;
         output.entries = static_cast<Vector<Entry>&&>(next.entries);
         next.entries = Vector<Entry>();
     }
@@ -1369,6 +1441,7 @@ OperationStatus write_conflict_copy(StoreState& state) noexcept {
         state.pending[index].conflicted = false;
         state.pending[index].original.clear();
     }
+    state.removals.clear();
     return OperationStatus::success();
 }
 
@@ -1412,6 +1485,44 @@ TextView MigrationEntries::value(const TextView key, const usize index) const no
     }
     STXLIB_REQUIRE(false, "MigrationEntries::value: index past the key's values");
     return TextView();
+}
+
+usize MigrationEntries::key_count() const noexcept {
+    usize result = 0;
+    for (usize index = 0; index < (*table_).entries.count(); ++index) {
+        bool first = true;
+        for (usize before = 0; before < index; ++before) {
+            if ((*table_).entries[before].key.equals((*table_).entries[index].key.view())) {
+                first = false;
+                break;
+            }
+        }
+        if (first) result = result + 1;
+    }
+    return result;
+}
+
+TextView MigrationEntries::key(const usize index) const noexcept {
+    usize seen = 0;
+    for (usize at = 0; at < (*table_).entries.count(); ++at) {
+        bool first = true;
+        for (usize before = 0; before < at; ++before) {
+            if ((*table_).entries[before].key.equals((*table_).entries[at].key.view())) {
+                first = false;
+                break;
+            }
+        }
+        if (!first) continue;
+        if (seen == index) return (*table_).entries[at].key.view();
+        seen = seen + 1;
+    }
+    STXLIB_REQUIRE(false, "MigrationEntries::key: index past the keys");
+    return TextView();
+}
+
+bool MigrationEntries::declares(const TextView key) const noexcept {
+    const bool result = find_key(*schema_, key) < (*schema_).keys.count();
+    return result;
 }
 
 OperationStatus MigrationEntries::rename_key(const TextView from, const TextView to) noexcept {
@@ -1795,7 +1906,37 @@ TextView Store::item(const TextView key, const usize index) const& noexcept {
     return value.items[index].view();
 }
 
+bool Store::holds(const TextView key) const noexcept {
+    const StoreState& state = *state_;
+    const usize index = find_key(*state.schema, key);
+    if (index < (*state.schema).keys.count()) {
+        if (state.pending[index].changed) return !at_default((*state.schema).keys[index], state.values[index]);
+        return count_of(state.base, key) != 0;
+    }
+    for (usize at = 0; at < state.removals.count(); ++at) {
+        if (state.removals[at].key.equals(key)) return false;
+    }
+    return count_of(state.base, key) != 0;
+}
+
 // ---- Store: changes -----------------------------------------------------------
+
+OperationStatus Store::remove_undeclared(const TextView key) noexcept {
+    constexpr Operation operation = "stxlib.settings.remove_undeclared";
+    StoreState& state = *state_;
+    if (!valid_key(key)) return refused(ErrorKind::invalid_argument, operation, HostCode::invalid_name);
+    STXLIB_REQUIRE(find_key(*state.schema, key) == (*state.schema).keys.count(),
+                   "Store::remove_undeclared: a key the schema declares (reset it instead)");
+    if (count_of(state.base, key) == 0) return OperationStatus::success();
+    for (usize at = 0; at < state.removals.count(); ++at) {
+        if (state.removals[at].key.equals(key)) return OperationStatus::success();
+    }
+    Removal removal{};
+    if (removal.key.assign(key).failed()) return exhausted(operation);
+    if (!values_of(state.base, key, removal.original)) return exhausted(operation);
+    if (state.removals.push(static_cast<Removal&&>(removal)).failed()) return exhausted(operation);
+    return OperationStatus::success();
+}
 
 OperationStatus Store::set_boolean(const TextView key, const bool value) noexcept {
     constexpr Operation operation = "stxlib.settings.set_boolean";
