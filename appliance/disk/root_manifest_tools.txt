@@ -44,12 +44,13 @@
 /usr/bin/du
 /usr/bin/less
 /usr/bin/awk
+/usr/bin/bsdtar
 /usr/bin/tar
 /usr/bin/find
 /usr/bin/grep
 /usr/bin/head
 /usr/bin/tail
-/usr/bin/sha256
+/sbin/sha256
 /usr/bin/uname
 /bin/date
 /usr/bin/env
