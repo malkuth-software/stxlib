@@ -13,6 +13,7 @@
 #include "heap/heap.hpp"
 
 #include "state/stx_minmallocpp/allocator.hpp"
+#include "state/stx_minmallocpp/heap.hpp"
 
 namespace stxlib::windows_libc::heap {
 
@@ -26,6 +27,11 @@ constexpr size_t block_alignment = 16;
 void* allocate(const size_t bytes) noexcept {
     void* const block = stx_minmallocpp::allocate(bytes, block_alignment);
     return block;
+}
+
+bool owns(const void* const block) noexcept {
+    const bool result = stx_minmallocpp::owns(block);
+    return result;
 }
 
 bool release(void* const block) noexcept {

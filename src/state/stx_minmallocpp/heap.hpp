@@ -162,4 +162,12 @@ void retire_heap(Heap& heap) noexcept;
 [[nodiscard]] void* allocate_class_with(Heap& heap, usize class_index) noexcept;
 [[nodiscard]] Release release_with(Heap& heap, void* address) noexcept;
 
+// Whether `address` is the start of a live block, by the tests release
+// makes, decided without reading or writing the address or anything near
+// it and without a lock; it changes nothing. For a caller that checks a
+// block before it reads or writes the block's memory (the Windows C
+// library's heap, src/hosted/windows/libc/heap/minmallocpp.cpp). The answer
+// about a block another thread releases at the same moment may be either.
+[[nodiscard]] bool owns(const void* address) noexcept;
+
 } // namespace stxlib::stx_minmallocpp

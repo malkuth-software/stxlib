@@ -457,4 +457,11 @@ bool release_huge(const u32 cell, const uptr address) noexcept {
     return true;
 }
 
+bool huge_live(const u32 cell, const uptr address) noexcept {
+    const usize index = static_cast<usize>(cell - cell_huge_first);
+    if (index >= huge_capacity || address == 0) return false;
+    const bool result = structure.huge[index].block.load(std::memory_order_acquire) == address;
+    return result;
+}
+
 } // namespace stxlib::stx_minmallocpp

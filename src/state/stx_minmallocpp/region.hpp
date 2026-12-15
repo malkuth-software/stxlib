@@ -303,4 +303,8 @@ void decommit_idle_units() noexcept;
 // `address` is its start and it is live; false otherwise. Takes the lock.
 [[nodiscard]] bool release_huge(u32 cell, uptr address) noexcept;
 
+// Whether `address` is the start of the live huge block that directory cell
+// value `cell` names. Takes no lock and changes nothing.
+[[nodiscard]] bool huge_live(u32 cell, uptr address) noexcept;
+
 } // namespace stxlib::stx_minmallocpp

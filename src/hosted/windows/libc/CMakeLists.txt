@@ -28,15 +28,28 @@ endif()
 # image's own copy, by default; the sanitizer's allocator when the flags
 # enable AddressSanitizer (compiler-rt then defines malloc and its family);
 # the process heap only when asked.
+# The sanitizer backend needs AddressSanitizer's malloc, and the other two
+# define malloc themselves, which AddressSanitizer's runtime also does: a
+# choice that does not match the flags stops the configuration.
 if("${CMAKE_C_FLAGS} ${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_INIT}" MATCHES "-fsanitize=[^ ]*address")
+    set(stxlib_libc_address_sanitizer ON)
     set(stxlib_libc_heap_default sanitizer)
 else()
+    set(stxlib_libc_address_sanitizer OFF)
     set(stxlib_libc_heap_default minmallocpp)
 endif()
 set(STXLIB_LIBC_HEAP ${stxlib_libc_heap_default} CACHE STRING "The C library's heap: minmallocpp, sanitizer or process")
 set_property(CACHE STXLIB_LIBC_HEAP PROPERTY STRINGS minmallocpp sanitizer process)
 if(NOT STXLIB_LIBC_HEAP MATCHES "^(minmallocpp|sanitizer|process)$")
     message(FATAL_ERROR "STXLIB_LIBC_HEAP must be minmallocpp, sanitizer or process")
+endif()
+if(stxlib_libc_address_sanitizer AND NOT STXLIB_LIBC_HEAP STREQUAL "sanitizer")
+    message(FATAL_ERROR "STXLIB_LIBC_HEAP=${STXLIB_LIBC_HEAP} with -fsanitize=address: AddressSanitizer defines "
+                        "malloc too; use STXLIB_LIBC_HEAP=sanitizer")
+endif()
+if(NOT stxlib_libc_address_sanitizer AND STXLIB_LIBC_HEAP STREQUAL "sanitizer")
+    message(FATAL_ERROR "STXLIB_LIBC_HEAP=sanitizer needs -fsanitize=address in the compile flags: without it "
+                        "nothing defines malloc")
 endif()
 
 get_filename_component(stxlib_libc_root "${CMAKE_CURRENT_LIST_DIR}/../../../.." ABSOLUTE)
