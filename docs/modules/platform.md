@@ -4,7 +4,7 @@ Headers: `capabilities.hpp`, `clocks.hpp`, `local_time.hpp`, `console.hpp`,
 `environment.hpp`, `events.hpp`, `children.hpp`, `desktop.hpp`,
 `process.hpp`, `terminal.hpp`, `pipes.hpp`, `wake.hpp`, `library.hpp`,
 `images.hpp`, `stack_trace.hpp`, `web.hpp`, `surface.hpp`, `channels.hpp`,
-`mcp.hpp` (all under `include/stxlib/`). Files and paths, threads, entropy
+`mcp.hpp`, `dbus.hpp`, `dbus_connection.hpp` (all under `include/stxlib/`). Files and paths, threads, entropy
 and I/O have pages of their own: [files and paths](files-and-paths.md),
 [threads](threads.md), [random and entropy](random.md), [I/O](io.md).
 
@@ -71,6 +71,15 @@ kept as the foreign code.
   bound with a schema; arguments are validated before the handler runs and
   structured results before they are sent. Tools, resources, prompts,
   progress, cancellation and change notifications. No HTTP.
+- **D-Bus client** (`dbus.hpp`, `dbus_connection.hpp`, target
+  `stxlib::dbus`): the wire format (every type, header fields, the
+  specification's limits on length and depth), SASL EXTERNAL, Hello, method
+  calls and their replies, signals with match rules, and calls to our own
+  objects, over a stream of the [I/O layer](io.md). `Connection` is a pure
+  state machine; `Bus` moves its bytes over a loop the program serves.
+  Addresses `unix:path=` and, on Linux, `unix:abstract=`. No libdbus, GLib
+  or GObject. GUI.Forms reads the desktop portal and `org.a11y.Status`, and
+  publishes AT-SPI, through it.
 
 ## Images, libraries and traces
 

@@ -1256,6 +1256,31 @@ target_link_libraries(stxlib_mcp PUBLIC stxlib_algorithms stxlib_boundary)
 # Its headers reach thread state through threads.hpp, as the algorithms do.
 target_compile_definitions(stxlib_mcp PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>)
 
+# stx_dbus (include/stxlib/dbus.hpp, dbus_connection.hpp): a D-Bus client
+# of its own, the wire, SASL EXTERNAL and the bus conversation, over an
+# io::Loop stream (the boundary's). No libdbus, GLib or GObject. Its own
+# target, so a program that talks to no bus links none of it.
+set(STXLIB_DBUS_SOURCES
+    src/dbus/wire.cpp
+    src/dbus/connection.cpp
+    src/dbus/bus.cpp)
+add_library(stxlib_dbus STATIC ${STXLIB_DBUS_SOURCES})
+add_library(stxlib::dbus ALIAS stxlib_dbus)
+target_include_directories(stxlib_dbus
+    PUBLIC
+        $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+        $<INSTALL_INTERFACE:include>
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_compile_features(stxlib_dbus PUBLIC cxx_std_20)
+target_compile_options(stxlib_dbus PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_frame_pointers})
+set_target_properties(stxlib_dbus PROPERTIES
+    CXX_VISIBILITY_PRESET hidden
+    VISIBILITY_INLINES_HIDDEN ON
+    POSITION_INDEPENDENT_CODE ON)
+target_link_libraries(stxlib_dbus PUBLIC stxlib_algorithms stxlib_boundary)
+target_compile_definitions(stxlib_dbus PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>)
+
 # stxlib::audio (include/stxlib/audio.hpp): device streams over each host's
 # audio system, the accepted resampler, the stream engine and its state
 # machine. Its own target, so a program that plays nothing links none of it
@@ -1903,6 +1928,18 @@ if(STXLIB_TESTS)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
     endforeach()
+    # stxlib::dbus by class (tests/dbus_tests.cpp): every type's encoding
+    # byte for byte against the specification's layout, malformed input of
+    # each kind refused, recorded bus conversations replayed at every cut,
+    # and a client against a fake bus over a socket pair. Sockets are not a
+    # page's, so it is not built for the web.
+    if(NOT stxlib_web_tests)
+        add_executable(stxlib_dbus_tests tests/dbus_tests.cpp)
+        target_link_libraries(stxlib_dbus_tests PRIVATE stxlib::dbus)
+        target_compile_options(stxlib_dbus_tests PRIVATE ${stxlib_test_warnings})
+        add_test(NAME stxlib_dbus_tests COMMAND stxlib_dbus_tests)
+        set_tests_properties(stxlib_dbus_tests PROPERTIES TIMEOUT 60)
+    endif()
     # STXlib's outline-atomics helpers (tests/outline_atomics_tests.cpp):
     # every helper against a plain reference on the loop and, where the CPU
     # has LSE, on the LSE path, the register contract, detection, and a

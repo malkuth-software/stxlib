@@ -43,6 +43,7 @@
 #include "hosted/io_backend.hpp"
 
 #include <cerrno>
+#include <cstddef>
 #include <cstring>
 
 #include <fcntl.h>
@@ -119,12 +120,27 @@ void close_descriptor(const int descriptor) noexcept {
     return result;
 }
 
-// A local socket address for name, or false when it does not fit or holds
-// a NUL.
-[[nodiscard]] bool local_address(const TextView name, sockaddr_un& address) noexcept {
+// A local socket address for name and its length, or false when it does
+// not fit or holds a NUL. With `abstract_allowed` (connect_local on Linux),
+// a name whose first byte is NUL and that holds no other names an abstract
+// socket (unix(7)): its address is exactly the name's bytes, no
+// terminator. D-Bus buses announce such addresses (unix:abstract=).
+[[nodiscard]] bool local_address(const TextView name, sockaddr_un& address, socklen_t& length,
+                                 const bool abstract_allowed) noexcept {
     std::memset(&address, 0, sizeof address);
     address.sun_family = AF_UNIX;
+    length = sizeof address;
     if (name.count() == 0 || name.count() >= sizeof address.sun_path) return false;
+#if defined(__linux__)
+    if (abstract_allowed && name.data()[0] == 0 && name.count() > 1 &&
+        std::memchr(name.data() + 1, 0, name.count() - 1) == nullptr) {
+        std::memcpy(address.sun_path, name.data(), name.count());
+        length = static_cast<socklen_t>(offsetof(sockaddr_un, sun_path) + name.count());
+        return true;
+    }
+#else
+    static_cast<void>(abstract_allowed);
+#endif
     if (std::memchr(name.data(), 0, name.count()) != nullptr) return false;
     std::memcpy(address.sun_path, name.data(), name.count());
     return true;
@@ -485,7 +501,8 @@ void close_handle(LoopState& loop, const u32 slot) noexcept {
 OperationStatus listen(LoopState& loop, const u32 listener, const TextView name) noexcept {
     const Operation operation = "stxlib.io.listen_local";
     sockaddr_un address;
-    if (!local_address(name, address)) {
+    socklen_t address_length = 0;
+    if (!local_address(name, address, address_length, false)) {
         return host_failure::failed(ErrorKind::invalid_argument, operation, HostCode::invalid_value);
     }
     const int descriptor = stream_socket();
@@ -493,7 +510,7 @@ OperationStatus listen(LoopState& loop, const u32 listener, const TextView name)
         const int error = errno;
         return host_failure::failed(kind_of(error), operation, HostCode::none, posix::errno_code(error));
     }
-    if (::bind(descriptor, reinterpret_cast<const sockaddr*>(&address), sizeof address) != 0) {
+    if (::bind(descriptor, reinterpret_cast<const sockaddr*>(&address), address_length) != 0) {
         const int error = errno;
         close_descriptor(descriptor);
         const ErrorKind kind = error == EADDRINUSE ? ErrorKind::limit_exceeded : kind_of(error);
@@ -590,7 +607,8 @@ void close_listener(LoopState& loop, const u32 listener) noexcept {
 OperationResult<i64> connect_local(const TextView name) noexcept {
     const Operation operation = "stxlib.io.connect_local";
     sockaddr_un address;
-    if (!local_address(name, address)) {
+    socklen_t address_length = 0;
+    if (!local_address(name, address, address_length, true)) {
         return OperationResult<i64>::failure(
             host_failure::record(ErrorKind::invalid_argument, operation, HostCode::invalid_value));
     }
@@ -601,7 +619,7 @@ OperationResult<i64> connect_local(const TextView name) noexcept {
             host_failure::record(kind_of(error), operation, HostCode::none, posix::errno_code(error)));
     }
     for (;;) {
-        if (::connect(descriptor, reinterpret_cast<const sockaddr*>(&address), sizeof address) == 0) break;
+        if (::connect(descriptor, reinterpret_cast<const sockaddr*>(&address), address_length) == 0) break;
         const int error = errno;
         if (error == EINTR) continue;
         close_descriptor(descriptor);
