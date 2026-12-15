@@ -10,7 +10,7 @@ const: 39084
 #else
 const: 39072
 #endif
-enum: 749
+enum: 752
 #if defined(_M_ARM64)
 function: 5310
 #else
