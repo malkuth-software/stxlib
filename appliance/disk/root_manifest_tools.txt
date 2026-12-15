@@ -35,6 +35,7 @@
 /usr/sbin/gstat
 /sbin/dmesg
 /sbin/gpart
+/lib/geom/geom_part.so
 /sbin/growfs
 # The console's video mode (vt(4)) when a monitor is attached
 /usr/sbin/vidcontrol
