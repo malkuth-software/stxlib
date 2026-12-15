@@ -32,7 +32,8 @@ find_package(Threads REQUIRED)
 # FreeBSD 15.2 joins with A1 platform-rest). Linux is glibc or musl by the C
 # library's own macro. FreeBSD is named by CMAKE_SYSTEM_NAME, which CMake
 # sets on a FreeBSD host and a cross toolchain file sets for a cross-build
-# (the integrator's aarch64-freebsd.cmake). Emscripten (owner decision
+# (template_harness harness/cmake/llvm-freebsd-x64.cmake and
+# llvm-freebsd-arm64.cmake, over the appliance's sysroots). Emscripten (owner decision
 # 2026-11-15, in 1.0 after M3) is named by the same variable, which
 # Emscripten's own platform file sets (cmake/Modules/Platform/
 # Emscripten.cmake:17 at emscripten 6.0.13); cmake/emscripten.cmake is the
@@ -691,7 +692,7 @@ set(STXLIB_HOSTED_FREEBSD_SOURCES
     src/hosted/elf/image_regions_elf.cpp
     src/hosted/freebsd/atomic_wait_freebsd.cpp
     src/hosted/freebsd/process_freebsd.cpp
-    src/hosted/cache_default.cpp)
+    src/hosted/freebsd/cache_freebsd.cpp)
 # Emscripten (owner decision 2026-11-15): the POSIX modules that hold on
 # Emscripten's musl and file system, and emscripten/ for the services a page
 # provides differently (clocks, traces, the wake channel, the zone name, the
