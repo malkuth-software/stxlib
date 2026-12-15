@@ -1,0 +1,339 @@
+#!/usr/bin/env python3
+"""Unit tests of the macOS API generator's rules on small synthetic data.
+
+Usage:
+  python3 -I tools/macos_api/test_tools.py
+
+Needs no SDK, no compiler and no Mac: each test feeds the readers and
+emitters text written here (a dump fragment, a preprocessor listing, an
+objdump listing). The whole generator is checked by `generate.py --check`
+on the M4 and by facts_check.mm on both sides; these tests pin the rules
+those checks rely on, each over a class of inputs, not one case.
+"""
+
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import ast_stream  # noqa: E402
+import emit  # noqa: E402
+import generate  # noqa: E402
+import link_by_name  # noqa: E402
+import model  # noqa: E402
+import probes  # noqa: E402
+import scan  # noqa: E402
+
+
+def dump(nodes: list) -> str:
+    """A translation unit in clang's pretty-printed JSON layout (indent 2)."""
+    return json.dumps({'id': '0x1', 'kind': 'TranslationUnitDecl', 'inner': nodes}, indent=2)
+
+
+def record(name: str, fields: list, file: str = '', record_id: str = '0x10') -> dict:
+    node = {'id': record_id, 'kind': 'RecordDecl', 'name': name, 'tagUsed': 'struct', 'completeDefinition': True,
+            'inner': [{'kind': 'FieldDecl', 'name': field, 'type': {'qualType': spelling}} for field, spelling in fields]}
+    if file:
+        node['loc'] = {'file': file, 'line': 1}
+    return node
+
+
+class StreamTests(unittest.TestCase):
+    def test_spans_cover_every_top_level_node(self):
+        nodes = [record('a', [('x', 'int')], record_id='0x%x' % index) for index in range(1, 40)]
+        text = dump(nodes)
+        spans = list(ast_stream.top_level_spans(text))
+        self.assertEqual(len(spans), len(nodes))
+        for (begin, end), node in zip(spans, nodes):
+            self.assertEqual(json.loads(text[begin:end])['id'], node['id'])
+
+    def test_elided_file_follows_the_last_written_location(self):
+        # clang writes `file` only when it changes; nodes after it belong to that file, and an
+        # includedFrom block never changes the state.
+        nodes = [record('a', [('x', 'int')], '/sdk/usr/include/a.h', '0x2'),
+                 record('b', [('y', 'int')], '', '0x3'),
+                 {'id': '0x4', 'kind': 'TypedefDecl', 'name': 't', 'type': {'qualType': 'int'},
+                  'loc': {'file': '/sdk/usr/include/c.h', 'includedFrom': {'file': '/sdk/usr/include/a.h'}}},
+                 record('d', [('z', 'int')], '', '0x5')]
+        found = [(node['name'], file) for node, file in ast_stream.iter_nodes(dump(nodes), model.Model.wants)]
+        self.assertEqual(found, [('a', '/sdk/usr/include/a.h'), ('b', '/sdk/usr/include/a.h'),
+                                 ('t', '/sdk/usr/include/c.h'), ('d', '/sdk/usr/include/c.h')])
+
+    def test_extern_c_children_are_read(self):
+        nodes = [{'id': '0x9', 'kind': 'LinkageSpecDecl', 'language': 'C',
+                  'loc': {'file': '/sdk/usr/include/e.h'},
+                  'inner': [{'id': '0xa', 'kind': 'FunctionDecl', 'name': 'f', 'type': {'qualType': 'int (void)'}}]}]
+        found = [(node['name'], file) for node, file in ast_stream.iter_nodes(dump(nodes), model.Model.wants)]
+        self.assertEqual(found, [('f', '/sdk/usr/include/e.h')])
+
+
+class TypeTests(unittest.TestCase):
+    def test_nullability_never_survives(self):
+        for spelling in ('NSString * _Nonnull', 'id _Nullable', 'void (^ _Nullable)(BOOL)', 'char *_Null_unspecified *',
+                         'NSArray<NSString *> * _Nullable_result'):
+            cleaned = model.clean_type(spelling)
+            for word in ('_Nonnull', '_Nullable', '_Null_unspecified'):
+                self.assertNotIn(word, cleaned)
+
+    def test_references_name_tags_and_typedefs_not_keywords(self):
+        tags, names = model.type_references('const struct stat *restrict')
+        self.assertEqual(tags, {('struct', 'stat')})
+        self.assertNotIn('const', names)
+        self.assertNotIn('restrict', names)
+        tags, names = model.type_references('void (*)(int, siginfo_t *, void *)')
+        self.assertIn('siginfo_t', names)
+        self.assertNotIn('void', names)
+        self.assertNotIn('int', names)
+
+    def test_declarators_compose_every_shape(self):
+        cases = {
+            ('int', 'x'): 'int x',
+            ('char *', 'p'): 'char *p',
+            ('char[16]', 'a'): 'char a[16]',
+            ('unsigned int[2][3]', 'm'): 'unsigned int m[2][3]',
+            ('void (*)(int)', 'h'): 'void (*h)(int)',
+            ('void (^)(BOOL)', 'b'): 'void (^b)(BOOL)',
+            ('int (*)(void (*)(int), int)', 'g'): 'int (*g)(void (*)(int), int)',
+            ('void (*(*)(int))(int)', 'w'): '__typeof__(void (*(*)(int))(int)) w',
+        }
+        for (spelling, name), expected in cases.items():
+            self.assertEqual(emit.declarator(spelling, name), expected)
+
+    def test_function_declarators_spell_empty_lists_void(self):
+        self.assertEqual(emit.function_declarator('int ()', 'f'), 'int f(void)')
+        self.assertEqual(emit.function_declarator('char *(const char *, int)', 'g'), 'char *g(const char *, int)')
+        self.assertEqual(emit.function_declarator('void (*(int))(int)', 's'), '__typeof__(void (*(int))(int)) s')
+
+
+class LiteralTests(unittest.TestCase):
+    def test_integer_literals_round_trip_through_python(self):
+        for value, canonical in ((0, 'int'), (-1, 'int'), (2147483647, 'int'), (-2147483648, 'int'),
+                                 (4294967295, 'unsigned int'), (-9223372036854775808, 'long long'),
+                                 (18446744073709551615, 'unsigned long long'), (255, 'unsigned char')):
+            text = emit.int_literal(value, canonical)
+            stripped = text.strip('()').rstrip('uUlL')
+            if '-' in stripped and ' - ' in stripped:
+                left, right = stripped.split(' - ')
+                parsed = int(left.rstrip('uUlL'), 0) - int(right.rstrip('uUlL'), 0)
+            else:
+                parsed = int(stripped, 0)
+            self.assertEqual(parsed, value, text)
+
+    def test_float_literals_keep_every_bit(self):
+        import struct
+        for number in (0.0, -0.0, 1.0, 0.1, 1e300, 5e-324, 3.4028234663852886e38):
+            bits = struct.pack('>d', number).hex()
+            text = emit.float_literal(bits, 'double')
+            self.assertEqual(float.fromhex(text.strip('()').rstrip('fF')), number, text)
+        self.assertIn('__builtin_inf', emit.float_literal(struct.pack('>d', float('inf')).hex(), 'double'))
+        self.assertIn('__builtin_nan', emit.float_literal('7ff8000000000000', 'double'))
+
+    def test_string_literals_escape_everything_unprintable(self):
+        data = bytes(range(0, 256)) + b'\x00'
+        text = emit.string_literal(data)
+        self.assertTrue(text.startswith('"') and text.endswith('"'))
+        self.assertNotIn('\n', text)
+
+
+class SelectionTests(unittest.TestCase):
+    def built(self) -> model.Model:
+        result = model.Model()
+        result.add(record('stat', [('st_mode', 'mode_t'), ('st_dev', 'dev_t')]), '/sdk/usr/include/sys/stat.h')
+        for name, spelling in (('mode_t', '__darwin_mode_t'), ('__darwin_mode_t', '__uint16_t'),
+                               ('__uint16_t', 'unsigned short'), ('dev_t', '__int32_t'), ('__int32_t', 'int'),
+                               ('unused_t', 'int')):
+            result.add({'kind': 'TypedefDecl', 'name': name, 'type': {'qualType': spelling}}, '/sdk/usr/include/t.h')
+        result.add({'kind': 'FunctionDecl', 'name': 'stat', 'type': {'qualType': 'int (const char *, struct stat *)'}},
+                   '/sdk/usr/include/sys/stat.h')
+        return result
+
+    def test_closure_follows_types_and_stops_there(self):
+        selection = model.select(self.built(), {'stat'})
+        self.assertIn('stat', selection.functions)
+        self.assertIn('struct stat', selection.records)
+        self.assertTrue({'mode_t', '__darwin_mode_t', '__uint16_t', 'dev_t', '__int32_t'} <= selection.typedefs)
+        self.assertNotIn('unused_t', selection.typedefs)
+
+    def test_member_filter_keeps_only_used_selectors(self):
+        member = {'selector': 'initWithFrame:', 'instance': True}
+        self.assertTrue(model.member_wanted(member, {'initWithFrame'}))
+        self.assertFalse(model.member_wanted(member, {'initWithCoder'}))
+        prop = {'name': 'hidden', 'getter': 'isHidden', 'setter': ''}
+        self.assertTrue(model.member_wanted(prop, {'setHidden'}))
+        self.assertTrue(model.member_wanted(prop, {'isHidden'}))
+
+
+class MergeTests(unittest.TestCase):
+    def test_conditions_name_exactly_the_variants_that_differ(self):
+        variants = {}
+        for arch, language in emit.VARIANTS:
+            blocks = {}
+            same = emit.Block('typedef', 'same_t', 'typedef int same_t;')
+            arch_only = emit.Block('typedef', 'long_t', 'typedef %s long_t;' % ('long' if arch == 'arm64' else 'long long'))
+            blocks[same.key] = same
+            blocks[arch_only.key] = arch_only
+            if language == 'objc':
+                objc = emit.Block('class', 'NSObject', '@interface NSObject\n@end')
+                blocks[objc.key] = objc
+            variants[(arch, language)] = blocks
+        text = '\n'.join(emit.merge(variants)['system'])
+        self.assertIn('typedef int same_t;', text)
+        self.assertNotIn('#if defined(__aarch64__)\ntypedef int same_t', text)
+        self.assertIn('#if defined(__aarch64__)\ntypedef long long_t;\n#elif defined(__x86_64__)\ntypedef long long long_t;', text)
+        self.assertIn('#if defined(__OBJC__)\n@interface NSObject', text)
+
+    def test_order_puts_every_dependency_first(self):
+        blocks = {}
+        for index in range(30):
+            deps = {('typedef', 't%02d' % (index - 1))} if index else set()
+            block = emit.Block('typedef', 't%02d' % index, 'typedef t%02d;' % index, deps)
+            blocks[block.key] = block
+        order = emit.topological(dict(reversed(list(blocks.items()))))
+        self.assertEqual(order, sorted(blocks))
+
+    def test_forbidden_text_refuses_sdk_paths(self):
+        for text in ('/Applications/Xcode.app/x', 'MacOSX15.sdk/usr', '(anonymous struct at x.h:1)'):
+            with self.assertRaises(ValueError):
+                emit.check_text(text)
+
+
+class ProbeOutputTests(unittest.TestCase):
+    def test_macro_listing_records_the_defining_header(self):
+        text = '\n'.join(['# 1 "/sdk/usr/include/sys/errno.h" 1 3 4', '#define EPERM 1', '#define WEXITSTATUS(x) 0',
+                          '# 3 "/sdk/usr/include/stdio.h" 2', '#define EOF (-1)'])
+        found = probes.parse_macro_definitions(text)
+        self.assertEqual(found['EPERM'], {'file': '/sdk/usr/include/sys/errno.h', 'function_like': False})
+        self.assertTrue(found['WEXITSTATUS']['function_like'])
+        self.assertEqual(found['EOF']['file'], '/sdk/usr/include/stdio.h')
+
+    def test_failing_lines_name_only_the_trial_file(self):
+        stderr = '\n'.join(['/w/trial.mm:12:5: error: use of undeclared identifier', '/sdk/x.h:3:1: error: other',
+                            '/w/trial.mm:14:1: fatal error: too many errors'])
+        self.assertEqual(probes.failing_lines(stderr, 'trial.mm'), {12, 14})
+
+    def test_values_parse_every_kind(self):
+        text = '\n'.join(['macro:A\tint\t0\t5', 'macro:B\tint\t1\t18446744073709551615', 'macro:C\tfloat\t3ff0000000000000',
+                          'macro:D\tstring\t616200', 'macro:E\tpointer\t4096\t__stdoutp\t0', 'form:F\tbytes\t0a0b'])
+        values = probes.parse_values(text)
+        self.assertEqual(values['macro:A'], ('int', 5))
+        self.assertEqual(values['macro:B'], ('int', -1))
+        self.assertEqual(values['macro:D'], ('string', b'ab\x00'))
+        self.assertEqual(values['macro:E'], ('pointer', 4096, '__stdoutp', 0))
+        self.assertEqual(values['form:F'], ('bytes', b'\x0a\x0b'))
+
+    def test_binds_map_symbols_to_library_short_names(self):
+        text = '\n'.join(['Bind table:', 'segment  section  address  type  addend dylib  symbol',
+                          '__DATA_CONST __got 0x100004000 pointer 0 libSystem _stat$INODE64',
+                          '__DATA __objc_classrefs 0x100008000 pointer 0 AppKit _OBJC_CLASS_$_NSView',
+                          'Lazy bind table:', 'segment  section  address  dylib  symbol',
+                          '__DATA __la_symbol_ptr 0x100008010 libobjc _objc_msgSend'])
+        binds = probes.parse_binds(text)
+        self.assertEqual(binds, {'_stat$INODE64': 'libSystem', '_OBJC_CLASS_$_NSView': 'AppKit',
+                                 '_objc_msgSend': 'libobjc'})
+        self.assertEqual(probes.library_short_name('/usr/lib/libobjc.A.dylib'), 'libobjc')
+        self.assertEqual(probes.library_short_name('/usr/lib/libSystem.B.dylib'), 'libSystem')
+        self.assertEqual(probes.library_short_name('/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'),
+                         'AppKit')
+
+    def test_encodings_lose_offsets_keep_types(self):
+        self.assertEqual(probes.strip_offsets('v24@0:8@16'), 'v@:@')
+        self.assertEqual(probes.strip_offsets('{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8'), '{CGRect={CGPoint=dd}{CGSize=dd}}@:')
+        self.assertEqual(probes.strip_offsets('v32@0:8[4i]16b3'), 'v@:[4i]b3')
+
+
+class FormTests(unittest.TestCase):
+    def check_family(self, function, expected_kind):
+        outputs = [function(x) for x in range(65536)]
+        solved = generate.solve_field_function(outputs)
+        self.assertIsNotNone(solved)
+        shift, mask, kind, values = solved
+        self.assertEqual(kind, expected_kind)
+        text = generate.field_form_text('F', 'int', solved)
+        expression = text.split(' ', 2)[2]
+        for x in range(0, 65536, 97):
+            got = eval(expression.replace('(int)', '').replace('stxmac_x', str(x))
+                       .replace('||', ' or ').replace('&&', ' and '))
+            self.assertEqual(int(got), outputs[x], (text, x))
+
+    def test_wait_status_family(self):
+        self.check_family(lambda x: int((x & 0o177) == 0), 'is')
+        self.check_family(lambda x: (x >> 8) & 0xff, 'bits')
+        self.check_family(lambda x: x & 0o177, 'bits')
+        self.check_family(lambda x: int((x & 0o177) != 0o177 and (x & 0o177) != 0), 'not')
+
+    def test_file_type_family(self):
+        for kind in (0o040000, 0o100000, 0o120000, 0o020000, 0o060000, 0o010000, 0o140000):
+            self.check_family(lambda x, kind=kind: int((x & 0o170000) == kind), 'is')
+
+    def test_no_form_for_arithmetic(self):
+        self.assertIsNone(generate.solve_field_function([(x * 3) & 0xffff for x in range(65536)]))
+
+
+class ScanTests(unittest.TestCase):
+    def test_comments_and_literals_name_nothing(self):
+        text = 'int a; // NSView\n/* NSWindow */ char *s = "NSButton"; id t = @"NSMenu"; char c = \'x\';\nNSApp;'
+        names = set(scan.IDENTIFIER.findall(scan.strip_comments_and_strings(text)))
+        self.assertTrue({'a', 'NSApp', 's', 't', 'c'} <= names)
+        self.assertFalse({'NSView', 'NSWindow', 'NSButton', 'NSMenu'} & names)
+
+    def test_facing_files(self):
+        for path in ('src/host/macos/window.mm', 'src/platform/darwin/x.cpp', 'src/io/file_posix.cpp',
+                     'src/io/kqueue/loop.cpp'):
+            self.assertTrue(scan.facing_by_path(path), path)
+        for path in ('src/host/windows/window.cpp', 'src/io/file_linux.cpp', 'src/web/x.cpp'):
+            self.assertTrue(scan.other_platform(path), path)
+        self.assertEqual(scan.system_includes('#include <stdio.h>\n#include <stxlib/x.h>\n#import <AppKit/AppKit.h>\n'
+                                              '#include <vector>\n', ['stxlib/']), ['stdio.h', 'AppKit/AppKit.h'])
+
+    def test_roots_round_trip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder) / 'roots.txt'
+            path.write_text(scan.roots_text({'b.h', 'a.h'}, {'y', 'x'}), encoding='utf-8')
+            self.assertEqual(scan.read_roots(path), ({'a.h', 'b.h'}, {'x', 'y'}))
+
+
+class ConsumerRequestTests(unittest.TestCase):
+    TABLE = {
+        'libraries': {'/usr/lib/libSystem.B.dylib': {'compatibility_version': '1.0.0', 'current_version': '1351.0.0'},
+                      '/usr/lib/libobjc.A.dylib': {'compatibility_version': '1.0.0', 'current_version': '228.0.0'},
+                      '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit':
+                          {'compatibility_version': '45.0.0', 'current_version': '2575.0.0'}},
+        'symbols': {'arm64': {'_stat': '/usr/lib/libSystem.B.dylib', '_objc_msgSend': '/usr/lib/libobjc.A.dylib',
+                              '_OBJC_CLASS_$_NSView': '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit',
+                              '_OBJC_METACLASS_$_NSView': '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'},
+                    'x86_64': {}},
+        'frameworks': {'AppKit': '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'},
+    }
+
+    def test_request_lists_only_what_the_objects_import(self):
+        requests, unmapped = link_by_name.requests(self.TABLE, 'arm64', {'_stat', '_OBJC_CLASS_$_NSView',
+                                                                           '_objc_msgSend$initWithFrame:', '_unknown'})
+        self.assertEqual(unmapped, ['_unknown'])
+        self.assertEqual(sorted(requests), sorted(['/usr/lib/libSystem.B.dylib', '/usr/lib/libobjc.A.dylib',
+                                                   '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit']))
+        appkit = requests['/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit']
+        self.assertEqual(appkit['classes'], ['NSView'])
+        self.assertEqual(appkit['symbols'], [])
+        self.assertEqual(requests['/usr/lib/libobjc.A.dylib']['symbols'], ['_objc_msgSend'])
+
+    def test_tbd_names_the_library_and_nothing_more(self):
+        text = link_by_name.tbd_text('/usr/lib/libSystem.B.dylib', self.TABLE['libraries']['/usr/lib/libSystem.B.dylib'],
+                                     'arm64', {'symbols': ['_stat'], 'classes': []}, '14.0')
+        self.assertIn('install-name:    \'/usr/lib/libSystem.B.dylib\'', text)
+        self.assertIn('arm64-macos', text)
+        self.assertIn('_stat', text)
+        self.assertTrue(text.startswith('--- !tapi-tbd\n'))
+        self.assertTrue(text.rstrip().endswith('...'))
+
+    def test_link_lines_lose_sdk_library_flags(self):
+        command = ['ld64.lld', '-arch', 'arm64', 'a.o', '-framework', 'AppKit', '-F/x', '-lSystem', '-lobjc',
+                   '-lc++', '-framework', 'QuartzCore', '-o', 'out', '-Wl,-framework,Cocoa']
+        kept = link_by_name.strip_system_libraries(command)
+        self.assertEqual(kept, ['ld64.lld', '-arch', 'arm64', 'a.o', '-lc++', '-o', 'out'])
+
+
+if __name__ == '__main__':
+    unittest.main()

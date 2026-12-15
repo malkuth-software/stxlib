@@ -1,0 +1,14 @@
+{
+  "comment": "The generator's fixed inputs. The SDK and compiler are the Mac's; the generation record (src/hosted/macos/api/GENERATION.json) names the ones a run used.",
+  "minimum_macos": "14.0",
+  "architectures": ["arm64", "x86_64"],
+  "languages": ["objc", "plain"],
+  "clang": "/opt/homebrew/opt/llvm@23/bin/clang",
+  "llvm_bin": "/opt/homebrew/opt/llvm@23/bin",
+  "sdk": "xcrun",
+  "frameworks": ["AppKit", "Foundation", "CoreFoundation", "CoreGraphics", "CoreText", "CoreVideo",
+                 "QuartzCore", "IOKit", "UniformTypeIdentifiers", "UserNotifications", "CoreServices",
+                 "ApplicationServices", "CoreAudio", "AudioToolbox", "Carbon"],
+  "libraries": ["objc"],
+  "output": "src/hosted/macos/api"
+}

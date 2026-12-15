@@ -3033,9 +3033,10 @@ if(STXLIB_TESTS)
         add_test(NAME stxlib_std_rules
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_std_rules.py
                     --profile stxlib --root ${CMAKE_CURRENT_SOURCE_DIR}
-                    # The Windows C library headers declare the functions the
-                    # rules forbid using; declaring them is their purpose.
-                    --exclude src/hosted/windows/crt/*
+                    # The Windows C library headers and the generated macOS
+                    # declarations declare the functions the rules forbid
+                    # using; declaring them is their purpose.
+                    --exclude src/hosted/windows/crt/* --exclude src/hosted/macos/api/*
                     ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
         # The globals gate (STXC F4; tools/check_globals.py, shrink-only
         # allowance tools/globals_allowance.txt) and its own tests.
@@ -3043,7 +3044,7 @@ if(STXLIB_TESTS)
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_globals.py
                     --root ${CMAKE_CURRENT_SOURCE_DIR}
                     --allowance ${CMAKE_CURRENT_SOURCE_DIR}/tools/globals_allowance.txt
-                    --exclude src/hosted/windows/crt/*
+                    --exclude src/hosted/windows/crt/* --exclude src/hosted/macos/api/*
                     ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
         add_test(NAME stxlib_globals_self_test
             COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/check_globals_tests.py)
@@ -3083,6 +3084,7 @@ if(STXLIB_TESTS)
                     --baseline tools/wait_baseline.txt
                     --exclude src/hosted/*/io_*.cpp --exclude src/hosted/io_*.hpp
                     --exclude src/hosted/windows/crt/* --exclude src/hosted/windows/api/include/*
+                    --exclude src/hosted/macos/api/*
                     --exclude runtime/*/test/*
                     src include runtime)
         add_test(NAME stxlib_wait_rules_self_test
