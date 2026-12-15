@@ -3,11 +3,11 @@
 // every image, and every thread, sees one environment, as with ucrtbase.dll.
 // Names and values are UTF-8 in the narrow functions.
 //
-// getenv returns storage the library keeps: one string per name and value
-// seen, held for the life of the image, so a pointer a thread obtained stays
-// readable after another thread changes the variable (C17 7.22.4.6 allows a
-// later call to overwrite it; keeping it is the safer reading). The cost is
-// one string per distinct value a program reads.
+// getenv returns storage the library keeps per name read: the value the
+// latest call saw and the one before it. A pointer a thread obtained stays
+// readable after another thread changes the variable once; the value before
+// that is freed (C17 7.22.4.6 lets a later call overwrite the result). The
+// cost is two strings per name a program reads.
 
 #include "libc_internal.hpp"
 
@@ -17,24 +17,21 @@ namespace stxlib::windows_libc {
 
 namespace {
 
-struct NarrowEntry final {
-    NarrowEntry* next;
-    char* name;
-    char* value;
-};
-
-struct WideEntry final {
-    WideEntry* next;
-    wchar_t* name;
-    wchar_t* value;
+// One name's kept values: the latest getenv saw, and the one before it.
+template <class Unit>
+struct Entry final {
+    Entry* next;
+    Unit* name;
+    Unit* value;
+    Unit* previous;
 };
 
 constinit Lock cache_lock;
-constinit NarrowEntry* narrow_cache = nullptr;
-constinit WideEntry* wide_cache = nullptr;
+constinit Entry<char>* narrow_cache = nullptr;
+constinit Entry<wchar_t>* wide_cache = nullptr;
 
-// The variable's value as a new UTF-16 string, or null when it is not set
-// (errno untouched) or memory ran out (errno ENOMEM).
+}  // namespace
+
 wchar_t* read_variable(const wchar_t* const name) noexcept {
     DWORD capacity = 256;
     for (;;) {
@@ -57,6 +54,8 @@ wchar_t* read_variable(const wchar_t* const name) noexcept {
         capacity = length + 1;
     }
 }
+
+namespace {
 
 bool valid_name(const wchar_t* const name) noexcept {
     const bool result = name != nullptr && name[0] != L'\0' && wcschr(name, L'=') == nullptr;
@@ -106,7 +105,50 @@ bool same_text(const Unit* const left, const Unit* const right) noexcept {
     return false;
 }
 
-// The narrow value of a variable as cached storage, or null.
+// value (from malloc) as name's kept storage in cache: an equal kept value
+// is returned and value freed; a new one replaces the latest, which becomes
+// the previous (the one before is freed). Null with ENOMEM.
+template <class Unit>
+Unit* keep(Entry<Unit>*& cache, const Unit* const name, Unit* const value) noexcept {
+    const Hold hold(cache_lock);
+    for (Entry<Unit>* entry = cache; entry != nullptr; entry = (*entry).next) {
+        if (!same_text((*entry).name, name)) continue;
+        if (same_text((*entry).value, value)) {
+            free(value);
+            return (*entry).value;
+        }
+        if ((*entry).previous != nullptr && same_text((*entry).previous, value)) {
+            free(value);
+            Unit* const swapped = (*entry).previous;
+            (*entry).previous = (*entry).value;
+            (*entry).value = swapped;
+            return swapped;
+        }
+        free((*entry).previous);
+        (*entry).previous = (*entry).value;
+        (*entry).value = value;
+        return value;
+    }
+    Entry<Unit>* const entry = static_cast<Entry<Unit>*>(malloc(sizeof(Entry<Unit>)));
+    const size_t name_bytes = (text_length(name) + 1) * sizeof(Unit);
+    Unit* const name_copy = static_cast<Unit*>(malloc(name_bytes));
+    if (entry == nullptr || name_copy == nullptr) {
+        free(entry);
+        free(name_copy);
+        free(value);
+        set_errno(ENOMEM);
+        return nullptr;
+    }
+    memcpy(name_copy, name, name_bytes);
+    (*entry).next = cache;
+    (*entry).name = name_copy;
+    (*entry).value = value;
+    (*entry).previous = nullptr;
+    cache = entry;
+    return value;
+}
+
+// The narrow value of a variable as kept storage, or null.
 char* cached_narrow(const char* const name) noexcept {
     const WideText wide_name(name);
     if (wide_name.get() == nullptr) return nullptr;
@@ -115,85 +157,35 @@ char* cached_narrow(const char* const name) noexcept {
     char* const value = narrow(wide_value);
     free(wide_value);
     if (value == nullptr) return nullptr;
-    Hold hold(cache_lock);
-    for (NarrowEntry* entry = narrow_cache; entry != nullptr; entry = (*entry).next) {
-        if (same_text((*entry).name, name) && same_text((*entry).value, value)) {
-            free(value);
-            return (*entry).value;
-        }
-    }
-    NarrowEntry* const entry = static_cast<NarrowEntry*>(malloc(sizeof(NarrowEntry)));
-    const size_t name_bytes = strlen(name) + 1;
-    char* const name_copy = static_cast<char*>(malloc(name_bytes));
-    if (entry == nullptr || name_copy == nullptr) {
-        free(entry);
-        free(name_copy);
-        free(value);
-        set_errno(ENOMEM);
-        return nullptr;
-    }
-    memcpy(name_copy, name, name_bytes);
-    (*entry).next = narrow_cache;
-    (*entry).name = name_copy;
-    (*entry).value = value;
-    narrow_cache = entry;
-    return value;
+    char* const kept = keep(narrow_cache, name, value);
+    return kept;
 }
 
 wchar_t* cached_wide(const wchar_t* const name) noexcept {
     wchar_t* const value = read_variable(name);
     if (value == nullptr) return nullptr;
-    Hold hold(cache_lock);
-    for (WideEntry* entry = wide_cache; entry != nullptr; entry = (*entry).next) {
-        if (same_text((*entry).name, name) && same_text((*entry).value, value)) {
-            free(value);
-            return (*entry).value;
-        }
-    }
-    WideEntry* const entry = static_cast<WideEntry*>(malloc(sizeof(WideEntry)));
-    const size_t name_bytes = (wcslen(name) + 1) * sizeof(wchar_t);
-    wchar_t* const name_copy = static_cast<wchar_t*>(malloc(name_bytes));
-    if (entry == nullptr || name_copy == nullptr) {
-        free(entry);
-        free(name_copy);
-        free(value);
-        set_errno(ENOMEM);
-        return nullptr;
-    }
-    memcpy(name_copy, name, name_bytes);
-    (*entry).next = wide_cache;
-    (*entry).name = name_copy;
-    (*entry).value = value;
-    wide_cache = entry;
-    return value;
+    wchar_t* const kept = keep(wide_cache, name, value);
+    return kept;
 }
 
-template <class Unit>
-size_t block_units(const Unit* const* const entries, bool& valid) noexcept {
-    size_t units = 1;
-    valid = true;
+// The UTF-16 units of a block built from narrow entries, terminators and
+// the block's last included; false when an entry is not valid UTF-8.
+bool narrow_block_units(const char* const* const entries, size_t& units) noexcept {
+    units = 1;
     for (size_t index = 0; entries[index] != nullptr; ++index) {
-        if constexpr (sizeof(Unit) == 1) {
-            const int needed = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, entries[index], -1, nullptr, 0);
-            if (needed <= 0) {
-                valid = false;
-                return 0;
-            }
-            units = units + static_cast<size_t>(needed);
-        } else {
-            units = units + text_length(entries[index]) + 1;
-        }
+        const int needed = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, entries[index], -1, nullptr, 0);
+        if (needed <= 0) return false;
+        units = units + static_cast<size_t>(needed);
     }
-    return units;
+    return true;
 }
 
 }  // namespace
 
 wchar_t* environment_block_from(const char* const* const entries) noexcept {
     if (entries == nullptr) return nullptr;
-    bool valid = false;
-    const size_t units = block_units(entries, valid);
-    if (!valid) {
+    size_t units = 0;
+    if (!narrow_block_units(entries, units)) {
         set_errno(EILSEQ);
         return nullptr;
     }
@@ -215,8 +207,8 @@ wchar_t* environment_block_from(const char* const* const entries) noexcept {
 
 wchar_t* environment_block_from(const wchar_t* const* const entries) noexcept {
     if (entries == nullptr) return nullptr;
-    bool valid = false;
-    const size_t units = block_units(entries, valid);
+    size_t units = 1;
+    for (size_t index = 0; entries[index] != nullptr; ++index) units = units + text_length(entries[index]) + 1;
     wchar_t* const block = static_cast<wchar_t*>(malloc((units + 1) * sizeof(wchar_t)));
     if (block == nullptr) {
         set_errno(ENOMEM);

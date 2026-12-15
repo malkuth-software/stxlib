@@ -138,17 +138,13 @@ bool resolve(const wchar_t* const path, const bool search, WideBuffer& found) no
         set_errno(ENOENT);
         return false;
     }
-    const DWORD needed = GetEnvironmentVariableW(L"PATH", nullptr, 0);
-    if (needed == 0) {
-        set_errno(ENOENT);
-        return false;
-    }
-    wchar_t* const list = static_cast<wchar_t*>(malloc(static_cast<size_t>(needed) * sizeof(wchar_t)));
+    // read_variable asks again while PATH grows between its calls.
+    wchar_t* const list = read_variable(L"PATH");
     if (list == nullptr) {
-        set_errno(ENOMEM);
+        // Not set: nothing to search. Otherwise read_variable set ENOMEM.
+        if (GetLastError() == ERROR_ENVVAR_NOT_FOUND) set_errno(ENOENT);
         return false;
     }
-    static_cast<void>(GetEnvironmentVariableW(L"PATH", list, needed));
     bool located = false;
     wchar_t* cursor = list;
     while (!located && *cursor != L'\0') {
@@ -346,14 +342,11 @@ intptr_t spawn_listed(const int mode, const wchar_t* const path, const bool sear
 
 int run_command(const wchar_t* const command) noexcept {
     WideBuffer interpreter;
-    const DWORD needed = GetEnvironmentVariableW(L"COMSPEC", nullptr, 0);
     bool named = false;
-    if (needed != 0) {
-        wchar_t* const value = static_cast<wchar_t*>(malloc(static_cast<size_t>(needed) * sizeof(wchar_t)));
-        if (value != nullptr) {
-            if (GetEnvironmentVariableW(L"COMSPEC", value, needed) != 0) named = interpreter.append(value);
-            free(value);
-        }
+    wchar_t* const value = read_variable(L"COMSPEC");
+    if (value != nullptr) {
+        named = value[0] != L'\0' && interpreter.append(value);
+        free(value);
     }
     if (!named && !interpreter.append(L"cmd.exe")) return -1;
     if (command == nullptr) {

@@ -19,7 +19,15 @@
 // The exit tables are growable arrays of function pointers in the layout
 // corecrt_startup.h gives. Each run takes the last entry, calls it with no
 // lock held and looks again, so a function registered while the table runs
-// is run too (C17 7.22.4.4; [basic.start.term]).
+// is run too (C17 7.22.4.4; [basic.start.term]). Once the process is
+// ending (ExitProcess has stopped the other threads, which may hold the
+// tables' lock), a table whose lock is taken is skipped, not waited for.
+//
+// quick_exit runs the at_quick_exit table and ends the process without
+// flushing a stream (C17 7.22.4.7).
+//
+// An environment or argument array that cannot be built whole is not built:
+// what was made is freed and the call fails.
 //
 // exit from a DLL: the program's exit sequence is the program image's (its
 // atexit table and streams), so a DLL's exit hands over to the program
@@ -151,6 +159,14 @@ char* narrow_lenient(const wchar_t* const text) noexcept {
     return result;
 }
 
+// Frees a null-terminated array of separately allocated strings.
+template <class Text>
+void free_array(Text** const array) noexcept {
+    if (array == nullptr) return;
+    for (size_t index = 0; array[index] != nullptr; ++index) free(array[index]);
+    free(array);
+}
+
 bool build_narrow_arguments() noexcept {
     if (narrow_arguments != nullptr) return true;
     if (!build_wide_arguments()) return false;
@@ -158,7 +174,10 @@ bool build_narrow_arguments() noexcept {
     if (array == nullptr) return false;
     for (int index = 0; index < argument_count; ++index) {
         array[index] = narrow_lenient(wide_arguments[index]);
-        if (array[index] == nullptr) return false;
+        if (array[index] == nullptr) {
+            free_array(array);
+            return false;
+        }
     }
     narrow_arguments = array;
     return true;
@@ -171,14 +190,18 @@ wchar_t** build_wide_environment() noexcept {
     for (const wchar_t* entry = block; *entry != L'\0'; entry = entry + wcslen(entry) + 1) {
         if (*entry != L'=') count = count + 1;
     }
-    wchar_t** const array = static_cast<wchar_t**>(calloc(count + 1, sizeof(wchar_t*)));
+    wchar_t** array = static_cast<wchar_t**>(calloc(count + 1, sizeof(wchar_t*)));
     if (array != nullptr) {
         size_t index = 0;
         for (const wchar_t* entry = block; *entry != L'\0'; entry = entry + wcslen(entry) + 1) {
             if (*entry == L'=') continue;
             const size_t bytes = (wcslen(entry) + 1) * sizeof(wchar_t);
             wchar_t* const copy = static_cast<wchar_t*>(malloc(bytes));
-            if (copy == nullptr) break;
+            if (copy == nullptr) {
+                free_array(array);
+                array = nullptr;
+                break;
+            }
             memcpy(copy, entry, bytes);
             array[index] = copy;
             index = index + 1;
@@ -186,6 +209,20 @@ wchar_t** build_wide_environment() noexcept {
     }
     static_cast<void>(FreeEnvironmentStringsW(block));
     return array;
+}
+
+// RtlDllShutdownInProgress (ntdll, found by name: no SDK header declares
+// it): true once ExitProcess has stopped the other threads and the modules
+// are being detached.
+bool process_ending() noexcept {
+    using ShutdownQuery = BOOLEAN(NTAPI*)();
+    HMODULE const ntdll = GetModuleHandleW(L"ntdll.dll");
+    if (ntdll == nullptr) return false;
+    const FARPROC found = GetProcAddress(ntdll, "RtlDllShutdownInProgress");
+    if (found == nullptr) return false;
+    const ShutdownQuery query = reinterpret_cast<ShutdownQuery>(reinterpret_cast<void*>(found));
+    const bool result = query() != FALSE;
+    return result;
 }
 
 // ---- exit tables -----------------------------------------------------------------
@@ -212,10 +249,12 @@ int register_in(_onexit_table_t* const table, const _PVFV function) noexcept {
 }
 
 void run_table(_onexit_table_t* const table) noexcept {
+    const bool ending = process_ending();
     for (;;) {
         _PVFV function = nullptr;
         {
-            Hold hold(table_lock);
+            const MaybeHold hold(table_lock, !ending);
+            if (!hold.held()) return;
             if ((*table)._first == nullptr || (*table)._last == (*table)._first) {
                 free((*table)._first);
                 (*table)._first = nullptr;
@@ -243,7 +282,7 @@ using ProgramExit = decltype(&stxlib_libc_program_exit);
     const DWORD self = GetCurrentThreadId();
     if (__atomic_load_n(&exiting_thread, __ATOMIC_ACQUIRE) == self) {
         // exit called again from an exit function: end without running more.
-        flush_all_streams(true);
+        if (!quick) flush_all_streams(true);
         ExitProcess(static_cast<UINT>(status));
     }
     exit_lock.acquire();  // held to the end: a second thread's exit waits here
@@ -265,8 +304,8 @@ using ProgramExit = decltype(&stxlib_libc_program_exit);
         if (found != nullptr) {
             const ProgramExit handover = reinterpret_cast<ProgramExit>(reinterpret_cast<void*>(found));
             // The DLL's own streams first: the program's end will not reach them
-            // before its DLLs are detached.
-            flush_all_streams(false);
+            // before its DLLs are detached. quick_exit flushes none.
+            if (!quick) flush_all_streams(false);
             handover(status, quick ? 1 : 0);
         }
     }
@@ -409,12 +448,19 @@ int __cdecl _initialize_narrow_environment(void) {
     size_t count = 0;
     while (wide[count] != nullptr) count = count + 1;
     char** const array = static_cast<char**>(calloc(count + 1, sizeof(char*)));
-    if (array == nullptr) return -1;
+    if (array == nullptr) {
+        libc::free_array(wide);
+        return -1;
+    }
     for (size_t index = 0; index < count; ++index) {
         array[index] = libc::narrow_lenient(wide[index]);
-        free(wide[index]);
+        if (array[index] == nullptr) {
+            libc::free_array(array);
+            libc::free_array(wide);
+            return -1;
+        }
     }
-    free(wide);
+    libc::free_array(wide);
     libc::narrow_environment = array;
     return 0;
 }
