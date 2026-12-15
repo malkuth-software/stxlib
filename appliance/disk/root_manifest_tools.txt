@@ -73,3 +73,6 @@
 /usr/libexec/sftp-server
 /usr/bin/hexdump
 /usr/bin/uptime
+# The C.UTF-8 locale: FreeBSD's default login class sets lang=C.UTF-8, and
+# without it bsdtar and others warn "Failed to set default locale"
+/usr/share/locale/C.UTF-8/LC_CTYPE
