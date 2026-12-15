@@ -4,6 +4,7 @@
 // Specification".
 
 #include "stxlib/dbus_connection.hpp"
+#include "stxlib/casts.hpp"
 #include "stxlib/text.hpp"
 
 namespace stxlib::dbus {
@@ -127,7 +128,7 @@ u32 Connection::next_serial() noexcept {
 }
 
 OperationStatus Connection::queue_line(const TextView line) noexcept {
-    const OperationStatus text = outgoing_.append_copies(View<Byte>(reinterpret_cast<const Byte*>(line.data()), line.count()));
+    const OperationStatus text = outgoing_.append_copies(View<Byte>(byte_view<const Byte>(line.data()), line.count()));
     if (text.failed()) return text;
     const Byte ending[2] = {'\r', '\n'};
     const OperationStatus ended = outgoing_.append_copies(View<Byte>(ending));
@@ -291,7 +292,7 @@ bool Connection::take_lines() noexcept {
             }
             return true;
         }
-        const OperationResult<TextView> line = validate_utf8(reinterpret_cast<const char*>(waiting.data()), line_end);
+        const OperationResult<TextView> line = validate_utf8(byte_view<const char>(waiting.data()), line_end);
         received_taken_ += line_end + 2U;
         if (line.failed()) {
             end(ConnectionEnd::protocol_violation);

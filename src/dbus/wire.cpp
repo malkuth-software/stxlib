@@ -3,6 +3,7 @@
 // Specification 0.43, "Message Protocol".
 
 #include "stxlib/dbus.hpp"
+#include "stxlib/casts.hpp"
 #include "stxlib/text.hpp"
 
 namespace stxlib::dbus {
@@ -435,7 +436,7 @@ void Writer::text(const char type, const TextView value) noexcept {
         pad(4);
         put_word(static_cast<u64>(value.count()), 4);
     }
-    put(reinterpret_cast<const Byte*>(value.data()), value.count());
+    put(byte_view<const Byte>(value.data()), value.count());
     const Byte terminator[1] = {0};
     put(View<Byte>(terminator).data(), 1);
 }
@@ -615,7 +616,7 @@ void Writer::begin_variant(const TextView contained) noexcept {
     child.arrays = frames_[depth_].arrays;
     child.structs = frames_[depth_].structs;
     put_word(static_cast<u64>(contained.count()), 1);
-    put(reinterpret_cast<const Byte*>(contained.data()), contained.count());
+    put(byte_view<const Byte>(contained.data()), contained.count());
     const Byte terminator[1] = {0};
     put(View<Byte>(terminator).data(), 1);
     if (failed_) return;
@@ -784,7 +785,7 @@ bool Reader::text(const char type, TextView& value) noexcept {
         if (!word(4, length)) return false;
     }
     if (length > maximum_array_bytes || end_ - position_ < length + 1U) return fail();
-    const char* const bytes = reinterpret_cast<const char*>(message_.data() + position_);
+    const char* const bytes = byte_view<const char>(message_.data() + position_);
     const usize count = static_cast<usize>(length);
     if (bytes[count] != 0 || contains_nul(bytes, count)) return fail();
     const OperationResult<TextView> validated = validate_utf8(bytes, count);
@@ -875,7 +876,7 @@ bool Reader::enter_variant(Reader& value) noexcept {
     u64 length = 0;
     if (!word(1, length)) return false;
     if (end_ - position_ < length + 1U) return fail();
-    const char* const bytes = reinterpret_cast<const char*>(message_.data() + position_);
+    const char* const bytes = byte_view<const char>(message_.data() + position_);
     const usize count = static_cast<usize>(length);
     if (bytes[count] != 0) return fail();
     const OperationResult<TextView> validated = validate_utf8(bytes, count);
