@@ -8,35 +8,30 @@
 // stxlib_state statically holds two independent allocators, never one
 // mixed from objects built with different options. Per image, as the C
 // library's other state: a block is released by the image that allocated
-// it (README.md, "Heap").
+// it (README.md, "Heap"). The allocator aligns each block itself and
+// refuses, from its own records, any address that is not a live block's
+// start (allocator.hpp), so every check memory.cpp makes is the
+// allocator's.
 
 #include "heap/heap.hpp"
 
 #include "state/stx_minmallocpp/allocator.hpp"
-#include "state/stx_minmallocpp/heap.hpp"
 
 namespace stxlib::windows_libc::heap {
 
-namespace {
-
-// malloc's alignment on both Windows targets (Learn, "malloc").
-constexpr size_t block_alignment = 16;
-
-}  // namespace
-
-void* allocate(const size_t bytes) noexcept {
-    void* const block = stx_minmallocpp::allocate(bytes, block_alignment);
+void* allocate(const size_t bytes, const size_t alignment) noexcept {
+    void* const block = stx_minmallocpp::allocate(bytes, alignment);
     return block;
-}
-
-bool owns(const void* const block) noexcept {
-    const bool result = stx_minmallocpp::owns(block);
-    return result;
 }
 
 bool release(void* const block) noexcept {
     const bool result = stx_minmallocpp::release(block) == stx_minmallocpp::Release::released;
     return result;
+}
+
+size_t usable_size(const void* const block) noexcept {
+    const size_t bytes = stx_minmallocpp::usable_size(block);
+    return bytes;
 }
 
 }  // namespace stxlib::windows_libc::heap

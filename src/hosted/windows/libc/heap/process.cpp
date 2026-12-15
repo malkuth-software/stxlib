@@ -1,14 +1,18 @@
 // The C library's heap over the process heap (GetProcessHeap, HeapAlloc),
-// the heap Microsoft's runtime uses. Not the default (heap/minmallocpp.cpp
-// is); selected with STXLIB_LIBC_HEAP=process. The process heap is shared
-// by every image, but memory.cpp's rule stays per image (README.md,
-// "Heap"), so switching backends changes no caller's obligations; this
-// backend cannot tell images apart, so a block of another image is taken
-// back as this image's own.
+// the heap Microsoft's runtime uses. A selectable backend, not the default
+// (heap/minmallocpp.cpp is); selected with STXLIB_LIBC_HEAP=process.
 //
-// owns is HeapValidate on the one block (Learn, "HeapValidate": with a
-// block given, only that block is checked, and an address that is not one
-// of the heap's blocks gives FALSE). It takes the heap's lock.
+// Its limit: HeapAlloc aligns a block to 16 bytes and no further (Learn,
+// "HeapAlloc"), and no block carries a header to place it higher, so
+// allocate returns null for any alignment above 16 (_aligned_malloc then
+// fails with ENOMEM). HeapSize gives the usable size.
+//
+// A block is checked by HeapValidate before it is sized or freed (Learn,
+// "HeapValidate": with a block given, only that block is checked, and an
+// address that is not one of the heap's blocks gives FALSE); it takes the
+// heap's lock. The process heap is shared by every image, so this backend
+// cannot tell images apart: another image's block is taken back as this
+// image's own (README.md, "Heap").
 
 #include "heap/heap.hpp"
 
@@ -22,19 +26,35 @@
 
 namespace stxlib::windows_libc::heap {
 
-void* allocate(const size_t bytes) noexcept {
+namespace {
+
+// HeapAlloc's alignment on both 64-bit targets.
+constexpr size_t heap_alignment = 16;
+
+bool is_block(const void* const block) noexcept {
+    const bool result = block != nullptr && HeapValidate(GetProcessHeap(), 0, block) != FALSE;
+    return result;
+}
+
+}  // namespace
+
+void* allocate(const size_t bytes, const size_t alignment) noexcept {
+    if (alignment > heap_alignment) return nullptr;
     void* const block = HeapAlloc(GetProcessHeap(), 0, bytes);
     return block;
 }
 
-bool owns(const void* const block) noexcept {
-    const bool result = HeapValidate(GetProcessHeap(), 0, block) != FALSE;
+bool release(void* const block) noexcept {
+    if (!is_block(block)) return false;
+    const bool result = HeapFree(GetProcessHeap(), 0, block) != FALSE;
     return result;
 }
 
-bool release(void* const block) noexcept {
-    const bool result = HeapFree(GetProcessHeap(), 0, block) != FALSE;
-    return result;
+size_t usable_size(const void* const block) noexcept {
+    if (!is_block(block)) return 0;
+    const SIZE_T bytes = HeapSize(GetProcessHeap(), 0, block);
+    if (bytes == static_cast<SIZE_T>(-1)) return 0;
+    return static_cast<size_t>(bytes);
 }
 
 }  // namespace stxlib::windows_libc::heap

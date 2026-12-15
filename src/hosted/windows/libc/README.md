@@ -60,17 +60,19 @@ gives:
   with its namespace and thread-exit callback renamed, so an image that
   also links stxlib_state statically holds two independent allocators
   rather than one assembled from objects built with different options.
-  Every block carries a 16-byte sealed header (its backend block and its
-  size, for `_msize`, `realloc` and the aligned family, with a keyed tag;
-  `memory.cpp`). `free`, `realloc` and `_msize` open the header before
-  they read a size, copy or write: the tag must match and the backend must
-  own the block (`heap::owns`). A pointer that fails, such as one into a
-  block, a block freed already or a header a stray write changed, is an
+  A block is the allocator's block itself, with nothing stored below it:
+  the allocator aligns it (`_aligned_malloc`'s alignment included) and
+  holds its usable size and liveness in its own page and huge-block
+  records (`memory.cpp`, `heap/heap.hpp`). `free`, `realloc` and `_msize`
+  ask the backend (`heap::release`, `heap::usable_size`) before they copy,
+  size or release a block; a pointer it refuses, such as one into a block,
+  a block freed already or memory that never came from the heap, is an
   invalid parameter (the process ends by `__fastfail`). A block is released
   by the image that allocated it, Microsoft's documented rule for separate
   copies of its static runtime. The backend is a selectable backend behind
   one seam, `heap/heap.hpp`: `STXLIB_LIBC_HEAP` picks `heap/minmallocpp.cpp`
-  (the default), `heap/process.cpp` (the process heap) or
+  (the default), `heap/process.cpp` (the process heap, alignments up to 16
+  only: `_aligned_malloc` above that fails with `ENOMEM`) or
   `heap/sanitizer.cpp`; the configuration stops when the choice does not
   match `-fsanitize=address` in the flags. In an AddressSanitizer build the
   allocator is compiler-rt's: the backend becomes the sanitizer's malloc
@@ -132,9 +134,9 @@ gives:
   allocator does not own the block); process takes it back, since all
   images share the process heap; sanitizer has AddressSanitizer report it
   only when the block is not its own (every image shares compiler-rt's
-  allocator). `_msize` returns the size asked
-  for, not the heap's rounded size; `realloc` to a smaller size keeps the
-  block.
+  allocator). `_msize` returns the block's usable size, which can exceed
+  the size asked for; `realloc` keeps a block whose usable size holds the
+  new size.
 - **Processes:** a child started by `spawn`, `exec` or `system` inherits
   descriptors 0-2 as its standard handles (`STARTF_USESTDHANDLES`), not the
   whole descriptor table.

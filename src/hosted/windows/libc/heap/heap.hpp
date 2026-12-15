@@ -5,29 +5,28 @@
 // STXLIB_LIBC_HEAP cache entry names the one libc/CMakeLists.txt compiles
 // (README.md, "Heap"):
 //   minmallocpp.cpp  STXlib's own allocator, this image's copy (the default);
-//   process.cpp      the process heap (HeapAlloc);
-//   sanitizer.cpp    the sanitizer's malloc and free (AddressSanitizer
-//                    builds, where compiler-rt owns the allocator).
-// memory.cpp keeps the block header, alignment, zeroing and errno; a
-// backend only hands out, checks and takes back raw blocks.
+//   process.cpp      the process heap (HeapAlloc), alignments up to 16 only;
+//   sanitizer.cpp    the sanitizer's allocator (AddressSanitizer builds,
+//                    where compiler-rt owns malloc and its family).
+// A block carries nothing below it: its size and its owner are the
+// backend's own records. memory.cpp keeps zeroing, realloc's rule and errno.
 
 #include <stddef.h>
 
 namespace stxlib::windows_libc::heap {
 
-// At least `bytes` bytes aligned to 16, or null on exhaustion (nothing else
-// changes: no errno, no output). `bytes` is never zero.
-[[nodiscard]] void* allocate(size_t bytes) noexcept;
+// At least `bytes` bytes aligned to `alignment` (a power of two, at least
+// 16), or null on exhaustion or an alignment the backend cannot give.
+// Nothing else changes: no errno, no output. `bytes` may be zero.
+[[nodiscard]] void* allocate(size_t bytes, size_t alignment) noexcept;
 
-// Whether `block` is the start of one of this backend's live blocks. It
-// changes nothing and reads no byte of the block; memory.cpp asks before it
-// reads, writes or copies a block it was handed.
-[[nodiscard]] bool owns(const void* block) noexcept;
-
-// Takes back a block from allocate. False when `block` is not one of this
-// backend's live blocks; the backend then leaves it alone. The sanitizer
-// backend always returns true: AddressSanitizer reports a block it did not
-// hand out and stops the process inside free.
+// Takes back a block from allocate. False when `block` is not the start of
+// one of this backend's live blocks; the backend then leaves it alone.
 [[nodiscard]] bool release(void* block) noexcept;
+
+// The usable bytes of a live block from allocate, at least what was asked
+// for; 0 when `block` is not the start of one of this backend's live
+// blocks. Changes nothing and reads no byte of the block.
+[[nodiscard]] size_t usable_size(const void* block) noexcept;
 
 }  // namespace stxlib::windows_libc::heap
