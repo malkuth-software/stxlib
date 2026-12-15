@@ -61,7 +61,9 @@ item = "D1"
 kind = "text"
 rules = ["cctype"]
 what = "no <cctype>: its functions follow the C locale and are undefined for a negative char; use stxlib/ascii.hpp"
-exempt = ["generated", "src/hosted/windows/crt", "src/hosted/macos/api"]
+# The Windows C library (src/hosted/windows/libc) defines <ctype.h>; its
+# isalpha and the rest are the definitions, not calls.
+exempt = ["generated", "src/hosted/windows/crt", "src/hosted/windows/libc", "src/hosted/macos/api"]
 
 [[pass]]
 id = "virtual-default-argument"

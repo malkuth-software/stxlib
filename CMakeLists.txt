@@ -3036,8 +3036,12 @@ if(STXLIB_TESTS)
                     --profile stxlib --root ${CMAKE_CURRENT_SOURCE_DIR}
                     # The Windows C library headers and the generated macOS
                     # declarations declare the functions the rules forbid
-                    # using; declaring them is their purpose.
-                    --exclude src/hosted/windows/crt/* --exclude src/hosted/macos/api/*
+                    # using; declaring them is their purpose. The Windows C
+                    # library itself (src/hosted/windows/libc) defines them:
+                    # rand, qsort, atoi, strtok, setlocale and the rest there
+                    # are the C library's definitions, not calls.
+                    --exclude src/hosted/windows/crt/* --exclude src/hosted/windows/libc/*
+                    --exclude src/hosted/macos/api/*
                     ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/include)
         # The globals gate (STXC F4; tools/check_globals.py, shrink-only
         # allowance tools/globals_allowance.txt) and its own tests.
