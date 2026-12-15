@@ -25,8 +25,8 @@
 
 namespace stxwatchdog {
 
-// watchdog(4) takes the timeout as a power of two of nanoseconds in the
-// low bits of its argument (sys/sys/watchdog.h, WD_TO_8SEC = 33): 2^33 ns
+// The timeout is a power of two of nanoseconds (sys/sys/watchdog.h,
+// WD_TO_8SEC = 33), converted to an sbintime_t for WDIOC_SETTIMEOUT: 2^33 ns
 // is about 8.6 s. The Pi 4's driver arms only 1 to 15 whole seconds
 // (bcm2835_wdog.c at the pin: 2^34 ns, WD_TO_16SEC, is 17 s and refused
 // with EINVAL), so 8 s is the largest power of two every board takes.

@@ -1,9 +1,10 @@
 // watchdog_system.cpp: watchdog(4) for the supervisor (watchdog_system.h).
-// FreeBSD at releng/15.2: WDIOCPATPAT takes a u_int whose low bits
-// (WD_INTERVAL) are the timeout as a power of two of nanoseconds and 0
-// (WD_TO_NEVER) stops the watchdog (sys/sys/watchdog.h); the device is
-// /dev/fido (sys/dev/watchdog/watchdog.c, make_dev "fido"). A driver that
-// cannot take the timeout answers EINVAL.
+// FreeBSD at releng/15.2: WDIOC_SETTIMEOUT takes the timeout as an
+// sbintime_t and arms or pats the watchdog; WDIOC_CONTROL with
+// WD_CTRL_DISABLE stops it (sys/sys/watchdog.h, as usr.sbin/watchdogd does).
+// The power-of-two WDIOCPATPAT is only in COMPAT_FREEBSD14 kernels. The
+// device is /dev/fido (sys/dev/watchdog/watchdog.c, make_dev "fido"). A
+// driver that cannot take the timeout answers EINVAL.
 
 #include "watchdog_system.h"
 
@@ -12,6 +13,7 @@
 
 #include <fcntl.h>
 #include <sys/ioctl.h>
+#include <sys/types.h>
 #include <sys/watchdog.h>
 #include <unistd.h>
 
@@ -36,9 +38,24 @@ void report(int console, const char* what, int error_number) noexcept {
     stxruntime::write_line(console, line);
 }
 
-[[nodiscard]] int pat_with(int descriptor, unsigned int interval) noexcept {
-    u_int argument = interval;
-    const int result = ioctl(descriptor, WDIOCPATPAT, &argument);
+// 2^power nanoseconds as an sbintime_t (32.32 fixed-point seconds), as the
+// kernel's own conversion of a WD_INTERVAL value (nstosbt(1ULL << power)).
+constexpr sbintime_t sbintime_of_power_of_two(unsigned int power) noexcept {
+    const std::uint64_t nanoseconds = std::uint64_t{1} << power;
+    const std::uint64_t seconds = nanoseconds / 1000000000u;
+    const std::uint64_t remainder = nanoseconds % 1000000000u;
+    return static_cast<sbintime_t>((seconds << 32) + (remainder << 32) / 1000000000u);
+}
+
+[[nodiscard]] int pat_with(int descriptor) noexcept {
+    sbintime_t argument = sbintime_of_power_of_two(timeout_power_of_two);
+    const int result = ioctl(descriptor, WDIOC_SETTIMEOUT, &argument);
+    return result;
+}
+
+[[nodiscard]] int stop(int descriptor) noexcept {
+    int control = WD_CTRL_DISABLE;
+    const int result = ioctl(descriptor, WDIOC_CONTROL, &control);
     return result;
 }
 
@@ -66,7 +83,7 @@ bool Watchdog::arm(int console) noexcept {
     if (armed_) {
         return true;
     }
-    if (pat_with(descriptor_, timeout_power_of_two) != 0) {
+    if (pat_with(descriptor_) != 0) {
         report(console, "refused", errno);
         return false;
     }
@@ -85,7 +102,7 @@ void Watchdog::pat(int console) noexcept {
     if (!armed_) {
         return;
     }
-    if (pat_with(descriptor_, timeout_power_of_two) != 0 && !pat_failure_reported_) {
+    if (pat_with(descriptor_) != 0 && !pat_failure_reported_) {
         pat_failure_reported_ = true;
         report(console, "pat-failed", errno);
     }
@@ -95,7 +112,7 @@ void Watchdog::disarm(int console) noexcept {
     if (!armed_) {
         return;
     }
-    (void)pat_with(descriptor_, WD_TO_NEVER);
+    (void)stop(descriptor_);
     armed_ = false;
     report(console, "disarmed", -1);
 }

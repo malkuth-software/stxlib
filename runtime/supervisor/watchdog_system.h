@@ -1,7 +1,7 @@
 // watchdog_system.h: the kernel's watchdog for the supervisor
 // (watchdog_plan.h says when; this file does it).
 //
-// System calls: open, ioctl (WDIOCPATPAT), close. The device is opened
+// System calls: open, ioctl (WDIOC_SETTIMEOUT, WDIOC_CONTROL), close. The device is opened
 // once, before the device ruleset hides every node the base list does not
 // name (device_rules.h): the open descriptor stays valid, and no other
 // process can reach the device.
