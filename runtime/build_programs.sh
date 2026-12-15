@@ -73,8 +73,12 @@ build() {
     done
     status=0
     echo "=== $name:$sources$libraries" >> "$log"
+    # The C++ headers come from the sysroot, matching its libc++.a: clang
+    # searches its own install's include/c++/v1 first, and Homebrew's is
+    # built for macOS (vendor availability markup), so -nostdinc++.
     # shellcheck disable=SC2086
     "$STXLIB_LLVM_BINDIR/clang++" --target="$triple" --sysroot="$sysroot" \
+        -nostdinc++ -isystem "$sysroot/usr/include/c++/v1" \
         -fuse-ld=lld --ld-path="$STXLIB_LLD_BINDIR/ld.lld" \
         -std=c++20 -O2 -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror \
         -I"$repo/include" -I"$repo/src" \
