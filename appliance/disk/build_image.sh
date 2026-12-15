@@ -18,7 +18,10 @@
 #   stxpkg-build              stxpkg for this VM (arm64), for the factory
 #                             installs below
 #   root_manifest.txt         what the root takes from the base system
-#   root_manifest_extra.txt   optional: more of it (a test image's sockstat)
+#   root_manifest_extra.txt   optional: more of it (a test image's sockstat;
+#                             the test host's tools, root_manifest_tools.txt)
+#   sbin-<program>            optional: more of our programs for /sbin
+#   config-txt-extra          optional, pi4: lines appended to config.txt
 #   check_root.sh             the build-time surface checks
 #   local.lua, loader.conf, loader.env, slot_loader.conf
 #   failsafe.conf, sshd_failsafe.conf, sshd_appliance.conf, appliance.conf
@@ -166,6 +169,12 @@ if [ "$board" = pi4 ]; then
     grep -q '^dtoverlay=disable-bt' "$mnt/esp/config.txt" || {
         echo "build_image: config.txt does not move the PL011 to GPIO 14/15 (dtoverlay=disable-bt)" >&2; exit 1; }
     grep -q '^enable_uart=1' "$mnt/esp/config.txt" || printf '[all]\nenable_uart=1\n' >> "$mnt/esp/config.txt"
+    if [ -f "$payload/config-txt-extra" ]; then
+        # The test host's display lines (config-txt-testhost).
+        printf '[all]\n' >> "$mnt/esp/config.txt"
+        cat "$payload/config-txt-extra" >> "$mnt/esp/config.txt"
+        echo "STXIMAGE config.txt extra added"
+    fi
 fi
 mkdir -p "$mnt/esp/EFI/BOOT" "$mnt/esp/efi/freebsd" "$mnt/esp/stx"
 cp "$(at /boot/loader.efi)" "$mnt/esp/EFI/BOOT/$boot_file"
@@ -263,6 +272,13 @@ fi
 for program in stxinit stxsupervisor stxpkg stxnet stxsntp; do
     install -m 555 "$payload/$program" "$root/sbin/$program"
     echo "/sbin/$program" >> "$expected"
+done
+# More of our programs (image_payload.sh, STXLIB_EXTRA_PROGRAMS).
+for file in "$payload"/sbin-*; do
+    [ -f "$file" ] || continue
+    name=${file##*/sbin-}
+    install -m 555 "$file" "$root/sbin/$name"
+    echo "/sbin/$name" >> "$expected"
 done
 for file in failsafe.conf sshd_failsafe.conf sshd_appliance.conf appliance.conf root-devices version; do
     install -m 444 "$payload/$file" "$root/etc/stx/$file"

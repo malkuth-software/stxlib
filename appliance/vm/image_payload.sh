@@ -22,6 +22,10 @@
 #   STXLIB_AUTHORIZED_KEYS  a file for the user partition's authorized_keys
 #   STXLIB_EXTRA_CA         one more trusted CA certificate (tests only)
 #   STXLIB_SYSTEM_VERSION   /etc/stx/version (default 1)
+#   STXLIB_EXTRA_PROGRAMS   more of the board's programs for /sbin, by name
+#                           (the test host: stxctl stxconfd stxtest stxdiag)
+#   STXLIB_CONFIG_TXT       pi4 only: a file of lines appended to config.txt
+#                           (the test host: config-txt-testhost)
 #   STXLIB_RPI_IMAGE, STXLIB_RPI_CHECKSUMS, STXLIB_AMD64_BASE, STXLIB_AMD64_MANIFEST
 set -eu
 cd "$(dirname "$0")"
@@ -80,6 +84,17 @@ fi
 [ -z "${STXLIB_EXTRA_MANIFEST:-}" ] || cp "$STXLIB_EXTRA_MANIFEST" "$payload/root_manifest_extra.txt"
 [ -z "${STXLIB_EXTRA_CA:-}" ] || cp "$STXLIB_EXTRA_CA" "$payload/extra-ca.pem"
 [ -z "${STXLIB_AUTHORIZED_KEYS:-}" ] || cp "$STXLIB_AUTHORIZED_KEYS" "$payload/authorized_keys"
+for program in ${STXLIB_EXTRA_PROGRAMS:-}; do
+    case $program in
+    *[!a-z0-9-]*) echo "image_payload: bad program name $program" >&2; exit 2 ;;
+    esac
+    [ -f "$programs/$program" ] || { echo "image_payload: missing $programs/$program" >&2; exit 2; }
+    cp "$programs/$program" "$payload/sbin-$program"
+done
+if [ -n "${STXLIB_CONFIG_TXT:-}" ]; then
+    [ "$board" = pi4 ] || { echo "image_payload: STXLIB_CONFIG_TXT is for pi4 only" >&2; exit 2; }
+    cp "$STXLIB_CONFIG_TXT" "$payload/config-txt-extra"
+fi
 case $board in
 pi4)
     rpi_image=${STXLIB_RPI_IMAGE:-$storage/downloads/FreeBSD-15.2-BETA1-arm64-aarch64-RPI.img.xz}

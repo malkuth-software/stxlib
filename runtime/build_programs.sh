@@ -14,6 +14,8 @@
 #   stxnet                  runtime/net/stxnet.cpp with the configuration parser,
 #                           the user rules, the merge and the turn files
 #   stxsntp                 runtime/net/stxsntp.cpp, sntp.cpp
+#   stxctl, stxconfd        runtime/ctl/ (remote configuration, UCI style; ctl_paths.h)
+#   stxtest, stxdiag        runtime/testhost/ (the test host's runner and diagnostics)
 #   stxsupervisor-crash     runtime/supervisor/test/crash_supervisor.cpp (test VMs only)
 #   stxweb                  runtime/web/*.cpp with the supervisor's pure
 #                           configuration, protocol and store files and
@@ -109,6 +111,13 @@ build stxsupervisor runtime/supervisor/stxsupervisor.cpp runtime/supervisor/conf
     runtime/supervisor/control_channels.cpp runtime/store/turn_file.cpp runtime/store/turn_file_system.cpp \
     runtime/supervisor/config/network_guard.cpp runtime/supervisor/guard_system.cpp \
     runtime/supervisor/watchdog_system.cpp
+build stxctl runtime/ctl/stxctl.cpp runtime/ctl/ctl_paths.cpp runtime/web/config_edit.cpp \
+    runtime/supervisor/config/boot_config.cpp runtime/supervisor/config/user_config.cpp \
+    runtime/supervisor/control/control_protocol.cpp
+build stxconfd runtime/ctl/stxconfd.cpp runtime/web/control_client.cpp \
+    runtime/supervisor/control/control_protocol.cpp
+build stxtest runtime/testhost/stxtest.cpp runtime/testhost/run_list.cpp
+build stxdiag runtime/testhost/stxdiag.cpp
 build stxpkg runtime/package/stxpkg.cpp runtime/package/manifest.cpp runtime/package/container.cpp \
     runtime/package/latest.cpp runtime/package/program_slots.cpp runtime/package/store_layout.cpp \
     runtime/net/url.cpp runtime/net/http_head.cpp runtime/net/fetch.cpp \
