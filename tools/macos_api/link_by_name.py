@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""Links a macOS program by name: the consumer request ld64.lld reads instead of an SDK stub.
+
+Usage (CMake runs it as the link launcher; cmake/macos-from-linux.cmake):
+  link_by_name.py --table <api>/install_names.json --arch arm64 --minimum 14.0 --nm <llvm-nm>
+                  --work <dir> -- <the link command>
+
+Collects the symbols the link inputs (objects and static archives on the
+command line, and the archives named by -l with the -L directories) leave
+undefined, maps each to its library's install name through the generated
+table (tools/macos_api/generate.py's install_names.json), writes one text
+stub per library that lists only those symbols (`--- !tapi-tbd`, version 4,
+written here), removes the command's -framework, -F, -lSystem and -lobjc
+flags, and runs the command with the stubs added as inputs. The linker then
+writes LC_LOAD_DYLIB for each install name and binds each import to it, as
+Go's linker does for its programs; no Apple file takes part.
+
+A symbol the table lacks is left to the linker, which names it; add the API
+it belongs to to the generator's roots (tools/macos_api/README.md).
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import pathlib
+import subprocess
+import sys
+
+SYSTEM_LIBRARIES = {'-lSystem', '-lobjc', '-lc', '-lm', '-lpthread', '-ldl', '-lSystem.B', '-lresolv', '-liconv'}
+INPUT_SUFFIXES = ('.o', '.obj', '.a')
+CLASS_PREFIXES = ('_OBJC_CLASS_$_', '_OBJC_METACLASS_$_')
+EHTYPE_PREFIX = '_OBJC_EHTYPE_$_'
+IVAR_PREFIX = '_OBJC_IVAR_$_'
+SELECTOR_STUB_PREFIX = '_objc_msgSend$'
+
+
+def strip_system_libraries(command: list) -> list:
+    """The command without the flags that name SDK libraries or framework paths."""
+    kept = []
+    index = 0
+    while index < len(command):
+        item = command[index]
+        if item in ('-framework', '-weak_framework', '-F'):
+            index += 2
+            continue
+        if item.startswith('-F') or item in SYSTEM_LIBRARIES:
+            index += 1
+            continue
+        if item.startswith('-Wl,'):
+            parts = item[4:].split(',')
+            filtered, skip = [], False
+            for part in parts:
+                if skip:
+                    skip = False
+                    continue
+                if part in ('-framework', '-weak_framework'):
+                    skip = True
+                    continue
+                if part in SYSTEM_LIBRARIES or part.startswith('-F'):
+                    continue
+                filtered.append(part)
+            if filtered:
+                kept.append('-Wl,' + ','.join(filtered))
+            index += 1
+            continue
+        kept.append(item)
+        index += 1
+    return kept
+
+
+def link_inputs(command: list) -> list:
+    """Objects and archives the command reads: file arguments, and -l archives found on -L."""
+    directories, names, files = [], [], []
+    index = 0
+    while index < len(command):
+        item = command[index]
+        if item in ('-o', '-arch', '-target', '-install_name', '-rpath', '-isysroot', '-Xlinker'):
+            index += 2
+            continue
+        if item.startswith('-L') and len(item) > 2:
+            directories.append(item[2:])
+        elif item == '-L':
+            directories.append(command[index + 1])
+            index += 1
+        elif item.startswith('-l') and len(item) > 2:
+            names.append(item[2:])
+        elif item.startswith('@'):
+            response = pathlib.Path(item[1:])
+            if response.is_file():
+                files.extend(link_inputs(response.read_text(encoding='utf-8').split()))
+        elif not item.startswith('-') and item.endswith(INPUT_SUFFIXES) and os.path.isfile(item):
+            files.append(item)
+        index += 1
+    for name in names:
+        for directory in directories:
+            candidate = pathlib.Path(directory) / ('lib%s.a' % name)
+            if candidate.is_file():
+                files.append(str(candidate))
+                break
+    return files
+
+
+def undefined_symbols(nm: str, files: list, arch: str) -> set:
+    """Undefined minus defined external symbols over the inputs (`llvm-nm -g -P`)."""
+    undefined, defined = set(), set()
+    for start in range(0, len(files), 200):
+        output = subprocess.run([nm, '-g', '-P', '--arch=' + arch] + files[start:start + 200], check=True,
+                                capture_output=True, text=True).stdout
+        for line in output.splitlines():
+            parts = line.split()
+            if len(parts) < 2 or parts[0].endswith(':'):
+                continue
+            symbol, kind = parts[0], parts[1]
+            if kind in ('U', 'w', 'v'):
+                undefined.add(symbol)
+            else:
+                defined.add(symbol)
+    return undefined - defined
+
+
+def requests(table: dict, arch: str, undefined: set) -> tuple[dict, list]:
+    """({install name: {'symbols': [...], 'classes': [...]}}, unmapped symbols)."""
+    install = table['symbols'].get(arch, {})
+    result: dict[str, dict] = {}
+    unmapped = []
+    for symbol in sorted(undefined):
+        lookup = symbol
+        if symbol.startswith(SELECTOR_STUB_PREFIX):
+            # The compiler's selector stubs become calls of objc_msgSend in the linker.
+            lookup = '_objc_msgSend'
+        path = install.get(lookup)
+        if path is None:
+            unmapped.append(symbol)
+            continue
+        entry = result.setdefault(path, {'symbols': set(), 'classes': set(), 'ehtypes': set(), 'ivars': set()})
+        if lookup.startswith(CLASS_PREFIXES):
+            entry['classes'].add(lookup.split('$_', 1)[1])
+        elif lookup.startswith(EHTYPE_PREFIX):
+            entry['ehtypes'].add(lookup[len(EHTYPE_PREFIX):])
+        elif lookup.startswith(IVAR_PREFIX):
+            entry['ivars'].add(lookup[len(IVAR_PREFIX):])
+        else:
+            entry['symbols'].add(lookup)
+    for entry in result.values():
+        for key in list(entry):
+            entry[key] = sorted(entry[key])
+    return result, unmapped
+
+
+def yaml_list(items: list) -> str:
+    return '[ %s ]' % ', '.join("'%s'" % item for item in items)
+
+
+def tbd_text(path: str, versions: dict, arch: str, request: dict, minimum: str) -> str:
+    """A text stub (tapi-tbd v4) naming the library and the symbols this program imports from it."""
+    target = '%s-macos' % arch
+    lines = ['--- !tapi-tbd', 'tbd-version:     4', 'targets:         [ %s ]' % target,
+             "install-name:    '%s'" % path,
+             'current-version: %s' % versions.get('current_version', '1'),
+             'compatibility-version: %s' % versions.get('compatibility_version', '1'),
+             'exports:', '  - targets:         [ %s ]' % target]
+    if request.get('symbols'):
+        lines.append('    symbols:         %s' % yaml_list(request['symbols']))
+    if request.get('classes'):
+        lines.append('    objc-classes:    %s' % yaml_list(request['classes']))
+    if request.get('ehtypes'):
+        lines.append('    objc-eh-types:   %s' % yaml_list(request['ehtypes']))
+    if request.get('ivars'):
+        lines.append('    objc-ivars:      %s' % yaml_list(request['ivars']))
+    lines.append('...')
+    return '\n'.join(lines) + '\n'
+
+
+def write_requests(table: dict, arch: str, minimum: str, work: pathlib.Path, undefined: set) -> tuple[list, list]:
+    found, unmapped = requests(table, arch, undefined)
+    work.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for path, request in sorted(found.items()):
+        text = tbd_text(path, table['libraries'].get(path, {}), arch, request, minimum)
+        name = '%s-%s.tbd' % (pathlib.PurePosixPath(path).name, hashlib.sha256(path.encode('utf-8')).hexdigest()[:8])
+        target = work / name
+        if not target.is_file() or target.read_text(encoding='utf-8') != text:
+            target.write_text(text, encoding='utf-8', newline='\n')
+        paths.append(str(target))
+    return paths, unmapped
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    parser.add_argument('--table', required=True)
+    parser.add_argument('--arch', required=True)
+    parser.add_argument('--minimum', default='14.0')
+    parser.add_argument('--nm', required=True)
+    parser.add_argument('--work', required=True)
+    parser.add_argument('command', nargs=argparse.REMAINDER)
+    arguments = parser.parse_args()
+    command = arguments.command[1:] if arguments.command[:1] == ['--'] else arguments.command
+    if not command:
+        parser.error('no link command')
+    table = json.loads(pathlib.Path(arguments.table).read_text(encoding='utf-8'))
+    output = command[command.index('-o') + 1] if '-o' in command else 'a.out'
+    work = pathlib.Path(arguments.work) / (pathlib.PurePosixPath(output).name + '.request')
+    undefined = undefined_symbols(arguments.nm, link_inputs(command), arguments.arch)
+    stubs, unmapped = write_requests(table, arguments.arch, arguments.minimum, work, undefined)
+    for symbol in unmapped:
+        print('link_by_name: %s is in no generated library (tools/macos_api roots)' % symbol, file=sys.stderr)
+    return subprocess.run(strip_system_libraries(command) + stubs).returncode
+
+
+if __name__ == '__main__':
+    sys.exit(main())
