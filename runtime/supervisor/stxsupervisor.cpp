@@ -548,6 +548,12 @@ void check_good_boot(int console, std::uint64_t now_ms) noexcept {
             // what its operator wanted, so it does not make the boot bad
             // (C2-web.md, owner question 2, built as recommended).
             item.state = stxboot::ServiceStateKind::running;
+        } else if (const std::optional<stxconfig::TargetSettings>& target = boot_config.service(index).target;
+                   target.has_value() && (*target).start == stxconfig::StartPolicy::manual) {
+            // A manual target runs only when asked, so its being stopped is
+            // not the boot's failure: the test host's screen target is never
+            // started and kept every update on trial until the fallback.
+            item.state = stxboot::ServiceStateKind::running;
         } else {
             item.state = stxboot::ServiceStateKind::stopped;
         }
