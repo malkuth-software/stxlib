@@ -216,6 +216,7 @@ intptr_t start_process(const int mode, const wchar_t* const path, const bool sea
         _exit(0);
     }
     if (mode == _P_WAIT) {
+        // stxc-wait: runtime _spawn with _P_WAIT: waiting for the child is the call's definition
         static_cast<void>(WaitForSingleObject(started.hProcess, INFINITE));
         DWORD code = 0;
         static_cast<void>(GetExitCodeProcess(started.hProcess, &code));
@@ -446,6 +447,7 @@ int __cdecl system(const char* const command) {
 intptr_t __cdecl _cwait(int* const status, const intptr_t process, const int action) {
     static_cast<void>(action);
     HANDLE const handle = reinterpret_cast<HANDLE>(process);
+    // stxc-wait: runtime _cwait: waiting for the child is the call's definition
     if (WaitForSingleObject(handle, INFINITE) != WAIT_OBJECT_0) {
         libc::set_errno(ECHILD);
         return -1;

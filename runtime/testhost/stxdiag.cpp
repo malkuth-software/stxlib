@@ -87,6 +87,7 @@ void show_framebuffer(const char* node) noexcept {
     }
     for (;;) {
         input_event event{};
+        // stxc-wait: host-unbounded an evdev node's next event, until the operator interrupts stxdiag input
         const ssize_t got = read(descriptor, &event, sizeof(event));
         if (got < 0 && errno == EINTR) {
             continue;

@@ -91,15 +91,19 @@ void print_span(std::span<const char> text) noexcept {
     address.sun_family = AF_UNIX;
     std::memcpy(address.sun_path, stxctl::ctl_socket_path, std::strlen(stxctl::ctl_socket_path));
     std::optional<ResponseView> answer;
+    // stxc-wait: peer the daemon's local socket: accepted from its backlog, or refused when it is not listening
     if (connect(descriptor, reinterpret_cast<const sockaddr*>(&address), sizeof(address)) != 0) {
         say("stxconfd not reached (is it running, and are you root?)");
+    // stxc-wait: peer one request frame to the daemon, which reads it or closes the connection
     } else if (send(descriptor, request_frame, *size, MSG_NOSIGNAL) != static_cast<ssize_t>(*size)) {
         say("send failed");
     } else {
         pollfd watch{descriptor, POLLIN, 0};
-        const ssize_t received = poll(&watch, 1, stxctl::ctl_answer_timeout_ms) == 1
-                                     ? recv(descriptor, response_frame, sizeof(response_frame), 0)
-                                     : -1;
+        ssize_t received = -1;
+        if (poll(&watch, 1, stxctl::ctl_answer_timeout_ms) == 1) {
+            // stxc-wait: peer the poll just above waited at most ctl_answer_timeout_ms and saw the frame
+            received = recv(descriptor, response_frame, sizeof(response_frame), 0);
+        }
         if (received <= 0) {
             say("no answer");
         } else {

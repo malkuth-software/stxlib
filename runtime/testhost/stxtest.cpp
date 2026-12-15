@@ -135,6 +135,7 @@ int give_to_test_user(const char* path, const struct stat* information, int flag
             std::fprintf(stderr, "stxtest: run list larger than %zu bytes\n", sizeof(run_list));
             return false;
         }
+        // stxc-wait: disk the run list, a regular file on the test host's disk
         const ssize_t got = read(descriptor, run_list + run_list_size, sizeof(run_list) - run_list_size);
         if (got < 0 && errno == EINTR) {
             continue;
@@ -256,6 +257,7 @@ int give_to_test_user(const char* path, const struct stat* information, int flag
     if (pid == 0) {
         (void)close(go[1]);
         char byte = 0;
+        // stxc-wait: peer the parent writes the go byte or closes its end; either ends the read
         if (read(go[0], &byte, 1) != 1) {
             _exit(126);
         }
@@ -288,11 +290,13 @@ int give_to_test_user(const char* path, const struct stat* information, int flag
         // of go fails), reaped, and the test counts as not started.
         (void)close(go[1]);
         int status = 0;
+        // stxc-wait: peer go's last write end is closed, so the child's read fails and it exits at once (126)
         (void)waitpid(pid, &status, 0);
         slot.busy = false;
         return false;
     }
     const char byte = 1;
+    // stxc-wait: peer one byte into the fresh go pipe's empty buffer, which never blocks
     const bool sent = write(go[1], &byte, 1) == 1;
     (void)close(go[1]);
     (void)sent;
@@ -328,6 +332,7 @@ void finish_one(int queue, FILE* results, Tally& tally) noexcept {
             continue;
         }
         int status = 0;
+        // stxc-wait: peer kevent reported the child's exit (NOTE_EXIT), so the reap returns at once
         (void)waitpid(slot.pid, &status, 0);
         // A test's leftover processes go with its session.
         (void)kill(-slot.pid, SIGKILL);

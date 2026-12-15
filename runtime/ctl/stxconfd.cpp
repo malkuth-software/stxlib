@@ -93,6 +93,7 @@ void serve(int peer) noexcept {
     if (poll(&watch, 1, stxctl::ctl_answer_timeout_ms) != 1) {
         return;
     }
+    // stxc-wait: peer the poll above waited at most ctl_answer_timeout_ms and saw the frame; recv takes it at once
     const ssize_t received = recv(peer, request_frame, sizeof(request_frame), 0);
     if (received <= 0) {
         return;
@@ -116,6 +117,7 @@ void serve(int peer) noexcept {
     header.status = (*answer).status;
     const std::optional<std::size_t> size = stxcontrol::encode_response(header, (*answer).payload, response_frame);
     if (size.has_value()) {
+        // stxc-wait: peer one frame to stxctl, which waits for it; its close ends a blocked send (EPIPE)
         (void)send(peer, response_frame, *size, MSG_NOSIGNAL);
     }
     std::printf("stxconfd %s status=%s\n", stxcontrol::command_name((*answer).command),

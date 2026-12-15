@@ -223,6 +223,7 @@ bool write_all(HANDLE const handle, const void* const bytes, const DWORD count) 
     DWORD done = 0;
     while (done < count) {
         DWORD written = 0;
+        // stxc-wait: runtime the C library's write(): it blocks as the descriptor does; C gives it no stop
         if (WriteFile(handle, static_cast<const unsigned char*>(bytes) + done, count - done, &written, nullptr) ==
             FALSE) {
             return false;
@@ -448,6 +449,7 @@ int read_descriptor(const int descriptor, void* const bytes, const size_t reques
         return read;
     }
     DWORD read = 0;
+    // stxc-wait: runtime the C library's read(): it blocks as the descriptor does; C gives it no stop
     if (ReadFile((*entry).handle, bytes, static_cast<DWORD>(count), &read, nullptr) == FALSE) {
         const DWORD error = GetLastError();
         if (error == ERROR_BROKEN_PIPE || error == ERROR_HANDLE_EOF) return 0;
@@ -723,6 +725,7 @@ int __cdecl _chsize(const int descriptor, const long size) {
 int __cdecl _commit(const int descriptor) {
     HANDLE const handle = libc::descriptor_handle(descriptor);
     if (handle == INVALID_HANDLE_VALUE) return -1;
+    // stxc-wait: runtime the C library's _commit(): flushing the file is the call's purpose
     if (FlushFileBuffers(handle) == FALSE) {
         libc::set_errno_from_last_error();
         return -1;
