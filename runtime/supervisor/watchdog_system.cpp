@@ -22,7 +22,7 @@ namespace stxwatchdog {
 
 namespace {
 
-static_assert(timeout_power_of_two == WD_TO_16SEC, "the plan's timeout is watchdog(4)'s WD_TO_16SEC");
+static_assert(timeout_power_of_two == WD_TO_8SEC, "the plan's timeout is watchdog(4)'s WD_TO_8SEC");
 
 void report(int console, const char* what, int error_number) noexcept {
     stxruntime::LineText line = stxruntime::empty_line();
