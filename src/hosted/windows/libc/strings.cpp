@@ -6,8 +6,8 @@
 //
 // One template serves the narrow and the wide form. Case-insensitive
 // comparison and case mapping are the C locale's, the only one: ASCII
-// letters only, compared as lower case (Microsoft's _stricmp order, so "_"
-// sorts after letters). The _s functions follow Annex K as Microsoft's
+// letters only, compared as lower case (Microsoft's _stricmp order, so "_",
+// 0x5F, sorts before every letter). The _s functions follow Annex K as Microsoft's
 // runtime does: a null or too small destination is an invalid parameter
 // (the process ends, invalid_parameter in libc_internal.hpp), and
 // _TRUNCATE as the count truncates and returns STRUNCATE.
@@ -300,6 +300,17 @@ errno_t copy_memory_s(void* const destination, const size_t size, const void* co
 
 namespace libc = stxlib::windows_libc;
 
+namespace stxlib::windows_libc {
+
+namespace {
+
+// The most wchar_t a byte count can hold.
+constexpr size_t largest_wide_count = static_cast<size_t>(-1) / sizeof(wchar_t);
+
+}  // namespace
+
+}  // namespace stxlib::windows_libc
+
 extern "C" {
 
 size_t __cdecl strlen(const char* const text) {
@@ -557,21 +568,21 @@ errno_t __cdecl wcsncat_s(wchar_t* const destination, const rsize_t size, const 
 
 errno_t __cdecl wmemcpy_s(wchar_t* const destination, const rsize_t size, const wchar_t* const source,
                           const rsize_t count) {
-    if (size > static_cast<size_t>(-1) / sizeof(wchar_t) || count > static_cast<size_t>(-1) / sizeof(wchar_t)) {
-        libc::invalid_parameter();
-    }
-    const errno_t status =
-        libc::copy_memory_s(destination, size * sizeof(wchar_t), source, count * sizeof(wchar_t), false);
+    // A capacity beyond what bytes can count is as large as any: only the
+    // count must convert to bytes.
+    if (count > libc::largest_wide_count) libc::invalid_parameter();
+    const size_t room = (size > libc::largest_wide_count ? libc::largest_wide_count : size) * sizeof(wchar_t);
+    const errno_t status = libc::copy_memory_s(destination, room, source, count * sizeof(wchar_t), false);
     return status;
 }
 
 errno_t __cdecl wmemmove_s(wchar_t* const destination, const rsize_t size, const wchar_t* const source,
                            const rsize_t count) {
-    if (size > static_cast<size_t>(-1) / sizeof(wchar_t) || count > static_cast<size_t>(-1) / sizeof(wchar_t)) {
-        libc::invalid_parameter();
-    }
-    const errno_t status =
-        libc::copy_memory_s(destination, size * sizeof(wchar_t), source, count * sizeof(wchar_t), true);
+    // A capacity beyond what bytes can count is as large as any: only the
+    // count must convert to bytes.
+    if (count > libc::largest_wide_count) libc::invalid_parameter();
+    const size_t room = (size > libc::largest_wide_count ? libc::largest_wide_count : size) * sizeof(wchar_t);
+    const errno_t status = libc::copy_memory_s(destination, room, source, count * sizeof(wchar_t), true);
     return status;
 }
 

@@ -5,7 +5,8 @@
 // are UTF-8; results are UTF-8.
 //
 // Behaviour kept from Microsoft's runtime: rename does not replace an
-// existing target (EACCES); remove deletes files only; the stat mode marks
+// existing target (errno EEXIST, the mapping of ERROR_ALREADY_EXISTS; Learn
+// names EACCES); remove deletes files only; the stat mode marks
 // a file read-only through _S_IWRITE, executable by its extension (.exe,
 // .com, .bat, .cmd), and copies the owner bits to group and others; st_dev
 // and st_rdev are the drive number (0 for A:); st_ino, st_uid and st_gid
@@ -125,15 +126,15 @@ unsigned short mode_bits(const DWORD attributes, const bool executable) noexcept
 struct Status final {
     unsigned short mode;
     int device;
-    long long size;
-    long long access;
-    long long modify;
-    long long change;
+    int64_t size;
+    int64_t access;
+    int64_t modify;
+    int64_t change;
 };
 
 void from_information(const BY_HANDLE_FILE_INFORMATION& information, const bool executable, Status& status) noexcept {
     status.mode = mode_bits(information.dwFileAttributes, executable);
-    status.size = (static_cast<long long>(information.nFileSizeHigh) << 32) | information.nFileSizeLow;
+    status.size = (static_cast<int64_t>(information.nFileSizeHigh) << 32) | information.nFileSizeLow;
     status.access = seconds_from_filetime(information.ftLastAccessTime);
     status.modify = seconds_from_filetime(information.ftLastWriteTime);
     status.change = seconds_from_filetime(information.ftCreationTime);
@@ -225,7 +226,7 @@ bool fill_found(const WIN32_FIND_DATAW& found, Target* const out) noexcept {
     (*out).time_create = seconds_from_filetime(found.ftCreationTime);
     (*out).time_access = seconds_from_filetime(found.ftLastAccessTime);
     (*out).time_write = seconds_from_filetime(found.ftLastWriteTime);
-    const unsigned long long size = (static_cast<unsigned long long>(found.nFileSizeHigh) << 32) | found.nFileSizeLow;
+    const uint64_t size = (static_cast<uint64_t>(found.nFileSizeHigh) << 32) | found.nFileSizeLow;
     (*out).size = static_cast<Size>(size);
     if constexpr (sizeof((*out).name[0]) == 1) {
         if (!store_narrow(found.cFileName, (*out).name, sizeof((*out).name))) {
@@ -329,7 +330,7 @@ Unit* make_temporary_name(Unit* const name_template, const size_t size_limit) no
 }
 
 constinit thread_local char temporary_name_storage[L_tmpnam] = {};
-constinit long temporary_counter = 0;
+constinit uint32_t temporary_counter = 0;
 
 // A name in the temporary directory that names no file yet.
 errno_t temporary_name(char* const buffer, const size_t size) noexcept {
@@ -340,17 +341,17 @@ errno_t temporary_name(char* const buffer, const size_t size) noexcept {
         return errno;
     }
     for (int attempt = 0; attempt < 1000; ++attempt) {
-        const long serial = __atomic_add_fetch(&temporary_counter, 1, __ATOMIC_RELAXED);
+        const uint32_t serial = __atomic_add_fetch(&temporary_counter, 1, __ATOMIC_RELAXED);
         wchar_t name[MAX_PATH + 40];
         memcpy(name, directory, static_cast<size_t>(length) * sizeof(wchar_t));
         size_t used = length;
         const wchar_t* const prefix = L"stx";
         for (size_t index = 0; prefix[index] != L'\0'; ++index) name[used++] = prefix[index];
-        const unsigned long long parts[2] = {GetCurrentProcessId(), static_cast<unsigned long long>(serial)};
-        for (const unsigned long long part : parts) {
+        const uint64_t parts[2] = {GetCurrentProcessId(), static_cast<uint64_t>(serial)};
+        for (const uint64_t part : parts) {
             wchar_t digits[20];
             int count = 0;
-            unsigned long long value = part;
+            uint64_t value = part;
             do {
                 const unsigned digit = static_cast<unsigned>(value % 16);
                 digits[count++] = static_cast<wchar_t>(digit < 10 ? L'0' + digit : L'a' + digit - 10);

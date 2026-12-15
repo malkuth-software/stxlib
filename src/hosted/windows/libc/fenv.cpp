@@ -21,7 +21,16 @@ namespace fputil = LIBC_NAMESPACE::fputil;
 
 extern "C" {
 
+// The start-up state as get_env writes it. x86_64: MXCSR twice (llvm-libc
+// keeps the control and status halves of one register in the two words),
+// 0x1F80 being round to nearest with every exception masked and clear.
+// aarch64: FPCR and FPSR, both zero (no trap enabled, no flag set). A copy
+// of _Fenv1 passed to fesetenv sets that state, as FE_DFL_ENV itself does.
+#if defined(__x86_64__)
+const fenv_t _Fenv1 = {{0x1F80, 0x1F80}};
+#else
 const fenv_t _Fenv1 = {{0, 0}};
+#endif
 
 int __cdecl feclearexcept(const int exceptions) {
     return fputil::clear_except(exceptions & FE_ALL_EXCEPT);

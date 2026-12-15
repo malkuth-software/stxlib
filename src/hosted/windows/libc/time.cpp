@@ -38,19 +38,21 @@ using printf_core::WriteMode;
 constexpr WriteMode drop_mode = printf_core::Mode<WriteMode::FILL_BUFF_AND_DROP_OVERFLOW>::value;
 
 // 1601-01-01 to 1970-01-01 in 100-nanosecond ticks.
-constexpr long long epoch_ticks = 116444736000000000ll;
-constexpr long long ticks_per_second = 10000000ll;
+constexpr int64_t epoch_ticks = 116444736000000000;
+constexpr int64_t ticks_per_second = 10000000;
 // 3000-12-31 23:59:59 UTC.
-constexpr long long latest_time = 32535215999ll;
+constexpr int64_t latest_time = 32535215999;
 
 // ---- the time zone ---------------------------------------------------------------
 
 struct Zone final {
-    long standard_bias_seconds;
-    long daylight_bias_seconds;
+    int32_t standard_bias_seconds;
+    int32_t daylight_bias_seconds;
     int has_daylight;
-    char standard_name[64];
-    char daylight_name[64];
+    // A zone name is at most 32 UTF-16 units, three UTF-8 bytes each, and
+    // its terminator.
+    char standard_name[97];
+    char daylight_name[97];
 };
 
 constinit Zone zone = {};
@@ -69,10 +71,15 @@ void read_zone() noexcept {
         fresh.standard_bias_seconds = (information.Bias + information.StandardBias) * 60;
         fresh.daylight_bias_seconds = information.DaylightBias * 60;
         fresh.has_daylight = information.DaylightDate.wMonth != 0 ? 1 : 0;
-        static_cast<void>(WideCharToMultiByte(CP_UTF8, 0, information.StandardName, -1, fresh.standard_name,
-                                              sizeof(fresh.standard_name), nullptr, nullptr));
-        static_cast<void>(WideCharToMultiByte(CP_UTF8, 0, information.DaylightName, -1, fresh.daylight_name,
-                                              sizeof(fresh.daylight_name), nullptr, nullptr));
+        // A name that does not convert is empty, never unterminated.
+        if (WideCharToMultiByte(CP_UTF8, 0, information.StandardName, -1, fresh.standard_name,
+                                sizeof(fresh.standard_name), nullptr, nullptr) <= 0) {
+            fresh.standard_name[0] = '\0';
+        }
+        if (WideCharToMultiByte(CP_UTF8, 0, information.DaylightName, -1, fresh.daylight_name,
+                                sizeof(fresh.daylight_name), nullptr, nullptr) <= 0) {
+            fresh.daylight_name[0] = '\0';
+        }
     }
     Hold hold(zone_lock);
     zone = fresh;
@@ -97,26 +104,26 @@ void ensure_zone() noexcept {
 
 // ---- conversions -----------------------------------------------------------------
 
-FILETIME filetime_of(const long long ticks) noexcept {
+FILETIME filetime_of(const int64_t ticks) noexcept {
     FILETIME time{};
-    time.dwLowDateTime = static_cast<DWORD>(static_cast<unsigned long long>(ticks) & 0xFFFFFFFFu);
-    time.dwHighDateTime = static_cast<DWORD>(static_cast<unsigned long long>(ticks) >> 32);
+    time.dwLowDateTime = static_cast<DWORD>(static_cast<uint64_t>(ticks) & 0xFFFFFFFFu);
+    time.dwHighDateTime = static_cast<DWORD>(static_cast<uint64_t>(ticks) >> 32);
     return time;
 }
 
-long long ticks_of(const FILETIME& time) noexcept {
-    const long long ticks =
-        static_cast<long long>((static_cast<unsigned long long>(time.dwHighDateTime) << 32) | time.dwLowDateTime);
+int64_t ticks_of(const FILETIME& time) noexcept {
+    const int64_t ticks =
+        static_cast<int64_t>((static_cast<uint64_t>(time.dwHighDateTime) << 32) | time.dwLowDateTime);
     return ticks;
 }
 
-bool in_range(const long long seconds) noexcept {
+bool in_range(const int64_t seconds) noexcept {
     const bool result = seconds >= 0 && seconds <= latest_time;
     return result;
 }
 
 // UTC seconds to local seconds; dst set when daylight saving time applies.
-bool local_of(const long long utc, long long& local, bool& dst) noexcept {
+bool local_of(const int64_t utc, int64_t& local, bool& dst) noexcept {
     ensure_zone();
     const FILETIME utc_file = filetime_of(utc * ticks_per_second + epoch_ticks);
     SYSTEMTIME utc_system{};
@@ -129,7 +136,7 @@ bool local_of(const long long utc, long long& local, bool& dst) noexcept {
         return false;
     }
     local = (ticks_of(local_file) - epoch_ticks) / ticks_per_second;
-    long standard = 0;
+    int32_t standard = 0;
     {
         Hold hold(zone_lock);
         standard = zone.standard_bias_seconds;
@@ -139,7 +146,7 @@ bool local_of(const long long utc, long long& local, bool& dst) noexcept {
 }
 
 // Local seconds to UTC seconds.
-bool utc_of(const long long local, long long& utc) noexcept {
+bool utc_of(const int64_t local, int64_t& utc) noexcept {
     ensure_zone();
     if (local < -86400 * 2 || local > latest_time + 86400 * 2) return false;
     const FILETIME local_file = filetime_of(local * ticks_per_second + epoch_ticks);
@@ -156,11 +163,11 @@ bool utc_of(const long long local, long long& utc) noexcept {
     return true;
 }
 
-errno_t broken_down(const long long seconds, tm* const result, const bool local) noexcept {
+errno_t broken_down(const int64_t seconds, tm* const result, const bool local) noexcept {
     if (result == nullptr) invalid_parameter();
     memset(result, 0xFF, sizeof(*result));
     if (!in_range(seconds)) return EINVAL;
-    long long shown = seconds;
+    int64_t shown = seconds;
     bool dst = false;
     if (local && !local_of(seconds, shown, dst)) return EINVAL;
     const LIBC_NAMESPACE::ErrorOr<int> status = time_utils::update_from_seconds(shown, result);
@@ -169,14 +176,14 @@ errno_t broken_down(const long long seconds, tm* const result, const bool local)
     return 0;
 }
 
-long long make_time(tm* const time, const bool local) noexcept {
+int64_t make_time(tm* const time, const bool local) noexcept {
     if (time == nullptr) invalid_parameter();
     const LIBC_NAMESPACE::cpp::optional<time_t> seconds = time_utils::mktime_internal(time);
     if (!seconds) {
         set_errno(EINVAL);
         return -1;
     }
-    long long utc = *seconds;
+    int64_t utc = *seconds;
     if (local && !utc_of(*seconds, utc)) {
         set_errno(EINVAL);
         return -1;
@@ -255,10 +262,10 @@ int convert_zone(printf_core::Writer<mode>& writer, const strftime_core::FormatS
         return result;
     }
     if ((*time).tm_isdst < 0) return 0;
-    long bias = current.standard_bias_seconds;
+    int32_t bias = current.standard_bias_seconds;
     if (dst) bias = bias + current.daylight_bias_seconds;
-    const long offset = -bias / 60;
-    const long magnitude = offset < 0 ? -offset : offset;
+    const int32_t offset = -bias / 60;
+    const int32_t magnitude = offset < 0 ? -offset : offset;
     char text[5];
     text[0] = offset < 0 ? '-' : '+';
     two_digits(text + 1, static_cast<int>(magnitude / 60));
@@ -301,10 +308,10 @@ size_t format_time(char* const buffer, const size_t size, const char* const text
     return length;
 }
 
-constinit long long clock_start = 0;
+constinit int64_t clock_start = 0;
 constinit INIT_ONCE clock_once = INIT_ONCE_STATIC_INIT;
 
-long long now_ticks() noexcept {
+int64_t now_ticks() noexcept {
     FILETIME now{};
     GetSystemTimePreciseAsFileTime(&now);
     return ticks_of(now);
@@ -320,12 +327,12 @@ BOOL CALLBACK start_clock(INIT_ONCE* const once, void* const parameter, void** c
 
 }  // namespace
 
-long long seconds_from_filetime(const FILETIME& time) noexcept {
-    const long long seconds = (ticks_of(time) - epoch_ticks) / ticks_per_second;
+int64_t seconds_from_filetime(const FILETIME& time) noexcept {
+    const int64_t seconds = (ticks_of(time) - epoch_ticks) / ticks_per_second;
     return seconds;
 }
 
-FILETIME filetime_from_seconds(const long long seconds) noexcept {
+FILETIME filetime_from_seconds(const int64_t seconds) noexcept {
     const FILETIME time = filetime_of(seconds * ticks_per_second + epoch_ticks);
     return time;
 }
@@ -338,7 +345,7 @@ extern "C" {
 
 clock_t __cdecl clock(void) {
     static_cast<void>(InitOnceExecuteOnce(&libc::clock_once, &libc::start_clock, nullptr, nullptr));
-    const long long elapsed = (libc::now_ticks() - libc::clock_start) / 10000;
+    const int64_t elapsed = (libc::now_ticks() - libc::clock_start) / 10000;
     if (elapsed > 0x7FFFFFFF) return static_cast<clock_t>(-1);
     return static_cast<clock_t>(elapsed);
 }
@@ -408,7 +415,7 @@ char* __cdecl _ctime64(const __time64_t* const time) {
 int __cdecl _timespec64_get(struct timespec* const result, const int base) {
     if (result == nullptr) libc::invalid_parameter();
     if (base != TIME_UTC) return 0;
-    const long long ticks = libc::now_ticks() - libc::epoch_ticks;
+    const int64_t ticks = libc::now_ticks() - libc::epoch_ticks;
     (*result).tv_sec = ticks / libc::ticks_per_second;
     (*result).tv_nsec = static_cast<long>(ticks % libc::ticks_per_second * 100);
     return base;
@@ -435,15 +442,18 @@ size_t __cdecl wcsftime(wchar_t* const buffer, const size_t size, const wchar_t*
         buffer[0] = L'\0';
         return 0;
     }
-    // A UTF-8 result needs at most three bytes per UTF-16 unit.
-    const size_t bytes = size * 3 + 1;
+    // A UTF-8 result needs at most three bytes per UTF-16 unit; the room
+    // is capped where the byte count would leave int's range.
+    constexpr size_t largest_room = (0x7FFFFFFF - 1) / 3;
+    const size_t room = size > largest_room ? largest_room : size;
+    const size_t bytes = room * 3 + 1;
     char* const narrow_result = static_cast<char*>(malloc(bytes));
     size_t units = 0;
     if (narrow_result != nullptr) {
         const size_t length = libc::format_time(narrow_result, bytes, narrow_format, time);
         if (length > 0) {
             const int converted = MultiByteToWideChar(CP_UTF8, 0, narrow_result, static_cast<int>(length) + 1,
-                                                      buffer, static_cast<int>(size));
+                                                      buffer, static_cast<int>(room));
             units = converted > 0 ? static_cast<size_t>(converted) - 1 : 0;
         }
     } else {
@@ -512,12 +522,12 @@ errno_t __cdecl _get_tzname(size_t* const length, char* const buffer, const size
 errno_t __cdecl _ftime64_s(struct __timeb64* const now) {
     if (now == nullptr) libc::invalid_parameter();
     libc::ensure_zone();
-    const long long ticks = libc::now_ticks() - libc::epoch_ticks;
-    const long long seconds = ticks / libc::ticks_per_second;
+    const int64_t ticks = libc::now_ticks() - libc::epoch_ticks;
+    const int64_t seconds = ticks / libc::ticks_per_second;
     (*now).time = seconds;
     (*now).millitm = static_cast<unsigned short>(ticks % libc::ticks_per_second / 10000);
     (*now).timezone = static_cast<short>(*__timezone() / 60);
-    long long local = 0;
+    int64_t local = 0;
     bool dst = false;
     (*now).dstflag = static_cast<short>(libc::local_of(seconds, local, dst) && dst ? 1 : 0);
     return 0;
