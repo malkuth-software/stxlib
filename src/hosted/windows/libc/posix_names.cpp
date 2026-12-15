@@ -8,6 +8,7 @@
 
 #include <conio.h>
 #include <direct.h>
+#include <fcntl.h>
 #include <io.h>
 #include <process.h>
 #include <stdarg.h>
@@ -275,19 +276,27 @@ wchar_t* __cdecl wcsupr(wchar_t* const text) {
     return _wcsupr(text);
 }
 
+// The permission argument is read only with _O_CREAT, as _open reads it:
+// without that flag a caller passes none.
 int __cdecl open(const char* const path, const int flags, ...) {
-    va_list list;
-    va_start(list, flags);
-    const int permission = va_arg(list, int);
-    va_end(list);
+    int permission = _S_IREAD | _S_IWRITE;
+    if ((flags & _O_CREAT) != 0) {
+        va_list list;
+        va_start(list, flags);
+        permission = va_arg(list, int);
+        va_end(list);
+    }
     return _open(path, flags, permission);
 }
 
 int __cdecl sopen(const char* const path, const int flags, const int share, ...) {
-    va_list list;
-    va_start(list, share);
-    const int permission = va_arg(list, int);
-    va_end(list);
+    int permission = _S_IREAD | _S_IWRITE;
+    if ((flags & _O_CREAT) != 0) {
+        va_list list;
+        va_start(list, share);
+        permission = va_arg(list, int);
+        va_end(list);
+    }
     return _sopen(path, flags, share, permission);
 }
 

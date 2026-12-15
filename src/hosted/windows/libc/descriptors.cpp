@@ -20,6 +20,14 @@
 // New handles are inheritable unless _O_NOINHERIT is given, as with
 // Microsoft's runtime. _SH_DENYNO also grants FILE_SHARE_DELETE, so a file
 // open here can be renamed or deleted by others, as on POSIX.
+//
+// Locks: an entry's own lock covers its handle, flags and console buffers
+// for a read, write, seek or close; table_lock covers the search for a free
+// entry and the blocks. A thread that needs both takes the entry's lock
+// first. A call checks the entry again once its lock is held, so a
+// descriptor closed while the call waited is EBADF, never a freed buffer.
+// A single read or write moves at most 0x7FFFFFFF bytes (the count the int
+// result can carry); a larger request is a partial transfer.
 
 #include "libc_internal.hpp"
 
@@ -39,6 +47,8 @@ constexpr int block_size = 64;
 constexpr int block_count = 128;
 constexpr int descriptor_limit = block_size * block_count;
 constexpr size_t console_input_capacity = 1024;
+// The most one read or write transfers (the int result's range).
+constexpr size_t transfer_limit = 0x7FFFFFFF;
 constexpr int noinherit_flag = 0x0080;
 
 enum Flags : unsigned {
@@ -57,6 +67,8 @@ struct Descriptor final {
     // UTF-8 bytes of a sequence a console write ended inside.
     unsigned char tail[4];
     int tail_count;
+    // A console read ended on a CR whose LF, if any, starts the next read.
+    bool carriage_return;
     // A console read's UTF-8 not yet handed out, and a high surrogate whose
     // low half has not arrived.
     char* input;
@@ -98,6 +110,7 @@ void install(Descriptor* const entry, HANDLE const handle, const unsigned flags,
     (*entry).flags = flags | open_flag;
     (*entry).mode = mode;
     (*entry).tail_count = 0;
+    (*entry).carriage_return = false;
     (*entry).input_used = 0;
     (*entry).input_size = 0;
     (*entry).high_surrogate = 0;
@@ -108,10 +121,11 @@ bool usable(HANDLE const handle) noexcept {
     return result;
 }
 
-// Takes the standard handles into 0, 1 and 2; table_lock is held.
+// Takes the standard handles into 0, 1 and 2; table_lock is held. The ready
+// flag is published after the entries, so a thread that reads it without
+// the lock finds them installed.
 void ready_standard() noexcept {
-    if (standard_ready) return;
-    standard_ready = true;
+    if (__atomic_load_n(&standard_ready, __ATOMIC_RELAXED)) return;
     const DWORD which[3] = {STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE};
     for (int descriptor = 0; descriptor < 3; ++descriptor) {
         Descriptor* const entry = ensure_slot(descriptor);
@@ -119,6 +133,7 @@ void ready_standard() noexcept {
         HANDLE const handle = GetStdHandle(which[descriptor]);
         if (usable(handle)) install(entry, handle, 0, _O_TEXT);
     }
+    __atomic_store_n(&standard_ready, true, __ATOMIC_RELEASE);
 }
 
 Descriptor* open_entry(const int descriptor) noexcept {
@@ -135,19 +150,63 @@ Descriptor* open_entry(const int descriptor) noexcept {
     return entry;
 }
 
-// The lowest free descriptor, installed with handle; -1 with EMFILE.
-int allocate(HANDLE const handle, const unsigned flags, const int mode) noexcept {
-    Hold hold(table_lock);
+// An open descriptor's entry with its lock held, or none with errno EBADF.
+// The entry is checked again under its lock: a close that ran while the
+// caller waited leaves none.
+class EntryHold final {
+public:
+    explicit EntryHold(const int descriptor) noexcept : entry_(open_entry(descriptor)) {
+        if (entry_ == nullptr) return;
+        (*entry_).lock.acquire();
+        if (((*entry_).flags & open_flag) == 0) {
+            (*entry_).lock.release();
+            entry_ = nullptr;
+            set_errno(EBADF);
+        }
+    }
+    EntryHold(const EntryHold&) = delete;
+    EntryHold& operator=(const EntryHold&) = delete;
+    ~EntryHold() {
+        if (entry_ != nullptr) (*entry_).lock.release();
+    }
+    [[nodiscard]] Descriptor* get() const noexcept { return entry_; }
+
+private:
+    Descriptor* entry_;
+};
+
+// The lowest free entry, or null with errno EMFILE; table_lock is held.
+Descriptor* lowest_free(int& descriptor) noexcept {
     ready_standard();
-    for (int descriptor = 0; descriptor < descriptor_limit; ++descriptor) {
-        Descriptor* const entry = ensure_slot(descriptor);
+    for (int candidate = 0; candidate < descriptor_limit; ++candidate) {
+        Descriptor* const entry = ensure_slot(candidate);
         if (entry == nullptr) break;
+        if (((*entry).flags & open_flag) != 0) continue;
+        descriptor = candidate;
+        return entry;
+    }
+    set_errno(EMFILE);
+    return nullptr;
+}
+
+// The lowest free descriptor, installed with handle; -1 with EMFILE. The
+// entry's lock is taken before table_lock (the order every caller keeps);
+// an entry another thread filled meanwhile sends the search round again.
+int allocate(HANDLE const handle, const unsigned flags, const int mode) noexcept {
+    for (;;) {
+        int descriptor = -1;
+        Descriptor* entry = nullptr;
+        {
+            Hold table(table_lock);
+            entry = lowest_free(descriptor);
+        }
+        if (entry == nullptr) return -1;
+        Hold entry_hold((*entry).lock);
+        Hold table(table_lock);
         if (((*entry).flags & open_flag) != 0) continue;
         install(entry, handle, flags, mode);
         return descriptor;
     }
-    set_errno(EMFILE);
-    return -1;
 }
 
 bool is_console(Descriptor& entry) noexcept {
@@ -250,14 +309,17 @@ int write_console(Descriptor& entry, const unsigned char* const bytes, const siz
     return static_cast<int>(count);
 }
 
-// One console read into entry.input as UTF-8; false at the end of input or
-// on an error (errno set for an error).
-bool fill_console_input(Descriptor& entry) noexcept {
+enum class Fill { filled, ended, failed };
+
+// One console read into entry.input as UTF-8: filled, ended (end of input),
+// or failed with errno set. A CR that ends the read is held until the next
+// one shows whether an LF follows it.
+Fill fill_console_input(Descriptor& entry) noexcept {
     if (entry.input == nullptr) {
         entry.input = static_cast<char*>(malloc(console_input_capacity));
         if (entry.input == nullptr) {
             set_errno(ENOMEM);
-            return false;
+            return Fill::failed;
         }
     }
     constexpr DWORD unit_capacity = 256;
@@ -265,17 +327,32 @@ bool fill_console_input(Descriptor& entry) noexcept {
     DWORD read = 0;
     if (ReadConsoleW(entry.handle, units, unit_capacity, &read, nullptr) == FALSE) {
         set_errno_from_last_error();
-        return false;
+        return Fill::failed;
     }
-    if (read == 0) return false;
-    if (units[0] == 0x1A) {
-        entry.flags = entry.flags | console_input_end_flag;
-        return false;
-    }
+    if (read == 0) return Fill::ended;
     size_t used = 0;
+    if (entry.carriage_return) {
+        entry.carriage_return = false;
+        if (units[0] != L'\n') {
+            entry.input[0] = '\r';
+            used = 1;
+        }
+    }
+    if (used == 0 && units[0] == 0x1A) {
+        entry.flags = entry.flags | console_input_end_flag;
+        return Fill::ended;
+    }
     for (DWORD index = 0; index < read; ++index) {
         const wchar_t unit = units[index];
         if (unit == L'\r' && index + 1 < read && units[index + 1] == L'\n') continue;
+        if (unit == L'\r' && index + 1 == read) {
+            if (entry.high_surrogate != 0) {
+                entry.high_surrogate = 0;
+                used = used + static_cast<size_t>(encode_utf8(replacement_character, entry.input + used));
+            }
+            entry.carriage_return = true;
+            continue;
+        }
         char32_t point = unit;
         if (entry.high_surrogate != 0) {
             const wchar_t high = entry.high_surrogate;
@@ -295,19 +372,15 @@ bool fill_console_input(Descriptor& entry) noexcept {
     }
     entry.input_used = 0;
     entry.input_size = used;
-    return true;
+    return Fill::filled;
 }
 
 int read_console(Descriptor& entry, unsigned char* const bytes, const size_t count) noexcept {
     if ((entry.flags & console_input_end_flag) != 0) return 0;
-    if (entry.input_used >= entry.input_size) {
-        errno = 0;
-        while (entry.input_used >= entry.input_size) {
-            if (!fill_console_input(entry)) {
-                const int status = errno == 0 ? 0 : -1;
-                return status;
-            }
-        }
+    while (entry.input_used >= entry.input_size) {
+        const Fill fill = fill_console_input(entry);
+        if (fill == Fill::ended) return 0;
+        if (fill == Fill::failed) return -1;
     }
     size_t available = entry.input_size - entry.input_used;
     if (available > count) available = count;
@@ -341,15 +414,12 @@ HANDLE descriptor_handle(const int descriptor) noexcept {
     return handle;
 }
 
-int write_descriptor(const int descriptor, const void* const bytes, const size_t count) noexcept {
-    Descriptor* const entry = open_entry(descriptor);
+int write_descriptor(const int descriptor, const void* const bytes, const size_t requested) noexcept {
+    const EntryHold held(descriptor);
+    Descriptor* const entry = held.get();
     if (entry == nullptr) return -1;
-    if (count == 0) return 0;
-    if (count > 0x7FFFFFFF) {
-        set_errno(EINVAL);
-        return -1;
-    }
-    Hold hold((*entry).lock);
+    if (requested == 0) return 0;
+    const size_t count = requested > transfer_limit ? transfer_limit : requested;
     if (is_console(*entry)) {
         const int written = write_console(*entry, static_cast<const unsigned char*>(bytes), count);
         return written;
@@ -367,15 +437,12 @@ int write_descriptor(const int descriptor, const void* const bytes, const size_t
     return static_cast<int>(count);
 }
 
-int read_descriptor(const int descriptor, void* const bytes, const size_t count) noexcept {
-    Descriptor* const entry = open_entry(descriptor);
+int read_descriptor(const int descriptor, void* const bytes, const size_t requested) noexcept {
+    const EntryHold held(descriptor);
+    Descriptor* const entry = held.get();
     if (entry == nullptr) return -1;
-    if (count == 0) return 0;
-    if (count > 0x7FFFFFFF) {
-        set_errno(EINVAL);
-        return -1;
-    }
-    Hold hold((*entry).lock);
+    if (requested == 0) return 0;
+    const size_t count = requested > transfer_limit ? transfer_limit : requested;
     if (is_console(*entry)) {
         const int read = read_console(*entry, static_cast<unsigned char*>(bytes), count);
         return read;
@@ -527,11 +594,12 @@ int __cdecl _wcreat(const wchar_t* const path, const int permission) {
 }
 
 int __cdecl _close(const int descriptor) {
-    libc::Descriptor* const entry = libc::open_entry(descriptor);
-    if (entry == nullptr) return -1;
     HANDLE handle = nullptr;
     {
-        libc::Hold hold(libc::table_lock);
+        const libc::EntryHold held(descriptor);
+        libc::Descriptor* const entry = held.get();
+        if (entry == nullptr) return -1;
+        const libc::Hold table(libc::table_lock);
         handle = (*entry).handle;
         (*entry).flags = 0;
         (*entry).handle = nullptr;
@@ -558,13 +626,13 @@ int __cdecl _write(const int descriptor, const void* const buffer, const unsigne
 }
 
 long long __cdecl _lseeki64(const int descriptor, const long long offset, const int origin) {
-    libc::Descriptor* const entry = libc::open_entry(descriptor);
+    const libc::EntryHold held(descriptor);
+    libc::Descriptor* const entry = held.get();
     if (entry == nullptr) return -1;
     if (origin != SEEK_SET && origin != SEEK_CUR && origin != SEEK_END) {
         libc::set_errno(EINVAL);
         return -1;
     }
-    libc::Hold hold((*entry).lock);
     if (GetFileType((*entry).handle) != FILE_TYPE_DISK) {
         libc::set_errno(ESPIPE);
         return -1;
@@ -621,13 +689,13 @@ long __cdecl _filelength(const int descriptor) {
 }
 
 errno_t __cdecl _chsize_s(const int descriptor, const long long size) {
-    libc::Descriptor* const entry = libc::open_entry(descriptor);
+    const libc::EntryHold held(descriptor);
+    libc::Descriptor* const entry = held.get();
     if (entry == nullptr) return EBADF;
     if (size < 0) {
         libc::set_errno(EINVAL);
         return EINVAL;
     }
-    libc::Hold hold((*entry).lock);
     LARGE_INTEGER zero{};
     LARGE_INTEGER saved{};
     if (SetFilePointerEx((*entry).handle, zero, &saved, FILE_CURRENT) == FALSE) {
@@ -662,54 +730,80 @@ int __cdecl _commit(const int descriptor) {
     return 0;
 }
 
-int __cdecl _dup(const int descriptor) {
-    libc::Descriptor* const entry = libc::open_entry(descriptor);
-    if (entry == nullptr) return -1;
-    HANDLE copy = nullptr;
+}  // extern "C"
+
+namespace stxlib::windows_libc {
+
+namespace {
+
+// A duplicate of descriptor's handle with its kept flags and mode, taken
+// under its lock; false with errno set.
+struct Copy final {
+    HANDLE handle;
+    unsigned flags;
+    int mode;
+};
+bool copy_of(const int descriptor, Copy& copy) noexcept {
+    const EntryHold held(descriptor);
+    Descriptor* const entry = held.get();
+    if (entry == nullptr) return false;
     HANDLE const process = GetCurrentProcess();
-    if (DuplicateHandle(process, (*entry).handle, process, &copy, 0, TRUE, DUPLICATE_SAME_ACCESS) == FALSE) {
-        libc::set_errno_from_last_error();
-        return -1;
+    if (DuplicateHandle(process, (*entry).handle, process, &copy.handle, 0, TRUE, DUPLICATE_SAME_ACCESS) == FALSE) {
+        set_errno_from_last_error();
+        return false;
     }
-    const unsigned kept = (*entry).flags & static_cast<unsigned>(libc::append_flag);
-    const int result = libc::allocate(copy, kept, (*entry).mode);
-    if (result < 0) static_cast<void>(CloseHandle(copy));
+    copy.flags = (*entry).flags & static_cast<unsigned>(append_flag);
+    copy.mode = (*entry).mode;
+    return true;
+}
+
+}  // namespace
+
+}  // namespace stxlib::windows_libc
+
+extern "C" {
+
+int __cdecl _dup(const int descriptor) {
+    libc::Copy copy{};
+    if (!libc::copy_of(descriptor, copy)) return -1;
+    const int result = libc::allocate(copy.handle, copy.flags, copy.mode);
+    if (result < 0) static_cast<void>(CloseHandle(copy.handle));
     return result;
 }
 
 int __cdecl _dup2(const int descriptor, const int target) {
-    libc::Descriptor* const entry = libc::open_entry(descriptor);
-    if (entry == nullptr) return -1;
+    if (libc::open_entry(descriptor) == nullptr) return -1;
     if (target < 0 || target >= libc::descriptor_limit) {
         libc::set_errno(EBADF);
         return -1;
     }
     if (target == descriptor) return 0;
-    HANDLE copy = nullptr;
-    HANDLE const process = GetCurrentProcess();
-    if (DuplicateHandle(process, (*entry).handle, process, &copy, 0, TRUE, DUPLICATE_SAME_ACCESS) == FALSE) {
-        libc::set_errno_from_last_error();
+    libc::Copy copy{};
+    if (!libc::copy_of(descriptor, copy)) return -1;
+    libc::Descriptor* destination = nullptr;
+    {
+        const libc::Hold table(libc::table_lock);
+        libc::ready_standard();
+        destination = libc::ensure_slot(target);
+    }
+    if (destination == nullptr) {
+        static_cast<void>(CloseHandle(copy.handle));
+        libc::set_errno(ENOMEM);
         return -1;
     }
     HANDLE previous = nullptr;
     {
-        libc::Hold hold(libc::table_lock);
-        libc::ready_standard();
-        libc::Descriptor* const destination = libc::ensure_slot(target);
-        if (destination == nullptr) {
-            static_cast<void>(CloseHandle(copy));
-            libc::set_errno(ENOMEM);
-            return -1;
-        }
+        const libc::Hold destination_hold((*destination).lock);
+        const libc::Hold table(libc::table_lock);
         if (((*destination).flags & libc::open_flag) != 0) previous = (*destination).handle;
         free((*destination).input);
         (*destination).input = nullptr;
-        libc::install(destination, copy, (*entry).flags & static_cast<unsigned>(libc::append_flag), (*entry).mode);
+        libc::install(destination, copy.handle, copy.flags, copy.mode);
     }
     if (previous != nullptr) static_cast<void>(CloseHandle(previous));
     if (target < 3) {
         const DWORD which[3] = {STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE};
-        static_cast<void>(SetStdHandle(which[target], copy));
+        static_cast<void>(SetStdHandle(which[target], copy.handle));
     }
     return 0;
 }
@@ -722,13 +816,13 @@ int __cdecl _isatty(const int descriptor) {
 }
 
 int __cdecl _setmode(const int descriptor, const int mode) {
-    libc::Descriptor* const entry = libc::open_entry(descriptor);
+    const libc::EntryHold held(descriptor);
+    libc::Descriptor* const entry = held.get();
     if (entry == nullptr) return -1;
     if (mode != _O_TEXT && mode != _O_BINARY && mode != _O_WTEXT && mode != _O_U16TEXT && mode != _O_U8TEXT) {
         libc::set_errno(EINVAL);
         return -1;
     }
-    libc::Hold hold((*entry).lock);
     const int previous = (*entry).mode;
     (*entry).mode = mode;
     return previous;
