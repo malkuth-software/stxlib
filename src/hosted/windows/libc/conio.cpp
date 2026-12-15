@@ -6,7 +6,8 @@
 // A key is its UTF-16 unit; a key with no character (an arrow, a function
 // key) reads as 0xE0 and then its scan code, as in Microsoft's runtime. The
 // narrow functions read and write UTF-8: _getch returns a character's bytes
-// one call at a time, and _putch holds the bytes of a character until it is
+// one call at a time (a key with no character is the byte 0xE0 and then its
+// scan code, not UTF-8), and _putch holds the bytes of a character until it is
 // complete. Echo (_getche) writes the character back.
 
 #include "libc_internal.hpp"
@@ -27,6 +28,9 @@ constinit int pending_unit_count = 0;
 constinit unsigned char pending_bytes[4] = {};
 constinit int pending_byte_count = 0;
 constinit int pushed_byte = EOF;
+// Whether read_unit's last 0xE0 is a key's prefix (its scan code queued
+// next), not the character U+00E0.
+constinit bool key_prefix = false;
 
 // Bytes _putch holds until a character is complete.
 constinit unsigned char output_bytes[4] = {};
@@ -66,6 +70,7 @@ wint_t take_unit() noexcept {
 
 // Reads one key press; WEOF when the console cannot be read.
 wint_t read_unit() noexcept {
+    key_prefix = false;
     if (pending_unit_count > 0) return take_unit();
     HANDLE const input = input_handle();
     if (input == nullptr) return WEOF;
@@ -80,6 +85,7 @@ wint_t read_unit() noexcept {
         // Modifier keys alone produce nothing.
         if (key == 0x10 || key == 0x11 || key == 0x12 || key == 0x14 || key == 0x90 || key == 0x91) continue;
         queue_unit(static_cast<wchar_t>(record.Event.KeyEvent.wVirtualScanCode));
+        key_prefix = true;
         return 0xE0;
     }
 }
@@ -131,8 +137,17 @@ int get_byte() noexcept {
         return byte;
     }
     if (pending_byte_count == 0) {
-        wint_t unit = read_unit();
+        const wint_t unit = read_unit();
         if (unit == WEOF) return EOF;
+        if (key_prefix) {
+            // The prefix and the scan code go out as bytes of their own.
+            const wint_t scan = read_unit();
+            if (scan != WEOF) {
+                pending_bytes[0] = static_cast<unsigned char>(scan);
+                pending_byte_count = 1;
+            }
+            return 0xE0;
+        }
         char32_t point = unit;
         if (unit >= 0xD800 && unit <= 0xDBFF) {
             const wint_t low = read_unit();
