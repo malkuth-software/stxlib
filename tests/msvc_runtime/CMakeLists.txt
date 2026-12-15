@@ -183,9 +183,9 @@ add_ours_case(case_c_text "${suite_dir}/cases/c_text.cpp" stxlib_msvc_runtime_st
 
 # c_rules: C17's rules at input boundaries (mbrtowc cut at every byte, the
 # strtol prefixes, scanf's count, quick_exit's ending), and c_heap_guard:
-# forged and stale pointers handed to the heap end the process by
-# __fastfail. Both are checked against their .expected files: Microsoft's
-# library takes some of the forgeries and parses UTF-8 only in a UTF-8
-# locale.
+# interior, freed and stack pointers handed to the heap end the process by
+# __fastfail, and _msize and alignments hold. Both are checked against
+# their .expected files: Microsoft's library takes some of those pointers
+# and parses UTF-8 only in a UTF-8 locale.
 add_ours_case(case_c_rules "${suite_dir}/cases/c_rules.cpp" stxlib_msvc_runtime_static)
 add_ours_case(case_c_heap_guard "${suite_dir}/cases/c_heap_guard.cpp" stxlib_msvc_runtime_static)

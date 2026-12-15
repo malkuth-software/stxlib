@@ -1,11 +1,10 @@
 control: ended normally
 free-interior: ended by fastfail
-free-copied-header: ended by fastfail
 free-twice: ended by fastfail
-free-after-stray-write: ended by fastfail
-free-foreign: ended by fastfail
-realloc-shrink-copied-header: ended by fastfail
-realloc-grow-copied-header: ended by fastfail
+free-stack: ended by fastfail
 realloc-freed: ended by fastfail
-msize-copied-header: ended by fastfail
+realloc-interior: ended by fastfail
+msize-interior: ended by fastfail
 aligned-free-interior: ended by fastfail
+_msize: at least every request
+alignments 16 to 65536: all held

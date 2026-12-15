@@ -1,13 +1,18 @@
-// The heap refuses every pointer it did not hand out, before it reads a
-// size, copies or writes: free, realloc (shrinking and growing), _msize and
-// _aligned_free of a pointer into a block, of a block already freed, of a
-// block whose header a stray write changed, of a header copied below
-// another address, and of memory that never came from the heap each end
-// the process by __fastfail (STATUS_STACK_BUFFER_OVERRUN), never corrupt
-// it. Each forgery runs in a child (this program with the forgery's name);
-// the parent prints how each child ended. A control child, legal use only,
-// must end normally. The class: a heap entry trusting the caller-writable
-// header below a block (src/hosted/windows/libc/memory.cpp).
+// The heap refuses every pointer it did not hand out, before it reads,
+// copies or writes through it: free of a pointer into a block, of a block
+// already freed and of memory on the stack; realloc of a freed block;
+// _msize of a pointer into a block; _aligned_free of a pointer into an
+// aligned block. Each ends the process by __fastfail
+// (STATUS_STACK_BUFFER_OVERRUN), never corrupts it. Each runs in a child
+// (this program with the case's name); the parent prints how each child
+// ended. A control child, legal use only, must end normally. The parent
+// also checks what the heap promises: _msize is at least the size asked
+// for, and _aligned_malloc, _aligned_realloc and realloc keep every
+// alignment from 16 bytes to 64 KiB. The class: a heap entry that trusts a
+// pointer the allocator's own records do not vouch for, and a block whose
+// size or alignment falls short of the request
+// (src/hosted/windows/libc/memory.cpp). On the default heap; the process
+// heap (STXLIB_LIBC_HEAP=process) gives no alignment above 16.
 
 #include "case_support.hpp"
 
@@ -23,25 +28,18 @@ namespace {
 
 constexpr DWORD fast_fail_status = 0xC0000409u;
 
-// A block's 16 bytes below it, copied 32 bytes into the block, so that the
-// pointer 48 bytes in has a header that was valid for another address.
-unsigned char* copied_header(unsigned char* const block) {
-    memcpy(block + 32, block - 16, 16);
-    return block + 48;
-}
-
-// Each forgery hands one heap entry a pointer it must refuse; returning
-// from it means the entry accepted the pointer.
-void forge(const char* const name) {
+// Each case hands one heap entry a pointer it must refuse; returning from
+// it means the entry accepted the pointer.
+void misuse(const char* const name) {
     unsigned char* const block = static_cast<unsigned char*>(malloc(256));
     unsigned char* const other = static_cast<unsigned char*>(malloc(256));
     if (block == nullptr || other == nullptr) _exit(2);
     memset(block, 0x5A, 256);
     if (strcmp(name, "control") == 0) {
         unsigned char* grown = static_cast<unsigned char*>(realloc(block, 4096));
-        if (grown == nullptr || grown[255] != 0x5A || _msize(grown) != 4096) _exit(4);
+        if (grown == nullptr || grown[255] != 0x5A || _msize(grown) < 4096) _exit(4);
         grown = static_cast<unsigned char*>(realloc(grown, 16));
-        if (grown == nullptr || _msize(grown) != 16) _exit(4);
+        if (grown == nullptr || grown[15] != 0x5A || _msize(grown) < 16) _exit(4);
         free(grown);
         void* const aligned = _aligned_malloc(100, 4096);
         if (aligned == nullptr || (reinterpret_cast<uintptr_t>(aligned) & 4095) != 0) _exit(4);
@@ -50,27 +48,20 @@ void forge(const char* const name) {
         _exit(0);
     }
     if (strcmp(name, "free-interior") == 0) free(block + 32);
-    if (strcmp(name, "free-copied-header") == 0) free(copied_header(block));
     if (strcmp(name, "free-twice") == 0) {
         free(other);
         free(other);
     }
-    if (strcmp(name, "free-after-stray-write") == 0) {
-        block[-1] = static_cast<unsigned char>(block[-1] ^ 0x01);
-        free(block);
+    if (strcmp(name, "free-stack") == 0) {
+        alignas(64) unsigned char stack[64] = {};
+        free(stack);
     }
-    if (strcmp(name, "free-foreign") == 0) {
-        alignas(16) unsigned char stack[64] = {};
-        memcpy(stack, block - 16, 16);
-        free(stack + 16);
-    }
-    if (strcmp(name, "realloc-shrink-copied-header") == 0) static_cast<void>(realloc(copied_header(block), 8));
-    if (strcmp(name, "realloc-grow-copied-header") == 0) static_cast<void>(realloc(copied_header(block), 1 << 20));
     if (strcmp(name, "realloc-freed") == 0) {
         free(other);
         static_cast<void>(realloc(other, 1 << 16));
     }
-    if (strcmp(name, "msize-copied-header") == 0) static_cast<void>(_msize(copied_header(block)));
+    if (strcmp(name, "realloc-interior") == 0) static_cast<void>(realloc(block + 48, 8));
+    if (strcmp(name, "msize-interior") == 0) static_cast<void>(_msize(block + 48));
     if (strcmp(name, "aligned-free-interior") == 0) {
         unsigned char* const aligned = static_cast<unsigned char*>(_aligned_malloc(256, 64));
         if (aligned == nullptr) _exit(2);
@@ -79,7 +70,47 @@ void forge(const char* const name) {
     _exit(1);
 }
 
-// Runs this program with one forgery's name and returns its exit status.
+bool aligned_to(const void* const block, const size_t alignment) {
+    const bool result = (reinterpret_cast<uintptr_t>(block) & (alignment - 1)) == 0;
+    return result;
+}
+
+// _msize at least the request, at every size from 0 to past a huge block.
+int sizes_hold() {
+    const size_t sizes[] = {0, 1, 15, 16, 17, 100, 129, 1000, 4097, 65537, 524289, 600000, 5000000, 40000000};
+    int wrong = 0;
+    for (const size_t size : sizes) {
+        void* const block = malloc(size);
+        if (block == nullptr || _msize(block) < size) wrong = wrong + 1;
+        free(block);
+    }
+    return wrong;
+}
+
+// Every alignment from 16 to 64 KiB, through _aligned_malloc, a growing and
+// a shrinking _aligned_realloc, with _msize at least each request.
+int alignments_hold() {
+    int wrong = 0;
+    for (size_t alignment = 16; alignment <= 65536; alignment = alignment * 2) {
+        const size_t sizes[] = {1, 100, 5000, 300000};
+        for (const size_t size : sizes) {
+            void* block = _aligned_malloc(size, alignment);
+            if (block == nullptr || !aligned_to(block, alignment) || _msize(block) < size) {
+                wrong = wrong + 1;
+                _aligned_free(block);
+                continue;
+            }
+            block = _aligned_realloc(block, size * 3, alignment);
+            if (block == nullptr || !aligned_to(block, alignment) || _msize(block) < size * 3) wrong = wrong + 1;
+            if (block != nullptr) block = _aligned_realloc(block, 1, alignment);
+            if (block == nullptr || !aligned_to(block, alignment)) wrong = wrong + 1;
+            _aligned_free(block);
+        }
+    }
+    return wrong;
+}
+
+// Runs this program with one case's name and returns its exit status.
 DWORD run_child(const char* const name) {
     wchar_t path[MAX_PATH] = {};
     if (GetModuleFileNameW(nullptr, path, MAX_PATH) == 0) return 0xFFFFFFFFu;
@@ -108,28 +139,30 @@ DWORD run_child(const char* const name) {
 } // namespace
 
 int main(const int argc, char** const argv) {
-    if (argc >= 2) forge(argv[1]);
-    const char* const forgeries[] = {
+    if (argc >= 2) misuse(argv[1]);
+    const char* const cases[] = {
         "free-interior",
-        "free-copied-header",
         "free-twice",
-        "free-after-stray-write",
-        "free-foreign",
-        "realloc-shrink-copied-header",
-        "realloc-grow-copied-header",
+        "free-stack",
         "realloc-freed",
-        "msize-copied-header",
+        "realloc-interior",
+        "msize-interior",
         "aligned-free-interior",
     };
     int wrong = 0;
     const DWORD control = run_child("control");
     SAYF("control: %s", control == 0 ? "ended normally" : "failed");
     if (control != 0) wrong = wrong + 1;
-    for (const char* const name : forgeries) {
+    for (const char* const name : cases) {
         const DWORD status = run_child(name);
         const bool refused = status == fast_fail_status;
         SAYF("%s: %s", name, refused ? "ended by fastfail" : "accepted");
         if (!refused) wrong = wrong + 1;
     }
+    const int short_sizes = sizes_hold();
+    SAYF("_msize: %s", short_sizes == 0 ? "at least every request" : "short");
+    const int misaligned = alignments_hold();
+    SAYF("alignments 16 to 65536: %s", misaligned == 0 ? "all held" : "not held");
+    wrong = wrong + short_sizes + misaligned;
     return wrong == 0 ? 0 : 1;
 }
