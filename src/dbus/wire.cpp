@@ -106,6 +106,18 @@ using detail::TextViewAccess;
 
 // The length of the complete type at `position` of an already valid
 // signature.
+// An array's element: one complete type, or a dict entry ({kv}, a basic key
+// and one complete value), which D-Bus admits only as an array's element and
+// so is no single type of its own.
+[[nodiscard]] bool array_element(const char* const type, const usize count) noexcept {
+    if (count < 4U || count > maximum_signature_bytes || type[0] != code::dict_begin || !basic_code(type[1])) {
+        return false;
+    }
+    usize position = 2;
+    if (!scan_type(type, count, position, 1U, 1U)) return false;
+    return position + 1U == count && type[position] == code::dict_end;
+}
+
 [[nodiscard]] usize type_length(const char* const signature, const usize count, const usize position) noexcept {
     usize end = position;
     const bool scanned = scan_type(signature, count, end, 0U, 0U);
@@ -434,7 +446,7 @@ void Writer::signature(const TextView value) noexcept { text(code::signature, va
 
 void Writer::begin_array(const TextView element) noexcept {
     if (failed_) return;
-    if (!is_single_type(element)) {
+    if (!is_single_type(element) && !array_element(element.data(), element.count())) {
         fail(ErrorKind::invalid_argument);
         return;
     }

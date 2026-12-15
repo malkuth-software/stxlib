@@ -186,7 +186,7 @@ public:
     void object_path(TextView value) noexcept;
     void signature(TextView value) noexcept;
 
-    // `element` is one complete type.
+    // `element` is one complete type, or a dict entry ("{sv}").
     void begin_array(TextView element) noexcept;
     void end_array() noexcept;
     void begin_struct() noexcept;
