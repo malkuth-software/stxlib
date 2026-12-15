@@ -3,8 +3,10 @@
 //
 // strto* and wcsto* are llvm-libc's parsers (src/__support/str_to_integer.h
 // and str_to_float.h): correctly rounded, hexadecimal floats, "inf" and
-// "nan(...)", errno ERANGE on overflow and underflow. The _l forms ignore the
-// locale: the C locale is the only one. qsort and qsort_s are llvm-libc's
+// "nan(...)", errno ERANGE on overflow and underflow. The integer parsers
+// take C17's prefixes only: with base 0 or 2, "0b1" converts its 0 and ends
+// at the b (C23's binary prefix is not C17's, nor Microsoft's runtime's).
+// The _l forms ignore the locale: the C locale is the only one. qsort and qsort_s are llvm-libc's
 // introsort (src/stdlib/qsort_util.h).
 //
 // rand is Microsoft's generator (seed * 214013 + 2531011, bits 16 to 30),
@@ -14,6 +16,7 @@
 
 #include "libc_internal.hpp"
 
+#include "src/__support/CPP/type_traits.h"
 #include "src/__support/str_to_float.h"
 #include "src/__support/str_to_integer.h"
 #include "src/stdlib/qsort_util.h"
@@ -36,12 +39,30 @@ bool valid_base(const int base) noexcept {
     return valid;
 }
 
+// Where a C23 binary prefix starts (after the space and the sign) when base
+// is 0 or 2, else null. llvm-libc's parser takes that prefix; C17 does not.
+template <class Unit>
+const Unit* binary_prefix(const Unit* const text, const int base) noexcept {
+    if (base != 0 && base != 2) return nullptr;
+    constexpr size_t unbounded = static_cast<size_t>(-1);
+    size_t at = internal::first_non_whitespace(text, unbounded);
+    if (internal::get_sign(text + at) != 0) at = at + 1;
+    if (!internal::is_binary_start(text + at, unbounded)) return nullptr;
+    return text + at;
+}
+
 template <class Integer, class Unit>
 Integer to_integer(const Unit* const text, Unit** const end, const int base) noexcept {
     if (text == nullptr) invalid_parameter();
     if (!valid_base(base)) {
         if (end != nullptr) *end = const_cast<Unit*>(text);
         set_errno(EINVAL);
+        return 0;
+    }
+    const Unit* const zero = binary_prefix(text, base);
+    if (zero != nullptr) {
+        // The 0 is the whole subject sequence; the end is the b after it.
+        if (end != nullptr) *end = const_cast<Unit*>(zero + 1);
         return 0;
     }
     const internal::StrToNumResult<Integer> result = internal::strtointeger<Integer>(text, base);
@@ -73,15 +94,10 @@ Integer to_integer_quietly(const Unit* const text) noexcept {
 // complement digits.
 template <class Unit, class Value>
 size_t integer_text(Unit* const out, const Value value, const int radix) noexcept {
+    using Unsigned = LIBC_NAMESPACE::cpp::make_unsigned_t<Value>;
     const bool negative = radix == 10 && value < 0;
-    unsigned long long magnitude = 0;
-    if (negative) {
-        magnitude = 0ull - static_cast<unsigned long long>(static_cast<long long>(value));
-    } else if constexpr (sizeof(Value) == 4) {
-        magnitude = static_cast<unsigned>(value);
-    } else {
-        magnitude = static_cast<unsigned long long>(value);
-    }
+    uint64_t magnitude = static_cast<Unsigned>(value);
+    if (negative) magnitude = 0 - static_cast<uint64_t>(static_cast<int64_t>(value));
     Unit digits[66];
     size_t count = 0;
     do {
@@ -153,7 +169,7 @@ private:
     void* context_;
 };
 
-constinit thread_local unsigned long random_state = 1;
+constinit thread_local uint32_t random_state = 1;
 
 using ProcessPrng = decltype(&::ProcessPrng);
 constinit INIT_ONCE prng_once = INIT_ONCE_STATIC_INIT;
@@ -537,7 +553,7 @@ void* __cdecl bsearch_s(const void* const key, const void* const base, const rsi
 }
 
 int __cdecl rand(void) {
-    libc::random_state = libc::random_state * 214013ul + 2531011ul;
+    libc::random_state = libc::random_state * 214013u + 2531011u;
     const int value = static_cast<int>((libc::random_state >> 16) & 0x7FFFu);
     return value;
 }
