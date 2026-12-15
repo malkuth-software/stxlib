@@ -3,13 +3,18 @@
 // (MB_CUR_MAX 4) and wchar_t is UTF-16.
 //
 // A character outside the BMP is two wchar_t. mbrtowc gives the high
-// surrogate for the first three bytes of its four and the low surrogate for
-// the fourth, so callers that advance by the returned count (libc++'s
-// mbsnrtowcs, src/support/win32/support.cpp) see two characters of positive
-// length. When the first three bytes came in earlier calls, the low surrogate
-// is returned as (size_t)-3, as mbrtoc16 does. wcrtomb takes a high
+// surrogate once the first three bytes of the four are in (they decide it)
+// and the low surrogate with the fourth, however the bytes are split across
+// calls, so callers that advance by the returned count (libc++'s mbsnrtowcs
+// and codecvt, src/support/win32/support.cpp) see two characters of positive
+// length and never (size_t)-3. mbrtoc16 keeps C's form: the high surrogate
+// with all four bytes, then the low one as (size_t)-3. wcrtomb takes a high
 // surrogate into the state (writing nothing, returning 0) and writes the
 // four bytes with the low one; a surrogate out of order is EILSEQ.
+//
+// A conversion reads the bytes its character needs and no more: the lead
+// byte says how many, and a byte that cannot continue the sequence ends the
+// read, so mbtowc(&w, "a", MB_CUR_MAX) reads one byte.
 //
 // mbstate_t holds the bytes of an incomplete character and a pending
 // surrogate; zero is the initial state.
@@ -28,12 +33,16 @@ constexpr size_t incomplete = static_cast<size_t>(-2);
 constexpr size_t pending = static_cast<size_t>(-3);
 constexpr size_t truncate_count = static_cast<size_t>(-1);
 
+// The bytes of an incomplete character, or a pending low surrogate. With
+// surrogate_needs_byte the surrogate lacks its low six bits, which the
+// fourth byte supplies.
 struct State final {
     unsigned char count;
     unsigned char bytes[3];
     char16_t surrogate;
     unsigned char surrogate_needs_byte;
-    unsigned char unused;
+    // Padding to mbstate_t's size; always zero.
+    unsigned char padding;
 };
 static_assert(sizeof(State) == sizeof(mbstate_t));
 
@@ -48,6 +57,15 @@ void store(mbstate_t* const state, const State& value) noexcept {
 }
 
 enum class Surrogates { split_bytes, pending_code };
+
+// The length of the UTF-8 sequence lead starts (1 for a byte that starts
+// none: the decoder rejects it).
+size_t sequence_length(const unsigned char lead) noexcept {
+    if (lead >= 0xC2 && lead <= 0xDF) return 2;
+    if (lead >= 0xE0 && lead <= 0xEF) return 3;
+    if (lead >= 0xF0 && lead <= 0xF4) return 4;
+    return 1;
+}
 
 // One character from text into units. Returns bytes consumed, 0 for the null
 // character, or invalid, incomplete or pending.
@@ -69,7 +87,7 @@ size_t to_unit(char16_t* const unit, const char* text, size_t count, mbstate_t* 
                 set_errno(EILSEQ);
                 return invalid;
             }
-            *out = low;
+            *out = static_cast<char16_t>(low | (static_cast<unsigned char>(text[0]) & 0x3F));
             store(state, State{});
             return 1;
         }
@@ -81,13 +99,40 @@ size_t to_unit(char16_t* const unit, const char* text, size_t count, mbstate_t* 
     unsigned char bytes[4];
     const size_t held = current.count;
     memcpy(bytes, current.bytes, held);
-    size_t taken = 4 - held < count ? 4 - held : count;
-    memcpy(bytes + held, text, taken);
-    const Decoded decoded = decode_utf8(bytes, held + taken);
+    const unsigned char lead = held > 0 ? bytes[0] : static_cast<unsigned char>(text[0]);
+    const size_t length = sequence_length(lead);
+    // In split_bytes a four-byte sequence is read to its third byte first:
+    // the high surrogate goes out then, the fourth byte comes with the low.
+    const bool split = style == Surrogates::split_bytes && length == 4 && held < 3;
+    const size_t wanted = split ? 3 : length;
+    size_t have = held;
+    size_t taken = 0;
+    while (have < wanted && taken < count) {
+        const unsigned char byte = static_cast<unsigned char>(text[taken]);
+        bytes[have] = byte;
+        have = have + 1;
+        taken = taken + 1;
+        if (have > 1 && (byte & 0xC0) != 0x80) break;
+    }
+    const Decoded decoded = decode_utf8(bytes, have);
     if (decoded.length < 0) {
         store(state, State{});
         set_errno(EILSEQ);
         return invalid;
+    }
+    if (decoded.length == 0 && split && have == 3) {
+        // A valid prefix of three bytes: the high surrogate, and the low one
+        // without the six bits the fourth byte gives.
+        const char32_t upper = ((static_cast<char32_t>(bytes[0]) & 0x07) << 18) |
+                               ((static_cast<char32_t>(bytes[1]) & 0x3F) << 12) |
+                               ((static_cast<char32_t>(bytes[2]) & 0x3F) << 6);
+        const char32_t offset = upper - 0x10000;
+        *out = static_cast<char16_t>(0xD800 + (offset >> 10));
+        State next{};
+        next.surrogate = static_cast<char16_t>(0xDC00 + (offset & 0x3C0));
+        next.surrogate_needs_byte = 1;
+        store(state, next);
+        return taken;
     }
     if (decoded.length == 0) {
         State partial{};
@@ -107,16 +152,12 @@ size_t to_unit(char16_t* const unit, const char* text, size_t count, mbstate_t* 
         store(state, State{});
         return taken;
     }
+    // All four bytes in one call (pending_code, or a state of three bytes
+    // that mbrtoc16 left): the low surrogate follows as (size_t)-3.
     const char32_t offset = decoded.point - 0x10000;
     *out = static_cast<char16_t>(0xD800 + (offset >> 10));
     State next{};
     next.surrogate = static_cast<char16_t>(0xDC00 + (offset & 0x3FF));
-    if (style == Surrogates::split_bytes && taken >= 2) {
-        // The fourth byte is left for the low surrogate's call.
-        next.surrogate_needs_byte = 1;
-        store(state, next);
-        return taken - 1;
-    }
     store(state, next);
     return taken;
 }
