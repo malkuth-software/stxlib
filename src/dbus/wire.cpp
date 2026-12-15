@@ -585,8 +585,8 @@ void Writer::begin_dict_entry() noexcept {
 void Writer::end_dict_entry() noexcept {
     if (failed_) return;
     const Frame& frame = frames_[depth_];
-    if (depth_ == 0 || frame.kind != FrameKind::dict_entry || frame.position != frame.expected_count ||
-        frame.expected_count != 2U) {
+    // The entry's whole signature was written (begin_array checked it is a key and one value).
+    if (depth_ == 0 || frame.kind != FrameKind::dict_entry || frame.position != frame.expected_count) {
         fail(ErrorKind::invalid_argument);
         return;
     }

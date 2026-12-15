@@ -364,6 +364,69 @@ void containers_match_the_layout() {
     CHECK(skipping.at_end() && skipping.offset() == out.count());
 }
 
+void dict_entries_hold_any_value() {
+    // A dict entry's value is any complete type, not only a single
+    // character: a{sa{sv}} (ReadAll's settings by namespace) and a{s(ii)}.
+    Vector<Byte> out{};
+    dbus::Writer writer(out);
+    writer.begin_array("{sa{sv}}");
+    writer.begin_dict_entry();
+    writer.string("org.a");
+    writer.begin_array("{sv}");
+    writer.begin_dict_entry();
+    writer.string("k");
+    writer.begin_variant("u");
+    writer.uint32(7);
+    writer.end_variant();
+    writer.end_dict_entry();
+    writer.end_array();
+    writer.end_dict_entry();
+    writer.end_array();
+    writer.begin_array("{s(ii)}");
+    writer.begin_dict_entry();
+    writer.string("p");
+    writer.begin_struct();
+    writer.int32(1);
+    writer.int32(2);
+    writer.end_struct();
+    writer.end_dict_entry();
+    writer.end_array();
+    CHECK(!writer.failed());
+    CHECK(writer.complete());
+    CHECK(same_text(writer.signature_written(), "a{sa{sv}}a{s(ii)}"));
+
+    dbus::Reader reader(out.view(), 0, out.count(), dbus::Endian::little, writer.signature_written());
+    dbus::Reader spaces{};
+    CHECK(reader.enter_array(spaces));
+    dbus::Reader space{};
+    CHECK(spaces.enter_dict_entry(space));
+    TextView name{};
+    CHECK(space.string(name) && same_text(name, "org.a"));
+    dbus::Reader settings{};
+    CHECK(space.enter_array(settings));
+    dbus::Reader setting{};
+    CHECK(settings.enter_dict_entry(setting));
+    TextView key{};
+    CHECK(setting.string(key) && same_text(key, "k"));
+    dbus::Reader held{};
+    CHECK(setting.enter_variant(held));
+    u32 number = 0;
+    CHECK(held.uint32(number) && number == 7);
+    CHECK(settings.at_end() && spaces.at_end());
+    dbus::Reader points{};
+    CHECK(reader.enter_array(points));
+    dbus::Reader point{};
+    CHECK(points.enter_dict_entry(point));
+    TextView label{};
+    CHECK(point.string(label) && same_text(label, "p"));
+    dbus::Reader pair{};
+    CHECK(point.enter_struct(pair));
+    stxlib::i32 x = 0;
+    stxlib::i32 y = 0;
+    CHECK(pair.int32(x) && x == 1 && pair.int32(y) && y == 2);
+    CHECK(reader.at_end() && !reader.failed());
+}
+
 void writer_misuse_is_refused() {
     {
         Vector<Byte> out{};
@@ -1018,6 +1081,7 @@ void addresses() {
 int main() {
     basic_types_match_the_layout();
     containers_match_the_layout();
+    dict_entries_hold_any_value();
     writer_misuse_is_refused();
     names_and_signatures();
     malformed_values_are_refused();
