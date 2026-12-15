@@ -1,0 +1,17 @@
+mbrtowc: every cut gives the same units
+strtol("0x1A", 16) = 26, stops at 4; strtoull stops at 4 (same value)
+strtol("0X1a", 0) = 26, stops at 4; strtoull stops at 4 (same value)
+strtol(" -0x1A", 0) = -26, stops at 6; strtoull stops at 6 (same value)
+strtol("+017", 0) = 15, stops at 4; strtoull stops at 4 (same value)
+strtol("017", 10) = 17, stops at 3; strtoull stops at 3 (same value)
+strtol("0b101", 0) = 0, stops at 1; strtoull stops at 1 (same value)
+strtol("0b101", 2) = 0, stops at 1; strtoull stops at 1 (same value)
+strtol("-0b1", 0) = 0, stops at 2; strtoull stops at 2 (same value)
+strtol("0x", 16) = 0, stops at 1; strtoull stops at 1 (same value)
+strtol("0xg", 0) = 0, stops at 1; strtoull stops at 1 (same value)
+strtol("  +", 10) = 0, stops at 0; strtoull stops at 0 (same value)
+strtol("08", 0) = 0, stops at 1; strtoull stops at 1 (same value)
+strtol("0x1A", 10) = 0, stops at 1; strtoull stops at 1 (same value)
+strtol("  42", 0) = 42, stops at 4; strtoull stops at 4 (same value)
+sscanf counts: 2 2 1
+quick_exit: handler ran, file empty

@@ -57,7 +57,7 @@ CASES = CASES + ["c_format", "c_threads", "c_spawn"]
 SHARED_ONLY_CASES = ["cross_dll", "c_dll"]
 
 # Cases with an expected output in the suite instead of an oracle run.
-EXPECTED_CASES = ["c_text"]
+EXPECTED_CASES = ["c_text", "c_rules", "c_heap_guard"]
 
 CASES_DIR = pathlib.Path(__file__).resolve().parents[2] / "tests" / "msvc_runtime" / "cases"
 
