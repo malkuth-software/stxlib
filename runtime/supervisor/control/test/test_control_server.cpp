@@ -135,6 +135,8 @@ void test_authority() {
               "control read: exactly the commands that do not operate");
     }
     check(fake_system.reboots() == 0, "authority", "no refused reboot reached the system");
+    check(fake_system.poweroffs() == 0, "authority", "no refused power-off reached the system");
+    check(fake_system.guarded_writes() == 0, "authority", "no refused guarded write reached the system");
 }
 
 void test_stop_self() {
@@ -239,6 +241,34 @@ void test_reboot() {
     const std::optional<ResponseView> answer = ask(request_of(Command::reboot, ""), web_pid);
     check(answer.has_value() && (*answer).status == Status::ok && fake_system.reboots() == 1, "reboot",
           "asked through the system");
+}
+
+// Remote operation: the commands reach the system once each, from a
+// service with control operate; a factory reset writes the factory text,
+// which parses and keeps the user rules (it is checked as any write).
+void test_remote_operation() {
+    std::optional<ResponseView> answer = ask(request_of(Command::poweroff, ""), web_pid);
+    check(answer.has_value() && (*answer).status == Status::ok && fake_system.poweroffs() == 1, "remote",
+          "power-off asked through the system");
+    const char* const text = "[system]\nhostname = b\n";
+    answer = ask(request_with_payload(request_without_name(Command::config_write_guarded, 3),
+                                      std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(text),
+                                                                    std::strlen(text))),
+                 web_pid);
+    check(answer.has_value() && (*answer).status == Status::ok && fake_system.guarded_writes() == 1, "remote",
+          "a guarded write is written guarded");
+    answer = ask(request_with_payload(request_without_name(Command::config_write_guarded, 4),
+                                      std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>("[system\n"),
+                                                                    8u)),
+                 web_pid);
+    check(answer.has_value() && (*answer).status == Status::config_refused && fake_system.guarded_writes() == 1,
+          "remote", "a refused guarded write reaches no store");
+    answer = ask(request_of(Command::config_factory, ""), web_pid);
+    check(answer.has_value() && (*answer).status == Status::ok && fake_system.guarded_writes() == 1, "remote",
+          "a factory reset is an unguarded write that the rules accept");
+    answer = ask(request_of(Command::config_confirm, ""), web_pid);
+    check(answer.has_value() && (*answer).status == Status::unavailable, "remote",
+          "a confirm with nothing pending is unavailable");
 }
 
 void test_programs() {
@@ -383,6 +413,7 @@ int main() {
     test_stop_self();
     test_user_config();
     test_reboot();
+    test_remote_operation();
     test_programs();
     test_target_log_tail();
     test_operation();

@@ -417,7 +417,14 @@ const stxstore::TurnPaths user_config_paths = {
 }  // namespace
 
 SystemControl::SystemControl() noexcept
-    : reboot_requested_(false), targets_(nullptr), ledger_(), ledger_text_{}, turn_buffers_{} {}
+    : reboot_requested_(false),
+      poweroff_requested_(false),
+      guard_(nullptr),
+      guard_console_(-1),
+      targets_(nullptr),
+      ledger_(),
+      ledger_text_{},
+      turn_buffers_{} {}
 
 stxcontrol::UserConfigRead SystemControl::read_user_config(std::span<char> destination) noexcept {
     const stxstore::TurnState state =
@@ -446,7 +453,7 @@ stxcontrol::UserConfigRead SystemControl::read_user_config(std::span<char> desti
     return stxcontrol::UserConfigRead::text(source, turn.sequence, turn.body.size());
 }
 
-stxcontrol::Status SystemControl::write_user_config(std::span<const char> text,
+stxcontrol::Status SystemControl::write_user_config(std::span<const char> text, const bool guarded,
                                                     stxcontrol::ConfigWritten& written) noexcept {
     // Choose from the files as they are now, not as an earlier read saw
     // them.
@@ -454,6 +461,16 @@ stxcontrol::Status SystemControl::write_user_config(std::span<const char> text,
         stxstore::read_turns(user_config_paths, stxcontrol::config_text_max,
                              std::span<char>(turn_buffers_[0], sizeof(turn_buffers_[0])),
                              std::span<char>(turn_buffers_[1], sizeof(turn_buffers_[1])));
+    // The guard's record before the turn (config/network_guard.h): a
+    // guarded turn is never written unrecorded, and an unguarded one never
+    // under a stale pending record. A full store writes nothing either way.
+    if (guarded && guard_ == nullptr) {
+        return stxcontrol::Status::store_failed;
+    }
+    if (guard_ != nullptr && state.choice.next_sequence.has_value() &&
+        !(*guard_).before_write(guard_console_, *state.choice.next_sequence, guarded)) {
+        return stxcontrol::Status::store_failed;
+    }
     const stxstore::TurnWriteOutcome outcome = stxstore::write_turn(user_config_paths, state.choice, text, 0600u);
     const stxstore::TurnWritten* const done = outcome.as_written();
     if (done == nullptr) {
@@ -548,6 +565,26 @@ void SystemControl::boot_target_ids(const stxconfig::BootConfig& running, int co
 
 void SystemControl::request_reboot() noexcept {
     reboot_requested_ = true;
+}
+
+void SystemControl::request_poweroff() noexcept {
+    poweroff_requested_ = true;
+}
+
+bool SystemControl::poweroff_requested() const noexcept {
+    return poweroff_requested_;
+}
+
+stxcontrol::Status SystemControl::confirm_guarded_change() noexcept {
+    if (guard_ == nullptr || !(*guard_).confirm(guard_console_)) {
+        return stxcontrol::Status::unavailable;
+    }
+    return stxcontrol::Status::ok;
+}
+
+void SystemControl::set_guard(GuardRuntime* guard, int console) noexcept {
+    guard_ = guard;
+    guard_console_ = console;
 }
 
 bool SystemControl::reboot_requested() const noexcept {

@@ -106,7 +106,9 @@ build stxsupervisor runtime/supervisor/stxsupervisor.cpp runtime/supervisor/conf
     runtime/supervisor/program_answers.cpp runtime/supervisor/config/target_ids.cpp \
     runtime/supervisor/target_id_files.cpp \
     runtime/supervisor/control/control_protocol.cpp runtime/supervisor/control/control_server.cpp \
-    runtime/supervisor/control_channels.cpp runtime/store/turn_file.cpp runtime/store/turn_file_system.cpp
+    runtime/supervisor/control_channels.cpp runtime/store/turn_file.cpp runtime/store/turn_file_system.cpp \
+    runtime/supervisor/config/network_guard.cpp runtime/supervisor/guard_system.cpp \
+    runtime/supervisor/watchdog_system.cpp
 build stxpkg runtime/package/stxpkg.cpp runtime/package/manifest.cpp runtime/package/container.cpp \
     runtime/package/latest.cpp runtime/package/program_slots.cpp runtime/package/store_layout.cpp \
     runtime/net/url.cpp runtime/net/http_head.cpp runtime/net/fetch.cpp \

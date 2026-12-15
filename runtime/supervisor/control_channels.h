@@ -40,6 +40,7 @@
 #include "../store/turn_file.h"
 #include "control/control_protocol.h"
 #include "control/control_server.h"
+#include "guard_system.h"
 #include "config/target_ids.h"
 #include "targets.h"
 
@@ -130,9 +131,11 @@ public:
                                                          const stxconfig::BootConfig& factory,
                                                          std::span<const char> text,
                                                          std::span<char> out) noexcept override;
-    [[nodiscard]] stxcontrol::Status write_user_config(std::span<const char> text,
+    [[nodiscard]] stxcontrol::Status write_user_config(std::span<const char> text, bool guarded,
                                                        stxcontrol::ConfigWritten& written) noexcept override;
     void request_reboot() noexcept override;
+    void request_poweroff() noexcept override;
+    [[nodiscard]] stxcontrol::Status confirm_guarded_change() noexcept override;
     [[nodiscard]] stxcontrol::ProgramAnswer program_state(const stxcontrol::ServiceName& target) noexcept override;
     [[nodiscard]] stxcontrol::ProgramAnswer program_install(const stxcontrol::ServiceName& target,
                                                             const stxcontrol::InstallSource& source) noexcept override;
@@ -145,6 +148,12 @@ public:
 
     // Whether a reboot was asked for (the main loop reboots).
     [[nodiscard]] bool reboot_requested() const noexcept;
+    // Whether a power-off was asked for (the main loop powers off).
+    [[nodiscard]] bool poweroff_requested() const noexcept;
+    // The guarded change's runtime (guard_system.h); borrowed, static.
+    // Without it a guarded write is refused (store_failed) and a confirm
+    // answers unavailable.
+    void set_guard(GuardRuntime* guard, int console) noexcept;
     // The targets layer the program commands go to; borrowed, must outlive
     // this system or be reset to null first.
     void set_targets(stxtargets::Targets* targets) noexcept;
@@ -159,6 +168,9 @@ private:
                                                        stxcontrol::Status status) const noexcept;
 
     bool reboot_requested_;
+    bool poweroff_requested_;
+    GuardRuntime* guard_;
+    int guard_console_;
     stxtargets::Targets* targets_;
     // The target id ledger and its text (config/target_ids.h).
     stxconfig::TargetIdLedger ledger_;

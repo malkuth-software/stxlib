@@ -72,7 +72,10 @@
 //                                signature_refused, source_unavailable);
 //                                empty otherwise
 //   operation_state              OperationRecord (48 bytes), status ok
-//   reboot, system_update        empty
+//   config_write_guarded         as config_write
+//   reboot, system_update,       empty
+//   poweroff, config_confirm
+//   config_factory               ConfigWritten with ok
 // Any status but ok or the ones listed carries an empty payload.
 //
 // Sizes: the largest request is 48 + 16384 bytes and the largest response
@@ -179,9 +182,25 @@ enum class Command : std::uint16_t {
     // The end of a target's own output (K17, sb2): standard output and
     // error, kept by the supervisor in memory (target_log.h). Read access.
     target_log_tail = 18,
+    // Remote operation (the test host; appliance/C2_DESIGN.md, "Remote
+    // operation"), reached over SSH through stxconfd and stxctl
+    // (runtime/ctl/):
+    // Stop every service, then power off (the watchdog disarmed first).
+    poweroff = 19,
+    // config_write, guarded (config/network_guard.h): the next turn is
+    // recorded pending first, and rolled back at the next boot unless
+    // config_confirm comes within the guard's timeout.
+    config_write_guarded = 20,
+    // Confirms the guarded change this boot runs (status unavailable when
+    // none is pending and running).
+    config_confirm = 21,
+    // Writes the factory configuration alone as the next user turn
+    // (network_guard.h, factory_text): DHCP and SSH stay as the factory
+    // configuration has them. Takes effect at the next boot.
+    config_factory = 22,
 };
 constexpr std::uint16_t command_first = 1;
-constexpr std::uint16_t command_last = 18;
+constexpr std::uint16_t command_last = 22;
 
 // What a command's request carries after its header.
 enum class PayloadRule : std::uint8_t {
