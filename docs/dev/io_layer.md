@@ -257,7 +257,8 @@ only, on every host, and both ends check:
   `PIPE_REJECT_REMOTE_CLIENTS`.
 - *Accepting.* Before an accepted handle becomes a stream, the peer's user
   is read: `SO_PEERCRED` (Linux, with the pid), `getpeereid` (macOS and
-  FreeBSD; macOS gives the pid with `LOCAL_PEERPID`), or on Windows
+  FreeBSD; macOS gives the pid with `LOCAL_PEERPID`, FreeBSD with
+  `LOCAL_PEERCRED`'s `cr_pid`), or on Windows
   `GetNamedPipeClientProcessId`, then that process's token user, compared
   with `EqualSid`. Another user's connection, or one whose user the host
   will not say, is closed unread, counted in `refused_connections`, and

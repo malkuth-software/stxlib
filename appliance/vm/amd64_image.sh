@@ -12,7 +12,10 @@
 # With --boot, then boots the image alone on QEMU q35 with OVMF under TCG
 # (k-amd64-run) and checks the first boot's normal running: the loader's
 # slot line, the supervisor, DHCP, the host key and a good boot.
-# Environment: STXLIB_STORAGE, STXLIB_IMAGE, STXLIB_CHECKSUMS, and
+# Environment: STXLIB_STORAGE, STXLIB_IMAGE, STXLIB_CHECKSUMS,
+# STXLIB_APPLIANCE_CONF (the factory configuration; default
+# appliance/disk/appliance.conf), STXLIB_IMAGE_NAME (default stxlib-amd64;
+# the test host: stxlib-amd64-testhost, testhost_amd64_image.sh), and
 # image_payload.sh's.
 set -eu
 cd "$(dirname "$0")"
@@ -28,13 +31,15 @@ vm=k-amd64-build
 python3 prepare_vm.py --image "$image" --checksums "$checksums" --name "$vm" --reset
 vmdir=$storage/appliance/vm/$vm
 payload=$vmdir/payload
-sh image_payload.sh amd64 "$payload"
+sh image_payload.sh amd64 "$payload" "${STXLIB_APPLIANCE_CONF:-$disk_dir/appliance.conf}"
 cp "$disk_dir/build_image.sh" "$payload/"
 build_sha=$(shasum -a 256 "$payload/build_image.sh" | cut -d' ' -f1)
 
 out_dir=$storage/appliance/amd64
 mkdir -p "$out_dir"
-out=$out_dir/stxlib-amd64.img
+name=${STXLIB_IMAGE_NAME:-stxlib-amd64}
+case $name in *[!a-z0-9-]*) echo "amd64_image: bad image name $name" >&2; exit 2 ;; esac
+out=$out_dir/$name.img
 rm -f "$out" "$out.sha256"
 python3 -I -c 'import sys; f = open(sys.argv[1], "wb"); f.truncate(int(sys.argv[2])); f.close()' "$out" "$image_bytes"
 python3 guest_session.py --name "$vm" --firmware-timeout-ms 0 --timeout 180 \
@@ -43,7 +48,7 @@ python3 guest_session.py --name "$vm" --firmware-timeout-ms 0 --timeout 600 \
     --commands sessions/build-image.txt --serve-dir "$payload" \
     --appliance-disk "$out" --define "build_sha256=$build_sha" --define "board=amd64"
 sha=$(shasum -a 256 "$out" | cut -d' ' -f1)
-printf 'SHA256 (stxlib-amd64.img) = %s\n' "$sha" > "$out.sha256"
+printf 'SHA256 (%s.img) = %s\n' "$name" "$sha" > "$out.sha256"
 echo "amd64_image: $out bytes=$(stat -f %z "$out") sha256=$sha"
 [ "$boot_it" = yes ] || exit 0
 

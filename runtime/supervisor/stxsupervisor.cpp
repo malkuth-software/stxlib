@@ -98,6 +98,20 @@
 //   STXSUPERVISOR reboot services=<stopped|left-running>   (asked on the control channel)
 //   STXSUPERVISOR reboot failed errno=<n>
 //   STXSUPERVISOR control ...   (control_channels.h)
+//   STXSUPERVISOR poweroff services=<stopped|left-running>   (asked on the control channel)
+//   STXSUPERVISOR guard ...      (guard_system.h)
+//   STXSUPERVISOR watchdog ...   (watchdog_system.h)
+//
+// Remote operation (the test host, appliance/C2_DESIGN.md, "Remote
+// operation"): the hardware watchdog is opened before the init section
+// (before the device ruleset hides it) and armed when the main loop starts;
+// every turn of the loop pats it and no wait is longer than the pat
+// interval (watchdog_plan.h). A power-off asked on the control channel
+// stops the services, disarms the watchdog and powers off. A guarded
+// configuration change (config/network_guard.h) is armed after the init
+// section of the boot that runs it and rolled back, with a reboot, at its
+// deadline unless confirmed. A restarted supervisor does not arm it again
+// (the init section and the configuration's choice are the boot's).
 //
 // Signals stay blocked and are taken with sigwaitinfo, as in stxinit.
 // SIGCHLD has a do-nothing handler so that it is not discarded while
@@ -135,9 +149,12 @@
 #include "device_rules_system.h"
 #include "control/control_server.h"
 #include "control_channels.h"
+#include "guard_system.h"
 #include "restart_argument.h"
 #include "shim_client.h"
 #include "targets.h"
+#include "watchdog_plan.h"
+#include "watchdog_system.h"
 
 namespace stxsupervisor {
 
@@ -173,6 +190,11 @@ stxconfig::SystemServiceActions service_actions(STDOUT_FILENO);
 // Borrows the registry, the actions and (from load) boot_config.
 stxtargets::Targets targets(STDOUT_FILENO, service_registry, service_actions);
 bool reboot_asked = false;
+// Remote operation: the guarded change (guard_system.h) and the watchdog.
+GuardRuntime guard_runtime;
+stxwatchdog::Watchdog watchdog;
+// The user turn this boot runs (choose_effective_config), 0 for none.
+std::uint32_t running_user_sequence = 0;
 // The control channels (C2). The server borrows the registry, the service
 // actions and the system part, all static; the channels outlive every
 // spawn (static too).
@@ -324,6 +346,7 @@ void choose_effective_config(int console) noexcept {
         stxruntime::write_line(console, line);
     }
     LineText line = stxruntime::empty_line();
+    running_user_sequence = (*chosen).file_index.has_value() ? (*chosen).sequence : 0u;
     if ((*chosen).file_index.has_value()) {
         stxruntime::append_text(line, "STXSUPERVISOR config user file=");
         stxruntime::append_decimal(line, *(*chosen).file_index);
@@ -491,6 +514,10 @@ void boot_once(int console, const RestartCount& restart_count) noexcept {
         targets.start_boot_targets(stxconfig::monotonic_milliseconds());
         init_done = true;
         init_done_ms = stxconfig::monotonic_milliseconds();
+        // The guarded change this boot runs, if any (config/network_guard.h):
+        // armed from the end of the init section.
+        control_system.set_guard(&guard_runtime, console);
+        guard_runtime.at_boot(console, running_user_sequence, init_done_ms);
         if (boot_facts_now.slot.has_value()) {
             good_check_due_ms = init_done_ms + stxboot::good_boot_settle_ms;
         }
@@ -600,12 +627,25 @@ constexpr std::uint64_t log_poll_ms = 1000;
 constexpr std::uint64_t stop_poll_ms = 10;
 constexpr std::uint64_t stop_wait_ms = stxconfig::service_stop_grace_ms + 300u;
 
-// SIGTERM: stop every service, wait for them within stop_wait_ms, then
-// stop. A service still running then is left to stxinit's SIGKILL.
-// then_reboot (a reboot asked on the control channel, C2): instead of
-// exiting, sync and reboot; reboot(2) kills what is left. If the reboot
+// What follows the services' stop.
+enum class StopThen : std::uint8_t {
+    // SIGTERM (stxinit's shutdown): exit; the watchdog stays armed.
+    exit,
+    // A reboot asked on the control channel, or a guarded change rolled
+    // back: sync and reboot; the watchdog stays armed, so a reboot that
+    // hangs still resets.
+    reboot,
+    // A power-off asked on the control channel: disarm the watchdog, sync
+    // and power off.
+    poweroff,
+};
+
+// Stop every service, wait for them within stop_wait_ms, then as `then`
+// says. A service still running then is left to stxinit's SIGKILL (exit)
+// or to reboot(2), which kills what is left. If the reboot or power-off
 // fails the supervisor exits, and stxinit restarts it.
-[[noreturn]] void stop(const sigset_t& blocked, bool then_reboot) noexcept {
+[[noreturn]] void stop(const sigset_t& blocked, StopThen then) noexcept {
+    const bool then_reboot = then != StopThen::exit;
     service_registry.stop_all(stxconfig::monotonic_milliseconds(), service_actions);
     const std::uint64_t polls_max = stop_wait_ms / stop_poll_ms;
     for (std::uint64_t poll = 0; poll < polls_max && !service_registry.all_stopped(); poll += 1) {
@@ -614,9 +654,13 @@ constexpr std::uint64_t stop_wait_ms = stxconfig::service_stop_grace_ms + 300u;
         (void)sigtimedwait(&blocked, &information, &timeout);
         reap_children();
         service_registry.tick(stxconfig::monotonic_milliseconds(), service_actions);
+        watchdog.pat(STDOUT_FILENO);
     }
     LineText line = stxruntime::empty_line();
-    stxruntime::append_text(line, then_reboot ? "STXSUPERVISOR reboot services=" : "STXSUPERVISOR stop services=");
+    const char* const what = then == StopThen::poweroff ? "STXSUPERVISOR poweroff services="
+                             : then == StopThen::reboot ? "STXSUPERVISOR reboot services="
+                                                        : "STXSUPERVISOR stop services=";
+    stxruntime::append_text(line, what);
     stxruntime::append_text(line, service_registry.all_stopped() ? "stopped\n" : "left-running\n");
     stxruntime::write_line(STDOUT_FILENO, line);
     if (then_reboot) {
@@ -624,8 +668,11 @@ constexpr std::uint64_t stop_wait_ms = stxconfig::service_stop_grace_ms + 300u;
         // messages otherwise land inside it (seen in c2_web). Not a
         // terminal: nothing to wait for.
         (void)tcdrain(STDOUT_FILENO);
+        if (then == StopThen::poweroff) {
+            watchdog.disarm(STDOUT_FILENO);
+        }
         sync();
-        (void)reboot(RB_AUTOBOOT);
+        (void)reboot(then == StopThen::poweroff ? RB_POWEROFF : RB_AUTOBOOT);
         const int error_number = errno;
         LineText failed = stxruntime::empty_line();
         stxruntime::append_text(failed, "STXSUPERVISOR reboot failed errno=");
@@ -665,7 +712,7 @@ void terminate(const ShimRegistration& shim) noexcept {
 // One signal taken from the blocked set.
 void take_signal(int signal_number, const sigset_t& blocked, const ShimRegistration& shim) noexcept {
     if (signal_number == SIGTERM) {
-        stop(blocked, false);
+        stop(blocked, StopThen::exit);
     }
     if (signal_number == SIGUSR1) {
         terminate(shim);
@@ -705,9 +752,14 @@ void take_pending_signals(const sigset_t& blocked, const ShimRegistration& shim)
     // Children that exited before signals were blocked (during the init
     // section) sent no SIGCHLD that is still pending: reap them now.
     reap_children();
+    (void)watchdog.arm(STDOUT_FILENO);
 
     for (;;) {
         const std::uint64_t now_ms = stxconfig::monotonic_milliseconds();
+        watchdog.pat(STDOUT_FILENO);
+        if (guard_runtime.tick(STDOUT_FILENO, now_ms)) {
+            stop(blocked, StopThen::reboot);
+        }
         service_registry.tick(now_ms, service_actions);
         targets.tick(now_ms);
         check_good_boot(STDOUT_FILENO, now_ms);
@@ -735,6 +787,12 @@ void take_pending_signals(const sigset_t& blocked, const ShimRegistration& shim)
             const std::uint64_t good_wait_ms = *good_check_due_ms > now_ms ? *good_check_due_ms - now_ms : 0u;
             wait_ms = good_wait_ms < wait_ms ? good_wait_ms : wait_ms;
         }
+        const std::optional<std::uint64_t> guard_due_ms = guard_runtime.due_ms();
+        if (guard_due_ms.has_value()) {
+            const std::uint64_t guard_wait_ms = *guard_due_ms > now_ms ? *guard_due_ms - now_ms : 0u;
+            wait_ms = guard_wait_ms < wait_ms ? guard_wait_ms : wait_ms;
+        }
+        wait_ms = stxwatchdog::bounded_wait_ms(wait_ms, watchdog.armed());
         // The targets' output pipes (K17, target_log.h): read what waits,
         // then wake for more.
         targets.drain_logs();
@@ -753,8 +811,11 @@ void take_pending_signals(const sigset_t& blocked, const ShimRegistration& shim)
             control_channels.serve(control_server, facts, stxconfig::monotonic_milliseconds(), service_registry);
             control_channels.sweep(service_registry);
             // A reboot asked for in this round: its response has been sent.
+            if (control_system.poweroff_requested()) {
+                stop(blocked, StopThen::poweroff);
+            }
             if (control_system.reboot_requested()) {
-                stop(blocked, true);
+                stop(blocked, StopThen::reboot);
             }
             continue;
         }
@@ -814,6 +875,9 @@ int main(int argument_count, char** argument_vector) {
     // supervisor runs as before, granting none.
     const std::span<const int> control_signals(stxsupervisor::handled_signals,
                                                sizeof(stxsupervisor::handled_signals) / sizeof(int));
+    // Before the init section: the device ruleset it ends with hides
+    // /dev/fido from every later open (watchdog_system.h).
+    (void)stxsupervisor::watchdog.open(STDOUT_FILENO);
     if (stxsupervisor::control_channels.open(control_signals)) {
         stxsupervisor::service_actions.set_channel_grants(&stxsupervisor::control_channels);
     }

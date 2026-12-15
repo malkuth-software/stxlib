@@ -53,7 +53,8 @@ inline stxconfig::TargetIdLedger fake_ledger;
 class FakeSystem final : public ControlSystem {
 public:
     FakeSystem() noexcept
-        : text_{}, size_(0), sequence_(0), fail_writes_(false), reboots_(0), program_(program_answer(Status::unsupported)),
+        : text_{}, size_(0), sequence_(0), fail_writes_(false), reboots_(0), poweroffs_(0), guarded_writes_(0),
+          program_(program_answer(Status::unsupported)),
           operation_(operation_none()) {}
 
     [[nodiscard]] BootLogRead read_boot_log_end(std::span<char> destination) noexcept override {
@@ -84,7 +85,11 @@ public:
         }
         return answer;
     }
-    [[nodiscard]] Status write_user_config(std::span<const char> text, ConfigWritten& written) noexcept override {
+    [[nodiscard]] Status write_user_config(std::span<const char> text, bool guarded,
+                                           ConfigWritten& written) noexcept override {
+        if (guarded) {
+            guarded_writes_ += 1;
+        }
         if (fail_writes_ || text.size() > sizeof(text_)) {
             return Status::store_failed;
         }
@@ -97,6 +102,12 @@ public:
     }
     void request_reboot() noexcept override {
         reboots_ += 1;
+    }
+    void request_poweroff() noexcept override {
+        poweroffs_ += 1;
+    }
+    [[nodiscard]] Status confirm_guarded_change() noexcept override {
+        return Status::unavailable;
     }
     [[nodiscard]] ProgramAnswer program_state(const ServiceName& target) noexcept override {
         (void)target;
@@ -146,6 +157,12 @@ public:
     [[nodiscard]] int reboots() const noexcept {
         return reboots_;
     }
+    [[nodiscard]] int poweroffs() const noexcept {
+        return poweroffs_;
+    }
+    [[nodiscard]] int guarded_writes() const noexcept {
+        return guarded_writes_;
+    }
 
 private:
     char text_[config_text_max];
@@ -153,6 +170,8 @@ private:
     std::uint32_t sequence_;
     bool fail_writes_;
     int reboots_;
+    int poweroffs_;
+    int guarded_writes_;
     ProgramAnswer program_;
     OperationRecord operation_;
 };

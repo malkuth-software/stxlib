@@ -14,6 +14,8 @@
 #   stxnet                  runtime/net/stxnet.cpp with the configuration parser,
 #                           the user rules, the merge and the turn files
 #   stxsntp                 runtime/net/stxsntp.cpp, sntp.cpp
+#   stxctl, stxconfd        runtime/ctl/ (remote configuration, UCI style; ctl_paths.h)
+#   stxtest, stxdiag        runtime/testhost/ (the test host's runner and diagnostics)
 #   stxsupervisor-crash     runtime/supervisor/test/crash_supervisor.cpp (test VMs only)
 #   stxweb                  runtime/web/*.cpp with the supervisor's pure
 #                           configuration, protocol and store files and
@@ -71,8 +73,12 @@ build() {
     done
     status=0
     echo "=== $name:$sources$libraries" >> "$log"
+    # The C++ headers come from the sysroot, matching its libc++.a: clang
+    # searches its own install's include/c++/v1 first, and Homebrew's is
+    # built for macOS (vendor availability markup), so -nostdinc++.
     # shellcheck disable=SC2086
     "$STXLIB_LLVM_BINDIR/clang++" --target="$triple" --sysroot="$sysroot" \
+        -nostdinc++ -isystem "$sysroot/usr/include/c++/v1" \
         -fuse-ld=lld --ld-path="$STXLIB_LLD_BINDIR/ld.lld" \
         -std=c++20 -O2 -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Werror \
         -I"$repo/include" -I"$repo/src" \
@@ -106,7 +112,16 @@ build stxsupervisor runtime/supervisor/stxsupervisor.cpp runtime/supervisor/conf
     runtime/supervisor/program_answers.cpp runtime/supervisor/config/target_ids.cpp \
     runtime/supervisor/target_id_files.cpp \
     runtime/supervisor/control/control_protocol.cpp runtime/supervisor/control/control_server.cpp \
-    runtime/supervisor/control_channels.cpp runtime/store/turn_file.cpp runtime/store/turn_file_system.cpp
+    runtime/supervisor/control_channels.cpp runtime/store/turn_file.cpp runtime/store/turn_file_system.cpp \
+    runtime/supervisor/config/network_guard.cpp runtime/supervisor/guard_system.cpp \
+    runtime/supervisor/watchdog_system.cpp
+build stxctl runtime/ctl/stxctl.cpp runtime/ctl/ctl_paths.cpp runtime/web/config_edit.cpp \
+    runtime/supervisor/config/boot_config.cpp runtime/supervisor/config/user_config.cpp \
+    runtime/supervisor/control/control_protocol.cpp
+build stxconfd runtime/ctl/stxconfd.cpp runtime/web/control_client.cpp \
+    runtime/supervisor/control/control_protocol.cpp
+build stxtest runtime/testhost/stxtest.cpp runtime/testhost/run_list.cpp
+build stxdiag runtime/testhost/stxdiag.cpp
 build stxpkg runtime/package/stxpkg.cpp runtime/package/manifest.cpp runtime/package/container.cpp \
     runtime/package/latest.cpp runtime/package/program_slots.cpp runtime/package/store_layout.cpp \
     runtime/net/url.cpp runtime/net/http_head.cpp runtime/net/fetch.cpp \

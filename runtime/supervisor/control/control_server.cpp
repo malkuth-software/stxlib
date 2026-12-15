@@ -3,6 +3,8 @@
 
 #include "control_server.h"
 
+#include "../config/network_guard.h"
+
 #include <cassert>
 
 #include "../config/user_config.h"
@@ -340,7 +342,8 @@ Status ControlServer::read_config(std::size_t& payload_size) noexcept {
     return Status::unavailable;
 }
 
-Status ControlServer::write_config(std::span<const std::uint8_t> text, std::size_t& payload_size) noexcept {
+Status ControlServer::write_config(std::span<const std::uint8_t> text, const bool guarded,
+                                   std::size_t& payload_size) noexcept {
     const std::span<std::uint8_t> payload(payload_, sizeof(payload_));
     // char may alias the bytes.
     const std::span<const char> characters(reinterpret_cast<const char*>(text.data()), text.size());
@@ -393,7 +396,7 @@ Status ControlServer::write_config(std::span<const std::uint8_t> text, std::size
         return Status::store_failed;
     }
     ConfigWritten written{};
-    const Status status = system_.write_user_config(issued_text, written);
+    const Status status = system_.write_user_config(issued_text, guarded, written);
     if (status != Status::ok) {
         payload_size = 0;
         return Status::store_failed;
@@ -599,11 +602,27 @@ ControlHandled ControlServer::handle(std::span<const std::uint8_t> frame, int re
             header.status = read_config(payload_size);
             break;
         case Command::config_write:
-            header.status = write_config((*request).payload, payload_size);
+            header.status = write_config((*request).payload, false, payload_size);
             break;
         case Command::reboot:
             system_.request_reboot();
             break;
+        case Command::poweroff:
+            system_.request_poweroff();
+            break;
+        case Command::config_write_guarded:
+            header.status = write_config((*request).payload, true, payload_size);
+            break;
+        case Command::config_confirm:
+            header.status = system_.confirm_guarded_change();
+            break;
+        case Command::config_factory: {
+            const std::span<const char> factory = stxguard::factory_text_view();
+            header.status = write_config(
+                std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(factory.data()), factory.size()),
+                false, payload_size);
+            break;
+        }
         case Command::program_state:
         case Command::program_install:
         case Command::program_rollback:

@@ -56,6 +56,10 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#if defined(__FreeBSD__)
+#include <sys/ucred.h>
+#endif
+
 #if defined(__linux__)
 #include <sys/syscall.h>
 #ifndef SYS_pidfd_open
@@ -185,6 +189,17 @@ void close_descriptor(const int descriptor) noexcept {
     pid_t pid = 0;
     socklen_t length = sizeof pid;
     if (::getsockopt(descriptor, SOL_LOCAL, LOCAL_PEERPID, &pid, &length) == 0) process = static_cast<i64>(pid);
+#elif defined(__FreeBSD__) && defined(LOCAL_PEERCRED)
+    // FreeBSD: LOCAL_PEERCRED fills struct xucred, whose cr_pid is the
+    // peer's process at connect time (sys/sys/ucred.h, struct xucred, and
+    // sys/kern/uipc_usrreq.c, unp_copy_peercred, at releng/15.2); a version
+    // older than XUCRED_VERSION's leaves it 0.
+    xucred credentials{};
+    socklen_t length = sizeof credentials;
+    if (::getsockopt(descriptor, SOL_LOCAL, LOCAL_PEERCRED, &credentials, &length) == 0 &&
+        credentials.cr_version == XUCRED_VERSION) {
+        process = static_cast<i64>(credentials.cr_pid);
+    }
 #endif
     return true;
 #endif
