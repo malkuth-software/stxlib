@@ -42,7 +42,7 @@
 #   <name>.lib for each api/lib/<name>.c  static data libraries (uuid: the
 #                                       GUIDs our sources reference);
 #   m.lib                               an empty library for builds that link
-#                                       a bare `m` (empty_math_library.c);
+#                                       a bare `m` (empty_math_library.cpp);
 #   <name>.lib for each export list     import libraries written by
 #                                       llvm-dlltool, one per
 #                                       api/lib/<name>.def. Each .def names its
@@ -130,10 +130,10 @@ foreach(stxlib_data_source IN LISTS stxlib_data_sources)
 endforeach()
 
 # ---- the empty math library -------------------------------------------------------
-# m.lib holds nothing (empty_math_library.c): a portable build that links a
+# m.lib holds nothing (empty_math_library.cpp): a portable build that links a
 # bare `m`, as libavif and plutovg do, then finds it, as MinGW's libm.a is
 # found; the math functions are the C library's (stxlib_libc.lib).
-add_library(stxlib_windows_empty_math STATIC empty_math_library.c)
+add_library(stxlib_windows_empty_math STATIC empty_math_library.cpp)
 set_target_properties(stxlib_windows_empty_math PROPERTIES OUTPUT_NAME "m")
 list(APPEND stxlib_own_runtime_archives stxlib_windows_empty_math)
 
