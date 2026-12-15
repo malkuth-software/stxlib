@@ -288,7 +288,9 @@ bool elision_write(Store& store, const usize key, const usize value) {
     const double reals[] = {3.5, 0.5, 7.25};
     const TextView themes[] = {"light", "dark", ""};
     const TextView items[] = {"/a", "/b"};
-    const TextView name = view_of(elision_names[key]);
+    // view_of reads a std::string: hold it for the whole call, not one statement.
+    const std::string held = elision_names[key];
+    const TextView name = view_of(held);
     switch (key) {
     case 0: return store.set_boolean(name, booleans[value]).succeeded();
     case 1: return store.set_integer(name, integers[value]).succeeded();

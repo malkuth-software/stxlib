@@ -665,7 +665,7 @@ struct Observed final {
 
 void copy_text(char* const into, const usize capacity, const TextView text) {
     const usize count = text.count() < capacity - 1U ? text.count() : capacity - 1U;
-    std::memcpy(into, text.data(), count);
+    if (count != 0U) std::memcpy(into, text.data(), count); // an empty view may hold no pointer
     into[count] = 0;
 }
 

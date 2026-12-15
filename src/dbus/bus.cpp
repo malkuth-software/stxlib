@@ -17,7 +17,7 @@ constexpr usize maximum_addresses = 8;
 // The smallest send open() and attach() accept.
 constexpr usize minimum_chunk = 64;
 
-[[nodiscard]] int hex_digit(const char value) noexcept {
+[[nodiscard]] i32 hex_digit(const char value) noexcept {
     if (value >= '0' && value <= '9') return value - '0';
     if (value >= 'a' && value <= 'f') return value - 'a' + 10;
     if (value >= 'A' && value <= 'F') return value - 'A' + 10;
@@ -38,8 +38,8 @@ constexpr usize minimum_chunk = 64;
         char value = text[index];
         if (value == '%') {
             if (index + 2U >= count) return false;
-            const int high = hex_digit(text[index + 1U]);
-            const int low = hex_digit(text[index + 2U]);
+            const i32 high = hex_digit(text[index + 1U]);
+            const i32 low = hex_digit(text[index + 2U]);
             if (high < 0 || low < 0) return false;
             value = static_cast<char>(high * 16 + low);
             index += 2U;
