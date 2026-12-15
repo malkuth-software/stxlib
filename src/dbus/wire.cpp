@@ -288,7 +288,7 @@ void Writer::pad(const usize alignment) noexcept {
 void Writer::put_word(const u64 value, const usize bytes) noexcept {
     Byte encoded[8]{};
     for (usize index = 0; index < bytes; ++index) {
-        MutableView<Byte>(encoded)[index] = static_cast<Byte>((value >> (8U * index)) & 0xFFU);
+        (MutableView<Byte>(encoded))[index] = static_cast<Byte>((value >> (8U * index)) & 0xFFU);
     }
     put(View<Byte>(encoded).data(), bytes);
 }
@@ -354,7 +354,7 @@ bool Writer::admit(const char type, usize& extent) noexcept {
         char window[maximum_signature_bytes + 1]{};
         const usize available = frame.expected_count - frame.position;
         for (usize index = 0; index < available; ++index) {
-            MutableView<char>(window)[index] = expected_at(frame, frame.position + index);
+            (MutableView<char>(window))[index] = expected_at(frame, frame.position + index);
         }
         extent = type_length(View<char>(window).data(), available, 0);
         if (extent == 0) {
@@ -1038,7 +1038,7 @@ OperationStatus parse_message_t::operator()(const View<Byte> message, MessageHea
         if (code_value == 0U) return refused;
         if (code_value > 9U) continue; // unknown fields are ignored
         if (MutableView<bool>(seen)[code_value]) return refused;
-        MutableView<bool>(seen)[code_value] = true;
+        (MutableView<bool>(seen))[code_value] = true;
         const HeaderField which = static_cast<HeaderField>(code_value);
         const char expected = field_type(which);
         if (value.contained().count() != 1U || value.contained().data()[0] != expected) return refused;

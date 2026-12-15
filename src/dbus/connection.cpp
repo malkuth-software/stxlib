@@ -461,7 +461,7 @@ void Connection::dispatch_signal(const Incoming& message) noexcept {
     usize count = 0;
     for (usize index = 0; index < watches_.count() && count < maximum_watches; ++index) {
         if (matches(watches_[index], message)) {
-            MutableView<u32>(matched)[count] = watches_[index].identity;
+            (MutableView<u32>(matched))[count] = watches_[index].identity;
             ++count;
         }
     }
