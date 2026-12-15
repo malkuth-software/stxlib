@@ -1109,7 +1109,7 @@ OperationStatus parse_message_t::operator()(const View<Byte> message, MessageHea
     return OperationStatus::success();
 }
 
-Reader body_reader(const View<Byte> message, const MessageHeader& header) noexcept {
+Reader body_reader_t::operator()(const View<Byte> message, const MessageHeader& header) const noexcept {
     const Reader result(message, header.body_offset, header.body_offset + header.body_bytes, header.endian,
                         header.signature);
     return result;

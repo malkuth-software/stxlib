@@ -380,7 +380,10 @@ struct parse_message_t final {
 inline constexpr parse_message_t parse_message{};
 
 // A Reader over a parsed message's body.
-[[nodiscard]] Reader body_reader(View<Byte> message, const MessageHeader& header) noexcept;
+struct body_reader_t final {
+    [[nodiscard]] Reader operator()(View<Byte> message, const MessageHeader& header) const noexcept;
+};
+inline constexpr body_reader_t body_reader{};
 
 // What a message we send carries; empty text omits the field. The body's
 // signature and bytes come from a complete Writer over a vector of its own.
