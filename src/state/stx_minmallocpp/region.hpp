@@ -216,6 +216,8 @@ inline constexpr usize huge_capacity = 4096;
 struct HugeRecord final {
     std::atomic<uptr> block{0};
     usize reserved_bytes{0};
+    // The bytes committed from the block's start: its usable size.
+    usize committed_bytes{0};
 };
 
 // ---- heaps ---------------------------------------------------------------------------
@@ -303,8 +305,9 @@ void decommit_idle_units() noexcept;
 // `address` is its start and it is live; false otherwise. Takes the lock.
 [[nodiscard]] bool release_huge(u32 cell, uptr address) noexcept;
 
-// Whether `address` is the start of the live huge block that directory cell
-// value `cell` names. Takes no lock and changes nothing.
-[[nodiscard]] bool huge_live(u32 cell, uptr address) noexcept;
+// The usable bytes of the live huge block that directory cell value `cell`
+// names when `address` is its start; 0 otherwise. Takes no lock and
+// changes nothing.
+[[nodiscard]] usize huge_usable_size(u32 cell, uptr address) noexcept;
 
 } // namespace stxlib::stx_minmallocpp

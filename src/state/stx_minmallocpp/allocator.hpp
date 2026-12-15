@@ -80,6 +80,15 @@ enum class Release : u8 {
 // ic: Transfers the block from caller to allocator.
 [[nodiscard]] Release release(void* address) noexcept;
 
+// The usable bytes of a live block from allocate: at least the size asked
+// for, and every byte of it the caller's. 0 for anything release refuses,
+// decided the same way, from the allocator's own page and huge-block
+// records, without reading or writing the address or anything near it and
+// without a lock. Changes nothing. The answer about a block another thread
+// releases at the same moment may be either.
+// ic: Returns usize.
+[[nodiscard]] usize usable_size(const void* address) noexcept;
+
 // Merges releases from other threads into the calling thread's pages,
 // frees its empty pages, and returns idle memory to the host. A
 // maintenance call for a quiet moment; proportional to the pages the

@@ -229,32 +229,34 @@ Release release(void* const address) noexcept {
 }
 
 // release_general's tests, reading only: the address names a block's first
-// byte, and the block is neither free nor pending in a remote word.
-bool owns(const void* const address) noexcept {
+// byte, and the block is neither free nor pending in a remote word. The
+// size is the page's block size, or the huge block's committed bytes.
+usize usable_size(const void* const address) noexcept {
     const uptr value = reinterpret_cast<uptr>(address);
-    if (value == 0 || (value >> address_bits) != 0) return false;
+    if (value == 0 || (value >> address_bits) != 0) return 0;
     const u32 cell = directory_cell(static_cast<usize>(value >> region_shift));
-    if (cell == cell_none) return false;
+    if (cell == cell_none) return 0;
     if (cell != cell_region) {
-        const bool huge = huge_live(cell, value);
+        const usize huge = huge_usable_size(cell, value);
         return huge;
     }
     const uptr base = region_base_of(value);
     const usize slice = static_cast<usize>(value - base) >> slice_shift;
     const u32 head_code = slice_heads(base)[slice].load(std::memory_order_acquire);
-    if (head_code == 0) return false;
+    if (head_code == 0) return 0;
     const usize head = static_cast<usize>(head_code) - 1;
     const PageMeta& page = page_metas(base)[head];
     const u64 offset = value - (base + (static_cast<uptr>(head) << slice_shift));
     const u64 scaled = offset * page.divide_magic;
     const u64 index = scaled >> divide_shift;
-    if (!block_starts_at(scaled, page.divide_magic) || index >= page.capacity) return false;
+    if (!block_starts_at(scaled, page.divide_magic) || index >= page.capacity) return 0;
     const usize word = static_cast<usize>(index / word_bits);
     const u64 bit = static_cast<u64>(1) << (index % word_bits);
     const u64 free_bits = free_words(base, head)[word].load(std::memory_order_relaxed);
     const u64 remote_bits = remote_words(base, head)[word].load(std::memory_order_relaxed);
-    const bool live = ((free_bits | remote_bits) & bit) == 0;
-    return live;
+    if (((free_bits | remote_bits) & bit) != 0) return 0;
+    const usize bytes = static_cast<usize>(page.block_bytes);
+    return bytes;
 }
 
 void trim() noexcept {

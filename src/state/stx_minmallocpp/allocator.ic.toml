@@ -68,6 +68,13 @@ transfers = [{ what = "the block", from = "caller", to = "allocator" }]
 engine = { invoke = "object.release_at(which)", needs = "live", draws = { which = "u32" }, result_type = "bool", expect = ["result"] }
 
 [[call]]
+name = "usable_size"
+kind = "free"
+declarations = ["[[nodiscard]] usize usable_size(const void* address) noexcept;"]
+returns = { type = "usize" }
+engine = { skip = "a read of the allocator's records; the engine's blocks check sizes and refusals through allocate and release, and the direct tests cover it" }
+
+[[call]]
 name = "trim"
 kind = "free"
 declarations = ["void trim() noexcept;"]
