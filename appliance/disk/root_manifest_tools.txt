@@ -56,3 +56,20 @@
 /bin/date
 /usr/bin/env
 /bin/test
+# Repair and update on the unit itself (owner, 2026-12-15: devices like
+# this are always locally formattable and updatable): raw copies (a root
+# slot, the ESP, backups to /data), mounting and unmounting the ESP and the
+# user partition, relabelling a written slot, remaking a file system,
+# checking FAT, and the loader's view of the boot (stx.boot.* in kenv)
+/bin/dd
+/sbin/mount_msdosfs
+/sbin/umount
+/sbin/tunefs
+/sbin/newfs
+/sbin/newfs_msdos
+/sbin/fsck_msdosfs
+/bin/kenv
+# Files to and from the unit: scp(1) runs over the SFTP server
+/usr/libexec/sftp-server
+/usr/bin/hexdump
+/usr/bin/uptime
