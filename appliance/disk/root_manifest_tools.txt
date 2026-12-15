@@ -76,3 +76,16 @@
 # The C.UTF-8 locale: FreeBSD's default login class sets lang=C.UTF-8, and
 # without it bsdtar and others warn "Failed to set default locale"
 /usr/share/locale/C.UTF-8/LC_CTYPE
+# The shell's everyday tools, for scripts and repair on the unit (an
+# in-place update on 2026-12-15 lacked tr, wc and sync)
+/bin/sync
+/usr/bin/tr
+/usr/bin/wc
+/usr/bin/cut
+/usr/bin/sort
+/usr/bin/uniq
+/usr/bin/xargs
+/usr/bin/mktemp
+/usr/bin/stat
+/usr/bin/od
+/usr/bin/diff
