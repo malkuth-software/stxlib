@@ -22,6 +22,9 @@ else
     index=${where% *}
     disk=${where#* }
     if [ -n "$where" ]; then
+        # A disk larger than the image (the VM's overlay) has its GPT backup
+        # header in the middle: recovered first, or the resize is refused.
+        /sbin/gpart recover "$disk" >/dev/null 2>&1 || true
         /sbin/gpart resize -i "$index" "$disk" && /sbin/growfs -y /dev/gpt/stxdata && status=0
     fi
 fi

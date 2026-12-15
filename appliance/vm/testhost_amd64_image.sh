@@ -6,8 +6,14 @@
 # programs and growth script, as testhost_pi4_image.sh. Writes
 #   <storage>/appliance/amd64/stxlib-amd64-testhost.img
 #   <storage>/appliance/amd64/stxlib-amd64-testhost.img.sha256
-# Environment: as amd64_image.sh. --boot as there.
+# Environment: as amd64_image.sh. --boot as there. The VM has no card to
+# write keys on, so STXLIB_AUTHORIZED_KEYS names the NUC's test-host public
+# key (and the owner's, one per line); the image's user partition carries it.
 set -eu
+[ -n "${STXLIB_AUTHORIZED_KEYS:-}" ] || {
+    echo "testhost_amd64_image: set STXLIB_AUTHORIZED_KEYS to the NUC's test-host public key" >&2
+    exit 2
+}
 cd "$(dirname "$0")"
 disk_dir=$(cd ../disk && pwd)
 etc=$(mktemp -d)
