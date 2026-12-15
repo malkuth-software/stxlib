@@ -458,7 +458,7 @@ struct PagePlace final {
 // offset < 2^22 and 16 <= block_bytes <= 2^19: with
 // magic = ceil(2^42 / block_bytes), offset * (magic - 2^42 / block_bytes)
 // < 2^22 <= 2^42 / block_bytes, and offset * magic < 2^61. A page of one
-// block has magic 1 and offsets below 2^25, so its index is 0 for every
+// block has magic 1 and offsets below a region (2^30), far below 2^42, so its index is 0 for every
 // offset.
 [[nodiscard]] constexpr u64 block_index(const u64 offset, const u64 divide_magic) noexcept {
     const u64 result = (offset * divide_magic) >> divide_shift;
