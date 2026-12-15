@@ -4,6 +4,13 @@
 // - the schema's refusals (names, secrets, ranges, migrations);
 // - a round trip, the file's form, unknown keys kept, a hand edit, a bad
 //   value;
+// - defaults are not stored: after any seeded sequence of changes and
+//   resets over every type, across saves and reopens, the file holds a line
+//   for exactly the keys whose values differ from their defaults, and a
+//   line written equal to the default or refused when read leaves at the
+//   next change to the default;
+// - retired keys: remove_undeclared, and a migration step that removes
+//   every key the new schema does not declare;
 // - damage and recovery from the last good copy, and the defaults without
 //   one;
 // - migration, a file older than every step, and a file newer than the
@@ -265,6 +272,159 @@ void unknown_keys_and_hand_edits() {
     CHECK(!edited.boolean("view.wrap"));
     CHECK(has_issue(edited, Issue::checksum_mismatch));
     CHECK(has_issue(edited, Issue::invalid_value));
+}
+
+// ---- defaults are not stored ----------------------------------------------------
+
+constexpr usize elision_keys = 6;
+const char* const elision_names[elision_keys] = {"view.wrap", "font.size", "brush.size",
+                                                 "theme",     "panel.side", "recent.path"};
+const usize elision_sizes[elision_keys] = {2, 4, 3, 3, 2, 3};
+
+// Sets key `key` to its pool's value `value` (0 is make_schema's default).
+bool elision_write(Store& store, const usize key, const usize value) {
+    const bool booleans[] = {false, true};
+    const stxlib::i64 integers[] = {12, 6, 40, 72};
+    const double reals[] = {3.5, 0.5, 7.25};
+    const TextView themes[] = {"light", "dark", ""};
+    const TextView items[] = {"/a", "/b"};
+    const TextView name = view_of(elision_names[key]);
+    switch (key) {
+    case 0: return store.set_boolean(name, booleans[value]).succeeded();
+    case 1: return store.set_integer(name, integers[value]).succeeded();
+    case 2: return store.set_real(name, reals[value]).succeeded();
+    case 3: return store.set_text(name, themes[value]).succeeded();
+    case 4: return store.set_choice(name, value).succeeded();
+    default: return store.set_items(name, stxlib::View<TextView>(items, value)).succeeded();
+    }
+}
+
+bool line_for(const std::string& text, const char* const key) {
+    const bool result = text.find("\n" + std::string(key) + "=") != std::string::npos;
+    return result;
+}
+
+void default_elision() {
+    Scratch scratch("elision");
+    const Schema schema = make_schema(1);
+    usize model[elision_keys] = {};
+    stxlib::u64 seed = 0x2545F4914F6CDD1DULL;
+    Path file{};
+    for (int round = 0; round < 4; ++round) {
+        Store store = open_store(scratch.root, schema);
+        file = store.file();
+        CHECK(store.diagnostics().count() == 0);
+        for (usize key = 0; key < elision_keys; ++key) {
+            CHECK(store.holds(view_of(elision_names[key])) == (model[key] != 0));
+        }
+        for (int step = 0; step < 60; ++step) {
+            seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+            const usize key = static_cast<usize>(seed >> 33U) % elision_keys;
+            seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+            const usize pick = static_cast<usize>(seed >> 33U) % (elision_sizes[key] + 1);
+            if (pick == elision_sizes[key]) {
+                CHECK(store.reset(view_of(elision_names[key])).succeeded());
+                model[key] = 0;
+            } else {
+                CHECK(elision_write(store, key, pick));
+                model[key] = pick;
+            }
+            for (usize each = 0; each < elision_keys; ++each) {
+                CHECK(store.holds(view_of(elision_names[each])) == (model[each] != 0));
+            }
+        }
+        CHECK(saved(store));
+        const std::string text = exists(file) ? read_text(file) : std::string();
+        for (usize key = 0; key < elision_keys; ++key) {
+            CHECK(line_for(text, elision_names[key]) == (model[key] != 0));
+        }
+    }
+    // A line written equal to the default (an older writer, a hand edit)
+    // and a line refused when read both leave at a change to the default.
+    {
+        Store store = open_store(scratch.root, schema);
+        for (usize key = 0; key < elision_keys; ++key) CHECK(store.reset(view_of(elision_names[key])).succeeded());
+        CHECK(store.set_integer("font.size", 40).succeeded());
+        CHECK(saved(store));
+    }
+    std::string text = read_text(file);
+    const usize at = text.find("font.size=40\n");
+    CHECK(at != std::string::npos);
+    text.replace(at, 13, "font.size=12\nview.wrap=maybe\n");
+    CHECK(write_text(file, text));
+    {
+        Store store = open_store(scratch.root, schema);
+        CHECK(store.integer("font.size") == 12 && !store.boolean("view.wrap"));
+        CHECK(has_issue(store, Issue::invalid_value));
+        CHECK(store.holds("font.size") && store.holds("view.wrap"));
+        CHECK(store.set_integer("font.size", 12).succeeded());
+        CHECK(store.reset("view.wrap").succeeded());
+        CHECK(!store.holds("font.size") && !store.holds("view.wrap"));
+        CHECK(store.changed());
+        CHECK(saved(store));
+    }
+    text = read_text(file);
+    CHECK(!line_for(text, "font.size") && !line_for(text, "view.wrap"));
+}
+
+// ---- retired keys ------------------------------------------------------------------
+
+// Removes every key the schema being migrated to does not declare.
+OperationStatus drop_undeclared(MigrationEntries& entries) noexcept {
+    usize index = 0;
+    while (index < entries.key_count()) {
+        const TextView key = entries.key(index);
+        if (entries.declares(key)) {
+            index = index + 1;
+            continue;
+        }
+        entries.remove_key(key);
+    }
+    return OperationStatus::success();
+}
+
+void retired_keys() {
+    Scratch scratch("retired");
+    const Schema wide = make_schema(1);
+    OperationResult<Schema> narrow_made = Schema::create("preferences", 1);
+    CHECK(narrow_made.succeeded());
+    Schema narrow = static_cast<OperationResult<Schema>&&>(narrow_made).take_value();
+    CHECK(narrow.add_integer("font.size", 6, 72, 12).succeeded());
+    {
+        Store store = open_store(scratch.root, wide);
+        CHECK(store.set_text("theme", "sepia").succeeded());
+        CHECK(store.set_choice("panel.side", 1).succeeded());
+        CHECK(store.set_integer("font.size", 20).succeeded());
+        CHECK(saved(store));
+    }
+    {
+        Store store = open_store(scratch.root, narrow);
+        CHECK(store.holds("theme") && store.holds("panel.side") && !store.holds("brush.size"));
+        CHECK(code_of(store.remove_undeclared("Bad Key")) == HostCode::invalid_name);
+        CHECK(store.remove_undeclared("brush.size").succeeded()); // none held: nothing
+        CHECK(!store.changed());
+        CHECK(store.remove_undeclared("theme").succeeded());
+        CHECK(!store.holds("theme") && store.holds("panel.side"));
+        CHECK(store.changed());
+        CHECK(saved(store));
+    }
+    std::string text = read_text(under(scratch.root, "preferences.settings"));
+    CHECK(!line_for(text, "theme") && line_for(text, "panel.side") && line_for(text, "font.size"));
+    // A version whose step removes every undeclared key: the declared value
+    // stays, the retired one goes.
+    OperationResult<Schema> next_made = Schema::create("preferences", 2);
+    CHECK(next_made.succeeded());
+    Schema next = static_cast<OperationResult<Schema>&&>(next_made).take_value();
+    CHECK(next.add_integer("font.size", 6, 72, 12).succeeded());
+    CHECK(next.add_migration(1, drop_undeclared).succeeded());
+    {
+        Store store = open_store(scratch.root, next);
+        CHECK(store.integer("font.size") == 20);
+        CHECK(!store.holds("panel.side"));
+        CHECK(saved(store));
+    }
+    text = read_text(under(scratch.root, "preferences.settings"));
+    CHECK(!line_for(text, "panel.side") && line_for(text, "font.size"));
 }
 
 // ---- damage and recovery -------------------------------------------------------
@@ -603,6 +763,8 @@ int main(const int argument_count, char** const arguments) {
     schema_refusals();
     round_trip();
     unknown_keys_and_hand_edits();
+    default_elision();
+    retired_keys();
     damage_and_recovery();
     migration_and_versions();
     two_stores();

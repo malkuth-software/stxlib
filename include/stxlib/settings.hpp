@@ -44,7 +44,14 @@
 //   another process holds it (a save renames a whole file into place); only
 //   the recovery of a damaged file waits for the lock.
 // - Unknown keys are kept and written back unchanged, so an older program
-//   does not erase what a newer one saved.
+//   does not erase what a newer one saved; a program that retired a key
+//   removes it (Store::remove_undeclared, or a migration step).
+// - Defaults are not stored. A key whose value is its schema's default has
+//   no line in a file this store writes: setting the default, or reset(),
+//   removes the line, so a later default reaches every user who never
+//   changed the key. After any sequence of changes and a save, the file
+//   holds exactly the declared keys whose values differ from their defaults
+//   (and the unknown keys it was read with).
 // - An older file is migrated step by step (Schema::add_migration). A newer
 //   file (owner decision 5, option a) is read as far as its known keys go and
 //   never written back: the store is read-only and save refuses.
@@ -155,6 +162,14 @@ public:
     // change. Requirement: index < count(key).
     // lifetimebound: none, the result borrows these settings; the key only selects
     [[nodiscard]] TextView value(TextView key, usize index) const noexcept;
+    // The distinct keys of the file, in the order of their first values.
+    [[nodiscard]] usize key_count() const noexcept;
+    // Borrowed until the next change. Requirement: index < key_count().
+    // lifetimebound: none, the result borrows these settings
+    [[nodiscard]] TextView key(usize index) const noexcept;
+    // Whether the schema being migrated to declares `key`: a step removes
+    // every key it does not with key_count, key and remove_key.
+    [[nodiscard]] bool declares(TextView key) const noexcept;
     // Moves every value of `from` to `to`, after removing `to`'s own values.
     // invalid_argument (invalid_name) for a malformed key; out_of_memory.
     [[nodiscard]] OperationStatus rename_key(TextView from, TextView to) noexcept;
@@ -167,9 +182,11 @@ public:
 
 private:
     friend class detail::SettingsAccess;
-    explicit MigrationEntries(detail::EntryTable& table) noexcept : table_(&table) {}
+    MigrationEntries(detail::EntryTable& table, const detail::SchemaState& schema) noexcept
+        : table_(&table), schema_(&schema) {}
 
     detail::EntryTable* table_;
+    const detail::SchemaState* schema_;
 };
 
 // One step from version `from` to `from + 1`. A failure leaves the store on
@@ -342,15 +359,28 @@ public:
     // Changes, kept in memory until save(). A value outside the key's range
     // or type fails with invalid_argument (invalid_value), unchanged; an
     // undeclared key or another type fails fast, as the reads do. Setting
-    // the value a key already has changes nothing.
+    // the value a key already has changes nothing, except the default where
+    // the file holds a line for the key (written equal to the default, or
+    // refused when read): that is a change, and the save removes the line.
     [[nodiscard]] OperationStatus set_boolean(TextView key, bool value) noexcept;
     [[nodiscard]] OperationStatus set_integer(TextView key, i64 value) noexcept;
     [[nodiscard]] OperationStatus set_real(TextView key, double value) noexcept;
     [[nodiscard]] OperationStatus set_text(TextView key, TextView value) noexcept;
     [[nodiscard]] OperationStatus set_choice(TextView key, usize value) noexcept;
     [[nodiscard]] OperationStatus set_items(TextView key, View<TextView> items) noexcept;
-    // Back to the schema's default (a change like any other).
+    // Back to the schema's default (a change like any other); the save
+    // removes the key's line.
     [[nodiscard]] OperationStatus reset(TextView key) noexcept;
+    // Whether the next save leaves a line for `key`, declared or not: a
+    // changed declared key unless at its default; any other key when the
+    // file read holds one (and, undeclared, it is not being removed).
+    [[nodiscard]] bool holds(TextView key) const noexcept;
+    // Removes a key the schema does not declare (a retired one) at the next
+    // save, where the file still holds the values this store read for it;
+    // another writer's newer value stays. Nothing when the file holds none.
+    // invalid_argument (invalid_name) for a malformed key; out_of_memory. A
+    // declared key fails fast: reset() it.
+    [[nodiscard]] OperationStatus remove_undeclared(TextView key) noexcept;
 
     // Writes the changes (the header's "Several processes"). Nothing changed
     // and the file current: nothing written. Fails with invalid_argument
