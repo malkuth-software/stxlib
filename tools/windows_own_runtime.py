@@ -67,7 +67,8 @@ LLVM_SOURCE_SHA256: str = 'dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35
 LLVM_SOURCE_PARTS: tuple[str, ...] = ('runtimes/', 'libcxx/', 'libcxxabi/', 'libc/', 'cmake/', 'llvm/cmake/',
                                       'llvm/utils/', 'third-party/')
 # What libc++'s build reads from this checkout: its recipe and the headers it compiles against.
-LIBCXX_INPUTS: tuple[str, ...] = ('tools/windows_libcxx', 'src/hosted/windows/crt', 'src/hosted/windows/api/include')
+LIBCXX_INPUTS: tuple[str, ...] = ('tools/windows_libcxx', 'tools/windows_own_runtime.py', 'src/hosted/windows/crt',
+                                 'src/hosted/windows/api/include')
 # What the own runtime's build reads from this checkout besides libc++: its sources (the startup,
 # the C++ runtime, the builtins, the import library definitions), the toolchain file and this tool.
 RUNTIME_INPUTS: tuple[str, ...] = ('src/hosted/windows', 'src/hosted/windows_msvc_startup',
@@ -276,6 +277,22 @@ def build_libcxx(out: Path, jobs: int, arch: str) -> Path:
         script = out / 'build_libcxx_cross.sh'
         script.write_text(text, encoding='utf-8')
     llvm_source: Path = fetch_llvm_source(out)
+    # LLVM 23's libc++ selects /std:c++latest from the simulated ABI; clang++ targets the MSVC ABI
+    # too but takes the GNU spelling -std=c++26. Correct the one option selector in the verified
+    # extraction and leave ABI selection alone (GUI.Forms' tools/own_runtime.py does the same). A
+    # retry may reuse this source directory.
+    project: Path = llvm_source / 'libcxx/CMakeLists.txt'
+    project_text: str = project.read_text(encoding='utf-8')
+    selector: str = 'if (LIBCXX_TARGETING_CLANG_CL)'
+    corrected: str = 'if (LIBCXX_TARGETING_CLANG_CL AND CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")'
+    if project_text.count(selector) == 1:
+        project.write_text(project_text.replace(selector, corrected), encoding='utf-8', newline='\n')
+    elif project_text.count(corrected) != 1:
+        raise RuntimeError('unexpected LLVM libc++ standard selection in ' + project.as_posix())
+    # The own runtime owns exception records; LLVM 23's MSVC implementation uses a different record
+    # owner and needs the Microsoft CRT headers. Replace only that translation unit fragment.
+    shutil.copyfile(tools / 'exception_pointer_stx.ipp',
+                    llvm_source / 'libcxx/src/support/runtime/exception_pointer_msvc.ipp')
     shutil.rmtree(prefix, ignore_errors=True)
     shutil.rmtree(out / 'libcxx-tree', ignore_errors=True)
     environment: dict[str, str] = dict(own_environment(), LLVM_SRC=llvm_source.as_posix(),
