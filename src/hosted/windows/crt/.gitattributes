@@ -1,3 +1,2 @@
-# check_crt_headers.py compares ucrtbase.def byte for byte: LF on every
-# checkout, as the headers.
+# The headers are LF on every checkout, as everything STXlib writes.
 * text eol=lf

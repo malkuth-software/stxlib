@@ -11,11 +11,20 @@
 #   ours:   -DSTXLIB_MSVC_RUNTIME_SIDE=ours -DGUI_FORMS_MSVC_RUNTIME=OWN
 #           -DGUI_FORMS_OWN_RUNTIME_SOURCE=<STXlib with crt/ and api/ headers>
 #           -DGUI_FORMS_LIBCXX_PREFIX=<libc++ built against them, _LIBCPP_NO_VCRUNTIME>
+#           -DSTXLIB_LLVM_LIBC_SOURCE=<the pinned LLVM source's libc folder>
 # The oracle side links what the toolchain links by default (Microsoft's
-# startup objects, vcruntime140.dll, msvcp140.dll for exception_ptr). The
-# ours side drops every Microsoft C++ runtime library and links each case
-# twice: with the static runtime (case_<name>.exe) and with the shared one,
-# stxlib_msvc_runtime.dll (case_<name>_shared.exe).
+# startup objects, vcruntime140.dll, msvcp140.dll for exception_ptr, the
+# UCRT). The ours side drops every Microsoft runtime library, C and C++, and
+# links each case twice: with the static runtime (case_<name>.exe) and with
+# the shared one, stxlib_msvc_runtime.dll (case_<name>_shared.exe); every
+# image links STXlib's C library (stxlib_libc) statically.
+#
+# The C library cases (c_*.cpp) compare the two C libraries where they
+# promise the same results: formatting and parsing round trips, per-thread
+# errno, stream state across images, UTF-8 console and pipe output, the
+# standard handles a spawned child inherits. Where STXlib's library differs
+# on purpose (src/hosted/windows/libc/README.md), a case prints neither
+# side's form.
 
 cmake_minimum_required(VERSION 3.25)
 project(stxlib_msvc_runtime_conformance C CXX)
@@ -58,7 +67,10 @@ set(conformance_cases
     objects
     states
     structured_and_jump
-    structured_unwind)
+    structured_unwind
+    c_format
+    c_threads
+    c_spawn)
 
 set(case_options -fexceptions -fcxx-exceptions -frtti -Wno-unused-variable -Wno-unreachable-code)
 
@@ -72,6 +84,11 @@ if(STXLIB_MSVC_RUNTIME_SIDE STREQUAL "oracle")
     add_executable(case_cross_dll "${suite_dir}/cases/cross_dll.cpp")
     target_compile_options(case_cross_dll PRIVATE ${case_options})
     target_link_libraries(case_cross_dll PRIVATE cross_dll_library)
+    add_library(c_dll_library SHARED "${suite_dir}/cases/c_dll_library.cpp")
+    target_compile_options(c_dll_library PRIVATE ${case_options})
+    add_executable(case_c_dll "${suite_dir}/cases/c_dll.cpp")
+    target_compile_options(case_c_dll PRIVATE ${case_options})
+    target_link_libraries(case_c_dll PRIVATE c_dll_library)
     return()
 endif()
 
@@ -85,7 +102,8 @@ endif()
 # GUI_FORMS_OWN_RUNTIME_PREFIX: it gives -nostdinc and STXlib's C library and
 # Windows API include folders, libc++'s headers, and a link that names no
 # library. This project then names every library itself: the startup shim,
-# the runtime, libc++, and import libraries made from STXlib's export lists.
+# the runtime, the C library, libc++, and the kernel32 import library made
+# from STXlib's export list.
 if(NOT GUI_FORMS_OWN_RUNTIME_SOURCE OR NOT GUI_FORMS_LIBCXX_PREFIX)
     message(FATAL_ERROR "the ours side needs the toolchain's own-runtime mode: GUI_FORMS_MSVC_RUNTIME=OWN, "
                         "GUI_FORMS_OWN_RUNTIME_SOURCE and GUI_FORMS_LIBCXX_PREFIX")
@@ -95,9 +113,7 @@ endif()
 # assembly project makes them).
 get_filename_component(suite_llvm_bin "${CMAKE_CXX_COMPILER}" DIRECTORY)
 find_program(suite_dlltool NAMES llvm-dlltool HINTS "${suite_llvm_bin}" NO_DEFAULT_PATH REQUIRED)
-set(suite_import_defs
-    "${GUI_FORMS_OWN_RUNTIME_SOURCE}/src/hosted/windows/crt/ucrtbase.def"
-    "${GUI_FORMS_OWN_RUNTIME_SOURCE}/src/hosted/windows/api/lib/kernel32.def")
+set(suite_import_defs "${GUI_FORMS_OWN_RUNTIME_SOURCE}/src/hosted/windows/api/lib/kernel32.def")
 if(STXLIB_WINDOWS_ARCH STREQUAL "arm64"
    AND EXISTS "${GUI_FORMS_OWN_RUNTIME_SOURCE}/src/hosted/windows/api/lib/arm64/kernel32.def")
     list(TRANSFORM suite_import_defs REPLACE "/api/lib/kernel32\\.def$" "/api/lib/arm64/kernel32.def")
@@ -118,8 +134,10 @@ file(GLOB suite_libcxx_archives LIST_DIRECTORIES false "${GUI_FORMS_LIBCXX_PREFI
 set(STXLIB_MSVC_STARTUP_TESTS OFF CACHE BOOL "The startup probes are not part of this suite" FORCE)
 add_subdirectory("${suite_dir}/../../src/hosted/windows_msvc_startup" startup)
 add_subdirectory("${runtime_dir}" runtime)
+add_subdirectory("${suite_dir}/../../src/hosted/windows/libc" libc)
+add_dependencies(stxlib_libc suite_import_libraries)
 
-set(suite_system_libraries ${suite_libcxx_archives} ${suite_import_libraries})
+set(suite_system_libraries stxlib_libc ${suite_libcxx_archives} ${suite_import_libraries})
 add_dependencies(stxlib_msvc_runtime suite_import_libraries)
 target_link_libraries(stxlib_msvc_runtime PRIVATE ${suite_system_libraries})
 
@@ -146,3 +164,28 @@ target_link_libraries(cross_dll_library PRIVATE stx_msvc_startup stxlib_msvc_run
 target_link_options(cross_dll_library PRIVATE "LINKER:/ENTRY:_DllMainCRTStartup")
 add_ours_case(case_cross_dll_shared "${suite_dir}/cases/cross_dll.cpp" stxlib_msvc_runtime)
 target_link_libraries(case_cross_dll_shared PRIVATE cross_dll_library)
+
+# c_dll: two images, each with its own copy of the C library and its heap
+# (compared with the oracle, like cross_dll).
+add_library(c_dll_library SHARED "${suite_dir}/cases/c_dll_library.cpp")
+add_dependencies(c_dll_library suite_import_libraries)
+target_compile_options(c_dll_library PRIVATE ${case_options})
+target_link_libraries(c_dll_library PRIVATE stx_msvc_startup stxlib_msvc_runtime stxlib_msvc_runtime_module
+    ${suite_system_libraries})
+target_link_options(c_dll_library PRIVATE "LINKER:/ENTRY:_DllMainCRTStartup")
+add_ours_case(case_c_dll_shared "${suite_dir}/cases/c_dll.cpp" stxlib_msvc_runtime)
+target_link_libraries(case_c_dll_shared PRIVATE c_dll_library)
+
+# c_text: UTF-8 text through every plane, the console included. Microsoft's
+# library reads UTF-8 differently (README.md of src/hosted/windows/libc), so
+# the output is checked against cases/c_text.expected, not the oracle.
+add_ours_case(case_c_text "${suite_dir}/cases/c_text.cpp" stxlib_msvc_runtime_static)
+
+# c_rules: C17's rules at input boundaries (mbrtowc cut at every byte, the
+# strtol prefixes, scanf's count, quick_exit's ending), and c_heap_guard:
+# interior, freed and stack pointers handed to the heap end the process by
+# __fastfail, and _msize and alignments hold. Both are checked against
+# their .expected files: Microsoft's library takes some of those pointers
+# and parses UTF-8 only in a UTF-8 locale.
+add_ours_case(case_c_rules "${suite_dir}/cases/c_rules.cpp" stxlib_msvc_runtime_static)
+add_ours_case(case_c_heap_guard "${suite_dir}/cases/c_heap_guard.cpp" stxlib_msvc_runtime_static)

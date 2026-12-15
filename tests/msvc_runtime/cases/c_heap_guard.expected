@@ -1,0 +1,10 @@
+control: ended normally
+free-interior: ended by fastfail
+free-twice: ended by fastfail
+free-stack: ended by fastfail
+realloc-freed: ended by fastfail
+realloc-interior: ended by fastfail
+msize-interior: ended by fastfail
+aligned-free-interior: ended by fastfail
+_msize: at least every request
+alignments 16 to 65536: all held

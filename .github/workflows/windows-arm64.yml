@@ -8,7 +8,7 @@
 # - STXlib's library and tests built natively for aarch64-pc-windows-msvc on
 #   STXlib's own runtime, as ci.yml's windows job builds them for x64 (owner,
 #   2026-12-07: "building through stxlib runtime"; 2026-11-24: no MinGW,
-#   Visual C++ tools or Windows SDK): libc++ 22.1.8 built against STXlib's C
+#   Visual C++ tools or Windows SDK): libc++ 23.1.7 built against STXlib's C
 #   and Windows API headers (kept in a cache), the startup objects, C++
 #   runtime and import libraries from this checkout (tools/
 #   windows_own_runtime.py, cmake/windows-msvc-own.cmake); the plain tree,
@@ -16,9 +16,9 @@
 #   identity lines of this host, printed for comparison with the frozen ones;
 # - the evidence that the build read only the own runtime's headers and
 #   libraries (tools/windows_own_runtime.py evidence);
-# - the UCRT import list checked against this machine's arm64 ucrtbase.dll
-#   (tools/windows_libcxx/check_crt_headers.py --exports): one list serves
-#   both architectures, and only an arm64 machine has the arm64 DLL.
+# - the C library's definition check (tools/windows_libcxx/check_crt_headers.py):
+#   every function the C headers declare is defined by STXlib's C library, so
+#   no image imports a C runtime DLL on either architecture.
 #
 # Toolchain: LLVM 23.1.7's own native arm64 release archive, with CMake,
 # Ninja and ccache, pinned by sha256 in template_harness's
@@ -80,11 +80,8 @@ jobs:
           clang++ --version | head -2
           clang++ --version | head -1 | grep -q ' 23\.1\.7' || { echo "::error::not the pinned LLVM 23.1.7: $(clang++ --version | head -1)"; exit 1; }
           clang++ -dumpmachine | grep -q '^aarch64-' || { echo "::error::not an aarch64 compiler: $(clang++ -dumpmachine)"; exit 1; }
-      - name: UCRT import list against the arm64 ucrtbase.dll
-        run: |
-          llvm-readobj --coff-exports "$SYSTEMROOT/System32/ucrtbase.dll" > "$RUNNER_TEMP/ucrtbase_arm64_exports.txt"
-          grep -m1 '^Format:' "$RUNNER_TEMP/ucrtbase_arm64_exports.txt"
-          python3 -I -B tools/windows_libcxx/check_crt_headers.py --exports "$RUNNER_TEMP/ucrtbase_arm64_exports.txt"
+      - name: C library defines every declared C function
+        run: python3 -I -B tools/windows_libcxx/check_crt_headers.py
       # libc++ and the own runtime are restored before configuring, each from a
       # cache keyed by its inputs (tools/windows_own_runtime.py key), and built
       # only on a miss: a warm job builds neither.

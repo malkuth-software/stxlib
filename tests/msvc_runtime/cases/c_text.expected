@@ -1,0 +1,7 @@
+mbstowcs: 17 units, same as the literal
+wcstombs: 29 bytes, same as the literal
+mbrtowc: walked every byte
+printf: a é Ω € 中 � 😀 􏿿
+fputs: a é Ω € 中 � 😀 􏿿
+fwrite: a é Ω € 中 � 😀 􏿿
+console: read back || console: none

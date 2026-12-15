@@ -1,6 +1,6 @@
 /* eh.h for {x86_64,aarch64}-pc-windows-msvc: the terminate and unexpected hooks.
  *
- * terminate, set_terminate and _get_terminate are ucrtbase.dll's (Learn,
+ * terminate, set_terminate and _get_terminate are STXlib's C library's (Learn,
  * "terminate (CRT)", "set_terminate (CRT)", "_get_terminate"); libc++ routes
  * std::terminate and std::set_terminate there. set_unexpected,
  * _get_unexpected and unexpected are supplied by STXlib's C++ runtime in
@@ -25,9 +25,9 @@ typedef void(__cdecl* terminate_function)();
 typedef void(__cdecl* unexpected_handler)();
 typedef void(__cdecl* unexpected_function)();
 
-_STXLIB_UCRT _STXLIB_NORETURN void __cdecl terminate() noexcept;
-_STXLIB_UCRT terminate_handler __cdecl set_terminate(terminate_handler handler) noexcept;
-_STXLIB_UCRT terminate_handler __cdecl _get_terminate();
+_STXLIB_LIBC _STXLIB_NORETURN void __cdecl terminate() noexcept;
+_STXLIB_LIBC terminate_handler __cdecl set_terminate(terminate_handler handler) noexcept;
+_STXLIB_LIBC terminate_handler __cdecl _get_terminate();
 
 _STXLIB_NORETURN void __cdecl unexpected();
 unexpected_handler __cdecl set_unexpected(unexpected_handler handler) noexcept;

@@ -9,6 +9,7 @@
 #         -DCMAKE_TOOLCHAIN_FILE=<gui_forms>/cmake/llvm-windows-msvc.cmake
 #         -DGUI_FORMS_MSVC_RUNTIME=OWN -DGUI_FORMS_OWN_RUNTIME_SOURCE=<this STXlib>
 #         -DGUI_FORMS_LIBCXX_PREFIX=<libc++ from tools/windows_libcxx>
+#         -DSTXLIB_LLVM_LIBC_SOURCE=<the pinned LLVM source's libc folder>
 #   cmake --build <prefix>
 #
 # The toolchain runs in its bootstrap form here (no prefix yet): the headers
@@ -28,16 +29,22 @@
 #   stxlib_msvc_runtime_module.lib      the runtime's per-image pieces: the
 #                                       string group, operator new and delete,
 #                                       type_info's vtable;
+#   stxlib_libc.lib                     the C library (src/hosted/windows/libc)
+#                                       over kernel32, with llvm-libc's
+#                                       portable core compiled in: stdio,
+#                                       stdlib, string, math, time, locale,
+#                                       the startup's C entries; linked into
+#                                       every image, like the runtime's
+#                                       per-image pieces;
 #   stxlib_windows_builtins.lib         compiler builtins the build needs
 #                                       (src/hosted/windows/builtins), when
 #                                       that folder has sources;
 #   <name>.lib for each api/lib/<name>.c  static data libraries (uuid: the
 #                                       GUIDs our sources reference);
 #   m.lib                               an empty library for builds that link
-#                                       a bare `m` (empty_math_library.c);
+#                                       a bare `m` (empty_math_library.cpp);
 #   <name>.lib for each export list     import libraries written by
-#                                       llvm-dlltool: ucrtbase.lib from
-#                                       crt/ucrtbase.def, and one per
+#                                       llvm-dlltool, one per
 #                                       api/lib/<name>.def. Each .def names its
 #                                       DLL on its LIBRARY line; <name> is the
 #                                       name targets link (kernel32, mincore).
@@ -50,8 +57,9 @@
 # startup objects own the entry points, __chkstk, _fltused, the thread-safe
 # statics, the TLS directory and the exit tables; the runtime owns EH, RTTI,
 # exception_ptr, terminate, the string group, operator new and delete and
-# the type_info vtable. Microsoft's libraries are never named, and the
-# consumer links with /NODEFAULTLIB.
+# the type_info vtable; the C library owns every C function the crt/include
+# headers declare. Microsoft's libraries are never named (no ucrtbase.dll,
+# no api-ms-win-crt-*), and the consumer links with /NODEFAULTLIB.
 
 cmake_minimum_required(VERSION 3.25)
 project(stxlib_windows_own_runtime LANGUAGES C CXX ASM)
@@ -66,6 +74,10 @@ endif()
 if(NOT GUI_FORMS_LIBCXX_PREFIX)
     message(FATAL_ERROR "the C++ runtime includes libc++'s <new>, <typeinfo> and <atomic>: set GUI_FORMS_LIBCXX_PREFIX")
 endif()
+if(NOT STXLIB_LLVM_LIBC_SOURCE OR NOT EXISTS "${STXLIB_LLVM_LIBC_SOURCE}/shared/libc_common.h")
+    message(FATAL_ERROR "the C library compiles llvm-libc's portable core: set STXLIB_LLVM_LIBC_SOURCE to the "
+                        "libc folder of the pinned LLVM source (tools/windows_own_runtime.py passes it)")
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -79,10 +91,6 @@ set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/lib")
 get_filename_component(stxlib_root "${CMAKE_CURRENT_SOURCE_DIR}/../../../.." ABSOLUTE)
 set(stxlib_windows_dir "${stxlib_root}/src/hosted/windows")
 set(stxlib_msvc_runtime_dir "${stxlib_windows_dir}/msvc_runtime")
-set(stxlib_crt_def "${stxlib_windows_dir}/crt/ucrtbase.def")
-if(NOT EXISTS "${stxlib_crt_def}")
-    message(FATAL_ERROR "no UCRT export list at ${stxlib_crt_def}")
-endif()
 
 # ---- the startup objects and the C++ runtime -------------------------------------
 # Both directories are added without their own targets in "all" (the
@@ -95,6 +103,12 @@ add_subdirectory("${stxlib_root}/src/hosted/windows_msvc_startup" startup EXCLUD
 add_subdirectory("${stxlib_msvc_runtime_dir}" msvc_runtime EXCLUDE_FROM_ALL)
 
 set(stxlib_own_runtime_archives stx_msvc_startup stxlib_msvc_runtime_static stxlib_msvc_runtime_module)
+
+# ---- the C library -----------------------------------------------------------------
+# stxlib_libc (libc/CMakeLists.txt), compiled with llvm-libc's headers from
+# STXLIB_LLVM_LIBC_SOURCE.
+add_subdirectory("${stxlib_windows_dir}/libc" libc EXCLUDE_FROM_ALL)
+list(APPEND stxlib_own_runtime_archives stxlib_libc)
 
 # ---- compiler builtins -------------------------------------------------------------
 file(GLOB stxlib_builtins_sources LIST_DIRECTORIES false
@@ -116,10 +130,10 @@ foreach(stxlib_data_source IN LISTS stxlib_data_sources)
 endforeach()
 
 # ---- the empty math library -------------------------------------------------------
-# m.lib holds nothing (empty_math_library.c): a portable build that links a
+# m.lib holds nothing (empty_math_library.cpp): a portable build that links a
 # bare `m`, as libavif and plutovg do, then finds it, as MinGW's libm.a is
-# found; the math functions are ucrtbase's.
-add_library(stxlib_windows_empty_math STATIC empty_math_library.c)
+# found; the math functions are the C library's (stxlib_libc.lib).
+add_library(stxlib_windows_empty_math STATIC empty_math_library.cpp)
 set_target_properties(stxlib_windows_empty_math PROPERTIES OUTPUT_NAME "m")
 list(APPEND stxlib_own_runtime_archives stxlib_windows_empty_math)
 
@@ -143,7 +157,7 @@ if(STXLIB_WINDOWS_ARCH STREQUAL "arm64")
     set(stxlib_api_defs ${stxlib_arch_api_defs})
 endif()
 set(stxlib_import_libraries "")
-foreach(stxlib_def IN ITEMS "${stxlib_crt_def}" ${stxlib_api_defs})
+foreach(stxlib_def IN LISTS stxlib_api_defs)
     get_filename_component(stxlib_def_name "${stxlib_def}" NAME_WE)
     set(stxlib_import_library "${CMAKE_BINARY_DIR}/lib/${stxlib_def_name}.lib")
     if(stxlib_import_library IN_LIST stxlib_import_libraries)

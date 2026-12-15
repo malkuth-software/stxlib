@@ -1,16 +1,15 @@
-/* locale.h for {x86_64,aarch64}-pc-windows-msvc over ucrtbase.dll (C17 7.11), with
+/* locale.h for {x86_64,aarch64}-pc-windows-msvc (C17 7.11), with
  * the Microsoft locale objects libc++ uses (Learn, "_create_locale",
  * "_free_locale", "_configthreadlocale", "setlocale, _wsetlocale").
  *
- * Categories (probe): setlocale accepts 0 to 5 and refuses 6; setting one
- * category to "de-DE" moved strcoll for 1, the multibyte length for 2
- * (with ".UTF8"), the currency symbol for 3, the decimal point for 4 and
- * the weekday names for 5. These are also the numbers libc++'s masks assume
+ * Categories (crt/REFERENCES.md): LC_ALL 0, LC_COLLATE 1, LC_CTYPE 2,
+ * LC_MONETARY 3, LC_NUMERIC 4, LC_TIME 5; setlocale refuses 6. These are
+ * also the numbers libc++'s masks assume
  * (include/__locale_dir/support/windows.h, _CATMASK).
  *
- * struct lconv: Learn, "localeconv", names the members; the layout was
- * observed in "en-US" (the ten string pointers in Learn's order, then the
- * eight small numbers, then the eight wide string pointers).
+ * struct lconv: Learn, "localeconv", names the members; the layout is the
+ * ten string pointers in Learn's order, then the eight small numbers, then
+ * the eight wide string pointers (crt/REFERENCES.md).
  */
 #ifndef STXLIB_CRT_LOCALE_H
 #define STXLIB_CRT_LOCALE_H
@@ -61,14 +60,14 @@ struct lconv {
     wchar_t* _W_negative_sign;
 };
 
-_STXLIB_UCRT char* __cdecl setlocale(int category, const char* locale);
-_STXLIB_UCRT wchar_t* __cdecl _wsetlocale(int category, const wchar_t* locale);
-_STXLIB_UCRT struct lconv* __cdecl localeconv(void);
-_STXLIB_UCRT _locale_t __cdecl _create_locale(int category, const char* locale);
-_STXLIB_UCRT _locale_t __cdecl _wcreate_locale(int category, const wchar_t* locale);
-_STXLIB_UCRT void __cdecl _free_locale(_locale_t locale);
-_STXLIB_UCRT _locale_t __cdecl _get_current_locale(void);
-_STXLIB_UCRT int __cdecl _configthreadlocale(int mode);
+_STXLIB_LIBC char* __cdecl setlocale(int category, const char* locale);
+_STXLIB_LIBC wchar_t* __cdecl _wsetlocale(int category, const wchar_t* locale);
+_STXLIB_LIBC struct lconv* __cdecl localeconv(void);
+_STXLIB_LIBC _locale_t __cdecl _create_locale(int category, const char* locale);
+_STXLIB_LIBC _locale_t __cdecl _wcreate_locale(int category, const wchar_t* locale);
+_STXLIB_LIBC void __cdecl _free_locale(_locale_t locale);
+_STXLIB_LIBC _locale_t __cdecl _get_current_locale(void);
+_STXLIB_LIBC int __cdecl _configthreadlocale(int mode);
 
 _STXLIB_CRT_END
 

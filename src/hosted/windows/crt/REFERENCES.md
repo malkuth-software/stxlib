@@ -84,8 +84,10 @@ Source tarball `llvm-project-22.1.8.src.tar.xz`, sha256
 ## Binary observation of ucrtbase.dll
 
 - Export names: `llvm-readobj --coff-exports C:/Windows/System32/ucrtbase.dll`
-  (file version 10.0.26100.9711, Windows 11 10.0.26200), saved as
-  `ucrtbase_exports.txt`. It decides which names are imports and which need
+  (file version 10.0.26100.9711, Windows 11 10.0.26200), saved until
+  2026-12-14 as `ucrtbase_exports.txt` (removed with the import list when
+  STXlib's own C library replaced the DLL; the declarations keep the
+  signatures observed). It decided which names were imports and which need
   inline forms (no `printf`, `snprintf`, `time`, `gmtime`, `fileno`, `fdopen`,
   `hypotf`, `fabsf`, `frexpf`, `ldexpf`, long double functions, `wmem*`,
   `mbsinit`, `feraiseexcept`, `feupdateenv`, `atexit`, `_onexit`).
