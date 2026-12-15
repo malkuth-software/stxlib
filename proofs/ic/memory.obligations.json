@@ -22,7 +22,7 @@
       "evidence": "generated check stxlib::detail::ic::memory::admits_allocate, called in src/state/allocator.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/state/allocator.cpp": "e95005096b6f691ad625906dcf3777618529a7ff82d67ef2ff43d7049b6b28b0"
+        "src/state/allocator.cpp": "1a6275c9d879327cbdf9f871d9a811de1e41058c422e4464300bf82170433e3b"
       }
     },
     {
@@ -38,7 +38,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/state/allocator.cpp": "e95005096b6f691ad625906dcf3777618529a7ff82d67ef2ff43d7049b6b28b0"
+        "src/state/allocator.cpp": "1a6275c9d879327cbdf9f871d9a811de1e41058c422e4464300bf82170433e3b"
       }
     },
     {

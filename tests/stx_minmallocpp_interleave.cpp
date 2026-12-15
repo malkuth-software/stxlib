@@ -248,12 +248,35 @@ void release_one_and_own(Shared& shared) {
     release_one(shared, 9);
 }
 
+// 6. A page of one block grows into the slices after it, and shrinks back,
+// while another thread releases the page of one block that holds those
+// slices (a release into a page it does not own, which frees it under the
+// structure lock) and allocates a new one, which may take them first.
+constexpr usize single_bytes = static_cast<usize>(1) << 20;
+void allocate_two_singles(Shared& shared) {
+    shared.blocks[10] = allocate(single_bytes, 16);
+    shared.blocks[11] = allocate(single_bytes, 16);
+    if (shared.blocks[10] == nullptr || shared.blocks[11] == nullptr) shared.failed = true;
+}
+void grow_and_shrink(Shared& shared) {
+    const usize grown = resize_in_place(shared.blocks[10], 2 * single_bytes);
+    if (grown != 0 && grown != 2 * single_bytes) shared.failed = true;
+    if (resize_in_place(shared.blocks[10], single_bytes / 2) != single_bytes / 2) shared.failed = true;
+}
+void release_neighbour_and_allocate(Shared& shared) {
+    release_one(shared, 11);
+    shared.blocks[9] = allocate(single_bytes, 16);
+    if (shared.blocks[9] == nullptr) shared.failed = true;
+}
+
 constexpr Scenario scenarios[] = {
     {"release races abandon", {fill_page, nothing}, {allocate_past_full, release_first_two}},
     {"two releasers finish a page", {fill_and_move_on, nothing}, {release_low_half, release_high_half}},
     {"owner frees and remakes under a release", {allocate_two, nothing}, {release_trim_remake, release_second}},
     {"thread exit races releases", {allocate_three, nothing}, {nothing, release_three}},
     {"two keepers claim one page", {fill_and_move_on, allocate_own_block}, {release_zero, release_one_and_own}},
+    {"a page of one block resizes by its neighbour", {allocate_two_singles, nothing},
+     {grow_and_shrink, release_neighbour_and_allocate}},
 };
 
 constexpr usize scenario_count = sizeof(scenarios) / sizeof(scenarios[0]);
@@ -350,6 +373,15 @@ struct PageSeen final {
     }
     for (std::thread& thread : threads) thread.join();
     if (shared.failed) return 6;
+    // The blocks left live do not overlap.
+    for (usize first = 0; first < block_limit; ++first) {
+        for (usize second = 0; second < block_limit; ++second) {
+            const uptr low = reinterpret_cast<uptr>(shared.blocks[first]);
+            const uptr high = reinterpret_cast<uptr>(shared.blocks[second]);
+            if (first == second || low == 0 || high == 0 || low > high) continue;
+            if (low + usable_size(shared.blocks[first]) > high) return 10;
+        }
+    }
     // The main thread releases what the scenario left and trims; then every
     // page the scenario used must have been given back.
     for (usize index = 0; index < block_limit; ++index) {
@@ -409,6 +441,7 @@ struct Outcome final {
 [[nodiscard]] const char* meaning(const int code) {
     if (code == 4) return "deadlock: every unfinished thread waits for a lock";
     if (code == 6) return "a release the scenario is entitled to was refused, or an allocation failed";
+    if (code == 10) return "two live blocks overlap";
     if (code == 7) return "the main thread's release of a remaining block was refused";
     if (code == 8) return "a page was not given back after every block was released: a lost release";
     if (code == 9) return "the allocator no longer serves the class";

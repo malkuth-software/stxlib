@@ -399,9 +399,26 @@ constexpr bool tags_value = false;
 
 #endif
 
+// The host's allocator says nothing of a block's usable bytes that every
+// host can be asked, so the size asked for is the capacity, and no block
+// grows in place.
+STXLIB_NO_UNWIND SizedBlock allocate_sized(const usize size, const usize alignment) noexcept {
+    void* const block = allocate_block(size, alignment);
+    const SizedBlock result{.address = block, .bytes = block != nullptr ? size : 0};
+    return result;
+}
+
+STXLIB_NO_UNWIND usize resize_never(void* const block, const usize size) noexcept {
+    static_cast<void>(block);
+    static_cast<void>(size);
+    return 0;
+}
+
 constinit const AllocatorCalls calls{
     .allocate = allocate_block,
     .release = release_block,
+    .allocate_at_least = allocate_sized,
+    .resize_in_place = resize_never,
     .backend = backend_value,
     .tags_checked = tags_value,
 };

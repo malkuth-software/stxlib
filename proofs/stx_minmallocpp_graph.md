@@ -23,6 +23,9 @@ Paths below are relative to `src/state/stx_minmallocpp/`.
 |---|---|---|
 | `allocate(size, alignment)` | `allocator.cpp` | `stxlib_state`'s allocator calls (`state_calls.cpp`) |
 | `release(address)` | `allocator.cpp` | the same |
+| `allocate_at_least(size, alignment)` | `allocator.cpp` | the same (`AllocatorCalls::allocate_at_least`) |
+| `resize_in_place(address, size)` | `allocator.cpp` | the same (`AllocatorCalls::resize_in_place`) |
+| `usable_size(address)` | `allocator.cpp` | `release_general` at the process's end; tests |
 | `trim()` | `allocator.cpp` | nobody yet |
 | `thread_ending(context)` | `allocator.cpp` | the host layer's thread-exit hook only |
 
@@ -64,6 +67,32 @@ or a heap slot made on the way stays (it is whole and will be used).
 As compiled, `allocate` is one short common path (A2, and the hand-over to
 A3) that calls nothing else; A1, A4, A5 and every request with an
 alignment above 16 or a size of zero go to `allocate_general`, out of line.
+
+### 3.1a `allocate_at_least`
+
+The exits of `allocate`, each with the block's usable bytes beside it: A2
+returns the class entry's `block_bytes`, which A2 already loads for its
+multiply (the common path's instructions are `allocate`'s, the second
+result register aside); A3 goes to `sized_refill` (the class's size
+beside `refill`'s block); A1, A4 and A5 go to `sized_general`
+(`allocate_general`, then `usable_size`). Both are out of line, so the
+common path keeps nothing across a call. Writes: `allocate`'s.
+
+### 3.1b `resize_in_place`
+
+| Exit | Condition | Writes before it | Result |
+|---|---|---|---|
+| R1 | size above `largest_request`, or the address is refused by `locate_live` (usable_size's tests: no block starts there, or it is free or pending) | none | 0 |
+| R2 | a block of a class | none | its class size if the size fits it, else 0 |
+| R3 | a page of one block, the size rounds to its slices | none | its bytes |
+| R4 | a page of one block, more slices than the region has after its start, or the process is ending | none | 0 |
+| R5 | as R4 but neither, growing; the slice after its run does not start a free run that holds the extra slices | none (the lock taken and let go) | 0 |
+| R6 | as R5, the free run holds them, the host refuses the commit | under the lock: the free run taken and put back whole (`coalesce_and_insert`); units committed before the refusal stay committed and idle, as `take_run` leaves them | 0 |
+| R7 | as R5, the free run holds them and the commit succeeds | under the lock: the run's index entries and tags, the units' used counts, the new slices' `slice_head` entries (release), `PageMeta::slices`, `block_bytes` (relaxed atomic) | the new bytes |
+| R8 | a page of one block, shrinking | under the lock: the tail's `slice_head` entries to 0 (release), the kept run's last tag 0, `give_run` of the tail (used counts, idle or decommitted units, coalesce), `slices`, `block_bytes` | the new bytes |
+| R9 | a mapping of its own (`resize_huge`): not its start or not live, or the size above its reservation | none | 0 |
+| R10 | as R9 but neither, growing, the host refuses the commit | none | 0 |
+| R11 | as R9 but neither: grown by one commit, or shrunk by one decommit, of the range past the committed bytes | `HugeRecord::committed_bytes` (relaxed atomic) | the new bytes |
 
 ### 3.2 `release`
 
@@ -152,7 +181,7 @@ Loops bounded by the request:
 
 | Loop | Bound |
 |---|---|
-| slices of a page (`make_page`, `free_page`) | the page's slices: 1, 8, 64, or the request / 64 KiB (at most 512; 896 with 32-bit addresses, for a block up to `singleton_limit` aligned to at most a slice) |
+| slices of a page (`make_page`, `free_page`; the slices gained or given back, `resize_singleton`) | the page's slices: 1, 8, 64, or the request / 64 KiB (at most 512; 896 with 32-bit addresses, for a block up to `singleton_limit` aligned to at most a slice) |
 | units of a run (`commit_run`, `give_run`) | slices / 16 + 1 (at most 33) |
 | directory cells of a huge mapping | the request / the region size (1 GiB; 64 MiB with 32-bit addresses) + 1 (with 32-bit addresses the mapping reserves only its pages, and its last cell is partly its own) |
 
@@ -190,8 +219,10 @@ interleaving question about the allocator is a question about them.
 | | load (must be 0) | `make_page` |
 | free word | load, store (owner; relaxed) | `take_block`, `release`, `collect`, `point_at_free_word`, `make_page` |
 | | load (non-owner; relaxed) | `release_remote` |
-| `slice_head` entry | load (acquire) | `release` |
-| | store (release) | `make_page`, `free_page` |
+| `slice_head` entry | load (acquire) | `release`, `locate_live` |
+| | store (release) | `make_page`, `free_page`, `resize_singleton` (under the structure lock) |
+| `PageMeta::block_bytes` of a page of one block | load, store (relaxed) | `usable_size`; `resize_singleton` |
+| `HugeRecord::committed_bytes` | load, store (relaxed) | `huge_usable_size`, `resize_huge`; `allocate_huge` |
 | directory cell | load (acquire) | `release` |
 | | store (release) | `add_region`, `allocate_huge`, `release_huge` |
 | `HugeRecord::block` | store; compare-exchange to 0 | `allocate_huge`; `release_huge` |

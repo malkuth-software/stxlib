@@ -14,7 +14,7 @@
 // page.hpp use is here: load and store (the directory cells), and the
 // read-modify-writes of the region tables' words (page.hpp TableWord, STXC
 // B5). A use of anything else fails to parse, which is the signal to add
-// it here.
+// it here. std::launder, which ESBMC's <new> also lacks, is at the end.
 
 #if defined(STXLIB_PROOF_ESBMC)
 
@@ -70,6 +70,13 @@ public:
 private:
     Value* object_;
 };
+
+// ESBMC 8.6's <new> has no std::launder (region.hpp's header_of uses it):
+// for one thread and no optimiser it is the pointer itself.
+template <typename Object>
+[[nodiscard]] constexpr Object* launder(Object* const pointer) noexcept {
+    return pointer;
+}
 
 } // namespace std
 

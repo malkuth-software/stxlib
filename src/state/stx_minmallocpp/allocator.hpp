@@ -75,6 +75,22 @@ enum class Release : u8 {
 // ic: nothing else changes), unchanged. Returns void*, owned by the caller.
 [[nodiscard]] void* allocate(usize size, usize alignment) noexcept;
 
+// A block and the bytes its caller may use.
+struct SizedBlock final {
+    void* address;
+    usize bytes;
+};
+
+// allocate, also giving the block's usable bytes: what usable_size says of
+// it, at least `size`. A block of a class has its class's size (at most 25%
+// above the request past 128 bytes), a page of one block whole 64 KiB
+// slices, a mapping of its own whole host pages. {null, 0} where allocate
+// returns null. The fast path is allocate's, returning a value it holds.
+// ic: Requires power_of_two(alignment) and alignment <= alignment_limit and size <= largest_request, else returns null,
+// ic: unchanged. Fails exhausted (the host refuses address space or memory, or a fixed table is full: {null, 0},
+// ic: nothing else changes), unchanged. Returns SizedBlock, owned by the caller.
+[[nodiscard]] SizedBlock allocate_at_least(usize size, usize alignment) noexcept;
+
 // Releases a block from allocate. Refuses null, an address outside the
 // allocator's address space, an address inside its metadata, an address
 // that is not a block's start, and a block that is already free.
@@ -86,9 +102,36 @@ enum class Release : u8 {
 // decided the same way, from the allocator's own page and huge-block
 // records, without reading or writing the address or anything near it and
 // without a lock. Changes nothing. The answer about a block another thread
-// releases at the same moment may be either.
+// releases or resizes at the same moment may be either.
 // ic: Returns usize.
 [[nodiscard]] usize usable_size(const void* address) noexcept;
+
+// Grows or shrinks a live block from allocate without moving it, and
+// returns its usable bytes after: at least `size` (a size of zero counts
+// as one). 0 when it cannot, and then nothing has changed. The block's
+// first min(old, new) usable bytes are as they were; bytes it gains are
+// indeterminate. The allocator never copies a block: a caller that gets 0
+// and still needs the room allocates, copies and releases.
+//   - A block of a class: its class's size when `size` fits it, else 0;
+//     it never changes.
+//   - A page of one block: grows by the free slices that directly follow
+//     it in its region, taken under the structure lock, and shrinks by
+//     giving its tail slices back; 0 when they are not free, the host
+//     refuses memory, or the process is ending ("Process end",
+//     above).
+//   - A mapping of its own: grows by committing more of the address space
+//     it already reserved, and shrinks by decommitting its tail, with the
+//     host calls every host has (os.hpp: commit, decommit); 0 beyond the
+//     reservation or when the host refuses. Where addresses are wide the
+//     reservation is the block's size rounded up to 1 GiB; on wasm32 it is
+//     the block's own pages (region.cpp, huge_reservation), so there a
+//     mapping shrinks and grows back but never past its first size.
+// 0 for anything release refuses, decided as usable_size decides it, and
+// for a size above largest_request. The caller owns the block, as for
+// release; another thread's usable_size of the block at the same moment
+// may give the size before or after.
+// ic: Returns usize.
+[[nodiscard]] usize resize_in_place(void* address, usize size) noexcept;
 
 // Merges releases from other threads into the calling thread's pages,
 // frees its empty pages, and returns idle memory to the host. A

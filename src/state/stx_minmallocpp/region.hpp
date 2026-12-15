@@ -216,8 +216,10 @@ inline constexpr usize huge_capacity = 4096;
 struct HugeRecord final {
     std::atomic<uptr> block{0};
     usize reserved_bytes{0};
-    // The bytes committed from the block's start: its usable size.
-    usize committed_bytes{0};
+    // The bytes committed from the block's start: its usable size. Changed
+    // only by the block's owner (resize_huge) and read by usable_size from
+    // any thread, so atomic; relaxed, since the value is all either reads.
+    std::atomic<usize> committed_bytes{0};
 };
 
 // ---- heaps ---------------------------------------------------------------------------
@@ -291,6 +293,21 @@ extern constinit Structure structure;
 // contiguous range of units that go idle past the limit.
 void give_run(uptr base, usize slice, usize count) noexcept;
 
+// Extends the taken run [slice, slice + count) of the region at `base` by
+// the `extra` slices directly after it, if a free run starts there and
+// holds them: takes them from that run, commits what they need and counts
+// them as used, as take_run does. False, with the tables as they were (the
+// slices free, units committed by a refused range committed and idle, as
+// take_run leaves them), when no free run starts there, it is too short,
+// or the host refuses. The structure lock is held. A fixed number of
+// table steps plus extra / 16 + 1 unit steps.
+[[nodiscard]] bool extend_run(uptr base, usize slice, usize count, usize extra) noexcept;
+
+// Gives back the tail of the taken run [slice, slice + count), keeping its
+// first `keep` slices (1 <= keep < count), as give_run gives a run back.
+// The structure lock is held.
+void shorten_run(uptr base, usize slice, usize count, usize keep) noexcept;
+
 // Decommits every idle unit of every region. The structure lock is held.
 // Proportional to the number of regions and their idle units; called only
 // by trim.
@@ -304,6 +321,15 @@ void decommit_idle_units() noexcept;
 // Releases the huge block that directory cell value `cell` names, if
 // `address` is its start and it is live; false otherwise. Takes the lock.
 [[nodiscard]] bool release_huge(u32 cell, uptr address) noexcept;
+
+// resize_in_place (allocator.hpp) for the live huge block that directory
+// cell value `cell` names when `address` is its start: its committed bytes
+// grown within its reservation, or shrunk, to `bytes` rounded up to host
+// pages; returns them, or 0, changing nothing, when `address` is not that
+// block's start, the reservation is too small, or the host refuses.
+// Requires 1 <= bytes <= largest_request. Takes no lock: the block is the
+// caller's, and the record's other fields are fixed while it is live.
+[[nodiscard]] usize resize_huge(u32 cell, uptr address, usize bytes) noexcept;
 
 // The usable bytes of the live huge block that directory cell value `cell`
 // names when `address` is its start; 0 otherwise. Takes no lock and

@@ -1421,6 +1421,12 @@
     },
     {
       "type": "stxlib::stx_minmallocpp",
+      "member": "allocate_at_least",
+      "constraints": "Requires power_of_two(alignment) and alignment <= alignment_limit and size <= largest_request, else returns null, unchanged. Fails exhausted (the host refuses address space or memory, or a fixed table is full: {null, 0}, nothing else changes), unchanged. Returns SizedBlock, owned by the caller.",
+      "declaration": "src/state/stx_minmallocpp/allocator.ic.toml"
+    },
+    {
+      "type": "stxlib::stx_minmallocpp",
       "member": "end_thread",
       "constraints": "No declared constraint.",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml"
@@ -1429,6 +1435,12 @@
       "type": "stxlib::stx_minmallocpp",
       "member": "release",
       "constraints": "Transfers the block from caller to allocator.",
+      "declaration": "src/state/stx_minmallocpp/allocator.ic.toml"
+    },
+    {
+      "type": "stxlib::stx_minmallocpp",
+      "member": "resize_in_place",
+      "constraints": "Returns usize.",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml"
     },
     {

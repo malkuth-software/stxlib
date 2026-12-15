@@ -205,6 +205,63 @@ namespace {
     return Release::released;
 }
 
+// Where usable_size and resize_in_place find a block: its page, or the
+// directory cell of the huge mapping it may start, or neither.
+struct Located final {
+    PageMeta* page{nullptr};
+    uptr base{0};
+    usize head{0};
+    u32 cell{cell_none};
+};
+
+// release_general's tests, reading only: the address names a block's first
+// byte, and the block is neither free nor pending in a remote word. For an
+// address in a huge mapping only the cell, which the mapping's record
+// decides on.
+[[nodiscard]] Located locate_live(const uptr value) noexcept {
+    const Located none{};
+    if (value == 0 || (value >> address_bits) != 0) return none;
+    const u32 cell = directory_cell(static_cast<usize>(value >> region_shift));
+    if (cell == cell_none) return none;
+    if (cell != cell_region) {
+        const Located huge{.cell = cell};
+        return huge;
+    }
+    const uptr base = region_base_of(value);
+    const usize slice = static_cast<usize>(value - base) >> slice_shift;
+    const u32 head_code = slice_heads(base)[slice].load(std::memory_order_acquire);
+    if (head_code == 0) return none;
+    const usize head = static_cast<usize>(head_code) - 1;
+    PageMeta& page = page_metas(base)[head];
+    const u64 offset = value - (base + (static_cast<uptr>(head) << slice_shift));
+    const u64 scaled = offset * page.divide_magic;
+    const u64 index = scaled >> divide_shift;
+    if (!block_starts_at(scaled, page.divide_magic) || index >= page.capacity) return none;
+    const usize word = static_cast<usize>(index / word_bits);
+    const u64 bit = static_cast<u64>(1) << (index % word_bits);
+    const u64 free_bits = free_words(base, head)[word].load(std::memory_order_relaxed);
+    const u64 remote_bits = remote_words(base, head)[word].load(std::memory_order_relaxed);
+    if (((free_bits | remote_bits) & bit) != 0) return none;
+    const Located found{.page = &page, .base = base, .head = head, .cell = cell};
+    return found;
+}
+
+// allocate_at_least's slow paths, out of line as allocate's are, so its
+// common path keeps nothing across a call: the class's size beside a
+// refilled block, and usable_size's answer beside any other.
+[[gnu::noinline]] SizedBlock sized_refill(Heap& heap, const usize class_index) noexcept {
+    void* const block = refill(heap, class_index);
+    const usize bytes = block != nullptr ? class_table.shapes[class_index].block_bytes : 0;
+    const SizedBlock result{.address = block, .bytes = bytes};
+    return result;
+}
+
+[[gnu::noinline]] SizedBlock sized_general(Heap& heap, const usize size, const usize alignment) noexcept {
+    void* const block = allocate_general(heap, size, alignment);
+    const SizedBlock result{.address = block, .bytes = usable_size(block)};
+    return result;
+}
+
 } // namespace
 
 void* allocate_class_with(Heap& heap, const usize class_index) noexcept {
@@ -234,34 +291,57 @@ Release release(void* const address) noexcept {
     return outcome;
 }
 
-// release_general's tests, reading only: the address names a block's first
-// byte, and the block is neither free nor pending in a remote word. The
-// size is the page's block size, or the huge block's committed bytes.
-usize usable_size(const void* const address) noexcept {
+SizedBlock allocate_at_least(const usize size, const usize alignment) noexcept {
+    Heap& heap = *current_heap;
+    if (alignment <= block_alignment && size != 0 && size <= largest_class_bytes && std::has_single_bit(alignment)) {
+        const usize class_index = class_of(size);
+        ClassEntry& entry = heap.entries[class_index];
+        TableWord<u64>& cell = *entry.word;
+        const u64 word = cell.load(std::memory_order_relaxed);
+        if (word != 0) {
+            void* const block = take_from(entry, cell, word);
+            const SizedBlock taken{.address = block, .bytes = entry.block_bytes};
+            return taken;
+        }
+        const SizedBlock refilled = sized_refill(heap, class_index);
+        return refilled;
+    }
+    const SizedBlock other = sized_general(heap, size, alignment);
+    return other;
+}
+
+usize resize_in_place(void* const address, const usize size) noexcept {
+    if (size > largest_request) return 0;
+    const usize request = size == 0 ? 1 : size;
     const uptr value = reinterpret_cast<uptr>(address);
-    if (value == 0 || (value >> address_bits) != 0) return 0;
-    const u32 cell = directory_cell(static_cast<usize>(value >> region_shift));
-    if (cell == cell_none) return 0;
-    if (cell != cell_region) {
-        const usize huge = huge_usable_size(cell, value);
+    const Located found = locate_live(value);
+    if (found.cell >= cell_huge_first) {
+        const usize huge = resize_huge(found.cell, value, request);
         return huge;
     }
-    const uptr base = region_base_of(value);
-    const usize slice = static_cast<usize>(value - base) >> slice_shift;
-    const u32 head_code = slice_heads(base)[slice].load(std::memory_order_acquire);
-    if (head_code == 0) return 0;
-    const usize head = static_cast<usize>(head_code) - 1;
-    const PageMeta& page = page_metas(base)[head];
-    const u64 offset = value - (base + (static_cast<uptr>(head) << slice_shift));
-    const u64 scaled = offset * page.divide_magic;
-    const u64 index = scaled >> divide_shift;
-    if (!block_starts_at(scaled, page.divide_magic) || index >= page.capacity) return 0;
-    const usize word = static_cast<usize>(index / word_bits);
-    const u64 bit = static_cast<u64>(1) << (index % word_bits);
-    const u64 free_bits = free_words(base, head)[word].load(std::memory_order_relaxed);
-    const u64 remote_bits = remote_words(base, head)[word].load(std::memory_order_relaxed);
-    if (((free_bits | remote_bits) & bit) != 0) return 0;
-    const usize bytes = static_cast<usize>(page.block_bytes);
+    if (found.page == nullptr) return 0;
+    PageMeta& page = *found.page;
+    if (page.class_index != singleton_class) {
+        // A class block's size is its class's, fixed.
+        const usize bytes = static_cast<usize>(page.block_bytes);
+        const usize result = request <= bytes ? bytes : 0;
+        return result;
+    }
+    const usize resized = resize_singleton(page, found.base, found.head, request);
+    return resized;
+}
+
+// The page's block size, or the huge block's committed bytes, of a live
+// block (locate_live).
+usize usable_size(const void* const address) noexcept {
+    const uptr value = reinterpret_cast<uptr>(address);
+    const Located found = locate_live(value);
+    if (found.cell >= cell_huge_first) {
+        const usize huge = huge_usable_size(found.cell, value);
+        return huge;
+    }
+    if (found.page == nullptr) return 0;
+    const usize bytes = static_cast<usize>(block_bytes_of(*found.page));
     return bytes;
 }
 
