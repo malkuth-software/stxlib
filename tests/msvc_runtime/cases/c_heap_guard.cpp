@@ -13,6 +13,16 @@
 // size or alignment falls short of the request
 // (src/hosted/windows/libc/memory.cpp). On the default heap; the process
 // heap (STXLIB_LIBC_HEAP=process) gives no alignment above 16.
+//
+// The same refusals hold at process end, when ExitProcess has stopped the
+// other threads and the allocator takes no lock: the "-at-end" cases
+// return from main and misuse the heap from this program's TLS callback at
+// DLL_PROCESS_DETACH: free of a process-heap block (memory another
+// allocator owns, as another image's block is), free of a block twice,
+// and free twice of a block too large for the allocator to serve then,
+// which comes from the exit arena (src/hosted/windows/libc/heap/
+// minmallocpp.cpp, "Process end"). The class: a heap that stops checking
+// once the process is ending.
 
 #include "case_support.hpp"
 
@@ -28,6 +38,37 @@ namespace {
 
 constexpr DWORD fast_fail_status = 0xC0000409u;
 
+// Which "-at-end" case the TLS callback runs; 0 for none. Set by the child
+// before main returns.
+int ending_case = 0;
+
+// One "-at-end" case's misuse, from the TLS callback. Returning means the
+// heap accepted the pointer; the child then ends with status 0.
+void misuse_at_end(const int which) {
+    if (which == 1) {
+        void* const foreign = HeapAlloc(GetProcessHeap(), 0, 256);
+        if (foreign != nullptr) free(foreign);
+    }
+    if (which == 2) {
+        void* const block = malloc(256);
+        free(block);
+        free(block);
+    }
+    if (which == 3) {
+        // Every path the allocator has for this size takes a lock, so once
+        // the process is ending the exit arena serves it.
+        void* const block = malloc(5000000);
+        free(block);
+        free(block);
+    }
+}
+
+void NTAPI at_end(PVOID const module, const DWORD reason, PVOID const reserved) {
+    static_cast<void>(module);
+    static_cast<void>(reserved);
+    if (reason == DLL_PROCESS_DETACH && ending_case != 0) misuse_at_end(ending_case);
+}
+
 // Each case hands one heap entry a pointer it must refuse; returning from
 // it means the entry accepted the pointer.
 void misuse(const char* const name) {
@@ -35,6 +76,13 @@ void misuse(const char* const name) {
     unsigned char* const other = static_cast<unsigned char*>(malloc(256));
     if (block == nullptr || other == nullptr) _exit(2);
     memset(block, 0x5A, 256);
+    const char* const at_end_names[] = {"free-foreign-at-end", "free-twice-at-end", "free-arena-twice-at-end"};
+    for (int index = 0; index < 3; ++index) {
+        if (strcmp(name, at_end_names[index]) == 0) {
+            ending_case = index + 1;
+            return;
+        }
+    }
     if (strcmp(name, "control") == 0) {
         unsigned char* grown = static_cast<unsigned char*>(realloc(block, 4096));
         if (grown == nullptr || grown[255] != 0x5A || _msize(grown) < 4096) _exit(4);
@@ -139,7 +187,11 @@ DWORD run_child(const char* const name) {
 } // namespace
 
 int main(const int argc, char** const argv) {
-    if (argc >= 2) misuse(argv[1]);
+    if (argc >= 2) {
+        // Only an "-at-end" case returns: it misuses the heap at detach.
+        misuse(argv[1]);
+        return 0;
+    }
     const char* const cases[] = {
         "free-interior",
         "free-twice",
@@ -148,6 +200,9 @@ int main(const int argc, char** const argv) {
         "realloc-interior",
         "msize-interior",
         "aligned-free-interior",
+        "free-foreign-at-end",
+        "free-twice-at-end",
+        "free-arena-twice-at-end",
     };
     int wrong = 0;
     const DWORD control = run_child("control");
@@ -165,4 +220,16 @@ int main(const int argc, char** const argv) {
     SAYF("alignments 16 to 65536: %s", misaligned == 0 ? "all held" : "not held");
     wrong = wrong + short_sizes + misaligned;
     return wrong == 0 ? 0 : 1;
+}
+
+// This program's TLS callback (at_end), in the MSVC target's spelling, as
+// src/hosted/windows/minmallocpp_os_windows.cpp places the allocator's: const
+// data in .CRT$XLY, kept with the TLS directory by /INCLUDE.
+#pragma comment(linker, "/INCLUDE:_tls_used")
+#pragma comment(linker, "/INCLUDE:c_heap_guard_at_end_callback")
+extern "C" {
+#pragma const_seg(".CRT$XLY")
+extern const PIMAGE_TLS_CALLBACK c_heap_guard_at_end_callback;
+const PIMAGE_TLS_CALLBACK c_heap_guard_at_end_callback = &at_end;
+#pragma const_seg()
 }

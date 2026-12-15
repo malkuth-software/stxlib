@@ -25,7 +25,9 @@ namespace stxlib_allocator_exit {
 STXLIB_ALLOCATOR_EXIT_API stxlib::u32 start_workers(stxlib::u32 count) noexcept;
 
 // Names the file the detach-time destructor writes "ok" to once its own
-// allocations have succeeded. `path` is copied (at most 1,023 bytes).
+// allocations have returned, or "libc <bits>" when a step of the C
+// library's allocation family failed at detach (allocator_exit_library.cpp).
+// `path` is copied (at most 1,023 bytes).
 STXLIB_ALLOCATOR_EXIT_API void arm_detach_check(const char* path) noexcept;
 
 } // namespace stxlib_allocator_exit
