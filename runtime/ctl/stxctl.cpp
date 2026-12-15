@@ -15,6 +15,18 @@
 //                                       (DHCP and SSH as the factory has them)
 //   stxctl reboot | poweroff            stop every service, then reboot or power off
 //   stxctl status                       the supervisor's state
+//   stxctl system-install               installs the signed system package staged at
+//                                       /user/stx/staging/system.img into the inactive
+//                                       root slot; the unit then reboots into it, and
+//                                       falls back to the slot it left after three
+//                                       failed boots (appliance/C2_DESIGN.md,
+//                                       "System updates")
+//
+// A local system update: copy the package, then ask for the install, e.g.
+//   scp stxlib-pi4-testhost-system.stxpkg stx-pi4:/user/stx/staging/system.img
+//   ssh stx-pi4 stxctl system-install
+// The package must be signed by a key in /etc/stx/keys and be newer than
+// /etc/stx/version; the reply comes when the install has started.
 //
 // A guarded change of the network: stxctl set --guarded network.mode=static
 // ..., then stxctl reboot; after the reboot, within the guard's 5 minutes,
@@ -331,7 +343,7 @@ void say_refusal(std::span<const std::uint8_t> payload) noexcept {
 
 void usage() noexcept {
     std::fputs("usage: stxctl show | get <path> | set [--guarded] <path>=<value>... | delete <path>...\n"
-               "       stxctl confirm | factory | reboot | poweroff | status\n",
+               "       stxctl confirm | factory | reboot | poweroff | status | system-install\n",
                stderr);
 }
 
@@ -370,6 +382,9 @@ int main(int count, char** arguments) {
         }
         if (std::strcmp(command, "status") == 0) {
             return status();
+        }
+        if (std::strcmp(command, "system-install") == 0) {
+            return simple(Command::system_update);
         }
     }
     usage();
