@@ -2,8 +2,8 @@
  *
  * errno is per thread; the C library's _errno() returns the
  * calling thread's errno object, so the macro is (*_errno()) (Learn, "errno,
- * _doserrno, _sys_errlist, and _sys_nerr"; observed: *_errno() reads back
- * the value _set_errno stored). The values are Learn's, "errno constants"
+ * _doserrno, _sys_errlist, and _sys_nerr"); *_errno() reads back the value
+ * _set_errno stored. The values are Learn's, "errno constants"
  * (ms.date 2021-04-26), including the POSIX supplement 100-140.
  */
 #ifndef STXLIB_CRT_ERRNO_H

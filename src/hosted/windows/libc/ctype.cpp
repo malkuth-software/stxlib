@@ -1,8 +1,8 @@
 // Character classification and case mapping (C17 7.4, 7.30; Learn for the
 // _l forms) in the C locale, the library's only locale.
 //
-// The narrow table (__pctype_func) is Microsoft's "C" locale table as
-// observed (crt/REFERENCES.md): ASCII classes only, 0 for bytes 128 to 255;
+// The narrow table (__pctype_func) is Microsoft's "C" locale table
+// (crt/REFERENCES.md): ASCII classes only, 0 for bytes 128 to 255;
 // _BLANK is set for the space alone, and isblank adds the tab as C requires.
 // Wide characters below 128 use the same table. Above, classification is
 // the system's Unicode character types (GetStringTypeW, CT_CTYPE1, whose

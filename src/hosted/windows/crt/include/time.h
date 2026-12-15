@@ -6,9 +6,7 @@
  * "time, _time32, _time64" and the matching pages).
  *
  * clock_t is a 32-bit long and CLOCKS_PER_SEC is 1000 (Learn, "clock"). The
- * members of struct tm are in the C standard's order (probe: _gmtime64 of
- * 365 days + 3661 s gives sec 1, min 1, hour 1, mday 1, mon 0, year 71,
- * wday 5, yday 0, isdst 0).
+ * members of struct tm are in the C standard's order (crt/REFERENCES.md).
  */
 #ifndef STXLIB_CRT_TIME_H
 #define STXLIB_CRT_TIME_H

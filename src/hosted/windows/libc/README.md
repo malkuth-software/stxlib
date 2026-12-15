@@ -1,10 +1,12 @@
 # STXlib's C library for x86_64-pc-windows-msvc and aarch64-pc-windows-msvc
 
 The C library every Windows image links statically (`stxlib_libc.lib`):
-the functions `../crt/include` declares, over `kernel32.dll` alone. No image
-imports `ucrtbase.dll`, an `api-ms-win-crt-*` forwarder or any other C
-runtime DLL. `rand_s` loads `bcryptprimitives.dll` from System32 at its
-first call (`ProcessPrng`). Built by `../own_runtime` (and by the
+the functions `../crt/include` declares. The library imports `kernel32.dll`
+only. No image imports `ucrtbase.dll`, an `api-ms-win-crt-*` forwarder or
+any other C runtime DLL. Two entries are found at run time by name: `rand_s`
+loads `bcryptprimitives.dll` from System32 at its first call
+(`ProcessPrng`), and the exit tables ask ntdll's
+`RtlDllShutdownInProgress` whether the process is ending. Built by `../own_runtime` (and by the
 conformance suite, `tests/msvc_runtime`) from `CMakeLists.txt` here.
 
 ## Parts
@@ -58,16 +60,22 @@ gives:
   with its namespace and thread-exit callback renamed, so an image that
   also links stxlib_state statically holds two independent allocators
   rather than one assembled from objects built with different options.
-  Every block carries a 16-byte header (its backend block and its size, for
-  `_msize`, `realloc` and the aligned family). A block is released by the
-  image that allocated it, Microsoft's documented rule for separate copies
-  of its static runtime; releasing another image's block is an invalid
-  parameter (the process ends by `__fastfail`). The backend sits behind
+  Every block carries a 16-byte sealed header (its backend block and its
+  size, for `_msize`, `realloc` and the aligned family, with a keyed tag;
+  `memory.cpp`). `free`, `realloc` and `_msize` open the header before
+  they read a size, copy or write: the tag must match and the backend must
+  own the block (`heap::owns`). A pointer that fails, such as one into a
+  block, a block freed already or a header a stray write changed, is an
+  invalid parameter (the process ends by `__fastfail`). A block is released
+  by the image that allocated it, Microsoft's documented rule for separate
+  copies of its static runtime. The backend is a selectable backend behind
   one seam, `heap/heap.hpp`: `STXLIB_LIBC_HEAP` picks `heap/minmallocpp.cpp`
   (the default), `heap/process.cpp` (the process heap) or
-  `heap/sanitizer.cpp`. In an AddressSanitizer build the allocator is
-  compiler-rt's: the backend becomes the sanitizer's malloc and free, and
-  the library does not define malloc, calloc, realloc, free or `_msize`.
+  `heap/sanitizer.cpp`; the configuration stops when the choice does not
+  match `-fsanitize=address` in the flags. In an AddressSanitizer build the
+  allocator is compiler-rt's: the backend becomes the sanitizer's malloc
+  and free, and the library does not define malloc, calloc, realloc, free
+  or `_msize`.
   Each image reserves its allocator's own regions (address space, committed
   as used). During `ExitProcess`, stx_minmallocpp serves only what it can
   without a lock (its allocator.hpp, "Process end"): an allocation made by
@@ -104,22 +112,27 @@ gives:
   ulp at most). Exact operations (fabs, floor, ceil, trunc, round, fmod,
   remainder, frexp, ldexp, modf, copysign, nextafter, the classification
   functions) do not change. lgamma and tgamma are not provided.
-- **printf:** `%p` prints `0x` and lowercase hex digits; `%n` is not
-  supported (printed as written); the legacy wide-format option bit is
-  ignored.
+- **printf:** `%p` prints `0x` and lowercase hex digits; Microsoft's
+  `I64`, `I32`, `I`, `%S`, `%C`, `%ws` and `%wc` are taken as their ISO C
+  forms; `%n`, `%Z` and any other unknown conversion fail the call with
+  `EINVAL`; the legacy wide-format option bit is ignored.
 - **scanf:** the secure forms (`scanf_s` and its family) and the wide family
   are not provided; a secure-flagged call is an invalid parameter.
 - **Time:** `asctime` keeps Microsoft's two-digit day; `strftime`'s `%c`,
   `%x` and `%X` print C's forms; the `TZ` environment variable is not read
   (the zone is Windows'); `mktime` ignores the input `tm_isdst`.
 - **Text:** `mbrtowc` returns a character beyond the basic plane as the high
-  surrogate (3 bytes) then the low one (1 byte, completing the 4-byte
-  sequence); it returns `(size_t)-3` only when such a sequence was split
-  across calls. `wcrtomb_s` returns `ERANGE` when the destination is too
+  surrogate (once its first three bytes are in) then the low one (with the
+  fourth byte), however the bytes are split across calls; it never returns
+  `(size_t)-3`. `mbrtoc16` returns C's `(size_t)-3` for the low surrogate. `wcrtomb_s` returns `ERANGE` when the destination is too
   small instead of ending the process.
-- **Heap:** a block freed by another image than the one that allocated
-  it ends the process (Microsoft's static runtimes leave that undefined;
-  ucrtbase.dll, one heap, allowed it). `_msize` returns the size asked
+- **Heap:** a block freed by another image than the one that allocated it
+  (Microsoft's static runtimes leave that undefined; ucrtbase.dll, one
+  heap, allows it), by backend: minmallocpp ends the process (the image's
+  allocator does not own the block); process takes it back, since all
+  images share the process heap; sanitizer has AddressSanitizer report it
+  only when the block is not its own (every image shares compiler-rt's
+  allocator). `_msize` returns the size asked
   for, not the heap's rounded size; `realloc` to a smaller size keeps the
   block.
 - **Processes:** a child started by `spawn`, `exec` or `system` inherits

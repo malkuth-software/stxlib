@@ -5,9 +5,10 @@
  * unsigned short per character, indexable from -1 (EOF) to 255. libc++'s
  * ctype<char>::classic_table() returns it, and libc++'s ctype_base masks are
  * these macros (include/__locale, the _LIBCPP_MSVCRT_LIKE branch), so the
- * bit values must be the table's. Observed in the "C" locale: control 0x20,
- * space 0x08 (with blank 0x40 for ' ' and '\t'), punctuation 0x10, digit
- * 0x04 (with hex 0x80), upper 0x01, lower 0x02, hex letters add 0x80.
+ * bit values must be the table's. In the "C" locale (crt/REFERENCES.md):
+ * control 0x20, space 0x08 (with blank 0x40 for ' ' alone; isblank adds
+ * '\t'), punctuation 0x10, digit 0x04 (with hex 0x80), upper 0x01, lower
+ * 0x02, hex letters add 0x80.
  * _ALPHA adds 0x0100 to upper and lower: the bit a locale sets for letters
  * that are neither (libc++ include/__locale: "0x8000 and 0x0100 and 0x00ff
  * are used"); the "C" locale sets it for no ASCII character.

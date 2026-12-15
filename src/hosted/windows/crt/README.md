@@ -3,9 +3,10 @@
 The C headers that GUI.Forms, stx, STXlib and libc++ 23.1.7 need on
 Windows, written clean-room (REFERENCES.md lists every source and probe).
 They declare STXlib's own C library (`src/hosted/windows/libc`, linked
-statically into every image as `stxlib_libc.lib`), which sits on
-`kernel32.dll` alone (`rand_s` loads `bcryptprimitives.dll` from System32
-when first called): no image imports
+statically into every image as `stxlib_libc.lib`), which imports
+`kernel32.dll` only (`rand_s` loads `bcryptprimitives.dll` from System32
+when first called, and ntdll's `RtlDllShutdownInProgress` is found by name):
+no image imports
 `ucrtbase.dll` or an `api-ms-win-crt-*` forwarder. No Windows SDK, Visual
 C++ or MinGW header or library is used. The declarations keep the
 signatures and the ABI Microsoft's runtime gave them (the probes in

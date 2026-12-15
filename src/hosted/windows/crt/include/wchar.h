@@ -2,14 +2,14 @@
  * Microsoft additions our sources and libc++ use.
  *
  * wchar_t is a 16-bit UTF-16 code unit; wint_t is 16 bits and WEOF is
- * 0xFFFF (probe: fgetwc at end of file).
+ * 0xFFFF (crt/REFERENCES.md).
  *
  * Inline here, as in Microsoft's headers: wmemchr, wmemcmp,
  * wmemcpy, wmemmove, wmemset (over the string group), mbsinit, and the wide
  * printf and scanf families (over the __stdio_common_* entries, stdio.h
  * comment 2; for vswprintf the options word is 0, which truncates,
  * terminates and returns a negative value when the result does not fit,
- * exactly as C's vswprintf must: observed). wcschr, wcsrchr and wcsstr are
+ * as C's vswprintf must). wcschr, wcsrchr and wcsstr are
  * STXlib runtime's string group (string.h), declared without an import.
  */
 #ifndef STXLIB_CRT_WCHAR_H
@@ -27,10 +27,9 @@
 
 _STXLIB_CRT_BEGIN
 
-/* Conversion state between calls of the restartable functions: 8 bytes
- * (probe: mbrtowc writes the first 8 bytes of a larger state and no more;
- * a partial UTF-8 sequence leaves nonzero bytes there). All bytes zero is
- * the initial state (C17 7.29.6: a zero-valued mbstate_t object is initial). */
+/* Conversion state between calls of the restartable functions: 8 bytes, as
+ * Microsoft's (crt/REFERENCES.md). All bytes zero is the initial state (C17
+ * 7.29.6: a zero-valued mbstate_t object is initial). */
 typedef struct stxlib_mbstate {
     unsigned int _Part[2];
 } mbstate_t;
@@ -170,8 +169,7 @@ _STXLIB_CRT_INLINE int __cdecl vswprintf(wchar_t* buffer, size_t count, const wc
 /* Microsoft's _snwprintf and _vsnwprintf (Learn, "_snprintf, _snprintf_l,
  * _snwprintf, _snwprintf_l"): a result of exactly count characters is
  * written without a terminator and returns count; a longer one returns -1.
- * That is option bit 0 (probe: "%d" of 1234 into 4 returned 4 and left the
- * fifth element alone, 12345 returned -1, 123 returned 3 terminated).
+ * That is option bit 0 (crt/REFERENCES.md).
  * libc++'s to_wstring uses _snwprintf. */
 _STXLIB_CRT_INLINE int __cdecl _vsnwprintf(wchar_t* buffer, size_t count, const wchar_t* format,
                                            __builtin_va_list arguments) {

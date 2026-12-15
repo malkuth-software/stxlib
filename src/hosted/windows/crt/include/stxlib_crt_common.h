@@ -7,10 +7,8 @@
  * are Microsoft's C runtime's, so that libc++, the startup shim and sources
  * written for Visual C++ compile unchanged. Sources: the C standard (C17)
  * for the standard names, and Microsoft Learn's CRT reference for the
- * Microsoft names; values Learn does not state were observed from
- * Microsoft's ucrtbase.dll when these headers were first written over it
- * (REFERENCES.md, which also says which probe established each value), and
- * the library keeps them. Clean room: no Windows SDK, Visual C++ or UCRT
+ * Microsoft names; values Learn does not state are Microsoft's ucrtbase.dll's
+ * (REFERENCES.md says where each comes from), and the library keeps them. Clean room: no Windows SDK, Visual C++ or UCRT
  * header source, Wine, ReactOS or mingw-w64 was read.
  *
  * Target facts this folder relies on:
@@ -38,8 +36,8 @@
 /* clang's own stddef.h: size_t, ptrdiff_t, wchar_t, NULL, max_align_t. */
 #include <stddef.h>
 /* va_list alone (clang's stdarg.h under __need_va_list, without va_start):
- * against the MSVC headers every C library header makes va_list visible,
- * and C code declares its own v* functions after stdio.h alone (observed). */
+ * Microsoft's C library headers each make va_list visible, and C code
+ * declares its own v* functions after stdio.h alone. */
 #define __need_va_list
 #include <stdarg.h>
 

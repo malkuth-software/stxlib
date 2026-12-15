@@ -2,15 +2,14 @@
  * the Microsoft locale objects libc++ uses (Learn, "_create_locale",
  * "_free_locale", "_configthreadlocale", "setlocale, _wsetlocale").
  *
- * Categories (probe): setlocale accepts 0 to 5 and refuses 6; setting one
- * category to "de-DE" moved strcoll for 1, the multibyte length for 2
- * (with ".UTF8"), the currency symbol for 3, the decimal point for 4 and
- * the weekday names for 5. These are also the numbers libc++'s masks assume
+ * Categories (crt/REFERENCES.md): LC_ALL 0, LC_COLLATE 1, LC_CTYPE 2,
+ * LC_MONETARY 3, LC_NUMERIC 4, LC_TIME 5; setlocale refuses 6. These are
+ * also the numbers libc++'s masks assume
  * (include/__locale_dir/support/windows.h, _CATMASK).
  *
- * struct lconv: Learn, "localeconv", names the members; the layout was
- * observed in "en-US" (the ten string pointers in Learn's order, then the
- * eight small numbers, then the eight wide string pointers).
+ * struct lconv: Learn, "localeconv", names the members; the layout is the
+ * ten string pointers in Learn's order, then the eight small numbers, then
+ * the eight wide string pointers (crt/REFERENCES.md).
  */
 #ifndef STXLIB_CRT_LOCALE_H
 #define STXLIB_CRT_LOCALE_H

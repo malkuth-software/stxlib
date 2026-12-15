@@ -40,8 +40,8 @@ typedef struct _onexit_table_t {
     _PVFV* _end;
 } _onexit_table_t;
 
-/* _configure_narrow_argv's argument. 0, 1 and 2 are accepted and
- * 3 with EINVAL (probe); the names follow Learn's description: no
+/* _configure_narrow_argv's argument. 0, 1 and 2 are accepted and 3 is
+ * refused with EINVAL (crt/REFERENCES.md); the names follow Learn's description: no
  * arguments, arguments as given, arguments with wildcards expanded. */
 typedef enum _crt_argv_mode {
     _crt_argv_no_arguments = 0,

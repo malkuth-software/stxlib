@@ -16,7 +16,8 @@
 #include <string.h>
 
 struct stxlib_locale {
-    int unused;
+    // Padding: the one shared locale object holds no state.
+    int padding;
 };
 
 namespace stxlib::windows_libc {

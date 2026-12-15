@@ -10,7 +10,7 @@
  * _statusfp2" and "_clearfp". On x64 and arm64 the precision (_MCW_PC) and
  * infinity (_MCW_IC) controls are not supported (Learn); their names are declared for
  * code that spells them. The _SW_ status bits are the _EM_ bits (Learn,
- * "_statusfp"); not probed.
+ * "_statusfp"; crt/REFERENCES.md lists it as unconfirmed).
  */
 #ifndef STXLIB_CRT_FLOAT_H
 #define STXLIB_CRT_FLOAT_H

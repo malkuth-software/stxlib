@@ -2,41 +2,39 @@
  * Microsoft additions our sources and libc++ use.
  *
  * Three things Microsoft's C runtime does not offer under their standard
- * names; the library keeps the same shape, and this header supplies them (REFERENCES.md has each observation):
+ * names; the library keeps the same shape, and this header supplies them
+ * (crt/REFERENCES.md has the source of each value):
  *
  * 1. stdin, stdout, stderr. The library exports __acrt_iob_func(index),
- *    which returns the stream for index 0, 1 or 2 (observed: _fileno of the
- *    three results is 0, 1 and 2).
+ *    which returns the stream for index 0, 1 or 2 (descriptors 0, 1, 2).
  *
  * 2. The printf and scanf families. The library exports only the "common"
  *    entry points __stdio_common_v{f,s}printf, __stdio_common_v{f,s}wprintf,
  *    __stdio_common_v{f,s}scanf and __stdio_common_v{f,s}wscanf; every named
  *    function is an inline form here. Each common entry takes an options
  *    word first, then its stream or buffer, the format, a locale (null for
- *    the thread's locale) and the argument list. Option bits, as observed
- *    from ucrtbase.dll (probe: a 4-element buffer and a 6-character result):
+ *    the thread's locale) and the argument list. The option bits:
  *      0  (no bit)  the result is written and null-terminated as far as it
  *                   fits; a truncated result returns a negative value;
  *      bit 0 (1)    a truncated result is not null-terminated;
  *      bit 1 (2)    C's snprintf: the result is truncated and terminated and
- *                   the full length is returned.
- *    Bits 2 to 7 changed nothing in that probe, which printed no number.
+ *                   the full length is returned;
  *      bit 5 (0x20) C's rounding of a decimal conversion: correctly rounded,
  *                   an exact tie to even (%.8g of 795952.125 is 795952.12).
- *                   Without it ucrtbase rounds a tie away from zero
- *                   (795952.13), Microsoft's legacy behaviour, which Visual
- *                   C++'s startup turns off by setting this bit in its options
- *                   word unless legacy_stdio_float_rounding.obj is linked
- *                   (RAVEN, 2026-12-07: numeric_text_tests' host comparison).
+ *                   Microsoft's runtime without it rounds a tie away from
+ *                   zero (795952.13), its legacy behaviour, which Visual
+ *                   C++'s startup turns off by setting this bit unless
+ *                   legacy_stdio_float_rounding.obj is linked. This library
+ *                   rounds correctly with or without it.
  *    No Microsoft-legacy option is used here:
  *    _CRT_INTERNAL_LOCAL_PRINTF_OPTIONS is the standard-rounding bit alone and
  *    _CRT_INTERNAL_LOCAL_SCANF_OPTIONS is 0, so %s in the wide functions
- *    takes a narrow string as C requires (observed), and scanf's %s takes no
- *    size argument. libc++ (src/support/win32/locale_win32.cpp) calls
+ *    takes a narrow string as C requires, and scanf's %s takes no size
+ *    argument. libc++ (src/support/win32/locale_win32.cpp) calls
  *    __stdio_common_vsprintf itself with these names.
  *
- * 3. POSIX names (fileno, fdopen): inline forms over the exported _fileno and
- *    _fdopen.
+ * 3. POSIX names (fileno, fdopen): the library's exports over _fileno and
+ *    _fdopen (libc/posix_names.cpp).
  *
  * Streams are opaque: no member of FILE is used; only FILE* crosses.
  */
@@ -50,18 +48,19 @@ _STXLIB_CRT_BEGIN
 /* The tag is FILE, as in STXlib's Windows API headers (stxwin_types.h),
  * which may complete it with a placeholder member; nothing here reads it. */
 typedef struct FILE FILE;
-/* A file position: 8 bytes (probe: fgetpos writes 8 bytes, the offset). */
+/* A file position: 8 bytes, the offset (crt/REFERENCES.md). */
 typedef long long fpos_t;
 
-/* Probe: setbuf's buffer is used through its 512th byte and no further. */
+/* setbuf's buffer is 512 bytes (crt/REFERENCES.md). */
 #define BUFSIZ 512
 #define EOF (-1)
 /* Learn, "Path field limits": _MAX_PATH. */
 #define FILENAME_MAX 260
 #define FOPEN_MAX 20
-/* Probe: setvbuf accepts exactly 0, 4 and 0x40; 4 writes through at once,
- * 0 holds the data until the buffer fills; 0x40 behaves as 0 (Learn,
- * "setvbuf": _IOLBF is full buffering on Windows). */
+/* The values Microsoft's setvbuf accepts (crt/REFERENCES.md). This library
+ * gives each its C meaning: _IONBF writes through at once, _IOFBF holds the
+ * data until the buffer fills, _IOLBF until a newline (Microsoft's runtime
+ * treats _IOLBF as _IOFBF; Learn, "setvbuf"). */
 #define _IOFBF 0x0000
 #define _IOLBF 0x0040
 #define _IONBF 0x0004
@@ -177,15 +176,9 @@ _STXLIB_LIBC int __cdecl rename(const char* old_path, const char* new_path);
 _STXLIB_LIBC int __cdecl _wremove(const wchar_t* path);
 _STXLIB_LIBC int __cdecl _wrename(const wchar_t* old_path, const wchar_t* new_path);
 
-/* POSIX names over the Microsoft exports. */
-_STXLIB_CRT_INLINE int __cdecl fileno(FILE* stream) {
-    const int descriptor = _fileno(stream);
-    return descriptor;
-}
-_STXLIB_CRT_INLINE FILE* __cdecl fdopen(int descriptor, const char* mode) {
-    FILE* const stream = _fdopen(descriptor, mode);
-    return stream;
-}
+/* POSIX names over the Microsoft exports (libc/posix_names.cpp). */
+_STXLIB_LIBC_POSIX int __cdecl fileno(FILE* stream);
+_STXLIB_LIBC_POSIX FILE* __cdecl fdopen(int descriptor, const char* mode);
 
 /* The formatted family over the common entry points (comment 2 above). */
 __attribute__((__format__(__printf__, 2, 0))) _STXLIB_CRT_INLINE int __cdecl vfprintf(FILE* stream, const char* format,

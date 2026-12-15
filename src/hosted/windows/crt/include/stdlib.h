@@ -13,14 +13,14 @@
 /* errno: Learn ("errno, _doserrno, _sys_errlist, and _sys_nerr") names
  * stdlib.h as well as errno.h; libc++'s support.cpp relies on that. */
 #include "errno.h"
-/* clang's limits.h: against the MSVC headers stdlib.h makes INT_MAX and the
- * other limits visible, and C code relies on it (observed: QuickJS uses
- * INT_MAX with stdlib.h alone). */
+/* clang's limits.h: Microsoft's stdlib.h makes INT_MAX and the other limits
+ * visible, and C code relies on it (QuickJS uses INT_MAX with stdlib.h
+ * alone). */
 #include <limits.h>
 
 _STXLIB_CRT_BEGIN
 
-/* C17 7.22.6.2: quotient first, then remainder (probe: div(7,2) = {3,1}). */
+/* C17 7.22.6.2: quotient first, then remainder (crt/REFERENCES.md). */
 typedef struct _div_t {
     int quot;
     int rem;
@@ -36,7 +36,7 @@ typedef struct _lldiv_t {
 
 #define EXIT_SUCCESS 0
 #define EXIT_FAILURE 1
-/* Learn, "rand"; probe: the largest of 200000 results is 32767. */
+/* Learn, "rand"; crt/REFERENCES.md. */
 #define RAND_MAX 0x7fff
 
 /* The current locale's longest multibyte character (Learn, "MB_CUR_MAX"). */
@@ -143,8 +143,8 @@ _STXLIB_LIBC unsigned long long __cdecl wcstoull(const wchar_t* text, wchar_t** 
 
 /* The deprecated message table (Learn, "errno, _doserrno, _sys_errlist,
  * and _sys_nerr"). The library defines them as functions returning their
- * addresses (probe: *__sys_nerr() is 43 and __sys_errlist()[2] equals
- * strerror(2)). libc++ reads _sys_nerr. */
+ * addresses: *__sys_nerr() is 43 and __sys_errlist()[n] is strerror(n)
+ * (crt/REFERENCES.md). libc++ reads _sys_nerr. */
 _STXLIB_LIBC int* __cdecl __sys_nerr(void);
 _STXLIB_LIBC char** __cdecl __sys_errlist(void);
 #define _sys_nerr (*__sys_nerr())

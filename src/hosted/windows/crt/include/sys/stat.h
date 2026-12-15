@@ -1,11 +1,10 @@
 /* sys/stat.h for {x86_64,aarch64}-pc-windows-msvc: the permission values _open,
  * _wopen and _chmod take (Learn, "_open, _wopen", names only).
  *
- * Probe: of the sixteen single bits as the creation permission, only 0x80
- * made the new file writable; every other bit made it read-only. So
- * _S_IWRITE is 0x80. _S_IREAD has no observable effect (every file is
- * readable on Windows, Learn) and is the traditional 0x100, which Microsoft's
- * runtime accepted in the probe (unconfirmed beyond that).
+ * _S_IWRITE is 0x80: of the sixteen single bits as the creation permission,
+ * it alone makes the new file writable (crt/REFERENCES.md). _S_IREAD is the
+ * traditional 0x100, which Microsoft's runtime accepts; it changes nothing,
+ * since every file is readable on Windows (Learn).
  */
 #ifndef STXLIB_CRT_SYS_STAT_H
 #define STXLIB_CRT_SYS_STAT_H

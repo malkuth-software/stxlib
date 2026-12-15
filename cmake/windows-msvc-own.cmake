@@ -5,7 +5,8 @@
 # runtime). The pinned LLVM 23.1.7 clang compiles and lld-link links; every
 # header and library is STXlib's:
 #   - the C library and its headers (src/hosted/windows/libc,
-#     src/hosted/windows/crt/include), over kernel32 alone: no image imports
+#     src/hosted/windows/crt/include), which imports kernel32 only (ntdll
+#     and bcryptprimitives entries are found at run time): no image imports
 #     ucrtbase.dll or an api-ms-win-crt-* forwarder;
 #   - the Windows API headers and one export list per system DLL
 #     (src/hosted/windows/api/include, api/lib/<dll>.def);

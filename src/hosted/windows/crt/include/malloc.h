@@ -2,8 +2,10 @@
  * allocation functions (Learn, "_aligned_malloc", "_aligned_free",
  * "_aligned_realloc", "_msize", "_callnewh", "_alloca").
  *
- * Ownership: a block from _aligned_malloc is released only by _aligned_free,
- * a block from malloc only by free; the two families never mix.
+ * Ownership: release a block from _aligned_malloc with _aligned_free and a
+ * block from malloc with free (Learn). This library's two families share
+ * one block format, so each release takes the other's blocks too
+ * (libc/memory.cpp); callers must not rely on that.
  */
 #ifndef STXLIB_CRT_MALLOC_H
 #define STXLIB_CRT_MALLOC_H

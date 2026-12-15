@@ -1,12 +1,11 @@
 /* fenv.h for {x86_64,aarch64}-pc-windows-msvc (C17 7.6).
  *
- * Values (probe unless noted): after 1/0 fetestexcept reports 0x8, after 0/0
- * 0x10, after an overflow 0x5 (with inexact), after an underflow 0x3, after
- * 1/3 0x1. Rounding: Learn, "fegetround, fesetround", gives FE_DOWNWARD
- * 0x0100 and FE_UPWARD 0x0200 (since Windows 10 version 14393); the probe
- * confirmed both and found FE_TONEAREST 0 (the start-up mode) and
- * FE_TOWARDZERO 0x0300 (1/3 and -1/3 both rounded toward zero); 0x0400 is
- * refused. fenv_t is 8 bytes (probe: fegetenv writes 8 bytes).
+ * Values (crt/REFERENCES.md, "Binary observation of ucrtbase.dll"): after
+ * 1/0 fetestexcept reports 0x8, after 0/0 0x10, after an overflow 0x5 (with
+ * inexact), after an underflow 0x3, after 1/3 0x1. Rounding: FE_TONEAREST
+ * is 0 (the start-up mode), FE_DOWNWARD 0x0100 and FE_UPWARD 0x0200 (Learn,
+ * "fegetround, fesetround", since Windows 10 version 14393), FE_TOWARDZERO
+ * 0x0300; 0x0400 is refused. fenv_t is 8 bytes.
  *
  * feraiseexcept and feupdateenv complete C17 7.6; llvm-libc's math raises
  * its exceptions through feraiseexcept.
