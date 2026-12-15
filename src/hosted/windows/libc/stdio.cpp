@@ -16,7 +16,15 @@
 // image's end: exit flushes the program's, and the first stream an image
 // buffers registers a flush with the image's atexit (a DLL's runs at its
 // DLL_PROCESS_DETACH). A process ending under way skips a stream another
-// thread holds locked.
+// thread holds locked. fclose and freopen of a stream that is not this
+// image's (another image's FILE, or not a FILE) are an invalid parameter:
+// the process ends.
+//
+// Locks: a stream's lock, then list_lock, is the order fopen keeps (a
+// thread may hold _lock_file's lock and open a stream). fflush(NULL) never
+// waits for a stream's lock while it holds list_lock: it pins the listed
+// streams, lets list_lock go, and flushes each; an fclose meanwhile leaves
+// the freeing of its FILE to that flush.
 //
 // fopen's mode string (Learn, "fopen, _wfopen"): r, w, a, then + and any of
 // b, t, x (C11 exclusive creation), c, n, N (not inherited), S, R, T, D
@@ -48,6 +56,10 @@ struct FILE {
     wchar_t pushed_wide;
     FILE* next;
     FILE* previous;
+    // Flushes of every stream holding this one (list_lock covers both), and
+    // whether fclose has taken it off the list for the last of them to free.
+    unsigned pins;
+    bool retired;
 };
 
 namespace stxlib::windows_libc {
@@ -71,11 +83,11 @@ constexpr size_t default_capacity = 4096;
 
 constinit FILE standard_streams[3] = {
     {RecursiveLock{}, 0, open_stream | readable | standard_stream, _IOFBF, nullptr, 0, 0, 0, {}, 0, 0, 0, 0, nullptr,
-     nullptr},
+     nullptr, 0, false},
     {RecursiveLock{}, 1, open_stream | writable | standard_stream, _IOFBF, nullptr, 0, 0, 0, {}, 0, 0, 0, 0, nullptr,
-     nullptr},
+     nullptr, 0, false},
     {RecursiveLock{}, 2, open_stream | writable | standard_stream | mode_chosen, _IONBF, nullptr, 0, 0, 0, {}, 0, 0, 0,
-     0, nullptr, nullptr},
+     0, nullptr, nullptr, 0, false},
 };
 
 constinit Lock list_lock;
@@ -111,8 +123,8 @@ void link_stream(FILE* const stream) noexcept {
     open_streams = stream;
 }
 
-void unlink_stream(FILE* const stream) noexcept {
-    Hold hold(list_lock);
+// list_lock is held.
+void unlink_unlocked(FILE* const stream) noexcept {
     if ((*stream).previous != nullptr) {
         (*(*stream).previous).next = (*stream).next;
     } else if (open_streams == stream) {
@@ -123,6 +135,30 @@ void unlink_stream(FILE* const stream) noexcept {
     (*stream).previous = nullptr;
 }
 
+// Takes a closed stream off the list and frees it; while a flush of every
+// stream has it pinned, that flush frees it instead.
+void retire_stream(FILE* const stream) noexcept {
+    bool free_now = false;
+    {
+        const Hold hold(list_lock);
+        unlink_unlocked(stream);
+        free_now = (*stream).pins == 0;
+        (*stream).retired = !free_now;
+    }
+    if (free_now) free(stream);
+}
+
+// Ends the process unless stream is one of this image's: a standard stream
+// or one on its list. Checked before a stream's lock or links are touched.
+void require_owned(const FILE* const stream) noexcept {
+    if (is_standard(stream)) return;
+    const Hold hold(list_lock);
+    for (const FILE* listed = open_streams; listed != nullptr; listed = (*listed).next) {
+        if (listed == stream) return;
+    }
+    invalid_parameter();
+}
+
 // Chooses the standard output's buffering on first use: a console is line
 // buffered, anything else fully.
 void choose_mode(FILE& stream) noexcept {
@@ -131,19 +167,20 @@ void choose_mode(FILE& stream) noexcept {
     if (stream.descriptor == 1 && is_standard(&stream) && _isatty(1) != 0) stream.buffer_mode = _IOLBF;
 }
 
-bool ensure_buffer(FILE& stream) noexcept {
+// Gives a buffered stream its buffer; with no memory for one, the stream
+// becomes unbuffered.
+void ensure_buffer(FILE& stream) noexcept {
     choose_mode(stream);
-    if (stream.buffer_mode == _IONBF || stream.capacity != 0) return true;
+    if (stream.buffer_mode == _IONBF || stream.capacity != 0) return;
     char* const buffer = static_cast<char*>(malloc(default_capacity));
     if (buffer == nullptr) {
         stream.buffer_mode = _IONBF;
-        return true;
+        return;
     }
     stream.buffer = buffer;
     stream.capacity = default_capacity;
     stream.flags = stream.flags | owns_buffer;
     ensure_exit_flush();
-    return true;
 }
 
 bool flush_pending_write(FILE& stream) noexcept {
@@ -184,7 +221,7 @@ bool begin_write(FILE& stream) noexcept {
     }
     if ((stream.flags & reading) != 0) drop_unread(stream);
     stream.flags = (stream.flags | writing) & ~static_cast<unsigned>(at_end);
-    static_cast<void>(ensure_buffer(stream));
+    ensure_buffer(stream);
     return true;
 }
 
@@ -206,7 +243,7 @@ bool begin_read(FILE& stream) noexcept {
         }
     }
     stream.flags = stream.flags | reading;
-    static_cast<void>(ensure_buffer(stream));
+    ensure_buffer(stream);
     return true;
 }
 
@@ -411,34 +448,32 @@ int close_unlocked(FILE& stream) noexcept {
 
 FILE* reopen(const wchar_t* const path, const char* const mode_text, FILE* const stream) noexcept {
     if (stream == nullptr) invalid_parameter();
+    require_owned(stream);
     const Mode mode = parse_mode(mode_text);
-    (*stream).lock.acquire();
-    if (path == nullptr) {
-        // Only the mode changes; streams are binary, so nothing does.
-        (*stream).lock.release();
-        return mode.valid ? stream : nullptr;
-    }
-    static_cast<void>(close_unlocked(*stream));
     FILE* result = nullptr;
-    if (mode.valid) {
-        const int descriptor = open_descriptor(path, mode.flags, _SH_DENYNO, _S_IREAD | _S_IWRITE);
-        if (descriptor >= 0) {
-            (*stream).descriptor = descriptor;
-            unsigned flags = open_stream | mode_chosen | ((*stream).flags & static_cast<unsigned>(standard_stream));
-            if (mode.can_read) flags = flags | readable;
-            if (mode.can_write) flags = flags | writable;
-            (*stream).flags = flags;
-            (*stream).buffer_mode = _IOFBF;
-            result = stream;
+    {
+        const StreamHold hold(*stream);
+        if (path == nullptr) {
+            // Only the mode changes; streams are binary, so nothing does.
+            return mode.valid ? stream : nullptr;
         }
-    } else {
-        set_errno(EINVAL);
+        static_cast<void>(close_unlocked(*stream));
+        if (mode.valid) {
+            const int descriptor = open_descriptor(path, mode.flags, _SH_DENYNO, _S_IREAD | _S_IWRITE);
+            if (descriptor >= 0) {
+                (*stream).descriptor = descriptor;
+                unsigned flags = open_stream | mode_chosen | ((*stream).flags & static_cast<unsigned>(standard_stream));
+                if (mode.can_read) flags = flags | readable;
+                if (mode.can_write) flags = flags | writable;
+                (*stream).flags = flags;
+                (*stream).buffer_mode = _IOFBF;
+                result = stream;
+            }
+        } else {
+            set_errno(EINVAL);
+        }
     }
-    (*stream).lock.release();
-    if (result == nullptr && !is_standard(stream)) {
-        unlink_stream(stream);
-        free(stream);
-    }
+    if (result == nullptr && !is_standard(stream)) retire_stream(stream);
     return result;
 }
 
@@ -447,16 +482,6 @@ FILE& checked(FILE* const stream) noexcept {
     return *stream;
 }
 
-class StreamHold final {
-public:
-    explicit StreamHold(FILE& stream) noexcept : stream_(stream) { stream_.lock.acquire(); }
-    StreamHold(const StreamHold&) = delete;
-    StreamHold& operator=(const StreamHold&) = delete;
-    ~StreamHold() { stream_.lock.release(); }
-
-private:
-    FILE& stream_;
-};
 
 int put_byte(FILE& stream, const int character) noexcept {
     const char byte = static_cast<char>(character);
@@ -599,6 +624,58 @@ bool stream_failed_unlocked(FILE* const stream) noexcept {
     return result;
 }
 
+namespace {
+
+// Flushes each stream on the list whose lock is free now; list_lock is held.
+void flush_listed_free_unlocked() noexcept {
+    for (FILE* stream = open_streams; stream != nullptr; stream = (*stream).next) {
+        if (!(*stream).lock.try_acquire()) continue;
+        static_cast<void>(flush_pending_write(*stream));
+        (*stream).lock.release();
+    }
+}
+
+// Flushes every stream on the list, waiting for each one's lock with
+// list_lock let go (the lock order above); the streams stay pinned until
+// then. Without memory for the pins, only the streams free now are flushed.
+void flush_listed() noexcept {
+    FILE** pinned = nullptr;
+    size_t count = 0;
+    {
+        const Hold hold(list_lock);
+        for (FILE* stream = open_streams; stream != nullptr; stream = (*stream).next) count = count + 1;
+        if (count == 0) return;
+        pinned = static_cast<FILE**>(malloc(count * sizeof(FILE*)));
+        if (pinned == nullptr) {
+            flush_listed_free_unlocked();
+            return;
+        }
+        size_t index = 0;
+        for (FILE* stream = open_streams; stream != nullptr; stream = (*stream).next) {
+            (*stream).pins = (*stream).pins + 1;
+            pinned[index] = stream;
+            index = index + 1;
+        }
+    }
+    for (size_t index = 0; index < count; ++index) {
+        const StreamHold hold(*pinned[index]);
+        static_cast<void>(flush_pending_write(*pinned[index]));
+    }
+    {
+        const Hold hold(list_lock);
+        for (size_t index = 0; index < count; ++index) {
+            FILE* const stream = pinned[index];
+            (*stream).pins = (*stream).pins - 1;
+            // Kept in the array only when this flush is the one to free it.
+            if ((*stream).pins != 0 || !(*stream).retired) pinned[index] = nullptr;
+        }
+    }
+    for (size_t index = 0; index < count; ++index) free(pinned[index]);
+    free(pinned);
+}
+
+}  // namespace
+
 void flush_all_streams(const bool ending) noexcept {
     for (FILE& stream : standard_streams) {
         const bool taken = ending ? stream.lock.try_acquire() : (stream.lock.acquire(), true);
@@ -606,15 +683,12 @@ void flush_all_streams(const bool ending) noexcept {
         static_cast<void>(flush_pending_write(stream));
         stream.lock.release();
     }
-    const bool listed = ending ? list_lock.try_acquire() : (list_lock.acquire(), true);
-    if (!listed) return;
-    for (FILE* stream = open_streams; stream != nullptr; stream = (*stream).next) {
-        const bool taken = ending ? (*stream).lock.try_acquire() : ((*stream).lock.acquire(), true);
-        if (!taken) continue;
-        static_cast<void>(flush_pending_write(*stream));
-        (*stream).lock.release();
+    if (!ending) {
+        flush_listed();
+        return;
     }
-    list_lock.release();
+    const MaybeHold hold(list_lock, false);
+    if (hold.held()) flush_listed_free_unlocked();
 }
 
 }  // namespace stxlib::windows_libc
@@ -733,15 +807,13 @@ int __cdecl _fileno(FILE* const stream) {
 
 int __cdecl fclose(FILE* const stream) {
     FILE& file = libc::checked(stream);
+    libc::require_owned(stream);
     int result = 0;
     {
         const libc::StreamHold hold(file);
         result = libc::close_unlocked(file);
     }
-    if (!libc::is_standard(stream)) {
-        libc::unlink_stream(stream);
-        free(stream);
-    }
+    if (!libc::is_standard(stream)) libc::retire_stream(stream);
     return result;
 }
 

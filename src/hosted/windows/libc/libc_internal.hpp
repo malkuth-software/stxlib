@@ -1,8 +1,8 @@
 // STXlib's C library for {x86_64,aarch64}-pc-windows-msvc: the pieces its
 // translation units share. Not a public header: only libc/*.cpp include it.
 //
-// The library sits on kernel32 alone (plus ntdll and bcryptprimitives
-// entries it finds at run time by name, never imports); its declarations are
+// The library imports kernel32 only (the ntdll and bcryptprimitives entries
+// it uses are found at run time by name); its declarations are
 // crt/include's, so every definition here matches a declaration there.
 // README.md beside this file says what is per image and what is the
 // process's.
@@ -76,8 +76,32 @@ private:
     Lock& lock_;
 };
 
+// Holds a Lock for a scope: waits for it when wait is true, else takes it
+// only if it is free. held() says whether it was taken.
+class MaybeHold final {
+public:
+    MaybeHold(Lock& lock, const bool wait) noexcept : lock_(lock), held_(true) {
+        if (wait) {
+            lock_.acquire();
+        } else {
+            held_ = lock_.try_acquire();
+        }
+    }
+    MaybeHold(const MaybeHold&) = delete;
+    MaybeHold& operator=(const MaybeHold&) = delete;
+    ~MaybeHold() {
+        if (held_) lock_.release();
+    }
+    [[nodiscard]] bool held() const noexcept { return held_; }
+
+private:
+    Lock& lock_;
+    bool held_;
+};
+
 // A lock the owning thread may take again (a stream's: _lock_file and then
-// fprintf on the same thread).
+// fprintf on the same thread). A release by a thread that does not hold it
+// is an invalid parameter (the process ends).
 class RecursiveLock final {
 public:
     constexpr RecursiveLock() noexcept = default;
@@ -162,6 +186,18 @@ void unlock_stream(FILE* stream) noexcept;
 void ungetc_stream_unlocked(FILE* stream, int character) noexcept;
 [[nodiscard]] bool stream_failed_unlocked(FILE* stream) noexcept;
 
+// Holds a stream's lock for a scope (lock_stream, unlock_stream).
+class StreamHold final {
+public:
+    explicit StreamHold(FILE& stream) noexcept : stream_(stream) { lock_stream(&stream_); }
+    StreamHold(const StreamHold&) = delete;
+    StreamHold& operator=(const StreamHold&) = delete;
+    ~StreamHold() { unlock_stream(&stream_); }
+
+private:
+    FILE& stream_;
+};
+
 // Flushes every open stream of this image. At process end (ending true) a
 // stream whose lock another thread holds is skipped rather than waited for:
 // that thread may have been ended inside the call.
@@ -177,10 +213,15 @@ void flush_all_streams(bool ending) noexcept;
 // ---- time ---------------------------------------------------------------------------
 
 // Seconds since 1970-01-01 UTC from a FILETIME (100 ns since 1601), and back.
-[[nodiscard]] long long seconds_from_filetime(const FILETIME& time) noexcept;
-[[nodiscard]] FILETIME filetime_from_seconds(long long seconds) noexcept;
+[[nodiscard]] int64_t seconds_from_filetime(const FILETIME& time) noexcept;
+[[nodiscard]] FILETIME filetime_from_seconds(int64_t seconds) noexcept;
 
 // ---- environment ------------------------------------------------------------------
+
+// A variable's value as a new UTF-16 string from malloc, or null when it is
+// not set (errno untouched) or memory ran out (errno ENOMEM). It asks again
+// with a larger buffer while the variable grows between the calls.
+[[nodiscard]] wchar_t* read_variable(const wchar_t* name) noexcept;
 
 // The process environment as a new UTF-16 block (name=value\0 ... \0\0) from
 // malloc, built from an array of narrow or wide "name=value" strings for

@@ -13,7 +13,7 @@
 // matching failure; any other code maps to EINVAL. The messages are the
 // texts Microsoft's strerror returns for 0-42 (Learn's table of errno
 // constants names each condition) and the POSIX supplement's names for
-// 100-140; _sys_nerr is 43, as observed (crt/REFERENCES.md).
+// 100-140; _sys_nerr is 43 (crt/REFERENCES.md).
 
 #include "libc_internal.hpp"
 
@@ -267,6 +267,7 @@ void RecursiveLock::acquire() noexcept {
 }
 
 void RecursiveLock::release() noexcept {
+    if (__atomic_load_n(&owner_, __ATOMIC_RELAXED) != GetCurrentThreadId() || depth_ == 0) invalid_parameter();
     depth_ = depth_ - 1;
     if (depth_ == 0) {
         __atomic_store_n(&owner_, static_cast<DWORD>(0), __ATOMIC_RELAXED);
