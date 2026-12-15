@@ -22,7 +22,7 @@
       "evidence": "generated check stxlib::stx_minmallocpp::ic::admits_allocate, called in src/state/stx_minmallocpp/allocator.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492"
+        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4"
       }
     },
     {
@@ -38,7 +38,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492"
+        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4"
       }
     },
     {
@@ -107,7 +107,7 @@
         "src/state/stx_minmallocpp: page\\.summary\\s*=[^=] => S"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492",
+        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4",
         "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5",
         "src/state/stx_minmallocpp/page.hpp": "b5a2da555cb069e2f48395fcc1108ccba9adf10fb2797f3ed83f08967c661c71",
         "src/state/stx_minmallocpp/heap.hpp": "09bef05f29ec0c400ec345a5dd06c421ebed736fecf412849a6a2f7119a553de"
@@ -404,7 +404,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: free_cell.store(known | bit, std::memory_order_relaxed);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492"
+        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4"
       }
     },
     {
@@ -426,7 +426,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: page.summary = page.summary | (static_cast<u64>(1) << word);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492"
+        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4"
       }
     },
     {
@@ -458,7 +458,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: page.live = page.live - 1;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492"
+        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4"
       }
     },
     {
@@ -686,11 +686,11 @@
         "directory"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492",
+        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4",
         "src/state/stx_minmallocpp/region.hpp": "7028d14e74c9f2470d9693168602ac0d5b0be5ec15ceee28f387c7da026fa709",
         "src/state/stx_minmallocpp/page.hpp": "b5a2da555cb069e2f48395fcc1108ccba9adf10fb2797f3ed83f08967c661c71",
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5",
-        "src/state/stx_minmallocpp/region.cpp": "4c4167d1cc46fc1388294b36e996e8b3ef1d8eb1bda9296c01e44bf73a95f823"
+        "src/state/stx_minmallocpp/region.cpp": "4c4167d1cc46fc1388294b36e996e8b3ef1d8eb1bda9296c01e44bf73a95f823",
+        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5"
       }
     },
     {
@@ -748,7 +748,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: page.live = page.live - 1;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492"
+        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4"
       }
     },
     {
