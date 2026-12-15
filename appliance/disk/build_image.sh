@@ -170,7 +170,11 @@ if [ "$board" = pi4 ]; then
         echo "build_image: config.txt does not move the PL011 to GPIO 14/15 (dtoverlay=disable-bt)" >&2; exit 1; }
     grep -q '^enable_uart=1' "$mnt/esp/config.txt" || printf '[all]\nenable_uart=1\n' >> "$mnt/esp/config.txt"
     if [ -f "$payload/config-txt-extra" ]; then
-        # The test host's display lines (config-txt-testhost).
+        # The test host's display lines (config-txt-testhost). The release
+        # image's hdmi_safe=1 forces 640x480 over any mode set here.
+        sed -i '' '/^hdmi_safe=/d' "$mnt/esp/config.txt"
+        ! grep -q '^hdmi_safe=' "$mnt/esp/config.txt" || {
+            echo "build_image: config.txt still sets hdmi_safe" >&2; exit 1; }
         printf '[all]\n' >> "$mnt/esp/config.txt"
         cat "$payload/config-txt-extra" >> "$mnt/esp/config.txt"
         echo "STXIMAGE config.txt extra added"

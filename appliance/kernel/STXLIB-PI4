@@ -298,6 +298,19 @@ nooptions MAC,AUDIT,RACCT,RCTL # frameworks without a user on the appliance
 nooptions KDB,KDB_TRACE,DDB,GDB # no kernel debugger: a panic reboots
 
 # ==========================================================================
+# Touch and pointer input on the test host's screen: GENERIC has the HID
+# bus, usbhid, hkbd and evdev but no digitizer or mouse driver, so a USB
+# touch panel (the WaveShare 10.1-inch, WS170120) attached to hidbus with
+# no child. hmt is the HID multi-touch digitizer driver and needs hconf
+# (sys/conf/files: dev/hid/hmt.c optional hmt hconf); hms (with hidmap) is
+# the HID mouse. Both publish /dev/input/event* through evdev.
+# ==========================================================================
+device		hconf		# HID configuration (input mode) for hmt
+device		hmt		# HID multi-touch digitizers: touch panels
+device		hidmap		# HID usage map, for hms
+device		hms		# HID mice
+
+# ==========================================================================
 # The STXlib kernel shim (appliance/shim/, C1 step S5), compiled in. config(8)
 # reads the extra files list named here (usr.sbin/config/config.y:145) from
 # an include directory; build_kernel.sh writes it, naming the shim's source
