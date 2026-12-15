@@ -1436,6 +1436,12 @@
       "member": "trim",
       "constraints": "No declared constraint.",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml"
+    },
+    {
+      "type": "stxlib::stx_minmallocpp",
+      "member": "usable_size",
+      "constraints": "Returns usize.",
+      "declaration": "src/state/stx_minmallocpp/allocator.ic.toml"
     }
   ]
 }

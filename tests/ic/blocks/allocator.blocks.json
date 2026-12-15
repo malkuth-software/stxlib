@@ -71,6 +71,21 @@
       "returns": {}
     },
     {
+      "name": "stxlib.stx_minmallocpp.usable_size",
+      "mode": "legal",
+      "call": "usable_size",
+      "kind": "free",
+      "thread": "any",
+      "state": null,
+      "moves": null,
+      "inputs": [],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "usize"
+      }
+    },
+    {
       "name": "stxlib.stx_minmallocpp.trim",
       "mode": "legal",
       "call": "trim",

@@ -20,7 +20,7 @@ inline constexpr stxlib::usize slot_count = 2;
 inline constexpr const char* term_names[] = {""};
 inline constexpr const char* term_reads[] = {""};
 inline constexpr const char* state_names[] = {"any"};
-inline constexpr const char* call_names[] = {"allocate", "release", "trim", "end_thread", "release_interior", "make"};
+inline constexpr const char* call_names[] = {"allocate", "release", "usable_size", "trim", "end_thread", "release_interior", "make"};
 
 struct Slots final {
     ObjectHolder holders[slot_count]{};
@@ -244,13 +244,13 @@ inline ::stxlib_ic::Outcome run(void* const storage, const stxlib::usize block, 
 }
 
 inline constexpr ::stxlib_ic::BlockInfo blocks[] = {
-    {"legal_make", 5U, ::stxlib_ic::BlockMode::legal, 0x1U, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::none},
+    {"legal_make", 6U, ::stxlib_ic::BlockMode::legal, 0x1U, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::none},
     {"legal_allocate", 0U, ::stxlib_ic::BlockMode::legal, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
     {"misuse_allocate_allocate_size", 0U, ::stxlib_ic::BlockMode::misuse, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::value},
     {"misuse_allocate_allocate_alignment", 0U, ::stxlib_ic::BlockMode::misuse, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::value},
     {"legal_release", 1U, ::stxlib_ic::BlockMode::legal, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
-    {"legal_trim", 2U, ::stxlib_ic::BlockMode::legal, 0x1U, ::stxlib_ic::Needs::none, ::stxlib_ic::Refusal::none},
-    {"compound_release_interior", 4U, ::stxlib_ic::BlockMode::misuse, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
+    {"legal_trim", 3U, ::stxlib_ic::BlockMode::legal, 0x1U, ::stxlib_ic::Needs::none, ::stxlib_ic::Refusal::none},
+    {"compound_release_interior", 5U, ::stxlib_ic::BlockMode::misuse, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
 };
 
 inline void* create() noexcept { return ::stxlib_ic::create_slots<Slots>(); }
@@ -284,7 +284,7 @@ inline constexpr ::stxlib_ic::Component component{
     1U,
     state_names,
     0U,
-    6U,
+    7U,
     call_names,
     7U,
     blocks,

@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "src/state/stx_minmallocpp/allocator.ic.toml",
-    "sha256": "6512741b2ff571d85652fcce11d316a95ec90ebdad9aaa7ff260ccaac0dccaf0"
+    "sha256": "598fd023facf8633d11a04a8196dba8f630a591c6254714d7c71945c3264c12e"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -22,7 +22,7 @@
       "evidence": "generated check stxlib::stx_minmallocpp::ic::admits_allocate, called in src/state/stx_minmallocpp/allocator.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "fdb007a7b4499ade7c40845b2b9f5f679e4bcbc7ff93e7e186a067aa12d36a40"
+        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492"
       }
     },
     {
@@ -38,7 +38,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "fdb007a7b4499ade7c40845b2b9f5f679e4bcbc7ff93e7e186a067aa12d36a40"
+        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492"
       }
     },
     {
@@ -107,7 +107,7 @@
         "src/state/stx_minmallocpp: page\\.summary\\s*=[^=] => S"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "fdb007a7b4499ade7c40845b2b9f5f679e4bcbc7ff93e7e186a067aa12d36a40",
+        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492",
         "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5",
         "src/state/stx_minmallocpp/page.hpp": "b5a2da555cb069e2f48395fcc1108ccba9adf10fb2797f3ed83f08967c661c71",
         "src/state/stx_minmallocpp/heap.hpp": "09bef05f29ec0c400ec345a5dd06c421ebed736fecf412849a6a2f7119a553de"
@@ -117,57 +117,20 @@
       "id": "stxlib.stx_minmallocpp.ownership_weak_memory",
       "kind": "stated",
       "statement": "Under every execution the C11 memory model allows, the ownership protocol (release_remote, collect, abandon, claim, free_released) loses no release, frees a page exactly once when its last block comes back, never reaches an integrity stop, and has no data race on the owner's plain fields.",
-      "level": "model-checked",
-      "tool": "GenMC",
+      "level": "none",
+      "tool": null,
       "premises": [
-        "the model's steps are the code's (each names the line of heap.cpp or page.hpp it copies)",
-        "one page of one bitmap word and two releasing threads show every ordering of the protocol's operations on a page",
-        "GenMC explores every execution RC11 allows for the model's bounded loops"
+        "the model's steps are the code's (each names the line it copies; a change to heap.cpp or page.hpp's protocol changes the model)",
+        "one page of one bitmap word and two releasing threads show every ordering of the protocol's operations on a page (the protocol's operations on one page touch only that page's state, free and remote words)"
       ],
-      "status": "discharged",
-      "method": "GenMC (RC11) over proofs/genmc/stx_minmallocpp_ownership.c: three scenarios pass, two broken variants fail.",
+      "status": "open",
+      "method": "GenMC (RC11) over proofs/genmc/stx_minmallocpp_ownership.c, a step-for-step model of the protocol with each operation's memory order, in three scenarios (abandon racing two releases; collect racing two releases, the store-buffering case; abandon with a block kept live), and two deliberately broken variants that must fail (a relaxed remote test in collect; no announcement).",
       "covered_by": {
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
       },
-      "proved_against": {
-        "proofs/genmc/stx_minmallocpp_ownership.c": "4ace14826c29b35a221afa9962aa482fd118b4ea83b54bfa890995178a1ed482",
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5",
-        "src/state/stx_minmallocpp/page.hpp": "b5a2da555cb069e2f48395fcc1108ccba9adf10fb2797f3ed83f08967c661c71"
-      },
-      "runs": [
-        {
-          "command": "genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_ownership.c",
-          "expect": "pass",
-          "ended": "pass",
-          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=2 proofs/genmc/stx_minmallocpp_ownership.c",
-          "expect": "pass",
-          "ended": "pass",
-          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=3 proofs/genmc/stx_minmallocpp_ownership.c",
-          "expect": "pass",
-          "ended": "pass",
-          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=2 -DBROKEN_RELAXED_TEST proofs/genmc/stx_minmallocpp_ownership.c",
-          "expect": "fail",
-          "ended": "fail",
-          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=1 -DBROKEN_NO_ANNOUNCE proofs/genmc/stx_minmallocpp_ownership.c",
-          "expect": "fail",
-          "ended": "fail",
-          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        }
-      ]
+      "not_deduced": "deduction proved against an older source: src/state/stx_minmallocpp/allocator.ic.toml (hash 6512741b2ff5...); run ic_deduce first"
     },
     {
       "id": "stxlib.stx_minmallocpp.bit_made_free",
@@ -404,7 +367,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: free_cell.store(known | bit, std::memory_order_relaxed);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "fdb007a7b4499ade7c40845b2b9f5f679e4bcbc7ff93e7e186a067aa12d36a40"
+        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492"
       }
     },
     {
@@ -426,7 +389,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: page.summary = page.summary | (static_cast<u64>(1) << word);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "fdb007a7b4499ade7c40845b2b9f5f679e4bcbc7ff93e7e186a067aa12d36a40"
+        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492"
       }
     },
     {
@@ -458,7 +421,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: page.live = page.live - 1;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "fdb007a7b4499ade7c40845b2b9f5f679e4bcbc7ff93e7e186a067aa12d36a40"
+        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492"
       }
     },
     {
@@ -686,11 +649,11 @@
         "directory"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "fdb007a7b4499ade7c40845b2b9f5f679e4bcbc7ff93e7e186a067aa12d36a40",
-        "src/state/stx_minmallocpp/region.hpp": "5bc84769ec844bb2e84891c774f2b82ae6626a3c47a15b8b6a32fb7c3a5218d5",
+        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492",
+        "src/state/stx_minmallocpp/region.hpp": "7028d14e74c9f2470d9693168602ac0d5b0be5ec15ceee28f387c7da026fa709",
         "src/state/stx_minmallocpp/page.hpp": "b5a2da555cb069e2f48395fcc1108ccba9adf10fb2797f3ed83f08967c661c71",
         "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5",
-        "src/state/stx_minmallocpp/region.cpp": "baf4b45e4da386e946d50c20c5202cc7e71bb9e4605fdf7f976110cd476e5cf9"
+        "src/state/stx_minmallocpp/region.cpp": "4c4167d1cc46fc1388294b36e996e8b3ef1d8eb1bda9296c01e44bf73a95f823"
       }
     },
     {
@@ -748,7 +711,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: page.live = page.live - 1;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "fdb007a7b4499ade7c40845b2b9f5f679e4bcbc7ff93e7e186a067aa12d36a40"
+        "src/state/stx_minmallocpp/allocator.cpp": "185fafec88a80316f9adb4747d8932a6c384b42b36a47a0fe35cbc7ecb85c492"
       }
     },
     {
