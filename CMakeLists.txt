@@ -1467,6 +1467,7 @@ if(STXLIB_TESTS)
 
     if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
         target_compile_definitions(stxlib_memory_tests PRIVATE STXLIB_EXPECT_STX_MINMALLOCPP)
+        target_compile_definitions(stxlib_std_allocator_tests PRIVATE STXLIB_EXPECT_STX_MINMALLOCPP)
     endif()
 
     # The Windows host facts the I/O layer's IOCP backend stands on: zero-byte

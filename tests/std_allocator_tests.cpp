@@ -5,9 +5,10 @@
 // (a test program may replace it; a library never does) and every
 // container below must leave the count at zero while it grows, rebinds
 // (node containers allocate nodes, not values) and holds over-aligned
-// values. Where the container exposes its block's start, the block must
-// also be one STXlib's allocator recognises (resize_in_place answers 0 for
-// a block from elsewhere).
+// values. Under stx_minmallocpp, where the container exposes its block's
+// start, the block must also be one STXlib's allocator recognises
+// (resize_in_place answers 0 for a block from elsewhere; the host backend
+// never resizes in place, so the check is left out there).
 
 #include "stxlib/memory.hpp"
 #include "stxlib/std_allocator.hpp"
@@ -68,9 +69,15 @@ using stxlib::usize;
 // True when `address` is a live block of STXlib's allocator: growing it in
 // place to its own size is always possible for our blocks, and 0 for others.
 bool ours(const void* const address, const usize bytes) {
+#if defined(STXLIB_EXPECT_STX_MINMALLOCPP)
     // resize_in_place to the block's own size: always possible for ours.
     const usize kept = stxlib::memory::resize_in_place(const_cast<void*>(address), bytes == 0 ? 1 : bytes);
     return kept != 0;
+#else
+    static_cast<void>(address);
+    static_cast<void>(bytes);
+    return true;
+#endif
 }
 
 void vectors_take_our_blocks() {
