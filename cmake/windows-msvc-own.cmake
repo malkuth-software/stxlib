@@ -326,7 +326,15 @@ else()
     set(CMAKE_CXX_STANDARD_LIBRARIES "" CACHE STRING "Nothing is linked in the bootstrap" FORCE)
     set(CMAKE_C_STANDARD_LIBRARIES "" CACHE STRING "Nothing is linked in the bootstrap" FORCE)
 endif()
-set(CMAKE_EXE_LINKER_FLAGS_INIT "${_gf_link}")
+# A program writes no import library. STXlib's C library exports
+# stxlib_libc_program_exit from every image, programs included, so that a
+# DLL's exit can reach the program's (src/hosted/windows/libc/startup.cpp).
+# With that one export, lld-link would write <program>.lib beside every
+# program. A program's import library is never linked against, and it
+# overwrote stx_fontpack.lib, the static library of the same base name, when
+# its tool was still named stx_fontpack. The export stays in the image;
+# GetProcAddress finds it there.
+set(CMAKE_EXE_LINKER_FLAGS_INIT "${_gf_link} -Xlinker /noimplib")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "${_gf_link}")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "${_gf_link}")
 
