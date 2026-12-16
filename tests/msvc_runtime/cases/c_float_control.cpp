@@ -48,8 +48,15 @@ struct Denormals final {
 int main() {
     SAYF("start-up word %08x", _controlfp(0, 0) & shown);
     SAYF("start-up word through _control87 %08x", _control87(0, 0) & shown);
+    // The call comes first: printf's arguments are evaluated in no set
+    // order, so a read of `word` beside the call may see it unwritten.
     unsigned int word = 0;
-    SAYF("_controlfp_s read %d %08x", _controlfp_s(&word, 0, 0), word & shown);
+    const errno_t read = _controlfp_s(&word, 0, 0);
+    SAYF("_controlfp_s read %d %08x", read, word & shown);
+    unsigned int masked_read = 0;
+    const errno_t masked = _controlfp_s(&masked_read, _RC_CHOP, 0);
+    SAYF("_controlfp_s mask 0 changes nothing %d %08x now %08x", masked, masked_read & shown, _controlfp(0, 0) & shown);
+    SAYF("_controlfp_s null current %d", _controlfp_s(nullptr, 0, 0));
 
     const Rounding roundings[] = {{"near", _RC_NEAR}, {"down", _RC_DOWN}, {"up", _RC_UP}, {"chop", _RC_CHOP}};
     for (const Rounding& rounding : roundings) {
