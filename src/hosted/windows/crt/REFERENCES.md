@@ -29,7 +29,16 @@ Names, signatures and stated values. Page `ms.date` where it was read:
   _statusfp2", "_clearfp" (read 2026-11-24): the four signatures and the
   `_MCW_`, `_DN_`, `_EM_`, `_IC_`, `_RC_` and `_PC_` values (float.h); x64
   supports neither the precision nor the infinity control. The `_SW_` bits
-  are taken to be the `_EM_` bits; not probed.
+  are taken to be the `_EM_` bits; not probed. Taken from those pages for
+  libc/float_control.cpp (2026-12-16, from the earlier reading, not re-read):
+  `_controlfp` and `_controlfp_s` leave `_EM_DENORMAL` alone and
+  `_control87` sets it; `_controlfp_s` takes only `_MCW_DN`, `_MCW_EM` and
+  `_MCW_RC` in its mask; `_MCW_PC` on x64 is an invalid parameter;
+  `_CW_DEFAULT` and the `_DN_FLUSH_OPERANDS_SAVE_RESULTS` /
+  `_DN_SAVE_OPERANDS_FLUSH_RESULTS` values. Not from the pages, and checked
+  against Microsoft's library only by tests/msvc_runtime's c_float_control:
+  x64's word also sets the x87 control word's masks and rounding, and reads
+  `_PC_53`; arm64 maps every flushing `_DN_` value to FPCR.FZ.
 - "fegetround, fesetround" (2018-04-05): `FE_DOWNWARD` 0x0100 and
   `FE_UPWARD` 0x0200 since Windows 10 version 14393.
 - "signal" (2018-04-12): the six signal names, the handler type, `SIG_ERR`

@@ -70,7 +70,8 @@ set(conformance_cases
     structured_unwind
     c_format
     c_threads
-    c_spawn)
+    c_spawn
+    c_float_control)
 
 set(case_options -fexceptions -fcxx-exceptions -frtti -Wno-unused-variable -Wno-unreachable-code)
 
