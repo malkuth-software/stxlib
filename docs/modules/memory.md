@@ -40,6 +40,24 @@ program and in every module it loads.
   threads, the allocator takes none of its locks; allocations it cannot
   serve without them return null, and termination releases nothing.
 
+## Standard containers inside: StdAllocator
+
+`stxlib::StdAllocator<T>` (`std_allocator.hpp`) is the allocator type of a
+standard container whose storage stays inside STXlib, an stx library or
+GUI.Forms. Because the allocator is part of the container's type, its blocks
+come from STXlib's allocator in any link, whatever the program's operator new
+is; nothing global is replaced. Standard types at a public surface keep
+`std::allocator`, so the program allocates and frees them itself.
+
+- **Exhaustion fails fast** with an `out_of_memory` record: a standard
+  container cannot carry the failure back as a value. Use `Vector`, `Buffer`
+  or `Utf8String` where the caller should see it as a result.
+- **Stateless.** Every instance compares equal, so storage moves between
+  containers; rebinding (node containers) keeps the same allocator.
+- GUI.Forms' `LibraryAllocator` is its own route over the library seam,
+  with counts, a test observer and a teardown reserve, and throws
+  `std::bad_alloc` at GUI.Forms' declared edge.
+
 ## Fixed regions
 
 A build with `STXLIB_MINMALLOCPP_FIXED_REGION` serves every STXlib
