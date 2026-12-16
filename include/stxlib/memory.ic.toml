@@ -61,7 +61,7 @@ kind = "free"
 declarations = ["[[nodiscard]] STXLIB_NO_UNWIND SizedBlock operator()(usize size, usize alignment) const noexcept;"]
 parameters = { alignment = "usize" }
 requires = [
-  { holds = "power_of_two(alignment)", refuses = "{null, 0}" },
+  { holds = "power_of_two(alignment)", refuses = "value:{null, 0}" },
 ]
 fails = [{ failure = "exhausted", when = "memory is exhausted, or the size is not representable with the alignment's bookkeeping: a null address" }]
 returns = { type = "SizedBlock", owns = "caller" }

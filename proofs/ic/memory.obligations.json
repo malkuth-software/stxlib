@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "include/stxlib/memory.ic.toml",
-    "sha256": "778ddb9897d0869d8e16c9e9b3e836f21bc7a7e0f0233b7c4e89cc96c77ba85b"
+    "sha256": "25af4aa122fbc4644b375820062c430659e302a45e6caf258af57eb173251003"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -22,7 +22,7 @@
       "evidence": "generated check stxlib::detail::ic::memory::admits_allocate, called in src/state/allocator.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/state/allocator.cpp": "1a6275c9d879327cbdf9f871d9a811de1e41058c422e4464300bf82170433e3b"
+        "src/state/allocator.cpp": "564e6a116ffcf66e3d86c82549ad90494a257c6eb66586052d014a348c4d47ef"
       }
     },
     {
@@ -38,8 +38,29 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/state/allocator.cpp": "1a6275c9d879327cbdf9f871d9a811de1e41058c422e4464300bf82170433e3b"
+        "src/state/allocator.cpp": "564e6a116ffcf66e3d86c82549ad90494a257c6eb66586052d014a348c4d47ef"
       }
+    },
+    {
+      "id": "stxlib.memory.allocate_at_least.requires.allocate_at_least",
+      "kind": "entry-check",
+      "statement": "allocate_at_least runs only when power_of_two(alignment); otherwise returns {null, 0}, unchanged.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "evidence": "generated check stxlib::detail::ic::memory::admits_allocate_at_least, called in src/state/allocator.cpp",
+      "not_deduced": "src/state/allocator.cpp:407: the refusal does not name returns {null, 0} (the refusal is not a failure)"
+    },
+    {
+      "id": "stxlib.memory.allocate_at_least.refusal.allocate_at_least",
+      "kind": "refusal-leaves",
+      "statement": "Unless power_of_two(alignment), allocate_at_least changes nothing observable.",
+      "level": "none",
+      "tool": null,
+      "premises": [],
+      "status": "open",
+      "not_deduced": "its entry check is not discharged"
     },
     {
       "id": "stxlib.memory.identity",

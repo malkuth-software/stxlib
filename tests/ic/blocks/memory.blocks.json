@@ -77,6 +77,64 @@
       "leaves": "unchanged"
     },
     {
+      "name": "stxlib.memory.allocate_at_least",
+      "mode": "legal",
+      "call": "allocate_at_least",
+      "kind": "free",
+      "thread": "any",
+      "state": null,
+      "moves": null,
+      "inputs": [
+        {
+          "name": "alignment",
+          "type": "usize",
+          "bounded_by": [
+            "power_of_two(alignment)"
+          ]
+        }
+      ],
+      "requires": [
+        "power_of_two(alignment)"
+      ],
+      "fails": [
+        {
+          "failure": "exhausted",
+          "when": "memory is exhausted, or the size is not representable with the alignment's bookkeeping: a null address",
+          "leaves": "unchanged"
+        }
+      ],
+      "returns": {
+        "type": "SizedBlock",
+        "owns": "caller"
+      }
+    },
+    {
+      "name": "stxlib.memory.allocate_at_least.misuse.allocate_at_least",
+      "mode": "misuse",
+      "call": "allocate_at_least",
+      "violates": "power_of_two(alignment)",
+      "expect": {
+        "kind": "value",
+        "value": "{null, 0}"
+      },
+      "leaves": "unchanged"
+    },
+    {
+      "name": "stxlib.memory.resize_in_place",
+      "mode": "legal",
+      "call": "resize_in_place",
+      "kind": "free",
+      "thread": "any",
+      "state": null,
+      "moves": null,
+      "inputs": [],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "usize"
+      }
+    },
+    {
       "name": "stxlib.memory.release",
       "mode": "legal",
       "call": "release",
