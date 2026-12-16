@@ -333,8 +333,15 @@ public:
     // ic: Fails limit_exceeded (the grown capacity is not representable), unchanged; out_of_memory (the allocator
     // ic: refuses; element is not moved from), unchanged.
     [[nodiscard]] OperationStatus push(Element&& element) noexcept {
-        const OperationStatus result = insert_moved(count_, element, "stxlib.vector.push");
-        return result;
+        const SpareSeal seal(*this);
+        if (count_ < capacity_) {
+            detail::construct<Element>(elements_ + count_, static_cast<Element&&>(element));
+        } else {
+            const OperationStatus grown = grow_appending("stxlib.vector.push", static_cast<Element&&>(element));
+            if (grown.failed()) return grown;
+        }
+        count_ = count_ + 1;
+        return OperationStatus::success();
     }
 
     // Appends a copy of `element`, which may be an element of this vector.
@@ -347,18 +354,11 @@ public:
         const SpareSeal seal(*this);
         if (count_ < capacity_) {
             detail::construct<Element>(elements_ + count_, element);
-            count_ = count_ + 1;
-            return OperationStatus::success();
+        } else {
+            const OperationStatus grown = grow_appending("stxlib.vector.push_copy", element);
+            if (grown.failed()) return grown;
         }
-        Element* block = nullptr;
-        usize next = 0;
-        const OperationStatus grown = block_for_one_more("stxlib.vector.push_copy", block, next);
-        if (grown.failed()) return grown;
-        // The copy is made before the old storage goes, so `element` may
-        // live in it.
-        detail::construct<Element>(block + count_, element);
-        move_into(block, elements_, count_);
-        adopt_block(block, next, count_ + 1);
+        count_ = count_ + 1;
         return OperationStatus::success();
     }
 
@@ -377,16 +377,11 @@ public:
         const SpareSeal seal(*this);
         if (count_ < capacity_) {
             detail::construct<Element>(elements_ + count_, static_cast<Arguments&&>(arguments)...);
-            count_ = count_ + 1;
-            return OperationStatus::success();
+        } else {
+            const OperationStatus grown = grow_holding_last("stxlib.vector.emplace", static_cast<Arguments&&>(arguments)...);
+            if (grown.failed()) return grown;
         }
-        Element* block = nullptr;
-        usize next = 0;
-        const OperationStatus grown = block_for_one_more("stxlib.vector.emplace", block, next);
-        if (grown.failed()) return grown;
-        detail::construct<Element>(block + count_, static_cast<Arguments&&>(arguments)...);
-        move_into(block, elements_, count_);
-        adopt_block(block, next, count_ + 1);
+        count_ = count_ + 1;
         return OperationStatus::success();
     }
 
@@ -636,6 +631,48 @@ private:
             for (usize index = 0; index < previous_count; ++index) detail::destroy(previous + index);
         }
         detail::vocabulary_release(previous);
+    }
+
+    // push's and push_copy's growth. A trivially copyable element is copied
+    // here first, on the path that grows: the caller's element then never
+    // has its address taken, so a loop of pushes keeps it in a register
+    // instead of storing it to the stack at every push. The copy is made
+    // while the old storage is live, so an element of this vector is still
+    // read correctly.
+    template <typename Source>
+    OperationStatus grow_appending(const Operation operation, Source&& element) noexcept {
+        if constexpr (__is_trivially_copyable(Element)) {
+            Element held(static_cast<Source&&>(element));
+            const OperationStatus grown = grow_holding_last(operation, static_cast<Element&&>(held));
+            return grown;
+        } else {
+            const OperationStatus grown = grow_holding_last(operation, static_cast<Source&&>(element));
+            return grown;
+        }
+    }
+
+    // The growing half of push, push_copy and emplace. It takes a block for
+    // count() + 1 and builds the new element in it from `arguments` while
+    // the old storage is still live, since an argument may refer into it.
+    // Then it relocates the others and adopts the block, leaving the new
+    // element at index count(), constructed but not yet counted: the caller
+    // counts it, with the SpareSeal it already holds. Failure changes
+    // nothing and constructs nothing.
+    //
+    // Out of line, and the count left to the caller, so that a caller's
+    // loop of appends keeps count_ in a register: when the growth steps or
+    // the count's update are inside this call, the compiler reloads count_
+    // from memory at every append, a store-to-load round trip per element.
+    template <typename... Arguments>
+    [[gnu::noinline]] OperationStatus grow_holding_last(const Operation operation, Arguments&&... arguments) noexcept {
+        Element* block = nullptr;
+        usize next = 0;
+        const OperationStatus grown = block_for_one_more(operation, block, next);
+        if (grown.failed()) return grown;
+        detail::construct<Element>(block + count_, static_cast<Arguments&&>(arguments)...);
+        move_into(block, elements_, count_);
+        adopt_block(block, next, count_);
+        return OperationStatus::success();
     }
 
     // A new block with room for count() + 1, for a caller that builds into
