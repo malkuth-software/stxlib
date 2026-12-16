@@ -404,7 +404,7 @@ constexpr bool tags_value = false;
 // host can be asked, so the size asked for is the capacity, and no block
 // grows in place.
 STXLIB_NO_UNWIND SizedBlock allocate_sized(const usize size, const usize alignment) noexcept {
-    if (!::stxlib::detail::ic::memory::admits_allocate_at_least(alignment)) return SizedBlock{.address = nullptr, .bytes = 0};
+    if (!::stxlib::detail::ic::memory::admits_allocate_at_least(alignment)) return SizedBlock{};
     void* const block = allocate_block(size, alignment);
     const SizedBlock result{.address = block, .bytes = block != nullptr ? size : 0};
     return result;

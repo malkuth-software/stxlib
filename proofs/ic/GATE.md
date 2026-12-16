@@ -26,7 +26,7 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 | stxlib::io::Loop | 15 | 9 of 12 | 10 + 12 | not run | not run | not run | not run | 20 / 21 (1 open, covered by blocks or tests) |
 | stxlib::io::LoopThread | 2 | 3 of 4 | 4 + 2 | not run | not run | not run | not run | 1 / 3 (2 open, covered by blocks or tests) |
 | stxlib::io::Stopping | 1 | 1 of 1 | 2 + 1 | not run | not run | not run | not run | 1 / 2 (1 open, covered by blocks or tests) |
-| stxlib::memory | 2 | 6 of 6 | 7 + 2 | 1 of 1 | 5 of 6 | 0 / 0 | 0 | 2 / 5 (1 open, covered by blocks or tests) |
+| stxlib::memory | 2 | 6 of 6 | 7 + 2 | 1 of 1 | 5 of 6 | 0 / 0 | 0 | 4 / 5 (1 open, covered by blocks or tests) |
 | stxlib::Mutex | 3 | 3 of 3 | 4 + 3 | 2 of 2 | 5 of 3 | 0 / 0 | 0 | 6 / 6 |
 | stxlib::RecursiveMutex | 1 | 3 of 4 | 4 + 0 | 2 of 2 | 8 of 6 | 0 / 0 | 0 | 3 / 3 |
 | stxlib::settings::Schema | 4 | 5 of 5 | 6 + 4 | not run | not run | not run | not run | 4 / 4 |

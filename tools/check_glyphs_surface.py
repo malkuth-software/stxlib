@@ -19,6 +19,7 @@ exception runtime) fails the check.
 The leaves (proofs/glyphs_graph.md gives the reason for each), matched in
 the Itanium and in the Microsoft spelling of the names:
   stxlib::detail::vocabulary_allocate, vocabulary_release   (the arrays)
+  stxlib::detail::vocabulary_allocate_at_least, vocabulary_resize_in_place   (a Vector's growth)
   stxlib::ErrorRecord::make                                  (a refusal's record)
   stxlib::Mutex: its making, lock, unlock and unmaking       (a Typeface)
   stxlib::detail::requirement_failed                         (a broken requirement stops the program)
@@ -76,6 +77,8 @@ OBJECT_SUFFIXES = ('.o', '.obj')
 STXLIB_LEAVES = (
     ('6stxlib6detail19vocabulary_allocateE', '?vocabulary_allocate@detail@stxlib@@'),
     ('6stxlib6detail18vocabulary_releaseE', '?vocabulary_release@detail@stxlib@@'),
+    ('6stxlib6detail28vocabulary_allocate_at_leastE', '?vocabulary_allocate_at_least@detail@stxlib@@'),
+    ('6stxlib6detail26vocabulary_resize_in_placeE', '?vocabulary_resize_in_place@detail@stxlib@@'),
     ('6stxlib11ErrorRecord4makeE', '?make@ErrorRecord@stxlib@@'),
     ('6stxlib5MutexC', '??0Mutex@stxlib@@'),
     ('6stxlib5MutexD', '??1Mutex@stxlib@@'),
