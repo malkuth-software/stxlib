@@ -20,6 +20,14 @@
 // the owner's model, 2026-11-13). On Windows that also keeps every block in
 // one heap, where each module linking the static C runtime has its own.
 //
+// Growth (allocate_at_least, resize_in_place): a caller that grows storage
+// asks for the block's usable bytes with allocate_at_least, and first tries
+// to grow its block where it lies with resize_in_place, so that it moves
+// its contents only when the block cannot grow. Both are exact answers of
+// the backend: stx_minmallocpp gives a class block's class size, the slices
+// of a page of one block, a mapping's committed pages; the host backend
+// gives the size asked for and never resizes (0).
+//
 // Backend (STXLIB_ALLOCATOR, CMakeLists.txt): STXlib's own allocator,
 // stx_minmallocpp (src/state/stx_minmallocpp), by default, Emscripten
 // included; the host's C library in sanitizer builds, or when chosen.
@@ -109,7 +117,37 @@ struct allocate_t final {
 };
 inline constexpr allocate_t allocate{};
 
-// Releases a block from allocate; null is a no-op. A block from anywhere
+// A block and the bytes its owner may use: at least the size asked for.
+// The layout is ours: the address, then the byte count.
+struct SizedBlock final {
+    void* address{nullptr};
+    usize bytes{0};
+};
+
+// allocate, also giving the block's usable bytes, at least `size` (the
+// whole of them are the caller's, and release takes the block as it takes
+// any other). {null, 0} wherever allocate would give null.
+struct allocate_at_least_t final {
+    // ic: Requires power_of_two(alignment), else returns {null, 0}, unchanged. Fails exhausted (memory is exhausted, or
+    // ic: the size is not representable with the alignment's bookkeeping: a null address), unchanged. Returns
+    // ic: SizedBlock, owned by the caller.
+    [[nodiscard]] STXLIB_NO_UNWIND SizedBlock operator()(usize size, usize alignment) const noexcept;
+};
+inline constexpr allocate_at_least_t allocate_at_least{};
+
+// Grows or shrinks a live block from allocate or allocate_at_least without
+// moving it: its usable bytes after the call, at least `size`, or 0 when it
+// cannot, with the block and its contents unchanged. The first
+// min(size, usable bytes before) bytes keep their values; bytes it adds are
+// indeterminate. The block keeps its alignment. A block from anywhere else
+// gives 0: one release would refuse is never read or written.
+struct resize_in_place_t final {
+    // ic: Returns usize.
+    [[nodiscard]] STXLIB_NO_UNWIND usize operator()(void* address, usize size) const noexcept;
+};
+inline constexpr resize_in_place_t resize_in_place{};
+
+// Releases a block from allocate or allocate_at_least; null is a no-op. A block from anywhere
 // else, or released twice, ends the process with stx_minmallocpp and in the
 // tag-checking mode, which is every default build; it is undefined
 // behaviour only in a host-backend build whose tags were turned OFF.

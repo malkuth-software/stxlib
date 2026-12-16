@@ -44,7 +44,8 @@ OperationStatus status_of(const console_backend::Report report, const Operation 
 }
 
 // The process's read-ahead bytes (state.hpp), grown in blocks of STXlib's
-// allocator, which every module shares.
+// allocator, which every module shares; the capacity is every byte the
+// block holds (memory::allocate_at_least).
 bool reserve_pending(state::ProcessState& process, const usize wanted) noexcept {
     if (wanted <= process.console_pending_capacity) return true;
     usize next = process.console_pending_capacity < read_chunk_bytes ? read_chunk_bytes
@@ -53,15 +54,15 @@ bool reserve_pending(state::ProcessState& process, const usize wanted) noexcept 
         if (next > usize_max / 2) return false;
         next = next * 2;
     }
-    void* const block = memory::allocate(next, 16);
-    if (block == nullptr) return false;
+    const memory::SizedBlock block = memory::allocate_at_least(next, 16);
+    if (block.address == nullptr) return false;
     if (process.console_pending_count != 0) {
-        std::memcpy(block, process.console_pending, process.console_pending_count);
+        std::memcpy(block.address, process.console_pending, process.console_pending_count);
     }
     // Let go before releasing (AGENTS.md, rule 1).
     char* const previous = process.console_pending;
-    process.console_pending = static_cast<char*>(block);
-    process.console_pending_capacity = next;
+    process.console_pending = static_cast<char*>(block.address);
+    process.console_pending_capacity = block.bytes;
     memory::release(previous);
     return true;
 }

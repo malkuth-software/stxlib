@@ -85,6 +85,18 @@ void* allocate_t::operator()(const usize size, const usize alignment) const noex
     return result;
 }
 
+SizedBlock allocate_at_least_t::operator()(const usize size, const usize alignment) const noexcept {
+    const state::SizedBlock block = module_calls().allocate_at_least(size, alignment);
+    const SizedBlock result{.address = block.address, .bytes = block.address != nullptr ? block.bytes : 0};
+    return result;
+}
+
+usize resize_in_place_t::operator()(void* const address, const usize size) const noexcept {
+    if (address == nullptr) return 0;
+    const usize result = module_calls().resize_in_place(address, size);
+    return result;
+}
+
 void release_t::operator()(void* const address) const noexcept {
     if (address == nullptr) return;
     const state::ReleaseOutcome outcome = module_calls().release(address);

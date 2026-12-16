@@ -442,10 +442,13 @@ OperationStatus File::set_size(const u64 bytes) noexcept {
 // local: none is the end (at the limit too, so a file of exactly `limit`
 // bytes is read, as in stx_auxlib's read_file); one at the limit is
 // too_large; one below it is growth, so the buffer grows and keeps the byte.
-// The buffer is reserved at exactly the reported size and handed to the
-// result without a copy (audit A, X5), so a file that keeps its size costs
-// one block of its size and one extra read; one that grows while it is
-// read costs the doubling's block, under twice the bytes read.
+// The buffer is reserved at the reported size and handed to the result
+// without a copy (audit A, X5), so a file that keeps its size costs one
+// block of its size and one extra read. One that grows while it is read
+// grows its block where it lies when the allocator can (Growable, over
+// memory::resize_in_place), else moves to the doubling's block; before the
+// hand-over the block gives back what the read did not fill, where it can
+// without moving (shrink_to_count).
 OperationResult<Buffer<Byte>> read_file_t::operator()(const Path& path, const usize limit) const noexcept {
     const Operation operation = "stxlib.files.read_file";
     OperationResult<File> opened = File::open(path, FileMode::read);
@@ -492,6 +495,7 @@ OperationResult<Buffer<Byte>> read_file_t::operator()(const Path& path, const us
     const OperationStatus closed = file.close();
     if (closed.failed()) return OperationResult<Buffer<Byte>>::failure(*closed.error());
     content.shrink(filled);
+    content.shrink_to_count();
     return OperationResult<Buffer<Byte>>::success(content.take_as_buffer());
 }
 

@@ -56,6 +56,25 @@ returns = { type = "void*", owns = "caller" }
 engine = { invoke = "object.keep(::stxlib::memory::allocate(size, alignment), size)", needs = "live", draws = { size = "u32" }, ranges = { size = "[0, 65536]", alignment = "[1, 4096]" }, result_type = "void*", failed_when = "result == nullptr", expect = ["(reinterpret_cast<stxlib::uptr>(result) & (alignment - 1)) == 0"] }
 
 [[call]]
+name = "allocate_at_least"
+kind = "free"
+declarations = ["[[nodiscard]] STXLIB_NO_UNWIND SizedBlock operator()(usize size, usize alignment) const noexcept;"]
+parameters = { alignment = "usize" }
+requires = [
+  { holds = "power_of_two(alignment)", refuses = "{null, 0}" },
+]
+fails = [{ failure = "exhausted", when = "memory is exhausted, or the size is not representable with the alignment's bookkeeping: a null address" }]
+returns = { type = "SizedBlock", owns = "caller" }
+engine = { invoke = "object.keep_sized(::stxlib::memory::allocate_at_least(size, alignment), size)", needs = "live", draws = { size = "u32" }, ranges = { size = "[0, 65536]", alignment = "[1, 4096]" }, result_type = "stxlib::memory::SizedBlock", failed_when = "result.address == nullptr", expect = ["(reinterpret_cast<stxlib::uptr>(result.address) & (alignment - 1)) == 0", "result.bytes >= size"] }
+
+[[call]]
+name = "resize_in_place"
+kind = "free"
+declarations = ["[[nodiscard]] STXLIB_NO_UNWIND usize operator()(void* address, usize size) const noexcept;"]
+returns = { type = "usize" }
+engine = { invoke = "object.resize_at(which, size)", needs = "live", draws = { which = "u32", size = "u32" }, ranges = { size = "[0, 65536]" }, result_type = "stxlib::usize", expect = ["result == 0 || result >= size"] }
+
+[[call]]
 name = "release"
 kind = "free"
 declarations = ["STXLIB_NO_UNWIND void operator()(void* address) const noexcept;"]

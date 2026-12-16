@@ -14,4 +14,10 @@ namespace stxlib::detail::ic::memory {
     return result;
 }
 
+// memory::allocate_at_least: power_of_two(alignment); else returns {null, 0}.
+[[nodiscard]] constexpr bool admits_allocate_at_least(const usize alignment) noexcept {
+    const bool result = alignment != 0 && (alignment & (alignment - 1)) == 0;
+    return result;
+}
+
 } // namespace stxlib::detail::ic::memory

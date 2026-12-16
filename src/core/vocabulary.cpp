@@ -34,6 +34,28 @@ void* vocabulary_allocate(const usize size, const usize alignment) noexcept {
     return result;
 }
 
+memory::SizedBlock vocabulary_allocate_at_least(const usize size, const usize alignment) noexcept {
+    RefusalSwitch& state = refusal_switch;
+    if (state.armed) {
+        if (state.allowed == 0) return memory::SizedBlock{};
+        state.allowed = state.allowed - 1;
+    }
+    const memory::SizedBlock result = memory::allocate_at_least(size, alignment);
+    if (result.address != nullptr) state.granted = state.granted + 1;
+    return result;
+}
+
+usize vocabulary_resize_in_place(void* const address, const usize size) noexcept {
+    if (address == nullptr) return 0;
+    RefusalSwitch& state = refusal_switch;
+    if (state.armed) {
+        if (state.allowed == 0) return 0;
+        state.allowed = state.allowed - 1;
+    }
+    const usize result = memory::resize_in_place(address, size);
+    return result;
+}
+
 void vocabulary_release(void* const address) noexcept {
     if (address == nullptr) return;
     RefusalSwitch& state = refusal_switch;
