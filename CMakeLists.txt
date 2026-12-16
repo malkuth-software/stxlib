@@ -2024,6 +2024,15 @@ if(STXLIB_TESTS)
         mesh_canon_uncached=2 regional_axis_canon=3 projective_canon_mild=2)
     set(stxlib_conv_tsan_parts projective_canon_strong=8 composited_affine=8 affine_canon_uncached=3
         mesh_canon_uncached=3 regional_axis_canon=3 projective_canon_mild=4)
+    # A Debug tree runs the slowest sections in parts too: whole, the strong
+    # canon took over 60 s a level on the NUC runner (2026-12-16; mild 31 s,
+    # composited_affine 34 to over 60 s), so the counts aim at about 20 s a part.
+    set(stxlib_conv_debug_parts projective_canon_strong=4 composited_affine=3 projective_canon_mild=2
+        affine_canon_uncached=2 mesh_canon_uncached=2 regional_axis_canon=2)
+    set(stxlib_conv_debug OFF)
+    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+        set(stxlib_conv_debug ON)
+    endif()
     # Every section but k1_tiers_identical once per SIMD level and not also
     # unforced: the machine's own level runs through its forced entry, and a
     # skip means only that the machine lacks the tier (tests/forced_level.hpp).
@@ -2034,6 +2043,14 @@ if(STXLIB_TESTS)
                 set(parts ${CMAKE_MATCH_1})
             endif()
         endforeach()
+        set(plain 1)
+        if(stxlib_conv_debug)
+            foreach(entry IN LISTS stxlib_conv_debug_parts)
+                if(entry MATCHES "^${section}=([0-9]+)$")
+                    set(plain ${CMAKE_MATCH_1})
+                endif()
+            endforeach()
+        endif()
         set(tsan_parts ${parts})
         foreach(entry IN LISTS stxlib_conv_tsan_parts)
             if(entry MATCHES "^${section}=([0-9]+)$")
@@ -2045,11 +2062,11 @@ if(STXLIB_TESTS)
             set(prepare PREPARE)
         endif()
         if(section STREQUAL "k1_tiers_identical")
-            stxlib_add_sanitizer_shards(stxlib_conv_${section} 1 ${parts} TSAN ${tsan_parts} COLLECT ${prepare}
+            stxlib_add_sanitizer_shards(stxlib_conv_${section} ${plain} ${parts} TSAN ${tsan_parts} COLLECT ${prepare}
                 COMMAND stxlib_conv_tests ${section})
         else()
             foreach(level IN ITEMS scalar vector128 avx2_fma)
-                stxlib_add_sanitizer_shards(stxlib_conv_${section}_${level} 1 ${parts} TSAN ${tsan_parts} COLLECT ${prepare}
+                stxlib_add_sanitizer_shards(stxlib_conv_${section}_${level} ${plain} ${parts} TSAN ${tsan_parts} COLLECT ${prepare}
                     ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_conv_tests ${section})
             endforeach()
         endif()
