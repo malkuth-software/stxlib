@@ -1411,6 +1411,11 @@ if(STXLIB_TESTS)
                                owned_vocabulary owned_text ascii_search heap transcode thread_records channels
                                atomic_word stop_token locks casts trivial_relocation unique_callback math_header
                                batch_queue)
+    # ThreadSanitizer's runtime defines the global operator new, which
+    # std_allocator_tests replaces to count; the two do not link together.
+    if(NOT stxlib_tsan)
+        list(APPEND stxlib_boundary_tests std_allocator)
+    endif()
     if(STXLIB_EXCEPTIONS)
         list(APPEND stxlib_boundary_tests gate trampoline shadow)
     endif()
@@ -1467,6 +1472,9 @@ if(STXLIB_TESTS)
 
     if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
         target_compile_definitions(stxlib_memory_tests PRIVATE STXLIB_EXPECT_STX_MINMALLOCPP)
+        if(TARGET stxlib_std_allocator_tests)
+            target_compile_definitions(stxlib_std_allocator_tests PRIVATE STXLIB_EXPECT_STX_MINMALLOCPP)
+        endif()
     endif()
 
     # The Windows host facts the I/O layer's IOCP backend stands on: zero-byte
@@ -1576,13 +1584,16 @@ if(STXLIB_TESTS)
         CXX_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN ON
         POSITION_INDEPENDENT_CODE ON)
-    add_executable(stxlib_stx_minmallocpp_floor_bench tests/stx_minmallocpp_floor_bench.cpp
-        $<TARGET_OBJECTS:stxlib_stx_minmallocpp_plain>)
-    target_include_directories(stxlib_stx_minmallocpp_floor_bench PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_compile_features(stxlib_stx_minmallocpp_floor_bench PRIVATE cxx_std_20)
-    target_compile_options(stxlib_stx_minmallocpp_floor_bench PRIVATE ${stxlib_test_warnings})
-    target_link_libraries(stxlib_stx_minmallocpp_floor_bench PRIVATE Threads::Threads $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
+    # POSIX hosts: it counts page faults with getrusage.
+    if(NOT WIN32)
+        add_executable(stxlib_stx_minmallocpp_floor_bench tests/stx_minmallocpp_floor_bench.cpp
+            $<TARGET_OBJECTS:stxlib_stx_minmallocpp_plain>)
+        target_include_directories(stxlib_stx_minmallocpp_floor_bench PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_features(stxlib_stx_minmallocpp_floor_bench PRIVATE cxx_std_20)
+        target_compile_options(stxlib_stx_minmallocpp_floor_bench PRIVATE ${stxlib_test_warnings})
+        target_link_libraries(stxlib_stx_minmallocpp_floor_bench PRIVATE Threads::Threads $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
+    endif()
 
     # The interleaving checker (tests/stx_minmallocpp_interleave.cpp): the
     # same sources with the marks before each shared-memory step turned into

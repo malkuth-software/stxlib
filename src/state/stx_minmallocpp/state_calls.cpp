@@ -31,10 +31,20 @@ ReleaseOutcome release_block(void* const block) noexcept {
     return result;
 }
 
+static_assert(sizeof(stx_minmallocpp::SizedBlock) == sizeof(SizedBlock), "the two block-and-size pairs agree");
+
+SizedBlock allocate_sized(const usize size, const usize alignment) noexcept {
+    const stx_minmallocpp::SizedBlock given = stx_minmallocpp::allocate_at_least(size, alignment);
+    const SizedBlock result{.address = given.address, .bytes = given.bytes};
+    return result;
+}
+
 constinit const AllocatorCalls calls{
     // The same signature: the allocator's own function, with no step between.
     .allocate = stx_minmallocpp::allocate,
     .release = release_block,
+    .allocate_at_least = allocate_sized,
+    .resize_in_place = stx_minmallocpp::resize_in_place,
     .backend = backend_value,
     .tags_checked = true,
 };

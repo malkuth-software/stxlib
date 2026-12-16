@@ -126,6 +126,12 @@ extern constinit thread_local Heap* current_heap;
 // 1 <= bytes <= huge_threshold. Null when the host refuses memory.
 [[nodiscard]] void* allocate_singleton(usize bytes, usize alignment) noexcept;
 
+// resize_in_place (allocator.hpp) for a page of one block whose block is
+// live and the caller's: the page whose first slice is `head` in the
+// region at `base`. Requires 1 <= bytes <= largest_request. Takes the
+// structure lock when the page's length changes.
+[[nodiscard]] usize resize_singleton(PageMeta& page, uptr base, usize head, usize bytes) noexcept;
+
 // False until the first slow path has read the host's page size and
 // reserved the heap table, and for ever if the page size is not usable.
 [[nodiscard]] bool ensure_started() noexcept;

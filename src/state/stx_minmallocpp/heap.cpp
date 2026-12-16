@@ -603,6 +603,33 @@ void* allocate_singleton(const usize bytes, const usize alignment) noexcept {
     return block;
 }
 
+usize resize_singleton(PageMeta& page, const uptr base, const usize head, const usize bytes) noexcept {
+    const usize have = page.slices;
+    const usize slices = round_up(bytes, slice_bytes) >> slice_shift;
+    if (slices == have) return have << slice_shift;
+    if (slices > region_slices - head) return 0;
+    // The page's length changes under the structure lock (allocator.hpp,
+    // "Process end").
+    if (os::process_ending()) return 0;
+    TableWord<u32>* const heads = slice_heads(base);
+    const u32 head_code = static_cast<u32>(head + 1);
+    const LockScope scope(structure.lock);
+    if (slices > have) {
+        if (!extend_run(base, head, have, slices - have)) return 0;
+        STX_MINMALLOCPP_STEP();
+        for (usize slice = have; slice < slices; ++slice) heads[head + slice].store(head_code, std::memory_order_release);
+    } else {
+        // Unpublished before they are given back, so no later page there
+        // is ever named as this one.
+        STX_MINMALLOCPP_STEP();
+        for (usize slice = slices; slice < have; ++slice) heads[head + slice].store(0, std::memory_order_release);
+        shorten_run(base, head, have, slices);
+    }
+    page.slices = static_cast<u32>(slices);
+    set_block_bytes(page, static_cast<u64>(slices) << slice_shift);
+    return slices << slice_shift;
+}
+
 Release release_remote(Heap& heap, PageMeta& page, TableWord<u64>& free_cell, TableWord<u64>& remote_cell,
                        const u64 bit) noexcept {
     // The page's constants are read while the block is still live: until

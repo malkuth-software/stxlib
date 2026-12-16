@@ -18761,15 +18761,6 @@ typedef enum SYNC_TRANSFER_STATUS {
 STXWIN_ENUM_FLAG_OPERATORS(SYNC_TRANSFER_STATUS)
 
 /* uiautomationcore.h */
-typedef enum ScrollAmount {
-    ScrollAmount_LargeDecrement = 0,
-    ScrollAmount_SmallDecrement = 1,
-    ScrollAmount_NoAmount = 2,
-    ScrollAmount_LargeIncrement = 3,
-    ScrollAmount_SmallIncrement = 4,
-} ScrollAmount;
-
-/* uiautomationcore.h */
 typedef enum SynchronizedInputType {
     SynchronizedInputType_KeyUp = 1,
     SynchronizedInputType_KeyDown = 2,

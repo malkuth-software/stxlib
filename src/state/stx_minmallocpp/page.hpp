@@ -58,7 +58,12 @@
 //   - listed_in, and the links while the page is on an abandoned list:
 //     under the structure lock (region.hpp).
 //   - slices, block_bytes, divide_magic, capacity, words, class_index: set
-//     when the page is made, constant until it is freed.
+//     when the page is made, constant until it is freed; except that a page
+//     of one block changes slices and block_bytes when its block's owner
+//     resizes it (heap.cpp, resize_singleton), under the structure lock,
+//     with block_bytes written and read through block_bytes_of and
+//     set_block_bytes (below), since usable_size reads it from any
+//     thread.
 //
 // The links (next, previous) have one meaning: the page's neighbours on
 // the one list it is on, which is its owner's class queue while it is
@@ -343,6 +348,20 @@ static_assert(sizeof(PageMeta) == 64 && alignof(PageMeta) == 64, "stx_minmallocp
 static_assert(std::is_trivially_default_constructible_v<PageMeta> && std::is_trivially_destructible_v<PageMeta>,
               "stx_minmallocpp: PageMeta is implicit-lifetime");
 
+// A page of one block's block_bytes, which its owner may change while
+// other threads read it (usable_size): relaxed atomic accesses of the plain
+// field, so neither side races; the value is all either reads.
+[[nodiscard]] inline u64 block_bytes_of(const PageMeta& page) noexcept {
+    const std::atomic_ref<u64> cell(const_cast<u64&>(page.block_bytes));
+    const u64 result = cell.load(std::memory_order_relaxed);
+    return result;
+}
+
+inline void set_block_bytes(PageMeta& page, const u64 bytes) noexcept {
+    const std::atomic_ref<u64> cell(page.block_bytes);
+    cell.store(bytes, std::memory_order_relaxed);
+}
+
 // ---- the region's tables -----------------------------------------------------------
 
 // The slices that hold `bytes` of a table.
@@ -439,7 +458,7 @@ struct PagePlace final {
 // offset < 2^22 and 16 <= block_bytes <= 2^19: with
 // magic = ceil(2^42 / block_bytes), offset * (magic - 2^42 / block_bytes)
 // < 2^22 <= 2^42 / block_bytes, and offset * magic < 2^61. A page of one
-// block has magic 1 and offsets below 2^25, so its index is 0 for every
+// block has magic 1 and offsets below a region (2^30), far below 2^42, so its index is 0 for every
 // offset.
 [[nodiscard]] constexpr u64 block_index(const u64 offset, const u64 divide_magic) noexcept {
     const u64 result = (offset * divide_magic) >> divide_shift;

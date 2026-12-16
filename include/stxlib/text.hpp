@@ -57,7 +57,9 @@ inline constexpr compare_text_t compare_text{};
 //
 // Storage: text of up to inline_capacity bytes lives inside the object, so
 // short text allocates nothing; longer text lives in a block of capacity()
-// + 1 bytes (the NUL included). Layout (defined here, the same on every
+// + 1 bytes (the NUL included), every byte of the block but the NUL's
+// (memory.hpp, "Growth"); a block grows where it lies before text moves to
+// a new one. Layout (defined here, the same on every
 // host, 32 bytes): the count, the capacity (inline_capacity while the text
 // is inline), then a 16-byte union of the block pointer and the inline
 // bytes. Copying makes a new string with the same text (owner 2026-11-16,
@@ -144,6 +146,8 @@ public:
 
 private:
     [[nodiscard]] bool on_heap() const noexcept { return capacity_ > inline_capacity; }
+    [[nodiscard]] bool grow_in_place(usize next) noexcept;
+    [[nodiscard]] static char* grown_block(usize next, usize& room) noexcept;
     [[nodiscard]] char* bytes() noexcept;
     [[nodiscard]] const char* bytes() const noexcept;
     [[nodiscard]] OperationStatus replace_checked(usize offset, usize length, TextView text,

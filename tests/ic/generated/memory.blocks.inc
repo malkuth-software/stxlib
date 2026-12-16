@@ -21,7 +21,7 @@ inline constexpr stxlib::usize slot_count = 2;
 inline constexpr const char* term_names[] = {""};
 inline constexpr const char* term_reads[] = {""};
 inline constexpr const char* state_names[] = {"any"};
-inline constexpr const char* call_names[] = {"backend", "tags_checked", "allocate", "release", "make"};
+inline constexpr const char* call_names[] = {"backend", "tags_checked", "allocate", "allocate_at_least", "resize_in_place", "release", "make"};
 
 struct Slots final {
     ObjectHolder holders[slot_count]{};
@@ -147,6 +147,110 @@ inline ::stxlib_ic::Outcome misuse_allocate_allocate(::stxlib_ic::Step& step, Ob
     return step.refused_by_value();
 }
 
+// memory::allocate_at_least, legal.
+inline ::stxlib_ic::Outcome legal_allocate_at_least(::stxlib_ic::Step& step, ObjectHolder& holder) noexcept {
+    static_cast<void>(holder);
+    Object& object = *holder.get();
+    static_cast<void>(object);
+    stxlib::u64 alignment_low = 0ULL;
+    stxlib::u64 alignment_high = static_cast<stxlib::u64>(~stxlib::usize{0});
+    bool alignment_open = true;
+    alignment_open = alignment_open && ::stxlib_ic::tighten_low(alignment_low, static_cast<stxlib::u64>(1), false);
+    alignment_open = alignment_open && ::stxlib_ic::tighten_high(alignment_high, static_cast<stxlib::u64>(4096), false);
+    if (!alignment_open || alignment_low > alignment_high) return step.bail("memory::allocate_at_least, legal: no admitted value of alignment");
+    const stxlib::u64 alignment_drawn = step.draw.power_of_two(alignment_low, alignment_high);
+    const stxlib::usize v_alignment = static_cast<stxlib::usize>(alignment_drawn);
+    static_cast<void>(alignment_low);
+    static_cast<void>(alignment_high);
+    static_cast<void>(alignment_open);
+    stxlib::u64 size_low = 0ULL;
+    stxlib::u64 size_high = 0xffffffffULL;
+    bool size_open = true;
+    size_open = size_open && ::stxlib_ic::tighten_low(size_low, static_cast<stxlib::u64>(0), false);
+    size_open = size_open && ::stxlib_ic::tighten_high(size_high, static_cast<stxlib::u64>(65536), false);
+    if (!size_open || size_low > size_high) return step.bail("memory::allocate_at_least, legal: no admitted value of size");
+    const stxlib::u64 size_drawn = step.draw.pick(size_low, size_high);
+    const stxlib::u32 v_size = static_cast<stxlib::u32>(size_drawn);
+    static_cast<void>(size_low);
+    static_cast<void>(size_high);
+    static_cast<void>(size_open);
+    static_cast<void>(v_alignment);
+    static_cast<void>(v_size);
+    if (!::stxlib::detail::ic::memory::admits_allocate_at_least(v_alignment)) return step.bail("memory::allocate_at_least, legal: the draw misses allocate_at_least");
+    step.line().text("static_cast<void>(").object(step.slot).text(".keep_sized(::stxlib::memory::allocate_at_least(").unsigned_value(static_cast<stxlib::u64>(v_size)).text(", ").unsigned_value(static_cast<stxlib::u64>(v_alignment)).text("), ").unsigned_value(static_cast<stxlib::u64>(v_size)).text("));").end();
+    const stxlib::memory::SizedBlock result = object.keep_sized(::stxlib::memory::allocate_at_least(v_size, v_alignment), v_size);
+    if (result.address == nullptr) return step.failed_by_value(true);
+    if (!((reinterpret_cast<stxlib::uptr>(result.address) & (v_alignment - 1)) == 0)) return step.defect(::stxlib_ic::DefectKind::expectation, "memory::allocate_at_least, legal: (reinterpret_cast<stxlib::uptr>(result.address) & (v_alignment - 1)) == 0");
+    if (!(result.bytes >= v_size)) return step.defect(::stxlib_ic::DefectKind::expectation, "memory::allocate_at_least, legal: result.bytes >= v_size");
+    return ::stxlib_ic::Outcome::completed;
+}
+
+// memory::allocate_at_least, misuse of allocate_at_least.
+inline ::stxlib_ic::Outcome misuse_allocate_at_least_allocate_at_least(::stxlib_ic::Step& step, ObjectHolder& holder) noexcept {
+    static_cast<void>(holder);
+    Object& object = *holder.get();
+    static_cast<void>(object);
+    stxlib::u64 alignment_low = 0ULL;
+    stxlib::u64 alignment_high = static_cast<stxlib::u64>(~stxlib::usize{0});
+    bool alignment_open = true;
+    const stxlib::u64 alignment_drawn = step.draw.not_power_of_two(alignment_high);
+    const stxlib::usize v_alignment = static_cast<stxlib::usize>(alignment_drawn);
+    static_cast<void>(alignment_low);
+    static_cast<void>(alignment_high);
+    static_cast<void>(alignment_open);
+    stxlib::u64 size_low = 0ULL;
+    stxlib::u64 size_high = 0xffffffffULL;
+    bool size_open = true;
+    size_open = size_open && ::stxlib_ic::tighten_low(size_low, static_cast<stxlib::u64>(0), false);
+    size_open = size_open && ::stxlib_ic::tighten_high(size_high, static_cast<stxlib::u64>(65536), false);
+    if (!size_open || size_low > size_high) return step.bail("memory::allocate_at_least, misuse of allocate_at_least: no admitted value of size");
+    const stxlib::u64 size_drawn = step.draw.pick(size_low, size_high);
+    const stxlib::u32 v_size = static_cast<stxlib::u32>(size_drawn);
+    static_cast<void>(size_low);
+    static_cast<void>(size_high);
+    static_cast<void>(size_open);
+    static_cast<void>(v_alignment);
+    static_cast<void>(v_size);
+    if (::stxlib::detail::ic::memory::admits_allocate_at_least(v_alignment)) return step.bail("memory::allocate_at_least, misuse of allocate_at_least: allocate_at_least holds");
+    step.line().text("static_cast<void>(").object(step.slot).text(".keep_sized(::stxlib::memory::allocate_at_least(").unsigned_value(static_cast<stxlib::u64>(v_size)).text(", ").unsigned_value(static_cast<stxlib::u64>(v_alignment)).text("), ").unsigned_value(static_cast<stxlib::u64>(v_size)).text("));").end();
+    const stxlib::memory::SizedBlock result = object.keep_sized(::stxlib::memory::allocate_at_least(v_size, v_alignment), v_size);
+    if (!(result == ::stxlib::memory::SizedBlock{})) return step.defect(::stxlib_ic::DefectKind::misuse_accepted, "memory::allocate_at_least, misuse of allocate_at_least: not returns SizedBlock{}");
+    return step.refused_by_value();
+}
+
+// memory::resize_in_place, legal.
+inline ::stxlib_ic::Outcome legal_resize_in_place(::stxlib_ic::Step& step, ObjectHolder& holder) noexcept {
+    static_cast<void>(holder);
+    Object& object = *holder.get();
+    static_cast<void>(object);
+    stxlib::u64 which_low = 0ULL;
+    stxlib::u64 which_high = 0xffffffffULL;
+    bool which_open = true;
+    if (!which_open || which_low > which_high) return step.bail("memory::resize_in_place, legal: no admitted value of which");
+    const stxlib::u64 which_drawn = step.draw.pick(which_low, which_high);
+    const stxlib::u32 v_which = static_cast<stxlib::u32>(which_drawn);
+    static_cast<void>(which_low);
+    static_cast<void>(which_high);
+    static_cast<void>(which_open);
+    stxlib::u64 size_low = 0ULL;
+    stxlib::u64 size_high = 0xffffffffULL;
+    bool size_open = true;
+    size_open = size_open && ::stxlib_ic::tighten_low(size_low, static_cast<stxlib::u64>(0), false);
+    size_open = size_open && ::stxlib_ic::tighten_high(size_high, static_cast<stxlib::u64>(65536), false);
+    if (!size_open || size_low > size_high) return step.bail("memory::resize_in_place, legal: no admitted value of size");
+    const stxlib::u64 size_drawn = step.draw.pick(size_low, size_high);
+    const stxlib::u32 v_size = static_cast<stxlib::u32>(size_drawn);
+    static_cast<void>(size_low);
+    static_cast<void>(size_high);
+    static_cast<void>(size_open);
+    static_cast<void>(v_which);
+    static_cast<void>(v_size);
+    step.line().text("static_cast<void>(").object(step.slot).text(".resize_at(").unsigned_value(static_cast<stxlib::u64>(v_which)).text(", ").unsigned_value(static_cast<stxlib::u64>(v_size)).text("));").end();
+    const stxlib::usize result = object.resize_at(v_which, v_size);
+    if (!(result == 0 || result >= v_size)) return step.defect(::stxlib_ic::DefectKind::expectation, "memory::resize_in_place, legal: result == 0 || result >= v_size");
+    return ::stxlib_ic::Outcome::completed;
+}
+
 // memory::release, legal.
 inline ::stxlib_ic::Outcome legal_release(::stxlib_ic::Step& step, ObjectHolder& holder) noexcept {
     static_cast<void>(holder);
@@ -183,6 +287,12 @@ inline ::stxlib_ic::Outcome run(void* const storage, const stxlib::usize block, 
     case 4U:
         return misuse_allocate_allocate(step, holder);
     case 5U:
+        return legal_allocate_at_least(step, holder);
+    case 6U:
+        return misuse_allocate_at_least_allocate_at_least(step, holder);
+    case 7U:
+        return legal_resize_in_place(step, holder);
+    case 8U:
         return legal_release(step, holder);
     default:
         return ::stxlib_ic::Outcome::skipped;
@@ -190,12 +300,15 @@ inline ::stxlib_ic::Outcome run(void* const storage, const stxlib::usize block, 
 }
 
 inline constexpr ::stxlib_ic::BlockInfo blocks[] = {
-    {"legal_make", 4U, ::stxlib_ic::BlockMode::legal, 0x1U, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::none},
+    {"legal_make", 6U, ::stxlib_ic::BlockMode::legal, 0x1U, ::stxlib_ic::Needs::any, ::stxlib_ic::Refusal::none},
     {"legal_backend", 0U, ::stxlib_ic::BlockMode::legal, 0x1U, ::stxlib_ic::Needs::none, ::stxlib_ic::Refusal::none},
     {"legal_tags_checked", 1U, ::stxlib_ic::BlockMode::legal, 0x1U, ::stxlib_ic::Needs::none, ::stxlib_ic::Refusal::none},
     {"legal_allocate", 2U, ::stxlib_ic::BlockMode::legal, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
     {"misuse_allocate_allocate", 2U, ::stxlib_ic::BlockMode::misuse, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::value},
-    {"legal_release", 3U, ::stxlib_ic::BlockMode::legal, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
+    {"legal_allocate_at_least", 3U, ::stxlib_ic::BlockMode::legal, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
+    {"misuse_allocate_at_least_allocate_at_least", 3U, ::stxlib_ic::BlockMode::misuse, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::value},
+    {"legal_resize_in_place", 4U, ::stxlib_ic::BlockMode::legal, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
+    {"legal_release", 5U, ::stxlib_ic::BlockMode::legal, 0x1U, ::stxlib_ic::Needs::live, ::stxlib_ic::Refusal::none},
 };
 
 inline void* create() noexcept { return ::stxlib_ic::create_slots<Slots>(); }
@@ -229,9 +342,9 @@ inline constexpr ::stxlib_ic::Component component{
     1U,
     state_names,
     0U,
-    5U,
+    7U,
     call_names,
-    6U,
+    9U,
     blocks,
     &create,
     &destroy,

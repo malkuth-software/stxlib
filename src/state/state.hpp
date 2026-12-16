@@ -46,7 +46,9 @@
 // registry (debugger_threads, below; include/stxlib/debugger_anchor.hpp).
 // Layout 14 (stx_mcp, 2026-11-22) adds the flag that makes the claim of the
 // standard streams for a protocol once per process
-// (protocol_streams_claimed; include/stxlib/pipes.hpp).
+// (protocol_streams_claimed; include/stxlib/pipes.hpp). Layout 16
+// (2026-12-15) gives AllocatorCalls allocate_at_least and resize_in_place
+// (stx_minmallocpp's capacity out and growth in place, allocator.hpp).
 //
 // Why (the GUI.Forms coordinator's constraint, 2026-11-13): on Windows each
 // module that links the static C++ runtime and STXlib statically has its
@@ -106,7 +108,7 @@
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 15;
+inline constexpr u32 layout_version = 16;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the
@@ -455,9 +457,22 @@ enum class ReleaseOutcome : u8 {
 // tags blocks and checks them on release. One constant-initialised const
 // object per stxlib_state, never changed, so a module may keep its address
 // (memory.cpp).
+// A block and the bytes its caller may use (AllocatorCalls::allocate_at_least).
+struct SizedBlock final {
+    void* address;
+    usize bytes;
+};
+
 struct AllocatorCalls final {
     void* (*allocate)(usize size, usize alignment) noexcept;
     ReleaseOutcome (*release)(void* address) noexcept;
+    // allocate, also giving the block's usable bytes, at least `size`;
+    // {null, 0} where allocate gives null. The host backend gives `size`.
+    SizedBlock (*allocate_at_least)(usize size, usize alignment) noexcept;
+    // Grows or shrinks a live block without moving it: its usable bytes
+    // after, at least `size`, or 0 with nothing changed (stx_minmallocpp's
+    // allocator.hpp states when). The host backend always gives 0.
+    usize (*resize_in_place)(void* address, usize size) noexcept;
     u8 backend;
     bool tags_checked;
 };

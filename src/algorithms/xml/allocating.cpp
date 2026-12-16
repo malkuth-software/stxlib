@@ -5,9 +5,13 @@
 // compile it, and the bounded core (core.hpp) never calls into it except
 // through the TableGrowth and WriterHost given here.
 //
-// Tables: every entry type is trivially copyable, so a grown table is a
-// new block with the old entries copied in, and the old block released
-// after (the old contents survive a refused growth). The arena grows to
+// Tables: every entry type is trivially copyable. A table grows its block
+// where it lies when the allocator can (memory::resize_in_place), and
+// otherwise moves to a new block (memory::allocate_at_least) with the old
+// entries copied in and the old block released after, so the old contents
+// survive a refused growth. A table's capacity is every whole entry its
+// block holds; paired tables (an entry table and its location table) take
+// the smaller of their two, clamped to u32. The arena grows to
 // exactly what is asked (the reader asks once, for the input's length,
 // and once more in lenient mode for the expansion budget); the node,
 // attribute and entity tables by doubling (detail/growth.hpp), so a read
@@ -35,18 +39,33 @@ static_assert(std::is_trivially_copyable_v<detail::Node> && std::is_trivially_co
 
 constexpr usize table_alignment = alignof(usize) > alignof(u32) ? alignof(usize) : alignof(u32);
 
-// Moves a table of `live` entries of `entry_bytes` into a new block of
-// `room` entries; the old block is released only once the new one exists.
-// False when the block is refused or the size is not representable (the
-// table is then unchanged).
-[[nodiscard]] bool regrow(void*& block, const usize live, const usize room, const usize entry_bytes) noexcept {
-    if (entry_bytes != 0U && room > usize_max / entry_bytes) return false;
-    void* const fresh = memory::allocate(room * entry_bytes, table_alignment);
-    if (fresh == nullptr) return false;
-    if (block != nullptr && live != 0U) std::memcpy(fresh, block, live * entry_bytes);
+// Grows a table of `live` entries of `entry_bytes` (not zero) to room for
+// at least `room`: in place when its block can grow, else into a new block,
+// the old one released only once the new one exists. The entries it then
+// holds, at least `room`; 0 when the block is refused or the size is not
+// representable (the table is then unchanged).
+[[nodiscard]] usize regrow(void*& block, const usize live, const usize room, const usize entry_bytes) noexcept {
+    if (room > usize_max / entry_bytes) return 0;
+    const usize bytes = room * entry_bytes;
+    if (block != nullptr) {
+        const usize grown = memory::resize_in_place(block, bytes);
+        if (grown != 0U) return grown / entry_bytes;
+    }
+    const memory::SizedBlock fresh = memory::allocate_at_least(bytes, table_alignment);
+    if (fresh.address == nullptr) return 0;
+    if (block != nullptr && live != 0U) std::memcpy(fresh.address, block, live * entry_bytes);
     if (block != nullptr) memory::release(block);
-    block = fresh;
-    return true;
+    block = fresh.address;
+    const usize held = fresh.bytes / entry_bytes;
+    return held;
+}
+
+// The capacity of a pair of tables grown to `first` and `second` entries:
+// the smaller, at most u32_max.
+[[nodiscard]] u32 paired_capacity(const usize first, const usize second) noexcept {
+    const usize smaller = first < second ? first : second;
+    const u32 result = smaller > u32_max ? u32_max : static_cast<u32>(smaller);
+    return result;
 }
 
 // The capacity a doubling table moves to for `wanted`, at most u32_max.
@@ -73,40 +92,46 @@ bool grow_table(void* const context, detail::ReadTables& tables, const detail::T
         // leaves the location table larger than node_capacity, which is
         // harmless: the reader reads node_capacity.
         void* locations = tables.element_locations;
-        if (!regrow(locations, tables.node_capacity, room, sizeof(ElementLocation))) return false;
+        const usize located = regrow(locations, tables.node_capacity, room, sizeof(ElementLocation));
+        if (located == 0U) return false;
         tables.element_locations = static_cast<ElementLocation*>(locations);
         void* nodes = tables.nodes;
-        if (!regrow(nodes, tables.node_capacity, room, sizeof(detail::Node))) return false;
+        const usize held = regrow(nodes, tables.node_capacity, room, sizeof(detail::Node));
+        if (held == 0U) return false;
         tables.nodes = static_cast<detail::Node*>(nodes);
-        tables.node_capacity = static_cast<u32>(room);
+        tables.node_capacity = paired_capacity(located, held);
         return true;
     }
     case detail::Table::attributes: {
         const usize room = doubled(tables.attribute_capacity, wanted, sizeof(detail::Attribute));
         if (room == 0U) return false;
         void* locations = tables.attribute_locations;
-        if (!regrow(locations, tables.attribute_capacity, room, sizeof(AttributeLocation))) return false;
+        const usize located = regrow(locations, tables.attribute_capacity, room, sizeof(AttributeLocation));
+        if (located == 0U) return false;
         tables.attribute_locations = static_cast<AttributeLocation*>(locations);
         void* attributes = tables.attributes;
-        if (!regrow(attributes, tables.attribute_capacity, room, sizeof(detail::Attribute))) return false;
+        const usize held = regrow(attributes, tables.attribute_capacity, room, sizeof(detail::Attribute));
+        if (held == 0U) return false;
         tables.attributes = static_cast<detail::Attribute*>(attributes);
-        tables.attribute_capacity = static_cast<u32>(room);
+        tables.attribute_capacity = paired_capacity(located, held);
         return true;
     }
     case detail::Table::arena: {
         void* arena = tables.arena;
-        if (!regrow(arena, tables.arena_capacity, wanted, 1)) return false;
+        const usize held = regrow(arena, tables.arena_capacity, wanted, 1);
+        if (held == 0U) return false;
         tables.arena = static_cast<char*>(arena);
-        tables.arena_capacity = wanted;
+        tables.arena_capacity = held;
         return true;
     }
     case detail::Table::entity_text: {
         const usize room = stxlib::detail::grown_capacity<usize>(tables.entity_capacity, wanted, 1);
         if (room == 0U) return false;
         void* text = tables.entity_text;
-        if (!regrow(text, tables.entity_capacity, room, 1)) return false;
+        const usize held = regrow(text, tables.entity_capacity, room, 1);
+        if (held == 0U) return false;
         tables.entity_text = static_cast<char*>(text);
-        tables.entity_capacity = room;
+        tables.entity_capacity = held;
         return true;
     }
     }
@@ -176,7 +201,7 @@ ReadResult read_t::operator()(const View<char> utf8, const Limits& limits, const
     // none is made, and the reader refuses them before reading.
     if (limits.maximum_depth != 0U && limits.maximum_depth <= depth_ceiling) {
         void* frames = nullptr;
-        if (!regrow(frames, 0, limits.maximum_depth, sizeof(detail::ReaderFrame))) {
+        if (regrow(frames, 0, limits.maximum_depth, sizeof(detail::ReaderFrame)) == 0U) {
             const ReadFailure refused{.error = Error::out_of_memory,
                                       .position = SourcePosition{.byte_offset = 0, .line = 1, .column = 1}};
             ReadResult result = ReadResult::failure(refused);
@@ -211,7 +236,7 @@ Writer::Writer(Utf8String& output, const WriteOptions& options, const Limits& li
     // Invalid limits are begin()'s invalid_limits, reported first.
     if (limits.maximum_depth == 0U || limits.maximum_depth > depth_ceiling) return;
     void* frames = nullptr;
-    if (!regrow(frames, 0, limits.maximum_depth, sizeof(detail::WriterFrame))) {
+    if (regrow(frames, 0, limits.maximum_depth, sizeof(detail::WriterFrame)) == 0U) {
         fail(Error::out_of_memory);
         return;
     }

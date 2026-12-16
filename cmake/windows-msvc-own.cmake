@@ -327,6 +327,9 @@ else()
     set(CMAKE_C_STANDARD_LIBRARIES "" CACHE STRING "Nothing is linked in the bootstrap" FORCE)
 endif()
 set(CMAKE_EXE_LINKER_FLAGS_INIT "${_gf_link}")
+# Programs are linked without an import library
+# (cmake/windows-msvc-own-rules.cmake, read after the platform's rules).
+set(CMAKE_USER_MAKE_RULES_OVERRIDE "${CMAKE_CURRENT_LIST_DIR}/windows-msvc-own-rules.cmake")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "${_gf_link}")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "${_gf_link}")
 

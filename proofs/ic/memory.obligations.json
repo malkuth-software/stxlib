@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "include/stxlib/memory.ic.toml",
-    "sha256": "778ddb9897d0869d8e16c9e9b3e836f21bc7a7e0f0233b7c4e89cc96c77ba85b"
+    "sha256": "07de716238b27eb066a5141538cd1850a118addc6648a1fff46d2fc8abbebea4"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -22,7 +22,7 @@
       "evidence": "generated check stxlib::detail::ic::memory::admits_allocate, called in src/state/allocator.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/state/allocator.cpp": "e95005096b6f691ad625906dcf3777618529a7ff82d67ef2ff43d7049b6b28b0"
+        "src/state/allocator.cpp": "63a8d1bdc884c8746b8a34c92e5e953bd0f885bc25f4b638597dca51f2358741"
       }
     },
     {
@@ -38,7 +38,40 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/state/allocator.cpp": "e95005096b6f691ad625906dcf3777618529a7ff82d67ef2ff43d7049b6b28b0"
+        "src/state/allocator.cpp": "63a8d1bdc884c8746b8a34c92e5e953bd0f885bc25f4b638597dca51f2358741"
+      }
+    },
+    {
+      "id": "stxlib.memory.allocate_at_least.requires.allocate_at_least",
+      "kind": "entry-check",
+      "statement": "allocate_at_least runs only when power_of_two(alignment); otherwise returns SizedBlock{}, unchanged.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the generated predicate is the clause (tools/ic_declarations.py writes both from one text)",
+        "the guard's arguments are the declared parameters (as read at each site)"
+      ],
+      "status": "discharged",
+      "evidence": "generated check stxlib::detail::ic::memory::admits_allocate_at_least, called in src/state/allocator.cpp",
+      "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
+      "proved_against": {
+        "src/state/allocator.cpp": "63a8d1bdc884c8746b8a34c92e5e953bd0f885bc25f4b638597dca51f2358741"
+      }
+    },
+    {
+      "id": "stxlib.memory.allocate_at_least.refusal.allocate_at_least",
+      "kind": "refusal-leaves",
+      "statement": "Unless power_of_two(alignment), allocate_at_least changes nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "a const local's initializer changes nothing observable (it reads)",
+        "an earlier guard's refusal path ends in a return"
+      ],
+      "status": "discharged",
+      "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
+      "proved_against": {
+        "src/state/allocator.cpp": "63a8d1bdc884c8746b8a34c92e5e953bd0f885bc25f4b638597dca51f2358741"
       }
     },
     {

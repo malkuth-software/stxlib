@@ -96,9 +96,18 @@
 //   reclaims it, so the dead slot is never destroyed or freed. A longjmp
 //   across these frames is undefined behaviour in C++ and is not defended;
 // - operator== and the queries: no change of state, form 1;
-// - the allocation path (detail::vocabulary_allocate and _release, then
-//   memory::allocate) is STXlib's and never unwinds; exhaustion is the
-//   out_of_memory result.
+// - the allocation path (detail::vocabulary_allocate, _allocate_at_least,
+//   _resize_in_place and _release, then memory's) is STXlib's and never
+//   unwinds; exhaustion is the out_of_memory result.
+//
+// Growth (memory.hpp, "Growth"): a vector that needs more room first asks
+// its block to grow where it lies (memory::resize_in_place), which moves
+// nothing, so no element is relocated and a borrow of an argument stays
+// valid; only when the block cannot grow does it take a new one with
+// memory::allocate_at_least and relocate. The capacity is then every whole
+// element the block's usable bytes hold, at least the growth policy's
+// (detail::grown_capacity). A copy (copy_of, copy, the copy constructor
+// and assignment) allocates exactly its count.
 
 #include "stxlib/detail/construct.hpp"
 #include "stxlib/detail/growth.hpp"
@@ -321,10 +330,12 @@ public:
         const SpareSeal seal(*this);
         const usize next = detail::grown_capacity<usize>(capacity_, wanted, sizeof(Element));
         if (next == 0) return OperationStatus::failure(not_representable("stxlib.vector.reserve"));
-        Element* const block = allocate_block(next);
+        if (grow_in_place(next)) return OperationStatus::success();
+        usize room = 0;
+        Element* const block = allocate_block_at_least(next, room);
         if (block == nullptr) return OperationStatus::failure(exhausted("stxlib.vector.reserve"));
         move_into(block, elements_, count_);
-        adopt_block(block, next, count_);
+        adopt_block(block, room, count_);
         return OperationStatus::success();
     }
 
@@ -333,8 +344,15 @@ public:
     // ic: Fails limit_exceeded (the grown capacity is not representable), unchanged; out_of_memory (the allocator
     // ic: refuses; element is not moved from), unchanged.
     [[nodiscard]] OperationStatus push(Element&& element) noexcept {
-        const OperationStatus result = insert_moved(count_, element, "stxlib.vector.push");
-        return result;
+        const SpareSeal seal(*this);
+        if (count_ < capacity_) {
+            detail::construct<Element>(elements_ + count_, static_cast<Element&&>(element));
+        } else {
+            const OperationStatus grown = grow_appending("stxlib.vector.push", static_cast<Element&&>(element));
+            if (grown.failed()) return grown;
+        }
+        count_ = count_ + 1;
+        return OperationStatus::success();
     }
 
     // Appends a copy of `element`, which may be an element of this vector.
@@ -347,18 +365,11 @@ public:
         const SpareSeal seal(*this);
         if (count_ < capacity_) {
             detail::construct<Element>(elements_ + count_, element);
-            count_ = count_ + 1;
-            return OperationStatus::success();
+        } else {
+            const OperationStatus grown = grow_appending("stxlib.vector.push_copy", element);
+            if (grown.failed()) return grown;
         }
-        Element* block = nullptr;
-        usize next = 0;
-        const OperationStatus grown = block_for_one_more("stxlib.vector.push_copy", block, next);
-        if (grown.failed()) return grown;
-        // The copy is made before the old storage goes, so `element` may
-        // live in it.
-        detail::construct<Element>(block + count_, element);
-        move_into(block, elements_, count_);
-        adopt_block(block, next, count_ + 1);
+        count_ = count_ + 1;
         return OperationStatus::success();
     }
 
@@ -377,16 +388,11 @@ public:
         const SpareSeal seal(*this);
         if (count_ < capacity_) {
             detail::construct<Element>(elements_ + count_, static_cast<Arguments&&>(arguments)...);
-            count_ = count_ + 1;
-            return OperationStatus::success();
+        } else {
+            const OperationStatus grown = grow_holding_last("stxlib.vector.emplace", static_cast<Arguments&&>(arguments)...);
+            if (grown.failed()) return grown;
         }
-        Element* block = nullptr;
-        usize next = 0;
-        const OperationStatus grown = block_for_one_more("stxlib.vector.emplace", block, next);
-        if (grown.failed()) return grown;
-        detail::construct<Element>(block + count_, static_cast<Arguments&&>(arguments)...);
-        move_into(block, elements_, count_);
-        adopt_block(block, next, count_ + 1);
+        count_ = count_ + 1;
         return OperationStatus::success();
     }
 
@@ -429,12 +435,23 @@ public:
         }
         const usize next = detail::grown_capacity<usize>(capacity_, wanted, sizeof(Element));
         if (next == 0) return OperationStatus::failure(not_representable("stxlib.vector.append_copies"));
-        Element* const block = allocate_block(next);
+        if (grow_in_place(next)) {
+            // Nothing moved: a source inside this vector is still where it
+            // was, and live. The count rises per copy.
+            const Element* const from = elements.data();
+            for (usize index = 0; index < added; ++index) {
+                detail::construct<Element>(elements_ + count_, from[index]);
+                count_ = count_ + 1;
+            }
+            return OperationStatus::success();
+        }
+        usize room = 0;
+        Element* const block = allocate_block_at_least(next, room);
         if (block == nullptr) return OperationStatus::failure(exhausted("stxlib.vector.append_copies"));
         // Copies first, while a source inside the old storage is still live.
         construct_copies(block + count_, elements);
         move_into(block, elements_, count_);
-        adopt_block(block, next, wanted);
+        adopt_block(block, room, wanted);
         return OperationStatus::success();
     }
 
@@ -586,12 +603,36 @@ private:
         return result;
     }
 
-    // Storage for `room` elements (its byte size is representable:
-    // grown_capacity's result), or null when the allocator refuses.
+    // Storage for exactly `room` elements (its byte size is representable),
+    // or null when the allocator refuses: a copy's block.
     static Element* allocate_block(const usize room) noexcept {
         void* const block = detail::vocabulary_allocate(room * sizeof(Element), alignof(Element));
         Element* const result = static_cast<Element*>(block);
         return result;
+    }
+
+    // Storage for at least `room` elements (its byte size is representable:
+    // grown_capacity's result), with `got` set to every whole element the
+    // block holds; null and `got` 0 when the allocator refuses.
+    static Element* allocate_block_at_least(const usize room, usize& got) noexcept {
+        const memory::SizedBlock block = detail::vocabulary_allocate_at_least(room * sizeof(Element), alignof(Element));
+        got = block.address != nullptr ? block.bytes / sizeof(Element) : 0;
+        Element* const result = static_cast<Element*>(block.address);
+        return result;
+    }
+
+    // Grows the current block where it lies to room for at least `next`
+    // elements (byte size representable). True when it did: the capacity is
+    // then every whole element the block holds, no element has moved, and
+    // the new spare capacity is open as the caller's seal opened the old.
+    // False, with nothing changed, when there is no block or it cannot grow.
+    bool grow_in_place(const usize next) noexcept {
+        if (elements_ == nullptr) return false;
+        const usize bytes = detail::vocabulary_resize_in_place(elements_, next * sizeof(Element));
+        if (bytes == 0) return false;
+        capacity_ = bytes / sizeof(Element);
+        open_spare();
+        return true;
     }
 
     // Move-constructs `length` live elements from `source` into
@@ -638,14 +679,67 @@ private:
         detail::vocabulary_release(previous);
     }
 
-    // A new block with room for count() + 1, for a caller that builds into
-    // it before relocating. Failure leaves block null.
+    // push's and push_copy's growth. A trivially copyable element is copied
+    // here first, on the path that grows: the caller's element then never
+    // has its address taken, so a loop of pushes keeps it in a register
+    // instead of storing it to the stack at every push. The copy is made
+    // while the old storage is live, so an element of this vector is still
+    // read correctly.
+    template <typename Source>
+    OperationStatus grow_appending(const Operation operation, Source&& element) noexcept {
+        if constexpr (__is_trivially_copyable(Element)) {
+            Element held(static_cast<Source&&>(element));
+            const OperationStatus grown = grow_holding_last(operation, static_cast<Element&&>(held));
+            return grown;
+        } else {
+            const OperationStatus grown = grow_holding_last(operation, static_cast<Source&&>(element));
+            return grown;
+        }
+    }
+
+    // The growing half of push, push_copy and emplace. It takes a block for
+    // count() + 1 and builds the new element in it from `arguments` while
+    // the old storage is still live, since an argument may refer into it.
+    // Then it relocates the others and adopts the block, leaving the new
+    // element at index count(), constructed but not yet counted: the caller
+    // counts it, with the SpareSeal it already holds. Failure changes
+    // nothing and constructs nothing.
+    //
+    // Out of line, and the count left to the caller, so that a caller's
+    // loop of appends keeps count_ in a register: when the growth steps or
+    // the count's update are inside this call, the compiler reloads count_
+    // from memory at every append, a store-to-load round trip per element.
+    template <typename... Arguments>
+    [[gnu::noinline]] OperationStatus grow_holding_last(const Operation operation, Arguments&&... arguments) noexcept {
+        Element* block = nullptr;
+        usize next = 0;
+        const OperationStatus grown = block_for_one_more(operation, block, next);
+        if (grown.failed()) return grown;
+        // Grown in place: nothing moved, so an argument referring into the
+        // vector is still live where it was.
+        if (block == nullptr) {
+            detail::construct<Element>(elements_ + count_, static_cast<Arguments&&>(arguments)...);
+            return OperationStatus::success();
+        }
+        detail::construct<Element>(block + count_, static_cast<Arguments&&>(arguments)...);
+        move_into(block, elements_, count_);
+        adopt_block(block, next, count_);
+        return OperationStatus::success();
+    }
+
+    // Room for count() + 1, for a caller that builds into it before
+    // relocating: the current block grown in place (block null on success,
+    // the capacity raised), else a new block of `next` elements. Failure
+    // leaves block null and changes nothing.
     OperationStatus block_for_one_more(const Operation operation, Element*& block, usize& next) noexcept {
         if (count_ == usize_max) return OperationStatus::failure(not_representable(operation));
         next = detail::grown_capacity<usize>(capacity_, count_ + 1, sizeof(Element));
         if (next == 0) return OperationStatus::failure(not_representable(operation));
-        block = allocate_block(next);
+        if (grow_in_place(next)) return OperationStatus::success();
+        usize room = 0;
+        block = allocate_block_at_least(next, room);
         if (block == nullptr) return OperationStatus::failure(exhausted(operation));
+        next = room;
         return OperationStatus::success();
     }
 
@@ -657,13 +751,17 @@ private:
             usize next = 0;
             const OperationStatus grown = block_for_one_more(operation, block, next);
             if (grown.failed()) return grown;
-            // The new element is built first, while `element` (possibly in
-            // the old storage) is still live; then the others move around it.
-            detail::construct<Element>(block + index, static_cast<Element&&>(element));
-            move_into(block, elements_, index);
-            move_into(block + index + 1, elements_ + index, count_ - index);
-            adopt_block(block, next, count_ + 1);
-            return OperationStatus::success();
+            if (block != nullptr) {
+                // The new element is built first, while `element` (possibly
+                // in the old storage) is still live; then the others move
+                // around it.
+                detail::construct<Element>(block + index, static_cast<Element&&>(element));
+                move_into(block, elements_, index);
+                move_into(block + index + 1, elements_ + index, count_ - index);
+                adopt_block(block, next, count_ + 1);
+                return OperationStatus::success();
+            }
+            // Grown in place: room exists now, as below.
         }
         // Room exists, so nothing can fail now. `element` is moved out first,
         // since the shift below may move or overwrite its place.

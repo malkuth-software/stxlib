@@ -39,7 +39,8 @@ every such declaration is defined once in `libc/*.cpp`;
 Windows API headers (`src/hosted/windows/api/include`). `stdint.h`,
 `stddef.h`, `limits.h`, `float.h`, `stdarg.h`, `stdbool.h` and `stdalign.h`
 are clang's own; clang's `float.h` includes `include/float.h`, which adds
-`_controlfp`, `_controlfp_s`, `_statusfp`, `_clearfp` and the `_MCW_` set. The target must be x86_64-pc-windows-msvc or aarch64-pc-windows-msvc (LLP64, 16-bit
+`_controlfp`, `_controlfp_s`, `_control87`, `_statusfp`, `_clearfp`, `_CW_DEFAULT` and the `_MCW_` set
+(defined in `libc/float_control.cpp`). The target must be x86_64-pc-windows-msvc or aarch64-pc-windows-msvc (LLP64, 16-bit
 `wchar_t`, `long double` equal to `double`); any other target is an error.
 
 Neither `_DLL` nor `_MT` is needed or read: nothing is imported, and

@@ -106,6 +106,7 @@
 #include "stxlib/shared.hpp"
 #include "stxlib/simd.hpp"
 #include "stxlib/stack_trace.hpp"
+#include "stxlib/std_allocator.hpp"
 #include "stxlib/stop_token.hpp"
 #include "stxlib/surface.hpp"
 #include "stxlib/syntax.hpp"
@@ -294,6 +295,7 @@ using ::stxlib::ShadowSummary;
 using ::stxlib::Shared;
 using ::stxlib::SharedFromThis;
 using ::stxlib::SmallestFirst;
+using ::stxlib::StdAllocator;
 using ::stxlib::StopCallback;
 using ::stxlib::StopFunction;
 using ::stxlib::StopSignal;

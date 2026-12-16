@@ -55,6 +55,16 @@ STXWIN_GUID_DEFINITION const IID __declspec(selectany) IID_IRawElementProviderSi
 STXWIN_EXTERN_C const IID IID_IRawElementProviderSimple;
 #endif
 #ifdef INITGUID
+STXWIN_GUID_DEFINITION const IID __declspec(selectany) IID_IScrollItemProvider = {0x2360c714, 0x4bf1, 0x4b26, {0xba, 0x65, 0x9b, 0x21, 0x31, 0x61, 0x27, 0xeb}};
+#else
+STXWIN_EXTERN_C const IID IID_IScrollItemProvider;
+#endif
+#ifdef INITGUID
+STXWIN_GUID_DEFINITION const IID __declspec(selectany) IID_IScrollProvider = {0xb38b8077, 0x1fc3, 0x42a5, {0x8c, 0xae, 0xd4, 0x0c, 0x22, 0x15, 0x05, 0x5a}};
+#else
+STXWIN_EXTERN_C const IID IID_IScrollProvider;
+#endif
+#ifdef INITGUID
 STXWIN_GUID_DEFINITION const IID __declspec(selectany) IID_ISelectionItemProvider = {0x2acad808, 0xb2d4, 0x452d, {0xa4, 0x07, 0x91, 0xff, 0x1a, 0xd1, 0x67, 0xb2}};
 #else
 STXWIN_EXTERN_C const IID IID_ISelectionItemProvider;
@@ -63,6 +73,16 @@ STXWIN_EXTERN_C const IID IID_ISelectionItemProvider;
 STXWIN_GUID_DEFINITION const IID __declspec(selectany) IID_ISelectionProvider = {0xfb8b03af, 0x3bdf, 0x48d4, {0xbd, 0x36, 0x1a, 0x65, 0x79, 0x3b, 0xe1, 0x68}};
 #else
 STXWIN_EXTERN_C const IID IID_ISelectionProvider;
+#endif
+#ifdef INITGUID
+STXWIN_GUID_DEFINITION const IID __declspec(selectany) IID_ITableItemProvider = {0xb9734fa6, 0x771f, 0x4d78, {0x9c, 0x90, 0x25, 0x17, 0x99, 0x93, 0x49, 0xcd}};
+#else
+STXWIN_EXTERN_C const IID IID_ITableItemProvider;
+#endif
+#ifdef INITGUID
+STXWIN_GUID_DEFINITION const IID __declspec(selectany) IID_ITableProvider = {0x9c860395, 0x97b3, 0x490a, {0xb5, 0x2a, 0x85, 0x8c, 0xc2, 0x2a, 0xf1, 0x66}};
+#else
+STXWIN_EXTERN_C const IID IID_ITableProvider;
 #endif
 #ifdef INITGUID
 STXWIN_GUID_DEFINITION const IID __declspec(selectany) IID_ITextProvider = {0x3589c92c, 0x63f3, 0x4367, {0x99, 0xbb, 0xad, 0xa6, 0x53, 0xb7, 0x7c, 0xf2}};

@@ -19,16 +19,28 @@
 //   - usable_size agrees with release: at least the request for every
 //     live block at every size and alignment, and 0 for every address
 //     release refuses, before and after the release;
-//   - exhaustion and bad arguments as null; trim.
+//   - exhaustion and bad arguments as null; trim;
+//   - capacity out and growth in place (allocate_at_least,
+//     resize_in_place): their fixed rules on each kind of block, their
+//     refusals, and long random sequences of allocations, resizes and
+//     releases of every kind, alone and across threads that hand blocks
+//     on, checked after every step for the class of bug each would show:
+//     a reported size that is not usable_size's or is below the request, a
+//     refused resize that changed the size, two live blocks that overlap,
+//     and bytes of a block that changed (each block's bytes carry a mark
+//     derived from its address, sampled every 16 bytes in its first 16 KiB
+//     and every 16 KiB after, over all its usable bytes).
 
 #include "state/stx_minmallocpp/allocator.hpp"
 #include "state/stx_minmallocpp/layout.hpp"
+#include "state/stx_minmallocpp/region.hpp"
 
 #include "test_support.hpp"
 
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <functional>
 #include <thread>
@@ -38,6 +50,9 @@ namespace {
 
 using stxlib::usize;
 using stxlib::stx_minmallocpp::allocate;
+using stxlib::stx_minmallocpp::allocate_at_least;
+using stxlib::stx_minmallocpp::resize_in_place;
+using stxlib::stx_minmallocpp::SizedBlock;
 using stxlib::stx_minmallocpp::Release;
 using stxlib::stx_minmallocpp::release;
 using stxlib::stx_minmallocpp::usable_size;
@@ -449,6 +464,331 @@ void blocks_round_a_ring() {
     CHECK(tally.failures.load() == 0);
 }
 
+// ---- capacity out and growth in place --------------------------------------------
+
+// A block's bytes carry a mark derived from its address, written at the
+// probe positions: every 16 bytes in the first 16 KiB, every 16 KiB after
+// (one per host page on macOS arm64, so marking costs a page's memory, not
+// its writes).
+[[nodiscard]] usize next_probe(const usize at) {
+    const usize result = at < 16384 ? at + 16 : at + 16384;
+    return result;
+}
+
+[[nodiscard]] usize first_probe_at_or_after(const usize at) {
+    if (at <= 16384) return (at + 15) & ~static_cast<usize>(15);
+    const usize result = (at + 16383) & ~static_cast<usize>(16383);
+    return result;
+}
+
+[[nodiscard]] unsigned char mark_of(const unsigned char* const block, const usize at) {
+    const std::uintptr_t address = reinterpret_cast<std::uintptr_t>(block);
+    const unsigned char result = static_cast<unsigned char>((address >> 4) ^ (address >> 20) ^ (at >> 4) ^ 0x5a);
+    return result;
+}
+
+void mark(unsigned char* const block, const usize from, const usize to) {
+    for (usize at = first_probe_at_or_after(from); at < to; at = next_probe(at)) block[at] = mark_of(block, at);
+}
+
+[[nodiscard]] bool marked(const unsigned char* const block, const usize to) {
+    for (usize at = 0; at < to; at = next_probe(at)) {
+        if (block[at] != mark_of(block, at)) return false;
+    }
+    return true;
+}
+
+// The fixed rules: a class block keeps its class's size; a page of one
+// block is whole slices, gives its tail back and takes it again; a mapping
+// is whole host pages and grows within its reservation; every refusal is 0
+// and changes nothing.
+void growth_rules() {
+    using stxlib::stx_minmallocpp::largest_request;
+    using stxlib::stx_minmallocpp::slice_bytes;
+    using stxlib::stx_minmallocpp::wide_addresses;
+    const SizedBlock small = allocate_at_least(100, 16);
+    CHECK(small.address != nullptr && small.bytes == 112 && usable_size(small.address) == 112);
+    CHECK(resize_in_place(small.address, 112) == 112);
+    CHECK(resize_in_place(small.address, 1) == 112);
+    CHECK(resize_in_place(small.address, 0) == 112);
+    CHECK(resize_in_place(small.address, 113) == 0 && usable_size(small.address) == 112);
+    CHECK(resize_in_place(static_cast<unsigned char*>(small.address) + 16, 16) == 0);
+    CHECK(release(small.address) == Release::released);
+    CHECK(resize_in_place(small.address, 16) == 0);
+
+    const SizedBlock alone = allocate_at_least(600000, 16);
+    CHECK(alone.address != nullptr && alone.bytes == 10 * slice_bytes && usable_size(alone.address) == alone.bytes);
+    unsigned char* const bytes = static_cast<unsigned char*>(alone.address);
+    if (bytes == nullptr) return;
+    mark(bytes, 0, alone.bytes);
+    CHECK(resize_in_place(bytes, 100000) == 2 * slice_bytes && usable_size(bytes) == 2 * slice_bytes);
+    // The tail just given back directly follows the page: it comes back.
+    CHECK(resize_in_place(bytes, alone.bytes) == alone.bytes && usable_size(bytes) == alone.bytes);
+    CHECK(marked(bytes, 2 * slice_bytes));
+    CHECK(release(bytes + slice_bytes) == Release::refused);
+    CHECK(resize_in_place(bytes + 3 * slice_bytes, 16) == 0);
+    CHECK(resize_in_place(bytes, largest_request + 1) == 0 && usable_size(bytes) == alone.bytes);
+    CHECK(release(bytes) == Release::released);
+    CHECK(resize_in_place(bytes, alone.bytes) == 0 && usable_size(bytes) == 0);
+
+    const SizedBlock mapped = allocate_at_least(40000000, 16);
+    CHECK(mapped.address != nullptr && mapped.bytes >= 40000000 && mapped.bytes - 40000000 < 65536 &&
+          usable_size(mapped.address) == mapped.bytes);
+    unsigned char* const big = static_cast<unsigned char*>(mapped.address);
+    if (big == nullptr) return;
+    mark(big, 0, mapped.bytes);
+    const usize grown = resize_in_place(big, 80000000);
+    CHECK(grown >= 80000000 && grown - 80000000 < 65536 && usable_size(big) == grown);
+    mark(big, mapped.bytes, grown);
+    const usize shrunk = resize_in_place(big, 34000000);
+    CHECK(shrunk >= 34000000 && shrunk < 34000000 + 65536 && usable_size(big) == shrunk);
+    CHECK(marked(big, shrunk));
+    if constexpr (wide_addresses) {
+        // A mapping reserves whole regions (1 GiB): it grows to exactly
+        // that, and no further.
+        constexpr usize gib = static_cast<usize>(1) << 30;
+        CHECK(resize_in_place(big, gib + 1) == 0 && usable_size(big) == shrunk);
+        CHECK(resize_in_place(big, gib) == gib && usable_size(big) == gib);
+        CHECK(marked(big, shrunk));
+    }
+    CHECK(resize_in_place(big + 4096, 16) == 0);
+    CHECK(release(big) == Release::released);
+    CHECK(resize_in_place(big, 16) == 0);
+
+    int on_the_stack = 0;
+    CHECK(resize_in_place(nullptr, 16) == 0);
+    CHECK(resize_in_place(&on_the_stack, 16) == 0);
+    const SizedBlock refused = allocate_at_least(16, 3);
+    CHECK(refused.address == nullptr && refused.bytes == 0);
+    const SizedBlock too_large = allocate_at_least(largest_request + 1, 16);
+    CHECK(too_large.address == nullptr && too_large.bytes == 0);
+}
+
+// Small deterministic generator (xorshift64*), so a failing sequence can be
+// run again.
+struct Draw final {
+    std::uint64_t state;
+    [[nodiscard]] std::uint64_t next() {
+        state ^= state >> 12;
+        state ^= state << 25;
+        state ^= state >> 27;
+        const std::uint64_t result = state * 0x2545F4914F6CDD1DULL;
+        return result;
+    }
+    [[nodiscard]] usize below(const usize limit) {
+        const usize result = static_cast<usize>(next() % limit);
+        return result;
+    }
+};
+
+struct GrowthTally final {
+    std::atomic<usize> failures{0};
+    std::atomic<usize> class_kept{0};
+    std::atomic<usize> single_grown{0};
+    std::atomic<usize> single_refused{0};
+    std::atomic<usize> single_shrunk{0};
+    std::atomic<usize> huge_grown{0};
+    std::atomic<usize> huge_shrunk{0};
+    std::atomic<int> first_line{0};
+};
+
+// Counts a failure and keeps the line of the first, for the report.
+void report(const char* const name, const GrowthTally& tally) {
+    std::printf("%s: in-class resizes %zu; pages of one block grown %zu, refused %zu, shrunk %zu; mappings grown %zu, "
+                "shrunk %zu\n",
+                name, tally.class_kept.load(), tally.single_grown.load(), tally.single_refused.load(),
+                tally.single_shrunk.load(), tally.huge_grown.load(), tally.huge_shrunk.load());
+}
+
+void fail_at(GrowthTally& tally, const int line) {
+    if (tally.failures.fetch_add(1) == 0) tally.first_line.store(line);
+}
+#define fail(tally) fail_at((tally), __LINE__)
+
+struct GrowthPlan final {
+    std::uint64_t seed{1};
+    usize steps{0};
+    usize live_limit{0};
+    // The most usable bytes live at once, and the largest request.
+    usize budget{0};
+    usize largest{0};
+};
+
+// A request size: mostly small, some pages of one block, a few mappings.
+[[nodiscard]] usize drawn_size(Draw& draw, const usize largest) {
+    const usize kind = draw.below(20);
+    usize result = 1 + draw.below(4096);
+    if (kind >= 10 && kind < 15) result = 4096 + draw.below(600000);
+    if (kind >= 15 && kind < 19) result = 524289 + draw.below(8 * 1024 * 1024);
+    if (kind == 19) result = 33554433 + draw.below(largest > 33554433 ? largest - 33554433 : 1);
+    return result < largest ? result : largest;
+}
+
+// The live blocks' ranges never overlap.
+[[nodiscard]] bool disjoint(std::vector<unsigned char*> live) {
+    std::sort(live.begin(), live.end());
+    for (usize index = 1; index < live.size(); ++index) {
+        if (live[index - 1] + usable_size(live[index - 1]) > live[index]) return false;
+    }
+    return true;
+}
+
+// Releases a block after checking its marks. With no other thread
+// allocating (`alone`), the address is then no block at all.
+void release_checked(unsigned char* const block, GrowthTally& tally, const bool alone) {
+    if (!marked(block, usable_size(block))) fail(tally);
+    if (release(block) != Release::released) fail(tally);
+    if (alone && (usable_size(block) != 0 || resize_in_place(block, 16) != 0)) fail(tally);
+}
+
+// What kind of block a live block is, from the allocator's own records: a
+// mapping of its own (its directory cell is not a region's), a page of one
+// block, or a block of a class.
+enum class BlockKind : unsigned char { in_class, single, huge };
+
+[[nodiscard]] BlockKind kind_of(const unsigned char* const block) {
+    using namespace stxlib::stx_minmallocpp;
+    const stxlib::uptr value = reinterpret_cast<stxlib::uptr>(block);
+    if (directory_cell(static_cast<usize>(value >> region_shift)) != cell_region) return BlockKind::huge;
+    const stxlib::uptr base = region_base_of(value);
+    const stxlib::u32 code = slice_heads(base)[static_cast<usize>(value - base) >> slice_shift].load();
+    const bool alone = page_metas(base)[code - 1].class_index == singleton_class;
+    const BlockKind result = alone ? BlockKind::single : BlockKind::in_class;
+    return result;
+}
+
+// One sequence: allocate_at_least, resize_in_place (grow, shrink, either
+// side of the current size), release and trim, drawn at random; blocks
+// taken from `in` join this thread's, and some are handed to `out`.
+void run_growth(const GrowthPlan plan, GrowthTally& tally, Slot* const in, Slot* const out) {
+    Draw draw{.state = plan.seed * 0x9E3779B97F4A7C15ULL + 1};
+    std::vector<unsigned char*> live{};
+    usize held = 0;
+    for (usize step = 0; step < plan.steps; ++step) {
+        if (in != nullptr) {
+            unsigned char* const taken = static_cast<unsigned char*>(in->block.exchange(nullptr));
+            if (taken != nullptr) {
+                if (!marked(taken, usable_size(taken))) fail(tally);
+                live.push_back(taken);
+                held = held + usable_size(taken);
+            }
+        }
+        const usize action = draw.below(100);
+        if (action < 2) {
+            stxlib::stx_minmallocpp::trim();
+            continue;
+        }
+        if (live.empty() || (action < 40 && live.size() < plan.live_limit)) {
+            const usize size = drawn_size(draw, plan.largest);
+            if (held + size > plan.budget) continue;
+            const usize alignment = draw.below(4) != 0 ? 16 : static_cast<usize>(1) << (4 + draw.below(18));
+            const SizedBlock made = allocate_at_least(size, alignment);
+            unsigned char* const block = static_cast<unsigned char*>(made.address);
+            if (block == nullptr || made.bytes < size || made.bytes != usable_size(block) || !aligned_to(block, alignment)) {
+                fail(tally);
+                continue;
+            }
+            mark(block, 0, made.bytes);
+            live.push_back(block);
+            held = held + made.bytes;
+            continue;
+        }
+        const usize which = draw.below(live.size());
+        unsigned char* const block = live[which];
+        const usize before = usable_size(block);
+        if (action < 75) {
+            // Grow (to up to three times), shrink (to as little as an
+            // eighth), or a size near the current one.
+            const usize how = draw.below(3);
+            usize wanted = before + 1 + draw.below(before * 2);
+            if (how == 1) wanted = 1 + before / 8 + draw.below(before);
+            if (how == 2) wanted = before > 64 ? before - 32 + draw.below(64) : 1 + draw.below(128);
+            if (wanted > before && held + wanted - before > plan.budget) continue;
+            const usize after = resize_in_place(block, wanted);
+            const usize reported = usable_size(block);
+            const BlockKind kind = kind_of(block);
+            const bool huge = kind == BlockKind::huge;
+            const bool single = kind == BlockKind::single;
+            if (after == 0) {
+                if (reported != before) fail(tally);
+                if (single && wanted > before) static_cast<void>(tally.single_refused.fetch_add(1));
+                continue;
+            }
+            if (after < wanted || after != reported) fail(tally);
+            const usize kept = after < before ? after : before;
+            if (!marked(block, kept)) fail(tally);
+            if (after > before) mark(block, before, after);
+            held = held + after - before;
+            if (kind == BlockKind::in_class) {
+                if (after != before) fail(tally);
+                static_cast<void>(tally.class_kept.fetch_add(1));
+            } else if (single) {
+                static_cast<void>((after > before ? tally.single_grown : tally.single_shrunk).fetch_add(1));
+            } else if (huge && after != before) {
+                static_cast<void>((after > before ? tally.huge_grown : tally.huge_shrunk).fetch_add(1));
+            }
+        } else if (out != nullptr && action < 82) {
+            unsigned char* const displaced = static_cast<unsigned char*>(out->block.exchange(block));
+            live[which] = live.back();
+            live.pop_back();
+            held = held - before;
+            if (displaced != nullptr) {
+                // Its neighbour did not take it: it comes back here.
+                live.push_back(displaced);
+                held = held + usable_size(displaced);
+            }
+        } else {
+            release_checked(block, tally, out == nullptr);
+            live[which] = live.back();
+            live.pop_back();
+            held = held - before;
+        }
+        if (!disjoint(live)) fail(tally);
+    }
+    for (unsigned char* const block : live) release_checked(block, tally, out == nullptr);
+}
+
+void growth_sequences() {
+    GrowthTally tally{};
+    const GrowthPlan plan{.seed = 7, .steps = 6000, .live_limit = 64, .budget = 768 * 1024 * 1024, .largest = 72 * 1024 * 1024};
+    run_growth(plan, tally, nullptr, nullptr);
+    report("growth sequences", tally);
+    if (tally.failures.load() != 0) std::printf("growth sequences: %zu failures, the first at line %d\n", tally.failures.load(), tally.first_line.load());
+    CHECK(tally.failures.load() == 0);
+    // Every kind was resized in place, not only refused.
+    CHECK(tally.class_kept.load() != 0);
+    CHECK(tally.single_grown.load() != 0 && tally.single_shrunk.load() != 0);
+    CHECK(tally.huge_grown.load() != 0 && tally.huge_shrunk.load() != 0);
+}
+
+// The same sequences on four threads at once, each handing some blocks to
+// the next (which resizes and releases them: a block's owner may be any
+// thread), so resizes race allocations, releases (local and remote) and
+// trims of neighbouring pages in the same regions. Overlap is checked
+// through the marks here: a block another thread's block overlaps has its
+// bytes changed.
+void growth_across_threads() {
+    constexpr usize members = 4;
+    GrowthTally tally{};
+    Slot slots[members]{};
+    std::vector<std::thread> threads{};
+    for (usize member = 0; member < members; ++member) {
+        const GrowthPlan plan{.seed = 100 + member, .steps = 3000, .live_limit = 24, .budget = 160 * 1024 * 1024,
+                              .largest = 40 * 1024 * 1024};
+        threads.emplace_back(run_growth, plan, std::ref(tally), &slots[member], &slots[(member + 1) % members]);
+    }
+    for (std::thread& thread : threads) thread.join();
+    report("growth across threads", tally);
+    GrowthTally left{};
+    for (Slot& slot : slots) {
+        unsigned char* const block = static_cast<unsigned char*>(slot.block.exchange(nullptr));
+        if (block != nullptr) release_checked(block, left, true);
+    }
+    if (tally.failures.load() != 0) std::printf("growth across threads: %zu failures, the first at line %d\n", tally.failures.load(), tally.first_line.load());
+    CHECK(tally.failures.load() == 0 && left.failures.load() == 0);
+    CHECK(tally.single_grown.load() != 0 && tally.huge_grown.load() != 0);
+}
+
 void trim_then_use() {
     stxlib::stx_minmallocpp::trim();
     fill_and_drain(96, 4000, 7);
@@ -473,6 +813,9 @@ int main() {
     thread_exits_leaving_part_used_pages();
     blocks_round_a_ring();
     trim_then_use();
+    growth_rules();
+    growth_sequences();
+    growth_across_threads();
     const int status = stxlib_tests::finish("stxlib stx_minmallocpp");
     return status;
 }

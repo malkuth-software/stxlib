@@ -21,8 +21,13 @@ struct ConstructTag final {};
 
 } // namespace stxlib::detail
 
-[[nodiscard]] inline void* operator new(const stxlib::usize, const stxlib::detail::ConstructTag,
-                                        void* const storage) noexcept {
+// returns_nonnull: a non-throwing allocation function obliges the
+// new-expression to test its result for null before constructing
+// ([expr.new]); construct()'s storage is never null (its requirement), so the
+// attribute removes that test and its branch from every construction.
+[[nodiscard]] [[gnu::returns_nonnull]] inline void* operator new(const stxlib::usize,
+                                                                 const stxlib::detail::ConstructTag,
+                                                                 void* const storage) noexcept {
     return storage;
 }
 

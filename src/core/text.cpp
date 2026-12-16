@@ -185,17 +185,39 @@ bool Utf8String::operator!=(const Utf8String& other) const noexcept {
     return !equal;
 }
 
+// Grows the heap block where it lies to hold `next` bytes and the NUL:
+// true when it did, with the capacity every byte of the block but the NUL's
+// (memory.hpp, "Growth"); false, nothing changed, for inline text or a
+// block that cannot grow.
+bool Utf8String::grow_in_place(const usize next) noexcept {
+    if (!on_heap()) return false;
+    const usize bytes_now = detail::vocabulary_resize_in_place(storage_.block, next + 1);
+    if (bytes_now == 0) return false;
+    capacity_ = bytes_now - 1;
+    return true;
+}
+
+// A new block for at least `next` bytes and the NUL, with `room` set to the
+// capacity it gives; null, `room` 0, when the allocator refuses.
+char* Utf8String::grown_block(const usize next, usize& room) noexcept {
+    const memory::SizedBlock block = detail::vocabulary_allocate_at_least(next + 1, 1);
+    room = block.address != nullptr ? block.bytes - 1 : 0;
+    char* const result = static_cast<char*>(block.address);
+    return result;
+}
+
 OperationStatus Utf8String::reserve(const usize wanted) noexcept {
     if (wanted <= capacity_) return OperationStatus::success();
     if (wanted == usize_max) return OperationStatus::failure(text_too_long("stxlib.text.reserve"));
     const usize next = detail::grown_capacity<usize>(capacity_, wanted, 1);
-    void* const block = detail::vocabulary_allocate(next + 1, 1);
-    if (block == nullptr) return OperationStatus::failure(text_exhausted("stxlib.text.reserve"));
-    char* const target = static_cast<char*>(block);
+    if (grow_in_place(next)) return OperationStatus::success();
+    usize room = 0;
+    char* const target = grown_block(next, room);
+    if (target == nullptr) return OperationStatus::failure(text_exhausted("stxlib.text.reserve"));
     std::memcpy(target, bytes(), count_ + 1);
     if (on_heap()) detail::vocabulary_release(storage_.block);
     storage_.block = target;
-    capacity_ = next;
+    capacity_ = room;
     return OperationStatus::success();
 }
 
@@ -308,6 +330,14 @@ OperationStatus Utf8String::replace_checked(const usize offset, const usize leng
     const TextView suffix = detail::TextViewAccess::adopt_validated(current + end, count_ - end);
     const bool aliased = !text.empty() && points_into(text.data(), current, capacity_ + 1);
 
+    // A text from outside this string may grow its block where it lies,
+    // then take the in-place edit below. Aliased text keeps the scratch and
+    // new-block paths: an in-place edit would overwrite the text it reads.
+    if (new_count > capacity_ && !aliased) {
+        const usize wanted = detail::grown_capacity<usize>(capacity_, new_count, 1);
+        static_cast<void>(grow_in_place(wanted));
+    }
+
     if (new_count <= capacity_ && !aliased) {
         // In place: move the suffix to its new position (the ranges may
         // overlap, hence memmove), then write the text. The text lies
@@ -341,13 +371,13 @@ OperationStatus Utf8String::replace_checked(const usize offset, const usize leng
     // Growth: a new block, built while the old storage (and any text
     // borrowed from it) is still alive, then adopted.
     const usize next = detail::grown_capacity<usize>(capacity_, new_count, 1);
-    void* const block = detail::vocabulary_allocate(next + 1, 1);
-    if (block == nullptr) return OperationStatus::failure(text_exhausted(operation));
-    char* const target = static_cast<char*>(block);
+    usize room = 0;
+    char* const target = grown_block(next, room);
+    if (target == nullptr) return OperationStatus::failure(text_exhausted(operation));
     join_into(target, prefix, text, suffix);
     if (on_heap()) detail::vocabulary_release(storage_.block);
     storage_.block = target;
-    capacity_ = next;
+    capacity_ = room;
     count_ = new_count;
     return OperationStatus::success();
 }

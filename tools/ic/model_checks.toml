@@ -50,6 +50,33 @@ runs = [
 ]
 
 [[check]]
+id = "stxlib.stx_minmallocpp.growth_weak_memory"
+declaration = "src/state/stx_minmallocpp/allocator.ic.toml"
+tool = "GenMC"
+level = "model-checked"
+method = "GenMC (RC11) over proofs/genmc/stx_minmallocpp_growth.c: two scenarios pass, one broken variant fails (the two race variants, which GenMC reports as races and not as a named assertion, are run by hand: the model's header)."
+premises = [
+  "the model's steps are the code's (each names the function of heap.cpp or region.cpp it copies)",
+  "the structure lock is an acquire on taking and a release on letting go, modelled as a mutex",
+  "a region of 4 slices in 2 units and four threads (grower, neighbour, trimmer, reader) show every ordering of the operations on one run's neighbours",
+  "GenMC explores every execution RC11 allows for the model's bounded loops",
+]
+sources = [
+  "proofs/genmc/stx_minmallocpp_growth.c",
+  "src/state/stx_minmallocpp/heap.cpp",
+  "src/state/stx_minmallocpp/region.cpp",
+  "src/state/stx_minmallocpp/allocator.cpp",
+]
+passing_text = "No errors were detected"
+failing_status = 42
+failing_text = "Assertion violation"
+runs = [
+  { command = ["genmc", "--", "-DSCENARIO=1", "proofs/genmc/stx_minmallocpp_growth.c"], expect = "pass" },
+  { command = ["genmc", "--", "-DSCENARIO=2", "proofs/genmc/stx_minmallocpp_growth.c"], expect = "pass" },
+  { command = ["genmc", "--", "-DSCENARIO=1", "-DBROKEN_UNCOUNTED_GROW", "proofs/genmc/stx_minmallocpp_growth.c"], expect = "fail", failing_text = "Assertion violation: used[unit] == taken_in_unit[unit]" },
+]
+
+[[check]]
 id = "stxlib.io.detail.lane.protocol_weak_memory"
 declaration = "src/core/io/lane.ic.toml"
 tool = "GenMC"

@@ -20,7 +20,7 @@ and a header differ, the header wins and the page is a defect.
 | [Threads, locks and the atomic pool](threads.md) | `threads.hpp`, `thread_pool.hpp`, `atomic_word.hpp`, `stop_token.hpp`, `thread_records.hpp`, `thread_safety.hpp` |
 | [Callbacks, UniqueCallback and trivial relocation](callables-and-relocation.md) | `unique_callback.hpp`, `callback.hpp`, `trivial_relocation.hpp`, `fallible_copy.hpp` |
 | [Owned vocabulary](vocabulary.md) | `types.hpp`, `view.hpp`, `text_view.hpp`, `text.hpp`, `buffer.hpp`, `vector.hpp`, `optional.hpp`, `unique.hpp`, `shared.hpp`, `handle.hpp`, `identity.hpp`, `result.hpp`, `error.hpp`, `require.hpp`, `fail_fast.hpp`, `casts.hpp` |
-| [Memory: the allocator, fixed regions and sealed pages](memory.md) | `memory.hpp`, `fixed_region.hpp`, `pages.hpp` |
+| [Memory: the allocator, fixed regions and sealed pages](memory.md) | `memory.hpp`, `std_allocator.hpp`, `fixed_region.hpp`, `pages.hpp` |
 | [Text processing](text.md) | `ascii.hpp`, `case_folding.hpp`, `transcode.hpp`, `unicode_properties.hpp`, `search.hpp`, `textlayout.hpp`, `markdown.hpp`, `syntax.hpp`, `json.hpp` |
 | [Glyphs: fonts, shaping, hinting and rasterizing](glyphs.md) | `font_file.hpp`, `glyph_store.hpp`, `glyph_shape.hpp`, `glyph_hinter.hpp`, `glyph_mask.hpp`, `glyph_face.hpp` |
 | [Other algorithms](algorithms.md) | `hash.hpp`, `crc32c.hpp`, `math.hpp`, `rounding.hpp`, `simd.hpp`, `heap.hpp`, `calendar.hpp`, `precedence.hpp`, `voting.hpp`, `row_height_index.hpp` |

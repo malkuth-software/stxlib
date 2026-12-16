@@ -94,16 +94,17 @@ public:
             }
             next = next * 2;
         }
-        void* const block = memory::allocate(next * sizeof(Element), alignof(Element));
-        if (block == nullptr) {
+        // The capacity is every whole element the block holds.
+        const memory::SizedBlock block = memory::allocate_at_least(next * sizeof(Element), alignof(Element));
+        if (block.address == nullptr) {
             return false;
         }
         if (length != 0) {
-            std::memcpy(block, static_cast<const void*>(elements), length * sizeof(Element));
+            std::memcpy(block.address, static_cast<const void*>(elements), length * sizeof(Element));
         }
         Element* const previous = elements;
-        elements = static_cast<Element*>(block);
-        capacity = next;
+        elements = static_cast<Element*>(block.address);
+        capacity = block.bytes / sizeof(Element);
         memory::release(previous);
         return true;
     }

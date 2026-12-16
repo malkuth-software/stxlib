@@ -322,13 +322,54 @@
       ]
     },
     {
+      "id": "stxlib.stx_minmallocpp.growth_weak_memory",
+      "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
+      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
+      "sources": {
+        "proofs/genmc/stx_minmallocpp_growth.c": "179c645cefb4a53ed8195eb02efffa5af1ae79924f2654514242fc67668a2d62",
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43",
+        "src/state/stx_minmallocpp/region.cpp": "50e6caa3cda764ef5b98718460057c4f65a2e6b2df2e36fdb958303e775b4350",
+        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+      },
+      "level": "model-checked",
+      "tool": "GenMC",
+      "method": "GenMC (RC11) over proofs/genmc/stx_minmallocpp_growth.c: two scenarios pass, one broken variant fails (the two race variants, which GenMC reports as races and not as a named assertion, are run by hand: the model's header).",
+      "premises": [
+        "the model's steps are the code's (each names the function of heap.cpp or region.cpp it copies)",
+        "the structure lock is an acquire on taking and a release on letting go, modelled as a mutex",
+        "a region of 4 slices in 2 units and four threads (grower, neighbour, trimmer, reader) show every ordering of the operations on one run's neighbours",
+        "GenMC explores every execution RC11 allows for the model's bounded loops"
+      ],
+      "recorded": "2026-12-15",
+      "runs": [
+        {
+          "command": "genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_growth.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=2 proofs/genmc/stx_minmallocpp_growth.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=1 -DBROKEN_UNCOUNTED_GROW proofs/genmc/stx_minmallocpp_growth.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
+        }
+      ]
+    },
+    {
       "id": "stxlib.stx_minmallocpp.ownership_weak_memory",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
-      "declaration_sha256": "598fd023facf8633d11a04a8196dba8f630a591c6254714d7c71945c3264c12e",
+      "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
       "sources": {
         "proofs/genmc/stx_minmallocpp_ownership.c": "4ace14826c29b35a221afa9962aa482fd118b4ea83b54bfa890995178a1ed482",
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5",
-        "src/state/stx_minmallocpp/page.hpp": "b5a2da555cb069e2f48395fcc1108ccba9adf10fb2797f3ed83f08967c661c71"
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43",
+        "src/state/stx_minmallocpp/page.hpp": "59358f00e8c836b4ee4ef90a5f4029eae1b9f762d2aa6a48a08eca8ae500878f"
       },
       "level": "model-checked",
       "tool": "GenMC",

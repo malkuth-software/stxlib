@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "src/state/stx_minmallocpp/allocator.ic.toml",
-    "sha256": "598fd023facf8633d11a04a8196dba8f630a591c6254714d7c71945c3264c12e"
+    "sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -22,7 +22,7 @@
       "evidence": "generated check stxlib::stx_minmallocpp::ic::admits_allocate, called in src/state/stx_minmallocpp/allocator.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4"
+        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
       }
     },
     {
@@ -38,7 +38,40 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4"
+        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+      }
+    },
+    {
+      "id": "stxlib.stx_minmallocpp.allocate_at_least.requires.allocate",
+      "kind": "entry-check",
+      "statement": "allocate_at_least runs only when power_of_two(alignment) and alignment <= alignment_limit and size <= largest_request; otherwise returns null, unchanged.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "the generated predicate is the clause (tools/ic_declarations.py writes both from one text)",
+        "the guard's arguments are the declared parameters (as read at each site)"
+      ],
+      "status": "discharged",
+      "evidence": "generated check stxlib::stx_minmallocpp::ic::admits_allocate, called in src/state/stx_minmallocpp/allocator.cpp",
+      "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
+      "proved_against": {
+        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+      }
+    },
+    {
+      "id": "stxlib.stx_minmallocpp.allocate_at_least.refusal.allocate",
+      "kind": "refusal-leaves",
+      "statement": "Unless power_of_two(alignment) and alignment <= alignment_limit and size <= largest_request, allocate_at_least changes nothing observable.",
+      "level": "deduced",
+      "tool": "tools/ic_deduce.py",
+      "premises": [
+        "a const local's initializer changes nothing observable (it reads)",
+        "an earlier guard's refusal path ends in a return"
+      ],
+      "status": "discharged",
+      "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
+      "proved_against": {
+        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
       }
     },
     {
@@ -107,10 +140,10 @@
         "src/state/stx_minmallocpp: page\\.summary\\s*=[^=] => S"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4",
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5",
-        "src/state/stx_minmallocpp/page.hpp": "b5a2da555cb069e2f48395fcc1108ccba9adf10fb2797f3ed83f08967c661c71",
-        "src/state/stx_minmallocpp/heap.hpp": "09bef05f29ec0c400ec345a5dd06c421ebed736fecf412849a6a2f7119a553de"
+        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4",
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43",
+        "src/state/stx_minmallocpp/page.hpp": "59358f00e8c836b4ee4ef90a5f4029eae1b9f762d2aa6a48a08eca8ae500878f",
+        "src/state/stx_minmallocpp/heap.hpp": "bde1d8fac0d30174b0f9956a4126fd1ac5c46d6335368a679e3a7fc33955c0b6"
       }
     },
     {
@@ -133,8 +166,8 @@
       },
       "proved_against": {
         "proofs/genmc/stx_minmallocpp_ownership.c": "4ace14826c29b35a221afa9962aa482fd118b4ea83b54bfa890995178a1ed482",
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5",
-        "src/state/stx_minmallocpp/page.hpp": "b5a2da555cb069e2f48395fcc1108ccba9adf10fb2797f3ed83f08967c661c71"
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43",
+        "src/state/stx_minmallocpp/page.hpp": "59358f00e8c836b4ee4ef90a5f4029eae1b9f762d2aa6a48a08eca8ae500878f"
       },
       "runs": [
         {
@@ -170,6 +203,52 @@
       ]
     },
     {
+      "id": "stxlib.stx_minmallocpp.growth_weak_memory",
+      "kind": "stated",
+      "statement": "Under every execution the C11 memory model allows, resizing a page of one block in place while other threads release a neighbouring page, allocate, trim and read the block's size keeps every slice in exactly one run, never gives one slice to two blocks, never decommits a unit a grown block uses, and has no data race.",
+      "level": "model-checked",
+      "tool": "GenMC",
+      "premises": [
+        "the model's steps are the code's (each names the function of heap.cpp or region.cpp it copies)",
+        "the structure lock is an acquire on taking and a release on letting go, modelled as a mutex",
+        "a region of 4 slices in 2 units and four threads (grower, neighbour, trimmer, reader) show every ordering of the operations on one run's neighbours",
+        "GenMC explores every execution RC11 allows for the model's bounded loops"
+      ],
+      "status": "discharged",
+      "method": "GenMC (RC11) over proofs/genmc/stx_minmallocpp_growth.c: two scenarios pass, one broken variant fails (the two race variants, which GenMC reports as races and not as a named assertion, are run by hand: the model's header).",
+      "covered_by": {
+        "mechanism": "model check",
+        "file": "tools/ic/model_checks.toml",
+        "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
+      },
+      "proved_against": {
+        "proofs/genmc/stx_minmallocpp_growth.c": "179c645cefb4a53ed8195eb02efffa5af1ae79924f2654514242fc67668a2d62",
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43",
+        "src/state/stx_minmallocpp/region.cpp": "50e6caa3cda764ef5b98718460057c4f65a2e6b2df2e36fdb958303e775b4350",
+        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+      },
+      "runs": [
+        {
+          "command": "genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_growth.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=2 proofs/genmc/stx_minmallocpp_growth.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=1 -DBROKEN_UNCOUNTED_GROW proofs/genmc/stx_minmallocpp_growth.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
+        }
+      ]
+    },
+    {
       "id": "stxlib.stx_minmallocpp.bit_made_free",
       "kind": "stated",
       "statement": "A page made with its blocks free: every block free, none held or pending.",
@@ -189,7 +268,7 @@
         "src/state/stx_minmallocpp/heap.cpp: if (remote_cells[word].load() != 0) integrity_stop(Integrity::released_into_freed_page);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5"
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43"
       }
     },
     {
@@ -210,7 +289,7 @@
         "src/state/stx_minmallocpp/heap.cpp: page.summary = plan.words >= word_bits ? u64_max : (static_cast<u64>(1) << plan.words) - 1;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5"
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43"
       }
     },
     {
@@ -233,7 +312,7 @@
         "src/state/stx_minmallocpp/heap.cpp: page.live = plan.blocks_free ? 0 : static_cast<u32>(plan.capacity);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5"
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43"
       }
     },
     {
@@ -255,7 +334,7 @@
         "src/state/stx_minmallocpp/heap.cpp: free_cells[word].store(free_bits, std::memory_order_relaxed);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5"
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43"
       }
     },
     {
@@ -276,7 +355,7 @@
         "src/state/stx_minmallocpp/heap.cpp: page.summary = 0;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5"
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43"
       }
     },
     {
@@ -299,7 +378,7 @@
         "src/state/stx_minmallocpp/heap.cpp: page.live = plan.blocks_free ? 0 : static_cast<u32>(plan.capacity);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5"
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43"
       }
     },
     {
@@ -325,7 +404,7 @@
         "src/state/stx_minmallocpp/heap.hpp: cell.store(word & (word - 1), std::memory_order_relaxed);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.hpp": "09bef05f29ec0c400ec345a5dd06c421ebed736fecf412849a6a2f7119a553de"
+        "src/state/stx_minmallocpp/heap.hpp": "bde1d8fac0d30174b0f9956a4126fd1ac5c46d6335368a679e3a7fc33955c0b6"
       }
     },
     {
@@ -347,7 +426,7 @@
         "src/state/stx_minmallocpp/heap.hpp: cell.store(word & (word - 1), std::memory_order_relaxed);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.hpp": "09bef05f29ec0c400ec345a5dd06c421ebed736fecf412849a6a2f7119a553de"
+        "src/state/stx_minmallocpp/heap.hpp": "bde1d8fac0d30174b0f9956a4126fd1ac5c46d6335368a679e3a7fc33955c0b6"
       }
     },
     {
@@ -376,7 +455,7 @@
         "src/state/stx_minmallocpp/heap.hpp: page.live = page.live + 1;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.hpp": "09bef05f29ec0c400ec345a5dd06c421ebed736fecf412849a6a2f7119a553de"
+        "src/state/stx_minmallocpp/heap.hpp": "bde1d8fac0d30174b0f9956a4126fd1ac5c46d6335368a679e3a7fc33955c0b6"
       }
     },
     {
@@ -404,7 +483,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: free_cell.store(known | bit, std::memory_order_relaxed);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4"
+        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
       }
     },
     {
@@ -426,7 +505,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: page.summary = page.summary | (static_cast<u64>(1) << word);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4"
+        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
       }
     },
     {
@@ -458,7 +537,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: page.live = page.live - 1;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4"
+        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
       }
     },
     {
@@ -487,7 +566,7 @@
         "src/state/stx_minmallocpp/heap.cpp: if ((before & bit) != 0) return Release::refused;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5"
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43"
       }
     },
     {
@@ -517,7 +596,7 @@
         "src/state/stx_minmallocpp/heap.cpp: const u64 before = remote_cell.fetch_or(bit);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5"
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43"
       }
     },
     {
@@ -546,7 +625,7 @@
         "src/state/stx_minmallocpp/page.hpp: free_cells[word].store(known | released, std::memory_order_relaxed);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/page.hpp": "b5a2da555cb069e2f48395fcc1108ccba9adf10fb2797f3ed83f08967c661c71"
+        "src/state/stx_minmallocpp/page.hpp": "59358f00e8c836b4ee4ef90a5f4029eae1b9f762d2aa6a48a08eca8ae500878f"
       }
     },
     {
@@ -568,7 +647,7 @@
         "src/state/stx_minmallocpp/page.hpp: page.summary = page.summary | (static_cast<u64>(1) << word);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/page.hpp": "b5a2da555cb069e2f48395fcc1108ccba9adf10fb2797f3ed83f08967c661c71"
+        "src/state/stx_minmallocpp/page.hpp": "59358f00e8c836b4ee4ef90a5f4029eae1b9f762d2aa6a48a08eca8ae500878f"
       }
     },
     {
@@ -601,7 +680,7 @@
         "src/state/stx_minmallocpp/page.hpp: page.live = page.live - count;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/page.hpp": "b5a2da555cb069e2f48395fcc1108ccba9adf10fb2797f3ed83f08967c661c71"
+        "src/state/stx_minmallocpp/page.hpp": "59358f00e8c836b4ee4ef90a5f4029eae1b9f762d2aa6a48a08eca8ae500878f"
       }
     },
     {
@@ -625,7 +704,7 @@
         "src/state/stx_minmallocpp/heap.cpp: page.summary = page.summary & (page.summary - 1);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5"
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43"
       }
     },
     {
@@ -650,7 +729,7 @@
         "src/state/stx_minmallocpp/heap.cpp: if (remote_cells[word].load() != 0) integrity_stop(Integrity::released_into_freed_page);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5"
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43"
       }
     },
     {
@@ -661,7 +740,7 @@
       "tool": "tools/ic_deduce.py",
       "premises": [
         "the region's metadata (slice heads, page records, free and remote words: the slices below first_data_slice) and the directory are not the block or its neighbours (layout.hpp, page.hpp)",
-        "the metadata accessors (slice_heads, page_metas, free_words, remote_words, directory) return pointers outside the block and its neighbours",
+        "the metadata accessors (slice_heads, page_metas, free_words, remote_words, directory, locate_live) return pointers outside the block and its neighbours",
         "a member function of an atomic or of metadata takes the value, not memory at it",
         "a statement after a function's last refusal is on no refused path of that function"
       ],
@@ -683,14 +762,15 @@
         "page_metas",
         "free_words",
         "remote_words",
-        "directory"
+        "directory",
+        "locate_live"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4",
-        "src/state/stx_minmallocpp/region.hpp": "7028d14e74c9f2470d9693168602ac0d5b0be5ec15ceee28f387c7da026fa709",
-        "src/state/stx_minmallocpp/page.hpp": "b5a2da555cb069e2f48395fcc1108ccba9adf10fb2797f3ed83f08967c661c71",
-        "src/state/stx_minmallocpp/region.cpp": "4c4167d1cc46fc1388294b36e996e8b3ef1d8eb1bda9296c01e44bf73a95f823",
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5"
+        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4",
+        "src/state/stx_minmallocpp/region.hpp": "b7d619bfb77304e45e38c00f0c27568e486ef63571352517cb9f52e8e5570a73",
+        "src/state/stx_minmallocpp/page.hpp": "59358f00e8c836b4ee4ef90a5f4029eae1b9f762d2aa6a48a08eca8ae500878f",
+        "src/state/stx_minmallocpp/region.cpp": "50e6caa3cda764ef5b98718460057c4f65a2e6b2df2e36fdb958303e775b4350",
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43"
       }
     },
     {
@@ -717,7 +797,7 @@
         "src/state/stx_minmallocpp/heap.hpp: page.live = page.live + 1;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.hpp": "09bef05f29ec0c400ec345a5dd06c421ebed736fecf412849a6a2f7119a553de"
+        "src/state/stx_minmallocpp/heap.hpp": "bde1d8fac0d30174b0f9956a4126fd1ac5c46d6335368a679e3a7fc33955c0b6"
       }
     },
     {
@@ -748,7 +828,7 @@
         "src/state/stx_minmallocpp/allocator.cpp: page.live = page.live - 1;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/allocator.cpp": "3c62da3753d5eb0c70e29afcffd74ca12c0d2ce434560405c3dd6bd5123b90e4"
+        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
       }
     },
     {
@@ -778,7 +858,7 @@
         "src/state/stx_minmallocpp/page.hpp: page.live = page.live - count;"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/page.hpp": "b5a2da555cb069e2f48395fcc1108ccba9adf10fb2797f3ed83f08967c661c71"
+        "src/state/stx_minmallocpp/page.hpp": "59358f00e8c836b4ee4ef90a5f4029eae1b9f762d2aa6a48a08eca8ae500878f"
       }
     },
     {
@@ -808,7 +888,7 @@
         "src/state/stx_minmallocpp/heap.cpp: page.live = plan.blocks_free ? 0 : static_cast<u32>(plan.capacity);"
       ],
       "proved_against": {
-        "src/state/stx_minmallocpp/heap.cpp": "aa77d4a155e5086dee3d28e52583a7cbdca45a2c7b9eb554d67dbea2fd6eb3d5"
+        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43"
       }
     }
   ]

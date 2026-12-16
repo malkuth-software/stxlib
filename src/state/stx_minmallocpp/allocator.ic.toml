@@ -61,6 +61,18 @@ returns = { type = "void*", owns = "caller" }
 engine = { invoke = "object.keep(::stxlib::stx_minmallocpp::allocate(size, alignment), size)", needs = "live", ranges = { size = "[0, 65536]", alignment = "[1, 4096]" }, result_type = "void*", failed_when = "result == nullptr", expect = ["(reinterpret_cast<stxlib::uptr>(result) & (alignment - 1)) == 0"] }
 
 [[call]]
+name = "allocate_at_least"
+kind = "free"
+declarations = ["[[nodiscard]] SizedBlock allocate_at_least(usize size, usize alignment) noexcept;"]
+parameters = { size = "usize", alignment = "usize" }
+requires = [
+  { holds = "power_of_two(alignment) and alignment <= alignment_limit and size <= largest_request", refuses = "null", check = "allocate" },
+]
+fails = [{ failure = "exhausted", when = "the host refuses address space or memory, or a fixed table is full: {null, 0}, nothing else changes" }]
+returns = { type = "SizedBlock", owns = "caller" }
+engine = { invoke = "object.keep(::stxlib::stx_minmallocpp::allocate_at_least(size, alignment).address, size)", needs = "live", ranges = { size = "[0, 65536]", alignment = "[1, 4096]" }, result_type = "void*", failed_when = "result == nullptr", expect = ["(reinterpret_cast<stxlib::uptr>(result) & (alignment - 1)) == 0"] }
+
+[[call]]
 name = "release"
 kind = "free"
 declarations = ["[[nodiscard]] Release release(void* address) noexcept;"]
@@ -73,6 +85,13 @@ kind = "free"
 declarations = ["[[nodiscard]] usize usable_size(const void* address) noexcept;"]
 returns = { type = "usize" }
 engine = { skip = "a read of the allocator's records; the engine's blocks check sizes and refusals through allocate and release, and the direct tests cover it" }
+
+[[call]]
+name = "resize_in_place"
+kind = "free"
+declarations = ["[[nodiscard]] usize resize_in_place(void* address, usize size) noexcept;"]
+returns = { type = "usize" }
+engine = { skip = "changes a block's size in place, which the engine's blocks do not track; the direct tests check it over random sequences and threads (tests/stx_minmallocpp_direct_tests.cpp, growth)" }
 
 [[call]]
 name = "trim"
@@ -138,6 +157,22 @@ model_check = "tools/ic/model_checks.toml"
 premises = [
   "the model's steps are the code's (each names the line it copies; a change to heap.cpp or page.hpp's protocol changes the model)",
   "one page of one bitmap word and two releasing threads show every ordering of the protocol's operations on a page (the protocol's operations on one page touch only that page's state, free and remote words)",
+]
+
+# resize_in_place of a page of one block against the threads that touch
+# the same region (STXC F2): its run tables only under the structure lock,
+# its new slices published with release, its block_bytes read by
+# usable_size without a lock. Discharged by the runs tools/ic_record_run.py
+# records (model_check).
+[[obligation]]
+id = "growth_weak_memory"
+statement = "Under every execution the C11 memory model allows, resizing a page of one block in place while other threads release a neighbouring page, allocate, trim and read the block's size keeps every slice in exactly one run, never gives one slice to two blocks, never decommits a unit a grown block uses, and has no data race."
+method = "GenMC (RC11) over proofs/genmc/stx_minmallocpp_growth.c, a step-for-step model of resize_singleton, extend_run and shorten_run against free_page, take_run with make_page, decommit_idle_units and locate_live's reads, in two scenarios (grow then shrink; grow by two slices), and a deliberately broken variant that must fail (the grown slices not counted in their units); two more, run by hand since GenMC reports them as races rather than as an assertion, must report a race (the run extended without the lock; block_bytes written as a plain field)."
+model_check = "tools/ic/model_checks.toml"
+premises = [
+  "the model's steps are the code's (each names the function of heap.cpp or region.cpp it copies; a change there changes the model)",
+  "the structure lock is an acquire on taking and a release on letting go (page.hpp, LockScope), modelled as a mutex",
+  "a region of 4 slices in 2 units, a grower, a neighbour that releases and allocates, a trimmer and a reader show every ordering of those operations on one run's neighbours",
 ]
 
 # The steps of page_protocol (each a lemma the deducer proves; the words bit
@@ -287,7 +322,9 @@ paths = [
   "src/state/stx_minmallocpp/allocator.cpp: release_general: Release::refused",
   "src/state/stx_minmallocpp/region.cpp: release_huge: return false",
 ]
-metadata = ["slice_heads", "page_metas", "free_words", "remote_words", "directory"]
+# locate_live (allocator.cpp) returns where page_metas names the block's
+# page: a pointer into the region's page records, metadata as they are.
+metadata = ["slice_heads", "page_metas", "free_words", "remote_words", "directory", "locate_live"]
 
 # The page counter's invariant, step by step (IC4): for every page, the free
 # bits of its words and its live count together are its capacity,

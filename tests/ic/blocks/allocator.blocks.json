@@ -58,6 +58,55 @@
       "leaves": "unchanged"
     },
     {
+      "name": "stxlib.stx_minmallocpp.allocate_at_least",
+      "mode": "legal",
+      "call": "allocate_at_least",
+      "kind": "free",
+      "thread": "any",
+      "state": null,
+      "moves": null,
+      "inputs": [
+        {
+          "name": "size",
+          "type": "usize",
+          "bounded_by": [
+            "power_of_two(alignment) and alignment <= alignment_limit and size <= largest_request"
+          ]
+        },
+        {
+          "name": "alignment",
+          "type": "usize",
+          "bounded_by": [
+            "power_of_two(alignment) and alignment <= alignment_limit and size <= largest_request"
+          ]
+        }
+      ],
+      "requires": [
+        "power_of_two(alignment) and alignment <= alignment_limit and size <= largest_request"
+      ],
+      "fails": [
+        {
+          "failure": "exhausted",
+          "when": "the host refuses address space or memory, or a fixed table is full: {null, 0}, nothing else changes",
+          "leaves": "unchanged"
+        }
+      ],
+      "returns": {
+        "type": "SizedBlock",
+        "owns": "caller"
+      }
+    },
+    {
+      "name": "stxlib.stx_minmallocpp.allocate_at_least.misuse.allocate",
+      "mode": "misuse",
+      "call": "allocate_at_least",
+      "violates": "power_of_two(alignment) and alignment <= alignment_limit and size <= largest_request",
+      "expect": {
+        "kind": "null"
+      },
+      "leaves": "unchanged"
+    },
+    {
       "name": "stxlib.stx_minmallocpp.release",
       "mode": "legal",
       "call": "release",
@@ -74,6 +123,21 @@
       "name": "stxlib.stx_minmallocpp.usable_size",
       "mode": "legal",
       "call": "usable_size",
+      "kind": "free",
+      "thread": "any",
+      "state": null,
+      "moves": null,
+      "inputs": [],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "usize"
+      }
+    },
+    {
+      "name": "stxlib.stx_minmallocpp.resize_in_place",
+      "mode": "legal",
+      "call": "resize_in_place",
       "kind": "free",
       "thread": "any",
       "state": null,

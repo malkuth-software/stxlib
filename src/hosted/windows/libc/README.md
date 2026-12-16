@@ -25,6 +25,7 @@ conformance suite, `tests/msvc_runtime`) from `CMakeLists.txt` here.
 | `ctype.cpp`, `multibyte.cpp`, `locale.cpp` | character classes, UTF-8 and UTF-16 conversions, the one locale |
 | `time.cpp` | the 64-bit time functions, `strftime`, the time zone |
 | `math.cpp`, `fenv.cpp` | C17 7.12 in double and float, and `fenv.h` |
+| `float_control.cpp` | `float.h`'s control word (`_controlfp`, `_controlfp_s`, `_control87`, `_statusfp`, `_clearfp`) over MXCSR and the x87 words, or FPCR and FPSR |
 | `process.cpp`, `conio.cpp` | threads, `system`, `spawn` and `exec`, and console input and output |
 | `posix_names.cpp` | the POSIX names (`open`, `read`, `strdup`, ...), each forwarding to its underscore form |
 

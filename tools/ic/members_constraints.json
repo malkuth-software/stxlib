@@ -1331,6 +1331,12 @@
     },
     {
       "type": "stxlib::memory",
+      "member": "allocate_at_least",
+      "constraints": "Requires power_of_two(alignment), else returns SizedBlock{}, unchanged. Fails exhausted (memory is exhausted, or the size is not representable with the alignment's bookkeeping: a null address), unchanged. Returns SizedBlock, owned by the caller.",
+      "declaration": "include/stxlib/memory.ic.toml"
+    },
+    {
+      "type": "stxlib::memory",
       "member": "backend",
       "constraints": "No declared constraint.",
       "declaration": "include/stxlib/memory.ic.toml"
@@ -1339,6 +1345,12 @@
       "type": "stxlib::memory",
       "member": "release",
       "constraints": "Transfers the block from caller to the allocator.",
+      "declaration": "include/stxlib/memory.ic.toml"
+    },
+    {
+      "type": "stxlib::memory",
+      "member": "resize_in_place",
+      "constraints": "Returns usize.",
       "declaration": "include/stxlib/memory.ic.toml"
     },
     {
@@ -1421,6 +1433,12 @@
     },
     {
       "type": "stxlib::stx_minmallocpp",
+      "member": "allocate_at_least",
+      "constraints": "Requires power_of_two(alignment) and alignment <= alignment_limit and size <= largest_request, else returns null, unchanged. Fails exhausted (the host refuses address space or memory, or a fixed table is full: {null, 0}, nothing else changes), unchanged. Returns SizedBlock, owned by the caller.",
+      "declaration": "src/state/stx_minmallocpp/allocator.ic.toml"
+    },
+    {
+      "type": "stxlib::stx_minmallocpp",
       "member": "end_thread",
       "constraints": "No declared constraint.",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml"
@@ -1429,6 +1447,12 @@
       "type": "stxlib::stx_minmallocpp",
       "member": "release",
       "constraints": "Transfers the block from caller to allocator.",
+      "declaration": "src/state/stx_minmallocpp/allocator.ic.toml"
+    },
+    {
+      "type": "stxlib::stx_minmallocpp",
+      "member": "resize_in_place",
+      "constraints": "Returns usize.",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml"
     },
     {

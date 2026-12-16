@@ -351,6 +351,35 @@ void give_run(const uptr base, const usize slice, const usize count) noexcept {
     coalesce_and_insert(base, slice, count);
 }
 
+bool extend_run(const uptr base, const usize slice, const usize count, const usize extra) noexcept {
+    STX_MINMALLOCPP_CHECK(slice >= first_data_slice && count >= 1 && extra >= 1);
+    const usize end = slice + count;
+    if (end >= region_slices || extra > region_slices - end) return false;
+    // The slice after a taken run starts the next run; its tag is that
+    // run's length if it is free and 0 if it is taken (region.hpp).
+    u16* const lengths = run_lengths(base);
+    const usize length = lengths[end];
+    if (length < extra) return false;
+    remove_run(base, end, length);
+    const usize taken_end = end + extra;
+    lengths[taken_end - 1] = 0;
+    if (length > extra) insert_run(base, taken_end, length - extra);
+    if (!commit_run(base, end, extra)) {
+        // The run's last tag (end - 1) is 0, so this joins the slices with
+        // the rest of the free run only.
+        coalesce_and_insert(base, end, extra);
+        return false;
+    }
+    return true;
+}
+
+void shorten_run(const uptr base, const usize slice, const usize count, const usize keep) noexcept {
+    STX_MINMALLOCPP_CHECK(keep >= 1 && keep < count);
+    // The kept run's new last tag, so the tail does not coalesce with it.
+    run_lengths(base)[slice + keep - 1] = 0;
+    give_run(base, slice + keep, count - keep);
+}
+
 void decommit_idle_units() noexcept {
     for (usize region = 0; region < structure.region_count; ++region) {
         const uptr base = structure.region_bases[region];
@@ -429,7 +458,7 @@ void* allocate_huge(const usize bytes) noexcept {
     }
     HugeRecord& record = structure.huge[index];
     record.reserved_bytes = reserved;
-    record.committed_bytes = committed;
+    record.committed_bytes.store(committed, std::memory_order_relaxed);
     record.block.store(address);
     const usize first_cell = static_cast<usize>(address >> region_shift);
     const usize cells = huge_cells(reserved);
@@ -463,8 +492,28 @@ usize huge_usable_size(const u32 cell, const uptr address) noexcept {
     if (index >= huge_capacity || address == 0) return 0;
     const HugeRecord& record = structure.huge[index];
     if (record.block.load(std::memory_order_acquire) != address) return 0;
-    const usize bytes = record.committed_bytes;
+    const usize bytes = record.committed_bytes.load(std::memory_order_relaxed);
     return bytes;
+}
+
+usize resize_huge(const u32 cell, const uptr address, const usize bytes) noexcept {
+    const usize index = static_cast<usize>(cell - cell_huge_first);
+    if (index >= huge_capacity || address == 0) return 0;
+    HugeRecord& record = structure.huge[index];
+    if (record.block.load(std::memory_order_acquire) != address) return 0;
+    const usize wanted = round_up(bytes, structure.os_page);
+    if (wanted > record.reserved_bytes) return 0;
+    const usize committed = record.committed_bytes.load(std::memory_order_relaxed);
+    if (wanted > committed) {
+        void* const gained = reinterpret_cast<void*>(address + committed);
+        if (!os::commit(gained, wanted - committed)) return 0;
+    } else if (wanted < committed) {
+        // If the host refuses, the tail stays committed: memory, not
+        // correctness (os.hpp); it is the block's no longer either way.
+        os::decommit(reinterpret_cast<void*>(address + wanted), committed - wanted);
+    }
+    record.committed_bytes.store(wanted, std::memory_order_relaxed);
+    return wanted;
 }
 
 } // namespace stxlib::stx_minmallocpp

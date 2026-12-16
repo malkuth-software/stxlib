@@ -269,6 +269,25 @@ public:
         return address;
     }
 
+    // Keeps a block from allocate_at_least, its pattern over the size asked
+    // for, and returns it.
+    stxlib::memory::SizedBlock keep_sized(const stxlib::memory::SizedBlock block, const usize size) noexcept {
+        static_cast<void>(keep(block.address, size));
+        return block;
+    }
+
+    // Resizes one kept block in place (which, modulo the count) to `size`
+    // bytes: its usable bytes after, or 0, also when none is kept. A resize
+    // keeps the block's first bytes, so its pattern stays over what is left
+    // of it.
+    usize resize_at(const u32 which, const usize size) noexcept {
+        if (count_ == 0) return 0;
+        const usize index = which % count_;
+        const usize result = stxlib::memory::resize_in_place(addresses_[index], size);
+        if (result != 0 && size < sizes_[index]) sizes_[index] = size;
+        return result;
+    }
+
     // Releases one kept block (which, modulo the count); true when there was none.
     bool release_at(const u32 which) noexcept {
         if (count_ == 0) return true;

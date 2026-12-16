@@ -215,6 +215,16 @@ WHOLE_STEMS = ['afunix', 'cderr', 'dlgs', 'mcx', 'mmsyscom', 'mmsystem', 'nb30',
 # entries, 2 the kernel32 K32 ones), and the C library's SEEK_* origins, which
 # mmiscapi.h repeats for mmioSeek and stdio.h owns.
 OVERRIDABLE_CONSTANTS = {'PSAPI_VERSION', 'SEEK_CUR', 'SEEK_END', 'SEEK_SET'}
+# Constants the compiler's own intrinsics headers define, which every header
+# here sees first: stxwin_supplement.h includes clang's resource <intrin.h>,
+# and on x64 that brings in xmmintrin.h with the _MM_HINT_* prefetch hints.
+# The metadata repeats them for winnt.h (MSVC's values: T0 1, T2 3), which
+# differ from clang's (T0 3, T2 1). Redefining them is a -Wmacro-redefined
+# error, and _mm_prefetch must get the compiler's own encoding, so they are
+# never emitted. Found by preprocessing <intrin.h> -dM for
+# x86_64-pc-windows-msvc and aarch64-pc-windows-msvc and comparing it with
+# every macro the headers define. Only these four overlapped, all of them on x64.
+COMPILER_OWNED_CONSTANTS = {'_MM_HINT_NTA', '_MM_HINT_T0', '_MM_HINT_T1', '_MM_HINT_T2'}
 # The condition under which a header's import aliases apply (see
 # add_import_aliases): psapi.h maps EnumProcesses to K32EnumProcesses only
 # with PSAPI_VERSION 2 (Learn: EnumProcesses, "Kernel32.dll on Windows 7 and
@@ -1136,7 +1146,7 @@ class Emitter:
         for declaration in declarations:
             if declaration.kind != 'const':
                 continue
-            if declaration.name in self.model.neutral:
+            if declaration.name in self.model.neutral or declaration.name in COMPILER_OWNED_CONSTANTS:
                 continue
             resource = self.resource_constant(declaration)
             if resource is not None:

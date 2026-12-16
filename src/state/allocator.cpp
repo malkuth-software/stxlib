@@ -9,9 +9,10 @@
 //
 // This file is the host backend (STXLIB_ALLOCATOR=host, CMakeLists.txt):
 // the host's C library, malloc over-allocated for alignment, the base kept
-// in the slot below the block. It is the default in sanitizer builds, which
-// track the host allocator only, and on Emscripten. stx_minmallocpp, the
-// default elsewhere, replaces this file
+// in the slot below the block. It is the default in sanitizer builds,
+// which track the host allocator only, and is admitted elsewhere when
+// chosen, Emscripten included. stx_minmallocpp, the default everywhere
+// else (Emscripten too: CMakeLists.txt, STXLIB_ALLOCATOR), replaces this file
 // (src/state/stx_minmallocpp/state_calls.cpp). The C mimalloc that was a
 // third backend is gone (the owner, 2026-11-15; notes
 // decisions/2026-11-15-gui-forms-priority.md).
@@ -212,7 +213,7 @@ constinit Registry registry{};
 // sleeps (audit A, S2): the state calls no host interface but the
 // allocator's backend (AGENTS, "Hard boundaries"), so it cannot reach
 // host::yield_thread, and the registry serves only the host backend
-// (sanitizer builds and Emscripten). The cost, a waiter spinning through
+// (sanitizer builds, and builds that choose it). The cost, a waiter spinning through
 // another thread's rehash, is stated here rather than removed. Not taken
 // from the process's end on ("Process end" above): allocate_block and
 // release_block test first.
@@ -399,9 +400,27 @@ constexpr bool tags_value = false;
 
 #endif
 
+// The host's allocator says nothing of a block's usable bytes that every
+// host can be asked, so the size asked for is the capacity, and no block
+// grows in place.
+STXLIB_NO_UNWIND SizedBlock allocate_sized(const usize size, const usize alignment) noexcept {
+    if (!::stxlib::detail::ic::memory::admits_allocate_at_least(alignment)) return SizedBlock{};
+    void* const block = allocate_block(size, alignment);
+    const SizedBlock result{.address = block, .bytes = block != nullptr ? size : 0};
+    return result;
+}
+
+STXLIB_NO_UNWIND usize resize_never(void* const block, const usize size) noexcept {
+    static_cast<void>(block);
+    static_cast<void>(size);
+    return 0;
+}
+
 constinit const AllocatorCalls calls{
     .allocate = allocate_block,
     .release = release_block,
+    .allocate_at_least = allocate_sized,
+    .resize_in_place = resize_never,
     .backend = backend_value,
     .tags_checked = tags_value,
 };
