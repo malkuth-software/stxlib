@@ -1577,13 +1577,16 @@ if(STXLIB_TESTS)
         CXX_VISIBILITY_PRESET hidden
         VISIBILITY_INLINES_HIDDEN ON
         POSITION_INDEPENDENT_CODE ON)
-    add_executable(stxlib_stx_minmallocpp_floor_bench tests/stx_minmallocpp_floor_bench.cpp
-        $<TARGET_OBJECTS:stxlib_stx_minmallocpp_plain>)
-    target_include_directories(stxlib_stx_minmallocpp_floor_bench PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_compile_features(stxlib_stx_minmallocpp_floor_bench PRIVATE cxx_std_20)
-    target_compile_options(stxlib_stx_minmallocpp_floor_bench PRIVATE ${stxlib_test_warnings})
-    target_link_libraries(stxlib_stx_minmallocpp_floor_bench PRIVATE Threads::Threads $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
+    # POSIX hosts: it counts page faults with getrusage.
+    if(NOT WIN32)
+        add_executable(stxlib_stx_minmallocpp_floor_bench tests/stx_minmallocpp_floor_bench.cpp
+            $<TARGET_OBJECTS:stxlib_stx_minmallocpp_plain>)
+        target_include_directories(stxlib_stx_minmallocpp_floor_bench PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_features(stxlib_stx_minmallocpp_floor_bench PRIVATE cxx_std_20)
+        target_compile_options(stxlib_stx_minmallocpp_floor_bench PRIVATE ${stxlib_test_warnings})
+        target_link_libraries(stxlib_stx_minmallocpp_floor_bench PRIVATE Threads::Threads $<$<BOOL:${stxlib_outline_atomics}>:stxlib_outline_atomics>)
+    endif()
 
     # The interleaving checker (tests/stx_minmallocpp_interleave.cpp): the
     # same sources with the marks before each shared-memory step turned into

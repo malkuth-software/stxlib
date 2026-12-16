@@ -115,7 +115,7 @@
       "violates": "power_of_two(alignment)",
       "expect": {
         "kind": "value",
-        "value": "{null, 0}"
+        "value": "SizedBlock{}"
       },
       "leaves": "unchanged"
     },

@@ -1332,7 +1332,7 @@
     {
       "type": "stxlib::memory",
       "member": "allocate_at_least",
-      "constraints": "Requires power_of_two(alignment), else returns {null, 0}, unchanged. Fails exhausted (memory is exhausted, or the size is not representable with the alignment's bookkeeping: a null address), unchanged. Returns SizedBlock, owned by the caller.",
+      "constraints": "Requires power_of_two(alignment), else returns SizedBlock{}, unchanged. Fails exhausted (memory is exhausted, or the size is not representable with the alignment's bookkeeping: a null address), unchanged. Returns SizedBlock, owned by the caller.",
       "declaration": "include/stxlib/memory.ic.toml"
     },
     {

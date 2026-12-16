@@ -214,7 +214,7 @@ inline ::stxlib_ic::Outcome misuse_allocate_at_least_allocate_at_least(::stxlib_
     if (::stxlib::detail::ic::memory::admits_allocate_at_least(v_alignment)) return step.bail("memory::allocate_at_least, misuse of allocate_at_least: allocate_at_least holds");
     step.line().text("static_cast<void>(").object(step.slot).text(".keep_sized(::stxlib::memory::allocate_at_least(").unsigned_value(static_cast<stxlib::u64>(v_size)).text(", ").unsigned_value(static_cast<stxlib::u64>(v_alignment)).text("), ").unsigned_value(static_cast<stxlib::u64>(v_size)).text("));").end();
     const stxlib::memory::SizedBlock result = object.keep_sized(::stxlib::memory::allocate_at_least(v_size, v_alignment), v_size);
-    if (!(result == ::stxlib::memory::{null, 0})) return step.defect(::stxlib_ic::DefectKind::misuse_accepted, "memory::allocate_at_least, misuse of allocate_at_least: not returns {null, 0}");
+    if (!(result == ::stxlib::memory::SizedBlock{})) return step.defect(::stxlib_ic::DefectKind::misuse_accepted, "memory::allocate_at_least, misuse of allocate_at_least: not returns SizedBlock{}");
     return step.refused_by_value();
 }
 

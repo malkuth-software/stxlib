@@ -122,14 +122,17 @@ inline constexpr allocate_t allocate{};
 struct SizedBlock final {
     void* address{nullptr};
     usize bytes{0};
+
+    // Memberwise: the same address and the same byte count.
+    friend constexpr bool operator==(const SizedBlock&, const SizedBlock&) noexcept = default;
 };
 
 // allocate, also giving the block's usable bytes, at least `size` (the
 // whole of them are the caller's, and release takes the block as it takes
 // any other). {null, 0} wherever allocate would give null.
 struct allocate_at_least_t final {
-    // ic: Requires power_of_two(alignment), else returns {null, 0}, unchanged. Fails exhausted (memory is exhausted, or
-    // ic: the size is not representable with the alignment's bookkeeping: a null address), unchanged. Returns
+    // ic: Requires power_of_two(alignment), else returns SizedBlock{}, unchanged. Fails exhausted (memory is exhausted,
+    // ic: or the size is not representable with the alignment's bookkeeping: a null address), unchanged. Returns
     // ic: SizedBlock, owned by the caller.
     [[nodiscard]] STXLIB_NO_UNWIND SizedBlock operator()(usize size, usize alignment) const noexcept;
 };

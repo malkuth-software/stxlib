@@ -3182,7 +3182,7 @@
     {
       "id": "stxlib.memory.allocate.requires.allocate",
       "declaration": "include/stxlib/memory.ic.toml",
-      "declaration_sha256": "25af4aa122fbc4644b375820062c430659e302a45e6caf258af57eb173251003",
+      "declaration_sha256": "07de716238b27eb066a5141538cd1850a118addc6648a1fff46d2fc8abbebea4",
       "sources": {
         "src/state/allocator.cpp": "564e6a116ffcf66e3d86c82549ad90494a257c6eb66586052d014a348c4d47ef"
       },
@@ -3201,7 +3201,7 @@
     {
       "id": "stxlib.memory.allocate.refusal.allocate",
       "declaration": "include/stxlib/memory.ic.toml",
-      "declaration_sha256": "25af4aa122fbc4644b375820062c430659e302a45e6caf258af57eb173251003",
+      "declaration_sha256": "07de716238b27eb066a5141538cd1850a118addc6648a1fff46d2fc8abbebea4",
       "sources": {
         "src/state/allocator.cpp": "564e6a116ffcf66e3d86c82549ad90494a257c6eb66586052d014a348c4d47ef"
       },
@@ -11229,7 +11229,7 @@
     {
       "id": "stxlib.memory.allocate_at_least.requires.allocate_at_least",
       "declaration": "include/stxlib/memory.ic.toml",
-      "why": "src/state/allocator.cpp:407: the refusal does not name returns {null, 0} (the refusal is not a failure)"
+      "why": "src/state/allocator.cpp:407: the refusal does not name returns SizedBlock{} (the refusal is not a failure)"
     },
     {
       "id": "stxlib.memory.allocate_at_least.refusal.allocate_at_least",
