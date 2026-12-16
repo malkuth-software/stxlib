@@ -22,6 +22,16 @@ foreach(_stxwin_lang IN ITEMS C CXX)
         # and link.exe-style rules spell it bare.
         string(REPLACE " -Xlinker /implib:<TARGET_IMPLIB>" "" _stxwin_rule "${CMAKE_${_stxwin_lang}_LINK_EXECUTABLE}")
         string(REPLACE " /implib:<TARGET_IMPLIB>" "" _stxwin_rule "${_stxwin_rule}")
+        # Dropping /implib names no file, but lld-link still writes
+        # <program>.lib for any image that exports a symbol, and every
+        # program exports stxlib_libc_program_exit. /noimplib stops it. It
+        # goes in front of <LINK_FLAGS>, so a target that wants an import
+        # library could still ask for one after it.
+        if(_stxwin_rule MATCHES "-Xlinker ")
+            string(REPLACE "<LINK_FLAGS>" "-Xlinker /noimplib <LINK_FLAGS>" _stxwin_rule "${_stxwin_rule}")
+        else()
+            string(REPLACE "<LINK_FLAGS>" "/noimplib <LINK_FLAGS>" _stxwin_rule "${_stxwin_rule}")
+        endif()
         set(CMAKE_${_stxwin_lang}_LINK_EXECUTABLE "${_stxwin_rule}")
     endif()
 endforeach()
