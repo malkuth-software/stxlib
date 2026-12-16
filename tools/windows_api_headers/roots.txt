@@ -706,9 +706,13 @@ IID_IRangeValueProvider
 IID_IRawElementProviderFragment
 IID_IRawElementProviderFragmentRoot
 IID_IRawElementProviderSimple
+IID_IScrollItemProvider
+IID_IScrollProvider
 IID_ISelectionItemProvider
 IID_ISelectionProvider
 IID_IShellItem
+IID_ITableItemProvider
+IID_ITableProvider
 IID_ITextProvider
 IID_ITextProvider2
 IID_ITextRangeProvider
@@ -739,10 +743,14 @@ IRawElementProviderFragment
 IRawElementProviderFragmentRoot
 IRawElementProviderSimple
 ISC_SHOWUICOMPOSITIONWINDOW
+IScrollItemProvider
+IScrollProvider
 ISelectionItemProvider
 ISelectionProvider
 IShellItem
 IShellItemArray
+ITableItemProvider
+ITableProvider
 ITextProvider
 ITextProvider2
 ITextRangeProvider
@@ -1163,6 +1171,7 @@ RoActivateInstance
 RoGetActivationFactory
 RoInitialize
 RoUninitialize
+RowOrColumnMajor
 RtlCaptureContext
 RtlCaptureStackBackTrace
 RtlLookupFunctionEntry
