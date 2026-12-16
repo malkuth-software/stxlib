@@ -62,6 +62,10 @@ STEMS = {
         const VS_FFI_FILEFLAGSMASK: i32 = 63;
         const VFT_APP: i32 = 1;
     ''',
+    'winnt': '''
+        const _MM_HINT_T0: u32 = 1;
+        const XSTATE_PASID: u32 = 10;
+    ''',
 }
 
 
@@ -93,7 +97,7 @@ class GeneratorTests(unittest.TestCase):
         self.saved = (generate.COVERED_LIBRARIES, generate.WHOLE_STEMS, generate.SDK_WINDOWS_H,
                       generate.WINDOWS_H_UNCOVERED)
         generate.COVERED_LIBRARIES = ['kernel32.dll', 'user32.dll']
-        generate.WHOLE_STEMS = ['verrsrc']
+        generate.WHOLE_STEMS = ['verrsrc', 'winnt']
         generate.SDK_WINDOWS_H = ['winuser', 'verrsrc', 'winnetwk']
         generate.WINDOWS_H_UNCOVERED = {}
 
@@ -119,6 +123,13 @@ class GeneratorTests(unittest.TestCase):
         self.complete()
         self.assertIn('VS_FFI_FILEFLAGSMASK', self.model.used)
         self.assertIn('VFT_APP', self.model.used)
+
+    def test_compiler_owned_constants_are_left_to_the_compiler(self) -> None:
+        emitter = self.complete()
+        header = emitter.stem_header('winnt', emitter.stems()['winnt'], [])
+        self.assertIn('#define XSTATE_PASID 10', header)
+        for name in generate.COMPILER_OWNED_CONSTANTS:
+            self.assertNotIn(f'#define {name} ', header, name)
 
     def test_import_aliases_follow_psapi_version(self) -> None:
         emitter = self.complete()

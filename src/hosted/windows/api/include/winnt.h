@@ -3354,12 +3354,6 @@
 #define XSTATE_PASID 10
 #define XSTATE_XFD_BIT 2
 #define XSTATE_XFD_MASK 4ULL
-#if !defined(_M_ARM64)
-#define _MM_HINT_NTA 0
-#define _MM_HINT_T0 1
-#define _MM_HINT_T1 2
-#define _MM_HINT_T2 3
-#endif
 #ifdef UNICODE
 #define ACCESS_DS_OBJECT_TYPE_NAME_ ACCESS_DS_OBJECT_TYPE_NAME_W
 #else

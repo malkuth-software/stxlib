@@ -38,7 +38,7 @@ python3 -I tools/windows_api_headers/generate.py    # needs the metadata checkou
 python3 -I tools/windows_api_headers/generate.py --check   # reproduces the committed files byte for byte; fails on a windows.h coverage gap
 python3 -I tools/windows_api_headers/test_tools.py         # the rules on synthetic metadata
 python3 -I tools/windows_api_headers/sdk_gaps.py <out> [repository ...]   # the survey
-STXWIN_LIBCXX=<libc++ include dir> sh tools/windows_api_headers/probe.sh <clang bin> <log dir> [crt include dir ...]
+STXWIN_LIBCXX=<libc++ include dir> sh tools/windows_api_headers/probe.sh [--target x64|arm64] <clang bin> <log dir> [crt include dir ...]
 ```
 
 ## Rules the generator applies
