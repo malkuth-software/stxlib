@@ -1027,6 +1027,8 @@ typedef struct IRecordInfo IRecordInfo;
 typedef struct IRootStorage IRootStorage;
 typedef struct IRunnableObject IRunnableObject;
 typedef struct IRunningObjectTable IRunningObjectTable;
+typedef struct IScrollItemProvider IScrollItemProvider;
+typedef struct IScrollProvider IScrollProvider;
 typedef struct ISelectionItemProvider ISelectionItemProvider;
 typedef struct ISelectionProvider ISelectionProvider;
 typedef struct ISequentialStream ISequentialStream;
@@ -1038,6 +1040,8 @@ typedef struct IStream IStream;
 typedef struct ISurrogate ISurrogate;
 typedef struct ISurrogateService ISurrogateService;
 typedef struct ITEMIDLIST ITEMIDLIST;
+typedef struct ITableItemProvider ITableItemProvider;
+typedef struct ITableProvider ITableProvider;
 typedef struct ITextProvider ITextProvider;
 typedef struct ITextProvider2 ITextProvider2;
 typedef struct ITextRangeProvider ITextRangeProvider;
@@ -28581,6 +28585,13 @@ typedef enum ReplacesCorHdrNumericDefines {
     MAX_PACKAGE_NAME = 1024,
 } ReplacesCorHdrNumericDefines;
 
+/* uiautomationcore.h */
+typedef enum RowOrColumnMajor {
+    RowOrColumnMajor_RowMajor = 0,
+    RowOrColumnMajor_ColumnMajor = 1,
+    RowOrColumnMajor_Indeterminate = 2,
+} RowOrColumnMajor;
+
 /* oaidl.h */
 #pragma pack(push, 8)
 struct SAFEARRAY {
@@ -30497,6 +30508,15 @@ struct SYSTEM_SUPPORTED_PROCESSOR_ARCHITECTURES_INFORMATION {
     unsigned int WoW64Container : 1;
     unsigned int ReservedZero0 : 11;
 };
+
+/* uiautomationcore.h */
+typedef enum ScrollAmount {
+    ScrollAmount_LargeDecrement = 0,
+    ScrollAmount_SmallDecrement = 1,
+    ScrollAmount_NoAmount = 2,
+    ScrollAmount_LargeIncrement = 3,
+    ScrollAmount_SmallIncrement = 4,
+} ScrollAmount;
 
 /* combaseapi.h */
 #pragma pack(push, 8)
@@ -34343,6 +34363,23 @@ struct __declspec(uuid("00000010-0000-0000-c000-000000000046")) __declspec(novta
 };
 
 /* uiautomationcore.h */
+struct __declspec(uuid("2360c714-4bf1-4b26-ba65-9b21316127eb")) __declspec(novtable) IScrollItemProvider : public IUnknown {
+    virtual HRESULT __stdcall ScrollIntoView(void) = 0;
+};
+
+/* uiautomationcore.h */
+struct __declspec(uuid("b38b8077-1fc3-42a5-8cae-d40c2215055a")) __declspec(novtable) IScrollProvider : public IUnknown {
+    virtual HRESULT __stdcall Scroll(ScrollAmount horizontalAmount, ScrollAmount verticalAmount) = 0;
+    virtual HRESULT __stdcall SetScrollPercent(double horizontalPercent, double verticalPercent) = 0;
+    virtual HRESULT __stdcall get_HorizontalScrollPercent(double *pRetVal) = 0;
+    virtual HRESULT __stdcall get_VerticalScrollPercent(double *pRetVal) = 0;
+    virtual HRESULT __stdcall get_HorizontalViewSize(double *pRetVal) = 0;
+    virtual HRESULT __stdcall get_VerticalViewSize(double *pRetVal) = 0;
+    virtual HRESULT __stdcall get_HorizontallyScrollable(BOOL *pRetVal) = 0;
+    virtual HRESULT __stdcall get_VerticallyScrollable(BOOL *pRetVal) = 0;
+};
+
+/* uiautomationcore.h */
 struct __declspec(uuid("2acad808-b2d4-452d-a407-91ff1ad167b2")) __declspec(novtable) ISelectionItemProvider : public IUnknown {
     virtual HRESULT __stdcall Select(void) = 0;
     virtual HRESULT __stdcall AddToSelection(void) = 0;
@@ -34435,6 +34472,19 @@ struct __declspec(uuid("000001d4-0000-0000-c000-000000000046")) __declspec(novta
     virtual HRESULT __stdcall ApplicationFree(const GUID &rguidApplID) = 0;
     virtual HRESULT __stdcall CatalogRefresh(ULONG ulReserved) = 0;
     virtual HRESULT __stdcall ProcessShutdown(ShutdownType shutdownType) = 0;
+};
+
+/* uiautomationcore.h */
+struct __declspec(uuid("b9734fa6-771f-4d78-9c90-2517999349cd")) __declspec(novtable) ITableItemProvider : public IUnknown {
+    virtual HRESULT __stdcall GetRowHeaderItems(SAFEARRAY **pRetVal) = 0;
+    virtual HRESULT __stdcall GetColumnHeaderItems(SAFEARRAY **pRetVal) = 0;
+};
+
+/* uiautomationcore.h */
+struct __declspec(uuid("9c860395-97b3-490a-b52a-858cc22af166")) __declspec(novtable) ITableProvider : public IUnknown {
+    virtual HRESULT __stdcall GetRowHeaders(SAFEARRAY **pRetVal) = 0;
+    virtual HRESULT __stdcall GetColumnHeaders(SAFEARRAY **pRetVal) = 0;
+    virtual HRESULT __stdcall get_RowOrColumnMajor(RowOrColumnMajor *pRetVal) = 0;
 };
 
 /* uiautomationcore.h */
