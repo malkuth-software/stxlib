@@ -2019,11 +2019,20 @@ if(STXLIB_TESTS)
     # step (PREPARE) instead of in every part, which still compile the large
     # field (a field is not written to a file). The counts below aim at
     # about 30 s a part under TSan on the GitHub runners at the worst
-    # cache factor.
+    # cache factor. The NUC runner (four threads of an i7-1165G7) is about
+    # twice as slow under TSan: there three parts of the uncached canons
+    # took 62 to 87 s each (2026-12-16: affine_canon_uncached up to 87 s,
+    # its vector128 part 0; mesh_canon_uncached up to 80 s), so about 260
+    # and 240 s whole a level. An uncached part shares nothing with the
+    # others, so its cost is the whole over the count: ten and nine parts
+    # put one near 26 s there, under 30 s with room for the field each part
+    # compiles. regional_axis_canon's parts took 13 to 25 s and keep three;
+    # its _prepare step is one process (the whole large render) and took
+    # 63 s (scalar) and 94 s (vector128) there, which no part count changes.
     set(stxlib_conv_sanitized_parts projective_canon_strong=4 composited_affine=4 affine_canon_uncached=2
         mesh_canon_uncached=2 regional_axis_canon=3 projective_canon_mild=2)
-    set(stxlib_conv_tsan_parts projective_canon_strong=8 composited_affine=8 affine_canon_uncached=3
-        mesh_canon_uncached=3 regional_axis_canon=3 projective_canon_mild=4)
+    set(stxlib_conv_tsan_parts projective_canon_strong=8 composited_affine=8 affine_canon_uncached=10
+        mesh_canon_uncached=9 regional_axis_canon=3 projective_canon_mild=4)
     # A Debug tree runs the slowest sections in parts too: whole, the strong
     # canon took over 60 s a level on the NUC runner (2026-12-16; mild 31 s,
     # composited_affine 34 to over 60 s), so the counts aim at about 20 s a part.
@@ -2436,7 +2445,17 @@ if(STXLIB_TESTS)
     # cross-architecture determinism evidence on an FMA machine. Its kernel
     # objects define the library's math symbols, so the linker never pulls
     # the library's own math objects into it. `--exhaustive` and `--bench`
-    # stay out of ctest. From stx_auxlib b6e330a.
+    # stay out of ctest. From stx_auxlib b6e330a. Each runs as one test per
+    # section (tests/math_tests.cpp's table: <test>_<section>): whole, a
+    # forced level took over 60 s on GitHub's windows-2022 runner, still in
+    # its pow checks at the limit, and 140 s under TSan on the NUC
+    # (2026-12-16). Twelve sections, each family's float screen apart from
+    # its double checks, put a part near a twelfth of that, about 5 to 15 s
+    # on the Windows runner and well under 30 s under TSan on the NUC, the
+    # float screens being the larger parts. stxlib_math_tests_sections checks
+    # this list against the test's table.
+    set(stxlib_math_sections sincos sincos_reduction sincos_float exp exp_float log log_float pow hypot
+        inverse_trig remaining flush)
     if(STXLIB_EXCEPTIONS)
         add_executable(stxlib_math_tests tests/math_tests.cpp)
         add_executable(stxlib_math_dekker_tests tests/math_tests.cpp ${STXLIB_MATH_SOURCES})
@@ -2448,8 +2467,15 @@ if(STXLIB_TESTS)
             # The test's inlined double-double reference (tests/reference/wide.hpp)
             # needs contraction off too: contracted, its own self-check fails.
             target_compile_options(${math_test} PRIVATE ${stxlib_frame_pointers} ${stxlib_math_options})
-            add_test(NAME ${math_test} COMMAND ${math_test})
+            # stxlib_math_tests runs once per forced level below where the
+            # build dispatches, so not also unforced (tests/forced_level.hpp).
+            if(NOT (math_test STREQUAL "stxlib_math_tests" AND STXLIB_MATH_DISPATCH))
+                foreach(section IN LISTS stxlib_math_sections)
+                    add_test(NAME ${math_test}_${section} COMMAND ${math_test} ${section})
+                endforeach()
+            endif()
         endforeach()
+        add_test(NAME stxlib_math_tests_sections COMMAND stxlib_math_tests --sections ${stxlib_math_sections})
         # exp2, expm1, log1p, sin and cos (roadmap R1): accuracy against the
         # references, the float screen (with `--exhaustive`, every float: with
         # tools/math/r1_certificate.py the proof of correct rounding) and the
@@ -2462,11 +2488,7 @@ if(STXLIB_TESTS)
             target_include_directories(${math_test} PRIVATE
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/src)
             target_compile_options(${math_test} PRIVATE ${stxlib_frame_pointers} ${stxlib_math_options})
-            # stxlib_math_tests runs once per forced level below where the
-            # build dispatches, so not also unforced.
-            if(NOT (math_test STREQUAL "stxlib_math_tests" AND STXLIB_MATH_DISPATCH))
-                add_test(NAME ${math_test} COMMAND ${math_test})
-            endif()
+            add_test(NAME ${math_test} COMMAND ${math_test})
         endforeach()
         # Both paths of the switched kernels (src/algorithms/math/paths.hpp):
         # region.cpp and trig_region.cpp are library kernel sources; the test
@@ -2493,9 +2515,11 @@ if(STXLIB_TESTS)
         # (tests/forced_level.hpp), as for fft, fft_walk and conv.
         if(STXLIB_MATH_DISPATCH)
             foreach(level IN ITEMS scalar vector128 avx2_fma)
-                add_test(NAME stxlib_math_tests_${level} COMMAND stxlib_math_tests)
-                set_tests_properties(stxlib_math_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}"
-                    SKIP_RETURN_CODE 77)
+                foreach(section IN LISTS stxlib_math_sections)
+                    add_test(NAME stxlib_math_tests_${level}_${section} COMMAND stxlib_math_tests ${section})
+                    set_tests_properties(stxlib_math_tests_${level}_${section} PROPERTIES
+                        ENVIRONMENT "STX_SIMD_LEVEL=${level}" SKIP_RETURN_CODE 77)
+                endforeach()
             endforeach()
         endif()
     endif()
@@ -2510,9 +2534,28 @@ if(STXLIB_TESTS)
         target_link_libraries(stxlib_${sequence_test}_tests PRIVATE stxlib::algorithms)
         target_include_directories(stxlib_${sequence_test}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_${sequence_test}_tests PRIVATE ${stxlib_test_warnings})
-        add_test(NAME stxlib_${sequence_test}_tests COMMAND stxlib_${sequence_test}_tests)
-        set_tests_properties(stxlib_${sequence_test}_tests PROPERTIES TIMEOUT 60)
     endforeach()
+    add_test(NAME stxlib_sequence_tree_tests COMMAND stxlib_sequence_tree_tests)
+    set_tests_properties(stxlib_sequence_tree_tests PROPERTIES TIMEOUT 60)
+    # The exhaustive check in parts under TSan (`--shard K/N`: its 28 items,
+    # five start states and the packing cases per configuration, dealt out
+    # by index): whole, it took 5 s on GitHub's windows-2022 runner and ran
+    # past its 60 s limit under TSan on the NUC (2026-12-16; the run was cut
+    # there, so its whole time is not known). Six parts of four or five
+    # items keep a part within the 30 s the sanitizer counts aim at for a
+    # whole run of up to three minutes there. ASan and the plain trees run
+    # it whole.
+    set(stxlib_sequence_exhaustive_tsan_parts 6)
+    stxlib_add_sanitizer_shards(stxlib_sequence_tree_exhaustive_tests 1 1
+        TSAN ${stxlib_sequence_exhaustive_tsan_parts} COMMAND stxlib_sequence_tree_exhaustive_tests)
+    if(stxlib_tsan)
+        math(EXPR stxlib_sequence_exhaustive_last "${stxlib_sequence_exhaustive_tsan_parts} - 1")
+        foreach(shard RANGE ${stxlib_sequence_exhaustive_last})
+            set_tests_properties(stxlib_sequence_tree_exhaustive_tests_${shard} PROPERTIES TIMEOUT 60)
+        endforeach()
+    else()
+        set_tests_properties(stxlib_sequence_tree_exhaustive_tests PROPERTIES TIMEOUT 60)
+    endif()
     # The fixed-order reductions (src/core/float_reduce.hpp, F5 = 1): the
     # shape by hand and against a restatement, and the pool forms against
     # the serial chunked forms at 1, 2, 3 and 8 threads.

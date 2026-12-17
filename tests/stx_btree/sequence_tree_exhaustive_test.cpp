@@ -10,9 +10,14 @@
 // size; the general case rests on the study's proofs. Named cases cover the
 // packed-field limits, which small rows cannot reach.
 //
-//   stxlib_sequence_tree_exhaustive [--scope small|full]
+//   stxlib_sequence_tree_exhaustive [--scope small|full] [--shard K/N]
 //
 // small (the default, as ctest runs it): depths 2 and 1; full: 3 and 2.
+// `--shard K/N` (tests/shard.hpp) runs the items whose index is K modulo
+// N: the items are each configuration's five start states, then each
+// configuration's packing cases, in the order main lists them, so the N
+// parts together check every case once (ctest runs parts under TSan,
+// CMakeLists.txt).
 // Prints one line per configuration and exits non-zero at the first
 // difference, naming the sequence.
 //
@@ -29,6 +34,7 @@
 
 #include "algorithms/stx_btree/sequence_tree.hpp"
 #include "stxlib/row_height_index.hpp"
+#include "../shard.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -691,6 +697,17 @@ private:
     std::uint64_t cases_;
 };
 
+// The run's part (`--shard K/N`) and the index of the next item.
+stxlib_tests::Shard shard{};
+unsigned long long next_item = 0;
+
+// Whether this run owns the next item, which it takes.
+bool owns_next_item() {
+    const bool owned = shard.owns(next_item);
+    next_item += 1;
+    return owned;
+}
+
 template <typename Tree>
 bool run_subject(const char* name, bool full) {
     Checker<Tree> checker(name);
@@ -698,6 +715,7 @@ bool run_subject(const char* name, bool full) {
     const std::size_t deep_depth = full ? 2 : 1;
     for (int start = 0; start <= 4; start += 1) {
         const std::size_t depth = start <= 2 ? shallow_depth : deep_depth;
+        if (!owns_next_item()) continue;
         if (!checker.run_start(start, depth)) {
             return false;
         }
@@ -797,6 +815,7 @@ bool check_long_run_coarsen(const char* name, const char* label, RowCount rows) 
 // 2^38 - 1 units, each split into entries by Lemma S.
 template <typename Tree>
 bool run_packing_cases(const char* name) {
+    if (!owns_next_item()) return true;
     const RowCount limit = packed_count_limit;
     // Named case "long run, interior coarsen": the coarsened range
     // [10, 10 + limit) lies inside the sequence and crosses the boundary
@@ -841,6 +860,10 @@ int main(int argc, char** argv) {
             full = std::strcmp(argv[index + 1], "full") == 0;
             index += 1;
         }
+    }
+    if (!stxlib_tests::shard_from_arguments(argc, argv, shard)) {
+        std::fprintf(stderr, "usage: stxlib_sequence_tree_exhaustive [--scope small|full] [--shard K/N]\n");
+        return 2;
     }
     using Linear = SequenceConfig<4, 3, false, true>;
     using Counting = SequenceConfig<4, 3, true, true>;
