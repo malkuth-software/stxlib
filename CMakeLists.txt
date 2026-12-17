@@ -897,7 +897,11 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "glibc")
 int main() { return 0; }
 ]=] stxlib_libcxx_on_glibc)
     if(stxlib_libcxx_on_glibc)
-        target_link_options(stxlib_boundary INTERFACE "LINKER:--push-state,--no-as-needed,-lgcc_s,--pop-state")
+        # The shared object by its file name: `-lgcc_s` finds libgcc_s.so, which on
+        # Debian and Ubuntu is a linker script naming libgcc.a too, so the static
+        # archive came ahead of STXlib's own outline-atomics helpers and both
+        # copies of __aarch64_* were linked (linux-arm64, stx_fontpack_tool).
+        target_link_options(stxlib_boundary INTERFACE "LINKER:--push-state,--no-as-needed,-l:libgcc_s.so.1,--pop-state")
     endif()
 elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     # Settings at emscripten 6.0.13 (src/settings.js, each setting's comment):
