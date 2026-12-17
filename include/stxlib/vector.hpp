@@ -425,24 +425,21 @@ public:
         const SpareSeal seal(*this);
         if (wanted <= capacity_) {
             // The source is live elements or foreign storage, never the
-            // spare capacity being written. The count rises per copy.
-            const Element* const from = elements.data();
-            for (usize index = 0; index < added; ++index) {
-                detail::construct<Element>(elements_ + count_, from[index]);
-                count_ = count_ + 1;
-            }
+            // spare capacity being written. The copies are made with the count
+            // in a local and count_ stored once: a store per copy would make
+            // every element's store reload count_ and elements_ (copies are
+            // nothrow, so no copy can leave a partial count).
+            construct_copies(elements_ + count_, elements);
+            count_ = wanted;
             return OperationStatus::success();
         }
         const usize next = detail::grown_capacity<usize>(capacity_, wanted, sizeof(Element));
         if (next == 0) return OperationStatus::failure(not_representable("stxlib.vector.append_copies"));
         if (grow_in_place(next)) {
             // Nothing moved: a source inside this vector is still where it
-            // was, and live. The count rises per copy.
-            const Element* const from = elements.data();
-            for (usize index = 0; index < added; ++index) {
-                detail::construct<Element>(elements_ + count_, from[index]);
-                count_ = count_ + 1;
-            }
+            // was, and live. count_ is stored once, as above.
+            construct_copies(elements_ + count_, elements);
+            count_ = wanted;
             return OperationStatus::success();
         }
         usize room = 0;
@@ -470,10 +467,13 @@ public:
         if (reserved.failed()) return reserved;
         // After the reserve, whose own seal poisoned the block it left.
         const SpareSeal seal(*this);
-        while (count_ < wanted) {
-            detail::construct<Element>(elements_ + count_);
-            count_ = count_ + 1;
+        // The storage and the count in locals, count_ stored once: a store
+        // per element would make each construction reload them.
+        Element* const first = elements_;
+        for (usize at = count_; at < wanted; ++at) {
+            detail::construct<Element>(first + at);
         }
+        count_ = wanted;
         return OperationStatus::success();
     }
 
