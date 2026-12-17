@@ -77,7 +77,9 @@ def main(arguments: list[str]) -> int:
         return 2
     build: str = arguments[0]
     kind: str = arguments[1]
-    jobs: int = os.cpu_count() or 4
+    # The CPUs this process may run on, not the machine's: a container pinned to
+    # four of eight CPUs runs four tests at once, as a four-CPU runner does.
+    jobs: int = len(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else (os.cpu_count() or 4)
     log: str = os.path.join(build, 'ctest-ci.log')
     print(f'ci_ctest: {kind} tree, {jobs} at once, default timeout {timeout_for(kind)} s', flush=True)
     status: int = subprocess.run(command(build, kind, arguments[2:], jobs, log), check=False).returncode
