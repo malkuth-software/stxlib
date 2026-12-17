@@ -537,9 +537,17 @@ void growth_rules() {
     unsigned char* const big = static_cast<unsigned char*>(mapped.address);
     if (big == nullptr) return;
     mark(big, 0, mapped.bytes);
-    const usize grown = resize_in_place(big, 80000000);
-    CHECK(grown >= 80000000 && grown - 80000000 < 65536 && usable_size(big) == grown);
-    mark(big, mapped.bytes, grown);
+    if constexpr (wide_addresses) {
+        // A mapping grows in place within its region.
+        const usize grown = resize_in_place(big, 80000000);
+        CHECK(grown >= 80000000 && grown - 80000000 < 65536 && usable_size(big) == grown);
+        mark(big, mapped.bytes, grown);
+    } else {
+        // Narrow addresses: a block this size is a page of one block in a
+        // shared region (below singleton_limit), and 80 MB is past that
+        // limit, so it cannot grow in place.
+        CHECK(resize_in_place(big, 80000000) == 0 && usable_size(big) == mapped.bytes);
+    }
     const usize shrunk = resize_in_place(big, 34000000);
     CHECK(shrunk >= 34000000 && shrunk < 34000000 + 65536 && usable_size(big) == shrunk);
     CHECK(marked(big, shrunk));
