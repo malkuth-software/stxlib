@@ -28,6 +28,13 @@ EXPORTS
     ?__ExceptionPtrCompare@@YA_NPEBX0@Z
     ?__ExceptionPtrToBool@@YA_NPEBX@Z
     ?__ExceptionPtrSwap@@YAXPEAX0@Z
+    ; The exception_ptr bridge libc++ 23 calls (its _LIBCPP_NO_VCRUNTIME path),
+    ; decorated as the static runtime defines them.
+    ?capture_current@msvc_runtime@stxlib@@YAPEAXXZ
+    ?capture_object@msvc_runtime@stxlib@@YAPEAXPEBX0@Z
+    ?retain_exception@msvc_runtime@stxlib@@YAXPEAX@Z
+    ?release_exception@msvc_runtime@stxlib@@YAXPEAX@Z
+    ?rethrow_captured@msvc_runtime@stxlib@@YAXPEAX@Z
     ?__ExceptionPtrCurrentException@@YAXPEAX@Z
     ?__ExceptionPtrRethrow@@YAXPEBX@Z
     ?__ExceptionPtrCopyException@@YAXPEAXPEBX1@Z
