@@ -1,9 +1,13 @@
 // Accuracy, edge-case and determinism tests for stxlib::math, measured
 // against the double-double references in tests/reference/wide.hpp.
 //
-//   math_tests               sampled checks (the ctest run)
+//   math_tests               sampled checks, every section
+//   math_tests SECTION...    the named sections only (the ctest run: one
+//                            test per section, see `sections` below)
 //   math_tests --exhaustive  every float on each kernel's fast path and 20
-//                            million doubles per region
+//                            million doubles per region (with SECTION...,
+//                            those sections)
+//   math_tests --sections NAME...  checks CMakeLists.txt's section list
 //   math_tests --bench       ns per call against the C++ library
 //   math_tests --bench-gate  the same, failing above 2x the C++ library on
 //                            any gated region (the owner's ceiling)
@@ -45,6 +49,7 @@
 #include <bit>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include "frozen_hash.hpp"
@@ -2831,12 +2836,118 @@ double bench() {
     return worst;
 }
 
+// The sections of the ctest run, in order. ctest runs each as its own test
+// (stxlib_math_<section>, and per forced level), so no one run holds them
+// all: whole, a forced level took over 60 s on GitHub's windows-2022 runner
+// and 140 s under TSan on the NUC (STXlib CI budget, owner 2026-11-29: no
+// test over a minute). Each family's float screen, its largest part, is a
+// section of its own. stxlib_math_tests_sections checks CMakeLists.txt's
+// list against this table, so a section missing there fails instead of
+// going unrun.
+struct Section final {
+    const char* name;
+    void (*run)(bool exhaustive);
+};
+
+constexpr Section sections[] = {
+    {"sincos", [](const bool exhaustive) {
+         check_reference();
+         special_values();
+         determinism();
+         sincos_certified_worst_cases();
+         double_accuracy(exhaustive ? 20000000 : 200000);
+     }},
+    {"sincos_reduction", [](const bool exhaustive) { sincos_hard_reduction(exhaustive ? 20000000 : 200000); }},
+    {"sincos_float", [](const bool exhaustive) {
+         float_exceptions();
+         float_rounding(exhaustive ? 1 : 97);
+     }},
+    {"exp", [](const bool exhaustive) {
+         exp_check_reference();
+         exp_special_values();
+         exp_determinism();
+         exp_double_accuracy(exhaustive ? 20000000 : 200000);
+         exp_double_outside(exhaustive ? 20000000 : 200000);
+     }},
+    {"exp_float", [](const bool exhaustive) { exp_float_rounding(exhaustive ? 1 : 97); }},
+    {"log", [](const bool exhaustive) {
+         const std::vector<LogKernel> logs = log_kernels();
+         log_special_values(logs);
+         log_determinism(logs);
+         log_double_accuracy(logs, exhaustive ? 20000000 : 100000);
+     }},
+    {"log_float", [](const bool exhaustive) {
+         const std::vector<LogKernel> logs = log_kernels();
+         log_float_rounding(logs, exhaustive ? 1 : 997);
+     }},
+    {"pow", [](const bool exhaustive) {
+         pow_special_values();
+         pow_kernel_y_range();
+         pow_determinism();
+         pow_double_accuracy(exhaustive ? 20000000 : 100000);
+         pow_float_rounding(exhaustive ? 100000000 : 200000);
+     }},
+    {"hypot", [](const bool exhaustive) {
+         hypot_special_values();
+         hypot_determinism();
+         hypot_double_accuracy(exhaustive ? 20000000 : 100000);
+         hypot_float_rounding(exhaustive ? 100000000 : 300000);
+     }},
+    {"inverse_trig", [](const bool exhaustive) {
+         inverse_trig_special_values();
+         inverse_trig_determinism();
+         inverse_trig_double_accuracy(exhaustive ? 20000000 : 100000);
+         inverse_trig_float_rounding(exhaustive ? 1 : 997);
+     }},
+    {"remaining", [](const bool exhaustive) {
+         remaining_special_values();
+         remaining_determinism();
+         remaining_double_accuracy(exhaustive ? 5000000 : 50000);
+         remaining_float_rounding(exhaustive ? 1 : 1999);
+     }},
+    {"flush", [](const bool exhaustive) {
+         public_special_values();
+         flush_rule(exhaustive);
+     }},
+};
+
+constexpr std::size_t section_count = sizeof sections / sizeof sections[0];
+
+const Section* section_named(const char* const name) {
+    for (const Section& section : sections) {
+        if (std::strcmp(section.name, name) == 0) return &section;
+    }
+    return nullptr;
+}
+
+// `--sections NAME...`: the names are exactly the table's, in its order.
+int check_section_list(const int argument_count, char** const arguments) {
+    const std::size_t given = static_cast<std::size_t>(argument_count - 2);
+    bool same = given == section_count;
+    for (std::size_t index = 0; same && index < given; ++index) {
+        same = std::strcmp(arguments[index + 2], sections[index].name) == 0;
+    }
+    if (!same) {
+        std::fprintf(stderr, "CMakeLists.txt's math sections differ from math_tests.cpp's table:");
+        for (const Section& section : sections) std::fprintf(stderr, " %s", section.name);
+        std::fprintf(stderr, "\n");
+        return 1;
+    }
+    std::puts("math sections match");
+    return 0;
+}
+
 } // namespace
 
+// Arguments: [--exhaustive] [SECTION...] runs the named sections (every
+// section when none is named); --sections NAME... checks the section list;
+// --bench and --bench-gate time the functions.
 int main(const int argument_count, char** const arguments) {
+    if (argument_count > 1 && std::strcmp(arguments[1], "--sections") == 0) {
+        return check_section_list(argument_count, arguments);
+    }
     const int forced_level = stxlib_tests::forced_level_status();
     if (forced_level != 0) return forced_level;
-    const bool exhaustive = argument_count == 2 && std::strcmp(arguments[1], "--exhaustive") == 0;
     if (argument_count == 2 && std::strcmp(arguments[1], "--bench") == 0) {
         (void)bench();
         return 0;
@@ -2850,45 +2961,29 @@ int main(const int argument_count, char** const arguments) {
         std::puts("math speed gate passed");
         return 0;
     }
+    bool exhaustive = false;
+    std::vector<const Section*> chosen;
+    for (int index = 1; index < argument_count; ++index) {
+        if (std::strcmp(arguments[index], "--exhaustive") == 0) {
+            exhaustive = true;
+            continue;
+        }
+        const Section* const section = section_named(arguments[index]);
+        if (section == nullptr) {
+            std::fprintf(stderr, "usage: stxlib_math_tests [--exhaustive] [SECTION...]: no section %s\n",
+                         arguments[index]);
+            return 2;
+        }
+        chosen.push_back(section);
+    }
+    if (chosen.empty()) {
+        for (const Section& section : sections) chosen.push_back(&section);
+    }
     try {
-        check_reference();
-        special_values();
-        determinism();
-        sincos_certified_worst_cases();
-        double_accuracy(exhaustive ? 20000000 : 200000);
-        sincos_hard_reduction(exhaustive ? 20000000 : 200000);
-        float_exceptions();
-        float_rounding(exhaustive ? 1 : 97);
-        exp_check_reference();
-        exp_special_values();
-        exp_determinism();
-        exp_double_accuracy(exhaustive ? 20000000 : 200000);
-        exp_double_outside(exhaustive ? 20000000 : 200000);
-        exp_float_rounding(exhaustive ? 1 : 97);
-        const std::vector<LogKernel> logs = log_kernels();
-        log_special_values(logs);
-        log_determinism(logs);
-        log_double_accuracy(logs, exhaustive ? 20000000 : 100000);
-        log_float_rounding(logs, exhaustive ? 1 : 997);
-        pow_special_values();
-        pow_kernel_y_range();
-        pow_determinism();
-        pow_double_accuracy(exhaustive ? 20000000 : 100000);
-        pow_float_rounding(exhaustive ? 100000000 : 200000);
-        hypot_special_values();
-        hypot_determinism();
-        hypot_double_accuracy(exhaustive ? 20000000 : 100000);
-        hypot_float_rounding(exhaustive ? 100000000 : 300000);
-        inverse_trig_special_values();
-        inverse_trig_determinism();
-        inverse_trig_double_accuracy(exhaustive ? 20000000 : 100000);
-        inverse_trig_float_rounding(exhaustive ? 1 : 997);
-        remaining_special_values();
-        remaining_determinism();
-        remaining_double_accuracy(exhaustive ? 5000000 : 50000);
-        remaining_float_rounding(exhaustive ? 1 : 1999);
-        public_special_values();
-        flush_rule(exhaustive);
+        for (const Section* const section : chosen) {
+            std::printf("section %s\n", (*section).name);
+            (*section).run(exhaustive);
+        }
         std::printf("float screens: %llu misrounded floats\n", static_cast<unsigned long long>(misrounded_floats));
         require(misrounded_floats == 0, "float screens: results not correctly rounded (listed on stderr)");
     } catch (const std::exception& failure) {

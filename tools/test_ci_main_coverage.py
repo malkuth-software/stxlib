@@ -324,13 +324,31 @@ def first_line(step: str) -> str:
 
 CI: Path = WORKFLOWS / 'ci.yml'
 SKIP: str = "if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}"
+SAVE_IF: str = "if: needs.coverage.outputs.covered == 'true'"
+# A job that never runs on the self-hosted NUC also stops for the CI freeze
+# (the org variable CI_FREEZE=1), as the last term of its condition.
+FREEZE: str = " && vars.CI_FREEZE != '1'"
 SAVERS: tuple[str, ...] = ('main-cache', 'main-cache-musl')
 SAVE_KEY: str = '${{ github.sha }}-${{ github.run_attempt }}'
+# The full row list of a matrix the CI freeze switches: the || branch of
+# include: ${{ fromJSON(vars.CI_FREEZE == '1' && '[...]' || '[...]') }}.
+FREEZE_ROWS: re.Pattern[str] = re.compile(r"fromJSON\(vars\.CI_FREEZE == '1'.*?\|\| '(\[.*?\])'\) \}\}", re.DOTALL)
 
 
 def matrix_values(job: str, field: str) -> list[str]:
+    """A matrix field's values: from the block rows, or the freeze switch's full row list."""
     values: list[str] = re.findall(r'^ +(?:- )?' + field + r': (\S+)$', job, re.MULTILINE)
+    switched: re.Match[str] | None = FREEZE_ROWS.search(job)
+    if not values and switched is not None:
+        rows: list[dict[str, Any]] = json.loads(switched.group(1))
+        values = [str(row[field]) for row in rows if field in row]
     return values
+
+
+def waits_for_coverage(job: str, condition: str) -> bool:
+    """Whether job's condition is `condition`, or `condition` with the freeze term last."""
+    frozen: str = condition[:-len(' }}')] + FREEZE + ' }}' if condition.endswith(' }}') else condition + FREEZE
+    return ('    ' + condition + '\n') in job or ('    ' + frozen + '\n') in job
 
 
 class WorkflowTests(unittest.TestCase):
@@ -346,9 +364,9 @@ class WorkflowTests(unittest.TestCase):
             job: str = job_text(self.workflow, name)
             self.assertIn('    needs: coverage\n', job, name)
             if name in SAVERS:
-                self.assertIn("    if: needs.coverage.outputs.covered == 'true'\n", job, name)
+                self.assertTrue(waits_for_coverage(job, SAVE_IF), name)
             else:
-                self.assertIn('    ' + SKIP + '\n', job, name)
+                self.assertTrue(waits_for_coverage(job, SKIP), name)
 
     def test_only_a_push_to_main_looks_up_and_only_a_checkpoint_pull_request_records(self) -> None:
         lookup: str = self.coverage[self.coverage.index('id: lookup'):]
