@@ -8,7 +8,7 @@
 # The Windows startup objects are the C runtime's ABI names and layouts.
 src/hosted/emscripten/minmallocpp_os_emscripten.cpp space
 src/hosted/fixed_region/minmallocpp_os_fixed.cpp block
-src/hosted/freebsd/surface_freebsd.cpp surface_state
+src/hosted/posix/surface_framebuffer.cpp surface_state
 src/hosted/posix/minmallocpp_os_posix.cpp exit_key
 src/hosted/posix/minmallocpp_os_posix.cpp ended_mark
 src/hosted/posix/thread_exit_posix.cpp key

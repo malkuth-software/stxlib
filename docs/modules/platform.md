@@ -100,9 +100,11 @@ kept as the foreign code.
   durability levels it can honour, and the close hook that saves files when
   the page closes. Elsewhere every call is unsupported.
 - **Display surface** (`surface.hpp`): one surface of pixels, its input as
-  events, and a present call, for the FreeBSD appliance's screen
-  (framebuffer, virtual terminal and evdev). GUI.Forms' single-surface
-  window manager drives it.
+  events, and a present call, on the framebuffer of FreeBSD and Linux
+  (`/dev/fb0`, the virtual terminal on the screen, evdev input with
+  multitouch). Present copies only the damaged rows, onto a second page
+  where the device pans; the terminal is put back on exit and on a crash.
+  GUI.Forms' single-surface window manager drives it.
 
 ## Limits
 

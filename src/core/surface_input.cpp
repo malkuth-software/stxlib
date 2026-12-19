@@ -2,6 +2,8 @@
 
 #include "core/surface_keys.hpp"
 
+#include <cstring>
+
 namespace stxlib::surface_input {
 
 namespace {
@@ -57,7 +59,37 @@ constexpr i64 delta_limit = 2147483647;
     }
 }
 
+[[nodiscard]] SurfaceEvent touch_event(const SurfacePointerAction action, const u32 contact, const i32 x, const i32 y,
+                                      const u8 modifiers, const u64 time_ms) noexcept {
+    SurfaceEvent event = blank_event(SurfaceEventKind::touch, time_ms);
+    event.action = action;
+    event.contact = contact;
+    event.x = x;
+    event.y = y;
+    event.modifiers = modifiers;
+    return event;
+}
+
 } // namespace
+
+usize decode_events(const Byte* const bytes, const usize length, const EventLayout layout, RawEvent* const out,
+                    const usize capacity) noexcept {
+    if (layout.record_bytes < layout.type_offset + 8U) return 0U;
+    const usize records = length / layout.record_bytes;
+    const usize count = records < capacity ? records : capacity;
+    for (usize index = 0U; index < count; ++index) {
+        const Byte* const fields = bytes + index * layout.record_bytes + layout.type_offset;
+        u16 type = 0U;
+        u16 code = 0U;
+        i32 value = 0;
+        std::memcpy(&type, fields, sizeof(type));
+        std::memcpy(&code, fields + 2U, sizeof(code));
+        std::memcpy(&value, fields + 4U, sizeof(value));
+        const RawEvent event{type, code, value};
+        out[index] = event;
+    }
+    return count;
+}
 
 i32 map_absolute(const i32 value, const AxisRange range, const u32 pixels) noexcept {
     const i64 span = static_cast<i64>(range.maximum) - static_cast<i64>(range.minimum);
@@ -72,7 +104,7 @@ i32 map_absolute(const i32 value, const AxisRange range, const u32 pixels) noexc
 
 Tracker::Tracker(const u32 width, const u32 height) noexcept
     : width_(width == 0U ? 1U : width), height_(height == 0U ? 1U : height), x_(0), y_(0), buttons_(0U),
-      held_modifiers_(0U), caps_lock_(false), num_lock_(true), pending_{} {
+      held_modifiers_(0U), caps_lock_(false), num_lock_(true), pending_{}, axes_{}, contacts_{} {
     x_ = static_cast<i32>(width_ / 2U);
     y_ = static_cast<i32>(height_ / 2U);
 }
@@ -90,6 +122,121 @@ u8 Tracker::modifiers() const noexcept {
 void Tracker::clear(const u32 device) noexcept {
     const Pending empty{};
     pending_[device] = empty;
+}
+
+void Tracker::set_axes(const u32 device, const DeviceAxes& axes) noexcept {
+    if (device >= devices_max) return;
+    axes_[device] = axes;
+    clear(device);
+    const Contacts none{};
+    contacts_[device] = none;
+}
+
+u32 Tracker::contacts_down(const u32 device) const noexcept {
+    if (device >= devices_max) return 0U;
+    u32 down = 0U;
+    for (u32 slot = 0U; slot < slots_max; ++slot) {
+        if (contacts_[device].slots[slot].down) down += 1U;
+    }
+    return down;
+}
+
+usize Tracker::lose_device(const u32 device, const u64 time_ms, SurfaceEvent* const out) noexcept {
+    if (device >= devices_max) return 0U;
+    usize count = 0U;
+    const u8 held = modifiers();
+    for (u32 slot = 0U; slot < slots_max; ++slot) {
+        const Slot& contact = contacts_[device].slots[slot];
+        if (!contact.down) continue;
+        out[count] = touch_event(SurfacePointerAction::cancel, contact_of(device, slot), contact.x, contact.y, held,
+                                 time_ms);
+        count += 1U;
+    }
+    clear(device);
+    const Contacts none{};
+    contacts_[device] = none;
+    return count;
+}
+
+void Tracker::touch_axis(const u32 device, const RawEvent& event) noexcept {
+    Contacts& contacts = contacts_[device];
+    if (event.code == abs_mt_slot) {
+        // A slot past those followed is kept as the current one, so its
+        // values are dropped until a followed slot is chosen again.
+        contacts.current_slot = event.value < 0 ? slots_max : static_cast<u32>(event.value);
+        return;
+    }
+    if (contacts.current_slot >= slots_max) return;
+    Slot& slot = contacts.slots[contacts.current_slot];
+    switch (event.code) {
+    case abs_mt_tracking_id:
+        if (event.value < 0) {
+            if (slot.active || slot.down) slot.lifted = true;
+            slot.active = false;
+            return;
+        }
+        if (slot.active && event.value == slot.tracking_id) return;
+        // A contact that was there lifted and this one began, in one frame.
+        if (slot.active || slot.down) slot.lifted = true;
+        slot.active = true;
+        slot.began = true;
+        slot.tracking_id = event.value;
+        return;
+    case abs_mt_position_x:
+        slot.raw_x = event.value;
+        slot.moved = true;
+        return;
+    case abs_mt_position_y:
+        slot.raw_y = event.value;
+        slot.moved = true;
+        return;
+    default:
+        return;
+    }
+}
+
+usize Tracker::report_touches(const u32 device, const u64 time_ms, SurfaceEvent* const out) noexcept {
+    const DeviceAxes& axes = axes_[device];
+    Contacts& contacts = contacts_[device];
+    const u8 held = modifiers();
+    usize count = 0U;
+    for (u32 index = 0U; index < slots_max; ++index) {
+        Slot& slot = contacts.slots[index];
+        const u32 contact = contact_of(device, index);
+        // The contact that was down lifted (or was replaced): up where it
+        // was last reported.
+        if (slot.down && slot.lifted) {
+            out[count] = touch_event(SurfacePointerAction::up, contact, slot.x, slot.y, held, time_ms);
+            count += 1U;
+            slot.down = false;
+        }
+        // The point the frame leaves the slot at: the raw values are kept
+        // between frames (evdev sends only what changed).
+        i32 x = slot.x;
+        i32 y = slot.y;
+        if (slot.moved && axes.mt_x.maximum > axes.mt_x.minimum) x = map_absolute(slot.raw_x, axes.mt_x, width_);
+        if (slot.moved && axes.mt_y.maximum > axes.mt_y.minimum) y = map_absolute(slot.raw_y, axes.mt_y, height_);
+        if (slot.began) {
+            out[count] = touch_event(SurfacePointerAction::down, contact, x, y, held, time_ms);
+            count += 1U;
+            slot.down = true;
+            if (!slot.active) {
+                // It began and lifted within the frame: a tap is not lost.
+                out[count] = touch_event(SurfacePointerAction::up, contact, x, y, held, time_ms);
+                count += 1U;
+                slot.down = false;
+            }
+        } else if (slot.down && slot.moved && (x != slot.x || y != slot.y)) {
+            out[count] = touch_event(SurfacePointerAction::move, contact, x, y, held, time_ms);
+            count += 1U;
+        }
+        slot.x = x;
+        slot.y = y;
+        slot.moved = false;
+        slot.began = false;
+        slot.lifted = false;
+    }
+    return count;
 }
 
 usize Tracker::key(const RawEvent& event, const u64 time_ms, SurfaceEvent* const out) noexcept {
@@ -121,8 +268,9 @@ usize Tracker::key(const RawEvent& event, const u64 time_ms, SurfaceEvent* const
     return 2U;
 }
 
-usize Tracker::report(const u32 device, const AxisRange x_range, const AxisRange y_range, const u64 time_ms,
-                      SurfaceEvent* const out) noexcept {
+usize Tracker::report(const u32 device, const u64 time_ms, SurfaceEvent* const out) noexcept {
+    const AxisRange x_range = axes_[device].x;
+    const AxisRange y_range = axes_[device].y;
     const Pending frame = pending_[device];
     clear(device);
     usize count = 0U;
@@ -173,17 +321,27 @@ usize Tracker::report(const u32 device, const AxisRange x_range, const AxisRange
     return count;
 }
 
-usize Tracker::feed(const u32 device, const RawEvent& event, const AxisRange x_range, const AxisRange y_range,
-                    const u64 time_ms, SurfaceEvent* const out) noexcept {
+usize Tracker::feed(const u32 device, const RawEvent& event, const u64 time_ms, SurfaceEvent* const out) noexcept {
     if (device >= devices_max) return 0U;
     Pending& frame = pending_[device];
+    const bool multitouch = axes_[device].multitouch;
     switch (event.type) {
     case ev_syn:
-        if (event.code == syn_report) return report(device, x_range, y_range, time_ms, out);
-        if (event.code == syn_dropped) clear(device);
+        if (event.code == syn_report) {
+            const usize pointer = report(device, time_ms, out);
+            if (!multitouch) return pointer;
+            return pointer + report_touches(device, time_ms, out + pointer);
+        }
+        if (event.code == syn_dropped) {
+            if (multitouch) return lose_device(device, time_ms, out);
+            clear(device);
+        }
         return 0U;
     case ev_key: {
         if (event.code < surface_keys::evdev_code_count) return key(event, time_ms, out);
+        // A multitouch screen's BTN_TOUCH is its legacy single touch: the
+        // contacts carry the touch.
+        if (multitouch && event.code == btn_touch) return 0U;
         const u32 index = button_index(event.code);
         if (index < 3U && event.value >= 0 && event.value <= 1) {
             const u8 bit = static_cast<u8>(1U << index);
@@ -212,6 +370,11 @@ usize Tracker::feed(const u32 device, const RawEvent& event, const AxisRange x_r
         }
         return 0U;
     case ev_abs:
+        if (multitouch) {
+            // ABS_X and ABS_Y are the legacy single touch: ignored.
+            touch_axis(device, event);
+            return 0U;
+        }
         if (event.code == abs_x) {
             frame.abs_x = event.value;
             frame.has_abs_x = true;

@@ -194,8 +194,8 @@ bool capability_supported_t::operator()(const Capability capability) const noexc
     case Capability::web_storage:
         return false; // the Emscripten family only
     case Capability::display_surface:
-#if defined(__FreeBSD__)
-        return true; // hosted/freebsd/surface_freebsd.cpp; open_surface still fails without /dev/fb0
+#if defined(__FreeBSD__) || (defined(__linux__) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__))
+        return true; // hosted/posix/surface_framebuffer.cpp; open_surface still fails without /dev/fb0
 #else
         return false; // hosted/surface_unsupported.cpp
 #endif

@@ -21,7 +21,6 @@ runtime/web/system_backend.cpp posix-io 1 peer the appliance runtime: kevent or 
 runtime/web/tls_server.cpp posix-io 1 peer the appliance runtime: kevent or poll with bounds, non-blocking sockets, SO_RCVTIMEO, or a child under alarm (sweep: pass)
 src/core/channels.cpp join 1 join TaskGroup::join: callers end their tasks' waits first (the MCP server cancels its serving context)
 src/core/threads.cpp join 1 join finish_thread: request_stop, then join (cooperative: the entry must read its StopSignal)
-src/hosted/freebsd/surface_freebsd.cpp posix-io 2 host-idle the console surface's idle poll (sweep: exempt)
 src/hosted/linux/cache_linux.cpp posix-io 2 disk local disk and procfs I/O (sweep: pass; a FIFO opened as a File would be a peer)
 src/hosted/linux/process_linux.cpp posix-io 1 disk local disk and procfs I/O (sweep: pass; a FIFO opened as a File would be a peer)
 src/hosted/posix/console_posix.cpp posix-io 5 runtime the console's standard streams, written directly as fail_fast's last word and the runtime's own diagnostics (ruling 2026-11-29: they stay direct; read_console_line moves later)

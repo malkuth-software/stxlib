@@ -1,7 +1,8 @@
 #pragma once
 
 // The primitives each family's display surface supplies
-// (freebsd/surface_freebsd.cpp; surface_unsupported.cpp elsewhere).
+// (posix/surface_framebuffer.cpp on FreeBSD and Linux, over the per-system
+// calls of surface_framebuffer_os.hpp; surface_unsupported.cpp elsewhere).
 // core/surface.cpp owns the one-per-process rule and checks every argument
 // before calling them.
 
@@ -12,11 +13,12 @@
 namespace stxlib::surface_backend {
 
 // The host's surface, opened: the state is the caller's until close.
-[[nodiscard]] OperationResult<detail::SurfaceState*> open() noexcept;
+[[nodiscard]] OperationResult<detail::SurfaceState*> open(const SurfaceOptions& options) noexcept;
 // Restores the terminal and releases everything open() took.
 void close(detail::SurfaceState* state) noexcept;
 [[nodiscard]] u32 width(const detail::SurfaceState* state) noexcept;
 [[nodiscard]] u32 height(const detail::SurfaceState* state) noexcept;
+[[nodiscard]] SurfaceDescription describe(const detail::SurfaceState* state) noexcept;
 [[nodiscard]] SurfacePixels pixels(const detail::SurfaceState* state) noexcept;
 // Every rectangle already checked within the surface.
 [[nodiscard]] OperationResult<SurfacePresent> present(detail::SurfaceState* state, const SurfaceRect* rects,

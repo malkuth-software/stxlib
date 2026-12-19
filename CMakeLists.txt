@@ -806,11 +806,15 @@ else()
         list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/linux/io_epoll.cpp)
     endif()
 endif()
-# The display surface (surface.hpp): FreeBSD's framebuffer, terminal and
-# evdev where the family is FreeBSD's (phase II, the appliance); every
-# other family reports it unsupported.
+# The display surface (surface.hpp): the framebuffer, the virtual terminal
+# and evdev on FreeBSD and Linux (one shared file, one thin file per
+# system); every other family reports it unsupported.
 if(CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
-    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/freebsd/surface_freebsd.cpp)
+    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/surface_framebuffer.cpp
+         src/hosted/freebsd/surface_framebuffer_freebsd.cpp)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN)
+    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/surface_framebuffer.cpp
+         src/hosted/linux/surface_framebuffer_linux.cpp)
 else()
     list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/surface_unsupported.cpp)
 endif()
