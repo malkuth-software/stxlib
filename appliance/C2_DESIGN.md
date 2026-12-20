@@ -380,7 +380,7 @@ Underneath are the stock interfaces, shared with Linux
 - `/dev/fb0`, mapped, with a shadow BGRA8 buffer from the library's
   allocator; present copies the damaged rows (BGRX8888, RGBX8888 or
   RGB565). fbd(4) has one page and does not report the channel order, so
-  the caller names it (`SurfaceOptions::pixel_order`);
+  the caller names it (`SurfaceOptions::pixel_order`, RGBX when unnamed);
 - the terminal on the screen (`VT_GETACTIVE`), with a raw keyboard and
   process-controlled switching (`VT_PROCESS`, SIGUSR1 and SIGUSR2); it goes
   to `KD_GRAPHICS` at the first present, and back to text on close, exit
@@ -663,8 +663,9 @@ unit, and nothing but the job's folder persists.
 - fsck time after a power cut grows with `/data`. It is measured per board in
   the checklists.
 - `/dev/fb0` needs fbd compiled with vt (`check_config.py`).
-- The 32-bit pixel channel order is assumed to be BGRX until the drawing
-  test target checks it on each board.
+- The 32-bit pixel channel order fbd does not report is RGBX by default
+  (the Pi 4's firmware framebuffer, checked on the panel 2026-12-20); an
+  x86 board's UEFI framebuffer is BGRX and names it.
 - The drawing test target is not written; it needs the library's FreeBSD
   family (phase II).
 - `STXLIB-AMD64` needs its `check_config.py` run before its first build.

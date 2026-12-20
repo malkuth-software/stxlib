@@ -209,7 +209,9 @@ struct SurfaceEvent final {
 // drivers) or red (RGBX, the Raspberry Pi firmware's framebuffer when
 // FreeBSD's bcm2835 driver reports "fbswap: 1"). Linux reports it
 // (fb_var_screeninfo's offsets); fbd(4) reports only the depth, so on
-// FreeBSD the caller names it, BGRX when automatic.
+// FreeBSD the caller names it, RGBX when automatic (the Raspberry Pi's
+// firmware framebuffer, the board the surface runs on there; an x86
+// machine's UEFI framebuffer under FreeBSD is BGRX and names it).
 enum class SurfacePixelOrder : u8 {
     automatic = 0,
     bgrx = 1,
@@ -218,7 +220,7 @@ enum class SurfacePixelOrder : u8 {
 
 struct SurfaceOptions final {
     // Where the device does not report the order, this one is used;
-    // automatic is BGRX there. Where it does, a named order overrides it.
+    // automatic is RGBX there. Where it does, a named order overrides it.
     SurfacePixelOrder pixel_order{SurfacePixelOrder::automatic};
     // Present into a hidden page and pan to it where the device has room
     // for two (Linux fbdev's virtual height); off, or where it has none,
