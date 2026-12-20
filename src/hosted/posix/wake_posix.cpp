@@ -102,13 +102,17 @@ WakeChannel& WakeChannel::operator=(WakeChannel&& other) noexcept {
 }
 
 void WakeChannel::wake() const noexcept {
-    if (write_handle_ == closed) return;
+    // One load: a close on another thread exchanges the handle out before
+    // it closes the descriptor (close_handles), so this write never reads
+    // a handle that close_handles has already released and set closed.
+    const i64 handle = __atomic_load_n(&write_handle_, __ATOMIC_ACQUIRE);
+    if (handle == closed) return;
     // Async-signal-safe: one write(2). EAGAIN means the pipe is full, so a
     // wake is already pending; EINTR leaves it to the next wake. errno is
     // restored, since a signal handler may interrupt code that reads it.
     const int saved = errno;
     const Byte one = 1;
-    static_cast<void>(::write(descriptor(write_handle_), &one, 1));
+    static_cast<void>(::write(descriptor(handle), &one, 1));
     errno = saved;
 }
 
@@ -184,10 +188,13 @@ OperationResult<WakeWait> WakeChannel::wait(const View<i64> handles, const Durat
 void WakeChannel::close_handles() noexcept {
     // close is not retried on EINTR: Linux, macOS and FreeBSD release the
     // descriptor even then (file_posix.cpp's rule).
-    if (read_handle_ != closed) static_cast<void>(::close(descriptor(read_handle_)));
-    if (write_handle_ != closed) static_cast<void>(::close(descriptor(write_handle_)));
-    read_handle_ = closed;
-    write_handle_ = closed;
+    // Each handle is marked closed before its descriptor is released
+    // (state-machine audit H6), so a wake() that loads it afterwards finds
+    // closed instead of a number the process may reuse.
+    const i64 write_handle = __atomic_exchange_n(&write_handle_, closed, __ATOMIC_ACQ_REL);
+    const i64 read_handle = __atomic_exchange_n(&read_handle_, closed, __ATOMIC_ACQ_REL);
+    if (write_handle != closed) static_cast<void>(::close(descriptor(write_handle)));
+    if (read_handle != closed) static_cast<void>(::close(descriptor(read_handle)));
 }
 
 } // namespace stxlib
