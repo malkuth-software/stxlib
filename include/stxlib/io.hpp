@@ -674,10 +674,12 @@ public:
     ~BlockingEdge();
     BlockingEdge(const BlockingEdge&) = delete;
     BlockingEdge& operator=(const BlockingEdge&) = delete;
+    // Moving an edge while interrupt() runs on it is not allowed (the
+    // caller keeps it in place across the call).
     BlockingEdge(BlockingEdge&& other) noexcept : state_(other.state_) { other.state_ = nullptr; }
     BlockingEdge& operator=(BlockingEdge&&) = delete;
 
-    [[nodiscard]] bool running() const noexcept { return state_ != nullptr; }
+    [[nodiscard]] bool running() const noexcept { return __atomic_load_n(&state_, __ATOMIC_ACQUIRE) != nullptr; }
     // The loop's ends. Requirement: running().
     [[nodiscard]] StreamId input() const noexcept;
     [[nodiscard]] StreamId output() const noexcept;
@@ -703,9 +705,12 @@ public:
     void drain() noexcept;
     // Ends a drain() in progress on another thread at once: both threads
     // stop as in stop(), and what the writer has not written is retired
-    // unwritten. Any thread, while drain() runs or before it; never while
-    // stop(), finish() or the destructor runs on another thread (the
-    // caller keeps the edge alive across the call). Requirement: running().
+    // unwritten. Any thread, at any time, also while stop(), finish() or
+    // the destructor runs on another thread: stop() waits for an interrupt
+    // under way before it frees anything, and an interrupt of a stopped
+    // edge does nothing (state-machine audit H5; design in the audit's
+    // FIXES.md). The caller keeps the edge object itself alive and in
+    // place across the call.
     void interrupt() noexcept;
     void stop() noexcept;
 
@@ -713,7 +718,10 @@ public:
 
 private:
     explicit BlockingEdge(State* const state) noexcept : state_(state) {}
+    // Read and written atomically: interrupt() loads it on any thread.
     State* state_{nullptr};
+    // interrupt() calls under way on this edge; stop() waits for 0.
+    u32 interrupters_{0};
 };
 
 } // namespace stxlib::io
