@@ -102,7 +102,10 @@ class Context final {
 public:
     // A context with no deadline and no parent. It ends only by cancel().
     Context() noexcept = default;
-    // Requirement: no ContextWaiter is registered with it.
+    // Requirement: no ContextWaiter is registered with it, and no child
+    // borrows it (a parent destroyed before its child ends the process,
+    // instead of leaving the child a dangling parent: state-machine audit
+    // H6).
     ~Context();
     Context(const Context&) = delete;
     Context& operator=(const Context&) = delete;
@@ -150,6 +153,9 @@ private:
     const Context* parent_{nullptr};
     IntervalTime deadline_{IntervalTime::from_nanoseconds(i64_max)};
     u32 depth_{0};
+    // The children alive that borrow this context; atomic (a child may be
+    // made or destroyed on another thread than the parent's).
+    mutable u32 children_{0};
     // A ContextEnd, written with a compare-exchange from live (the first
     // end is kept) and read with acquire ordering.
     u8 reason_{0};
