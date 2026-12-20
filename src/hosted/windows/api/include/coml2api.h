@@ -5,6 +5,7 @@
 #define STXWIN_COML2API_H
 
 #include "stxwin_supplement.h"
+#include "stxwin_types_more.h"
 
 #define CCH_MAX_PROPSTG_NAME 31
 #define CWCSTORAGENAME 32

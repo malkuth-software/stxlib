@@ -4,7 +4,7 @@
     {
       "name": "gui_forms",
       "path": "D:/malkuth/repos/gui_forms",
-      "revision": "ad33e3d50",
+      "revision": "e4fb6e2a0",
       "roots": [
         "src",
         "include",
@@ -19,14 +19,14 @@
     {
       "name": "gui_forms_tests",
       "path": "D:/malkuth/repos/gui_forms_tests",
-      "revision": "0ef4f333",
+      "revision": "de442328",
       "roots": [],
       "exclude": []
     },
     {
       "name": "stx",
       "path": "D:/malkuth/repos/stx",
-      "revision": "1ed38f6",
+      "revision": "244d2c3",
       "roots": [],
       "exclude": [
         "stx_conv/results/",
@@ -36,7 +36,7 @@
     {
       "name": "stxlib",
       "path": "D:/malkuth/repos/stxlib",
-      "revision": "a8e27d6",
+      "revision": "2b4c680",
       "roots": [],
       "exclude": [
         "appliance/",

@@ -5,6 +5,7 @@
 #define STXWIN_BASETSD_H
 
 #include "stxwin_supplement.h"
+#include "stxwin_types_more.h"
 
 #define ADDRESS_TAG_BIT 0x40000000000ULL
 #define MAXDWORD64 ((DWORD64)0xFFFFFFFFFFFFFFFF)

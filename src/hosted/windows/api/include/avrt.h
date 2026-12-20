@@ -5,6 +5,7 @@
 #define STXWIN_AVRT_H
 
 #include "stxwin_supplement.h"
+#include "stxwin_types_more.h"
 
 #define THREAD_ORDER_GROUP_INFINITE_TIMEOUT (-1LL)
 #ifdef UNICODE

@@ -6,11 +6,11 @@
 #endif
 callback: 535
 #if defined(_M_ARM64)
-const: 39084
+const: 37132
 #else
-const: 39072
+const: 37120
 #endif
-enum: 753
+enum: 744
 #if defined(_M_ARM64)
 function: 5310
 #else
@@ -18,23 +18,24 @@ function: 5311
 #endif
 interface: 520
 #if defined(_M_ARM64)
-struct: 2804
-type: 3914
+struct: 2803
+type: 3913
 #else
-struct: 2807
-type: 3911
+struct: 2806
+type: 3910
 #endif
 union: 30
 iid: 109
 clsid: 118
 coclass: 118
 neutral alias: 1319
-headers: 173
+headers: 172
 [standalone]
 accctrl.h
-aclapi.h
 afunix.h
+basetsd.h
 comcat.h
+coml2api.h
 commctrl.h
 d3dkmdt.h
 d3dkmthk.h
@@ -66,7 +67,6 @@ propidl.h
 propsys.h
 qos.h
 rpcndr.h
-sddl.h
 securityappcontainer.h
 shlwapi.h
 shtypes.h
@@ -82,20 +82,16 @@ winsafer.h
 winsock2.h
 winternl.h
 wmistr.h
-ws2def.h
 ws2tcpip.h
 [gaps]
-avrt.h: used but not reachable from an included header; added to windows.h
-basetsd.h: used but not reachable from an included header; added to windows.h
-coml2api.h: used but not reachable from an included header; added to windows.h
 complete coverage: userFLAG_STGMEDIUM not emitted (userSTGMEDIUM::_STGMEDIUM_UNION is a nested record no field names)
 complete coverage: userSTGMEDIUM not emitted (userSTGMEDIUM::_STGMEDIUM_UNION is a nested record no field names)
 complete coverage: wireASYNC_STGMEDIUM not emitted (userSTGMEDIUM::_STGMEDIUM_UNION is a nested record no field names)
 complete coverage: wireFLAG_STGMEDIUM not emitted (userSTGMEDIUM::_STGMEDIUM_UNION is a nested record no field names)
 complete coverage: wireSTGMEDIUM not emitted (userSTGMEDIUM::_STGMEDIUM_UNION is a nested record no field names)
-mmreg.h: used but not reachable from an included header; added to windows.h
 ntstatus.h: used but not reachable from an included header; added to windows.h
 shlguid.h: used but not reachable from an included header; added to windows.h
+ws2def.h: used but not reachable from an included header; added to windows.h
 [windows.h]
 windef.h: complete
 winbase.h: lacks 1 function from api-ms-win-core-backgroundtask-l1-1-0.dll, 1 function from api-ms-win-core-comm-l1-1-1.dll, 1 function from api-ms-win-core-comm-l1-1-2.dll (WINDOWS_H_UNCOVERED)
