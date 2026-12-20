@@ -71,6 +71,7 @@ inline constexpr usize reply_capacity = 64;
 inline constexpr usize notice_capacity = 64;
 inline constexpr usize subscription_capacity = 16;
 inline constexpr usize request_limit_ceiling = 256;
+inline constexpr usize page_entries_ceiling = 4096;
 inline constexpr usize message_limit_floor = 1024;
 inline constexpr usize message_limit_ceiling = 64 * 1024 * 1024;
 inline constexpr usize subscribed_uri_limit = 64;
@@ -115,6 +116,35 @@ struct PromptBinding final {
     PromptHandler handler{nullptr};
     void* binding{nullptr};
 };
+
+// A bound skill (SEP-2640): written whole by bind_skill and never changed;
+// unbind_skill drops it whole (a read that holds it keeps it to the end).
+struct SkillFileCopy final {
+    Utf8String path{};      // within the skill: "SKILL.md", "controls/buttons.md"
+    Utf8String uri{};       // skill://<skill path>/<path>
+    Utf8String mime_type{};
+    Vector<Byte> bytes{};
+    Utf8String digest{};    // "sha256:" and 64 lowercase hex digits
+    bool text{false};       // read back as text (a text type, and UTF-8); else as a blob
+};
+
+struct SkillMetadataCopy final {
+    Utf8String key{};
+    Utf8String value{};
+};
+
+struct SkillBinding final {
+    Utf8String path{};
+    Utf8String root{}; // skill://<path>, the skill's directory
+    Utf8String uri{};  // <root>/SKILL.md
+    Utf8String name{};
+    Utf8String description{};
+    Vector<SkillMetadataCopy> metadata{};
+    // SKILL.md first, then the supporting files by path (byte order).
+    Vector<SkillFileCopy> files{};
+};
+
+inline constexpr TextView skill_scheme = "skill://";
 
 struct TemplateParameter final {
     Utf8String name{};
@@ -251,6 +281,8 @@ struct ServerState final {
     Vector<Shared<ToolBinding>> tools{};
     Vector<Shared<ResourceBinding>> resources{};
     Vector<Shared<PromptBinding>> prompts{};
+    // By path (byte order): the order of skills/list and its cursors.
+    Vector<Shared<SkillBinding>> skills{};
     Vector<InFlight> in_flight{};
     usize in_flight_count{0};
     Subscription subscriptions[subscription_capacity]{};

@@ -1242,7 +1242,8 @@ endif()
 set(STXLIB_MCP_SOURCES
     src/mcp/protocol.cpp
     src/mcp/schema.cpp
-    src/mcp/server.cpp)
+    src/mcp/server.cpp
+    src/mcp/skills.cpp)
 add_library(stxlib_mcp STATIC ${STXLIB_MCP_SOURCES})
 add_library(stxlib::mcp ALIAS stxlib_mcp)
 target_include_directories(stxlib_mcp

@@ -14,9 +14,14 @@
 // stops reading (backpressure, a responsive server, a shutdown that
 // completes: B2 of the blocking-wait sweep); stop() flushing what is queued
 // to a client that reads, and abort() not held by one that does not; a
-// server on streams of a loop the program owns; bind refusals; and the JSON Schema subset itself
+// server on streams of a loop the program owns; bind refusals; the skills
+// extension (SEP-2640: the capability, skills/list paging, skills/get,
+// resources/directory/read, the manifest complete and every digest and size
+// matching the bytes read, SKILL.md's frontmatter agreeing with the entry,
+// and bind_skill's refusals); and the JSON Schema subset itself
 // (src/mcp/schema.hpp).
 
+#include "stxlib/hash.hpp"
 #include "stxlib/mcp.hpp"
 #include "stxlib/text.hpp"
 #include "stxlib/threads.hpp"
@@ -28,6 +33,7 @@
 #include <atomic>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -66,6 +72,9 @@ using stxlib::mcp::Server;
 using stxlib::mcp::ServerEvents;
 using stxlib::mcp::ServerIdentity;
 using stxlib::mcp::ServerOptions;
+using stxlib::mcp::SkillFile;
+using stxlib::mcp::SkillMetadata;
+using stxlib::mcp::SkillSpec;
 using stxlib::mcp::ToolReply;
 using stxlib::mcp::ToolRequest;
 using stxlib::mcp::ToolSpec;
@@ -324,7 +333,7 @@ struct Client final {
     bool ended{false};
 };
 
-bool open_client(Client& client, Fixture& fixture, const usize message_limit) {
+bool open_client(Client& client, Fixture& fixture, const usize message_limit, const usize page_entries = 64) {
     ServerIdentity identity;
     identity.name = "app.example.fixture";
     identity.version = "1.2.3";
@@ -333,6 +342,7 @@ bool open_client(Client& client, Fixture& fixture, const usize message_limit) {
     ServerOptions options;
     options.message_limit = message_limit;
     options.handler_tasks = 3;
+    options.page_entries = page_entries;
     ServerEvents events;
     events.context = &fixture;
     events.client_seen = &on_client;
@@ -1412,6 +1422,357 @@ void schema_subset() {
     CHECK(contains(text_of((*pattern.error()).message()), "pattern"));
 }
 
+
+// ---- skills (SEP-2640) ------------------------------------------------------------------------
+
+View<Byte> bytes_of(const std::string& text) {
+    const View<Byte> result(reinterpret_cast<const Byte*>(text.data()), text.size());
+    return result;
+}
+
+std::string sha256_text(const std::string& bytes) {
+    constexpr char digits[] = "0123456789abcdef";
+    const stxlib::hash::Digest digest = stxlib::hash::sha256(bytes_of(bytes));
+    std::string result = "sha256:";
+    for (const Byte value : digest.bytes) {
+        result.push_back(digits[value >> 4]);
+        result.push_back(digits[value & 15U]);
+    }
+    return result;
+}
+
+// Standard base64 with padding (RFC 4648 section 4), as blobs are sent.
+std::string from_base64(const std::string& text) {
+    const std::string alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string result{};
+    unsigned buffer = 0;
+    int bits = 0;
+    for (const char character : text) {
+        if (character == '=') break;
+        const usize value = alphabet.find(character);
+        CHECK(value != std::string::npos);
+        if (value == std::string::npos) return result;
+        buffer = (buffer << 6U) | static_cast<unsigned>(value);
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            result.push_back(static_cast<char>((buffer >> static_cast<unsigned>(bits)) & 0xFFU));
+        }
+    }
+    return result;
+}
+
+const std::string refunds_body = "# Refunds\n\nRead references/POLICY.md, then pick a template from templates/.\n";
+const std::string policy_text = "Refund within 30 days.\n";
+const std::string email_text = "Dear customer,\n";
+const std::string eu_text = "Sehr geehrte Kundin, \xC3\xBC\n";
+const std::string script_bytes = std::string("\x00\xFF\x10\x80", 4);
+
+void bind_skills(Server& server) {
+    static const SkillMetadata metadata[] = {{"version", "2.1.0"}, {"owner", "billing \"team\""}};
+    // Given out of order: the manifest lists them by path after SKILL.md.
+    const SkillFile files[] = {
+        {"templates/email.md", bytes_of(email_text), ""},
+        {"references/POLICY.md", bytes_of(policy_text), ""},
+        {"templates/regional/eu.md", bytes_of(eu_text), ""},
+        {"scripts/check.bin", bytes_of(script_bytes), ""},
+    };
+    SkillSpec refunds;
+    refunds.path = "acme/billing/refunds";
+    refunds.frontmatter.name = "refunds";
+    refunds.frontmatter.description = "Process refund requests per policy";
+    refunds.frontmatter.metadata = View<SkillMetadata>(metadata);
+    refunds.body = view_of(refunds_body);
+    refunds.files = View<SkillFile>(files);
+    CHECK(server.bind_skill(refunds).succeeded());
+    SkillSpec git;
+    git.path = "git-workflow";
+    git.frontmatter.name = "git-workflow";
+    git.frontmatter.description = "Branch and commit conventions";
+    git.body = "Use short branches.\n";
+    CHECK(server.bind_skill(git).succeeded());
+    SkillSpec triage;
+    triage.path = "acme/support/triage";
+    triage.frontmatter.name = "triage";
+    triage.frontmatter.description = "Sort support tickets";
+    CHECK(server.bind_skill(triage).succeeded());
+}
+
+// The bytes of a resources/read result's one item, text or blob.
+std::string read_bytes(Client& client, const std::string& id, const std::string& uri) {
+    const JsonDocument read = exchange_line(client, modern(id, "resources/read", R"("uri":")" + uri + "\""));
+    CHECK(count_at(read, "result|contents") == 1);
+    CHECK(text_at(read, "result|contents|0|uri") == uri);
+    if (has(read, "result|contents|0|text")) return text_at(read, "result|contents|0|text");
+    return from_base64(text_at(read, "result|contents|0|blob"));
+}
+
+void skill_listing(Client& client) {
+    const JsonDocument discovered = exchange_line(client, modern("100", "server/discover", ""));
+    CHECK(has(discovered, "result|capabilities|extensions|io.modelcontextprotocol/skills"));
+    CHECK(boolean_at(discovered, "result|capabilities|extensions|io.modelcontextprotocol/skills|directoryRead"));
+    CHECK(has(discovered, "result|capabilities|resources"));
+
+    // Two entries a page (page_entries), by path; the cursor goes on.
+    const JsonDocument first = exchange_line(client, modern("101", "skills/list", ""));
+    CHECK(text_at(first, "result|resultType") == "complete");
+    CHECK(count_at(first, "result|skills") == 2);
+    CHECK(text_at(first, "result|skills|0|uri") == "skill://acme/billing/refunds/SKILL.md");
+    CHECK(text_at(first, "result|skills|1|uri") == "skill://acme/support/triage/SKILL.md");
+    CHECK(has(first, "result|ttlMs"));
+    CHECK(text_at(first, "result|cacheScope") == "private");
+    CHECK(has(first, "result|nextCursor"));
+    const std::string cursor = text_at(first, "result|nextCursor");
+    const JsonDocument second =
+        exchange_line(client, modern("102", "skills/list", R"("cursor":")" + cursor + "\""));
+    CHECK(count_at(second, "result|skills") == 1);
+    CHECK(text_at(second, "result|skills|0|uri") == "skill://git-workflow/SKILL.md");
+    CHECK(text_at(second, "result|skills|0|frontmatter|name") == "git-workflow");
+    CHECK(!has(second, "result|nextCursor"));
+    const JsonDocument stray = exchange_line(client, modern("103", "skills/list", R"("cursor":"page-two")"));
+    CHECK(integer_at(stray, "error|code") == -32602);
+
+    // The frontmatter as JSON, and the manifest: SKILL.md first, then by path.
+    CHECK(text_at(first, "result|skills|0|frontmatter|name") == "refunds");
+    CHECK(text_at(first, "result|skills|0|frontmatter|description") == "Process refund requests per policy");
+    CHECK(text_at(first, "result|skills|0|frontmatter|metadata|version") == "2.1.0");
+    CHECK(text_at(first, "result|skills|0|frontmatter|metadata|owner") == "billing \"team\"");
+    CHECK(!has(first, "result|skills|1|frontmatter|metadata"));
+    CHECK(count_at(first, "result|skills|0|resources") == 5);
+    const char* const expected[] = {"SKILL.md", "references/POLICY.md", "scripts/check.bin", "templates/email.md",
+                                    "templates/regional/eu.md"};
+    const std::string root = "skill://acme/billing/refunds/";
+    for (usize index = 0; index < 5; ++index) {
+        const std::string place = "result|skills|0|resources|" + std::to_string(index);
+        const std::string uri = text_at(first, place + "|uri");
+        CHECK(uri == root + expected[index]);
+        // Every file read back is the bytes its digest and size promise.
+        const std::string bytes = read_bytes(client, std::to_string(110 + index), uri);
+        CHECK(text_at(first, place + "|digest") == sha256_text(bytes));
+        CHECK(integer_at(first, place + "|size") == static_cast<i64>(bytes.size()));
+        if (index == 1) {
+            CHECK(bytes == policy_text);
+        }
+        if (index == 2) {
+            CHECK(bytes == script_bytes); // a blob: not a text type
+        }
+        if (index == 4) {
+            CHECK(bytes == eu_text);
+        }
+    }
+    // SKILL.md: the frontmatter the server wrote (double-quoted scalars, so
+    // the YAML reads back to the entry's JSON), then the body.
+    const std::string skill_file = read_bytes(client, "120", root + "SKILL.md");
+    CHECK(skill_file == "---\nname: \"refunds\"\ndescription: \"Process refund requests per policy\"\nmetadata:\n"
+                        "  \"version\": \"2.1.0\"\n  \"owner\": \"billing \\\"team\\\"\"\n---\n" +
+                            refunds_body);
+
+    // skills/get: the same entry, no cursor; -32602 for anything not a
+    // skill's SKILL.md.
+    const JsonDocument got =
+        exchange_line(client, modern("121", "skills/get", R"("uri":"skill://acme/billing/refunds/SKILL.md")"));
+    CHECK(text_at(got, "result|resultType") == "complete");
+    CHECK(text_at(got, "result|skill|uri") == "skill://acme/billing/refunds/SKILL.md");
+    CHECK(count_at(got, "result|skill|resources") == 5);
+    CHECK(text_at(got, "result|skill|resources|0|digest") == text_at(first, "result|skills|0|resources|0|digest"));
+    CHECK(text_at(got, "result|skill|frontmatter|metadata|owner") == "billing \"team\"");
+    CHECK(!has(got, "result|nextCursor"));
+    const JsonDocument unknown =
+        exchange_line(client, modern("122", "skills/get", R"("uri":"skill://acme/billing/other/SKILL.md")"));
+    CHECK(integer_at(unknown, "error|code") == -32602);
+    CHECK(text_at(unknown, "error|data|uri") == "skill://acme/billing/other/SKILL.md");
+    const JsonDocument a_file =
+        exchange_line(client, modern("123", "skills/get", R"("uri":"skill://acme/billing/refunds/references/)"
+                                                          R"(POLICY.md")"));
+    CHECK(integer_at(a_file, "error|code") == -32602);
+    const JsonDocument no_uri = exchange_line(client, modern("124", "skills/get", ""));
+    CHECK(integer_at(no_uri, "error|code") == -32602);
+
+    // resources/list names each SKILL.md beside the bound resources.
+    const JsonDocument resources = exchange_line(client, modern("125", "resources/list", ""));
+    CHECK(count_at(resources, "result|resources") == 4);
+    CHECK(text_at(resources, "result|resources|1|uri") == "skill://acme/billing/refunds/SKILL.md");
+    CHECK(text_at(resources, "result|resources|1|name") == "refunds");
+    CHECK(text_at(resources, "result|resources|1|mimeType") == "text/markdown");
+}
+
+void skill_directories(Client& client) {
+    // A prefix level above the roots: directories only.
+    const JsonDocument acme =
+        exchange_line(client, modern("130", "resources/directory/read", R"("uri":"skill://acme")"));
+    CHECK(count_at(acme, "result|resources") == 2);
+    CHECK(text_at(acme, "result|resources|0|uri") == "skill://acme/billing");
+    CHECK(text_at(acme, "result|resources|0|name") == "billing");
+    CHECK(text_at(acme, "result|resources|0|mimeType") == "inode/directory");
+    CHECK(text_at(acme, "result|resources|1|uri") == "skill://acme/support");
+    CHECK(has(acme, "result|ttlMs"));
+    // A skill root, paged two at a time: SKILL.md (named from the
+    // frontmatter), then the subdirectories, by name.
+    const std::string root = R"("uri":"skill://acme/billing/refunds")";
+    const JsonDocument first = exchange_line(client, modern("131", "resources/directory/read", root));
+    CHECK(count_at(first, "result|resources") == 2);
+    CHECK(text_at(first, "result|resources|0|uri") == "skill://acme/billing/refunds/SKILL.md");
+    CHECK(text_at(first, "result|resources|0|name") == "refunds");
+    CHECK(text_at(first, "result|resources|0|mimeType") == "text/markdown");
+    CHECK(text_at(first, "result|resources|1|uri") == "skill://acme/billing/refunds/references");
+    CHECK(text_at(first, "result|resources|1|mimeType") == "inode/directory");
+    CHECK(has(first, "result|nextCursor"));
+    const std::string cursor = text_at(first, "result|nextCursor");
+    const JsonDocument second =
+        exchange_line(client, modern("132", "resources/directory/read", root + R"(,"cursor":")" + cursor + "\""));
+    CHECK(count_at(second, "result|resources") == 2);
+    CHECK(text_at(second, "result|resources|0|name") == "scripts");
+    CHECK(text_at(second, "result|resources|1|name") == "templates");
+    CHECK(!has(second, "result|nextCursor"));
+    // A subdirectory: a file with its type and size, and a directory below.
+    const JsonDocument templates = exchange_line(
+        client, modern("133", "resources/directory/read", R"("uri":"skill://acme/billing/refunds/templates")"));
+    CHECK(count_at(templates, "result|resources") == 2);
+    CHECK(text_at(templates, "result|resources|0|uri") == "skill://acme/billing/refunds/templates/email.md");
+    CHECK(text_at(templates, "result|resources|0|name") == "email.md");
+    CHECK(text_at(templates, "result|resources|0|mimeType") == "text/markdown");
+    CHECK(integer_at(templates, "result|resources|0|size") == static_cast<i64>(email_text.size()));
+    CHECK(text_at(templates, "result|resources|1|uri") == "skill://acme/billing/refunds/templates/regional");
+    CHECK(text_at(templates, "result|resources|1|mimeType") == "inode/directory");
+    // Not directories: a file, nothing, a trailing slash, another scheme.
+    const char* const refused[] = {"skill://acme/billing/refunds/templates/email.md", "skill://nothing",
+                                   "skill://acme/", "gui://about", "skill://"};
+    for (usize index = 0; index < 5; ++index) {
+        const std::string params = std::string(R"("uri":")") + refused[index] + "\"";
+        const JsonDocument answer =
+            exchange_line(client, modern(std::to_string(140 + index), "resources/directory/read", params));
+        CHECK(integer_at(answer, "error|code") == -32602);
+    }
+}
+
+void skill_unbinding(Client& client) {
+    CHECK(client.server.unbind_skill("git-workflow").succeeded());
+    CHECK(kind_of(client.server.unbind_skill("git-workflow")) == ErrorKind::not_found);
+    const JsonDocument gone =
+        exchange_line(client, modern("150", "skills/get", R"("uri":"skill://git-workflow/SKILL.md")"));
+    CHECK(integer_at(gone, "error|code") == -32602);
+    const JsonDocument unread =
+        exchange_line(client, modern("151", "resources/read", R"("uri":"skill://git-workflow/SKILL.md")"));
+    CHECK(integer_at(unread, "error|code") == -32602);
+    const JsonDocument listed = exchange_line(client, modern("152", "skills/list", ""));
+    CHECK(count_at(listed, "result|skills") == 2);
+    CHECK(!has(listed, "result|nextCursor"));
+}
+
+void skills_session() {
+    Fixture fixture;
+    Client client;
+    if (!open_client(client, fixture, 16 * 1024, 2)) return;
+    bind_skills(client.server);
+    skill_listing(client);
+    skill_directories(client);
+    skill_unbinding(client);
+    client.to_server.close();
+    CHECK(client.server.wait() == ServeEnd::input_ended);
+}
+
+OperationStatus bind_one(Server& server, const TextView path, const TextView name, const View<SkillFile> files) {
+    SkillSpec spec;
+    spec.path = path;
+    spec.frontmatter.name = name;
+    spec.frontmatter.description = "A skill";
+    spec.body = "Body.\n";
+    spec.files = files;
+    const OperationStatus result = server.bind_skill(spec);
+    return result;
+}
+
+OperationStatus bind_paths(Server& server, const std::vector<std::string>& paths) {
+    std::vector<SkillFile> files{};
+    for (const std::string& path : paths) files.push_back(SkillFile{view_of(path), bytes_of(email_text), ""});
+    const OperationStatus result =
+        bind_one(server, "probe/paths", "paths", View<SkillFile>(files.data(), files.size()));
+    if (result.succeeded()) CHECK(server.unbind_skill("probe/paths").succeeded());
+    return result;
+}
+
+void skill_refusals() {
+    ServerIdentity identity;
+    identity.name = "app.example.skills";
+    ServerOptions no_pages;
+    no_pages.page_entries = 0;
+    CHECK(Server::create(identity, no_pages, ServerEvents{}).failed());
+    OperationResult<Server> created = Server::create(identity, ServerOptions{}, ServerEvents{});
+    CHECK(created.succeeded());
+    if (created.failed()) return;
+    Server server = static_cast<OperationResult<Server>&&>(created).take_value();
+    const View<SkillFile> none{};
+
+    // The last path segment is the name; names follow the Agent Skills rule.
+    CHECK(bind_one(server, "acme/refund", "refunds", none).failed());
+    CHECK(kind_of(bind_one(server, "acme/refund", "refunds", none)) == ErrorKind::invalid_argument);
+    CHECK(kind_of(bind_one(server, "acme/Refunds", "Refunds", none)) == ErrorKind::invalid_argument);
+    CHECK(kind_of(bind_one(server, "acme/a--b", "a--b", none)) == ErrorKind::invalid_argument);
+    CHECK(kind_of(bind_one(server, "acme/-a", "-a", none)) == ErrorKind::invalid_argument);
+    CHECK(kind_of(bind_one(server, "acme//a", "a", none)) == ErrorKind::invalid_argument);
+    CHECK(kind_of(bind_one(server, "", "a", none)) == ErrorKind::invalid_argument);
+    SkillSpec undescribed;
+    undescribed.path = "a";
+    undescribed.frontmatter.name = "a";
+    CHECK(kind_of(server.bind_skill(undescribed)) == ErrorKind::invalid_argument);
+    static const SkillMetadata reserved[] = {{"io.modelcontextprotocol/anything", "x"}};
+    static const SkillMetadata twice[] = {{"k", "1"}, {"k", "2"}};
+    SkillSpec described;
+    described.path = "a";
+    described.frontmatter.name = "a";
+    described.frontmatter.description = "A";
+    described.frontmatter.metadata = View<SkillMetadata>(reserved);
+    CHECK(kind_of(server.bind_skill(described)) == ErrorKind::invalid_argument);
+    described.frontmatter.metadata = View<SkillMetadata>(twice);
+    CHECK(kind_of(server.bind_skill(described)) == ErrorKind::invalid_argument);
+
+    // Paths that escape the root, are malformed, repeat, or collide.
+    CHECK(bind_paths(server, {"a.md", "b/c.md"}).succeeded());
+    const char* const escaping[] = {"../a.md", "b/../../a.md", "/a.md", "./a.md", "b/./a.md", "b/.."};
+    for (const char* const path : escaping) {
+        CHECK(kind_of(bind_paths(server, {path})) == ErrorKind::invalid_argument);
+    }
+    const char* const malformed[] = {"", "b//a.md", "b/", "a b.md", "a%20.md", "a\\b.md"};
+    for (const char* const path : malformed) {
+        CHECK(kind_of(bind_paths(server, {path})) == ErrorKind::invalid_argument);
+    }
+    CHECK(kind_of(bind_paths(server, {"a.md", "a.md"})) == ErrorKind::invalid_argument);
+    CHECK(kind_of(bind_paths(server, {"SKILL.md"})) == ErrorKind::invalid_argument);
+    CHECK(kind_of(bind_paths(server, {"SKILL.md/x"})) == ErrorKind::invalid_argument);
+    CHECK(kind_of(bind_paths(server, {"b", "b/c.md"})) == ErrorKind::invalid_argument);
+    CHECK(kind_of(bind_paths(server, {"b/c.md", "b"})) == ErrorKind::invalid_argument);
+
+    // 512 files with SKILL.md: bound; one more: refused.
+    std::vector<std::string> many{};
+    for (usize index = 0; index < stxlib::mcp::skill_file_limit - 1; ++index) {
+        many.push_back("f" + std::to_string(index) + ".md");
+    }
+    CHECK(bind_paths(server, many).succeeded());
+    many.push_back("one-more.md");
+    CHECK(kind_of(bind_paths(server, many)) == ErrorKind::limit_exceeded);
+
+    // 16 MiB in all, SKILL.md included: one file of all of it is refused, as
+    // are two that pass it together; one just under it is bound.
+    const std::string whole(stxlib::mcp::skill_byte_limit, 'x');
+    const std::string half(stxlib::mcp::skill_byte_limit / 2 + 1, 'y');
+    const std::string most(stxlib::mcp::skill_byte_limit - 4096, 'z');
+    const SkillFile one_whole[] = {{"big.txt", bytes_of(whole), ""}};
+    const SkillFile two_halves[] = {{"one.txt", bytes_of(half), ""}, {"two.txt", bytes_of(half), ""}};
+    const SkillFile nearly[] = {{"big.txt", bytes_of(most), ""}};
+    CHECK(kind_of(bind_one(server, "big", "big", View<SkillFile>(one_whole))) == ErrorKind::limit_exceeded);
+    CHECK(kind_of(bind_one(server, "big", "big", View<SkillFile>(two_halves))) == ErrorKind::limit_exceeded);
+    CHECK(bind_one(server, "big", "big", View<SkillFile>(nearly)).succeeded());
+    CHECK(server.unbind_skill("big").succeeded());
+
+    // Bound twice, or nested inside or around another: already_exists.
+    CHECK(bind_one(server, "acme/billing/refunds", "refunds", none).succeeded());
+    CHECK(kind_of(bind_one(server, "acme/billing/refunds", "refunds", none)) == ErrorKind::already_exists);
+    CHECK(kind_of(bind_one(server, "acme/billing", "billing", none)) == ErrorKind::already_exists);
+    CHECK(kind_of(bind_one(server, "acme/billing/refunds/inner", "inner", none)) == ErrorKind::already_exists);
+    CHECK(bind_one(server, "acme/billing/refunds-eu", "refunds-eu", none).succeeded());
+    CHECK(kind_of(server.unbind_skill("acme/billing")) == ErrorKind::not_found);
+}
+
 } // namespace
 
 int main() {
@@ -1425,5 +1786,7 @@ int main() {
     abort_ends_a_stalled_flush();
     abort_interrupts_the_final_drain();
     server_on_own_loop();
+    skill_refusals();
+    skills_session();
     return stxlib_tests::finish("mcp");
 }
