@@ -280,7 +280,8 @@ void typed_maps() {
         std::map<u64, const Counted*>::const_iterator expected = where.begin();
         HashSlot at = map.first();
         while (at.found && expected != where.end()) {
-            CHECK(map.key_at(at.slot) == (*expected).first && &map.value_at(at.slot) == (*expected).second);
+            const stxlib::Optional<stxlib::LiveSlot> live = map.live(at);
+            CHECK(map.key_at(at.slot) == (*expected).first && &map.value_at(*live.value()) == (*expected).second);
             CHECK(map.find((*expected).first) == (*expected).second);
             at = map.after(map.key_at(at.slot));
             ++expected;
@@ -302,7 +303,8 @@ void typed_maps() {
         while (at.found && expected != where.end()) {
             const stxlib::TextView key = map.key_at(at.slot);
             CHECK(std::string(key.count() == 0 ? "" : key.data(), key.count()) == (*expected).first);
-            CHECK(&map.value_at(at.slot) == (*expected).second);
+            const stxlib::Optional<stxlib::LiveSlot> live = map.live(at);
+            CHECK(&map.value_at(*live.value()) == (*expected).second);
             at = map.after(key);
             ++expected;
         }
