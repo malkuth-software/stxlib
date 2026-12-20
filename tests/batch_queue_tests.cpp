@@ -109,11 +109,39 @@ void list_front_drains_in_rounds() {
         CHECK(list.front() == next);
         sum += value;
         ++done;
-        list.pop_front();
+        list.pop_front(next);
     }
     CHECK(retried);
     CHECK(done == 16);
     CHECK(sum == 3 + 3 * 2 + 6 * 1);
+    CHECK(list.empty());
+}
+
+// A pop names its front, so the class of a second pop skipping an element
+// cannot happen: popping one front twice, or a front of an ended batch,
+// pops nothing.
+void list_pop_names_its_front() {
+    BatchList<u32> list{};
+    CHECK(list.push_copy(1).succeeded());
+    CHECK(list.push_copy(2).succeeded());
+    const u32* const first = list.front();
+    CHECK(first != nullptr && *first == 1);
+    list.pop_front(first);
+    list.pop_front(first);
+    const u32* const second = list.front();
+    CHECK(second != nullptr && *second == 2);
+    CHECK(list.push_copy(3).succeeded());
+    // take() hands over [3] and ends the batch [1, 2]: a pop of its front
+    // pops nothing of the new one.
+    const View<u32> taken = list.take();
+    CHECK(taken.count() == 1 && taken[0] == 3);
+    list.pop_front(second);
+    CHECK(list.front() == nullptr);
+    CHECK(list.push_copy(4).succeeded());
+    const u32* const fourth = list.front();
+    CHECK(fourth != nullptr && *fourth == 4);
+    list.pop_front(fourth);
+    CHECK(list.front() == nullptr);
     CHECK(list.empty());
 }
 
@@ -455,6 +483,7 @@ int main() {
     list_take_in_order();
     list_drain_in_rounds();
     list_front_drains_in_rounds();
+    list_pop_names_its_front();
     list_reserve_incoming_keeps_the_batch();
     list_reserved_cycle_allocates_nothing();
     list_refused_push_changes_nothing();
