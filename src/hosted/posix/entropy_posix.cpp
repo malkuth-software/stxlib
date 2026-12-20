@@ -12,7 +12,8 @@
 
 #include <stdlib.h>
 #include <unistd.h>
-#if !defined(__APPLE__) && !defined(__FreeBSD__)
+// getentropy: <sys/random.h> on Linux; Haiku declares it in <unistd.h>.
+#if !defined(__APPLE__) && !defined(__FreeBSD__) && !defined(__HAIKU__)
 #include <sys/random.h>
 #endif
 

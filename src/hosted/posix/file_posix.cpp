@@ -876,6 +876,7 @@ Outcome list(const char* const name, const usize limit, Growable<char>& names, G
         seen = seen + 1;
         FileKind kind = FileKind::other;
         bool known = true;
+#if defined(DT_DIR) && defined(DT_UNKNOWN)
         switch ((*entry).d_type) {
         case DT_REG:
             kind = FileKind::regular;
@@ -892,6 +893,10 @@ Outcome list(const char* const name, const usize limit, Growable<char>& names, G
         default:
             break;
         }
+#else
+        // Haiku's dirent has no d_type: every entry's kind is read by lstat.
+        known = false;
+#endif
         if (!known) {
             // Filesystems that do not fill d_type: ask without following.
             struct stat described{};
