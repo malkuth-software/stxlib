@@ -143,6 +143,11 @@ usize Document::arena_bytes() const noexcept {
     return result;
 }
 
+u32 Document::depth() const noexcept {
+    const u32 result = tables().depth;
+    return result;
+}
+
 const detail::Node& Document::node_at(const NodeRef node) const noexcept {
     const detail::DocumentTables& held = tables();
     STXLIB_REQUIRE(node.index < held.node_count, "xml::Document: node out of range");

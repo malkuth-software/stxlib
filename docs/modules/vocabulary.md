@@ -3,7 +3,7 @@
 Headers: `types.hpp`, `view.hpp`, `text_view.hpp`, `text.hpp`,
 `buffer.hpp`, `vector.hpp`, `optional.hpp`, `unique.hpp`, `shared.hpp`,
 `handle.hpp`, `identity.hpp`, `result.hpp`, `error.hpp`, `require.hpp`,
-`fail_fast.hpp`, `casts.hpp` (all under `include/stxlib/`). Namespace:
+`fail_fast.hpp`, `casts.hpp`, `inline_vector.hpp` (all under `include/stxlib/`). Namespace:
 `stxlib`.
 
 The types every other module speaks. Public headers include no standard
@@ -55,6 +55,11 @@ the same on every host.
   trivially ([trivial relocation](callables-and-relocation.md)) move by
   `memcpy`. Views, iterators and references borrowed from it stay valid
   until an operation that may reallocate or end an element's life.
+- `InlineVector<Element, Capacity>` (`inline_vector.hpp`): at most
+  `Capacity` elements held inline, with the count private. The only store
+  is `push`, which returns false and changes nothing when full, so a fixed
+  array with a count beside it needs no guard of its own. A value: copies,
+  moves and compares as its live elements. Nothing allocates.
 
 ## Optional and owners
 

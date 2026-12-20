@@ -139,6 +139,8 @@ struct ReadCounts final {
     u32 attributes{0};
     usize arena_bytes{0};
     u32 elements{0};
+    // The most elements open at once (the root alone is 1).
+    u32 depth{0};
 };
 
 // Reads one document into `tables`. True when the whole input is one
