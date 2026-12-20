@@ -44,6 +44,8 @@ allowed = [
   { symbol = "memcpy", reason = "the compiler lowers aggregate copies to it" },
   { symbol = "memmove", reason = "the compiler lowers overlapping copies to it" },
   { symbol = "bzero", reason = "Apple's compiler lowers zeroing to it" },
+  # -fstack-protector-strong (CMakeLists.txt): __stack_chk_fail, and __stack_chk_guard
+  # where the canary is a global (Linux aarch64, FreeBSD, Darwin).
   { symbol = "stack_chk_fail", reason = "stack protector failure exit" },
   { symbol = "stack_chk_guard", reason = "stack protector canary" },
   { symbol = "GLOBAL_OFFSET_TABLE_", reason = "ELF position-independent code base" },

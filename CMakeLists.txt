@@ -280,6 +280,19 @@ endif()
 # this file refuses a target without these, or any flag that undoes them.
 set(stxlib_fp_options -ffp-contract=off -fno-fast-math -fno-math-errno)
 add_compile_options(${stxlib_fp_options})
+# Stack canaries (the integrity study STACK_CANARY.md, extended with the
+# owner's leave, 2026-12-19): -fstack-protector-strong on every target
+# defined here, every OS, as GUI.Forms gives its own targets
+# (cmake/Hardening.cmake). Without it macOS took clang's plain
+# -fstack-protector and Linux and FreeBSD none, though STXlib's host zone,
+# its Windows libc and the C ABI entry frames are where a foreign writer
+# meets our stack. The MSVC target checks the cookie (__security_check_cookie);
+# the Windows startup shim keeps -fno-stack-protector, after this option on
+# its targets, because it sets that cookie (src/hosted/windows_msvc_startup).
+# A directory option for C and C++ only, so never a consumer's own code.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    add_compile_options($<$<COMPILE_LANGUAGE:C,CXX,OBJC,OBJCXX>:-fstack-protector-strong>)
+endif()
 # The exact floating-point primitives' range checks (src/core/float_exact.hpp)
 # in Debug builds, for every target alike, so no build mixes checked and
 # unchecked copies of those inline functions.
