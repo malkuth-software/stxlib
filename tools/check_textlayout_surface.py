@@ -46,6 +46,9 @@ TOOLCHAIN_HELPERS = frozenset({
     # MSVC ABI: the stack probe, and the floating-point marker the own runtime
     # defines (src/hosted/windows_msvc_startup/sections.cpp), as the CRT does.
     'chkstk', 'fltused',
+    # -fstack-protector-strong there (CMakeLists.txt): the cookie check, and the
+    # cookie the startup shim sets (src/hosted/windows_msvc_startup/security_cookie.cpp).
+    'security_check_cookie', 'security_cookie',
 })
 
 SANITIZER_PREFIXES = ('asan_', 'lsan_', 'msan_', 'tsan_', 'ubsan_', 'sanitizer_')
