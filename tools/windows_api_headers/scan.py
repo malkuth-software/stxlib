@@ -6,7 +6,7 @@ Usage:
 
 Reads the repositories named in `sources.json` at their pinned revisions
 (through `git ls-tree` and `git cat-file`, never the working tree), plus
-pinned plain directories (libc++ sources, the fetched miniaudio tree), and
+pinned plain directories (the libc++ sources), and
 writes `roots.txt`: the Windows header names the sources include and every
 identifier in a Windows-facing file that names a declaration in the
 metadata (`PIN.json`), resolved as described in `resolve_token`.

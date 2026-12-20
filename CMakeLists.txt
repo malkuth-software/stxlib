@@ -1297,6 +1297,7 @@ target_compile_definitions(stxlib_dbus PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STX
 # kernel header, where the toolchain has it). The Haiku backend (src/hosted/haiku/audio_haiku.cpp) is
 # written for a Haiku family STXlib does not have yet, and is in no list.
 set(STXLIB_AUDIO_SOURCES
+    src/audio/convert.cpp
     src/audio/engine.cpp
     src/audio/machine.cpp
     src/audio/null_backend.cpp

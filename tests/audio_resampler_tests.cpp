@@ -23,8 +23,17 @@
 //     arithmetic: house style A1);
 //   - the clock: set_ratio within +-1000 ppm (the duplex drift control's
 //     range) keeps the frame count on the new ratio and the error bound.
+//
+// And the whole-buffer conversion (convert_rate, the mixer's clip at the
+// device rate), on every pair of the six device rates: the class of defect
+// is a clip converted to the wrong length, shifted (the delay left in, or
+// removed twice), or damaged, and an argument the contract refuses taken.
+// The length is exactly converted_frames; two tones, one per channel, match
+// the ideal sine at the delay's whole-frame residue to -90 dB away from the
+// clip's two edges; refusals leave the output untouched.
 
 #include "audio/resampler.hpp"
+#include "stxlib/audio.hpp"
 
 #include "test_support.hpp"
 
@@ -306,6 +315,77 @@ void retuned_ratio(const double input_rate, const double output_rate) {
 
 } // namespace
 
+// The delay convert_rate leaves, in output frames: the resampler's delay
+// less the whole frames it drops.
+double residual_delay(const u32 input_rate, const u32 output_rate) {
+    Resampler resampler;
+    CHECK(make(static_cast<double>(input_rate), static_cast<double>(output_rate), 2, resampler));
+    const double ratio = static_cast<double>(input_rate) / static_cast<double>(output_rate);
+    const double delay = resampler.latency_in() / ratio;
+    const double dropped = static_cast<double>(static_cast<usize>(delay + 0.5));
+    const double result = delay - dropped;
+    return result;
+}
+
+void whole_buffer_conversion(const u32 input_rate, const u32 output_rate) {
+    const usize frames = input_rate / 5U;
+    const double tones[2] = {1000.0, 7000.0};
+    std::vector<float> input(2 * frames);
+    for (usize index = 0; index < frames; ++index) {
+        for (usize channel = 0; channel < 2; ++channel) {
+            const double angle = 2.0 * pi * tones[channel] / static_cast<double>(input_rate) * static_cast<double>(index);
+            input[2 * index + channel] = static_cast<float>(0.5 * std::sin(angle + phase));
+        }
+    }
+    const u64 wanted = stxlib::audio::converted_frames(frames, input_rate, output_rate);
+    const u64 product = static_cast<u64>(frames) * output_rate;
+    CHECK(wanted == (product + input_rate - 1U) / input_rate);
+    std::vector<float> output(2 * static_cast<usize>(wanted) + 2, 7.0F);
+    const stxlib::View<float> source(input.data(), input.size());
+    const stxlib::MutableView<float> target(output.data(), output.size());
+    const stxlib::OperationStatus converted = stxlib::audio::convert_rate(source, 2, input_rate, output_rate, target);
+    CHECK(converted.succeeded());
+    if (!converted.succeeded()) return;
+    CHECK(output[2 * static_cast<usize>(wanted)] == 7.0F && output[2 * static_cast<usize>(wanted) + 1] == 7.0F);
+    const double residual = input_rate == output_rate ? 0.0 : residual_delay(input_rate, output_rate);
+    // Away from the edges, where the filters ring on the clip's step.
+    const usize margin = output_rate / 100U;
+    double worst = 0.0;
+    for (usize index = margin; index + margin < static_cast<usize>(wanted); ++index) {
+        for (usize channel = 0; channel < 2; ++channel) {
+            const double time = (static_cast<double>(index) - residual) / static_cast<double>(output_rate);
+            const double ideal = 0.5 * std::sin(2.0 * pi * tones[channel] * time + phase);
+            const double error = std::fabs(static_cast<double>(output[2 * index + channel]) - ideal);
+            if (error > worst) worst = error;
+        }
+    }
+    CHECK(decibels(worst / 0.5) <= -90.0);
+}
+
+void whole_buffer_refusals() {
+    std::vector<float> input(96, 0.25F);
+    std::vector<float> output(200, 7.0F);
+    const stxlib::View<float> source(input.data(), input.size());
+    const stxlib::MutableView<float> target(output.data(), output.size());
+    const stxlib::MutableView<float> short_target(output.data(), 2 * 52 - 2);
+    CHECK(stxlib::audio::convert_rate(source, 3, 48000, 48000, target).failed());
+    CHECK(stxlib::audio::convert_rate(source, 0, 48000, 48000, target).failed());
+    CHECK(stxlib::audio::convert_rate(source, 2, 22050, 48000, target).failed());
+    CHECK(stxlib::audio::convert_rate(source, 2, 48000, 384000, target).failed());
+    const stxlib::View<float> ragged(input.data(), 95);
+    CHECK(stxlib::audio::convert_rate(ragged, 2, 44100, 48000, target).failed());
+    // 48 frames at 44.1 -> 48 kHz are 53 frames; 51 do not hold them.
+    CHECK(stxlib::audio::converted_frames(48, 44100, 48000) == 53U);
+    CHECK(stxlib::audio::convert_rate(source, 2, 44100, 48000, short_target).failed());
+    bool untouched = true;
+    for (const float sample : output) untouched = untouched && sample == 7.0F;
+    CHECK(untouched);
+    CHECK(stxlib::audio::converted_frames(10, 8000, 48000) == 0U);
+    CHECK(stxlib::audio::converted_frames(static_cast<u64>(1) << 50U, 48000, 44100) == 0U);
+    const stxlib::View<float> empty{};
+    CHECK(stxlib::audio::convert_rate(empty, 2, 44100, 48000, target).succeeded());
+}
+
 int main() {
     for (const Pair& pair : pairs) tones_within_bounds(pair);
     snr_and_passband(44100.0, 48000.0, true);
@@ -317,5 +397,10 @@ int main() {
     chunking_is_exact(192000.0, 44100.0);
     retuned_ratio(48000.0, 48000.0);
     retuned_ratio(44100.0, 48000.0);
+    constexpr u32 device_rates[] = {44100, 48000, 88200, 96000, 176400, 192000};
+    for (const u32 input_rate : device_rates) {
+        for (const u32 output_rate : device_rates) whole_buffer_conversion(input_rate, output_rate);
+    }
+    whole_buffer_refusals();
     return stxlib_tests::finish("stxlib_audio_resampler_tests");
 }

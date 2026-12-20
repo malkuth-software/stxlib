@@ -183,6 +183,39 @@ struct list_devices_t final {
 };
 inline constexpr list_devices_t list_devices{};
 
+// ---- whole-buffer rate conversion ----
+
+// A recorded sound converted to another rate once, with the streams' own
+// resampler: GUI.Forms' present mixer runs at the device's rate and converts
+// each clip when it is loaded and when the device's rate changes, never per
+// block. Rates are minimum_rate to maximum_rate, channels 1 or 2.
+
+// The frames convert_rate writes for `frames` input frames:
+// ceil(frames * output_rate / input_rate). 0 for a rate outside the limits
+// or a count whose product does not fit.
+struct converted_frames_t final {
+    [[nodiscard]] u64 operator()(u64 frames, u32 input_rate, u32 output_rate) const noexcept;
+};
+inline constexpr converted_frames_t converted_frames{};
+
+// Converts `input` (interleaved frames of `channels` channels at
+// `input_rate`) into the first converted_frames(...) * channels samples of
+// `output` (at `output_rate`), aligned: output frame k is the input's sound
+// at k / output_rate seconds to within half an output frame (the
+// resampler's delay removed in whole frames), and the tail the delay still
+// held is flushed into it. Equal rates copy. `input` and
+// `output` must not overlap. The resampler's design and FIFOs are
+// allocated for the call and freed before it returns.
+// Failures, `output` unchanged: invalid_argument (channels, a rate outside
+// the limits, an input that is not whole frames, an output shorter than
+// converted_frames(...) * channels), with the field in the message;
+// out_of_memory.
+struct convert_rate_t final {
+    [[nodiscard]] OperationStatus operator()(View<float> input, u32 channels, u32 input_rate, u32 output_rate,
+                                             MutableView<float> output) const noexcept;
+};
+inline constexpr convert_rate_t convert_rate{};
+
 // ---- layer (a): the device stream ----
 
 // What the program is asked to do in one call.
