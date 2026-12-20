@@ -14,7 +14,9 @@
 //     so the audio engine maps channels and our resampler meets the
 //     program's rate;
 //   - with AUDCLNT_STREAMFLAGS_EVENTCALLBACK the event is set each device
-//     period; GetCurrentPadding says how much of the buffer is queued;
+//     period; GetCurrentPadding says how much of the buffer is queued (we
+//     keep the inventory's level of it, engine.hpp); shared mode reports
+//     no underrun, so an empty queue after the first fill counts as one;
 //   - AUDCLNT_E_DEVICE_INVALIDATED from any call means the endpoint is
 //     gone (unplugged, disabled, its format changed); IMMNotificationClient
 //     reports default changes and removals on a system thread, which only
@@ -213,6 +215,9 @@ struct Side final {
     u32 frame_bytes{0};
     Buffer<Byte> silence{};
     bool running{false};
+    // Playback: filled once; found empty since (one underflow per spell).
+    bool primed{false};
+    bool dry{false};
 };
 
 } // namespace
@@ -449,10 +454,21 @@ OperationStatus WasapiBackend::open_side(Side& side, const Direction direction, 
     side.format.rate = rate;
     side.format.channels = channels;
     side.format.format = SampleFormat::f32;
-    side.format.period_frames = side.buffer_frames > maximum_device_frames ? maximum_device_frames : side.buffer_frames;
-    side.format.latency = Duration::nanoseconds(
-        static_cast<i64>(side.buffer_frames) * 1000000000LL / rate + static_cast<i64>(stream_latency) * 100);
+    // The period: the engine's shared period (REFERENCE_TIME, 100 ns),
+    // about 10 ms, on which the event fires; the buffer (the buffering) is
+    // the inventory's ceiling, of which we queue only the level.
+    u64 period = static_cast<u64>(shared_period > 0 ? shared_period : 100000) * rate / 10000000U;
+    if (period == 0) period = 1;
+    if (period > side.buffer_frames) period = side.buffer_frames;
+    if (period > maximum_device_frames) period = maximum_device_frames;
+    side.format.period_frames = static_cast<u32>(period);
+    side.format.queue_frames = direction == Direction::playback ? side.buffer_frames : 0U;
+    // The stream's own latency (the engine's mix and the device); the
+    // queue is the inventory, which the engine adds.
+    side.format.latency = Duration::nanoseconds(static_cast<i64>(stream_latency) * 100);
     side.frame_bytes = 4U * channels;
+    side.primed = false;
+    side.dry = false;
     return OperationStatus::success();
 }
 
@@ -540,9 +556,21 @@ bool WasapiBackend::serve_render(Side& side) noexcept {
     UINT32 padding = 0;
     HRESULT result = (*side.client).GetCurrentPadding(&padding);
     if (FAILED(result)) return handle_result(side, result);
+    // Shared mode reports no underrun: an empty queue after the first fill
+    // is one (counted once until the queue holds a period again).
+    if (side.primed && padding == 0) {
+        if (!side.dry) engine.note_output_underflow();
+        side.dry = true;
+    } else if (padding >= side.format.period_frames) {
+        side.dry = false;
+    }
+    // Top the queue up to the inventory's level, within the buffer.
     UINT32 free_frames = side.buffer_frames - padding;
+    const u32 wanted = engine.output_wanted(padding);
+    if (free_frames > wanted) free_frames = wanted;
     if (free_frames > maximum_device_frames) free_frames = maximum_device_frames;
     if (free_frames == 0) return true;
+    side.primed = true;
     BYTE* data = nullptr;
     result = (*side.render).GetBuffer(free_frames, &data);
     if (FAILED(result)) return handle_result(side, result);
@@ -600,6 +628,9 @@ void WasapiBackend::take_command() noexcept {
             static_cast<void>((*side.client).Stop());
             static_cast<void>((*side.client).Reset());
             side.running = false;
+            // Reset emptied the queue: the next fill primes it again.
+            side.primed = false;
+            side.dry = false;
         }
     }
     done_.store(command, MemoryOrder::release);

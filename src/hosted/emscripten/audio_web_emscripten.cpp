@@ -266,8 +266,6 @@ private:
     u32 rate_{0};
     Buffer<Byte> render_bytes_{};
     Buffer<Byte> capture_bytes_{};
-    // The target fill of the output ring in floats: the buffering.
-    u32 output_target_{0};
     Thread thread_{};
     bool thread_running_{false};
     bool lost_{false};
@@ -297,11 +295,12 @@ OperationStatus WebAudioBackend::open(Engine& engine) noexcept {
         format.channels = output_channels_;
         format.format = SampleFormat::f32;
         format.period_frames = quantum_frames * 4U;
-        format.latency = engine.buffering().plus(quantum);
+        // The worklet's quantum in flight; the ring's fill is the inventory,
+        // which the engine adds, up to the ring.
+        format.latency = quantum;
+        format.queue_frames = static_cast<u32>((output_.mask + 1U) / output_channels_);
         const OperationStatus prepared = engine.prepare_output(format);
         if (prepared.failed()) return prepared;
-        output_target_ = static_cast<u32>(static_cast<u64>(engine.buffering().count_milliseconds()) * rate_ / 1000U *
-                                          output_channels_);
         OperationResult<Buffer<Byte>> made =
             Buffer<Byte>::allocate_zeroed(static_cast<usize>(format.period_frames) * 4U * output_channels_);
         if (made.failed()) return made.status();
@@ -387,21 +386,24 @@ void WebAudioBackend::fill_output() noexcept {
     Engine& engine = *engine_;
     Ring& ring = output_;
     const u32 period = quantum_frames * 4U;
-    const u32 floats = period * output_channels_;
     for (;;) {
         const u32 head = ring.head().load(MemoryOrder::acquire);
         const u32 tail = ring.tail().load(MemoryOrder::relaxed);
         const u32 filled = tail - head;
-        if (filled + floats > output_target_ || filled + floats > ring.mask + 1U) return;
+        // Up to the inventory's level, a period at most at a time.
+        u32 frames = engine.output_wanted(filled / output_channels_);
+        if (frames > period) frames = period;
+        const u32 count = frames * output_channels_;
+        if (frames == 0 || filled + count > ring.mask + 1U) return;
         DeviceTiming timing{};
         timing.now = IntervalTime::now();
         timing.delay = Duration::nanoseconds(static_cast<i64>(filled / output_channels_) * 1000000000LL / rate_);
         Byte* const bytes = render_bytes_.mutable_view().data();
-        engine.render(bytes, period, timing);
+        engine.render(bytes, frames, timing);
         const float* const samples = reinterpret_cast<const float*>(bytes);
         float* const data = ring.data.mutable_view().data();
-        for (u32 index = 0; index < floats; ++index) data[(tail + index) & ring.mask] = samples[index];
-        ring.tail().store(tail + floats, MemoryOrder::release);
+        for (u32 index = 0; index < count; ++index) data[(tail + index) & ring.mask] = samples[index];
+        ring.tail().store(tail + count, MemoryOrder::release);
     }
 }
 

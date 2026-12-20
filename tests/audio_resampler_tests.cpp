@@ -22,14 +22,22 @@
 //     same output, sample for sample (the kernels are exact, no fused
 //     arithmetic: house style A1);
 //   - the clock: set_ratio within +-1000 ppm (the duplex drift control's
-//     range) keeps the frame count on the new ratio and the error bound.
+//     range) keeps the frame count on the new ratio and the error bound;
+//   - the SIMD tiers: every tier the machine runs gives the scalar tier's
+//     bits on every pair, mono and stereo (resampler_kernels.hpp);
+//   - stereo: each channel of a stereo run is the mono run of it, bit for
+//     bit (the interleaved FIFOs and the two-channel kernels);
+//   - the quiet floor: no output is subnormal, whatever the input.
 
 #include "audio/resampler.hpp"
+
+#include "stxlib/simd.hpp"
 
 #include "test_support.hpp"
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -304,9 +312,137 @@ void retuned_ratio(const double input_rate, const double output_rate) {
     }
 }
 
+// A noisy, loud and quiet input: a tone, white noise from the generator,
+// and stretches near and below the quiet floor (2^-40) and subnormal, so
+// the tiers meet every path (the quiet floor, both phases, every tail).
+std::vector<float> hard_input(const usize frames, const u32 channels) {
+    std::vector<float> input(static_cast<usize>(channels) * frames);
+    u32 state = 7U;
+    for (usize index = 0; index < frames; ++index) {
+        for (u32 channel = 0; channel < channels; ++channel) {
+            state = state * 1664525U + 1013904223U;
+            const double noise = static_cast<double>(state >> 8U) / 16777216.0 - 0.5;
+            double value = 0.6 * std::sin(0.0137 * static_cast<double>(index) * (1.0 + channel)) + 0.3 * noise;
+            const usize stretch = (index / 997U) % 4U;
+            if (stretch == 1U) value *= 1.0e-12; // about 2^-40
+            if (stretch == 2U) value *= 1.0e-40; // subnormal floats
+            input[static_cast<usize>(channels) * index + channel] = static_cast<float>(value);
+        }
+    }
+    return input;
+}
+
+bool same_bits(const std::vector<float>& a, const std::vector<float>& b) {
+    if (a.size() != b.size()) return false;
+    for (usize index = 0; index < a.size(); ++index) {
+        u32 x = 0;
+        u32 y = 0;
+        std::memcpy(&x, &a[index], sizeof(x));
+        std::memcpy(&y, &b[index], sizeof(y));
+        if (x != y) return false;
+    }
+    return true;
+}
+
+// The class: a SIMD tier that differs from the scalar reference in any bit
+// (an operation reordered, a fused multiply-add, a lane shuffled wrong, a
+// tail mishandled). Every tier this machine runs, on every rate pair of
+// the acceptance, mono and stereo, in random calls.
+void tiers_bit_identical() {
+    const stxlib::simd::Level top = stxlib::simd::hardware_level();
+    const stxlib::simd::Level tiers[3] = {stxlib::simd::Level::scalar, stxlib::simd::Level::vector128,
+                                          stxlib::simd::Level::avx2_fma};
+    for (const Pair& pair : pairs) {
+        for (u32 channels = 1; channels <= 2; ++channels) {
+            ResamplerConfig config{};
+            config.channels = channels;
+            config.input_rate = pair.input;
+            config.output_rate = pair.output;
+            const std::vector<float> input = hard_input(static_cast<usize>(pair.input * 0.2), channels);
+            Resampler reference;
+            CHECK(Resampler::create_at(config, stxlib::simd::Level::scalar, reference) == ResamplerRefusal::none);
+            if (!reference.ready()) continue;
+            const std::vector<float> expected = convert(reference, input, channels, pair.input / pair.output, true);
+            for (const stxlib::simd::Level tier : tiers) {
+                if (static_cast<u32>(tier) > static_cast<u32>(top) || tier == stxlib::simd::Level::scalar) continue;
+                Resampler tiered;
+                CHECK(Resampler::create_at(config, tier, tiered) == ResamplerRefusal::none);
+                if (!tiered.ready()) continue;
+                const std::vector<float> got = convert(tiered, input, channels, pair.input / pair.output, true);
+                const bool same = same_bits(expected, got);
+                if (!same) {
+                    std::fprintf(stderr, "  tier %u differs on %g -> %g, %u channels\n", static_cast<u32>(tiered.level()),
+                                 pair.input, pair.output, channels);
+                }
+                CHECK(same);
+            }
+        }
+    }
+}
+
+// The class: the two channels of a stereo run interfering (a lane of one
+// channel read into the other, a shared accumulator, an offset scaled by
+// the wrong channel count). Each channel of a stereo run is, bit for bit,
+// the mono run of that channel.
+void stereo_is_two_monos(const double input_rate, const double output_rate) {
+    const usize frames = static_cast<usize>(input_rate * 0.2);
+    const std::vector<float> stereo_input = hard_input(frames, 2);
+    std::vector<float> left_input(frames);
+    std::vector<float> right_input(frames);
+    for (usize index = 0; index < frames; ++index) {
+        left_input[index] = stereo_input[2 * index];
+        right_input[index] = stereo_input[2 * index + 1];
+    }
+    Resampler stereo;
+    Resampler left;
+    Resampler right;
+    CHECK(make(input_rate, output_rate, 2, stereo));
+    CHECK(make(input_rate, output_rate, 1, left));
+    CHECK(make(input_rate, output_rate, 1, right));
+    if (!stereo.ready() || !left.ready() || !right.ready()) return;
+    const double ratio = input_rate / output_rate;
+    const std::vector<float> both = convert(stereo, stereo_input, 2, ratio, true);
+    const std::vector<float> one = convert(left, left_input, 1, ratio, true);
+    const std::vector<float> two = convert(right, right_input, 1, ratio, true);
+    CHECK(both.size() == 2 * one.size() && one.size() == two.size());
+    if (both.size() != 2 * one.size() || one.size() != two.size()) return;
+    std::vector<float> split_left(one.size());
+    std::vector<float> split_right(one.size());
+    for (usize index = 0; index < one.size(); ++index) {
+        split_left[index] = both[2 * index];
+        split_right[index] = both[2 * index + 1];
+    }
+    CHECK(same_bits(split_left, one));
+    CHECK(same_bits(split_right, two));
+}
+
+// The class: a subnormal reaching a FIFO or the output (house style A1
+// rule 4: none is ever made). Input full of subnormals and values just above
+// them, every pair: no output value is subnormal.
+void no_subnormal_output() {
+    for (const Pair& pair : pairs) {
+        Resampler resampler;
+        CHECK(make(pair.input, pair.output, 2, resampler));
+        if (!resampler.ready()) continue;
+        const std::vector<float> input = hard_input(static_cast<usize>(pair.input * 0.2), 2);
+        const std::vector<float> output = convert(resampler, input, 2, pair.input / pair.output, true);
+        usize subnormals = 0;
+        for (const float value : output) {
+            if (value != 0.0F && std::fpclassify(value) == FP_SUBNORMAL) ++subnormals;
+        }
+        if (subnormals != 0) std::fprintf(stderr, "  %g -> %g: %zu subnormal outputs\n", pair.input, pair.output, subnormals);
+        CHECK(subnormals == 0);
+    }
+}
+
 } // namespace
 
 int main() {
+    tiers_bit_identical();
+    stereo_is_two_monos(48000.0, 44100.0);
+    stereo_is_two_monos(44100.0, 48000.0);
+    stereo_is_two_monos(192000.0, 44100.0);
+    no_subnormal_output();
     for (const Pair& pair : pairs) tones_within_bounds(pair);
     snr_and_passband(44100.0, 48000.0, true);
     snr_and_passband(48000.0, 44100.0, true);

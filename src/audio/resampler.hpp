@@ -29,22 +29,41 @@
 // - Buffer<float> and Buffer<double> instead of std::vector; create()
 //   reports exhaustion as ResamplerRefusal::out_of_memory without
 //   exceptions (STXC-EXC: the edge is the refusal);
-// - the design functions use stxlib::math (cos, acos, acosh, sin, sinh,
-//   log10) instead of <cmath>;
-// - one arithmetic build, the exact one (the accepted source's RS_UNFUSED):
-//   multiply then add, never a fused multiply-add, so every target computes
-//   the same bits (CODE_STYLE_APPENDIX.md, A1); NEON on arm64, SSE2 on
-//   x86-64, four plain lanes elsewhere (wasm32);
-// - the read kernel loads its fractions through the tier's own load (the
-//   accepted source named vld1q_f32 on every architecture).
+// - the design functions use stxlib::math (cospi for every cos(pi x), and
+//   cos, acos, acosh, sin, sinh, log10) instead of <cmath>;
+// - one arithmetic, the exact one (the accepted source's RS_UNFUSED):
+//   multiply then add, never a fused multiply-add;
+// - the kernels are tiered (resampler_kernels.hpp): scalar, vector128
+//   (SSE2, NEON) and avx2_fma (AVX2, eight lanes), chosen once, at
+//   create(), from simd::selected_level(), which is fixed for the process;
+//   every tier gives the scalar tier's bits;
+// - stereo is real: a FIFO holds interleaved frames, and each kernel call
+//   filters both channels in one pass (each tap loaded once), so a stereo
+//   output is bit for bit two mono outputs;
+// - the symmetric taps are folded: the x2 stages and the decimators add the
+//   two samples a tap meets, then multiply once; a half-band decimator's
+//   odd phase is its centre alone (the 48 -> 44.1 kHz decimator multiplied
+//   every zero of it);
+// - the quiet floor: no value below 2^-40 in magnitude is kept, so no
+//   subnormal arises (resampler_kernels.hpp; CODE_STYLE_APPENDIX.md, A1
+//   rule 4).
+//
+// The proofs count frames; a FIFO's storage is channels * (hist + cap)
+// floats and every float offset is channels times a proved frame offset
+// plus the channel, so the proofs carry over by that scaling. The kernels'
+// actual loads and stores are recorded against the proved extents by
+// tests/audio_resampler_extents_tests.cpp (the accepted source's
+// rs_extents.cpp, link 2 of its PROOF3).
 //
 // Thread: one thread at a time; no allocation, lock or system call after
 // create().
 
 #include "stxlib/buffer.hpp"
+#include "stxlib/simd.hpp"
 #include "stxlib/types.hpp"
 
 #include "audio/resampler_control.h"
+#include "audio/resampler_kernels.hpp"
 
 namespace stxlib::audio::detail {
 
@@ -76,6 +95,8 @@ struct UpStage final {
     Buffer<float> odd{};
     float centre{0.0F};
     bool full{false}; // the odd phase has taps besides the centre
+
+    [[nodiscard]] UpTaps taps_view() const noexcept;
 };
 
 // A /2 decimating stage of degree n: y[m] = sum_k h[k] v[2m - k]. Reads
@@ -85,6 +106,10 @@ struct DecimatorStage final {
     i32 far{0}; // 2 * degree + 1
     Buffer<float> even{}; // even[q] = h[2q], q = 0 .. far
     Buffer<float> odd{};  // odd[q] = h[2q - 1], odd[0] = 0
+    float centre{0.0F};   // h[2 degree + 1] = odd[degree + 1]
+    bool full{false};     // the odd phase has taps besides the centre (not a half-band)
+
+    [[nodiscard]] DecimatorTaps taps_view() const noexcept;
 };
 
 class Resampler final {
@@ -99,12 +124,20 @@ public:
     Resampler& operator=(Resampler&& other) noexcept;
     ~Resampler() = default;
 
-    // Designs the chain. On a refusal `result` is left empty (not ready).
+    // Designs the chain, with the kernels of simd::selected_level(). On a
+    // refusal `result` is left empty (not ready).
     [[nodiscard]] static ResamplerRefusal create(const ResamplerConfig& config, Resampler& result) noexcept;
+    // The same with the kernels of `tier` (or the highest tier below it
+    // this build has), for tests that compare the tiers in one process.
+    // Requirement: the machine runs `tier` (simd::hardware_level()).
+    [[nodiscard]] static ResamplerRefusal create_at(const ResamplerConfig& config, simd::Level tier,
+                                                    Resampler& result) noexcept;
 
     [[nodiscard]] bool ready() const noexcept { return ready_; }
     [[nodiscard]] bool ended() const noexcept { return ended_; }
     [[nodiscard]] u32 channels() const noexcept { return channels_; }
+    // The tier the kernels run at.
+    [[nodiscard]] simd::Level level() const noexcept;
 
     // Retunes the read step between calls: input frames per output frame,
     // clamped to [nominal / 2, 2 * nominal] (the AWDL clock model's epoch
@@ -124,8 +157,9 @@ public:
 
     // Consumes up to `frames` interleaved input frames and writes at most
     // `capacity` interleaved output frames; returns the frames written and
-    // sets `used` to the frames consumed. Makes progress whenever frames
-    // or capacity is non-zero. `in` and `out` must not overlap.
+    // sets `used` to the frames consumed. With both non-zero it consumes or
+    // writes at least one frame. `in` and `out` must not overlap. Input
+    // values below the quiet floor are read as zero of their sign.
     usize process(const float* in, usize frames, float* out, usize capacity, usize& used) noexcept;
     // After the last input: writes what the delay still holds. Returns 0
     // once ended() (or when capacity is 0).
@@ -137,12 +171,13 @@ public:
 private:
     __extension__ typedef __int128 Fixed128;
 
-    float* read_pointer(u32 channel, i32 fifo) noexcept;
-    float* write_pointer(u32 channel, i32 fifo) noexcept;
+    float* read_pointer(i32 fifo) noexcept;
+    float* write_pointer(i32 fifo) noexcept;
     void consume(i32 fifo, i32 count) noexcept;
     bool add_fifo(i32 history, i32 capacity) noexcept;
     usize run(const float* in, usize frames, float* out, usize capacity, usize& used, bool flushing) noexcept;
 
+    const ResamplerKernels* kernels_{nullptr};
     bool ready_{false};
     bool down_{false};
     bool ended_{false};
@@ -164,7 +199,8 @@ private:
     Fixed128 ratio_fixed_{0};
     i64 frames_in_{0};
     rs_fifo fifos_[maximum_fifos]{};
-    Buffer<float> storage_[2][maximum_fifos];
+    // FIFO i: channels * (hist + cap) floats, frames interleaved.
+    Buffer<float> storage_[maximum_fifos];
 };
 
 } // namespace stxlib::audio::detail

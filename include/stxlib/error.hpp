@@ -63,12 +63,13 @@ inline constexpr error_kind_name_t error_kind_name{};
 // comparable with each other or with our kinds.
 enum class ForeignFamily : u16 {
     none = 0,
-    posix_errno = 1,        // errno on a POSIX host (values differ between Linux and BSD hosts)
-    windows_last_error = 2, // GetLastError
-    windows_ntstatus = 3,   // an NTSTATUS
-    windows_hresult = 4,    // an HRESULT
-    crt_errno = 5,          // the Windows C runtime's errno
-    mach = 6,               // a Mach kern_return_t (macOS; kept for diagnosis, D14)
+    posix_errno = 1,         // errno on a POSIX host (values differ between Linux and BSD hosts)
+    windows_last_error = 2,  // GetLastError
+    windows_ntstatus = 3,    // an NTSTATUS
+    windows_hresult = 4,     // an HRESULT
+    crt_errno = 5,           // the Windows C runtime's errno
+    mach = 6,                // a Mach kern_return_t (macOS; kept for diagnosis, D14)
+    core_audio_osstatus = 7, // a CoreAudio OSStatus (macOS; often four characters as a big-endian i32)
 };
 
 // A foreign failure code. Made only by the two factories, so a code with
