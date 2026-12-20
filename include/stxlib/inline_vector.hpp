@@ -74,6 +74,19 @@ public:
     }
     constexpr void clear() noexcept { truncate(0); }
 
+    // The last element, or null when empty: a stack's top.
+    [[nodiscard]] constexpr Element* last() & noexcept { return count_ == 0 ? nullptr : slots_ + (count_ - 1U); }
+    [[nodiscard]] constexpr const Element* last() const& noexcept {
+        return count_ == 0 ? nullptr : slots_ + (count_ - 1U);
+    }
+    const Element* last() const&& = delete;
+    // The last `length` elements, first to last; empty when fewer are live.
+    [[nodiscard]] constexpr MutableView<Element> tail(const usize length) & noexcept {
+        if (length > count_) return MutableView<Element>{};
+        const MutableView<Element> result(slots_ + (count_ - length), length);
+        return result;
+    }
+
     // The live elements, first to last.
     [[nodiscard]] constexpr View<Element> view() const& noexcept {
         const View<Element> result(slots_, count_);

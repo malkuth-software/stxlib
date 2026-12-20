@@ -1571,6 +1571,10 @@ void inline_vector_exhaustive() {
             for (usize index = 0; index < live.count() && index < model.size(); ++index) {
                 if (live[index] != model[index]) mismatches = mismatches + 1;
             }
+            const u64* const top = tested.last();
+            if ((top == nullptr) != model.empty() || (top != nullptr && *top != model.back())) mismatches = mismatches + 1;
+            const stxlib::MutableView<u64> pair = tested.tail(2);
+            if (pair.count() != (model.size() >= 2 ? 2U : 0U)) mismatches = mismatches + 1;
             const stxlib::InlineVector<u64, 3> copied = tested;
             if (!(copied == tested)) mismatches = mismatches + 1;
             const u64* const past = tested.end();
