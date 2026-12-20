@@ -20,6 +20,7 @@
 #include <linux/kd.h>
 #include <linux/vt.h>
 #include <sys/ioctl.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 namespace stxlib::surface_os {
@@ -107,6 +108,18 @@ void terminal_path(const u32 number, char (&path)[24]) noexcept {
 }
 
 } // namespace
+
+int map_framebuffer(const int device, const usize bytes, Byte*& screen) noexcept {
+    void* const mapped = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED, device, 0);
+    if (mapped == MAP_FAILED) return errno;
+    if (madvise(mapped, bytes, MADV_DONTDUMP) != 0 || madvise(mapped, bytes, MADV_DONTFORK) != 0) {
+        const int failed = errno;
+        (void)munmap(mapped, bytes);
+        return failed;
+    }
+    screen = static_cast<Byte*>(mapped);
+    return 0;
+}
 
 int describe_framebuffer(const int device, const u32 want_pages, FramebufferGeometry& geometry,
                          FramebufferSaved& saved) noexcept {

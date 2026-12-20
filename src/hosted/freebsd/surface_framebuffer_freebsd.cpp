@@ -19,6 +19,7 @@
 #include <sys/fbio.h>
 #include <sys/ioctl.h>
 #include <sys/kbio.h>
+#include <sys/mman.h>
 #include <unistd.h>
 
 namespace stxlib::surface_os {
@@ -77,6 +78,11 @@ int describe_framebuffer(const int device, const u32 want_pages, FramebufferGeom
     if (pixel_bytes == 0U || type.fb_width <= 0 || type.fb_height <= 0) return unsupported_format;
     const u32 width = static_cast<u32>(type.fb_width);
     const u32 height = static_cast<u32>(type.fb_height);
+    // The rows the stride gives lie within the memory the driver maps
+    // (fbd's mmap refuses any page at or past fb_size).
+    if (type.fb_size <= 0 || static_cast<usize>(stride) * height > static_cast<usize>(type.fb_size)) {
+        return unsupported_format;
+    }
     const FramebufferGeometry found{width,
                                     height,
                                     static_cast<usize>(stride),
@@ -88,6 +94,18 @@ int describe_framebuffer(const int device, const u32 want_pages, FramebufferGeom
     // Nothing of the mode is changed.
     std::memset(&saved, 0, sizeof(saved));
     saved.changed = false;
+    return 0;
+}
+
+int map_framebuffer(const int device, const usize bytes, Byte*& screen) noexcept {
+    void* const mapped = mmap(nullptr, bytes, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_NOCORE, device, 0);
+    if (mapped == MAP_FAILED) return errno;
+    if (minherit(mapped, bytes, INHERIT_NONE) != 0) {
+        const int failed = errno;
+        (void)munmap(mapped, bytes);
+        return failed;
+    }
+    screen = static_cast<Byte*>(mapped);
     return 0;
 }
 

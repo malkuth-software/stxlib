@@ -6,7 +6,11 @@
 // the boot device ruleset shows these nodes to the foreground target's
 // group only (appliance/C2_DESIGN.md, "Devices").
 //
-// - The framebuffer: geometry and pages from surface_os, mapped shared.
+// - The framebuffer: geometry and pages from surface_os, mapped shared and
+//   sealed (surface_os::map_framebuffer). The mapping is the screen: only
+//   copy_bands' stores touch it, and it is never a system call's buffer
+//   (on FreeBSD arm64 a write(2) from it to a file or a pipe panics the
+//   kernel; map_framebuffer says why).
 //   The caller draws into shadow pixels (BGRA8, from STXlib's allocator)
 //   and present copies the damaged rows (surface_blit::plan_rows), into
 //   the hidden page then panning to it where there are two pages, else
@@ -74,6 +78,8 @@ struct SurfaceState final {
     SurfaceOptions options{};
     int framebuffer{-1};
     surface_os::FramebufferGeometry geometry{};
+    // The mapped screen: present's copy_bands is its only reader and
+    // writer; no system call is ever given it.
     Byte* screen{nullptr};
     usize screen_bytes{0U};
     surface_blit::FramebufferFormat format{surface_blit::FramebufferFormat::bgrx8888};
@@ -562,14 +568,16 @@ OperationResult<detail::SurfaceState*> open(const SurfaceOptions& options) noexc
                                                 HostCode::invalid_value));
     }
     state.geometry = geometry;
-    SurfacePixelOrder order = SurfacePixelOrder::bgrx;
+    // Unreported (fbd): RGBX, the Raspberry Pi firmware's order.
+    SurfacePixelOrder order = SurfacePixelOrder::rgbx;
     if (geometry.reported_order != SurfacePixelOrder::automatic) order = geometry.reported_order;
     if (options.pixel_order != SurfacePixelOrder::automatic) order = options.pixel_order;
     state.order = order;
     state.format = format_of(geometry.pixel_bytes, order);
-    void* const screen = mmap(nullptr, geometry.map_bytes, PROT_READ | PROT_WRITE, MAP_SHARED, framebuffer, 0);
-    if (screen == MAP_FAILED) return fail(state, errno_record("stxlib.surface.open.framebuffer", errno));
-    state.screen = static_cast<Byte*>(screen);
+    Byte* screen = nullptr;
+    const int mapped = surface_os::map_framebuffer(framebuffer, geometry.map_bytes, screen);
+    if (mapped != 0) return fail(state, errno_record("stxlib.surface.open.framebuffer", mapped));
+    state.screen = screen;
     state.screen_bytes = geometry.map_bytes;
     // The shadow pixels, from STXlib's allocator.
     const usize shadow_bytes = static_cast<usize>(geometry.width) * 4U * geometry.height;

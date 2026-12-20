@@ -69,6 +69,20 @@ inline constexpr int unsupported_format = -1;
 // Shows page `page` (below geometry.pages), at the next vertical blank
 // where the driver waits for one. Only called with two pages.
 [[nodiscard]] int show_page(int device, const FramebufferGeometry& geometry, u32 page) noexcept;
+// Maps `bytes` of the open framebuffer `device` from offset 0, shared,
+// for present's stores, and seals the mapping: it is left out of a core
+// dump and out of a child's address space after fork. Returns 0 with
+// `screen` set, or an errno with nothing mapped.
+//
+// The mapping is written only by the CPU (surface_blit::copy_bands) and is
+// never handed to a system call as a buffer: on FreeBSD arm64 a write(2)
+// from it to a file (vn_io_fault) or of 8 KiB or more to a pipe (direct
+// write) has the kernel hold its pages and copy them through the direct
+// map, which does not cover the Raspberry Pi's firmware framebuffer, and
+// the kernel panics (pmap_map_io_transient). The pointer never leaves
+// surface_framebuffer.cpp, and the seal keeps the kernel's own readers
+// (a core dump, a child) away from it.
+[[nodiscard]] int map_framebuffer(int device, usize bytes, Byte*& screen) noexcept;
 // Puts the device back as describe_framebuffer found it. Async-signal-safe
 // (ioctl only).
 void restore_framebuffer(int device, const FramebufferSaved& saved) noexcept;
