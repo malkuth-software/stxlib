@@ -224,6 +224,39 @@ void queue_order_and_empty() {
     CHECK(queue.closed());
 }
 
+// A node pushed while it is the queue's (queued, or held in a taken batch
+// not yet handed back) is refused, in this queue or another: the class
+// hunted is a node linked twice (a self-loop, a lost tail, a consumer that
+// spins), which an implicit "linked or free" link let through.
+void queue_refuses_a_queued_node() {
+    BatchQueue<Item> queue{};
+    BatchQueue<Item> other{};
+    Item items[3]{};
+    CHECK(queue.push(items[0]) == BatchPush::first);
+    CHECK(queue.push(items[1]) == BatchPush::behind);
+    CHECK(queue.push(items[0]) == BatchPush::queued_already);
+    CHECK(queue.push(items[1]) == BatchPush::queued_already);
+    CHECK(other.push(items[1]) == BatchPush::queued_already);
+    CHECK(queue.push(items[2]) == BatchPush::behind);
+    BatchQueue<Item>::Batch batch = queue.take();
+    // Taken, not handed back yet: still the queue's.
+    CHECK(queue.push(items[2]) == BatchPush::queued_already);
+    CHECK(batch.next() == &items[0]);
+    CHECK(batch.next() == &items[1]);
+    // Handed back: the caller's again.
+    CHECK(queue.push(items[0]) == BatchPush::first);
+    CHECK(batch.next() == &items[2]);
+    CHECK(batch.next() == nullptr);
+    BatchQueue<Item>::Batch rest = queue.take();
+    CHECK(rest.next() == &items[0]);
+    CHECK(rest.exhausted());
+    // A refused push of a closed queue leaves the node free.
+    static_cast<void>(other.close());
+    CHECK(other.push(items[0]) == BatchPush::closed);
+    CHECK(queue.push(items[0]) == BatchPush::first);
+    static_cast<void>(queue.close());
+}
+
 // ---- BatchQueue, producers on threads ----------------------------------------------------
 
 constexpr u32 producer_count = 4;
@@ -427,6 +460,7 @@ int main() {
     list_refused_push_changes_nothing();
     list_discards();
     queue_order_and_empty();
+    queue_refuses_a_queued_node();
     queue_stress();
     queue_close_race();
     queue_recycling();
