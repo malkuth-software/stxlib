@@ -109,11 +109,39 @@ void list_front_drains_in_rounds() {
         CHECK(list.front() == next);
         sum += value;
         ++done;
-        list.pop_front();
+        list.pop_front(next);
     }
     CHECK(retried);
     CHECK(done == 16);
     CHECK(sum == 3 + 3 * 2 + 6 * 1);
+    CHECK(list.empty());
+}
+
+// A pop names its front, so the class of a second pop skipping an element
+// cannot happen: popping one front twice, or a front of an ended batch,
+// pops nothing.
+void list_pop_names_its_front() {
+    BatchList<u32> list{};
+    CHECK(list.push_copy(1).succeeded());
+    CHECK(list.push_copy(2).succeeded());
+    const u32* const first = list.front();
+    CHECK(first != nullptr && *first == 1);
+    list.pop_front(first);
+    list.pop_front(first);
+    const u32* const second = list.front();
+    CHECK(second != nullptr && *second == 2);
+    CHECK(list.push_copy(3).succeeded());
+    // take() hands over [3] and ends the batch [1, 2]: a pop of its front
+    // pops nothing of the new one.
+    const View<u32> taken = list.take();
+    CHECK(taken.count() == 1 && taken[0] == 3);
+    list.pop_front(second);
+    CHECK(list.front() == nullptr);
+    CHECK(list.push_copy(4).succeeded());
+    const u32* const fourth = list.front();
+    CHECK(fourth != nullptr && *fourth == 4);
+    list.pop_front(fourth);
+    CHECK(list.front() == nullptr);
     CHECK(list.empty());
 }
 
@@ -222,6 +250,39 @@ void queue_order_and_empty() {
     CHECK(queue.take().exhausted());
     CHECK(queue.close().exhausted());
     CHECK(queue.closed());
+}
+
+// A node pushed while it is the queue's (queued, or held in a taken batch
+// not yet handed back) is refused, in this queue or another: the class
+// hunted is a node linked twice (a self-loop, a lost tail, a consumer that
+// spins), which an implicit "linked or free" link let through.
+void queue_refuses_a_queued_node() {
+    BatchQueue<Item> queue{};
+    BatchQueue<Item> other{};
+    Item items[3]{};
+    CHECK(queue.push(items[0]) == BatchPush::first);
+    CHECK(queue.push(items[1]) == BatchPush::behind);
+    CHECK(queue.push(items[0]) == BatchPush::queued_already);
+    CHECK(queue.push(items[1]) == BatchPush::queued_already);
+    CHECK(other.push(items[1]) == BatchPush::queued_already);
+    CHECK(queue.push(items[2]) == BatchPush::behind);
+    BatchQueue<Item>::Batch batch = queue.take();
+    // Taken, not handed back yet: still the queue's.
+    CHECK(queue.push(items[2]) == BatchPush::queued_already);
+    CHECK(batch.next() == &items[0]);
+    CHECK(batch.next() == &items[1]);
+    // Handed back: the caller's again.
+    CHECK(queue.push(items[0]) == BatchPush::first);
+    CHECK(batch.next() == &items[2]);
+    CHECK(batch.next() == nullptr);
+    BatchQueue<Item>::Batch rest = queue.take();
+    CHECK(rest.next() == &items[0]);
+    CHECK(rest.exhausted());
+    // A refused push of a closed queue leaves the node free.
+    static_cast<void>(other.close());
+    CHECK(other.push(items[0]) == BatchPush::closed);
+    CHECK(queue.push(items[0]) == BatchPush::first);
+    static_cast<void>(queue.close());
 }
 
 // ---- BatchQueue, producers on threads ----------------------------------------------------
@@ -422,11 +483,13 @@ int main() {
     list_take_in_order();
     list_drain_in_rounds();
     list_front_drains_in_rounds();
+    list_pop_names_its_front();
     list_reserve_incoming_keeps_the_batch();
     list_reserved_cycle_allocates_nothing();
     list_refused_push_changes_nothing();
     list_discards();
     queue_order_and_empty();
+    queue_refuses_a_queued_node();
     queue_stress();
     queue_close_race();
     queue_recycling();

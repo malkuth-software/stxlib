@@ -49,6 +49,11 @@ struct Queued final {
 
 } // namespace
 
+// The edge's phase (state-machine audit H5): forward only, under the
+// mutex. draining: the reader ends, the writer writes what it holds.
+// stopping: both end at once, the writer retiring what it holds.
+enum class EdgePhase : u8 { running, draining, stopping };
+
 struct BlockingEdge::State final {
     // The loop's state, for the threads' and the events' calls; set at
     // start, before any of them can run.
@@ -64,8 +69,7 @@ struct BlockingEdge::State final {
     Mutex mutex{};
     ConditionVariable changed{};
     // Under mutex.
-    bool stopping{false};
-    bool input_stopping{false}; // finish(): the reader ends, the writer drains
+    EdgePhase phase{EdgePhase::running};
     bool in_writable{false};
     bool far_out_ended{false};
     bool writer_done{false}; // arrivals are retired at once
@@ -80,6 +84,13 @@ struct BlockingEdge::State final {
 namespace {
 
 using State = BlockingEdge::State;
+
+// Moves the phase forward to `wanted` (never back) and wakes the threads.
+// Under the mutex.
+void advance(State& state, const EdgePhase wanted) noexcept {
+    if (static_cast<u8>(wanted) > static_cast<u8>(state.phase)) state.phase = wanted;
+    state.changed.notify_all();
+}
 
 void release(State* const state) noexcept {
     if (__atomic_sub_fetch(&(*state).refs, 1u, __ATOMIC_ACQ_REL) != 0) return;
@@ -148,7 +159,7 @@ void out_ended(void* const context, const StreamId stream, const StreamEnd& end)
 
 bool in_ready(const void* const context) noexcept {
     const State& state = *static_cast<const State*>(context);
-    return state.stopping || state.input_stopping || state.in_writable;
+    return state.phase != EdgePhase::running || state.in_writable;
 }
 
 void reader_entry(const StopSignal& stop, void* const context) noexcept {
@@ -161,7 +172,7 @@ void reader_entry(const StopSignal& stop, void* const context) noexcept {
     for (;;) {
         {
             ScopedLock lock(state.mutex);
-            if (state.stopping || state.input_stopping) return;
+            if (state.phase != EdgePhase::running) return;
             state.in_writable = false;
         }
         LaneClaim claim = LoopCalls::claim(*state.loop, state.far_in, 1);
@@ -189,7 +200,7 @@ void reader_entry(const StopSignal& stop, void* const context) noexcept {
 
 bool out_ready(const void* const context) noexcept {
     const State& state = *static_cast<const State*>(context);
-    return state.stopping || state.far_out_ended || state.ring_count != 0;
+    return state.phase == EdgePhase::stopping || state.far_out_ended || state.ring_count != 0;
 }
 
 // Writes all of bytes; false once the handle is broken or cancelled.
@@ -215,7 +226,7 @@ void writer_entry(const StopSignal& stop, void* const context) noexcept {
         {
             ScopedLock lock(state.mutex);
             state.changed.wait(lock, &out_ready, &state);
-            if (state.stopping) break;
+            if (state.phase == EdgePhase::stopping) break;
             if (state.ring_count == 0) {
                 // far_out_ended: everything sent was written and retired.
                 ended_cleanly = !broken;
@@ -387,46 +398,55 @@ void BlockingEdge::finish() noexcept {
 }
 
 void BlockingEdge::drain() noexcept {
-    if (state_ == nullptr) return;
-    State& state = *state_;
+    State* const held = __atomic_load_n(&state_, __ATOMIC_ACQUIRE);
+    if (held == nullptr) return;
+    State& state = *held;
     {
         ScopedLock lock(state.mutex);
-        state.input_stopping = true;
-        state.changed.notify_all();
+        advance(state, EdgePhase::draining);
     }
     blocking::cancel(state.in_call);
-    // stxc-wait: join stop then join: input_stopping and the cancel end the reader's waits
+    // stxc-wait: join stop then join: the draining phase and the cancel end the reader's waits
     static_cast<void>(state.reader.join());
     // stxc-wait: drain the writer ends when everything it holds is written or the output breaks; interrupt() or stop() ends it
     static_cast<void>(state.writer.join());
 }
 
 void BlockingEdge::interrupt() noexcept {
-    STXLIB_REQUIRE(state_ != nullptr, "BlockingEdge::interrupt on a stopped edge");
-    State& state = *state_;
-    {
-        ScopedLock lock(state.mutex);
-        state.stopping = true;
-        state.changed.notify_all();
+    // Counted before the load: a stop() that took the state after this
+    // waits for the count, and one before it left null here.
+    __atomic_add_fetch(&interrupters_, 1u, __ATOMIC_ACQ_REL);
+    State* const held = __atomic_load_n(&state_, __ATOMIC_ACQUIRE);
+    if (held != nullptr) {
+        State& state = *held;
+        {
+            ScopedLock lock(state.mutex);
+            advance(state, EdgePhase::stopping);
+        }
+        // Sticky, and safe beside the threads' own calls; stop() closes
+        // the calls only after this call has left.
+        blocking::cancel(state.in_call);
+        blocking::cancel(state.out_call);
     }
-    // Sticky, and safe beside the threads' own calls; stop() closes the
-    // calls only after both threads are joined.
-    blocking::cancel(state.in_call);
-    blocking::cancel(state.out_call);
+    __atomic_sub_fetch(&interrupters_, 1u, __ATOMIC_RELEASE);
 }
 
 void BlockingEdge::stop() noexcept {
-    if (state_ == nullptr) return;
-    State* const state = state_;
-    state_ = nullptr;
+    State* const state = __atomic_exchange_n(&state_, static_cast<State*>(nullptr), __ATOMIC_ACQ_REL);
+    if (state == nullptr) return;
     {
         ScopedLock lock((*state).mutex);
-        (*state).stopping = true;
-        (*state).changed.notify_all();
+        advance(*state, EdgePhase::stopping);
     }
     // Stop, then join: each thread's wait is ended by the cancel.
     blocking::cancel((*state).in_call);
     blocking::cancel((*state).out_call);
+    // An interrupt() that loaded the state before the exchange is done with
+    // it before anything is joined, closed or freed. Its section is one
+    // lock and two cancels, so a yield loop; one that loaded null has no
+    // state to notify through.
+    // stxc-wait: interrupt() calls under way on this edge; each ends after one lock and two cancels
+    while (__atomic_load_n(&interrupters_, __ATOMIC_ACQUIRE) != 0u) yield_thread();
     // stxc-wait: join stop then join: stopping and the cancel end the reader's waits
     static_cast<void>((*state).reader.join());
     // stxc-wait: join stop then join: stopping and the cancel end the writer's waits

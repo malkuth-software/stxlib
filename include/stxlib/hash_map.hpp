@@ -55,6 +55,7 @@
 #include "stxlib/casts.hpp"
 #include "stxlib/detail/construct.hpp"
 #include "stxlib/memory.hpp"
+#include "stxlib/optional.hpp"
 #include "stxlib/text_view.hpp"
 #include "stxlib/types.hpp"
 
@@ -65,6 +66,40 @@ struct HashSlot final {
     bool found{false};
     u32 slot{0};
 };
+
+namespace detail {
+struct LiveSlotAccess;
+} // namespace detail
+
+// A slot that holds a value (state-machine audit H1): made only by the
+// map's own walk (first_live, next_live, live), so value_at reads no slot
+// that is ended or was never made. Valid until that slot's key is erased
+// or the map is cleared; it names a slot of the map that made it.
+class LiveSlot final {
+public:
+    [[nodiscard]] constexpr u32 index() const noexcept { return slot_; }
+
+private:
+    friend struct detail::LiveSlotAccess;
+    explicit constexpr LiveSlot(const u32 slot) noexcept : slot_(slot) {}
+    u32 slot_;
+};
+
+namespace detail {
+// The maps' one way to make a LiveSlot.
+struct LiveSlotAccess final {
+    [[nodiscard]] static constexpr LiveSlot make(const u32 slot) noexcept { return LiveSlot(slot); }
+    // The first slot in use at or after `from`, of `index`'s slots.
+    template <typename Index>
+    [[nodiscard]] static Optional<LiveSlot> scan(const Index& index, u32 from) noexcept {
+        const u32 end = index.slot_end();
+        for (; from < end; ++from) {
+            if (index.slot_in_use(from)) return Optional<LiveSlot>::of(LiveSlot(from));
+        }
+        return Optional<LiveSlot>::none();
+    }
+};
+} // namespace detail
 
 enum class HashInsertion : u8 {
     inserted,
@@ -317,14 +352,18 @@ public:
         index_.clear();
     }
 
-    // Iteration by slot: for slot in 0 .. slot_end() - 1, where
-    // slot_in_use(slot), key_at(slot) and value_at(slot).
+    // Iteration by slot: from first_live(), each next_live(at), reading
+    // key_at(at) and value_at(at).
     [[nodiscard]] u32 slot_end() const noexcept { return index_.slot_end(); }
     [[nodiscard]] bool slot_in_use(const u32 slot) const noexcept { return index_.slot_in_use(slot); }
+    [[nodiscard]] Optional<LiveSlot> first_live() const noexcept { return detail::LiveSlotAccess::scan(index_, 0); }
+    [[nodiscard]] Optional<LiveSlot> next_live(const LiveSlot at) const noexcept {
+        return detail::LiveSlotAccess::scan(index_, at.index() + 1U);
+    }
+    [[nodiscard]] u64 key_at(const LiveSlot at) const noexcept { return index_.key_at(at.index()); }
     [[nodiscard]] u64 key_at(const u32 slot) const noexcept { return index_.key_at(slot); }
-    // Requirement: slot_in_use(slot).
-    [[nodiscard]] Value& value_at(const u32 slot) & noexcept { return *values_.value(slot); }
-    [[nodiscard]] const Value& value_at(const u32 slot) const& noexcept { return *values_.value(slot); }
+    [[nodiscard]] Value& value_at(const LiveSlot at) & noexcept { return *values_.value(at.index()); }
+    [[nodiscard]] const Value& value_at(const LiveSlot at) const& noexcept { return *values_.value(at.index()); }
 
 private:
     HashIndex index_;
@@ -390,10 +429,15 @@ public:
 
     [[nodiscard]] u32 slot_end() const noexcept { return index_.slot_end(); }
     [[nodiscard]] bool slot_in_use(const u32 slot) const noexcept { return index_.slot_in_use(slot); }
+    [[nodiscard]] Optional<LiveSlot> first_live() const noexcept { return detail::LiveSlotAccess::scan(index_, 0); }
+    [[nodiscard]] Optional<LiveSlot> next_live(const LiveSlot at) const noexcept {
+        return detail::LiveSlotAccess::scan(index_, at.index() + 1U);
+    }
     // Borrowed from the map until that key is erased.
+    [[nodiscard]] TextView key_at(const LiveSlot at) const& noexcept { return index_.key_at(at.index()); }
     [[nodiscard]] TextView key_at(const u32 slot) const& noexcept { return index_.key_at(slot); }
-    [[nodiscard]] Value& value_at(const u32 slot) & noexcept { return *values_.value(slot); }
-    [[nodiscard]] const Value& value_at(const u32 slot) const& noexcept { return *values_.value(slot); }
+    [[nodiscard]] Value& value_at(const LiveSlot at) & noexcept { return *values_.value(at.index()); }
+    [[nodiscard]] const Value& value_at(const LiveSlot at) const& noexcept { return *values_.value(at.index()); }
 
 private:
     HashTextIndex index_;

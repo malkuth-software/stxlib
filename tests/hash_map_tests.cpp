@@ -286,8 +286,8 @@ void typed_maps() {
         }
         // Iteration by slot visits each entry once.
         usize visited = 0;
-        for (u32 slot = 0; slot < map.slot_end(); ++slot) {
-            if (!map.slot_in_use(slot)) continue;
+        for (stxlib::Optional<stxlib::LiveSlot> at = map.first_live(); at.present(); at = map.next_live(*at.value())) {
+            const stxlib::LiveSlot slot = *at.value();
             visited += 1;
             CHECK(map.find(map.key_at(slot)) == &map.value_at(slot));
         }
@@ -320,8 +320,8 @@ void typed_maps() {
             ++at;
         }
         usize visited = 0;
-        for (u32 slot = 0; slot < map.slot_end(); ++slot) {
-            if (!map.slot_in_use(slot)) continue;
+        for (stxlib::Optional<stxlib::LiveSlot> at = map.first_live(); at.present(); at = map.next_live(*at.value())) {
+            const stxlib::LiveSlot slot = *at.value();
             visited += 1;
             const stxlib::TextView key = map.key_at(slot);
             CHECK(where[std::string(key.data(), key.count())] == &map.value_at(slot));
