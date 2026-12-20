@@ -16,7 +16,18 @@
 // - Latency is a control issue, not a mode: `buffering` (default 100 ms)
 //   is a ceiling of inventory the stream may hold to keep its rate while
 //   the machine is busy (as LivePacing's inventory does), not a fixed
-//   delay; StreamFacts reports what the device granted.
+//   delay. The device runs a small period (about 10 ms where the host lets
+//   us choose); the stream keeps an inventory ahead of it that starts at
+//   two periods (at least 5 ms), doubles on each underflow up to the
+//   ceiling, and after 10 s without one gives back a period every 2 s down
+//   to the start. StreamFacts reports the latency the inventory gives now.
+// - Underruns: when output runs dry the device plays silence (never a
+//   repeat or a stretch), the stream counts it, flags the next block
+//   (Block::output_underflow) and raises its inventory; the timeline goes
+//   on (Block::position counts frames handed out, not frames heard). Input
+//   that finds the inventory full is dropped, newest first
+//   (input_overflow); a block that finds too little input gets silence
+//   (input_underflow), and a duplex stream raises its input inventory.
 // - Device formats: PCM s16, s24 (packed or in 32 bits), s32 and f32, one
 //   or two channels, 44.1 to 192 kHz. The program always works in
 //   interleaved 32-bit float at its own rate; conversion to the device's
@@ -31,13 +42,16 @@
 // FreeBSD; the Haiku Media Kit. The null backend paces a stream on the
 // interval clock with no device (tests, headless rendering).
 //
-// The audio thread. Where the host lets us (Pulse, ALSA, WASAPI, OSS, Web,
-// null) the program's callback runs on an STXlib Thread that the stream
-// owns, raised to the host's audio priority where the host has one. Where
-// the host owns the real-time thread (CoreAudio's HAL thread) the callback
-// runs there, since a hand-off would add a period of latency. Either way:
-// one thread at a time, never a UI thread, and the callback must not block,
-// allocate, take locks shared with other threads, or longjmp.
+// The audio thread. The program's callback runs on an STXlib Thread that
+// the stream owns (Pulse, ALSA, WASAPI, OSS, Web, CoreAudio, null), raised
+// to the host's audio priority where the host has one. Where the host owns
+// the real-time thread (CoreAudio's HAL thread) that thread only moves
+// frames between the device and the inventory, a ring the stream's thread
+// keeps filled: the inventory is the hand-off, so it adds no latency the
+// inventory does not already hold. (The Haiku Media Kit backend still runs
+// the callback on the Media Kit's thread.) Either way: one thread at a
+// time, never a UI thread, and the callback must not block, allocate, take
+// locks shared with other threads, or longjmp.
 //
 // Device loss. Every backend reports the loss of its device (unplugged,
 // invalidated, the sound server gone, the stream killed) to one state
@@ -269,7 +283,9 @@ struct StreamConfig final {
     TextView application_name{};
 };
 
-// What the device granted, fixed once the stream is open.
+// What the device granted (fixed once the stream is open) and what the
+// inventory holds now (the latencies and the inventory fields, which move
+// as the inventory grows and drains).
 struct StreamFacts final {
     Backend backend{Backend::null};
     u32 output_rate{0};
@@ -278,7 +294,17 @@ struct StreamFacts final {
     SampleFormat input_format{SampleFormat::f32};
     u32 output_channels{0};
     u32 input_channels{0};
-    // Device latency plus our own buffering, each way.
+    // The device's period, in device frames; 0 without that direction.
+    u32 output_period_frames{0};
+    u32 input_period_frames{0};
+    // The inventory now and its ceiling: output in device frames, input
+    // (duplex) in program frames; 0 where the direction keeps none.
+    u32 output_inventory_frames{0};
+    u32 output_inventory_ceiling{0};
+    u32 input_inventory_frames{0};
+    u32 input_inventory_ceiling{0};
+    // Now: the device's own latency, plus the inventory, plus the
+    // resampler's delay, each way.
     Duration output_latency{};
     Duration input_latency{};
 };
@@ -292,7 +318,23 @@ struct StreamCounters final {
     u64 input_underflows{0};
     u64 device_losses{0};
     u64 device_changes{0};
+    // The inventory's moves (above): raised after an underflow, lowered
+    // when calm.
+    u64 output_inventory_raises{0};
+    u64 output_inventory_lowers{0};
+    u64 input_inventory_raises{0};
+    u64 input_inventory_lowers{0};
+    // BlockingStream: blocks that found less written output than they
+    // needed (the rest was silence), and captured samples the read ring had
+    // no room for.
+    u64 blocking_output_short{0};
+    u64 blocking_input_dropped{0};
 };
+
+namespace detail {
+// Tests and tools reach a stream's backend through it (src/audio/stream.cpp).
+struct StreamAccess;
+} // namespace detail
 
 class Stream final {
 public:
@@ -340,6 +382,7 @@ public:
     struct State;
 
 private:
+    friend struct detail::StreamAccess;
     explicit Stream(State* const state) noexcept : state_(state) {}
     void close() noexcept;
 
@@ -352,7 +395,10 @@ class BlockingStream final {
 public:
     // As Stream::open; the stream's own callback moves frames between the
     // device and two rings of `config.buffering` each. block_frames is the
-    // device side's block.
+    // device side's block. write() queues at most the output inventory's
+    // level ahead of the device (at the program rate, at least one block),
+    // so the queue grows and drains with the inventory and a writer that
+    // keeps up sees the inventory's latency, not the ring's.
     [[nodiscard]] static OperationResult<BlockingStream> open(const StreamConfig& config) noexcept;
 
     BlockingStream() noexcept = default;
@@ -387,7 +433,69 @@ public:
     struct State;
 
 private:
+    friend struct detail::StreamAccess;
     explicit BlockingStream(State* const state) noexcept : state_(state) {}
+    void close() noexcept;
+
+    State* state_{nullptr};
+};
+
+// ---- the resampler, for the mixer ----
+
+// The streams' fractional resampler (src/audio/resampler.hpp), for code
+// above the membrane that converts at its own pace: GUI.Forms' mixer
+// converts each clip to the device's rate once (ruling 4 of the audio
+// audit). Closed-form half-band design, stop band at `target_db` (default
+// -124 dB), pass band to `pass_hz` (clamped to 0.907 of the lower Nyquist),
+// one or two channels interleaved, ratios to 64x either way. Fixed delay
+// (latency_frames); no allocation, lock or system call after create. One
+// thread at a time.
+struct ResamplerSetup final {
+    u32 channels{2};
+    double input_rate{48000.0};
+    double output_rate{44100.0};
+    double pass_hz{20000.0};
+    double target_db{-124.0};
+};
+
+class Resampler final {
+public:
+    // Failures: invalid_argument naming the field (channels, rate, ratio,
+    // pass band, target), or "design out of reach" when no filter up to the
+    // proved degree meets the target; out_of_memory.
+    [[nodiscard]] static OperationResult<Resampler> create(const ResamplerSetup& setup) noexcept;
+
+    Resampler() noexcept = default;
+    ~Resampler();
+    Resampler(const Resampler&) = delete;
+    Resampler& operator=(const Resampler&) = delete;
+    Resampler(Resampler&& other) noexcept : state_(other.state_) { other.state_ = nullptr; }
+    Resampler& operator=(Resampler&& other) noexcept;
+
+    [[nodiscard]] bool is_open() const noexcept { return state_ != nullptr; }
+    [[nodiscard]] u32 channels() const noexcept;
+
+    // Consumes up to input.count() / channels interleaved frames and
+    // writes at most output.count() / channels; returns the frames written
+    // and sets `consumed` to the frames read. With both non-empty it reads
+    // or writes at least one frame; call again with the rest. The views
+    // must not overlap. 0 when empty.
+    usize process(View<float> input, MutableView<float> output, usize& consumed) noexcept;
+    // After the last input: writes the frames the delay still holds, until
+    // it returns 0.
+    usize flush(MutableView<float> output) noexcept;
+    // Forgets all input; the design stays.
+    void reset() noexcept;
+    // Retunes the ratio (input frames per output frame) between calls,
+    // within half and twice the nominal; false, unchanged, outside it.
+    bool set_ratio(double input_per_output) noexcept;
+    // The delay in input frames.
+    [[nodiscard]] double latency_frames() const noexcept;
+
+    struct State;
+
+private:
+    explicit Resampler(State* const state) noexcept : state_(state) {}
     void close() noexcept;
 
     State* state_{nullptr};

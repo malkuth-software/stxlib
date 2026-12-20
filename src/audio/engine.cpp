@@ -127,8 +127,20 @@ OperationStatus Engine::prepare_output(const DeviceFormat& device) noexcept {
     }
     path.staged = 0;
     path.staged_at = 0;
+    // The inventory: from two periods up to the buffering at the device
+    // rate, or the device's queue if that is smaller.
+    u64 ceiling = frames_for(buffering_, device.rate);
+    if (path.device.queue_frames != 0 && ceiling > path.device.queue_frames) ceiling = path.device.queue_frames;
+    path.inventory.configure(path.device.period_frames, static_cast<u32>(ceiling), device.rate);
     path.ready = true;
     return OperationStatus::success();
+}
+
+u32 Engine::output_wanted(const u32 queued) const noexcept {
+    if (!output_.ready) return 0;
+    const u32 level = output_.inventory.level();
+    if (queued >= level) return 0;
+    return level - queued;
 }
 
 OperationStatus Engine::prepare_input(const DeviceFormat& device) noexcept {
@@ -170,9 +182,27 @@ OperationStatus Engine::prepare_input(const DeviceFormat& device) noexcept {
     if (frames < two_blocks) frames = two_blocks;
     const OperationStatus ring = path.ring.allocate(static_cast<usize>(frames) * input_channels_);
     if (ring.failed()) return ring;
-    path.ring_target = path.ring.capacity() / 4U;
+    // Duplex: the input inventory in program frames, from two device
+    // periods (at the program rate) to half the ring (room for the drift
+    // control to overshoot).
+    const u64 period = (static_cast<u64>(path.device.period_frames) * rate_ + device.rate - 1U) / device.rate;
+    const u64 half = path.ring.capacity() / input_channels_ / 2U;
+    path.inventory.configure(static_cast<u32>(period), static_cast<u32>(half), rate_);
+    path.prime.store(0, MemoryOrder::relaxed);
+    // The ring starts at the level, in silence, so the first blocks find
+    // their input.
+    if (wants_output()) prime_ring();
     path.ready = true;
     return OperationStatus::success();
+}
+
+// Tops the input ring up with silence to the inventory's level (the
+// producer's side of the ring: prepare, or the capture thread).
+void Engine::prime_ring() noexcept {
+    InputPath& path = input_;
+    const usize target = static_cast<usize>(path.inventory.level()) * input_channels_;
+    const usize fill = path.ring.readable();
+    if (fill < target) static_cast<void>(path.ring.write_silence(target - fill));
 }
 
 // ---- the machine ----
@@ -269,6 +299,10 @@ StreamCounters Engine::counters() const noexcept {
     result.input_underflows = read_count(counters_.input_underflows);
     result.device_losses = read_count(counters_.device_losses);
     result.device_changes = read_count(counters_.device_changes);
+    result.output_inventory_raises = output_.inventory.raises();
+    result.output_inventory_lowers = output_.inventory.lowers();
+    result.input_inventory_raises = input_.inventory.raises();
+    result.input_inventory_lowers = input_.inventory.lowers();
     return result;
 }
 
@@ -279,15 +313,28 @@ StreamFacts Engine::facts() const noexcept {
         result.output_rate = output_.device.rate;
         result.output_format = output_.device.format;
         result.output_channels = output_.device.channels;
+        result.output_period_frames = output_.device.period_frames;
+        result.output_inventory_frames = output_.inventory.level();
+        result.output_inventory_ceiling = output_.inventory.ceiling();
         const double resampler_frames = output_.resample ? output_.resampler.latency_in() : 0.0;
-        result.output_latency = output_.device.latency.plus(duration_of(resampler_frames, rate_));
+        const double inventory_frames = static_cast<double>(result.output_inventory_frames);
+        result.output_latency = output_.device.latency.plus(duration_of(resampler_frames, rate_))
+                                    .plus(duration_of(inventory_frames, output_.device.rate));
     }
     if (input_.ready) {
         result.input_rate = input_.device.rate;
         result.input_format = input_.device.format;
         result.input_channels = input_.device.channels;
+        result.input_period_frames = input_.device.period_frames;
         const double resampler_frames = input_.resample ? input_.resampler.latency_in() : 0.0;
-        const double ring_frames = static_cast<double>(input_.ring_target) / static_cast<double>(input_channels_);
+        // Duplex: the inventory the drift control holds; capture-only: the
+        // block the ring gathers before the program is called.
+        double ring_frames = static_cast<double>(block_frames_ != 0 ? block_frames_ : default_variable_block);
+        if (wants_output()) {
+            result.input_inventory_frames = input_.inventory.level();
+            result.input_inventory_ceiling = input_.inventory.ceiling();
+            ring_frames = static_cast<double>(result.input_inventory_frames);
+        }
         result.input_latency = input_.device.latency.plus(duration_of(resampler_frames, input_.device.rate))
                                    .plus(duration_of(ring_frames, rate_));
     }
@@ -295,7 +342,7 @@ StreamFacts Engine::facts() const noexcept {
 }
 
 // The queue a drain plays out, in device frames: what is staged, the
-// resampler's delay and the device's latency.
+// resampler's delay, the device's latency and the inventory it holds.
 void Engine::arm_drain() noexcept {
     const OutputPath& path = output_;
     const double device_rate = static_cast<double>(path.device.rate);
@@ -303,12 +350,16 @@ void Engine::arm_drain() noexcept {
     const double staged = static_cast<double>(path.staged - path.staged_at) * program_to_device;
     const double resampler_frames = path.resample ? path.resampler.latency_in() * program_to_device : 0.0;
     const double latency_frames = static_cast<double>(path.device.latency.count_nanoseconds()) * device_rate / 1.0e9;
-    drain_left_ = static_cast<i64>(staged + resampler_frames + latency_frames) + 1;
+    // The device's queue holds the inventory's level ahead of what render
+    // writes now.
+    const double queued = static_cast<double>(path.inventory.level());
+    drain_left_ = static_cast<i64>(staged + resampler_frames + latency_frames + queued) + 1;
 }
 
 void Engine::note_output_underflow() noexcept {
     count(counters_.output_underflows, 1);
     static_cast<void>(block_flags_.fetch_or(flag_output_underflow));
+    output_.inventory.underflow();
 }
 
 void Engine::note_input_overflow() noexcept {
@@ -351,6 +402,14 @@ void Engine::run_program(const u32 frames, const DeviceTiming& timing, const boo
             for (usize index = got; index < wanted; ++index) in[index] = 0.0F;
             block.input_underflow = true;
             count(counters_.input_underflows, 1);
+            if (with_output) {
+                // Duplex: keep more input in hand, and have the capture
+                // side refill the ring to the new level.
+                input_.inventory.underflow();
+                input_.prime.store(1U, MemoryOrder::release);
+            }
+        } else if (with_output) {
+            input_.inventory.elapsed(frames);
         }
         const double ring_frames =
             static_cast<double>(input_.ring.readable()) / static_cast<double>(input_channels_);
@@ -472,15 +531,20 @@ void Engine::render(Byte* const bytes, const u32 frames, const DeviceTiming& tim
                        bytes + static_cast<usize>(done) * bytes_per_frame);
         done += chunk;
     }
+    // Frames rendered stand for frames played: in a steady stream the device
+    // takes what is written, so the calm count runs at the device's pace.
+    output_.inventory.elapsed(frames);
 }
 
 // ---- input ----
 
 void Engine::track_drift() noexcept {
     InputPath& path = input_;
-    if (!path.resample || !wants_output() || path.ring_target == 0) return;
+    if (!path.resample || !wants_output()) return;
+    const usize target_floats = static_cast<usize>(path.inventory.level()) * input_channels_;
+    if (target_floats == 0) return;
     const double fill = static_cast<double>(path.ring.readable());
-    const double target = static_cast<double>(path.ring_target);
+    const double target = static_cast<double>(target_floats);
     // Too full: input arrives faster than output takes it, so read more
     // input per output frame (a larger ratio), and the reverse.
     const double wanted = clamp_magnitude(drift_gain * (fill - target) / target, drift_limit);
@@ -514,15 +578,20 @@ void Engine::capture_floats(const float* const in, const u32 frames, const Devic
     float* const mapped = path.mapped.mutable_view().data();
     map_channels(converted, device_channels, mapped, input_channels_, converted_frames);
     const usize samples = converted_frames * input_channels_;
+    if (path.prime.exchange(0, MemoryOrder::acquire) != 0) prime_ring();
     const usize written = path.ring.write(mapped, samples);
     if (written < samples) note_input_overflow();
     track_drift();
     // A capture-only stream calls the program here, one block at a time.
-    if (!wants_output()) {
-        const usize block = static_cast<usize>(block_frames_ != 0 ? block_frames_ : default_variable_block);
-        while (state() == StreamState::running && path.ring.readable() >= block * input_channels_) {
-            run_program(static_cast<u32>(block), timing, false);
-        }
+    if (!wants_output() && capture_calls_program_) deliver_input(timing);
+}
+
+void Engine::deliver_input(const DeviceTiming& timing) noexcept {
+    InputPath& path = input_;
+    if (!path.ready || wants_output()) return;
+    const usize block = static_cast<usize>(block_frames_ != 0 ? block_frames_ : default_variable_block);
+    while (state() == StreamState::running && path.ring.readable() >= block * input_channels_) {
+        run_program(static_cast<u32>(block), timing, false);
     }
 }
 

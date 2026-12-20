@@ -1296,13 +1296,24 @@ target_compile_definitions(stxlib_dbus PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STX
 # sockets, the ALSA backend the kernel's PCM ioctls (<sound/asound.h>, a
 # kernel header, where the toolchain has it). The Haiku backend (src/hosted/haiku/audio_haiku.cpp) is
 # written for a Haiku family STXlib does not have yet, and is in no list.
+# The resampler's kernels are compiled once per SIMD tier
+# (src/audio/resampler_kernels.inc; the vector128 and avx2 files are empty
+# where the tier does not exist, and the avx2 tier's code is compiled for
+# that target by an attribute, never by a command-line -mavx2), as stx_fft's.
+set(STXLIB_AUDIO_KERNEL_SOURCES
+    src/audio/resampler_kernels_scalar.cpp
+    src/audio/resampler_kernels_v128.cpp
+    src/audio/resampler_kernels_avx2.cpp)
 set(STXLIB_AUDIO_SOURCES
     src/audio/engine.cpp
+    src/audio/inventory.cpp
     src/audio/machine.cpp
     src/audio/null_backend.cpp
     src/audio/pulse_session.cpp
     src/audio/pulse_wire.cpp
     src/audio/resampler.cpp
+    ${STXLIB_AUDIO_KERNEL_SOURCES}
+    src/audio/resampler_public.cpp
     src/audio/samples.cpp
     src/audio/stream.cpp)
 # The ALSA backend needs the kernel's <sound/asound.h>, which a Linux toolchain
@@ -1937,13 +1948,61 @@ if(STXLIB_TESTS)
     # definition, and the session machine replaying them; the stream state
     # machine against every backend's loss signals, and the null backend's
     # engine through each loss.
-    foreach(test_name IN ITEMS audio_resampler audio_pulse audio_machine)
+    # The layers (a) and (b) on the null backend: samples, channel maps,
+    # the SPSC ring, the inventory, fixed blocks, BlockingStream, duplex
+    # drift and open's refusals (tests/audio_layers_tests.cpp). The
+    # resampler's tests also hold every SIMD tier to the scalar tier's bits.
+    foreach(test_name IN ITEMS audio_resampler audio_pulse audio_machine audio_layers)
         add_executable(stxlib_${test_name}_tests tests/${test_name}_tests.cpp)
         target_link_libraries(stxlib_${test_name}_tests PRIVATE stxlib::audio)
         target_include_directories(stxlib_${test_name}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
     endforeach()
+    set_tests_properties(stxlib_audio_layers_tests PROPERTIES TIMEOUT 120)
+    # The resampler kernels' loads and stores against the proofs' extents
+    # (tests/audio_resampler_extents_tests.cpp): the kernel tiers compiled
+    # into the test with STXLIB_AUDIO_LANE_CHECK, not linked from
+    # stxlib_audio.
+    add_executable(stxlib_audio_resampler_extents_tests tests/audio_resampler_extents_tests.cpp
+        ${STXLIB_AUDIO_KERNEL_SOURCES})
+    target_link_libraries(stxlib_audio_resampler_extents_tests PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_audio_resampler_extents_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_definitions(stxlib_audio_resampler_extents_tests PRIVATE STXLIB_AUDIO_LANE_CHECK)
+    target_compile_options(stxlib_audio_resampler_extents_tests PRIVATE ${stxlib_test_warnings})
+    add_test(NAME stxlib_audio_resampler_extents_tests COMMAND stxlib_audio_resampler_extents_tests)
+    # The resampler under hostile calls and arbitrary designs (fuzz/,
+    # ported from the accepted source's fuzz_stream3 and fuzz_create3),
+    # standalone under ctest, libFuzzer drivers with STXLIB_AUDIO_FUZZ.
+    foreach(fuzz_name IN ITEMS audio_resampler_stream audio_resampler_create)
+        add_executable(stxlib_${fuzz_name}_fuzz_standalone fuzz/${fuzz_name}_fuzz.cpp)
+        target_link_libraries(stxlib_${fuzz_name}_fuzz_standalone PRIVATE stxlib::audio)
+        target_include_directories(stxlib_${fuzz_name}_fuzz_standalone PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_definitions(stxlib_${fuzz_name}_fuzz_standalone PRIVATE STXLIB_AUDIO_FUZZ_STANDALONE)
+        target_compile_options(stxlib_${fuzz_name}_fuzz_standalone PRIVATE ${stxlib_test_warnings})
+        add_test(NAME stxlib_${fuzz_name}_fuzz_standalone COMMAND stxlib_${fuzz_name}_fuzz_standalone)
+        set_tests_properties(stxlib_${fuzz_name}_fuzz_standalone PROPERTIES TIMEOUT 60)
+    endforeach()
+    option(STXLIB_AUDIO_FUZZ "Build stxlib::audio's resampler libFuzzer drivers (Clang)" OFF)
+    if(STXLIB_AUDIO_FUZZ)
+        foreach(fuzz_name IN ITEMS audio_resampler_stream audio_resampler_create)
+            add_executable(stxlib_${fuzz_name}_fuzz fuzz/${fuzz_name}_fuzz.cpp)
+            target_link_libraries(stxlib_${fuzz_name}_fuzz PRIVATE stxlib::audio)
+            target_include_directories(stxlib_${fuzz_name}_fuzz PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+            target_compile_options(stxlib_${fuzz_name}_fuzz PRIVATE ${stxlib_test_warnings} -fsanitize=fuzzer)
+            target_link_options(stxlib_${fuzz_name}_fuzz PRIVATE -fsanitize=fuzzer)
+        endforeach()
+    endif()
+    # Not tests: built, never run by ctest. The resampler at each tier
+    # (bench/audio/resampler_bench.cpp), and the probe people run on a real
+    # host (tools/audio_probe/audio_probe.cpp).
+    add_executable(stxlib_audio_resampler_bench bench/audio/resampler_bench.cpp)
+    target_link_libraries(stxlib_audio_resampler_bench PRIVATE stxlib::audio)
+    target_include_directories(stxlib_audio_resampler_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_audio_resampler_bench PRIVATE ${stxlib_test_warnings})
+    add_executable(stxlib_audio_probe tools/audio_probe/audio_probe.cpp)
+    target_link_libraries(stxlib_audio_probe PRIVATE stxlib::audio)
+    target_compile_options(stxlib_audio_probe PRIVATE ${stxlib_test_warnings})
     # stxlib::dbus by class (tests/dbus_tests.cpp): every type's encoding
     # byte for byte against the specification's layout, malformed input of
     # each kind refused, recorded bus conversations replayed at every cut,

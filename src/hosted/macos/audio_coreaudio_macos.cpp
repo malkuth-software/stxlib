@@ -17,7 +17,14 @@
 //     format, so a device that changes rate under us still plays;
 //   - the render and input callbacks run on the HAL's real-time I/O
 //     thread, which the host owns (there is no other way to the device in
-//     shared mode); the engine is built for that (engine.hpp, Threads);
+//     shared mode). The program is not called there: the backend's own
+//     STXlib Thread (the pump) renders into a ring up to the output
+//     inventory's level and the render callback only copies from it (a
+//     short ring plays silence and is an underflow); the input callback
+//     hands its frames to the engine's input ring, and in a capture-only
+//     stream the pump calls the program (Engine::deliver_input). The
+//     device period is about 10 ms (kAudioDevicePropertyBufferFrameSize,
+//     within its range); the ring is the inventory's ceiling;
 //   - property listeners run on a HAL notification thread: the default
 //     device changing (kAudioHardwarePropertyDefaultOutputDevice and
 //     ...InputDevice), a device going away (kAudioDevicePropertyDeviceIsAlive
@@ -25,8 +32,11 @@
 //     (kAudioHardwarePropertyServiceRestarted).
 
 #include "audio/backend.hpp"
+#include "audio/samples.hpp"
 
+#include "stxlib/atomic_word.hpp"
 #include "stxlib/text.hpp"
+#include "stxlib/threads.hpp"
 
 #include "core/host_failure.hpp"
 
@@ -47,6 +57,7 @@ namespace {
 constexpr UInt32 output_element = 0;
 constexpr UInt32 input_element = 1;
 constexpr usize maximum_listed = 128;
+constexpr usize pump_thread_stack = 262144;
 
 AudioObjectPropertyAddress address_of(const AudioObjectPropertySelector selector,
                                       const AudioObjectPropertyScope scope) noexcept {
@@ -163,9 +174,9 @@ OperationStatus status_failure(const OSStatus status, const Operation operation)
     if (classification.kind == Classified::input && classification.input == MachineInput::device_lost) {
         return host_failure::failed(ErrorKind::not_found, operation, HostCode::none);
     }
-    // OSStatus has no ForeignFamily of its own; the message names it.
-    const ErrorRecord record =
-        ErrorRecord::make(ErrorKind::foreign_failure, operation, ErrorDetail{.message = "CoreAudio OSStatus"});
+    // The record carries the OSStatus in its own family (error.hpp).
+    const ForeignCode code = ForeignCode::of(ForeignFamily::core_audio_osstatus, static_cast<i64>(status));
+    const ErrorRecord record = host_failure::record(ErrorKind::foreign_failure, operation, HostCode::none, code);
     return OperationStatus::failure(record);
 }
 
@@ -199,6 +210,8 @@ private:
                           UInt32 frames, AudioBufferList* data) noexcept;
     static OSStatus listener(AudioObjectID object, UInt32 count, const AudioObjectPropertyAddress* addresses,
                              void* context) noexcept;
+    static void pump(const StopSignal& stop, void* context) noexcept;
+    void fill_ring() noexcept;
 
     [[nodiscard]] OperationStatus open_unit(Unit& unit, Direction direction) noexcept;
     [[nodiscard]] OSStatus bind(Unit& unit, AudioObjectID device) noexcept;
@@ -211,10 +224,22 @@ private:
     Unit output_{};
     Unit input_{};
     bool watching_{false};
+    // The output inventory: the pump writes, the render callback reads.
+    FloatRing ring_{};
+    Buffer<Byte> pump_bytes_{}; // one period of f32 frames
+    // Set by the render callback when it found the ring short after the
+    // first fill; the pump reports it (the inventory has one writer).
+    AtomicWord short_{0};
+    AtomicWord primed_{0};
+    bool dry_{false}; // HAL thread only
+    Thread pump_thread_{};
+    bool pump_running_{false}; // owner's thread only
 };
 
 CoreAudioBackend::~CoreAudioBackend() { close(); }
 
+// The HAL's real-time thread: copies from the ring, no engine call, no
+// lock, no allocation, no system call.
 OSStatus CoreAudioBackend::render(void* const context, AudioUnitRenderActionFlags* const flags,
                                   const AudioTimeStamp* const stamp, const UInt32 bus, const UInt32 frames,
                                   AudioBufferList* const data) noexcept {
@@ -225,15 +250,72 @@ OSStatus CoreAudioBackend::render(void* const context, AudioUnitRenderActionFlag
     AudioBufferList& list = *data;
     if (list.mNumberBuffers == 0) return noErr;
     AudioBuffer& buffer = list.mBuffers[0];
-    DeviceTiming timing{};
-    timing.now = IntervalTime::now();
-    timing.delay = backend.output_.format.latency;
-    const u32 frame_bytes = sample_bytes(backend.output_.format.format) * backend.output_.format.channels;
+    const u32 channels = backend.output_.format.channels;
+    const u32 frame_bytes = 4U * channels;
     const u32 room = frame_bytes == 0 ? 0 : buffer.mDataByteSize / frame_bytes;
     const u32 count = frames < room ? frames : room;
-    (*backend.engine_).render(static_cast<Byte*>(buffer.mData), count, timing);
-    (*backend.engine_).deliver_notices();
+    float* const out = static_cast<float*>(buffer.mData);
+    const usize wanted = static_cast<usize>(count) * channels;
+    const usize got = backend.ring_.read(out, wanted);
+    if (got < wanted) {
+        for (usize index = got; index < wanted; ++index) out[index] = 0.0F;
+        // One underflow per dry spell, once the ring has been filled.
+        if (backend.primed_.load(MemoryOrder::acquire) != 0 && !backend.dry_) {
+            backend.short_.store(1U, MemoryOrder::release);
+        }
+        backend.dry_ = true;
+    } else {
+        backend.dry_ = false;
+    }
     return noErr;
+}
+
+// Tops the ring up to the output inventory's level, a period at a time.
+void CoreAudioBackend::fill_ring() noexcept {
+    Engine& engine = *engine_;
+    const u32 channels = output_.format.channels;
+    const u32 period = output_.format.period_frames;
+    for (;;) {
+        const u32 queued = static_cast<u32>(ring_.readable() / channels);
+        u32 frames = engine.output_wanted(queued);
+        if (frames > period) frames = period;
+        const u32 room = static_cast<u32>(ring_.writable() / channels);
+        if (frames > room) frames = room;
+        if (frames == 0) return;
+        DeviceTiming timing{};
+        timing.now = IntervalTime::now();
+        timing.delay = output_.format.latency.plus(Duration::nanoseconds(
+            static_cast<i64>(queued) * 1000000000LL / static_cast<i64>(output_.format.rate)));
+        Byte* const bytes = pump_bytes_.mutable_view().data();
+        engine.render(bytes, frames, timing);
+        static_cast<void>(ring_.write(reinterpret_cast<const float*>(bytes), static_cast<usize>(frames) * channels));
+        primed_.store(1U, MemoryOrder::release);
+    }
+}
+
+// The pump: the stream's audio thread. Paced by half a period; it reports
+// underflows, keeps the ring at the level, and calls a capture-only
+// program.
+void CoreAudioBackend::pump(const StopSignal& stop, void* const context) noexcept {
+    CoreAudioBackend& backend = *static_cast<CoreAudioBackend*>(context);
+    Engine& engine = *backend.engine_;
+    const DeviceFormat& paced = backend.output_.unit != nullptr ? backend.output_.format : backend.input_.format;
+    const i64 period_ns =
+        static_cast<i64>(paced.period_frames) * 1000000000LL / static_cast<i64>(paced.rate == 0 ? 1 : paced.rate);
+    raise_audio_thread_priority(Duration::nanoseconds(period_ns));
+    while (!stop.requested()) {
+        if (backend.output_.unit != nullptr) {
+            if (backend.short_.exchange(0, MemoryOrder::acquire) != 0) engine.note_output_underflow();
+            backend.fill_ring();
+        }
+        if (backend.input_.unit != nullptr && !engine.wants_output()) {
+            DeviceTiming timing{};
+            timing.now = IntervalTime::now();
+            engine.deliver_input(timing);
+        }
+        engine.deliver_notices();
+        sleep_for(Duration::nanoseconds(period_ns / 2 > 0 ? period_ns / 2 : 1000000));
+    }
 }
 
 OSStatus CoreAudioBackend::input(void* const context, AudioUnitRenderActionFlags* const flags,
@@ -255,9 +337,9 @@ OSStatus CoreAudioBackend::input(void* const context, AudioUnitRenderActionFlags
     DeviceTiming timing{};
     timing.now = IntervalTime::now();
     timing.delay = unit.format.latency;
+    // Into the engine's input ring only (set_capture_calls_program(false)):
+    // the pump calls the program.
     (*backend.engine_).capture(unit.bytes.view().data(), count, timing);
-    // A capture-only stream has no render callback to deliver notices.
-    if (!(*backend.engine_).wants_output()) (*backend.engine_).deliver_notices();
     return noErr;
 }
 
@@ -396,8 +478,9 @@ OperationStatus CoreAudioBackend::open_unit(Unit& unit, const Direction directio
     const AudioUnitElement element = direction == Direction::playback ? output_element : input_element;
     status = AudioUnitSetProperty(unit.unit, kAudioUnitProperty_StreamFormat, scope, element, &format, sizeof(format));
     if (status != noErr) return status_failure(status, "stxlib.audio.core_audio.open");
-    // The device's buffer: a quarter of the buffering, within its range.
-    UInt32 period = static_cast<UInt32>(static_cast<u64>(engine.buffering().count_milliseconds()) * rate / 4000U);
+    // The device's buffer: about 10 ms (the inventory's step), within its
+    // range.
+    UInt32 period = static_cast<UInt32>(rate / 100U);
     AudioValueRange range{};
     UInt32 range_size = sizeof(range);
     const AudioObjectPropertyAddress range_address =
@@ -481,12 +564,26 @@ void CoreAudioBackend::watch(const bool on) noexcept {
 OperationStatus CoreAudioBackend::open(Engine& engine) noexcept {
     engine_ = &engine;
     engine.set_backend(Backend::core_audio);
+    engine.set_capture_calls_program(false);
     if (engine.wants_output()) {
         const OperationStatus opened = open_unit(output_, Direction::playback);
         if (opened.failed()) {
             close();
             return opened;
         }
+        // The ring is the inventory's ceiling: the buffering at the device
+        // rate.
+        const u64 ceiling =
+            static_cast<u64>(engine.buffering().count_milliseconds()) * output_.format.rate / 1000U;
+        const OperationStatus ring = ring_.allocate(static_cast<usize>(ceiling) * output_.format.channels);
+        OperationResult<Buffer<Byte>> bytes = Buffer<Byte>::allocate_zeroed(
+            static_cast<usize>(output_.format.period_frames) * 4U * output_.format.channels);
+        if (ring.failed() || bytes.failed()) {
+            close();
+            return host_failure::failed(ErrorKind::out_of_memory, "stxlib.audio.core_audio.open", HostCode::none);
+        }
+        pump_bytes_ = static_cast<OperationResult<Buffer<Byte>>&&>(bytes).take_value();
+        output_.format.queue_frames = static_cast<u32>(ring_.capacity() / output_.format.channels);
         const OperationStatus prepared = engine.prepare_output(output_.format);
         if (prepared.failed()) {
             close();
@@ -510,6 +607,17 @@ OperationStatus CoreAudioBackend::open(Engine& engine) noexcept {
 }
 
 OperationStatus CoreAudioBackend::start() noexcept {
+    if (engine_ == nullptr) {
+        return host_failure::failed(ErrorKind::disposed, "stxlib.audio.core_audio.start", HostCode::none);
+    }
+    // The pump first: the ring is at the level before the device asks.
+    if (!pump_running_) {
+        if (output_.unit != nullptr) fill_ring();
+        OperationResult<Thread> started = Thread::start(&CoreAudioBackend::pump, this, pump_thread_stack);
+        if (started.failed()) return started.status();
+        pump_thread_ = static_cast<OperationResult<Thread>&&>(started).take_value();
+        pump_running_ = true;
+    }
     Unit* const units[2] = {&input_, &output_};
     for (Unit* const held : units) {
         Unit& unit = *held;
@@ -521,7 +629,8 @@ OperationStatus CoreAudioBackend::start() noexcept {
     return OperationStatus::success();
 }
 
-// AudioOutputUnitStop returns once the I/O thread is out of the callback.
+// AudioOutputUnitStop returns once the I/O thread is out of the callback;
+// then the pump stops, and the ring is emptied for the next start.
 void CoreAudioBackend::stop() noexcept {
     Unit* const units[2] = {&output_, &input_};
     for (Unit* const held : units) {
@@ -530,13 +639,26 @@ void CoreAudioBackend::stop() noexcept {
         static_cast<void>(AudioOutputUnitStop(unit.unit));
         unit.running = false;
     }
+    if (pump_running_) {
+        pump_thread_.request_stop();
+        // stxc-wait: join stop then join: request_stop() just above; the pump reads it after each sleep of half a period
+        static_cast<void>(pump_thread_.join());
+        pump_running_ = false;
+    }
+    // Both threads are out: the owner may act as the ring's consumer.
+    static_cast<void>(ring_.discard(ring_.readable()));
+    primed_.store(0, MemoryOrder::release);
+    short_.store(0, MemoryOrder::release);
+    dry_ = false;
 }
 
 void CoreAudioBackend::close() noexcept {
+    stop();
     watch(false);
     close_unit(output_);
     close_unit(input_);
     input_.bytes = Buffer<Byte>();
+    pump_bytes_ = Buffer<Byte>();
     engine_ = nullptr;
 }
 

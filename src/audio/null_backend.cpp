@@ -16,8 +16,21 @@ DeviceFormat null_format(const NullDeviceSetup& setup, const u32 channels) noexc
     result.channels = channels;
     result.format = setup.format;
     result.period_frames = setup.period_frames;
-    const i64 nanoseconds = static_cast<i64>(setup.period_frames) * 1000000000LL / static_cast<i64>(setup.rate);
-    result.latency = Duration::nanoseconds(nanoseconds);
+    result.queue_frames = setup.queue_frames;
+    // No hardware: the queue (the inventory) is the whole latency.
+    result.latency = Duration();
+    return result;
+}
+
+// The null devices: the default ("") and "null".
+bool null_device(const DeviceText& id) noexcept { return id.empty() || id.equals("null"); }
+
+// The capture clock's millionths of a frame per period.
+u64 millionths_per_period(const NullDeviceSetup& setup) noexcept {
+    i64 skew = setup.input_skew_ppm;
+    if (skew > 100000) skew = 100000;
+    if (skew < -100000) skew = -100000;
+    const u64 result = static_cast<u64>(setup.period_frames) * static_cast<u64>(1000000 + skew);
     return result;
 }
 
@@ -38,6 +51,14 @@ OperationStatus NullBackend::open(Engine& engine) noexcept {
     if (setup_.period_frames == 0 || setup_.period_frames > maximum_device_frames || setup_.rate == 0) {
         return host_failure::failed(ErrorKind::invalid_argument, "stxlib.audio.null.open", HostCode::invalid_value);
     }
+    if ((engine.wants_output() && !null_device(engine.output_device())) ||
+        (engine.wants_input() && !null_device(engine.input_device()))) {
+        return host_failure::failed(ErrorKind::not_found, "stxlib.audio.null.open", HostCode::none);
+    }
+    queued_ = 0;
+    primed_ = false;
+    dry_ = false;
+    input_millionths_ = 0;
     const u32 bytes = sample_bytes(setup_.format);
     if (engine.wants_output()) {
         const u32 channels = setup_.output_channels < engine.output_channels() ? setup_.output_channels
@@ -55,7 +76,8 @@ OperationStatus NullBackend::open(Engine& engine) noexcept {
         const DeviceFormat format = null_format(setup_, channels == 0 ? 1U : channels);
         const OperationStatus prepared = engine.prepare_input(format);
         if (prepared.failed()) return prepared;
-        if (!allocate_bytes(static_cast<usize>(format.period_frames) * format.channels * bytes, input_bytes_)) {
+        // Room for a period of a capture clock up to 10% fast.
+        if (!allocate_bytes(static_cast<usize>(format.period_frames) * 2U * format.channels * bytes, input_bytes_)) {
             return host_failure::failed(ErrorKind::out_of_memory, "stxlib.audio.null.open", HostCode::none);
         }
     }
@@ -100,6 +122,8 @@ void NullBackend::raise(const NullEvent event) noexcept { event_.store(static_ca
 void NullBackend::set_default_available(const bool available) noexcept {
     available_.store(available ? 1U : 0U, MemoryOrder::release);
 }
+
+void NullBackend::stall(const u32 periods) noexcept { stall_.store(periods, MemoryOrder::release); }
 
 u64 NullBackend::periods() const noexcept { return periods_.load(MemoryOrder::acquire); }
 
@@ -196,15 +220,54 @@ void NullBackend::period() noexcept {
         timing.now = IntervalTime::now();
         // Input first, so a duplex block sees this period's input.
         if (engine.wants_input() && !input_bytes_.empty()) {
-            engine.capture(input_bytes_.view().data(), setup_.period_frames, timing);
+            const u32 frames = input_frames_now();
+            if (frames != 0) engine.capture(input_bytes_.view().data(), frames, timing);
         }
-        if (engine.wants_output() && !output_bytes_.empty()) {
-            engine.render(output_bytes_.mutable_view().data(), setup_.period_frames, timing);
-        }
+        if (engine.wants_output() && !output_bytes_.empty()) play_period(timing);
     }
     engine.deliver_notices();
     static_cast<void>(periods_.fetch_add(1U));
     periods_.notify_all();
+}
+
+// The frames the capture clock delivered this period.
+u32 NullBackend::input_frames_now() noexcept {
+    input_millionths_ += millionths_per_period(setup_);
+    const u64 frames = input_millionths_ / 1000000U;
+    input_millionths_ -= frames * 1000000U;
+    return static_cast<u32>(frames);
+}
+
+// One period of the device: it plays a period from the queue, then the
+// backend tops the queue up to the inventory's level.
+void NullBackend::play_period(const DeviceTiming& timing) noexcept {
+    Engine& engine = *engine_;
+    const u32 period = setup_.period_frames;
+    if (primed_) {
+        if (queued_ < period) {
+            // Dry: the device plays silence; one underflow per dry spell.
+            if (!dry_) engine.note_output_underflow();
+            dry_ = true;
+            queued_ = 0;
+        } else {
+            queued_ -= period;
+        }
+    }
+    const u32 stalled = stall_.load(MemoryOrder::acquire);
+    if (stalled != 0) {
+        static_cast<void>(stall_.fetch_sub(1U, MemoryOrder::acquire_release));
+    } else {
+        u32 wanted = engine.output_wanted(queued_);
+        while (wanted != 0) {
+            const u32 chunk = wanted < period ? wanted : period;
+            engine.render(output_bytes_.mutable_view().data(), chunk, timing);
+            queued_ += chunk;
+            wanted -= chunk;
+            primed_ = true;
+        }
+        if (queued_ >= period) dry_ = false;
+    }
+    queued_word_.store(queued_, MemoryOrder::release);
 }
 
 OperationResult<Unique<DeviceBackend>> make_null_backend() noexcept {

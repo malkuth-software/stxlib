@@ -6,8 +6,15 @@
 // capture() for each input period, in the device's format and rate. The
 // engine calls the program at the program's rate and channel count,
 // converts between the two (samples.hpp, the resampler), keeps the
-// inventory (the input ring, at most the stream's buffering), pairs duplex
-// input with output, and holds the stream's state machine (machine.hpp).
+// inventories (inventory.hpp: how far output runs ahead of the device, and
+// in duplex how much input waits for the program), pairs duplex input with
+// output, and holds the stream's state machine (machine.hpp).
+//
+// Output inventory: a backend asks output_wanted(queued) how many frames
+// to write now, `queued` being what its device still holds, and renders
+// that many; it reports a dry device with note_output_underflow(), which
+// raises the inventory. render() counts the frames that went by, which is
+// how the inventory drains when calm.
 //
 // Threads:
 //   - configure and prepare_* run on the owner's thread before the device
@@ -20,10 +27,13 @@
 //
 // Duplex drift: with input and output on different clocks the input ring
 // would fill or empty. The input path always runs through a resampler in
-// duplex; capture() compares the ring's fill with its target and retunes the
-// read ratio within +-1000 ppm, at most 10 ppm per period (the AWDL clock
-// model's slewing: no click). Fill beyond the ring's room drops input
-// (input_overflow); a short ring pads with silence (input_underflow).
+// duplex; capture() compares the ring's fill with the input inventory's
+// level and retunes the read ratio within +-1000 ppm, at most 10 ppm per
+// period (the AWDL clock model's slewing: no click). Fill beyond the
+// ring's room drops input (input_overflow); a short ring pads with silence
+// (input_underflow), raises the input inventory and tops the ring up with
+// silence to the new level. When calm the level steps down and the same
+// control reads the ring down to it.
 
 #include "stxlib/atomic_word.hpp"
 #include "stxlib/audio.hpp"
@@ -31,6 +41,7 @@
 #include "stxlib/clocks.hpp"
 #include "stxlib/result.hpp"
 
+#include "audio/inventory.hpp"
 #include "audio/machine.hpp"
 #include "audio/resampler.hpp"
 #include "audio/samples.hpp"
@@ -42,10 +53,15 @@ struct DeviceFormat final {
     u32 rate{48000};
     u32 channels{2};
     SampleFormat format{SampleFormat::f32};
-    // The device's own latency (hardware, server, period), not ours.
+    // The device's own fixed latency (hardware, server transport), not the
+    // queue we keep in it: the inventory adds that.
     Duration latency{};
-    // The most frames one render or capture call carries.
+    // The device's period: the most frames one render or capture call
+    // carries, and the inventory's step.
     u32 period_frames{1024};
+    // The most frames the device's queue holds (its buffer); 0 when it takes
+    // what it is given (the inventory's ceiling is then the buffering).
+    u32 queue_frames{0};
 };
 
 // What the device thread knows at a call.
@@ -99,9 +115,24 @@ public:
     // sample_bytes): the program's output while running, the queue's tail
     // while draining, silence otherwise.
     void render(Byte* bytes, u32 frames, const DeviceTiming& timing) noexcept;
-    // Takes `frames` captured device frames at `bytes`.
+    // Takes `frames` captured device frames at `bytes`. In a capture-only
+    // stream it then calls the program for each whole block, unless the
+    // backend hands that to its own thread (set_capture_calls_program).
     void capture(const Byte* bytes, u32 frames, const DeviceTiming& timing) noexcept;
-    // The device played silence for lack of data (an xrun the backend saw).
+    // Before the device thread starts. False: capture() only fills the
+    // ring, and the backend's thread calls deliver_input() (CoreAudio,
+    // whose capture runs on the host's real-time thread).
+    void set_capture_calls_program(bool calls) noexcept { capture_calls_program_ = calls; }
+    // A capture-only stream: calls the program for each whole block the
+    // ring holds. The backend's thread, one thread at a time.
+    void deliver_input(const DeviceTiming& timing) noexcept;
+    // Frames to render now so the device holds the output inventory's level,
+    // `queued` being the frames it still holds; 0 when it holds enough.
+    [[nodiscard]] u32 output_wanted(u32 queued) const noexcept;
+    [[nodiscard]] u32 output_level() const noexcept { return output_.inventory.level(); }
+    [[nodiscard]] u32 output_period() const noexcept { return output_.device.period_frames; }
+    // The device played silence for lack of data (an xrun the backend saw):
+    // counted, flagged for the next block, and the inventory raised.
     void note_output_underflow() noexcept;
     void note_input_overflow() noexcept;
     // Calls the program's changed callback for each notice raised since the
@@ -135,6 +166,7 @@ private:
         Buffer<float> device_floats{}; // maximum_device_frames * device channels
         u32 staged{0};     // frames in staging
         u32 staged_at{0};  // frames of staging consumed
+        Inventory inventory{}; // device frames
         bool ready{false};
     };
 
@@ -147,7 +179,12 @@ private:
         Buffer<float> mapped{};        // program-rate frames, program channels
         Buffer<float> program{};       // block * program channels, handed to the program
         FloatRing ring{};
-        usize ring_target{0};          // floats the drift control aims at
+        // Duplex: program frames the ring keeps for the program; the drift
+        // control aims the ring's fill at it.
+        Inventory inventory{};
+        // Set by the program side after an input underflow: the capture
+        // side tops the ring up to the new level with silence once.
+        AtomicWord prime{0};
         double correction{0.0};        // the ratio's relative correction now
         bool ready{false};
     };
@@ -157,6 +194,7 @@ private:
     void run_program(u32 frames, const DeviceTiming& timing, bool with_output) noexcept;
     void capture_floats(const float* in, u32 frames, const DeviceTiming& timing) noexcept;
     void track_drift() noexcept;
+    void prime_ring() noexcept;
     void arm_drain() noexcept;
     void raise_notice(u32 bit) noexcept;
     void count(u64& counter, u64 amount) noexcept;
@@ -174,6 +212,7 @@ private:
     DeviceText application_name_{};
     StreamCallbacks callbacks_{};
     Backend backend_{Backend::null};
+    bool capture_calls_program_{true};
 
     OutputPath output_{};
     InputPath input_{};

@@ -144,12 +144,17 @@ pulse::StreamRequest stream_request(const Engine& engine, const u32 channels, co
     const u64 frame_bytes = 4U * channels;
     const u64 frames = static_cast<u64>(engine.buffering().count_milliseconds()) * engine.rate() / 1000U;
     const u64 target = frames * frame_bytes;
-    // tlength: the whole latency (adjust_latency set); minreq: a quarter of
-    // it; prebuf: the server's default (tlength), so playback starts once
-    // the buffer is full; fragsize: a quarter for capture.
+    const u64 period = static_cast<u64>(engine.rate()) / 100U * frame_bytes;
+    // tlength: the inventory's ceiling (adjust_latency set), the most we
+    // may queue; we queue only the inventory's level of it (pump_playback).
+    // minreq: one period of about 10 ms, so the server asks often; prebuf:
+    // the inventory's floor, so playback starts (and restarts after an
+    // underflow) once two periods are queued, not the whole tlength;
+    // fragsize: one period for capture.
     result.attributes.tlength = static_cast<u32>(target);
-    result.attributes.minreq = static_cast<u32>(target / 4U);
-    result.attributes.fragsize = static_cast<u32>(target / 4U);
+    result.attributes.minreq = static_cast<u32>(period);
+    result.attributes.prebuf = static_cast<u32>(2U * period < target ? 2U * period : target);
+    result.attributes.fragsize = static_cast<u32>(period);
     result.media_name = engine.application_name().view();
     return result;
 }
@@ -162,11 +167,21 @@ DeviceFormat granted_format(const pulse::StreamReply& reply, const bool playback
     if (!pulse::sample_format_of(reply.spec.format, format)) format = SampleFormat::f32;
     result.format = format;
     const u32 frame_bytes = sample_bytes(format) * (result.channels == 0 ? 1U : result.channels);
-    const u32 buffered = playback ? reply.attributes.tlength : reply.attributes.fragsize;
-    const u64 buffered_frames = buffered / frame_bytes;
-    const i64 buffered_ns = result.rate == 0 ? 0 : static_cast<i64>(buffered_frames * 1000000000ULL / result.rate);
-    result.latency = Duration::nanoseconds(buffered_ns + static_cast<i64>(reply.device_latency_usec) * 1000);
-    result.period_frames = static_cast<u32>(chunk_bytes / frame_bytes);
+    // The sink's or source's own latency; for capture also the fragment we
+    // wait for. Playback's queue is the inventory, which the engine adds.
+    i64 fixed_ns = static_cast<i64>(reply.device_latency_usec) * 1000;
+    if (!playback && result.rate != 0) {
+        const u64 fragment_frames = reply.attributes.fragsize / frame_bytes;
+        fixed_ns += static_cast<i64>(fragment_frames * 1000000000ULL / result.rate);
+    }
+    result.latency = Duration::nanoseconds(fixed_ns);
+    // The period: what the server asks for at a time (minreq), at most one
+    // chunk.
+    u32 period_bytes = playback ? reply.attributes.minreq : reply.attributes.fragsize;
+    if (period_bytes == 0 || period_bytes > chunk_bytes) period_bytes = static_cast<u32>(chunk_bytes);
+    result.period_frames = period_bytes / frame_bytes;
+    if (result.period_frames == 0) result.period_frames = 1;
+    if (playback) result.queue_frames = reply.attributes.tlength / frame_bytes;
     return result;
 }
 
@@ -336,10 +351,19 @@ void PulseBackend::pump_playback() noexcept {
         frame_pending_ = 0;
     }
     if (!streams_running_ || playback_frame_bytes_ == 0) return;
-    // Render what the server asked for, a chunk at a time.
-    while (session_.credit() >= playback_frame_bytes_) {
-        u64 bytes = session_.credit() < chunk_bytes ? session_.credit() : chunk_bytes;
+    // The server's queue holds tlength less its credit (what it asked for
+    // and we have not sent); render up to the inventory's level of it, a
+    // chunk at a time, never more than the credit.
+    for (;;) {
+        const u64 credit = session_.credit();
+        const u64 tlength = session_.playback().attributes.tlength;
+        const u64 queued_bytes = credit < tlength ? tlength - credit : 0;
+        const u32 wanted = engine.output_wanted(static_cast<u32>(queued_bytes / playback_frame_bytes_));
+        u64 bytes = static_cast<u64>(wanted) * playback_frame_bytes_;
+        if (bytes > credit) bytes = credit;
+        if (bytes > chunk_bytes) bytes = chunk_bytes;
         bytes -= bytes % playback_frame_bytes_;
+        if (bytes == 0) break;
         const u32 frames = static_cast<u32>(bytes / playback_frame_bytes_);
         DeviceTiming timing{};
         timing.now = IntervalTime::now();
