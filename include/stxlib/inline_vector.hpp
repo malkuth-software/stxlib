@@ -19,7 +19,10 @@
 //   remove_last and clear assign Element{} to the slots they end, so a
 //   resource an element held is released then, not at destruction.
 //
-// Elements: default-constructible and assignable without throwing.
+// Elements: default-constructible and move-assignable without throwing;
+// push of a copy also needs a copy assignment that does not throw (an
+// element owning text, such as std::string, is pushed by move). Copying the
+// sequence copies its elements, and throws only if their copy does.
 //
 // Borrows: view(), mutable_view(), begin() and end() borrow from the
 // sequence. They stay valid while it lives and is not moved from; a removal
@@ -37,8 +40,7 @@ template <typename Element, usize Capacity>
 class InlineVector final {
     static_assert(Capacity > 0, "InlineVector: Capacity must be at least 1");
     static_assert(__is_nothrow_constructible(Element), "InlineVector's Element must be nothrow default constructible");
-    static_assert(__is_nothrow_assignable(Element&, const Element&),
-                  "InlineVector's Element must be nothrow copy assignable");
+    static_assert(__is_nothrow_assignable(Element&, Element&&), "InlineVector's Element must be nothrow move assignable");
 
 public:
     constexpr InlineVector() noexcept = default;
@@ -49,7 +51,9 @@ public:
     [[nodiscard]] constexpr bool full() const noexcept { return count_ == Capacity; }
 
     // Appends `element`; false, nothing changed, when full.
-    [[nodiscard]] constexpr bool push(const Element& element) noexcept {
+    [[nodiscard]] constexpr bool push(const Element& element) noexcept
+        requires(__is_nothrow_assignable(Element&, const Element&))
+    {
         if (count_ == Capacity) return false;
         slots_[count_] = element;
         count_ = count_ + 1U;
