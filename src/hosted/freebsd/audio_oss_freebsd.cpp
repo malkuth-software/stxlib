@@ -26,6 +26,7 @@
 #include "core/host_failure.hpp"
 
 #include <cerrno>
+#include <cstring>
 
 #include <fcntl.h>
 #include <poll.h>
@@ -36,6 +37,13 @@
 namespace stxlib::audio::detail {
 
 namespace {
+
+// The length of a fixed field's text: up to its first NUL, or the whole
+// field (oss_audioinfo's devnode and name need not end in one).
+usize bounded_length(const char* const field, const usize capacity) noexcept {
+    const void* const end = std::memchr(field, '\0', capacity);
+    return end == nullptr ? capacity : static_cast<usize>(static_cast<const char*>(end) - field);
+}
 
 constexpr usize device_thread_stack = 262144;
 constexpr usize path_capacity = 64;
@@ -446,8 +454,8 @@ OperationStatus list_oss_devices(DeviceList& devices) noexcept {
         oss_audioinfo info{};
         info.dev = index;
         if (control(mixer, SNDCTL_AUDIOINFO, &info) != 0) continue;
-        const usize node_count = __builtin_strnlen(info.devnode, sizeof(info.devnode));
-        const usize name_count = __builtin_strnlen(info.name, sizeof(info.name));
+        const usize node_count = bounded_length(info.devnode, sizeof(info.devnode));
+        const usize name_count = bounded_length(info.name, sizeof(info.name));
         const OperationResult<TextView> node = validate_utf8(info.devnode, node_count);
         const OperationResult<TextView> name = validate_utf8(info.name, name_count);
         if (node.failed()) continue;
