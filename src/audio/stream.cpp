@@ -364,9 +364,7 @@ OperationResult<Stream> Stream::open(const StreamConfig& config, const StreamCal
         return OperationResult<Stream>::failure(
             host_failure::record(ErrorKind::unsupported, "stxlib.audio.stream.open", HostCode::none));
     }
-    const OperationResult<Stream> result =
-        detail::StreamAccess::open_with(config, callbacks, Unique<detail::DeviceBackend>());
-    return result;
+    return detail::StreamAccess::open_with(config, callbacks, Unique<detail::DeviceBackend>());
 }
 
 } // namespace stxlib::audio
@@ -619,9 +617,7 @@ OperationResult<BlockingStream> BlockingStream::open(const StreamConfig& config)
         return OperationResult<BlockingStream>::failure(
             host_failure::record(ErrorKind::unsupported, "stxlib.audio.stream.open", HostCode::none));
     }
-    const OperationResult<BlockingStream> result =
-        detail::StreamAccess::open_blocking_with(config, Unique<detail::DeviceBackend>());
-    return result;
+    return detail::StreamAccess::open_blocking_with(config, Unique<detail::DeviceBackend>());
 }
 
 } // namespace stxlib::audio
