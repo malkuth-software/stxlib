@@ -1322,6 +1322,7 @@ set(STXLIB_AUDIO_KERNEL_SOURCES
     src/audio/resampler_kernels_v128.cpp
     src/audio/resampler_kernels_avx2.cpp)
 set(STXLIB_AUDIO_SOURCES
+    src/audio/convert.cpp
     src/audio/engine.cpp
     src/audio/inventory.cpp
     src/audio/machine.cpp
