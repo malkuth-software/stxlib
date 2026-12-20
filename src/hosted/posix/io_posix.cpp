@@ -172,7 +172,10 @@ void close_descriptor(const int descriptor) noexcept {
 // when the host says (0 otherwise). False when the host would not say.
 [[nodiscard]] bool peer_of(const int descriptor, uid_t& user, i64& process) noexcept {
     process = 0;
-#if defined(__linux__)
+#if defined(__linux__) || defined(__HAIKU__)
+    // Linux and Haiku: SO_PEERCRED fills struct ucred (Haiku's
+    // posix/sys/socket.h: pid, uid, gid of the peer); Haiku has no
+    // getpeereid.
     ucred credentials{};
     socklen_t length = sizeof credentials;
     if (::getsockopt(descriptor, SOL_SOCKET, SO_PEERCRED, &credentials, &length) != 0 ||

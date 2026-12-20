@@ -59,10 +59,23 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     endif()
 elseif(CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
     set(STXLIB_HOST_FAMILY freebsd)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Haiku")
+    # Haiku R1 (x86_64), cross-built on the Linux build host against a
+    # sysroot copied from a Haiku installation (template_harness
+    # harness/cmake/llvm-haiku-x64.cmake). libroot is the C library and the
+    # kernel's interface; libbsd carries dl_iterate_phdr, libnetwork the
+    # sockets.
+    set(STXLIB_HOST_FAMILY haiku)
 else()
-    message(FATAL_ERROR "STXlib supports macOS, Linux (glibc, musl), FreeBSD, Windows and Emscripten; ${CMAKE_SYSTEM_NAME} is not one")
+    message(FATAL_ERROR "STXlib supports macOS, Linux (glibc, musl), FreeBSD, Haiku, Windows and Emscripten; ${CMAKE_SYSTEM_NAME} is not one")
 endif()
 message(STATUS "STXlib host family: ${STXLIB_HOST_FAMILY}")
+# Haiku declares its BSD and GNU extensions (dl_iterate_phdr in
+# bsd/sys/link_elf.h, pthread_getattr_np in gnu/pthread.h) only under
+# _DEFAULT_SOURCE, which _GNU_SOURCE implies (bsd/features.h).
+if(STXLIB_HOST_FAMILY STREQUAL "haiku")
+    add_compile_definitions(_GNU_SOURCE)
+endif()
 
 # ---- verification modes -----------------------------------------------------
 # Integer checks: every unsigned wrap, signed overflow, shift out of range and
@@ -706,6 +719,15 @@ set(STXLIB_HOSTED_FREEBSD_SOURCES
     src/hosted/freebsd/atomic_wait_freebsd.cpp
     src/hosted/freebsd/process_freebsd.cpp
     src/hosted/freebsd/cache_freebsd.cpp)
+# Haiku: the POSIX modules, the ELF image walk (dl_iterate_phdr is
+# libbsd's), and haiku/ for the services Haiku provides its own way: the
+# atomic wait (no futex in the public interface) and the process facts
+# (areas, the team's main thread).
+set(STXLIB_HOSTED_HAIKU_SOURCES
+    src/hosted/elf/image_regions_elf.cpp
+    src/hosted/haiku/atomic_wait_haiku.cpp
+    src/hosted/haiku/process_haiku.cpp
+    src/hosted/cache_default.cpp)
 # Emscripten (owner decision 2026-11-15): the POSIX modules that hold on
 # Emscripten's musl and file system, and emscripten/ for the services a page
 # provides differently (clocks, traces, the wake channel, the zone name, the
@@ -792,6 +814,8 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "macos")
     list(APPEND STXLIB_BOUNDARY_SOURCES ${STXLIB_HOSTED_POSIX_SOURCES} ${STXLIB_HOSTED_MACOS_SOURCES})
 elseif(STXLIB_HOST_FAMILY STREQUAL "freebsd")
     list(APPEND STXLIB_BOUNDARY_SOURCES ${STXLIB_HOSTED_POSIX_SOURCES} ${STXLIB_HOSTED_FREEBSD_SOURCES})
+elseif(STXLIB_HOST_FAMILY STREQUAL "haiku")
+    list(APPEND STXLIB_BOUNDARY_SOURCES ${STXLIB_HOSTED_POSIX_SOURCES} ${STXLIB_HOSTED_HAIKU_SOURCES})
 elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     list(APPEND STXLIB_BOUNDARY_SOURCES ${STXLIB_HOSTED_EMSCRIPTEN_POSIX_SOURCES} ${STXLIB_HOSTED_EMSCRIPTEN_SOURCES})
 else()
@@ -800,8 +824,8 @@ endif()
 # The I/O layer's backend (io.hpp; docs/dev/io_layer.md, section 4): IOCP
 # on Windows, none yet on Emscripten (Loop::create answers unsupported), and
 # on the POSIX hosts the shared handle calls (posix/io_posix.cpp) with one
-# poller: epoll on Linux, kqueue on macOS and FreeBSD, or poll with
-# STXLIB_IO_POLL, which CI builds on Linux and macOS so the fallback stays
+# poller: epoll on Linux, kqueue on macOS and FreeBSD, poll on Haiku
+# (whose libbsd kqueue is partial), or poll with STXLIB_IO_POLL, which CI builds on Linux and macOS so the fallback stays
 # tested. The blocking edge's thread calls (io_blocking_*.cpp, section 15)
 # sit beside each host's handle calls.
 option(STXLIB_IO_POLL "Build the I/O layer's poll fallback instead of epoll or kqueue (POSIX hosts)" OFF)
@@ -811,7 +835,7 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/emscripten/io_emscripten.cpp)
 else()
     list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/io_posix.cpp src/hosted/posix/io_blocking_posix.cpp)
-    if(STXLIB_IO_POLL)
+    if(STXLIB_IO_POLL OR STXLIB_HOST_FAMILY STREQUAL "haiku")
         list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/io_poll.cpp)
     elseif(STXLIB_HOST_FAMILY STREQUAL "macos" OR STXLIB_HOST_FAMILY STREQUAL "freebsd")
         list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/kqueue/io_kqueue.cpp)
@@ -976,7 +1000,11 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
 endif()
 # musl and FreeBSD carry the dl* functions in libc (FreeBSD: lib/libc/gen/
 # dlfcn.c:65-149 at fb9033d2876d, the stubs rtld-elf replaces), and macOS in
-# libSystem, so nothing more is linked there.
+# libSystem, so nothing more is linked there. Haiku's libroot has dlopen
+# and dladdr; dl_iterate_phdr is libbsd's and the sockets are libnetwork's.
+if(STXLIB_HOST_FAMILY STREQUAL "haiku")
+    target_link_libraries(stxlib_boundary PUBLIC bsd network)
+endif()
 if(STXLIB_HOST_FAMILY STREQUAL "windows")
     # Static libc++ in every module (stx_auxlib docs/ALLOCATOR_OWNERSHIP.md,
     # 2.3): a shared libc++ DLL binds its own operator new and delete.
@@ -1311,8 +1339,9 @@ target_compile_definitions(stxlib_dbus PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STX
 # src/hosted/<family>/. No system audio library is loaded on Linux: the
 # Pulse backend speaks the native protocol over the I/O layer's local
 # sockets, the ALSA backend the kernel's PCM ioctls (<sound/asound.h>, a
-# kernel header, where the toolchain has it). The Haiku backend (src/hosted/haiku/audio_haiku.cpp) is
-# written for a Haiku family STXlib does not have yet, and is in no list.
+# kernel header, where the toolchain has it). On Haiku audio is deferred:
+# the BSoundPlayer backend (src/hosted/haiku/audio_haiku.cpp) is in no
+# list yet, so a Haiku build has the null backend only.
 # The resampler's kernels are compiled once per SIMD tier
 # (src/audio/resampler_kernels.inc; the vector128 and avx2 files are empty
 # where the tier does not exist, and the avx2 tier's code is compiled for
