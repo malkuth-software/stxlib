@@ -1523,12 +1523,73 @@ void shared_threads() {
 
 } // namespace
 
+// InlineVector against a std::vector model capped at the capacity: every
+// sequence of up to 6 operations from {push 1, push 2, remove_last,
+// truncate 1, clear, copy-assign from a snapshot} on a capacity-3 sequence.
+// The class it hunts: a count and a store drifting apart (a write past the
+// count, a refusal that changed the sequence, a removal that left the
+// ended element in its slot). After every
+// step the count, the live elements, full() and the copy's equality match
+// the model, and every slot past the count is empty.
+void inline_vector_exhaustive() {
+    constexpr usize operations = 6;
+    constexpr usize depth = 6;
+    usize sequences = 1;
+    for (usize level = 0; level < depth; ++level) sequences = sequences * operations;
+    usize mismatches = 0;
+    for (usize sequence = 0; sequence < sequences; ++sequence) {
+        stxlib::InlineVector<u64, 3> tested{};
+        std::vector<u64> model;
+        stxlib::InlineVector<u64, 3> snapshot{};
+        std::vector<u64> snapshot_model;
+        usize code = sequence;
+        for (usize level = 0; level < depth; ++level) {
+            const usize operation = code % operations;
+            code = code / operations;
+            if (operation <= 1) {
+                const u64 element = operation == 0 ? 11U : 22U;
+                const bool pushed = tested.push(element);
+                if (pushed != (model.size() < 3)) mismatches = mismatches + 1;
+                if (model.size() < 3) model.push_back(element);
+            } else if (operation == 2) {
+                tested.remove_last();
+                if (!model.empty()) model.pop_back();
+            } else if (operation == 3) {
+                tested.truncate(1);
+                if (model.size() > 1) model.resize(1);
+            } else if (operation == 4) {
+                snapshot = tested;
+                snapshot_model = model;
+                tested.clear();
+                model.clear();
+            } else {
+                tested = snapshot;
+                model = snapshot_model;
+            }
+            if (tested.count() != model.size() || tested.full() != (model.size() == 3)) mismatches = mismatches + 1;
+            const stxlib::View<u64> live = tested.view();
+            for (usize index = 0; index < live.count() && index < model.size(); ++index) {
+                if (live[index] != model[index]) mismatches = mismatches + 1;
+            }
+            const stxlib::InlineVector<u64, 3> copied = tested;
+            if (!(copied == tested)) mismatches = mismatches + 1;
+            const u64* const past = tested.end();
+            for (usize slot = tested.count(); slot < 3; ++slot) {
+                if (past[slot - tested.count()] != 0U) mismatches = mismatches + 1;
+            }
+        }
+    }
+    CHECK(mismatches == 0);
+}
+
+
 int main(const int argc, char** const argv) {
     usize depth = 4;
     if (argc == 3 && std::strcmp(argv[1], "--depth") == 0) depth = static_cast<usize>(std::strtoul(argv[2], nullptr, 10));
     growth_policy_exhaustive_8bit();
     vector_exhaustive(depth);
     vector_limits_and_moves();
+    inline_vector_exhaustive();
     optional_exhaustive();
     unique_owners();
     unique_list_pop();
