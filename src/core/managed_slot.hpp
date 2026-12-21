@@ -115,6 +115,11 @@ struct Arena final {
     // Releases from other threads, pushed lock-free and taken by the run.
     std::atomic<void*> remote{nullptr};
     std::atomic<u64> late_dropped{0};
+    // Of those, the ones whose address lies where the arena wrapped: below
+    // wrapped_end, addresses an earlier run cut are cut again (set by
+    // place_arena from Registry::arena_wrap_mark; 0 when nothing wrapped).
+    std::atomic<u64> late_in_wrap{0};
+    uptr wrapped_end{0};
     // Releases in progress, and the reclaim's claim (managed_slot.hpp's
     // protocol): one owner decides when the pages go.
     std::atomic<u32> releasers{0};
@@ -224,6 +229,15 @@ struct Registry final {
     // block addresses are not handed out again by the next runs until the
     // arena wraps, so a stale release cannot free a newer run's block.
     std::atomic<u64> arena_floor[maximum_managed_thread_slots]{};
+    // The wrap (reclaim_arena): the floor goes back to 0 only when the next
+    // run would get less room than the most any run of the slot cut
+    // (arena_need), so the slot rotates across its whole reserved arena
+    // before it cuts an address again. arena_wrap_mark is where the last
+    // wrap left off (below it addresses are cut a second time; 0 once the
+    // floor passed it), arena_wraps how often the slot wrapped.
+    std::atomic<u64> arena_need[maximum_managed_thread_slots]{};
+    std::atomic<u64> arena_wrap_mark[maximum_managed_thread_slots]{};
+    std::atomic<u32> arena_wraps[maximum_managed_thread_slots]{};
     // The supervisor's own count of looks, for the diagnostics of a test
     // that every content thread being stuck does not stop it.
     std::atomic<u64> supervisor_looks{0};

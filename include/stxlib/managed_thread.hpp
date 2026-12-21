@@ -31,9 +31,17 @@
 // taking their releases, until the last one comes back; then the arena is
 // released and the slot freed. After a kill they are gone: their releases
 // are dropped (late_releases_dropped) and a read of them faults. The
-// slot's next runs cut their blocks past the killed run's (until the arena
-// wraps, when less than half of it would be left), so such a release never
-// frees a newer run's block at the same address in that span.
+// slot's next runs cut their blocks past the killed run's, rotating across
+// the slot's whole reserved arena, so such a release never frees a newer
+// run's block at the same address until the arena wraps (back to its start
+// only when the room left is less than the most any run of the slot cut;
+// arena_wraps counts it). The window: after a wrap, a release of an
+// escaped block whose address a newer run cut again, at a block's very
+// start and with that block's epoch in its header, frees the newer block.
+// It needs an escape (client misuse, of the class of a write outside the
+// arena, which the ManagedThread does not guard against), and free(p)
+// carries only the address, so it cannot be closed; a release dropped in a
+// wrapped span is counted in late_releases_in_wrap.
 // Allocations through the host's C library (malloc, the program's operator
 // new) are not reclaimed by a kill.
 //
@@ -247,6 +255,10 @@ struct ManagedThreadDiagnostics final {
     // Releases of arena blocks that arrived after the arena was reclaimed
     // (an escape: the block should have come from a ProcessHeapScope).
     u64 late_releases_dropped{0};
+    // Of those, the ones in a span the slot's arena wrapped over (addresses
+    // an earlier run cut, cut again), and how often the slot wrapped.
+    u64 late_releases_in_wrap{0};
+    u32 arena_wraps{0};
     // The ledger: handles open now, opens refused because the ledger was
     // full (the open failed with limit_exceeded), and closed by the kill.
     u32 handles_held{0};

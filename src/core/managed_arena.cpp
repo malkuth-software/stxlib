@@ -246,17 +246,22 @@ void place_arena(Registry& registry, Slot& slot, const u32 generation) noexcept 
     Arena& arena = slot.arena;
     arena.base = slot_base(registry, slot.index) + static_cast<uptr>(arena_offset + floor);
     arena.bytes = registry.slot_bytes - arena_offset - floor;
+    const u64 mark = registry.arena_wrap_mark[slot.index].load(std::memory_order_acquire);
+    arena.wrapped_end = mark == 0 ? 0 : slot_base(registry, slot.index) + static_cast<uptr>(arena_offset + mark);
     arena.epoch.store(generation, std::memory_order_relaxed);
 }
 
 // Releases the whole arena: claimed first (closing, then no release in
 // progress: managed_slot.hpp), then every page decommitted and every list
 // emptied, and the slot's floor moved past the last byte this run cut, so
-// the next runs hand out none of its addresses again until the arena wraps
-// (back to its start once less than half of it would be left). A stale
-// release, of a block of this run that escaped its ProcessHeapScope, finds
-// its address below a later run's floor and is dropped before its header
-// is read; only after a wrap could it meet a later block at that address.
+// the next runs hand out none of its addresses again until the arena wraps:
+// back to its start only once the room left is less than the most any run
+// of the slot cut, so the slot rotates across its whole reserved arena
+// first. A stale release, of a block of this run that escaped its
+// ProcessHeapScope (client misuse, as a write outside the arena), finds its
+// address below a later run's floor and is dropped before its header is
+// read; only after a wrap could it meet a later block at that address, and
+// a dropped release there is counted apart (late_releases_in_wrap).
 bool reclaim_arena(Registry& registry, Slot& slot, const bool wait) noexcept {
     Arena& arena = slot.arena;
     arena.closing.store(1, std::memory_order_seq_cst);
@@ -268,8 +273,21 @@ bool reclaim_arena(Registry& registry, Slot& slot, const bool wait) noexcept {
     if (committed != 0) managed_backend::decommit(void_at(arena.base), committed);
     const u64 whole = registry.slot_bytes - arena_offset;
     const u64 used = static_cast<u64>(arena.base - (slot_base(registry, slot.index) + static_cast<uptr>(arena_offset)));
+    const u64 cut = round_up(arena.bump, arena_commit_step);
+    u64 need = registry.arena_need[slot.index].load(std::memory_order_relaxed);
+    if (need < cut) need = cut;
+    if (need < arena_commit_step) need = arena_commit_step;
+    registry.arena_need[slot.index].store(need, std::memory_order_relaxed);
     u64 floor = round_up(used + arena.bump, arena_commit_step);
-    if (floor > whole || whole - floor < whole / 2) floor = 0;
+    u64 mark = registry.arena_wrap_mark[slot.index].load(std::memory_order_relaxed);
+    if (floor > whole || whole - floor < need) {
+        mark = floor > whole ? whole : floor;
+        floor = 0;
+        registry.arena_wraps[slot.index].fetch_add(1, std::memory_order_relaxed);
+    } else if (floor >= mark) {
+        mark = 0;
+    }
+    registry.arena_wrap_mark[slot.index].store(mark, std::memory_order_release);
     registry.arena_floor[slot.index].store(floor, std::memory_order_release);
     arena.bump = 0;
     for (usize index = 0; index < arena_class_count; ++index) arena.free_lists[index] = nullptr;
@@ -361,7 +379,10 @@ void arena_release(void* const address) noexcept {
     bool taken = false;
     if (arena.closing.load(std::memory_order_seq_cst) == 0) taken = release_claimed(*owner, address);
     arena.releasers.fetch_sub(1, std::memory_order_seq_cst);
-    if (!taken) arena.late_dropped.fetch_add(1, std::memory_order_relaxed);
+    if (!taken) {
+        arena.late_dropped.fetch_add(1, std::memory_order_relaxed);
+        if (address_value(address) < arena.wrapped_end) arena.late_in_wrap.fetch_add(1, std::memory_order_relaxed);
+    }
 }
 
 } // namespace stxlib::managed
