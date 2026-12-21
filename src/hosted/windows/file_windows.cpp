@@ -20,6 +20,7 @@
 // Path does not represent them.
 
 #include "core/wtf8.hpp"
+#include "core/managed_runtime.hpp"
 #include "hosted/file_backend.hpp"
 #include "hosted/windows/utf16.hpp"
 
@@ -287,6 +288,9 @@ Outcome open(const char* const name, const FileMode mode, i64& handle) noexcept 
         CreateFileW(wide.data(), access, sharing, nullptr, disposition, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (opened == INVALID_HANDLE_VALUE) return last_error();
     handle = static_cast<i64>(reinterpret_cast<intptr_t>(opened));
+    // On a ManagedThread the handle is the run's until closed, and closed
+    // at its kill (managed_runtime.hpp, the ledger).
+    managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(opened)));
     return success();
 }
 
@@ -348,6 +352,7 @@ Outcome sync(const i64 handle, const Durability level) noexcept {
 }
 
 Outcome close(const i64 handle) noexcept {
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(handle))) return success();
     if (!CloseHandle(native_handle(handle))) return last_error();
     return success();
 }
@@ -608,6 +613,7 @@ Outcome open_lock(const char* const name, i64& handle) noexcept {
                                       FILE_ATTRIBUTE_NORMAL, nullptr);
     if (opened == INVALID_HANDLE_VALUE) return last_error();
     handle = static_cast<i64>(reinterpret_cast<intptr_t>(opened));
+    managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(opened)));
     return success();
 }
 

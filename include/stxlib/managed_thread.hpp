@@ -1,0 +1,382 @@
+#pragma once
+
+// ManagedThread: a thread whose content STXlib can always take back
+// (Capability::threads; the owner's description, 2026-12-20, projects
+// work/managed-thread/OWNER.md). It is neither a thread nor a process: an
+// instantiable object that runs one entry on an operating-system thread
+// STXlib starts for it, inside a fixed address range reserved when the
+// program is instantiated, under a process-wide supervisor that content
+// cannot lock. Content that spins, hangs in a call, misses its heartbeat or
+// crashes is taken back: its frames are skipped (never unwound), and the
+// root at the base of the thread releases what it held, then lets the
+// operating-system thread end normally.
+//
+// The range (instantiate_managed_threads): `slot_count` ranges of
+// `slot_bytes` each, reserved once (address space only; pages are committed
+// on demand) by the program's instantiation, or by the first start with the
+// build's sizes (STXLIB_MANAGED_THREAD_SLOTS, STXLIB_MANAGED_THREAD_SLOT_MIB,
+// CMakeLists.txt). Each range holds the run's control block, its ledger, the
+// root's stacks and its arena. A kill decommits the arena; the stacks go
+// when the slot is freed (its owner and its thread have both let go); the
+// control pages stay for the process's life (the supervisor reads them).
+//
+// Memory: while code runs on a ManagedThread, STXlib's allocator
+// (memory.hpp) and STXlib's own C library's malloc (Windows) serve it from
+// the thread's arena; a kill releases the arena whole. A block that leaves
+// the thread (handed to another thread, posted, published) must be
+// allocated from the process heap: open a ProcessHeapScope for it.
+// Allocations through the host's C library (malloc, the program's operator
+// new) are not reclaimed by a kill.
+//
+// The ledger: every file, pipe end, socket and page mapping opened through
+// STXlib on the thread is recorded, and closed at a kill. A handle the run
+// hands to another thread to keep is opened under a ProcessHeapScope, as a
+// block is. Not recorded: the Windows I/O layer's handles (io_windows.cpp)
+// and anything opened through the host directly.
+//
+// Locks: a thread holding a Mutex or RecursiveMutex is in a critical section
+// and is preempted only when it lets go (Mutex's held span cannot be torn by
+// a preempt). A crash while holding one marks it broken, and the next lock
+// of a broken Mutex fails fast: its state cannot be trusted and the type
+// cannot say so. State shared with managed content goes under a
+// RobustMutex, whose held span is preemptible: a lock left held by a killed
+// or crashed thread is broken, and the next lock succeeds and reports torn.
+//
+// Preemption (forced, always): the supervisor condemns a run (condemn(), a
+// passed deadline, a missed heartbeat) and preempts it. POSIX (Linux,
+// macOS, FreeBSD, Haiku): a dedicated signal; its handler records the
+// thread's program counter and a stack sample, and at critical depth zero
+// jumps to the root; otherwise the preempt waits until the critical section
+// ends. Windows (x64, arm64): the supervisor suspends the thread, reads its
+// context and critical depth, and redirects it to the root on a fresh stack
+// in the range. A thread in the kernel is taken when its call returns; one
+// still there after `kill_limit` is reported unkillable_abandoned, and the
+// same root cleans it up whenever the call returns. Web: a ManagedThread is
+// a Worker, ended by Worker.terminate(), its arena discarded the same way.
+//
+// Crashes (SIGSEGV, SIGBUS, SIGILL and SIGFPE on POSIX; access violations,
+// illegal instructions, integer division, stack overflow on Windows) on a
+// ManagedThread take the same path, as crashed. A crash inside STXlib's own
+// runtime (the allocator, the loader, the heap) ends the process: the
+// runtime's shared state may be torn.
+//
+// Out of scope (owner ruling, 2026-12-20): content that writes outside its
+// arena is none of STXlib's business; kernel locks are reported, never
+// broken.
+//
+// Failure (STXC-EXC): start, instantiate and the diagnostics read are
+// results; condemn and the destructor never fail and never wait.
+
+#include "stxlib/clocks.hpp"
+#include "stxlib/result.hpp"
+#include "stxlib/thread_safety.hpp"
+#include "stxlib/threads.hpp"
+#include "stxlib/types.hpp"
+
+namespace stxlib {
+
+// Where a run is (closed: nothing else is representable).
+enum class ManagedThreadState : u8 {
+    // Made, not started.
+    idle = 0,
+    // The entry runs.
+    running = 1,
+    // Condemned: the supervisor is taking it back.
+    preempting = 2,
+    // Taken back and reclaimed.
+    killed = 3,
+    // Crashed, taken back and reclaimed.
+    crashed = 4,
+    // Condemned, still in the kernel after kill_limit: reported, left to
+    // clean itself up through the same root when its call returns.
+    unkillable_abandoned = 5,
+    // The entry returned; reclaimed.
+    ended = 6,
+};
+
+// Why a run left running (closed).
+enum class ManagedThreadReason : u8 {
+    none = 0,
+    // The entry returned.
+    returned = 1,
+    // condemn() (also the owner's destruction while running).
+    condemned = 2,
+    // The run's deadline passed.
+    deadline = 3,
+    // The heartbeat budget passed without a heartbeat.
+    heartbeat_missed = 4,
+    // The thread crashed.
+    crash = 5,
+};
+
+[[nodiscard]] TextView managed_thread_state_name(ManagedThreadState state) noexcept;
+[[nodiscard]] TextView managed_thread_reason_name(ManagedThreadReason reason) noexcept;
+
+// What a start may be refused for (the ErrorDetail code of an
+// invalid_argument or limit_exceeded record).
+enum class ManagedThreadFailure : u32 {
+    no_entry = 1,
+    // start on a ManagedThread that was started before.
+    already_started = 2,
+    // Every slot of the range is in use.
+    no_free_slot = 3,
+    // instantiate_managed_threads after the range was reserved.
+    already_instantiated = 4,
+    // A count or size outside the bounds below.
+    configuration_out_of_range = 5,
+};
+
+// The range's shape, fixed at instantiation.
+struct ManagedThreadConfiguration final {
+    u32 slot_count{0};
+    // Bytes of address space per slot, a multiple of 1 MiB.
+    u64 slot_bytes{0};
+    // How long a condemned thread may stay out of reach (in the kernel, or
+    // in a critical section) before it is reported unkillable_abandoned.
+    Duration kill_limit{Duration::milliseconds(2000)};
+};
+
+inline constexpr u32 maximum_managed_thread_slots = 256;
+inline constexpr u64 minimum_managed_thread_slot_bytes = static_cast<u64>(4) << 20;
+inline constexpr u64 maximum_managed_thread_slot_bytes = static_cast<u64>(64) << 30;
+
+// The build's shape (CMakeLists.txt), used when nothing instantiated the
+// range before the first start.
+[[nodiscard]] ManagedThreadConfiguration default_managed_thread_configuration() noexcept;
+
+// Reserves the range and starts the supervisor: part of the program's
+// instantiation (call it at start, before any ManagedThread). Refused once
+// the range exists (already_instantiated), for a shape outside the bounds
+// (configuration_out_of_range), or when the host refuses the reservation
+// or the supervisor's thread (limit_exceeded with the host's code).
+[[nodiscard]] OperationStatus instantiate_managed_threads(const ManagedThreadConfiguration& configuration) noexcept;
+
+// The budgets of one run. Zero means none.
+struct ManagedThreadBudget final {
+    // The run is condemned once this much time passed since its start.
+    Duration deadline{};
+    // The run is condemned once this much time passed since its last
+    // heartbeat (ManagedThread::heartbeat) or its start.
+    Duration heartbeat{};
+    // The budget a ManagedCallBudget scope without its own takes.
+    Duration call{};
+};
+
+// One blocking call that took longer than its budget ("given 100 ms, took
+// 3600 s"), recorded when the call returns.
+struct ManagedCallOverrun final {
+    Duration budget{};
+    Duration took{};
+    // The scope's label (a static text), or empty.
+    TextView label{};
+};
+
+inline constexpr usize managed_stack_sample_capacity = 16;
+inline constexpr usize managed_overrun_capacity = 8;
+
+// What the supervisor and the root recorded about a run (read with
+// ManagedThread::diagnostics). Plain data; times are IntervalTime.
+struct ManagedThreadDiagnostics final {
+    ManagedThreadState state{ManagedThreadState::idle};
+    ManagedThreadReason reason{ManagedThreadReason::none};
+    IntervalTime started{};
+    IntervalTime last_heartbeat{};
+    IntervalTime condemned{};
+    IntervalTime finished{};
+    // CPU time the thread used, as the host last reported it.
+    Duration cpu_time{};
+    // At the preempt (or the crash): the program counter, the stack
+    // pointer, and up to managed_stack_sample_capacity return addresses.
+    uptr preempt_pc{0};
+    uptr preempt_sp{0};
+    u32 stack_sample_count{0};
+    uptr stack_sample[managed_stack_sample_capacity]{};
+    u32 preempt_attempts{0};
+    // The arena: bytes handed out now, the most ever, and pages committed.
+    u64 arena_bytes_in_use{0};
+    u64 arena_bytes_peak{0};
+    u64 arena_bytes_committed{0};
+    // Releases of arena blocks that arrived after the arena was reclaimed
+    // (an escape: the block should have come from a ProcessHeapScope).
+    u64 late_releases_dropped{0};
+    // The ledger: handles open now, ever opened past its capacity
+    // (untracked), and closed by the kill.
+    u32 handles_held{0};
+    u32 handles_untracked{0};
+    u32 handles_closed_at_kill{0};
+    // Locks: RobustMutexes held now, and locks the kill or crash broke.
+    u32 locks_held{0};
+    u32 locks_broken{0};
+    // The crash: the host's code (a signal number, or an NTSTATUS), the
+    // faulting address and the program counter.
+    i64 crash_code{0};
+    uptr crash_address{0};
+    uptr crash_pc{0};
+    // Blocking calls over budget: the count, and the first
+    // managed_overrun_capacity of them.
+    u32 overrun_count{0};
+    ManagedCallOverrun overruns[managed_overrun_capacity]{};
+};
+
+// One managed run, owned. Made, started, condemned and destroyed by one
+// owning thread; diagnostics() and state() may be read from any thread
+// while the owner keeps it.
+class ManagedThread final {
+public:
+    using Entry = void (*)(const StopSignal& stop, void* context) noexcept;
+
+    ManagedThread() noexcept = default;
+    // condemn(), then lets go: never waits. The run is reclaimed by the
+    // supervisor and the root on their own.
+    ~ManagedThread();
+    ManagedThread(const ManagedThread&) = delete;
+    ManagedThread& operator=(const ManagedThread&) = delete;
+    ManagedThread(ManagedThread&& other) noexcept
+        : slot_(other.slot_), generation_(other.generation_), reclaimed_(other.reclaimed_) {
+        other.slot_ = no_slot;
+    }
+    ManagedThread& operator=(ManagedThread&& other) noexcept;
+
+    // Starts `entry(stop, context)` on a fresh slot. The context is borrowed
+    // until the run is reclaimed; at a kill the entry's frames are skipped,
+    // so nothing they own is destroyed: the owner releases what it lent in
+    // `reclaimed` (set_reclaimed), which runs once, on the run's thread (or
+    // the supervisor's, on the web), after the entry ends or is taken back.
+    // Refused: no entry (invalid_argument, no_entry), a second start
+    // (invalid_argument, already_started), no free slot (limit_exceeded,
+    // no_free_slot), the host refusing the thread or the commit
+    // (limit_exceeded with the host's code).
+    [[nodiscard]] OperationStatus start(Entry entry, void* context, const ManagedThreadBudget& budget) noexcept;
+
+    // Runs once a run ends however it ends, before the arena goes, with the
+    // context and the final state. It must not block, and it may allocate
+    // only inside a ProcessHeapScope. Set before start.
+    using Reclaimed = void (*)(void* context, ManagedThreadState state) noexcept;
+    void set_reclaimed(Reclaimed reclaimed) noexcept { reclaimed_ = reclaimed; }
+
+    // Takes the run back: its stop signal is requested and the supervisor
+    // preempts it at once. Never waits; idempotent; nothing for a run that
+    // has ended.
+    void condemn() noexcept;
+    // Asks the entry to stop cooperatively (its StopSignal), no preempt.
+    void request_stop() noexcept;
+
+    [[nodiscard]] ManagedThreadState state() const noexcept;
+    // True in killed, crashed and ended.
+    [[nodiscard]] bool reclaimed() const noexcept;
+    // A copy of what was recorded so far.
+    [[nodiscard]] ManagedThreadDiagnostics diagnostics() const noexcept;
+
+    // On the run's own thread: a heartbeat (resets the heartbeat budget).
+    // Nothing on any other thread.
+    static void heartbeat() noexcept;
+    // Whether the calling thread is a ManagedThread's run.
+    [[nodiscard]] static bool on_managed_thread() noexcept;
+
+private:
+    static constexpr u32 no_slot = 0xffffffffU;
+    u32 slot_{no_slot};
+    u32 generation_{0};
+    Reclaimed reclaimed_{nullptr};
+};
+
+// Allocations made on a ManagedThread while one is open come from the
+// process heap, not the arena: for anything handed to another thread. Opens
+// and closes on one thread; nests. Nothing on other threads.
+class ProcessHeapScope final {
+public:
+    ProcessHeapScope() noexcept;
+    ~ProcessHeapScope();
+    ProcessHeapScope(const ProcessHeapScope&) = delete;
+    ProcessHeapScope& operator=(const ProcessHeapScope&) = delete;
+
+private:
+    bool counted_{false};
+};
+
+// A blocking call's budget on a ManagedThread (per-call budgets are
+// diagnostics: they never condemn). On another thread it records nothing.
+// A zero budget takes the run's ManagedThreadBudget::call.
+class ManagedCallBudget final {
+public:
+    explicit ManagedCallBudget(Duration budget = Duration{}, TextView label = TextView{}) noexcept;
+    ~ManagedCallBudget();
+    ManagedCallBudget(const ManagedCallBudget&) = delete;
+    ManagedCallBudget& operator=(const ManagedCallBudget&) = delete;
+
+private:
+    IntervalTime started_{};
+    Duration budget_{};
+    TextView label_{};
+    bool counted_{false};
+};
+
+// ---- RobustMutex ----------------------------------------------------------
+
+// A robust mutual-exclusion lock for state shared with managed content: its
+// held span is preemptible, and a lock its holder left (killed or crashed)
+// is broken. The next lock succeeds and says torn; it stays broken until a
+// holder marks the state consistent (RobustLock::mark_consistent), so no
+// acquirer can miss it. Not recursive; any thread may lock it.
+enum class LockIntegrity : u8 {
+    whole = 0,
+    // The last holder was taken back while holding it: the guarded state
+    // may be half-written.
+    torn = 1,
+};
+
+class RobustLock;
+
+class STXLIB_CAPABILITY("robust mutex") RobustMutex final {
+public:
+    RobustMutex() noexcept = default;
+    ~RobustMutex() = default;
+    RobustMutex(const RobustMutex&) = delete;
+    RobustMutex& operator=(const RobustMutex&) = delete;
+
+    // Blocks until held. The returned lock says whether the state is whole.
+    [[nodiscard]] RobustLock lock() noexcept;
+    // Whether a holder was taken back and nobody marked the state consistent.
+    [[nodiscard]] bool broken() const noexcept;
+
+private:
+    friend class RobustLock;
+    friend struct RobustMutexAccess;
+    void unlock() noexcept;
+    // 0 free, 1 held, 2 held with waiters (AtomicWord's word).
+    u32 word_{0};
+    // 1 once a holder was taken back, until marked consistent.
+    u32 broken_{0};
+    // The managed slot holding it plus one, 0 for none or an unmanaged holder.
+    u32 holder_slot_{0};
+    u32 holder_index_{0};
+};
+
+// Holds a RobustMutex until destroyed or moved from.
+class STXLIB_SCOPED_CAPABILITY RobustLock final {
+public:
+    RobustLock(RobustLock&& other) noexcept
+        : mutex_(other.mutex_), integrity_(other.integrity_), consistent_(other.consistent_) {
+        other.mutex_ = nullptr;
+    }
+    RobustLock& operator=(RobustLock&&) = delete;
+    RobustLock(const RobustLock&) = delete;
+    RobustLock& operator=(const RobustLock&) = delete;
+    ~RobustLock() STXLIB_RELEASE();
+
+    [[nodiscard]] LockIntegrity integrity() const noexcept { return integrity_; }
+    [[nodiscard]] bool torn() const noexcept { return integrity_ == LockIntegrity::torn; }
+    // The holder repaired (or discarded) the torn state: the mutex is whole
+    // again from this release on.
+    void mark_consistent() noexcept { consistent_ = true; }
+
+private:
+    friend class RobustMutex;
+    RobustLock(RobustMutex& mutex, const LockIntegrity integrity) noexcept
+        : mutex_(&mutex), integrity_(integrity), consistent_(integrity == LockIntegrity::whole) {}
+    RobustMutex* mutex_{nullptr};
+    LockIntegrity integrity_{LockIntegrity::whole};
+    bool consistent_{true};
+};
+
+} // namespace stxlib

@@ -19,6 +19,7 @@
 #include "stxlib/capabilities.hpp"
 
 #include "core/host_failure.hpp"
+#include "core/managed_runtime.hpp"
 
 #include "hosted/posix/io_posix.hpp"
 
@@ -42,25 +43,34 @@ int descriptor_of(const i64 handle) noexcept { return static_cast<int>(handle); 
 }
 
 // Waits for events on the handle or the wake pipe; false when cancelled
-// (or the wait failed: code then says why).
+// (or the wait failed: code then says why). On a ManagedThread the run's
+// condemn wake is watched too: a condemned run leaves the wait for its root
+// (managed_runtime.hpp, condemn_wake), whether or not the preempt signal
+// has interrupted the poll already.
 [[nodiscard]] bool wait_ready(Call& call, const short events, ForeignCode& code) noexcept {
-    pollfd watched[2];
+    pollfd watched[3];
     watched[0].fd = descriptor_of(call.handle);
     watched[0].events = events;
     watched[0].revents = 0;
     watched[1].fd = descriptor_of(call.wake_read);
     watched[1].events = POLLIN;
     watched[1].revents = 0;
+    const i64 condemn = managed::condemn_wake();
+    watched[2].fd = condemn >= 0 ? static_cast<int>(condemn) : -1;
+    watched[2].events = POLLIN;
+    watched[2].revents = 0;
+    const nfds_t count = condemn >= 0 ? 3 : 2;
     for (;;) {
         if (cancelled(call)) return false;
-        // stxc-wait: io-backend ended by cancel's byte on the wake pipe
-        const int ready = ::poll(watched, 2, -1);
+        // stxc-wait: io-backend ended by cancel's byte on the wake pipe, or the run's condemn
+        const int ready = ::poll(watched, count, -1);
         if (ready < 0) {
             const int error = errno;
             if (error == EINTR) continue;
             code = posix::errno_code(error);
             return false;
         }
+        if (count == 3 && watched[2].revents != 0) managed::yield_if_condemned();
         if (watched[1].revents != 0 || cancelled(call)) return false;
         if (watched[0].revents != 0) return true;
     }

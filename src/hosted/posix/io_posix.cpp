@@ -36,9 +36,11 @@
 #include "stxlib/capabilities.hpp"
 
 #include "stxlib/atomic_word.hpp"
+#include "stxlib/managed_thread.hpp"
 #include "stxlib/threads.hpp"
 
 #include "core/host_failure.hpp"
+#include "core/managed_runtime.hpp"
 #include "core/io/io_state.hpp"
 #include "hosted/io_backend.hpp"
 
@@ -91,6 +93,9 @@ bool open_cloexec_pipe(int (&ends)[2]) noexcept {
 #else
     const bool result = ::pipe2(ends, O_CLOEXEC) == 0;
 #endif
+    if (result) {
+        for (const int end : ends) managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(end));
+    }
     return result;
 }
 
@@ -111,6 +116,7 @@ int descriptor_of(const i64 handle) noexcept { return static_cast<int>(handle); 
 void close_descriptor(const int descriptor) noexcept {
     // Not retried on EINTR: Linux, macOS and FreeBSD release the descriptor
     // whatever close returns.
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(descriptor))) return;
     static_cast<void>(::close(descriptor));
 }
 
@@ -155,6 +161,7 @@ void close_descriptor(const int descriptor) noexcept {
 #if defined(__APPLE__)
     const int made = ::socket(AF_UNIX, SOCK_STREAM, 0);
     if (made < 0) return -1;
+    managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(made));
     if (!posix::set_flags(made)) {
         const int error = errno;
         close_descriptor(made);
@@ -164,6 +171,7 @@ void close_descriptor(const int descriptor) noexcept {
     return made;
 #else
     const int result = ::socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    if (result >= 0) managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(result));
     return result;
 #endif
 }
@@ -247,14 +255,17 @@ void on_child_signal(const int signal_number) {
 // ignored SIGCHLD reaps the children itself).
 void install_child_signal(void* const context) noexcept {
     static_cast<void>(context);
+    // The pipe is the process's, for its life, whichever thread installs it
+    // (managed_thread.hpp, ProcessHeapScope: not a run's to close).
+    const ProcessHeapScope process_owned;
     struct sigaction previous{};
     if (::sigaction(SIGCHLD, nullptr, &previous) != 0) return;
     if ((previous.sa_flags & SA_SIGINFO) != 0 || previous.sa_handler != SIG_DFL) return;
     int ends[2] = {-1, -1};
     if (!posix::open_cloexec_pipe(ends)) return;
     if (!posix::set_flags(ends[0]) || !posix::set_flags(ends[1])) {
-        static_cast<void>(::close(ends[0]));
-        static_cast<void>(::close(ends[1]));
+        close_descriptor(ends[0]);
+        close_descriptor(ends[1]);
         return;
     }
     child_pipe_read.store(static_cast<u32>(ends[0]) + 1, MemoryOrder::release);
@@ -266,8 +277,8 @@ void install_child_signal(void* const context) noexcept {
     if (::sigaction(SIGCHLD, &action, nullptr) != 0) {
         child_pipe_read.store(0, MemoryOrder::release);
         child_pipe_write.store(0, MemoryOrder::release);
-        static_cast<void>(::close(ends[0]));
-        static_cast<void>(::close(ends[1]));
+        close_descriptor(ends[0]);
+        close_descriptor(ends[1]);
     }
 }
 
@@ -568,6 +579,7 @@ AcceptStep accept(LoopState& loop, const u32 listener) noexcept {
         const int accepted = ::accept4(descriptor, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
 #endif
         if (accepted >= 0) {
+            managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(accepted));
             result.kind = AcceptStep::Kind::accepted;
             result.handle = static_cast<i64>(accepted);
             return result;

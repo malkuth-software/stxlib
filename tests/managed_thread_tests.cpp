@@ -1,0 +1,380 @@
+// Tests of ManagedThread (include/stxlib/managed_thread.hpp). Each case is
+// a class of content a ManagedThread must survive, not one defect: content
+// that never yields (a spin), content that faults (a crash), content inside
+// a host call that returns late (a blocking read, a condition wait),
+// content that holds a lock when it is killed, content whose allocations
+// and handles must all come back, and every run stuck at once while the
+// supervisor keeps working. Tested, not proved: the handshakes they lean
+// on are GenMC's (proofs/genmc/stxlib_managed_thread.c).
+//
+// A wasm trap ends the whole page, so the crash case is not run on the web;
+// the web has no pipes, so the blocking-read case is not run there either.
+
+#include "stxlib/managed_thread.hpp"
+#include "stxlib/clocks.hpp"
+#include "stxlib/memory.hpp"
+#include "stxlib/pipes.hpp"
+#include "stxlib/threads.hpp"
+
+#include "test_support.hpp"
+
+#include <atomic>
+
+namespace {
+
+using stxlib::Duration;
+using stxlib::IntervalTime;
+using stxlib::ManagedThread;
+using stxlib::ManagedThreadBudget;
+using stxlib::ManagedThreadDiagnostics;
+using stxlib::ManagedThreadReason;
+using stxlib::ManagedThreadState;
+using stxlib::StopSignal;
+
+constexpr Duration reclaim_limit = Duration::milliseconds(5000);
+
+// Polls until the run is reclaimed or the limit passes; true when it was.
+bool wait_reclaimed(const ManagedThread& thread) {
+    const IntervalTime started = IntervalTime::now();
+    while (!thread.reclaimed()) {
+        if (reclaim_limit < IntervalTime::now().since(started)) return false;
+        stxlib::sleep_for(Duration::milliseconds(5));
+    }
+    return true;
+}
+
+// Waits until the run says it reached its point (a flag it sets).
+bool wait_flag(const std::atomic<int>& flag) {
+    const IntervalTime started = IntervalTime::now();
+    while (flag.load(std::memory_order_acquire) == 0) {
+        if (reclaim_limit < IntervalTime::now().since(started)) return false;
+        stxlib::sleep_for(Duration::milliseconds(1));
+    }
+    return true;
+}
+
+struct Spin final {
+    std::atomic<int> reached{0};
+    std::atomic<int> release{0};
+};
+
+void spin_forever(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    Spin& spin = *static_cast<Spin*>(context);
+    spin.reached.store(1, std::memory_order_release);
+    volatile unsigned long long counter = 0;
+    for (;;) counter = counter + 1;
+}
+
+// A spin is preempted: killed, condemned, with a program counter sampled.
+void spin_is_killed() {
+    Spin spin;
+    ManagedThread thread;
+    CHECK(thread.start(&spin_forever, &spin, ManagedThreadBudget{}).succeeded());
+    CHECK(wait_flag(spin.reached));
+    thread.condemn();
+    CHECK(wait_reclaimed(thread));
+    const ManagedThreadDiagnostics seen = thread.diagnostics();
+    CHECK(seen.state == ManagedThreadState::killed);
+    CHECK(seen.reason == ManagedThreadReason::condemned);
+#if !defined(__EMSCRIPTEN__)
+    CHECK(seen.preempt_pc != 0);
+#endif
+}
+
+void returns(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    (*static_cast<Spin*>(context)).reached.store(1, std::memory_order_release);
+}
+
+// A run that returns ends, and its slot is used again by the next.
+void return_is_ended_and_slots_reuse() {
+    for (int round = 0; round < 32; ++round) {
+        Spin spin;
+        ManagedThread thread;
+        CHECK(thread.start(&returns, &spin, ManagedThreadBudget{}).succeeded());
+        CHECK(wait_reclaimed(thread));
+        CHECK(thread.state() == ManagedThreadState::ended);
+        CHECK(thread.diagnostics().reason == ManagedThreadReason::returned);
+    }
+}
+
+// Every run stuck at once: the supervisor still condemns each by its
+// deadline and reclaims it (it never waits on content).
+void supervisor_outlives_stuck_runs() {
+    const stxlib::u32 count = stxlib::default_managed_thread_configuration().slot_count;
+    Spin spins[stxlib::maximum_managed_thread_slots];
+    ManagedThread threads[stxlib::maximum_managed_thread_slots];
+    ManagedThreadBudget budget{};
+    budget.deadline = Duration::milliseconds(100);
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        CHECK(threads[index].start(&spin_forever, &spins[index], budget).succeeded());
+    }
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        CHECK(wait_reclaimed(threads[index]));
+        CHECK(threads[index].state() == ManagedThreadState::killed);
+        CHECK(threads[index].diagnostics().reason == ManagedThreadReason::deadline);
+    }
+}
+
+void beats_then_stops(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    Spin& spin = *static_cast<Spin*>(context);
+    for (int beat = 0; beat < 20; ++beat) {
+        ManagedThread::heartbeat();
+        stxlib::sleep_for(Duration::milliseconds(5));
+    }
+    spin.reached.store(1, std::memory_order_release);
+    volatile unsigned long long counter = 0;
+    for (;;) counter = counter + 1;
+}
+
+// A missed heartbeat condemns; the beats before it kept the run alive.
+void missed_heartbeat_is_killed() {
+    Spin spin;
+    ManagedThread thread;
+    ManagedThreadBudget budget{};
+    budget.heartbeat = Duration::milliseconds(50);
+    CHECK(thread.start(&beats_then_stops, &spin, budget).succeeded());
+    CHECK(wait_reclaimed(thread));
+    CHECK(spin.reached.load() == 1);
+    CHECK(thread.state() == ManagedThreadState::killed);
+    CHECK(thread.diagnostics().reason == ManagedThreadReason::heartbeat_missed);
+}
+
+#if !defined(__EMSCRIPTEN__)
+void faults(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    static_cast<void>(context);
+    volatile int* volatile target = nullptr;
+    *target = 1;
+}
+
+// A fault in the content is the run's crash, not the process's.
+void crash_is_crashed() {
+    for (int round = 0; round < 4; ++round) {
+        ManagedThread thread;
+        CHECK(thread.start(&faults, nullptr, ManagedThreadBudget{}).succeeded());
+        CHECK(wait_reclaimed(thread));
+        const ManagedThreadDiagnostics seen = thread.diagnostics();
+        CHECK(seen.state == ManagedThreadState::crashed);
+        CHECK(seen.reason == ManagedThreadReason::crash);
+        CHECK(seen.crash_code != 0);
+    }
+}
+
+struct Blocked final {
+    std::atomic<int> reached{0};
+};
+
+void reads_forever(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    Blocked& blocked = *static_cast<Blocked*>(context);
+    stxlib::OperationResult<stxlib::PipePair> made = stxlib::create_pipe();
+    if (made.failed()) return;
+    stxlib::PipePair pair = static_cast<stxlib::OperationResult<stxlib::PipePair>&&>(made).take_value();
+    stxlib::Byte into[16];
+    blocked.reached.store(1, std::memory_order_release);
+    // The writer is the run's own and never writes: the read returns only
+    // when the run is taken.
+    static_cast<void>(pair.reader.read(stxlib::MutableView<stxlib::Byte>(into)));
+}
+
+// A run inside a host call that returns only late (a blocking read) is
+// taken when the call returns, and the pipe's ends it opened are closed.
+void late_return_is_killed() {
+    Blocked blocked;
+    ManagedThread thread;
+    CHECK(thread.start(&reads_forever, &blocked, ManagedThreadBudget{}).succeeded());
+    CHECK(wait_flag(blocked.reached));
+    stxlib::sleep_for(Duration::milliseconds(20));
+    thread.condemn();
+    CHECK(wait_reclaimed(thread));
+    const ManagedThreadDiagnostics seen = thread.diagnostics();
+    CHECK(seen.state == ManagedThreadState::killed);
+    CHECK(seen.handles_closed_at_kill >= 2);
+}
+#endif
+
+struct Waiting final {
+    stxlib::Mutex mutex;
+    stxlib::ConditionVariable condition;
+    std::atomic<int> reached{0};
+};
+
+bool never(const void* const context) noexcept {
+    static_cast<void>(context);
+    return false;
+}
+
+void waits_forever(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    Waiting& waiting = *static_cast<Waiting*>(context);
+    stxlib::UniqueLock lock(waiting.mutex);
+    waiting.reached.store(1, std::memory_order_release);
+    waiting.condition.wait(lock, &never, nullptr);
+}
+
+// A run waiting on a condition nobody signals is taken, and lets go of the
+// wait's Mutex: the next holder takes it whole.
+void condition_wait_is_killed() {
+    Waiting waiting;
+    ManagedThread thread;
+    CHECK(thread.start(&waits_forever, &waiting, ManagedThreadBudget{}).succeeded());
+    CHECK(wait_flag(waiting.reached));
+    thread.condemn();
+    CHECK(wait_reclaimed(thread));
+    CHECK(thread.state() == ManagedThreadState::killed);
+    CHECK(waiting.mutex.try_lock());
+    waiting.mutex.unlock();
+}
+
+struct Held final {
+    stxlib::RobustMutex robust;
+    stxlib::Mutex plain;
+    std::atomic<int> reached{0};
+    std::atomic<int> release{0};
+};
+
+void holds_robust(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    Held& held = *static_cast<Held*>(context);
+    stxlib::RobustLock lock = held.robust.lock();
+    held.reached.store(1, std::memory_order_release);
+    volatile unsigned long long counter = 0;
+    for (;;) counter = counter + 1;
+}
+
+// A RobustMutex held at the kill is broken, not lost: the next lock takes
+// it and reports torn until marked consistent.
+void robust_lock_is_torn() {
+    Held held;
+    ManagedThread thread;
+    CHECK(thread.start(&holds_robust, &held, ManagedThreadBudget{}).succeeded());
+    CHECK(wait_flag(held.reached));
+    thread.condemn();
+    CHECK(wait_reclaimed(thread));
+    CHECK(thread.diagnostics().locks_broken >= 1);
+    CHECK(held.robust.broken());
+    {
+        stxlib::RobustLock lock = held.robust.lock();
+        CHECK(lock.torn());
+    }
+    {
+        stxlib::RobustLock lock = held.robust.lock();
+        CHECK(lock.torn());
+        lock.mark_consistent();
+    }
+    stxlib::RobustLock lock = held.robust.lock();
+    CHECK(!lock.torn());
+}
+
+void holds_plain(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    Held& held = *static_cast<Held*>(context);
+    {
+        stxlib::ScopedLock lock(held.plain);
+        held.reached.store(1, std::memory_order_release);
+        while (held.release.load(std::memory_order_acquire) == 0) {
+        }
+    }
+    volatile unsigned long long counter = 0;
+    for (;;) counter = counter + 1;
+}
+
+// A preempt never cuts a held Mutex: the run stays condemned while it
+// holds one, and is taken at its unlock, which leaves the Mutex whole.
+void plain_lock_defers_the_kill() {
+    Held held;
+    ManagedThread thread;
+    CHECK(thread.start(&holds_plain, &held, ManagedThreadBudget{}).succeeded());
+    CHECK(wait_flag(held.reached));
+    thread.condemn();
+    stxlib::sleep_for(Duration::milliseconds(50));
+    CHECK(!thread.reclaimed());
+    held.release.store(1, std::memory_order_release);
+    CHECK(wait_reclaimed(thread));
+    CHECK(thread.state() == ManagedThreadState::killed);
+    CHECK(held.plain.try_lock());
+    held.plain.unlock();
+}
+
+struct Allocating final {
+    std::atomic<int> reached{0};
+    void* escaped{nullptr};
+};
+
+void allocates(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    Allocating& allocating = *static_cast<Allocating*>(context);
+    for (stxlib::usize index = 0; index < 4096; ++index) {
+        const stxlib::usize bytes = 16 + (index * 37) % 4000 + (index % 64 == 0 ? 300000 : 0);
+        void* const block = stxlib::memory::allocate(bytes, 16);
+        if (block == nullptr) break;
+        if (index % 3 == 0) stxlib::memory::release(block);
+        if (index == 7) allocating.escaped = block;
+    }
+    allocating.reached.store(1, std::memory_order_release);
+    volatile unsigned long long counter = 0;
+    for (;;) counter = counter + 1;
+}
+
+// Everything a run allocated goes at its kill: the arena's use and its
+// committed pages come back to zero, and a block that escaped to another
+// thread is dropped when released late, not handed out twice.
+void allocations_reclaim_to_zero() {
+    Allocating allocating;
+    ManagedThread thread;
+    CHECK(thread.start(&allocates, &allocating, ManagedThreadBudget{}).succeeded());
+    CHECK(wait_flag(allocating.reached));
+    CHECK(thread.diagnostics().arena_bytes_in_use > 0);
+    thread.condemn();
+    CHECK(wait_reclaimed(thread));
+    const ManagedThreadDiagnostics seen = thread.diagnostics();
+    CHECK(seen.arena_bytes_in_use == 0);
+    CHECK(seen.arena_bytes_committed == 0);
+    CHECK(seen.arena_bytes_peak > 0);
+    if (allocating.escaped != nullptr) {
+        stxlib::memory::release(allocating.escaped);
+        CHECK(thread.diagnostics().late_releases_dropped >= 1);
+    }
+}
+
+void busy_once(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    static_cast<void>(context);
+    const stxlib::ManagedCallBudget call(Duration::milliseconds(1), "busy_once");
+    stxlib::sleep_for(Duration::milliseconds(20));
+}
+
+// A call over its budget is a diagnostic, not a kill.
+void call_overrun_is_reported() {
+    ManagedThread thread;
+    CHECK(thread.start(&busy_once, nullptr, ManagedThreadBudget{}).succeeded());
+    CHECK(wait_reclaimed(thread));
+    const ManagedThreadDiagnostics seen = thread.diagnostics();
+    CHECK(seen.state == ManagedThreadState::ended);
+    CHECK(seen.overrun_count == 1);
+    CHECK(Duration::milliseconds(1) < seen.overruns[0].took);
+}
+
+} // namespace
+
+int main() {
+    CHECK(stxlib::instantiate_managed_threads(stxlib::default_managed_thread_configuration()).succeeded());
+    CHECK(!ManagedThread::on_managed_thread());
+    spin_is_killed();
+    return_is_ended_and_slots_reuse();
+    supervisor_outlives_stuck_runs();
+    missed_heartbeat_is_killed();
+#if !defined(__EMSCRIPTEN__)
+    crash_is_crashed();
+    late_return_is_killed();
+#endif
+    condition_wait_is_killed();
+    robust_lock_is_torn();
+    plain_lock_defers_the_kill();
+    allocations_reclaim_to_zero();
+    call_overrun_is_reported();
+    return stxlib_tests::finish("managed_thread");
+}

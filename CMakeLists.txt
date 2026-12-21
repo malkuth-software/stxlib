@@ -647,6 +647,7 @@ set(STXLIB_BOUNDARY_SOURCES
     src/core/known_directories.cpp
     src/core/library.cpp
     src/core/local_time.cpp
+    src/core/managed_thread.cpp
     src/core/memory.cpp
     src/core/optional_copy.cpp
     src/core/path.cpp
@@ -678,7 +679,8 @@ set(STXLIB_BOUNDARY_SOURCES
 # recorder reads the current exception's type from it
 # (src/hosted/cxx_runtime/current_exception.cpp).
 if(GUI_FORMS_MSVC_RUNTIME STREQUAL "OWN")
-    set_property(SOURCE src/hosted/cxx_runtime/current_exception.cpp APPEND PROPERTY COMPILE_DEFINITIONS STXLIB_OWN_MSVC_RUNTIME)
+    set_property(SOURCE src/hosted/cxx_runtime/current_exception.cpp src/core/managed_thread.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS STXLIB_OWN_MSVC_RUNTIME)
 endif()
 
 # Interface modules per family. POSIX services shared by macOS, glibc, musl
@@ -698,6 +700,7 @@ set(STXLIB_HOSTED_POSIX_SOURCES
     src/hosted/posix/home_posix.cpp
     src/hosted/posix/library_posix.cpp
     src/hosted/posix/local_time_posix.cpp
+    src/hosted/posix/managed_thread_posix.cpp
     src/hosted/posix/pages_posix.cpp
     src/hosted/posix/pipes_posix.cpp
     src/hosted/posix/terminal_posix.cpp
@@ -755,6 +758,7 @@ set(STXLIB_HOSTED_EMSCRIPTEN_SOURCES
     src/hosted/emscripten/clocks_emscripten.cpp
     src/hosted/emscripten/images_emscripten.cpp
     src/hosted/emscripten/local_time_emscripten.cpp
+    src/hosted/emscripten/managed_thread_emscripten.cpp
     src/hosted/emscripten/pipes_emscripten.cpp
     src/hosted/emscripten/process_emscripten.cpp
     src/hosted/emscripten/runtime_emscripten.cpp
@@ -799,6 +803,7 @@ set(STXLIB_HOSTED_WINDOWS_SOURCES
     src/hosted/windows/images_windows.cpp
     src/hosted/windows/known_folders_windows.cpp
     src/hosted/windows/local_time_windows.cpp
+    src/hosted/windows/managed_thread_windows.cpp
     src/hosted/windows/pages_windows.cpp
     src/hosted/windows/pipes_windows.cpp
     src/hosted/windows/process_windows.cpp
@@ -874,6 +879,29 @@ else()
     list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/surface_unsupported.cpp)
 endif()
 
+# The ManagedThread range's build defaults (include/stxlib/managed_thread.hpp,
+# default_managed_thread_configuration): slots, and each slot's MiB of
+# address space. A program may instantiate another shape at its start.
+# Linear memory on the web has no reservation, so its defaults are small.
+if(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+    set(stxlib_managed_slots_default 2)
+    set(stxlib_managed_slot_mib_default 32)
+else()
+    set(stxlib_managed_slots_default 8)
+    set(stxlib_managed_slot_mib_default 256)
+endif()
+set(STXLIB_MANAGED_THREAD_SLOTS ${stxlib_managed_slots_default} CACHE STRING
+    "ManagedThread slots reserved at instantiation (1 to 256)")
+set(STXLIB_MANAGED_THREAD_SLOT_MIB ${stxlib_managed_slot_mib_default} CACHE STRING
+    "ManagedThread address space per slot, MiB (4 to 65536)")
+if(NOT STXLIB_MANAGED_THREAD_SLOTS MATCHES "^[0-9]+$" OR STXLIB_MANAGED_THREAD_SLOTS LESS 1
+   OR STXLIB_MANAGED_THREAD_SLOTS GREATER 256)
+    message(FATAL_ERROR "STXLIB_MANAGED_THREAD_SLOTS must be 1 to 256")
+endif()
+if(NOT STXLIB_MANAGED_THREAD_SLOT_MIB MATCHES "^[0-9]+$" OR STXLIB_MANAGED_THREAD_SLOT_MIB LESS 4
+   OR STXLIB_MANAGED_THREAD_SLOT_MIB GREATER 65536)
+    message(FATAL_ERROR "STXLIB_MANAGED_THREAD_SLOT_MIB must be 4 to 65536")
+endif()
 add_library(stxlib_boundary STATIC ${STXLIB_BOUNDARY_SOURCES})
 if(stxlib_outline_atomics)
     target_sources(stxlib_boundary PRIVATE $<TARGET_OBJECTS:stxlib_outline_atomics>)
@@ -890,7 +918,9 @@ target_compile_definitions(stxlib_boundary PRIVATE
     $<$<AND:$<PLATFORM_ID:Linux>,$<NOT:$<BOOL:${stxlib_surface_framebuffer}>>>:STXLIB_SURFACE_UNSUPPORTED>
     $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>
     $<$<BOOL:${stxlib_tags_on}>:STXLIB_ALLOCATION_TAGS>
-    $<$<BOOL:${stxlib_lock_checks_on}>:STXLIB_LOCK_CHECKS>)
+    $<$<BOOL:${stxlib_lock_checks_on}>:STXLIB_LOCK_CHECKS>
+    STXLIB_MANAGED_THREAD_SLOTS=${STXLIB_MANAGED_THREAD_SLOTS}
+    STXLIB_MANAGED_THREAD_SLOT_MIB=${STXLIB_MANAGED_THREAD_SLOT_MIB})
 target_compile_options(stxlib_boundary PRIVATE ${stxlib_warnings} -fno-exceptions)
 # Native traces walk the frame-pointer chain (src/hosted/posix/trace_posix.cpp),
 # so every STXlib target keeps frame pointers when shadowing is on.
@@ -1495,8 +1525,10 @@ if(STXLIB_TESTS)
                                batch_queue)
     # ThreadSanitizer's runtime defines the global operator new, which
     # std_allocator_tests replaces to count; the two do not link together.
+    # managed_thread_tests jumps out of signal handlers (siglongjmp past the
+    # content's frames), which ThreadSanitizer's interceptors do not follow.
     if(NOT stxlib_tsan)
-        list(APPEND stxlib_boundary_tests std_allocator)
+        list(APPEND stxlib_boundary_tests std_allocator managed_thread)
     endif()
     if(STXLIB_EXCEPTIONS)
         list(APPEND stxlib_boundary_tests gate trampoline shadow)

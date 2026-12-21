@@ -18,6 +18,7 @@
 #include "stxlib/pipes.hpp"
 
 #include "core/host_failure.hpp"
+#include "core/managed_runtime.hpp"
 #include "core/spin_lock.hpp"
 #include "hosted/host.hpp"
 #include "state/state.hpp"
@@ -44,7 +45,17 @@ ErrorKind kind_of_open_failure(const int error) noexcept {
     return result;
 }
 
+bool open_pipe_ends(int (&ends)[2]) noexcept;
+
+// Both ends are the run's on a ManagedThread (managed_runtime.hpp, the
+// ledger).
 bool open_pipe(int (&ends)[2]) noexcept {
+    if (!open_pipe_ends(ends)) return false;
+    for (const int end : ends) managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(end));
+    return true;
+}
+
+bool open_pipe_ends(int (&ends)[2]) noexcept {
 #if defined(__APPLE__)
     if (::pipe(ends) != 0) return false;
     for (const int end : ends) {
@@ -67,6 +78,7 @@ void close_descriptor(const int value) noexcept {
     // close(2) is not retried on EINTR: on Linux and the BSDs the
     // descriptor is released even then, and a retry could close a
     // descriptor another thread has just been given.
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(value))) return;
     static_cast<void>(::close(value));
 }
 

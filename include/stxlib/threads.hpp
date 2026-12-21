@@ -174,6 +174,13 @@ class STXLIB_SCOPED_CAPABILITY UniqueLock;
 class STXLIB_CAPABILITY("recursive mutex") RecursiveMutex;
 class STXLIB_SCOPED_CAPABILITY RecursiveLock;
 
+namespace detail {
+// The root of a crashed ManagedThread (src/core/threads.cpp): marks a held
+// Mutex broken and, on its holder's thread, lets it go (managed_thread.hpp,
+// "Locks").
+void break_plain_mutex(void* mutex, bool on_holder_thread) noexcept;
+} // namespace detail
+
 // A non-recursive mutual-exclusion lock. Locking it twice on one thread, or
 // unlocking it from a thread that does not hold it, is a defect (D11,
 // above), trapped in check builds. Prefer ScopedLock.
@@ -200,9 +207,12 @@ public:
 
 private:
     friend class ConditionVariable;
+    friend void detail::break_plain_mutex(void* mutex, bool on_holder_thread) noexcept;
     alignas(16) unsigned char storage_[64];
     // The holder's ThreadIdentity value, 0 when free; kept in check builds
-    // only (in every build the field exists, so the layout is one).
+    // only (in every build the field exists, so the layout is one). Its top
+    // bit marks the Mutex broken by a crashed ManagedThread's root, in every
+    // build (managed_thread.hpp, "Locks"): the next lock fails fast.
     u64 owner_{0};
 };
 

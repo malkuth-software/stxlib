@@ -10,6 +10,7 @@
 
 #include "stxlib/detail/cancellation.hpp"
 
+#include "core/managed_runtime.hpp"
 #include "core/threads_ic_checks.hpp"
 #include "hosted/host.hpp"
 #include "hosted/thread_backend.hpp"
@@ -147,6 +148,39 @@ void require_predicate(const WaitPredicate predicate) noexcept {
     STXLIB_REQUIRE(predicate != nullptr, "ConditionVariable: a wait needs a predicate");
 }
 
+// A ManagedThread's crash left this Mutex broken (managed_runtime.hpp,
+// broken_mutex_mark): what it guards may be half-written, and a Mutex cannot
+// say so to its next holder. State shared with managed content belongs
+// under a RobustMutex (managed_thread.hpp, "Locks").
+[[noreturn]] void broken_mutex() noexcept {
+    lock_defect("a Mutex was left held by a crashed ManagedThread: its state cannot be trusted (use a RobustMutex "
+                "for state shared with managed content)");
+}
+
+bool marked_broken(u64& owner) noexcept {
+    const u64 word = std::atomic_ref<u64>(owner).load(std::memory_order_acquire);
+    const bool result = (word & managed::broken_mutex_mark) != 0;
+    return result;
+}
+
+} // namespace
+
+// The root of a crashed ManagedThread (managed_thread.cpp, break_locks):
+// marks the Mutex broken and, on the thread that holds it, lets it go, so
+// the next lock reports instead of waiting for ever.
+void detail::break_plain_mutex(void* const address, const bool on_holder_thread) noexcept {
+    Mutex& mutex = *static_cast<Mutex*>(address);
+    std::atomic_ref<u64>(mutex.owner_).fetch_or(managed::broken_mutex_mark, std::memory_order_acq_rel);
+    if (on_holder_thread) thread_backend::mutex_unlock(MutableView<unsigned char>(mutex.storage_).data());
+}
+
+namespace {
+
+void note_taken(Mutex& mutex, u64& owner) noexcept {
+    if (marked_broken(owner)) broken_mutex();
+    managed::plain_lock_taken(&mutex);
+}
+
 } // namespace
 
 Mutex::Mutex() noexcept { thread_backend::mutex_create(MutableView<unsigned char>(storage_).data()); }
@@ -158,13 +192,19 @@ Mutex::~Mutex() {
     thread_backend::mutex_destroy(MutableView<unsigned char>(storage_).data());
 }
 
+// On a ManagedThread the held span is critical (managed_runtime.hpp): the
+// count follows the acquisition, and the release takes a preempt that
+// waited for it.
 void Mutex::lock() noexcept {
+    managed::plain_lock_entering();
 #if defined(STXLIB_LOCK_CHECKS)
     const u64 caller = check_not_held(owner_);
     thread_backend::mutex_lock(MutableView<unsigned char>(storage_).data());
+    note_taken(*this, owner_);
     set_owner(owner_, caller);
 #else
     thread_backend::mutex_lock(storage_);
+    note_taken(*this, owner_);
 #endif
 }
 
@@ -172,11 +212,23 @@ bool Mutex::try_lock() noexcept {
 #if defined(STXLIB_LOCK_CHECKS)
     // A try on a mutex the caller holds is the same defect (the host's
     // answer would be EBUSY on one host and EDEADLK or success on another).
+    managed::plain_lock_entering();
     const u64 caller = check_not_held(owner_);
     const bool result = thread_backend::mutex_try_lock(MutableView<unsigned char>(storage_).data());
-    if (result) set_owner(owner_, caller);
+    if (result) {
+        note_taken(*this, owner_);
+        set_owner(owner_, caller);
+    } else {
+        managed::plain_lock_released(this);
+    }
 #else
+    managed::plain_lock_entering();
     const bool result = thread_backend::mutex_try_lock(storage_);
+    if (result) {
+        note_taken(*this, owner_);
+    } else {
+        managed::plain_lock_released(this);
+    }
 #endif
     return result;
 }
@@ -187,6 +239,7 @@ void Mutex::unlock() noexcept {
     set_owner(owner_, 0);
 #endif
     thread_backend::mutex_unlock(MutableView<unsigned char>(storage_).data());
+    managed::plain_lock_released(this);
 }
 
 ConditionVariable::ConditionVariable() noexcept {
@@ -202,8 +255,27 @@ namespace {
 // One host wait, interval or not. The host releases the mutex for the wait,
 // so in check builds the owner is cleared before and restored after. True
 // when the host reports a timeout.
-bool host_wait(unsigned char (&condition_storage)[64], unsigned char (&mutex_storage)[64], u64& owner, const bool timed,
-               const Duration interval) noexcept {
+// On a ManagedThread a wait is cut into slices of managed_wait_slice: the
+// run's Mutex stays counted as held while the host waits (its held span is
+// critical), so a condemned run is taken between slices, after the mutex
+// is let go (the caller's lock is in a frame the root skips).
+constexpr Duration managed_wait_slice = Duration::milliseconds(10);
+
+void leave_if_condemned(Mutex& held, unsigned char* const storage) noexcept {
+    managed::Slot* const slot = managed::current_slot();
+    if (slot == nullptr) return;
+    if (!managed::condemned_now(*slot)) return;
+    thread_backend::mutex_unlock(storage);
+    managed::plain_lock_released(&held);
+    managed::yield_if_condemned();
+}
+
+bool host_wait(Mutex& held, unsigned char (&condition_storage)[64], unsigned char (&mutex_storage)[64], u64& owner,
+               bool timed, Duration interval) noexcept {
+    if (managed::current_slot() != nullptr && (!timed || managed_wait_slice < interval)) {
+        timed = true;
+        interval = managed_wait_slice;
+    }
     unsigned char* const condition = MutableView<unsigned char>(condition_storage).data();
     unsigned char* const mutex = MutableView<unsigned char>(mutex_storage).data();
 #if defined(STXLIB_LOCK_CHECKS)
@@ -222,6 +294,7 @@ bool host_wait(unsigned char (&condition_storage)[64], unsigned char (&mutex_sto
 #if defined(STXLIB_LOCK_CHECKS)
     set_owner(owner, caller);
 #endif
+    leave_if_condemned(held, mutex);
     return host_timeout;
 }
 
@@ -230,7 +303,7 @@ bool host_wait(unsigned char (&condition_storage)[64], unsigned char (&mutex_sto
 void ConditionVariable::wait_held(Mutex& mutex, const WaitPredicate predicate, const void* const context) noexcept {
     require_predicate(predicate);
     while (!predicate(context)) {
-        static_cast<void>(host_wait(storage_, mutex.storage_, mutex.owner_, false, Duration()));
+        static_cast<void>(host_wait(mutex, storage_, mutex.storage_, mutex.owner_, false, Duration()));
     }
 }
 
@@ -245,7 +318,7 @@ WaitResult ConditionVariable::wait_held_until(Mutex& mutex, const WaitPredicate 
         if (predicate(context)) return WaitResult::satisfied;
         const IntervalTime now = IntervalTime::now();
         if (!(now < deadline)) return WaitResult::timed_out;
-        static_cast<void>(host_wait(storage_, mutex.storage_, mutex.owner_, true, deadline.since(now)));
+        static_cast<void>(host_wait(mutex, storage_, mutex.storage_, mutex.owner_, true, deadline.since(now)));
     }
 }
 

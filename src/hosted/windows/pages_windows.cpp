@@ -12,6 +12,7 @@
 #include "stxlib/pages.hpp"
 
 #include "core/host_failure.hpp"
+#include "core/managed_runtime.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -57,6 +58,7 @@ OperationResult<PageBlock> PageBlock::map(const usize bytes) noexcept {
         const ErrorRecord record = host_failure::record(ErrorKind::out_of_memory, operation, HostCode::none, last_error());
         return OperationResult<PageBlock>::failure(record);
     }
+    managed::ledger_opened(managed::LedgerKind::mapping, static_cast<u64>(reinterpret_cast<uptr>(mapped)), whole);
     return OperationResult<PageBlock>::success(PageBlock(static_cast<Byte*>(mapped), bytes, whole));
 }
 
@@ -109,7 +111,9 @@ void PageBlock::unmap() noexcept {
     if (base_ == nullptr) return;
     // VirtualFree fails only for an address that is not an allocation's
     // base, which the block's invariant excludes.
-    static_cast<void>(VirtualFree(base_, 0, MEM_RELEASE));
+    if (managed::ledger_closed(managed::LedgerKind::mapping, static_cast<u64>(reinterpret_cast<uptr>(base_)))) {
+        static_cast<void>(VirtualFree(base_, 0, MEM_RELEASE));
+    }
     base_ = nullptr;
     count_ = 0;
     mapped_ = 0;

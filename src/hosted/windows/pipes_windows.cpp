@@ -27,6 +27,7 @@
 #include "stxlib/pipes.hpp"
 
 #include "core/host_failure.hpp"
+#include "core/managed_runtime.hpp"
 #include "core/spin_lock.hpp"
 #include "hosted/host.hpp"
 #include "state/state.hpp"
@@ -96,6 +97,7 @@ void PipeReader::close() noexcept {
     if (handle_ == closed) return;
     const HANDLE handle = handle_of(handle_);
     handle_ = closed; // let go before releasing (AGENTS.md, rule 1)
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(handle)))) return;
     static_cast<void>(CloseHandle(handle));
 }
 
@@ -128,6 +130,7 @@ void PipeWriter::close() noexcept {
     if (handle_ == closed) return;
     const HANDLE handle = handle_of(handle_);
     handle_ = closed;
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(handle)))) return;
     static_cast<void>(CloseHandle(handle));
 }
 
@@ -169,6 +172,8 @@ OperationResult<PipePair> create_pipe_t::operator()() const noexcept {
         return OperationResult<PipePair>::failure(
             host_failure::record(kind_of_open_failure(error), operation, HostCode::none, error_code(error)));
     }
+    managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(read_end)));
+    managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(write_end)));
     PipePair pair{};
     pair.reader = PipeReader::adopt(value_of(read_end));
     pair.writer = PipeWriter::adopt(value_of(write_end));

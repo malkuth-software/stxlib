@@ -152,9 +152,27 @@ ExitBlock* exit_record_of(const void* const block) noexcept {
     return nullptr;
 }
 
+// A ManagedThread's arena (STXlib's src/core/managed_runtime.hpp,
+// LibcArenaCalls), registered by STXlib's core when the range is reserved,
+// so that malloc on a run is the run's and goes at its kill. By pointer: the
+// C library's image does not link STXlib's core. Written once, before any
+// run starts.
+struct ArenaCalls final {
+    void* (*allocate)(size_t size, size_t alignment) noexcept;
+    bool (*release)(void* address) noexcept;
+    size_t (*usable_size)(const void* address) noexcept;
+};
+
+constinit std::atomic<const ArenaCalls*> arena_calls{nullptr};
+
 }  // namespace
 
 void* allocate(const size_t bytes, const size_t alignment) noexcept {
+    const ArenaCalls* const arena = arena_calls.load(std::memory_order_acquire);
+    if (arena != nullptr) {
+        void* const run_block = (*arena).allocate(bytes, alignment);
+        if (run_block != nullptr) return run_block;
+    }
     void* const block = stx_minmallocpp::allocate(bytes, alignment);
     if (block != nullptr || !stx_minmallocpp::os::process_ending()) return block;
     void* const late = exit_allocate(bytes, alignment);
@@ -162,6 +180,8 @@ void* allocate(const size_t bytes, const size_t alignment) noexcept {
 }
 
 bool release(void* const block) noexcept {
+    const ArenaCalls* const arena = arena_calls.load(std::memory_order_acquire);
+    if (arena != nullptr && (*arena).release(block)) return true;
     if (in_exit_arena(block)) {
         ExitBlock* const record = exit_record_of(block);
         if (record == nullptr || !(*record).live) return false;
@@ -173,6 +193,11 @@ bool release(void* const block) noexcept {
 }
 
 size_t usable_size(const void* const block) noexcept {
+    const ArenaCalls* const arena = arena_calls.load(std::memory_order_acquire);
+    if (arena != nullptr) {
+        const size_t run_bytes = (*arena).usable_size(block);
+        if (run_bytes != 0) return run_bytes;
+    }
     if (in_exit_arena(block)) {
         const ExitBlock* const record = exit_record_of(block);
         const size_t arena_bytes = record != nullptr && (*record).live ? (*record).bytes : 0;
@@ -183,3 +208,8 @@ size_t usable_size(const void* const block) noexcept {
 }
 
 }  // namespace stxlib::windows_libc::heap
+
+extern "C" void stxlib_libc_set_arena_calls(const void* const calls) noexcept {
+    stxlib::windows_libc::heap::arena_calls.store(
+        static_cast<const stxlib::windows_libc::heap::ArenaCalls*>(calls), std::memory_order_release);
+}

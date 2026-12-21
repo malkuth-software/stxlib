@@ -25,6 +25,8 @@
 
 #include "hosted/file_backend.hpp"
 
+#include "core/managed_runtime.hpp"
+
 #include "stxlib/environment.hpp"
 
 #if defined(__EMSCRIPTEN__)
@@ -270,6 +272,9 @@ Outcome open(const char* const name, const FileMode mode, i64& handle) noexcept 
         }
     }
     handle = static_cast<i64>(fd);
+    // On a ManagedThread the descriptor is the run's until closed, and
+    // closed at its kill (managed_runtime.hpp, the ledger).
+    managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(fd));
     return success();
 }
 
@@ -328,6 +333,7 @@ Outcome sync(const i64 handle, const Durability level) noexcept {
 // POSIX leaves a descriptor's state unspecified after close fails with
 // EINTR; Linux and macOS release it, so close is never retried.
 Outcome close(const i64 handle) noexcept {
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(handle))) return success();
     if (::close(descriptor(handle)) != 0 && errno != EINTR) return from_errno(errno);
     return success();
 }
@@ -454,6 +460,7 @@ Outcome open_lock(const char* const name, i64& handle) noexcept {
     const int fd = open_retrying(name, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
     if (fd < 0) return from_errno(errno);
     handle = static_cast<i64>(fd);
+    managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(fd));
     return success();
 }
 
