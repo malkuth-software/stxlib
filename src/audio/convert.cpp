@@ -82,7 +82,7 @@ OperationStatus convert_rate_t::operator()(const View<float> input, const u32 ch
         float* target = destination + written * channels;
         usize capacity = wanted_frames - written;
         if (skip != 0) {
-            target = scratch;
+            target = MutableView<float>(scratch).data();
             capacity = skip < scratch_frames ? skip : scratch_frames;
         }
         usize produced = 0;

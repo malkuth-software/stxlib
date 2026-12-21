@@ -59,9 +59,9 @@ struct Wide final {
     }
     static V floored(const V a, const u32 floor_bits) noexcept {
         const __m256i bits = _mm256_castps_si256(a.lanes);
-        const __m256i mask = _mm256_set1_epi32(static_cast<int>(magnitude_mask));
+        const __m256i mask = _mm256_set1_epi32(static_cast<i32>(magnitude_mask));
         const __m256i small =
-            _mm256_cmpgt_epi32(_mm256_set1_epi32(static_cast<int>(floor_bits)), _mm256_and_si256(bits, mask));
+            _mm256_cmpgt_epi32(_mm256_set1_epi32(static_cast<i32>(floor_bits)), _mm256_and_si256(bits, mask));
         return V{_mm256_castsi256_ps(_mm256_andnot_si256(_mm256_and_si256(small, mask), bits))};
     }
 };

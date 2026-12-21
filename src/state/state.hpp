@@ -89,7 +89,11 @@
 
 #include <atomic>
 
-#if defined(__HAIKU__)
+// The census (proofs/b1/tools/census.py, STXLIB_CENSUS) parses every file
+// on a Linux host, atomic_wait_haiku.cpp included: it sees the Haiku
+// buckets too (POSIX types, the same on both), so that file has an AST.
+// The census builds nothing, so the layout it sees is never linked.
+#if defined(__HAIKU__) || defined(STXLIB_CENSUS)
 // std-rules: allow(pthread) Haiku's atomic-wait buckets (atomic_wait_haiku.cpp, host code) are process state, kept here so every module shares them
 #include <pthread.h>
 #endif
@@ -447,7 +451,7 @@ struct ProcessState final {
     // lost update only lowers the reported peak to a reading that was
     // itself true.
     std::atomic<u64> peak_resident_seen{0};
-#if defined(__HAIKU__)
+#if defined(__HAIKU__) || defined(STXLIB_CENSUS)
     // Haiku's atomic waits (layout 17; atomic_wait_haiku.cpp): the table of
     // buckets a word's waiters park on, chosen by the word's address. One
     // table for the process, so a word waited on in one module is woken

@@ -53,8 +53,8 @@ void print_record(const char* const what, const ErrorRecord& record) {
     }
     const stxlib::ForeignCode foreign = record.foreign();
     if (foreign.present()) {
-        std::printf(", foreign family %u code %lld", static_cast<unsigned>(foreign.family()),
-                    static_cast<long long>(foreign.value()));
+        std::printf(", foreign family %u code %lld", static_cast<u32>(foreign.family()),
+                    static_cast<stxlib::i64>(foreign.value()));
     }
     std::printf("\n");
 }
@@ -80,22 +80,22 @@ void print_facts(const audio::StreamFacts& facts) {
 }
 
 void print_counters(const audio::StreamCounters& counters) {
-    std::printf("  blocks %llu, frames %llu\n", static_cast<unsigned long long>(counters.blocks),
-                static_cast<unsigned long long>(counters.frames));
+    std::printf("  blocks %llu, frames %llu\n", static_cast<u64>(counters.blocks),
+                static_cast<u64>(counters.frames));
     std::printf("  output underflows %llu, input overflows %llu, input underflows %llu\n",
-                static_cast<unsigned long long>(counters.output_underflows),
-                static_cast<unsigned long long>(counters.input_overflows),
-                static_cast<unsigned long long>(counters.input_underflows));
+                static_cast<u64>(counters.output_underflows),
+                static_cast<u64>(counters.input_overflows),
+                static_cast<u64>(counters.input_underflows));
     std::printf("  inventory: output +%llu -%llu, input +%llu -%llu\n",
-                static_cast<unsigned long long>(counters.output_inventory_raises),
-                static_cast<unsigned long long>(counters.output_inventory_lowers),
-                static_cast<unsigned long long>(counters.input_inventory_raises),
-                static_cast<unsigned long long>(counters.input_inventory_lowers));
+                static_cast<u64>(counters.output_inventory_raises),
+                static_cast<u64>(counters.output_inventory_lowers),
+                static_cast<u64>(counters.input_inventory_raises),
+                static_cast<u64>(counters.input_inventory_lowers));
     std::printf("  blocking: output short %llu, input dropped %llu; losses %llu, changes %llu\n",
-                static_cast<unsigned long long>(counters.blocking_output_short),
-                static_cast<unsigned long long>(counters.blocking_input_dropped),
-                static_cast<unsigned long long>(counters.device_losses),
-                static_cast<unsigned long long>(counters.device_changes));
+                static_cast<u64>(counters.blocking_output_short),
+                static_cast<u64>(counters.blocking_input_dropped),
+                static_cast<u64>(counters.device_losses),
+                static_cast<u64>(counters.device_changes));
 }
 
 bool backend_of(const char* const name, audio::Backend& backend) {
@@ -279,7 +279,7 @@ void duplex(const audio::Backend backend) {
 int main(const int argument_count, char** const arguments) {
     audio::Backend backend = audio::Backend::automatic;
     const char* mode = "all";
-    for (int index = 1; index < argument_count; ++index) {
+    for (stxlib::i32 index = 1; index < argument_count; ++index) {
         if (std::strcmp(arguments[index], "--backend") == 0 && index + 1 < argument_count) {
             if (!backend_of(arguments[index + 1], backend)) {
                 std::fprintf(stderr, "unknown backend %s\n", arguments[index + 1]);

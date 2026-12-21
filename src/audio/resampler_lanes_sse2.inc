@@ -49,9 +49,9 @@ struct Narrow final {
     static V duplicate_high(const V a) noexcept { return V{_mm_unpackhi_ps(a.lanes, a.lanes)}; }
     static V floored(const V a, const u32 floor_bits) noexcept {
         const __m128i bits = _mm_castps_si128(a.lanes);
-        const __m128i mask = _mm_set1_epi32(static_cast<int>(magnitude_mask));
+        const __m128i mask = _mm_set1_epi32(static_cast<i32>(magnitude_mask));
         // Both sides are below 2^31, so the signed compare is the unsigned one.
-        const __m128i small = _mm_cmplt_epi32(_mm_and_si128(bits, mask), _mm_set1_epi32(static_cast<int>(floor_bits)));
+        const __m128i small = _mm_cmplt_epi32(_mm_and_si128(bits, mask), _mm_set1_epi32(static_cast<i32>(floor_bits)));
         return V{_mm_castsi128_ps(_mm_andnot_si128(_mm_and_si128(small, mask), bits))};
     }
 };

@@ -5,6 +5,7 @@
 
 #include "stxlib/simd.hpp"
 #include "stxlib/types.hpp"
+#include "stxlib/view.hpp"
 
 #if defined(__x86_64__) || defined(_M_X64) || defined(__aarch64__) || defined(_M_ARM64)
 

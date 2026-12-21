@@ -193,7 +193,8 @@ void read_kernel(const float* const u, const i32* const cell, const float* const
                 lane_touch(sample, 1, false);
                 gathered[l] = *sample;
             }
-            accumulator = Narrow::add(accumulator, Narrow::multiply(weights[r], Narrow::load_local(gathered)));
+            const V row = Narrow::load_local(View<float>(gathered).data());
+            accumulator = Narrow::add(accumulator, Narrow::multiply(weights[r], row));
         }
         Narrow::store(out, Narrow::floored(accumulator, quiet_sample_bits));
     } else {
@@ -208,9 +209,10 @@ void read_kernel(const float* const u, const i32* const cell, const float* const
                 gathered[2 * l] = frame[0];
                 gathered[2 * l + 1] = frame[1];
             }
-            first = Narrow::add(first, Narrow::multiply(Narrow::duplicate_low(weights[r]), Narrow::load_local(gathered)));
-            second = Narrow::add(second,
-                                 Narrow::multiply(Narrow::duplicate_high(weights[r]), Narrow::load_local(gathered + 4)));
+            const float* const row = View<float>(gathered).data();
+            first = Narrow::add(first, Narrow::multiply(Narrow::duplicate_low(weights[r]), Narrow::load_local(row)));
+            second =
+                Narrow::add(second, Narrow::multiply(Narrow::duplicate_high(weights[r]), Narrow::load_local(row + 4)));
         }
         Narrow::store(out, Narrow::floored(first, quiet_sample_bits));
         Narrow::store(out + 4, Narrow::floored(second, quiet_sample_bits));

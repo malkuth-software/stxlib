@@ -6,6 +6,7 @@
 
 #include "stxlib/simd.hpp"
 #include "stxlib/types.hpp"
+#include "stxlib/view.hpp"
 
 namespace stxlib::audio::detail::resampler_scalar {
 
