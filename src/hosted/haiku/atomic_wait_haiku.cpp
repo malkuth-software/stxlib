@@ -20,6 +20,7 @@
 
 #include "hosted/atomic_wait_backend.hpp"
 
+#include "state/state.hpp"
 #include "stxlib/fail_fast.hpp"
 
 #include <cerrno>
@@ -33,14 +34,10 @@ namespace stxlib::atomic_wait_backend {
 namespace {
 
 constexpr i64 nanoseconds_per_second = 1000000000;
-constexpr usize bucket_count = 64;
-
-struct Bucket {
-    pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-    pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
-};
-
-Bucket buckets[bucket_count];
+// The buckets are the process's (state::ProcessState::wait_buckets), so
+// every module that links STXlib parks a word's waiters in one place.
+using Bucket = state::ProcessState::WaitBucket;
+constexpr usize bucket_count = state::ProcessState::wait_bucket_count;
 
 [[noreturn]] void defect(const TextView message, const int error) noexcept {
     const ErrorRecord record =
@@ -53,7 +50,7 @@ Bucket buckets[bucket_count];
 Bucket& bucket_of(const u32* const word) noexcept {
     // Words are at least four bytes apart; the low bits say nothing.
     const std::uintptr_t address = reinterpret_cast<std::uintptr_t>(word);
-    Bucket& result = buckets[(address >> 4) % bucket_count];
+    Bucket& result = state::current_process().wait_buckets[(address >> 4) % bucket_count];
     return result;
 }
 
@@ -104,6 +101,7 @@ bool wait(const u32* const word, const u32 expected, const bool timed, const Dur
         if (timed) {
             error = ::pthread_cond_clockwait(&bucket.changed, &bucket.lock, CLOCK_MONOTONIC, &deadline);
         } else {
+            // stxc-wait: runtime the atomic-word wait itself, the mechanism under Mutex and ConditionVariable; ended by wake on the word
             error = ::pthread_cond_wait(&bucket.changed, &bucket.lock);
         }
         if (error == ETIMEDOUT) {
