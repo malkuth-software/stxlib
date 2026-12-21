@@ -578,10 +578,9 @@ OperationStatus PulseBackend::open(Engine& engine) noexcept {
     return OperationStatus::success();
 }
 
-// The engine's device side from what the server granted. On the owner's
-// thread while the device thread waits for go_.
 // One direction's granted spec, admitted and prepared (Engine::admit): at
-// open, and again after a recreate.
+// open, on the owner's thread while the device thread waits for go_, and
+// again after a recreate, on the device thread.
 OperationStatus PulseBackend::admit_granted(Engine& engine, const Direction direction) noexcept {
     const bool playback = direction == Direction::playback;
     DeviceFormat format{};

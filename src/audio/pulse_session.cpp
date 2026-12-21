@@ -248,7 +248,6 @@ void Session::create_refused(const Direction direction) noexcept {
     emit(PulseSignal::error_reply, direction);
 }
 
-
 void Session::handle_reply(const u32 request_tag, TagReader& reader) noexcept {
     if (auth_.answered_by(request_tag)) {
         auth_.finish();

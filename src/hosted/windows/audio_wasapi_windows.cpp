@@ -899,7 +899,8 @@ OperationStatus WasapiBackend::open(Engine& engine) noexcept {
     }
     if (setup.wants_output) {
         const OperationResult<AdmittedFormat> admitted = engine.admit(device.output_.format);
-        const OperationStatus prepared = admitted.failed() ? admitted.status() : engine.prepare_output(*admitted.value());
+        const OperationStatus prepared =
+            admitted.failed() ? admitted.status() : engine.prepare_output(*admitted.value());
         if (prepared.failed()) {
             close();
             return prepared;
@@ -907,7 +908,8 @@ OperationStatus WasapiBackend::open(Engine& engine) noexcept {
     }
     if (setup.wants_input) {
         const OperationResult<AdmittedFormat> admitted = engine.admit(device.input_.format);
-        const OperationStatus prepared = admitted.failed() ? admitted.status() : engine.prepare_input(*admitted.value());
+        const OperationStatus prepared =
+            admitted.failed() ? admitted.status() : engine.prepare_input(*admitted.value());
         if (prepared.failed()) {
             close();
             return prepared;
@@ -934,7 +936,8 @@ bool WasapiBackend::command(const u32 kind) noexcept {
         if (device.done_.wait_until(seen, deadline) == WaitResult::timed_out) {
             if (device.done_.load(MemoryOrder::acquire) == word) return true;
             u32 expected = word;
-            static_cast<void>(device.command_.compare_exchange(expected, 0, MemoryOrder::acquire_release, MemoryOrder::acquire));
+            static_cast<void>(
+                device.command_.compare_exchange(expected, 0, MemoryOrder::acquire_release, MemoryOrder::acquire));
             return false;
         }
     }
@@ -965,7 +968,9 @@ void WasapiBackend::close() noexcept {
         IntervalTime deadline = IntervalTime::now().after(close_limit);
         for (;;) {
             u32 expected = gate_free;
-            if (device.gate_.compare_exchange(expected, gate_closed, MemoryOrder::acquire_release, MemoryOrder::acquire)) break;
+            const bool closed =
+                device.gate_.compare_exchange(expected, gate_closed, MemoryOrder::acquire_release, MemoryOrder::acquire);
+            if (closed) break;
             if (device.gate_.wait_until(expected, deadline) != WaitResult::timed_out) continue;
             // A pass still running after the limit is inside the program's
             // callback or a device call made from it: the engine cannot go

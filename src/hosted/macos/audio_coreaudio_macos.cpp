@@ -139,6 +139,15 @@ void change_hub(void* const context) noexcept {
     }
 }
 
+AudioObjectPropertyAddress address_of(const AudioObjectPropertySelector selector,
+                                      const AudioObjectPropertyScope scope) noexcept {
+    AudioObjectPropertyAddress result{};
+    result.mSelector = selector;
+    result.mScope = scope;
+    result.mElement = kAudioObjectPropertyElementMain;
+    return result;
+}
+
 bool device_alive(const AudioObjectID device) noexcept {
     if (device == kAudioObjectUnknown) return true;
     UInt32 alive = 1;
@@ -146,15 +155,6 @@ bool device_alive(const AudioObjectID device) noexcept {
     const AudioObjectPropertyAddress address =
         address_of(kAudioDevicePropertyDeviceIsAlive, kAudioObjectPropertyScopeGlobal);
     const bool result = AudioObjectGetPropertyData(device, &address, 0, nullptr, &size, &alive) == noErr && alive != 0;
-    return result;
-}
-
-AudioObjectPropertyAddress address_of(const AudioObjectPropertySelector selector,
-                                      const AudioObjectPropertyScope scope) noexcept {
-    AudioObjectPropertyAddress result{};
-    result.mSelector = selector;
-    result.mScope = scope;
-    result.mElement = kAudioObjectPropertyElementMain;
     return result;
 }
 
@@ -442,13 +442,13 @@ OSStatus CoreAudioBackend::input(void* const context, AudioUnitRenderActionFlags
 // backend's address, used only once the set says it is live.
 template <u32 Bit>
 void note_task(void* const backend) noexcept {
-    if (hub_live(backend)) static_cast<CoreAudioBackend*>(backend)->note_event(Bit);
+    if (hub_live(backend)) (*static_cast<CoreAudioBackend*>(backend)).note_event(Bit);
 }
 
 // The HAL notification thread: posts the task, touches nothing else.
 template <u32 Bit>
 OSStatus on_property(const AudioObjectID object, const UInt32 count, const AudioObjectPropertyAddress* const addresses,
-                void* const backend) noexcept {
+                     void* const backend) noexcept {
     static_cast<void>(object);
     static_cast<void>(count);
     static_cast<void>(addresses);
@@ -524,7 +524,8 @@ OSStatus CoreAudioBackend::bind(Unit& unit, const AudioObjectID device) noexcept
     // The old device's liveness listener goes, the new one's comes.
     const AudioObjectPropertyAddress alive = address_of(kAudioDevicePropertyDeviceIsAlive, kAudioObjectPropertyScopeGlobal);
     if (watching_ && unit.device != kAudioObjectUnknown) {
-        static_cast<void>(AudioObjectRemovePropertyListener(unit.device, &alive, &on_property<event_alive_changed>, this));
+        static_cast<void>(
+            AudioObjectRemovePropertyListener(unit.device, &alive, &on_property<event_alive_changed>, this)));
     }
     const OSStatus status = AudioUnitSetProperty(unit.unit, kAudioOutputUnitProperty_CurrentDevice,
                                                  kAudioUnitScope_Global, 0, &device, sizeof(device));
@@ -659,9 +660,12 @@ void CoreAudioBackend::watch(const bool on) noexcept {
         // stxc-wait: drain the listener queue's tasks are a few instructions each; this one joins the set
         dispatch_sync_f(hub.queue, &change, &change_hub);
         if (!change.done) return;
-        static_cast<void>(AudioObjectAddPropertyListener(system, &output_default, &on_property<event_default_output>, this));
-        static_cast<void>(AudioObjectAddPropertyListener(system, &input_default, &on_property<event_default_input>, this));
-        static_cast<void>(AudioObjectAddPropertyListener(system, &restarted, &on_property<event_service_restarted>, this));
+        static_cast<void>(
+            AudioObjectAddPropertyListener(system, &output_default, &on_property<event_default_output>, this)));
+        static_cast<void>(
+            AudioObjectAddPropertyListener(system, &input_default, &on_property<event_default_input>, this)));
+        static_cast<void>(
+            AudioObjectAddPropertyListener(system, &restarted, &on_property<event_service_restarted>, this)));
         for (const AudioObjectID device : devices) {
             if (device == kAudioObjectUnknown) continue;
             static_cast<void>(AudioObjectAddPropertyListener(device, &alive, &on_property<event_alive_changed>, this));
@@ -669,9 +673,12 @@ void CoreAudioBackend::watch(const bool on) noexcept {
         watching_ = true;
         return;
     }
-    static_cast<void>(AudioObjectRemovePropertyListener(system, &output_default, &on_property<event_default_output>, this));
-    static_cast<void>(AudioObjectRemovePropertyListener(system, &input_default, &on_property<event_default_input>, this));
-    static_cast<void>(AudioObjectRemovePropertyListener(system, &restarted, &on_property<event_service_restarted>, this));
+    static_cast<void>(
+        AudioObjectRemovePropertyListener(system, &output_default, &on_property<event_default_output>, this)));
+    static_cast<void>(
+        AudioObjectRemovePropertyListener(system, &input_default, &on_property<event_default_input>, this)));
+    static_cast<void>(
+        AudioObjectRemovePropertyListener(system, &restarted, &on_property<event_service_restarted>, this)));
     for (const AudioObjectID device : devices) {
         if (device == kAudioObjectUnknown) continue;
         static_cast<void>(AudioObjectRemovePropertyListener(device, &alive, &on_property<event_alive_changed>, this));
@@ -707,7 +714,8 @@ OperationStatus CoreAudioBackend::open(Engine& engine) noexcept {
         pump_bytes_ = static_cast<OperationResult<Buffer<Byte>>&&>(bytes).take_value();
         output_.format.queue_frames = static_cast<u32>(ring_.capacity() / output_.format.channels);
         const OperationResult<AdmittedFormat> admitted = engine.admit(output_.format);
-        const OperationStatus prepared = admitted.failed() ? admitted.status() : engine.prepare_output(*admitted.value());
+        const OperationStatus prepared =
+            admitted.failed() ? admitted.status() : engine.prepare_output(*admitted.value());
         if (prepared.failed()) {
             close();
             return prepared;
@@ -720,7 +728,8 @@ OperationStatus CoreAudioBackend::open(Engine& engine) noexcept {
             return opened;
         }
         const OperationResult<AdmittedFormat> admitted = engine.admit(input_.format);
-        const OperationStatus prepared = admitted.failed() ? admitted.status() : engine.prepare_input(*admitted.value());
+        const OperationStatus prepared =
+            admitted.failed() ? admitted.status() : engine.prepare_input(*admitted.value());
         if (prepared.failed()) {
             close();
             return prepared;
