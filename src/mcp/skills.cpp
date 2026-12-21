@@ -7,6 +7,7 @@
 
 #include "stxlib/hash.hpp"
 #include "stxlib/require.hpp"
+#include "stxlib/casts.hpp"
 #include "stxlib/text.hpp"
 
 #include <cstring>
@@ -131,6 +132,7 @@ bool ends_with(const TextView text, const TextView suffix) noexcept {
     return result;
 }
 
+// lifetimebound: none, the type is a static table entry or a literal; the path only selects it.
 TextView mime_type_of(const TextView path) noexcept {
     for (const ExtensionType& entry : extension_types) {
         if (ends_with(path, entry.extension)) return entry.mime_type;
@@ -208,7 +210,7 @@ OperationStatus make_file(detail::SkillFileCopy& file, const TextView root, cons
     if (status.failed()) return status;
     if (!bytes.empty()) std::memcpy(file.bytes.mutable_view().data(), bytes.data(), bytes.count());
     write_digest(file.digest, bytes, status);
-    const char* const characters = reinterpret_cast<const char*>(bytes.data());
+    const char* const characters = byte_view<const char>(bytes.data());
     file.text = text_type(file.mime_type.view()) && validate_utf8(characters, bytes.count()).succeeded();
     return status;
 }
@@ -304,7 +306,7 @@ OperationStatus copy_skill(detail::SkillBinding& skill, const SkillSpec& spec) n
     Utf8String written;
     if (status.succeeded()) status = write_skill_file(written, spec);
     if (status.failed()) return status;
-    const View<Byte> written_bytes(reinterpret_cast<const Byte*>(written.view().data()), written.count());
+    const View<Byte> written_bytes(byte_view<const Byte>(written.view().data()), written.count());
     detail::SkillFileCopy first;
     status = make_file(first, skill.root.view(), skill_file_name, skill_mime_type, written_bytes);
     if (status.succeeded()) status = skill.files.push(static_cast<detail::SkillFileCopy&&>(first));

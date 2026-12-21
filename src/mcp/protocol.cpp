@@ -11,6 +11,7 @@
 
 #include "mcp/server_state.hpp"
 
+#include "stxlib/casts.hpp"
 #include "stxlib/text.hpp"
 
 #include <cstring>
@@ -868,7 +869,7 @@ bool read_skill_file(ServerState& state, const Incoming& incoming, const TextVie
     writer.member_string("uri", file.uri.view());
     writer.member_string("mimeType", file.mime_type.view());
     const View<Byte> bytes = file.bytes.view();
-    const OperationResult<TextView> text = validate_utf8(reinterpret_cast<const char*>(bytes.data()), bytes.count());
+    const OperationResult<TextView> text = validate_utf8(byte_view<const char>(bytes.data()), bytes.count());
     if (file.text && text.succeeded()) {
         writer.member_string("text", *text.value());
     } else {
