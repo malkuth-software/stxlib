@@ -13,7 +13,11 @@
 // contraction off: CODE_STYLE_APPENDIX.md, A1 rules 1 and 6). A tier only
 // changes how many outputs are computed side by side. So every tier gives
 // the scalar tier's bits, and tests/audio_resampler_tests.cpp compares them
-// on one machine.
+// on one machine. A NaN is the one exception: which operand's payload and
+// sign a NaN result carries is the hardware's choice and the operand
+// order's (IEEE 754 leaves it open, and a compiler may commute an add), so
+// a tier gives a NaN wherever the scalar tier does, not always its bits
+// (fuzz/audio_resampler_stream_fuzz.cpp compares NaNs as a class).
 //
 // Layout. A FIFO holds `channels` interleaved floats per frame (S = 1 or
 // 2). The kernels take frame counts and frame offsets from
@@ -48,6 +52,8 @@ namespace stxlib::audio::detail {
 // The floors, as the bits of a float's magnitude: 2^-40 and 2^-60.
 inline constexpr u32 quiet_sample_bits = 0x2B800000U;
 inline constexpr u32 quiet_weight_bits = 0x21800000U;
+// A float's magnitude bits.
+inline constexpr u32 magnitude_mask = 0x7FFFFFFFU;
 
 // A x2 stage's taps (borrowed from its UpStage; valid while the resampler
 // lives). even: degree + 1 taps; odd: degree taps (read only when full).
@@ -88,23 +94,17 @@ struct ResamplerKernels final {
 };
 
 // The tiers this build compiles: scalar everywhere; vector128 on x86-64
-// and arm64; avx2_fma on x86-64.
-#if defined(__x86_64__) || defined(_M_X64)
-#define STXLIB_AUDIO_TIER_V128 1
-#define STXLIB_AUDIO_TIER_AVX2 1
-#elif defined(__aarch64__) || defined(_M_ARM64)
-#define STXLIB_AUDIO_TIER_V128 1
-#endif
-
+// and arm64; avx2_fma on x86-64. The tier sources and
+// resampler_kernels_for() test the same architecture macros.
 namespace resampler_scalar {
 extern const ResamplerKernels kernels;
 } // namespace resampler_scalar
-#if defined(STXLIB_AUDIO_TIER_V128)
+#if defined(__x86_64__) || defined(_M_X64) || defined(__aarch64__) || defined(_M_ARM64)
 namespace resampler_v128 {
 extern const ResamplerKernels kernels;
 } // namespace resampler_v128
 #endif
-#if defined(STXLIB_AUDIO_TIER_AVX2)
+#if defined(__x86_64__) || defined(_M_X64)
 namespace resampler_avx2 {
 extern const ResamplerKernels kernels;
 } // namespace resampler_avx2
@@ -119,5 +119,18 @@ extern const ResamplerKernels kernels;
 // of `floats` floats at `address`.
 void lane_access(const float* address, usize floats, bool store) noexcept;
 #endif
+
+// What every kernel calls on each load and store: lane_access() with
+// STXLIB_AUDIO_LANE_CHECK, nothing otherwise (an empty inline call).
+// Outside the avx2 tier's target attribute, so callable from every tier.
+inline void lane_touch(const float* const address, const usize floats, const bool store) noexcept {
+#if defined(STXLIB_AUDIO_LANE_CHECK)
+    lane_access(address, floats, store);
+#else
+    static_cast<void>(address);
+    static_cast<void>(floats);
+    static_cast<void>(store);
+#endif
+}
 
 } // namespace stxlib::audio::detail

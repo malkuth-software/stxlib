@@ -516,26 +516,84 @@ void whole_buffer_refusals() {
     CHECK(stxlib::audio::convert_rate(empty, 2, 44100, 48000, target).succeeded());
 }
 
-int main() {
-    tiers_bit_identical();
+namespace {
+
+// The parts ctest runs side by side (STXlib CI budget: a test under a
+// minute; the whole program took 170 s under TSan, 2026-12-20). With no
+// argument every part runs, in this order; `--part NAME` runs one. The
+// parts together run every check of the whole.
+constexpr u32 device_rates[] = {44100, 48000, 88200, 96000, 176400, 192000};
+constexpr usize tone_parts = 4;
+constexpr usize whole_buffer_parts = 3;
+
+void tones_part(const usize part) {
+    // Pair k in part k % 4: the heavy 192 kHz pairs spread over the parts.
+    for (usize index = part; index < sizeof(pairs) / sizeof(pairs[0]); index += tone_parts) tones_within_bounds(pairs[index]);
+}
+
+void whole_buffer_part(const usize part) {
+    // Two input rates per part, every output rate.
+    for (usize index = part; index < sizeof(device_rates) / sizeof(device_rates[0]); index += whole_buffer_parts) {
+        for (const u32 output_rate : device_rates) whole_buffer_conversion(device_rates[index], output_rate);
+    }
+    if (part == 0) whole_buffer_refusals();
+}
+
+void stereo_and_floor() {
     stereo_is_two_monos(48000.0, 44100.0);
     stereo_is_two_monos(44100.0, 48000.0);
     stereo_is_two_monos(192000.0, 44100.0);
     no_subnormal_output();
-    for (const Pair& pair : pairs) tones_within_bounds(pair);
+}
+
+void snr_part() {
     snr_and_passband(44100.0, 48000.0, true);
     snr_and_passband(48000.0, 44100.0, true);
     snr_and_passband(48000.0, 48000.0, false);
     snr_and_passband(96000.0, 48000.0, false);
+}
+
+void chunking_and_clock() {
     chunking_is_exact(44100.0, 48000.0);
     chunking_is_exact(48000.0, 44100.0);
     chunking_is_exact(192000.0, 44100.0);
     retuned_ratio(48000.0, 48000.0);
     retuned_ratio(44100.0, 48000.0);
-    constexpr u32 device_rates[] = {44100, 48000, 88200, 96000, 176400, 192000};
-    for (const u32 input_rate : device_rates) {
-        for (const u32 output_rate : device_rates) whole_buffer_conversion(input_rate, output_rate);
+}
+
+struct Part final {
+    const char* name;
+    void (*run)();
+};
+
+constexpr Part parts[] = {
+    {"tiers", tiers_bit_identical},
+    {"stereo", stereo_and_floor},
+    {"tones-1", [] { tones_part(0); }},
+    {"tones-2", [] { tones_part(1); }},
+    {"tones-3", [] { tones_part(2); }},
+    {"tones-4", [] { tones_part(3); }},
+    {"snr", snr_part},
+    {"chunking", chunking_and_clock},
+    {"whole-1", [] { whole_buffer_part(0); }},
+    {"whole-2", [] { whole_buffer_part(1); }},
+    {"whole-3", [] { whole_buffer_part(2); }},
+};
+
+} // namespace
+
+int main(const int argument_count, char** const arguments) {
+    if (argument_count == 1) {
+        for (const Part& part : parts) part.run();
+        return stxlib_tests::finish("stxlib_audio_resampler_tests");
     }
-    whole_buffer_refusals();
-    return stxlib_tests::finish("stxlib_audio_resampler_tests");
+    if (argument_count == 3 && std::strcmp(arguments[1], "--part") == 0) {
+        for (const Part& part : parts) {
+            if (std::strcmp(arguments[2], part.name) != 0) continue;
+            part.run();
+            return stxlib_tests::finish("stxlib_audio_resampler_tests");
+        }
+    }
+    std::fprintf(stderr, "usage: stxlib_audio_resampler_tests [--part tiers|stereo|tones-1..4|snr|chunking|whole-1..3]\n");
+    return 2;
 }
