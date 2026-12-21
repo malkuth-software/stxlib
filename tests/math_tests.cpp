@@ -2831,12 +2831,53 @@ double bench() {
     return worst;
 }
 
+// The families of the ctest run, one ctest entry each (`--part <name>`), so
+// each entry stays well inside the one-minute test budget; with no --part
+// every family runs (the `--exhaustive` run by hand).
+enum class Part { all, sincos, exp, log, pow, hypot, inverse_trig, remaining, flush };
+
+struct PartName final {
+    const char* name;
+    Part part;
+};
+
+constexpr PartName part_names[] = {
+    {"sincos", Part::sincos}, {"exp", Part::exp},     {"log", Part::log},
+    {"pow", Part::pow},       {"hypot", Part::hypot}, {"inverse_trig", Part::inverse_trig},
+    {"remaining", Part::remaining}, {"flush", Part::flush},
+};
+
+bool runs(const Part chosen, const Part family) {
+    return chosen == Part::all || chosen == family;
+}
+
+// The run's options: `--exhaustive` and `--part <name>`, in either order.
+// False on anything else.
+bool read_options(const int argument_count, char** const arguments, bool& exhaustive, Part& part) {
+    for (int index = 1; index < argument_count; ++index) {
+        if (std::strcmp(arguments[index], "--exhaustive") == 0) {
+            exhaustive = true;
+            continue;
+        }
+        if (std::strcmp(arguments[index], "--part") != 0 || index + 1 >= argument_count) return false;
+        index += 1;
+        bool known = false;
+        for (const PartName& entry : part_names) {
+            if (std::strcmp(arguments[index], entry.name) == 0) {
+                part = entry.part;
+                known = true;
+            }
+        }
+        if (!known) return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int main(const int argument_count, char** const arguments) {
     const int forced_level = stxlib_tests::forced_level_status();
     if (forced_level != 0) return forced_level;
-    const bool exhaustive = argument_count == 2 && std::strcmp(arguments[1], "--exhaustive") == 0;
     if (argument_count == 2 && std::strcmp(arguments[1], "--bench") == 0) {
         (void)bench();
         return 0;
@@ -2850,45 +2891,67 @@ int main(const int argument_count, char** const arguments) {
         std::puts("math speed gate passed");
         return 0;
     }
+    bool exhaustive = false;
+    Part part = Part::all;
+    if (!read_options(argument_count, arguments, exhaustive, part)) {
+        std::fprintf(stderr, "usage: stxlib_math_tests [--exhaustive] [--part <family>] | --bench | --bench-gate\n");
+        return 2;
+    }
     try {
-        check_reference();
-        special_values();
-        determinism();
-        sincos_certified_worst_cases();
-        double_accuracy(exhaustive ? 20000000 : 200000);
-        sincos_hard_reduction(exhaustive ? 20000000 : 200000);
-        float_exceptions();
-        float_rounding(exhaustive ? 1 : 97);
-        exp_check_reference();
-        exp_special_values();
-        exp_determinism();
-        exp_double_accuracy(exhaustive ? 20000000 : 200000);
-        exp_double_outside(exhaustive ? 20000000 : 200000);
-        exp_float_rounding(exhaustive ? 1 : 97);
-        const std::vector<LogKernel> logs = log_kernels();
-        log_special_values(logs);
-        log_determinism(logs);
-        log_double_accuracy(logs, exhaustive ? 20000000 : 100000);
-        log_float_rounding(logs, exhaustive ? 1 : 997);
-        pow_special_values();
-        pow_kernel_y_range();
-        pow_determinism();
-        pow_double_accuracy(exhaustive ? 20000000 : 100000);
-        pow_float_rounding(exhaustive ? 100000000 : 200000);
-        hypot_special_values();
-        hypot_determinism();
-        hypot_double_accuracy(exhaustive ? 20000000 : 100000);
-        hypot_float_rounding(exhaustive ? 100000000 : 300000);
-        inverse_trig_special_values();
-        inverse_trig_determinism();
-        inverse_trig_double_accuracy(exhaustive ? 20000000 : 100000);
-        inverse_trig_float_rounding(exhaustive ? 1 : 997);
-        remaining_special_values();
-        remaining_determinism();
-        remaining_double_accuracy(exhaustive ? 5000000 : 50000);
-        remaining_float_rounding(exhaustive ? 1 : 1999);
-        public_special_values();
-        flush_rule(exhaustive);
+        if (runs(part, Part::sincos)) {
+            check_reference();
+            special_values();
+            determinism();
+            sincos_certified_worst_cases();
+            double_accuracy(exhaustive ? 20000000 : 200000);
+            sincos_hard_reduction(exhaustive ? 20000000 : 200000);
+            float_exceptions();
+            float_rounding(exhaustive ? 1 : 97);
+        }
+        if (runs(part, Part::exp)) {
+            exp_check_reference();
+            exp_special_values();
+            exp_determinism();
+            exp_double_accuracy(exhaustive ? 20000000 : 200000);
+            exp_double_outside(exhaustive ? 20000000 : 200000);
+            exp_float_rounding(exhaustive ? 1 : 97);
+        }
+        if (runs(part, Part::log)) {
+            const std::vector<LogKernel> logs = log_kernels();
+            log_special_values(logs);
+            log_determinism(logs);
+            log_double_accuracy(logs, exhaustive ? 20000000 : 100000);
+            log_float_rounding(logs, exhaustive ? 1 : 997);
+        }
+        if (runs(part, Part::pow)) {
+            pow_special_values();
+            pow_kernel_y_range();
+            pow_determinism();
+            pow_double_accuracy(exhaustive ? 20000000 : 100000);
+            pow_float_rounding(exhaustive ? 100000000 : 200000);
+        }
+        if (runs(part, Part::hypot)) {
+            hypot_special_values();
+            hypot_determinism();
+            hypot_double_accuracy(exhaustive ? 20000000 : 100000);
+            hypot_float_rounding(exhaustive ? 100000000 : 300000);
+        }
+        if (runs(part, Part::inverse_trig)) {
+            inverse_trig_special_values();
+            inverse_trig_determinism();
+            inverse_trig_double_accuracy(exhaustive ? 20000000 : 100000);
+            inverse_trig_float_rounding(exhaustive ? 1 : 997);
+        }
+        if (runs(part, Part::remaining)) {
+            remaining_special_values();
+            remaining_determinism();
+            remaining_double_accuracy(exhaustive ? 5000000 : 50000);
+            remaining_float_rounding(exhaustive ? 1 : 1999);
+        }
+        if (runs(part, Part::flush)) {
+            public_special_values();
+            flush_rule(exhaustive);
+        }
         std::printf("float screens: %llu misrounded floats\n", static_cast<unsigned long long>(misrounded_floats));
         require(misrounded_floats == 0, "float screens: results not correctly rounded (listed on stderr)");
     } catch (const std::exception& failure) {

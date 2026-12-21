@@ -2530,8 +2530,11 @@ if(STXLIB_TESTS)
     # cross-architecture determinism evidence on an FMA machine. Its kernel
     # objects define the library's math symbols, so the linker never pulls
     # the library's own math objects into it. `--exhaustive` and `--bench`
-    # stay out of ctest. From stx_auxlib b6e330a.
+    # stay out of ctest. From stx_auxlib b6e330a. Each binary runs as one
+    # ctest entry per function family (`--part`, math_tests.cpp's
+    # part_names), so each entry stays inside the one-minute test budget.
     if(STXLIB_EXCEPTIONS)
+        set(stxlib_math_parts sincos exp log pow hypot inverse_trig remaining flush)
         add_executable(stxlib_math_tests tests/math_tests.cpp)
         add_executable(stxlib_math_dekker_tests tests/math_tests.cpp ${STXLIB_MATH_SOURCES})
         target_compile_definitions(stxlib_math_dekker_tests PRIVATE STXLIB_MATH_DEKKER STXLIB_MATH_VARIANT=native)
@@ -2542,7 +2545,14 @@ if(STXLIB_TESTS)
             # The test's inlined double-double reference (tests/reference/wide.hpp)
             # needs contraction off too: contracted, its own self-check fails.
             target_compile_options(${math_test} PRIVATE ${stxlib_frame_pointers} ${stxlib_math_options})
-            add_test(NAME ${math_test} COMMAND ${math_test})
+            # stxlib_math_tests runs once per forced level below where the
+            # build dispatches (the machine's own level among them), so not
+            # also unforced.
+            if(NOT (math_test STREQUAL "stxlib_math_tests" AND STXLIB_MATH_DISPATCH))
+                foreach(part IN LISTS stxlib_math_parts)
+                    add_test(NAME ${math_test}_${part} COMMAND ${math_test} --part ${part})
+                endforeach()
+            endif()
         endforeach()
         # exp2, expm1, log1p, sin and cos (roadmap R1): accuracy against the
         # references, the float screen (with `--exhaustive`, every float: with
@@ -2556,11 +2566,7 @@ if(STXLIB_TESTS)
             target_include_directories(${math_test} PRIVATE
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/src)
             target_compile_options(${math_test} PRIVATE ${stxlib_frame_pointers} ${stxlib_math_options})
-            # stxlib_math_tests runs once per forced level below where the
-            # build dispatches, so not also unforced.
-            if(NOT (math_test STREQUAL "stxlib_math_tests" AND STXLIB_MATH_DISPATCH))
-                add_test(NAME ${math_test} COMMAND ${math_test})
-            endif()
+            add_test(NAME ${math_test} COMMAND ${math_test})
         endforeach()
         # Both paths of the switched kernels (src/algorithms/math/paths.hpp):
         # region.cpp and trig_region.cpp are library kernel sources; the test
@@ -2587,9 +2593,11 @@ if(STXLIB_TESTS)
         # (tests/forced_level.hpp), as for fft, fft_walk and conv.
         if(STXLIB_MATH_DISPATCH)
             foreach(level IN ITEMS scalar vector128 avx2_fma)
-                add_test(NAME stxlib_math_tests_${level} COMMAND stxlib_math_tests)
-                set_tests_properties(stxlib_math_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}"
-                    SKIP_RETURN_CODE 77)
+                foreach(part IN LISTS stxlib_math_parts)
+                    add_test(NAME stxlib_math_tests_${level}_${part} COMMAND stxlib_math_tests --part ${part})
+                    set_tests_properties(stxlib_math_tests_${level}_${part} PROPERTIES
+                        ENVIRONMENT "STX_SIMD_LEVEL=${level}" SKIP_RETURN_CODE 77)
+                endforeach()
             endforeach()
         endif()
     endif()
