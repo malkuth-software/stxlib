@@ -57,6 +57,7 @@
 #include "stxlib/threads.hpp"
 
 #include "core/host_failure.hpp"
+#include "state/state.hpp"
 
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreAudio/CoreAudio.h>
@@ -84,33 +85,45 @@ constexpr u32 event_default_input = 1U << 1U;
 constexpr u32 event_service_restarted = 1U << 2U;
 constexpr u32 event_alive_changed = 1U << 3U;
 
-// The listener queue's set of live backends (the header): read and
-// written only by tasks on the queue. A backend that finds no free entry
-// does not listen (it still plays; it does not follow device changes).
-constexpr usize maximum_listening = 64;
-
+// The listener queue and its set of live backends (the header) live in
+// stxlib_state (ProcessState::audio_listener_queue and audio_listening):
+// one queue and one set for the process, however many modules link
+// STXlib. The set is read and written only by tasks on the queue. A
+// backend that finds no free entry does not listen (it still plays; it
+// does not follow device changes).
 struct ListenerHub final {
     dispatch_queue_t queue{nullptr};
-    void* live[maximum_listening]{};
+    void** live{nullptr};
 };
 
-void make_hub(void* const context) noexcept {
-    ListenerHub& hub = *static_cast<ListenerHub*>(context);
-    hub.queue = dispatch_queue_create("stxlib.audio.core_audio.listener", DISPATCH_QUEUE_SERIAL);
-}
-
-// Made once, never released: a late listener's task always finds it.
-ListenerHub& listener_hub() noexcept {
-    static ListenerHub hub{};
-    static dispatch_once_t once = 0;
-    dispatch_once_f(&once, &hub, &make_hub);
+// The queue is made on first use and published once, never released: a
+// late listener's task always finds it. Of two first uses at once, the
+// one that loses the publication releases its own queue.
+ListenerHub listener_hub() noexcept {
+    state::ProcessState& process = state::current_process();
+    ListenerHub hub{};
+    hub.live = process.audio_listening;
+    void* published = process.audio_listener_queue.load(std::memory_order_acquire);
+    if (published == nullptr) {
+        const dispatch_queue_t made = dispatch_queue_create("stxlib.audio.core_audio.listener", DISPATCH_QUEUE_SERIAL);
+        if (made == nullptr) return hub;
+        void* expected = nullptr;
+        if (process.audio_listener_queue.compare_exchange_strong(expected, static_cast<void*>(made),
+                                                                 std::memory_order_acq_rel)) {
+            published = static_cast<void*>(made);
+        } else {
+            dispatch_release(made);
+            published = expected;
+        }
+    }
+    hub.queue = static_cast<dispatch_queue_t>(published);
     return hub;
 }
 
 bool hub_live(const void* const backend) noexcept {
-    const ListenerHub& hub = listener_hub();
-    for (const void* const entry : hub.live) {
-        if (entry == backend) return true;
+    const ListenerHub hub = listener_hub();
+    for (usize index = 0; index < state::audio_listener_capacity; ++index) {
+        if (hub.live[index] == backend) return true;
     }
     return false;
 }
@@ -124,8 +137,9 @@ struct HubChange final {
 
 void change_hub(void* const context) noexcept {
     HubChange& change = *static_cast<HubChange*>(context);
-    ListenerHub& hub = listener_hub();
-    for (void*& entry : hub.live) {
+    const ListenerHub hub = listener_hub();
+    for (usize index = 0; index < state::audio_listener_capacity; ++index) {
+        void*& entry = hub.live[index];
         if (change.join && entry == nullptr) {
             entry = change.backend;
             change.done = true;
@@ -644,7 +658,7 @@ void CoreAudioBackend::close_unit(Unit& unit) noexcept {
 
 void CoreAudioBackend::watch(const bool on) noexcept {
     if (on == watching_) return;
-    ListenerHub& hub = listener_hub();
+    const ListenerHub hub = listener_hub();
     if (hub.queue == nullptr) return;
     const AudioObjectPropertyAddress output_default =
         address_of(kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal);
