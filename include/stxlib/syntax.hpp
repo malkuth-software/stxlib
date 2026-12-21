@@ -147,11 +147,10 @@ struct LineCursor final {
     // Line-local context (what the last word asks of the next); callers leave it alone.
     u8 context{0};
     bool done{false};
-    // Line-local too: the last look-ahead that ran past its token (a CSS
-    // statement's end, a regular expression that did not close), as the
-    // range [look_from, look_reach) it answered for and its answer; none
-    // while look_reach is 0. A later token in that range takes the answer
-    // instead of scanning again, so a line is looked ahead over once.
+    // Line-local too: what failed regular-expression searches showed
+    // (engine.cpp lex_regex). look_answer is 1 once one has failed on the
+    // line; the starts in [look_from, look_reach) are known to fail (none
+    // while look_reach is 0). Callers leave them alone.
     u32 look_from{0};
     u32 look_reach{0};
     u8 look_answer{0};

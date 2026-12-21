@@ -84,14 +84,8 @@ constexpr u64 depth_limit = 255;
 }
 
 // The first of `{`, `;` and `}` at or after `index` outside strings and parentheses on this
-// line; 0 when the line has none. The answer holds for every statement start up to where
-// the search stopped (the start is inside the statement it found, or inside the string or
-// parenthesis that runs past the line), so it is remembered there and the line is searched
-// once.
-[[nodiscard]] char statement_end(Scan& scan, u32 index) noexcept {
-    u8 known = 0;
-    if (look_known(scan, index, known)) return static_cast<char>(known);
-    const u32 from = index;
+// line; 0 when the line has none.
+[[nodiscard]] char statement_end(const Scan& scan, u32 index) noexcept {
     u32 parentheses = 0;
     char quote = 0;
     while (index < scan.count) {
@@ -105,19 +99,16 @@ constexpr u64 depth_limit = 255;
         } else if (byte == '"' || byte == '\'') {
             quote = byte;
         } else if (byte == '/' && index + 1 < scan.count && scan.text[index + 1] == '*') {
-            look_remember(scan, from, index, 0);
             return 0;
         } else if (byte == '(') {
             parentheses = parentheses + 1;
         } else if (byte == ')') {
             parentheses = parentheses == 0 ? 0 : parentheses - 1;
         } else if (parentheses == 0 && (byte == '{' || byte == ';' || byte == '}')) {
-            look_remember(scan, from, index, static_cast<u8>(byte));
             return byte;
         }
         ++index;
     }
-    look_remember(scan, from, scan.count, 0);
     return 0;
 }
 

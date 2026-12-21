@@ -27,8 +27,8 @@ struct Scan final {
     bool started;
     // The last token can end a value (a name, a literal, a closing bracket).
     bool value_before;
-    // The last long look-ahead (LineCursor::look_from): it answered `look_answer` for every
-    // start in [look_from, look_reach); none while look_reach is 0.
+    // What failed look-aheads showed (LineCursor::look_from): `look_answer` for every start
+    // in [look_from, look_reach); none while look_reach is 0.
     u32 look_from;
     u32 look_reach;
     u8 look_answer;

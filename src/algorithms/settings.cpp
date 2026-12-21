@@ -137,6 +137,10 @@ public:
     [[nodiscard]] static MigrationEntries entries_of(EntryTable& table, const SchemaState& schema) noexcept {
         return MigrationEntries(table, schema);
     }
+    [[nodiscard]] static bool index_entries(MigrationEntries& entries) noexcept {
+        const bool result = entries.index_keys();
+        return result;
+    }
     [[nodiscard]] static const SchemaState* schema_of(const Schema& schema) noexcept {
         const SchemaState* const result = schema.state_.get();
         return result;
@@ -1036,6 +1040,7 @@ Migrated migrate(const SchemaState& schema, ParsedFile& parsed) noexcept {
         const MigrationStep step = step_from(schema, from);
         if (step == nullptr) return Migrated::failed;
         MigrationEntries entries = detail::SettingsAccess::entries_of(parsed.table, schema);
+        if (!detail::SettingsAccess::index_entries(entries)) return Migrated::failed;
         // STXLIB_EARLY_EXIT_WHOLE: the step runs on this table alone; no lock
         // is held and no store state is half-updated (the header).
         const OperationStatus stepped = step(entries);
@@ -1601,37 +1606,32 @@ TextView MigrationEntries::value(const TextView key, const usize index) const no
     return TextView();
 }
 
-usize MigrationEntries::key_count() const noexcept {
-    usize result = 0;
+// The first value of each distinct key, in one pass with a text index.
+bool MigrationEntries::index_keys() noexcept {
+    firsts_.clear();
+    HashTextIndex seen;
     for (usize index = 0; index < (*table_).entries.count(); ++index) {
-        bool first = true;
-        for (usize before = 0; before < index; ++before) {
-            if ((*table_).entries[before].key.equals((*table_).entries[index].key.view())) {
-                first = false;
-                break;
-            }
+        const HashInserted put = seen.insert((*table_).entries[index].key.view());
+        if (put.outcome == HashInsertion::refused) {
+            firsts_.clear();
+            return false;
         }
-        if (first) result = result + 1;
+        if (put.outcome == HashInsertion::inserted && firsts_.push(static_cast<usize>(index)).failed()) {
+            firsts_.clear();
+            return false;
+        }
     }
+    return true;
+}
+
+usize MigrationEntries::key_count() const noexcept {
+    const usize result = firsts_.count();
     return result;
 }
 
 TextView MigrationEntries::key(const usize index) const noexcept {
-    usize seen = 0;
-    for (usize at = 0; at < (*table_).entries.count(); ++at) {
-        bool first = true;
-        for (usize before = 0; before < at; ++before) {
-            if ((*table_).entries[before].key.equals((*table_).entries[at].key.view())) {
-                first = false;
-                break;
-            }
-        }
-        if (!first) continue;
-        if (seen == index) return (*table_).entries[at].key.view();
-        seen = seen + 1;
-    }
-    STXLIB_REQUIRE(false, "MigrationEntries::key: index past the keys");
-    return TextView();
+    STXLIB_REQUIRE(index < firsts_.count(), "MigrationEntries::key: index past the keys");
+    return (*table_).entries[firsts_[index]].key.view();
 }
 
 bool MigrationEntries::declares(const TextView key) const noexcept {
@@ -1644,22 +1644,38 @@ OperationStatus MigrationEntries::rename_key(const TextView from, const TextView
     if (!valid_key(from) || !valid_key(to)) return refused(ErrorKind::invalid_argument, operation, HostCode::invalid_name);
     if (from == to) return OperationStatus::success();
     remove_key(to);
+    // `to` has no values now, so each renamed entry keeps its place among
+    // the first values: the index holds, unless a rename is cut short.
     for (usize index = 0; index < (*table_).entries.count(); ++index) {
         Entry& entry = (*table_).entries[index];
-        if (entry.key.equals(from) && entry.key.assign(to).failed()) return exhausted(operation);
+        if (entry.key.equals(from) && entry.key.assign(to).failed()) {
+            static_cast<void>(index_keys());
+            return exhausted(operation);
+        }
     }
     return OperationStatus::success();
 }
 
+// One pass: the kept entries close up in order, and the first values of
+// the kept keys stay first, at their new places.
 void MigrationEntries::remove_key(const TextView key) noexcept {
-    usize index = 0;
-    while (index < (*table_).entries.count()) {
-        if ((*table_).entries[index].key.equals(key)) {
-            (*table_).entries.erase(index);
-            continue;
+    Vector<Entry>& entries = (*table_).entries;
+    usize write = 0;
+    usize first_at = 0;
+    usize kept_firsts = 0;
+    for (usize read = 0; read < entries.count(); ++read) {
+        const bool first = first_at < firsts_.count() && firsts_[first_at] == read;
+        if (first) first_at = first_at + 1;
+        if (entries[read].key.equals(key)) continue;
+        if (first) {
+            firsts_[kept_firsts] = write;
+            kept_firsts = kept_firsts + 1;
         }
-        index = index + 1;
+        if (write != read) entries[write] = static_cast<Entry&&>(entries[read]);
+        write = write + 1;
     }
+    entries.truncate(write);
+    firsts_.truncate(kept_firsts);
 }
 
 OperationStatus MigrationEntries::set(const TextView key, const TextView value) noexcept {
@@ -1672,6 +1688,7 @@ OperationStatus MigrationEntries::set(const TextView key, const TextView value) 
     EntryTable next{};
     if (!replace_values(*table_, key, values, next)) return exhausted(operation);
     (*table_).entries = static_cast<Vector<Entry>&&>(next.entries);
+    if (!index_keys()) return exhausted(operation);
     return OperationStatus::success();
 }
 
@@ -1679,12 +1696,23 @@ OperationStatus MigrationEntries::append(const TextView key, const TextView valu
     constexpr Operation operation = "stxlib.settings.migration.append";
     if (!valid_key(key)) return refused(ErrorKind::invalid_argument, operation, HostCode::invalid_name);
     usize at = (*table_).entries.count();
+    bool known = false;
     for (usize index = 0; index < (*table_).entries.count(); ++index) {
-        if ((*table_).entries[index].key.equals(key)) at = index + 1;
+        if ((*table_).entries[index].key.equals(key)) {
+            at = index + 1;
+            known = true;
+        }
     }
     Vector<Entry> single;
     if (!push_entry(single, key, value, 0)) return exhausted(operation);
+    if (!known && firsts_.reserve(firsts_.count() + 1).failed()) return exhausted(operation);
     if ((*table_).entries.insert(at, static_cast<Entry&&>(single[0])).failed()) return exhausted(operation);
+    // The first values after the new one move one place; a new key's first
+    // value is the last.
+    for (usize index = 0; index < firsts_.count(); ++index) {
+        if (firsts_[index] >= at) firsts_[index] = firsts_[index] + 1;
+    }
+    if (!known) static_cast<void>(firsts_.push(static_cast<usize>(at)));
     return OperationStatus::success();
 }
 
