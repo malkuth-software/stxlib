@@ -36,6 +36,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -450,12 +451,13 @@ void blocking_streams() {
     // Running at the real rate: half a second of frames goes out in about
     // half a second, and the capture side delivers its silence.
     CHECK(stream.start().succeeded());
-    wrote = stream.write(View<float>(frames.data(), frames.size()), Duration::seconds(5));
-    CHECK(wrote.succeeded());
-    if (wrote.succeeded()) CHECK(*wrote.value() == 24000);
-    got = stream.read(MutableView<float>(captured.data(), captured.size()), Duration::seconds(5));
-    CHECK(got.succeeded());
-    if (got.succeeded()) CHECK(*got.value() == 4800);
+    OperationResult<usize> wrote_running = stream.write(View<float>(frames.data(), frames.size()), Duration::seconds(5));
+    CHECK(wrote_running.succeeded());
+    if (wrote_running.succeeded()) CHECK(*wrote_running.value() == 24000);
+    OperationResult<usize> got_running =
+        stream.read(MutableView<float>(captured.data(), captured.size()), Duration::seconds(5));
+    CHECK(got_running.succeeded());
+    if (got_running.succeeded()) CHECK(*got_running.value() == 4800);
     bool silent = true;
     for (const float sample : captured) silent = silent && sample == 0.0F;
     CHECK(silent);
@@ -466,15 +468,21 @@ void blocking_streams() {
     CHECK(stream.state() == StreamState::lost);
     std::vector<float> drained(2U * 48000U);
     // What was captured before the loss may still be read; then the failure.
+    // (An OperationResult is not assignable: each read is its own result.)
+    std::optional<ErrorKind> read_failure{};
     for (u32 attempt = 0; attempt < 4; ++attempt) {
-        got = stream.read(MutableView<float>(drained.data(), drained.size()), Duration::milliseconds(10));
-        if (got.failed()) break;
+        const OperationResult<usize> drain =
+            stream.read(MutableView<float>(drained.data(), drained.size()), Duration::milliseconds(10));
+        if (drain.failed()) {
+            read_failure = (*drain.error()).kind();
+            break;
+        }
     }
-    CHECK(got.failed());
-    if (got.failed()) CHECK((*got.error()).kind() == ErrorKind::io_failure);
-    wrote = stream.write(View<float>(frames.data(), 64), Duration::milliseconds(10));
-    CHECK(wrote.failed());
-    if (wrote.failed()) CHECK((*wrote.error()).kind() == ErrorKind::io_failure);
+    CHECK(read_failure.has_value());
+    if (read_failure.has_value()) CHECK(*read_failure == ErrorKind::io_failure);
+    OperationResult<usize> wrote_lost = stream.write(View<float>(frames.data(), 64), Duration::milliseconds(10));
+    CHECK(wrote_lost.failed());
+    if (wrote_lost.failed()) CHECK((*wrote_lost.error()).kind() == ErrorKind::io_failure);
     CHECK(stream.writable_frames() == 0);
 }
 
