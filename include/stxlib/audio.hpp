@@ -397,9 +397,14 @@ public:
     [[nodiscard]] OperationStatus start() noexcept;
     // Plays what is queued, then stops; returns once stopped (at most the
     // buffering plus the device latency). Any state but lost and failed.
+    // Failure limit_exceeded (HostCode::timed_out): the device did not
+    // acknowledge the stop within the backend's limit, so the callback may
+    // still be running; the program must not release what the callback
+    // uses until a later stop, abort or close succeeds.
     [[nodiscard]] OperationStatus stop() noexcept;
-    // Stops at once, dropping queued output. Returns once the callback is no
-    // longer called.
+    // Stops at once, dropping queued output. Returns success once the
+    // callback is no longer called; limit_exceeded (HostCode::timed_out) as
+    // for stop().
     [[nodiscard]] OperationStatus abort() noexcept;
 
     // Any thread.

@@ -62,7 +62,7 @@ public:
     [[nodiscard]] Backend kind() const noexcept override { return Backend::null; }
     [[nodiscard]] OperationStatus open(Engine& engine) noexcept override;
     [[nodiscard]] OperationStatus start() noexcept override;
-    void stop() noexcept override;
+    [[nodiscard]] OperationStatus stop() noexcept override;
     void close() noexcept override;
 
     // Any thread: handled on the device thread's next period.

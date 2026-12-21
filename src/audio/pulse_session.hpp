@@ -72,6 +72,24 @@ struct SessionHandler final {
     void (*recreated)(void* context, Direction direction, bool created) noexcept{nullptr};
 };
 
+// A request the session waits on: its tag while it is in flight, nothing
+// otherwise. No tag value means "none", so a reply or error carrying any
+// tag (0xFFFFFFFF included) matches only a request still in flight
+// (security audit 2026-12-20, R-192).
+class PendingRequest final {
+public:
+    void start(const u32 tag) noexcept {
+        tag_ = tag;
+        in_flight_ = true;
+    }
+    void finish() noexcept { in_flight_ = false; }
+    [[nodiscard]] bool answered_by(const u32 tag) const noexcept { return in_flight_ && tag == tag_; }
+
+private:
+    u32 tag_{0};
+    bool in_flight_{false};
+};
+
 class Session final {
 public:
     Session() noexcept = default;
@@ -89,7 +107,10 @@ public:
     void begin(const SessionSetup& setup, const SessionHandler& handler) noexcept;
 
     // Server bytes, in any cut. Returns false once the session has ended
-    // (a violation, an AUTH refused, a reply out of turn).
+    // (a violation, an AUTH refused, a reply out of turn). A stream is
+    // granted only with the spec it was requested with (no fix_* flag is
+    // sent, so a server that grants another spec breaks the request): any
+    // other spec is the create's error reply.
     bool receive(View<Byte> bytes) noexcept;
     // The server closed the connection.
     void server_closed() noexcept;
@@ -132,6 +153,7 @@ private:
     void handle_notice(Command command, TagReader& reader) noexcept;
     void emit(PulseSignal signal, Direction direction) noexcept;
     void end() noexcept;
+    void create_refused(Direction direction) noexcept;
     [[nodiscard]] bool direction_of(u32 channel, Direction& direction) const noexcept;
 
     SessionSetup setup_{};
@@ -149,12 +171,12 @@ private:
     SessionPhase phase_{SessionPhase::idle};
     u32 tag_{0};
     // The requests in flight we wait on (one per kind at most).
-    u32 auth_tag_{invalid_index};
-    u32 name_tag_{invalid_index};
-    u32 info_tag_{invalid_index};
-    u32 list_tag_{invalid_index};
-    u32 playback_tag_{invalid_index};
-    u32 record_tag_{invalid_index};
+    PendingRequest auth_{};
+    PendingRequest name_{};
+    PendingRequest info_{};
+    PendingRequest list_{};
+    PendingRequest playback_create_{};
+    PendingRequest record_create_{};
     bool recreating_playback_{false};
     bool recreating_record_{false};
 

@@ -14,6 +14,12 @@ constexpr usize outgoing_capacity = 16384;
 // request we send in the layout we write.
 constexpr u32 minimum_server_version = 13;
 
+bool same_spec(const SampleSpec& granted, const SampleSpec& requested) noexcept {
+    const bool same =
+        granted.format == requested.format && granted.channels == requested.channels && granted.rate == requested.rate;
+    return same;
+}
+
 } // namespace
 
 OperationStatus Session::allocate() noexcept {
@@ -49,12 +55,12 @@ void Session::begin(const SessionSetup& setup, const SessionHandler& handler) no
     phase_ = SessionPhase::authorizing;
     {
         ControlPacket packet(Command::auth, next_tag());
-        auth_tag_ = tag_ - 1U;
+        auth_.start(tag_ - 1U);
         send_packet(build_auth(packet, setup_.cookie));
     }
     {
         ControlPacket packet(Command::set_client_name, next_tag());
-        name_tag_ = tag_ - 1U;
+        name_.start(tag_ - 1U);
         send_packet(build_set_client_name(packet, setup_.application_name));
     }
 }
@@ -69,10 +75,13 @@ u32 Session::next_tag() noexcept {
 }
 
 void Session::send_packet(const View<Byte> frame) noexcept {
+    if (phase_ == SessionPhase::ended) return;
     if (frame.empty() || frame.count() > outgoing_.count() - outgoing_used_) {
-        // A packet that does not fit is a defect of our sizing: the session
-        // cannot go on without it.
+        // A packet that does not fit (the server has not read what we sent)
+        // or a frame that did not build: the session cannot go on without
+        // it, and its owner hears that it ended.
         end();
+        emit(PulseSignal::socket_ended, Direction::playback);
         return;
     }
     __builtin_memcpy(outgoing_.mutable_view().data() + outgoing_used_, frame.data(), frame.count());
@@ -93,25 +102,25 @@ void Session::sent(const usize bytes) noexcept {
 
 void Session::request_server_info() noexcept {
     ControlPacket packet(Command::get_server_info, next_tag());
-    info_tag_ = tag_ - 1U;
+    info_.start(tag_ - 1U);
     send_packet(build_simple(packet));
 }
 
 void Session::request_list(const Command command) noexcept {
     ControlPacket packet(command, next_tag());
-    list_tag_ = tag_ - 1U;
+    list_.start(tag_ - 1U);
     send_packet(build_simple(packet));
 }
 
 void Session::request_create(const Direction direction) noexcept {
     if (direction == Direction::playback) {
         ControlPacket packet(Command::create_playback_stream, next_tag());
-        playback_tag_ = tag_ - 1U;
+        playback_create_.start(tag_ - 1U);
         send_packet(build_create_playback_stream(packet, setup_.playback_request));
         return;
     }
     ControlPacket packet(Command::create_record_stream, next_tag());
-    record_tag_ = tag_ - 1U;
+    record_create_.start(tag_ - 1U);
     send_packet(build_create_record_stream(packet, setup_.capture_request));
 }
 
@@ -216,36 +225,40 @@ void Session::handle_control(const View<Byte> payload) noexcept {
 
 void Session::handle_error(const u32 request_tag, const u32 code) noexcept {
     last_error_ = code;
-    if (request_tag == auth_tag_ || request_tag == name_tag_ || request_tag == info_tag_ ||
-        request_tag == list_tag_) {
+    if (auth_.answered_by(request_tag) || name_.answered_by(request_tag) || info_.answered_by(request_tag) ||
+        list_.answered_by(request_tag)) {
         end();
         emit(PulseSignal::error_reply, Direction::playback);
         return;
     }
-    if (request_tag == playback_tag_ || request_tag == record_tag_) {
-        const Direction direction = request_tag == playback_tag_ ? Direction::playback : Direction::capture;
-        bool& recreating = direction == Direction::playback ? recreating_playback_ : recreating_record_;
-        if (direction == Direction::playback) {
-            playback_tag_ = invalid_index;
-        } else {
-            record_tag_ = invalid_index;
-        }
-        if (recreating) {
-            recreating = false;
-            if (handler_.recreated != nullptr) handler_.recreated(handler_.context, direction, false);
-            return;
-        }
-        end();
-        emit(PulseSignal::error_reply, direction);
+    if (playback_create_.answered_by(request_tag) || record_create_.answered_by(request_tag)) {
+        create_refused(playback_create_.answered_by(request_tag) ? Direction::playback : Direction::capture);
         return;
     }
     // An error to a request we no longer wait on (a cork, a flush): the
     // stream it named is gone, which its own notice reports.
 }
 
+// A create request answered with an error, or granted with a spec other
+// than the request's: a recreate reports it to its owner, a first create
+// ends the session.
+void Session::create_refused(const Direction direction) noexcept {
+    const bool playback = direction == Direction::playback;
+    (playback ? playback_create_ : record_create_).finish();
+    bool& recreating = playback ? recreating_playback_ : recreating_record_;
+    if (recreating) {
+        recreating = false;
+        if (handler_.recreated != nullptr) handler_.recreated(handler_.context, direction, false);
+        return;
+    }
+    end();
+    emit(PulseSignal::error_reply, direction);
+}
+
+
 void Session::handle_reply(const u32 request_tag, TagReader& reader) noexcept {
-    if (request_tag == auth_tag_) {
-        auth_tag_ = invalid_index;
+    if (auth_.answered_by(request_tag)) {
+        auth_.finish();
         u32 version = 0;
         if (!read_auth_reply(reader, version) || (version & version_mask) < minimum_server_version) {
             end();
@@ -256,8 +269,8 @@ void Session::handle_reply(const u32 request_tag, TagReader& reader) noexcept {
         phase_ = SessionPhase::naming;
         return;
     }
-    if (request_tag == name_tag_) {
-        name_tag_ = invalid_index;
+    if (name_.answered_by(request_tag)) {
+        name_.finish();
         u32 client_index = 0;
         if (!read_client_name_reply(reader, client_index)) {
             end();
@@ -268,8 +281,8 @@ void Session::handle_reply(const u32 request_tag, TagReader& reader) noexcept {
         request_server_info();
         return;
     }
-    if (request_tag == info_tag_) {
-        info_tag_ = invalid_index;
+    if (info_.answered_by(request_tag)) {
+        info_.finish();
         if (!read_server_info(reader, server_)) {
             end();
             emit(PulseSignal::protocol_violation, Direction::playback);
@@ -286,8 +299,8 @@ void Session::handle_reply(const u32 request_tag, TagReader& reader) noexcept {
         if (setup_.capture) request_create(Direction::capture);
         return;
     }
-    if (request_tag == list_tag_) {
-        list_tag_ = invalid_index;
+    if (list_.answered_by(request_tag)) {
+        list_.finish();
         const bool sinks = phase_ == SessionPhase::listing_sinks;
         const DeviceText& default_name = sinks ? server_.default_sink : server_.default_source;
         if (!read_device_list(reader, sinks ? Direction::playback : Direction::capture, default_name, devices_)) {
@@ -303,8 +316,8 @@ void Session::handle_reply(const u32 request_tag, TagReader& reader) noexcept {
         phase_ = SessionPhase::ready;
         return;
     }
-    if (request_tag == playback_tag_ || request_tag == record_tag_) {
-        const bool playback = request_tag == playback_tag_;
+    if (playback_create_.answered_by(request_tag) || record_create_.answered_by(request_tag)) {
+        const bool playback = playback_create_.answered_by(request_tag);
         StreamReply reply{};
         const bool read = playback ? read_playback_reply(reader, reply) : read_record_reply(reader, reply);
         if (!read) {
@@ -312,13 +325,23 @@ void Session::handle_reply(const u32 request_tag, TagReader& reader) noexcept {
             emit(PulseSignal::protocol_violation, playback ? Direction::playback : Direction::capture);
             return;
         }
+        const SampleSpec& requested = playback ? setup_.playback_request.spec : setup_.capture_request.spec;
+        if (!same_spec(reply.spec, requested)) {
+            // The stream exists on the server with a spec we did not ask
+            // for; it is not ours to use: delete it, then refuse.
+            ControlPacket packet(playback ? Command::delete_playback_stream : Command::delete_record_stream,
+                                 next_tag());
+            send_packet(build_stream_command(packet, reply.channel));
+            create_refused(playback ? Direction::playback : Direction::capture);
+            return;
+        }
         if (playback) {
-            playback_tag_ = invalid_index;
+            playback_create_.finish();
             playback_ = reply;
             playback_alive_ = true;
             credit_ = reply.missing;
         } else {
-            record_tag_ = invalid_index;
+            record_create_.finish();
             record_ = reply;
             record_alive_ = true;
         }
