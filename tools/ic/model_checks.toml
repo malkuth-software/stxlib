@@ -222,3 +222,46 @@ runs = [
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=1", "-DBROKEN_UNLOCKED_PUBLISH", "proofs/genmc/stxlib_pool_wake.c"], expect = "fail", failing_text = "Assertion violation: lost_wake == 0" },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=3", "-DBROKEN_WAKE_BEFORE_PUBLISH", "proofs/genmc/stxlib_pool_wake.c"], expect = "fail", failing_text = "Assertion violation: lost_wake == 0" },
 ]
+
+[[check]]
+id = "stxlib.managed_thread.handshakes_hold"
+declaration = "include/stxlib/managed_thread.ic.toml"
+tool = "GenMC"
+level = "model-checked"
+method = "GenMC (RC11) over proofs/genmc/stxlib_managed_thread.c: ten scenarios pass, ten broken variants fail (relaxed preempt handshake, load-then-store holder release, plain state claims, relaxed safe-region Dekker pair, plain abandon, relaxed arena claim, relaxed lock break, load-then-store ledger claims, relaxed reclaimed store, relaxed poll-words registration)."
+premises = [
+  "the model's steps are the code's (send_preempt, leave, drop_holder, condemn_slot, settle, SafeRegion, may_take, look_at, break_locks, RobustMutex::lock, close_ledger, remove_entry and finish in src/core/managed_thread.cpp; arena_release and reclaim_arena in src/core/managed_arena.cpp)",
+  "GenMC explores every execution RC11 allows for the model's bounded threads",
+]
+sources = [
+  "proofs/genmc/stxlib_managed_thread.c",
+  "src/core/managed_thread.cpp",
+  "src/core/managed_arena.cpp",
+  "src/core/managed_slot.hpp",
+  "include/stxlib/managed_thread.hpp",
+]
+passing_text = "No errors were detected"
+failing_status = 42
+failing_text = "Assertion violation"
+runs = [
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=1", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=2", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=3", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=4", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=5", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=6", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=7", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=8", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=9", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=10", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_HANDSHAKE", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load_explicit(&thread_freed, memory_order_relaxed) == 0" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=2", "-DBROKEN_LOAD_THEN_STORE", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load(&frees) == 1" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=3", "-DBROKEN_PLAIN_STATE", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: (final_state == ENDED) == (condemn_won == 0)" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=4", "-DBROKEN_RELAXED_REGION", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: saw_region || took" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=5", "-DBROKEN_PLAIN_ABANDON", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load(&state) == KILLED" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=6", "-DBROKEN_RELAXED_ARENA", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load_explicit(&header, memory_order_relaxed) == 1" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=7", "-DBROKEN_RELAXED_BREAK", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load_explicit(&broken, ACQUIRING) == 1u" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=8", "-DBROKEN_LEDGER_LOAD_THEN_STORE", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load(&closes) == 1" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=9", "-DBROKEN_RELAXED_RECLAIMED", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load_explicit(&hook_context, memory_order_relaxed) == 2" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=10", "-DBROKEN_RELAXED_REGISTER", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load(&word) == 1" },
+]

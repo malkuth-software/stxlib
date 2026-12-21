@@ -20,6 +20,7 @@
 // Path does not represent them.
 
 #include "core/wtf8.hpp"
+#include "core/managed_runtime.hpp"
 #include "hosted/file_backend.hpp"
 #include "hosted/windows/utf16.hpp"
 
@@ -283,9 +284,17 @@ Outcome open(const char* const name, const FileMode mode, i64& handle) noexcept 
         return failure(FileStatus::is_a_directory);
     }
     const DWORD sharing = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+    // On a ManagedThread the handle is the run's until closed, and closed
+    // at its kill (managed_runtime.hpp, the ledger): opened and recorded in
+    // one critical step, refused when the ledger is full.
+    const managed::CriticalScope step;
     const HANDLE opened =
         CreateFileW(wide.data(), access, sharing, nullptr, disposition, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (opened == INVALID_HANDLE_VALUE) return last_error();
+    if (!managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(opened)))) {
+        static_cast<void>(CloseHandle(opened));
+        return failure(FileStatus::table_full);
+    }
     handle = static_cast<i64>(reinterpret_cast<intptr_t>(opened));
     return success();
 }
@@ -348,6 +357,7 @@ Outcome sync(const i64 handle, const Durability level) noexcept {
 }
 
 Outcome close(const i64 handle) noexcept {
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(handle))) return success();
     if (!CloseHandle(native_handle(handle))) return last_error();
     return success();
 }
@@ -605,10 +615,15 @@ Outcome open_lock(const char* const name, i64& handle) noexcept {
     handle = no_handle;
     Growable<wchar_t> wide;
     if (!wide_name(name, wide)) return no_memory();
+    const managed::CriticalScope step;
     const HANDLE opened = CreateFileW(wide.data(), GENERIC_READ | GENERIC_WRITE,
                                       FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_ALWAYS,
                                       FILE_ATTRIBUTE_NORMAL, nullptr);
     if (opened == INVALID_HANDLE_VALUE) return last_error();
+    if (!managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(opened)))) {
+        static_cast<void>(CloseHandle(opened));
+        return failure(FileStatus::table_full);
+    }
     handle = static_cast<i64>(reinterpret_cast<intptr_t>(opened));
     return success();
 }

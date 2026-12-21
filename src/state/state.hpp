@@ -51,6 +51,9 @@
 // (stx_minmallocpp's capacity out and growth in place, allocator.hpp).
 // Layout 17 (2026-12-21) gives the process state CoreAudio's listener
 // queue and its set of live backends (audio_coreaudio_macos.cpp).
+// Layout 19 (2026-12-21) gives the anchor the ManagedThread slot it runs
+// (ThreadFlags::managed) and the process state the ManagedThread registry
+// (managed_registry; include/stxlib/managed_thread.hpp).
 //
 // Why (the GUI.Forms coordinator's constraint, 2026-11-13): on Windows each
 // module that links the static C++ runtime and STXlib statically has its
@@ -119,7 +122,7 @@
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 17;
+inline constexpr u32 layout_version = 18;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the
@@ -255,12 +258,12 @@ enum class ThreadPhase : u8 {
 // it again, zero, when the hook reads it: the hook rebuilds it from the
 // armed block (state.cpp, end_thread).
 //
-// Size (layout 12, by field arithmetic on a 64-bit host; the static_assert
+// Size (layout 18, by field arithmetic on a 64-bit host; the static_assert
 // in state.cpp bounds it): the three counters 24 bytes, the depth, flag and
-// phase bytes 8, the stack bounds 16, the reserve 2,016 (its stack 24 + 8 x
-// 120 frames + 32 of pending capture and ring counters, its record 40 + 8 x
-// 120): 2,064 bytes; with the block pointer the anchor is 2,072 bytes of
-// TLS per thread.
+// phase bytes 8, the stack bounds 16, the managed slot 8, the reserve 2,016
+// (its stack 24 + 8 x 120 frames + 32 of pending capture and ring counters,
+// its record 40 + 8 x 120): 2,072 bytes; with the block pointer the anchor
+// is 2,080 bytes of TLS per thread.
 //
 // What a thread on the reserve records, compared with a block's
 // ThreadState: error-record sequence numbers and shadow-record numbers are
@@ -299,6 +302,12 @@ struct ThreadFlags final {
     // hook's rebuild of the anchor (above) starts them again at 0.
     uptr stack_low{0};
     uptr stack_high{0};
+    // The ManagedThread slot this thread runs (layout 18;
+    // src/core/managed_thread.cpp, managed_runtime.hpp), or null. Set by the
+    // run's start routine before its entry, and by the root to the
+    // tombstone once the slot is reclaimed; read by the allocator, the
+    // locks, the ledger and the family's signal and exception handlers.
+    void* managed{nullptr};
     // The failure reserve: the shadow stack and record of a thread with no
     // block (its allocation failed, or the hook has released it).
     ReserveShadow reserve{};
@@ -307,7 +316,7 @@ struct ThreadFlags final {
 // The per-thread budget, per build type (house style §1, "account for peak
 // storage"; audit A, S3). Since layout 10 ThreadState is a block allocated
 // on the thread's first touch of STXlib (threads that never touch it carry
-// only the 2,072-byte anchor, ThreadFlags with its failure reserve). By field
+// only the 2,080-byte anchor, ThreadFlags with its failure reserve). By field
 // arithmetic on a 64-bit host:
 //                         development                  release
 //   frames            64 x 120          =  7,680       7,680
@@ -456,6 +465,16 @@ struct ProcessState final {
     // lost update only lowers the reported peak to a reading that was
     // itself true.
     std::atomic<u64> peak_resident_seen{0};
+    // The ManagedThread registry (layout 18; src/core/managed_thread.cpp):
+    // the reserved range's header, published once by
+    // instantiate_managed_threads; null before. Every module finds the one
+    // range through it.
+    std::atomic<void*> managed_registry{nullptr};
+    // Serialises instantiate_managed_threads (0 free, 1 taken).
+    std::atomic<u32> managed_instantiating{0};
+    // The tombstone a reclaimed run's anchor points at (managed_slot.hpp):
+    // only its address is used, one for the process, outside the range.
+    std::atomic<u8> managed_tombstone{0};
 #if defined(__HAIKU__) || defined(STXLIB_CENSUS)
     // Haiku's atomic waits (layout 17; atomic_wait_haiku.cpp): the table of
     // buckets a word's waiters park on, chosen by the word's address. One

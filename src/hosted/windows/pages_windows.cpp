@@ -12,6 +12,7 @@
 #include "stxlib/pages.hpp"
 
 #include "core/host_failure.hpp"
+#include "core/managed_runtime.hpp"
 
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -52,10 +53,19 @@ OperationResult<PageBlock> PageBlock::map(const usize bytes) noexcept {
                                                                         HostCode::too_long));
     }
     const usize whole = (bytes + page - 1) / page * page;
+    // The mapping and its ledger entry are one critical step; a full ledger
+    // refuses the mapping (managed_runtime.hpp).
+    const managed::CriticalScope step;
     void* const mapped = VirtualAlloc(nullptr, static_cast<SIZE_T>(whole), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if (mapped == nullptr) {
         const ErrorRecord record = host_failure::record(ErrorKind::out_of_memory, operation, HostCode::none, last_error());
         return OperationResult<PageBlock>::failure(record);
+    }
+    if (!managed::ledger_opened(managed::LedgerKind::mapping, static_cast<u64>(reinterpret_cast<uptr>(mapped)),
+                                whole)) {
+        static_cast<void>(VirtualFree(mapped, 0, MEM_RELEASE));
+        return OperationResult<PageBlock>::failure(
+            host_failure::record(ErrorKind::limit_exceeded, operation, HostCode::table_full));
     }
     return OperationResult<PageBlock>::success(PageBlock(static_cast<Byte*>(mapped), bytes, whole));
 }
@@ -109,7 +119,9 @@ void PageBlock::unmap() noexcept {
     if (base_ == nullptr) return;
     // VirtualFree fails only for an address that is not an allocation's
     // base, which the block's invariant excludes.
-    static_cast<void>(VirtualFree(base_, 0, MEM_RELEASE));
+    if (managed::ledger_closed(managed::LedgerKind::mapping, static_cast<u64>(reinterpret_cast<uptr>(base_)))) {
+        static_cast<void>(VirtualFree(base_, 0, MEM_RELEASE));
+    }
     base_ = nullptr;
     count_ = 0;
     mapped_ = 0;

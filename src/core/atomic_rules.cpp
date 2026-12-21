@@ -35,6 +35,7 @@ static_assert(std::atomic<u16>::is_always_lock_free, "atomic<u16> must be lock-f
 static_assert(std::atomic<u32>::is_always_lock_free, "atomic<u32> must be lock-free");
 static_assert(std::atomic<u64>::is_always_lock_free, "atomic<u64> must be lock-free");
 static_assert(std::atomic<i32>::is_always_lock_free, "atomic<i32> must be lock-free");
+static_assert(std::atomic<i64>::is_always_lock_free, "atomic<i64> must be lock-free");
 static_assert(std::atomic<i32>::is_always_lock_free, "atomic<int> must be lock-free");
 static_assert(std::atomic<std::size_t>::is_always_lock_free, "atomic<size_t> must be lock-free");
 static_assert(std::atomic<std::uintptr_t>::is_always_lock_free, "atomic<uintptr_t> must be lock-free");

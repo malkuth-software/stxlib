@@ -36,9 +36,11 @@
 #include "stxlib/capabilities.hpp"
 
 #include "stxlib/atomic_word.hpp"
+#include "stxlib/managed_thread.hpp"
 #include "stxlib/threads.hpp"
 
 #include "core/host_failure.hpp"
+#include "core/managed_runtime.hpp"
 #include "core/io/io_state.hpp"
 #include "hosted/io_backend.hpp"
 
@@ -83,15 +85,30 @@ ForeignCode errno_code(const int error) noexcept {
     return result;
 }
 
+// Both ends and their ledger entries are one critical step: a preempt
+// never strands an end, and a full ledger refuses the pair (EMFILE).
 bool open_cloexec_pipe(int (&ends)[2]) noexcept {
+    const managed::CriticalScope step;
 #if defined(__APPLE__)
     // No pipe2: set_flags marks both ends next. Every spawner here passes
     // POSIX_SPAWN_CLOEXEC_DEFAULT, so the gap reaches no child of ours.
-    const bool result = ::pipe(ends) == 0;
+    if (::pipe(ends) != 0) return false;
 #else
-    const bool result = ::pipe2(ends, O_CLOEXEC) == 0;
+    if (::pipe2(ends, O_CLOEXEC) != 0) return false;
 #endif
-    return result;
+    if (!managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(ends[0]))) {
+        static_cast<void>(::close(ends[0]));
+        static_cast<void>(::close(ends[1]));
+        errno = EMFILE;
+        return false;
+    }
+    if (!managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(ends[1]))) {
+        posix::close_ledgered(ends[0]);
+        static_cast<void>(::close(ends[1]));
+        errno = EMFILE;
+        return false;
+    }
+    return true;
 }
 
 bool set_flags(const int descriptor) noexcept {
@@ -111,8 +128,25 @@ int descriptor_of(const i64 handle) noexcept { return static_cast<int>(handle); 
 void close_descriptor(const int descriptor) noexcept {
     // Not retried on EINTR: Linux, macOS and FreeBSD release the descriptor
     // whatever close returns.
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(descriptor))) return;
     static_cast<void>(::close(descriptor));
 }
+
+} // namespace
+
+void posix::close_ledgered(const int descriptor) noexcept {
+    close_descriptor(descriptor);
+}
+
+int posix::ledger_descriptor(const int made) noexcept {
+    if (made < 0) return -1;
+    if (managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(made))) return made;
+    static_cast<void>(::close(made));
+    errno = EMFILE;
+    return -1;
+}
+
+namespace {
 
 [[nodiscard]] Byte* path_record(LoopState& loop, const u32 listener) noexcept {
     Byte* const result = loop.backend_records + static_cast<usize>(listener) * posix::listener_path_bytes;
@@ -151,9 +185,12 @@ void close_descriptor(const int descriptor) noexcept {
 }
 
 // A stream socket, non-blocking and close-on-exec, or -1 with errno set.
+// The socket and its ledger entry are one critical step; a full ledger
+// refuses it (EMFILE).
 [[nodiscard]] int stream_socket() noexcept {
+    const managed::CriticalScope step;
 #if defined(__APPLE__)
-    const int made = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    const int made = posix::ledger_descriptor(::socket(AF_UNIX, SOCK_STREAM, 0));
     if (made < 0) return -1;
     if (!posix::set_flags(made)) {
         const int error = errno;
@@ -163,7 +200,7 @@ void close_descriptor(const int descriptor) noexcept {
     }
     return made;
 #else
-    const int result = ::socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
+    const int result = posix::ledger_descriptor(::socket(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0));
     return result;
 #endif
 }
@@ -247,14 +284,17 @@ void on_child_signal(const int signal_number) {
 // ignored SIGCHLD reaps the children itself).
 void install_child_signal(void* const context) noexcept {
     static_cast<void>(context);
+    // The pipe is the process's, for its life, whichever thread installs it
+    // (managed_thread.hpp, ProcessHeapScope: not a run's to close).
+    const ProcessHeapScope process_owned;
     struct sigaction previous{};
     if (::sigaction(SIGCHLD, nullptr, &previous) != 0) return;
     if ((previous.sa_flags & SA_SIGINFO) != 0 || previous.sa_handler != SIG_DFL) return;
     int ends[2] = {-1, -1};
     if (!posix::open_cloexec_pipe(ends)) return;
     if (!posix::set_flags(ends[0]) || !posix::set_flags(ends[1])) {
-        static_cast<void>(::close(ends[0]));
-        static_cast<void>(::close(ends[1]));
+        close_descriptor(ends[0]);
+        close_descriptor(ends[1]);
         return;
     }
     child_pipe_read.store(static_cast<u32>(ends[0]) + 1, MemoryOrder::release);
@@ -266,8 +306,8 @@ void install_child_signal(void* const context) noexcept {
     if (::sigaction(SIGCHLD, &action, nullptr) != 0) {
         child_pipe_read.store(0, MemoryOrder::release);
         child_pipe_write.store(0, MemoryOrder::release);
-        static_cast<void>(::close(ends[0]));
-        static_cast<void>(::close(ends[1]));
+        close_descriptor(ends[0]);
+        close_descriptor(ends[1]);
     }
 }
 
@@ -562,11 +602,17 @@ AcceptStep accept(LoopState& loop, const u32 listener) noexcept {
     const int descriptor = descriptor_of(loop.listeners[listener].handle);
     AcceptStep result;
     for (;;) {
+        int accepted = -1;
+        {
+            // The accept and its ledger entry are one critical step. A full
+            // ledger closes the connection and reads as EMFILE below.
+            const managed::CriticalScope step;
 #if defined(__APPLE__)
-        const int accepted = ::accept(descriptor, nullptr, nullptr);
+            accepted = posix::ledger_descriptor(::accept(descriptor, nullptr, nullptr));
 #else
-        const int accepted = ::accept4(descriptor, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC);
+            accepted = posix::ledger_descriptor(::accept4(descriptor, nullptr, nullptr, SOCK_NONBLOCK | SOCK_CLOEXEC));
 #endif
+        }
         if (accepted >= 0) {
             result.kind = AcceptStep::Kind::accepted;
             result.handle = static_cast<i64>(accepted);
@@ -665,12 +711,35 @@ OperationResult<i64> connect_local(const TextView name) noexcept {
     return OperationResult<i64>::success(static_cast<i64>(descriptor));
 }
 
+namespace {
+
+// Both ends of a pair the host just made, in the run's ledger; false with
+// errno EMFILE when it was full (both ends then closed).
+[[nodiscard]] bool record_pair(const int (&ends)[2]) noexcept {
+    if (posix::ledger_descriptor(ends[0]) < 0) {
+        static_cast<void>(::close(ends[1]));
+        return false;
+    }
+    if (posix::ledger_descriptor(ends[1]) < 0) {
+        posix::close_ledgered(ends[0]);
+        errno = EMFILE;
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
 OperationResult<HandlePair> open_pair(LoopState& loop) noexcept {
     static_cast<void>(loop);
     const Operation operation = "stxlib.io.open_pair";
     int ends[2] = {-1, -1};
+    // The pair and its ledger entries are one critical step; a full ledger
+    // refuses the pair (EMFILE, limit_exceeded).
+    const managed::CriticalScope step;
 #if defined(__APPLE__)
     bool made = ::socketpair(AF_UNIX, SOCK_STREAM, 0, ends) == 0;
+    if (made && !record_pair(ends)) made = false;
     if (made && (!posix::set_flags(ends[0]) || !posix::set_flags(ends[1]))) {
         const int error = errno;
         close_descriptor(ends[0]);
@@ -679,7 +748,7 @@ OperationResult<HandlePair> open_pair(LoopState& loop) noexcept {
         made = false;
     }
 #else
-    const bool made = ::socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0, ends) == 0;
+    const bool made = ::socketpair(AF_UNIX, SOCK_STREAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0, ends) == 0 && record_pair(ends);
 #endif
     if (!made) {
         const int error = errno;

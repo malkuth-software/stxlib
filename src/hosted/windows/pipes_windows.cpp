@@ -27,6 +27,7 @@
 #include "stxlib/pipes.hpp"
 
 #include "core/host_failure.hpp"
+#include "core/managed_runtime.hpp"
 #include "core/spin_lock.hpp"
 #include "hosted/host.hpp"
 #include "state/state.hpp"
@@ -96,10 +97,14 @@ void PipeReader::close() noexcept {
     if (handle_ == closed) return;
     const HANDLE handle = handle_of(handle_);
     handle_ = closed; // let go before releasing (AGENTS.md, rule 1)
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(handle)))) return;
     static_cast<void>(CloseHandle(handle));
 }
 
+// A system call's safe region (managed_runtime.hpp): a condemned run is
+// taken inside the read, or at its return.
 OperationResult<PipeRead> PipeReader::read(const MutableView<Byte> into) noexcept {
+    const managed::SafeRegion region(managed::SafeRegion::Kind::system_call);
     const Operation operation = "stxlib.pipes.read";
     STXLIB_REQUIRE(!into.empty(), "PipeReader::read: no room");
     if (handle_ == closed) {
@@ -128,10 +133,12 @@ void PipeWriter::close() noexcept {
     if (handle_ == closed) return;
     const HANDLE handle = handle_of(handle_);
     handle_ = closed;
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(handle)))) return;
     static_cast<void>(CloseHandle(handle));
 }
 
 OperationStatus PipeWriter::write_all(const View<Byte> bytes) noexcept {
+    const managed::SafeRegion region(managed::SafeRegion::Kind::system_call);
     const Operation operation = "stxlib.pipes.write";
     if (handle_ == closed) return host_failure::failed(ErrorKind::disposed, operation, HostCode::closed_handle);
     usize written = 0;
@@ -164,10 +171,27 @@ OperationResult<PipePair> create_pipe_t::operator()() const noexcept {
     // gives 4 KiB, and a writer that sends more than that before the reader
     // starts blocks (Shadow's probe, 2026-11-23: 4,000 of 16,000 bytes taken).
     constexpr DWORD pipe_buffer_bytes = 65536;
+    // The pipe and its ledger entries are one critical step; a full ledger
+    // refuses the pipe (managed_runtime.hpp).
+    const managed::CriticalScope step;
     if (CreatePipe(&read_end, &write_end, nullptr, pipe_buffer_bytes) == 0) {
         const DWORD error = GetLastError();
         return OperationResult<PipePair>::failure(
             host_failure::record(kind_of_open_failure(error), operation, HostCode::none, error_code(error)));
+    }
+    const bool read_kept =
+        managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(read_end)));
+    const bool write_kept = read_kept && managed::ledger_opened(managed::LedgerKind::descriptor,
+                                                                static_cast<u64>(reinterpret_cast<uptr>(write_end)));
+    if (!write_kept) {
+        if (read_kept) {
+            static_cast<void>(
+                managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(read_end))));
+        }
+        static_cast<void>(CloseHandle(read_end));
+        static_cast<void>(CloseHandle(write_end));
+        return OperationResult<PipePair>::failure(
+            host_failure::record(ErrorKind::limit_exceeded, operation, HostCode::table_full));
     }
     PipePair pair{};
     pair.reader = PipeReader::adopt(value_of(read_end));

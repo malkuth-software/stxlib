@@ -22,6 +22,7 @@
 #include "stxlib/capabilities.hpp"
 
 #include "core/host_failure.hpp"
+#include "core/managed_runtime.hpp"
 
 #include <cstdint>
 
@@ -89,18 +90,28 @@ OperationStatus open(Call& call, const i64 handle) noexcept {
     return OperationStatus::success();
 }
 
+// The duplicate and its ledger entry are one critical step.
 OperationStatus bind_thread(Call& call) noexcept {
+    const managed::CriticalScope step;
     HANDLE thread = nullptr;
     if (::DuplicateHandle(::GetCurrentProcess(), ::GetCurrentThread(), ::GetCurrentProcess(), &thread, 0, FALSE,
                           DUPLICATE_SAME_ACCESS) == FALSE) {
         return host_failure::failed(ErrorKind::foreign_failure, "stxlib.io.blocking_edge", HostCode::none,
                                     error_code(::GetLastError()));
     }
+    if (!managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(thread)))) {
+        static_cast<void>(::CloseHandle(thread));
+        return host_failure::failed(ErrorKind::limit_exceeded, "stxlib.io.blocking_edge", HostCode::table_full);
+    }
     __atomic_store_n(&call.thread, static_cast<i64>(reinterpret_cast<intptr_t>(thread)), __ATOMIC_SEQ_CST);
     return OperationStatus::success();
 }
 
+// A system call's safe region (managed_runtime.hpp), closed after leave:
+// a condemned run's cancelled call returns, the call is marked done, and
+// the region's exit takes the root.
 Step read(Call& call, const MutableView<Byte> into) noexcept {
+    const managed::SafeRegion region(managed::SafeRegion::Kind::system_call);
     if (!enter(call)) {
         Step result;
         result.kind = Step::Kind::cancelled;
@@ -116,6 +127,7 @@ Step read(Call& call, const MutableView<Byte> into) noexcept {
 }
 
 Step write(Call& call, const View<Byte> bytes) noexcept {
+    const managed::SafeRegion region(managed::SafeRegion::Kind::system_call);
     if (!enter(call)) {
         Step result;
         result.kind = Step::Kind::cancelled;
@@ -147,14 +159,23 @@ void cancel(Call& call) noexcept {
     }
 }
 
+// Through the run's ledger (managed_runtime.hpp), as on POSIX: not at all
+// when a killed run's root closed it already.
+void close_ledgered(const HANDLE handle) noexcept {
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(handle)))) {
+        return;
+    }
+    static_cast<void>(::CloseHandle(handle));
+}
+
 void close_handle(Call& call) noexcept {
-    if (call.handle != -1) static_cast<void>(::CloseHandle(handle_of(call.handle)));
+    if (call.handle != -1) close_ledgered(handle_of(call.handle));
     call.handle = -1;
 }
 
 void close(Call& call) noexcept {
     const HANDLE thread = handle_of(call.thread);
-    if (thread != nullptr) static_cast<void>(::CloseHandle(thread));
+    if (thread != nullptr) close_ledgered(thread);
     call.thread = 0;
 }
 

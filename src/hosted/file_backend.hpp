@@ -75,6 +75,9 @@ enum class FileStatus : u8 {
     bad_handle = 14,
     io_error = 15,
     out_of_memory = 16,
+    // A fixed table of ours is full: a ManagedThread run's ledger
+    // (managed_runtime.hpp), so the handle was closed unrecorded.
+    table_full = 17,
 };
 
 struct Outcome final {

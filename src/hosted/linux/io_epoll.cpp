@@ -18,6 +18,8 @@
 
 #include "hosted/posix/io_posix.hpp"
 
+#include "core/managed_runtime.hpp"
+
 #include "core/host_failure.hpp"
 #include "core/io/io_state.hpp"
 #include "hosted/io_backend.hpp"
@@ -115,24 +117,29 @@ usize record_bytes(const u32 streams, const u32 listeners) noexcept {
 
 OperationStatus open(LoopState& loop) noexcept {
     const Operation operation = "stxlib.io.create";
-    const int poller = ::epoll_create1(EPOLL_CLOEXEC);
+    // Each descriptor and its ledger entry are one critical step; a full
+    // ledger refuses them (EMFILE: limit_exceeded).
+    const managed::CriticalScope step;
+    const int poller = posix::ledger_descriptor(::epoll_create1(EPOLL_CLOEXEC));
     if (poller < 0) {
         const int error = errno;
-        return host_failure::failed(ErrorKind::foreign_failure, operation, HostCode::none, posix::errno_code(error));
+        const ErrorKind kind = error == EMFILE ? ErrorKind::limit_exceeded : ErrorKind::foreign_failure;
+        return host_failure::failed(kind, operation, HostCode::none, posix::errno_code(error));
     }
-    const int waker = ::eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
+    const int waker = posix::ledger_descriptor(::eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC));
     if (waker < 0) {
         const int error = errno;
-        static_cast<void>(::close(poller));
-        return host_failure::failed(ErrorKind::foreign_failure, operation, HostCode::none, posix::errno_code(error));
+        posix::close_ledgered(poller);
+        const ErrorKind kind = error == EMFILE ? ErrorKind::limit_exceeded : ErrorKind::foreign_failure;
+        return host_failure::failed(kind, operation, HostCode::none, posix::errno_code(error));
     }
     epoll_event event{};
     event.events = EPOLLIN;
     event.data.u32 = loop.tokens;
     if (::epoll_ctl(poller, EPOLL_CTL_ADD, waker, &event) != 0) {
         const int error = errno;
-        static_cast<void>(::close(waker));
-        static_cast<void>(::close(poller));
+        posix::close_ledgered(waker);
+        posix::close_ledgered(poller);
         return host_failure::failed(ErrorKind::foreign_failure, operation, HostCode::none, posix::errno_code(error));
     }
     loop.poller.handle = static_cast<i64>(poller);
@@ -145,8 +152,8 @@ void close(LoopState& loop) noexcept {
     const i64 poller = loop.poller.handle;
     loop.poller.wake_read = -1;
     loop.poller.handle = -1;
-    if (waker >= 0) static_cast<void>(::close(descriptor_of(waker)));
-    if (poller >= 0) static_cast<void>(::close(descriptor_of(poller)));
+    if (waker >= 0) posix::close_ledgered(descriptor_of(waker));
+    if (poller >= 0) posix::close_ledgered(descriptor_of(poller));
 }
 
 OperationResult<u32> wait(LoopState& loop, const bool block) noexcept {

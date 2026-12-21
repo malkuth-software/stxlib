@@ -4,7 +4,8 @@
 // CMakeLists.txt).
 //
 // Per-thread state (layout 10; notes planning/stages/E-thread-records.md):
-// the only thread_local is the Anchor below, trivially destructible
+// the thread_locals are the Anchor below and the ManagedThread profile's
+// poll words (core/managed_poll.hpp), both trivially destructible
 // (decision 2026-11-15, rule 2). On a thread's first touch, the block
 // holding its ThreadState and its consumer records is allocated through
 // the allocator (allocator.cpp), which never unwinds, linked into the
@@ -45,6 +46,8 @@
 // (thread_exit_backend::os_thread_id calls none).
 
 #include "state/state.hpp"
+
+#include "core/managed_poll.hpp"
 
 #include "hosted/stack_bounds_backend.hpp"
 #include "hosted/thread_exit_backend.hpp"
@@ -88,11 +91,35 @@ struct Anchor final {
 
 static_assert(std::is_trivially_destructible_v<Anchor>, "rule 2: every thread_local is trivially destructible");
 static_assert(sizeof(Anchor) <= 2112,
-              "the anchor (2,072 bytes by state.hpp's arithmetic, and hook_refused with its padding) is the only TLS "
+              "the anchor (2,080 bytes by state.hpp's arithmetic, and hook_refused with its padding) is the only TLS "
               "stxlib_state adds per thread");
 
 constinit thread_local Anchor anchor{};
 constinit ProcessState process_state_instance{};
+
+} // namespace
+
+} // namespace stxlib::state
+
+// The ManagedThread profile's per-thread words (core/managed_poll.hpp): the
+// second thread_local of stxlib_state, trivially destructible and
+// constant-initialised to zero, defined here once for every module, since
+// the pass reads it by its name from content in any of them, with default
+// visibility. Not on Windows, which exports no thread_local from a DLL: a
+// run's record is its slot's there, reached through a per-module pointer
+// (core/managed_poll.hpp, core/managed_thread.cpp).
+static_assert(std::is_trivially_destructible_v<stxlib::managed_poll::Words>,
+              "rule 2: every thread_local is trivially destructible");
+#if !defined(_WIN32)
+extern "C" {
+__attribute__((visibility("default"))) constinit thread_local stxlib::managed_poll::Words
+    stxlib_managed_poll_words{};
+}
+#endif
+
+namespace stxlib::state {
+
+namespace {
 
 // ---- the debugger anchor (stxlib/debugger_anchor.hpp) -----------------------------
 
