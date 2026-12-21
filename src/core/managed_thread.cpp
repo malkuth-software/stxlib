@@ -80,15 +80,31 @@ Slot* current_slot() noexcept {
 
 namespace {
 
+// Whether no foreign frame or lock is open on the run's thread: its poll
+// words' foreign depth (calls into code the profile did not instrument)
+// and foreign locks (ForeignLockScope, and the host locks the pass counts)
+// are both zero. A SafeRegion reached with a foreign depth was entered by
+// foreign code calling STXlib, so it is no safe point; STXlib's own calls
+// from instrumented content are never bracketed (the pass knows STXlib),
+// so a wait or system call content makes through STXlib is ours, at depth
+// zero. Read on the run's thread, or on Windows while it is suspended.
+bool foreign_clear(const Slot& slot) noexcept {
+    const managed_poll::Words* const words = slot.poll_words.load(std::memory_order_acquire);
+    if (words == nullptr) return true;
+    const bool result = (*words).foreign_depth.load(std::memory_order_relaxed) == 0 &&
+                        (*words).foreign_locks.load(std::memory_order_relaxed) == 0;
+    return result;
+}
+
 // Whether the run may be taken to its root here (managed_slot.hpp, "Safe
 // points only"): condemned, its root not entered, and no critical depth,
-// plain lock or foreign lock open.
+// plain lock, foreign frame or foreign lock open.
 bool may_take(const Slot& slot) noexcept {
     if (slot.condemned.load(std::memory_order_seq_cst) == 0) return false;
     if (slot.root_entered.load(std::memory_order_seq_cst) != 0) return false;
     if (slot.runtime_depth.load(std::memory_order_relaxed) != 0) return false;
     if (slot.plain_count.load(std::memory_order_relaxed) != 0) return false;
-    if (slot.foreign_depth.load(std::memory_order_relaxed) != 0) return false;
+    if (!foreign_clear(slot)) return false;
     return true;
 }
 
@@ -331,8 +347,7 @@ bool takeable_holding_one(const Slot& slot) noexcept {
     const bool result = slot.condemned.load(std::memory_order_seq_cst) != 0 &&
                         slot.root_entered.load(std::memory_order_seq_cst) == 0 &&
                         slot.runtime_depth.load(std::memory_order_relaxed) == 0 &&
-                        slot.foreign_depth.load(std::memory_order_relaxed) == 0 &&
-                        slot.plain_count.load(std::memory_order_relaxed) == 1;
+                        foreign_clear(slot) && slot.plain_count.load(std::memory_order_relaxed) == 1;
     return result;
 }
 
@@ -365,17 +380,17 @@ SafeRegion::~SafeRegion() {
     (*slot_).safe_depth.fetch_sub(1, std::memory_order_seq_cst);
 }
 
+// Counted in the thread's poll words (foreign_locks), with the host locks
+// the profile's pass counts there; only the thread writes them.
 void foreign_lock_entered() noexcept {
-    Slot* const slot = current_slot();
-    if (slot == nullptr) return;
-    (*slot).foreign_depth.fetch_add(1, std::memory_order_seq_cst);
+    static_cast<void>(stxlib_managed_poll_words.foreign_locks.fetch_add(1, std::memory_order_relaxed));
 }
 
 void foreign_lock_left() noexcept {
+    const u32 previous = stxlib_managed_poll_words.foreign_locks.fetch_sub(1, std::memory_order_relaxed);
+    if (previous != 1) return;
     Slot* const slot = current_slot();
-    if (slot == nullptr) return;
-    const u32 previous = (*slot).foreign_depth.fetch_sub(1, std::memory_order_seq_cst);
-    if (previous == 1) take_pending(*slot);
+    if (slot != nullptr) take_pending(*slot);
 }
 
 // ---- robust locks ------------------------------------------------------------
@@ -593,6 +608,10 @@ void managed_backend::run_slot(managed::Slot& slot) noexcept {
     slot.stack_high = flags.stack_high;
     slot.heartbeat_ns.store(managed::now_ns(), std::memory_order_relaxed);
     flags.managed = &slot;
+    // The thread's poll words, registered for the supervisor's condemn
+    // (send_preempt); a new run starts uncondemned.
+    stxlib_managed_poll_words.condemn.store(0, std::memory_order_relaxed);
+    slot.poll_words.store(&stxlib_managed_poll_words, std::memory_order_release);
     slot.entry(slot.stop, slot.context);
     managed::finish(slot, ManagedThreadState::ended);
     managed::leave(slot);
@@ -641,6 +660,11 @@ void check_budgets(Slot& slot, const i64 now) noexcept {
 void send_preempt(Slot& slot) noexcept {
     slot.signalling.store(1, std::memory_order_seq_cst);
     if (slot.root_entered.load(std::memory_order_seq_cst) == 0) {
+        // The profile's polls see the condemn (core/managed_poll.hpp): the
+        // thread's words are written only here, inside the signalling pair,
+        // so never after the thread ended (leave waits for it).
+        managed_poll::Words* const words = slot.poll_words.load(std::memory_order_acquire);
+        if (words != nullptr) (*words).condemn.store(1, std::memory_order_relaxed);
         static_cast<void>(managed_backend::preempt(slot));
         slot.preempt_attempts.fetch_add(1, std::memory_order_relaxed);
     }
@@ -812,11 +836,12 @@ void reset_slot(Slot& slot) noexcept {
     std::atomic<u32>* const flags[] = {&slot.condemned,       &slot.root_entered,     &slot.signalling,
                                        &slot.reclaimed_done,  &slot.thread_gone,      &slot.suspended_stuck,
                                        &slot.resume_failures, &slot.runtime_depth,    &slot.plain_count,
-                                       &slot.foreign_depth,   &slot.safe_depth,       &slot.interruptible_depth,
+                                       &slot.safe_depth,       &slot.interruptible_depth,
                                        &slot.preempt_attempts, &slot.sample_count,    &slot.overrun_count,
                                        &slot.ledger_count,    &slot.ledger_refused,   &slot.ledger_closed_at_kill,
                                        &slot.robust_count,    &slot.locks_broken};
     for (std::atomic<u32>* const flag : flags) (*flag).store(0, std::memory_order_relaxed);
+    slot.poll_words.store(nullptr, std::memory_order_relaxed);
     slot.heap_scope_depth = 0;
     slot.call_depth = 0;
     slot.wake.store(-1, std::memory_order_relaxed);
@@ -1260,3 +1285,14 @@ RobustLock::~RobustLock() {
 }
 
 } // namespace stxlib
+
+// The profile's poll slow path (core/managed_poll.hpp): a safe point when
+// the run is condemned with no critical depth, plain lock, foreign frame or
+// foreign lock open (take_at_safe_point does not return then); otherwise it
+// returns and the next poll asks again. Never a heartbeat. On a thread that
+// is no run it only returns.
+extern "C" void stxlib_managed_poll_slow() noexcept {
+    stxlib::managed::Slot* const slot = stxlib::managed::current_slot();
+    if (slot == nullptr) return;
+    stxlib::managed::take_at_safe_point(*slot);
+}

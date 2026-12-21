@@ -17,9 +17,13 @@
 // "Preemption"): a run reaches its root only at a safe point, where it is
 // provably outside any lock it could leave held: inside a SafeRegion
 // (managed_runtime.hpp; an STXlib wait, or a system call issued through
-// STXlib), at a cooperative stop check, or at ManagedThread::heartbeat,
-// and then only with critical depth, plain locks and foreign depth all
-// zero. Anywhere else a condemned run is abandoned (abandoned_unsafe): the
+// STXlib), at a cooperative stop check, at ManagedThread::heartbeat, or at
+// a poll of content compiled with the ManagedThread profile
+// (stxlib_managed_poll_slow, core/managed_poll.hpp), and then only with
+// critical depth, plain locks, and the poll words' foreign depth and
+// foreign locks all zero. The supervisor raises the poll words' condemn
+// inside the signalling pair (send_preempt), so never after the thread
+// ended. Anywhere else a condemned run is abandoned (abandoned_unsafe): the
 // owner lets it go at once, and the run's own root reclaims the range when
 // it next reaches a safe point or returns.
 //
@@ -48,6 +52,7 @@
 //     releasers before it decommits (seq_cst, the Dekker pair), so a
 //     release never reads or writes a page the reclaim returned.
 
+#include "core/managed_poll.hpp"
 #include "stxlib/managed_thread.hpp"
 #include "stxlib/types.hpp"
 
@@ -147,13 +152,17 @@ struct Slot final {
     std::atomic<u32> resume_failures{0};
 
     // Critical depth (the runtime's own: allocator, loader, heap), the
-    // plain locks held, the foreign locks held (ForeignLockScope: a
-    // library's own lock, such as Skia's SkMutex), and the open SafeRegions.
+    // plain locks held and the open SafeRegions. The foreign depth and the
+    // foreign locks (a library's own lock, such as Skia's SkMutex, through
+    // ForeignLockScope, and the host locks the profile's pass counts) are
+    // the thread's poll words (core/managed_poll.hpp), which the run
+    // registers at its start (poll_words; null until then and after the
+    // reset), so the supervisor can raise condemn in them.
     std::atomic<u32> runtime_depth{0};
     std::atomic<u32> plain_count{0};
-    std::atomic<u32> foreign_depth{0};
     std::atomic<u32> safe_depth{0};
     std::atomic<u32> interruptible_depth{0};
+    std::atomic<managed_poll::Words*> poll_words{nullptr};
     // ProcessHeapScope nesting (the run's thread only).
     u32 heap_scope_depth{0};
     // The condemn wake's host value (managed_runtime.hpp, condemn_wake), -1

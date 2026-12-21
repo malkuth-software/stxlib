@@ -4,7 +4,8 @@
 // CMakeLists.txt).
 //
 // Per-thread state (layout 10; notes planning/stages/E-thread-records.md):
-// the only thread_local is the Anchor below, trivially destructible
+// the thread_locals are the Anchor below and the ManagedThread profile's
+// poll words (core/managed_poll.hpp), both trivially destructible
 // (decision 2026-11-15, rule 2). On a thread's first touch, the block
 // holding its ThreadState and its consumer records is allocated through
 // the allocator (allocator.cpp), which never unwinds, linked into the
@@ -45,6 +46,8 @@
 // (thread_exit_backend::os_thread_id calls none).
 
 #include "state/state.hpp"
+
+#include "core/managed_poll.hpp"
 
 #include "hosted/stack_bounds_backend.hpp"
 #include "hosted/thread_exit_backend.hpp"
@@ -93,6 +96,31 @@ static_assert(sizeof(Anchor) <= 2112,
 
 constinit thread_local Anchor anchor{};
 constinit ProcessState process_state_instance{};
+
+} // namespace
+
+} // namespace stxlib::state
+
+// The ManagedThread profile's per-thread words (core/managed_poll.hpp): the
+// second thread_local of stxlib_state, trivially destructible and
+// constant-initialised to zero, defined here once for every module, since
+// the pass reads it by its name from content in any of them. Default
+// visibility on ELF and Mach-O; Windows exports no thread_local from a DLL,
+// so there each module that links stxlib_state statically has its own.
+static_assert(std::is_trivially_destructible_v<stxlib::managed_poll::Words>,
+              "rule 2: every thread_local is trivially destructible");
+#if defined(_WIN32)
+#define STXLIB_POLL_WORDS_VISIBILITY
+#else
+#define STXLIB_POLL_WORDS_VISIBILITY __attribute__((visibility("default")))
+#endif
+extern "C" {
+STXLIB_POLL_WORDS_VISIBILITY constinit thread_local stxlib::managed_poll::Words stxlib_managed_poll_words{};
+}
+
+namespace stxlib::state {
+
+namespace {
 
 // ---- the debugger anchor (stxlib/debugger_anchor.hpp) -----------------------------
 

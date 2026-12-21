@@ -68,9 +68,12 @@
 // to its root only where it is provably outside any lock: parked in an
 // STXlib wait (a ConditionVariable wait, a sleep, a RobustMutex wait),
 // inside a system call issued through STXlib (the blocking I/O edge; the
-// late return lands in the root), at stop_point(), or at heartbeat(), and
-// then only with no Mutex, no ForeignLockScope and no STXlib critical
-// section open. Nowhere else, on any host: the preempt (POSIX: a dedicated
+// late return lands in the root), at stop_point(), at heartbeat(), or at a
+// poll the ManagedThread profile's pass put in content
+// (src/core/managed_poll.hpp), and then only with no Mutex, no
+// ForeignLockScope, no host lock the pass counted, no call into foreign
+// code (code the profile did not instrument; content's own calls into
+// STXlib are not foreign) and no STXlib critical section open. Nowhere else, on any host: the preempt (POSIX: a dedicated
 // signal; Windows: a suspension) records the program counter and a stack
 // sample for the diagnostics, and takes the run only inside a system call
 // STXlib issued (POSIX: the handler jumps to the root; Windows: the call is
@@ -383,8 +386,9 @@ private:
 
 // A foreign library's own lock is held (Skia's SkMutex, through stx_skia's
 // process-scope hooks): while one is open the run is at no safe point, so it
-// is never taken with the lock held. Opens and closes on one thread; nests.
-// Nothing on other threads.
+// is never taken with the lock held. Counted in the thread's foreign locks
+// (src/core/managed_poll.hpp), with the host locks the profile's pass
+// counts. Opens and closes on one thread; nests. Nothing on other threads.
 class ForeignLockScope final {
 public:
     ForeignLockScope() noexcept;
