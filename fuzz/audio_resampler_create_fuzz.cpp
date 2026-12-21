@@ -21,8 +21,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <source_location>
 #include <vector>
 
 namespace {
@@ -33,8 +35,11 @@ using stxlib::audio::detail::Resampler;
 using stxlib::audio::detail::ResamplerConfig;
 using stxlib::audio::detail::ResamplerRefusal;
 
-void require(const bool condition) {
-    if (!condition) std::abort();
+// A broken promise: the line that caught it, then a trap.
+void require(const bool condition, const std::source_location where = std::source_location::current()) {
+    if (condition) return;
+    std::fprintf(stderr, "%s:%u: promise broken\n", where.file_name(), static_cast<unsigned>(where.line()));
+    std::abort();
 }
 
 constexpr usize call_bound = 8192;
@@ -83,9 +88,18 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* const data, const std:
 }
 
 #if defined(STXLIB_AUDIO_FUZZ_STANDALONE)
-#include <cstdio>
+#include "shard.hpp"
 
-int main() {
+// `--shard K/N` runs the inputs whose round is K modulo N (tests/shard.hpp):
+// every part draws the whole stream, so the N parts run exactly the inputs
+// of the whole, sized per sanitizer in CMakeLists.txt.
+int main(const int argument_count, char** const arguments) {
+    stxlib_tests::Shard shard{};
+    if (!stxlib_tests::shard_from_arguments(argument_count, arguments, shard)) {
+        std::fprintf(stderr, "%s: --shard takes K/N with K < N\n", "stxlib_audio_resampler_create_fuzz_standalone");
+        return 2;
+    }
+    usize ran = 0;
     std::uint64_t state = 0xD1B54A32D192ED03U;
     std::uint8_t input[40]{};
     for (int round = 0; round < 150; ++round) {
@@ -97,9 +111,11 @@ int main() {
         }
         // Most rounds explore real designs; the rest arbitrary bits.
         if (round % 4 != 0) input[32] = static_cast<std::uint8_t>(input[32] | 0x80U);
+        if (!shard.owns(static_cast<unsigned long long>(round))) continue;
+        ++ran;
         static_cast<void>(LLVMFuzzerTestOneInput(input, sizeof(input)));
     }
-    std::printf("stxlib_audio_resampler_create_fuzz_standalone: 150 inputs\n");
+    std::printf("stxlib_audio_resampler_create_fuzz_standalone: %zu of 150 inputs\n", ran);
     return 0;
 }
 #endif

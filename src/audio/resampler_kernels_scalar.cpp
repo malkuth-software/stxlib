@@ -4,19 +4,28 @@
 
 #include "audio/resampler_kernels.hpp"
 
-#define STXLIB_AUDIO_LEVEL 0
-#define STXLIB_AUDIO_VARIANT resampler_scalar
+#include "stxlib/simd.hpp"
+#include "stxlib/types.hpp"
+
+namespace stxlib::audio::detail::resampler_scalar {
+
+constexpr simd::Level tier_level = simd::Level::scalar;
+
+namespace {
+#include "audio/resampler_lanes_scalar.inc"
+} // namespace
+
 #include "audio/resampler_kernels.inc"
-#undef STXLIB_AUDIO_LEVEL
-#undef STXLIB_AUDIO_VARIANT
+
+} // namespace stxlib::audio::detail::resampler_scalar
 
 namespace stxlib::audio::detail {
 
 const ResamplerKernels& resampler_kernels_for(const simd::Level level) noexcept {
-#if defined(STXLIB_AUDIO_TIER_AVX2)
+#if defined(__x86_64__) || defined(_M_X64)
     if (level == simd::Level::avx2_fma) return resampler_avx2::kernels;
 #endif
-#if defined(STXLIB_AUDIO_TIER_V128)
+#if defined(__x86_64__) || defined(_M_X64) || defined(__aarch64__) || defined(_M_ARM64)
     if (level == simd::Level::avx2_fma || level == simd::Level::vector128) return resampler_v128::kernels;
 #endif
     static_cast<void>(level);

@@ -3,10 +3,32 @@
 
 #include "audio/resampler_kernels.hpp"
 
-#if defined(STXLIB_AUDIO_TIER_V128)
-#define STXLIB_AUDIO_LEVEL 1
-#define STXLIB_AUDIO_VARIANT resampler_v128
+#include "stxlib/simd.hpp"
+#include "stxlib/types.hpp"
+
+#if defined(__x86_64__) || defined(_M_X64) || defined(__aarch64__) || defined(_M_ARM64)
+
+#if defined(__x86_64__) || defined(_M_X64)
+#include <emmintrin.h>
+#else
+#include <arm_neon.h>
+#endif
+
+namespace stxlib::audio::detail::resampler_v128 {
+
+constexpr simd::Level tier_level = simd::Level::vector128;
+
+namespace {
+#if defined(__x86_64__) || defined(_M_X64)
+#include "audio/resampler_lanes_sse2.inc"
+#else
+#include "audio/resampler_lanes_neon.inc"
+#endif
+using Wide = Narrow;
+} // namespace
+
 #include "audio/resampler_kernels.inc"
-#undef STXLIB_AUDIO_LEVEL
-#undef STXLIB_AUDIO_VARIANT
+
+} // namespace stxlib::audio::detail::resampler_v128
+
 #endif

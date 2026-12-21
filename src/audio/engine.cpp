@@ -61,6 +61,16 @@ u64 frames_for(const Duration duration, const u32 rate) noexcept {
     return result;
 }
 
+// A resampler's delay in thousandths of an input frame, for a word another
+// thread reads.
+u32 latency_thousandths_of(const Resampler& resampler) noexcept {
+    const double thousandths = resampler.latency_in() * 1000.0 + 0.5;
+    if (!(thousandths > 0.0)) return 0;
+    if (thousandths >= 4294967295.0) return u32_max;
+    const u32 result = static_cast<u32>(thousandths);
+    return result;
+}
+
 Duration duration_of(const double frames, const u32 rate) noexcept {
     if (rate == 0 || !(frames > 0.0)) return Duration();
     const double nanoseconds = frames * 1.0e9 / static_cast<double>(rate);
@@ -164,6 +174,7 @@ OperationStatus Engine::prepare_input(const DeviceFormat& device) noexcept {
         const ResamplerRefusal refusal = Resampler::create(config, path.resampler);
         if (refusal == ResamplerRefusal::out_of_memory) return exhausted();
         if (refusal != ResamplerRefusal::none) return invalid("input rate pair");
+        path.latency_thousandths.store(latency_thousandths_of(path.resampler), MemoryOrder::release);
     }
     path.correction = 0.0;
     // Room for the converted frames of one device call at the largest ratio
@@ -326,7 +337,8 @@ StreamFacts Engine::facts() const noexcept {
         result.input_format = input_.device.format;
         result.input_channels = input_.device.channels;
         result.input_period_frames = input_.device.period_frames;
-        const double resampler_frames = input_.resample ? input_.resampler.latency_in() : 0.0;
+        const double resampler_frames =
+            input_.resample ? static_cast<double>(input_.latency_thousandths.load(MemoryOrder::acquire)) / 1000.0 : 0.0;
         // Duplex: the inventory the drift control holds; capture-only: the
         // block the ring gathers before the program is called.
         double ring_frames = static_cast<double>(block_frames_ != 0 ? block_frames_ : default_variable_block);
@@ -552,6 +564,7 @@ void Engine::track_drift() noexcept {
     path.correction += change;
     const double nominal = path.resampler.nominal_ratio();
     static_cast<void>(path.resampler.set_ratio(nominal * (1.0 + path.correction)));
+    path.latency_thousandths.store(latency_thousandths_of(path.resampler), MemoryOrder::release);
 }
 
 void Engine::capture_floats(const float* const in, const u32 frames, const DeviceTiming& timing) noexcept {

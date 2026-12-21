@@ -13,7 +13,8 @@
 //     past its capacity;
 //   - the proved invariants hold after every call;
 //   - the selected tier and the scalar tier give the same counts and the
-//     same bits (resampler_kernels.hpp).
+//     same bits (resampler_kernels.hpp), a NaN matching any NaN (its
+//     payload is the hardware's and the operand order's, see same_bits).
 //
 // Build: STXLIB_AUDIO_FUZZ=ON with Clang (-fsanitize=fuzzer); see
 // CMakeLists.txt. With STXLIB_AUDIO_FUZZ_STANDALONE the same entry runs
@@ -26,8 +27,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <source_location>
 #include <vector>
 
 namespace {
@@ -38,8 +41,11 @@ using stxlib::audio::detail::Resampler;
 using stxlib::audio::detail::ResamplerConfig;
 using stxlib::audio::detail::ResamplerRefusal;
 
-void require(const bool condition) {
-    if (!condition) std::abort();
+// A broken promise: the line that caught it, then a trap.
+void require(const bool condition, const std::source_location where = std::source_location::current()) {
+    if (condition) return;
+    std::fprintf(stderr, "%s:%u: promise broken\n", where.file_name(), static_cast<unsigned>(where.line()));
+    std::abort();
 }
 
 constexpr usize prototypes = 16;
@@ -67,8 +73,28 @@ void prepare() {
     pairs = storage;
 }
 
+bool is_nan_bits(const u32 bits) {
+    const bool nan = (bits & 0x7F800000U) == 0x7F800000U && (bits & 0x007FFFFFU) != 0;
+    return nan;
+}
+
+// The same bits, except that any NaN matches any NaN. The input is any
+// float bits, so NaNs reach the filters; IEEE 754 leaves which operand's
+// payload (and sign) a NaN result carries to the hardware and to the
+// operand order, which the tiers do not share (a vector multiply takes the
+// tap first, the reference the sample, and the compiler may commute either).
+// Every non-NaN value is still compared bit for bit.
 bool same_bits(const std::vector<float>& a, const std::vector<float>& b, const usize floats) {
-    return std::memcmp(a.data(), b.data(), floats * sizeof(float)) == 0;
+    for (usize index = 0; index < floats; ++index) {
+        u32 left = 0;
+        u32 right = 0;
+        std::memcpy(&left, &a[index], sizeof(left));
+        std::memcpy(&right, &b[index], sizeof(right));
+        if (left == right) continue;
+        if (is_nan_bits(left) && is_nan_bits(right)) continue;
+        return false;
+    }
+    return true;
 }
 
 // The output FIFO's capacity bounds one call's output: a capacity at or
@@ -153,9 +179,18 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* const data, const std:
 }
 
 #if defined(STXLIB_AUDIO_FUZZ_STANDALONE)
-#include <cstdio>
+#include "shard.hpp"
 
-int main() {
+// `--shard K/N` runs the inputs whose round is K modulo N (tests/shard.hpp):
+// every part draws the whole stream, so the N parts run exactly the inputs
+// of the whole, sized per sanitizer in CMakeLists.txt.
+int main(const int argument_count, char** const arguments) {
+    stxlib_tests::Shard shard{};
+    if (!stxlib_tests::shard_from_arguments(argument_count, arguments, shard)) {
+        std::fprintf(stderr, "%s: --shard takes K/N with K < N\n", "stxlib_audio_resampler_stream_fuzz_standalone");
+        return 2;
+    }
+    usize ran = 0;
     std::uint64_t state = 0x9E3779B97F4A7C15U;
     std::vector<std::uint8_t> input;
     for (int round = 0; round < 3000; ++round) {
@@ -170,9 +205,11 @@ int main() {
             state ^= state << 17U;
             input[index] = static_cast<std::uint8_t>(state >> 24U);
         }
+        if (!shard.owns(static_cast<unsigned long long>(round))) continue;
+        ++ran;
         static_cast<void>(LLVMFuzzerTestOneInput(input.data(), input.size()));
     }
-    std::printf("stxlib_audio_resampler_stream_fuzz_standalone: 3000 inputs\n");
+    std::printf("stxlib_audio_resampler_stream_fuzz_standalone: %zu of 3000 inputs\n", ran);
     return 0;
 }
 #endif

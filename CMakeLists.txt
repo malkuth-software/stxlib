@@ -2005,7 +2005,16 @@ if(STXLIB_TESTS)
         target_link_libraries(stxlib_${test_name}_tests PRIVATE stxlib::audio)
         target_include_directories(stxlib_${test_name}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
-        add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
+        if(NOT test_name STREQUAL "audio_resampler")
+            add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
+        endif()
+    endforeach()
+    # The resampler's tests in parts (tests/audio_resampler_tests.cpp,
+    # --part): the whole program took 170 s under TSan and 61 s under ASan
+    # (STXlib CI, 2026-12-20). The parts run every check of the whole.
+    add_test(NAME stxlib_audio_resampler_tests COMMAND stxlib_audio_resampler_tests --part tiers)
+    foreach(part IN ITEMS stereo tones-1 tones-2 tones-3 tones-4 snr chunking whole-1 whole-2 whole-3)
+        add_test(NAME stxlib_audio_resampler_${part} COMMAND stxlib_audio_resampler_tests --part ${part})
     endforeach()
     set_tests_properties(stxlib_audio_layers_tests PROPERTIES TIMEOUT 120)
     # The resampler kernels' loads and stores against the proofs' extents
@@ -2025,12 +2034,20 @@ if(STXLIB_TESTS)
     foreach(fuzz_name IN ITEMS audio_resampler_stream audio_resampler_create)
         add_executable(stxlib_${fuzz_name}_fuzz_standalone fuzz/${fuzz_name}_fuzz.cpp)
         target_link_libraries(stxlib_${fuzz_name}_fuzz_standalone PRIVATE stxlib::audio)
-        target_include_directories(stxlib_${fuzz_name}_fuzz_standalone PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_include_directories(stxlib_${fuzz_name}_fuzz_standalone PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/tests)
         target_compile_definitions(stxlib_${fuzz_name}_fuzz_standalone PRIVATE STXLIB_AUDIO_FUZZ_STANDALONE)
         target_compile_options(stxlib_${fuzz_name}_fuzz_standalone PRIVATE ${stxlib_test_warnings})
-        add_test(NAME stxlib_${fuzz_name}_fuzz_standalone COMMAND stxlib_${fuzz_name}_fuzz_standalone)
-        set_tests_properties(stxlib_${fuzz_name}_fuzz_standalone PROPERTIES TIMEOUT 60)
     endforeach()
+    # In parts by configuration (--shard, tests/shard.hpp), each under the
+    # 60 s budget: the create run took 46 to 53 s whole in the plain and
+    # Debug trees and over 60 s on Windows and under ASan and TSan; the
+    # stream run 10 s in Release and 40 s under TSan before its abort
+    # (STXlib CI, 2026-12-20). The parts run exactly the inputs of the whole.
+    stxlib_add_sanitizer_shards(stxlib_audio_resampler_create_fuzz_standalone 3 7 TSAN 9
+        COMMAND stxlib_audio_resampler_create_fuzz_standalone)
+    stxlib_add_sanitizer_shards(stxlib_audio_resampler_stream_fuzz_standalone 2 4 TSAN 8
+        COMMAND stxlib_audio_resampler_stream_fuzz_standalone)
     option(STXLIB_AUDIO_FUZZ "Build stxlib::audio's resampler libFuzzer drivers (Clang)" OFF)
     if(STXLIB_AUDIO_FUZZ)
         foreach(fuzz_name IN ITEMS audio_resampler_stream audio_resampler_create)

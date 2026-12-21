@@ -185,6 +185,10 @@ private:
         // Set by the program side after an input underflow: the capture
         // side tops the ring up to the new level with silence once.
         AtomicWord prime{0};
+        // The resampler's delay in thousandths of a device frame, as the
+        // capture side last set its ratio: facts() reads it from the
+        // owner's thread while the capture side retunes the resampler.
+        AtomicWord latency_thousandths{0};
         double correction{0.0};        // the ratio's relative correction now
         bool ready{false};
     };
