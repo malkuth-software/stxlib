@@ -15,7 +15,9 @@
 #include "hosted/process_backend.hpp"
 
 #include "core/host_failure.hpp"
+#include "state/state.hpp"
 
+#include <atomic>
 #include <cstring>
 
 #include <OS.h>
@@ -27,12 +29,6 @@ extern char** __libc_argv;
 }
 
 namespace stxlib::process_backend {
-
-namespace {
-
-u64 peak_seen = 0;
-
-} // namespace
 
 OperationStatus arguments(const usize limit, Growable<char>& raw) noexcept {
     const Operation operation = "stxlib.process.arguments";
@@ -78,9 +74,10 @@ OperationStatus memory(ProcessMemory& report) noexcept {
     report.resident_bytes = resident;
     // Read and written by whichever thread asks; a lost update only lowers
     // the reported peak to a reading that was itself true.
-    const u64 previous = __atomic_load_n(&peak_seen, __ATOMIC_RELAXED);
+    std::atomic<u64>& peak_seen = state::current_process().peak_resident_seen;
+    const u64 previous = peak_seen.load(std::memory_order_relaxed);
     const u64 peak = resident > previous ? resident : previous;
-    __atomic_store_n(&peak_seen, peak, __ATOMIC_RELAXED);
+    peak_seen.store(peak, std::memory_order_relaxed);
     report.peak_resident_bytes = peak;
     return OperationStatus::success();
 }

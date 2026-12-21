@@ -958,16 +958,17 @@ void pages_flipped() {
 // ---- the public API where the family has no surface ---------------------------
 
 void open_where_unsupported() {
-#if !defined(__FreeBSD__) && !(defined(__linux__) && !defined(__ANDROID__) && !defined(__EMSCRIPTEN__))
-    CHECK(!stxlib::capability_supported(stxlib::Capability::display_surface));
-    stxlib::OperationResult<stxlib::Surface> opened = stxlib::open_surface();
-    CHECK(opened.failed());
-    if (opened.failed()) CHECK((*opened.error()).kind() == stxlib::ErrorKind::unsupported);
-    // The claim was given back: a second try fails the same way, not busy.
-    stxlib::OperationResult<stxlib::Surface> again = stxlib::open_surface();
-    CHECK(again.failed());
-    if (again.failed()) CHECK((*again.error()).kind() == stxlib::ErrorKind::unsupported);
-#endif
+    // Where the capability says no surface (a family without one, or a
+    // Linux build without the kernel's headers), the built backend agrees.
+    if (!stxlib::capability_supported(stxlib::Capability::display_surface)) {
+        stxlib::OperationResult<stxlib::Surface> opened = stxlib::open_surface();
+        CHECK(opened.failed());
+        if (opened.failed()) CHECK((*opened.error()).kind() == stxlib::ErrorKind::unsupported);
+        // The claim was given back: a second try fails the same way, not busy.
+        stxlib::OperationResult<stxlib::Surface> again = stxlib::open_surface();
+        CHECK(again.failed());
+        if (again.failed()) CHECK((*again.error()).kind() == stxlib::ErrorKind::unsupported);
+    }
     CHECK(stxlib::capability_name(stxlib::Capability::display_surface) == stxlib::TextView("display_surface"));
 }
 

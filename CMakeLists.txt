@@ -845,13 +845,31 @@ else()
 endif()
 # The display surface (surface.hpp): the framebuffer, the virtual terminal
 # and evdev on FreeBSD and Linux (one shared file, one thin file per
-# system); every other family reports it unsupported.
+# system); every other family reports it unsupported. On Linux the kernel's
+# <linux/fb.h>, <linux/input.h>, <linux/kd.h> and <linux/vt.h> are needed,
+# which a toolchain need not carry (the musl container's has no kernel
+# headers, as for ALSA's <sound/asound.h> below): where one is missing the
+# surface is not built, and STXLIB_SURFACE_UNSUPPORTED tells
+# src/core/capabilities.cpp, so display_surface answers false there.
+set(stxlib_surface_framebuffer OFF)
 if(CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
+    set(stxlib_surface_framebuffer ON)
     list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/surface_framebuffer.cpp
          src/hosted/freebsd/surface_framebuffer_freebsd.cpp)
 elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN)
-    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/surface_framebuffer.cpp
-         src/hosted/linux/surface_framebuffer_linux.cpp)
+    include(CheckIncludeFileCXX)
+    check_include_file_cxx("linux/fb.h" STXLIB_HAVE_LINUX_FB_H)
+    check_include_file_cxx("linux/input.h" STXLIB_HAVE_LINUX_INPUT_H)
+    check_include_file_cxx("linux/kd.h" STXLIB_HAVE_LINUX_KD_H)
+    check_include_file_cxx("linux/vt.h" STXLIB_HAVE_LINUX_VT_H)
+    if(STXLIB_HAVE_LINUX_FB_H AND STXLIB_HAVE_LINUX_INPUT_H AND STXLIB_HAVE_LINUX_KD_H AND STXLIB_HAVE_LINUX_VT_H)
+        set(stxlib_surface_framebuffer ON)
+        list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/surface_framebuffer.cpp
+             src/hosted/linux/surface_framebuffer_linux.cpp)
+    else()
+        message(STATUS "stxlib: no Linux framebuffer, input or terminal headers; the display surface is not built")
+        list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/surface_unsupported.cpp)
+    endif()
 else()
     list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/surface_unsupported.cpp)
 endif()
@@ -869,6 +887,7 @@ target_include_directories(stxlib_boundary
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_features(stxlib_boundary PUBLIC cxx_std_20)
 target_compile_definitions(stxlib_boundary PRIVATE
+    $<$<AND:$<PLATFORM_ID:Linux>,$<NOT:$<BOOL:${stxlib_surface_framebuffer}>>>:STXLIB_SURFACE_UNSUPPORTED>
     $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>
     $<$<BOOL:${stxlib_tags_on}>:STXLIB_ALLOCATION_TAGS>
     $<$<BOOL:${stxlib_lock_checks_on}>:STXLIB_LOCK_CHECKS>)
