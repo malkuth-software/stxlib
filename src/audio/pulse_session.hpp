@@ -107,10 +107,9 @@ public:
     void begin(const SessionSetup& setup, const SessionHandler& handler) noexcept;
 
     // Server bytes, in any cut. Returns false once the session has ended
-    // (a violation, an AUTH refused, a reply out of turn). A stream is
-    // granted only with the spec it was requested with (no fix_* flag is
-    // sent, so a server that grants another spec breaks the request): any
-    // other spec is the create's error reply.
+    // (a violation, an AUTH refused, a reply out of turn). A stream's
+    // granted spec may differ from the request's (a mono source, a device
+    // at another rate); the backend admits it (Engine::admit).
     bool receive(View<Byte> bytes) noexcept;
     // The server closed the connection.
     void server_closed() noexcept;

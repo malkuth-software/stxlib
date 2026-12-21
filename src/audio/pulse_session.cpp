@@ -14,12 +14,6 @@ constexpr usize outgoing_capacity = 16384;
 // request we send in the layout we write.
 constexpr u32 minimum_server_version = 13;
 
-bool same_spec(const SampleSpec& granted, const SampleSpec& requested) noexcept {
-    const bool same =
-        granted.format == requested.format && granted.channels == requested.channels && granted.rate == requested.rate;
-    return same;
-}
-
 } // namespace
 
 OperationStatus Session::allocate() noexcept {
@@ -239,9 +233,8 @@ void Session::handle_error(const u32 request_tag, const u32 code) noexcept {
     // stream it named is gone, which its own notice reports.
 }
 
-// A create request answered with an error, or granted with a spec other
-// than the request's: a recreate reports it to its owner, a first create
-// ends the session.
+// A create request answered with an error: a recreate reports it to its
+// owner, a first create ends the session.
 void Session::create_refused(const Direction direction) noexcept {
     const bool playback = direction == Direction::playback;
     (playback ? playback_create_ : record_create_).finish();
@@ -323,16 +316,6 @@ void Session::handle_reply(const u32 request_tag, TagReader& reader) noexcept {
         if (!read) {
             end();
             emit(PulseSignal::protocol_violation, playback ? Direction::playback : Direction::capture);
-            return;
-        }
-        const SampleSpec& requested = playback ? setup_.playback_request.spec : setup_.capture_request.spec;
-        if (!same_spec(reply.spec, requested)) {
-            // The stream exists on the server with a spec we did not ask
-            // for; it is not ours to use: delete it, then refuse.
-            ControlPacket packet(playback ? Command::delete_playback_stream : Command::delete_record_stream,
-                                 next_tag());
-            send_packet(build_stream_command(packet, reply.channel));
-            create_refused(playback ? Direction::playback : Direction::capture);
             return;
         }
         if (playback) {
