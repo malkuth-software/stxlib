@@ -194,7 +194,7 @@ public:
     [[nodiscard]] Backend kind() const noexcept override { return Backend::oss; }
     [[nodiscard]] OperationStatus open(Engine& engine) noexcept override;
     [[nodiscard]] OperationStatus start() noexcept override;
-    void stop() noexcept override;
+    [[nodiscard]] OperationStatus stop() noexcept override;
     void close() noexcept override;
 
 private:
@@ -225,7 +225,8 @@ OperationStatus OssBackend::open(Engine& engine) noexcept {
             close();
             return open_failure(error);
         }
-        const OperationStatus prepared = engine.prepare_output(output_.format);
+        const OperationResult<AdmittedFormat> admitted = engine.admit(output_.format);
+        const OperationStatus prepared = admitted.failed() ? admitted.status() : engine.prepare_output(*admitted.value());
         if (prepared.failed()) {
             close();
             return prepared;
@@ -238,7 +239,8 @@ OperationStatus OssBackend::open(Engine& engine) noexcept {
             close();
             return open_failure(error);
         }
-        const OperationStatus prepared = engine.prepare_input(input_.format);
+        const OperationResult<AdmittedFormat> admitted = engine.admit(input_.format);
+        const OperationStatus prepared = admitted.failed() ? admitted.status() : engine.prepare_input(*admitted.value());
         if (prepared.failed()) {
             close();
             return prepared;
@@ -262,8 +264,8 @@ OperationStatus OssBackend::start() noexcept {
     return OperationStatus::success();
 }
 
-void OssBackend::stop() noexcept {
-    if (!thread_running_) return;
+OperationStatus OssBackend::stop() noexcept {
+    if (!thread_running_) return OperationStatus::success();
     thread_.request_stop();
     const Byte one = 1;
     // stxc-wait: peer the wake pipe is non-blocking (pipe2 O_NONBLOCK): never blocks
@@ -278,10 +280,11 @@ void OssBackend::stop() noexcept {
     // Drop what is queued.
     if (output_.fd >= 0) static_cast<void>(control(output_.fd, SNDCTL_DSP_HALT_OUTPUT, nullptr));
     if (input_.fd >= 0) static_cast<void>(control(input_.fd, SNDCTL_DSP_HALT_INPUT, nullptr));
+    return OperationStatus::success();
 }
 
 void OssBackend::close() noexcept {
-    stop();
+    static_cast<void>(stop());
     close_fd(output_.fd);
     close_fd(input_.fd);
     close_fd(wake_[0]);

@@ -23,6 +23,28 @@
 //     sets a flag and the wake event here;
 //   - MMCSS ("Pro Audio", avrt) raises the device thread's class.
 //
+// Who owns what (security audit 2026-12-20, R-050). Everything the device
+// thread touches is a WasapiDevice in its own block from the library
+// allocator, held by two references, the owner's (WasapiBackend) and the
+// thread's; the last one out destroys it. The thread copies what it needs
+// of the engine's configuration before it starts (DeviceSetup), so its
+// open phase never reads the engine. After the go it calls the engine
+// only inside the gate (gate_: 0 free, 1 the device thread in a pass, 2
+// closed), which close() shuts before the engine can go. Commands carry a
+// sequence number, so an answer is to the command asked, and a start that
+// timed out is withdrawn if the thread has not taken it.
+//   - start and stop wait for the thread's answer within command_limit;
+//     stop's timeout is a failure (the callback may still run), not a
+//     silent return.
+//   - close shuts the gate, waiting at most close_limit for a pass in
+//     progress, then waits at most close_limit for the thread to end and
+//     joins it, or abandons it: an abandoned thread holds its own
+//     reference and never enters the engine again, so the owner returns.
+//     The one wait close cannot bound is a pass that is inside the
+//     program's own callback (the engine is never released under it):
+//     a callback must return, and close waits for the one in progress
+//     (StreamCallbacks, audio.hpp).
+//
 // STXlib's own Windows API headers (src/hosted/windows/api/) do not carry
 // mmdeviceapi.h and audioclient.h; the few interfaces we call are declared
 // below in vtable order (Learn's interface pages list the methods in that
@@ -30,6 +52,7 @@
 
 #include "audio/backend.hpp"
 
+#include "stxlib/memory.hpp"
 #include "stxlib/text.hpp"
 #include "stxlib/threads.hpp"
 
@@ -41,6 +64,8 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+#include <new>
+
 #include <windows.h>
 
 #include <avrt.h>
@@ -166,6 +191,16 @@ constexpr DWORD speaker_front_center = 0x4;
 
 constexpr usize device_thread_stack = 262144;
 constexpr Duration open_limit = Duration::seconds(5);
+constexpr Duration command_limit = Duration::seconds(2);
+constexpr Duration close_limit = Duration::seconds(2);
+// The gate (the header).
+constexpr u32 gate_free = 0;
+constexpr u32 gate_in_pass = 1;
+constexpr u32 gate_closed = 2;
+// Commands, in the low two bits of command_ and done_; the sequence above.
+constexpr u32 command_start = 1;
+constexpr u32 command_stop = 2;
+constexpr u32 command_mask = 3;
 
 template <typename Interface>
 void release(Interface*& object) noexcept {
@@ -229,13 +264,28 @@ void raise_audio_thread_priority(const Duration period) noexcept {
     static_cast<void>(AvSetMmThreadCharacteristicsW(L"Pro Audio", &task));
 }
 
-class WasapiBackend;
+class WasapiDevice;
 
-// The system thread's view of the backend: it sets flags and the wake
+// What the device thread needs of the engine's configuration, copied on
+// the owner's thread before the thread starts.
+struct DeviceSetup final {
+    DeviceText output_device{};
+    DeviceText input_device{};
+    u32 rate{0};
+    u32 output_channels{0};
+    u32 input_channels{0};
+    Duration buffering{};
+    bool wants_output{false};
+    bool wants_input{false};
+    bool output_follows_default{false};
+    bool input_follows_default{false};
+};
+
+// The system thread's view of the device: it sets flags and the wake
 // event, never touches COM objects of ours.
 class NotificationClient final : public EndpointNotifications {
 public:
-    explicit NotificationClient(WasapiBackend& backend) noexcept : backend_(backend) {}
+    explicit NotificationClient(WasapiDevice& backend) noexcept : backend_(backend) {}
 
     HRESULT __stdcall QueryInterface(const IID& interface_id, void** object) override;
     ULONG __stdcall AddRef() override;
@@ -247,20 +297,22 @@ public:
     HRESULT __stdcall OnPropertyValueChanged(const wchar_t* id, PropertyKey key) override;
 
 private:
-    WasapiBackend& backend_;
+    WasapiDevice& backend_;
     AtomicWord references_{1};
 };
 
-class WasapiBackend final : public DeviceBackend {
+class WasapiDevice final {
 public:
-    WasapiBackend() noexcept : notifications_(*this) {}
-    ~WasapiBackend() override;
+    explicit WasapiDevice(const DeviceSetup& setup) noexcept : setup_(setup), notifications_(*this) {}
+    ~WasapiDevice();
+    WasapiDevice(const WasapiDevice&) = delete;
+    WasapiDevice& operator=(const WasapiDevice&) = delete;
+    WasapiDevice(WasapiDevice&&) = delete;
+    WasapiDevice& operator=(WasapiDevice&&) = delete;
 
-    [[nodiscard]] Backend kind() const noexcept override { return Backend::wasapi; }
-    [[nodiscard]] OperationStatus open(Engine& engine) noexcept override;
-    [[nodiscard]] OperationStatus start() noexcept override;
-    void stop() noexcept override;
-    void close() noexcept override;
+    // Drops one of the two references (the header); the last one destroys
+    // the device.
+    void release_reference() noexcept;
 
     // The notification thread: a flag per event, then the wake.
     void notify(u32 bit) noexcept;
@@ -271,8 +323,12 @@ public:
     static constexpr u32 event_lost_render = 1U << 2U;
     static constexpr u32 event_lost_capture = 1U << 3U;
 
-private:
     static void run(const StopSignal& stop, void* context) noexcept;
+
+private:
+    friend class WasapiBackend;
+    [[nodiscard]] bool enter_pass() noexcept;
+    void leave_pass() noexcept;
     [[nodiscard]] OperationStatus open_side(Side& side, Direction direction, bool follow_default) noexcept;
     void close_side(Side& side) noexcept;
     [[nodiscard]] bool serve_render(Side& side) noexcept;
@@ -282,17 +338,21 @@ private:
     void act(const Transition& taken, Side& side) noexcept;
     void take_command() noexcept;
 
-    Engine* engine_{nullptr};
+    DeviceSetup setup_;
+    AtomicWord references_{2};
+    AtomicWord gate_{gate_free};
+    AtomicWord finished_{0};
+    u32 sequence_{0}; // the owner's
+    Engine* engine_{nullptr}; // read inside the gate only
     EndpointEnumerator* enumerator_{nullptr};
     NotificationClient notifications_;
     bool registered_{false};
     Side output_{};
     Side input_{};
     HANDLE wake_{nullptr};
-    Thread thread_{};
-    bool thread_running_{false};
     AtomicWord events_{0};
-    // Owner to device thread: the command (1 start, 2 stop) and its answer.
+    // Owner to device thread: the command (sequence << 2 | start or stop)
+    // and its answer (the same word).
     AtomicWord command_{0};
     AtomicWord done_{0};
     // The open's outcome (0 pending, 1 opened, 2 failed) and the go (1 run,
@@ -305,6 +365,31 @@ private:
     wchar_t output_id_[512]{};
     wchar_t input_id_[512]{};
     bool lost_{false};
+};
+
+
+// The owner's side: one reference to the device and the thread.
+class WasapiBackend final : public DeviceBackend {
+public:
+    WasapiBackend() noexcept = default;
+    ~WasapiBackend() override;
+    WasapiBackend(const WasapiBackend&) = delete;
+    WasapiBackend& operator=(const WasapiBackend&) = delete;
+    WasapiBackend(WasapiBackend&&) = delete;
+    WasapiBackend& operator=(WasapiBackend&&) = delete;
+
+    [[nodiscard]] Backend kind() const noexcept override { return Backend::wasapi; }
+    [[nodiscard]] OperationStatus open(Engine& engine) noexcept override;
+    [[nodiscard]] OperationStatus start() noexcept override;
+    [[nodiscard]] OperationStatus stop() noexcept override;
+    void close() noexcept override;
+
+private:
+    [[nodiscard]] bool command(u32 kind) noexcept;
+
+    WasapiDevice* device_{nullptr};
+    Thread thread_{};
+    bool thread_running_{false};
 };
 
 HRESULT __stdcall NotificationClient::QueryInterface(const IID& interface_id, void** const object) {
@@ -324,8 +409,8 @@ ULONG __stdcall NotificationClient::Release() { return references_.fetch_sub(1U)
 HRESULT __stdcall NotificationClient::OnDeviceStateChanged(const wchar_t* const id, const DWORD state) {
     Direction direction = Direction::playback;
     if ((state & state_active) == 0 && backend_.is_ours(id, direction)) {
-        backend_.notify(direction == Direction::playback ? WasapiBackend::event_lost_render
-                                                         : WasapiBackend::event_lost_capture);
+        backend_.notify(direction == Direction::playback ? WasapiDevice::event_lost_render
+                                                         : WasapiDevice::event_lost_capture);
     }
     return S_OK;
 }
@@ -338,8 +423,8 @@ HRESULT __stdcall NotificationClient::OnDeviceAdded(const wchar_t* const id) {
 HRESULT __stdcall NotificationClient::OnDeviceRemoved(const wchar_t* const id) {
     Direction direction = Direction::playback;
     if (backend_.is_ours(id, direction)) {
-        backend_.notify(direction == Direction::playback ? WasapiBackend::event_lost_render
-                                                         : WasapiBackend::event_lost_capture);
+        backend_.notify(direction == Direction::playback ? WasapiDevice::event_lost_render
+                                                         : WasapiDevice::event_lost_capture);
     }
     return S_OK;
 }
@@ -347,8 +432,8 @@ HRESULT __stdcall NotificationClient::OnDeviceRemoved(const wchar_t* const id) {
 HRESULT __stdcall NotificationClient::OnDefaultDeviceChanged(const int flow, const int role, const wchar_t* const id) {
     static_cast<void>(id);
     if (role != role_console) return S_OK;
-    if (flow == flow_render) backend_.notify(WasapiBackend::event_default_render);
-    if (flow == flow_capture) backend_.notify(WasapiBackend::event_default_capture);
+    if (flow == flow_render) backend_.notify(WasapiDevice::event_default_render);
+    if (flow == flow_capture) backend_.notify(WasapiDevice::event_default_capture);
     return S_OK;
 }
 
@@ -358,14 +443,35 @@ HRESULT __stdcall NotificationClient::OnPropertyValueChanged(const wchar_t* cons
     return S_OK;
 }
 
-WasapiBackend::~WasapiBackend() { close(); }
+WasapiDevice::~WasapiDevice() {
+    if (wake_ != nullptr) static_cast<void>(CloseHandle(wake_));
+}
 
-void WasapiBackend::notify(const u32 bit) noexcept {
+void WasapiDevice::release_reference() noexcept {
+    if (references_.fetch_sub(1U, MemoryOrder::acquire_release) != 1U) return;
+    this->~WasapiDevice();
+    memory::release(this);
+}
+
+// The device thread, before a pass that may call the engine: false once
+// the owner closed the gate.
+bool WasapiDevice::enter_pass() noexcept {
+    u32 expected = gate_free;
+    const bool entered = gate_.compare_exchange(expected, gate_in_pass, MemoryOrder::acquire, MemoryOrder::acquire);
+    return entered;
+}
+
+void WasapiDevice::leave_pass() noexcept {
+    gate_.store(gate_free, MemoryOrder::release);
+    gate_.notify_all();
+}
+
+void WasapiDevice::notify(const u32 bit) noexcept {
     static_cast<void>(events_.fetch_or(bit));
     if (wake_ != nullptr) static_cast<void>(SetEvent(wake_));
 }
 
-bool WasapiBackend::is_ours(const wchar_t* const id, Direction& direction) const noexcept {
+bool WasapiDevice::is_ours(const wchar_t* const id, Direction& direction) const noexcept {
     if (id == nullptr) return false;
     if (output_id_[0] != 0 && lstrcmpW(id, output_id_) == 0) {
         direction = Direction::playback;
@@ -378,12 +484,12 @@ bool WasapiBackend::is_ours(const wchar_t* const id, Direction& direction) const
     return false;
 }
 
-OperationStatus WasapiBackend::open_side(Side& side, const Direction direction, const bool follow_default) noexcept {
-    Engine& engine = *engine_;
+OperationStatus WasapiDevice::open_side(Side& side, const Direction direction, const bool follow_default) noexcept {
+    const DeviceSetup& setup = setup_;
     side.direction = direction;
     const int flow = direction == Direction::playback ? flow_render : flow_capture;
     HRESULT result = S_OK;
-    const DeviceText& named = direction == Direction::playback ? engine.output_device() : engine.input_device();
+    const DeviceText& named = direction == Direction::playback ? setup.output_device : setup.input_device;
     if (follow_default || named.empty()) {
         result = (*enumerator_).GetDefaultAudioEndpoint(flow, role_console, &side.device);
     } else {
@@ -411,8 +517,8 @@ OperationStatus WasapiBackend::open_side(Side& side, const Direction direction, 
     if (FAILED(result)) return hresult_failure(result, "stxlib.audio.wasapi.open");
     u32 rate = (*mix).nSamplesPerSec;
     CoTaskMemFree(mix);
-    if (rate < minimum_rate || rate > maximum_rate) rate = engine.rate();
-    const u32 channels = direction == Direction::playback ? engine.output_channels() : engine.input_channels();
+    if (rate < minimum_rate || rate > maximum_rate) rate = setup.rate;
+    const u32 channels = direction == Direction::playback ? setup.output_channels : setup.input_channels;
     WAVEFORMATEXTENSIBLE format{};
     format.Format.wFormatTag = format_extensible;
     format.Format.nChannels = static_cast<WORD>(channels);
@@ -425,7 +531,7 @@ OperationStatus WasapiBackend::open_side(Side& side, const Direction direction, 
     format.dwChannelMask = channels == 1 ? speaker_front_center : (speaker_front_left | speaker_front_right);
     format.SubFormat = subtype_float;
     // REFERENCE_TIME is 100 ns.
-    const LONGLONG duration = static_cast<LONGLONG>(engine.buffering().count_nanoseconds() / 100);
+    const LONGLONG duration = static_cast<LONGLONG>(setup.buffering.count_nanoseconds() / 100);
     result = (*side.client).Initialize(share_shared, flag_event_callback | flag_autoconvert | flag_src_quality, duration,
                                        0, &format.Format, nullptr);
     if (FAILED(result)) return hresult_failure(result, "stxlib.audio.wasapi.open");
@@ -472,7 +578,7 @@ OperationStatus WasapiBackend::open_side(Side& side, const Direction direction, 
     return OperationStatus::success();
 }
 
-void WasapiBackend::close_side(Side& side) noexcept {
+void WasapiDevice::close_side(Side& side) noexcept {
     if (side.client != nullptr && side.running) static_cast<void>((*side.client).Stop());
     side.running = false;
     release(side.render);
@@ -483,7 +589,7 @@ void WasapiBackend::close_side(Side& side) noexcept {
     side.event = nullptr;
 }
 
-void WasapiBackend::act(const Transition& taken, Side& side) noexcept {
+void WasapiDevice::act(const Transition& taken, Side& side) noexcept {
     Engine& engine = *engine_;
     switch (taken.action) {
     case MachineAction::reroute: {
@@ -517,7 +623,7 @@ void WasapiBackend::act(const Transition& taken, Side& side) noexcept {
     }
 }
 
-bool WasapiBackend::handle_result(Side& side, const HRESULT result) noexcept {
+bool WasapiDevice::handle_result(Side& side, const HRESULT result) noexcept {
     Engine& engine = *engine_;
     const Classification classification = classify_wasapi_result(static_cast<u32>(result));
     if (classification.kind != Classified::input) return true;
@@ -529,7 +635,7 @@ bool WasapiBackend::handle_result(Side& side, const HRESULT result) noexcept {
     return !lost_ && side.client != nullptr;
 }
 
-void WasapiBackend::handle_events() noexcept {
+void WasapiDevice::handle_events() noexcept {
     Engine& engine = *engine_;
     const u32 events = events_.exchange(0);
     if (events == 0) return;
@@ -551,7 +657,7 @@ void WasapiBackend::handle_events() noexcept {
     }
 }
 
-bool WasapiBackend::serve_render(Side& side) noexcept {
+bool WasapiDevice::serve_render(Side& side) noexcept {
     Engine& engine = *engine_;
     UINT32 padding = 0;
     HRESULT result = (*side.client).GetCurrentPadding(&padding);
@@ -583,7 +689,7 @@ bool WasapiBackend::serve_render(Side& side) noexcept {
     return true;
 }
 
-bool WasapiBackend::serve_capture(Side& side) noexcept {
+bool WasapiDevice::serve_capture(Side& side) noexcept {
     Engine& engine = *engine_;
     for (;;) {
         BYTE* data = nullptr;
@@ -612,19 +718,20 @@ bool WasapiBackend::serve_capture(Side& side) noexcept {
     }
 }
 
-void WasapiBackend::take_command() noexcept {
+void WasapiDevice::take_command() noexcept {
     const u32 command = command_.exchange(0);
     if (command == 0) return;
+    const u32 kind = command & command_mask;
     Side* const sides[2] = {&input_, &output_};
     for (Side* const held : sides) {
         Side& side = *held;
         if (side.client == nullptr) continue;
-        if (command == 1U && !side.running) {
+        if (kind == command_start && !side.running) {
             // Prefill the render buffer with what the engine has, so the
             // first period is not a gap.
             if (side.direction == Direction::playback) static_cast<void>(serve_render(side));
             if (SUCCEEDED((*side.client).Start())) side.running = true;
-        } else if (command == 2U && side.running) {
+        } else if (kind == command_stop && side.running) {
             static_cast<void>((*side.client).Stop());
             static_cast<void>((*side.client).Reset());
             side.running = false;
@@ -637,9 +744,9 @@ void WasapiBackend::take_command() noexcept {
     done_.notify_all();
 }
 
-void WasapiBackend::run(const StopSignal& stop, void* const context) noexcept {
-    WasapiBackend& backend = *static_cast<WasapiBackend*>(context);
-    Engine& engine = *backend.engine_;
+void WasapiDevice::run(const StopSignal& stop, void* const context) noexcept {
+    WasapiDevice& backend = *static_cast<WasapiDevice*>(context);
+    const DeviceSetup& setup = backend.setup_;
     const HRESULT initialized = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     const bool must_uninitialize = SUCCEEDED(initialized);
     OperationStatus opened = OperationStatus::success();
@@ -656,11 +763,11 @@ void WasapiBackend::run(const StopSignal& stop, void* const context) noexcept {
             backend.enumerator_ = static_cast<EndpointEnumerator*>(made);
         }
     }
-    if (opened.succeeded() && engine.wants_output()) {
-        opened = backend.open_side(backend.output_, Direction::playback, engine.follows_default(Direction::playback));
+    if (opened.succeeded() && setup.wants_output) {
+        opened = backend.open_side(backend.output_, Direction::playback, setup.output_follows_default);
     }
-    if (opened.succeeded() && engine.wants_input()) {
-        opened = backend.open_side(backend.input_, Direction::capture, engine.follows_default(Direction::capture));
+    if (opened.succeeded() && setup.wants_input) {
+        opened = backend.open_side(backend.input_, Direction::capture, setup.input_follows_default);
     }
     if (opened.failed()) {
         backend.open_failure_ = *opened.error();
@@ -682,7 +789,7 @@ void WasapiBackend::run(const StopSignal& stop, void* const context) noexcept {
         const Duration period = Duration::nanoseconds(
             static_cast<i64>(backend.output_.client != nullptr ? backend.output_.format.period_frames
                                                                : backend.input_.format.period_frames) *
-            1000000000LL / engine.rate());
+            1000000000LL / setup.rate);
         raise_audio_thread_priority(period);
         while (!stop.requested()) {
             HANDLE handles[3]{};
@@ -699,16 +806,17 @@ void WasapiBackend::run(const StopSignal& stop, void* const context) noexcept {
             }
             static_cast<void>(WaitForMultipleObjects(count, handles, FALSE, 2000));
             if (stop.requested()) break;
+            // A pass: everything that may call the engine (the header).
+            if (!backend.enter_pass()) break;
+            Engine& engine = *backend.engine_;
             backend.take_command();
             backend.handle_events();
             if (!backend.lost_) {
-                if (backend.input_.running && !backend.serve_capture(backend.input_)) {
-                    engine.deliver_notices();
-                    continue;
-                }
-                if (backend.output_.running) static_cast<void>(backend.serve_render(backend.output_));
+                const bool served = !backend.input_.running || backend.serve_capture(backend.input_);
+                if (served && backend.output_.running) static_cast<void>(backend.serve_render(backend.output_));
             }
             engine.deliver_notices();
+            backend.leave_pass();
         }
         if (backend.registered_) {
             static_cast<void>((*backend.enumerator_).UnregisterEndpointNotificationCallback(&backend.notifications_));
@@ -726,96 +834,167 @@ void WasapiBackend::run(const StopSignal& stop, void* const context) noexcept {
     backend.close_side(backend.input_);
     release(backend.enumerator_);
     if (must_uninitialize) CoUninitialize();
+    backend.finished_.store(1U, MemoryOrder::release);
+    backend.finished_.notify_all();
+    backend.release_reference();
 }
 
+WasapiBackend::~WasapiBackend() { close(); }
+
 OperationStatus WasapiBackend::open(Engine& engine) noexcept {
-    engine_ = &engine;
     engine.set_backend(Backend::wasapi);
-    wake_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    if (wake_ == nullptr) {
-        return host_failure::failed(ErrorKind::foreign_failure, "stxlib.audio.wasapi.open", HostCode::none,
-                                    ForeignCode::of(ForeignFamily::windows_last_error, static_cast<i64>(GetLastError())));
+    DeviceSetup setup{};
+    setup.output_device = engine.output_device();
+    setup.input_device = engine.input_device();
+    setup.rate = engine.rate();
+    setup.output_channels = engine.output_channels();
+    setup.input_channels = engine.input_channels();
+    setup.buffering = engine.buffering();
+    setup.wants_output = engine.wants_output();
+    setup.wants_input = engine.wants_input();
+    setup.output_follows_default = engine.follows_default(Direction::playback);
+    setup.input_follows_default = engine.follows_default(Direction::capture);
+    void* const block = memory::allocate(sizeof(WasapiDevice), alignof(WasapiDevice));
+    if (block == nullptr) {
+        return host_failure::failed(ErrorKind::out_of_memory, "stxlib.audio.wasapi.open", HostCode::none);
     }
-    ready_.store(0, MemoryOrder::release);
-    go_.store(0, MemoryOrder::release);
-    OperationResult<Thread> started = Thread::start(&WasapiBackend::run, this, device_thread_stack);
-    if (started.failed()) return started.status();
+    device_ = ::new (block) WasapiDevice(setup);
+    WasapiDevice& device = *device_;
+    device.engine_ = &engine;
+    device.wake_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    if (device.wake_ == nullptr) {
+        const OperationStatus failure =
+            host_failure::failed(ErrorKind::foreign_failure, "stxlib.audio.wasapi.open", HostCode::none,
+                                 ForeignCode::of(ForeignFamily::windows_last_error, static_cast<i64>(GetLastError())));
+        // No thread yet: its reference is the owner's to drop too.
+        device.release_reference();
+        close();
+        return failure;
+    }
+    OperationResult<Thread> started = Thread::start(&WasapiDevice::run, device_, device_thread_stack);
+    if (started.failed()) {
+        const OperationStatus failure = started.status();
+        // No thread: its reference is the owner's to drop too.
+        device.release_reference();
+        close();
+        return failure;
+    }
     thread_ = static_cast<OperationResult<Thread>&&>(started).take_value();
     thread_running_ = true;
     const IntervalTime deadline = IntervalTime::now().after(open_limit);
     for (;;) {
-        const u32 seen = ready_.load(MemoryOrder::acquire);
+        const u32 seen = device.ready_.load(MemoryOrder::acquire);
         if (seen != 0) break;
-        if (ready_.wait_until(seen, deadline) == WaitResult::timed_out) break;
+        if (device.ready_.wait_until(seen, deadline) == WaitResult::timed_out) break;
     }
-    const u32 ready = ready_.load(MemoryOrder::acquire);
+    const u32 ready = device.ready_.load(MemoryOrder::acquire);
     if (ready != 1U) {
+        // A timed-out open leaves the thread in its COM calls; close() does
+        // not wait for them beyond its limit (the header).
         const OperationStatus failure =
-            ready == 2U ? OperationStatus::failure(open_failure_)
+            ready == 2U ? OperationStatus::failure(device.open_failure_)
                         : host_failure::failed(ErrorKind::limit_exceeded, "stxlib.audio.wasapi.open", HostCode::timed_out);
         close();
         return failure;
     }
-    if (engine.wants_output()) {
-        const OperationStatus prepared = engine.prepare_output(output_.format);
+    if (setup.wants_output) {
+        const OperationResult<AdmittedFormat> admitted = engine.admit(device.output_.format);
+        const OperationStatus prepared =
+            admitted.failed() ? admitted.status() : engine.prepare_output(*admitted.value());
         if (prepared.failed()) {
             close();
             return prepared;
         }
     }
-    if (engine.wants_input()) {
-        const OperationStatus prepared = engine.prepare_input(input_.format);
+    if (setup.wants_input) {
+        const OperationResult<AdmittedFormat> admitted = engine.admit(device.input_.format);
+        const OperationStatus prepared =
+            admitted.failed() ? admitted.status() : engine.prepare_input(*admitted.value());
         if (prepared.failed()) {
             close();
             return prepared;
         }
     }
-    go_.store(1U, MemoryOrder::release);
-    go_.notify_all();
+    device.go_.store(1U, MemoryOrder::release);
+    device.go_.notify_all();
     return OperationStatus::success();
+}
+
+// Posts `kind` with the next sequence number and waits for its answer
+// within command_limit. False on the timeout, with the command withdrawn
+// when the thread had not taken it yet.
+bool WasapiBackend::command(const u32 kind) noexcept {
+    WasapiDevice& device = *device_;
+    device.sequence_ = (device.sequence_ + 1U) & (~0U >> 2U);
+    const u32 word = device.sequence_ << 2U | kind;
+    device.command_.store(word, MemoryOrder::release);
+    static_cast<void>(SetEvent(device.wake_));
+    const IntervalTime deadline = IntervalTime::now().after(command_limit);
+    for (;;) {
+        const u32 seen = device.done_.load(MemoryOrder::acquire);
+        if (seen == word) return true;
+        if (device.done_.wait_until(seen, deadline) == WaitResult::timed_out) {
+            if (device.done_.load(MemoryOrder::acquire) == word) return true;
+            u32 expected = word;
+            static_cast<void>(
+                device.command_.compare_exchange(expected, 0, MemoryOrder::acquire_release, MemoryOrder::acquire));
+            return false;
+        }
+    }
 }
 
 OperationStatus WasapiBackend::start() noexcept {
     if (!thread_running_) return host_failure::failed(ErrorKind::disposed, "stxlib.audio.wasapi", HostCode::none);
-    done_.store(0, MemoryOrder::release);
-    command_.store(1U, MemoryOrder::release);
-    static_cast<void>(SetEvent(wake_));
-    const IntervalTime deadline = IntervalTime::now().after(Duration::seconds(2));
-    for (;;) {
-        const u32 seen = done_.load(MemoryOrder::acquire);
-        if (seen == 1U) return OperationStatus::success();
-        if (done_.wait_until(seen, deadline) == WaitResult::timed_out) {
-            return host_failure::failed(ErrorKind::limit_exceeded, "stxlib.audio.wasapi.start", HostCode::timed_out);
-        }
-    }
+    if (command(command_start)) return OperationStatus::success();
+    return host_failure::failed(ErrorKind::limit_exceeded, "stxlib.audio.wasapi.start", HostCode::timed_out);
 }
 
-void WasapiBackend::stop() noexcept {
-    if (!thread_running_) return;
-    done_.store(0, MemoryOrder::release);
-    command_.store(2U, MemoryOrder::release);
-    static_cast<void>(SetEvent(wake_));
-    const IntervalTime deadline = IntervalTime::now().after(Duration::seconds(2));
-    for (;;) {
-        const u32 seen = done_.load(MemoryOrder::acquire);
-        if (seen == 2U) return;
-        if (done_.wait_until(seen, deadline) == WaitResult::timed_out) return;
-    }
+OperationStatus WasapiBackend::stop() noexcept {
+    if (!thread_running_) return OperationStatus::success();
+    if (command(command_stop)) return OperationStatus::success();
+    // The thread has not answered: it may still be calling the program.
+    return host_failure::failed(ErrorKind::limit_exceeded, "stxlib.audio.wasapi.stop", HostCode::timed_out);
 }
 
 void WasapiBackend::close() noexcept {
+    if (device_ == nullptr) return;
+    WasapiDevice& device = *device_;
     if (thread_running_) {
         thread_.request_stop();
-        go_.store(2U, MemoryOrder::release);
-        go_.notify_all();
-        if (wake_ != nullptr) static_cast<void>(SetEvent(wake_));
-        // stxc-wait: join stop then join: request_stop(), go_ and the wake event just above end the thread's waits
-        static_cast<void>(thread_.join());
+        device.go_.store(2U, MemoryOrder::release);
+        device.go_.notify_all();
+        if (device.wake_ != nullptr) static_cast<void>(SetEvent(device.wake_));
+        // Shut the gate: after this the thread never calls the engine.
+        IntervalTime deadline = IntervalTime::now().after(close_limit);
+        for (;;) {
+            u32 expected = gate_free;
+            const bool closed = device.gate_.compare_exchange(expected, gate_closed, MemoryOrder::acquire_release,
+                                                              MemoryOrder::acquire);
+            if (closed) break;
+            if (device.gate_.wait_until(expected, deadline) != WaitResult::timed_out) continue;
+            // A pass still running after the limit is inside the program's
+            // callback or a device call made from it: the engine cannot go
+            // under it (the header's one unbounded wait).
+            // stxc-wait: peer the device thread's pass in progress, inside the program's callback; go_, the stop and the wake above end its own waits
+            static_cast<void>(device.gate_.wait(gate_in_pass, MemoryOrder::acquire));
+        }
+        deadline = IntervalTime::now().after(close_limit);
+        for (;;) {
+            const u32 seen = device.finished_.load(MemoryOrder::acquire);
+            if (seen != 0) break;
+            if (device.finished_.wait_until(seen, deadline) == WaitResult::timed_out) break;
+        }
+        if (device.finished_.load(MemoryOrder::acquire) != 0) {
+            // stxc-wait: join request_stop() and go_ above; the thread stored finished_ as its entry's last step
+            static_cast<void>(thread_.join());
+        } else {
+            // Still in a COM call: it keeps its own reference and ends alone.
+            static_cast<void>(thread_.abandon());
+        }
         thread_running_ = false;
     }
-    if (wake_ != nullptr) static_cast<void>(CloseHandle(wake_));
-    wake_ = nullptr;
-    engine_ = nullptr;
+    device_ = nullptr;
+    device.release_reference();
 }
 
 OperationResult<Unique<DeviceBackend>> make_wasapi_backend() noexcept {

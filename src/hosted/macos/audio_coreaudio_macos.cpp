@@ -25,11 +25,29 @@
 //     stream the pump calls the program (Engine::deliver_input). The
 //     device period is about 10 ms (kAudioDevicePropertyBufferFrameSize,
 //     within its range); the ring is the inventory's ceiling;
-//   - property listeners run on a HAL notification thread: the default
-//     device changing (kAudioHardwarePropertyDefaultOutputDevice and
-//     ...InputDevice), a device going away (kAudioDevicePropertyDeviceIsAlive
-//     becoming 0), and the daemon restarting
-//     (kAudioHardwarePropertyServiceRestarted).
+//   - property listeners: the default device changing
+//     (kAudioHardwarePropertyDefaultOutputDevice and ...InputDevice), a
+//     device going away (kAudioDevicePropertyDeviceIsAlive becoming 0), and
+//     the daemon restarting (kAudioHardwarePropertyServiceRestarted). A
+//     listener (the function form, AudioObjectAddPropertyListener) runs on
+//     a HAL notification thread.
+//
+// Who touches a unit (security audit 2026-12-20, R-007). A listener reads
+// nothing of the backend: it posts one task (dispatch_async_f) to the
+// process's listener queue, one serial queue made once, with the
+// backend's address as an opaque value and one task function per event.
+// On that queue the task records the event as a bit of `events_`, but
+// only if the address is in the queue's set of live backends, which only
+// tasks on the queue read and write (watch() adds and removes the backend
+// with dispatch_sync_f). So a listener that was already running when
+// close() removed it, and posts late, finds the backend gone and drops
+// its event; none writes into a freed backend. The pump, while it runs,
+// takes the bits and acts on them (a reroute stops, rebinds and restarts
+// a unit); while it does not run (before start, after stop) the owner's
+// start() takes them before it starts anything. start() starts the units
+// before the pump, and stop() joins the pump before it stops the units,
+// so a unit's state has one thread at a time by construction. The
+// dispatch_sync_f waits only for tasks of a few instructions each.
 
 #include "audio/backend.hpp"
 #include "audio/samples.hpp"
@@ -39,10 +57,12 @@
 #include "stxlib/threads.hpp"
 
 #include "core/host_failure.hpp"
+#include "state/state.hpp"
 
 #include <AudioToolbox/AudioToolbox.h>
 #include <CoreAudio/CoreAudio.h>
 #include <CoreFoundation/CoreFoundation.h>
+#include <dispatch/dispatch.h>
 
 namespace stxlib::audio::detail {
 
@@ -59,12 +79,96 @@ constexpr UInt32 input_element = 1;
 constexpr usize maximum_listed = 128;
 constexpr usize pump_thread_stack = 262144;
 
+// What a listener records (CoreAudioBackend::events_).
+constexpr u32 event_default_output = 1U << 0U;
+constexpr u32 event_default_input = 1U << 1U;
+constexpr u32 event_service_restarted = 1U << 2U;
+constexpr u32 event_alive_changed = 1U << 3U;
+
+// The listener queue and its set of live backends (the header) live in
+// stxlib_state (ProcessState::audio_listener_queue and audio_listening):
+// one queue and one set for the process, however many modules link
+// STXlib. The set is read and written only by tasks on the queue. A
+// backend that finds no free entry does not listen (it still plays; it
+// does not follow device changes).
+struct ListenerHub final {
+    dispatch_queue_t queue{nullptr};
+    void** live{nullptr};
+};
+
+// The queue is made on first use and published once, never released: a
+// late listener's task always finds it. Of two first uses at once, the
+// one that loses the publication releases its own queue.
+ListenerHub listener_hub() noexcept {
+    state::ProcessState& process = state::current_process();
+    ListenerHub hub{};
+    hub.live = process.audio_listening;
+    void* published = process.audio_listener_queue.load(std::memory_order_acquire);
+    if (published == nullptr) {
+        const dispatch_queue_t made = dispatch_queue_create("stxlib.audio.core_audio.listener", DISPATCH_QUEUE_SERIAL);
+        if (made == nullptr) return hub;
+        void* expected = nullptr;
+        if (process.audio_listener_queue.compare_exchange_strong(expected, static_cast<void*>(made),
+                                                                 std::memory_order_acq_rel)) {
+            published = static_cast<void*>(made);
+        } else {
+            dispatch_release(made);
+            published = expected;
+        }
+    }
+    hub.queue = static_cast<dispatch_queue_t>(published);
+    return hub;
+}
+
+bool hub_live(const void* const backend) noexcept {
+    const ListenerHub hub = listener_hub();
+    for (usize index = 0; index < state::audio_listener_capacity; ++index) {
+        if (hub.live[index] == backend) return true;
+    }
+    return false;
+}
+
+// On the queue (dispatch_sync_f): the backend joins or leaves the set.
+struct HubChange final {
+    void* backend{nullptr};
+    bool join{false};
+    bool done{false};
+};
+
+void change_hub(void* const context) noexcept {
+    HubChange& change = *static_cast<HubChange*>(context);
+    const ListenerHub hub = listener_hub();
+    for (usize index = 0; index < state::audio_listener_capacity; ++index) {
+        void*& entry = hub.live[index];
+        if (change.join && entry == nullptr) {
+            entry = change.backend;
+            change.done = true;
+            return;
+        }
+        if (!change.join && entry == change.backend) {
+            entry = nullptr;
+            change.done = true;
+            return;
+        }
+    }
+}
+
 AudioObjectPropertyAddress address_of(const AudioObjectPropertySelector selector,
                                       const AudioObjectPropertyScope scope) noexcept {
     AudioObjectPropertyAddress result{};
     result.mSelector = selector;
     result.mScope = scope;
     result.mElement = kAudioObjectPropertyElementMain;
+    return result;
+}
+
+bool device_alive(const AudioObjectID device) noexcept {
+    if (device == kAudioObjectUnknown) return true;
+    UInt32 alive = 1;
+    UInt32 size = sizeof(alive);
+    const AudioObjectPropertyAddress address =
+        address_of(kAudioDevicePropertyDeviceIsAlive, kAudioObjectPropertyScopeGlobal);
+    const bool result = AudioObjectGetPropertyData(device, &address, 0, nullptr, &size, &alive) == noErr && alive != 0;
     return result;
 }
 
@@ -194,13 +298,15 @@ struct Unit final {
 
 class CoreAudioBackend final : public DeviceBackend {
 public:
+    // The listener queue's task, for a live backend only (the header).
+    void note_event(u32 bit) noexcept { static_cast<void>(events_.fetch_or(bit, MemoryOrder::release)); }
     CoreAudioBackend() noexcept = default;
     ~CoreAudioBackend() override;
 
     [[nodiscard]] Backend kind() const noexcept override { return Backend::core_audio; }
     [[nodiscard]] OperationStatus open(Engine& engine) noexcept override;
     [[nodiscard]] OperationStatus start() noexcept override;
-    void stop() noexcept override;
+    [[nodiscard]] OperationStatus stop() noexcept override;
     void close() noexcept override;
 
 private:
@@ -208,8 +314,8 @@ private:
                            UInt32 frames, AudioBufferList* data) noexcept;
     static OSStatus input(void* context, AudioUnitRenderActionFlags* flags, const AudioTimeStamp* stamp, UInt32 bus,
                           UInt32 frames, AudioBufferList* data) noexcept;
-    static OSStatus listener(AudioObjectID object, UInt32 count, const AudioObjectPropertyAddress* addresses,
-                             void* context) noexcept;
+    void handle_events() noexcept;
+
     static void pump(const StopSignal& stop, void* context) noexcept;
     void fill_ring() noexcept;
 
@@ -224,6 +330,8 @@ private:
     Unit output_{};
     Unit input_{};
     bool watching_{false};
+    // Set by the listener queue's tasks, taken by handle_events.
+    AtomicWord events_{0};
     // The output inventory: the pump writes, the render callback reads.
     FloatRing ring_{};
     Buffer<Byte> pump_bytes_{}; // one period of f32 frames
@@ -304,6 +412,7 @@ void CoreAudioBackend::pump(const StopSignal& stop, void* const context) noexcep
         static_cast<i64>(paced.period_frames) * 1000000000LL / static_cast<i64>(paced.rate == 0 ? 1 : paced.rate);
     raise_audio_thread_priority(Duration::nanoseconds(period_ns));
     while (!stop.requested()) {
+        backend.handle_events();
         if (backend.output_.unit != nullptr) {
             if (backend.short_.exchange(0, MemoryOrder::acquire) != 0) engine.note_output_underflow();
             backend.fill_ring();
@@ -343,29 +452,40 @@ OSStatus CoreAudioBackend::input(void* const context, AudioUnitRenderActionFlags
     return noErr;
 }
 
-OSStatus CoreAudioBackend::listener(const AudioObjectID object, const UInt32 count,
-                                    const AudioObjectPropertyAddress* const addresses, void* const context) noexcept {
-    CoreAudioBackend& backend = *static_cast<CoreAudioBackend*>(context);
-    for (UInt32 index = 0; index < count; ++index) {
-        const AudioObjectPropertySelector selector = addresses[index].mSelector;
-        if (selector == kAudioHardwarePropertyDefaultOutputDevice) {
-            backend.signal(CoreAudioSignal::default_changed, Direction::playback);
-        } else if (selector == kAudioHardwarePropertyDefaultInputDevice) {
-            backend.signal(CoreAudioSignal::default_changed, Direction::capture);
-        } else if (selector == kAudioHardwarePropertyServiceRestarted) {
-            backend.signal(CoreAudioSignal::service_restarted, Direction::playback);
-        } else if (selector == kAudioDevicePropertyDeviceIsAlive) {
-            UInt32 alive = 1;
-            UInt32 size = sizeof(alive);
-            const AudioObjectPropertyAddress address =
-                address_of(kAudioDevicePropertyDeviceIsAlive, kAudioObjectPropertyScopeGlobal);
-            if (AudioObjectGetPropertyData(object, &address, 0, nullptr, &size, &alive) != noErr || alive == 0) {
-                const Direction direction = object == backend.output_.device ? Direction::playback : Direction::capture;
-                backend.signal(CoreAudioSignal::device_not_alive, direction);
-            }
+// The listener queue's tasks: one per event; the context is the
+// backend's address, used only once the set says it is live.
+template <u32 Bit>
+void note_task(void* const backend) noexcept {
+    if (hub_live(backend)) (*static_cast<CoreAudioBackend*>(backend)).note_event(Bit);
+}
+
+// The HAL notification thread: posts the task, touches nothing else.
+template <u32 Bit>
+OSStatus on_property(const AudioObjectID object, const UInt32 count, const AudioObjectPropertyAddress* const addresses,
+                     void* const backend) noexcept {
+    static_cast<void>(object);
+    static_cast<void>(count);
+    static_cast<void>(addresses);
+    dispatch_async_f(listener_hub().queue, backend, &note_task<Bit>);
+    return noErr;
+}
+
+// The pump, or the owner while the pump does not run: acts on what the
+// listener recorded.
+void CoreAudioBackend::handle_events() noexcept {
+    const u32 bits = events_.exchange(0, MemoryOrder::acquire);
+    if (bits == 0) return;
+    if ((bits & event_default_output) != 0) signal(CoreAudioSignal::default_changed, Direction::playback);
+    if ((bits & event_default_input) != 0) signal(CoreAudioSignal::default_changed, Direction::capture);
+    if ((bits & event_service_restarted) != 0) signal(CoreAudioSignal::service_restarted, Direction::playback);
+    if ((bits & event_alive_changed) != 0) {
+        if (output_.unit != nullptr && !device_alive(output_.device)) {
+            signal(CoreAudioSignal::device_not_alive, Direction::playback);
+        }
+        if (input_.unit != nullptr && !device_alive(input_.device)) {
+            signal(CoreAudioSignal::device_not_alive, Direction::capture);
         }
     }
-    return noErr;
 }
 
 void CoreAudioBackend::signal(const CoreAudioSignal signal, const Direction direction) noexcept {
@@ -418,13 +538,16 @@ OSStatus CoreAudioBackend::bind(Unit& unit, const AudioObjectID device) noexcept
     // The old device's liveness listener goes, the new one's comes.
     const AudioObjectPropertyAddress alive = address_of(kAudioDevicePropertyDeviceIsAlive, kAudioObjectPropertyScopeGlobal);
     if (watching_ && unit.device != kAudioObjectUnknown) {
-        static_cast<void>(AudioObjectRemovePropertyListener(unit.device, &alive, &CoreAudioBackend::listener, this));
+        static_cast<void>(
+            AudioObjectRemovePropertyListener(unit.device, &alive, &on_property<event_alive_changed>, this));
     }
     const OSStatus status = AudioUnitSetProperty(unit.unit, kAudioOutputUnitProperty_CurrentDevice,
                                                  kAudioUnitScope_Global, 0, &device, sizeof(device));
     if (status != noErr) return status;
     unit.device = device;
-    if (watching_) static_cast<void>(AudioObjectAddPropertyListener(device, &alive, &CoreAudioBackend::listener, this));
+    if (watching_) {
+        static_cast<void>(AudioObjectAddPropertyListener(device, &alive, &on_property<event_alive_changed>, this));
+    }
     return noErr;
 }
 
@@ -535,30 +658,50 @@ void CoreAudioBackend::close_unit(Unit& unit) noexcept {
 
 void CoreAudioBackend::watch(const bool on) noexcept {
     if (on == watching_) return;
-    const AudioObjectPropertyAddress system[3] = {
-        address_of(kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal),
-        address_of(kAudioHardwarePropertyDefaultInputDevice, kAudioObjectPropertyScopeGlobal),
-        address_of(kAudioHardwarePropertyServiceRestarted, kAudioObjectPropertyScopeGlobal)};
+    const ListenerHub hub = listener_hub();
+    if (hub.queue == nullptr) return;
+    const AudioObjectPropertyAddress output_default =
+        address_of(kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal);
+    const AudioObjectPropertyAddress input_default =
+        address_of(kAudioHardwarePropertyDefaultInputDevice, kAudioObjectPropertyScopeGlobal);
+    const AudioObjectPropertyAddress restarted =
+        address_of(kAudioHardwarePropertyServiceRestarted, kAudioObjectPropertyScopeGlobal);
     const AudioObjectPropertyAddress alive = address_of(kAudioDevicePropertyDeviceIsAlive, kAudioObjectPropertyScopeGlobal);
-    for (const AudioObjectPropertyAddress& address : system) {
-        if (on) {
-            static_cast<void>(AudioObjectAddPropertyListener(kAudioObjectSystemObject, &address,
-                                                             &CoreAudioBackend::listener, this));
-        } else {
-            static_cast<void>(AudioObjectRemovePropertyListener(kAudioObjectSystemObject, &address,
-                                                                &CoreAudioBackend::listener, this));
-        }
-    }
     const AudioObjectID devices[2] = {output_.device, input_.device};
+    const AudioObjectID system = kAudioObjectSystemObject;
+    if (on) {
+        HubChange change{.backend = this, .join = true};
+        // stxc-wait: drain the listener queue's tasks are a few instructions each; this one joins the set
+        dispatch_sync_f(hub.queue, &change, &change_hub);
+        if (!change.done) return;
+        static_cast<void>(
+            AudioObjectAddPropertyListener(system, &output_default, &on_property<event_default_output>, this));
+        static_cast<void>(
+            AudioObjectAddPropertyListener(system, &input_default, &on_property<event_default_input>, this));
+        static_cast<void>(
+            AudioObjectAddPropertyListener(system, &restarted, &on_property<event_service_restarted>, this));
+        for (const AudioObjectID device : devices) {
+            if (device == kAudioObjectUnknown) continue;
+            static_cast<void>(AudioObjectAddPropertyListener(device, &alive, &on_property<event_alive_changed>, this));
+        }
+        watching_ = true;
+        return;
+    }
+    static_cast<void>(
+        AudioObjectRemovePropertyListener(system, &output_default, &on_property<event_default_output>, this));
+    static_cast<void>(
+        AudioObjectRemovePropertyListener(system, &input_default, &on_property<event_default_input>, this));
+    static_cast<void>(
+        AudioObjectRemovePropertyListener(system, &restarted, &on_property<event_service_restarted>, this));
     for (const AudioObjectID device : devices) {
         if (device == kAudioObjectUnknown) continue;
-        if (on) {
-            static_cast<void>(AudioObjectAddPropertyListener(device, &alive, &CoreAudioBackend::listener, this));
-        } else {
-            static_cast<void>(AudioObjectRemovePropertyListener(device, &alive, &CoreAudioBackend::listener, this));
-        }
+        static_cast<void>(AudioObjectRemovePropertyListener(device, &alive, &on_property<event_alive_changed>, this));
     }
-    watching_ = on;
+    // Out of the set: a task posted late finds the backend gone.
+    HubChange change{.backend = this, .join = false};
+    // stxc-wait: drain the listener queue's tasks are a few instructions each; this one leaves the set
+    dispatch_sync_f(hub.queue, &change, &change_hub);
+    watching_ = false;
 }
 
 OperationStatus CoreAudioBackend::open(Engine& engine) noexcept {
@@ -584,7 +727,9 @@ OperationStatus CoreAudioBackend::open(Engine& engine) noexcept {
         }
         pump_bytes_ = static_cast<OperationResult<Buffer<Byte>>&&>(bytes).take_value();
         output_.format.queue_frames = static_cast<u32>(ring_.capacity() / output_.format.channels);
-        const OperationStatus prepared = engine.prepare_output(output_.format);
+        const OperationResult<AdmittedFormat> admitted = engine.admit(output_.format);
+        const OperationStatus prepared =
+            admitted.failed() ? admitted.status() : engine.prepare_output(*admitted.value());
         if (prepared.failed()) {
             close();
             return prepared;
@@ -596,7 +741,9 @@ OperationStatus CoreAudioBackend::open(Engine& engine) noexcept {
             close();
             return opened;
         }
-        const OperationStatus prepared = engine.prepare_input(input_.format);
+        const OperationResult<AdmittedFormat> admitted = engine.admit(input_.format);
+        const OperationStatus prepared =
+            admitted.failed() ? admitted.status() : engine.prepare_input(*admitted.value());
         if (prepared.failed()) {
             close();
             return prepared;
@@ -610,28 +757,45 @@ OperationStatus CoreAudioBackend::start() noexcept {
     if (engine_ == nullptr) {
         return host_failure::failed(ErrorKind::disposed, "stxlib.audio.core_audio.start", HostCode::none);
     }
-    // The pump first: the ring is at the level before the device asks.
-    if (!pump_running_) {
-        if (output_.unit != nullptr) fill_ring();
-        OperationResult<Thread> started = Thread::start(&CoreAudioBackend::pump, this, pump_thread_stack);
-        if (started.failed()) return started.status();
-        pump_thread_ = static_cast<OperationResult<Thread>&&>(started).take_value();
-        pump_running_ = true;
-    }
+    if (pump_running_) return OperationStatus::success();
+    // The pump does not run: this thread alone touches the units. What the
+    // listener recorded meanwhile first, then the ring to the level before
+    // the device asks, then the units, then the pump, which owns the units
+    // from here to stop().
+    handle_events();
+    if (output_.unit != nullptr) fill_ring();
     Unit* const units[2] = {&input_, &output_};
     for (Unit* const held : units) {
         Unit& unit = *held;
         if (unit.unit == nullptr || unit.running) continue;
         const OSStatus status = AudioOutputUnitStart(unit.unit);
-        if (status != noErr) return status_failure(status, "stxlib.audio.core_audio.start");
+        if (status != noErr) {
+            static_cast<void>(stop());
+            return status_failure(status, "stxlib.audio.core_audio.start");
+        }
         unit.running = true;
     }
+    OperationResult<Thread> started = Thread::start(&CoreAudioBackend::pump, this, pump_thread_stack);
+    if (started.failed()) {
+        static_cast<void>(stop());
+        return started.status();
+    }
+    pump_thread_ = static_cast<OperationResult<Thread>&&>(started).take_value();
+    pump_running_ = true;
     return OperationStatus::success();
 }
 
+// The pump first, so no reroute runs on a unit while it stops (the
+// header); the device meanwhile plays what the ring holds, then silence.
 // AudioOutputUnitStop returns once the I/O thread is out of the callback;
-// then the pump stops, and the ring is emptied for the next start.
-void CoreAudioBackend::stop() noexcept {
+// then the ring is emptied for the next start.
+OperationStatus CoreAudioBackend::stop() noexcept {
+    if (pump_running_) {
+        pump_thread_.request_stop();
+        // stxc-wait: join stop then join: request_stop() just above; the pump reads it after each sleep of half a period
+        static_cast<void>(pump_thread_.join());
+        pump_running_ = false;
+    }
     Unit* const units[2] = {&output_, &input_};
     for (Unit* const held : units) {
         Unit& unit = *held;
@@ -639,21 +803,16 @@ void CoreAudioBackend::stop() noexcept {
         static_cast<void>(AudioOutputUnitStop(unit.unit));
         unit.running = false;
     }
-    if (pump_running_) {
-        pump_thread_.request_stop();
-        // stxc-wait: join stop then join: request_stop() just above; the pump reads it after each sleep of half a period
-        static_cast<void>(pump_thread_.join());
-        pump_running_ = false;
-    }
     // Both threads are out: the owner may act as the ring's consumer.
     static_cast<void>(ring_.discard(ring_.readable()));
     primed_.store(0, MemoryOrder::release);
     short_.store(0, MemoryOrder::release);
     dry_ = false;
+    return OperationStatus::success();
 }
 
 void CoreAudioBackend::close() noexcept {
-    stop();
+    static_cast<void>(stop());
     watch(false);
     close_unit(output_);
     close_unit(input_);

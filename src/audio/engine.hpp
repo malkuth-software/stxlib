@@ -76,6 +76,44 @@ struct DeviceTiming final {
 // split.
 inline constexpr u32 maximum_device_frames = 16384;
 
+// The most a device's rate may differ from the stream's, as a ratio either
+// way: the resampler's own limit (resampler.cpp, Resampler::create).
+inline constexpr u32 maximum_device_ratio = 64;
+
+// The capture scratch, in frames: what one conversion of a device chunk
+// may produce at the program rate. Both the converted frames (device
+// channels) and the mapped frames (program channels) hold this many frames
+// of up to maximum_channels floats, so the channel map can never write
+// past the end whatever the two channel counts are.
+inline constexpr usize capture_scratch_frames = static_cast<usize>(maximum_device_frames) * 2U * 4U + 64U;
+
+class Engine;
+
+// A device format the engine's scratch is sized for: a known sample
+// format, 1 to maximum_channels channels, a period and queue the engine
+// clamps, and a rate within maximum_device_ratio of the stream's. Made
+// only by Engine::admit, which refuses anything else; prepare_output and
+// prepare_input take nothing but this type, so a format a backend or a
+// sound server's reply names reaches the engine's buffers only once it is
+// admitted (security audit 2026-12-20, R-002).
+class AdmittedFormat final {
+public:
+    [[nodiscard]] const DeviceFormat& format() const noexcept { return format_; }
+    // The most device frames one capture conversion takes: at the largest
+    // read ratio this rate pair allows (twice nominal, the drift clamp) the
+    // output, plus what the resampler's output FIFO may still hold, fits
+    // capture_scratch_frames. At most maximum_device_frames.
+    [[nodiscard]] u32 capture_chunk_frames() const noexcept { return capture_chunk_frames_; }
+
+private:
+    friend class Engine;
+    AdmittedFormat(const DeviceFormat& format, const u32 capture_chunk_frames) noexcept
+        : format_(format), capture_chunk_frames_(capture_chunk_frames) {}
+
+    DeviceFormat format_;
+    u32 capture_chunk_frames_;
+};
+
 class Engine final {
 public:
     Engine() noexcept = default;
@@ -101,12 +139,16 @@ public:
     [[nodiscard]] const DeviceText& application_name() const noexcept { return application_name_; }
     [[nodiscard]] bool follows_default(Direction direction) const noexcept;
 
+    // Admits what a device granted for this stream (AdmittedFormat), after
+    // configure. Failures: invalid_argument naming the device format.
+    [[nodiscard]] OperationResult<AdmittedFormat> admit(const DeviceFormat& device) const noexcept;
     // The device side of each direction, before the device thread starts,
     // and again from the device thread after a reroute (the stream is not
     // calling the program then). Allocates the scratch and the resampler.
-    // Failures: invalid_argument for a format outside the set; out_of_memory.
-    [[nodiscard]] OperationStatus prepare_output(const DeviceFormat& device) noexcept;
-    [[nodiscard]] OperationStatus prepare_input(const DeviceFormat& device) noexcept;
+    // Failures: invalid_argument for a rate pair the resampler refuses;
+    // out_of_memory.
+    [[nodiscard]] OperationStatus prepare_output(const AdmittedFormat& admitted) noexcept;
+    [[nodiscard]] OperationStatus prepare_input(const AdmittedFormat& admitted) noexcept;
     void set_backend(Backend backend) noexcept;
 
     // ---- the device thread ----
@@ -189,6 +231,7 @@ private:
         // capture side last set its ratio: facts() reads it from the
         // owner's thread while the capture side retunes the resampler.
         AtomicWord latency_thousandths{0};
+        u32 chunk_frames{maximum_device_frames}; // device frames per capture conversion
         double correction{0.0};        // the ratio's relative correction now
         bool ready{false};
     };

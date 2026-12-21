@@ -17,9 +17,13 @@
 //     granted, and sets the engine's backend. Nothing runs yet.
 //   - start makes the device call render and capture. A start after a
 //     drain the callback asked for (the device may still run) is allowed.
-//   - stop halts the device; no render or capture runs after it returns.
-//     The stream calls it after the engine reaches stopped (after a drain)
-//     or at once (abort).
+//   - stop halts the device; no render or capture runs after it returns
+//     success. A backend whose device thread did not acknowledge within its
+//     limit returns limit_exceeded (HostCode::timed_out): the device thread
+//     may still be in a call, and the stream passes that on rather than
+//     wait without end (security audit 2026-12-20, R-050). The stream calls
+//     it after the engine reaches stopped (after a drain) or at once
+//     (abort).
 //   - reroute reopens one direction on the host's current default, from
 //     the thread that saw the change; false when no device answers.
 //   - close releases everything; idempotent.
@@ -49,7 +53,7 @@ public:
     [[nodiscard]] virtual Backend kind() const noexcept = 0;
     [[nodiscard]] virtual OperationStatus open(Engine& engine) noexcept = 0;
     [[nodiscard]] virtual OperationStatus start() noexcept = 0;
-    virtual void stop() noexcept = 0;
+    [[nodiscard]] virtual OperationStatus stop() noexcept = 0;
     virtual void close() noexcept = 0;
 };
 

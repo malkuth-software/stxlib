@@ -49,6 +49,8 @@
 // (protocol_streams_claimed; include/stxlib/pipes.hpp). Layout 16
 // (2026-12-15) gives AllocatorCalls allocate_at_least and resize_in_place
 // (stx_minmallocpp's capacity out and growth in place, allocator.hpp).
+// Layout 17 (2026-12-21) gives the process state CoreAudio's listener
+// queue and its set of live backends (audio_coreaudio_macos.cpp).
 //
 // Why (the GUI.Forms coordinator's constraint, 2026-11-13): on Windows each
 // module that links the static C++ runtime and STXlib statically has its
@@ -345,6 +347,9 @@ inline constexpr usize exit_task_capacity = 32;
 inline constexpr usize saved_signal_action_bytes = 256;
 inline constexpr usize watched_signal_count = 5;
 inline constexpr usize abandoned_child_capacity = 256;
+// The backends CoreAudio's listener queue serves at once
+// (audio_coreaudio_macos.cpp).
+inline constexpr usize audio_listener_capacity = 64;
 
 // One entry of the debugger registry (stxlib/debugger_anchor.hpp,
 // DebuggerThreadEntry, whose layout this mirrors with atomics; state.cpp
@@ -463,6 +468,12 @@ struct ProcessState final {
     static constexpr usize wait_bucket_count = 64;
     WaitBucket wait_buckets[wait_bucket_count]{};
 #endif
+    // CoreAudio's listener queue (layout 18; hosted
+    // audio_coreaudio_macos.cpp): a dispatch queue made on first use and
+    // published once, never released; and the backends it serves, read and
+    // written only by tasks on that queue. Unused elsewhere.
+    std::atomic<void*> audio_listener_queue{nullptr};
+    void* audio_listening[audio_listener_capacity]{};
 };
 
 // What memory::release did with an address (allocator.cpp).

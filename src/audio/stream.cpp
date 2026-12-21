@@ -473,16 +473,15 @@ OperationStatus Stream::stop() noexcept {
             }
         }
     }
-    (*(*state_).backend).stop();
-    return OperationStatus::success();
+    return (*(*state_).backend).stop();
 }
 
 OperationStatus Stream::abort() noexcept {
     if (state_ == nullptr) return disposed();
     detail::Engine& engine = (*state_).engine;
     static_cast<void>(engine.apply(detail::MachineInput::abort, Direction::playback));
-    if (!(*state_).backend.empty()) (*(*state_).backend).stop();
-    return OperationStatus::success();
+    if ((*state_).backend.empty()) return OperationStatus::success();
+    return (*(*state_).backend).stop();
 }
 
 StreamState Stream::state() const noexcept {
