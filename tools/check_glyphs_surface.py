@@ -21,7 +21,9 @@ the Itanium and in the Microsoft spelling of the names:
   stxlib::detail::vocabulary_allocate, vocabulary_release   (the arrays)
   stxlib::detail::vocabulary_allocate_at_least, vocabulary_resize_in_place   (a Vector's growth)
   stxlib::ErrorRecord::make                                  (a refusal's record)
-  stxlib::Mutex: its making, lock, unlock and unmaking       (a Typeface)
+  stxlib::Mutex: its making, lock, acquire, unlock and unmaking   (a Typeface;
+                                                             acquire is ScopedLock's
+                                                             lock, which reports a torn hold)
   stxlib::detail::requirement_failed                         (a broken requirement stops the program)
   __aarch64_<op><size>_<order>                               (STXlib's outline-atomics helpers)
 
@@ -83,6 +85,7 @@ STXLIB_LEAVES = (
     ('6stxlib5MutexC', '??0Mutex@stxlib@@'),
     ('6stxlib5MutexD', '??1Mutex@stxlib@@'),
     ('6stxlib5Mutex4lockEv', '?lock@Mutex@stxlib@@'),
+    ('6stxlib5Mutex7acquireEv', '?acquire@Mutex@stxlib@@'),
     ('6stxlib5Mutex6unlockEv', '?unlock@Mutex@stxlib@@'),
     ('6stxlib6detail18requirement_failedE', '?requirement_failed@detail@stxlib@@'),
 )

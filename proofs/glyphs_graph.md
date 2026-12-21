@@ -61,7 +61,7 @@ object of static storage is a `constexpr` table.
 | `stxlib::detail::vocabulary_allocate`, `vocabulary_release` | `Vector`, `Unique`, `Shared` | the arrays, a hinter's and a face's working memory, a typeface |
 | `stxlib::detail::vocabulary_allocate_at_least`, `vocabulary_resize_in_place` | `Vector` | an array's growth: the block's usable bytes, and growing in place |
 | `stxlib::ErrorRecord::make` | `refuse_font` (`font_file.cpp`), `OperationStatus`/`OperationResult` | a refusal's record |
-| `stxlib::Mutex` made, `lock`, `unlock`, unmade | `glyph_face.cpp` (`TypefaceState`, `ScopedLock`) | a typeface is the program's |
+| `stxlib::Mutex` made, `lock`, `acquire`, `unlock`, unmade | `glyph_face.cpp` (`TypefaceState`, `ScopedLock`) | a typeface is the program's; `acquire` is ScopedLock's lock, which also reports whether a killed ManagedThread run left the mutex torn (threads.hpp, LockIntegrity) |
 | `stxlib::detail::requirement_failed` | `STXLIB_REQUIRE` in the vocabulary types; `STXLIB_GLYPHS_CHECK` in a checked build | a broken requirement stops the program |
 
 The compiler may add block set and copy and stack protection; the symbol
