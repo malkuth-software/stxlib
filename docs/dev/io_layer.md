@@ -317,8 +317,9 @@ byte it has not looked at, so each byte is looked at once.
   exceeds `message_limit` (principle 3), so a message is always contiguous.
 - **Backpressure.** When `[tail, end)` is empty and compaction cannot make
   room, receive moves to `full` (the `paused` bit): no read is issued, the
-  kernel buffer fills and the peer's writes slow. Reads resume when retires
-  free `resume_room_bytes` (default a quarter of the window). No writer
+  kernel buffer fills and the peer's writes slow. Reads resume once every
+  grant is retired, when compaction can make room (waiting for more would
+  stall a long unfinished message: nothing frees more). No writer
   anywhere blocks on a peer.
 - **Budget.** A pass reads at most one window per stream; a stream cut
   short keeps its `readable` bit and the next wait polls.

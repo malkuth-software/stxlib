@@ -478,11 +478,16 @@ Outcome replace(const char* const from, const char* const to, const Durability l
 #if defined(__EMSCRIPTEN__)
     if (level == Durability::durable && !web_backend::rename_can_be_durable(to)) return from_errno(ENOTSUP);
 #endif
-    if (::rename(from, to) != 0) return from_errno(errno);
-    if (level != Durability::durable) return success();
+    if (level != Durability::durable) {
+        if (::rename(from, to) != 0) return from_errno(errno);
+        return success();
+    }
     // Make the rename itself durable by flushing the directory that holds
-    // `to`. Filesystems that cannot flush a directory report EINVAL or
-    // ENOTSUP; the rename has still happened, so those are not failures.
+    // `to`. The directory is opened before the rename, so every failure is
+    // reported with the old file in place; once the rename is done the call
+    // succeeds (files.hpp, write_file): the flush after it is the last step,
+    // and a filesystem that cannot flush a directory (EINVAL, ENOTSUP) or a
+    // flush that fails leaves the new file named, not the old one.
     Growable<char> directory;
     const char* const slash = std::strrchr(to, '/');
     if (slash == nullptr) {
@@ -495,9 +500,8 @@ Outcome replace(const char* const from, const char* const to, const Durability l
     if (!directory.push('\0')) return no_memory();
     Descriptor fd(open_retrying(directory.data(), O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0));
     if (fd.get() < 0) return from_errno(errno);
-    const int flushed = flush_descriptor(fd.get(), Durability::durable);
-    const int error = errno;
-    if (flushed != 0 && error != EINVAL && error != ENOTSUP) return from_errno(error);
+    if (::rename(from, to) != 0) return from_errno(errno);
+    (void)flush_descriptor(fd.get(), Durability::durable);
     return success();
 }
 
@@ -823,23 +827,32 @@ Outcome copy_file(const char* const from, const char* const to, const CopyMode m
     if (S_ISDIR(described.st_mode)) return failure(FileStatus::is_a_directory);
     if (!S_ISREG(described.st_mode)) return failure(FileStatus::unsupported);
     struct stat existing{};
-    if (::stat(to, &existing) == 0) {
+    const bool target_existed = ::stat(to, &existing) == 0;
+    if (target_existed) {
         if (existing.st_dev == described.st_dev && existing.st_ino == described.st_ino) {
             return failure(FileStatus::already_exists);
         }
         if (mode == CopyMode::fail_if_exists) return failure(FileStatus::already_exists);
     }
-    const int flags = O_WRONLY | O_CREAT | O_CLOEXEC | (mode == CopyMode::replace ? O_TRUNC : O_EXCL);
+    // No O_TRUNC: the old content goes only once the bits are set (below).
+    const int flags = O_WRONLY | O_CREAT | O_CLOEXEC | (mode == CopyMode::replace ? 0 : O_EXCL);
     const mode_t kept_bits = static_cast<mode_t>(carried == CopyPermissions::with_special_bits ? 07777 : 0777);
     const mode_t permissions = static_cast<mode_t>(described.st_mode & kept_bits);
     Descriptor target(open_retrying(to, flags, permissions));
     if (target.get() < 0) return from_errno(errno);
-    // An existing target keeps its old permission bits through O_TRUNC, so
-    // they are narrowed before the first byte is written, not after the last
-    // (A-stxlib-hosted-01-F8): a reader allowed by the old bits can open it
-    // only while it is still empty. The descriptor was opened for writing,
-    // so it stays writable whatever the new bits say.
-    if (::fchmod(target.get(), permissions) != 0) return from_errno(errno);
+    // The bits are set before the old content is cut and the first byte
+    // written (A-stxlib-hosted-01-F8): a reader allowed by the old bits can
+    // open it only while it is still empty. A refused fchmod (a target the
+    // caller does not own, a volume that cannot hold the mode) leaves an
+    // existing target as it was, and removes one this call created. The
+    // descriptor was opened for writing, so it stays writable whatever the
+    // new bits say.
+    if (::fchmod(target.get(), permissions) != 0) {
+        const int refused = errno;
+        if (!target_existed) (void)::unlink(to);
+        return from_errno(refused);
+    }
+    if (::ftruncate(target.get(), 0) != 0) return from_errno(errno);
     Byte chunk[16384]{};
     for (;;) {
         usize got = 0;

@@ -555,7 +555,9 @@ Outcome rename_posix(const HANDLE handle, const wchar_t* const target, const usi
 // renamed file is flushed through its handle after the POSIX-semantics
 // rename (NTFS writes the rename's log record with it), or
 // MOVEFILE_WRITE_THROUGH on the fallback, which returns once the move is on
-// disk (MoveFileExW's documentation).
+// disk (MoveFileExW's documentation). Once the rename is done the call
+// succeeds (files.hpp, write_file): the content was flushed before it, and
+// a failed flush of the rename leaves the new file named, not the old one.
 Outcome replace(const char* const from, const char* const to, const Durability level) noexcept {
     Growable<wchar_t> source;
     Growable<wchar_t> target;
@@ -570,7 +572,7 @@ Outcome replace(const char* const from, const char* const to, const Durability l
         const Outcome renamed = rename_posix(opened.get(), target.data(), target.count(), refused);
         if (renamed.ok()) {
             // stxc-wait: disk the flush of the regular file write_file just wrote and renamed
-            if (level == Durability::durable && !FlushFileBuffers(opened.get())) return last_error();
+            if (level == Durability::durable) (void)FlushFileBuffers(opened.get());
             return success();
         }
         if (!refused) return renamed;
@@ -834,17 +836,38 @@ Outcome walk_top(Growable<HeldDirectory>& held, Growable<wchar_t>& path, const u
                                               (entry.FileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) == 0;
                 const DWORD access = listed_directory ? directory_access : entry_access;
                 const DWORD share = listed_directory ? held_share : entry_share;
-                const HANDLE opened = CreateFileW(path.data(), access, share, nullptr, OPEN_EXISTING, tree_flags, nullptr);
-                if (opened == INVALID_HANDLE_VALUE) {
-                    const DWORD error = GetLastError();
-                    if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) return from_error(error);
-                } else {
-                    bool directory = false;
+                HANDLE opened = CreateFileW(path.data(), access, share, nullptr, OPEN_EXISTING, tree_flags, nullptr);
+                bool directory = false;
+                if (opened != INVALID_HANDLE_VALUE) {
                     const Outcome judged = judge(opened, directory);
                     if (!judged.ok()) {
                         (void)CloseHandle(opened);
                         return judged;
                     }
+                }
+                // judge alone decides what is entered; the listing's
+                // attributes only chose the access asked first. A directory
+                // the listing did not show as one (a reparse point that is
+                // not a link, such as a cloud placeholder, or one made since
+                // the listing) is reopened with the listing right now and
+                // judged again on that handle, in this pass.
+                if (opened != INVALID_HANDLE_VALUE && directory && !listed_directory) {
+                    (void)CloseHandle(opened);
+                    opened = CreateFileW(path.data(), directory_access, held_share, nullptr, OPEN_EXISTING, tree_flags,
+                                         nullptr);
+                    directory = false;
+                    if (opened != INVALID_HANDLE_VALUE) {
+                        const Outcome judged = judge(opened, directory);
+                        if (!judged.ok()) {
+                            (void)CloseHandle(opened);
+                            return judged;
+                        }
+                    }
+                }
+                if (opened == INVALID_HANDLE_VALUE) {
+                    const DWORD error = GetLastError();
+                    if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) return from_error(error);
+                } else {
                     if (!directory) {
                         const Outcome gone = dispose_and_close(opened);
                         if (!gone.ok()) return gone;
@@ -853,11 +876,6 @@ Outcome walk_top(Growable<HeldDirectory>& held, Growable<wchar_t>& path, const u
                         if (!count_removed(held[held.count() - 1], entries_limit)) {
                             return failure(FileStatus::too_large);
                         }
-                    } else if (!listed_directory) {
-                        // Became a directory since it was listed; opened
-                        // without the listing right, so read it next pass.
-                        (void)CloseHandle(opened);
-                        again = true;
                     } else {
                         // held holds the top and the directories below it.
                         if (held.count() > depth_limit) {

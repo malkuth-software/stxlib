@@ -763,8 +763,12 @@ void receive_pass(LoopState& state, StreamRecord& record, const u32 slot) noexce
     }
 }
 
-// Retires moved head (granted delivery); a full window resumes once the
-// resume room is free and no grant is live, so compaction can make it.
+// Retires moved head (granted delivery); a full window resumes once no
+// grant is live, so compaction can make room. Nothing frees more after
+// that: no retire is left to come, so waiting for the resume room there
+// would stall a stream whose unfinished message is longer than the window
+// less the resume room, for ever (audit R-047). receive_pass compacts, and
+// ends a message that still has no room as oversized.
 void advance_head(LoopState& state, StreamRecord& record, const u32 slot) noexcept {
     const u64 end = load_acquire(record.retired_end);
     if (record.options.delivery == Delivery::granted && end > record.head && end <= record.delivered_end) {
@@ -782,9 +786,7 @@ void advance_head(LoopState& state, StreamRecord& record, const u32 slot) noexce
         if (record.life.state() == LifeState::open) frame(state, record, slot);
         return;
     }
-    const usize window = state.limits.receive_window_bytes;
     if (record.head != record.delivered_end) return;
-    if (window - static_cast<usize>(record.tail - record.head) < record.resume_room) return;
     note(state, record, record.receive.room_returned());
     state.paused[mask_word(slot)] &= ~mask_bit(slot);
     state.readable[mask_word(slot)] |= mask_bit(slot);
