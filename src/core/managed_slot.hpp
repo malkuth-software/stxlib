@@ -205,6 +205,23 @@ static_assert(sizeof(Registry) <= registry_bytes, "the registry fits its pages")
 [[nodiscard]] Registry* registry() noexcept;
 [[nodiscard]] Slot& slot_at(const Registry& registry, u32 index) noexcept;
 
+// The range's map (src/core/managed_arena.cpp, the ManagedThread's cast
+// zone). remember_range memoises the range's bounds for in_range;
+// slot_address is the address `offset` bytes into slot `index`, for the
+// host's commit and decommit and the Slot's placement; read_stack_word
+// reads one saved word of a run's stack, which the caller checked lies
+// inside it, aligned.
+void remember_range(const Registry& registry) noexcept;
+[[nodiscard]] void* slot_address(const Registry& registry, u32 index, u64 offset) noexcept;
+[[nodiscard]] uptr read_stack_word(uptr address) noexcept;
+// The arena's own work for the root and the supervisor: drain_remote
+// takes back the blocks other threads released; reclaim_arena returns
+// every page and raises the epoch; arena_usable_size is a live block's
+// usable bytes (the address is in the range).
+void drain_remote(Arena& arena) noexcept;
+void reclaim_arena(Arena& arena) noexcept;
+[[nodiscard]] usize arena_usable_size(const void* address) noexcept;
+
 // The root's work, shared by the family modules: the cleanup after a jump
 // (killed or crashed), or after the entry returned.
 void root(Slot& slot) noexcept;

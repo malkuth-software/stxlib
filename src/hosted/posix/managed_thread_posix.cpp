@@ -46,6 +46,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <pthread.h>
+// std-rules: allow(setjmp) the root is reached by a jump: a preempted or crashed run's frames are skipped, not unwound (this file only)
 #include <setjmp.h>
 #include <signal.h>
 #include <sys/mman.h>
@@ -173,6 +174,7 @@ void on_preempt(const int signal_number, siginfo_t* const info, void* const cont
     }
     managed::Slot& slot = *static_cast<managed::Slot*>(held);
     const Registers at = registers_of(context);
+    // std-rules: allow(setjmp) a preempt jumps to the run's root, skipping its frames by design
     if (managed::take_preempt(slot, at.pc, at.sp, at.frame)) siglongjmp(words_of(slot).root, 1);
     errno = saved;
 }
@@ -194,6 +196,7 @@ void on_crash(const int signal_number, siginfo_t* const info, void* const contex
         managed::Slot& slot = *static_cast<managed::Slot*>(held);
         const Registers at = registers_of(context);
         const uptr address = info != nullptr ? reinterpret_cast<uptr>((*info).si_addr) : 0;
+        // std-rules: allow(setjmp) a crash jumps to the run's root, skipping its frames by design
         if (managed::take_crash(slot, signal_number, address, at.pc, at.sp)) siglongjmp(words_of(slot).root, 2);
     }
     // Not a run's, or a crash inside STXlib's runtime: the handler before
@@ -220,6 +223,7 @@ void* start_routine(void* const argument) {
     sigaddset(&ours, preempt_signal);
     for (const int crash : crash_signals) sigaddset(&ours, crash);
     static_cast<void>(pthread_sigmask(SIG_UNBLOCK, &ours, nullptr));
+    // std-rules: allow(setjmp) the run's root: the target a preempt or crash jumps back to
     if (sigsetjmp(words.root, 1) == 0) {
         run_slot(slot);
     } else {
@@ -345,6 +349,7 @@ bool reap(managed::Slot& slot) noexcept {
     return result;
 }
 
+// std-rules: allow(setjmp) entering the root from the run: its frames are skipped by design
 void enter_root(managed::Slot& slot) noexcept { siglongjmp(words_of(slot).root, 1); }
 
 void end_thread() noexcept { pthread_exit(nullptr); }
@@ -389,6 +394,7 @@ bool make_condemn_wake(managed::Slot& slot) noexcept {
 void signal_condemn_wake(managed::Slot& slot) noexcept {
     if (slot.wake.load(std::memory_order_acquire) < 0) return;
     const unsigned char byte = 1;
+    // stxc-wait: peer never blocks: the condemn pipe is O_NONBLOCK (make_condemn_wake), and a full pipe already holds a wake
     static_cast<void>(write(words_of(slot).wake_write, &byte, 1));
 }
 

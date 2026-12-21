@@ -467,6 +467,9 @@ struct ProcessState final {
     std::atomic<void*> managed_registry{nullptr};
     // Serialises instantiate_managed_threads (0 free, 1 taken).
     std::atomic<u32> managed_instantiating{0};
+    // The tombstone a reclaimed run's anchor points at (managed_slot.hpp):
+    // only its address is used, one for the process, outside the range.
+    std::atomic<u8> managed_tombstone{0};
 #if defined(__HAIKU__) || defined(STXLIB_CENSUS)
     // Haiku's atomic waits (layout 17; atomic_wait_haiku.cpp): the table of
     // buckets a word's waiters park on, chosen by the word's address. One

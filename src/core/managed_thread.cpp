@@ -19,26 +19,16 @@
 #include "hosted/managed_thread_backend.hpp"
 #include "hosted/atomic_wait_backend.hpp"
 #include "state/state.hpp"
+#include "stxlib/casts.hpp"
 #include "stxlib/fail_fast.hpp"
 #include "stxlib/memory.hpp"
 
 #include <atomic>
 #include <new>
 
-#if !defined(STXLIB_MANAGED_THREAD_SLOTS)
-#if defined(__EMSCRIPTEN__)
-#define STXLIB_MANAGED_THREAD_SLOTS 2
-#else
-#define STXLIB_MANAGED_THREAD_SLOTS 8
-#endif
-#endif
-#if !defined(STXLIB_MANAGED_THREAD_SLOT_MIB)
-#if defined(__EMSCRIPTEN__)
-#define STXLIB_MANAGED_THREAD_SLOT_MIB 32
-#else
-#define STXLIB_MANAGED_THREAD_SLOT_MIB 256
-#endif
-#endif
+// The build's range shape (CMakeLists.txt writes it from
+// STXLIB_MANAGED_THREAD_SLOTS and STXLIB_MANAGED_THREAD_SLOT_MIB).
+#include "managed_thread_shape.hpp"
 
 #if defined(STXLIB_OWN_MSVC_RUNTIME)
 // STXlib's own C library (src/hosted/windows/libc/heap/minmallocpp.cpp).
@@ -54,38 +44,12 @@ namespace {
 constexpr Operation start_operation = "stxlib.managed_thread.start";
 constexpr Operation instantiate_operation = "stxlib.managed_thread.instantiate";
 
-// The range's bounds, a write-once memo derived from
-// ProcessState::managed_registry (AGENTS.md, "Hard boundaries": the same
-// value in every module, set once): memory.cpp asks in_range on every
-// release, which must not cost a call into stxlib_state.
-constinit std::atomic<uptr> range_low{0};
-constinit std::atomic<uptr> range_high{0};
-
-// The tombstone a reclaimed run's anchor points at (managed_slot.hpp).
-constinit unsigned char tombstone_byte = 0;
-
 i64 now_ns() noexcept {
     const i64 result = IntervalTime::now().count_nanoseconds();
     return result;
 }
 
-uptr slot_base(const Registry& registry, const u32 index) noexcept {
-    const uptr result = registry.slots_base + static_cast<uptr>(index) * static_cast<uptr>(registry.slot_bytes);
-    return result;
-}
 
-void remember_range(const Registry& registry) noexcept {
-    const uptr low = registry.slots_base;
-    const uptr high = low + static_cast<uptr>(registry.slot_count) * static_cast<uptr>(registry.slot_bytes);
-    range_high.store(high, std::memory_order_relaxed);
-    range_low.store(low, std::memory_order_release);
-}
-
-void learn_range() noexcept {
-    if (range_low.load(std::memory_order_acquire) != 0) return;
-    const Registry* const known = registry();
-    if (known != nullptr) remember_range(*known);
-}
 
 } // namespace
 
@@ -95,16 +59,18 @@ Registry* registry() noexcept {
     return result;
 }
 
-Slot& slot_at(const Registry& registry, const u32 index) noexcept {
-    Slot& result = *reinterpret_cast<Slot*>(slot_base(registry, index));
+// The tombstone a reclaimed run's anchor points at: the process's one
+// (ProcessState::managed_tombstone), outside the range.
+void* tombstone() noexcept {
+    void* const result = static_cast<void*>(&state::current_process().managed_tombstone);
     return result;
 }
 
-void* tombstone() noexcept { return &tombstone_byte; }
-
+// A slot is in the range and the tombstone is not, so telling them apart
+// needs no call into stxlib_state on the allocation path.
 Slot* current_slot() noexcept {
     void* const held = state::current_flags().managed;
-    if (held == nullptr || held == &tombstone_byte) return nullptr;
+    if (held == nullptr || !in_range(held)) return nullptr;
     Slot* const result = static_cast<Slot*>(held);
     return result;
 }
@@ -194,239 +160,6 @@ void plain_lock_released(void* const mutex) noexcept {
     if (held == 1) take_pending(*slot);
 }
 
-// ---- the arena -------------------------------------------------------------
-
-namespace {
-
-struct BlockHeader final {
-    u32 epoch;
-    u32 offset; // from the chunk's start to the block
-    u64 chunk;  // the chunk's bytes (a class size, or a large run)
-};
-static_assert(sizeof(BlockHeader) == 16, "a block's header is 16 bytes");
-
-constexpr u64 smallest_chunk = 32;
-
-u64 round_up(const u64 value, const u64 step) noexcept { return (value + step - 1) / step * step; }
-
-// The class whose chunk holds `need` bytes, or arena_class_count for large.
-usize class_of(const u64 need) noexcept {
-    u64 chunk = smallest_chunk;
-    for (usize index = 0; index < arena_class_count; ++index) {
-        if (need <= chunk) return index;
-        chunk = chunk * 2;
-    }
-    return arena_class_count;
-}
-
-u64 class_bytes(const usize index) noexcept { return smallest_chunk << index; }
-
-// Grows the committed part to cover [0, end). False when the arena is full
-// or the host refuses.
-bool cover(Arena& arena, const u64 end) noexcept {
-    const u64 committed = arena.committed.load(std::memory_order_relaxed);
-    if (end <= committed) return true;
-    if (end > arena.bytes) return false;
-    u64 target = round_up(end, arena_commit_step);
-    if (target > arena.bytes) target = arena.bytes;
-    if (!managed_backend::commit(reinterpret_cast<void*>(arena.base + committed), target - committed)) return false;
-    arena.committed.store(target, std::memory_order_release);
-    return true;
-}
-
-void* cut_fresh(Arena& arena, const u64 chunk) noexcept {
-    const u64 start = arena.bump;
-    if (!cover(arena, start + chunk)) return nullptr;
-    arena.bump = start + chunk;
-    void* const result = reinterpret_cast<void*>(arena.base + start);
-    return result;
-}
-
-void* take_large(Arena& arena, const u64 chunk) noexcept {
-    FreeRun** link = &arena.runs;
-    while (*link != nullptr) {
-        FreeRun* const run = *link;
-        if ((*run).bytes < chunk) {
-            link = &(*run).next;
-            continue;
-        }
-        const u64 left = (*run).bytes - chunk;
-        if (left >= arena_large_granule) {
-            FreeRun* const rest = reinterpret_cast<FreeRun*>(reinterpret_cast<uptr>(run) + chunk);
-            (*rest).next = (*run).next;
-            (*rest).bytes = left;
-            *link = rest;
-        } else {
-            *link = (*run).next;
-        }
-        return run;
-    }
-    void* const result = cut_fresh(arena, chunk);
-    return result;
-}
-
-void give_back(Arena& arena, void* const raw, const u64 chunk) noexcept {
-    const usize index = class_of(chunk);
-    if (index < arena_class_count && class_bytes(index) == chunk) {
-        *static_cast<void**>(raw) = arena.free_lists[index];
-        arena.free_lists[index] = raw;
-        return;
-    }
-    FreeRun* const run = static_cast<FreeRun*>(raw);
-    (*run).next = arena.runs;
-    (*run).bytes = chunk;
-    arena.runs = run;
-}
-
-BlockHeader& header_of(void* const block) noexcept {
-    BlockHeader& result = *reinterpret_cast<BlockHeader*>(reinterpret_cast<uptr>(block) - sizeof(BlockHeader));
-    return result;
-}
-
-// A block handed back by the run itself (the run's thread, inside a
-// critical section).
-void release_local(Arena& arena, void* const block) noexcept {
-    BlockHeader& header = header_of(block);
-    const u64 chunk = header.chunk;
-    void* const raw = reinterpret_cast<void*>(reinterpret_cast<uptr>(block) - header.offset);
-    arena.in_use.fetch_sub(chunk, std::memory_order_relaxed);
-    give_back(arena, raw, chunk);
-}
-
-// The remote releases other threads pushed (each block's first word links
-// the next).
-void drain_remote(Arena& arena) noexcept {
-    void* taken = arena.remote.exchange(nullptr, std::memory_order_acquire);
-    while (taken != nullptr) {
-        void* const next = *static_cast<void**>(taken);
-        release_local(arena, taken);
-        taken = next;
-    }
-}
-
-memory::SizedBlock arena_cut(Slot& slot, const usize size, usize alignment) noexcept {
-    Arena& arena = slot.arena;
-    if (alignment < 16) alignment = 16;
-    const u64 need = static_cast<u64>(size) + static_cast<u64>(alignment);
-    if (need < static_cast<u64>(size)) return memory::SizedBlock{};
-    drain_remote(arena);
-    const usize index = class_of(need);
-    void* raw = nullptr;
-    u64 chunk = 0;
-    if (index < arena_class_count) {
-        chunk = class_bytes(index);
-        raw = arena.free_lists[index];
-        if (raw != nullptr) {
-            arena.free_lists[index] = *static_cast<void**>(raw);
-        } else {
-            raw = cut_fresh(arena, chunk);
-        }
-    } else {
-        chunk = round_up(need, arena_large_granule);
-        raw = take_large(arena, chunk);
-    }
-    if (raw == nullptr) return memory::SizedBlock{};
-    const uptr start = reinterpret_cast<uptr>(raw);
-    const uptr block = (start + sizeof(BlockHeader) + alignment - 1) & ~(static_cast<uptr>(alignment) - 1);
-    BlockHeader& header = header_of(reinterpret_cast<void*>(block));
-    header.epoch = arena.epoch.load(std::memory_order_relaxed);
-    header.offset = static_cast<u32>(block - start);
-    header.chunk = chunk;
-    const u64 in_use = arena.in_use.fetch_add(chunk, std::memory_order_relaxed) + chunk;
-    if (in_use > arena.peak.load(std::memory_order_relaxed)) arena.peak.store(in_use, std::memory_order_relaxed);
-    const memory::SizedBlock result{reinterpret_cast<void*>(block), static_cast<usize>(chunk - header.offset)};
-    return result;
-}
-
-// Releases the whole arena: every page decommitted, every list emptied, the
-// epoch raised so a late release is recognised.
-void reclaim_arena(Arena& arena) noexcept {
-    const u64 committed = arena.committed.exchange(0, std::memory_order_acq_rel);
-    arena.epoch.fetch_add(1, std::memory_order_acq_rel);
-    if (committed != 0) managed_backend::decommit(reinterpret_cast<void*>(arena.base), committed);
-    arena.bump = 0;
-    for (usize index = 0; index < arena_class_count; ++index) arena.free_lists[index] = nullptr;
-    arena.runs = nullptr;
-    arena.remote.store(nullptr, std::memory_order_relaxed);
-    arena.in_use.store(0, std::memory_order_relaxed);
-}
-
-Slot* slot_of_address(const void* const address) noexcept {
-    const Registry* const known = registry();
-    if (known == nullptr) return nullptr;
-    const uptr value = reinterpret_cast<uptr>(address);
-    if (value < (*known).slots_base) return nullptr;
-    const u64 index = static_cast<u64>(value - (*known).slots_base) / (*known).slot_bytes;
-    if (index >= (*known).slot_count) return nullptr;
-    Slot& result = slot_at(*known, static_cast<u32>(index));
-    return &result;
-}
-
-} // namespace
-
-Slot* allocating_slot() noexcept {
-    Slot* const slot = current_slot();
-    if (slot == nullptr) return nullptr;
-    if ((*slot).heap_scope_depth != 0) return nullptr;
-    if ((*slot).root_entered.load(std::memory_order_relaxed) != 0) return nullptr;
-    return slot;
-}
-
-void* arena_allocate(Slot& slot, const usize size, const usize alignment) noexcept {
-    critical_enter(slot);
-    const memory::SizedBlock block = arena_cut(slot, size, alignment);
-    critical_leave(slot);
-    return block.address;
-}
-
-memory::SizedBlock arena_allocate_at_least(Slot& slot, const usize size, const usize alignment) noexcept {
-    critical_enter(slot);
-    const memory::SizedBlock block = arena_cut(slot, size, alignment);
-    critical_leave(slot);
-    return block;
-}
-
-bool in_range(const void* const address) noexcept {
-    learn_range();
-    const uptr value = reinterpret_cast<uptr>(address);
-    const uptr low = range_low.load(std::memory_order_acquire);
-    if (low == 0 || value < low) return false;
-    const bool result = value < range_high.load(std::memory_order_relaxed);
-    return result;
-}
-
-// A release that arrives after its arena was reclaimed (or into a part of
-// the slot that is no arena) is an escape the caller should have made from
-// a ProcessHeapScope: counted and dropped. The committed bound is read
-// before the header, so a header is read only from committed pages; a
-// release racing the reclaim itself is the escape's risk
-// (managed_thread.hpp, "Memory").
-void arena_release(void* const address) noexcept {
-    Slot* const owner = slot_of_address(address);
-    if (owner == nullptr) return;
-    Arena& arena = (*owner).arena;
-    const uptr value = reinterpret_cast<uptr>(address);
-    const u64 committed = arena.committed.load(std::memory_order_acquire);
-    if (value < arena.base + sizeof(BlockHeader) || value >= arena.base + committed) {
-        arena.late_dropped.fetch_add(1, std::memory_order_relaxed);
-        return;
-    }
-    if (header_of(address).epoch != arena.epoch.load(std::memory_order_acquire)) {
-        arena.late_dropped.fetch_add(1, std::memory_order_relaxed);
-        return;
-    }
-    Slot* const caller = current_slot();
-    if (caller == owner && (*owner).root_entered.load(std::memory_order_relaxed) == 0) {
-        critical_enter(*owner);
-        release_local(arena, address);
-        critical_leave(*owner);
-        return;
-    }
-    void* head = arena.remote.load(std::memory_order_relaxed);
-    do {
-        *static_cast<void**>(address) = head;
-    } while (!arena.remote.compare_exchange_weak(head, address, std::memory_order_release, std::memory_order_relaxed));
-}
 
 namespace {
 
@@ -445,9 +178,7 @@ bool libc_release(void* const address) noexcept {
 
 usize libc_usable_size(const void* const address) noexcept {
     if (!in_range(address)) return 0;
-    void* const block = const_cast<void*>(address);
-    const BlockHeader& header = header_of(block);
-    const usize result = static_cast<usize>(header.chunk - header.offset);
+    const usize result = arena_usable_size(address);
     return result;
 }
 
@@ -668,7 +399,7 @@ void drop_holder(Slot& slot, const u32 bit) noexcept {
     // supervisor reads every slot's atomics at every look); the stacks go,
     // and the arena went at the reclaim.
     slot.phase.store(static_cast<u32>(Phase::free), std::memory_order_release);
-    managed_backend::decommit(reinterpret_cast<void*>(slot_base(*known, index) + control_bytes), stack_bytes);
+    managed_backend::decommit(slot_address(*known, index, control_bytes), stack_bytes);
     (*known).generations[index].fetch_add(1, std::memory_order_acq_rel);
 }
 
@@ -758,8 +489,8 @@ bool take_preempt(Slot& slot, const uptr pc, const uptr sp, const uptr frame) no
     uptr walk = frame;
     while (count < managed_stack_sample_capacity && walk >= slot.stack_low && walk + 16 <= slot.stack_high &&
            (walk & 7U) == 0) {
-        const uptr next = *reinterpret_cast<const uptr*>(walk);
-        const uptr returned = *reinterpret_cast<const uptr*>(walk + 8);
+        const uptr next = read_stack_word(walk);
+        const uptr returned = read_stack_word(walk + 8);
         slot.sample[count].store(returned, std::memory_order_relaxed);
         count = count + 1;
         if (next <= walk) break;
@@ -974,12 +705,12 @@ OperationStatus instantiate(const ManagedThreadConfiguration& configuration) noe
     Registry* const made = ::new (reserved) Registry();
     (*made).slot_count = configuration.slot_count;
     (*made).slot_bytes = configuration.slot_bytes;
-    (*made).slots_base = reinterpret_cast<uptr>(reserved) + static_cast<uptr>(registry_bytes);
+    (*made).slots_base = address_value(reserved) + static_cast<uptr>(registry_bytes);
     (*made).kill_limit = configuration.kill_limit;
     // Every slot's control pages, for the process's life: the supervisor's
     // memory, so that a look never touches a page it could find gone.
     for (u32 index = 0; index < configuration.slot_count; ++index) {
-        void* const control = reinterpret_cast<void*>(slot_base(*made, index));
+        void* const control = slot_address(*made, index, 0);
         if (!managed_backend::commit(control, control_bytes)) {
             (*made).slot_count = index;
             break;
@@ -1074,8 +805,7 @@ Slot* take_slot(Registry& known) noexcept {
         u32 seen = generation.load(std::memory_order_acquire);
         if ((seen & 1U) != 0) continue;
         if (!generation.compare_exchange_strong(seen, seen + 1, std::memory_order_acq_rel)) continue;
-        const uptr base = slot_base(known, index);
-        if (!managed_backend::commit(reinterpret_cast<void*>(base + control_bytes), stack_bytes)) {
+        if (!managed_backend::commit(slot_address(known, index, control_bytes), stack_bytes)) {
             generation.store(seen + 2, std::memory_order_release);
             return nullptr;
         }
@@ -1096,7 +826,7 @@ Slot* take_slot(Registry& known) noexcept {
 
 // ---- the public interface ---------------------------------------------------
 
-TextView managed_thread_state_name(const ManagedThreadState state) noexcept {
+TextView managed_thread_state_name_t::operator()(const ManagedThreadState state) const noexcept {
     switch (state) {
     case ManagedThreadState::idle:
         return "idle";
@@ -1116,7 +846,7 @@ TextView managed_thread_state_name(const ManagedThreadState state) noexcept {
     return "unknown";
 }
 
-TextView managed_thread_reason_name(const ManagedThreadReason reason) noexcept {
+TextView managed_thread_reason_name_t::operator()(const ManagedThreadReason reason) const noexcept {
     switch (reason) {
     case ManagedThreadReason::none:
         return "none";
@@ -1134,14 +864,14 @@ TextView managed_thread_reason_name(const ManagedThreadReason reason) noexcept {
     return "unknown";
 }
 
-ManagedThreadConfiguration default_managed_thread_configuration() noexcept {
+ManagedThreadConfiguration default_managed_thread_configuration_t::operator()() const noexcept {
     ManagedThreadConfiguration result{};
-    result.slot_count = STXLIB_MANAGED_THREAD_SLOTS;
-    result.slot_bytes = static_cast<u64>(STXLIB_MANAGED_THREAD_SLOT_MIB) << 20;
+    result.slot_count = managed::build_slot_count;
+    result.slot_bytes = managed::build_slot_mib << 20;
     return result;
 }
 
-OperationStatus instantiate_managed_threads(const ManagedThreadConfiguration& configuration) noexcept {
+OperationStatus instantiate_managed_threads_t::operator()(const ManagedThreadConfiguration& configuration) const noexcept {
     const OperationStatus result = managed::instantiate(configuration);
     return result;
 }

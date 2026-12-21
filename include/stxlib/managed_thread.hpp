@@ -116,8 +116,14 @@ enum class ManagedThreadReason : u8 {
     crash = 5,
 };
 
-[[nodiscard]] TextView managed_thread_state_name(ManagedThreadState state) noexcept;
-[[nodiscard]] TextView managed_thread_reason_name(ManagedThreadReason reason) noexcept;
+struct managed_thread_state_name_t final {
+    [[nodiscard]] TextView operator()(ManagedThreadState state) const noexcept;
+};
+inline constexpr managed_thread_state_name_t managed_thread_state_name{};
+struct managed_thread_reason_name_t final {
+    [[nodiscard]] TextView operator()(ManagedThreadReason reason) const noexcept;
+};
+inline constexpr managed_thread_reason_name_t managed_thread_reason_name{};
 
 // What a start may be refused for (the ErrorDetail code of an
 // invalid_argument or limit_exceeded record).
@@ -149,14 +155,20 @@ inline constexpr u64 maximum_managed_thread_slot_bytes = static_cast<u64>(64) <<
 
 // The build's shape (CMakeLists.txt), used when nothing instantiated the
 // range before the first start.
-[[nodiscard]] ManagedThreadConfiguration default_managed_thread_configuration() noexcept;
+struct default_managed_thread_configuration_t final {
+    [[nodiscard]] ManagedThreadConfiguration operator()() const noexcept;
+};
+inline constexpr default_managed_thread_configuration_t default_managed_thread_configuration{};
 
 // Reserves the range and starts the supervisor: part of the program's
 // instantiation (call it at start, before any ManagedThread). Refused once
 // the range exists (already_instantiated), for a shape outside the bounds
 // (configuration_out_of_range), or when the host refuses the reservation
 // or the supervisor's thread (limit_exceeded with the host's code).
-[[nodiscard]] OperationStatus instantiate_managed_threads(const ManagedThreadConfiguration& configuration) noexcept;
+struct instantiate_managed_threads_t final {
+    [[nodiscard]] OperationStatus operator()(const ManagedThreadConfiguration& configuration) const noexcept;
+};
+inline constexpr instantiate_managed_threads_t instantiate_managed_threads{};
 
 // The budgets of one run. Zero means none.
 struct ManagedThreadBudget final {
