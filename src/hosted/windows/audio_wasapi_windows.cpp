@@ -968,8 +968,8 @@ void WasapiBackend::close() noexcept {
         IntervalTime deadline = IntervalTime::now().after(close_limit);
         for (;;) {
             u32 expected = gate_free;
-            const bool closed =
-                device.gate_.compare_exchange(expected, gate_closed, MemoryOrder::acquire_release, MemoryOrder::acquire);
+            const bool closed = device.gate_.compare_exchange(expected, gate_closed, MemoryOrder::acquire_release,
+                                                              MemoryOrder::acquire);
             if (closed) break;
             if (device.gate_.wait_until(expected, deadline) != WaitResult::timed_out) continue;
             // A pass still running after the limit is inside the program's

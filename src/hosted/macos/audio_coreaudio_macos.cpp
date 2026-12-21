@@ -525,7 +525,7 @@ OSStatus CoreAudioBackend::bind(Unit& unit, const AudioObjectID device) noexcept
     const AudioObjectPropertyAddress alive = address_of(kAudioDevicePropertyDeviceIsAlive, kAudioObjectPropertyScopeGlobal);
     if (watching_ && unit.device != kAudioObjectUnknown) {
         static_cast<void>(
-            AudioObjectRemovePropertyListener(unit.device, &alive, &on_property<event_alive_changed>, this)));
+            AudioObjectRemovePropertyListener(unit.device, &alive, &on_property<event_alive_changed>, this));
     }
     const OSStatus status = AudioUnitSetProperty(unit.unit, kAudioOutputUnitProperty_CurrentDevice,
                                                  kAudioUnitScope_Global, 0, &device, sizeof(device));
@@ -661,11 +661,11 @@ void CoreAudioBackend::watch(const bool on) noexcept {
         dispatch_sync_f(hub.queue, &change, &change_hub);
         if (!change.done) return;
         static_cast<void>(
-            AudioObjectAddPropertyListener(system, &output_default, &on_property<event_default_output>, this)));
+            AudioObjectAddPropertyListener(system, &output_default, &on_property<event_default_output>, this));
         static_cast<void>(
-            AudioObjectAddPropertyListener(system, &input_default, &on_property<event_default_input>, this)));
+            AudioObjectAddPropertyListener(system, &input_default, &on_property<event_default_input>, this));
         static_cast<void>(
-            AudioObjectAddPropertyListener(system, &restarted, &on_property<event_service_restarted>, this)));
+            AudioObjectAddPropertyListener(system, &restarted, &on_property<event_service_restarted>, this));
         for (const AudioObjectID device : devices) {
             if (device == kAudioObjectUnknown) continue;
             static_cast<void>(AudioObjectAddPropertyListener(device, &alive, &on_property<event_alive_changed>, this));
@@ -674,11 +674,11 @@ void CoreAudioBackend::watch(const bool on) noexcept {
         return;
     }
     static_cast<void>(
-        AudioObjectRemovePropertyListener(system, &output_default, &on_property<event_default_output>, this)));
+        AudioObjectRemovePropertyListener(system, &output_default, &on_property<event_default_output>, this));
     static_cast<void>(
-        AudioObjectRemovePropertyListener(system, &input_default, &on_property<event_default_input>, this)));
+        AudioObjectRemovePropertyListener(system, &input_default, &on_property<event_default_input>, this));
     static_cast<void>(
-        AudioObjectRemovePropertyListener(system, &restarted, &on_property<event_service_restarted>, this)));
+        AudioObjectRemovePropertyListener(system, &restarted, &on_property<event_service_restarted>, this));
     for (const AudioObjectID device : devices) {
         if (device == kAudioObjectUnknown) continue;
         static_cast<void>(AudioObjectRemovePropertyListener(device, &alive, &on_property<event_alive_changed>, this));
