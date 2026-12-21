@@ -710,7 +710,14 @@ void finish(Slot& slot, const ManagedThreadState cause, const bool on_run_thread
     if (slot.reclaimed != nullptr) slot.reclaimed(slot.context, final_state);
     close_ledger(slot);
     break_locks(slot, on_run_thread);
-    reclaim_arena(slot.arena);
+    // A run that returned keeps the blocks it handed out alive: its arena
+    // drains (the supervisor takes their releases, look_at) and is
+    // reclaimed when the last comes back. A kill or a crash reclaims it now.
+    if (final_state == ManagedThreadState::ended && slot.arena.in_use.load(std::memory_order_acquire) != 0) {
+        slot.holders.fetch_or(arena_holds, std::memory_order_acq_rel);
+    } else {
+        reclaim_arena(slot.arena);
+    }
     slot.finished_ns.store(now_ns(), std::memory_order_relaxed);
     managed_backend::release_condemn_wake(slot);
     slot.reclaimed_done.store(1, std::memory_order_seq_cst);
@@ -882,6 +889,18 @@ void look_at(Registry& known, Slot& slot, const i64 now, bool& busy) noexcept {
                 send_preempt(slot);
                 slot.next_retry_ns = now + unkillable_look.count_nanoseconds();
             }
+        }
+    }
+    // A draining arena (a run that returned with blocks out): the
+    // supervisor is its only taker now (the run's own releases after its
+    // root go to the remote stack too); reclaimed once nothing is out.
+    if (slot.reclaimed_done.load(std::memory_order_acquire) != 0 &&
+        (slot.holders.load(std::memory_order_acquire) & arena_holds) != 0) {
+        drain_remote(slot.arena);
+        if (slot.arena.in_use.load(std::memory_order_acquire) == 0) {
+            reclaim_arena(slot.arena);
+            drop_holder(slot, arena_holds);
+            return;
         }
     }
     // A reclaimed run whose thread is gone gives up the run's hold.

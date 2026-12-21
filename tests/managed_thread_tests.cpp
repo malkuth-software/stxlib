@@ -340,6 +340,47 @@ void allocations_reclaim_to_zero() {
     }
 }
 
+struct HandedOut final {
+    unsigned char* block{nullptr};
+};
+
+void hands_out(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    HandedOut& handed = *static_cast<HandedOut*>(context);
+    unsigned char* const block = static_cast<unsigned char*>(stxlib::memory::allocate(4096, 16));
+    if (block == nullptr) return;
+    for (stxlib::usize index = 0; index < 4096; ++index) block[index] = static_cast<unsigned char>(index);
+    handed.block = block;
+}
+
+// The class: a block a run hands out and returns with stays valid after
+// the run ended, whichever thread releases it, and the arena goes only
+// when the last such block comes back.
+void returned_blocks_outlive_the_run() {
+    HandedOut handed;
+    ManagedThread thread;
+    CHECK(thread.start(&hands_out, &handed, ManagedThreadBudget{}).succeeded());
+    CHECK(wait_reclaimed(thread));
+    CHECK(thread.state() == ManagedThreadState::ended);
+    CHECK(handed.block != nullptr);
+    if (handed.block == nullptr) return;
+    bool intact = true;
+    for (stxlib::usize index = 0; index < 4096; ++index) {
+        if (handed.block[index] != static_cast<unsigned char>(index)) intact = false;
+    }
+    CHECK(intact);
+    CHECK(thread.diagnostics().arena_bytes_in_use > 0);
+    stxlib::memory::release(handed.block);
+    const IntervalTime started = IntervalTime::now();
+    while (thread.diagnostics().arena_bytes_committed != 0 && !(reclaim_limit < IntervalTime::now().since(started))) {
+        stxlib::sleep_for(Duration::milliseconds(1));
+    }
+    const ManagedThreadDiagnostics seen = thread.diagnostics();
+    CHECK(seen.arena_bytes_in_use == 0);
+    CHECK(seen.arena_bytes_committed == 0);
+    CHECK(seen.late_releases_dropped == 0);
+}
+
 void busy_once(const StopSignal& stop, void* const context) noexcept {
     static_cast<void>(stop);
     static_cast<void>(context);
@@ -375,6 +416,7 @@ int main() {
     robust_lock_is_torn();
     plain_lock_defers_the_kill();
     allocations_reclaim_to_zero();
+    returned_blocks_outlive_the_run();
     call_overrun_is_reported();
     return stxlib_tests::finish("managed_thread");
 }

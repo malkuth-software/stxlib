@@ -22,9 +22,13 @@
 //
 // Memory: while code runs on a ManagedThread, STXlib's allocator
 // (memory.hpp) and STXlib's own C library's malloc (Windows) serve it from
-// the thread's arena; a kill releases the arena whole. A block that leaves
-// the thread (handed to another thread, posted, published) must be
-// allocated from the process heap: open a ProcessHeapScope for it.
+// the thread's arena; a kill or a crash releases the arena whole. A block
+// that leaves the thread (handed to another thread, posted, published)
+// belongs in the process heap: open a ProcessHeapScope for it. A run that
+// returns keeps such blocks alive: its slot stays taken, the supervisor
+// taking their releases, until the last one comes back; then the arena is
+// released and the slot freed. After a kill they are gone: their releases
+// are dropped (late_releases_dropped) and a read of them faults.
 // Allocations through the host's C library (malloc, the program's operator
 // new) are not reclaimed by a kill.
 //

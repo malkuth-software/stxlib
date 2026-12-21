@@ -55,6 +55,10 @@ inline constexpr u64 arena_commit_step = static_cast<u64>(1) << 20;
 // Holder bits (Slot::holders).
 inline constexpr u32 owner_holds = 1;
 inline constexpr u32 run_holds = 2;
+// A run that returned with arena blocks still out (handed to another
+// thread): the slot stays until they come back (managed_thread.hpp,
+// "Memory").
+inline constexpr u32 arena_holds = 4;
 
 // Slot phases (Slot::phase): whether the slot is taken at all.
 enum class Phase : u32 {
