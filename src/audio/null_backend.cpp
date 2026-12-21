@@ -123,7 +123,18 @@ void NullBackend::set_default_available(const bool available) noexcept {
     available_.store(available ? 1U : 0U, MemoryOrder::release);
 }
 
-void NullBackend::stall(const u32 periods) noexcept { stall_.store(periods, MemoryOrder::release); }
+void NullBackend::stall(const u32 periods) noexcept {
+    series_left_.store(0, MemoryOrder::release);
+    stall_.store(periods, MemoryOrder::release);
+}
+
+void NullBackend::stall_series(const u32 periods, const u32 rounds, const u32 apart) noexcept {
+    if (rounds == 0) return;
+    series_periods_.store(periods, MemoryOrder::relaxed);
+    series_apart_.store(apart > 0 ? apart : 1U, MemoryOrder::relaxed);
+    series_left_.store(rounds - 1U, MemoryOrder::release);
+    stall_.store(periods, MemoryOrder::release);
+}
 
 u64 NullBackend::periods() const noexcept { return periods_.load(MemoryOrder::acquire); }
 
@@ -256,6 +267,10 @@ void NullBackend::play_period(const DeviceTiming& timing) noexcept {
     const u32 stalled = stall_.load(MemoryOrder::acquire);
     if (stalled != 0) {
         static_cast<void>(stall_.fetch_sub(1U, MemoryOrder::acquire_release));
+        // A series' stall ends: the gap to its next one starts.
+        if (stalled == 1U && series_left_.load(MemoryOrder::acquire) != 0) {
+            apart_left_ = series_apart_.load(MemoryOrder::relaxed);
+        }
     } else {
         u32 wanted = engine.output_wanted(queued_);
         while (wanted != 0) {
@@ -266,6 +281,13 @@ void NullBackend::play_period(const DeviceTiming& timing) noexcept {
             primed_ = true;
         }
         if (queued_ >= period) dry_ = false;
+        if (apart_left_ != 0) {
+            --apart_left_;
+            if (apart_left_ == 0 && series_left_.load(MemoryOrder::acquire) != 0) {
+                static_cast<void>(series_left_.fetch_sub(1U, MemoryOrder::acquire_release));
+                stall_.store(series_periods_.load(MemoryOrder::relaxed), MemoryOrder::release);
+            }
+        }
     }
     queued_word_.store(queued_, MemoryOrder::release);
 }
