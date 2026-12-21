@@ -1104,7 +1104,7 @@ ManagedThreadDiagnostics ManagedThread::diagnostics() const noexcept {
     result.arena_bytes_committed = slot.arena.committed.load(std::memory_order_relaxed);
     result.late_releases_dropped = slot.arena.late_dropped.load(std::memory_order_relaxed);
     result.late_releases_in_wrap = slot.arena.late_in_wrap.load(std::memory_order_relaxed);
-    const Registry* const known = registry();
+    const managed::Registry* const known = managed::registry();
     if (known != nullptr) result.arena_wraps = (*known).arena_wraps[slot.index].load(std::memory_order_relaxed);
     result.handles_held = slot.ledger_count.load(std::memory_order_relaxed);
     result.handles_refused = slot.ledger_refused.load(std::memory_order_relaxed);
