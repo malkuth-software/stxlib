@@ -80,6 +80,20 @@
 #include "stxlib/threads.hpp"
 #include "stxlib/types.hpp"
 
+// A declared cancellation boundary in content compiled with the ManagedThread
+// profile (stxlib_managed_profile; src/core/managed_poll.hpp): the function
+// runs as foreign code. Its callers raise the foreign depth around the call,
+// so no poll inside it (or in what it calls) acts, it is never inlined, and
+// the profile's STXC pass does not ask that what it reaches be covered. A
+// run condemned inside it is taken at the first poll after it returns; one
+// that never returns gets the bounded abandon. It is an attribute, so it is
+// a macro: a function declaration names it before its return type.
+#if defined(__clang__)
+#define STXLIB_MANAGED_BOUNDARY [[clang::annotate("stxlib.managed.boundary")]]
+#else
+#define STXLIB_MANAGED_BOUNDARY
+#endif
+
 namespace stxlib {
 
 // Where a run is (closed: nothing else is representable).

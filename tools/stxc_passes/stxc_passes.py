@@ -32,6 +32,9 @@ the rule can be applied mechanically, a fixer. Three kinds:
   gates only; a pass using array-decay or virtual-base names the functions
   that may do it in `[pass.options] helpers`, and an array-decay pass the
   extent checks that register an array in `[pass.options] extent_checks`.
+  The ManagedThread profile's check (managed-profile,
+  rewrite/managed_profile.hpp) is a gate only and whole-program: one run
+  over every unit compiled with STXLIB_MANAGED_PROFILE, in shard 1.
 
 What no fixer can change safely is a finding the gate accepts only from the
 pass's baseline (baselines/<id>.txt): one line per site, with the
@@ -765,7 +768,18 @@ TEXT_RULES: dict[str, object] = {
     'macro': rule_macro,
 }
 TOOL_RULES: frozenset[str] = frozenset(('comma', 'public-data', 'integer', 'cond-init', 'narrow-multiply',
-                                        'array-decay', 'dangerous-conversion', 'virtual-base'))
+                                        'array-decay', 'dangerous-conversion', 'virtual-base', 'managed-profile'))
+# The rules that judge a whole program (rewrite/managed_profile.hpp): one
+# stxc_rewrite run over every unit they read, in shard 1 only, never per
+# unit or per selection.
+WHOLE_PROGRAM_RULES: frozenset[str] = frozenset(('managed-profile',))
+# The define stxlib_managed_profile adds to a content unit
+# (cmake/StxlibManagedProfile.cmake): the managed-profile check reads only
+# the units that carry it.
+MANAGED_PROFILE_DEFINE: str = 'STXLIB_MANAGED_PROFILE'
+# The coverage key the whole-program run's counts are kept under.
+WHOLE_PROGRAM_KEY: str = '(whole program)'
+
 # The conversion bans (integrity upgrade, section 3): gates only, run in
 # their own stxc_rewrite invocation.
 CONVERSION_RULES: frozenset[str] = frozenset(('narrow-multiply', 'array-decay', 'dangerous-conversion',
@@ -857,6 +871,37 @@ def entry_compiler(entry: dict[str, object]) -> str:
         return str(arguments[0])
     words: list[str] = shlex.split(str(entry.get('command', '')))
     return words[0] if words else ''
+
+
+def entry_words(entry: dict[str, object]) -> list[str]:
+    """An entry's command line, word by word."""
+    arguments: object = entry.get('arguments')
+    if isinstance(arguments, list):
+        return [str(word) for word in arguments]
+    return shlex.split(str(entry.get('command', '')))
+
+
+def managed_profiled(entry: dict[str, object]) -> bool:
+    """Whether an entry's unit is compiled under the ManagedThread profile:
+    its command line defines STXLIB_MANAGED_PROFILE (-DNAME, -DNAME=VALUE,
+    or -D NAME...)."""
+    words: list[str] = entry_words(entry)
+    index: int
+    word: str
+    for index, word in enumerate(words):
+        defined: str = ''
+        if word.startswith('-D') and len(word) > 2:
+            defined = word[2:]
+        elif word == '-D' and index + 1 < len(words):
+            defined = words[index + 1]
+        if defined == MANAGED_PROFILE_DEFINE or defined.startswith(MANAGED_PROFILE_DEFINE + '='):
+            return True
+    return False
+
+
+def profiled_units(database: list[dict[str, object]]) -> set[Path]:
+    """The units compiled under the ManagedThread profile."""
+    return {entry_path(entry) for entry in database if managed_profiled(entry)}
 
 
 def units(database: list[dict[str, object]], scope: Scope, chosen: Pass, cxx_only: bool) -> list[Path]:
@@ -1228,10 +1273,14 @@ def parse_coverage(output: str) -> dict[str, int]:
 
 def clang_findings(config: Config, scope: Scope, chosen_passes: list[Pass], context: BuildContext,
                    selection: set[Path] | None,
-                   coverage: dict[str, dict[str, int]] | None = None) -> tuple[list[Finding], set[str]]:
+                   coverage: dict[str, dict[str, int]] | None = None,
+                   whole_program: bool = True) -> tuple[list[Finding], set[str]]:
     """The findings of the tidy and tool passes over the build's units (only
     those in `selection`, when given), and the files the units read; the
-    tool's coverage counts per unit go into `coverage`, when given."""
+    tool's coverage counts per unit go into `coverage`, when given. A
+    whole-program rule (WHOLE_PROGRAM_RULES) runs once over every unit it
+    reads, whatever the selection, and only when `whole_program` (shard 1
+    of a sharded check)."""
     findings: list[Finding] = []
     text_cache: dict[str, list[str]] = {}
     by_identifier: dict[str, Pass] = {chosen.identifier: chosen for chosen in chosen_passes}
@@ -1257,10 +1306,12 @@ def clang_findings(config: Config, scope: Scope, chosen_passes: list[Pass], cont
             findings.extend(found)
             broken.extend(unit_broken)
             read_paths.add(scope.relative(result[0]) or '')
+    whole_passes: list[Pass] = [chosen for chosen in tool_passes if set(chosen.rules) <= WHOLE_PROGRAM_RULES]
+    unit_passes: list[Pass] = [chosen for chosen in tool_passes if chosen not in whole_passes]
     tool_groups: list[list[Pass]] = [group for group in (
-        [chosen for chosen in tool_passes if set(chosen.rules) <= CONVERSION_RULES],
-        [chosen for chosen in tool_passes if not set(chosen.rules) <= CONVERSION_RULES]) if group]
-    if tool_groups:
+        [chosen for chosen in unit_passes if set(chosen.rules) <= CONVERSION_RULES],
+        [chosen for chosen in unit_passes if not set(chosen.rules) <= CONVERSION_RULES]) if group]
+    if tool_groups or (whole_passes and whole_program):
         tool: Path = tool_path(config)
         if not tool.is_file():
             raise PassError(f'{tool} is missing: run `stxc_passes.py build-tool` first')
@@ -1290,6 +1341,33 @@ def clang_findings(config: Config, scope: Scope, chosen_passes: list[Pass], cont
                     counts: dict[str, int] = parse_coverage(result[2])
                     if counts:
                         coverage[scope.relative(result[0]) or str(result[0])] = counts
+    # The whole-program rules: one run over every profiled unit in scope.
+    if whole_passes and whole_program:
+        by_rule = {}
+        for chosen in whole_passes:
+            by_rule.update({'stxc-' + rule: chosen for rule in chosen.rules})
+            by_rule.update({'stxc-' + rule + '-*': chosen for rule in chosen.rules})
+        rules = sorted({rule for chosen in whole_passes for rule in chosen.rules})
+        profiled: set[Path] = profiled_units(context.database)
+        unit_list = [unit for unit in units(context.database, scope, loosest(whole_passes), cxx_only=True)
+                     if unit in profiled]
+        if unit_list:
+            with tempfile.TemporaryDirectory(prefix='stxc-') as temporary:
+                paths_file = write_paths_file(scope, whole_passes, Path(temporary))
+                base = tool_command(config, context.build, rules, 'check', paths_file, context.extra)
+                completed: subprocess.CompletedProcess[str] = subprocess.run(
+                    [*base, *[str(unit) for unit in unit_list]], capture_output=True, text=True, errors='replace')
+            output: str = completed.stdout + completed.stderr
+            found, unit_broken = parse_findings(output, scope, by_rule, text_cache, by_identifier)
+            findings.extend(found)
+            broken.extend(unit_broken)
+            if completed.returncode != 0:
+                broken.append(f'stxc_rewrite ({", ".join(rules)}) exited {completed.returncode}')
+            read_paths.update(scope.relative(unit) or '' for unit in unit_list)
+            if coverage is not None:
+                whole_counts: dict[str, int] = parse_coverage(output)
+                if whole_counts:
+                    coverage[WHOLE_PROGRAM_KEY] = whole_counts
     if broken:
         raise PassError('units did not parse:\n  ' + '\n  '.join(sorted(set(broken))[:40]))
     unique: dict[tuple[str, str, int, int, str], Finding] = {}
@@ -1863,7 +1941,8 @@ def gather_shard(config: Config, chosen_passes: list[Pass], build: Path, jobs: i
         checked = gate_shards.shard_by_cost(affected, shard[0], shard[1],
                                             gate_shards.unit_costs(context.database, build))
         print(f'stxc_passes: shard {shard[0]}/{shard[1]}: {len(checked)} of {len(affected)} unit(s)', flush=True)
-        found, read_paths = clang_findings(config, scope, clang_passes, context, set(checked), coverage)
+        found, read_paths = clang_findings(config, scope, clang_passes, context, set(checked), coverage,
+                                           whole_program=shard[0] == 1)
         findings.extend(found)
     gate_shards.write_report(
         report, 'stxc', shard, every, [scope.relative(unit) or str(unit) for unit in affected],

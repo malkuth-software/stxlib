@@ -298,3 +298,14 @@ what = "every path reaching a read establishes its write (the conditional-initia
 # The trace reads the host surface too: a C ABI record's struct_size check
 # (stage 5) lives there. The FFT kernels are left to C1 and C2 ([zones]).
 exempt = ["generated", "kernels", "objc"]
+
+[[pass]]
+id = "managed-profile"
+item = "MT1"
+kind = "tool"
+rules = ["managed-profile"]
+what = "every loop and call reachable from a ManagedThread entry in the profiled units reaches a safe point the profile can prove, or sits behind a declared cancellation boundary (tools/managed_safepoints/README.md)"
+# Whole-program: one run over the units compiled with STXLIB_MANAGED_PROFILE
+# (stxlib_managed_profile). STXlib's own units are never profiled, so this
+# gate reads none here; GUI.Forms' content targets are what it judges.
+exempt = ["generated", "objc"]
