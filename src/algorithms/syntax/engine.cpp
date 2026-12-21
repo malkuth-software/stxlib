@@ -217,7 +217,11 @@ void lex_character(Scan& scan, LineToken& token) noexcept {
     const Grammar& grammar = scan.grammar;
     const u32 start = scan.position;
     const StringRule& rule = grammar.spec.strings[string_rule_index(grammar, scan.text[start])];
-    const StringEnd end = string_end(scan, start + 1, rule, false, TextView());
+    // Only a close within 12 bytes makes a literal, so the search reads no further: 13
+    // bytes, the last to see a doubled quote or an escape at the twelfth.
+    Scan near_scan = scan;
+    near_scan.count = scan.count - start > 13 ? start + 13 : scan.count;
+    const StringEnd end = string_end(near_scan, start + 1, rule, false, TextView());
     const bool near = end.closed && end.end - start <= 12;
     // 'a' is a character; 'a with no quote after the name is a label.
     const bool label_shaped = grammar.spec.quote_labels && start + 1 < scan.count && class_at(scan, start + 1) == ByteClass::word &&
@@ -382,9 +386,21 @@ void lex_directive(Scan& scan, LineToken& token) noexcept {
 }
 
 // A regular-expression literal at `position` (a '/'): true when one closes on this line.
+// A regular-expression literal at `position` (a '/'): true when one closes on this line.
+//
+// Escapes pair the same from any '/' (a '/' never begins one), so a search from a later '/'
+// reads what an earlier search read, and the two agree from the first '[' or ']' after the
+// later start, where both set the class state. Once a search has failed (the line's first
+// reference), a later one that meets a bracket before a closing '/' fails as it did, and
+// reads no further; the starts before that bracket, which read as it does, fail too. Each
+// result is the one a search to the line's end would give, and a line is read about once.
 [[nodiscard]] bool lex_regex(Scan& scan, LineToken& token) noexcept {
     const u32 start = scan.position;
+    u8 known = 0;
+    if (look_known(scan, start, known)) return false;
+    const bool reference = scan.look_answer != 0;
     u32 index = start + 1;
+    u32 bracket = scan.count;
     bool in_class = false;
     while (index < scan.count) {
         const char byte = scan.text[index];
@@ -392,8 +408,14 @@ void lex_directive(Scan& scan, LineToken& token) noexcept {
             index = index + 2;
             continue;
         }
-        if (byte == '[') in_class = true;
-        if (byte == ']') in_class = false;
+        if (byte == '[' || byte == ']') {
+            if (reference) {
+                look_remember(scan, start, index, 1);
+                return false;
+            }
+            if (bracket == scan.count) bracket = index;
+            in_class = byte == '[';
+        }
         if (byte == '/' && !in_class) {
             ++index;
             while (index < scan.count && class_at(scan, index) == ByteClass::word) ++index;
@@ -402,6 +424,7 @@ void lex_directive(Scan& scan, LineToken& token) noexcept {
         }
         ++index;
     }
+    look_remember(scan, start, bracket, 1);
     return false;
 }
 
@@ -689,7 +712,10 @@ usize lex_line_t::operator()(const Language language, const View<char> line, Lin
                       cursor.state.value,
                       static_cast<u8>(cursor.context & context_expect_mask),
                       (cursor.context & context_started) != 0,
-                      (cursor.context & context_value_before) != 0};
+                      (cursor.context & context_value_before) != 0,
+                      cursor.look_from,
+                      cursor.look_reach,
+                      cursor.look_answer};
     const detail::Family family = grammar.spec.family;
     usize written = 0;
     LineToken* const out = tokens.data();
@@ -714,6 +740,9 @@ usize lex_line_t::operator()(const Language language, const View<char> line, Lin
     }
     cursor.position = scan.position;
     cursor.state.value = scan.state;
+    cursor.look_from = scan.look_from;
+    cursor.look_reach = scan.look_reach;
+    cursor.look_answer = scan.look_answer;
     cursor.context =
         static_cast<u8>(scan.expect | (scan.value_before ? context_value_before : 0) | (scan.started ? context_started : 0));
     return written;

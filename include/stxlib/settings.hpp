@@ -184,9 +184,15 @@ private:
     friend class detail::SettingsAccess;
     MigrationEntries(detail::EntryTable& table, const detail::SchemaState& schema) noexcept
         : table_(&table), schema_(&schema) {}
+    // Indexes the table's keys (detail::SettingsAccess::entries_of's caller
+    // runs it before the step); false when storage cannot be had.
+    [[nodiscard]] bool index_keys() noexcept;
 
     detail::EntryTable* table_;
     const detail::SchemaState* schema_;
+    // The entry index of each distinct key's first value, in file order:
+    // key_count and key read it, and every change keeps it current.
+    Vector<usize> firsts_{};
 };
 
 // One step from version `from` to `from + 1`. A failure leaves the store on
