@@ -377,7 +377,7 @@ struct ModuleState {
 [[nodiscard]] llvm::Function& resolve_function(ModuleState& state) {
     if (state.resolve == nullptr) {
         llvm::FunctionType* type = llvm::FunctionType::get(llvm::PointerType::getUnqual(state.context), false);
-        const llvm::FunctionCallee callee = state.module.getOrInsertFunction(resolve_name, type);
+        llvm::FunctionCallee callee = state.module.getOrInsertFunction(resolve_name, type);
         state.resolve = llvm::cast<llvm::Function>(callee.getCallee());
         (*state.resolve).addFnAttr(llvm::Attribute::Cold);
         (*state.resolve).addFnAttr(llvm::Attribute::NoUnwind);
@@ -390,7 +390,7 @@ struct ModuleState {
 [[nodiscard]] llvm::Function& slow_path(ModuleState& state) {
     if (state.slow == nullptr) {
         llvm::FunctionType* type = llvm::FunctionType::get(llvm::Type::getVoidTy(state.context), false);
-        const llvm::FunctionCallee callee = state.module.getOrInsertFunction(slow_name, type);
+        llvm::FunctionCallee callee = state.module.getOrInsertFunction(slow_name, type);
         state.slow = llvm::cast<llvm::Function>(callee.getCallee());
         (*state.slow).addFnAttr(llvm::Attribute::Cold);
         (*state.slow).addFnAttr(llvm::Attribute::NoUnwind);
@@ -1169,14 +1169,16 @@ bool parse_pipeline(llvm::StringRef name, llvm::ModulePassManager& passes,
 llvm::PreservedAnalyses BoundariesPass::run(llvm::Module& module, llvm::ModuleAnalysisManager& analyses) {
     static_cast<void>(analyses);
     bool changed = false;
-    const llvm::GlobalVariable* annotations = module.getNamedGlobal("llvm.global.annotations");
-    const llvm::ConstantArray* entries = nullptr;
+    // Not const: a const Constant's operands are const, and the annotated
+    // function gets attributes.
+    llvm::GlobalVariable* annotations = module.getNamedGlobal("llvm.global.annotations");
+    llvm::ConstantArray* entries = nullptr;
     if (annotations != nullptr && (*annotations).hasInitializer()) {
         entries = llvm::dyn_cast<llvm::ConstantArray>((*annotations).getInitializer());
     }
     const unsigned count = entries == nullptr ? 0U : (*entries).getNumOperands();
     for (unsigned index = 0U; index < count; ++index) {
-        const llvm::ConstantStruct* entry = llvm::dyn_cast<llvm::ConstantStruct>((*entries).getOperand(index));
+        llvm::ConstantStruct* entry = llvm::dyn_cast<llvm::ConstantStruct>((*entries).getOperand(index));
         if (entry == nullptr || (*entry).getNumOperands() < 2U) {
             continue;
         }
