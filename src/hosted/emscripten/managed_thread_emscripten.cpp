@@ -27,6 +27,7 @@
 
 #include "hosted/managed_thread_backend.hpp"
 
+#include "core/managed_runtime.hpp"
 #include "core/managed_slot.hpp"
 
 #include <emscripten.h>

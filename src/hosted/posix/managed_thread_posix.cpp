@@ -39,6 +39,7 @@
 
 #include "hosted/managed_thread_backend.hpp"
 
+#include "core/managed_runtime.hpp"
 #include "core/managed_slot.hpp"
 #include "state/state.hpp"
 
@@ -49,8 +50,16 @@
 #include <signal.h>
 #include <sys/mman.h>
 #include <time.h>
-#include <ucontext.h>
 #include <unistd.h>
+// ucontext_t only: the signal handler's third argument, read for the
+// interrupted registers; none of the ucontext routines is used (the run's
+// root is reached with sigsetjmp and siglongjmp). <ucontext.h> declares
+// those routines and macOS refuses it without _XOPEN_SOURCE, so the type
+// comes from <sys/ucontext.h> where it lives alone, and from <signal.h>
+// (included above) elsewhere.
+#if defined(__APPLE__) || defined(__FreeBSD__) || defined(__linux__)
+#include <sys/ucontext.h>
+#endif
 
 #if defined(__APPLE__)
 #include <mach/mach.h>

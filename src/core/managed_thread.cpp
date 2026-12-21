@@ -1179,7 +1179,7 @@ OperationStatus ManagedThread::start(const Entry entry, void* const context,
     }
     if (managed::registry() == nullptr) {
         const OperationStatus made = managed::instantiate(default_managed_thread_configuration());
-        if (!made && managed::registry() == nullptr) return made;
+        if (made.failed() && managed::registry() == nullptr) return made;
     }
     managed::Registry& known = *managed::registry();
     managed::Slot* const taken = managed::take_slot(known);
