@@ -37,7 +37,7 @@
 //
 // The supervisor's calls: pthread_kill (async-signal-safe, POSIX.1-2008
 // 2.4.3) and the CPU clock read take no lock a run can hold. pthread_kill
-// is sent only between the slot's signalling stores, while the run has not
+// is sent only inside the slot's signalling count, while the run has not
 // reached its root (managed_slot.hpp, the Dekker pair), so it never names
 // a thread that has ended.
 

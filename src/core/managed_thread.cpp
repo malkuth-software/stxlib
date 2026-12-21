@@ -25,6 +25,7 @@
 
 #include <atomic>
 #include <new>
+#include <type_traits>
 
 // The build's range shape (CMakeLists.txt writes it from
 // STXLIB_MANAGED_THREAD_SLOTS and STXLIB_MANAGED_THREAD_SLOT_MIB).
@@ -380,14 +381,43 @@ SafeRegion::~SafeRegion() {
     (*slot_).safe_depth.fetch_sub(1, std::memory_order_seq_cst);
 }
 
+namespace {
+
+// The calling thread's poll words (core/managed_poll.hpp): the shared
+// thread_local on ELF and Mach-O; on Windows the record this module's
+// pointer names, resolved once per thread.
+managed_poll::Words& thread_poll_words() noexcept {
+#if defined(_WIN32)
+    managed_poll::Words* at = stxlib_managed_poll_words_at;
+    if (at == nullptr) at = stxlib_managed_poll_resolve();
+    return *at;
+#else
+    return stxlib_managed_poll_words;
+#endif
+}
+
+// The record a run's polls use, set up on the run's thread at its start:
+// on Windows the slot's own (this module's pointer names it at once).
+managed_poll::Words& run_poll_words(Slot& slot) noexcept {
+#if defined(_WIN32)
+    stxlib_managed_poll_words_at = &slot.words;
+    return slot.words;
+#else
+    static_cast<void>(slot);
+    return stxlib_managed_poll_words;
+#endif
+}
+
+} // namespace
+
 // Counted in the thread's poll words (foreign_locks), with the host locks
 // the profile's pass counts there; only the thread writes them.
 void foreign_lock_entered() noexcept {
-    static_cast<void>(stxlib_managed_poll_words.foreign_locks.fetch_add(1, std::memory_order_relaxed));
+    static_cast<void>(thread_poll_words().foreign_locks.fetch_add(1, std::memory_order_relaxed));
 }
 
 void foreign_lock_left() noexcept {
-    const u32 previous = stxlib_managed_poll_words.foreign_locks.fetch_sub(1, std::memory_order_relaxed);
+    const u32 previous = thread_poll_words().foreign_locks.fetch_sub(1, std::memory_order_relaxed);
     if (previous != 1) return;
     Slot* const slot = current_slot();
     if (slot != nullptr) take_pending(*slot);
@@ -608,10 +638,14 @@ void managed_backend::run_slot(managed::Slot& slot) noexcept {
     slot.stack_high = flags.stack_high;
     slot.heartbeat_ns.store(managed::now_ns(), std::memory_order_relaxed);
     flags.managed = &slot;
-    // The thread's poll words, registered for the supervisor's condemn
-    // (send_preempt); a new run starts uncondemned.
-    stxlib_managed_poll_words.condemn.store(0, std::memory_order_relaxed);
-    slot.poll_words.store(&stxlib_managed_poll_words, std::memory_order_release);
+    // The thread's poll words, registered for a condemner
+    // (raise_poll_condemn); a new run starts uncondemned unless the condemn
+    // came before the registration (the Dekker pair: registered, then the
+    // flag read, against the flag raised, then the registration read).
+    managed_poll::Words& words = managed::run_poll_words(slot);
+    words.condemn.store(0, std::memory_order_relaxed);
+    slot.poll_words.store(&words, std::memory_order_seq_cst);
+    if (slot.condemned.load(std::memory_order_seq_cst) != 0) words.condemn.store(1, std::memory_order_relaxed);
     slot.entry(slot.stop, slot.context);
     managed::finish(slot, ManagedThreadState::ended);
     managed::leave(slot);
@@ -629,6 +663,22 @@ constexpr Duration unkillable_look = Duration::milliseconds(100);
 
 // condemn() and the supervisor's budgets: one running -> preempting
 // compare-exchange decides the reason; the flag and the stop follow.
+// The run's poll words see the condemn at once (core/managed_poll.hpp):
+// written inside the signalling count, so never after the thread ended
+// (leave waits for the count to fall to zero), and only while the slot is
+// the caller's run (its owner holds it, so it is not reused under
+// condemn(); the supervisor looks only at live slots). A run that
+// registers its words after this read the condemned flag itself
+// (run_slot).
+void raise_poll_condemn(Slot& slot) noexcept {
+    slot.signalling.fetch_add(1, std::memory_order_seq_cst);
+    if (slot.root_entered.load(std::memory_order_seq_cst) == 0) {
+        managed_poll::Words* const words = slot.poll_words.load(std::memory_order_seq_cst);
+        if (words != nullptr) (*words).condemn.store(1, std::memory_order_relaxed);
+    }
+    slot.signalling.fetch_sub(1, std::memory_order_seq_cst);
+}
+
 void condemn_slot(Slot& slot, const ManagedThreadReason reason) noexcept {
     u8 expected = static_cast<u8>(ManagedThreadState::running);
     if (slot.state.compare_exchange_strong(expected, static_cast<u8>(ManagedThreadState::preempting),
@@ -638,6 +688,7 @@ void condemn_slot(Slot& slot, const ManagedThreadReason reason) noexcept {
     }
     slot.stop.request();
     if (slot.condemned.exchange(1, std::memory_order_seq_cst) == 0) managed_backend::signal_condemn_wake(slot);
+    raise_poll_condemn(slot);
 }
 
 void check_budgets(Slot& slot, const i64 now) noexcept {
@@ -653,22 +704,17 @@ void check_budgets(Slot& slot, const i64 now) noexcept {
     }
 }
 
-// One preempt attempt, between the signalling stores (the Dekker pair with
+// One preempt attempt, inside the signalling count (the Dekker pair with
 // leave()): a sample, and inside a system call's region the jump (POSIX)
 // or the call's cancel (Windows). The web has neither: its runs reach
 // their roots at their safe points alone.
 void send_preempt(Slot& slot) noexcept {
-    slot.signalling.store(1, std::memory_order_seq_cst);
+    slot.signalling.fetch_add(1, std::memory_order_seq_cst);
     if (slot.root_entered.load(std::memory_order_seq_cst) == 0) {
-        // The profile's polls see the condemn (core/managed_poll.hpp): the
-        // thread's words are written only here, inside the signalling pair,
-        // so never after the thread ended (leave waits for it).
-        managed_poll::Words* const words = slot.poll_words.load(std::memory_order_acquire);
-        if (words != nullptr) (*words).condemn.store(1, std::memory_order_relaxed);
         static_cast<void>(managed_backend::preempt(slot));
         slot.preempt_attempts.fetch_add(1, std::memory_order_relaxed);
     }
-    slot.signalling.store(0, std::memory_order_seq_cst);
+    slot.signalling.fetch_sub(1, std::memory_order_seq_cst);
 }
 
 void look_at(Registry& known, Slot& slot, const i64 now, bool& busy) noexcept {
@@ -842,6 +888,9 @@ void reset_slot(Slot& slot) noexcept {
                                        &slot.robust_count,    &slot.locks_broken};
     for (std::atomic<u32>* const flag : flags) (*flag).store(0, std::memory_order_relaxed);
     slot.poll_words.store(nullptr, std::memory_order_relaxed);
+    slot.words.condemn.store(0, std::memory_order_relaxed);
+    slot.words.foreign_depth.store(0, std::memory_order_relaxed);
+    slot.words.foreign_locks.store(0, std::memory_order_relaxed);
     slot.heap_scope_depth = 0;
     slot.call_depth = 0;
     slot.wake.store(-1, std::memory_order_relaxed);
@@ -1065,9 +1114,12 @@ OperationStatus ManagedThread::start(const Entry entry, void* const context,
     return OperationStatus::success();
 }
 
+// The owner holds its slot until its destructor, so the slot is still this
+// run's; the generation check says so before anything is written.
 void ManagedThread::condemn() noexcept {
     if (slot_ == no_slot) return;
     managed::Slot& slot = managed::slot_at(*managed::registry(), slot_);
+    if (slot.generation.load(std::memory_order_acquire) != generation_) return;
     managed::condemn_slot(slot, ManagedThreadReason::condemned);
 }
 
@@ -1285,6 +1337,31 @@ RobustLock::~RobustLock() {
 }
 
 } // namespace stxlib
+
+#if defined(_WIN32)
+// COFF's per-module pointer to the thread's record and its resolution
+// (core/managed_poll.hpp): this module's, null until the first poll or
+// STXlib use on the thread. A run's record is its slot's; any other thread
+// gets a record of this module's own (a sentinel: nothing condemns it, and
+// its foreign counts are the thread's alone).
+static_assert(std::is_trivially_destructible_v<stxlib::managed_poll::Words>,
+              "every thread_local is trivially destructible (state.cpp, rule 2)");
+
+namespace {
+constinit thread_local stxlib::managed_poll::Words own_sentinel_words{};
+} // namespace
+
+extern "C" {
+constinit thread_local stxlib::managed_poll::Words* stxlib_managed_poll_words_at{nullptr};
+}
+
+extern "C" stxlib::managed_poll::Words* stxlib_managed_poll_resolve() noexcept {
+    stxlib::managed::Slot* const slot = stxlib::managed::current_slot();
+    stxlib::managed_poll::Words* const result = slot != nullptr ? &(*slot).words : &own_sentinel_words;
+    stxlib_managed_poll_words_at = result;
+    return result;
+}
+#endif
 
 // The profile's poll slow path (core/managed_poll.hpp): a safe point when
 // the run is condemned with no critical depth, plain lock, foreign frame or

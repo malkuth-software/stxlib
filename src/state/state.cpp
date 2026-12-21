@@ -104,19 +104,18 @@ constinit ProcessState process_state_instance{};
 // The ManagedThread profile's per-thread words (core/managed_poll.hpp): the
 // second thread_local of stxlib_state, trivially destructible and
 // constant-initialised to zero, defined here once for every module, since
-// the pass reads it by its name from content in any of them. Default
-// visibility on ELF and Mach-O; Windows exports no thread_local from a DLL,
-// so there each module that links stxlib_state statically has its own.
+// the pass reads it by its name from content in any of them, with default
+// visibility. Not on Windows, which exports no thread_local from a DLL: a
+// run's record is its slot's there, reached through a per-module pointer
+// (core/managed_poll.hpp, core/managed_thread.cpp).
 static_assert(std::is_trivially_destructible_v<stxlib::managed_poll::Words>,
               "rule 2: every thread_local is trivially destructible");
-#if defined(_WIN32)
-#define STXLIB_POLL_WORDS_VISIBILITY
-#else
-#define STXLIB_POLL_WORDS_VISIBILITY __attribute__((visibility("default")))
-#endif
+#if !defined(_WIN32)
 extern "C" {
-STXLIB_POLL_WORDS_VISIBILITY constinit thread_local stxlib::managed_poll::Words stxlib_managed_poll_words{};
+__attribute__((visibility("default"))) constinit thread_local stxlib::managed_poll::Words
+    stxlib_managed_poll_words{};
 }
+#endif
 
 namespace stxlib::state {
 

@@ -335,9 +335,11 @@ public:
     using Reclaimed = void (*)(void* context, ManagedThreadState state) noexcept;
     void set_reclaimed(Reclaimed reclaimed) noexcept { reclaimed_ = reclaimed; }
 
-    // Takes the run back: its stop signal is requested and the supervisor
-    // preempts it at once. Never waits; idempotent; nothing for a run that
-    // has ended.
+    // Takes the run back: its stop signal is requested, the condemn is
+    // raised in the run's poll words at once (so content built with the
+    // ManagedThread profile meets it at its next poll), and the supervisor
+    // preempts it at its next look. Never waits; idempotent; nothing for a
+    // run that has ended.
     void condemn() noexcept;
     // Asks the entry to stop cooperatively (its StopSignal), no preempt.
     void request_stop() noexcept;

@@ -59,7 +59,9 @@
 
 namespace stxlib::managed_poll {
 
-inline constexpr u32 abi_version = 1;
+// 2: COFF reaches the record through a per-module pointer (below); ELF and
+// Mach-O are as in 1.
+inline constexpr u32 abi_version = 2;
 
 struct alignas(16) Words final {
     std::atomic<u32> condemn;
@@ -83,8 +85,31 @@ inline constexpr const char* boundary_attribute = "stxlib-managed-boundary";
 
 extern "C" {
 
-// The calling thread's record. Constant-initialised to zero.
+#if defined(_WIN32)
+// COFF: a DLL exports no thread_local, so no module can share one record
+// symbol with stxlib_state. The record of a run is its slot's
+// (Slot::words, in the ManagedThread registry stxlib_state owns, committed
+// for the process's life); each module holds its own pointer to it, a
+// trivially destructible thread_local, null until resolved. The emitted
+// sequence, once at a function's entry:
+//     %at = load ptr, ptr <thread-local address of stxlib_managed_poll_words_at>
+//     %unset = icmp eq ptr %at, null          ; branch weights: unlikely
+//     br %unset, cold: %got = call ptr @stxlib_managed_poll_resolve()
+//     %words = phi [%at], [%got]
+// and every poll and bracket then uses %words at the offsets above, as on
+// ELF. stxlib_managed_poll_resolve asks stxlib_state once per thread per
+// module and caches the answer in that module's pointer: the slot's record
+// on a run, otherwise a record of the module's own for that thread (a
+// sentinel nothing condemns). It never returns null. Both are defined in
+// every module that links STXlib (core/managed_thread.cpp), with module
+// (dso_local) linkage.
+extern constinit thread_local stxlib::managed_poll::Words* stxlib_managed_poll_words_at;
+[[gnu::cold]] stxlib::managed_poll::Words* stxlib_managed_poll_resolve() noexcept;
+#else
+// The calling thread's record. Constant-initialised to zero; defined once,
+// in stxlib_state (state.cpp), and shared by every module.
 extern constinit thread_local stxlib::managed_poll::Words stxlib_managed_poll_words;
+#endif
 
 // The poll's slow path: a safe point when the conditions above hold (then
 // it does not return), a return otherwise.

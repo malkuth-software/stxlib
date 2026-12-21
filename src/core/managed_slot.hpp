@@ -40,9 +40,11 @@
 //     the supervisor, which stores condemned and then reads safe_depth,
 //     either finds the region open or the run finds the condemn;
 //   - root_entered: stored once by the root (seq_cst) before its cleanup;
-//     signalling: stored by the supervisor around each preempt (seq_cst);
-//     the root's last act waits for signalling to read 0, so a preempt
-//     never reaches a thread that has ended (the Dekker pair);
+//     signalling: a count, raised and lowered (seq_cst) around each
+//     preempt by the supervisor and around each write to the run's poll
+//     words by a condemner; the root's last act waits for it to read 0, so
+//     neither a preempt nor a write to the thread's record reaches a
+//     thread that has ended (the Dekker pair);
 //   - holders: one bit for the owner, one for the run; the last to clear
 //     its bit frees the slot;
 //   - the arena, the ledger and the lock lists: the run's thread only, but
@@ -163,6 +165,9 @@ struct Slot final {
     std::atomic<u32> safe_depth{0};
     std::atomic<u32> interruptible_depth{0};
     std::atomic<managed_poll::Words*> poll_words{nullptr};
+    // Windows: the run's record itself (core/managed_poll.hpp), here in the
+    // registry so it outlives the thread; poll_words names it there.
+    managed_poll::Words words{};
     // ProcessHeapScope nesting (the run's thread only).
     u32 heap_scope_depth{0};
     // The condemn wake's host value (managed_runtime.hpp, condemn_wake), -1

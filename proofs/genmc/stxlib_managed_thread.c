@@ -1,13 +1,15 @@
-// Weak-memory model check of ManagedThread's nine handshakes between the
+// Weak-memory model check of ManagedThread's ten handshakes between the
 // supervisor, the owner and the run (src/core/managed_thread.cpp; the
 // fields are src/core/managed_slot.hpp's). Each step names the function it
 // copies; keep them in step.
 //
 // SCENARIO 1, the preempt against the thread's end (managed_thread.cpp
-//   send_preempt and leave; managed_slot.hpp, signalling and
-//   root_entered): the supervisor stores signalling = 1 (seq_cst), reads
+//   send_preempt, raise_poll_condemn and leave; managed_slot.hpp,
+//   signalling and root_entered): the supervisor (or a condemner writing
+//   the run's poll words) raises the signalling count (seq_cst), reads
 //   root_entered (seq_cst), and only when it is 0 sends the preempt
-//   (pthread_kill names the thread); then stores signalling = 0. The run,
+//   (pthread_kill names the thread) or writes the thread's record; then
+//   lowers the count. The run,
 //   in finish, exchanges root_entered to 1 (seq_cst), and in leave waits
 //   for signalling == 0 before it lets the thread end (thread_gone, then
 //   the host frees the thread). Property: a preempt is never sent to a
@@ -74,9 +76,16 @@
 //   the reuse sees everything the hook did.
 //   -DBROKEN_RELAXED_RECLAIMED makes both relaxed.
 //
+// SCENARIO 10, the poll words' registration against a condemn (run_slot
+//   and raise_poll_condemn): the run stores poll_words, then reads
+//   condemned and raises its own word when set; the condemner exchanges
+//   condemned to 1, then reads poll_words and raises the word through it.
+//   All four accesses seq_cst. Property: the run's poll word ends raised.
+//   -DBROKEN_RELAXED_REGISTER makes them relaxed.
+//
 // Run (GenMC 0.20; the compiler's arguments follow "--"):
 //   genmc -- -DSCENARIO=1 proofs/genmc/stxlib_managed_thread.c
-// and SCENARIO=2 to 9, and each broken variant with its scenario. The
+// and SCENARIO=2 to 10, and each broken variant with its scenario. The
 // runs are recorded by tools/ic_record_run.py (tools/ic/model_checks.toml).
 
 #include <assert.h>
@@ -87,7 +96,8 @@
 #define SCENARIO 1
 #endif
 
-#if defined(BROKEN_RELAXED_HANDSHAKE) || defined(BROKEN_RELAXED_REGION) || defined(BROKEN_RELAXED_ARENA)
+#if defined(BROKEN_RELAXED_HANDSHAKE) || defined(BROKEN_RELAXED_REGION) || defined(BROKEN_RELAXED_ARENA) || \
+    defined(BROKEN_RELAXED_REGISTER)
 #define HANDSHAKE memory_order_relaxed
 #else
 #define HANDSHAKE memory_order_seq_cst
@@ -113,13 +123,14 @@ static atomic_int sent;
 
 static void* supervisor(void* argument) {
     (void)argument;
-    atomic_store_explicit(&signalling, 1, HANDSHAKE);
+    atomic_fetch_add_explicit(&signalling, 1, HANDSHAKE);
     if (atomic_load_explicit(&root_entered, HANDSHAKE) == 0) {
-        // pthread_kill(words.thread): the thread must still exist.
+        // pthread_kill(words.thread), or the poll words' condemn: the
+        // thread must still exist.
         assert(atomic_load_explicit(&thread_freed, memory_order_relaxed) == 0);
         atomic_store_explicit(&sent, 1, memory_order_relaxed);
     }
-    atomic_store_explicit(&signalling, 0, HANDSHAKE);
+    atomic_fetch_sub_explicit(&signalling, 1, HANDSHAKE);
     return 0;
 }
 
@@ -377,6 +388,29 @@ static void* run(void* argument) {
     return 0;
 }
 
+#elif SCENARIO == 10
+
+static atomic_int condemned;
+// 0 until the run registers its record (poll_words).
+static atomic_int registered;
+static atomic_int word;
+
+static void* supervisor(void* argument) {
+    (void)argument;
+    // condemn_slot, then raise_poll_condemn.
+    atomic_exchange_explicit(&condemned, 1, HANDSHAKE);
+    if (atomic_load_explicit(&registered, HANDSHAKE) != 0) atomic_store_explicit(&word, 1, memory_order_relaxed);
+    return 0;
+}
+
+static void* run(void* argument) {
+    (void)argument;
+    // run_slot: the registration, then the flag.
+    atomic_store_explicit(&registered, 1, HANDSHAKE);
+    if (atomic_load_explicit(&condemned, HANDSHAKE) != 0) atomic_store_explicit(&word, 1, memory_order_relaxed);
+    return 0;
+}
+
 #endif
 
 int main(void) {
@@ -396,6 +430,8 @@ int main(void) {
     assert(atomic_load(&state) == KILLED);
 #elif SCENARIO == 8
     assert(atomic_load(&closes) == 1);
+#elif SCENARIO == 10
+    assert(atomic_load(&word) == 1);
 #endif
     return 0;
 }
