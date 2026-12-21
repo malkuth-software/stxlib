@@ -673,6 +673,14 @@ bool shape_admitted(const ManagedThreadConfiguration& configuration) noexcept {
 }
 
 OperationStatus instantiate(const ManagedThreadConfiguration& configuration) noexcept {
+#if defined(STXLIB_STATE_PRIVATE)
+    // A guest module (managed_thread.hpp, refused_in_guest): the range, the
+    // supervisor and the handlers are never made, so nothing process-wide is
+    // installed in the host program, and every start reports this refusal.
+    static_cast<void>(configuration);
+    return refuse(ErrorKind::unsupported, instantiate_operation, ManagedThreadFailure::refused_in_guest,
+                  "ManagedThread is not available in a module whose STXlib state is private (a guest)");
+#else
     if (!shape_admitted(configuration)) {
         return refuse(ErrorKind::invalid_argument, instantiate_operation,
                       ManagedThreadFailure::configuration_out_of_range,
@@ -739,6 +747,7 @@ OperationStatus instantiate(const ManagedThreadConfiguration& configuration) noe
     // it.
     static_cast<void>((*supervisor.value()).abandon());
     return OperationStatus::success();
+#endif
 }
 
 // A free slot, taken (phase free -> starting) and its control and stack

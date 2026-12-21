@@ -95,6 +95,14 @@ void yield() noexcept;
 // the hook will not be called with it (end_thread, allocator.hpp).
 void mark_thread_ended() noexcept;
 
+#if defined(STXLIB_STATE_PRIVATE)
+// A private module's end (heap.cpp, release_module): the host forgets the
+// thread-exit hook, so that no thread exiting after the unload calls into
+// the module. POSIX: the key is deleted; Windows: nothing (the hook is a
+// TLS callback of the image).
+void release_thread_exit() noexcept;
+#endif
+
 // True once the process has begun to end in a way that stops its other
 // threads where they stand (Windows: ExitProcess, which stops every other
 // thread before it sends DLL_PROCESS_DETACH). A stopped thread may hold an
