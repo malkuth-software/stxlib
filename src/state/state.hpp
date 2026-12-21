@@ -49,7 +49,7 @@
 // (protocol_streams_claimed; include/stxlib/pipes.hpp). Layout 16
 // (2026-12-15) gives AllocatorCalls allocate_at_least and resize_in_place
 // (stx_minmallocpp's capacity out and growth in place, allocator.hpp).
-// Layout 17 (2026-12-21) gives the process state CoreAudio's listener
+// Layout 18 (2026-12-21) gives the process state CoreAudio's listener
 // queue and its set of live backends (audio_coreaudio_macos.cpp).
 // Layout 19 (2026-12-21) gives the anchor the ManagedThread slot it runs
 // (ThreadFlags::managed) and the process state the ManagedThread registry
@@ -122,7 +122,7 @@
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 18;
+inline constexpr u32 layout_version = 19;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the
@@ -302,7 +302,7 @@ struct ThreadFlags final {
     // hook's rebuild of the anchor (above) starts them again at 0.
     uptr stack_low{0};
     uptr stack_high{0};
-    // The ManagedThread slot this thread runs (layout 18;
+    // The ManagedThread slot this thread runs (layout 19;
     // src/core/managed_thread.cpp, managed_runtime.hpp), or null. Set by the
     // run's start routine before its entry, and by the root to the
     // tombstone once the slot is reclaimed; read by the allocator, the
@@ -465,7 +465,7 @@ struct ProcessState final {
     // lost update only lowers the reported peak to a reading that was
     // itself true.
     std::atomic<u64> peak_resident_seen{0};
-    // The ManagedThread registry (layout 18; src/core/managed_thread.cpp):
+    // The ManagedThread registry (layout 19; src/core/managed_thread.cpp):
     // the reserved range's header, published once by
     // instantiate_managed_threads; null before. Every module finds the one
     // range through it.
