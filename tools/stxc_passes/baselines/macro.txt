@@ -22,6 +22,8 @@ include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_NO_UNWIND STXLI
 include/stxlib/detail/poison.hpp	macro.object	#define STXLIB_POISONING 0	stays: a build switch read by #if (whether AddressSanitizer is on, for the slot poisoning)
 include/stxlib/detail/poison.hpp	macro.object	#define STXLIB_POISONING 1	stays: a build switch read by #if (whether AddressSanitizer is on, for the slot poisoning)
 include/stxlib/detail/poison.hpp	macro.object	#define STXLIB_POISONING 1	stays: a build switch read by #if (whether AddressSanitizer is on, for the slot poisoning)
+include/stxlib/managed_thread.hpp	macro.flag	#define STXLIB_MANAGED_BOUNDARY	stays: the empty form of an attribute or export macro
+include/stxlib/managed_thread.hpp	macro.object	#define STXLIB_MANAGED_BOUNDARY [[clang::annotate("stxlib.managed.boundary")]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
 include/stxlib/require.hpp	macro.function	#define STXLIB_REQUIRE(condition, message) \	stays: needs __FILE__ and __LINE__ of the caller and must not evaluate the message unless the condition fails; std::source_location is the later by-hand change
 include/stxlib/thread_safety.hpp	macro.flag	#define STXLIB_LOCK_FUNCTION	stays: the empty form of an attribute or export macro
 include/stxlib/thread_safety.hpp	macro.flag	#define STXLIB_LOCK_STATE_FUNCTION	stays: the empty form of an attribute or export macro

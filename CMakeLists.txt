@@ -3659,3 +3659,91 @@ if(STXLIB_MSVC_RUNTIME)
     add_subdirectory(src/hosted/windows/msvc_runtime)
     message(STATUS "STXlib MSVC startup shim and C++ runtime: ON (unproven)")
 endif()
+
+# ---- the ManagedThread safe-point profile (opt-in) ----------------------------
+# The pass plugin content is compiled with (tools/managed_safepoints/
+# README.md) and stxlib_managed_profile(target), which applies it
+# (cmake/StxlibManagedProfile.cmake). The plugin is built as a project of its
+# own against the LLVM of this build's clang (the harness's 23.1.7), with
+# that compiler's own standard library: it is loaded into clang, never
+# linked into a product. Clang-cl loads no plugins, so there is none for
+# Windows; nor for Emscripten or a cross build, whose content compilers are
+# not the host clang the plugin is built for.
+option(STXLIB_MANAGED_SAFEPOINTS "Build the ManagedThread safe-point pass plugin (stxlib_managed_profile)" OFF)
+set(STXLIB_MANAGED_SAFEPOINTS_LLVM_DIR "" CACHE PATH
+    "LLVM's CMake package for the plugin (default: lib/cmake/llvm beside the C++ compiler)")
+set(STXLIB_MANAGED_SAFEPOINTS_PLUGIN "" CACHE INTERNAL "The managed safe-point pass plugin")
+if(STXLIB_MANAGED_SAFEPOINTS)
+    set(stxlib_managed_skip "")
+    if(WIN32)
+        set(stxlib_managed_skip "Windows (clang-cl loads no pass plugins)")
+    elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        set(stxlib_managed_skip "Emscripten")
+    elseif(CMAKE_CROSSCOMPILING)
+        set(stxlib_managed_skip "a cross build")
+    elseif(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        set(stxlib_managed_skip "a compiler other than clang")
+    endif()
+    set(stxlib_managed_llvm_dir "${STXLIB_MANAGED_SAFEPOINTS_LLVM_DIR}")
+    if(stxlib_managed_skip STREQUAL "" AND stxlib_managed_llvm_dir STREQUAL "")
+        get_filename_component(stxlib_managed_compiler "${CMAKE_CXX_COMPILER}" REALPATH)
+        get_filename_component(stxlib_managed_bin "${stxlib_managed_compiler}" DIRECTORY)
+        set(stxlib_managed_llvm_dir "${stxlib_managed_bin}/../lib/cmake/llvm")
+    endif()
+    if(stxlib_managed_skip STREQUAL "" AND NOT EXISTS "${stxlib_managed_llvm_dir}/LLVMConfig.cmake")
+        set(stxlib_managed_skip "no LLVMConfig.cmake in ${stxlib_managed_llvm_dir}")
+    endif()
+    if(NOT stxlib_managed_skip STREQUAL "")
+        message(WARNING "STXLIB_MANAGED_SAFEPOINTS: skipped for ${stxlib_managed_skip}; stxlib_managed_profile "
+                        "builds content uninstrumented")
+    else()
+        include(ExternalProject)
+        set(stxlib_managed_binary "${CMAKE_CURRENT_BINARY_DIR}/managed_safepoints")
+        set(stxlib_managed_plugin
+            "${stxlib_managed_binary}/stxlib_managed_safepoints${CMAKE_SHARED_MODULE_SUFFIX}")
+        set(stxlib_managed_driver "${stxlib_managed_binary}/managed_safepoints_check${CMAKE_EXECUTABLE_SUFFIX}")
+        set(stxlib_managed_arguments
+            "-DLLVM_DIR=${stxlib_managed_llvm_dir}"
+            "-DCMAKE_BUILD_TYPE=Release"
+            "-DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}"
+            "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}")
+        if(CMAKE_OSX_SYSROOT)
+            list(APPEND stxlib_managed_arguments "-DCMAKE_OSX_SYSROOT=${CMAKE_OSX_SYSROOT}")
+        endif()
+        if(CMAKE_OSX_DEPLOYMENT_TARGET)
+            list(APPEND stxlib_managed_arguments "-DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+        endif()
+        # No CMAKE_CXX_FLAGS: STXlib's own (its libc++, sanitizers) must not
+        # reach a module loaded into clang.
+        ExternalProject_Add(stxlib_managed_safepoints
+            SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools/managed_safepoints"
+            BINARY_DIR "${stxlib_managed_binary}"
+            CMAKE_ARGS ${stxlib_managed_arguments}
+            BUILD_BYPRODUCTS "${stxlib_managed_plugin}" "${stxlib_managed_driver}"
+            INSTALL_COMMAND ""
+            BUILD_ALWAYS ON)
+        set(STXLIB_MANAGED_SAFEPOINTS_PLUGIN "${stxlib_managed_plugin}" CACHE INTERNAL
+            "The managed safe-point pass plugin")
+        install(FILES "${stxlib_managed_plugin}" DESTINATION ${CMAKE_INSTALL_LIBDIR}/stxlib)
+        if(STXLIB_TESTS)
+            file(GLOB stxlib_managed_tests CONFIGURE_DEPENDS
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/managed_safepoints/tests/*.ll")
+            foreach(stxlib_managed_test IN LISTS stxlib_managed_tests)
+                get_filename_component(stxlib_managed_name "${stxlib_managed_test}" NAME_WE)
+                add_test(NAME stxlib_managed_safepoints_${stxlib_managed_name}
+                         COMMAND "${stxlib_managed_driver}" "${stxlib_managed_test}")
+            endforeach()
+            add_test(NAME stxlib_managed_safepoints_clang
+                     COMMAND ${CMAKE_COMMAND}
+                             "-DCOMPILER=${CMAKE_CXX_COMPILER}"
+                             "-DPLUGIN=${stxlib_managed_plugin}"
+                             "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tools/managed_safepoints/tests/e2e_content.cpp"
+                             "-DOUTPUT=${stxlib_managed_binary}/e2e_content.ll"
+                             -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/managed_safepoints/tests/clang_profile.cmake")
+        endif()
+        message(STATUS "STXlib managed safe-point plugin: ON (LLVM ${stxlib_managed_llvm_dir})")
+    endif()
+endif()
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibManagedProfile.cmake")
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibManagedProfile.cmake"
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/stxlib)

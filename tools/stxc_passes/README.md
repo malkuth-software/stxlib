@@ -176,6 +176,29 @@ instantiation; past fixed sizes it drops conditions, which reports more,
 never less. A clean run says the trace found no such read on the units it
 read, and no more than that.
 
+### The ManagedThread profile's check (managed-profile)
+
+`stxc_rewrite --rules managed-profile` reads the units compiled with
+`stxlib_managed_profile` (their command line defines
+`STXLIB_MANAGED_PROFILE`; `cmake/StxlibManagedProfile.cmake`) and says
+where the safe-point plugin (`tools/managed_safepoints`) cannot prove that a
+condemned run reaches a safe point: a call into project code no profiled
+unit defines, a virtual call that may reach one, a call through a function
+pointer, a profiled callback handed to foreign code, the address of an
+inline function, inline assembly, setjmp and longjmp, and a profiled unit
+built with exceptions. Only sites reachable from a ManagedThread entry
+count; a declared cancellation boundary (`STXLIB_MANAGED_BOUNDARY`) stops
+the walk, and STXlib's own functions decide their own safe points.
+`rewrite/managed_profile.hpp` has the graph and the blind spots.
+
+It is whole-program: facts from every unit are judged together, so
+`stxc_passes.py` runs it once over every profiled unit in scope, in shard 1
+of a sharded check, whatever a pull request's selection. Its counts
+(`managed-*`) go into `--coverage` under `(whole program)`. STXlib's own
+units are never profiled, so its gate reads none; GUI.Forms' content
+targets are what it judges. The fixtures are in `fixtures/managed_profile`
+(ManagedProfileFixtureTests).
+
 ### What the rewrites keep
 
 - **public-data-struct**: every declaration of the class changes keyword
