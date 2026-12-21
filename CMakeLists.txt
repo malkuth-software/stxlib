@@ -626,6 +626,27 @@ if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp" AND NOT WIN32)
     target_link_libraries(stxlib_state PRIVATE Threads::Threads)
 endif()
 
+# Calls between a shared library's own exported functions bind directly
+# (docs/building.md). On ELF (Linux, FreeBSD, Haiku) a function of default
+# visibility in position-independent code may be interposed by a definition
+# earlier in the lookup order, so the compiler must call it through the PLT
+# and may not inline it into its callers in the library;
+# -fno-semantic-interposition lets it assume the library's own definition.
+# Mach-O and PE bind them directly already. Interposing STXlib's symbols is
+# unsupported. Static archives and programs need nothing: their calls bind
+# at the final link.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag(-fno-semantic-interposition STXLIB_HAS_NO_SEMANTIC_INTERPOSITION)
+function(stxlib_bind_exports_directly target)
+    if(STXLIB_HAS_NO_SEMANTIC_INTERPOSITION AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|FreeBSD|Haiku)$")
+        target_compile_options(${target} PRIVATE
+            "$<BUILD_INTERFACE:$<$<COMPILE_LANGUAGE:C,CXX>:-fno-semantic-interposition>>")
+    endif()
+endfunction()
+if(STXLIB_STATE_SHARED)
+    stxlib_bind_exports_directly(stxlib_state)
+endif()
+
 # ---- stxlib::boundary -------------------------------------------------------
 set(STXLIB_BOUNDARY_SOURCES
     src/core/atomic_rules.cpp
