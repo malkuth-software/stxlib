@@ -95,7 +95,9 @@ void leaving(managed::Slot& slot) noexcept;
 void close_ledger_entry(u8 kind, u64 value, u64 extent) noexcept;
 
 // The run's condemn wake (managed_runtime.hpp, condemn_wake): made at
-// start, signalled at condemn, released at reclaim.
+// start, signalled at condemn, released at reclaim. The core orders the
+// last two (Slot::wake_signallers): signal is called only while the wake is
+// open, release only once no signal is in progress, so neither checks.
 [[nodiscard]] bool make_condemn_wake(managed::Slot& slot) noexcept;
 void signal_condemn_wake(managed::Slot& slot) noexcept;
 void release_condemn_wake(managed::Slot& slot) noexcept;

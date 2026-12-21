@@ -339,13 +339,15 @@ bool make_condemn_wake(managed::Slot& slot) noexcept {
     return true;
 }
 
+// Called only while the wake is open (the core's signal_wake), so the
+// handle is never one already closed or reused.
 void signal_condemn_wake(managed::Slot& slot) noexcept {
-    if (slot.wake.load(std::memory_order_acquire) < 0) return;
     static_cast<void>(SetEvent(words_of(slot).wake));
 }
 
+// Called once, after the core marked the wake closed and no signal is in
+// progress (release_wake).
 void release_condemn_wake(managed::Slot& slot) noexcept {
-    if (slot.wake.exchange(-1, std::memory_order_acq_rel) < 0) return;
     static_cast<void>(CloseHandle(words_of(slot).wake));
 }
 

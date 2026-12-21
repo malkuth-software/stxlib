@@ -387,6 +387,12 @@ bool make_condemn_wake(managed::Slot& slot) noexcept {
         static_cast<void>(fcntl(end, F_SETFD, FD_CLOEXEC));
         static_cast<void>(fcntl(end, F_SETFL, fcntl(end, F_GETFL) | O_NONBLOCK));
     }
+#if defined(F_SETNOSIGPIPE)
+    // Belt and braces where the host has it (Darwin): a write that met a
+    // closed reader fails with EPIPE instead of raising SIGPIPE. The core
+    // already never writes once the release began (Slot::wake_signallers).
+    static_cast<void>(fcntl(ends[1], F_SETNOSIGPIPE, 1));
+#endif
     Words& words = words_of(slot);
     words.wake_read = ends[0];
     words.wake_write = ends[1];
@@ -394,15 +400,18 @@ bool make_condemn_wake(managed::Slot& slot) noexcept {
     return true;
 }
 
+// Called only while the wake is open (the core's signal_wake): the read end
+// is the run's and is closed only by release_condemn_wake, after this
+// returned, so the write never meets a closed reader.
 void signal_condemn_wake(managed::Slot& slot) noexcept {
-    if (slot.wake.load(std::memory_order_acquire) < 0) return;
     const unsigned char byte = 1;
     // stxc-wait: peer never blocks: the condemn pipe is O_NONBLOCK (make_condemn_wake), and a full pipe already holds a wake
     static_cast<void>(write(words_of(slot).wake_write, &byte, 1));
 }
 
+// Called once, after the core marked the wake closed and no signal is in
+// progress (release_wake).
 void release_condemn_wake(managed::Slot& slot) noexcept {
-    if (slot.wake.exchange(-1, std::memory_order_acq_rel) < 0) return;
     Words& words = words_of(slot);
     static_cast<void>(close(words.wake_read));
     static_cast<void>(close(words.wake_write));

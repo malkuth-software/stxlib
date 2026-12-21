@@ -173,6 +173,13 @@ struct Slot final {
     // The condemn wake's host value (managed_runtime.hpp, condemn_wake), -1
     // while there is none.
     std::atomic<i64> wake{-1};
+    // Signals of the wake in progress (a condemner counts itself in, then
+    // reads wake; the release stores -1, then waits for zero before the
+    // host value goes), so no signal reaches a closed or reused descriptor
+    // or handle (a write to a reused pipe end whose reader closed raised
+    // SIGPIPE). Never reset: a stale signaller's own decrement brings it
+    // back to zero.
+    std::atomic<u32> wake_signallers{0};
 
     StopSignal stop{};
     ManagedThread::Entry entry{nullptr};

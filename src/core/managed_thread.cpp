@@ -531,6 +531,16 @@ ManagedThreadState settle(Slot& slot, const ManagedThreadState cause) noexcept {
     return cause;
 }
 
+// Closes the condemn wake once no signal of it is in progress (signal_wake:
+// the release stores -1 first, so a later signaller skips it).
+void release_wake(Slot& slot) noexcept {
+    if (slot.wake.exchange(-1, std::memory_order_seq_cst) < 0) return;
+    while (slot.wake_signallers.load(std::memory_order_seq_cst) != 0) {
+        managed_backend::sleep_for(Duration::microseconds(50));
+    }
+    managed_backend::release_condemn_wake(slot);
+}
+
 // The cleanup, after the jump or the entry's return, always on the run's
 // own thread: the owner's hook runs here, never on the supervisor.
 void finish(Slot& slot, const ManagedThreadState cause) noexcept {
@@ -559,7 +569,7 @@ void finish(Slot& slot, const ManagedThreadState cause) noexcept {
         static_cast<void>(reclaim_arena(*registry(), slot, true));
     }
     slot.finished_ns.store(now_ns(), std::memory_order_relaxed);
-    managed_backend::release_condemn_wake(slot);
+    release_wake(slot);
     slot.reclaimed_done.store(1, std::memory_order_seq_cst);
     state::current_flags().managed = tombstone();
 }
@@ -663,6 +673,15 @@ constexpr Duration unkillable_look = Duration::milliseconds(100);
 
 // condemn() and the supervisor's budgets: one running -> preempting
 // compare-exchange decides the reason; the flag and the stop follow.
+// The condemn wake's signal and release, ordered (Slot::wake_signallers,
+// the Dekker pair): a signal that read the wake open finishes before the
+// release closes it.
+void signal_wake(Slot& slot) noexcept {
+    slot.wake_signallers.fetch_add(1, std::memory_order_seq_cst);
+    if (slot.wake.load(std::memory_order_seq_cst) >= 0) managed_backend::signal_condemn_wake(slot);
+    slot.wake_signallers.fetch_sub(1, std::memory_order_seq_cst);
+}
+
 // The run's poll words see the condemn at once (core/managed_poll.hpp):
 // written inside the signalling count, so never after the thread ended
 // (leave waits for the count to fall to zero), and only while the slot is
@@ -687,7 +706,7 @@ void condemn_slot(Slot& slot, const ManagedThreadReason reason) noexcept {
         slot.condemned_ns.store(now_ns(), std::memory_order_relaxed);
     }
     slot.stop.request();
-    if (slot.condemned.exchange(1, std::memory_order_seq_cst) == 0) managed_backend::signal_condemn_wake(slot);
+    if (slot.condemned.exchange(1, std::memory_order_seq_cst) == 0) signal_wake(slot);
     raise_poll_condemn(slot);
 }
 
@@ -1099,7 +1118,7 @@ OperationStatus ManagedThread::start(const Entry entry, void* const context,
     ForeignCode failure{};
     const bool wake = managed_backend::make_condemn_wake(slot);
     if (!wake || !managed_backend::start(slot, managed::run_stack_bytes, failure)) {
-        if (wake) managed_backend::release_condemn_wake(slot);
+        if (wake) managed::release_wake(slot);
         slot.holders.store(managed::owner_holds, std::memory_order_relaxed);
         managed::drop_holder(slot, managed::owner_holds);
         const ErrorRecord record =
