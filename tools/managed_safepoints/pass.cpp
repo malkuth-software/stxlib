@@ -41,12 +41,43 @@
 //    bracketed: their second return would take the depth back twice.
 //    The host lock calls in lock_table also count the locks the thread
 //    holds (foreign_locks), so a poll never acts while one is held.
+// The record (managed_poll.hpp, abi_version 2): ELF and Mach-O reach the
+// thread-local record stxlib_state shares; COFF, where no module can share
+// one, loads its module's pointer stxlib_managed_poll_words_at and calls
+// stxlib_managed_poll_resolve (cold) while it is null. Either way the
+// address is computed once, at the entry after the static allocas.
+//
 // 4. The mark: the function attribute "stxlib-managed" and the profile's
 //    section (ELF stxlib_managed_text, Mach-O __TEXT,__stxmanaged, COFF
 //    .text$stxmanaged_m), unless the function already names a section.
 //
 // Refused, as an error: a call that must be bracketed and is an invoke
 // (the profile needs -fno-exceptions, STXC-EXC) or a musttail call.
+//
+// Which functions, and when. BoundariesPass runs where a unit's pipeline
+// starts and tags every definition of the unit (boundaries excepted) with
+// "stxlib-managed-pending": the unit is profiled. SafepointsPass instruments
+// exactly the pending functions, replaces the tag with the mark and drops
+// every tag left, so whatever pipeline runs it, and however often, each
+// function is instrumented once:
+//   no LTO                 instrumented at the end of the unit's pipeline
+//   ThinLTO, full LTO      --managed-safepoints-lto=prelink (the default):
+//                          at the end of the pre-link pipeline, in the
+//                          compiler; the LTO backend finds nothing pending.
+//                          =backend: the pre-link pipeline only tags, and
+//                          the backend (ThinLTO's per-module pipeline, full
+//                          LTO's merged module) instruments after its own
+//                          inlining and vectorisation; the linker must then
+//                          run the pass (a toolchain with the pass built
+//                          in: its LTO backend links the same extension)
+// Inside an LTO backend a definition without the tag is code from a unit
+// the profile did not compile: a call to it is foreign.
+//
+// Two forms. Loaded as a plugin (-fpass-plugin) the profile is on for every
+// unit the plugin compiles. Built into a toolchain (LLVM's static extension,
+// LLVM_STXLIBMANAGEDSAFEPOINTS_LINK_INTO_TOOLS) it is on only in units given
+// -mllvm -managed-safepoints-enable; the instrumenting half needs no switch,
+// since it acts only on tagged functions.
 
 #include "pass.hpp"
 
@@ -58,6 +89,7 @@
 #include "llvm/Analysis/ScalarEvolution.h"
 #include "llvm/IR/Attributes.h"
 #include "llvm/IR/BasicBlock.h"
+#include "llvm/IR/CFG.h"
 #include "llvm/IR/Comdat.h"
 #include "llvm/IR/Constants.h"
 #include "llvm/IR/DerivedTypes.h"
@@ -96,6 +128,14 @@ llvm::cl::opt<unsigned> interval_option(
                    "--managed-safepoints-call-cost each)"));
 llvm::cl::opt<unsigned> call_cost_option("managed-safepoints-call-cost", llvm::cl::init(64U),
                                          llvm::cl::desc("What a call adds to a loop's cost, in IR instructions"));
+llvm::cl::opt<bool> enable_option(
+    "managed-safepoints-enable", llvm::cl::init(false),
+    llvm::cl::desc("Compile this unit under the ManagedThread safe-point profile (the built-in form; a loaded "
+                   "plugin is always on)"));
+llvm::cl::opt<std::string> lto_option(
+    "managed-safepoints-lto", llvm::cl::init("prelink"),
+    llvm::cl::desc("Under LTO, where the profile instruments: prelink (in the compiler) or backend (in the LTO "
+                   "backend, which must run the pass)"));
 llvm::cl::opt<std::string> aware_option(
     "managed-safepoints-aware", llvm::cl::init("_ZN6stxlib,stxlib_,@stxlib@@"),
     llvm::cl::desc("Comma-separated symbol patterns of code that is not foreign (STXlib, which decides its own "
@@ -104,9 +144,14 @@ llvm::cl::opt<std::string> aware_option(
 
 constexpr const char* instrumented_attribute = "stxlib-managed";
 constexpr const char* boundary_attribute = "stxlib-managed-boundary";
+constexpr const char* pending_attribute = "stxlib-managed-pending";
 constexpr const char* boundary_annotation = "stxlib.managed.boundary";
 constexpr const char* words_name = "stxlib_managed_poll_words";
 constexpr const char* slow_name = "stxlib_managed_poll_slow";
+// COFF (abi_version 2): each module's pointer to the record, and the call
+// that sets it.
+constexpr const char* words_at_name = "stxlib_managed_poll_words_at";
+constexpr const char* resolve_name = "stxlib_managed_poll_resolve";
 constexpr const char* own_prefix = "stxlib_managed_";
 constexpr const char* clone_suffix = ".stxlib_managed";
 constexpr unsigned depth_offset = 4U;
@@ -262,6 +307,8 @@ struct ModuleState {
     bool range_made;
     std::map<llvm::Function*, llvm::Function*> clones;
     std::vector<llvm::Function*> worklist;
+    llvm::GlobalVariable* words_at;
+    llvm::Function* resolve;
 };
 
 [[nodiscard]] Format format_of(const llvm::Module& module) {
@@ -307,6 +354,37 @@ struct ModuleState {
         (*state.words).setAlignment(llvm::Align(16U));
     }
     return *state.words;
+}
+
+// COFF: the module's own pointer to the calling thread's record, null until
+// resolved (managed_poll.hpp, abi_version 2). Defined in the module by
+// STXlib's runtime, so it is dso_local.
+[[nodiscard]] llvm::GlobalVariable& words_at_global(ModuleState& state) {
+    if (state.words_at == nullptr) {
+        state.words_at = state.module.getNamedGlobal(words_at_name);
+    }
+    if (state.words_at == nullptr) {
+        llvm::PointerType* type = llvm::PointerType::getUnqual(state.context);
+        state.words_at = new llvm::GlobalVariable(state.module, type, false, llvm::GlobalValue::ExternalLinkage,
+                                                  nullptr, words_at_name, nullptr,
+                                                  llvm::GlobalValue::GeneralDynamicTLSModel);
+        (*state.words_at).setAlignment(llvm::Align(8U));
+        (*state.words_at).setDSOLocal(true);
+    }
+    return *state.words_at;
+}
+
+[[nodiscard]] llvm::Function& resolve_function(ModuleState& state) {
+    if (state.resolve == nullptr) {
+        llvm::FunctionType* type = llvm::FunctionType::get(llvm::PointerType::getUnqual(state.context), false);
+        const llvm::FunctionCallee callee = state.module.getOrInsertFunction(resolve_name, type);
+        state.resolve = llvm::cast<llvm::Function>(callee.getCallee());
+        (*state.resolve).addFnAttr(llvm::Attribute::Cold);
+        (*state.resolve).addFnAttr(llvm::Attribute::NoUnwind);
+        (*state.resolve).addRetAttr(llvm::Attribute::NonNull);
+        (*state.resolve).setDSOLocal(true);
+    }
+    return *state.resolve;
 }
 
 [[nodiscard]] llvm::Function& slow_path(ModuleState& state) {
@@ -429,7 +507,17 @@ struct LoopResult {
     if (function.hasFnAttribute(llvm::Attribute::Naked) || !function.hasExactDefinition()) {
         return false;
     }
+    if (!function.hasFnAttribute(pending_attribute)) {
+        return false;
+    }
     return !function.getName().starts_with(own_prefix);
+}
+
+// Whether this run instruments, or has instrumented, `function`.
+[[nodiscard]] bool profiled(const llvm::Function& function) {
+    const bool result =
+        function.hasFnAttribute(instrumented_attribute) || function.hasFnAttribute(pending_attribute);
+    return result;
 }
 
 // The induction shape strip-mining needs (the header comment, 1), or false.
@@ -658,6 +746,9 @@ void refuse(llvm::Function& function, const llvm::Instruction& at, const llvm::T
     (*copy).setComdat(nullptr);
     (*copy).setVisibility(llvm::GlobalValue::DefaultVisibility);
     (*copy).setUnnamedAddr(llvm::GlobalValue::UnnamedAddr::Global);
+    // A copy made for profiled code is profiled code.
+    (*copy).removeFnAttr(instrumented_attribute);
+    (*copy).addFnAttr(pending_attribute);
     state.clones[&original] = copy;
     state.worklist.push_back(copy);
     return copy;
@@ -690,8 +781,11 @@ void refuse(llvm::Function& function, const llvm::Instruction& at, const llvm::T
         plan.bracket = Bracket::fixed;
     } else if (!(*callee).isDeclaration() && !(*callee).hasAvailableExternallyLinkage()) {
         const bool odr = (*callee).hasLinkOnceODRLinkage() || (*callee).hasWeakODRLinkage();
-        if ((*callee).hasExactDefinition()) {
+        if ((*callee).hasExactDefinition() && profiled(*callee)) {
             plan.bracket = Bracket::none;
+        } else if ((*callee).hasExactDefinition() && !odr) {
+            // Uninstrumented code merged into this module (an LTO backend).
+            plan.bracket = Bracket::fixed;
         } else if (odr && !(*callee).hasFnAttribute(llvm::Attribute::Naked)) {
             plan.redirect = clone_of(state, *callee);
         } else {
@@ -868,7 +962,15 @@ void emit_call(ModuleState& state, llvm::Value* words, const CallPlan& plan) {
 // bound in the loop's direction, so every value the strip passes is one
 // the loop would have continued at, and the loop's own compare, not the
 // strip's, decides where it leaves.
-void emit_strip(ModuleState& state, llvm::Value& words, const StripPlan& plan) {
+void emit_strip(ModuleState& state, llvm::Value& words, const StripPlan& given) {
+    // The preheader as it is now: the COFF record prologue may have split
+    // the entry block, which can be the preheader, since the plan was made.
+    StripPlan plan = given;
+    for (llvm::BasicBlock* predecessor : llvm::predecessors(plan.header)) {
+        if (predecessor != plan.latch) {
+            plan.preheader = predecessor;
+        }
+    }
     llvm::Function& function = *(*plan.header).getParent();
     llvm::Value* initial = (*plan.induction).getIncomingValueForBlock(plan.preheader);
     llvm::IRBuilder<> before_loop((*plan.preheader).getTerminator());
@@ -906,7 +1008,44 @@ void emit_strip(ModuleState& state, llvm::Value& words, const StripPlan& plan) {
     emit_poll(state, words, *(*refill).begin());
 }
 
+// The record's address, computed once at the function's entry after its
+// static allocas (managed_poll.hpp). ELF and Mach-O: the thread-local
+// address of the shared record. COFF: the module's pointer, and a cold call
+// that sets it on the thread's first use; the address is a phi after it.
+[[nodiscard]] llvm::Instruction* emit_words(ModuleState& state, llvm::Function& function) {
+    llvm::BasicBlock& entry = function.getEntryBlock();
+    llvm::BasicBlock::iterator point = entry.getFirstInsertionPt();
+    while (point != entry.end() && llvm::isa<llvm::AllocaInst>(*point)) {
+        ++point;
+    }
+    llvm::IRBuilder<> builder(&entry, point);
+    if (state.format != Format::coff) {
+        llvm::Value* address = builder.CreateThreadLocalAddress(&words_global(state));
+        (*address).setName("stxlib.words");
+        return llvm::cast<llvm::Instruction>(address);
+    }
+    llvm::PointerType* pointer = llvm::PointerType::getUnqual(state.context);
+    llvm::Value* slot = builder.CreateThreadLocalAddress(&words_at_global(state));
+    (*slot).setName("stxlib.words.at.address");
+    llvm::LoadInst* at = builder.CreateAlignedLoad(pointer, slot, llvm::Align(8U), "stxlib.words.at");
+    llvm::Value* unset =
+        builder.CreateICmpEQ(at, llvm::ConstantPointerNull::get(pointer), "stxlib.words.unset");
+    llvm::Instruction* rest = (*llvm::cast<llvm::Instruction>(unset)).getNextNode();
+    llvm::Instruction* cold = llvm::SplitBlockAndInsertIfThen(unset, (*rest).getIterator(), false, state.unlikely);
+    llvm::IRBuilder<> resolving(cold);
+    llvm::CallInst* got = resolving.CreateCall(&resolve_function(state), {}, "stxlib.words.got");
+    (*got).addFnAttr(llvm::Attribute::Cold);
+    (*got).setDoesNotThrow();
+    llvm::BasicBlock* ready = (*rest).getParent();
+    llvm::IRBuilder<> joining(ready, (*ready).begin());
+    llvm::PHINode* words = joining.CreatePHI(pointer, 2U, "stxlib.words");
+    (*words).addIncoming(at, &entry);
+    (*words).addIncoming(got, (*cold).getParent());
+    return words;
+}
+
 void mark(ModuleState& state, llvm::Function& function) {
+    function.removeFnAttr(pending_attribute);
     function.addFnAttr(instrumented_attribute, "1");
     const llvm::StringRef section = function_section(state.format);
     if (!function.hasSection() && !section.empty()) {
@@ -946,15 +1085,7 @@ void instrument(ModuleState& state, llvm::Function& function, llvm::FunctionAnal
     }
     llvm::Instruction* words = nullptr;
     if (needs_words) {
-        llvm::BasicBlock& entry = function.getEntryBlock();
-        llvm::BasicBlock::iterator point = entry.getFirstInsertionPt();
-        while (point != entry.end() && llvm::isa<llvm::AllocaInst>(*point)) {
-            ++point;
-        }
-        llvm::IRBuilder<> builder(&entry, point);
-        llvm::Value* address = builder.CreateThreadLocalAddress(&words_global(state));
-        (*address).setName("stxlib.words");
-        words = llvm::cast<llvm::Instruction>(address);
+        words = emit_words(state, function);
     }
     // Block-level changes first, while the blocks the plans name are whole;
     // every later change splits only below an instruction it names.
@@ -974,22 +1105,43 @@ void instrument(ModuleState& state, llvm::Function& function, llvm::FunctionAnal
         emit_call(state, words, call_plan);
     }
     if (plan.entry_poll) {
-        emit_poll(state, *words, *(*words).getNextNode());
+        // After the record's address: the COFF form's phi starts a block.
+        if (llvm::isa<llvm::PHINode>(words)) {
+            emit_poll(state, *words, *(*(*words).getParent()).getFirstInsertionPt());
+        } else {
+            emit_poll(state, *words, *(*words).getNextNode());
+        }
     }
     mark(state, function);
 }
 
 // ---- registration -----------------------------------------------------------------
 
+// The plugin form: every unit the plugin compiles is profiled.
 void add_boundaries(llvm::ModulePassManager& passes, const llvm::OptimizationLevel level) {
     static_cast<void>(level);
     passes.addPass(BoundariesPass());
 }
 
+// The built-in form: only units given -managed-safepoints-enable.
+void add_boundaries_when_enabled(llvm::ModulePassManager& passes, const llvm::OptimizationLevel level) {
+    static_cast<void>(level);
+    if (enable_option) {
+        passes.addPass(BoundariesPass());
+    }
+}
+
+// The end of a unit's pipeline, pre-link pipelines and ThinLTO's backend
+// included. Under --managed-safepoints-lto=backend a pre-link pipeline
+// leaves its tags for the backend.
 void add_safepoints(llvm::ModulePassManager& passes, const llvm::OptimizationLevel level,
                     const llvm::ThinOrFullLTOPhase phase) {
     static_cast<void>(level);
-    static_cast<void>(phase);
+    const bool pre_link =
+        phase == llvm::ThinOrFullLTOPhase::ThinLTOPreLink || phase == llvm::ThinOrFullLTOPhase::FullLTOPreLink;
+    if (pre_link && llvm::StringRef(lto_option) == "backend") {
+        return;
+    }
     passes.addPass(SafepointsPass());
 }
 
@@ -1016,16 +1168,14 @@ bool parse_pipeline(llvm::StringRef name, llvm::ModulePassManager& passes,
 
 llvm::PreservedAnalyses BoundariesPass::run(llvm::Module& module, llvm::ModuleAnalysisManager& analyses) {
     static_cast<void>(analyses);
-    const llvm::GlobalVariable* annotations = module.getNamedGlobal("llvm.global.annotations");
-    if (annotations == nullptr || !(*annotations).hasInitializer()) {
-        return llvm::PreservedAnalyses::all();
-    }
-    const llvm::ConstantArray* entries = llvm::dyn_cast<llvm::ConstantArray>((*annotations).getInitializer());
-    if (entries == nullptr) {
-        return llvm::PreservedAnalyses::all();
-    }
     bool changed = false;
-    for (unsigned index = 0U; index < (*entries).getNumOperands(); ++index) {
+    const llvm::GlobalVariable* annotations = module.getNamedGlobal("llvm.global.annotations");
+    const llvm::ConstantArray* entries = nullptr;
+    if (annotations != nullptr && (*annotations).hasInitializer()) {
+        entries = llvm::dyn_cast<llvm::ConstantArray>((*annotations).getInitializer());
+    }
+    const unsigned count = entries == nullptr ? 0U : (*entries).getNumOperands();
+    for (unsigned index = 0U; index < count; ++index) {
         const llvm::ConstantStruct* entry = llvm::dyn_cast<llvm::ConstantStruct>((*entries).getOperand(index));
         if (entry == nullptr || (*entry).getNumOperands() < 2U) {
             continue;
@@ -1043,6 +1193,16 @@ llvm::PreservedAnalyses BoundariesPass::run(llvm::Module& module, llvm::ModuleAn
         (*function).addFnAttr(boundary_attribute);
         (*function).removeFnAttr(llvm::Attribute::AlwaysInline);
         (*function).addFnAttr(llvm::Attribute::NoInline);
+        changed = true;
+    }
+    // The unit is profiled: every definition it owns waits for
+    // SafepointsPass.
+    for (llvm::Function& function : module) {
+        if (function.isDeclaration() || function.hasFnAttribute(boundary_attribute)
+            || function.hasFnAttribute(instrumented_attribute) || function.hasFnAttribute(pending_attribute)) {
+            continue;
+        }
+        function.addFnAttr(pending_attribute);
         changed = true;
     }
     return changed ? llvm::PreservedAnalyses::none() : llvm::PreservedAnalyses::all();
@@ -1065,7 +1225,9 @@ llvm::PreservedAnalyses SafepointsPass::run(llvm::Module& module, llvm::ModuleAn
                       nullptr,
                       false,
                       {},
-                      {}};
+                      {},
+                      nullptr,
+                      nullptr};
     for (llvm::Function& function : module) {
         if (instrumentable(function)) {
             state.worklist.push_back(&function);
@@ -1082,11 +1244,24 @@ llvm::PreservedAnalyses SafepointsPass::run(llvm::Module& module, llvm::ModuleAn
         functions.invalidate(function, llvm::PreservedAnalyses::none());
         changed = true;
     }
+    // A tag left (a linkonce original whose callers now reach its copy, a
+    // function the pass may not instrument) is dropped, so no later run
+    // takes it for pending.
+    for (llvm::Function& function : module) {
+        if (function.hasFnAttribute(pending_attribute)) {
+            function.removeFnAttr(pending_attribute);
+            changed = true;
+        }
+    }
     return changed ? llvm::PreservedAnalyses::none() : llvm::PreservedAnalyses::all();
 }
 
-void register_passes(llvm::PassBuilder& builder) {
-    builder.registerPipelineStartEPCallback(&add_boundaries);
+void register_passes(llvm::PassBuilder& builder, const Form form) {
+    if (form == Form::plugin) {
+        builder.registerPipelineStartEPCallback(&add_boundaries);
+    } else {
+        builder.registerPipelineStartEPCallback(&add_boundaries_when_enabled);
+    }
     builder.registerOptimizerLastEPCallback(&add_safepoints);
     builder.registerFullLinkTimeOptimizationLastEPCallback(&add_safepoints_after_lto);
     builder.registerPipelineParsingCallback(&parse_pipeline);

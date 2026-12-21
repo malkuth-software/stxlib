@@ -35,8 +35,35 @@ polls), `-managed-safepoints-call-cost=N` (default 64),
 
 Refused: a call that must be bracketed and may unwind (an invoke; the
 profile needs `-fno-exceptions`, STXC-EXC) and a bracketed musttail call.
-There is no Windows plugin (clang-cl loads no plugins); STXlib's
-`STXLIB_MANAGED_SAFEPOINTS` option is skipped there.
+
+## Two forms
+
+- **Plugin:** `stxlib_managed_safepoints.<so|dylib>`, loaded with
+  `-fpass-plugin=`; on for every unit it compiles. For a clang we did not
+  build. There is no Windows plugin (clang loads pass plugins unreliably
+  there).
+- **Built in:** the same sources as LLVM's static extension
+  (`llvm/CMakeLists.txt`: `add_llvm_pass_plugin(StxlibManagedSafepoints)`
+  with `LLVM_STXLIBMANAGEDSAFEPOINTS_LINK_INTO_TOOLS=ON`, added to an LLVM
+  build as an external project). Clang, opt and the LTO backends (lld's)
+  run it; it is on in units given `-mllvm -managed-safepoints-enable`. Our
+  toolchain packages (toolchain-cache's `llvm/<release>/recipe`, every host,
+  Windows included) build it this way, so no plugin is needed where we
+  build the compiler. `stxlib_managed_profile` probes for it and prefers
+  it.
+
+## LTO
+
+BoundariesPass tags each definition of a profiled unit
+`"stxlib-managed-pending"`; SafepointsPass instruments exactly the tagged
+functions and drops every tag, so each function is instrumented once in
+any pipeline. The pass is registered at the end of every unit's pipeline
+(pre-link ones included), of ThinLTO's backend and of full LTO.
+`-managed-safepoints-lto=prelink` (the default) instruments in the
+compiler; `=backend` leaves the tags for the LTO backend, which then must
+run the pass (the built-in form; `STXLIB_MANAGED_PROFILE_LTO_BACKEND`). In
+a backend, an untagged definition is code from an unprofiled unit, and a
+call to it is foreign.
 
 ## Building
 
@@ -51,7 +78,10 @@ The harness's LLVM ships no FileCheck, lit or opt, so `check.cpp` is a small
 driver: `managed_safepoints_check tests/<name>.ll` runs both passes over the
 file and checks the printed module against the file's `; CHECK:` lines (a
 literal-substring subset of FileCheck: CHECK, CHECK-NEXT, CHECK-NOT,
-CHECK-LABEL, EXPECT-ERROR, OPTIONS). Each `tests/*.ll` is one ctest
+CHECK-LABEL, EXPECT-ERROR, OPTIONS; PIPELINE runs a named `-passes=`
+pipeline with the passes at their extension points, as `lto_*.ll` do for
+the ThinLTO and full-LTO pre-link and backend pipelines). Each
+`tests/*.ll` is one ctest
 (`stxlib_managed_safepoints_<name>`), and `tests/clang_profile.cmake` runs
 the plugin through clang on `tests/e2e_content.cpp`
 (`stxlib_managed_safepoints_clang`).
