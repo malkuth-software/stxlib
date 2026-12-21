@@ -1,4 +1,6 @@
-// BLAKE2s-256 (include/stxlib/hash.hpp), after RFC 7693 sections 2 and 3:
+// BLAKE2s-256 and SHA-256 (include/stxlib/hash.hpp). SHA-256 after FIPS
+// 180-4 sections 4.1.2, 4.2.2, 5.1.1, 5.3.3 and 6.2, written for STXlib.
+// BLAKE2s after RFC 7693 sections 2 and 3:
 // ten rounds of the G function over a 16-word block, little-endian words,
 // parameter block for a 32-byte digest, no salt or personalization. Ported
 // from stx_auxlib's src/hash.cpp at b6e330a: the same computation over
@@ -51,6 +53,77 @@ STXLIB_MODULAR void mix(u32 (&v)[16], const usize a, const usize b, const usize 
     v[d] = std::rotr(v[d] ^ v[a], 8);
     v[c] = v[c] + v[d];
     v[b] = std::rotr(v[b] ^ v[c], 7);
+}
+
+// FIPS 180-4 section 4.2.2: the first 32 bits of the fractional parts of
+// the cube roots of the first 64 primes.
+constexpr u32 sha256_constants[64] = {
+    0x428a2f98U, 0x71374491U, 0xb5c0fbcfU, 0xe9b5dba5U, 0x3956c25bU, 0x59f111f1U, 0x923f82a4U, 0xab1c5ed5U,
+    0xd807aa98U, 0x12835b01U, 0x243185beU, 0x550c7dc3U, 0x72be5d74U, 0x80deb1feU, 0x9bdc06a7U, 0xc19bf174U,
+    0xe49b69c1U, 0xefbe4786U, 0x0fc19dc6U, 0x240ca1ccU, 0x2de92c6fU, 0x4a7484aaU, 0x5cb0a9dcU, 0x76f988daU,
+    0x983e5152U, 0xa831c66dU, 0xb00327c8U, 0xbf597fc7U, 0xc6e00bf3U, 0xd5a79147U, 0x06ca6351U, 0x14292967U,
+    0x27b70a85U, 0x2e1b2138U, 0x4d2c6dfcU, 0x53380d13U, 0x650a7354U, 0x766a0abbU, 0x81c2c92eU, 0x92722c85U,
+    0xa2bfe8a1U, 0xa81a664bU, 0xc24b8b70U, 0xc76c51a3U, 0xd192e819U, 0xd6990624U, 0xf40e3585U, 0x106aa070U,
+    0x19a4c116U, 0x1e376c08U, 0x2748774cU, 0x34b0bcb5U, 0x391c0cb3U, 0x4ed8aa4aU, 0x5b9cca4fU, 0x682e6ff3U,
+    0x748f82eeU, 0x78a5636fU, 0x84c87814U, 0x8cc70208U, 0x90befffaU, 0xa4506cebU, 0xbef9a3f7U, 0xc67178f2U,
+};
+
+// Section 5.3.3: the initial hash value (the same words as BLAKE2s's).
+constexpr u32 sha256_initial[8] = {0x6a09e667U, 0xbb67ae85U, 0x3c6ef372U, 0xa54ff53aU,
+                                   0x510e527fU, 0x9b05688cU, 0x1f83d9abU, 0x5be0cd19U};
+
+u32 load_big(const Byte* const bytes) noexcept {
+    const u32 result = static_cast<u32>(bytes[0]) << 24 | static_cast<u32>(bytes[1]) << 16 |
+                       static_cast<u32>(bytes[2]) << 8 | static_cast<u32>(bytes[3]);
+    return result;
+}
+
+// Section 6.2.2, one block: the schedule (4.1.2's sigma functions), then 64
+// rounds (Ch, Maj, the Sigma functions); SHA-256 is defined modulo 2^32.
+STXLIB_MODULAR void sha256_block(u32 (&state)[8], const Byte* const block) noexcept {
+    u32 schedule[64]{};
+    for (usize word = 0; word < 16; ++word) schedule[word] = load_big(block + 4 * word);
+    for (usize word = 16; word < 64; ++word) {
+        const u32 early = schedule[word - 15];
+        const u32 late = schedule[word - 2];
+        const u32 sigma0 = std::rotr(early, 7) ^ std::rotr(early, 18) ^ (early >> 3);
+        const u32 sigma1 = std::rotr(late, 17) ^ std::rotr(late, 19) ^ (late >> 10);
+        schedule[word] = sigma1 + schedule[word - 7] + sigma0 + schedule[word - 16];
+    }
+    u32 a = state[0];
+    u32 b = state[1];
+    u32 c = state[2];
+    u32 d = state[3];
+    u32 e = state[4];
+    u32 f = state[5];
+    u32 g = state[6];
+    u32 h = state[7];
+    for (usize round = 0; round < 64; ++round) {
+        const u32 big_sigma1 = std::rotr(e, 6) ^ std::rotr(e, 11) ^ std::rotr(e, 25);
+        const u32 choose = (e & f) ^ (~e & g);
+        const u32 first = h + big_sigma1 + choose + sha256_constants[round] + schedule[round];
+        const u32 big_sigma0 = std::rotr(a, 2) ^ std::rotr(a, 13) ^ std::rotr(a, 22);
+        const u32 majority = (a & b) ^ (a & c) ^ (b & c);
+        const u32 second = big_sigma0 + majority;
+        h = g;
+        g = f;
+        f = e;
+        e = d + first;
+        d = c;
+        c = b;
+        b = a;
+        a = first + second;
+    }
+    state[0] = state[0] + a;
+    state[1] = state[1] + b;
+    state[2] = state[2] + c;
+    state[3] = state[3] + d;
+    state[4] = state[4] + e;
+    state[5] = state[5] + f;
+    state[6] = state[6] + g;
+    state[7] = state[7] + h;
+    volatile u32* const schedule_words = MutableView<u32>(schedule).data();
+    for (usize word = 0; word < 64; ++word) schedule_words[word] = 0;
 }
 
 } // namespace
@@ -177,6 +250,72 @@ Digest blake2s_t::operator()(const View<Byte> input) const noexcept {
 
 Digest blake2s_keyed_t::operator()(const View<Byte> key, const View<Byte> input) const noexcept {
     Blake2s hasher(key);
+    hasher.update(input);
+    const Digest result = hasher.finish();
+    return result;
+}
+
+Sha256::Sha256() noexcept { reset(); }
+
+Sha256::~Sha256() {
+    secure_erase(MutableView<Byte>(buffer_));
+    secure_erase(MutableView<Byte>(stxlib::byte_view<Byte>(&state_[0]), sizeof(state_)));
+}
+
+void Sha256::reset() noexcept {
+    for (usize word = 0; word < 8; ++word) state_[word] = sha256_initial[word];
+    std::memset(MutableView<Byte>(buffer_).data(), 0, sizeof(buffer_));
+    buffered_ = 0;
+    counted_ = 0;
+}
+
+void Sha256::compress() noexcept {
+    sha256_block(state_, View<Byte>(buffer_).data());
+    buffered_ = 0;
+}
+
+// Unlike BLAKE2s, a full block is compressed at once: SHA-256's padding
+// always follows the message, so the last block is never a full one.
+void Sha256::update(const View<Byte> input) noexcept {
+    counted_ += static_cast<u64>(input.count());
+    usize offset = 0;
+    while (offset < input.count()) {
+        const usize room = sizeof(buffer_) - buffered_;
+        const usize left = input.count() - offset;
+        const usize taken = left < room ? left : room;
+        std::memcpy(MutableView<Byte>(buffer_).data() + buffered_, input.data() + offset, taken);
+        buffered_ += taken;
+        offset += taken;
+        if (buffered_ == sizeof(buffer_)) compress();
+    }
+}
+
+// Section 5.1.1: a 1 bit, zeros to 448 bits modulo 512, then the length in
+// bits as a 64-bit big-endian integer.
+Digest Sha256::finish() noexcept {
+    const u64 bits = counted_ << 3U;
+    Byte* const buffer = MutableView<Byte>(buffer_).data();
+    buffer[buffered_] = static_cast<Byte>(0x80U);
+    buffered_ += 1;
+    if (buffered_ > 56) {
+        std::memset(buffer + buffered_, 0, sizeof(buffer_) - buffered_);
+        compress();
+    }
+    std::memset(buffer + buffered_, 0, 56 - buffered_);
+    for (usize byte = 0; byte < 8; ++byte) buffer[56 + byte] = static_cast<Byte>((bits >> (56 - 8 * byte)) & 0xffU);
+    compress();
+    Digest result{};
+    for (usize word = 0; word < 8; ++word) {
+        for (usize byte = 0; byte < 4; ++byte) {
+            result.bytes[4 * word + byte] = static_cast<Byte>((state_[word] >> (24 - 8 * byte)) & 0xffU);
+        }
+    }
+    secure_erase(MutableView<Byte>(buffer_));
+    return result;
+}
+
+Digest sha256_t::operator()(const View<Byte> input) const noexcept {
+    Sha256 hasher{};
     hasher.update(input);
     const Digest result = hasher.finish();
     return result;

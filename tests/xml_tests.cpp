@@ -825,6 +825,70 @@ void deep_trees() {
     CHECK(refused.error() == Error::depth_exceeded);
 }
 
+// Document::depth and DepthWalk over every tree shape of up to 6 elements
+// written as nested and sibling runs (the class: a walk depth past the
+// document's depth, or a DepthWalk admitting a document deeper than its
+// Limit). Each shape is a word over {open, close}: every balanced word of up
+// to 12 letters under one root. The document's depth must be the deepest
+// open run, every Walk step's depth at most it, DepthWalk<depth> must give
+// Walk's steps exactly, and DepthWalk<depth - 1> must refuse.
+void depth_types() {
+    usize shapes = 0;
+    for (u32 word = 0; word < (1U << 10U); ++word) {
+        for (u32 letters = 0; letters <= 10U; letters += 2U) {
+            std::string text = "<r>";
+            u32 open = 1;
+            u32 deepest = 1;
+            bool balanced = true;
+            for (u32 letter = 0; letter < letters; ++letter) {
+                if (((word >> letter) & 1U) != 0U) {
+                    text += "<a>";
+                    open = open + 1U;
+                    if (open > deepest) deepest = open;
+                } else {
+                    if (open == 1U) {
+                        balanced = false;
+                        break;
+                    }
+                    text += "</a>";
+                    open = open - 1U;
+                }
+            }
+            if (!balanced || open != 1U) continue;
+            text += "</r>";
+            const ReadResult read = read_text(text);
+            CHECK(read.succeeded());
+            if (!read.succeeded()) continue;
+            const stxlib::xml::Document& document = *read.document();
+            CHECK(document.depth() == deepest);
+            stxlib::xml::Walk walk(document, document.root());
+            stxlib::xml::DepthWalk<stxlib::xml::depth_ceiling> typed(document, document.root());
+            CHECK(!typed.refused());
+            stxlib::xml::WalkStep step = walk.next();
+            stxlib::xml::DepthStep<stxlib::xml::depth_ceiling> typed_step = typed.next();
+            while (step.event != stxlib::xml::WalkEvent::finished) {
+                CHECK(step.depth <= document.depth());
+                CHECK(typed_step.event == step.event && typed_step.node.index == step.node.index);
+                CHECK(typed_step.depth.value() == step.depth);
+                step = walk.next();
+                typed_step = typed.next();
+            }
+            CHECK(typed_step.event == stxlib::xml::WalkEvent::finished);
+            if (deepest > 1U && deepest <= 6U) {
+                stxlib::xml::DepthWalk<5> shallow(document, document.root());
+                CHECK(shallow.refused() == (deepest > 5U));
+                if (shallow.refused()) CHECK(shallow.next().event == stxlib::xml::WalkEvent::finished);
+            }
+            shapes = shapes + 1U;
+        }
+    }
+    CHECK(shapes > 100U);
+    stxlib::xml::DepthStack<u32, 4> stack{};
+    const stxlib::xml::Depth<4> above{};
+    stack[above] = 7U;
+    CHECK(stack[above.parent()] == 7U && above.parent() == above && !above.is_top());
+}
+
 // A small deterministic generator (xorshift64), so every run mutates the
 // same way and a failure reproduces from its iteration number.
 struct MutationRandom final {
@@ -1018,6 +1082,7 @@ int main() {
     compact_mixed();
     locations();
     deep_trees();
+    depth_types();
     seeded_mutation();
     return stxlib_tests::finish("xml");
 }

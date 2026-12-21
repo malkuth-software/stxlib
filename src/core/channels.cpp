@@ -48,14 +48,19 @@ Context::Context(const IntervalTime deadline) noexcept : deadline_(deadline) {}
 Context::Context(const Context& parent, const IntervalTime deadline) noexcept
     : parent_(&parent), deadline_(deadline), depth_(parent.depth_ + 1) {
     STXLIB_REQUIRE(parent.depth_ + 1 < context_depth_limit, "Context: the chain of parents is too deep");
+    __atomic_add_fetch(&parent.children_, 1u, __ATOMIC_ACQ_REL);
 }
 
 Context::Context(const ChildTag, const Context& parent) noexcept
     : parent_(&parent), deadline_(IntervalTime::from_nanoseconds(i64_max)), depth_(parent.depth_ + 1) {
     STXLIB_REQUIRE(parent.depth_ + 1 < context_depth_limit, "Context: the chain of parents is too deep");
+    __atomic_add_fetch(&parent.children_, 1u, __ATOMIC_ACQ_REL);
 }
 
 Context::~Context() {
+    STXLIB_REQUIRE(__atomic_load_n(&children_, __ATOMIC_ACQUIRE) == 0u,
+                   "Context: destroyed while a child context borrows it");
+    if (parent_ != nullptr) __atomic_sub_fetch(&(*parent_).children_, 1u, __ATOMIC_ACQ_REL);
     const ScopedLock lock(waiters_mutex_);
     STXLIB_REQUIRE(waiters_ == nullptr, "Context: destroyed while a waiter is registered with it");
 }

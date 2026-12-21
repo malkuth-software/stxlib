@@ -1,8 +1,9 @@
 #pragma once
 
 // The display surface's keys (surface.hpp; owner decision 2026-11-15, the
-// appliance surface interface): evdev key codes, as FreeBSD's evdev(4)
-// reports them (the Linux numbering, sys/dev/evdev/input-event-codes.h),
+// appliance surface interface): evdev key codes, as FreeBSD's evdev(4) and
+// Linux's input layer report them (the Linux numbering, FreeBSD's
+// sys/dev/evdev/input-event-codes.h),
 // turned into what GUI.Forms' single-surface host takes:
 // - a USB HID usage on the Keyboard/Keypad page 0x07, the value GUI.Forms'
 //   SurfaceInputRecord::physical_key holds (GUI.Forms claude/cp34-web-host
@@ -51,5 +52,9 @@ inline constexpr u8 modifier_meta = 8U;
 // Usages of the lock keys, which the tracker toggles on each press.
 inline constexpr u32 usage_caps_lock = 0x39U;
 inline constexpr u32 usage_num_lock = 0x53U;
+// F1 to F12, consecutive usages (Ctrl+Alt+Fn switches terminals where the
+// surface's options allow it).
+inline constexpr u32 usage_f1 = 0x3AU;
+inline constexpr u32 usage_f12 = 0x45U;
 
 } // namespace stxlib::surface_keys

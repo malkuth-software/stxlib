@@ -69,7 +69,6 @@
 #include "mmeapi.h"
 #include "mmiscapi.h"
 #include "mmiscapi2.h"
-#include "mmreg.h"
 #include "mmsyscom.h"
 #include "mmsystem.h"
 #include "msxml.h"

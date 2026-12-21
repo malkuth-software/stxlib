@@ -1,70 +1,96 @@
 #pragma once
 
 // The display surface (Capability::display_surface; owner decision
-// 2026-11-15, "A surface interface for the appliance", in 1.0): one surface
-// of pixels, its input as events, and a present call, for the appliance's
-// foreground target. GUI.Forms' single-surface window manager drives it
-// (GUI.Forms src/host/surface/manager/surface_host.hpp, the SurfaceHost
-// contract), so GUI.Forms runs on the appliance's screen. Underneath are
-// FreeBSD's stock interfaces (choice 17, kept): the framebuffer device
-// fbd(4) (/dev/fb0), the virtual terminal vt(4) (/dev/ttyv0) and evdev(4)
-// (/dev/input/event*), which the boot device ruleset opens to the
-// foreground target's group only (appliance/C2_DESIGN.md, "Devices").
+// 2026-11-15, "A surface interface for the appliance", in 1.0; owner
+// 2026-12-19, one framebuffer host for FreeBSD and Linux): one surface of
+// pixels, its input as events, and a present call, for a program that owns
+// the screen (the appliance's foreground target, a kiosk, a console
+// program). GUI.Forms' framebuffer host drives it (GUI.Forms
+// src/host/framebuffer/framebuffer_host.hpp, a SurfaceHost of its
+// single-surface window manager). Underneath are the interfaces both
+// systems share (hosted/posix/surface_framebuffer.cpp), with the system
+// calls that differ in a thin file per system
+// (hosted/freebsd/surface_framebuffer_freebsd.cpp,
+// hosted/linux/surface_framebuffer_linux.cpp):
+// - the framebuffer device (FreeBSD's fbd(4) under vt(4), Linux's fbdev),
+//   /dev/fb0, mapped shared. It is the one display interface both systems
+//   have on every board: FreeBSD has no DRM driver on the Raspberry Pi 4 or
+//   on UEFI GOP framebuffers, and Linux keeps fbdev (the DRM drivers' fbdev
+//   emulation included). DRM dumb buffers would be Linux's alone.
+// - the virtual terminal (vt(4) /dev/ttyv*, Linux /dev/tty*): graphics
+//   mode, the keyboard off the terminal, and terminal switches in process
+//   mode (VT_SETMODE VT_PROCESS), acknowledged in read_events;
+// - evdev (FreeBSD evdev(4), Linux input) at /dev/input/event*: keyboards,
+//   mice, tablets and multitouch screens (protocol B).
 //
-// How a GUI.Forms SurfaceHost maps onto it (cited at GUI.Forms
-// claude/cp34-web-host 15013986b, src/host/surface/):
-// - start() (manager/surface_host.hpp:85): open_surface(); the extent is
-//   width() by height() device pixels at scale 1.
-// - acquire_surface(w, h) (:92): pixels() when w and h are the screen's;
-//   the screen's size never changes, so another size gets null pixels.
-// - SurfaceView (:36-41): SurfacePixels has the same four fields, BGRA8,
+// How a GUI.Forms SurfaceHost maps onto it:
+// - start(): open_surface(options); the extent is width() by height()
+//   device pixels at scale 1.
+// - acquire_surface(w, h): pixels() when w and h are the screen's; the
+//   screen's size never changes, so another size gets null pixels.
+// - SurfaceView: SurfacePixels has the same four fields, BGRA8,
 //   premultiplied; the screen is opaque, so alpha is ignored.
-// - present(damage) (:95): present(); SurfacePresent::presented and
-//   inactive are SurfacePresentResult::presented and inactive (:46, :54); a
-//   failure OperationStatus is ::failed (:56). Nothing is ever pending (:50): the
-//   copy is done when present returns.
-// - input() (:87): a thread of the host calls read_events and posts
-//   one SurfaceInputRecord (input/surface_input.hpp:94-113) per event:
-//   pointer, wheel, key, text and activation map to SurfaceInputKind
-//   pointer, wheel, key, text and activation (:33-58), with the values
-//   below chosen to be GUI.Forms' own (SurfacePointerAction :72-79,
-//   PointerButton and Modifier in input_events.hpp:28-56, the HID usage of
-//   physical_key :37).
-// - draws_cursor() (:77): false; the manager draws the pointer.
-// - set_title, pointer_capture, write_clipboard, place_text_input,
-//   toggle_full_screen (:101-115): nothing to do on one full screen.
-// - start_dialog (:121): unsupported (no host dialogs on the appliance).
-// - want_frames (:98): the host's own timer; the framebuffer reports no
-//   display frames.
+// - present(damage): present(); SurfacePresent::presented and inactive are
+//   SurfacePresentResult::presented and inactive; a failure is ::failed.
+//   Nothing is ever pending: the copy is done when present returns.
+// - input(): a thread of the host calls read_events and posts one
+//   SurfaceInputRecord per event: pointer, wheel, key, text, activation,
+//   touch and close map to SurfaceInputKind pointer, wheel, key, text,
+//   activation, touch and close, with the values below chosen to be
+//   GUI.Forms' own (SurfacePointerAction, PointerButton and Modifier in
+//   input_events.hpp, the HID usage of physical_key).
+// - draws_cursor(): false; the manager draws the pointer.
+// - want_frames: the host's own timer; the framebuffer reports no display
+//   frames.
 //
-// Threads: read_events on one thread, present on one thread (the
-// two may differ: they share no state but an atomic activity flag); a
-// Surface is not shared beyond that. One Surface per process: a second
-// open fails with HostCode::busy while the first is open.
+// The first present takes the screen (owner rule: paint the first frame
+// before showing anything): until then the terminal keeps its text, and the
+// first present copies the whole surface, so the screen goes from the
+// terminal's text to the first frame with nothing between. Every later
+// present copies only the damaged rows (surface_blit::plan_rows). Where the
+// device has room for two pages (Linux, a virtual height of twice the
+// visible one), present writes the hidden page and pans to it; fbd(4) has
+// one page, and the shadow pixels are the second buffer.
 //
-// Failures (ErrorRecord, capabilities.hpp "Failures"):
+// Threads: read_events on one thread, present on one thread (the two may
+// differ: they share the activity flags only). One Surface per process: a
+// second open fails with HostCode::busy while the first is open.
+//
+// Failures (ErrorRecord, capabilities.hpp "Failures"); the operation names
+// the resource:
 // - open_surface: unsupported where the host has no framebuffer surface
-//   (every family but FreeBSD's) or the framebuffer's pixel format is not
-//   one present() converts to (32-bit BGRX, 16-bit RGB565); not_found when
+//   (every family but FreeBSD's and Linux's) or the framebuffer's pixel
+//   format is not one present() converts to (32-bit BGRX or RGBX, 16-bit
+//   RGB565), operation stxlib.surface.open.framebuffer; not_found when
 //   /dev/fb0 is absent; permission_denied when the process may not open it
-//   (it is not the foreground target); limit_exceeded with HostCode::busy
-//   for a second surface; out_of_memory when the shadow surface cannot be
-//   mapped; io_failure with the host's code otherwise.
+//   (on the appliance: it is not the foreground target); for the terminal
+//   (stxlib.surface.open.terminal) the same kinds; for input
+//   (stxlib.surface.open.input) not_found when no event device opens, or
+//   permission_denied when one exists but none may be opened;
+//   limit_exceeded with HostCode::busy for a second surface; out_of_memory
+//   when the shadow pixels cannot be allocated; io_failure with the host's
+//   code otherwise.
 // - present: invalid_argument for a rectangle outside the surface (nothing
 //   is copied); disposed when the surface is closed.
 // - read_events: disposed when the surface is closed; invalid_argument for
 //   no room or a wait below -1. An input device that fails (unplugged) is
-//   left out from then on; with none left, read_events only waits.
-//
-// Nothing here depends on GUI.Forms' window capsule (now its public
-// WindowCapsule control): the capsule is drawn and worked inside the
-// manager, from the events above.
+//   left out until it appears again (devices are looked for again every two
+//   seconds of waiting).
 //
 // What a failure leaves behind: open_surface leaves the screen and the
-// terminal as they were; close (or the destructor) restores the terminal's
-// text mode and keyboard mode before unmapping, and a process that ends
-// without closing has its terminal restored by the next owner's open (the
-// modes are set, not toggled) or by vt itself when the terminal closes.
+// terminal as they were. close (or the destructor) puts back the
+// terminal's text mode, keyboard mode and switching mode before it
+// releases the pixels. The terminal is also put back on the crash path
+// (SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP: put back, then the
+// signal goes on to the handler installed before), at process exit
+// (atexit), and on a second request to end (SIGTERM, SIGINT, SIGHUP; the
+// first is a close event). SIGKILL leaves the terminal in graphics mode:
+// the next open sets the modes again (they are set, not toggled), or the
+// console's own tools reset it.
+//
+// Signals: the surface takes SIGUSR1 (a terminal switch away) and SIGUSR2
+// (the switch back) while it is open, and SIGTERM, SIGINT and SIGHUP; their
+// handlers before the open are put back by close.
 
 #include "stxlib/result.hpp"
 #include "stxlib/types.hpp"
@@ -96,10 +122,8 @@ struct SurfaceRect final {
 enum class SurfacePresent : u8 {
     // The rectangles are on the screen.
     presented = 0,
-    // Another surface holds the screen: nothing was shown; compose again
-    // after the next activation event. The appliance 1.0 never reports it
-    // (its console keyboard is raw, so no terminal switch happens), but a
-    // caller handles it as GUI.Forms' manager does.
+    // Another terminal holds the screen (a switch away): nothing was shown;
+    // compose again after the next activation event.
     inactive = 1,
 };
 
@@ -109,13 +133,22 @@ enum class SurfaceEventKind : u8 {
     key = 2,
     text = 3,
     activation = 4,
+    // A touch contact of a multitouch screen (evdev protocol B).
+    touch = 5,
+    // The process was asked to end (SIGTERM, SIGINT, SIGHUP): close the
+    // program's windows. A second request ends the process at once, the
+    // terminal put back.
+    close = 6,
 };
 
-// GUI.Forms' SurfacePointerAction values (move 0, down 1, up 2).
+// GUI.Forms' SurfacePointerAction values (move 0, down 1, up 2, cancel 5).
 enum class SurfacePointerAction : u8 {
     move = 0,
     down = 1,
     up = 2,
+    // A touch contact the device lost (evdev SYN_DROPPED): it ends without a
+    // lift.
+    cancel = 5,
 };
 
 // GUI.Forms' PointerButton order.
@@ -142,7 +175,14 @@ inline constexpr u8 surface_modifier_meta = 8U;
 // - text: text_length (1) bytes of UTF-8 in text: the US layout's character
 //   for the key pressed just before it.
 // - activation: down 1 when the surface holds the screen again (compose
-//   everything), 0 when it lost it.
+//   everything), 0 when it lost it (a terminal switch away).
+// - touch: action (down, move, up, cancel), contact (the contact's
+//   identity while it lasts: device and slot, never reused while the
+//   contact is down), x and y (device pixels, within the surface),
+//   modifiers. Only the reported point is given: the contact's size, shape
+//   and pressure are never read (GUI.Forms' touch rule: the finger size is
+//   fixed, never the host's contact size).
+// - close: nothing else.
 // time_ms is the interval clock (clocks.hpp) in milliseconds when the
 // event was read.
 struct SurfaceEvent final {
@@ -160,7 +200,51 @@ struct SurfaceEvent final {
     i32 y;
     i32 wheel_x;
     i32 wheel_y;
+    u32 contact;
     u64 time_ms;
+};
+
+// The channel order of a 32-bit framebuffer: blue in the lowest byte
+// (BGRX, UEFI GOP's PixelBlueGreenRedReserved8BitPerColor, most fbdev
+// drivers) or red (RGBX, the Raspberry Pi firmware's framebuffer when
+// FreeBSD's bcm2835 driver reports "fbswap: 1"). Linux reports it
+// (fb_var_screeninfo's offsets); fbd(4) reports only the depth, so on
+// FreeBSD the caller names it, RGBX when automatic (the Raspberry Pi's
+// firmware framebuffer, the board the surface runs on there; an x86
+// machine's UEFI framebuffer under FreeBSD is BGRX and names it).
+enum class SurfacePixelOrder : u8 {
+    automatic = 0,
+    bgrx = 1,
+    rgbx = 2,
+};
+
+struct SurfaceOptions final {
+    // Where the device does not report the order, this one is used;
+    // automatic is RGBX there. Where it does, a named order overrides it.
+    SurfacePixelOrder pixel_order{SurfacePixelOrder::automatic};
+    // Present into a hidden page and pan to it where the device has room
+    // for two (Linux fbdev's virtual height); off, or where it has none,
+    // present copies into the one visible page.
+    bool page_flip{true};
+    // Ctrl+Alt+F1..F12 switch terminals (the surface asks vt for the
+    // switch); off, no key switches, as on the appliance, where only the
+    // foreground target holds the screen. A switch another process asks
+    // for (vidcontrol -s, chvt) is followed either way.
+    bool switch_keys{false};
+};
+
+// What open_surface found.
+struct SurfaceDescription final {
+    u32 width;
+    u32 height;
+    // 4 (BGRX or RGBX) or 2 (RGB565).
+    u32 pixel_bytes;
+    // The 32-bit order present writes (automatic for RGB565).
+    SurfacePixelOrder order;
+    // Whether the device reported the order (else the options named it).
+    bool order_reported;
+    // 2 when present flips pages, else 1.
+    u32 pages;
 };
 
 // The open surface. Move-only; closing (or destroying) it gives the
@@ -175,6 +259,8 @@ public:
 
     [[nodiscard]] u32 width() const noexcept;
     [[nodiscard]] u32 height() const noexcept;
+    // All zero after close.
+    [[nodiscard]] SurfaceDescription describe() const noexcept;
     // Null pixels after close.
     [[nodiscard]] SurfacePixels pixels() const noexcept;
     // Shows `count` rectangles of the pixels (each within the surface;
@@ -195,6 +281,7 @@ private:
 
 struct open_surface_t final {
     [[nodiscard]] OperationResult<Surface> operator()() const noexcept;
+    [[nodiscard]] OperationResult<Surface> operator()(const SurfaceOptions& options) const noexcept;
 };
 inline constexpr open_surface_t open_surface{};
 

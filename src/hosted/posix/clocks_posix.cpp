@@ -36,8 +36,13 @@ constexpr clockid_t elapsed_clock_id = CLOCK_MONOTONIC;
 #elif defined(__FreeBSD__)
 constexpr clockid_t interval_clock_id = CLOCK_UPTIME;
 constexpr clockid_t elapsed_clock_id = CLOCK_UPTIME;
+#elif defined(__HAIKU__)
+// Haiku has one monotonic clock, system_time() since boot (posix/time.h:
+// CLOCK_MONOTONIC), and no suspend to count apart.
+constexpr clockid_t interval_clock_id = CLOCK_MONOTONIC;
+constexpr clockid_t elapsed_clock_id = CLOCK_MONOTONIC;
 #else
-#error "the interval and elapsed clocks are defined for Linux, macOS and FreeBSD only"
+#error "the interval and elapsed clocks are defined for Linux, macOS, FreeBSD and Haiku only"
 #endif
 
 [[noreturn]] void clock_defect(const int error) noexcept {

@@ -89,6 +89,15 @@
 
 #include <atomic>
 
+// The census (proofs/b1/tools/census.py, STXLIB_CENSUS) parses every file
+// on a Linux host, atomic_wait_haiku.cpp included: it sees the Haiku
+// buckets too (POSIX types, the same on both), so that file has an AST.
+// The census builds nothing, so the layout it sees is never linked.
+#if defined(__HAIKU__) || defined(STXLIB_CENSUS)
+// std-rules: allow(pthread) Haiku's atomic-wait buckets (atomic_wait_haiku.cpp, host code) are process state, kept here so every module shares them
+#include <pthread.h>
+#endif
+
 // The accessors' linkage. STXLIB_STATE_BUILDING is defined only while the
 // shared stxlib_state is compiled (CMakeLists.txt): a static archive's
 // objects carry no dllexport, so the module that links it exports none of
@@ -108,7 +117,7 @@
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 16;
+inline constexpr u32 layout_version = 17;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the
@@ -437,6 +446,23 @@ struct ProcessState final {
     // two trees in the process hold the same revision. Starts at 1 (a new
     // cursor holds 0); 2^64 draws are out of reach.
     std::atomic<u64> sequence_revision_source{1};
+    // The largest resident size a memory report has seen (layout 17;
+    // process_haiku.cpp, whose host reports no peak of its own). Relaxed: a
+    // lost update only lowers the reported peak to a reading that was
+    // itself true.
+    std::atomic<u64> peak_resident_seen{0};
+#if defined(__HAIKU__) || defined(STXLIB_CENSUS)
+    // Haiku's atomic waits (layout 17; atomic_wait_haiku.cpp): the table of
+    // buckets a word's waiters park on, chosen by the word's address. One
+    // table for the process, so a word waited on in one module is woken
+    // from another.
+    struct WaitBucket final {
+        pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
+        pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
+    };
+    static constexpr usize wait_bucket_count = 64;
+    WaitBucket wait_buckets[wait_bucket_count]{};
+#endif
 };
 
 // What memory::release did with an address (allocator.cpp).

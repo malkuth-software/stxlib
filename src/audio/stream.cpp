@@ -12,6 +12,7 @@
 #include "audio/backend.hpp"
 #include "audio/engine.hpp"
 #include "audio/samples.hpp"
+#include "audio/stream_access.hpp"
 #include "core/host_failure.hpp"
 
 #include <new>
@@ -363,7 +364,16 @@ OperationResult<Stream> Stream::open(const StreamConfig& config, const StreamCal
         return OperationResult<Stream>::failure(
             host_failure::record(ErrorKind::unsupported, "stxlib.audio.stream.open", HostCode::none));
     }
-    State* const state = make_state();
+    return detail::StreamAccess::open_with(config, callbacks, Unique<detail::DeviceBackend>());
+}
+
+} // namespace stxlib::audio
+
+namespace stxlib::audio::detail {
+
+OperationResult<Stream> StreamAccess::open_with(const StreamConfig& config, const StreamCallbacks& callbacks,
+                                                Unique<DeviceBackend> backend) noexcept {
+    Stream::State* const state = make_state();
     if (state == nullptr) {
         return OperationResult<Stream>::failure(ErrorRecord::make(ErrorKind::out_of_memory, "stxlib.audio.stream.open"));
     }
@@ -373,7 +383,15 @@ OperationResult<Stream> Stream::open(const StreamConfig& config, const StreamCal
         return OperationResult<Stream>::failure(*configured.error());
     }
     OperationStatus opened = OperationStatus::success();
-    if (config.backend != Backend::automatic) {
+    if (!backend.empty()) {
+        // The caller's backend (tests and tools).
+        opened = (*backend).open((*state).engine);
+        if (opened.failed()) {
+            (*backend).close();
+        } else {
+            (*state).backend = static_cast<Unique<DeviceBackend>&&>(backend);
+        }
+    } else if (config.backend != Backend::automatic) {
         opened = open_backend(*state, config.backend);
     } else {
         Backend order[8]{};
@@ -391,6 +409,16 @@ OperationResult<Stream> Stream::open(const StreamConfig& config, const StreamCal
     Stream result(state);
     return OperationResult<Stream>::success(static_cast<Stream&&>(result));
 }
+
+DeviceBackend* StreamAccess::backend_of(Stream& stream) noexcept {
+    if (stream.state_ == nullptr || (*stream.state_).backend.empty()) return nullptr;
+    DeviceBackend* const result = &*(*stream.state_).backend;
+    return result;
+}
+
+} // namespace stxlib::audio::detail
+
+namespace stxlib::audio {
 
 Stream::~Stream() { close(); }
 
@@ -488,9 +516,23 @@ struct BlockingStream::State final {
     detail::FloatRing input{};
     u32 output_channels{0};
     u32 input_channels{0};
+    u32 rate{48000};
+    u32 block_frames{0};
+    // The audio thread's counts (StreamCounters' blocking fields).
+    u64 output_short{0};
+    u64 input_dropped{0};
 };
 
 namespace {
+
+void count_up(u64& counter, const u64 amount) noexcept {
+    static_cast<void>(__atomic_fetch_add(&counter, amount, __ATOMIC_RELAXED));
+}
+
+u64 count_of(const u64& counter) noexcept {
+    const u64 result = __atomic_load_n(&counter, __ATOMIC_RELAXED);
+    return result;
+}
 
 BlockAnswer blocking_process(void* const context, const Block& block, const View<float> input,
                              const MutableView<float> output) noexcept {
@@ -498,15 +540,40 @@ BlockAnswer blocking_process(void* const context, const Block& block, const View
     if (output.count() != 0) {
         const usize got = state.output.read(output.data(), output.count());
         // A short ring leaves the rest zeroed (the engine zeroes `output`).
-        static_cast<void>(got);
+        if (got < output.count()) count_up(state.output_short, 1);
         state.output.notify_all();
     }
     if (input.count() != 0) {
-        static_cast<void>(state.input.write(input.data(), input.count()));
+        const usize put = state.input.write(input.data(), input.count());
+        if (put < input.count()) count_up(state.input_dropped, input.count() - put);
         state.input.notify_all();
     }
     static_cast<void>(block);
     return BlockAnswer::carry_on;
+}
+
+// The floats write() may hold queued: the output inventory's level at the
+// program rate, at least one block, at most the ring.
+usize output_limit(const BlockingStream::State& state) noexcept {
+    const StreamFacts facts = state.stream.facts();
+    u64 frames = static_cast<u64>(state.block_frames != 0 ? state.block_frames : 256U);
+    if (facts.output_rate != 0) {
+        const u64 level = static_cast<u64>(facts.output_inventory_frames) * state.rate / facts.output_rate;
+        if (level > frames) frames = level;
+    }
+    const usize floats = static_cast<usize>(frames) * state.output_channels;
+    const usize capacity = state.output.capacity();
+    return floats < capacity ? floats : capacity;
+}
+
+// Floats that can be queued now under the limit.
+usize output_room(const BlockingStream::State& state) noexcept {
+    const usize limit = output_limit(state);
+    const usize queued = state.output.readable();
+    const usize under = queued < limit ? limit - queued : 0;
+    const usize writable = state.output.writable();
+    const usize room = under < writable ? under : writable;
+    return room - room % state.output_channels;
 }
 
 // Wakes waiters when the stream leaves running (a loss or a failure).
@@ -546,6 +613,20 @@ OperationResult<usize> ended_failure() noexcept {
 } // namespace
 
 OperationResult<BlockingStream> BlockingStream::open(const StreamConfig& config) noexcept {
+    if (!backend_built(config.backend)) {
+        return OperationResult<BlockingStream>::failure(
+            host_failure::record(ErrorKind::unsupported, "stxlib.audio.stream.open", HostCode::none));
+    }
+    return detail::StreamAccess::open_blocking_with(config, Unique<detail::DeviceBackend>());
+}
+
+} // namespace stxlib::audio
+
+namespace stxlib::audio::detail {
+
+OperationResult<BlockingStream> StreamAccess::open_blocking_with(const StreamConfig& config,
+                                                                 Unique<DeviceBackend> backend) noexcept {
+    using State = BlockingStream::State;
     State* const state = make_blocking_state();
     if (state == nullptr) {
         return OperationResult<BlockingStream>::failure(
@@ -553,6 +634,8 @@ OperationResult<BlockingStream> BlockingStream::open(const StreamConfig& config)
     }
     (*state).output_channels = config.output_channels;
     (*state).input_channels = config.input_channels;
+    (*state).rate = config.rate;
+    (*state).block_frames = config.block_frames;
     if (config.output_channels != 0 && config.output_channels <= maximum_channels) {
         const OperationStatus made = (*state).output.allocate(ring_floats(config, config.output_channels));
         if (made.failed()) {
@@ -568,7 +651,7 @@ OperationResult<BlockingStream> BlockingStream::open(const StreamConfig& config)
         }
     }
     const StreamCallbacks callbacks{.context = state, .process = &blocking_process, .changed = &blocking_changed};
-    OperationResult<Stream> opened = Stream::open(config, callbacks);
+    OperationResult<Stream> opened = open_with(config, callbacks, static_cast<Unique<DeviceBackend>&&>(backend));
     if (opened.failed()) {
         const OperationStatus status = opened.status();
         const ErrorRecord record = *status.error();
@@ -579,6 +662,16 @@ OperationResult<BlockingStream> BlockingStream::open(const StreamConfig& config)
     BlockingStream result(state);
     return OperationResult<BlockingStream>::success(static_cast<BlockingStream&&>(result));
 }
+
+DeviceBackend* StreamAccess::backend_of(BlockingStream& stream) noexcept {
+    if (stream.state_ == nullptr) return nullptr;
+    DeviceBackend* const result = backend_of((*stream.state_).stream);
+    return result;
+}
+
+} // namespace stxlib::audio::detail
+
+namespace stxlib::audio {
 
 BlockingStream::~BlockingStream() { close(); }
 
@@ -627,15 +720,14 @@ OperationResult<usize> BlockingStream::write(const View<float> frames, const Dur
             if (done != 0) break;
             return ended_failure();
         }
-        // Whole frames only.
-        const usize room = state.output.writable();
-        const usize fit = room - room % state.output_channels;
+        // Whole frames, up to the inventory's level ahead of the device.
+        const usize fit = output_room(state);
         const usize wanted = total - done;
         const usize taken = state.output.write(frames.data() + done, wanted < fit ? wanted : fit);
         done += taken;
         if (done == total) break;
         const u32 seen = state.output.head_word().load(MemoryOrder::acquire);
-        if (state.output.writable() >= state.output_channels) continue;
+        if (output_room(state) >= state.output_channels) continue;
         if (state.output.head_word().wait_until(seen, deadline) == WaitResult::timed_out) break;
     }
     return OperationResult<usize>::success(done / state.output_channels);
@@ -675,7 +767,7 @@ OperationResult<usize> BlockingStream::read(const MutableView<float> frames, con
 usize BlockingStream::writable_frames() const noexcept {
     if (state_ == nullptr || (*state_).output_channels == 0) return 0;
     if (stream_ended((*state_).stream.state())) return 0;
-    return (*state_).output.writable() / (*state_).output_channels;
+    return output_room(*state_) / (*state_).output_channels;
 }
 
 usize BlockingStream::readable_frames() const noexcept {
@@ -695,7 +787,10 @@ StreamFacts BlockingStream::facts() const noexcept {
 
 StreamCounters BlockingStream::counters() const noexcept {
     if (state_ == nullptr) return StreamCounters{};
-    return (*state_).stream.counters();
+    StreamCounters result = (*state_).stream.counters();
+    result.blocking_output_short = count_of((*state_).output_short);
+    result.blocking_input_dropped = count_of((*state_).input_dropped);
+    return result;
 }
 
 } // namespace stxlib::audio

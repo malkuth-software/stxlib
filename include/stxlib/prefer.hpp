@@ -77,6 +77,7 @@
 #include "stxlib/heap.hpp"
 #include "stxlib/identity.hpp"
 #include "stxlib/images.hpp"
+#include "stxlib/inline_vector.hpp"
 #include "stxlib/io.hpp"
 #include "stxlib/json.hpp"
 #include "stxlib/json_tape.hpp"
@@ -220,6 +221,7 @@ using ::stxlib::ImageRegion;
 using ::stxlib::ImageRegionForm;
 using ::stxlib::ImageRegionQuery;
 using ::stxlib::ImageRegionVisitor;
+using ::stxlib::InlineVector;
 using ::stxlib::IntegerRounding;
 using ::stxlib::IntervalTime;
 using ::stxlib::Iso8601Format;
@@ -244,6 +246,7 @@ using ::stxlib::KnownDirectory;
 using ::stxlib::LargestFirst;
 using ::stxlib::Library;
 using ::stxlib::LinkMode;
+using ::stxlib::LiveSlot;
 using ::stxlib::LocalTime;
 using ::stxlib::MemoryOrder;
 using ::stxlib::MultiLock;
@@ -305,8 +308,11 @@ using ::stxlib::StorageFor;
 using ::stxlib::StorageKind;
 using ::stxlib::Surface;
 using ::stxlib::SurfaceButton;
+using ::stxlib::SurfaceDescription;
 using ::stxlib::SurfaceEvent;
 using ::stxlib::SurfaceEventKind;
+using ::stxlib::SurfaceOptions;
+using ::stxlib::SurfacePixelOrder;
 using ::stxlib::SurfacePixels;
 using ::stxlib::SurfacePointerAction;
 using ::stxlib::SurfacePresent;

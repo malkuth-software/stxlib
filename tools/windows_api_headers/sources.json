@@ -4,7 +4,7 @@
     {
       "name": "gui_forms",
       "path": "D:/malkuth/repos/gui_forms",
-      "revision": "ad33e3d50",
+      "revision": "e4fb6e2a0",
       "roots": [
         "src",
         "include",
@@ -19,14 +19,14 @@
     {
       "name": "gui_forms_tests",
       "path": "D:/malkuth/repos/gui_forms_tests",
-      "revision": "0ef4f333",
+      "revision": "de442328",
       "roots": [],
       "exclude": []
     },
     {
       "name": "stx",
       "path": "D:/malkuth/repos/stx",
-      "revision": "1ed38f6",
+      "revision": "244d2c3",
       "roots": [],
       "exclude": [
         "stx_conv/results/",
@@ -36,7 +36,7 @@
     {
       "name": "stxlib",
       "path": "D:/malkuth/repos/stxlib",
-      "revision": "a8e27d6",
+      "revision": "2b4c680",
       "roots": [],
       "exclude": [
         "appliance/",
@@ -60,15 +60,6 @@
       "path": "D:/malkuth/repos/pocket_reference",
       "revision": "332869779",
       "roots": [],
-      "exclude": []
-    },
-    {
-      "name": "miniaudio",
-      "path": "D:/playsuite/.build/fetch/gui_forms_miniaudio-src",
-      "revision": "f40cf03f80cdb7e741d43e53b7e706e8c1394bcf",
-      "roots": [
-        "miniaudio.h"
-      ],
       "exclude": []
     },
     {
@@ -281,7 +272,7 @@
     "Arc",
     "Rectangle"
   ],
-  "excluded_stems_comment": "Metadata files whose names the sources match only by accident: the C library's (stdint, intsafe limits), GDI+ C++ types named like ours (Point, Rect), and miniaudio backends compiled out by MA_ENABLE_ONLY_SPECIFIC_BACKENDS (dsound, mmeapi, ksmedia, winsock2; audioclient and mmdeviceapi sit under #if 0). The GPU headers d3d11 and dcomp are linked only by build-notes, which is not scanned; dxgi is gui_forms' (windows_vblank_clock.cpp, since cp37).",
+  "excluded_stems_comment": "Metadata files whose names the sources match only by accident: the C library's (stdint, intsafe limits), GDI+ C++ types named like ours (Point, Rect), and the audio headers no source declares from them since miniaudio left GUI.Forms (dsound, mmeapi, ksmedia, winsock2; audioclient and mmdeviceapi: stxlib::audio's WASAPI backend declares the interfaces it calls). The GPU headers d3d11 and dcomp are linked only by build-notes, which is not scanned; dxgi is gui_forms' (windows_vblank_clock.cpp, since cp37).",
   "excluded_stems": [
     "stdint",
     "intsafe",

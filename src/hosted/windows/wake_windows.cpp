@@ -91,8 +91,9 @@ WakeChannel& WakeChannel::operator=(WakeChannel&& other) noexcept {
 }
 
 void WakeChannel::wake() const noexcept {
-    if (write_handle_ == closed) return;
-    static_cast<void>(SetEvent(handle_of(write_handle_)));
+    const i64 handle = __atomic_load_n(&write_handle_, __ATOMIC_ACQUIRE);
+    if (handle == closed) return;
+    static_cast<void>(SetEvent(handle_of(handle)));
 }
 
 bool WakeChannel::drain() noexcept {
@@ -143,9 +144,11 @@ OperationResult<WakeWait> WakeChannel::wait(const View<i64> handles, const Durat
 }
 
 void WakeChannel::close_handles() noexcept {
-    if (read_handle_ != closed) static_cast<void>(CloseHandle(handle_of(read_handle_)));
-    read_handle_ = closed;
-    write_handle_ = closed;
+    // Marked closed before the event is released (state-machine audit H6;
+    // both handles name the one event).
+    static_cast<void>(__atomic_exchange_n(&write_handle_, closed, __ATOMIC_ACQ_REL));
+    const i64 read_handle = __atomic_exchange_n(&read_handle_, closed, __ATOMIC_ACQ_REL);
+    if (read_handle != closed) static_cast<void>(CloseHandle(handle_of(read_handle)));
 }
 
 } // namespace stxlib

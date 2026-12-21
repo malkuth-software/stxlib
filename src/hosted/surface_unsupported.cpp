@@ -1,14 +1,16 @@
 // The display surface where the family has none (every family but
-// FreeBSD's): open fails with unsupported, so nothing else is reached.
+// FreeBSD's and Linux's): open fails with unsupported, so nothing else is
+// reached.
 
 #include "core/host_failure.hpp"
 #include "hosted/surface_backend.hpp"
 
 namespace stxlib::surface_backend {
 
-OperationResult<detail::SurfaceState*> open() noexcept {
+OperationResult<detail::SurfaceState*> open(const SurfaceOptions& options) noexcept {
+    (void)options;
     OperationResult<detail::SurfaceState*> result = OperationResult<detail::SurfaceState*>::failure(
-        host_failure::record(ErrorKind::unsupported, "stxlib.surface.open", HostCode::none));
+        host_failure::record(ErrorKind::unsupported, "stxlib.surface.open.framebuffer", HostCode::none));
     return result;
 }
 
@@ -22,6 +24,12 @@ u32 width(const detail::SurfaceState* const state) noexcept {
 u32 height(const detail::SurfaceState* const state) noexcept {
     (void)state;
     return 0U;
+}
+
+SurfaceDescription describe(const detail::SurfaceState* const state) noexcept {
+    (void)state;
+    const SurfaceDescription none{0U, 0U, 0U, SurfacePixelOrder::automatic, false, 0U};
+    return none;
 }
 
 SurfacePixels pixels(const detail::SurfaceState* const state) noexcept {

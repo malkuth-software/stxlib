@@ -56,6 +56,7 @@
 #include "hosted/thread_backend.hpp"
 
 #include "stxlib/fail_fast.hpp"
+#include "stxlib/thread_safety.hpp"
 
 #include <cerrno>
 #include <cstring>
@@ -118,6 +119,10 @@ timespec timespec_of(const i64 nanoseconds) noexcept {
 
 } // namespace
 
+// The bridges below hand pthread a mutex the caller's typed lock holds; the
+// analysis sees only the raw storage, and FreeBSD's pthread.h annotates
+// pthread_mutex_lock and the condition waits, so these five opt out
+// (stxlib/thread_safety.hpp). The typed locks above them carry the analysis.
 void mutex_create(unsigned char* const storage) noexcept {
     pthread_mutex_t* const mutex = ::new (static_cast<void*>(storage)) pthread_mutex_t;
     const int error = ::pthread_mutex_init(mutex, nullptr);
@@ -130,19 +135,19 @@ void mutex_destroy(unsigned char* const storage) noexcept {
     if (error != 0) defect("pthread_mutex_destroy failed (is the mutex held?)", error);
 }
 
-void mutex_lock(unsigned char* const storage) noexcept {
+void mutex_lock(unsigned char* const storage) noexcept STXLIB_NO_THREAD_SAFETY_ANALYSIS {
     const int error = ::pthread_mutex_lock(mutex_of(storage));
     if (error != 0) defect("pthread_mutex_lock failed", error);
 }
 
-bool mutex_try_lock(unsigned char* const storage) noexcept {
+bool mutex_try_lock(unsigned char* const storage) noexcept STXLIB_NO_THREAD_SAFETY_ANALYSIS {
     const int error = ::pthread_mutex_trylock(mutex_of(storage));
     if (error == 0) return true;
     if (error == EBUSY) return false;
     defect("pthread_mutex_trylock failed", error);
 }
 
-void mutex_unlock(unsigned char* const storage) noexcept {
+void mutex_unlock(unsigned char* const storage) noexcept STXLIB_NO_THREAD_SAFETY_ANALYSIS {
     const int error = ::pthread_mutex_unlock(mutex_of(storage));
     if (error != 0) defect("pthread_mutex_unlock failed", error);
 }
@@ -167,12 +172,12 @@ void condition_destroy(unsigned char* const storage) noexcept {
     if (error != 0) defect("pthread_cond_destroy failed (is a thread waiting?)", error);
 }
 
-void condition_wait(unsigned char* const condition, unsigned char* const mutex) noexcept {
+void condition_wait(unsigned char* const condition, unsigned char* const mutex) noexcept STXLIB_NO_THREAD_SAFETY_ANALYSIS {
     const int error = ::pthread_cond_wait(condition_of(condition), mutex_of(mutex));
     if (error != 0) defect("pthread_cond_wait failed", error);
 }
 
-bool condition_wait_for(unsigned char* const condition, unsigned char* const mutex, const Duration interval) noexcept {
+bool condition_wait_for(unsigned char* const condition, unsigned char* const mutex, const Duration interval) noexcept STXLIB_NO_THREAD_SAFETY_ANALYSIS {
 #if defined(__APPLE__)
     const timespec relative = timespec_of(interval.count_nanoseconds());
     const int error = ::pthread_cond_timedwait_relative_np(condition_of(condition), mutex_of(mutex), &relative);

@@ -22,14 +22,30 @@
 //     same output, sample for sample (the kernels are exact, no fused
 //     arithmetic: house style A1);
 //   - the clock: set_ratio within +-1000 ppm (the duplex drift control's
-//     range) keeps the frame count on the new ratio and the error bound.
+//     range) keeps the frame count on the new ratio and the error bound;
+//   - the SIMD tiers: every tier the machine runs gives the scalar tier's
+//     bits on every pair, mono and stereo (resampler_kernels.hpp);
+//   - stereo: each channel of a stereo run is the mono run of it, bit for
+//     bit (the interleaved FIFOs and the two-channel kernels);
+//   - the quiet floor: no output is subnormal, whatever the input.
+//
+// And the whole-buffer conversion (convert_rate, the mixer's clip at the
+// device rate), on every pair of the six device rates: the class of defect
+// is a clip converted to the wrong length, shifted (the delay left in, or
+// removed twice), or damaged, and an argument the contract refuses taken.
+// The length is exactly converted_frames; two tones, one per channel, match
+// the ideal sine at the delay's whole-frame residue to -90 dB away from the
+// clip's two edges; refusals leave the output untouched.
 
 #include "audio/resampler.hpp"
+#include "stxlib/audio.hpp"
+#include "stxlib/simd.hpp"
 
 #include "test_support.hpp"
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 namespace {
@@ -304,18 +320,280 @@ void retuned_ratio(const double input_rate, const double output_rate) {
     }
 }
 
+// A noisy, loud and quiet input: a tone, white noise from the generator,
+// and stretches near and below the quiet floor (2^-40) and subnormal, so
+// the tiers meet every path (the quiet floor, both phases, every tail).
+std::vector<float> hard_input(const usize frames, const u32 channels) {
+    std::vector<float> input(static_cast<usize>(channels) * frames);
+    u32 state = 7U;
+    for (usize index = 0; index < frames; ++index) {
+        for (u32 channel = 0; channel < channels; ++channel) {
+            state = state * 1664525U + 1013904223U;
+            const double noise = static_cast<double>(state >> 8U) / 16777216.0 - 0.5;
+            double value = 0.6 * std::sin(0.0137 * static_cast<double>(index) * (1.0 + channel)) + 0.3 * noise;
+            const usize stretch = (index / 997U) % 4U;
+            if (stretch == 1U) value *= 1.0e-12; // about 2^-40
+            if (stretch == 2U) value *= 1.0e-40; // subnormal floats
+            input[static_cast<usize>(channels) * index + channel] = static_cast<float>(value);
+        }
+    }
+    return input;
+}
+
+bool same_bits(const std::vector<float>& a, const std::vector<float>& b) {
+    if (a.size() != b.size()) return false;
+    for (usize index = 0; index < a.size(); ++index) {
+        u32 x = 0;
+        u32 y = 0;
+        std::memcpy(&x, &a[index], sizeof(x));
+        std::memcpy(&y, &b[index], sizeof(y));
+        if (x != y) return false;
+    }
+    return true;
+}
+
+// The class: a SIMD tier that differs from the scalar reference in any bit
+// (an operation reordered, a fused multiply-add, a lane shuffled wrong, a
+// tail mishandled). Every tier this machine runs, on every rate pair of
+// the acceptance, mono and stereo, in random calls.
+void tiers_bit_identical() {
+    const stxlib::simd::Level top = stxlib::simd::hardware_level();
+    const stxlib::simd::Level tiers[3] = {stxlib::simd::Level::scalar, stxlib::simd::Level::vector128,
+                                          stxlib::simd::Level::avx2_fma};
+    for (const Pair& pair : pairs) {
+        for (u32 channels = 1; channels <= 2; ++channels) {
+            ResamplerConfig config{};
+            config.channels = channels;
+            config.input_rate = pair.input;
+            config.output_rate = pair.output;
+            const std::vector<float> input = hard_input(static_cast<usize>(pair.input * 0.2), channels);
+            Resampler reference;
+            CHECK(Resampler::create_at(config, stxlib::simd::Level::scalar, reference) == ResamplerRefusal::none);
+            if (!reference.ready()) continue;
+            const std::vector<float> expected = convert(reference, input, channels, pair.input / pair.output, true);
+            for (const stxlib::simd::Level tier : tiers) {
+                if (static_cast<u32>(tier) > static_cast<u32>(top) || tier == stxlib::simd::Level::scalar) continue;
+                Resampler tiered;
+                CHECK(Resampler::create_at(config, tier, tiered) == ResamplerRefusal::none);
+                if (!tiered.ready()) continue;
+                const std::vector<float> got = convert(tiered, input, channels, pair.input / pair.output, true);
+                const bool same = same_bits(expected, got);
+                if (!same) {
+                    std::fprintf(stderr, "  tier %u differs on %g -> %g, %u channels\n", static_cast<u32>(tiered.level()),
+                                 pair.input, pair.output, channels);
+                }
+                CHECK(same);
+            }
+        }
+    }
+}
+
+// The class: the two channels of a stereo run interfering (a lane of one
+// channel read into the other, a shared accumulator, an offset scaled by
+// the wrong channel count). Each channel of a stereo run is, bit for bit,
+// the mono run of that channel.
+void stereo_is_two_monos(const double input_rate, const double output_rate) {
+    const usize frames = static_cast<usize>(input_rate * 0.2);
+    const std::vector<float> stereo_input = hard_input(frames, 2);
+    std::vector<float> left_input(frames);
+    std::vector<float> right_input(frames);
+    for (usize index = 0; index < frames; ++index) {
+        left_input[index] = stereo_input[2 * index];
+        right_input[index] = stereo_input[2 * index + 1];
+    }
+    Resampler stereo;
+    Resampler left;
+    Resampler right;
+    CHECK(make(input_rate, output_rate, 2, stereo));
+    CHECK(make(input_rate, output_rate, 1, left));
+    CHECK(make(input_rate, output_rate, 1, right));
+    if (!stereo.ready() || !left.ready() || !right.ready()) return;
+    const double ratio = input_rate / output_rate;
+    const std::vector<float> both = convert(stereo, stereo_input, 2, ratio, true);
+    const std::vector<float> one = convert(left, left_input, 1, ratio, true);
+    const std::vector<float> two = convert(right, right_input, 1, ratio, true);
+    CHECK(both.size() == 2 * one.size() && one.size() == two.size());
+    if (both.size() != 2 * one.size() || one.size() != two.size()) return;
+    std::vector<float> split_left(one.size());
+    std::vector<float> split_right(one.size());
+    for (usize index = 0; index < one.size(); ++index) {
+        split_left[index] = both[2 * index];
+        split_right[index] = both[2 * index + 1];
+    }
+    CHECK(same_bits(split_left, one));
+    CHECK(same_bits(split_right, two));
+}
+
+// The class: a subnormal reaching a FIFO or the output (house style A1
+// rule 4: none is ever made). Input full of subnormals and values just above
+// them, every pair: no output value is subnormal.
+void no_subnormal_output() {
+    for (const Pair& pair : pairs) {
+        Resampler resampler;
+        CHECK(make(pair.input, pair.output, 2, resampler));
+        if (!resampler.ready()) continue;
+        const std::vector<float> input = hard_input(static_cast<usize>(pair.input * 0.2), 2);
+        const std::vector<float> output = convert(resampler, input, 2, pair.input / pair.output, true);
+        usize subnormals = 0;
+        for (const float value : output) {
+            if (value != 0.0F && std::fpclassify(value) == FP_SUBNORMAL) ++subnormals;
+        }
+        if (subnormals != 0) std::fprintf(stderr, "  %g -> %g: %zu subnormal outputs\n", pair.input, pair.output, subnormals);
+        CHECK(subnormals == 0);
+    }
+}
+
 } // namespace
 
-int main() {
-    for (const Pair& pair : pairs) tones_within_bounds(pair);
+// The delay convert_rate leaves, in output frames: the resampler's delay
+// less the whole frames it drops.
+double residual_delay(const u32 input_rate, const u32 output_rate) {
+    Resampler resampler;
+    CHECK(make(static_cast<double>(input_rate), static_cast<double>(output_rate), 2, resampler));
+    const double ratio = static_cast<double>(input_rate) / static_cast<double>(output_rate);
+    const double delay = resampler.latency_in() / ratio;
+    const double dropped = static_cast<double>(static_cast<usize>(delay + 0.5));
+    const double result = delay - dropped;
+    return result;
+}
+
+void whole_buffer_conversion(const u32 input_rate, const u32 output_rate) {
+    const usize frames = input_rate / 5U;
+    const double tones[2] = {1000.0, 7000.0};
+    std::vector<float> input(2 * frames);
+    for (usize index = 0; index < frames; ++index) {
+        for (usize channel = 0; channel < 2; ++channel) {
+            const double angle = 2.0 * pi * tones[channel] / static_cast<double>(input_rate) * static_cast<double>(index);
+            input[2 * index + channel] = static_cast<float>(0.5 * std::sin(angle + phase));
+        }
+    }
+    const u64 wanted = stxlib::audio::converted_frames(frames, input_rate, output_rate);
+    const u64 product = static_cast<u64>(frames) * output_rate;
+    CHECK(wanted == (product + input_rate - 1U) / input_rate);
+    std::vector<float> output(2 * static_cast<usize>(wanted) + 2, 7.0F);
+    const stxlib::View<float> source(input.data(), input.size());
+    const stxlib::MutableView<float> target(output.data(), output.size());
+    const stxlib::OperationStatus converted = stxlib::audio::convert_rate(source, 2, input_rate, output_rate, target);
+    CHECK(converted.succeeded());
+    if (!converted.succeeded()) return;
+    CHECK(output[2 * static_cast<usize>(wanted)] == 7.0F && output[2 * static_cast<usize>(wanted) + 1] == 7.0F);
+    const double residual = input_rate == output_rate ? 0.0 : residual_delay(input_rate, output_rate);
+    // Away from the edges, where the filters ring on the clip's step.
+    const usize margin = output_rate / 100U;
+    double worst = 0.0;
+    for (usize index = margin; index + margin < static_cast<usize>(wanted); ++index) {
+        for (usize channel = 0; channel < 2; ++channel) {
+            const double time = (static_cast<double>(index) - residual) / static_cast<double>(output_rate);
+            const double ideal = 0.5 * std::sin(2.0 * pi * tones[channel] * time + phase);
+            const double error = std::fabs(static_cast<double>(output[2 * index + channel]) - ideal);
+            if (error > worst) worst = error;
+        }
+    }
+    CHECK(decibels(worst / 0.5) <= -90.0);
+}
+
+void whole_buffer_refusals() {
+    std::vector<float> input(96, 0.25F);
+    std::vector<float> output(200, 7.0F);
+    const stxlib::View<float> source(input.data(), input.size());
+    const stxlib::MutableView<float> target(output.data(), output.size());
+    const stxlib::MutableView<float> short_target(output.data(), 2 * 52 - 2);
+    CHECK(stxlib::audio::convert_rate(source, 3, 48000, 48000, target).failed());
+    CHECK(stxlib::audio::convert_rate(source, 0, 48000, 48000, target).failed());
+    CHECK(stxlib::audio::convert_rate(source, 2, 22050, 48000, target).failed());
+    CHECK(stxlib::audio::convert_rate(source, 2, 48000, 384000, target).failed());
+    const stxlib::View<float> ragged(input.data(), 95);
+    CHECK(stxlib::audio::convert_rate(ragged, 2, 44100, 48000, target).failed());
+    // 48 frames at 44.1 -> 48 kHz are 53 frames; 51 do not hold them.
+    CHECK(stxlib::audio::converted_frames(48, 44100, 48000) == 53U);
+    CHECK(stxlib::audio::convert_rate(source, 2, 44100, 48000, short_target).failed());
+    bool untouched = true;
+    for (const float sample : output) untouched = untouched && sample == 7.0F;
+    CHECK(untouched);
+    CHECK(stxlib::audio::converted_frames(10, 8000, 48000) == 0U);
+    CHECK(stxlib::audio::converted_frames(static_cast<u64>(1) << 50U, 48000, 44100) == 0U);
+    const stxlib::View<float> empty{};
+    CHECK(stxlib::audio::convert_rate(empty, 2, 44100, 48000, target).succeeded());
+}
+
+namespace {
+
+// The parts ctest runs side by side (STXlib CI budget: a test under a
+// minute; the whole program took 170 s under TSan, 2026-12-20). With no
+// argument every part runs, in this order; `--part NAME` runs one. The
+// parts together run every check of the whole.
+constexpr u32 device_rates[] = {44100, 48000, 88200, 96000, 176400, 192000};
+constexpr usize tone_parts = 4;
+constexpr usize whole_buffer_parts = 3;
+
+void tones_part(const usize part) {
+    // Pair k in part k % 4: the heavy 192 kHz pairs spread over the parts.
+    for (usize index = part; index < sizeof(pairs) / sizeof(pairs[0]); index += tone_parts) tones_within_bounds(pairs[index]);
+}
+
+void whole_buffer_part(const usize part) {
+    // Two input rates per part, every output rate.
+    for (usize index = part; index < sizeof(device_rates) / sizeof(device_rates[0]); index += whole_buffer_parts) {
+        for (const u32 output_rate : device_rates) whole_buffer_conversion(device_rates[index], output_rate);
+    }
+    if (part == 0) whole_buffer_refusals();
+}
+
+void stereo_and_floor() {
+    stereo_is_two_monos(48000.0, 44100.0);
+    stereo_is_two_monos(44100.0, 48000.0);
+    stereo_is_two_monos(192000.0, 44100.0);
+    no_subnormal_output();
+}
+
+void snr_part() {
     snr_and_passband(44100.0, 48000.0, true);
     snr_and_passband(48000.0, 44100.0, true);
     snr_and_passband(48000.0, 48000.0, false);
     snr_and_passband(96000.0, 48000.0, false);
+}
+
+void chunking_and_clock() {
     chunking_is_exact(44100.0, 48000.0);
     chunking_is_exact(48000.0, 44100.0);
     chunking_is_exact(192000.0, 44100.0);
     retuned_ratio(48000.0, 48000.0);
     retuned_ratio(44100.0, 48000.0);
-    return stxlib_tests::finish("stxlib_audio_resampler_tests");
+}
+
+struct Part final {
+    const char* name;
+    void (*run)();
+};
+
+constexpr Part parts[] = {
+    {"tiers", tiers_bit_identical},
+    {"stereo", stereo_and_floor},
+    {"tones-1", [] { tones_part(0); }},
+    {"tones-2", [] { tones_part(1); }},
+    {"tones-3", [] { tones_part(2); }},
+    {"tones-4", [] { tones_part(3); }},
+    {"snr", snr_part},
+    {"chunking", chunking_and_clock},
+    {"whole-1", [] { whole_buffer_part(0); }},
+    {"whole-2", [] { whole_buffer_part(1); }},
+    {"whole-3", [] { whole_buffer_part(2); }},
+};
+
+} // namespace
+
+int main(const int argument_count, char** const arguments) {
+    if (argument_count == 1) {
+        for (const Part& part : parts) part.run();
+        return stxlib_tests::finish("stxlib_audio_resampler_tests");
+    }
+    if (argument_count == 3 && std::strcmp(arguments[1], "--part") == 0) {
+        for (const Part& part : parts) {
+            if (std::strcmp(arguments[2], part.name) != 0) continue;
+            part.run();
+            return stxlib_tests::finish("stxlib_audio_resampler_tests");
+        }
+    }
+    std::fprintf(stderr, "usage: stxlib_audio_resampler_tests [--part tiers|stereo|tones-1..4|snr|chunking|whole-1..3]\n");
+    return 2;
 }

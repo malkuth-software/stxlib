@@ -1239,6 +1239,40 @@ void blocking_edge_finish() {
     CHECK(stopping.join() == JoinResult::joined);
 }
 
+// interrupt() from another thread racing stop() (state-machine audit H5):
+// stop() waits for an interrupt under way before it frees the state, and an
+// interrupt of a stopped edge does nothing. The class hunted is a call on
+// another thread outliving the state it reached; run under TSan.
+struct InterruptRace final {
+    BlockingEdge* edge{nullptr};
+    u32 done{0};
+};
+
+void interrupt_until_done(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    InterruptRace& race = *static_cast<InterruptRace*>(context);
+    while (__atomic_load_n(&race.done, __ATOMIC_ACQUIRE) == 0) (*race.edge).interrupt();
+}
+
+void blocking_edge_interrupt_races_stop() {
+    for (u32 round = 0; round < 32; ++round) {
+        EdgeRig rig;
+        if (!make_rig(rig)) return;
+        InterruptRace race{&rig.edge(), 0};
+        OperationResult<Thread> started = Thread::start(&interrupt_until_done, &race);
+        CHECK(started.succeeded());
+        if (started.failed()) return;
+        Thread interrupter = static_cast<OperationResult<Thread>&&>(started).take_value();
+        if (round % 2 == 0) rig.edge().drain();
+        rig.edge().stop();
+        CHECK(!rig.edge().running());
+        __atomic_store_n(&race.done, 1u, __ATOMIC_RELEASE);
+        CHECK(interrupter.join() == JoinResult::joined);
+        Stopping stopping = rig.thread().stop();
+        CHECK(stopping.join() == JoinResult::joined);
+    }
+}
+
 bool edge_inbox_ended(const void* const context) {
     return __atomic_load_n(&(*static_cast<const EdgeInbox*>(context)).ended, __ATOMIC_ACQUIRE) != 0;
 }
@@ -1508,6 +1542,7 @@ int main() {
     blocking_edge();
     blocking_edge_stops_blocked_calls();
     blocking_edge_finish();
+    blocking_edge_interrupt_races_stop();
     blocking_edge_late_message_after_loop_moved();
     watch_job_events();
     watch_process_events();

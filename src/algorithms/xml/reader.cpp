@@ -119,7 +119,7 @@ public:
 
     [[nodiscard]] detail::ReadCounts counts() const noexcept {
         const detail::ReadCounts result{
-            .nodes = node_count_, .attributes = attribute_count_, .arena_bytes = arena_used_, .elements = element_count_};
+            .nodes = node_count_, .attributes = attribute_count_, .arena_bytes = arena_used_, .elements = element_count_, .depth = deepest_};
         return result;
     }
 
@@ -1029,6 +1029,8 @@ private:
         usize name_count = 0;
         if (!read_name(name_start, name_count)) return false;
         if (open_count_ + 1U > limits_.maximum_depth) return fail(Error::depth_exceeded, start);
+        // The deepest element so far (Document::depth): checked within maximum_depth above.
+        if (open_count_ + 1U > deepest_) deepest_ = open_count_ + 1U;
         if (element_count_ + 1U > limits_.maximum_elements) {
             return fail(Error::element_limit_exceeded, start);
         }
@@ -1274,6 +1276,8 @@ private:
     u32 element_count_{0};
     // Open elements: tables_.frames[0, open_count_).
     u32 open_count_{0};
+    // The most elements open at once so far: the document's depth.
+    u32 deepest_{0};
     Error error_{Error::none};
     usize error_offset_{0};
     bool seen_doctype_{false};
@@ -1314,6 +1318,7 @@ DocumentTables tables_of(const ReadTables& tables, const ReadCounts& counts) noe
     result.arena = tables.arena;
     result.arena_count = counts.arena_bytes;
     result.element_count = counts.elements;
+    result.depth = counts.depth;
     return result;
 }
 

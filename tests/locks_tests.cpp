@@ -358,16 +358,25 @@ void multi_lock_holds() {
     CHECK(free_elsewhere(other));
 
     // Re-entry: a MultiLock over a RecursiveMutex the thread already holds.
+    // The one held first is the lower address, so the re-entry keeps the
+    // address order every MultiLock takes; holding the higher one first
+    // would be the inversion MultiLock's comment rules out (and TSan
+    // reports it against the MultiLock above).
+    const bool recursive_first = stxlib::address_value(&recursive) < stxlib::address_value(&other);
+    RecursiveMutex& lower = recursive_first ? recursive : other;
+    RecursiveMutex& higher = recursive_first ? other : recursive;
     {
-        const RecursiveLock outer(other);
+        const RecursiveLock outer(lower);
         {
-            const MultiLock<RecursiveMutex, 2> inner(recursive, other);
-            CHECK(recursive.held_by_current_thread());
+            const MultiLock<RecursiveMutex, 2> inner(higher, lower);
+            CHECK(higher.held_by_current_thread());
+            CHECK(lower.held_by_current_thread());
         }
-        CHECK(other.held_by_current_thread());
-        CHECK(!recursive.held_by_current_thread());
+        CHECK(lower.held_by_current_thread());
+        CHECK(!higher.held_by_current_thread());
     }
-    CHECK(free_elsewhere(other));
+    CHECK(free_elsewhere(lower));
+    CHECK(free_elsewhere(higher));
 }
 
 // Two accounts moved between by threads that name them in opposite orders:

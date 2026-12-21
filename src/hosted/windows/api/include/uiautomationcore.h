@@ -5,7 +5,6 @@
 #define STXWIN_UIAUTOMATIONCORE_H
 
 #include "stxwin_supplement.h"
-#include "stxwin_types_more.h"
 #include "windows.h"
 #include "ole2.h"
 

@@ -145,3 +145,12 @@ because every node records its parent. `skip_content()` passes over the
 content of the element whose start was just reported. `Writer::copy` is
 built on `Walk`. Hardened consumers can read the flat document this way
 directly, without building a tree of their own.
+
+`DepthWalk<Limit>` gives the same steps with a typed depth, `Depth<Limit>`,
+which only the walk mints. A `DepthStack<Element, Limit>` (one entry per
+open element, 0 to `Limit`) is indexed only by it, so a parent stack in
+fixed storage cannot be written past its end. The bound comes from the
+document: `Document::depth()` is its deepest element, and a `DepthWalk`
+refuses (`refused()`, then `finished`) a document deeper than `Limit`, once,
+at construction. A consumer that reads with `maximum_depth <= Limit` is
+never refused.

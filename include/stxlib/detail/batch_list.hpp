@@ -21,8 +21,11 @@
 //
 //       while (const Element* const next = list.front()) {
 //           work(*next);
-//           list.pop_front();
+//           list.pop_front(next);
 //       }
+//
+//   pop_front names the front it pops, so popping one front twice, or a
+//   front of a batch since ended, pops nothing (state-machine audit H3).
 //
 // - take() hands over everything pushed since the last take() as a View,
 //   for a consumer that reads its batch more than once.
@@ -94,8 +97,12 @@ public:
         return next;
     }
     const Element* front() && = delete;
-    // Marks front() drained. Requirement: front() is not null.
-    void pop_front() noexcept { ++cursor_; }
+    // Marks `popped` drained when it is the current front (what front()
+    // returned, with no pop, take or discard since); otherwise nothing.
+    void pop_front(const Element* const popped) noexcept {
+        const View<Element> batch = buffers_[1U - incoming_].view();
+        if (cursor_ < batch.count() && popped == &batch[cursor_]) ++cursor_;
+    }
 
     // Hands over every element pushed since the last take(), in push order,
     // and starts an empty incoming list. Ends the previous batch, and any

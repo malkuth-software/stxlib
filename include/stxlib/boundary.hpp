@@ -21,6 +21,7 @@
 #include "stxlib/handle.hpp"
 #include "stxlib/heap.hpp"
 #include "stxlib/identity.hpp"
+#include "stxlib/inline_vector.hpp"
 #include "stxlib/local_time.hpp"
 #include "stxlib/memory.hpp"
 #include "stxlib/optional.hpp"

@@ -284,8 +284,8 @@ Proof: the plan is pure and tested on the host (`test_device_rules.cpp`).
 Patterns follow devfs.rules(5), matched by fnmatch(3) with `FNM_PATHNAME`,
 so `pts/*` sits beside `pts`.
 
-The surface interface needs `fb0`, `ttyv0` and `input/*` for the foreground
-target. The VM's test configuration declares `"ttyv*" fb0 "input/*"`.
+The surface interface needs `fb0`, `ttyv*` (the terminal on the screen) and
+`input/*` for the foreground target. The VM's test configuration declares `"ttyv*" fb0 "input/*"`.
 
 ## Surface inventory
 
@@ -373,17 +373,25 @@ integration main ecbd252): `include/stxlib/surface.hpp`,
 (cited in the header at GUI.Forms `claude/cp34-web-host` 15013986b). It does
 not depend on the WindowCapsule.
 
-Underneath are the stock interfaces:
-- `/dev/fb0`, mapped, with a shadow BGRA8 buffer copied out on present
-  (BGRX8888 or RGB565);
-- `/dev/ttyv0`, in `KD_GRAPHICS` with a raw keyboard, so there is no
-  terminal switching;
+Underneath are the stock interfaces, shared with Linux
+(`src/hosted/posix/surface_framebuffer.cpp`, with the calls that differ in
+`src/hosted/freebsd/surface_framebuffer_freebsd.cpp` and
+`src/hosted/linux/surface_framebuffer_linux.cpp`):
+- `/dev/fb0`, mapped, with a shadow BGRA8 buffer from the library's
+  allocator; present copies the damaged rows (BGRX8888, RGBX8888 or
+  RGB565). fbd(4) has one page and does not report the channel order, so
+  the caller names it (`SurfaceOptions::pixel_order`, RGBX when unnamed);
+- the terminal on the screen (`VT_GETACTIVE`), with a raw keyboard and
+  process-controlled switching (`VT_PROCESS`, SIGUSR1 and SIGUSR2); it goes
+  to `KD_GRAPHICS` at the first present, and back to text on close, exit
+  and the crash signals;
 - `/dev/input/event*` through evdev, mapped to HID usages on page 0x07, the
-  gui_forms modifier bits and US-layout text.
+  gui_forms modifier bits, US-layout text, and touch contacts from
+  multitouch protocol B on direct devices (`hmt(4)`).
 
 The appliance side is only the foreground target's `devices` line and the
 ruleset above. The library code issues the system calls under
-`src/hosted/freebsd/`, so the supervisor carries none of them.
+`src/hosted/`, so the supervisor carries none of them.
 
 ## Orphan registration
 
@@ -655,8 +663,9 @@ unit, and nothing but the job's folder persists.
 - fsck time after a power cut grows with `/data`. It is measured per board in
   the checklists.
 - `/dev/fb0` needs fbd compiled with vt (`check_config.py`).
-- The 32-bit pixel channel order is assumed to be BGRX until the drawing
-  test target checks it on each board.
+- The 32-bit pixel channel order fbd does not report is RGBX by default
+  (the Pi 4's firmware framebuffer, checked on the panel 2026-12-20); an
+  x86 board's UEFI framebuffer is BGRX and names it.
 - The drawing test target is not written; it needs the library's FreeBSD
   family (phase II).
 - `STXLIB-AMD64` needs its `check_config.py` run before its first build.

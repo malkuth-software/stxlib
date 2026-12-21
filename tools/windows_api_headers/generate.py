@@ -169,8 +169,9 @@ WINDOWS_H_NOT_LEAN = ['shellapi', 'commdlg', 'ole2', 'objbase', 'combaseapi', 'o
 # `const _GUID` (Learn: __uuidof operator; GUID structure "typedef struct _GUID").
 TAG_NAMES = {'GUID': '_GUID'}
 # Guard macros the SDK defines beside a record, which code that declares the
-# record itself when it is missing tests (miniaudio.h tests
-# PROPERTYKEY_DEFINED before its own PROPERTYKEY typedef; cp37, 2026-11-24).
+# record itself when it is missing tests (miniaudio.h tested
+# PROPERTYKEY_DEFINED before its own PROPERTYKEY typedef; cp37, 2026-11-24;
+# kept for any such code since miniaudio left).
 RECORD_GUARDS = {'PROPERTYKEY': 'PROPERTYKEY_DEFINED'}
 # COM base headers: they hold interfaces but do not include ole2.h.
 COM_BASE_STEMS = {'unknwnbase', 'objidlbase', 'objidl', 'wtypes', 'wtypesbase', 'oaidl', 'oleidl', 'ocidl',

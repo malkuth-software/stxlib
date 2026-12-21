@@ -42,6 +42,14 @@ u32 Surface::width() const noexcept { return state_ == nullptr ? 0U : surface_ba
 
 u32 Surface::height() const noexcept { return state_ == nullptr ? 0U : surface_backend::height(state_); }
 
+SurfaceDescription Surface::describe() const noexcept {
+    if (state_ == nullptr) {
+        const SurfaceDescription none{0U, 0U, 0U, SurfacePixelOrder::automatic, false, 0U};
+        return none;
+    }
+    return surface_backend::describe(state_);
+}
+
 SurfacePixels Surface::pixels() const noexcept {
     if (state_ == nullptr) {
         const SurfacePixels none{nullptr, 0U, 0U, 0U};
@@ -93,12 +101,18 @@ void Surface::close() noexcept {
 }
 
 OperationResult<Surface> open_surface_t::operator()() const noexcept {
+    const SurfaceOptions defaults{};
+    OperationResult<Surface> opened = (*this)(defaults);
+    return opened;
+}
+
+OperationResult<Surface> open_surface_t::operator()(const SurfaceOptions& options) const noexcept {
     bool expected = false;
     if (!surface_claimed.compare_exchange_strong(expected, true, std::memory_order_acq_rel)) {
         return OperationResult<Surface>::failure(
             host_failure::record(ErrorKind::limit_exceeded, "stxlib.surface.open", HostCode::busy));
     }
-    OperationResult<detail::SurfaceState*> opened = surface_backend::open();
+    OperationResult<detail::SurfaceState*> opened = surface_backend::open(options);
     if (opened.failed()) {
         surface_claimed.store(false, std::memory_order_release);
         return OperationResult<Surface>::failure(*opened.error());

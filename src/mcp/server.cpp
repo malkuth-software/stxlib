@@ -779,6 +779,9 @@ OperationResult<Server> Server::create(const ServerIdentity& identity, const Ser
     if (options.request_limit == 0 || options.request_limit > detail::request_limit_ceiling) {
         return OperationResult<Server>::failure(invalid(create_operation, "request_limit must be 1 to 256"));
     }
+    if (options.page_entries == 0 || options.page_entries > detail::page_entries_ceiling) {
+        return OperationResult<Server>::failure(invalid(create_operation, "page_entries must be 1 to 4096"));
+    }
     void* const block = memory::allocate(sizeof(detail::ServerState), alignof(detail::ServerState));
     if (block == nullptr) {
         return OperationResult<Server>::failure(ErrorRecord::make(ErrorKind::out_of_memory, create_operation));

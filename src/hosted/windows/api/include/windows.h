@@ -62,12 +62,9 @@
 #include "psapi.h"
 #include "winioctl.h"
 #include "guiddef.h"
-#include "avrt.h"
-#include "basetsd.h"
-#include "coml2api.h"
-#include "mmreg.h"
 #include "ntstatus.h"
 #include "shlguid.h"
+#include "ws2def.h"
 #ifndef WIN32_LEAN_AND_MEAN
 #include "shellapi.h"
 #include "commdlg.h"

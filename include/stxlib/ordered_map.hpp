@@ -210,11 +210,17 @@ public:
 
     [[nodiscard]] u32 slot_end() const noexcept { return index_.slot_end(); }
     [[nodiscard]] bool slot_in_use(const u32 slot) const noexcept { return index_.slot_in_use(slot); }
+    // The slot of a found walk position (first, after, ...): none when
+    // `at` found nothing (state-machine audit H1).
+    [[nodiscard]] static Optional<LiveSlot> live(const HashSlot at) noexcept {
+        if (!at.found) return Optional<LiveSlot>::none();
+        return Optional<LiveSlot>::of(LiveSlotAccess::make(at.slot));
+    }
     // For text, borrowed from the map until that key is erased.
+    [[nodiscard]] Key key_at(const LiveSlot at) const& noexcept { return index_.key_at(at.index()); }
     [[nodiscard]] Key key_at(const u32 slot) const& noexcept { return index_.key_at(slot); }
-    // Requirement: slot_in_use(slot).
-    [[nodiscard]] Value& value_at(const u32 slot) & noexcept { return *values_.value(slot); }
-    [[nodiscard]] const Value& value_at(const u32 slot) const& noexcept { return *values_.value(slot); }
+    [[nodiscard]] Value& value_at(const LiveSlot at) & noexcept { return *values_.value(at.index()); }
+    [[nodiscard]] const Value& value_at(const LiveSlot at) const& noexcept { return *values_.value(at.index()); }
 
 private:
     Index index_;

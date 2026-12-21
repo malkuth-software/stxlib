@@ -235,6 +235,10 @@ struct Pcm final {
     u32 buffer_frames{0};
     u32 frame_bytes{0};
     Buffer<Byte> bytes{};
+    // The software parameters set, and the inventory level avail_min was
+    // set for (playback: POLLOUT once the queue falls a period below it).
+    snd_pcm_sw_params software{};
+    u32 woken_at_level{0};
 };
 
 // Opens the PCM and negotiates: the formats in our order of preference
@@ -313,13 +317,15 @@ int open_pcm(Pcm& pcm, const int card, const int device, const Direction directi
         }
     }
     params = refined;
-    // Period and buffer: as near the buffering as the device allows.
+    // Buffer: as near the buffering (the inventory's ceiling) as the device
+    // allows; period: about 10 ms, the inventory's step.
     const snd_interval& granted_rate = *interval_of(params, SNDRV_PCM_HW_PARAM_RATE);
     const u64 device_rate = granted_rate.min;
     const u64 buffer_target = static_cast<u64>(buffering.count_milliseconds()) * device_rate / 1000U;
-    const unsigned int period_target = static_cast<unsigned int>(buffer_target / 4U == 0 ? 64U : buffer_target / 4U);
+    const u64 ten_ms = device_rate / 100U;
+    const unsigned int period_target = static_cast<unsigned int>(ten_ms < 64U ? 64U : ten_ms);
     snd_pcm_hw_params sized = params;
-    interval_range(sized, SNDRV_PCM_HW_PARAM_PERIOD_SIZE, period_target, period_target * 4U);
+    interval_range(sized, SNDRV_PCM_HW_PARAM_PERIOD_SIZE, period_target / 2U, period_target * 2U);
     interval_range(sized, SNDRV_PCM_HW_PARAM_BUFFER_SIZE, static_cast<unsigned int>(buffer_target / 2U),
                    static_cast<unsigned int>(buffer_target));
     if (control(fd, SNDRV_PCM_IOCTL_HW_REFINE, &sized) == 0) params = sized;
@@ -331,13 +337,15 @@ int open_pcm(Pcm& pcm, const int card, const int device, const Direction directi
     const u32 period = (*interval_of(params, SNDRV_PCM_HW_PARAM_PERIOD_SIZE)).min;
     const u32 buffer = (*interval_of(params, SNDRV_PCM_HW_PARAM_BUFFER_SIZE)).min;
     const u32 granted = (*interval_of(params, SNDRV_PCM_HW_PARAM_RATE)).min;
-    // Software parameters: wake when a period is free (or full), start
-    // playback once the buffer is full, stop at an underrun.
+    // Software parameters: wake when a period is free (capture: full; the
+    // playback wake follows the inventory, AlsaBackend::follow_level),
+    // start playback once two periods are queued (the inventory's floor),
+    // stop at an underrun.
     snd_pcm_sw_params software{};
     software.tstamp_mode = SNDRV_PCM_TSTAMP_NONE;
     software.period_step = 1;
     software.avail_min = period;
-    software.start_threshold = direction == Direction::playback ? buffer : 1U;
+    software.start_threshold = direction == Direction::playback ? (2U * period < buffer ? 2U * period : buffer) : 1U;
     software.stop_threshold = buffer;
     software.silence_threshold = 0;
     software.silence_size = 0;
@@ -351,9 +359,17 @@ int open_pcm(Pcm& pcm, const int card, const int device, const Direction directi
     pcm.format.channels = chosen_channels;
     pcm.format.format = chosen_format;
     pcm.format.period_frames = period > maximum_device_frames ? maximum_device_frames : period;
+    // The kernel does not say the converter's or the codec's delay; the
+    // queue is the inventory, which the engine adds. Capture waits a
+    // period.
     pcm.format.latency =
-        Duration::nanoseconds(static_cast<i64>(static_cast<u64>(buffer) * 1000000000ULL / (granted == 0 ? 1U : granted)));
+        direction == Direction::playback
+            ? Duration()
+            : Duration::nanoseconds(static_cast<i64>(static_cast<u64>(period) * 1000000000ULL / (granted == 0 ? 1U : granted)));
+    pcm.format.queue_frames = direction == Direction::playback ? buffer : 0U;
     pcm.buffer_frames = buffer;
+    pcm.software = software;
+    pcm.woken_at_level = 0;
     pcm.frame_bytes = sample_bytes(chosen_format) * chosen_channels;
     OperationResult<Buffer<Byte>> made =
         Buffer<Byte>::allocate_zeroed(static_cast<usize>(pcm.format.period_frames) * pcm.frame_bytes);
@@ -436,6 +452,8 @@ private:
     bool handle_error(Pcm& pcm, int error) noexcept;
     void act(const Transition& taken, Pcm& pcm) noexcept;
     bool write_period(Pcm& pcm) noexcept;
+    bool write_frames(Pcm& pcm, u32 frames, const DeviceTiming& timing) noexcept;
+    void follow_level(Pcm& pcm) noexcept;
     bool read_available(Pcm& pcm) noexcept;
 
     Engine* engine_{nullptr};
@@ -562,6 +580,8 @@ void AlsaBackend::act(const Transition& taken, Pcm& pcm) noexcept {
         pcm.card = fresh.card;
         pcm.device = fresh.device;
         pcm.buffer_frames = fresh.buffer_frames;
+        pcm.software = fresh.software;
+        pcm.woken_at_level = 0;
         if (pcm.direction == Direction::capture) static_cast<void>(control(pcm.fd, SNDRV_PCM_IOCTL_START, nullptr));
         engine.rerouted(pcm.direction);
         return;
@@ -617,16 +637,64 @@ bool AlsaBackend::handle_error(Pcm& pcm, const int error) noexcept {
     return !lost_ && pcm.fd >= 0;
 }
 
-// Renders a period and writes it; false when the PCM is gone.
+// Playback wakes (POLLOUT) when the buffer has avail_min frames free; set
+// it so that is when the queue has fallen a period below the inventory's
+// level. Redone when the level moves; SW_PARAMS is allowed in any state
+// past setup.
+void AlsaBackend::follow_level(Pcm& pcm) noexcept {
+    Engine& engine = *engine_;
+    const u32 level = engine.output_level();
+    if (level == pcm.woken_at_level) return;
+    const u32 period = pcm.format.period_frames;
+    const u32 queued_at_wake = level > period ? level - period : 0;
+    const u32 free_at_wake = pcm.buffer_frames > queued_at_wake ? pcm.buffer_frames - queued_at_wake : period;
+    snd_pcm_sw_params software = pcm.software;
+    software.avail_min = free_at_wake < period ? period : free_at_wake;
+    if (control(pcm.fd, SNDRV_PCM_IOCTL_SW_PARAMS, &software) == 0) {
+        pcm.software = software;
+        pcm.woken_at_level = level;
+    }
+}
+
+// Tops the queue up to the inventory's level, a period at a time; false
+// when the PCM is gone.
 bool AlsaBackend::write_period(Pcm& pcm) noexcept {
     Engine& engine = *engine_;
-    const u32 frames = pcm.format.period_frames;
     snd_pcm_sframes_t delay = 0;
     DeviceTiming timing{};
     timing.now = IntervalTime::now();
+    u32 queued = 0;
     if (control(pcm.fd, SNDRV_PCM_IOCTL_DELAY, &delay) == 0 && delay > 0) {
         timing.delay = Duration::nanoseconds(static_cast<i64>(delay) * 1000000000LL / pcm.format.rate);
+        queued = static_cast<u32>(delay);
     }
+    u32 wanted = engine.output_wanted(queued);
+    if (wanted == 0 && pcm.woken_at_level != engine.output_level()) {
+        // The wake could not follow the level (SW_PARAMS refused), so
+        // POLLOUT is ready while the queue is above it: pace by half a
+        // period instead of spinning.
+        follow_level(pcm);
+        if (pcm.woken_at_level != engine.output_level()) {
+            sleep_for(Duration::nanoseconds(static_cast<i64>(pcm.format.period_frames) * 500000000LL /
+                                            (pcm.format.rate == 0 ? 1 : pcm.format.rate)));
+        }
+        return true;
+    }
+    // One chunk at most the scratch's period (a reroute keeps the first
+    // device's period).
+    const u32 chunk_limit = static_cast<u32>(pcm.bytes.count() / pcm.frame_bytes);
+    while (wanted != 0) {
+        const u32 frames = wanted < chunk_limit ? wanted : chunk_limit;
+        if (!write_frames(pcm, frames, timing)) return false;
+        wanted -= frames;
+    }
+    follow_level(pcm);
+    return true;
+}
+
+// Renders `frames` and writes them; false when the PCM is gone.
+bool AlsaBackend::write_frames(Pcm& pcm, const u32 frames, const DeviceTiming& timing) noexcept {
+    Engine& engine = *engine_;
     engine.render(pcm.bytes.mutable_view().data(), frames, timing);
     u32 written = 0;
     while (written < frames) {
@@ -694,8 +762,8 @@ void AlsaBackend::run(const StopSignal& stop, void* const context) noexcept {
         // Input first, so a duplex block sees this period's input.
         if (backend.input_.fd >= 0 && !backend.read_available(backend.input_)) break;
         if (backend.output_.fd >= 0) {
-            // A playback PCM that has not started (below start_threshold)
-            // takes periods until it is full; a running one one per wake.
+            // Each wake tops the queue up to the inventory's level (the
+            // first fills it; avail_min wakes us a period below it).
             if (!backend.write_period(backend.output_)) break;
         }
         engine.deliver_notices();

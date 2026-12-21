@@ -47,15 +47,15 @@
       },
       "proved_against": {
         "proofs/genmc/stxlib_context_wake.c": "bffa2e2769ebbe81c9566e5b2460cd0a569bb7695e9652ed0b713217df69a26d",
-        "src/core/channels.cpp": "917b0fa6843ef1edbc77ed327eb1e582a4c37f492944d9b7ec1108b0ebbc9036",
-        "include/stxlib/channels.hpp": "a1b3115f38ee8089a57b1cbbdd58c0aeb7a4ab4c5c28256fb2cf8084ff4181b6"
+        "src/core/channels.cpp": "59715f02d846d363e7cbef6d06b2e02937950f05eb090d230992d8fdd3e94ada",
+        "include/stxlib/channels.hpp": "b371cc75ac8d5f52c56bd1ff6e58d8a05a540762955f2b9ae87225d06f6ffd94"
       },
       "runs": [
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_context_wake.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.12s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_context_wake.c",

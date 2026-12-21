@@ -59,10 +59,23 @@ elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     endif()
 elseif(CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
     set(STXLIB_HOST_FAMILY freebsd)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Haiku")
+    # Haiku R1 (x86_64), cross-built on the Linux build host against a
+    # sysroot copied from a Haiku installation (template_harness
+    # harness/cmake/llvm-haiku-x64.cmake). libroot is the C library and the
+    # kernel's interface; libbsd carries dl_iterate_phdr, libnetwork the
+    # sockets.
+    set(STXLIB_HOST_FAMILY haiku)
 else()
-    message(FATAL_ERROR "STXlib supports macOS, Linux (glibc, musl), FreeBSD, Windows and Emscripten; ${CMAKE_SYSTEM_NAME} is not one")
+    message(FATAL_ERROR "STXlib supports macOS, Linux (glibc, musl), FreeBSD, Haiku, Windows and Emscripten; ${CMAKE_SYSTEM_NAME} is not one")
 endif()
 message(STATUS "STXlib host family: ${STXLIB_HOST_FAMILY}")
+# Haiku declares its BSD and GNU extensions (dl_iterate_phdr in
+# bsd/sys/link_elf.h, pthread_getattr_np in gnu/pthread.h) only under
+# _DEFAULT_SOURCE, which _GNU_SOURCE implies (bsd/features.h).
+if(STXLIB_HOST_FAMILY STREQUAL "haiku")
+    add_compile_definitions(_GNU_SOURCE)
+endif()
 
 # ---- verification modes -----------------------------------------------------
 # Integer checks: every unsigned wrap, signed overflow, shift out of range and
@@ -280,6 +293,19 @@ endif()
 # this file refuses a target without these, or any flag that undoes them.
 set(stxlib_fp_options -ffp-contract=off -fno-fast-math -fno-math-errno)
 add_compile_options(${stxlib_fp_options})
+# Stack canaries (the integrity study STACK_CANARY.md, extended with the
+# owner's leave, 2026-12-19): -fstack-protector-strong on every target
+# defined here, every OS, as GUI.Forms gives its own targets
+# (cmake/Hardening.cmake). Without it macOS took clang's plain
+# -fstack-protector and Linux and FreeBSD none, though STXlib's host zone,
+# its Windows libc and the C ABI entry frames are where a foreign writer
+# meets our stack. The MSVC target checks the cookie (__security_check_cookie);
+# the Windows startup shim keeps -fno-stack-protector, after this option on
+# its targets, because it sets that cookie (src/hosted/windows_msvc_startup).
+# A directory option for C and C++ only, so never a consumer's own code.
+if(CMAKE_CXX_COMPILER_ID MATCHES "Clang|GNU")
+    add_compile_options($<$<COMPILE_LANGUAGE:C,CXX,OBJC,OBJCXX>:-fstack-protector-strong>)
+endif()
 # The exact floating-point primitives' range checks (src/core/float_exact.hpp)
 # in Debug builds, for every target alike, so no build mixes checked and
 # unchecked copies of those inline functions.
@@ -693,6 +719,15 @@ set(STXLIB_HOSTED_FREEBSD_SOURCES
     src/hosted/freebsd/atomic_wait_freebsd.cpp
     src/hosted/freebsd/process_freebsd.cpp
     src/hosted/freebsd/cache_freebsd.cpp)
+# Haiku: the POSIX modules, the ELF image walk (dl_iterate_phdr is
+# libbsd's), and haiku/ for the services Haiku provides its own way: the
+# atomic wait (no futex in the public interface) and the process facts
+# (areas, the team's main thread).
+set(STXLIB_HOSTED_HAIKU_SOURCES
+    src/hosted/elf/image_regions_elf.cpp
+    src/hosted/haiku/atomic_wait_haiku.cpp
+    src/hosted/haiku/process_haiku.cpp
+    src/hosted/cache_default.cpp)
 # Emscripten (owner decision 2026-11-15): the POSIX modules that hold on
 # Emscripten's musl and file system, and emscripten/ for the services a page
 # provides differently (clocks, traces, the wake channel, the zone name, the
@@ -779,6 +814,8 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "macos")
     list(APPEND STXLIB_BOUNDARY_SOURCES ${STXLIB_HOSTED_POSIX_SOURCES} ${STXLIB_HOSTED_MACOS_SOURCES})
 elseif(STXLIB_HOST_FAMILY STREQUAL "freebsd")
     list(APPEND STXLIB_BOUNDARY_SOURCES ${STXLIB_HOSTED_POSIX_SOURCES} ${STXLIB_HOSTED_FREEBSD_SOURCES})
+elseif(STXLIB_HOST_FAMILY STREQUAL "haiku")
+    list(APPEND STXLIB_BOUNDARY_SOURCES ${STXLIB_HOSTED_POSIX_SOURCES} ${STXLIB_HOSTED_HAIKU_SOURCES})
 elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     list(APPEND STXLIB_BOUNDARY_SOURCES ${STXLIB_HOSTED_EMSCRIPTEN_POSIX_SOURCES} ${STXLIB_HOSTED_EMSCRIPTEN_SOURCES})
 else()
@@ -787,8 +824,8 @@ endif()
 # The I/O layer's backend (io.hpp; docs/dev/io_layer.md, section 4): IOCP
 # on Windows, none yet on Emscripten (Loop::create answers unsupported), and
 # on the POSIX hosts the shared handle calls (posix/io_posix.cpp) with one
-# poller: epoll on Linux, kqueue on macOS and FreeBSD, or poll with
-# STXLIB_IO_POLL, which CI builds on Linux and macOS so the fallback stays
+# poller: epoll on Linux, kqueue on macOS and FreeBSD, poll on Haiku
+# (whose libbsd kqueue is partial), or poll with STXLIB_IO_POLL, which CI builds on Linux and macOS so the fallback stays
 # tested. The blocking edge's thread calls (io_blocking_*.cpp, section 15)
 # sit beside each host's handle calls.
 option(STXLIB_IO_POLL "Build the I/O layer's poll fallback instead of epoll or kqueue (POSIX hosts)" OFF)
@@ -798,7 +835,7 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/emscripten/io_emscripten.cpp)
 else()
     list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/io_posix.cpp src/hosted/posix/io_blocking_posix.cpp)
-    if(STXLIB_IO_POLL)
+    if(STXLIB_IO_POLL OR STXLIB_HOST_FAMILY STREQUAL "haiku")
         list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/io_poll.cpp)
     elseif(STXLIB_HOST_FAMILY STREQUAL "macos" OR STXLIB_HOST_FAMILY STREQUAL "freebsd")
         list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/kqueue/io_kqueue.cpp)
@@ -806,11 +843,33 @@ else()
         list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/linux/io_epoll.cpp)
     endif()
 endif()
-# The display surface (surface.hpp): FreeBSD's framebuffer, terminal and
-# evdev where the family is FreeBSD's (phase II, the appliance); every
-# other family reports it unsupported.
+# The display surface (surface.hpp): the framebuffer, the virtual terminal
+# and evdev on FreeBSD and Linux (one shared file, one thin file per
+# system); every other family reports it unsupported. On Linux the kernel's
+# <linux/fb.h>, <linux/input.h>, <linux/kd.h> and <linux/vt.h> are needed,
+# which a toolchain need not carry (the musl container's has no kernel
+# headers, as for ALSA's <sound/asound.h> below): where one is missing the
+# surface is not built, and STXLIB_SURFACE_UNSUPPORTED tells
+# src/core/capabilities.cpp, so display_surface answers false there.
+set(stxlib_surface_framebuffer OFF)
 if(CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
-    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/freebsd/surface_freebsd.cpp)
+    set(stxlib_surface_framebuffer ON)
+    list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/surface_framebuffer.cpp
+         src/hosted/freebsd/surface_framebuffer_freebsd.cpp)
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT EMSCRIPTEN)
+    include(CheckIncludeFileCXX)
+    check_include_file_cxx("linux/fb.h" STXLIB_HAVE_LINUX_FB_H)
+    check_include_file_cxx("linux/input.h" STXLIB_HAVE_LINUX_INPUT_H)
+    check_include_file_cxx("linux/kd.h" STXLIB_HAVE_LINUX_KD_H)
+    check_include_file_cxx("linux/vt.h" STXLIB_HAVE_LINUX_VT_H)
+    if(STXLIB_HAVE_LINUX_FB_H AND STXLIB_HAVE_LINUX_INPUT_H AND STXLIB_HAVE_LINUX_KD_H AND STXLIB_HAVE_LINUX_VT_H)
+        set(stxlib_surface_framebuffer ON)
+        list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/posix/surface_framebuffer.cpp
+             src/hosted/linux/surface_framebuffer_linux.cpp)
+    else()
+        message(STATUS "stxlib: no Linux framebuffer, input or terminal headers; the display surface is not built")
+        list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/surface_unsupported.cpp)
+    endif()
 else()
     list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/surface_unsupported.cpp)
 endif()
@@ -828,6 +887,7 @@ target_include_directories(stxlib_boundary
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_features(stxlib_boundary PUBLIC cxx_std_20)
 target_compile_definitions(stxlib_boundary PRIVATE
+    $<$<AND:$<PLATFORM_ID:Linux>,$<NOT:$<BOOL:${stxlib_surface_framebuffer}>>>:STXLIB_SURFACE_UNSUPPORTED>
     $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>
     $<$<BOOL:${stxlib_tags_on}>:STXLIB_ALLOCATION_TAGS>
     $<$<BOOL:${stxlib_lock_checks_on}>:STXLIB_LOCK_CHECKS>)
@@ -959,7 +1019,11 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
 endif()
 # musl and FreeBSD carry the dl* functions in libc (FreeBSD: lib/libc/gen/
 # dlfcn.c:65-149 at fb9033d2876d, the stubs rtld-elf replaces), and macOS in
-# libSystem, so nothing more is linked there.
+# libSystem, so nothing more is linked there. Haiku's libroot has dlopen
+# and dladdr; dl_iterate_phdr is libbsd's and the sockets are libnetwork's.
+if(STXLIB_HOST_FAMILY STREQUAL "haiku")
+    target_link_libraries(stxlib_boundary PUBLIC bsd network)
+endif()
 if(STXLIB_HOST_FAMILY STREQUAL "windows")
     # Static libc++ in every module (stx_auxlib docs/ALLOCATOR_OWNERSHIP.md,
     # 2.3): a shared libc++ DLL binds its own operator new and delete.
@@ -1242,7 +1306,8 @@ endif()
 set(STXLIB_MCP_SOURCES
     src/mcp/protocol.cpp
     src/mcp/schema.cpp
-    src/mcp/server.cpp)
+    src/mcp/server.cpp
+    src/mcp/skills.cpp)
 add_library(stxlib_mcp STATIC ${STXLIB_MCP_SOURCES})
 add_library(stxlib::mcp ALIAS stxlib_mcp)
 target_include_directories(stxlib_mcp
@@ -1294,15 +1359,28 @@ target_compile_definitions(stxlib_dbus PRIVATE $<$<BOOL:${stxlib_shadow_on}>:STX
 # src/hosted/<family>/. No system audio library is loaded on Linux: the
 # Pulse backend speaks the native protocol over the I/O layer's local
 # sockets, the ALSA backend the kernel's PCM ioctls (<sound/asound.h>, a
-# kernel header, where the toolchain has it). The Haiku backend (src/hosted/haiku/audio_haiku.cpp) is
-# written for a Haiku family STXlib does not have yet, and is in no list.
+# kernel header, where the toolchain has it). On Haiku audio is deferred:
+# the BSoundPlayer backend (src/hosted/haiku/audio_haiku.cpp) is in no
+# list yet, so a Haiku build has the null backend only.
+# The resampler's kernels are compiled once per SIMD tier
+# (src/audio/resampler_kernels.inc; the vector128 and avx2 files are empty
+# where the tier does not exist, and the avx2 tier's code is compiled for
+# that target by an attribute, never by a command-line -mavx2), as stx_fft's.
+set(STXLIB_AUDIO_KERNEL_SOURCES
+    src/audio/resampler_kernels_scalar.cpp
+    src/audio/resampler_kernels_v128.cpp
+    src/audio/resampler_kernels_avx2.cpp)
 set(STXLIB_AUDIO_SOURCES
+    src/audio/convert.cpp
     src/audio/engine.cpp
+    src/audio/inventory.cpp
     src/audio/machine.cpp
     src/audio/null_backend.cpp
     src/audio/pulse_session.cpp
     src/audio/pulse_wire.cpp
     src/audio/resampler.cpp
+    ${STXLIB_AUDIO_KERNEL_SOURCES}
+    src/audio/resampler_public.cpp
     src/audio/samples.cpp
     src/audio/stream.cpp)
 # The ALSA backend needs the kernel's <sound/asound.h>, which a Linux toolchain
@@ -1937,13 +2015,78 @@ if(STXLIB_TESTS)
     # definition, and the session machine replaying them; the stream state
     # machine against every backend's loss signals, and the null backend's
     # engine through each loss.
-    foreach(test_name IN ITEMS audio_resampler audio_pulse audio_machine)
+    # The layers (a) and (b) on the null backend: samples, channel maps,
+    # the SPSC ring, the inventory, fixed blocks, BlockingStream, duplex
+    # drift and open's refusals (tests/audio_layers_tests.cpp). The
+    # resampler's tests also hold every SIMD tier to the scalar tier's bits.
+    foreach(test_name IN ITEMS audio_resampler audio_pulse audio_machine audio_layers)
         add_executable(stxlib_${test_name}_tests tests/${test_name}_tests.cpp)
         target_link_libraries(stxlib_${test_name}_tests PRIVATE stxlib::audio)
         target_include_directories(stxlib_${test_name}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
-        add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
+        if(NOT test_name STREQUAL "audio_resampler")
+            add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
+        endif()
     endforeach()
+    # The resampler's tests in parts (tests/audio_resampler_tests.cpp,
+    # --part): the whole program took 170 s under TSan and 61 s under ASan
+    # (STXlib CI, 2026-12-20). The parts run every check of the whole.
+    add_test(NAME stxlib_audio_resampler_tests COMMAND stxlib_audio_resampler_tests --part tiers)
+    foreach(part IN ITEMS stereo tones-1 tones-2 tones-3 tones-4 snr chunking whole-1 whole-2 whole-3)
+        add_test(NAME stxlib_audio_resampler_${part} COMMAND stxlib_audio_resampler_tests --part ${part})
+    endforeach()
+    set_tests_properties(stxlib_audio_layers_tests PROPERTIES TIMEOUT 120)
+    # The resampler kernels' loads and stores against the proofs' extents
+    # (tests/audio_resampler_extents_tests.cpp): the kernel tiers compiled
+    # into the test with STXLIB_AUDIO_LANE_CHECK, not linked from
+    # stxlib_audio.
+    add_executable(stxlib_audio_resampler_extents_tests tests/audio_resampler_extents_tests.cpp
+        ${STXLIB_AUDIO_KERNEL_SOURCES})
+    target_link_libraries(stxlib_audio_resampler_extents_tests PRIVATE stxlib::algorithms)
+    target_include_directories(stxlib_audio_resampler_extents_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_definitions(stxlib_audio_resampler_extents_tests PRIVATE STXLIB_AUDIO_LANE_CHECK)
+    target_compile_options(stxlib_audio_resampler_extents_tests PRIVATE ${stxlib_test_warnings})
+    add_test(NAME stxlib_audio_resampler_extents_tests COMMAND stxlib_audio_resampler_extents_tests)
+    # The resampler under hostile calls and arbitrary designs (fuzz/,
+    # ported from the accepted source's fuzz_stream3 and fuzz_create3),
+    # standalone under ctest, libFuzzer drivers with STXLIB_AUDIO_FUZZ.
+    foreach(fuzz_name IN ITEMS audio_resampler_stream audio_resampler_create)
+        add_executable(stxlib_${fuzz_name}_fuzz_standalone fuzz/${fuzz_name}_fuzz.cpp)
+        target_link_libraries(stxlib_${fuzz_name}_fuzz_standalone PRIVATE stxlib::audio)
+        target_include_directories(stxlib_${fuzz_name}_fuzz_standalone PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src
+                                   ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+        target_compile_definitions(stxlib_${fuzz_name}_fuzz_standalone PRIVATE STXLIB_AUDIO_FUZZ_STANDALONE)
+        target_compile_options(stxlib_${fuzz_name}_fuzz_standalone PRIVATE ${stxlib_test_warnings})
+    endforeach()
+    # In parts by configuration (--shard, tests/shard.hpp), each under the
+    # 60 s budget: the create run took 46 to 53 s whole in the plain and
+    # Debug trees and over 60 s on Windows and under ASan and TSan; the
+    # stream run 10 s in Release and 40 s under TSan before its abort
+    # (STXlib CI, 2026-12-20). The parts run exactly the inputs of the whole.
+    stxlib_add_sanitizer_shards(stxlib_audio_resampler_create_fuzz_standalone 3 7 TSAN 9
+        COMMAND stxlib_audio_resampler_create_fuzz_standalone)
+    stxlib_add_sanitizer_shards(stxlib_audio_resampler_stream_fuzz_standalone 2 4 TSAN 8
+        COMMAND stxlib_audio_resampler_stream_fuzz_standalone)
+    option(STXLIB_AUDIO_FUZZ "Build stxlib::audio's resampler libFuzzer drivers (Clang)" OFF)
+    if(STXLIB_AUDIO_FUZZ)
+        foreach(fuzz_name IN ITEMS audio_resampler_stream audio_resampler_create)
+            add_executable(stxlib_${fuzz_name}_fuzz fuzz/${fuzz_name}_fuzz.cpp)
+            target_link_libraries(stxlib_${fuzz_name}_fuzz PRIVATE stxlib::audio)
+            target_include_directories(stxlib_${fuzz_name}_fuzz PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+            target_compile_options(stxlib_${fuzz_name}_fuzz PRIVATE ${stxlib_test_warnings} -fsanitize=fuzzer)
+            target_link_options(stxlib_${fuzz_name}_fuzz PRIVATE -fsanitize=fuzzer)
+        endforeach()
+    endif()
+    # Not tests: built, never run by ctest. The resampler at each tier
+    # (bench/audio/resampler_bench.cpp), and the probe people run on a real
+    # host (tools/audio_probe/audio_probe.cpp).
+    add_executable(stxlib_audio_resampler_bench bench/audio/resampler_bench.cpp)
+    target_link_libraries(stxlib_audio_resampler_bench PRIVATE stxlib::audio)
+    target_include_directories(stxlib_audio_resampler_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+    target_compile_options(stxlib_audio_resampler_bench PRIVATE ${stxlib_test_warnings})
+    add_executable(stxlib_audio_probe tools/audio_probe/audio_probe.cpp)
+    target_link_libraries(stxlib_audio_probe PRIVATE stxlib::audio)
+    target_compile_options(stxlib_audio_probe PRIVATE ${stxlib_test_warnings})
     # stxlib::dbus by class (tests/dbus_tests.cpp): every type's encoding
     # byte for byte against the specification's layout, malformed input of
     # each kind refused, recorded bus conversations replayed at every cut,
@@ -2423,8 +2566,11 @@ if(STXLIB_TESTS)
     # cross-architecture determinism evidence on an FMA machine. Its kernel
     # objects define the library's math symbols, so the linker never pulls
     # the library's own math objects into it. `--exhaustive` and `--bench`
-    # stay out of ctest. From stx_auxlib b6e330a.
+    # stay out of ctest. From stx_auxlib b6e330a. Each binary runs as one
+    # ctest entry per function family (`--part`, math_tests.cpp's
+    # part_names), so each entry stays inside the one-minute test budget.
     if(STXLIB_EXCEPTIONS)
+        set(stxlib_math_parts sincos exp log pow hypot inverse_trig remaining flush)
         add_executable(stxlib_math_tests tests/math_tests.cpp)
         add_executable(stxlib_math_dekker_tests tests/math_tests.cpp ${STXLIB_MATH_SOURCES})
         target_compile_definitions(stxlib_math_dekker_tests PRIVATE STXLIB_MATH_DEKKER STXLIB_MATH_VARIANT=native)
@@ -2435,7 +2581,14 @@ if(STXLIB_TESTS)
             # The test's inlined double-double reference (tests/reference/wide.hpp)
             # needs contraction off too: contracted, its own self-check fails.
             target_compile_options(${math_test} PRIVATE ${stxlib_frame_pointers} ${stxlib_math_options})
-            add_test(NAME ${math_test} COMMAND ${math_test})
+            # stxlib_math_tests runs once per forced level below where the
+            # build dispatches (the machine's own level among them), so not
+            # also unforced.
+            if(NOT (math_test STREQUAL "stxlib_math_tests" AND STXLIB_MATH_DISPATCH))
+                foreach(part IN LISTS stxlib_math_parts)
+                    add_test(NAME ${math_test}_${part} COMMAND ${math_test} --part ${part})
+                endforeach()
+            endif()
         endforeach()
         # exp2, expm1, log1p, sin and cos (roadmap R1): accuracy against the
         # references, the float screen (with `--exhaustive`, every float: with
@@ -2449,11 +2602,7 @@ if(STXLIB_TESTS)
             target_include_directories(${math_test} PRIVATE
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/src)
             target_compile_options(${math_test} PRIVATE ${stxlib_frame_pointers} ${stxlib_math_options})
-            # stxlib_math_tests runs once per forced level below where the
-            # build dispatches, so not also unforced.
-            if(NOT (math_test STREQUAL "stxlib_math_tests" AND STXLIB_MATH_DISPATCH))
-                add_test(NAME ${math_test} COMMAND ${math_test})
-            endif()
+            add_test(NAME ${math_test} COMMAND ${math_test})
         endforeach()
         # Both paths of the switched kernels (src/algorithms/math/paths.hpp):
         # region.cpp and trig_region.cpp are library kernel sources; the test
@@ -2480,9 +2629,11 @@ if(STXLIB_TESTS)
         # (tests/forced_level.hpp), as for fft, fft_walk and conv.
         if(STXLIB_MATH_DISPATCH)
             foreach(level IN ITEMS scalar vector128 avx2_fma)
-                add_test(NAME stxlib_math_tests_${level} COMMAND stxlib_math_tests)
-                set_tests_properties(stxlib_math_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}"
-                    SKIP_RETURN_CODE 77)
+                foreach(part IN LISTS stxlib_math_parts)
+                    add_test(NAME stxlib_math_tests_${level}_${part} COMMAND stxlib_math_tests --part ${part})
+                    set_tests_properties(stxlib_math_tests_${level}_${part} PROPERTIES
+                        ENVIRONMENT "STX_SIMD_LEVEL=${level}" SKIP_RETURN_CODE 77)
+                endforeach()
             endforeach()
         endif()
     endif()

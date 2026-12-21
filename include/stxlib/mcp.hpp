@@ -19,7 +19,7 @@
 //   bridge). Handlers are named functions with a binding pointer, never
 //   lambdas.
 // - MCP's tools, resources (and templates), prompts, progress, cancellation
-//   and change notifications.
+//   and change notifications; the skills extension (SEP-2640, below).
 // - Tasks and channels (channels.hpp): the input's message event parses and
 //   dispatches on the loop's thread, a pool of handler tasks runs calls,
 //   and replies reach the output through the loop's lanes, never by a
@@ -251,6 +251,79 @@ class PromptReply;
 
 using PromptHandler = void (*)(void* binding, const PromptRequest& request, PromptReply& reply) noexcept;
 
+// ---- skills (SEP-2640) -----------------------------------------------------------
+//
+// The skills extension (io.modelcontextprotocol/skills, SEP-2640, Final): a
+// skill is a directory of files with SKILL.md at its root, served as
+// resources under skill://<skill path>/<file path> and enumerated with
+// skills/list and skills/get, each entry a complete manifest (every file's
+// URI, sha256 digest and size). The server declares the extension with
+// directoryRead true and answers resources/directory/read for every
+// directory of the skill namespace (non-recursive; skill roots and their
+// subdirectories, and the prefix levels above the roots).
+//
+// Skills here are static content: bind_skill copies the content once,
+// computes every digest and size once, and the bound skill never changes.
+// There is no mutation; to change a skill, unbind it and bind the new one.
+// The server writes SKILL.md itself: the YAML frontmatter from the
+// structured fields (every value a double-quoted scalar, so the YAML reads
+// back to exactly the JSON of the entry's frontmatter) and then the body the
+// caller gives, so the frontmatter of the file and of the entry cannot
+// disagree.
+
+inline constexpr TextView skills_extension = "io.modelcontextprotocol/skills";
+// SEP-2640's limits, refused at bind: files of one skill, SKILL.md included,
+// and their bytes in total.
+inline constexpr usize skill_file_limit = 512;
+inline constexpr usize skill_byte_limit = 16 * 1024 * 1024;
+// The Agent Skills specification's bounds on the name (bytes of a-z, 0-9
+// and '-') and the description (Unicode scalar values).
+inline constexpr usize skill_name_limit = 64;
+inline constexpr usize skill_description_limit = 1024;
+
+// One member of the frontmatter's metadata map: a string to a string.
+struct SkillMetadata final {
+    TextView key{};
+    TextView value{};
+};
+
+// SKILL.md's frontmatter. `name`: 1 to 64 of a-z, 0-9 and '-', neither
+// starting nor ending with '-' and with no "--" (the Agent Skills rule).
+// `description`: 1 to 1024 characters. `metadata`: keys non-empty and
+// unique; keys under "io.modelcontextprotocol/" are reserved for MCP
+// extensions and refused. Written in this order, metadata in the order
+// given.
+struct SkillFrontmatter final {
+    TextView name{};
+    TextView description{};
+    View<SkillMetadata> metadata{};
+};
+
+// A supporting file: `path` within the skill ("controls/buttons.md"),
+// segments of A-Z, a-z, 0-9, '-', '.', '_' and '~' (RFC 3986's unreserved
+// characters, so a URI needs no escapes) separated by '/', none empty, "."
+// or "..". `mime_type` empty: from the extension (.md text/markdown, .txt
+// text/plain, .json application/json; otherwise application/octet-stream).
+// A file of a text type whose bytes are UTF-8 is read back as text, any
+// other as a blob.
+struct SkillFile final {
+    TextView path{};
+    View<Byte> bytes{};
+    TextView mime_type{};
+};
+
+// A skill to bind. `path`: the skill path, "gui-forms/gui-forms-interface":
+// segments as a file path's, the first in the URI's authority; the last
+// must equal frontmatter.name. `body`: SKILL.md after its frontmatter.
+// `files`: the supporting files, not SKILL.md (the server writes it). Every
+// view is read during bind only.
+struct SkillSpec final {
+    TextView path{};
+    SkillFrontmatter frontmatter{};
+    TextView body{};
+    View<SkillFile> files{};
+};
+
 // ---- requests and replies ----------------------------------------------------------
 
 // MCP's log levels (RFC 5424's), least severe first.
@@ -460,6 +533,10 @@ struct ServerOptions final {
     // The JSON reader's limits for each message (input_bytes and
     // string_bytes are raised to message_limit).
     JsonLimits json_limits{};
+    // Entries on one page of skills/list and of resources/directory/read
+    // (1 to 4096); a page also ends before it would pass message_limit
+    // (entries are never split). The rest follows a nextCursor.
+    usize page_entries{64};
 };
 
 // Why serving ended.
@@ -570,6 +647,19 @@ public:
 
     [[nodiscard]] OperationStatus bind_prompt(const PromptSpec& spec, PromptHandler handler, void* binding) noexcept;
     [[nodiscard]] OperationStatus unbind_prompt(TextView name) noexcept;
+    // Binds a skill (SEP-2640, above): copies the content, writes SKILL.md,
+    // and computes every file's digest and size. Failures: invalid_argument
+    // for a bad skill path, name, description, metadata or file path, a last
+    // path segment other than the name, a file path given twice (or
+    // SKILL.md, or a path that is also another file's directory);
+    // limit_exceeded for more than skill_file_limit files or more than
+    // skill_byte_limit bytes, SKILL.md included; already_exists for a skill
+    // path bound already or one inside or around another skill's (skills do
+    // not nest here); out_of_memory. Clients get resources list_changed
+    // (SKILL.md is listed in resources/list).
+    [[nodiscard]] OperationStatus bind_skill(const SkillSpec& spec) noexcept;
+    // Removes the skill at `path` whole. not_found when none is bound there.
+    [[nodiscard]] OperationStatus unbind_skill(TextView path) noexcept;
 
     // ---- serving ----
 

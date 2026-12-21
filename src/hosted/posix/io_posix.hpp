@@ -21,8 +21,8 @@ namespace posix {
 
 // Bytes for one listener's path record: a length and the path (the size of
 // sockaddr_un's sun_path everywhere we build: 104 on macOS and FreeBSD, 108
-// on Linux, checked in io_posix.cpp).
-inline constexpr usize listener_path_bytes = 112;
+// on Linux, 126 on Haiku, checked in io_posix.cpp).
+inline constexpr usize listener_path_bytes = 128;
 
 [[nodiscard]] usize listener_bytes(u32 listeners) noexcept;
 [[nodiscard]] ForeignCode errno_code(int error) noexcept;

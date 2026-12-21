@@ -26,6 +26,7 @@
 #include "core/host_failure.hpp"
 
 #include <cerrno>
+#include <cstring>
 
 #include <fcntl.h>
 #include <poll.h>
@@ -36,6 +37,13 @@
 namespace stxlib::audio::detail {
 
 namespace {
+
+// The length of a fixed field's text: up to its first NUL, or the whole
+// field (oss_audioinfo's devnode and name need not end in one).
+usize bounded_length(const char* const field, const usize capacity) noexcept {
+    const void* const end = std::memchr(field, '\0', capacity);
+    return end == nullptr ? capacity : static_cast<usize>(static_cast<const char*>(end) - field);
+}
 
 constexpr usize device_thread_stack = 262144;
 constexpr usize path_capacity = 64;
@@ -58,6 +66,9 @@ struct Unit final {
     DeviceFormat format{};
     u32 frame_bytes{0};
     Buffer<Byte> bytes{};
+    // Playback: filled once; found empty since (one underflow per spell).
+    bool primed{false};
+    bool dry{false};
 };
 
 // The device path: the id as given (an OSS devnode such as /dev/dsp1), or
@@ -82,12 +93,21 @@ int open_unit(Unit& unit, const DeviceText& id, const Direction direction, const
     if (fd < 0) return errno;
     unit.fd = fd;
     unit.direction = direction;
-    // The fragment request comes before the format (sound(4)): about a
-    // quarter of the buffering each, four of them.
-    const u64 bytes_wanted = static_cast<u64>(buffering.count_milliseconds()) * rate / 4000U * 4U * channels;
+    // The fragment request comes before the format (sound(4)): fragments
+    // of about 10 ms (the period, the inventory's step; a power of two
+    // bytes, the nearest below one and a half periods), as many as the
+    // buffering (the inventory's ceiling) holds.
+    const u64 frame_wanted = 4U * channels;
+    const u64 period_bytes = static_cast<u64>(rate) / 100U * frame_wanted;
     int log2_bytes = 8;
-    while (log2_bytes < 16 && (static_cast<u64>(1) << static_cast<u32>(log2_bytes + 1)) <= bytes_wanted) ++log2_bytes;
-    int fragments = (4 << 16) | log2_bytes;
+    while (log2_bytes < 16 && (static_cast<u64>(1) << static_cast<u32>(log2_bytes + 1)) * 2U <= period_bytes * 3U) {
+        ++log2_bytes;
+    }
+    const u64 total_wanted = static_cast<u64>(buffering.count_milliseconds()) * rate / 1000U * frame_wanted;
+    u64 count = total_wanted >> static_cast<u32>(log2_bytes);
+    if (count < 2) count = 2;
+    if (count > 0x7FFF) count = 0x7FFF;
+    int fragments = static_cast<int>((count << 16U) | static_cast<u64>(log2_bytes));
     static_cast<void>(control(fd, SNDCTL_DSP_SETFRAGMENT, &fragments));
     const int formats[3] = {AFMT_S32_LE, AFMT_S24_LE, AFMT_S16_LE};
     const SampleFormat ours[3] = {SampleFormat::s32, SampleFormat::s24_packed, SampleFormat::s16};
@@ -133,8 +153,15 @@ int open_unit(Unit& unit, const DeviceText& id, const Direction direction, const
     if (period == 0) period = 64;
     if (period > maximum_device_frames) period = maximum_device_frames;
     unit.format.period_frames = period;
-    unit.format.latency = Duration::nanoseconds(static_cast<i64>(total_bytes / unit.frame_bytes) * 1000000000LL /
-                                                static_cast<i64>(unit.format.rate));
+    // Playback's queue is the inventory, which the engine adds; capture
+    // waits a fragment.
+    unit.format.latency =
+        direction == Direction::playback
+            ? Duration()
+            : Duration::nanoseconds(static_cast<i64>(period) * 1000000000LL / static_cast<i64>(unit.format.rate));
+    unit.format.queue_frames = direction == Direction::playback ? total_bytes / unit.frame_bytes : 0U;
+    unit.primed = false;
+    unit.dry = false;
     OperationResult<Buffer<Byte>> made = Buffer<Byte>::allocate_zeroed(static_cast<usize>(period) * unit.frame_bytes);
     if (made.failed()) {
         close_fd(unit.fd);
@@ -174,6 +201,7 @@ private:
     static void run(const StopSignal& stop, void* context) noexcept;
     bool handle_error(Unit& unit, int error) noexcept;
     bool write_period(Unit& unit) noexcept;
+    bool write_frames(Unit& unit, u32 frames, const DeviceTiming& timing) noexcept;
     bool read_available(Unit& unit) noexcept;
 
     Engine* engine_{nullptr};
@@ -294,16 +322,38 @@ bool OssBackend::handle_error(Unit& unit, const int error) noexcept {
     return !lost_;
 }
 
+// Tops the queue up to the inventory's level, a period at a time; false
+// when the unit is gone.
 bool OssBackend::write_period(Unit& unit) noexcept {
     Engine& engine = *engine_;
     int queued = 0;
     DeviceTiming timing{};
     timing.now = IntervalTime::now();
+    u32 queued_frames = 0;
     if (control(unit.fd, SNDCTL_DSP_GETODELAY, &queued) == 0 && queued > 0) {
-        timing.delay = Duration::nanoseconds(static_cast<i64>(queued / static_cast<int>(unit.frame_bytes)) * 1000000000LL /
-                                             static_cast<i64>(unit.format.rate));
+        queued_frames = static_cast<u32>(queued) / unit.frame_bytes;
+        timing.delay =
+            Duration::nanoseconds(static_cast<i64>(queued_frames) * 1000000000LL / static_cast<i64>(unit.format.rate));
     }
-    const u32 frames = unit.format.period_frames;
+    // An empty queue after the first fill is an underrun (once a spell).
+    if (unit.primed && queued_frames == 0) {
+        if (!unit.dry) engine.note_output_underflow();
+        unit.dry = true;
+    } else if (queued_frames >= unit.format.period_frames) {
+        unit.dry = false;
+    }
+    u32 wanted = engine.output_wanted(queued_frames);
+    while (wanted != 0) {
+        const u32 frames = wanted < unit.format.period_frames ? wanted : unit.format.period_frames;
+        if (!write_frames(unit, frames, timing)) return false;
+        wanted -= frames;
+        unit.primed = true;
+    }
+    return true;
+}
+
+bool OssBackend::write_frames(Unit& unit, const u32 frames, const DeviceTiming& timing) noexcept {
+    Engine& engine = *engine_;
     engine.render(unit.bytes.mutable_view().data(), frames, timing);
     const usize total = static_cast<usize>(frames) * unit.frame_bytes;
     usize written = 0;
@@ -351,20 +401,25 @@ void OssBackend::run(const StopSignal& stop, void* const context) noexcept {
     const DeviceFormat& paced = backend.output_.fd >= 0 ? backend.output_.format : backend.input_.format;
     raise_audio_thread_priority(
         Duration::nanoseconds(static_cast<i64>(paced.period_frames) * 1000000000LL / (paced.rate == 0 ? 1 : paced.rate)));
+    // Playback is paced by a period's timeout, not POLLOUT: the queue holds
+    // only the inventory's level, so the device always has room and POLLOUT
+    // would never wait.
+    int timeout_ms = 1000;
+    if (backend.output_.fd >= 0) {
+        const u64 rate = backend.output_.format.rate == 0 ? 1 : backend.output_.format.rate;
+        timeout_ms = static_cast<int>(static_cast<u64>(backend.output_.format.period_frames) * 1000U / rate);
+        if (timeout_ms < 1) timeout_ms = 1;
+    }
     while (!stop.requested() && !backend.lost_) {
-        pollfd wait[3]{};
+        pollfd wait[2]{};
         nfds_t count = 0;
-        if (backend.output_.fd >= 0) {
-            wait[count] = pollfd{backend.output_.fd, POLLOUT, 0};
-            ++count;
-        }
         if (backend.input_.fd >= 0) {
             wait[count] = pollfd{backend.input_.fd, POLLIN, 0};
             ++count;
         }
         wait[count] = pollfd{backend.wake_[0], POLLIN, 0};
         ++count;
-        const int ready = ::poll(wait, count, 1000);
+        const int ready = ::poll(wait, count, timeout_ms);
         if (ready < 0 && errno != EINTR) break;
         if (stop.requested()) break;
         if (backend.input_.fd >= 0 && !backend.read_available(backend.input_)) break;
@@ -399,8 +454,8 @@ OperationStatus list_oss_devices(DeviceList& devices) noexcept {
         oss_audioinfo info{};
         info.dev = index;
         if (control(mixer, SNDCTL_AUDIOINFO, &info) != 0) continue;
-        const usize node_count = __builtin_strnlen(info.devnode, sizeof(info.devnode));
-        const usize name_count = __builtin_strnlen(info.name, sizeof(info.name));
+        const usize node_count = bounded_length(info.devnode, sizeof(info.devnode));
+        const usize name_count = bounded_length(info.name, sizeof(info.name));
         const OperationResult<TextView> node = validate_utf8(info.devnode, node_count);
         const OperationResult<TextView> name = validate_utf8(info.name, name_count);
         if (node.failed()) continue;

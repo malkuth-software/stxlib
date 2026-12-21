@@ -69,7 +69,11 @@ allowed = [
   { pattern = "emutls_v.*", reason = "emulated thread-local control blocks" },
   { symbol = "tls_index", reason = "PE thread-local slot index" },
   { symbol = "stack_chk_fail", reason = "stack protector failure exit" },
+  # ELF, Mach-O and MinGW: __stack_chk_fail, and __stack_chk_guard where the canary is
+  # a global (Linux aarch64, FreeBSD, Darwin); x86-64 Linux reads it from TLS.
   { symbol = "stack_chk_guard", reason = "stack protector canary" },
+  { symbol = "security_check_cookie", reason = "stack protector check on the MSVC target (-fstack-protector-strong there)" },
+  { symbol = "security_cookie", reason = "the MSVC target's stack canary, set by the startup shim (security_cookie.cpp)" },
   { symbol = "chkstk_ms", reason = "MinGW stack probe for large frames" },
   { symbol = "chkstk", reason = "MSVC stack probe for large frames" },
   { symbol = "fltused", reason = "MSVC floating-point marker; the own runtime defines it, as the CRT does" },

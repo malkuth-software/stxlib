@@ -355,6 +355,8 @@ struct DocumentTables final {
     char* arena{nullptr};
     usize arena_count{0};
     u32 element_count{0};
+    // The deepest element's depth (the root is 1); 0 for no document.
+    u32 depth{0};
 };
 
 // The tables a read fills, with their capacities (entries; bytes for the
@@ -425,6 +427,10 @@ public:
     [[nodiscard]] usize total_attribute_count() const noexcept;
     // Decoded bytes of names, values and text together.
     [[nodiscard]] usize arena_bytes() const noexcept;
+    // The depth of the deepest element (the root is 1), 0 for the empty
+    // document: at most the read's Limits::maximum_depth. A Walk from any
+    // element reports depths of at most this (DepthWalk).
+    [[nodiscard]] u32 depth() const noexcept;
 
     [[nodiscard]] NodeKind kind(NodeRef node) const noexcept;
     [[nodiscard]] bool is_element(NodeRef node) const noexcept;
@@ -534,6 +540,101 @@ private:
     u32 node_;
     u32 depth_;
     Phase phase_;
+};
+
+// ---- depth-typed walks ---------------------------------------------------------
+// A walk whose depths are a type bounded by Limit, for consumers that keep
+// one entry per open element in fixed storage (a parent stack): a
+// DepthStack<Element, Limit> is indexed only by a Depth<Limit>, which only
+// a DepthWalk<Limit> mints, so no index into the stack can pass its end and
+// the stack needs no bound check and no guard at the write. The bound is the
+// document's: a DepthWalk refuses, once at construction, a document deeper
+// than Limit (Document::depth), and a walk from any element of an admitted
+// document reports depths of at most that. A consumer that reads its
+// documents with Limits::maximum_depth <= Limit is never refused.
+
+// A walk depth: 1 for the walked element, at most Limit; 0 is the slot
+// above it (the parent of depth 1), and the default.
+template <u32 Limit>
+class Depth final {
+    static_assert(Limit >= 1U && Limit <= depth_ceiling, "Depth: Limit must be 1 to depth_ceiling");
+
+public:
+    constexpr Depth() noexcept = default;
+
+    [[nodiscard]] constexpr u32 value() const noexcept { return value_; }
+    // Whether this is the walked element's depth.
+    [[nodiscard]] constexpr bool is_top() const noexcept { return value_ == 1U; }
+    // The depth of the element that holds this one: one less, and 0 stays 0.
+    [[nodiscard]] constexpr Depth parent() const noexcept {
+        Depth result{};
+        result.value_ = value_ == 0U ? 0U : value_ - 1U;
+        return result;
+    }
+
+    [[nodiscard]] friend constexpr bool operator==(const Depth left, const Depth right) noexcept {
+        return left.value_ == right.value_;
+    }
+
+private:
+    template <u32>
+    friend class DepthWalk;
+
+    // Within [0, Limit]: 0 by default, otherwise a DepthWalk's step.
+    u32 value_{0};
+};
+
+// One entry per depth, 0 to Limit, indexed only by Depth<Limit>: every
+// index is within the array by type. Elements are default-constructed.
+template <typename Element, u32 Limit>
+class DepthStack final {
+public:
+    constexpr DepthStack() noexcept = default;
+
+    [[nodiscard]] constexpr Element& operator[](const Depth<Limit> depth) noexcept { return slots_[depth.value()]; }
+    [[nodiscard]] constexpr const Element& operator[](const Depth<Limit> depth) const noexcept {
+        return slots_[depth.value()];
+    }
+
+private:
+    Element slots_[Limit + 1U]{};
+};
+
+template <u32 Limit>
+struct DepthStep final {
+    WalkEvent event{WalkEvent::finished};
+    NodeRef node{};
+    Depth<Limit> depth{};
+};
+
+// Walk's steps with typed depths. A document deeper than Limit is refused:
+// refused() is true and the first step is finished.
+template <u32 Limit>
+class DepthWalk final {
+public:
+    // Requirement: `element` is an element of `document`.
+    DepthWalk(const Document& document, const NodeRef element) noexcept
+        : walk_(document, element), refused_(document.depth() > Limit) {}
+    DepthWalk(const Document&& document, NodeRef element) = delete;
+
+    [[nodiscard]] bool refused() const noexcept { return refused_; }
+
+    [[nodiscard]] DepthStep<Limit> next() noexcept {
+        DepthStep<Limit> result{};
+        if (refused_) return result;
+        const WalkStep step = walk_.next();
+        result.event = step.event;
+        result.node = step.node;
+        // At most document.depth(), which construction found <= Limit.
+        result.depth.value_ = step.depth;
+        return result;
+    }
+    // As Walk::skip_content.
+    void skip_content() noexcept { walk_.skip_content(); }
+
+private:
+    Walk walk_;
+    bool refused_;
 };
 
 // Why a read failed and where.

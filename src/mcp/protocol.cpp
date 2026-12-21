@@ -11,7 +11,10 @@
 
 #include "mcp/server_state.hpp"
 
+#include "stxlib/casts.hpp"
 #include "stxlib/text.hpp"
+
+#include <cstring>
 
 namespace stxlib::mcp::detail {
 
@@ -238,6 +241,14 @@ void write_capabilities(JsonWriter& writer) noexcept {
     writer.key("logging");
     writer.begin_object();
     writer.end_object();
+    // SEP-2133's extensions: skills (SEP-2640), with directory reads.
+    writer.key("extensions");
+    writer.begin_object();
+    writer.key(skills_extension);
+    writer.begin_object();
+    writer.member_boolean("directoryRead", true);
+    writer.end_object();
+    writer.end_object();
     writer.end_object();
 }
 
@@ -456,6 +467,424 @@ void write_tool(JsonWriter& writer, const ToolBinding& tool) noexcept {
     writer.end_object();
 }
 
+// ---- skills (SEP-2640) ---------------------------------------------------------------
+
+constexpr TextView cursor_prefix = "after:";
+constexpr TextView directory_mime_type = "inode/directory";
+// Room kept on a page for what follows its entries: nextCursor (the prefix
+// and a path or name, counted apart), the caching hints and the closing
+// members.
+constexpr usize page_tail_bytes = 1024;
+
+// Byte comparisons, never a slice that might cut a sequence.
+bool starts_with(const TextView text, const TextView prefix) noexcept {
+    if (text.count() < prefix.count()) return false;
+    const bool result = prefix.empty() || std::memcmp(text.data(), prefix.data(), prefix.count()) == 0;
+    return result;
+}
+
+// Whether `inner` lies inside the directory `outer`: outer, then '/'.
+bool inside(const TextView inner, const TextView outer) noexcept {
+    if (inner.count() <= outer.count() || inner.data()[outer.count()] != '/') return false;
+    const bool result = starts_with(inner, outer);
+    return result;
+}
+
+usize segment_end(const TextView text, const usize start) noexcept {
+    usize end = start;
+    while (end < text.count() && text.data()[end] != '/') end = end + 1;
+    return end;
+}
+
+// A cursor this server issued: "after:" and the last path or name sent.
+bool read_cursor(const TextView cursor, TextView& after) noexcept {
+    if (cursor.count() <= cursor_prefix.count() || !starts_with(cursor, cursor_prefix)) return false;
+    after = slice(cursor, cursor_prefix.count(), cursor.count());
+    return true;
+}
+
+void write_skill_frontmatter(JsonWriter& writer, const SkillBinding& skill) noexcept {
+    writer.begin_object();
+    writer.member_string("name", skill.name.view());
+    writer.member_string("description", skill.description.view());
+    if (!skill.metadata.empty()) {
+        writer.key("metadata");
+        writer.begin_object();
+        for (usize index = 0; index < skill.metadata.count(); ++index) {
+            const SkillMetadataCopy& member = skill.metadata[index];
+            writer.member_string(member.key.view(), member.value.view());
+        }
+        writer.end_object();
+    }
+    writer.end_object();
+}
+
+// A skill entry: the SKILL.md URI, the frontmatter, and the complete
+// manifest (every file once, SKILL.md first, with digest and size).
+void write_skill_entry(JsonWriter& writer, const SkillBinding& skill) noexcept {
+    writer.begin_object();
+    writer.member_string("uri", skill.uri.view());
+    writer.key("frontmatter");
+    write_skill_frontmatter(writer, skill);
+    writer.key("resources");
+    writer.begin_array();
+    for (usize index = 0; index < skill.files.count(); ++index) {
+        const SkillFileCopy& file = skill.files[index];
+        writer.begin_object();
+        writer.member_string("uri", file.uri.view());
+        writer.member_string("digest", file.digest.view());
+        writer.key("size");
+        writer.unsigned_integer(static_cast<u64>(file.bytes.count()));
+        writer.end_object();
+    }
+    writer.end_array();
+    writer.end_object();
+}
+
+void write_file_resource(JsonWriter& writer, const SkillFileCopy& file, const TextView name) noexcept {
+    writer.begin_object();
+    writer.member_string("uri", file.uri.view());
+    writer.member_string("name", name);
+    writer.member_string("mimeType", file.mime_type.view());
+    writer.key("size");
+    writer.unsigned_integer(static_cast<u64>(file.bytes.count()));
+    writer.end_object();
+}
+
+// SKILL.md as a resource: named and described from the frontmatter.
+void write_skill_resource(JsonWriter& writer, const SkillBinding& skill) noexcept {
+    const SkillFileCopy& file = skill.files[0];
+    writer.begin_object();
+    writer.member_string("uri", file.uri.view());
+    writer.member_string("name", skill.name.view());
+    writer.member_string("description", skill.description.view());
+    writer.member_string("mimeType", file.mime_type.view());
+    writer.key("size");
+    writer.unsigned_integer(static_cast<u64>(file.bytes.count()));
+    writer.end_object();
+}
+
+// The paged lists' common ending: nextCursor when more follow, the caching
+// hints, and the result sent (or an internal error when the page could not
+// be written).
+void finish_page(ServerState& state, const Incoming& incoming, Utf8String& line, JsonWriter& writer, const bool more,
+                 const TextView last, OperationStatus status) noexcept {
+    if (more) {
+        Utf8String cursor;
+        if (status.succeeded()) status = cursor.assign(cursor_prefix);
+        if (status.succeeded()) status = cursor.append(last);
+        if (status.succeeded()) writer.member_string("nextCursor", cursor.view());
+    }
+    if (status.failed()) {
+        send_rpc_error(state, incoming.id_json, RpcError::internal_error, "the page could not be written");
+        return;
+    }
+    write_cache_hints(writer, incoming.modern, state.options.list_ttl_milliseconds);
+    close_result(writer, state, incoming.modern);
+    send_written(state, line, writer, incoming.id_json);
+}
+
+// skills/list: entries by path, at most page_entries a page and never past
+// the message limit; an entry is never split.
+void handle_skills_list(ServerState& state, const Incoming& incoming) noexcept {
+    TextView after{};
+    const Optional<TextView> cursor = param_text(incoming, "cursor");
+    const bool paged = cursor.present();
+    if (paged && !read_cursor(*cursor.value(), after)) {
+        send_rpc_error(state, incoming.id_json, RpcError::invalid_params, "unknown cursor");
+        return;
+    }
+    const usize limit = state.options.message_limit;
+    Utf8String line;
+    JsonWriter writer(line, limit);
+    open_result(writer, incoming.id_json);
+    writer.key("skills");
+    writer.begin_array();
+    Utf8String last;
+    OperationStatus status = OperationStatus::success();
+    bool more = false;
+    bool oversized = false;
+    {
+        ScopedLock lock(state.mutex);
+        usize written = 0;
+        for (usize index = 0; index < state.skills.count() && !more && !oversized; ++index) {
+            const SkillBinding& skill = *state.skills[index];
+            if (paged && compare_text(skill.path.view(), after) <= 0) continue;
+            if (written == state.options.page_entries) {
+                more = true;
+                continue;
+            }
+            Utf8String item;
+            JsonWriter item_writer(item, limit);
+            write_skill_entry(item_writer, skill);
+            const bool fits = line.count() + item.count() + page_tail_bytes + skill.path.count() <= limit;
+            if (item_writer.status().failed() || (written == 0 && !fits)) {
+                oversized = true;
+                continue;
+            }
+            if (!fits) {
+                more = true;
+                continue;
+            }
+            writer.raw(item.view());
+            if (status.succeeded()) status = last.assign(skill.path.view());
+            written = written + 1;
+        }
+    }
+    if (oversized) {
+        send_rpc_error(state, incoming.id_json, RpcError::internal_error,
+                       "a skill entry does not fit the message limit");
+        return;
+    }
+    writer.end_array();
+    finish_page(state, incoming, line, writer, more, last.view(), status);
+}
+
+// skills/get: the entry of the skill whose SKILL.md is `uri`, listed or
+// not; -32602 for any other URI (both eras: the extension's own code).
+void handle_skills_get(ServerState& state, const Incoming& incoming) noexcept {
+    const Optional<TextView> asked = param_text(incoming, "uri");
+    if (asked.absent()) {
+        send_rpc_error(state, incoming.id_json, RpcError::invalid_params, "skills/get needs a uri");
+        return;
+    }
+    const TextView uri = *asked.value();
+    Shared<SkillBinding> skill;
+    {
+        ScopedLock lock(state.mutex);
+        for (usize index = 0; index < state.skills.count() && skill.empty(); ++index) {
+            if ((*state.skills[index]).uri.view() == uri) skill = state.skills[index];
+        }
+    }
+    if (skill.empty()) {
+        send_error(state, incoming.id_json, static_cast<i32>(RpcError::invalid_params), "unknown skill", ErrorData::uri,
+                   uri);
+        return;
+    }
+    Utf8String line;
+    JsonWriter writer(line, state.options.message_limit);
+    open_result(writer, incoming.id_json);
+    writer.key("skill");
+    write_skill_entry(writer, *skill);
+    close_result(writer, state, incoming.modern);
+    send_written(state, line, writer, incoming.id_json);
+}
+
+// A direct child of a directory: a subdirectory, or a file of a skill.
+struct DirectoryChild final {
+    Utf8String name{};
+    bool directory{false};
+    Shared<SkillBinding> skill{};
+    usize file{0};
+};
+
+// Adds a child in name order, once (a directory is reached through each
+// file inside it).
+OperationStatus add_child(Vector<DirectoryChild>& children, const TextView name, const bool directory,
+                          const Shared<SkillBinding>& skill, const usize file) noexcept {
+    usize at = children.count();
+    for (usize index = 0; index < children.count(); ++index) {
+        const i32 order = compare_text(children[index].name.view(), name);
+        if (order == 0) return OperationStatus::success();
+        if (order > 0) {
+            at = index;
+            break;
+        }
+    }
+    DirectoryChild child;
+    const OperationStatus named = child.name.assign(name);
+    if (named.failed()) return named;
+    child.directory = directory;
+    if (!directory) {
+        child.skill = skill;
+        child.file = file;
+    }
+    const OperationStatus result = children.insert(at, static_cast<DirectoryChild&&>(child));
+    return result;
+}
+
+// The children of the directory skill://<rest>: the next segments of the
+// skill paths below it (prefix levels and skill roots, all directories),
+// or, inside a skill, the next segments of its file paths. A directory
+// exists exactly when it has a child (there are no empty ones).
+OperationStatus collect_children(ServerState& state, const TextView rest, Vector<DirectoryChild>& children) noexcept {
+    ScopedLock lock(state.mutex);
+    for (usize index = 0; index < state.skills.count(); ++index) {
+        const Shared<SkillBinding>& held = state.skills[index];
+        const SkillBinding& skill = *held;
+        const TextView path = skill.path.view();
+        if (inside(path, rest)) {
+            const usize start = rest.count() + 1;
+            const TextView next = slice(path, start, segment_end(path, start));
+            const OperationStatus added = add_child(children, next, true, held, 0);
+            if (added.failed()) return added;
+            continue;
+        }
+        TextView within{};
+        if (inside(rest, path)) {
+            within = slice(rest, path.count() + 1, rest.count());
+        } else if (path != rest) {
+            continue;
+        }
+        for (usize file = 0; file < skill.files.count(); ++file) {
+            const TextView file_path = skill.files[file].path.view();
+            usize start = 0;
+            if (!within.empty()) {
+                if (!inside(file_path, within)) continue;
+                start = within.count() + 1;
+            }
+            const usize end = segment_end(file_path, start);
+            const OperationStatus added =
+                add_child(children, slice(file_path, start, end), end < file_path.count(), held, file);
+            if (added.failed()) return added;
+        }
+    }
+    return OperationStatus::success();
+}
+
+void write_child(JsonWriter& writer, const TextView directory_uri, const DirectoryChild& child,
+                 OperationStatus& status) noexcept {
+    if (!child.directory) {
+        const SkillBinding& skill = *child.skill;
+        if (child.file == 0) {
+            write_skill_resource(writer, skill);
+        } else {
+            write_file_resource(writer, skill.files[child.file], child.name.view());
+        }
+        return;
+    }
+    Utf8String uri;
+    if (status.succeeded()) status = uri.assign(directory_uri);
+    if (status.succeeded()) status = uri.append("/");
+    if (status.succeeded()) status = uri.append(child.name.view());
+    writer.begin_object();
+    writer.member_string("uri", uri.view());
+    writer.member_string("name", child.name.view());
+    writer.member_string("mimeType", directory_mime_type);
+    writer.end_object();
+}
+
+// resources/directory/read: the direct children of a directory of the
+// skill namespace, by name, paged as skills/list; -32602 for a URI that is
+// not a directory (a file, or nothing).
+void handle_directory_read(ServerState& state, const Incoming& incoming) noexcept {
+    const Optional<TextView> asked = param_text(incoming, "uri");
+    if (asked.absent()) {
+        send_rpc_error(state, incoming.id_json, RpcError::invalid_params, "resources/directory/read needs a uri");
+        return;
+    }
+    const TextView uri = *asked.value();
+    TextView after{};
+    const Optional<TextView> cursor = param_text(incoming, "cursor");
+    const bool paged = cursor.present();
+    if (paged && !read_cursor(*cursor.value(), after)) {
+        send_rpc_error(state, incoming.id_json, RpcError::invalid_params, "unknown cursor");
+        return;
+    }
+    Vector<DirectoryChild> children;
+    OperationStatus status = OperationStatus::success();
+    if (starts_with(uri, skill_scheme) && uri.count() > skill_scheme.count() && uri.data()[uri.count() - 1] != '/') {
+        status = collect_children(state, slice(uri, skill_scheme.count(), uri.count()), children);
+    }
+    if (status.failed()) {
+        send_rpc_error(state, incoming.id_json, RpcError::internal_error, "the directory could not be read");
+        return;
+    }
+    if (children.empty()) {
+        send_error(state, incoming.id_json, static_cast<i32>(RpcError::invalid_params), "not a directory",
+                   ErrorData::uri, uri);
+        return;
+    }
+    const usize limit = state.options.message_limit;
+    Utf8String line;
+    JsonWriter writer(line, limit);
+    open_result(writer, incoming.id_json);
+    writer.key("resources");
+    writer.begin_array();
+    Utf8String last;
+    bool more = false;
+    bool oversized = false;
+    usize written = 0;
+    for (usize index = 0; index < children.count() && !more && !oversized && status.succeeded(); ++index) {
+        const DirectoryChild& child = children[index];
+        if (paged && compare_text(child.name.view(), after) <= 0) continue;
+        if (written == state.options.page_entries) {
+            more = true;
+            continue;
+        }
+        Utf8String item;
+        JsonWriter item_writer(item, limit);
+        write_child(item_writer, uri, child, status);
+        const bool fits = line.count() + item.count() + page_tail_bytes + child.name.count() <= limit;
+        if (item_writer.status().failed() || (written == 0 && !fits)) {
+            oversized = true;
+            continue;
+        }
+        if (!fits) {
+            more = true;
+            continue;
+        }
+        writer.raw(item.view());
+        if (status.succeeded()) status = last.assign(child.name.view());
+        written = written + 1;
+    }
+    if (oversized) {
+        send_rpc_error(state, incoming.id_json, RpcError::internal_error, "a resource does not fit the message limit");
+        return;
+    }
+    writer.end_array();
+    finish_page(state, incoming, line, writer, more, last.view(), status);
+}
+
+// resources/read of a skill file: served here from the bound content, as
+// text when the file is, else as a blob. False when `uri` names no skill
+// file (the bindings are tried next).
+bool read_skill_file(ServerState& state, const Incoming& incoming, const TextView uri) noexcept {
+    if (!starts_with(uri, skill_scheme)) return false;
+    const TextView rest = slice(uri, skill_scheme.count(), uri.count());
+    Shared<SkillBinding> skill;
+    usize found = 0;
+    {
+        ScopedLock lock(state.mutex);
+        for (usize index = 0; index < state.skills.count() && skill.empty(); ++index) {
+            const SkillBinding& candidate = *state.skills[index];
+            if (!inside(rest, candidate.path.view())) continue;
+            for (usize file = 0; file < candidate.files.count(); ++file) {
+                if (candidate.files[file].uri.view() != uri) continue;
+                skill = state.skills[index];
+                found = file;
+                break;
+            }
+        }
+    }
+    if (skill.empty()) return false;
+    call_started(state, RequestKind::resource_read, uri);
+    const SkillFileCopy& file = (*skill).files[found];
+    Utf8String line;
+    JsonWriter writer(line, state.options.message_limit);
+    open_result(writer, incoming.id_json);
+    writer.key("contents");
+    writer.begin_array();
+    writer.begin_object();
+    writer.member_string("uri", file.uri.view());
+    writer.member_string("mimeType", file.mime_type.view());
+    const View<Byte> bytes = file.bytes.view();
+    const OperationResult<TextView> text = validate_utf8(byte_view<const char>(bytes.data()), bytes.count());
+    if (file.text && text.succeeded()) {
+        writer.member_string("text", *text.value());
+    } else {
+        writer.key("blob");
+        writer.base64(bytes);
+    }
+    writer.end_object();
+    writer.end_array();
+    write_cache_hints(writer, incoming.modern, state.options.read_ttl_milliseconds);
+    close_result(writer, state, incoming.modern);
+    send_written(state, line, writer, incoming.id_json);
+    call_finished(state, RequestKind::resource_read, uri);
+    return true;
+}
+
 void write_resource(JsonWriter& writer, const ResourceBinding& resource) noexcept {
     writer.begin_object();
     writer.member_string(resource.is_template ? TextView("uriTemplate") : TextView("uri"), resource.uri.view());
@@ -520,6 +949,11 @@ void handle_list(ServerState& state, const Incoming& incoming, const ListMethod 
             for (usize index = 0; index < state.resources.count(); ++index) {
                 const ResourceBinding& resource = *state.resources[index];
                 if (resource.is_template == templates) write_resource(writer, resource);
+            }
+            // Each skill's SKILL.md (its other files are found through its
+            // entry and through directory reads).
+            for (usize index = 0; index < state.skills.count() && !templates; ++index) {
+                write_skill_resource(writer, *state.skills[index]);
             }
             writer.end_array();
         }
@@ -633,6 +1067,7 @@ void handle_read(ServerState& state, Incoming& incoming) noexcept {
         return;
     }
     const TextView uri = *asked.value();
+    if (read_skill_file(state, incoming, uri)) return;
     Shared<ResourceBinding> resource;
     Vector<TemplateParameter> parameters;
     {
@@ -1003,6 +1438,15 @@ void handle_request(ServerState& state, JsonDocument& document, const JsonRef ro
     } else if (method == TextView("prompts/list")) {
         call_started(state, RequestKind::listing, method);
         handle_list(state, incoming, ListMethod::prompts);
+    } else if (method == TextView("skills/list")) {
+        call_started(state, RequestKind::listing, method);
+        handle_skills_list(state, incoming);
+    } else if (method == TextView("skills/get")) {
+        call_started(state, RequestKind::listing, method);
+        handle_skills_get(state, incoming);
+    } else if (method == TextView("resources/directory/read")) {
+        call_started(state, RequestKind::listing, method);
+        handle_directory_read(state, incoming);
     } else {
         listing = false;
         if (method == TextView("tools/call")) {

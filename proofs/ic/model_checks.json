@@ -59,8 +59,8 @@
       "declaration_sha256": "f5e7eae0846a579264f1fd4d216faf1821fc9753d8b38e689bec8747c77a6321",
       "sources": {
         "proofs/genmc/stxlib_context_wake.c": "bffa2e2769ebbe81c9566e5b2460cd0a569bb7695e9652ed0b713217df69a26d",
-        "src/core/channels.cpp": "917b0fa6843ef1edbc77ed327eb1e582a4c37f492944d9b7ec1108b0ebbc9036",
-        "include/stxlib/channels.hpp": "a1b3115f38ee8089a57b1cbbdd58c0aeb7a4ab4c5c28256fb2cf8084ff4181b6"
+        "src/core/channels.cpp": "59715f02d846d363e7cbef6d06b2e02937950f05eb090d230992d8fdd3e94ada",
+        "include/stxlib/channels.hpp": "b371cc75ac8d5f52c56bd1ff6e58d8a05a540762955f2b9ae87225d06f6ffd94"
       },
       "level": "model-checked",
       "tool": "GenMC",
@@ -69,13 +69,13 @@
         "the model's steps are the code's (Context::cancel, ContextWaiter, select_receivable and ChannelNotifier in src/core/channels.cpp)",
         "GenMC explores every execution RC11 allows for the model's bounded threads"
       ],
-      "recorded": "2026-12-14",
+      "recorded": "2026-12-20",
       "runs": [
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_context_wake.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.12s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_context_wake.c",
@@ -100,20 +100,20 @@
     {
       "id": "stxlib.detail.batchqueue.handoff_weak_memory",
       "declaration": "include/stxlib/batch_queue.ic.toml",
-      "declaration_sha256": "4823cf3051532ec133ae452a0a74672981484f1099e9dff13e340d6dcfc65e7a",
+      "declaration_sha256": "36bb5bdce8c490ec67fad1566da0584e7a9af3057865190cf860b2a7cadea147",
       "sources": {
-        "proofs/genmc/stxlib_batch_queue.c": "0f52006c02997e351eb33e9ca576f4e48c876da0fc1f1de9f457525b0d42794e",
-        "include/stxlib/detail/batch_queue.hpp": "2e4b99a64560b5dfd20aa8e6b259c228b252da09c0ccd40ce3e1e70d5b109bca"
+        "proofs/genmc/stxlib_batch_queue.c": "50beea0768c2fa1bab30fb3790cc7a31e7841056f85fed68602e7c76c0c09c78",
+        "include/stxlib/detail/batch_queue.hpp": "b7aed7eec101c6b5e1276abcdeefd2fd095d9bc53e9491276485c65f4918a33a"
       },
       "level": "model-checked",
       "tool": "GenMC",
-      "method": "GenMC (RC11 and IMM) over proofs/genmc/stxlib_batch_queue.c: four scenarios pass and four broken variants fail, under each model.",
+      "method": "GenMC (RC11 and IMM) over proofs/genmc/stxlib_batch_queue.c: five scenarios pass and five broken variants fail, under each model.",
       "premises": [
-        "the model's steps are the code's (push, take and close in include/stxlib/detail/batch_queue.hpp, each operation with its memory order)",
+        "the model's steps are the code's (push with its claim of the link, take, close and Batch::next in include/stxlib/detail/batch_queue.hpp, each operation with its memory order)",
         "two producers, two detaches and up to five nodes show every ordering of the protocol's operations on the one head word",
         "GenMC explores every execution RC11 (the default) and IMM (--imm) allow for the model's bounded loops; a push's retry bound exceeds the other writes to the head in every scenario, so no execution leaves a push unplaced (asserted)"
       ],
-      "recorded": "2026-12-12",
+      "recorded": "2026-12-20",
       "runs": [
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_batch_queue.c",
@@ -131,7 +131,7 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=3 proofs/genmc/stxlib_batch_queue.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.04s"
         },
         {
           "command": "genmc --disable-estimation --imm -- -DSCENARIO=1 proofs/genmc/stxlib_batch_queue.c",
@@ -159,6 +159,18 @@
         },
         {
           "command": "genmc --disable-estimation --imm -- -DSCENARIO=4 proofs/genmc/stxlib_batch_queue.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "WARNING: Atomic xchg support is experimental under dependency-tracking models!"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=5 proofs/genmc/stxlib_batch_queue.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc --disable-estimation --imm -- -DSCENARIO=5 proofs/genmc/stxlib_batch_queue.c",
           "expect": "pass",
           "ended": "pass",
           "last_line": "WARNING: Atomic xchg support is experimental under dependency-tracking models!"
@@ -207,6 +219,18 @@
         },
         {
           "command": "genmc --disable-estimation --imm -- -DSCENARIO=4 -DBROKEN_UNSEALED_TAKE proofs/genmc/stxlib_batch_queue.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "WARNING: Atomic xchg support is experimental under dependency-tracking models!"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=5 -DBROKEN_UNCLAIMED_PUSH proofs/genmc/stxlib_batch_queue.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc --disable-estimation --imm -- -DSCENARIO=5 -DBROKEN_UNCLAIMED_PUSH proofs/genmc/stxlib_batch_queue.c",
           "expect": "fail",
           "ended": "fail",
           "last_line": "WARNING: Atomic xchg support is experimental under dependency-tracking models!"

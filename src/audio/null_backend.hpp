@@ -2,10 +2,19 @@
 
 // The null backend: a device that plays into nothing and captures silence,
 // paced by the interval clock on a STXlib Thread. It runs on every host.
-// It is also the model backend for the machine tests: a test raises a host
-// event (a loss, a default change, a server loss, a failure), and the
-// device thread classifies and feeds it to the engine on its next period
-// exactly as a real backend's thread does with what its host reports.
+// It is also the model backend for the machine and inventory tests:
+//   - a test raises a host event (a loss, a default change, a server loss,
+//     a failure), and the device thread classifies and feeds it to the
+//     engine on its next period exactly as a real backend's thread does
+//     with what its host reports;
+//   - the device keeps a queue as a real one does: each period it plays one
+//     period from the queue (a short queue is an underflow, reported once
+//     per dry spell), then the backend tops the queue up to the inventory's
+//     level (Engine::output_wanted). stall(n) skips n top-ups, as a busy
+//     machine would;
+//   - input_skew_ppm runs the capture clock that much fast (or slow) of
+//     the playback clock, for the duplex drift control.
+// Its device ids are "" (the default) and "null"; any other is not found.
 
 #include "stxlib/atomic_word.hpp"
 #include "stxlib/threads.hpp"
@@ -20,6 +29,12 @@ struct NullDeviceSetup final {
     SampleFormat format{SampleFormat::f32};
     u32 output_channels{2};
     u32 input_channels{2};
+    // The device's queue in frames (DeviceFormat::queue_frames); 0 takes
+    // what the inventory asks.
+    u32 queue_frames{0};
+    // The capture clock's offset from the playback clock, in parts per
+    // million, within +-100000.
+    i32 input_skew_ppm{0};
     // A reroute after a loss finds a device while this is true.
     bool default_available{true};
     // Pace by the clock; false runs periods back to back (tests).
@@ -53,6 +68,9 @@ public:
     // Any thread: handled on the device thread's next period.
     void raise(NullEvent event) noexcept;
     void set_default_available(bool available) noexcept;
+    // Any thread: the next `periods` periods play from the queue without
+    // topping it up.
+    void stall(u32 periods) noexcept;
     // Periods the device thread has run; render calls made.
     [[nodiscard]] u64 periods() const noexcept;
     // Waits until the device thread has run `count` more periods than now,
@@ -60,10 +78,14 @@ public:
     [[nodiscard]] bool wait_periods(u64 count, Duration timeout) const noexcept;
     // Reroutes taken.
     [[nodiscard]] u32 reroutes() const noexcept;
+    // Frames the output queue holds after the last period.
+    [[nodiscard]] u32 queued() const noexcept { return queued_word_.load(MemoryOrder::acquire); }
 
 private:
     static void run(const StopSignal& stop, void* context) noexcept;
     void period() noexcept;
+    void play_period(const DeviceTiming& timing) noexcept;
+    [[nodiscard]] u32 input_frames_now() noexcept;
     void handle(NullEvent event) noexcept;
     void act(const Transition& taken, Direction direction) noexcept;
 
@@ -77,9 +99,17 @@ private:
     AtomicWord available_{1};
     AtomicWord periods_{0};
     AtomicWord reroutes_{0};
+    AtomicWord stall_{0};
+    AtomicWord queued_word_{0};
     // Set while the device delivers periods (start .. stop, or until a loss).
     AtomicWord delivering_{0};
     IntervalTime next_{};
+    // Device thread: the output queue in frames, whether it has been filled
+    // once, whether it is dry now; the capture clock's millionths of a frame.
+    u32 queued_{0};
+    bool primed_{false};
+    bool dry_{false};
+    u64 input_millionths_{0};
 };
 
 } // namespace stxlib::audio::detail

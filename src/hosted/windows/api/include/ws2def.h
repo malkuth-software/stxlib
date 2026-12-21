@@ -5,7 +5,6 @@
 #define STXWIN_WS2DEF_H
 
 #include "stxwin_supplement.h"
-#include "stxwin_types_more.h"
 
 #define ADDRINFOEX_VERSION_2 2
 #define ADDRINFOEX_VERSION_3 3

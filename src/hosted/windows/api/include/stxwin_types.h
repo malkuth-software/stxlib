@@ -88,6 +88,18 @@ typedef struct ACTIVATION_CONTEXT_DETAILED_INFORMATION ACTIVATION_CONTEXT_DETAIL
 typedef struct ACTIVATION_CONTEXT_QUERY_INDEX ACTIVATION_CONTEXT_QUERY_INDEX;
 typedef struct ACTIVATION_CONTEXT_RUN_LEVEL_INFORMATION ACTIVATION_CONTEXT_RUN_LEVEL_INFORMATION;
 typedef struct ADAPTER_STATUS ADAPTER_STATUS;
+typedef struct ADDRINFOA ADDRINFOA;
+typedef struct ADDRINFOEX2A ADDRINFOEX2A;
+typedef struct ADDRINFOEX2W ADDRINFOEX2W;
+typedef struct ADDRINFOEX3 ADDRINFOEX3;
+typedef struct ADDRINFOEX4 ADDRINFOEX4;
+typedef struct ADDRINFOEX5 ADDRINFOEX5;
+typedef struct ADDRINFOEX6 ADDRINFOEX6;
+typedef struct ADDRINFOEX7 ADDRINFOEX7;
+typedef struct ADDRINFOEXA ADDRINFOEXA;
+typedef struct ADDRINFOEXW ADDRINFOEXW;
+typedef struct ADDRINFOW ADDRINFOW;
+typedef struct ADDRINFO_DNS_SERVER ADDRINFO_DNS_SERVER;
 typedef struct ADMINISTRATOR_POWER_POLICY ADMINISTRATOR_POWER_POLICY;
 typedef struct ALLOC_CONSOLE_OPTIONS ALLOC_CONSOLE_OPTIONS;
 typedef struct ALTTABINFO ALTTABINFO;
@@ -461,6 +473,7 @@ typedef struct CRYPT_VERIFY_CERT_SIGN_STRONG_PROPERTIES_INFO CRYPT_VERIFY_CERT_S
 typedef struct CRYPT_VERIFY_CERT_SIGN_WEAK_HASH_INFO CRYPT_VERIFY_CERT_SIGN_WEAK_HASH_INFO;
 typedef struct CRYPT_VERIFY_MESSAGE_PARA CRYPT_VERIFY_MESSAGE_PARA;
 typedef struct CRYPT_X942_OTHER_INFO CRYPT_X942_OTHER_INFO;
+typedef struct CSADDR_INFO CSADDR_INFO;
 typedef struct CSPLATFORM CSPLATFORM;
 typedef struct CTL_ANY_SUBJECT_INFO CTL_ANY_SUBJECT_INFO;
 typedef struct CTL_CONTEXT CTL_CONTEXT;
@@ -992,6 +1005,7 @@ typedef struct INPUT_RECORD INPUT_RECORD;
 typedef struct INPUT_TRANSFORM INPUT_TRANSFORM;
 typedef struct INTERFACEDATA INTERFACEDATA;
 typedef struct INTERFACEINFO INTERFACEINFO;
+typedef struct IN_ADDR IN_ADDR;
 typedef struct IO_COUNTERS IO_COUNTERS;
 typedef struct IOleAdviseHolder IOleAdviseHolder;
 typedef struct IOleClientSite IOleClientSite;
@@ -1281,7 +1295,6 @@ typedef struct MSLLHOOKSTRUCT MSLLHOOKSTRUCT;
 typedef struct MULTIKEYHELPA MULTIKEYHELPA;
 typedef struct MULTIKEYHELPW MULTIKEYHELPW;
 typedef struct MULTI_QI MULTI_QI;
-typedef struct Matrix Matrix;
 typedef struct NAME_BUFFER NAME_BUFFER;
 typedef struct NCB NCB;
 typedef struct NCCALCSIZE_PARAMS NCCALCSIZE_PARAMS;
@@ -1532,6 +1545,7 @@ typedef struct RemSTGMEDIUM RemSTGMEDIUM;
 typedef struct SAFEARRAY SAFEARRAY;
 typedef struct SAFEARRAYBOUND SAFEARRAYBOUND;
 typedef struct SCHANNEL_ALG SCHANNEL_ALG;
+typedef struct SCOPE_ID SCOPE_ID;
 typedef struct SCOPE_TABLE_AMD64 SCOPE_TABLE_AMD64;
 typedef struct SCOPE_TABLE_ARM SCOPE_TABLE_ARM;
 typedef struct SCOPE_TABLE_ARM64 SCOPE_TABLE_ARM64;
@@ -1632,6 +1646,14 @@ typedef struct SIZE SIZE;
 typedef struct SLIST_ENTRY SLIST_ENTRY;
 typedef union SLIST_HEADER SLIST_HEADER;
 typedef struct SMALL_RECT SMALL_RECT;
+typedef struct SOCKADDR SOCKADDR;
+typedef struct SOCKADDR_DL SOCKADDR_DL;
+typedef struct SOCKADDR_IN SOCKADDR_IN;
+typedef struct SOCKADDR_STORAGE_LH SOCKADDR_STORAGE_LH;
+typedef struct SOCKADDR_STORAGE_XP SOCKADDR_STORAGE_XP;
+typedef struct SOCKET_ADDRESS SOCKET_ADDRESS;
+typedef struct SOCKET_ADDRESS_LIST SOCKET_ADDRESS_LIST;
+typedef struct SOCKET_PROCESSOR_AFFINITY SOCKET_PROCESSOR_AFFINITY;
 typedef struct SOLE_AUTHENTICATION_SERVICE SOLE_AUTHENTICATION_SERVICE;
 typedef struct SOUNDSENTRYA SOUNDSENTRYA;
 typedef struct SOUNDSENTRYW SOUNDSENTRYW;
@@ -1647,7 +1669,6 @@ typedef struct STATDATA STATDATA;
 typedef struct STATPROPSETSTG STATPROPSETSTG;
 typedef struct STATPROPSTG STATPROPSTG;
 typedef struct STATSTG STATSTG;
-typedef struct STGOPTIONS STGOPTIONS;
 typedef struct STICKYKEYS STICKYKEYS;
 typedef struct STYLEBUFA STYLEBUFA;
 typedef struct STYLEBUFW STYLEBUFW;
@@ -1806,6 +1827,9 @@ typedef struct WOW64_CONTEXT WOW64_CONTEXT;
 typedef struct WOW64_DESCRIPTOR_TABLE_ENTRY WOW64_DESCRIPTOR_TABLE_ENTRY;
 typedef struct WOW64_FLOATING_SAVE_AREA WOW64_FLOATING_SAVE_AREA;
 typedef struct WOW64_LDT_ENTRY WOW64_LDT_ENTRY;
+typedef struct WSABUF WSABUF;
+typedef struct WSACMSGHDR WSACMSGHDR;
+typedef struct WSAMSG WSAMSG;
 typedef struct WTSSESSION_NOTIFICATION WTSSESSION_NOTIFICATION;
 typedef struct XFORM XFORM;
 typedef struct XSAVE_AREA XSAVE_AREA;
@@ -2337,6 +2361,222 @@ struct ADAPTER_STATUS {
     WORD name_count;
 };
 
+/* ws2def.h */
+typedef unsigned short ADDRESS_FAMILY;
+
+/* ws2def.h */
+struct ADDRINFOA {
+    int ai_flags;
+    int ai_family;
+    int ai_socktype;
+    int ai_protocol;
+    size_t ai_addrlen;
+    CHAR *ai_canonname;
+    SOCKADDR *ai_addr;
+    ADDRINFOA *ai_next;
+};
+
+/* guiddef.h */
+typedef GUID *LPGUID;
+
+/* ws2def.h */
+struct ADDRINFOEX2A {
+    int ai_flags;
+    int ai_family;
+    int ai_socktype;
+    int ai_protocol;
+    size_t ai_addrlen;
+    CHAR *ai_canonname;
+    SOCKADDR *ai_addr;
+    void *ai_blob;
+    size_t ai_bloblen;
+    LPGUID ai_provider;
+    ADDRINFOEX2A *ai_next;
+    int ai_version;
+    CHAR *ai_fqdn;
+};
+
+/* winnt.h */
+typedef WCHAR *PWSTR;
+
+/* ws2def.h */
+struct ADDRINFOEX2W {
+    int ai_flags;
+    int ai_family;
+    int ai_socktype;
+    int ai_protocol;
+    size_t ai_addrlen;
+    PWSTR ai_canonname;
+    SOCKADDR *ai_addr;
+    void *ai_blob;
+    size_t ai_bloblen;
+    LPGUID ai_provider;
+    ADDRINFOEX2W *ai_next;
+    int ai_version;
+    PWSTR ai_fqdn;
+};
+
+/* ws2def.h */
+struct ADDRINFOEX3 {
+    int ai_flags;
+    int ai_family;
+    int ai_socktype;
+    int ai_protocol;
+    size_t ai_addrlen;
+    PWSTR ai_canonname;
+    SOCKADDR *ai_addr;
+    void *ai_blob;
+    size_t ai_bloblen;
+    LPGUID ai_provider;
+    ADDRINFOEX3 *ai_next;
+    int ai_version;
+    PWSTR ai_fqdn;
+    int ai_interfaceindex;
+};
+
+/* ws2def.h */
+struct ADDRINFOEX4 {
+    int ai_flags;
+    int ai_family;
+    int ai_socktype;
+    int ai_protocol;
+    size_t ai_addrlen;
+    PWSTR ai_canonname;
+    SOCKADDR *ai_addr;
+    void *ai_blob;
+    size_t ai_bloblen;
+    GUID *ai_provider;
+    ADDRINFOEX4 *ai_next;
+    int ai_version;
+    PWSTR ai_fqdn;
+    int ai_interfaceindex;
+    HANDLE ai_resolutionhandle;
+};
+
+/* ws2def.h */
+struct ADDRINFOEX5 {
+    int ai_flags;
+    int ai_family;
+    int ai_socktype;
+    int ai_protocol;
+    size_t ai_addrlen;
+    PWSTR ai_canonname;
+    SOCKADDR *ai_addr;
+    void *ai_blob;
+    size_t ai_bloblen;
+    GUID *ai_provider;
+    ADDRINFOEX5 *ai_next;
+    int ai_version;
+    PWSTR ai_fqdn;
+    int ai_interfaceindex;
+    HANDLE ai_resolutionhandle;
+    unsigned int ai_ttl;
+};
+
+/* shared.h */
+typedef unsigned long long ULONG64;
+
+/* ws2def.h */
+struct ADDRINFOEX6 {
+    int ai_flags;
+    int ai_family;
+    int ai_socktype;
+    int ai_protocol;
+    size_t ai_addrlen;
+    PWSTR ai_canonname;
+    SOCKADDR *ai_addr;
+    void *ai_blob;
+    size_t ai_bloblen;
+    GUID *ai_provider;
+    ADDRINFOEX5 *ai_next;
+    int ai_version;
+    PWSTR ai_fqdn;
+    int ai_interfaceindex;
+    HANDLE ai_resolutionhandle;
+    unsigned int ai_ttl;
+    unsigned int ai_numservers;
+    ADDRINFO_DNS_SERVER *ai_servers;
+    ULONG64 ai_responseflags;
+};
+
+/* ws2def.h */
+struct ADDRINFOEX7 {
+    int ai_flags;
+    int ai_family;
+    int ai_socktype;
+    int ai_protocol;
+    size_t ai_addrlen;
+    PWSTR ai_canonname;
+    SOCKADDR *ai_addr;
+    void *ai_blob;
+    size_t ai_bloblen;
+    GUID *ai_provider;
+    ADDRINFOEX7 *ai_next;
+    int ai_version;
+    PWSTR ai_fqdn;
+    int ai_interfaceindex;
+    HANDLE ai_resolutionhandle;
+    unsigned int ai_ttl;
+    unsigned int ai_numservers;
+    ADDRINFO_DNS_SERVER *ai_servers;
+    ULONG64 ai_responseflags;
+    ULONG64 ai_extraflags;
+};
+
+/* ws2def.h */
+struct ADDRINFOEXA {
+    int ai_flags;
+    int ai_family;
+    int ai_socktype;
+    int ai_protocol;
+    size_t ai_addrlen;
+    CHAR *ai_canonname;
+    SOCKADDR *ai_addr;
+    void *ai_blob;
+    size_t ai_bloblen;
+    LPGUID ai_provider;
+    ADDRINFOEXA *ai_next;
+};
+
+/* ws2def.h */
+struct ADDRINFOEXW {
+    int ai_flags;
+    int ai_family;
+    int ai_socktype;
+    int ai_protocol;
+    size_t ai_addrlen;
+    PWSTR ai_canonname;
+    SOCKADDR *ai_addr;
+    void *ai_blob;
+    size_t ai_bloblen;
+    LPGUID ai_provider;
+    ADDRINFOEXW *ai_next;
+};
+
+/* ws2def.h */
+struct ADDRINFOW {
+    int ai_flags;
+    int ai_family;
+    int ai_socktype;
+    int ai_protocol;
+    size_t ai_addrlen;
+    PWSTR ai_canonname;
+    SOCKADDR *ai_addr;
+    ADDRINFOW *ai_next;
+};
+
+/* ws2def.h */
+struct ADDRINFO_DNS_SERVER {
+    unsigned int ai_servertype;
+    unsigned long long ai_flags;
+    unsigned int ai_addrlen;
+    SOCKADDR *ai_addr;
+    union {
+        PWSTR ai_template;
+        PWSTR ai_hostname;
+    };
+};
+
 /* winnt.h */
 typedef enum SYSTEM_POWER_STATE {
     PowerSystemUnspecified = 0,
@@ -2529,9 +2769,6 @@ typedef DWORD (__stdcall *APPLICATION_RECOVERY_CALLBACK)(PVOID pvParameter);
 struct APP_LOCAL_DEVICE_ID {
     BYTE value[32];
 };
-
-/* shared.h */
-typedef unsigned long long ULONG64;
 
 /* processthreadsapi.h */
 struct APP_MEMORY_INFORMATION {
@@ -2980,15 +3217,6 @@ struct AUXCAPSW {
     DWORD dwSupport;
 };
 #pragma pack(pop)
-
-/* avrt.h */
-typedef enum AVRT_PRIORITY {
-    AVRT_PRIORITY_VERYLOW = -2,
-    AVRT_PRIORITY_LOW = -1,
-    AVRT_PRIORITY_NORMAL = 0,
-    AVRT_PRIORITY_HIGH = 1,
-    AVRT_PRIORITY_CRITICAL = 2,
-} AVRT_PRIORITY;
 
 /* wingdi.h */
 #ifdef UNICODE
@@ -4555,9 +4783,6 @@ typedef const _CERT_SERVER_OCSP_RESPONSE_CONTEXT *PCCERT_SERVER_OCSP_RESPONSE_CO
 /* wincrypt.h */
 typedef void (__stdcall *PFN_CERT_SERVER_OCSP_RESPONSE_UPDATE_CALLBACK)(PCCERT_CHAIN_CONTEXT pChainContext, PCCERT_SERVER_OCSP_RESPONSE_CONTEXT pServerOcspResponseContext, PCCRL_CONTEXT pNewCrlContext, PCCRL_CONTEXT pPrevCrlContext, PVOID pvArg, DWORD dwWriteOcspFileError);
 
-/* winnt.h */
-typedef WCHAR *PWSTR;
-
 /* wincrypt.h */
 struct CERT_SERVER_OCSP_RESPONSE_OPEN_PARA {
     DWORD cbSize;
@@ -5095,6 +5320,9 @@ struct CMC_TAGGED_REQUEST {
         PCMC_TAGGED_CERT_REQUEST pTaggedCertRequest;
     };
 };
+
+/* ws2def.h */
+typedef WSACMSGHDR CMSGHDR;
 
 /* wincrypt.h */
 typedef CRYPT_ATTRIBUTES CMSG_ATTR;
@@ -7178,6 +7406,23 @@ struct CRYPT_X942_OTHER_INFO {
     CRYPT_DATA_BLOB PubInfo;
 };
 
+/* ws2def.h */
+typedef SOCKADDR *LPSOCKADDR;
+
+/* ws2def.h */
+struct SOCKET_ADDRESS {
+    LPSOCKADDR lpSockaddr;
+    INT iSockaddrLength;
+};
+
+/* ws2def.h */
+struct CSADDR_INFO {
+    SOCKET_ADDRESS LocalAddr;
+    SOCKET_ADDRESS RemoteAddr;
+    INT iSocketType;
+    INT iProtocol;
+};
+
 /* wtypes.h */
 struct CSPLATFORM {
     DWORD dwPlatformId;
@@ -7513,12 +7758,6 @@ typedef enum CertKeyType {
     KeyTypeSoftware = 7,
     KeyTypeSelfSigned = 8,
 } CertKeyType;
-
-/* gdiplusenums.h */
-typedef enum CompositingMode {
-    CompositingModeSourceOver = 0,
-    CompositingModeSourceCopy = 1,
-} CompositingMode;
 
 /* shared.h */
 typedef POINT D2D1_POINT_2L;
@@ -9269,16 +9508,6 @@ struct DYNAMIC_TIME_ZONE_INFORMATION {
     WCHAR TimeZoneKeyName[128];
     BOOLEAN DynamicDaylightTimeDisabled;
 };
-
-/* gdiplusenums.h */
-typedef enum DashStyle {
-    DashStyleSolid = 0,
-    DashStyleDash = 1,
-    DashStyleDot = 2,
-    DashStyleDashDot = 3,
-    DashStyleDashDotDot = 4,
-    DashStyleCustom = 5,
-} DashStyle;
 
 /* winuser.h */
 typedef int (__stdcall *EDITWORDBREAKPROCA)(LPSTR lpch, int ichCurrent, int cch, int code);
@@ -11600,12 +11829,6 @@ struct FUNCDESC {
 /* wingdi.h */
 typedef int FXPT16DOT16;
 
-/* gdiplusenums.h */
-typedef enum FillMode {
-    FillModeAlternate = 0,
-    FillModeWinding = 1,
-} FillMode;
-
 /* wingdi.h */
 #ifdef UNICODE
 typedef GCP_RESULTSW GCP_RESULTS;
@@ -11852,9 +12075,6 @@ struct GUITHREADINFO {
     HWND hwndCaret;
     RECT rcCaret;
 };
-
-/* gdiplusenums.h */
-typedef unsigned int GraphicsState;
 
 /* windef.h */
 typedef HACCEL__ *HACCEL;
@@ -14321,6 +14541,23 @@ struct INTERFACEINFO {
 /* shared.h */
 typedef unsigned short INTERNET_PORT;
 
+/* inaddr.h */
+struct IN_ADDR {
+    union {
+        struct {
+            UCHAR s_b1;
+            UCHAR s_b2;
+            UCHAR s_b3;
+            UCHAR s_b4;
+        } S_un_b;
+        struct {
+            USHORT s_w1;
+            USHORT s_w2;
+        } S_un_w;
+        ULONG S_addr;
+    } S_un;
+};
+
 /* winnt.h */
 struct IO_COUNTERS {
     ULONGLONG ReadOperationCount;
@@ -14336,6 +14573,45 @@ typedef unsigned int IPAddr;
 
 /* shared.h */
 typedef unsigned int IPMask;
+
+/* ws2def.h */
+typedef enum IPPROTO {
+    IPPROTO_HOPOPTS = 0,
+    IPPROTO_ICMP = 1,
+    IPPROTO_IGMP = 2,
+    IPPROTO_GGP = 3,
+    IPPROTO_IPV4 = 4,
+    IPPROTO_ST = 5,
+    IPPROTO_TCP = 6,
+    IPPROTO_CBT = 7,
+    IPPROTO_EGP = 8,
+    IPPROTO_IGP = 9,
+    IPPROTO_PUP = 12,
+    IPPROTO_UDP = 17,
+    IPPROTO_IDP = 22,
+    IPPROTO_RDP = 27,
+    IPPROTO_IPV6 = 41,
+    IPPROTO_ROUTING = 43,
+    IPPROTO_FRAGMENT = 44,
+    IPPROTO_ESP = 50,
+    IPPROTO_AH = 51,
+    IPPROTO_ICMPV6 = 58,
+    IPPROTO_NONE = 59,
+    IPPROTO_DSTOPTS = 60,
+    IPPROTO_ND = 77,
+    IPPROTO_ICLFXBM = 78,
+    IPPROTO_PIM = 103,
+    IPPROTO_PGM = 113,
+    IPPROTO_L2TP = 115,
+    IPPROTO_SCTP = 132,
+    IPPROTO_RAW = 255,
+    IPPROTO_MAX = 256,
+    IPPROTO_RESERVED_RAW = 257,
+    IPPROTO_RESERVED_IPSEC = 258,
+    IPPROTO_RESERVED_IPSECOFFLOAD = 259,
+    IPPROTO_RESERVED_WNV = 260,
+    IPPROTO_RESERVED_MAX = 261,
+} IPPROTO;
 
 /* shtypes.h */
 #pragma pack(push, 1)
@@ -14354,19 +14630,6 @@ struct ITEMIDLIST {
 
 /* rpc.h */
 typedef void *I_RPC_HANDLE;
-
-/* gdiplusenums.h */
-typedef enum InterpolationMode {
-    InterpolationModeInvalid = -1,
-    InterpolationModeDefault = 0,
-    InterpolationModeLowQuality = 1,
-    InterpolationModeHighQuality = 2,
-    InterpolationModeBilinear = 3,
-    InterpolationModeBicubic = 4,
-    InterpolationModeNearestNeighbor = 5,
-    InterpolationModeHighQualityBilinear = 6,
-    InterpolationModeHighQualityBicubic = 7,
-} InterpolationMode;
 
 /* winbase.h */
 struct JIT_DEBUG_INFO {
@@ -15282,6 +15545,27 @@ typedef ACCEL *LPACCEL;
 /* winuser.h */
 typedef ACCESSTIMEOUT *LPACCESSTIMEOUT;
 
+/* ws2def.h */
+typedef ADDRINFOEX2A *LPADDRINFOEX2A;
+
+/* ws2def.h */
+typedef ADDRINFOEX2W *LPADDRINFOEX2W;
+
+/* ws2def.h */
+typedef ADDRINFOEX3 *LPADDRINFOEX3;
+
+/* ws2def.h */
+typedef ADDRINFOEX4 *LPADDRINFOEX4;
+
+/* ws2def.h */
+typedef ADDRINFOEX5 *LPADDRINFOEX5;
+
+/* ws2def.h */
+typedef ADDRINFOEXA *LPADDRINFOEXA;
+
+/* ws2def.h */
+typedef ADDRINFOEXW *LPADDRINFOEXW;
+
 /* objidl.h */
 typedef IAdviseSink *LPADVISESINK;
 
@@ -15602,6 +15886,9 @@ typedef const RECTL *LPCRECTL;
 
 /* minwinbase.h */
 typedef RTL_CRITICAL_SECTION *LPCRITICAL_SECTION;
+
+/* ws2def.h */
+typedef CSADDR_INFO *LPCSADDR_INFO;
 
 /* winuser.h */
 typedef const SCROLLINFO *LPCSCROLLINFO;
@@ -16012,9 +16299,6 @@ typedef GRADIENT_RECT *LPGRADIENT_RECT;
 
 /* wingdi.h */
 typedef GRADIENT_TRIANGLE *LPGRADIENT_TRIANGLE;
-
-/* guiddef.h */
-typedef GUID *LPGUID;
 
 /* winuser.h */
 typedef GUITHREADINFO *LPGUITHREADINFO;
@@ -17393,6 +17677,21 @@ typedef SIZE *LPSIZE;
 /* windef.h */
 typedef SIZE *LPSIZEL;
 
+/* ws2def.h */
+typedef SOCKADDR_STORAGE_LH *LPSOCKADDR_STORAGE;
+
+/* ws2def.h */
+typedef SOCKADDR_STORAGE_LH *LPSOCKADDR_STORAGE_LH;
+
+/* ws2def.h */
+typedef SOCKADDR_STORAGE_XP *LPSOCKADDR_STORAGE_XP;
+
+/* ws2def.h */
+typedef SOCKET_ADDRESS *LPSOCKET_ADDRESS;
+
+/* ws2def.h */
+typedef SOCKET_ADDRESS_LIST *LPSOCKET_ADDRESS_LIST;
+
 /* winuser.h */
 typedef SOUNDSENTRYA *LPSOUNDSENTRYA;
 
@@ -17671,6 +17970,15 @@ typedef LPWNDCLASSEXA LPWNDCLASSEX;
 /* minwindef.h */
 typedef WORD *LPWORD;
 
+/* ws2def.h */
+typedef WSABUF *LPWSABUF;
+
+/* ws2def.h */
+typedef WSACMSGHDR *LPWSACMSGHDR;
+
+/* ws2def.h */
+typedef WSAMSG *LPWSAMSG;
+
 /* wingdi.h */
 typedef XFORM *LPXFORM;
 
@@ -17687,29 +17995,6 @@ struct LUID_AND_ATTRIBUTES {
 
 /* winnt.h */
 typedef LUID_AND_ATTRIBUTES LUID_AND_ATTRIBUTES_ARRAY[1];
-
-/* gdiplusenums.h */
-typedef enum LineCap {
-    LineCapFlat = 0,
-    LineCapSquare = 1,
-    LineCapRound = 2,
-    LineCapTriangle = 3,
-    LineCapNoAnchor = 16,
-    LineCapSquareAnchor = 17,
-    LineCapRoundAnchor = 18,
-    LineCapDiamondAnchor = 19,
-    LineCapArrowAnchor = 20,
-    LineCapCustom = 255,
-    LineCapAnchorMask = 240,
-} LineCap;
-
-/* gdiplusenums.h */
-typedef enum LineJoin {
-    LineJoinMiter = 0,
-    LineJoinBevel = 1,
-    LineJoinRound = 2,
-    LineJoinMiterClipped = 3,
-} LineJoin;
 
 /* uiautomationcore.h */
 typedef enum LiveSetting {
@@ -19576,9 +19861,6 @@ struct MULTI_QI {
 };
 #pragma pack(pop)
 
-/* gdiplusmatrix.h */
-/* Matrix is opaque: declared, never defined. */
-
 /* winuser.h */
 typedef BOOL (__stdcall *NAMEENUMPROCA)(LPSTR param0, LPARAM param1);
 
@@ -20386,6 +20668,25 @@ typedef enum NavigateDirection {
     NavigateDirection_LastChild = 4,
 } NavigateDirection;
 
+/* uiautomationcore.h */
+typedef enum NotificationKind {
+    NotificationKind_ItemAdded = 0,
+    NotificationKind_ItemRemoved = 1,
+    NotificationKind_ActionCompleted = 2,
+    NotificationKind_ActionAborted = 3,
+    NotificationKind_Other = 4,
+} NotificationKind;
+
+/* uiautomationcore.h */
+typedef enum NotificationProcessing {
+    NotificationProcessing_ImportantAll = 0,
+    NotificationProcessing_ImportantMostRecent = 1,
+    NotificationProcessing_All = 2,
+    NotificationProcessing_MostRecent = 3,
+    NotificationProcessing_CurrentThenMostRecent = 4,
+    NotificationProcessing_ImportantCurrentThenMostRecent = 5,
+} NotificationProcessing;
+
 /* winnt.h */
 struct OBJECTID {
     GUID Lineage;
@@ -21102,6 +21403,39 @@ typedef ACTIVATION_CONTEXT_RUN_LEVEL_INFORMATION *PACTIVATION_CONTEXT_RUN_LEVEL_
 /* nb30.h */
 typedef ADAPTER_STATUS *PADAPTER_STATUS;
 
+/* ws2def.h */
+typedef ADDRINFOA *PADDRINFOA;
+
+/* ws2def.h */
+typedef ADDRINFOEX2A *PADDRINFOEX2A;
+
+/* ws2def.h */
+typedef ADDRINFOEX2W *PADDRINFOEX2W;
+
+/* ws2def.h */
+typedef ADDRINFOEX3 *PADDRINFOEX3;
+
+/* ws2def.h */
+typedef ADDRINFOEX4 *PADDRINFOEX4;
+
+/* ws2def.h */
+typedef ADDRINFOEX5 *PADDRINFOEX5;
+
+/* ws2def.h */
+typedef ADDRINFOEX6 *PADDRINFOEX6;
+
+/* ws2def.h */
+typedef ADDRINFOEX7 *PADDRINFOEX7;
+
+/* ws2def.h */
+typedef ADDRINFOEXA *PADDRINFOEXA;
+
+/* ws2def.h */
+typedef ADDRINFOEXW *PADDRINFOEXW;
+
+/* ws2def.h */
+typedef ADDRINFOW *PADDRINFOW;
+
 /* winnt.h */
 typedef ADMINISTRATOR_POWER_POLICY *PADMINISTRATOR_POWER_POLICY;
 
@@ -21262,9 +21596,6 @@ typedef PAUXCAPS2W PAUXCAPS2;
 #else
 typedef PAUXCAPS2A PAUXCAPS2;
 #endif
-
-/* avrt.h */
-typedef AVRT_PRIORITY *PAVRT_PRIORITY;
 
 /* wingdi.h */
 typedef AXESLISTA *PAXESLISTA;
@@ -21702,6 +22033,9 @@ typedef CMC_RESPONSE_INFO *PCMC_RESPONSE_INFO;
 /* wincrypt.h */
 typedef CMC_STATUS_INFO *PCMC_STATUS_INFO;
 
+/* ws2def.h */
+typedef WSACMSGHDR *PCMSGHDR;
+
 /* wincrypt.h */
 typedef CRYPT_ATTRIBUTES *PCMSG_ATTR;
 
@@ -22138,6 +22472,9 @@ typedef CRYPT_VERIFY_MESSAGE_PARA *PCRYPT_VERIFY_MESSAGE_PARA;
 
 /* wincrypt.h */
 typedef CRYPT_X942_OTHER_INFO *PCRYPT_X942_OTHER_INFO;
+
+/* ws2def.h */
+typedef CSADDR_INFO *PCSADDR_INFO;
 
 /* winnt.h */
 typedef const CHAR *PCTCH;
@@ -23776,6 +24113,9 @@ typedef INPUT_RECORD *PINPUT_RECORD;
 
 /* winnt.h */
 typedef IO_COUNTERS *PIO_COUNTERS;
+
+/* ws2def.h */
+typedef IPPROTO *PIPROTO;
 
 /* winnt.h */
 typedef SECURITY_DESCRIPTOR *PISECURITY_DESCRIPTOR;
@@ -26840,6 +27180,9 @@ struct PSAPI_WS_WATCH_INFORMATION_EX {
 /* wincrypt.h */
 typedef SCHANNEL_ALG *PSCHANNEL_ALG;
 
+/* ws2def.h */
+typedef SCOPE_ID *PSCOPE_ID;
+
 /* winnt.h */
 #if defined(_M_ARM64)
 typedef SCOPE_TABLE_ARM64 *PSCOPE_TABLE;
@@ -27208,6 +27551,33 @@ typedef SLIST_HEADER *PSLIST_HEADER;
 
 /* wincontypes.h */
 typedef SMALL_RECT *PSMALL_RECT;
+
+/* ws2def.h */
+typedef SOCKADDR *PSOCKADDR;
+
+/* ws2def.h */
+typedef SOCKADDR_DL *PSOCKADDR_DL;
+
+/* ws2def.h */
+typedef SOCKADDR_IN *PSOCKADDR_IN;
+
+/* ws2def.h */
+typedef SOCKADDR_STORAGE_LH *PSOCKADDR_STORAGE;
+
+/* ws2def.h */
+typedef SOCKADDR_STORAGE_LH *PSOCKADDR_STORAGE_LH;
+
+/* ws2def.h */
+typedef SOCKADDR_STORAGE_XP *PSOCKADDR_STORAGE_XP;
+
+/* ws2def.h */
+typedef SOCKET_ADDRESS *PSOCKET_ADDRESS;
+
+/* ws2def.h */
+typedef SOCKET_ADDRESS_LIST *PSOCKET_ADDRESS_LIST;
+
+/* ws2def.h */
+typedef SOCKET_PROCESSOR_AFFINITY *PSOCKET_PROCESSOR_AFFINITY;
 
 /* synchapi.h */
 typedef RTL_SRWLOCK *PSRWLOCK;
@@ -27920,6 +28290,12 @@ typedef WOW64_FLOATING_SAVE_AREA *PWOW64_FLOATING_SAVE_AREA;
 /* winnt.h */
 typedef WOW64_LDT_ENTRY *PWOW64_LDT_ENTRY;
 
+/* ws2def.h */
+typedef WSACMSGHDR *PWSACMSGHDR;
+
+/* ws2def.h */
+typedef WSAMSG *PWSAMSG;
+
 /* winuser.h */
 typedef WTSSESSION_NOTIFICATION *PWTSSESSION_NOTIFICATION;
 
@@ -28613,6 +28989,29 @@ struct SCHANNEL_ALG {
     DWORD dwReserved;
 };
 
+/* ws2def.h */
+struct SCOPE_ID {
+    union {
+        struct {
+            unsigned int Zone : 28;
+            unsigned int Level : 4;
+        };
+        ULONG Value;
+    };
+};
+
+/* ws2def.h */
+typedef enum SCOPE_LEVEL {
+    ScopeLevelInterface = 1,
+    ScopeLevelLink = 2,
+    ScopeLevelSubnet = 3,
+    ScopeLevelAdmin = 4,
+    ScopeLevelSite = 5,
+    ScopeLevelOrganization = 8,
+    ScopeLevelGlobal = 14,
+    ScopeLevelCount = 16,
+} SCOPE_LEVEL;
+
 /* winnt.h */
 #if defined(_M_ARM64)
 typedef SCOPE_TABLE_ARM64 SCOPE_TABLE;
@@ -29008,23 +29407,6 @@ struct SECURITY_ISOLATION_CONFIGURATION {
     SECURITY_ISOLATION_CONFIGURATION_PROCESS ProcessConfiguration;
     SECURITY_ISOLATION_CONFIGURATION_SIGNING SigningConfiguration;
 };
-
-/* ntsecapi.h */
-typedef enum SECURITY_LOGON_TYPE {
-    UndefinedLogonType = 0,
-    Interactive = 2,
-    Network = 3,
-    Batch = 4,
-    Service = 5,
-    Proxy = 6,
-    Unlock = 7,
-    NetworkCleartext = 8,
-    NewCredentials = 9,
-    RemoteInteractive = 10,
-    CachedInteractive = 11,
-    CachedRemoteInteractive = 12,
-    CachedUnlock = 13,
-} SECURITY_LOGON_TYPE;
 
 /* winnt.h */
 struct SECURITY_OBJECT_AI_PARAMS {
@@ -29450,6 +29832,24 @@ struct SE_IMPERSONATION_STATE {
     SECURITY_IMPERSONATION_LEVEL Level;
 };
 
+/* accctrl.h */
+typedef enum SE_OBJECT_TYPE {
+    SE_UNKNOWN_OBJECT_TYPE = 0,
+    SE_FILE_OBJECT = 1,
+    SE_SERVICE = 2,
+    SE_PRINTER = 3,
+    SE_REGISTRY_KEY = 4,
+    SE_LMSHARE = 5,
+    SE_KERNEL_OBJECT = 6,
+    SE_WINDOW_OBJECT = 7,
+    SE_DS_OBJECT = 8,
+    SE_DS_OBJECT_ALL = 9,
+    SE_PROVIDER_DEFINED_OBJECT = 10,
+    SE_WMIGUID_OBJECT = 11,
+    SE_REGISTRY_WOW64_32KEY = 12,
+    SE_REGISTRY_WOW64_64KEY = 13,
+} SE_OBJECT_TYPE;
+
 /* winnt.h */
 struct SE_SECURITY_DESCRIPTOR {
     DWORD Size;
@@ -29869,6 +30269,59 @@ union __declspec(align(16)) SLIST_HEADER {
 /* objidl.h */
 typedef WCHAR **SNB;
 
+/* ws2def.h */
+struct SOCKADDR {
+    ADDRESS_FAMILY sa_family;
+    CHAR sa_data[14];
+};
+
+/* ws2def.h */
+struct SOCKADDR_DL {
+    ADDRESS_FAMILY sdl_family;
+    UCHAR sdl_data[8];
+    UCHAR sdl_zero[4];
+};
+
+/* ws2def.h */
+struct SOCKADDR_IN {
+    ADDRESS_FAMILY sin_family;
+    USHORT sin_port;
+    IN_ADDR sin_addr;
+    CHAR sin_zero[8];
+};
+
+/* ws2def.h */
+typedef SOCKADDR_STORAGE_LH SOCKADDR_STORAGE;
+
+/* ws2def.h */
+struct SOCKADDR_STORAGE_LH {
+    ADDRESS_FAMILY ss_family;
+    CHAR __ss_pad1[6];
+    long long __ss_align;
+    CHAR __ss_pad2[112];
+};
+
+/* ws2def.h */
+struct SOCKADDR_STORAGE_XP {
+    short ss_family;
+    CHAR __ss_pad1[6];
+    long long __ss_align;
+    CHAR __ss_pad2[112];
+};
+
+/* ws2def.h */
+struct SOCKET_ADDRESS_LIST {
+    INT iAddressCount;
+    SOCKET_ADDRESS Address[1];
+};
+
+/* ws2def.h */
+struct SOCKET_PROCESSOR_AFFINITY {
+    PROCESSOR_NUMBER Processor;
+    USHORT NumaNodeId;
+    USHORT Reserved;
+};
+
 /* objidlbase.h */
 #pragma pack(push, 8)
 struct SOLE_AUTHENTICATION_SERVICE {
@@ -30089,19 +30542,6 @@ typedef enum STDMSHLFLAGS {
     SMEXF_SERVER = 1,
     SMEXF_HANDLER = 2,
 } STDMSHLFLAGS;
-
-/* coml2api.h */
-typedef unsigned int STGFMT;
-
-/* coml2api.h */
-#pragma pack(push, 8)
-struct STGOPTIONS {
-    USHORT usVersion;
-    USHORT reserved;
-    ULONG ulSectorSize;
-    const WCHAR *pwcsTemplateFile;
-};
-#pragma pack(pop)
 
 /* objidlbase.h */
 typedef enum STGTY {
@@ -30533,18 +30973,6 @@ typedef enum ShutdownType {
     ForcedShutdown = 1,
 } ShutdownType;
 
-/* gdiplusenums.h */
-typedef enum SmoothingMode {
-    SmoothingModeInvalid = -1,
-    SmoothingModeDefault = 0,
-    SmoothingModeHighSpeed = 1,
-    SmoothingModeHighQuality = 2,
-    SmoothingModeNone = 3,
-    SmoothingModeAntiAlias = 4,
-    SmoothingModeAntiAlias8x4 = 4,
-    SmoothingModeAntiAlias8x8 = 5,
-} SmoothingMode;
-
 /* objidl.h */
 #pragma pack(push, 8)
 struct StorageLayout {
@@ -30554,23 +30982,6 @@ struct StorageLayout {
     LARGE_INTEGER cBytes;
 };
 #pragma pack(pop)
-
-/* gdiplusenums.h */
-typedef enum StringAlignment {
-    StringAlignmentNear = 0,
-    StringAlignmentCenter = 1,
-    StringAlignmentFar = 2,
-} StringAlignment;
-
-/* gdiplusenums.h */
-typedef enum StringTrimming {
-    StringTrimmingNone = 0,
-    StringTrimmingCharacter = 1,
-    StringTrimmingWord = 2,
-    StringTrimmingEllipsisCharacter = 3,
-    StringTrimmingEllipsisWord = 4,
-    StringTrimmingEllipsisPath = 5,
-} StringTrimming;
 
 /* uiautomationcore.h */
 typedef enum StructureChangeType {
@@ -31562,9 +31973,6 @@ typedef BOOL (__stdcall *UILANGUAGE_ENUMPROCA)(LPSTR param0, LONG_PTR param1);
 /* winnls.h */
 typedef BOOL (__stdcall *UILANGUAGE_ENUMPROCW)(LPWSTR param0, LONG_PTR param1);
 
-/* basetsd.h */
-typedef unsigned int ULONG32;
-
 /* winnt.h */
 struct UMS_CREATE_THREAD_ATTRIBUTES {
     DWORD UmsVersion;
@@ -31673,6 +32081,17 @@ struct UiaRect {
     double width;
     double height;
 };
+
+/* gdiplusenums.h */
+typedef enum Unit {
+    UnitWorld = 0,
+    UnitDisplay = 1,
+    UnitPixel = 2,
+    UnitPoint = 3,
+    UnitInch = 4,
+    UnitDocument = 5,
+    UnitMillimeter = 6,
+} Unit;
 
 /* winreg.h */
 #ifdef UNICODE
@@ -32521,20 +32940,34 @@ struct WOW64_DESCRIPTOR_TABLE_ENTRY {
     WOW64_LDT_ENTRY Descriptor;
 };
 
+/* ws2def.h */
+struct WSABUF {
+    ULONG len;
+    CHAR *buf;
+};
+
+/* ws2def.h */
+struct WSACMSGHDR {
+    SIZE_T cmsg_len;
+    INT cmsg_level;
+    INT cmsg_type;
+};
+
+/* ws2def.h */
+struct WSAMSG {
+    LPSOCKADDR name;
+    INT namelen;
+    LPWSABUF lpBuffers;
+    ULONG dwBufferCount;
+    WSABUF Control;
+    ULONG dwFlags;
+};
+
 /* winuser.h */
 struct WTSSESSION_NOTIFICATION {
     DWORD cbSize;
     DWORD dwSessionId;
 };
-
-/* gdiplusenums.h */
-typedef enum WrapMode {
-    WrapModeTile = 0,
-    WrapModeTileFlipX = 1,
-    WrapModeTileFlipY = 2,
-    WrapModeTileFlipXY = 3,
-    WrapModeClamp = 4,
-} WrapMode;
 
 /* winnt.h */
 struct __declspec(align(8)) XSAVE_AREA_HEADER {

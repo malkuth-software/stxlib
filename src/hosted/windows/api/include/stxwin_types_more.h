@@ -10,18 +10,6 @@
 /* Records and interfaces, declared first so any order of use is possible. */
 typedef struct AASHELLMENUFILENAME AASHELLMENUFILENAME;
 typedef struct AASHELLMENUITEM AASHELLMENUITEM;
-typedef struct ADDRINFOA ADDRINFOA;
-typedef struct ADDRINFOEX2A ADDRINFOEX2A;
-typedef struct ADDRINFOEX2W ADDRINFOEX2W;
-typedef struct ADDRINFOEX3 ADDRINFOEX3;
-typedef struct ADDRINFOEX4 ADDRINFOEX4;
-typedef struct ADDRINFOEX5 ADDRINFOEX5;
-typedef struct ADDRINFOEX6 ADDRINFOEX6;
-typedef struct ADDRINFOEX7 ADDRINFOEX7;
-typedef struct ADDRINFOEXA ADDRINFOEXA;
-typedef struct ADDRINFOEXW ADDRINFOEXW;
-typedef struct ADDRINFOW ADDRINFOW;
-typedef struct ADDRINFO_DNS_SERVER ADDRINFO_DNS_SERVER;
 typedef struct AFPROTOCOLS AFPROTOCOLS;
 typedef struct APARTMENT_SHUTDOWN_REGISTRATION_COOKIE__ APARTMENT_SHUTDOWN_REGISTRATION_COOKIE__;
 typedef struct AUDIT_POLICY_INFORMATION AUDIT_POLICY_INFORMATION;
@@ -104,7 +92,6 @@ typedef struct CRYPT_PROVIDERS CRYPT_PROVIDERS;
 typedef struct CRYPT_PROVIDER_REF CRYPT_PROVIDER_REF;
 typedef struct CRYPT_PROVIDER_REFS CRYPT_PROVIDER_REFS;
 typedef struct CRYPT_PROVIDER_REG CRYPT_PROVIDER_REG;
-typedef struct CSADDR_INFO CSADDR_INFO;
 typedef struct CSFV CSFV;
 typedef struct D3DDDICB_DESTROYALLOCATION2FLAGS D3DDDICB_DESTROYALLOCATION2FLAGS;
 typedef struct D3DDDICB_LOCK2FLAGS D3DDDICB_LOCK2FLAGS;
@@ -845,7 +832,6 @@ typedef struct IMenuPopup IMenuPopup;
 typedef struct INHERITED_FROMA INHERITED_FROMA;
 typedef struct INHERITED_FROMW INHERITED_FROMW;
 typedef struct INTLIST INTLIST;
-typedef struct IN_ADDR IN_ADDR;
 typedef struct INameSpaceTreeAccessible INameSpaceTreeAccessible;
 typedef struct INameSpaceTreeControl INameSpaceTreeControl;
 typedef struct INameSpaceTreeControl2 INameSpaceTreeControl2;
@@ -1224,7 +1210,6 @@ typedef struct SAFER_IDENTIFICATION_HEADER SAFER_IDENTIFICATION_HEADER;
 typedef struct SAFER_LEVEL_HANDLE__ SAFER_LEVEL_HANDLE__;
 typedef struct SAFER_PATHNAME_IDENTIFICATION SAFER_PATHNAME_IDENTIFICATION;
 typedef struct SAFER_URLZONE_IDENTIFICATION SAFER_URLZONE_IDENTIFICATION;
-typedef struct SCOPE_ID SCOPE_ID;
 typedef struct SECURITY_LOGON_SESSION_DATA SECURITY_LOGON_SESSION_DATA;
 typedef struct SERIALIZEDPROPERTYVALUE SERIALIZEDPROPERTYVALUE;
 typedef struct SERVER_INFO_100 SERVER_INFO_100;
@@ -1366,18 +1351,11 @@ typedef struct SHFOLDERCUSTOMSETTINGS SHFOLDERCUSTOMSETTINGS;
 typedef struct SMCSHCHANGENOTIFYSTRUCT SMCSHCHANGENOTIFYSTRUCT;
 typedef struct SMDATA SMDATA;
 typedef struct SMINFO SMINFO;
-typedef struct SOCKADDR SOCKADDR;
-typedef struct SOCKADDR_DL SOCKADDR_DL;
-typedef struct SOCKADDR_IN SOCKADDR_IN;
-typedef struct SOCKADDR_STORAGE_LH SOCKADDR_STORAGE_LH;
-typedef struct SOCKADDR_STORAGE_XP SOCKADDR_STORAGE_XP;
 typedef struct SOCKADDR_UN SOCKADDR_UN;
-typedef struct SOCKET_ADDRESS SOCKET_ADDRESS;
-typedef struct SOCKET_ADDRESS_LIST SOCKET_ADDRESS_LIST;
-typedef struct SOCKET_PROCESSOR_AFFINITY SOCKET_PROCESSOR_AFFINITY;
 typedef struct SOCK_NOTIFY_REGISTRATION SOCK_NOTIFY_REGISTRATION;
 typedef struct SORTCOLUMN SORTCOLUMN;
 typedef struct SSL_ECCKEY_BLOB SSL_ECCKEY_BLOB;
+typedef struct STGOPTIONS STGOPTIONS;
 typedef struct STRING STRING;
 typedef struct STRRET STRRET;
 typedef struct SV2CVW2_PARAMS SV2CVW2_PARAMS;
@@ -1504,11 +1482,8 @@ typedef struct WER_REPORT_METADATA_V3 WER_REPORT_METADATA_V3;
 typedef struct WER_REPORT_SIGNATURE WER_REPORT_SIGNATURE;
 typedef struct WER_RUNTIME_EXCEPTION_INFORMATION WER_RUNTIME_EXCEPTION_INFORMATION;
 typedef struct WNODE_HEADER WNODE_HEADER;
-typedef struct WSABUF WSABUF;
-typedef struct WSACMSGHDR WSACMSGHDR;
 typedef struct WSACOMPLETION WSACOMPLETION;
 typedef struct WSADATA WSADATA;
-typedef struct WSAMSG WSAMSG;
 typedef struct WSANAMESPACE_INFOA WSANAMESPACE_INFOA;
 typedef struct WSANAMESPACE_INFOEXA WSANAMESPACE_INFOEXA;
 typedef struct WSANAMESPACE_INFOEXW WSANAMESPACE_INFOEXW;
@@ -1597,27 +1572,12 @@ typedef enum ACTIVATEOPTIONS {
 } ACTIVATEOPTIONS;
 STXWIN_ENUM_FLAG_OPERATORS(ACTIVATEOPTIONS)
 
-/* ws2def.h */
-typedef unsigned short ADDRESS_FAMILY;
-
 /* ws2tcpip.h */
 #ifdef UNICODE
 typedef ADDRINFOW ADDRINFO;
 #else
 typedef ADDRINFOA ADDRINFO;
 #endif
-
-/* ws2def.h */
-struct ADDRINFOA {
-    int ai_flags;
-    int ai_family;
-    int ai_socktype;
-    int ai_protocol;
-    size_t ai_addrlen;
-    CHAR *ai_canonname;
-    SOCKADDR *ai_addr;
-    ADDRINFOA *ai_next;
-};
 
 /* ws2tcpip.h */
 #ifdef UNICODE
@@ -1626,200 +1586,8 @@ typedef ADDRINFOEXW ADDRINFOEX;
 typedef ADDRINFOEXA ADDRINFOEX;
 #endif
 
-/* ws2def.h */
-struct ADDRINFOEX2A {
-    int ai_flags;
-    int ai_family;
-    int ai_socktype;
-    int ai_protocol;
-    size_t ai_addrlen;
-    CHAR *ai_canonname;
-    SOCKADDR *ai_addr;
-    void *ai_blob;
-    size_t ai_bloblen;
-    LPGUID ai_provider;
-    ADDRINFOEX2A *ai_next;
-    int ai_version;
-    CHAR *ai_fqdn;
-};
-
-/* ws2def.h */
-struct ADDRINFOEX2W {
-    int ai_flags;
-    int ai_family;
-    int ai_socktype;
-    int ai_protocol;
-    size_t ai_addrlen;
-    PWSTR ai_canonname;
-    SOCKADDR *ai_addr;
-    void *ai_blob;
-    size_t ai_bloblen;
-    LPGUID ai_provider;
-    ADDRINFOEX2W *ai_next;
-    int ai_version;
-    PWSTR ai_fqdn;
-};
-
-/* ws2def.h */
-struct ADDRINFOEX3 {
-    int ai_flags;
-    int ai_family;
-    int ai_socktype;
-    int ai_protocol;
-    size_t ai_addrlen;
-    PWSTR ai_canonname;
-    SOCKADDR *ai_addr;
-    void *ai_blob;
-    size_t ai_bloblen;
-    LPGUID ai_provider;
-    ADDRINFOEX3 *ai_next;
-    int ai_version;
-    PWSTR ai_fqdn;
-    int ai_interfaceindex;
-};
-
-/* ws2def.h */
-struct ADDRINFOEX4 {
-    int ai_flags;
-    int ai_family;
-    int ai_socktype;
-    int ai_protocol;
-    size_t ai_addrlen;
-    PWSTR ai_canonname;
-    SOCKADDR *ai_addr;
-    void *ai_blob;
-    size_t ai_bloblen;
-    GUID *ai_provider;
-    ADDRINFOEX4 *ai_next;
-    int ai_version;
-    PWSTR ai_fqdn;
-    int ai_interfaceindex;
-    HANDLE ai_resolutionhandle;
-};
-
-/* ws2def.h */
-struct ADDRINFOEX5 {
-    int ai_flags;
-    int ai_family;
-    int ai_socktype;
-    int ai_protocol;
-    size_t ai_addrlen;
-    PWSTR ai_canonname;
-    SOCKADDR *ai_addr;
-    void *ai_blob;
-    size_t ai_bloblen;
-    GUID *ai_provider;
-    ADDRINFOEX5 *ai_next;
-    int ai_version;
-    PWSTR ai_fqdn;
-    int ai_interfaceindex;
-    HANDLE ai_resolutionhandle;
-    unsigned int ai_ttl;
-};
-
-/* ws2def.h */
-struct ADDRINFOEX6 {
-    int ai_flags;
-    int ai_family;
-    int ai_socktype;
-    int ai_protocol;
-    size_t ai_addrlen;
-    PWSTR ai_canonname;
-    SOCKADDR *ai_addr;
-    void *ai_blob;
-    size_t ai_bloblen;
-    GUID *ai_provider;
-    ADDRINFOEX5 *ai_next;
-    int ai_version;
-    PWSTR ai_fqdn;
-    int ai_interfaceindex;
-    HANDLE ai_resolutionhandle;
-    unsigned int ai_ttl;
-    unsigned int ai_numservers;
-    ADDRINFO_DNS_SERVER *ai_servers;
-    ULONG64 ai_responseflags;
-};
-
-/* ws2def.h */
-struct ADDRINFOEX7 {
-    int ai_flags;
-    int ai_family;
-    int ai_socktype;
-    int ai_protocol;
-    size_t ai_addrlen;
-    PWSTR ai_canonname;
-    SOCKADDR *ai_addr;
-    void *ai_blob;
-    size_t ai_bloblen;
-    GUID *ai_provider;
-    ADDRINFOEX7 *ai_next;
-    int ai_version;
-    PWSTR ai_fqdn;
-    int ai_interfaceindex;
-    HANDLE ai_resolutionhandle;
-    unsigned int ai_ttl;
-    unsigned int ai_numservers;
-    ADDRINFO_DNS_SERVER *ai_servers;
-    ULONG64 ai_responseflags;
-    ULONG64 ai_extraflags;
-};
-
-/* ws2def.h */
-struct ADDRINFOEXA {
-    int ai_flags;
-    int ai_family;
-    int ai_socktype;
-    int ai_protocol;
-    size_t ai_addrlen;
-    CHAR *ai_canonname;
-    SOCKADDR *ai_addr;
-    void *ai_blob;
-    size_t ai_bloblen;
-    LPGUID ai_provider;
-    ADDRINFOEXA *ai_next;
-};
-
-/* ws2def.h */
-struct ADDRINFOEXW {
-    int ai_flags;
-    int ai_family;
-    int ai_socktype;
-    int ai_protocol;
-    size_t ai_addrlen;
-    PWSTR ai_canonname;
-    SOCKADDR *ai_addr;
-    void *ai_blob;
-    size_t ai_bloblen;
-    LPGUID ai_provider;
-    ADDRINFOEXW *ai_next;
-};
-
 /* ws2tcpip.h */
 typedef ADDRINFOA ADDRINFOT;
-
-/* ws2def.h */
-struct ADDRINFOW {
-    int ai_flags;
-    int ai_family;
-    int ai_socktype;
-    int ai_protocol;
-    size_t ai_addrlen;
-    PWSTR ai_canonname;
-    SOCKADDR *ai_addr;
-    ADDRINFOW *ai_next;
-};
-
-/* ws2def.h */
-struct ADDRINFO_DNS_SERVER {
-    unsigned int ai_servertype;
-    unsigned long long ai_flags;
-    unsigned int ai_addrlen;
-    SOCKADDR *ai_addr;
-    union {
-        PWSTR ai_template;
-        PWSTR ai_hostname;
-    };
-};
 
 /* shobjidl_core.h */
 typedef enum ADJACENT_DISPLAY_EDGES {
@@ -2022,6 +1790,15 @@ struct AUTO_SCROLL_DATA {
     DWORD dwTimes[3];
 };
 #pragma pack(pop)
+
+/* avrt.h */
+typedef enum AVRT_PRIORITY {
+    AVRT_PRIORITY_VERYLOW = -2,
+    AVRT_PRIORITY_LOW = -1,
+    AVRT_PRIORITY_NORMAL = 0,
+    AVRT_PRIORITY_HIGH = 1,
+    AVRT_PRIORITY_CRITICAL = 2,
+} AVRT_PRIORITY;
 
 /* appmodel.h */
 typedef enum AddPackageDependencyOptions {
@@ -2714,9 +2491,6 @@ struct CMINVOKECOMMANDINFOEX_REMOTE {
 };
 #pragma pack(pop)
 
-/* ws2def.h */
-typedef WSACMSGHDR CMSGHDR;
-
 /* shobjidl_core.h */
 struct CM_COLUMNINFO {
     DWORD cbSize;
@@ -3117,23 +2891,6 @@ struct CRYPT_PROVIDER_REG {
     PWSTR *rgpszAliases;
     PCRYPT_IMAGE_REG pUM;
     PCRYPT_IMAGE_REG pKM;
-};
-
-/* ws2def.h */
-typedef SOCKADDR *LPSOCKADDR;
-
-/* ws2def.h */
-struct SOCKET_ADDRESS {
-    LPSOCKADDR lpSockaddr;
-    INT iSockaddrLength;
-};
-
-/* ws2def.h */
-struct CSADDR_INFO {
-    SOCKET_ADDRESS LocalAddr;
-    SOCKET_ADDRESS RemoteAddr;
-    INT iSocketType;
-    INT iProtocol;
 };
 
 /* shobjidl_core.h */
@@ -10837,62 +10594,6 @@ struct INTLIST {
     int iValues[402];
 };
 
-/* inaddr.h */
-struct IN_ADDR {
-    union {
-        struct {
-            UCHAR s_b1;
-            UCHAR s_b2;
-            UCHAR s_b3;
-            UCHAR s_b4;
-        } S_un_b;
-        struct {
-            USHORT s_w1;
-            USHORT s_w2;
-        } S_un_w;
-        ULONG S_addr;
-    } S_un;
-};
-
-/* ws2def.h */
-typedef enum IPPROTO {
-    IPPROTO_HOPOPTS = 0,
-    IPPROTO_ICMP = 1,
-    IPPROTO_IGMP = 2,
-    IPPROTO_GGP = 3,
-    IPPROTO_IPV4 = 4,
-    IPPROTO_ST = 5,
-    IPPROTO_TCP = 6,
-    IPPROTO_CBT = 7,
-    IPPROTO_EGP = 8,
-    IPPROTO_IGP = 9,
-    IPPROTO_PUP = 12,
-    IPPROTO_UDP = 17,
-    IPPROTO_IDP = 22,
-    IPPROTO_RDP = 27,
-    IPPROTO_IPV6 = 41,
-    IPPROTO_ROUTING = 43,
-    IPPROTO_FRAGMENT = 44,
-    IPPROTO_ESP = 50,
-    IPPROTO_AH = 51,
-    IPPROTO_ICMPV6 = 58,
-    IPPROTO_NONE = 59,
-    IPPROTO_DSTOPTS = 60,
-    IPPROTO_ND = 77,
-    IPPROTO_ICLFXBM = 78,
-    IPPROTO_PIM = 103,
-    IPPROTO_PGM = 113,
-    IPPROTO_L2TP = 115,
-    IPPROTO_SCTP = 132,
-    IPPROTO_RAW = 255,
-    IPPROTO_MAX = 256,
-    IPPROTO_RESERVED_RAW = 257,
-    IPPROTO_RESERVED_IPSEC = 258,
-    IPPROTO_RESERVED_IPSECOFFLOAD = 259,
-    IPPROTO_RESERVED_WNV = 260,
-    IPPROTO_RESERVED_MAX = 261,
-} IPPROTO;
-
 /* shlobj_core.h */
 #pragma pack(push, 8)
 struct ITEMSPACING {
@@ -11724,27 +11425,6 @@ typedef IActiveDesktopP *LPACTIVEDESKTOPP;
 /* ws2tcpip.h */
 typedef ADDRINFOA *LPADDRINFO;
 
-/* ws2def.h */
-typedef ADDRINFOEX2A *LPADDRINFOEX2A;
-
-/* ws2def.h */
-typedef ADDRINFOEX2W *LPADDRINFOEX2W;
-
-/* ws2def.h */
-typedef ADDRINFOEX3 *LPADDRINFOEX3;
-
-/* ws2def.h */
-typedef ADDRINFOEX4 *LPADDRINFOEX4;
-
-/* ws2def.h */
-typedef ADDRINFOEX5 *LPADDRINFOEX5;
-
-/* ws2def.h */
-typedef ADDRINFOEXA *LPADDRINFOEXA;
-
-/* ws2def.h */
-typedef ADDRINFOEXW *LPADDRINFOEXW;
-
 /* shlobj.h */
 typedef IADesktopP2 *LPADESKTOPP2;
 
@@ -11820,9 +11500,6 @@ typedef COMPSTATEINFO *LPCOMPSTATEINFO;
 /* winsock2.h */
 typedef QOS *LPQOS;
 
-/* ws2def.h */
-typedef WSABUF *LPWSABUF;
-
 /* winsock2.h */
 typedef int (__stdcall *LPCONDITIONPROC)(LPWSABUF lpCallerId, LPWSABUF lpCallerData, LPQOS lpSQOS, LPQOS lpGQOS, LPWSABUF lpCalleeId, LPWSABUF lpCalleeData, GROUP *g, DWORD_PTR dwCallbackData);
 
@@ -11855,9 +11532,6 @@ typedef ICopyHookW *LPCOPYHOOKW;
 
 /* shlobj_core.h */
 typedef const PROPPRG *LPCPROPPRG;
-
-/* ws2def.h */
-typedef CSADDR_INFO *LPCSADDR_INFO;
 
 /* shlobj_core.h */
 typedef CSFV *LPCSFV;
@@ -12544,21 +12218,6 @@ typedef SMDATA *LPSMDATA;
 /* winsock2.h */
 typedef SOCKADDR_IN *LPSOCKADDR_IN;
 
-/* ws2def.h */
-typedef SOCKADDR_STORAGE_LH *LPSOCKADDR_STORAGE;
-
-/* ws2def.h */
-typedef SOCKADDR_STORAGE_LH *LPSOCKADDR_STORAGE_LH;
-
-/* ws2def.h */
-typedef SOCKADDR_STORAGE_XP *LPSOCKADDR_STORAGE_XP;
-
-/* ws2def.h */
-typedef SOCKET_ADDRESS *LPSOCKET_ADDRESS;
-
-/* ws2def.h */
-typedef SOCKET_ADDRESS_LIST *LPSOCKET_ADDRESS_LIST;
-
 /* ocidl.h */
 typedef ISpecifyPropertyPages *LPSPECIFYPROPERTYPAGES;
 
@@ -12598,9 +12257,6 @@ typedef CHAR *LPVIEWSETTINGS;
 /* shlobj_core.h */
 typedef WALLPAPEROPT *LPWALLPAPEROPT;
 
-/* ws2def.h */
-typedef WSACMSGHDR *LPWSACMSGHDR;
-
 /* winsock2.h */
 typedef WSACOMPLETION *LPWSACOMPLETION;
 
@@ -12637,9 +12293,6 @@ typedef enum WSAESETSERVICEOP {
 
 /* winsock2.h */
 typedef WSAESETSERVICEOP *LPWSAESETSERVICEOP;
-
-/* ws2def.h */
-typedef WSAMSG *LPWSAMSG;
 
 /* winsock2.h */
 typedef WSANAMESPACE_INFOA *LPWSANAMESPACE_INFOA;
@@ -13513,43 +13166,6 @@ typedef enum NormalizeState {
     NormalizeState_Custom = 2,
 } NormalizeState;
 
-/* uiautomationcore.h */
-typedef enum NotificationKind {
-    NotificationKind_ItemAdded = 0,
-    NotificationKind_ItemRemoved = 1,
-    NotificationKind_ActionCompleted = 2,
-    NotificationKind_ActionAborted = 3,
-    NotificationKind_Other = 4,
-} NotificationKind;
-
-/* uiautomationcore.h */
-typedef enum NotificationProcessing {
-    NotificationProcessing_ImportantAll = 0,
-    NotificationProcessing_ImportantMostRecent = 1,
-    NotificationProcessing_All = 2,
-    NotificationProcessing_MostRecent = 3,
-    NotificationProcessing_CurrentThenMostRecent = 4,
-    NotificationProcessing_ImportantCurrentThenMostRecent = 5,
-} NotificationProcessing;
-
-/* accctrl.h */
-typedef enum SE_OBJECT_TYPE {
-    SE_UNKNOWN_OBJECT_TYPE = 0,
-    SE_FILE_OBJECT = 1,
-    SE_SERVICE = 2,
-    SE_PRINTER = 3,
-    SE_REGISTRY_KEY = 4,
-    SE_LMSHARE = 5,
-    SE_KERNEL_OBJECT = 6,
-    SE_WINDOW_OBJECT = 7,
-    SE_DS_OBJECT = 8,
-    SE_DS_OBJECT_ALL = 9,
-    SE_PROVIDER_DEFINED_OBJECT = 10,
-    SE_WMIGUID_OBJECT = 11,
-    SE_REGISTRY_WOW64_32KEY = 12,
-    SE_REGISTRY_WOW64_64KEY = 13,
-} SE_OBJECT_TYPE;
-
 /* accctrl.h */
 struct OBJECTS_AND_NAME_A {
     DWORD ObjectsPresent;
@@ -13749,15 +13365,6 @@ struct PACKAGE_INFO {
 /* appmodel.h */
 typedef _PACKAGE_INFO_REFERENCE *PACKAGE_INFO_REFERENCE;
 
-/* ws2def.h */
-typedef ADDRINFOA *PADDRINFOA;
-
-/* ws2def.h */
-typedef ADDRINFOEXA *PADDRINFOEXA;
-
-/* ws2def.h */
-typedef ADDRINFOEXW *PADDRINFOEXW;
-
 /* ws2tcpip.h */
 #ifdef UNICODE
 typedef PADDRINFOEXW PADDRINFOEX;
@@ -13765,38 +13372,17 @@ typedef PADDRINFOEXW PADDRINFOEX;
 typedef PADDRINFOEXA PADDRINFOEX;
 #endif
 
-/* ws2def.h */
-typedef ADDRINFOEX2A *PADDRINFOEX2A;
-
-/* ws2def.h */
-typedef ADDRINFOEX2W *PADDRINFOEX2W;
-
-/* ws2def.h */
-typedef ADDRINFOEX3 *PADDRINFOEX3;
-
-/* ws2def.h */
-typedef ADDRINFOEX4 *PADDRINFOEX4;
-
-/* ws2def.h */
-typedef ADDRINFOEX5 *PADDRINFOEX5;
-
-/* ws2def.h */
-typedef ADDRINFOEX6 *PADDRINFOEX6;
-
-/* ws2def.h */
-typedef ADDRINFOEX7 *PADDRINFOEX7;
-
 /* ws2tcpip.h */
 typedef ADDRINFOA *PADDRINFOT;
-
-/* ws2def.h */
-typedef ADDRINFOW *PADDRINFOW;
 
 /* winsock2.h */
 typedef AFPROTOCOLS *PAFPROTOCOLS;
 
 /* ntsecapi.h */
 typedef AUDIT_POLICY_INFORMATION *PAUDIT_POLICY_INFORMATION;
+
+/* avrt.h */
+typedef AVRT_PRIORITY *PAVRT_PRIORITY;
 
 /* shlobj.h */
 typedef BANDINFOSFB *PBANDINFOSFB;
@@ -13891,9 +13477,6 @@ typedef const EVENT_RECORD *PCEVENT_RECORD;
 /* evntrace.h */
 typedef CLASSIC_EVENT_ID *PCLASSIC_EVENT_ID;
 
-/* ws2def.h */
-typedef WSACMSGHDR *PCMSGHDR;
-
 /* wct.h */
 typedef HRESULT (__cdecl *PCOGETACTIVATIONSTATE)(GUID param0, DWORD param1, DWORD *param2);
 
@@ -13984,9 +13567,6 @@ typedef CRYPT_PROVIDER_REFS *PCRYPT_PROVIDER_REFS;
 
 /* bcrypt.h */
 typedef CRYPT_PROVIDER_REG *PCRYPT_PROVIDER_REG;
-
-/* ws2def.h */
-typedef CSADDR_INFO *PCSADDR_INFO;
 
 /* shlobj.h */
 typedef const SFV_SETITEMPOS *PCSFV_SETITEMPOS;
@@ -15013,9 +14593,6 @@ typedef HRESULT (__stdcall *PINSPECT_HSTRING_CALLBACK2)(void *context, UINT64 re
 /* uxtheme.h */
 typedef INTLIST *PINTLIST;
 
-/* ws2def.h */
-typedef IPPROTO *PIPROTO;
-
 /* ntsecapi.h */
 typedef KERB_ADD_BINDING_CACHE_ENTRY_EX_REQUEST *PKERB_ADD_BINDING_CACHE_ENTRY_EX_REQUEST;
 
@@ -15933,11 +15510,25 @@ typedef BOOLEAN (__cdecl *PSAM_PASSWORD_FILTER_ROUTINE)(PUNICODE_STRING AccountN
 /* ntsecapi.h */
 typedef NTSTATUS (__cdecl *PSAM_PASSWORD_NOTIFICATION_ROUTINE)(PUNICODE_STRING UserName, ULONG RelativeId, PUNICODE_STRING NewPassword);
 
-/* ws2def.h */
-typedef SCOPE_ID *PSCOPE_ID;
-
 /* ntsecapi.h */
 typedef SECURITY_LOGON_SESSION_DATA *PSECURITY_LOGON_SESSION_DATA;
+
+/* ntsecapi.h */
+typedef enum SECURITY_LOGON_TYPE {
+    UndefinedLogonType = 0,
+    Interactive = 2,
+    Network = 3,
+    Batch = 4,
+    Service = 5,
+    Proxy = 6,
+    Unlock = 7,
+    NetworkCleartext = 8,
+    NewCredentials = 9,
+    RemoteInteractive = 10,
+    CachedInteractive = 11,
+    CachedRemoteInteractive = 12,
+    CachedUnlock = 13,
+} SECURITY_LOGON_TYPE;
 
 /* ntsecapi.h */
 typedef SECURITY_LOGON_TYPE *PSECURITY_LOGON_TYPE;
@@ -16336,35 +15927,8 @@ typedef SMCSHCHANGENOTIFYSTRUCT *PSMCSHCHANGENOTIFYSTRUCT;
 /* shobjidl_core.h */
 typedef SMINFO *PSMINFO;
 
-/* ws2def.h */
-typedef SOCKADDR *PSOCKADDR;
-
-/* ws2def.h */
-typedef SOCKADDR_DL *PSOCKADDR_DL;
-
-/* ws2def.h */
-typedef SOCKADDR_IN *PSOCKADDR_IN;
-
-/* ws2def.h */
-typedef SOCKADDR_STORAGE_LH *PSOCKADDR_STORAGE;
-
-/* ws2def.h */
-typedef SOCKADDR_STORAGE_LH *PSOCKADDR_STORAGE_LH;
-
-/* ws2def.h */
-typedef SOCKADDR_STORAGE_XP *PSOCKADDR_STORAGE_XP;
-
 /* afunix.h */
 typedef SOCKADDR_UN *PSOCKADDR_UN;
-
-/* ws2def.h */
-typedef SOCKET_ADDRESS *PSOCKET_ADDRESS;
-
-/* ws2def.h */
-typedef SOCKET_ADDRESS_LIST *PSOCKET_ADDRESS_LIST;
-
-/* ws2def.h */
-typedef SOCKET_PROCESSOR_AFFINITY *PSOCKET_PROCESSOR_AFFINITY;
 
 /* bcrypt.h */
 typedef SSL_ECCKEY_BLOB *PSSL_ECCKEY_BLOB;
@@ -16567,9 +16131,6 @@ typedef enum WER_SUBMIT_RESULT {
 /* werapi.h */
 typedef WER_SUBMIT_RESULT *PWER_SUBMIT_RESULT;
 
-/* ws2def.h */
-typedef WSACMSGHDR *PWSACMSGHDR;
-
 /* winsock2.h */
 typedef WSACOMPLETION *PWSACOMPLETION;
 
@@ -16581,9 +16142,6 @@ typedef WSAECOMPARATOR *PWSAECOMPARATOR;
 
 /* winsock2.h */
 typedef WSAESETSERVICEOP *PWSAESETSERVICEOP;
-
-/* ws2def.h */
-typedef WSAMSG *PWSAMSG;
 
 /* winsock2.h */
 typedef WSANAMESPACE_INFOA *PWSANAMESPACE_INFOA;
@@ -16814,12 +16372,6 @@ struct QCMINFO_IDMAP {
     QCMINFO_IDMAP_PLACEMENT pIdList[1];
 };
 #pragma pack(pop)
-
-/* ws2def.h */
-struct WSABUF {
-    ULONG len;
-    CHAR *buf;
-};
 
 /* winsock2.h */
 struct QOS {
@@ -17178,29 +16730,6 @@ typedef enum SCNRT_STATUS {
     SCNRT_ENABLE = 0,
     SCNRT_DISABLE = 1,
 } SCNRT_STATUS;
-
-/* ws2def.h */
-struct SCOPE_ID {
-    union {
-        struct {
-            unsigned int Zone : 28;
-            unsigned int Level : 4;
-        };
-        ULONG Value;
-    };
-};
-
-/* ws2def.h */
-typedef enum SCOPE_LEVEL {
-    ScopeLevelInterface = 1,
-    ScopeLevelLink = 2,
-    ScopeLevelSubnet = 3,
-    ScopeLevelAdmin = 4,
-    ScopeLevelSite = 5,
-    ScopeLevelOrganization = 8,
-    ScopeLevelGlobal = 14,
-    ScopeLevelCount = 16,
-} SCOPE_LEVEL;
 
 /* ntsecapi.h */
 struct SECURITY_LOGON_SESSION_DATA {
@@ -18542,46 +18071,6 @@ struct SMINFO {
 };
 #pragma pack(pop)
 
-/* ws2def.h */
-struct SOCKADDR {
-    ADDRESS_FAMILY sa_family;
-    CHAR sa_data[14];
-};
-
-/* ws2def.h */
-struct SOCKADDR_DL {
-    ADDRESS_FAMILY sdl_family;
-    UCHAR sdl_data[8];
-    UCHAR sdl_zero[4];
-};
-
-/* ws2def.h */
-struct SOCKADDR_IN {
-    ADDRESS_FAMILY sin_family;
-    USHORT sin_port;
-    IN_ADDR sin_addr;
-    CHAR sin_zero[8];
-};
-
-/* ws2def.h */
-typedef SOCKADDR_STORAGE_LH SOCKADDR_STORAGE;
-
-/* ws2def.h */
-struct SOCKADDR_STORAGE_LH {
-    ADDRESS_FAMILY ss_family;
-    CHAR __ss_pad1[6];
-    long long __ss_align;
-    CHAR __ss_pad2[112];
-};
-
-/* ws2def.h */
-struct SOCKADDR_STORAGE_XP {
-    short ss_family;
-    CHAR __ss_pad1[6];
-    long long __ss_align;
-    CHAR __ss_pad2[112];
-};
-
 /* afunix.h */
 struct SOCKADDR_UN {
     ADDRESS_FAMILY sun_family;
@@ -18590,19 +18079,6 @@ struct SOCKADDR_UN {
 
 /* winsock2.h */
 typedef unsigned long long SOCKET;
-
-/* ws2def.h */
-struct SOCKET_ADDRESS_LIST {
-    INT iAddressCount;
-    SOCKET_ADDRESS Address[1];
-};
-
-/* ws2def.h */
-struct SOCKET_PROCESSOR_AFFINITY {
-    PROCESSOR_NUMBER Processor;
-    USHORT NumaNodeId;
-    USHORT Reserved;
-};
 
 /* winsock2.h */
 struct SOCK_NOTIFY_REGISTRATION {
@@ -18665,6 +18141,9 @@ struct SSL_ECCKEY_BLOB {
     ULONG cbKey;
 };
 
+/* coml2api.h */
+typedef unsigned int STGFMT;
+
 /* shobjidl_core.h */
 typedef enum STGOP {
     STGOP_MOVE = 1,
@@ -18675,6 +18154,16 @@ typedef enum STGOP {
     STGOP_APPLYPROPERTIES = 8,
     STGOP_NEW = 10,
 } STGOP;
+
+/* coml2api.h */
+#pragma pack(push, 8)
+struct STGOPTIONS {
+    USHORT usVersion;
+    USHORT reserved;
+    ULONG ulSectorSize;
+    const WCHAR *pwcsTemplateFile;
+};
+#pragma pack(pop)
 
 /* shobjidl_core.h */
 typedef GUID STGTRANSCONFIRMATION;
@@ -19124,6 +18613,9 @@ struct TRACE_LOGFILE_HEADER {
     ULONG ReservedFlags;
     ULONG BuffersLost;
 };
+
+/* basetsd.h */
+typedef unsigned int ULONG32;
 
 /* evntrace.h */
 struct TRACE_LOGFILE_HEADER32 {
@@ -22539,13 +22031,6 @@ typedef enum WMIDPREQUESTCODE {
 /* evntrace.h */
 typedef ULONG (__stdcall *WMIDPREQUEST)(WMIDPREQUESTCODE RequestCode, PVOID RequestContext, ULONG *BufferSize, PVOID Buffer);
 
-/* ws2def.h */
-struct WSACMSGHDR {
-    SIZE_T cmsg_len;
-    INT cmsg_level;
-    INT cmsg_type;
-};
-
 /* winsock2.h */
 struct WSACOMPLETION {
     WSACOMPLETIONTYPE Type;
@@ -22579,16 +22064,6 @@ struct WSADATA {
     CHAR *lpVendorInfo;
     char szDescription[257];
     char szSystemStatus[129];
-};
-
-/* ws2def.h */
-struct WSAMSG {
-    LPSOCKADDR name;
-    INT namelen;
-    LPWSABUF lpBuffers;
-    ULONG dwBufferCount;
-    WSABUF Control;
-    ULONG dwFlags;
 };
 
 /* winsock2.h */

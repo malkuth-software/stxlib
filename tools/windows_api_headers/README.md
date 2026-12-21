@@ -12,8 +12,8 @@ dlgs.h, mmsystem.h and the others) whole, and `generate.py` fails when a
 file of windows.h's default include set (`SDK_WINDOWS_H`) is partial or
 absent, unless `WINDOWS_H_UNCOVERED` names the DLL it lacks and why; the
 state of each file is listed under `[windows.h]` in `generated_report.txt`.
-`roots.txt`, what gui_forms, stx, STXlib, Plan Paint, Pocket Reference,
-miniaudio and libc++ use (their resource scripts included), is checked to
+`roots.txt`, what gui_forms, stx, STXlib, Plan Paint, Pocket Reference
+and libc++ use (their resource scripts included), is checked to
 be covered; it no longer limits what is generated. Python 3, standard
 library only; output is deterministic.
 
