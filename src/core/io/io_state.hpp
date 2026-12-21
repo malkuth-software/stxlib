@@ -142,7 +142,6 @@ struct alignas(64) StreamRecord final {
     u64 scan{0};          // newline framing: the first byte not yet looked at
     u64 tail{0};          // the first byte not yet read
     usize message_limit{0};
-    usize resume_room{0};
 
     // The send side (section 5.3).
     Byte* slab{nullptr};

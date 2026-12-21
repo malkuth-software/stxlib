@@ -75,7 +75,7 @@ moves = "full"
 outside = { closed = "value:Step::violation", armed = "value:Step::violation", full = "value:Step::violation", probe_lent = "value:Step::violation", read_lent = "value:Step::violation", cancelling = "value:Step::violation", ended = "value:Step::violation", failed = "value:Step::violation" }
 returns = { type = "Step" }
 
-# retires freed the resume room
+# every grant retired: compaction can make room
 [[call]]
 name = "room_returned"
 declarations = ["[[nodiscard]] Step room_returned() noexcept {"]
