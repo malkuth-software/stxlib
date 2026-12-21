@@ -117,10 +117,6 @@ struct StreamOptions final {
     // The longest message; 0 means the receive window less one byte. A
     // longer message ends the stream with StreamEnd::oversized.
     usize message_limit{0};
-    // Validated (at most the window; 0 means a quarter of it) but no longer
-    // gates resuming: a full granted stream resumes once every grant is
-    // retired (docs/dev/io_layer.md, Backpressure).
-    usize resume_room_bytes{0};
     // When the peer ends its sending, close the stream (flush mode).
     // Otherwise the stream stays open for sending and receive_ended says
     // that the peer ended.

@@ -259,7 +259,7 @@ void released_stream_poisoning() {
     CHECK(address_poisoned(&record.options));
     CHECK(address_poisoned(&record.end));
     CHECK(address_poisoned(&record.base));
-    CHECK(address_poisoned(&record.resume_room));
+    CHECK(address_poisoned(&record.message_limit));
     CHECK(address_poisoned(&record.send_next));
     CHECK(address_poisoned(&record.lent_through));
     CHECK(!address_poisoned(&record.gate));
