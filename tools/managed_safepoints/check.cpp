@@ -4,6 +4,12 @@
 // small subset of FileCheck's directives from the test file itself:
 //
 //   ; OPTIONS: <options>        the passes' -managed-safepoints-* options
+//   ; PIPELINE: <pipeline>      run this -passes= pipeline (default<O2>,
+//                               thinlto-pre-link<O2>, thinlto<O2>,
+//                               lto-pre-link<O2>, lto<O2>) with the passes
+//                               registered at their extension points, as the
+//                               plugin registers them; without it, the two
+//                               passes run alone
 //   ; CHECK-LABEL: <text>       a later line holds <text>; the search for
 //   ; CHECK: <text>             the next directive starts after it
 //   ; CHECK-NEXT: <text>        the line right after the last match holds it
@@ -27,6 +33,7 @@
 #include "llvm/IRReader/IRReader.h"
 #include "llvm/Passes/PassBuilder.h"
 #include "llvm/Support/CommandLine.h"
+#include "llvm/Support/Error.h"
 #include "llvm/Support/MemoryBuffer.h"
 #include "llvm/Support/SourceMgr.h"
 #include "llvm/Support/raw_ostream.h"
@@ -34,6 +41,7 @@
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -67,7 +75,7 @@ private:
 };
 
 [[nodiscard]] bool directive_of(llvm::StringRef line, const std::size_t number, Directive& directive,
-                                std::vector<std::string>& options) {
+                                std::vector<std::string>& options, std::string& pipeline) {
     llvm::StringRef text = line.trim();
     if (!text.consume_front(";")) {
         return false;
@@ -79,6 +87,10 @@ private:
         for (const llvm::StringRef part : parts) {
             options.push_back(part.str());
         }
+        return false;
+    }
+    if (text.consume_front("PIPELINE:")) {
+        pipeline = text.trim().str();
         return false;
     }
     Kind kind = Kind::check;
@@ -176,11 +188,12 @@ int main(int argc, char** argv) {
     }
     std::vector<Directive> directives;
     std::vector<std::string> options;
+    std::string pipeline;
     llvm::SmallVector<llvm::StringRef, 64> source_lines;
     (*(*file)).getBuffer().split(source_lines, '\n', -1, true);
     for (std::size_t index = 0U; index < source_lines.size(); ++index) {
         Directive directive{Kind::check, "", 0U};
-        if (directive_of(source_lines[index], index + 1U, directive, options)) {
+        if (directive_of(source_lines[index], index + 1U, directive, options, pipeline)) {
             directives.push_back(directive);
         }
     }
@@ -215,8 +228,17 @@ int main(int argc, char** argv) {
     builder.registerLoopAnalyses(loop_analyses);
     builder.crossRegisterProxies(loop_analyses, function_analyses, cgscc_analyses, module_analyses);
     llvm::ModulePassManager passes;
-    passes.addPass(stxlib_managed::BoundariesPass());
-    passes.addPass(stxlib_managed::SafepointsPass());
+    if (pipeline.empty()) {
+        passes.addPass(stxlib_managed::BoundariesPass());
+        passes.addPass(stxlib_managed::SafepointsPass());
+    } else {
+        stxlib_managed::register_passes(builder, stxlib_managed::Form::plugin);
+        llvm::Error parsed = builder.parsePassPipeline(passes, pipeline);
+        if (parsed) {
+            llvm::errs() << path << ": PIPELINE: " << llvm::toString(std::move(parsed)) << "\n";
+            return 2;
+        }
+    }
     passes.run(*module, module_analyses);
 
     bool expects_error = false;

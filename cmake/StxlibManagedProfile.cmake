@@ -1,15 +1,44 @@
 # stxlib_managed_profile(<target>): compiles a content target under the
 # ManagedThread safe-point profile (tools/managed_safepoints/README.md;
-# GUI.Forms docs/user/managed-threads.md): clang loads the pass plugin
-# (-fpass-plugin) and the sources see STXLIB_MANAGED_PROFILE=1, which marks
-# the units STXC's managed-profile pass verifies.
+# GUI.Forms docs/user/managed-threads.md). The sources see
+# STXLIB_MANAGED_PROFILE=1, which marks the units STXC's managed-profile
+# pass verifies, and the compiler runs the profile's passes in one of two
+# forms:
 #
-# The plugin is STXLIB_MANAGED_SAFEPOINTS_PLUGIN: STXlib's own build sets it
-# when STXLIB_MANAGED_SAFEPOINTS is on; an installed STXlib finds it beside
-# this file (lib/stxlib). Without a plugin the call says so and changes
-# nothing: content then runs as uninstrumented code, which the runtime
-# meets only with the bounded abandon.
+# - built in: a compiler with the pass linked in as LLVM's static
+#   extension (the harness's own LLVM packages, toolchain-cache's recipe;
+#   the only form on Windows) gets -mllvm -managed-safepoints-enable;
+# - the plugin: any other clang loads STXLIB_MANAGED_SAFEPOINTS_PLUGIN with
+#   -fpass-plugin. STXlib's own build sets it when STXLIB_MANAGED_SAFEPOINTS
+#   is on; an installed STXlib (or stx) finds it at lib/stxlib.
+#
+# The built-in form is probed once (STXLIB_MANAGED_SAFEPOINTS_BUILT_IN) and
+# wins: loading the plugin into a compiler that has the pass built in would
+# register its options twice. Without either the call says so and changes
+# nothing: content then runs as uninstrumented code, which the runtime meets
+# only with the bounded abandon.
+#
+# STXLIB_MANAGED_PROFILE_LTO_BACKEND (built-in form only): under LTO,
+# instrument in the LTO backend, after cross-unit inlining, instead of at
+# the end of each unit's pre-link pipeline (pass.cpp, "Which functions, and
+# when"). The linker's LTO backend must be our toolchain's.
 include_guard(GLOBAL)
+include(CheckCXXSourceCompiles)
+
+option(STXLIB_MANAGED_PROFILE_LTO_BACKEND
+       "Under LTO, instrument ManagedThread content in the LTO backend (needs the pass built into the toolchain)" OFF)
+
+if(NOT DEFINED STXLIB_MANAGED_SAFEPOINTS_BUILT_IN AND CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    set(stxlib_managed_saved_flags "${CMAKE_REQUIRED_FLAGS}")
+    set(stxlib_managed_saved_quiet "${CMAKE_REQUIRED_QUIET}")
+    set(CMAKE_REQUIRED_FLAGS "${CMAKE_REQUIRED_FLAGS} -mllvm -managed-safepoints-enable")
+    set(CMAKE_REQUIRED_QUIET ON)
+    # An unknown -mllvm option is an error, so this compiles only where the
+    # pass is built in.
+    check_cxx_source_compiles("int main() { return 0; }" STXLIB_MANAGED_SAFEPOINTS_BUILT_IN)
+    set(CMAKE_REQUIRED_FLAGS "${stxlib_managed_saved_flags}")
+    set(CMAKE_REQUIRED_QUIET "${stxlib_managed_saved_quiet}")
+endif()
 
 if(NOT STXLIB_MANAGED_SAFEPOINTS_PLUGIN)
     foreach(stxlib_managed_candidate
@@ -28,15 +57,28 @@ function(stxlib_managed_profile target)
     if(NOT TARGET ${target})
         message(FATAL_ERROR "stxlib_managed_profile: no target ${target}")
     endif()
+    if(STXLIB_MANAGED_SAFEPOINTS_BUILT_IN)
+        target_compile_options(${target} PRIVATE "SHELL:-mllvm -managed-safepoints-enable")
+        if(STXLIB_MANAGED_PROFILE_LTO_BACKEND)
+            target_compile_options(${target} PRIVATE "SHELL:-mllvm -managed-safepoints-lto=backend")
+        endif()
+        target_compile_definitions(${target} PRIVATE STXLIB_MANAGED_PROFILE=1)
+        return()
+    endif()
     if(NOT STXLIB_MANAGED_SAFEPOINTS_PLUGIN)
-        message(STATUS "stxlib_managed_profile(${target}): no safe-point plugin (STXLIB_MANAGED_SAFEPOINTS is off "
-                       "or unavailable here); ${target} builds uninstrumented")
+        message(STATUS "stxlib_managed_profile(${target}): the compiler has no built-in safe-point pass and there "
+                       "is no plugin (STXLIB_MANAGED_SAFEPOINTS is off or unavailable here); ${target} builds "
+                       "uninstrumented")
         return()
     endif()
     if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang" OR CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
-        message(WARNING "stxlib_managed_profile(${target}): the plugin loads only into clang (not clang-cl); "
-                        "${target} builds uninstrumented")
+        message(WARNING "stxlib_managed_profile(${target}): the plugin loads only into clang (not clang-cl), and "
+                        "this compiler has no built-in pass; ${target} builds uninstrumented")
         return()
+    endif()
+    if(STXLIB_MANAGED_PROFILE_LTO_BACKEND)
+        message(WARNING "stxlib_managed_profile(${target}): STXLIB_MANAGED_PROFILE_LTO_BACKEND needs the pass built "
+                        "into the toolchain; with the plugin the profile instruments before the link")
     endif()
     target_compile_options(${target} PRIVATE "-fpass-plugin=${STXLIB_MANAGED_SAFEPOINTS_PLUGIN}")
     target_compile_definitions(${target} PRIVATE STXLIB_MANAGED_PROFILE=1)

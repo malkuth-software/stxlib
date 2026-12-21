@@ -5,9 +5,8 @@
 
 extern "C" int foreign_sum(const int* values, unsigned long count);
 
-#define BOUNDARY [[clang::annotate("stxlib.managed.boundary")]]
-
-BOUNDARY int boundary_total(const int* values, unsigned long count) {
+// What STXLIB_MANAGED_BOUNDARY expands to, written out (no STXlib header).
+[[clang::annotate("stxlib.managed.boundary")]] int boundary_total(const int* values, unsigned long count) {
     int total = 0;
     for (unsigned long index = 0; index < count; ++index) {
         total += values[index];

@@ -3668,15 +3668,21 @@ endif()
 # that compiler's own standard library: it is loaded into clang, never
 # linked into a product. Clang-cl loads no plugins, so there is none for
 # Windows; nor for Emscripten or a cross build, whose content compilers are
-# not the host clang the plugin is built for.
+# not the host clang the plugin is built for. Where the compiler has the
+# pass built in (our toolchain packages: tools/managed_safepoints/llvm,
+# Windows included) stxlib_managed_profile needs no plugin at all, and the
+# plugin is not built.
 option(STXLIB_MANAGED_SAFEPOINTS "Build the ManagedThread safe-point pass plugin (stxlib_managed_profile)" OFF)
 set(STXLIB_MANAGED_SAFEPOINTS_LLVM_DIR "" CACHE PATH
     "LLVM's CMake package for the plugin (default: lib/cmake/llvm beside the C++ compiler)")
 set(STXLIB_MANAGED_SAFEPOINTS_PLUGIN "" CACHE INTERNAL "The managed safe-point pass plugin")
 if(STXLIB_MANAGED_SAFEPOINTS)
     set(stxlib_managed_skip "")
-    if(WIN32)
-        set(stxlib_managed_skip "Windows (clang-cl loads no pass plugins)")
+    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibManagedProfile.cmake")
+    if(STXLIB_MANAGED_SAFEPOINTS_BUILT_IN)
+        set(stxlib_managed_skip "a compiler with the pass built in (no plugin needed)")
+    elseif(WIN32)
+        set(stxlib_managed_skip "Windows (clang-cl loads no pass plugins; use a toolchain with the pass built in)")
     elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
         set(stxlib_managed_skip "Emscripten")
     elseif(CMAKE_CROSSCOMPILING)
@@ -3693,7 +3699,10 @@ if(STXLIB_MANAGED_SAFEPOINTS)
     if(stxlib_managed_skip STREQUAL "" AND NOT EXISTS "${stxlib_managed_llvm_dir}/LLVMConfig.cmake")
         set(stxlib_managed_skip "no LLVMConfig.cmake in ${stxlib_managed_llvm_dir}")
     endif()
-    if(NOT stxlib_managed_skip STREQUAL "")
+    if(STXLIB_MANAGED_SAFEPOINTS_BUILT_IN)
+        message(STATUS "STXLIB_MANAGED_SAFEPOINTS: the compiler has the pass built in; stxlib_managed_profile "
+                       "uses it, and no plugin is built")
+    elseif(NOT stxlib_managed_skip STREQUAL "")
         message(WARNING "STXLIB_MANAGED_SAFEPOINTS: skipped for ${stxlib_managed_skip}; stxlib_managed_profile "
                         "builds content uninstrumented")
     else()

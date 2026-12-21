@@ -8,8 +8,11 @@
 // llvm.global.annotations) gets the boundary attribute and noinline, so
 // inlining cannot dissolve it before SafepointsPass sees it.
 //
+// BoundariesPass also tags every other definition of the unit as pending.
 // SafepointsPass runs last in the module's optimisation pipeline, after
-// vectorisation, so the polls it adds change no loop the optimiser shaped.
+// vectorisation, so the polls it adds change no loop the optimiser shaped;
+// it instruments the pending functions only, once (pass.cpp, "Which
+// functions, and when").
 
 #include "llvm/IR/PassManager.h"
 
@@ -38,8 +41,15 @@ public:
     }
 };
 
-// Registers both passes at their extension points, and their names
+// How the passes reach the compiler: a plugin clang loads
+// (-fpass-plugin, on for every unit), or built into the toolchain as a
+// static extension (on in units given -mllvm -managed-safepoints-enable).
+enum class Form { plugin, built_in };
+
+// Registers both passes at their extension points (the start of every
+// pipeline, the end of every unit's and pre-link pipeline and of ThinLTO's
+// backend, the end of full LTO), and their names
 // (stxlib-managed-boundaries, stxlib-managed-safepoints) for -passes=.
-void register_passes(llvm::PassBuilder& builder);
+void register_passes(llvm::PassBuilder& builder, Form form);
 
 } // namespace stxlib_managed
