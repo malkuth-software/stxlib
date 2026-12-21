@@ -43,6 +43,7 @@ namespace {
 
 constexpr Operation start_operation = "stxlib.managed_thread.start";
 constexpr Operation instantiate_operation = "stxlib.managed_thread.instantiate";
+constexpr Operation lock_operation = "stxlib.managed_thread.lock";
 
 i64 now_ns() noexcept {
     const i64 result = IntervalTime::now().count_nanoseconds();
@@ -79,67 +80,79 @@ Slot* current_slot() noexcept {
 
 namespace {
 
-[[noreturn]] void park_for_termination() noexcept {
-    // The supervisor announced the Worker's termination (web): stop before
-    // touching anything shared, and wait to be terminated.
-    for (;;) managed_backend::sleep_for(Duration::milliseconds(1000));
-}
-
-// A preempt left pending is taken at the first point where both depths are
-// zero (managed_runtime.hpp).
-void take_pending(Slot& slot) noexcept {
-    if (slot.pending.load(std::memory_order_relaxed) == 0) return;
-    if (slot.runtime_depth.load(std::memory_order_relaxed) != 0) return;
-    if (slot.plain_count.load(std::memory_order_relaxed) != 0) return;
-    if (slot.root_entered.load(std::memory_order_seq_cst) != 0) return;
-    if (slot.condemned.load(std::memory_order_seq_cst) == 0) return;
-    slot.root_kind.store(static_cast<u8>(ManagedThreadState::killed), std::memory_order_relaxed);
-    managed_backend::enter_root(slot);
+// Whether the run may be taken to its root here (managed_slot.hpp, "Safe
+// points only"): condemned, its root not entered, and no critical depth,
+// plain lock or foreign lock open.
+bool may_take(const Slot& slot) noexcept {
+    if (slot.condemned.load(std::memory_order_seq_cst) == 0) return false;
+    if (slot.root_entered.load(std::memory_order_seq_cst) != 0) return false;
+    if (slot.runtime_depth.load(std::memory_order_relaxed) != 0) return false;
+    if (slot.plain_count.load(std::memory_order_relaxed) != 0) return false;
+    if (slot.foreign_depth.load(std::memory_order_relaxed) != 0) return false;
+    return true;
 }
 
 } // namespace
 
-// Web (managed_slot.hpp, terminating): the depth is raised first, then the
-// announcement read; the supervisor announces first, then reads the
-// depth. Under seq_cst one of the two sees the other's write.
-void critical_enter(Slot& slot) noexcept {
-    slot.runtime_depth.fetch_add(1, std::memory_order_seq_cst);
-    if (slot.terminating.load(std::memory_order_seq_cst) == 0) return;
-    // Back out first, so the supervisor's next look reads depth zero.
-    slot.runtime_depth.fetch_sub(1, std::memory_order_seq_cst);
-    park_for_termination();
+void take_at_safe_point(Slot& slot) noexcept {
+    if (!may_take(slot)) return;
+    slot.root_kind.store(static_cast<u8>(ManagedThreadState::killed), std::memory_order_relaxed);
+    managed_backend::enter_root(slot);
 }
+
+namespace {
+
+// A depth (critical, plain, foreign) fell to zero: inside a SafeRegion that
+// is a safe point (the region's own code holds nothing then); elsewhere it
+// is not, and the run goes on.
+void take_pending(Slot& slot) noexcept {
+    if (slot.safe_depth.load(std::memory_order_relaxed) == 0) return;
+    take_at_safe_point(slot);
+}
+
+} // namespace
+
+void critical_enter(Slot& slot) noexcept { slot.runtime_depth.fetch_add(1, std::memory_order_seq_cst); }
 
 void critical_leave(Slot& slot) noexcept {
     const u32 previous = slot.runtime_depth.fetch_sub(1, std::memory_order_seq_cst);
     if (previous == 1) take_pending(slot);
 }
 
-// Web only: a Worker is terminated at any instruction, so a run counts the
-// lock before it takes it (the same pair as critical_enter's), and a run
-// waiting for a Mutex is not terminated. Elsewhere the count follows the
-// acquisition: a preempt that lands in the host's wait leaves the lock
-// untaken.
+// The count follows the acquisition (a run waiting for a Mutex is at no
+// safe point, so nothing takes it there).
+namespace {
+
+// A lock past the slot's record could not be broken at the run's kill, so
+// it is never taken unrecorded: the process ends with the reason.
+[[noreturn]] void lock_record_full() noexcept {
+    const ErrorRecord record =
+        ErrorRecord::make(ErrorKind::limit_exceeded, lock_operation,
+                          ErrorDetail{.message = "a ManagedThread run holds more locks at once than its slot records"});
+    fail_fast(record);
+}
+
+} // namespace
+
 void plain_lock_entering() noexcept {
-    if (!managed_backend::terminates_workers()) return;
     Slot* const slot = current_slot();
     if (slot == nullptr) return;
-    (*slot).plain_count.fetch_add(1, std::memory_order_seq_cst);
-    if ((*slot).terminating.load(std::memory_order_seq_cst) == 0) return;
-    (*slot).plain_count.fetch_sub(1, std::memory_order_seq_cst);
-    park_for_termination();
+    if ((*slot).plain_count.load(std::memory_order_relaxed) >= lock_capacity) lock_record_full();
+}
+
+bool plain_lock_try_entering() noexcept {
+    Slot* const slot = current_slot();
+    if (slot == nullptr) return true;
+    const bool result = (*slot).plain_count.load(std::memory_order_relaxed) < lock_capacity;
+    return result;
 }
 
 void plain_lock_taken(void* const mutex) noexcept {
     Slot* const slot = current_slot();
     if (slot == nullptr) return;
-    u32 held = 0;
-    if (managed_backend::terminates_workers()) {
-        held = (*slot).plain_count.load(std::memory_order_relaxed) - 1;
-    } else {
-        held = (*slot).plain_count.fetch_add(1, std::memory_order_seq_cst);
-    }
-    if (held < lock_capacity) (*slot).plain_held[held] = mutex;
+    const u32 held = (*slot).plain_count.fetch_add(1, std::memory_order_seq_cst);
+    if (held >= lock_capacity) lock_record_full();
+    (*slot).plain_held[held] = mutex;
 }
 
 void plain_lock_released(void* const mutex) noexcept {
@@ -257,10 +270,10 @@ bool closed_by_reclaim(Slot& slot, const u8 key, const u64 value) noexcept {
 
 } // namespace
 
-void ledger_opened(const LedgerKind kind, const u64 value, const u64 extent) noexcept {
+bool ledger_opened(const LedgerKind kind, const u64 value, const u64 extent) noexcept {
     Slot* const slot = current_slot();
-    if (slot == nullptr || (*slot).heap_scope_depth != 0) return;
-    if ((*slot).root_entered.load(std::memory_order_relaxed) != 0) return;
+    if (slot == nullptr || (*slot).heap_scope_depth != 0) return true;
+    if ((*slot).root_entered.load(std::memory_order_relaxed) != 0) return true;
     const u8 key = static_cast<u8>(kind);
     const usize home = ledger_home(key, value);
     for (usize step = 0; step < ledger_capacity; ++step) {
@@ -271,9 +284,11 @@ void ledger_opened(const LedgerKind kind, const u64 value, const u64 extent) noe
         entry.extent.store(extent, std::memory_order_relaxed);
         entry.kind.store(key, std::memory_order_release);
         (*slot).ledger_count.fetch_add(1, std::memory_order_relaxed);
-        return;
+        return true;
     }
-    (*slot).ledger_untracked.fetch_add(1, std::memory_order_relaxed);
+    // Refused (the caller closes the handle); counted for the diagnostics.
+    (*slot).ledger_refused.fetch_add(1, std::memory_order_relaxed);
+    return false;
 }
 
 // The caller's own run first (the usual case: a run closing what it
@@ -312,12 +327,55 @@ bool condemned_now(const Slot& slot) noexcept {
     return result;
 }
 
+bool takeable_holding_one(const Slot& slot) noexcept {
+    const bool result = slot.condemned.load(std::memory_order_seq_cst) != 0 &&
+                        slot.root_entered.load(std::memory_order_seq_cst) == 0 &&
+                        slot.runtime_depth.load(std::memory_order_relaxed) == 0 &&
+                        slot.foreign_depth.load(std::memory_order_relaxed) == 0 &&
+                        slot.plain_count.load(std::memory_order_relaxed) == 1;
+    return result;
+}
+
+// A blocking call's return through STXlib: a safe point by the ruling.
 void yield_if_condemned() noexcept {
     Slot* const slot = current_slot();
     if (slot == nullptr) return;
-    if ((*slot).condemned.load(std::memory_order_seq_cst) == 0) return;
-    (*slot).pending.store(1, std::memory_order_relaxed);
-    take_pending(*slot);
+    take_at_safe_point(*slot);
+}
+
+// ---- safe regions --------------------------------------------------------------
+
+// The depth is raised before the condemn is read (managed_slot.hpp): the
+// supervisor, which stores condemned and then reads safe_depth, either
+// finds the region open (and does not abandon the run) or the run finds
+// the condemn here and takes its root.
+SafeRegion::SafeRegion(const Kind kind) noexcept : slot_(current_slot()), kind_(kind) {
+    if (slot_ == nullptr) return;
+    (*slot_).safe_depth.fetch_add(1, std::memory_order_seq_cst);
+    if (kind_ == Kind::system_call) (*slot_).interruptible_depth.fetch_add(1, std::memory_order_seq_cst);
+    take_at_safe_point(*slot_);
+}
+
+// The late return lands in the root: a run condemned while inside takes it
+// here, before the region closes.
+SafeRegion::~SafeRegion() {
+    if (slot_ == nullptr) return;
+    take_at_safe_point(*slot_);
+    if (kind_ == Kind::system_call) (*slot_).interruptible_depth.fetch_sub(1, std::memory_order_seq_cst);
+    (*slot_).safe_depth.fetch_sub(1, std::memory_order_seq_cst);
+}
+
+void foreign_lock_entered() noexcept {
+    Slot* const slot = current_slot();
+    if (slot == nullptr) return;
+    (*slot).foreign_depth.fetch_add(1, std::memory_order_seq_cst);
+}
+
+void foreign_lock_left() noexcept {
+    Slot* const slot = current_slot();
+    if (slot == nullptr) return;
+    const u32 previous = (*slot).foreign_depth.fetch_sub(1, std::memory_order_seq_cst);
+    if (previous == 1) take_pending(*slot);
 }
 
 // ---- robust locks ------------------------------------------------------------
@@ -339,7 +397,8 @@ namespace {
 
 void note_robust_taken(Slot& slot, RobustMutex& mutex) noexcept {
     const u32 held = slot.robust_count.load(std::memory_order_relaxed);
-    if (held < lock_capacity) slot.robust_held[held] = &mutex;
+    if (held >= lock_capacity) lock_record_full();
+    slot.robust_held[held] = &mutex;
     slot.robust_count.store(held + 1, std::memory_order_relaxed);
 }
 
@@ -356,12 +415,12 @@ void note_robust_released(Slot& slot, RobustMutex& mutex) noexcept {
     slot.robust_count.store(held - 1, std::memory_order_relaxed);
 }
 
-// The root's part (managed_thread.hpp, "Locks"): every RobustMutex the run
-// held is broken and let go; every Mutex it held (a crash: a preempt never
-// cuts a held Mutex) is marked broken and let go on this, its own, thread.
-// The web's supervisor cannot let go of a host mutex for another thread, so
-// there a Mutex stays held, marked broken.
-void break_locks(Slot& slot, const bool on_run_thread) noexcept {
+// The root's part (managed_thread.hpp, "Locks"), and an abandoned crash's,
+// always on the run's own thread: every RobustMutex the run held is broken
+// and let go; every Mutex it held (only a crash leaves one: a run is never
+// taken with one held) is marked broken and let go.
+void break_locks(Slot& slot) noexcept {
+    const bool on_run_thread = true;
     u32 broken = 0;
     const u32 robust = slot.robust_count.load(std::memory_order_relaxed);
     const u32 robust_kept = robust < lock_capacity ? robust : static_cast<u32>(lock_capacity);
@@ -392,6 +451,9 @@ void break_locks(Slot& slot, const bool on_run_thread) noexcept {
 // holders): its pages go back and its generation moves on.
 void drop_holder(Slot& slot, const u32 bit) noexcept {
     const u32 previous = slot.holders.fetch_and(~bit, std::memory_order_acq_rel);
+    // Only the holder that cleared the bit goes on: a second drop of the
+    // same bit never clears a slot twice.
+    if ((previous & bit) == 0) return;
     if ((previous & ~bit) != 0) return;
     Registry* const known = registry();
     const u32 index = slot.index;
@@ -424,9 +486,9 @@ ManagedThreadState settle(Slot& slot, const ManagedThreadState cause) noexcept {
     return cause;
 }
 
-// The cleanup, after the jump or the entry's return, on the run's thread
-// (or the supervisor's, on the web: on_run_thread false).
-void finish(Slot& slot, const ManagedThreadState cause, const bool on_run_thread) noexcept {
+// The cleanup, after the jump or the entry's return, always on the run's
+// own thread: the owner's hook runs here, never on the supervisor.
+void finish(Slot& slot, const ManagedThreadState cause) noexcept {
     if (slot.root_entered.exchange(1, std::memory_order_seq_cst) != 0) {
         // A second entry (a crash inside the cleanup): the slot is being
         // reclaimed already; this thread stops here.
@@ -440,7 +502,7 @@ void finish(Slot& slot, const ManagedThreadState cause, const bool on_run_thread
     const ManagedThreadState final_state = settle(slot, cause);
     // The locks go first, so the owner's hook can take what the run held
     // (it finds it torn) instead of waiting on itself.
-    break_locks(slot, on_run_thread);
+    break_locks(slot);
     if (slot.reclaimed != nullptr) slot.reclaimed(slot.context, final_state);
     close_ledger(slot);
     // A run that returned keeps the blocks it handed out alive: its arena
@@ -449,12 +511,12 @@ void finish(Slot& slot, const ManagedThreadState cause, const bool on_run_thread
     if (final_state == ManagedThreadState::ended && slot.arena.in_use.load(std::memory_order_acquire) != 0) {
         slot.holders.fetch_or(arena_holds, std::memory_order_acq_rel);
     } else {
-        reclaim_arena(slot.arena);
+        static_cast<void>(reclaim_arena(*registry(), slot, true));
     }
     slot.finished_ns.store(now_ns(), std::memory_order_relaxed);
     managed_backend::release_condemn_wake(slot);
     slot.reclaimed_done.store(1, std::memory_order_seq_cst);
-    if (on_run_thread) state::current_flags().managed = tombstone();
+    state::current_flags().managed = tombstone();
 }
 
 // The run's last act on its slot: wait until no preempt is being sent (the
@@ -472,13 +534,8 @@ void leave(Slot& slot) noexcept {
 
 void root(Slot& slot) noexcept {
     const ManagedThreadState cause = static_cast<ManagedThreadState>(slot.root_kind.load(std::memory_order_relaxed));
-    finish(slot, cause, true);
+    finish(slot, cause);
     leave(slot);
-}
-
-void reclaim_from_supervisor(Slot& slot) noexcept {
-    finish(slot, ManagedThreadState::killed, false);
-    slot.thread_gone.store(1, std::memory_order_seq_cst);
 }
 
 bool take_preempt(Slot& slot, const uptr pc, const uptr sp, const uptr frame) noexcept {
@@ -497,16 +554,18 @@ bool take_preempt(Slot& slot, const uptr pc, const uptr sp, const uptr frame) no
         walk = next;
     }
     slot.sample_count.store(count, std::memory_order_relaxed);
-    if (slot.condemned.load(std::memory_order_seq_cst) == 0) return false;
-    if (slot.runtime_depth.load(std::memory_order_relaxed) != 0 || slot.plain_count.load(std::memory_order_relaxed) != 0) {
-        slot.pending.store(1, std::memory_order_relaxed);
-        return false;
-    }
+    // Only inside a system call's region is the interrupted instruction a
+    // safe point; anywhere else the sample is all a preempt does.
+    if (slot.interruptible_depth.load(std::memory_order_seq_cst) == 0) return false;
+    if (!may_take(slot)) return false;
     slot.root_kind.store(static_cast<u8>(ManagedThreadState::killed), std::memory_order_relaxed);
     return true;
 }
 
-bool take_crash(Slot& slot, const i64 code, const uptr address, const uptr pc, const uptr sp) noexcept {
+// Whether the fault lies in the content's own code with no foreign frame
+// on the stack cannot be established reliably, so every crash is
+// abandoned (owner ruling, 2026-12-21).
+bool abandon_crash(Slot& slot, const i64 code, const uptr address, const uptr pc, const uptr sp) noexcept {
     if (slot.root_entered.load(std::memory_order_seq_cst) != 0) return false;
     if (slot.runtime_depth.load(std::memory_order_relaxed) != 0) return false;
     slot.crash_code.store(code, std::memory_order_relaxed);
@@ -514,7 +573,12 @@ bool take_crash(Slot& slot, const i64 code, const uptr address, const uptr pc, c
     slot.crash_pc.store(pc, std::memory_order_relaxed);
     slot.preempt_pc.store(pc, std::memory_order_relaxed);
     slot.preempt_sp.store(sp, std::memory_order_relaxed);
-    slot.root_kind.store(static_cast<u8>(ManagedThreadState::crashed), std::memory_order_relaxed);
+    // No root follows: nothing else may enter it.
+    slot.root_entered.store(1, std::memory_order_seq_cst);
+    break_locks(slot);
+    slot.reason.store(static_cast<u8>(ManagedThreadReason::crash), std::memory_order_relaxed);
+    slot.finished_ns.store(now_ns(), std::memory_order_relaxed);
+    slot.state.store(static_cast<u8>(ManagedThreadState::crashed_abandoned), std::memory_order_release);
     return true;
 }
 
@@ -530,7 +594,7 @@ void managed_backend::run_slot(managed::Slot& slot) noexcept {
     slot.heartbeat_ns.store(managed::now_ns(), std::memory_order_relaxed);
     flags.managed = &slot;
     slot.entry(slot.stop, slot.context);
-    managed::finish(slot, ManagedThreadState::ended, true);
+    managed::finish(slot, ManagedThreadState::ended);
     managed::leave(slot);
 }
 
@@ -571,26 +635,10 @@ void check_budgets(Slot& slot, const i64 now) noexcept {
 }
 
 // One preempt attempt, between the signalling stores (the Dekker pair with
-// leave()).
+// leave()): a sample, and inside a system call's region the jump (POSIX)
+// or the call's cancel (Windows). The web has neither: its runs reach
+// their roots at their safe points alone.
 void send_preempt(Slot& slot) noexcept {
-    if (managed_backend::terminates_workers()) {
-        if (slot.worker_terminate_sent.load(std::memory_order_relaxed) == 0) {
-            // Announce, then read the depths (critical_enter's pair).
-            slot.terminating.store(1, std::memory_order_seq_cst);
-            if (slot.runtime_depth.load(std::memory_order_seq_cst) != 0 ||
-                slot.plain_count.load(std::memory_order_seq_cst) != 0) {
-                slot.terminating.store(0, std::memory_order_seq_cst);
-                return;
-            }
-            if (managed_backend::terminate_worker(slot)) {
-                slot.worker_terminate_sent.store(1, std::memory_order_relaxed);
-            }
-        }
-        if (managed_backend::terminated(slot) && slot.reclaimed_done.load(std::memory_order_acquire) == 0) {
-            reclaim_from_supervisor(slot);
-        }
-        return;
-    }
     slot.signalling.store(1, std::memory_order_seq_cst);
     if (slot.root_entered.load(std::memory_order_seq_cst) == 0) {
         static_cast<void>(managed_backend::preempt(slot));
@@ -607,22 +655,32 @@ void look_at(Registry& known, Slot& slot, const i64 now, bool& busy) noexcept {
         slot.cpu_ns.store(managed_backend::cpu_time(slot).count_nanoseconds(), std::memory_order_relaxed);
     }
     const ManagedThreadState looked = static_cast<ManagedThreadState>(slot.state.load(std::memory_order_acquire));
-    if (looked == ManagedThreadState::preempting || looked == ManagedThreadState::unkillable_abandoned) {
+    // The bounded abandon (managed_slot.hpp, "Safe points only"): a
+    // condemned run outside every SafeRegion is abandoned at once, so its
+    // owner lets it go; one inside a region (an STXlib wait or system call)
+    // is taken there, or reported unkillable_abandoned past kill_limit. An
+    // abandoned run's root reclaims it when it reaches a safe point or
+    // returns; the supervisor only samples it now and then.
+    if (looked == ManagedThreadState::preempting && slot.root_entered.load(std::memory_order_seq_cst) == 0) {
         busy = true;
-        if (slot.root_entered.load(std::memory_order_seq_cst) == 0) {
-            const i64 since = now - slot.condemned_ns.load(std::memory_order_relaxed);
-            if (looked == ManagedThreadState::preempting && since > known.kill_limit.count_nanoseconds()) {
-                u8 expected = static_cast<u8>(ManagedThreadState::preempting);
-                static_cast<void>(slot.state.compare_exchange_strong(
-                    expected, static_cast<u8>(ManagedThreadState::unkillable_abandoned), std::memory_order_acq_rel));
-            }
-            // An unkillable run is retried at a slower pace: its call may
-            // return at any time, and the next preempt then takes it.
-            if (looked == ManagedThreadState::preempting || now >= slot.next_retry_ns) {
-                send_preempt(slot);
-                slot.next_retry_ns = now + unkillable_look.count_nanoseconds();
-            }
+        send_preempt(slot);
+        const bool in_region = slot.safe_depth.load(std::memory_order_seq_cst) != 0;
+        const i64 since = now - slot.condemned_ns.load(std::memory_order_relaxed);
+        ManagedThreadState next = ManagedThreadState::preempting;
+        if (!in_region) next = ManagedThreadState::abandoned_unsafe;
+        if (in_region && since > known.kill_limit.count_nanoseconds()) next = ManagedThreadState::unkillable_abandoned;
+        if (next != ManagedThreadState::preempting) {
+            u8 expected = static_cast<u8>(ManagedThreadState::preempting);
+            static_cast<void>(slot.state.compare_exchange_strong(expected, static_cast<u8>(next),
+                                                                 std::memory_order_acq_rel));
+            slot.next_retry_ns = now + unkillable_look.count_nanoseconds();
         }
+    } else if ((looked == ManagedThreadState::abandoned_unsafe || looked == ManagedThreadState::unkillable_abandoned) &&
+               slot.root_entered.load(std::memory_order_seq_cst) == 0 && now >= slot.next_retry_ns) {
+        // At a slower pace: a fresh sample, and a call it is in now is
+        // interrupted (its return then takes the root).
+        send_preempt(slot);
+        slot.next_retry_ns = now + unkillable_look.count_nanoseconds();
     }
     // A draining arena (a run that returned with blocks out): the
     // supervisor is its only taker now (the run's own releases after its
@@ -630,8 +688,9 @@ void look_at(Registry& known, Slot& slot, const i64 now, bool& busy) noexcept {
     if (slot.reclaimed_done.load(std::memory_order_acquire) != 0 &&
         (slot.holders.load(std::memory_order_acquire) & arena_holds) != 0) {
         drain_remote(slot.arena);
-        if (slot.arena.in_use.load(std::memory_order_acquire) == 0) {
-            reclaim_arena(slot.arena);
+        // The supervisor never waits: a release still in progress is
+        // looked at again at the next look.
+        if (slot.arena.in_use.load(std::memory_order_acquire) == 0 && reclaim_arena(known, slot, false)) {
             drop_holder(slot, arena_holds);
             return;
         }
@@ -750,13 +809,13 @@ void reset_slot(Slot& slot) noexcept {
     slot.state.store(static_cast<u8>(ManagedThreadState::idle), std::memory_order_relaxed);
     slot.reason.store(static_cast<u8>(ManagedThreadReason::none), std::memory_order_relaxed);
     slot.root_kind.store(static_cast<u8>(ManagedThreadState::killed), std::memory_order_relaxed);
-    std::atomic<u32>* const flags[] = {&slot.condemned,      &slot.root_entered,    &slot.signalling,
-                                       &slot.terminating,    &slot.reclaimed_done,  &slot.thread_gone,
-                                       &slot.redirected,     &slot.worker_terminate_sent,
-                                       &slot.runtime_depth,  &slot.plain_count,     &slot.pending,
-                                       &slot.preempt_attempts, &slot.sample_count,  &slot.overrun_count,
-                                       &slot.ledger_count,   &slot.ledger_untracked, &slot.ledger_closed_at_kill,
-                                       &slot.robust_count,   &slot.locks_broken};
+    std::atomic<u32>* const flags[] = {&slot.condemned,       &slot.root_entered,     &slot.signalling,
+                                       &slot.reclaimed_done,  &slot.thread_gone,      &slot.suspended_stuck,
+                                       &slot.resume_failures, &slot.runtime_depth,    &slot.plain_count,
+                                       &slot.foreign_depth,   &slot.safe_depth,       &slot.interruptible_depth,
+                                       &slot.preempt_attempts, &slot.sample_count,    &slot.overrun_count,
+                                       &slot.ledger_count,    &slot.ledger_refused,   &slot.ledger_closed_at_kill,
+                                       &slot.robust_count,    &slot.locks_broken};
     for (std::atomic<u32>* const flag : flags) (*flag).store(0, std::memory_order_relaxed);
     slot.heap_scope_depth = 0;
     slot.call_depth = 0;
@@ -795,6 +854,9 @@ void reset_slot(Slot& slot) noexcept {
     arena.runs = nullptr;
     arena.remote.store(nullptr, std::memory_order_relaxed);
     arena.late_dropped.store(0, std::memory_order_relaxed);
+    // releasers is never reset: a stale release may still be counted in,
+    // and its own decrement brings it back to zero.
+    arena.closing.store(0, std::memory_order_relaxed);
 }
 
 // A free slot, taken (its registry generation odd) with its stack pages
@@ -813,11 +875,40 @@ Slot* take_slot(Registry& known) noexcept {
         reset_slot(slot);
         slot.generation.store(seen + 1, std::memory_order_relaxed);
         slot.phase.store(static_cast<u32>(Phase::starting), std::memory_order_relaxed);
-        slot.arena.base = slot_base(known, index) + static_cast<uptr>(arena_offset);
-        slot.arena.bytes = known.slot_bytes - arena_offset;
+        place_arena(known, slot, seen + 1);
         return &slot;
     }
     return nullptr;
+}
+
+// How long a start waits for a leaving slot (below) before it refuses.
+constexpr Duration leaving_wait = Duration::milliseconds(200);
+
+// Whether some slot is held only by its run, reclaimed, whose thread is
+// ending: the supervisor's next look frees it.
+bool slot_leaving(const Registry& known) noexcept {
+    for (u32 index = 0; index < known.slot_count; ++index) {
+        const Slot& slot = slot_at(known, index);
+        if (slot.phase.load(std::memory_order_acquire) != static_cast<u32>(Phase::live)) continue;
+        if (slot.reclaimed_done.load(std::memory_order_acquire) == 0) continue;
+        if (slot.holders.load(std::memory_order_acquire) != run_holds) continue;
+        return true;
+    }
+    return false;
+}
+
+// A free slot; when none is free but one is leaving (its owner let go, its
+// run reclaimed, its thread ending), the start waits for the supervisor to
+// free it rather than refusing: a run reclaimed and let go is not a slot in
+// use.
+Slot* take_slot_waiting(Registry& known) noexcept {
+    Slot* result = take_slot(known);
+    const i64 limit = now_ns() + leaving_wait.count_nanoseconds();
+    while (result == nullptr && slot_leaving(known) && now_ns() < limit) {
+        managed_backend::sleep_for(busy_look);
+        result = take_slot(known);
+    }
+    return result;
 }
 
 } // namespace
@@ -842,6 +933,10 @@ TextView managed_thread_state_name_t::operator()(const ManagedThreadState state)
         return "unkillable_abandoned";
     case ManagedThreadState::ended:
         return "ended";
+    case ManagedThreadState::abandoned_unsafe:
+        return "abandoned_unsafe";
+    case ManagedThreadState::crashed_abandoned:
+        return "crashed_abandoned";
     }
     return "unknown";
 }
@@ -912,7 +1007,7 @@ OperationStatus ManagedThread::start(const Entry entry, void* const context,
         if (made.failed() && managed::registry() == nullptr) return made;
     }
     managed::Registry& known = *managed::registry();
-    managed::Slot* const taken = managed::take_slot(known);
+    managed::Slot* const taken = managed::take_slot_waiting(known);
     if (taken == nullptr) {
         return managed::refuse(ErrorKind::limit_exceeded, managed::start_operation, ManagedThreadFailure::no_free_slot,
                                "every ManagedThread slot is in use");
@@ -960,8 +1055,7 @@ ManagedThreadState ManagedThread::state() const noexcept {
     const managed::Slot& slot = managed::slot_at(*managed::registry(), slot_);
     // A final state counts once the reclaim is whole.
     const ManagedThreadState seen = static_cast<ManagedThreadState>(slot.state.load(std::memory_order_acquire));
-    if ((seen == ManagedThreadState::killed || seen == ManagedThreadState::crashed ||
-         seen == ManagedThreadState::ended) &&
+    if ((seen == ManagedThreadState::killed || seen == ManagedThreadState::ended) &&
         slot.reclaimed_done.load(std::memory_order_acquire) == 0) {
         return ManagedThreadState::preempting;
     }
@@ -970,8 +1064,16 @@ ManagedThreadState ManagedThread::state() const noexcept {
 
 bool ManagedThread::reclaimed() const noexcept {
     const ManagedThreadState seen = state();
-    const bool result = seen == ManagedThreadState::killed || seen == ManagedThreadState::crashed ||
-                        seen == ManagedThreadState::ended;
+    const bool result = seen == ManagedThreadState::killed || seen == ManagedThreadState::ended;
+    return result;
+}
+
+bool ManagedThread::let_go() const noexcept {
+    const ManagedThreadState seen = state();
+    const bool result = seen == ManagedThreadState::killed || seen == ManagedThreadState::ended ||
+                        seen == ManagedThreadState::abandoned_unsafe ||
+                        seen == ManagedThreadState::unkillable_abandoned ||
+                        seen == ManagedThreadState::crashed_abandoned;
     return result;
 }
 
@@ -995,12 +1097,13 @@ ManagedThreadDiagnostics ManagedThread::diagnostics() const noexcept {
         result.stack_sample[index] = slot.sample[index].load(std::memory_order_relaxed);
     }
     result.preempt_attempts = slot.preempt_attempts.load(std::memory_order_relaxed);
+    result.resume_failures = slot.resume_failures.load(std::memory_order_relaxed);
     result.arena_bytes_in_use = slot.arena.in_use.load(std::memory_order_relaxed);
     result.arena_bytes_peak = slot.arena.peak.load(std::memory_order_relaxed);
     result.arena_bytes_committed = slot.arena.committed.load(std::memory_order_relaxed);
     result.late_releases_dropped = slot.arena.late_dropped.load(std::memory_order_relaxed);
     result.handles_held = slot.ledger_count.load(std::memory_order_relaxed);
-    result.handles_untracked = slot.ledger_untracked.load(std::memory_order_relaxed);
+    result.handles_refused = slot.ledger_refused.load(std::memory_order_relaxed);
     result.handles_closed_at_kill = slot.ledger_closed_at_kill.load(std::memory_order_relaxed);
     result.locks_held = slot.robust_count.load(std::memory_order_relaxed);
     result.locks_broken = slot.locks_broken.load(std::memory_order_relaxed);
@@ -1014,10 +1117,31 @@ ManagedThreadDiagnostics ManagedThread::diagnostics() const noexcept {
     return result;
 }
 
+// A safe point: a condemned run is taken here (when it holds no lock).
 void ManagedThread::heartbeat() noexcept {
     managed::Slot* const slot = managed::current_slot();
     if (slot == nullptr) return;
     (*slot).heartbeat_ns.store(managed::now_ns(), std::memory_order_relaxed);
+    managed::take_at_safe_point(*slot);
+}
+
+bool ManagedThread::stop_point() noexcept {
+    managed::Slot* const slot = managed::current_slot();
+    if (slot == nullptr) return false;
+    managed::take_at_safe_point(*slot);
+    const bool result = (*slot).stop.requested();
+    return result;
+}
+
+ForeignLockScope::ForeignLockScope() noexcept {
+    if (managed::current_slot() == nullptr) return;
+    managed::foreign_lock_entered();
+    counted_ = true;
+}
+
+ForeignLockScope::~ForeignLockScope() {
+    if (!counted_) return;
+    managed::foreign_lock_left();
 }
 
 bool ManagedThread::on_managed_thread() noexcept { return managed::current_slot() != nullptr; }
@@ -1065,33 +1189,60 @@ ManagedCallBudget::~ManagedCallBudget() {
 // Drepper's three-state lock ("Futexes Are Tricky", mutex 2) over the
 // atomic wait (hosted/atomic_wait_backend.hpp), so any thread, the root's
 // included, may let it go.
+namespace {
+
+// A run's wait for a RobustMutex is cut into slices of this (a wait
+// region: the host's wait is never jumped out of), so a condemn is met
+// within one.
+constexpr Duration robust_wait_slice = Duration::milliseconds(10);
+
+} // namespace
+
+// On a run, taking the word and registering the holder are one critical
+// step, so nothing takes the run between them (a lock taken unregistered
+// would never be broken); the wait between tries is a wait region, so a
+// condemned run waiting here is taken.
 RobustLock RobustMutex::lock() noexcept {
+    managed::Slot* const slot = managed::current_slot();
+    if (slot != nullptr) managed::critical_enter(*slot);
     u32 expected = 0;
     if (!__atomic_compare_exchange_n(&word_, &expected, 1U, false, __ATOMIC_ACQUIRE, __ATOMIC_RELAXED)) {
         if (expected != 2) expected = __atomic_exchange_n(&word_, 2U, __ATOMIC_ACQUIRE);
         while (expected != 0) {
-            static_cast<void>(atomic_wait_backend::wait(&word_, 2U, false, Duration()));
-            managed::yield_if_condemned();
+            if (slot != nullptr) {
+                managed::critical_leave(*slot);
+                const managed::SafeRegion region(managed::SafeRegion::Kind::wait);
+                static_cast<void>(atomic_wait_backend::wait(&word_, 2U, true, robust_wait_slice));
+            } else {
+                static_cast<void>(atomic_wait_backend::wait(&word_, 2U, false, Duration()));
+            }
+            if (slot != nullptr) managed::critical_enter(*slot);
             expected = __atomic_exchange_n(&word_, 2U, __ATOMIC_ACQUIRE);
         }
     }
-    managed::Slot* const slot = managed::current_slot();
     if (slot != nullptr) {
         managed::note_robust_taken(*slot, *this);
         __atomic_store_n(&holder_slot_, (*slot).index + 1, __ATOMIC_RELAXED);
     }
     const LockIntegrity integrity =
         __atomic_load_n(&broken_, __ATOMIC_ACQUIRE) != 0 ? LockIntegrity::torn : LockIntegrity::whole;
+    if (slot != nullptr) managed::critical_leave(*slot);
     return RobustLock(*this, integrity);
 }
 
 bool RobustMutex::broken() const noexcept { return __atomic_load_n(&broken_, __ATOMIC_ACQUIRE) != 0; }
 
+// Unregistering and letting the word go are one critical step on a run, as
+// in lock.
 void RobustMutex::unlock() noexcept {
     managed::Slot* const slot = managed::current_slot();
-    if (slot != nullptr) managed::note_robust_released(*slot, *this);
+    if (slot != nullptr) {
+        managed::critical_enter(*slot);
+        managed::note_robust_released(*slot, *this);
+    }
     __atomic_store_n(&holder_slot_, 0U, __ATOMIC_RELAXED);
     if (__atomic_exchange_n(&word_, 0U, __ATOMIC_RELEASE) == 2) atomic_wait_backend::wake_one(&word_);
+    if (slot != nullptr) managed::critical_leave(*slot);
 }
 
 RobustLock::~RobustLock() {

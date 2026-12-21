@@ -237,17 +237,46 @@ void drain_remote(Arena& arena) noexcept {
     }
 }
 
-// Releases the whole arena: every page decommitted, every list emptied, the
-// epoch raised so a late release is recognised.
-void reclaim_arena(Arena& arena) noexcept {
+// A taken slot's arena: from the floor the slot's last reclaim left
+// (Registry::arena_floor) to the end of its pages, with the slot's
+// generation as its epoch, which is new at every reuse (a Slot is made
+// afresh at each start, so an epoch kept in it would restart).
+void place_arena(Registry& registry, Slot& slot, const u32 generation) noexcept {
+    const u64 floor = registry.arena_floor[slot.index].load(std::memory_order_acquire);
+    Arena& arena = slot.arena;
+    arena.base = slot_base(registry, slot.index) + static_cast<uptr>(arena_offset + floor);
+    arena.bytes = registry.slot_bytes - arena_offset - floor;
+    arena.epoch.store(generation, std::memory_order_relaxed);
+}
+
+// Releases the whole arena: claimed first (closing, then no release in
+// progress: managed_slot.hpp), then every page decommitted and every list
+// emptied, and the slot's floor moved past the last byte this run cut, so
+// the next runs hand out none of its addresses again until the arena wraps
+// (back to its start once less than half of it would be left). A stale
+// release, of a block of this run that escaped its ProcessHeapScope, finds
+// its address below a later run's floor and is dropped before its header
+// is read; only after a wrap could it meet a later block at that address.
+bool reclaim_arena(Registry& registry, Slot& slot, const bool wait) noexcept {
+    Arena& arena = slot.arena;
+    arena.closing.store(1, std::memory_order_seq_cst);
+    while (arena.releasers.load(std::memory_order_seq_cst) != 0) {
+        if (!wait) return false;
+        managed_backend::sleep_for(Duration::microseconds(50));
+    }
     const u64 committed = arena.committed.exchange(0, std::memory_order_acq_rel);
-    arena.epoch.fetch_add(1, std::memory_order_acq_rel);
     if (committed != 0) managed_backend::decommit(void_at(arena.base), committed);
+    const u64 whole = registry.slot_bytes - arena_offset;
+    const u64 used = static_cast<u64>(arena.base - (slot_base(registry, slot.index) + static_cast<uptr>(arena_offset)));
+    u64 floor = round_up(used + arena.bump, arena_commit_step);
+    if (floor > whole || whole - floor < whole / 2) floor = 0;
+    registry.arena_floor[slot.index].store(floor, std::memory_order_release);
     arena.bump = 0;
     for (usize index = 0; index < arena_class_count; ++index) arena.free_lists[index] = nullptr;
     arena.runs = nullptr;
     arena.remote.store(nullptr, std::memory_order_relaxed);
     arena.in_use.store(0, std::memory_order_relaxed);
+    return true;
 }
 
 usize arena_usable_size(const void* const address) noexcept {
@@ -293,31 +322,46 @@ bool in_range(const void* const address) noexcept {
 // before the header, so a header is read only from committed pages; a
 // release racing the reclaim itself is the escape's risk
 // (managed_thread.hpp, "Memory").
-void arena_release(void* const address) noexcept {
-    Slot* const owner = slot_of_address(address);
-    if (owner == nullptr) return;
-    Arena& arena = (*owner).arena;
+namespace {
+
+// Inside the claim (arena_release): the bounds first, so a stale address
+// (below this generation's floor, or past what is committed) is dropped
+// before its header is read; then the epoch.
+bool release_claimed(Slot& owner, void* const address) noexcept {
+    Arena& arena = owner.arena;
     const uptr value = address_value(address);
     const u64 committed = arena.committed.load(std::memory_order_acquire);
-    if (value < arena.base + sizeof(BlockHeader) || value >= arena.base + committed) {
-        arena.late_dropped.fetch_add(1, std::memory_order_relaxed);
-        return;
-    }
-    if (header_of(address).epoch != arena.epoch.load(std::memory_order_acquire)) {
-        arena.late_dropped.fetch_add(1, std::memory_order_relaxed);
-        return;
-    }
+    if (value < arena.base + sizeof(BlockHeader) || value >= arena.base + committed) return false;
+    if (header_of(address).epoch != arena.epoch.load(std::memory_order_acquire)) return false;
     Slot* const caller = current_slot();
-    if (caller == owner && (*owner).root_entered.load(std::memory_order_relaxed) == 0) {
-        critical_enter(*owner);
+    if (caller == &owner && owner.root_entered.load(std::memory_order_relaxed) == 0) {
+        critical_enter(owner);
         release_local(arena, address);
-        critical_leave(*owner);
-        return;
+        critical_leave(owner);
+        return true;
     }
     void* head = arena.remote.load(std::memory_order_relaxed);
     do {
         *static_cast<void**>(address) = head;
     } while (!arena.remote.compare_exchange_weak(head, address, std::memory_order_release, std::memory_order_relaxed));
+    return true;
+}
+
+} // namespace
+
+// A release counts itself in before it looks at the arena, and a reclaim
+// claims the arena before it waits for no releasers (managed_slot.hpp, the
+// Dekker pair): a release that finds the claim drops the block; one the
+// reclaim finds in progress finishes before a page goes.
+void arena_release(void* const address) noexcept {
+    Slot* const owner = slot_of_address(address);
+    if (owner == nullptr) return;
+    Arena& arena = (*owner).arena;
+    arena.releasers.fetch_add(1, std::memory_order_seq_cst);
+    bool taken = false;
+    if (arena.closing.load(std::memory_order_seq_cst) == 0) taken = release_claimed(*owner, address);
+    arena.releasers.fetch_sub(1, std::memory_order_seq_cst);
+    if (!taken) arena.late_dropped.fetch_add(1, std::memory_order_relaxed);
 }
 
 } // namespace stxlib::managed

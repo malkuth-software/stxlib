@@ -90,19 +90,28 @@ OperationStatus open(Call& call, const i64 handle) noexcept {
     return OperationStatus::success();
 }
 
+// The duplicate and its ledger entry are one critical step.
 OperationStatus bind_thread(Call& call) noexcept {
+    const managed::CriticalScope step;
     HANDLE thread = nullptr;
     if (::DuplicateHandle(::GetCurrentProcess(), ::GetCurrentThread(), ::GetCurrentProcess(), &thread, 0, FALSE,
                           DUPLICATE_SAME_ACCESS) == FALSE) {
         return host_failure::failed(ErrorKind::foreign_failure, "stxlib.io.blocking_edge", HostCode::none,
                                     error_code(::GetLastError()));
     }
-    managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(thread)));
+    if (!managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(thread)))) {
+        static_cast<void>(::CloseHandle(thread));
+        return host_failure::failed(ErrorKind::limit_exceeded, "stxlib.io.blocking_edge", HostCode::table_full);
+    }
     __atomic_store_n(&call.thread, static_cast<i64>(reinterpret_cast<intptr_t>(thread)), __ATOMIC_SEQ_CST);
     return OperationStatus::success();
 }
 
+// A system call's safe region (managed_runtime.hpp), closed after leave:
+// a condemned run's cancelled call returns, the call is marked done, and
+// the region's exit takes the root.
 Step read(Call& call, const MutableView<Byte> into) noexcept {
+    const managed::SafeRegion region(managed::SafeRegion::Kind::system_call);
     if (!enter(call)) {
         Step result;
         result.kind = Step::Kind::cancelled;
@@ -118,6 +127,7 @@ Step read(Call& call, const MutableView<Byte> into) noexcept {
 }
 
 Step write(Call& call, const View<Byte> bytes) noexcept {
+    const managed::SafeRegion region(managed::SafeRegion::Kind::system_call);
     if (!enter(call)) {
         Step result;
         result.kind = Step::Kind::cancelled;

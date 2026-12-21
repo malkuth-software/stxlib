@@ -47,16 +47,22 @@ void decommit(void* address, u64 bytes) noexcept;
 // and calls the entry (POSIX: under sigsetjmp, so the root is this frame).
 void run_slot(managed::Slot& slot) noexcept;
 
-// What a preempt attempt found.
+// What a preempt attempt found. A preempt never jumps from an arbitrary
+// instruction (managed_slot.hpp, "Safe points only"): it samples the
+// thread, and only inside a system call's SafeRegion does it take the run
+// (POSIX: the handler jumps to the root; Windows: the call is cancelled,
+// and its return takes the root).
 enum class PreemptStep : u8 {
-    // The thread was redirected to the root (Windows), or signalled
-    // (POSIX: its handler decides; the supervisor looks again later).
+    // Signalled (POSIX: the handler samples and decides), or suspended,
+    // sampled and resumed (Windows).
     sent = 0,
-    // In a critical section: left pending.
+    // Nothing was sent (the web: no signals, no suspension).
     deferred = 1,
     // The thread is gone (reaped, or it reached the root first).
     gone = 2,
-    // The host refused (the thread cannot be reached now).
+    // The host refused (the thread cannot be reached now), or, on
+    // Windows, the thread could not be resumed: counted in the slot's
+    // resume_failures and retried first at the next attempt.
     refused = 3,
 };
 
@@ -70,9 +76,10 @@ enum class PreemptStep : u8 {
 // root's last act on the slot is behind it). Never blocks.
 [[nodiscard]] bool reap(managed::Slot& slot) noexcept;
 
-// On the run's own thread, from core: jumps to the root (POSIX:
-// siglongjmp to run_slot's frame; Windows: the root on its fresh stack).
-// Does not return. Called at critical depth zero.
+// On the run's own thread, from core at a safe point: jumps to the root
+// (POSIX: siglongjmp to run_slot's frame; Windows and the web: the root
+// runs above the content's frames, which are never returned to). Does not
+// return.
 [[noreturn]] void enter_root(managed::Slot& slot) noexcept;
 // On the run's thread after the root's cleanup: the operating-system
 // thread ends normally (POSIX: run_slot returns; Windows: ExitThread).
@@ -95,14 +102,5 @@ void release_condemn_wake(managed::Slot& slot) noexcept;
 
 // The supervisor's sleep between looks (no lock, no allocation).
 void sleep_for(Duration interval) noexcept;
-
-// Web: the run's Worker is terminated; the supervisor then runs the root's
-// cleanup itself (core: reclaim_from_supervisor). True when the host
-// confirmed the termination (asynchronously: core polls terminated()).
-[[nodiscard]] bool terminate_worker(managed::Slot& slot) noexcept;
-[[nodiscard]] bool terminated(managed::Slot& slot) noexcept;
-// Whether this family preempts by terminating the Worker (the web) rather
-// than taking the thread to its root.
-[[nodiscard]] bool terminates_workers() noexcept;
 
 } // namespace stxlib::managed_backend

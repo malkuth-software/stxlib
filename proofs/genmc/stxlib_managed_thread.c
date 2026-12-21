@@ -1,4 +1,4 @@
-// Weak-memory model check of ManagedThread's four handshakes between the
+// Weak-memory model check of ManagedThread's nine handshakes between the
 // supervisor, the owner and the run (src/core/managed_thread.cpp; the
 // fields are src/core/managed_slot.hpp's). Each step names the function it
 // copies; keep them in step.
@@ -28,19 +28,55 @@
 //   when the condemn lost. -DBROKEN_PLAIN_STATE replaces both
 //   compare-exchanges with a load and a store (both win).
 //
-// SCENARIO 4, the web's Worker termination against a critical section
-//   (send_preempt's terminates_workers branch and critical_enter): the
-//   supervisor announces terminating = 1, then reads the critical depth,
-//   and terminates the Worker only at depth 0 (else it takes the
-//   announcement back); the run raises its depth, then reads the
-//   announcement, and parks (after lowering the depth) when it is set.
-//   All four accesses seq_cst. Property: a Worker is never terminated
-//   while its run is inside a critical section.
-//   -DBROKEN_RELAXED_TERMINATE makes them relaxed.
+// SCENARIO 4, a safe region against the bounded abandon (SafeRegion's
+//   constructor, may_take, look_at; managed_slot.hpp, safe_depth): the
+//   condemner exchanges condemned to 1 (condemn_slot) and the supervisor
+//   then reads safe_depth, abandoning the run when it is 0; the run raises
+//   safe_depth, then reads condemned and takes its root when it is set.
+//   All four accesses seq_cst. Property: a run that parks inside a region
+//   untaken is never also abandoned as outside every region (it is taken
+//   there instead). -DBROKEN_RELAXED_REGION makes them relaxed.
+//
+// SCENARIO 5, the abandon against the take (look_at and settle): the
+//   supervisor compare-exchanges state preempting -> abandoned_unsafe; the
+//   run, at a safe point, reaches its root and stores killed. Property: a
+//   run that reached its root ends killed, never abandoned.
+//   -DBROKEN_PLAIN_ABANDON replaces the compare-exchange with a load and a
+//   store.
+//
+// SCENARIO 6, a late release against the arena's reclaim (arena_release
+//   and reclaim_arena; managed_slot.hpp, releasers and closing): the
+//   releaser counts itself in, reads closing and reads the block's header
+//   only when it is 0; the reclaimer stores closing, reads releasers and
+//   decommits (the header's page goes) only when it is 0. All four
+//   accesses seq_cst. Property: no page goes while a release reads it.
+//   -DBROKEN_RELAXED_ARENA makes the four relaxed.
+//
+// SCENARIO 7, a RobustMutex broken by a root against its next taker
+//   (break_locks, RobustMutexAccess::break_held, RobustMutex::lock): the
+//   root stores broken (release) and exchanges the word to 0 (release);
+//   the waiter exchanges the word to 2 (acquire) until it reads 0, then
+//   reads broken (acquire). Property: the next holder of a lock a killed
+//   run held finds it torn. -DBROKEN_RELAXED_BREAK makes them relaxed.
+//
+// SCENARIO 8, a ledger entry closed by a root against its closer on
+//   another thread (close_ledger, remove_entry, closed_by_reclaim): each
+//   compare-exchanges the entry's kind from open (the root to
+//   closed_by_root, the closer to deleted) and closes the handle only when
+//   it won. Property: the handle is closed exactly once.
+//   -DBROKEN_LEDGER_LOAD_THEN_STORE replaces both with a load and a store.
+//
+// SCENARIO 9, the owner's reclaimed hook against the slot's reuse (finish
+//   and look_at's reap; the hook runs on the run's own root, never on the
+//   supervisor): the root runs the hook (plain writes to what it was given)
+//   and then stores reclaimed_done (seq_cst); the supervisor reaps (and the
+//   slot is reused) only after it reads reclaimed_done (acquire). Property:
+//   the reuse sees everything the hook did.
+//   -DBROKEN_RELAXED_RECLAIMED makes both relaxed.
 //
 // Run (GenMC 0.20; the compiler's arguments follow "--"):
 //   genmc -- -DSCENARIO=1 proofs/genmc/stxlib_managed_thread.c
-// and SCENARIO=2, 3 and 4, and each broken variant with its scenario. The
+// and SCENARIO=2 to 9, and each broken variant with its scenario. The
 // runs are recorded by tools/ic_record_run.py (tools/ic/model_checks.toml).
 
 #include <assert.h>
@@ -51,10 +87,21 @@
 #define SCENARIO 1
 #endif
 
-#if defined(BROKEN_RELAXED_HANDSHAKE) || defined(BROKEN_RELAXED_TERMINATE)
+#if defined(BROKEN_RELAXED_HANDSHAKE) || defined(BROKEN_RELAXED_REGION) || defined(BROKEN_RELAXED_ARENA)
 #define HANDSHAKE memory_order_relaxed
 #else
 #define HANDSHAKE memory_order_seq_cst
+#endif
+
+#if defined(BROKEN_RELAXED_BREAK)
+#define RELEASING memory_order_relaxed
+#define ACQUIRING memory_order_relaxed
+#elif defined(BROKEN_RELAXED_RECLAIMED)
+#define RELEASING memory_order_relaxed
+#define ACQUIRING memory_order_relaxed
+#else
+#define RELEASING memory_order_release
+#define ACQUIRING memory_order_acquire
 #endif
 
 #if SCENARIO == 1
@@ -160,36 +207,173 @@ static void* run(void* argument) {
 
 #elif SCENARIO == 4
 
-static atomic_int terminating;
-static atomic_int depth;
-static atomic_int terminated;
-static atomic_int parked;
+static atomic_int condemned;
+static atomic_int safe_depth;
+static int saw_region;
+static int took;
 
 static void* supervisor(void* argument) {
     (void)argument;
-    atomic_store_explicit(&terminating, 1, HANDSHAKE);
-    if (atomic_load_explicit(&depth, HANDSHAKE) != 0) {
-        atomic_store_explicit(&terminating, 0, HANDSHAKE);
-        return 0;
-    }
-    // terminate_worker: from here the run executes nothing.
-    atomic_store_explicit(&terminated, 1, memory_order_relaxed);
+    // condemn_slot.
+    atomic_exchange_explicit(&condemned, 1, HANDSHAKE);
+    // look_at: outside every region, abandoned at once.
+    saw_region = atomic_load_explicit(&safe_depth, HANDSHAKE) != 0;
     return 0;
 }
 
 static void* run(void* argument) {
     (void)argument;
-    // critical_enter.
-    atomic_fetch_add_explicit(&depth, 1, HANDSHAKE);
-    if (atomic_load_explicit(&terminating, HANDSHAKE) != 0) {
-        atomic_fetch_sub_explicit(&depth, 1, HANDSHAKE);
-        atomic_store_explicit(&parked, 1, memory_order_relaxed);
-        return 0;
+    // SafeRegion's constructor: the depth, then the safe point.
+    atomic_fetch_add_explicit(&safe_depth, 1, HANDSHAKE);
+    took = atomic_load_explicit(&condemned, HANDSHAKE) != 0;
+    // Untaken: the run parks inside the region.
+    return 0;
+}
+
+#elif SCENARIO == 5
+
+#define PREEMPTING 2
+#define KILLED 3
+#define ABANDONED_UNSAFE 7
+
+static atomic_int state = PREEMPTING;
+
+static void* supervisor(void* argument) {
+    (void)argument;
+    // look_at: the bounded abandon.
+#if defined(BROKEN_PLAIN_ABANDON)
+    if (atomic_load_explicit(&state, memory_order_acquire) == PREEMPTING) {
+        atomic_store_explicit(&state, ABANDONED_UNSAFE, memory_order_release);
     }
-    // Inside the critical section: a terminated Worker must not be here.
-    assert(atomic_load_explicit(&terminated, memory_order_relaxed) == 0);
-    // critical_leave.
-    atomic_fetch_sub_explicit(&depth, 1, HANDSHAKE);
+#else
+    int expected = PREEMPTING;
+    atomic_compare_exchange_strong_explicit(&state, &expected, ABANDONED_UNSAFE, memory_order_acq_rel,
+                                            memory_order_acquire);
+#endif
+    return 0;
+}
+
+static void* run(void* argument) {
+    (void)argument;
+    // take_at_safe_point, then finish's settle(slot, killed).
+    atomic_store_explicit(&state, KILLED, memory_order_release);
+    return 0;
+}
+
+#elif SCENARIO == 6
+
+static atomic_int releasers;
+static atomic_int closing;
+// The block's header, in a page the reclaim decommits (0 once it went).
+static atomic_int header = 1;
+
+static void* supervisor(void* argument) {
+    (void)argument;
+    // reclaim_arena(wait = false): the claim, then no release in progress.
+    atomic_store_explicit(&closing, 1, HANDSHAKE);
+    if (atomic_load_explicit(&releasers, HANDSHAKE) != 0) return 0;
+    // decommit.
+    atomic_store_explicit(&header, 0, memory_order_relaxed);
+    return 0;
+}
+
+static void* run(void* argument) {
+    (void)argument;
+    // arena_release, from another thread, of a block of the run's.
+    atomic_fetch_add_explicit(&releasers, 1, HANDSHAKE);
+    if (atomic_load_explicit(&closing, HANDSHAKE) == 0) {
+        // release_claimed reads the header.
+        assert(atomic_load_explicit(&header, memory_order_relaxed) == 1);
+    }
+    atomic_fetch_sub_explicit(&releasers, 1, HANDSHAKE);
+    return 0;
+}
+
+#elif SCENARIO == 7
+
+// Held by the killed run.
+static atomic_uint word = 1u;
+static atomic_uint broken;
+
+static void* supervisor(void* argument) {
+    (void)argument;
+    // The killed run's root: break_locks, break_held.
+    atomic_store_explicit(&broken, 1u, RELEASING);
+    atomic_exchange_explicit(&word, 0u, RELEASING);
+    return 0;
+}
+
+static void* run(void* argument) {
+    (void)argument;
+    // Another thread's RobustMutex::lock, waiting for the word.
+    while (atomic_exchange_explicit(&word, 2u, ACQUIRING) != 0u) {
+    }
+    // The lock reports torn.
+    assert(atomic_load_explicit(&broken, ACQUIRING) == 1u);
+    return 0;
+}
+
+#elif SCENARIO == 8
+
+#define ENTRY_OPEN 1
+#define ENTRY_DELETED 0xff
+#define ENTRY_CLOSED_BY_ROOT 0xfe
+
+static atomic_int kind = ENTRY_OPEN;
+static atomic_int closes;
+
+static int claim_entry(const int to) {
+#if defined(BROKEN_LEDGER_LOAD_THEN_STORE)
+    if (atomic_load_explicit(&kind, memory_order_acquire) != ENTRY_OPEN) return 0;
+    atomic_store_explicit(&kind, to, memory_order_release);
+    return 1;
+#else
+    int expected = ENTRY_OPEN;
+    return atomic_compare_exchange_strong_explicit(&kind, &expected, to, memory_order_acq_rel, memory_order_acquire);
+#endif
+}
+
+static void* supervisor(void* argument) {
+    (void)argument;
+    // The root's close_ledger.
+    if (claim_entry(ENTRY_CLOSED_BY_ROOT)) atomic_fetch_add_explicit(&closes, 1, memory_order_relaxed);
+    return 0;
+}
+
+static void* run(void* argument) {
+    (void)argument;
+    // ledger_closed on another thread: remove_entry, else closed_by_reclaim
+    // (the entry is the root's: the caller does not close).
+    if (claim_entry(ENTRY_DELETED)) atomic_fetch_add_explicit(&closes, 1, memory_order_relaxed);
+    return 0;
+}
+
+#elif SCENARIO == 9
+
+#if defined(BROKEN_RELAXED_RECLAIMED)
+#define RECLAIMED_STORE memory_order_relaxed
+#else
+#define RECLAIMED_STORE memory_order_seq_cst
+#endif
+
+static atomic_int reclaimed_done;
+// What the owner's hook was given (its context): 1 until the hook ran.
+static atomic_int hook_context = 1;
+
+static void* supervisor(void* argument) {
+    (void)argument;
+    // look_at's reap, then drop_holder and reset_slot: the slot is reused.
+    if (atomic_load_explicit(&reclaimed_done, ACQUIRING) == 0) return 0;
+    assert(atomic_load_explicit(&hook_context, memory_order_relaxed) == 2);
+    atomic_store_explicit(&hook_context, 0, memory_order_relaxed);
+    return 0;
+}
+
+static void* run(void* argument) {
+    (void)argument;
+    // finish: the owner's hook, on the run's own root.
+    atomic_store_explicit(&hook_context, 2, memory_order_relaxed);
+    atomic_store_explicit(&reclaimed_done, 1, RECLAIMED_STORE);
     return 0;
 }
 
@@ -206,6 +390,12 @@ int main(void) {
     assert(atomic_load(&generation) == 1);
 #elif SCENARIO == 3
     assert((final_state == ENDED) == (condemn_won == 0));
+#elif SCENARIO == 4
+    assert(saw_region || took);
+#elif SCENARIO == 5
+    assert(atomic_load(&state) == KILLED);
+#elif SCENARIO == 8
+    assert(atomic_load(&closes) == 1);
 #endif
     return 0;
 }

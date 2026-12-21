@@ -34,8 +34,12 @@ inline constexpr usize listener_path_bytes = 128;
 // Closes a descriptor through the run's ledger (managed_runtime.hpp): not
 // at all when a killed run's root closed it already.
 void close_ledgered(int descriptor) noexcept;
-// Records a descriptor this layer opened in the run's ledger.
-void ledger_descriptor(int descriptor) noexcept;
+// Records a descriptor the host just made (`made`; below zero when the host
+// failed, errno set) in the run's ledger (managed_runtime.hpp): the
+// descriptor, or -1 with errno set, EMFILE when the ledger was full (the
+// descriptor then closed unrecorded). Called inside the CriticalScope that
+// also holds the host's call, so a preempt never strands the descriptor.
+[[nodiscard]] int ledger_descriptor(int made) noexcept;
 
 // ---- Defined by the poller module ----
 

@@ -15,6 +15,8 @@
 
 #include "hosted/posix/io_posix.hpp"
 
+#include "core/managed_runtime.hpp"
+
 #include "core/host_failure.hpp"
 #include "core/io/io_state.hpp"
 #include "hosted/io_backend.hpp"
@@ -117,12 +119,15 @@ usize record_bytes(const u32 streams, const u32 listeners) noexcept {
 
 OperationStatus open(LoopState& loop) noexcept {
     const Operation operation = "stxlib.io.create";
-    const int poller = ::kqueue();
+    // The queue and its ledger entry are one critical step; a full ledger
+    // refuses it (EMFILE: limit_exceeded).
+    const managed::CriticalScope step;
+    const int poller = posix::ledger_descriptor(::kqueue());
     if (poller < 0) {
         const int error = errno;
-        return host_failure::failed(ErrorKind::foreign_failure, operation, HostCode::none, posix::errno_code(error));
+        const ErrorKind kind = error == EMFILE ? ErrorKind::limit_exceeded : ErrorKind::foreign_failure;
+        return host_failure::failed(kind, operation, HostCode::none, posix::errno_code(error));
     }
-    posix::ledger_descriptor(poller);
     struct kevent wake_event;
     EV_SET(&wake_event, wake_ident, EVFILT_USER, EV_ADD | EV_CLEAR, 0, 0, token_data(loop.tokens));
     if (::fcntl(poller, F_SETFD, FD_CLOEXEC) != 0 || change(poller, &wake_event, 1) != 0) {

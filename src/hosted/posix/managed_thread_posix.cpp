@@ -19,17 +19,21 @@
 // The preempt signal is SIGURG (as Go's runtime chose for the same job: a
 // signal no program relies on for its default action, which is to ignore
 // it). The handler records the program counter, the stack pointer and a
-// frame-pointer walk of the run's stack, and jumps when the run is
-// condemned at critical depth zero (core: take_preempt). A run blocked in a
-// system call takes the signal when the call returns (or the call is
-// interrupted with EINTR and the handler runs then): the late return the
-// supervisor keeps signalling for. A signal for a thread that is not a run
-// goes to the handler installed before ours.
+// frame-pointer walk of the run's stack. It jumps to the root only when
+// the run is inside a system call's SafeRegion (core: take_preempt), at a
+// safe point (managed_slot.hpp, "Safe points only"): the interrupted
+// instruction is then in a system call STXlib issued, with no lock held.
+// Anywhere else it returns, and the run goes on until it reaches a safe
+// point. A signal for a thread that is not a run goes to the handler
+// installed before ours.
 //
 // siglongjmp out of a signal handler: POSIX allows it, and the jump is
-// taken only where no STXlib invariant is open (critical depth zero, no
-// Mutex held). The skipped frames are the content's, which the root never
-// returns to.
+// taken only at a safe point. The skipped frames are STXlib's region and
+// the content's below it, which the root never returns to.
+//
+// A crash is no safe point (the faulting code may hold a host lock): the
+// handler abandons the run (core: abandon_crash) and parks the thread for
+// the process's life, on its signal stack.
 //
 // The supervisor's calls: pthread_kill (async-signal-safe, POSIX.1-2008
 // 2.4.3) and the CPU clock read take no lock a run can hold. pthread_kill
@@ -196,8 +200,7 @@ void on_crash(const int signal_number, siginfo_t* const info, void* const contex
         managed::Slot& slot = *static_cast<managed::Slot*>(held);
         const Registers at = registers_of(context);
         const uptr address = info != nullptr ? reinterpret_cast<uptr>((*info).si_addr) : 0;
-        // std-rules: allow(setjmp) a crash jumps to the run's root, skipping its frames by design
-        if (managed::take_crash(slot, signal_number, address, at.pc, at.sp)) siglongjmp(words_of(slot).root, 2);
+        if (managed::abandon_crash(slot, signal_number, address, at.pc, at.sp)) park();
     }
     // Not a run's, or a crash inside STXlib's runtime: the handler before
     // ours decides, or the default action ends the process when the fault
@@ -411,17 +414,5 @@ void sleep_for(const Duration interval) noexcept {
     timespec left{};
     while (nanosleep(&wanted, &left) != 0 && errno == EINTR) wanted = left;
 }
-
-bool terminate_worker(managed::Slot& slot) noexcept {
-    static_cast<void>(slot);
-    return false;
-}
-
-bool terminated(managed::Slot& slot) noexcept {
-    static_cast<void>(slot);
-    return false;
-}
-
-bool terminates_workers() noexcept { return false; }
 
 } // namespace stxlib::managed_backend

@@ -7,26 +7,28 @@
 // decommit MEM_DECOMMIT (Microsoft's VirtualAlloc and VirtualFree pages).
 //
 // A run is a thread started with _beginthreadex, as stxlib::Thread's
-// (threads_windows.cpp: the C runtime's per-thread state). A preempt is
+// (threads_windows.cpp: the C runtime's per-thread state). A preempt never
+// redirects the thread (managed_slot.hpp, "Safe points only": a thread
+// suspended anywhere, a host wait included, may hold a host lock): it is
 // SuspendThread, GetThreadContext (which waits until the suspension has
 // taken effect, Raymond Chen, "The Old New Thing", 2015-09-03 "SuspendThread
-// is asynchronous"), the check of the run's critical depth (core:
-// take_preempt), and when the run may be taken, SetThreadContext to the
-// trampoline on the slot's root stack, then ResumeThread. A thread
-// suspended in a system call takes the new context when the call returns
-// to user mode: the late return the supervisor waits for, past the kill
-// limit reported as unkillable_abandoned. The content's frames are left on
-// its stack, never unwound; the trampoline runs the root's cleanup and ends
-// the thread with _endthreadex, which frees the stack.
+// is asynchronous"), the sample (core: take_preempt), CancelSynchronousIo
+// when the run is inside a system call's SafeRegion (the call returns, and
+// the region's exit takes the root), and ResumeThread. A ResumeThread that
+// fails is counted (resume_failures) and retried before anything else at
+// the next attempt, so a run is never left suspended silently. The root
+// runs above the content's frames (enter_root) and ends the thread with
+// _endthreadex, which frees the stack.
 //
 // Crashes: a vectored exception handler (AddVectoredExceptionHandler, first
 // in the chain) takes the hardware exceptions of a run (access violation,
 // stack overflow, illegal or privileged instruction, in-page error, the
-// integer and floating-point traps) the same way, with the exception code
-// as the crash code; every other exception, a C++ throw included, and
-// every exception of a thread that is not a run, passes on
-// (EXCEPTION_CONTINUE_SEARCH). A stack overflow is taken on the slot's root
-// stack, so the run's guard page does not need to be restored.
+// integer and floating-point traps), with the exception code as the crash
+// code. A fault is no safe point: the run is abandoned (core:
+// abandon_crash) and the thread parks on the slot's root stack for the
+// process's life. Every other exception, a C++ throw included, and every
+// exception of a thread that is not a run, passes on
+// (EXCEPTION_CONTINUE_SEARCH).
 //
 // The supervisor's calls (SuspendThread, Get/SetThreadContext,
 // ResumeThread, GetThreadTimes, WaitForSingleObject with zero timeout) take
@@ -70,15 +72,8 @@ ForeignCode last_error() noexcept {
     return result;
 }
 
-// The trampoline a preempt or a crash redirects to, on the slot's root
-// stack, with the slot as its one argument (rcx on x64, x0 on arm64).
-[[noreturn]] void root_trampoline(managed::Slot* const slot) noexcept {
-    managed::root(*slot);
-    end_thread();
-}
-
-// Where a crash after the reclaim sends the thread (managed_slot.hpp,
-// tombstone): it stops there.
+// Where a crash sends the thread (an abandoned run's, or one after the
+// reclaim, managed_slot.hpp, tombstone): it stops there.
 [[noreturn]] void park_trampoline(void* const unused) noexcept {
     static_cast<void>(unused);
     for (;;) Sleep(INFINITE);
@@ -173,10 +168,10 @@ LONG CALLBACK on_exception(EXCEPTION_POINTERS* const pointers) {
         record.NumberParameters >= 2) {
         address = static_cast<uptr>(record.ExceptionInformation[1]);
     }
-    if (!managed::take_crash(slot, static_cast<i64>(record.ExceptionCode), address, at.pc, at.sp)) {
+    if (!managed::abandon_crash(slot, static_cast<i64>(record.ExceptionCode), address, at.pc, at.sp)) {
         return EXCEPTION_CONTINUE_SEARCH;
     }
-    aim(context, reinterpret_cast<uptr>(&root_trampoline), reinterpret_cast<uptr>(&slot), root_stack_top(slot));
+    aim(context, reinterpret_cast<uptr>(&park_trampoline), 0, root_stack_top(slot));
     return EXCEPTION_CONTINUE_EXECUTION;
 }
 
@@ -242,32 +237,41 @@ bool start(managed::Slot& slot, const usize stack_bytes, ForeignCode& failure) n
     return true;
 }
 
+namespace {
+
+// One ResumeThread; false (counted) when the host refused it: the slot is
+// then marked stuck, and the next attempt resumes before anything else.
+bool resume(managed::Slot& slot, const HANDLE thread) noexcept {
+    if (ResumeThread(thread) != static_cast<DWORD>(-1)) {
+        slot.suspended_stuck.store(0, std::memory_order_release);
+        return true;
+    }
+    slot.resume_failures.fetch_add(1, std::memory_order_relaxed);
+    slot.suspended_stuck.store(1, std::memory_order_release);
+    return false;
+}
+
+} // namespace
+
 PreemptStep preempt(managed::Slot& slot) noexcept {
-    if (slot.redirected.load(std::memory_order_acquire) != 0) return PreemptStep::deferred;
     const HANDLE thread = words_of(slot).thread;
+    if (slot.suspended_stuck.load(std::memory_order_acquire) != 0) {
+        const PreemptStep retried = resume(slot, thread) ? PreemptStep::sent : PreemptStep::refused;
+        return retried;
+    }
     if (SuspendThread(thread) == static_cast<DWORD>(-1)) return PreemptStep::refused;
     CONTEXT context{};
     context.ContextFlags = CONTEXT_CONTROL | CONTEXT_INTEGER;
-    PreemptStep step = PreemptStep::refused;
+    bool cancel = false;
     if (GetThreadContext(thread, &context) != 0) {
         const Registers at = registers_of(context);
-        if (managed::take_preempt(slot, at.pc, at.sp, at.frame)) {
-            aim(context, reinterpret_cast<uptr>(&root_trampoline), reinterpret_cast<uptr>(&slot),
-                root_stack_top(slot));
-            if (SetThreadContext(thread, &context) != 0) {
-                slot.redirected.store(1, std::memory_order_release);
-                step = PreemptStep::sent;
-            }
-            // A run inside synchronous I/O takes the new context only when
-            // the call returns: ask the host to end the call now (as
-            // io_blocking_windows.cpp's cancel does).
-            static_cast<void>(CancelSynchronousIo(thread));
-        } else {
-            step = PreemptStep::deferred;
-        }
+        cancel = managed::take_preempt(slot, at.pc, at.sp, at.frame);
     }
-    static_cast<void>(ResumeThread(thread));
-    return step;
+    // Inside a system call's region: the call is asked to end now (as
+    // io_blocking_windows.cpp's cancel does); its return takes the root.
+    if (cancel) static_cast<void>(CancelSynchronousIo(thread));
+    const PreemptStep result = resume(slot, thread) ? PreemptStep::sent : PreemptStep::refused;
+    return result;
 }
 
 Duration cpu_time(managed::Slot& slot) noexcept {
@@ -291,9 +295,9 @@ bool reap(managed::Slot& slot) noexcept {
     return true;
 }
 
-// From a critical section's end, at depth zero: the root runs here, deeper
-// on the run's own stack, above the content's frames, which are never
-// returned to; the thread then ends.
+// From a safe point: the root runs here, deeper on the run's own stack,
+// above the content's frames, which are never returned to; the thread then
+// ends.
 void enter_root(managed::Slot& slot) noexcept {
     managed::root(slot);
     end_thread();
@@ -349,17 +353,5 @@ void sleep_for(const Duration interval) noexcept {
     const i64 millis = interval.count_nanoseconds() / 1000000;
     Sleep(static_cast<DWORD>(millis > 0 ? millis : 1));
 }
-
-bool terminate_worker(managed::Slot& slot) noexcept {
-    static_cast<void>(slot);
-    return false;
-}
-
-bool terminated(managed::Slot& slot) noexcept {
-    static_cast<void>(slot);
-    return false;
-}
-
-bool terminates_workers() noexcept { return false; }
 
 } // namespace stxlib::managed_backend

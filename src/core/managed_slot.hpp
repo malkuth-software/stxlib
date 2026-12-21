@@ -13,23 +13,40 @@
 //   [arena_offset, slot_bytes)            the arena, committed on demand
 // A kill decommits all of it once the operating-system thread is gone.
 //
+// Safe points only (owner ruling, 2026-12-21; managed_thread.hpp,
+// "Preemption"): a run reaches its root only at a safe point, where it is
+// provably outside any lock it could leave held: inside a SafeRegion
+// (managed_runtime.hpp; an STXlib wait, or a system call issued through
+// STXlib), at a cooperative stop check, or at ManagedThread::heartbeat,
+// and then only with critical depth, plain locks and foreign depth all
+// zero. Anywhere else a condemned run is abandoned (abandoned_unsafe): the
+// owner lets it go at once, and the run's own root reclaims the range when
+// it next reaches a safe point or returns.
+//
 // Who writes what (the protocol proofs/genmc/stxlib_managed_thread.c
 // checks):
 //   - state, reason: compare-exchanged, so condemn and the run's own end
 //     decide once (running -> preempting by the supervisor or condemn;
 //     running or preempting -> the root's final state by the root);
 //   - condemned: stored once by condemn or the supervisor (seq_cst), read
-//     by the run's handler and its critical_leave;
+//     by the run at its safe points and by its handler;
+//   - safe_depth, interruptible_depth: the run's open SafeRegions (all of
+//     them, and those of a system call, where the POSIX handler may jump);
+//     raised before the condemned read at a region's entry (seq_cst), so
+//     the supervisor, which stores condemned and then reads safe_depth,
+//     either finds the region open or the run finds the condemn;
 //   - root_entered: stored once by the root (seq_cst) before its cleanup;
 //     signalling: stored by the supervisor around each preempt (seq_cst);
 //     the root's last act waits for signalling to read 0, so a preempt
 //     never reaches a thread that has ended (the Dekker pair);
-//   - terminating (web): the supervisor's announcement before it
-//     terminates a Worker; critical_enter parks when it reads it;
 //   - holders: one bit for the owner, one for the run; the last to clear
 //     its bit frees the slot;
 //   - the arena, the ledger and the lock lists: the run's thread only, but
-//     for arena_release's remote stack (any thread pushes) and the root.
+//     for arena_release's remote stack (any thread pushes) and the root;
+//   - the arena's releasers and closing: a release counts itself in, then
+//     reads closing; the reclaim stores closing, then waits for no
+//     releasers before it decommits (seq_cst, the Dekker pair), so a
+//     release never reads or writes a page the reclaim returned.
 
 #include "stxlib/managed_thread.hpp"
 #include "stxlib/types.hpp"
@@ -47,7 +64,7 @@ inline constexpr u64 arena_offset = control_bytes + stack_bytes + guard_bytes;
 inline constexpr usize run_stack_bytes = static_cast<usize>(4) << 20;
 
 inline constexpr usize ledger_capacity = 4096;
-inline constexpr usize lock_capacity = 64;
+inline constexpr usize lock_capacity = 256;
 inline constexpr usize arena_class_count = 13; // 32 B to 128 KiB chunks
 inline constexpr u64 arena_large_granule = static_cast<u64>(64) << 10;
 inline constexpr u64 arena_commit_step = static_cast<u64>(1) << 20;
@@ -98,6 +115,10 @@ struct Arena final {
     // Releases from other threads, pushed lock-free and taken by the run.
     std::atomic<void*> remote{nullptr};
     std::atomic<u64> late_dropped{0};
+    // Releases in progress, and the reclaim's claim (managed_slot.hpp's
+    // protocol): one owner decides when the pages go.
+    std::atomic<u32> releasers{0};
+    std::atomic<u32> closing{0};
 };
 
 struct Slot final {
@@ -113,17 +134,21 @@ struct Slot final {
     std::atomic<u32> condemned{0};
     std::atomic<u32> root_entered{0};
     std::atomic<u32> signalling{0};
-    std::atomic<u32> terminating{0};
     std::atomic<u32> reclaimed_done{0};
     std::atomic<u32> thread_gone{0};
-    std::atomic<u32> redirected{0};
-    std::atomic<u32> worker_terminate_sent{0};
+    // Windows: a ResumeThread the supervisor could not complete; it retries
+    // before anything else (the run is never left suspended silently).
+    std::atomic<u32> suspended_stuck{0};
+    std::atomic<u32> resume_failures{0};
 
     // Critical depth (the runtime's own: allocator, loader, heap), the
-    // plain locks held, and a preempt waiting for both to reach zero.
+    // plain locks held, the foreign locks held (ForeignLockScope: a
+    // library's own lock, such as Skia's SkMutex), and the open SafeRegions.
     std::atomic<u32> runtime_depth{0};
     std::atomic<u32> plain_count{0};
-    std::atomic<u32> pending{0};
+    std::atomic<u32> foreign_depth{0};
+    std::atomic<u32> safe_depth{0};
+    std::atomic<u32> interruptible_depth{0};
     // ProcessHeapScope nesting (the run's thread only).
     u32 heap_scope_depth{0};
     // The condemn wake's host value (managed_runtime.hpp, condemn_wake), -1
@@ -165,7 +190,7 @@ struct Slot final {
     // The ledger: an open-addressed table keyed by (kind, value).
     LedgerEntry ledger[ledger_capacity]{};
     std::atomic<u32> ledger_count{0};
-    std::atomic<u32> ledger_untracked{0};
+    std::atomic<u32> ledger_refused{0};
     std::atomic<u32> ledger_closed_at_kill{0};
 
     void* plain_held[lock_capacity]{};
@@ -194,6 +219,11 @@ struct Registry final {
     // Each slot's generation, kept across its reuse (a Slot is made afresh
     // at each start).
     std::atomic<u32> generations[maximum_managed_thread_slots]{};
+    // Where each slot's next arena starts, as an offset into its arena
+    // pages, kept across reuse (managed_arena.cpp, reclaim_arena): a run's
+    // block addresses are not handed out again by the next runs until the
+    // arena wraps, so a stale release cannot free a newer run's block.
+    std::atomic<u64> arena_floor[maximum_managed_thread_slots]{};
     // The supervisor's own count of looks, for the diagnostics of a test
     // that every content thread being stuck does not stop it.
     std::atomic<u64> supervisor_looks{0};
@@ -217,19 +247,22 @@ void remember_range(const Registry& registry) noexcept;
 [[nodiscard]] void* slot_address(const Registry& registry, u32 index, u64 offset) noexcept;
 [[nodiscard]] uptr read_stack_word(uptr address) noexcept;
 // The arena's own work for the root and the supervisor: drain_remote
-// takes back the blocks other threads released; reclaim_arena returns
-// every page and raises the epoch; arena_usable_size is a live block's
-// usable bytes (the address is in the range).
+// takes back the blocks other threads released; place_arena lays a taken
+// slot's arena from its floor (Registry::arena_floor) with the slot's
+// generation as its epoch; reclaim_arena claims the arena (closing), and
+// once no release is in progress returns every page and moves the floor
+// past the run's blocks: true when done, false (the supervisor's call,
+// wait false) when a release is still in progress and the caller is to
+// look again; arena_usable_size is a live block's usable bytes (the
+// address is in the range).
 void drain_remote(Arena& arena) noexcept;
-void reclaim_arena(Arena& arena) noexcept;
+void place_arena(Registry& registry, Slot& slot, u32 generation) noexcept;
+[[nodiscard]] bool reclaim_arena(Registry& registry, Slot& slot, bool wait) noexcept;
 [[nodiscard]] usize arena_usable_size(const void* address) noexcept;
 
 // The root's work, shared by the family modules: the cleanup after a jump
 // (killed or crashed), or after the entry returned.
 void root(Slot& slot) noexcept;
-// The web's: the same cleanup, run by the supervisor once the Worker is
-// terminated.
-void reclaim_from_supervisor(Slot& slot) noexcept;
 
 // A slot whose root has run and nothing else holds it: every run is
 // tombstoned to this anchor value after its reclaim, so a crash in the
@@ -237,11 +270,17 @@ void reclaim_from_supervisor(Slot& slot) noexcept;
 // is recognised and parks the thread.
 [[nodiscard]] void* tombstone() noexcept;
 
-// The run's crash, recorded by the family's handler; true when the root may
-// take it (runtime depth zero, root not entered).
-[[nodiscard]] bool take_crash(Slot& slot, i64 code, uptr address, uptr pc, uptr sp) noexcept;
+// The run's crash, recorded by the family's handler on the run's thread. A
+// fault is no safe point (the faulting code may hold a host lock), so the
+// run is abandoned: its STXlib locks are broken and let go on this thread,
+// the state becomes crashed_abandoned, and the family then parks the thread
+// for the process's life; nothing of its range is reclaimed. False (and
+// nothing done) when the crash is inside STXlib's own runtime (critical
+// depth) or the root: the process ends then.
+[[nodiscard]] bool abandon_crash(Slot& slot, i64 code, uptr address, uptr pc, uptr sp) noexcept;
 // The run's preempt, at the handler (POSIX) or the suspension (Windows):
-// records the sample; true when the root may take it now.
+// records the sample; true when the run may be taken to its root now (it is
+// inside a system call's SafeRegion at a safe point; POSIX only jumps).
 [[nodiscard]] bool take_preempt(Slot& slot, uptr pc, uptr sp, uptr frame) noexcept;
 
 } // namespace stxlib::managed

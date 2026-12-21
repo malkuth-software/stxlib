@@ -6,10 +6,12 @@
 // instantiable object that runs one entry on an operating-system thread
 // STXlib starts for it, inside a fixed address range reserved when the
 // program is instantiated, under a process-wide supervisor that content
-// cannot lock. Content that spins, hangs in a call, misses its heartbeat or
-// crashes is taken back: its frames are skipped (never unwound), and the
-// root at the base of the thread releases what it held, then lets the
-// operating-system thread end normally.
+// cannot lock. A condemned run (condemn(), a passed deadline, a missed
+// heartbeat) is taken back at its next safe point: its frames are skipped
+// (never unwound), and the root at the base of the thread releases what it
+// held, then lets the operating-system thread end normally. Until it
+// reaches one it is abandoned: its owner lets it go at once, and nothing of
+// it is reclaimed under a lock it may hold.
 //
 // The range (instantiate_managed_threads): `slot_count` ranges of
 // `slot_bytes` each, reserved once (address space only; pages are committed
@@ -28,7 +30,10 @@
 // returns keeps such blocks alive: its slot stays taken, the supervisor
 // taking their releases, until the last one comes back; then the arena is
 // released and the slot freed. After a kill they are gone: their releases
-// are dropped (late_releases_dropped) and a read of them faults.
+// are dropped (late_releases_dropped) and a read of them faults. The
+// slot's next runs cut their blocks past the killed run's (until the arena
+// wraps, when less than half of it would be left), so such a release never
+// frees a newer run's block at the same address in that span.
 // Allocations through the host's C library (malloc, the program's operator
 // new) are not reclaimed by a kill.
 //
@@ -38,34 +43,49 @@
 // block is. Not recorded: the Windows I/O layer's handles (io_windows.cpp)
 // and anything opened through the host directly.
 //
-// Locks: a thread holding a Mutex or RecursiveMutex is in a critical section
-// and is preempted only when it lets go (Mutex's held span cannot be torn by
-// a preempt). A crash while holding one marks it broken and lets it go;
+// Locks: a run holding a Mutex or RecursiveMutex is at no safe point, so it
+// is never taken with one held. A crash while holding one marks it broken
+// and lets it go;
 // the next lock succeeds, and its ScopedLock reports torn (integrity()),
 // as does every later one until a holder marks the state consistent. Only
 // a caller that declares it cannot recover (ScopedLock(mutex,
 // fail_if_torn)) fails fast. State shared with managed content goes under
-// a RobustMutex, whose held span is preemptible: a lock left held by a
-// killed or crashed thread is broken the same way. The locks are let go
-// before the reclaimed hook runs, so the hook may take them.
+// a RobustMutex, whose held span may include a safe point (a wait while
+// holding it): a lock left held by a killed or crashed run is broken the
+// same way. The locks are let go before the reclaimed hook runs, so the
+// hook may take them. A library's own lock (Skia's SkMutex) is declared
+// with a ForeignLockScope: no safe point while it is open.
 //
-// Preemption (forced, always): the supervisor condemns a run (condemn(), a
-// passed deadline, a missed heartbeat) and preempts it. POSIX (Linux,
-// macOS, FreeBSD, Haiku): a dedicated signal; its handler records the
-// thread's program counter and a stack sample, and at critical depth zero
-// jumps to the root; otherwise the preempt waits until the critical section
-// ends. Windows (x64, arm64): the supervisor suspends the thread, reads its
-// context and critical depth, and redirects it to the root on a fresh stack
-// in the range. A thread in the kernel is taken when its call returns; one
-// still there after `kill_limit` is reported unkillable_abandoned, and the
-// same root cleans it up whenever the call returns. Web: a ManagedThread is
-// a Worker, ended by Worker.terminate(), its arena discarded the same way.
+// Preemption: safe points only (owner ruling, 2026-12-21). A run is taken
+// to its root only where it is provably outside any lock: parked in an
+// STXlib wait (a ConditionVariable wait, a sleep, a RobustMutex wait),
+// inside a system call issued through STXlib (the blocking I/O edge; the
+// late return lands in the root), at stop_point(), or at heartbeat(), and
+// then only with no Mutex, no ForeignLockScope and no STXlib critical
+// section open. Nowhere else, on any host: the preempt (POSIX: a dedicated
+// signal; Windows: a suspension) records the program counter and a stack
+// sample for the diagnostics, and takes the run only inside a system call
+// STXlib issued (POSIX: the handler jumps to the root; Windows: the call is
+// cancelled, and its return takes the root). The web has no signals: its
+// runs reach their roots at their safe points alone.
+//
+// The bounded abandon: a condemned run found outside every safe region is
+// abandoned_unsafe at once (with its sample): let_go() is true, so its
+// owner lets it go and nothing waits on it; when it next reaches a safe
+// point, or returns, its own root reclaims its range as for a kill, and its
+// state becomes killed. A run inside a region that has not come back after
+// kill_limit is reported unkillable_abandoned, the same way.
 //
 // Crashes (SIGSEGV, SIGBUS, SIGILL and SIGFPE on POSIX; access violations,
-// illegal instructions, integer division, stack overflow on Windows) on a
-// ManagedThread take the same path, as crashed. A crash inside STXlib's own
-// runtime (the allocator, the loader, the heap) ends the process: the
-// runtime's shared state may be torn.
+// illegal instructions, integer division, stack overflow on Windows) are no
+// safe point either: the faulting code may hold a host lock, and whether
+// the fault lies in the content's own code with no foreign frame on the
+// stack cannot be established reliably. A crashed run is abandoned: its
+// STXlib locks are broken and let go, its state becomes crashed_abandoned,
+// and its thread parks for the process's life; nothing of its range is
+// reclaimed and its slot stays taken. A crash inside STXlib's own runtime
+// (the allocator, the loader, the heap) ends the process: the runtime's
+// shared state may be torn.
 //
 // Out of scope (owner ruling, 2026-12-20): content that writes outside its
 // arena is none of STXlib's business; kernel locks are reported, never
@@ -88,17 +108,23 @@ enum class ManagedThreadState : u8 {
     idle = 0,
     // The entry runs.
     running = 1,
-    // Condemned: the supervisor is taking it back.
+    // Condemned: to be taken at its safe point.
     preempting = 2,
     // Taken back and reclaimed.
     killed = 3,
-    // Crashed, taken back and reclaimed.
+    // No longer reached: a crashed run is crashed_abandoned (8).
     crashed = 4,
-    // Condemned, still in the kernel after kill_limit: reported, left to
-    // clean itself up through the same root when its call returns.
+    // Condemned inside a safe region, still there after kill_limit:
+    // reported and let go, left to clean itself up through the same root
+    // when its call returns.
     unkillable_abandoned = 5,
     // The entry returned; reclaimed.
     ended = 6,
+    // Condemned outside every safe point: let go at once, reclaimed by its
+    // own root (then killed) when it reaches a safe point or returns.
+    abandoned_unsafe = 7,
+    // Crashed: its STXlib locks broken, its thread parked; never reclaimed.
+    crashed_abandoned = 8,
 };
 
 // Why a run left running (closed).
@@ -144,8 +170,9 @@ struct ManagedThreadConfiguration final {
     u32 slot_count{0};
     // Bytes of address space per slot, a multiple of 1 MiB.
     u64 slot_bytes{0};
-    // How long a condemned thread may stay out of reach (in the kernel, or
-    // in a critical section) before it is reported unkillable_abandoned.
+    // How long a condemned run may stay inside a safe region (a system call
+    // that has not returned, a wait it cannot leave) before it is reported
+    // unkillable_abandoned and let go.
     Duration kill_limit{Duration::milliseconds(2000)};
 };
 
@@ -211,6 +238,8 @@ struct ManagedThreadDiagnostics final {
     u32 stack_sample_count{0};
     uptr stack_sample[managed_stack_sample_capacity]{};
     u32 preempt_attempts{0};
+    // Windows: resumes the host refused (each retried at the next attempt).
+    u32 resume_failures{0};
     // The arena: bytes handed out now, the most ever, and pages committed.
     u64 arena_bytes_in_use{0};
     u64 arena_bytes_peak{0};
@@ -218,10 +247,10 @@ struct ManagedThreadDiagnostics final {
     // Releases of arena blocks that arrived after the arena was reclaimed
     // (an escape: the block should have come from a ProcessHeapScope).
     u64 late_releases_dropped{0};
-    // The ledger: handles open now, ever opened past its capacity
-    // (untracked), and closed by the kill.
+    // The ledger: handles open now, opens refused because the ledger was
+    // full (the open failed with limit_exceeded), and closed by the kill.
     u32 handles_held{0};
-    u32 handles_untracked{0};
+    u32 handles_refused{0};
     u32 handles_closed_at_kill{0};
     // Locks: RobustMutexes held now, and locks the kill or crash broke.
     u32 locks_held{0};
@@ -259,8 +288,11 @@ public:
     // Starts `entry(stop, context)` on a fresh slot. The context is borrowed
     // until the run is reclaimed; at a kill the entry's frames are skipped,
     // so nothing they own is destroyed: the owner releases what it lent in
-    // `reclaimed` (set_reclaimed), which runs once, on the run's thread (or
-    // the supervisor's, on the web), after the entry ends or is taken back.
+    // `reclaimed` (set_reclaimed), which runs once, on the run's own thread
+    // (never the supervisor's), after the entry ends or is taken back. A
+    // crashed_abandoned run never runs it: what it lent stays lent. A slot
+    // whose run was reclaimed and let go but whose thread is still ending
+    // is waited for (briefly) rather than refused.
     // Refused: no entry (invalid_argument, no_entry), a second start
     // (invalid_argument, already_started), no free slot (limit_exceeded,
     // no_free_slot), the host refusing the thread or the commit
@@ -282,14 +314,23 @@ public:
     void request_stop() noexcept;
 
     [[nodiscard]] ManagedThreadState state() const noexcept;
-    // True in killed, crashed and ended.
+    // True in killed and ended.
     [[nodiscard]] bool reclaimed() const noexcept;
+    // True once the owner lets the run go: reclaimed, or abandoned
+    // (abandoned_unsafe, unkillable_abandoned, crashed_abandoned). Nothing
+    // waits on a run past this.
+    [[nodiscard]] bool let_go() const noexcept;
     // A copy of what was recorded so far.
     [[nodiscard]] ManagedThreadDiagnostics diagnostics() const noexcept;
 
-    // On the run's own thread: a heartbeat (resets the heartbeat budget).
-    // Nothing on any other thread.
+    // On the run's own thread: a heartbeat (resets the heartbeat budget),
+    // and a safe point: a condemned run holding no lock is taken here (it
+    // does not return). Nothing on any other thread.
     static void heartbeat() noexcept;
+    // On the run's own thread: the cooperative stop check, a safe point as
+    // heartbeat is; true when a stop was requested (request_stop). False
+    // on any other thread.
+    [[nodiscard]] static bool stop_point() noexcept;
     // Whether the calling thread is a ManagedThread's run.
     [[nodiscard]] static bool on_managed_thread() noexcept;
 
@@ -309,6 +350,21 @@ public:
     ~ProcessHeapScope();
     ProcessHeapScope(const ProcessHeapScope&) = delete;
     ProcessHeapScope& operator=(const ProcessHeapScope&) = delete;
+
+private:
+    bool counted_{false};
+};
+
+// A foreign library's own lock is held (Skia's SkMutex, through stx_skia's
+// process-scope hooks): while one is open the run is at no safe point, so it
+// is never taken with the lock held. Opens and closes on one thread; nests.
+// Nothing on other threads.
+class ForeignLockScope final {
+public:
+    ForeignLockScope() noexcept;
+    ~ForeignLockScope();
+    ForeignLockScope(const ForeignLockScope&) = delete;
+    ForeignLockScope& operator=(const ForeignLockScope&) = delete;
 
 private:
     bool counted_{false};

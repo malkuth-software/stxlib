@@ -135,6 +135,30 @@ int open_retrying(const char* const name, const int flags, const mode_t permissi
     return fd;
 }
 
+// Opens and records the descriptor in the run's ledger as one critical
+// step (managed_runtime.hpp), so a preempt never strands it: the
+// descriptor, or -1 with `error` set (errno's, or 0 when the ledger was
+// full: the descriptor was closed unrecorded, and the caller fails with
+// FileStatus::table_full).
+int open_recorded(const char* const name, const int flags, const mode_t permissions, int& error) noexcept {
+    const managed::CriticalScope step;
+    error = 0;
+    const int fd = open_retrying(name, flags, permissions);
+    if (fd < 0) {
+        error = errno;
+        return -1;
+    }
+    if (managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(fd))) return fd;
+    static_cast<void>(::close(fd));
+    return -1;
+}
+
+// A recorded descriptor's close on an open's own failure path.
+void close_recorded(const int fd) noexcept {
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(fd))) return;
+    static_cast<void>(::close(fd));
+}
+
 // Flushes the descriptor's content as `level` says; Durability::none does
 // nothing. Emscripten: the volume's rule first (the header comment); a
 // refusal is -1 with errno ENOTSUP, which status_of_errno reports as
@@ -257,24 +281,24 @@ Outcome open(const char* const name, const FileMode mode, i64& handle) noexcept 
     handle = no_handle;
     const int flags = open_flags(mode);
     if (flags < 0) return failure(FileStatus::io_error);
-    const int fd = open_retrying(name, flags, 0666);
-    if (fd < 0) return from_errno(errno);
+    // On a ManagedThread the descriptor is the run's until closed, and
+    // closed at its kill (managed_runtime.hpp, the ledger).
+    int opened_error = 0;
+    const int fd = open_recorded(name, flags, 0666, opened_error);
+    if (fd < 0) return opened_error != 0 ? from_errno(opened_error) : failure(FileStatus::table_full);
     if (mode == FileMode::read) {
         struct stat information{};
         if (::fstat(fd, &information) != 0) {
             const int error = errno;
-            (void)::close(fd);
+            close_recorded(fd);
             return from_errno(error);
         }
         if (S_ISDIR(information.st_mode)) {
-            (void)::close(fd);
+            close_recorded(fd);
             return failure(FileStatus::is_a_directory);
         }
     }
     handle = static_cast<i64>(fd);
-    // On a ManagedThread the descriptor is the run's until closed, and
-    // closed at its kill (managed_runtime.hpp, the ledger).
-    managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(fd));
     return success();
 }
 
@@ -457,10 +481,10 @@ Outcome identify(const char* const name, FileIdentity& identity) noexcept {
 // the lock and stalling the owner's programs.
 Outcome open_lock(const char* const name, i64& handle) noexcept {
     handle = no_handle;
-    const int fd = open_retrying(name, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
-    if (fd < 0) return from_errno(errno);
+    int opened_error = 0;
+    const int fd = open_recorded(name, O_RDWR | O_CREAT | O_CLOEXEC, 0600, opened_error);
+    if (fd < 0) return opened_error != 0 ? from_errno(opened_error) : failure(FileStatus::table_full);
     handle = static_cast<i64>(fd);
-    managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(fd));
     return success();
 }
 

@@ -47,7 +47,10 @@ int descriptor_of(const i64 handle) noexcept { return static_cast<int>(handle); 
 // condemn wake is watched too: a condemned run leaves the wait for its root
 // (managed_runtime.hpp, condemn_wake), whether or not the preempt signal
 // has interrupted the poll already.
+// The wait is a system call's safe region (managed_runtime.hpp): the
+// preempt may take the run inside the poll.
 [[nodiscard]] bool wait_ready(Call& call, const short events, ForeignCode& code) noexcept {
+    const managed::SafeRegion region(managed::SafeRegion::Kind::system_call);
     pollfd watched[3];
     watched[0].fd = descriptor_of(call.handle);
     watched[0].events = events;

@@ -2,14 +2,12 @@
 // hosted/managed_thread_backend.hpp).
 //
 // A run is a pthread, which Emscripten runs in a Web Worker. Wasm has no
-// signals and no thread suspension, so a run is preempted by ending its
-// Worker: Worker.terminate() from the main browser thread
-// (MAIN_THREAD_ASYNC_EM_ASM, since only the page that made a Worker may
-// end it), after the supervisor's announcement and the depth check (core:
-// send_preempt, the pair with critical_enter), so no Worker is ended inside
-// STXlib's allocator or with a Mutex held. The page then confirms the end
-// in the slot's backend words, and the supervisor runs the root's cleanup
-// for the gone Worker (core: reclaim_from_supervisor).
+// signals and no thread suspension, and a Worker is never terminated
+// (Worker.terminate() ends it at an arbitrary instruction, which the safe
+// points ruling rules out: managed_slot.hpp): a condemned run reaches its
+// root itself at its next safe point (an STXlib wait's slice, a blocking
+// call's return, a heartbeat, a stop point), on its own thread, or is
+// abandoned until it does. preempt sends nothing.
 //
 // The range is linear memory taken once with sbrk (as
 // minmallocpp_os_emscripten.cpp reserves); linear memory has no
@@ -19,18 +17,14 @@
 //
 // What the web does not give: a crash (a wasm trap) ends the whole program,
 // not a run, so the crash path is not taken; a run's CPU time is not
-// readable (zero); and the stack sample is empty. A terminated Worker's
-// Emscripten thread record (struct pthread, its stack and TLS) is not
-// returned to Emscripten: it is reached through Emscripten's internal
-// PThread.pthreads table, an interface Emscripten does not promise
-// (src/lib/libpthread.js). Both are listed in managed_thread.hpp.
+// readable (zero); and the stack sample is empty. Both are listed in
+// managed_thread.hpp.
 
 #include "hosted/managed_thread_backend.hpp"
 
 #include "core/managed_runtime.hpp"
 #include "core/managed_slot.hpp"
 
-#include <emscripten.h>
 #include <emscripten/threading.h>
 #include <errno.h>
 #include <pthread.h>
@@ -44,8 +38,6 @@ namespace {
 
 struct Words final {
     pthread_t thread;
-    // Set by the page once Worker.terminate() returned (Atomics.store).
-    u32 terminated;
 };
 
 static_assert(sizeof(Words) <= sizeof(managed::Slot::backend), "the web words fit the slot's backend words");
@@ -107,7 +99,7 @@ bool start(managed::Slot& slot, const usize stack_bytes, ForeignCode& failure) n
 
 PreemptStep preempt(managed::Slot& slot) noexcept {
     static_cast<void>(slot);
-    return PreemptStep::refused;
+    return PreemptStep::deferred;
 }
 
 Duration cpu_time(managed::Slot& slot) noexcept {
@@ -151,29 +143,5 @@ void sleep_for(const Duration interval) noexcept {
     timespec left{};
     while (nanosleep(&wanted, &left) != 0 && errno == EINTR) wanted = left;
 }
-
-bool terminate_worker(managed::Slot& slot) noexcept {
-    Words& words = words_of(slot);
-    MAIN_THREAD_ASYNC_EM_ASM(
-        {
-            var entry = PThread.pthreads[$0];
-            if (entry && entry.worker) {
-                entry.worker.terminate();
-            } else if (entry && entry.terminate) {
-                entry.terminate();
-            }
-            delete PThread.pthreads[$0];
-            Atomics.store(HEAPU32, $1 >> 2, 1);
-        },
-        words.thread, &words.terminated);
-    return true;
-}
-
-bool terminated(managed::Slot& slot) noexcept {
-    const bool result = __atomic_load_n(&words_of(slot).terminated, __ATOMIC_ACQUIRE) != 0;
-    return result;
-}
-
-bool terminates_workers() noexcept { return true; }
 
 } // namespace stxlib::managed_backend

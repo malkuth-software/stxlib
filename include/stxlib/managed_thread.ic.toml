@@ -5,8 +5,10 @@
 #   python3 -B tools/ic_declarations.py generate --config tools/ic/project.toml
 #
 # A ManagedThread runs once. Its run is condemned by condemn(), its deadline
-# or its missed heartbeat, preempted by the supervisor, and reclaimed by its
-# root; the reclaim is kept. The supervisor never waits on a run.
+# or its missed heartbeat, taken to its root at a safe point (or abandoned,
+# let_go(), until it reaches one), and reclaimed by its root; the reclaim is
+# kept. A crashed run is abandoned and never reclaimed. The supervisor never
+# waits on a run.
 
 schema = 1
 component = "ManagedThread"
@@ -43,10 +45,10 @@ engine = { invoke = "object.reclaimed()", result_type = "bool" }
 # by the runs tools/ic_record_run.py records.
 [[obligation]]
 id = "handshakes_hold"
-statement = "Under every execution the C11 memory model allows: the supervisor never sends a preempt to a run's thread after the thread has ended (the signalling and root_entered pair); a slot whose owner and run let go at the same time is freed exactly once; a condemn racing the entry's return decides the final state once (ended exactly when the condemn lost); and on the web a Worker is never terminated while its run is inside a critical section (the terminating announcement and the depth)."
-method = "GenMC (RC11) over proofs/genmc/stxlib_managed_thread.c, a model of send_preempt and leave, drop_holder, condemn_slot and settle, and critical_enter against the web's terminate, in four scenarios, with four deliberately broken variants that must fail (a relaxed preempt handshake, a load-then-store holder release, plain state claims, a relaxed terminate announcement)."
+statement = "Under every execution the C11 memory model allows: the supervisor never sends a preempt to a run's thread after the thread has ended (the signalling and root_entered pair); a slot whose owner and run let go at the same time is freed exactly once; a condemn racing the entry's return decides the final state once (ended exactly when the condemn lost); a run that parks inside a SafeRegion untaken is never abandoned as outside every region (the safe_depth and condemned pair); a run that reached its root ends killed, never abandoned; no arena page is decommitted while a late release reads it (the releasers and closing pair); the next holder of a RobustMutex a killed run held finds it torn; a ledger entry raced by the root and a closer on another thread is closed exactly once; and the slot's reuse sees everything the owner's reclaimed hook did on the run's root."
+method = "GenMC (RC11) over proofs/genmc/stxlib_managed_thread.c, a model of send_preempt and leave, drop_holder, condemn_slot and settle, SafeRegion against look_at's abandon, the abandon against the take, arena_release against reclaim_arena, break_locks against the next lock, close_ledger against remove_entry, and finish's hook against the reap, in nine scenarios, with nine deliberately broken variants that must fail."
 model_check = "tools/ic/model_checks.toml"
 premises = [
-  "the model's steps are the code's (send_preempt, leave, drop_holder, condemn_slot, settle and critical_enter in src/core/managed_thread.cpp)",
+  "the model's steps are the code's (send_preempt, leave, drop_holder, condemn_slot, settle, SafeRegion, may_take, look_at, break_locks, RobustMutex::lock, close_ledger, remove_entry and finish in src/core/managed_thread.cpp; arena_release and reclaim_arena in src/core/managed_arena.cpp)",
   "the host's thread ends only after the run's last store to its slot (thread_gone), as the start routine returns after the root",
 ]

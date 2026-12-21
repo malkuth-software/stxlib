@@ -50,13 +50,21 @@ OperationResult<PageBlock> PageBlock::map(const usize bytes) noexcept {
                                                                         HostCode::too_long));
     }
     const usize whole = (bytes + page - 1) / page * page;
+    // The mapping and its ledger entry are one critical step; a full ledger
+    // refuses the mapping (managed_runtime.hpp).
+    const managed::CriticalScope step;
     void* const mapped = ::mmap(nullptr, whole, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
     if (mapped == MAP_FAILED) {
         const ErrorRecord record =
             host_failure::record(ErrorKind::out_of_memory, operation, HostCode::none, errno_code(errno));
         return OperationResult<PageBlock>::failure(record);
     }
-    managed::ledger_opened(managed::LedgerKind::mapping, static_cast<u64>(reinterpret_cast<uptr>(mapped)), whole);
+    if (!managed::ledger_opened(managed::LedgerKind::mapping, static_cast<u64>(reinterpret_cast<uptr>(mapped)),
+                                whole)) {
+        static_cast<void>(::munmap(mapped, whole));
+        return OperationResult<PageBlock>::failure(
+            host_failure::record(ErrorKind::limit_exceeded, operation, HostCode::table_full));
+    }
     return OperationResult<PageBlock>::success(PageBlock(static_cast<Byte*>(mapped), bytes, whole));
 }
 

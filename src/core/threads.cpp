@@ -75,11 +75,27 @@ void sleep_for_t::operator()(const Duration interval) const noexcept {
     sleep_until(IntervalTime::now().after(interval));
 }
 
+namespace {
+
+// A run's sleep is cut into slices of this, so a host that cannot
+// interrupt it (Windows, the web) still meets a condemn within one.
+constexpr Duration managed_sleep_slice = Duration::milliseconds(10);
+
+} // namespace
+
+// On a ManagedThread the sleep is a safe region (managed_runtime.hpp): a
+// condemned run is taken at a slice's end, or by the POSIX preempt inside
+// the host's sleep.
 void sleep_until_t::operator()(const IntervalTime deadline) const noexcept {
+    const managed::SafeRegion region(managed::SafeRegion::Kind::system_call);
+    const bool sliced = managed::current_slot() != nullptr;
     for (;;) {
         const IntervalTime now = IntervalTime::now();
         if (!(now < deadline)) return;
-        thread_backend::sleep_for(deadline.since(now));
+        Duration left = deadline.since(now);
+        if (sliced && managed_sleep_slice < left) left = managed_sleep_slice;
+        thread_backend::sleep_for(left);
+        if (sliced) managed::yield_if_condemned();
     }
 }
 
@@ -230,23 +246,20 @@ bool Mutex::try_lock() noexcept {
 #if defined(STXLIB_LOCK_CHECKS)
     // A try on a mutex the caller holds is the same defect (the host's
     // answer would be EBUSY on one host and EDEADLK or success on another).
-    managed::plain_lock_entering();
+    // A run whose lock record is full is refused the try (no lock it holds
+    // goes unrecorded); a failed try counts nothing (the count follows the
+    // acquisition).
+    if (!managed::plain_lock_try_entering()) return false;
     const u64 caller = check_not_held(owner_);
     const bool result = thread_backend::mutex_try_lock(MutableView<unsigned char>(storage_).data());
     if (result) {
         static_cast<void>(note_taken(*this, owner_));
         set_owner(owner_, caller);
-    } else {
-        managed::plain_lock_released(this);
     }
 #else
-    managed::plain_lock_entering();
+    if (!managed::plain_lock_try_entering()) return false;
     const bool result = thread_backend::mutex_try_lock(storage_);
-    if (result) {
-        static_cast<void>(note_taken(*this, owner_));
-    } else {
-        managed::plain_lock_released(this);
-    }
+    if (result) static_cast<void>(note_taken(*this, owner_));
 #endif
     return result;
 }
@@ -279,17 +292,23 @@ namespace {
 // is let go (the caller's lock is in a frame the root skips).
 constexpr Duration managed_wait_slice = Duration::milliseconds(10);
 
+// Let go only when the run is then taken: with another lock or a foreign
+// lock held it is not, and the wait goes on with its mutex held.
 void leave_if_condemned(Mutex& held, unsigned char* const storage) noexcept {
     managed::Slot* const slot = managed::current_slot();
     if (slot == nullptr) return;
     if (!managed::condemned_now(*slot)) return;
+    if (!managed::takeable_holding_one(*slot)) return;
     thread_backend::mutex_unlock(storage);
     managed::plain_lock_released(&held);
     managed::yield_if_condemned();
 }
 
+// A wait region (managed_runtime.hpp): the host's condition wait is never
+// jumped out of; the run is taken between slices.
 bool host_wait(Mutex& held, unsigned char (&condition_storage)[64], unsigned char (&mutex_storage)[64], u64& owner,
                bool timed, Duration interval) noexcept {
+    const managed::SafeRegion region(managed::SafeRegion::Kind::wait);
     if (managed::current_slot() != nullptr && (!timed || managed_wait_slice < interval)) {
         timed = true;
         interval = managed_wait_slice;

@@ -203,10 +203,26 @@ void complete_now(LoopState& loop, Pending& pending, const u32 slot) noexcept {
 }
 
 // The run's ledger (managed_runtime.hpp), as io_posix keeps it: every
-// handle this module opens is recorded on a ManagedThread, and every close
-// asks first, since a killed run's root may have closed it already.
-void ledger_opened(const HANDLE handle) noexcept {
-    managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(handle)));
+// handle this module opens is recorded on a ManagedThread, in the same
+// critical step as the host's open (the caller's CriticalScope), and every
+// close asks first, since a killed run's root may have closed it already.
+// `made` is the host's result, `failed` its failure value: the handle, or
+// `failed` with the last error ERROR_TOO_MANY_OPEN_FILES when the ledger
+// was full (the handle then closed unrecorded).
+[[nodiscard]] HANDLE recorded(const HANDLE made, const HANDLE failed) noexcept {
+    if (made == failed) return made;
+    if (managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(made)))) {
+        return made;
+    }
+    static_cast<void>(::CloseHandle(made));
+    ::SetLastError(ERROR_TOO_MANY_OPEN_FILES);
+    return failed;
+}
+
+// The failure kind of an open: limit_exceeded for a full table.
+[[nodiscard]] ErrorKind open_failure_kind(const DWORD error) noexcept {
+    const ErrorKind result = error == ERROR_TOO_MANY_OPEN_FILES ? ErrorKind::limit_exceeded : ErrorKind::foreign_failure;
+    return result;
 }
 
 void close_ledgered(const HANDLE handle) noexcept {
@@ -304,9 +320,10 @@ void close_kind(const i64 handle, const HandleKind kind) noexcept {
                                    const DWORD instances) noexcept {
     const DWORD open_mode = PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0);
     const DWORD pipe_mode = PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS;
-    const HANDLE result =
-        ::CreateNamedPipeW(name, open_mode, pipe_mode, instances, 64 * 1024, 64 * 1024, 0, &own.attributes);
-    if (result != INVALID_HANDLE_VALUE) ledger_opened(result);
+    const managed::CriticalScope step;
+    const HANDLE result = recorded(
+        ::CreateNamedPipeW(name, open_mode, pipe_mode, instances, 64 * 1024, 64 * 1024, 0, &own.attributes),
+        INVALID_HANDLE_VALUE);
     return result;
 }
 
@@ -353,12 +370,12 @@ usize record_bytes(const u32 streams, const u32 listeners) noexcept {
 }
 
 OperationStatus open(LoopState& loop) noexcept {
-    const HANDLE port = ::CreateIoCompletionPort(INVALID_HANDLE_VALUE, nullptr, 0, 1);
+    const managed::CriticalScope step;
+    const HANDLE port = recorded(::CreateIoCompletionPort(INVALID_HANDLE_VALUE, nullptr, 0, 1), nullptr);
     if (port == nullptr) {
-        return host_failure::failed(ErrorKind::foreign_failure, "stxlib.io.create", HostCode::none,
-                                    error_code(::GetLastError()));
+        const DWORD error = ::GetLastError();
+        return host_failure::failed(open_failure_kind(error), "stxlib.io.create", HostCode::none, error_code(error));
     }
-    ledger_opened(port);
     const DWORD error = build_security(loop_record(loop));
     if (error != 0) {
         close_ledgered(port);
@@ -699,7 +716,7 @@ OperationStatus listen(LoopState& loop, const u32 listener, const TextView name)
     if (instance == INVALID_HANDLE_VALUE) {
         const DWORD error = ::GetLastError();
         const bool taken = error == ERROR_ACCESS_DENIED || error == ERROR_PIPE_BUSY;
-        return host_failure::failed(taken ? ErrorKind::limit_exceeded : ErrorKind::foreign_failure, operation,
+        return host_failure::failed(taken ? ErrorKind::limit_exceeded : open_failure_kind(error), operation,
                                     taken ? HostCode::busy : HostCode::none, error_code(error));
     }
     const DWORD error = associate(loop, instance);
@@ -817,8 +834,10 @@ OperationResult<i64> connect_local(const TextView name) noexcept {
     // SECURITY_IDENTIFICATION: the server may learn who we are, never act
     // as us.
     const DWORD flags = FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION;
-    const HANDLE client =
-        ::CreateFileW(units, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, flags, nullptr);
+    const managed::CriticalScope step;
+    const HANDLE client = recorded(
+        ::CreateFileW(units, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, flags, nullptr),
+        INVALID_HANDLE_VALUE);
     if (client == INVALID_HANDLE_VALUE) {
         const DWORD error = ::GetLastError();
         if (error == ERROR_PIPE_BUSY) {
@@ -826,9 +845,8 @@ OperationResult<i64> connect_local(const TextView name) noexcept {
                 host_failure::record(ErrorKind::limit_exceeded, operation, HostCode::busy, error_code(error)));
         }
         return OperationResult<i64>::failure(
-            host_failure::record(ErrorKind::foreign_failure, operation, HostCode::none, error_code(error)));
+            host_failure::record(open_failure_kind(error), operation, HostCode::none, error_code(error)));
     }
-    ledger_opened(client);
     // The user's own: a server of another user (a squatter) hears nothing.
     alignas(8) Byte room[user_bytes];
     const PSID own = token_user(::GetCurrentProcess(), room);
@@ -869,18 +887,22 @@ OperationResult<HandlePair> open_pair(LoopState& loop) noexcept {
             const DWORD error = ::GetLastError();
             if (error == ERROR_ACCESS_DENIED || error == ERROR_PIPE_BUSY) continue;
             return OperationResult<HandlePair>::failure(
-                host_failure::record(ErrorKind::foreign_failure, operation, HostCode::none, error_code(error)));
+                host_failure::record(open_failure_kind(error), operation, HostCode::none, error_code(error)));
         }
-        const HANDLE client = ::CreateFileW(units, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+        HANDLE client = INVALID_HANDLE_VALUE;
+        {
+            const managed::CriticalScope step;
+            client = recorded(::CreateFileW(units, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
                                             FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
-                                            nullptr);
+                                            nullptr),
+                              INVALID_HANDLE_VALUE);
+        }
         if (client == INVALID_HANDLE_VALUE) {
             const DWORD error = ::GetLastError();
             close_ledgered(server);
             return OperationResult<HandlePair>::failure(
-                host_failure::record(ErrorKind::foreign_failure, operation, HostCode::none, error_code(error)));
+                host_failure::record(open_failure_kind(error), operation, HostCode::none, error_code(error)));
         }
-        ledger_opened(client);
         // The client is connected already, so the server's connect answers
         // ERROR_PIPE_CONNECTED at once and lends nothing.
         OVERLAPPED overlapped;
