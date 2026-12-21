@@ -878,14 +878,14 @@ int __cdecl _locking(const int descriptor, const int mode, const long count) {
     }
     const long long start = _telli64(descriptor);
     if (start < 0) return -1;
-    const libc::HandleHold held(descriptor);
-    HANDLE const handle = held.handle();
-    if (handle == INVALID_HANDLE_VALUE) return -1;
     OVERLAPPED region{};
     region.Offset = static_cast<DWORD>(static_cast<unsigned long long>(start) & 0xFFFFFFFFu);
     region.OffsetHigh = static_cast<DWORD>(static_cast<unsigned long long>(start) >> 32);
     const DWORD length = static_cast<DWORD>(count);
     if (mode == _LK_UNLCK) {
+        const libc::HandleHold held(descriptor);
+        HANDLE const handle = held.handle();
+        if (handle == INVALID_HANDLE_VALUE) return -1;
         if (UnlockFileEx(handle, 0, length, 0, &region) == FALSE) {
             libc::set_errno(EACCES);
             return -1;
@@ -898,8 +898,17 @@ int __cdecl _locking(const int descriptor, const int mode, const long count) {
         libc::set_errno(EINVAL);
         return -1;
     }
+    // The entry is held for each attempt only, never across the sleep
+    // between attempts: other calls on the descriptor go on meanwhile. Each
+    // attempt takes the entry again, so a descriptor closed during a sleep
+    // ends the retries with EBADF (the hold sets it).
     for (int attempt = 0; attempt < attempts; ++attempt) {
-        if (LockFileEx(handle, flags, 0, length, 0, &region) != FALSE) return 0;
+        {
+            const libc::HandleHold held(descriptor);
+            HANDLE const handle = held.handle();
+            if (handle == INVALID_HANDLE_VALUE) return -1;
+            if (LockFileEx(handle, flags, 0, length, 0, &region) != FALSE) return 0;
+        }
         if (attempt + 1 < attempts) Sleep(1000);
     }
     libc::set_errno(attempts > 1 ? EDEADLK : EACCES);
