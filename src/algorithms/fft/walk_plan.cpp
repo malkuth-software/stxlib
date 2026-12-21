@@ -122,9 +122,15 @@ struct Layout final {
     usize stagger{0};  // reals
 };
 
+// The shift that a place's u32 arithmetic can take: below 32, so a gap level
+// that would start past 2^31 reals is absent (k >> 31 is 0 for every place
+// a plan has), and the usize buffer size computed with the same shift agrees
+// with the places. Also keeps usize{1} << bits defined on a 32-bit usize.
+constexpr u32 place_shift_limit = 31;
+
 [[nodiscard]] u32 ceiling_log2(const usize value) noexcept {
     u32 bits = 0;
-    while (bits < 40 && (usize{1} << bits) < value) bits = bits + 1;
+    while (bits < place_shift_limit && (usize{1} << bits) < value) bits = bits + 1;
     return bits;
 }
 

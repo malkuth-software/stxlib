@@ -46,9 +46,14 @@ struct State final {
 };
 static_assert(sizeof(State) == sizeof(mbstate_t));
 
+// The caller's state as a State whose count fits its bytes: a state no
+// conversion wrote (never zeroed, or overwritten) is a bad argument and ends
+// at the library's invalid-parameter fail-fast, so to_unit's copy of the
+// held bytes is never longer than they are.
 State load(const mbstate_t* const state) noexcept {
     State loaded{};
     memcpy(&loaded, state, sizeof(loaded));
+    if (loaded.count > sizeof(loaded.bytes)) invalid_parameter();
     return loaded;
 }
 

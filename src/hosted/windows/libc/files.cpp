@@ -163,7 +163,8 @@ bool status_of_path(const wchar_t* const path, Status& status) noexcept {
 }
 
 bool status_of_descriptor(const int descriptor, Status& status) noexcept {
-    HANDLE const handle = descriptor_handle(descriptor);
+    const HandleHold held(descriptor);
+    HANDLE const handle = held.handle();
     if (handle == INVALID_HANDLE_VALUE) return false;
     status = Status{};
     const DWORD type = GetFileType(handle);
@@ -654,7 +655,8 @@ int __cdecl _utime64(const char* const path, struct __utimbuf64* const times) {
 }
 
 int __cdecl _futime64(const int descriptor, struct __utimbuf64* const times) {
-    HANDLE const handle = libc::descriptor_handle(descriptor);
+    const libc::HandleHold held(descriptor);
+    HANDLE const handle = held.handle();
     if (handle == INVALID_HANDLE_VALUE) return -1;
     const int result = libc::set_times(handle, times);
     return result;

@@ -139,6 +139,9 @@ int convert_wide(printf_core::Writer<mode>& writer, const printf_core::FormatSec
         char32_t point = wide[index];
         if (point >= 0xDC00 && point <= 0xDFFF) return printf_core::ILLEGAL_WIDE_CHAR;
         if (point >= 0xD800 && point <= 0xDBFF) {
+            // The pair's four bytes would pass the limit: stop before reading
+            // the unit after it, which the precision does not cover.
+            if (text.length() + 4 > limit) break;
             const char32_t low = wide[index + 1];
             if (low < 0xDC00 || low > 0xDFFF) return printf_core::ILLEGAL_WIDE_CHAR;
             point = 0x10000 + ((point - 0xD800) << 10) + (low - 0xDC00);
@@ -208,7 +211,8 @@ size_t translate_conversion(const char* const text, size_t at, Bytes& out, bool&
     // Null: the length is ISO C's and is copied as written.
     const char* replaced = nullptr;
     size_t after = at;
-    const char next = text[at + 1];
+    // The second character only when the first is not the terminator.
+    const char next = text[at] == '\0' ? '\0' : text[at + 1];
     if (text[at] == 'I' && next == '6' && text[at + 2] == '4') {
         replaced = "ll";
         after = at + 3;

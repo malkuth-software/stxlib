@@ -785,7 +785,7 @@ FILE* __cdecl _fdopen(const int descriptor, const char* const mode) {
         libc::set_errno(EINVAL);
         return nullptr;
     }
-    if (libc::descriptor_handle(descriptor) == INVALID_HANDLE_VALUE) return nullptr;
+    if (libc::HandleHold(descriptor).handle() == INVALID_HANDLE_VALUE) return nullptr;
     FILE* const stream = libc::new_stream(descriptor, parsed);
     return stream;
 }

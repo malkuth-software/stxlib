@@ -177,10 +177,9 @@ bool join_arguments(const wchar_t* const* const arguments, WideBuffer& line) noe
 }
 
 // The standard handles the child receives: this image's descriptors 0 to 2.
-HANDLE standard_handle(const int descriptor, const DWORD which) noexcept {
-    const int saved = errno;
-    HANDLE handle = descriptor_handle(descriptor);
-    set_errno(saved);
+// held is the descriptor's hold, kept until the child has its handles.
+HANDLE standard_handle(const HandleHold& held, const DWORD which) noexcept {
+    HANDLE handle = held.handle();
     if (handle == INVALID_HANDLE_VALUE) handle = GetStdHandle(which);
     return handle;
 }
@@ -199,14 +198,27 @@ intptr_t start_process(const int mode, const wchar_t* const path, const bool sea
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     startup.dwFlags = STARTF_USESTDHANDLES;
-    startup.hStdInput = standard_handle(0, STD_INPUT_HANDLE);
-    startup.hStdOutput = standard_handle(1, STD_OUTPUT_HANDLE);
-    startup.hStdError = standard_handle(2, STD_ERROR_HANDLE);
     DWORD flags = CREATE_UNICODE_ENVIRONMENT;
     if (mode == _P_DETACH) flags = flags | DETACHED_PROCESS;
     PROCESS_INFORMATION started{};
-    if (CreateProcessW(program.data(), line.data(), nullptr, nullptr, TRUE, flags, const_cast<wchar_t*>(environment),
-                       nullptr, &startup, &started) == FALSE) {
+    BOOL created = FALSE;
+    {
+        // Descriptors 0 to 2 stay held, in order, until CreateProcessW has
+        // given the child their handles: a close on another thread waits.
+        // A descriptor that is not open is no error here (the console's
+        // standard handle goes instead), so errno is kept.
+        const int saved = errno;
+        const HandleHold input(0);
+        const HandleHold output(1);
+        const HandleHold error(2);
+        set_errno(saved);
+        startup.hStdInput = standard_handle(input, STD_INPUT_HANDLE);
+        startup.hStdOutput = standard_handle(output, STD_OUTPUT_HANDLE);
+        startup.hStdError = standard_handle(error, STD_ERROR_HANDLE);
+        created = CreateProcessW(program.data(), line.data(), nullptr, nullptr, TRUE, flags,
+                                 const_cast<wchar_t*>(environment), nullptr, &startup, &started);
+    }
+    if (created == FALSE) {
         set_errno_from_last_error();
         return -1;
     }

@@ -153,17 +153,21 @@ Descriptor* open_entry(const int descriptor) noexcept {
 // An open descriptor's entry with its lock held, or none with errno EBADF.
 // The entry is checked again under its lock: a close that ran while the
 // caller waited leaves none.
+Descriptor* held_entry(const int descriptor) noexcept {
+    Descriptor* const entry = open_entry(descriptor);
+    if (entry == nullptr) return nullptr;
+    (*entry).lock.acquire();
+    if (((*entry).flags & open_flag) == 0) {
+        (*entry).lock.release();
+        set_errno(EBADF);
+        return nullptr;
+    }
+    return entry;
+}
+
 class EntryHold final {
 public:
-    explicit EntryHold(const int descriptor) noexcept : entry_(open_entry(descriptor)) {
-        if (entry_ == nullptr) return;
-        (*entry_).lock.acquire();
-        if (((*entry_).flags & open_flag) == 0) {
-            (*entry_).lock.release();
-            entry_ = nullptr;
-            set_errno(EBADF);
-        }
-    }
+    explicit EntryHold(const int descriptor) noexcept : entry_(held_entry(descriptor)) {}
     EntryHold(const EntryHold&) = delete;
     EntryHold& operator=(const EntryHold&) = delete;
     ~EntryHold() {
@@ -409,10 +413,15 @@ int recorded_mode(const int flags) noexcept {
 
 }  // namespace
 
-HANDLE descriptor_handle(const int descriptor) noexcept {
-    Descriptor* const entry = open_entry(descriptor);
-    HANDLE const handle = entry == nullptr ? INVALID_HANDLE_VALUE : (*entry).handle;
-    return handle;
+HandleHold::HandleHold(const int descriptor) noexcept {
+    Descriptor* const entry = held_entry(descriptor);
+    if (entry == nullptr) return;
+    lock_ = &(*entry).lock;
+    handle_ = (*entry).handle;
+}
+
+HandleHold::~HandleHold() {
+    if (lock_ != nullptr) (*lock_).release();
 }
 
 int write_descriptor(const int descriptor, const void* const bytes, const size_t requested) noexcept {
@@ -671,7 +680,8 @@ long __cdecl _tell(const int descriptor) {
 }
 
 long long __cdecl _filelengthi64(const int descriptor) {
-    HANDLE const handle = libc::descriptor_handle(descriptor);
+    const libc::HandleHold held(descriptor);
+    HANDLE const handle = held.handle();
     if (handle == INVALID_HANDLE_VALUE) return -1;
     LARGE_INTEGER size{};
     if (GetFileSizeEx(handle, &size) == FALSE) {
@@ -723,7 +733,8 @@ int __cdecl _chsize(const int descriptor, const long size) {
 }
 
 int __cdecl _commit(const int descriptor) {
-    HANDLE const handle = libc::descriptor_handle(descriptor);
+    const libc::HandleHold held(descriptor);
+    HANDLE const handle = held.handle();
     if (handle == INVALID_HANDLE_VALUE) return -1;
     // stxc-wait: runtime the C library's _commit(): flushing the file is the call's purpose
     if (FlushFileBuffers(handle) == FALSE) {
@@ -812,7 +823,8 @@ int __cdecl _dup2(const int descriptor, const int target) {
 }
 
 int __cdecl _isatty(const int descriptor) {
-    HANDLE const handle = libc::descriptor_handle(descriptor);
+    const libc::HandleHold held(descriptor);
+    HANDLE const handle = held.handle();
     if (handle == INVALID_HANDLE_VALUE) return 0;
     const int result = GetFileType(handle) == FILE_TYPE_CHAR ? 1 : 0;
     return result;
@@ -831,8 +843,11 @@ int __cdecl _setmode(const int descriptor, const int mode) {
     return previous;
 }
 
+// The handle itself goes out: what the caller does with it after the call is
+// the caller's, as with the Microsoft library.
 intptr_t __cdecl _get_osfhandle(const int descriptor) {
-    HANDLE const handle = libc::descriptor_handle(descriptor);
+    const libc::HandleHold held(descriptor);
+    HANDLE const handle = held.handle();
     return reinterpret_cast<intptr_t>(handle);
 }
 
@@ -863,12 +878,14 @@ int __cdecl _locking(const int descriptor, const int mode, const long count) {
     }
     const long long start = _telli64(descriptor);
     if (start < 0) return -1;
-    HANDLE const handle = libc::descriptor_handle(descriptor);
     OVERLAPPED region{};
     region.Offset = static_cast<DWORD>(static_cast<unsigned long long>(start) & 0xFFFFFFFFu);
     region.OffsetHigh = static_cast<DWORD>(static_cast<unsigned long long>(start) >> 32);
     const DWORD length = static_cast<DWORD>(count);
     if (mode == _LK_UNLCK) {
+        const libc::HandleHold held(descriptor);
+        HANDLE const handle = held.handle();
+        if (handle == INVALID_HANDLE_VALUE) return -1;
         if (UnlockFileEx(handle, 0, length, 0, &region) == FALSE) {
             libc::set_errno(EACCES);
             return -1;
@@ -881,8 +898,17 @@ int __cdecl _locking(const int descriptor, const int mode, const long count) {
         libc::set_errno(EINVAL);
         return -1;
     }
+    // The entry is held for each attempt only, never across the sleep
+    // between attempts: other calls on the descriptor go on meanwhile. Each
+    // attempt takes the entry again, so a descriptor closed during a sleep
+    // ends the retries with EBADF (the hold sets it).
     for (int attempt = 0; attempt < attempts; ++attempt) {
-        if (LockFileEx(handle, flags, 0, length, 0, &region) != FALSE) return 0;
+        {
+            const libc::HandleHold held(descriptor);
+            HANDLE const handle = held.handle();
+            if (handle == INVALID_HANDLE_VALUE) return -1;
+            if (LockFileEx(handle, flags, 0, length, 0, &region) != FALSE) return 0;
+        }
         if (attempt + 1 < attempts) Sleep(1000);
     }
     libc::set_errno(attempts > 1 ? EDEADLK : EACCES);

@@ -69,14 +69,22 @@ void axis_at(const double width, const double height, const double target_width,
     v = (static_cast<double>(y) + 0.5) * height / target_height - 0.5;
 }
 
+// The cell a mesh coordinate falls in, 0 to nodes - 2, decided in double
+// before the conversion: a coordinate past usize's range (a tiny spacing),
+// infinite or NaN never reaches the cast.
+usize mesh_cell(const double coordinate, const usize nodes) noexcept {
+    const usize last = nodes - 2;
+    if (!(coordinate > 0.0)) return 0;
+    if (coordinate >= static_cast<double>(last)) return last;
+    return static_cast<usize>(coordinate);
+}
+
 void mesh_at(const MeshMap& mesh, const double x, const double y, double& u, double& v) noexcept {
     const double* const uv = mesh.source_uv.data();
     const double gxf = x / mesh.spacing;
     const double gyf = y / mesh.spacing;
-    usize cx = static_cast<usize>(gxf);
-    usize cy = static_cast<usize>(gyf);
-    if (cx + 1 >= mesh.nodes_x) cx = mesh.nodes_x - 2;
-    if (cy + 1 >= mesh.nodes_y) cy = mesh.nodes_y - 2;
+    const usize cx = mesh_cell(gxf, mesh.nodes_x);
+    const usize cy = mesh_cell(gyf, mesh.nodes_y);
     const double fx = gxf - static_cast<double>(cx);
     const double fy = gyf - static_cast<double>(cy);
     const usize n00 = cy * mesh.nodes_x + cx;
