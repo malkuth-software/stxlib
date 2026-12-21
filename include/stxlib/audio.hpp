@@ -287,6 +287,11 @@ struct StreamNotice final {
 // The program's side of a stream: a non-owning delegate (house style,
 // section 5). Both run on the audio thread: process for each block, changed
 // between blocks. Either may be null (a null process plays silence).
+// A callback must return. Closing the stream waits for the call in
+// progress, without limit, and never frees the stream under a running
+// one; stop() and abort() wait within a limit and report the timeout
+// (below). A callback that never returns is the program's own hang; every
+// other wait stxlib makes in teardown is bounded.
 struct StreamCallbacks final {
     void* context{nullptr};
     // `input` holds frames * input_channels interleaved samples (empty

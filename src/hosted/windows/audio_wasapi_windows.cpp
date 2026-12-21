@@ -41,8 +41,9 @@
 //     joins it, or abandons it: an abandoned thread holds its own
 //     reference and never enters the engine again, so the owner returns.
 //     The one wait close cannot bound is a pass that is inside the
-//     program's own callback (the engine cannot be released under it):
-//     the callback contract forbids blocking there (audio.hpp).
+//     program's own callback (the engine is never released under it):
+//     a callback must return, and close waits for the one in progress
+//     (StreamCallbacks, audio.hpp).
 //
 // STXlib's own Windows API headers (src/hosted/windows/api/) do not carry
 // mmdeviceapi.h and audioclient.h; the few interfaces we call are declared
