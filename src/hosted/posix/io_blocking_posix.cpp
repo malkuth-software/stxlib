@@ -159,13 +159,13 @@ void cancel(Call& call) noexcept {
 }
 
 void close_handle(Call& call) noexcept {
-    if (call.handle >= 0) static_cast<void>(::close(descriptor_of(call.handle)));
+    if (call.handle >= 0) posix::close_ledgered(descriptor_of(call.handle));
     call.handle = -1;
 }
 
 void close(Call& call) noexcept {
-    if (call.wake_read >= 0) static_cast<void>(::close(descriptor_of(call.wake_read)));
-    if (call.wake_write >= 0) static_cast<void>(::close(descriptor_of(call.wake_write)));
+    if (call.wake_read >= 0) posix::close_ledgered(descriptor_of(call.wake_read));
+    if (call.wake_write >= 0) posix::close_ledgered(descriptor_of(call.wake_write));
     call.wake_read = -1;
     call.wake_write = -1;
 }

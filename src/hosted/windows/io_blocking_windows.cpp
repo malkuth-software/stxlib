@@ -22,6 +22,7 @@
 #include "stxlib/capabilities.hpp"
 
 #include "core/host_failure.hpp"
+#include "core/managed_runtime.hpp"
 
 #include <cstdint>
 
@@ -96,6 +97,7 @@ OperationStatus bind_thread(Call& call) noexcept {
         return host_failure::failed(ErrorKind::foreign_failure, "stxlib.io.blocking_edge", HostCode::none,
                                     error_code(::GetLastError()));
     }
+    managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(thread)));
     __atomic_store_n(&call.thread, static_cast<i64>(reinterpret_cast<intptr_t>(thread)), __ATOMIC_SEQ_CST);
     return OperationStatus::success();
 }
@@ -147,14 +149,23 @@ void cancel(Call& call) noexcept {
     }
 }
 
+// Through the run's ledger (managed_runtime.hpp), as on POSIX: not at all
+// when a killed run's root closed it already.
+void close_ledgered(const HANDLE handle) noexcept {
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(handle)))) {
+        return;
+    }
+    static_cast<void>(::CloseHandle(handle));
+}
+
 void close_handle(Call& call) noexcept {
-    if (call.handle != -1) static_cast<void>(::CloseHandle(handle_of(call.handle)));
+    if (call.handle != -1) close_ledgered(handle_of(call.handle));
     call.handle = -1;
 }
 
 void close(Call& call) noexcept {
     const HANDLE thread = handle_of(call.thread);
-    if (thread != nullptr) static_cast<void>(::CloseHandle(thread));
+    if (thread != nullptr) close_ledgered(thread);
     call.thread = 0;
 }
 

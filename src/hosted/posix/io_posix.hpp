@@ -31,6 +31,11 @@ inline constexpr usize listener_path_bytes = 128;
 // A pipe whose ends are close-on-exec from creation where the host has
 // pipe2 (not macOS, where set_flags marks them next); false with errno set.
 [[nodiscard]] bool open_cloexec_pipe(int (&ends)[2]) noexcept;
+// Closes a descriptor through the run's ledger (managed_runtime.hpp): not
+// at all when a killed run's root closed it already.
+void close_ledgered(int descriptor) noexcept;
+// Records a descriptor this layer opened in the run's ledger.
+void ledger_descriptor(int descriptor) noexcept;
 
 // ---- Defined by the poller module ----
 

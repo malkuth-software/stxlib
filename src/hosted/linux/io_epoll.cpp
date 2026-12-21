@@ -120,19 +120,21 @@ OperationStatus open(LoopState& loop) noexcept {
         const int error = errno;
         return host_failure::failed(ErrorKind::foreign_failure, operation, HostCode::none, posix::errno_code(error));
     }
+    posix::ledger_descriptor(poller);
     const int waker = ::eventfd(0, EFD_NONBLOCK | EFD_CLOEXEC);
     if (waker < 0) {
         const int error = errno;
-        static_cast<void>(::close(poller));
+        posix::close_ledgered(poller);
         return host_failure::failed(ErrorKind::foreign_failure, operation, HostCode::none, posix::errno_code(error));
     }
+    posix::ledger_descriptor(waker);
     epoll_event event{};
     event.events = EPOLLIN;
     event.data.u32 = loop.tokens;
     if (::epoll_ctl(poller, EPOLL_CTL_ADD, waker, &event) != 0) {
         const int error = errno;
-        static_cast<void>(::close(waker));
-        static_cast<void>(::close(poller));
+        posix::close_ledgered(waker);
+        posix::close_ledgered(poller);
         return host_failure::failed(ErrorKind::foreign_failure, operation, HostCode::none, posix::errno_code(error));
     }
     loop.poller.handle = static_cast<i64>(poller);
@@ -145,8 +147,8 @@ void close(LoopState& loop) noexcept {
     const i64 poller = loop.poller.handle;
     loop.poller.wake_read = -1;
     loop.poller.handle = -1;
-    if (waker >= 0) static_cast<void>(::close(descriptor_of(waker)));
-    if (poller >= 0) static_cast<void>(::close(descriptor_of(poller)));
+    if (waker >= 0) posix::close_ledgered(descriptor_of(waker));
+    if (poller >= 0) posix::close_ledgered(descriptor_of(poller));
 }
 
 OperationResult<u32> wait(LoopState& loop, const bool block) noexcept {

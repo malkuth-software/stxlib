@@ -12,6 +12,7 @@
 
 #include "stxlib/managed_thread.hpp"
 #include "stxlib/clocks.hpp"
+#include "stxlib/io.hpp"
 #include "stxlib/memory.hpp"
 #include "stxlib/pipes.hpp"
 #include "stxlib/threads.hpp"
@@ -193,6 +194,68 @@ void late_return_is_killed() {
     const ManagedThreadDiagnostics seen = thread.diagnostics();
     CHECK(seen.state == ManagedThreadState::killed);
     CHECK(seen.handles_closed_at_kill >= 2);
+}
+#endif
+
+#if !defined(__EMSCRIPTEN__)
+struct Opening final {
+    std::atomic<int> reached{0};
+    std::atomic<int> keep_open{0};
+};
+
+// An I/O loop with a connected pair and a pipe: closed again by their own
+// owners, or, with keep_open, left open for the kill.
+void opens_handles(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    Opening& opening = *static_cast<Opening*>(context);
+    stxlib::OperationResult<stxlib::io::Loop> made = stxlib::io::Loop::create(stxlib::io::LoopLimits{});
+    if (made.failed()) return;
+    stxlib::io::Loop loop = static_cast<stxlib::OperationResult<stxlib::io::Loop>&&>(made).take_value();
+    const stxlib::io::StreamOptions options{};
+    const stxlib::io::StreamEvents events{};
+    static_cast<void>(loop.open_pair(options, events, options, events));
+    stxlib::OperationResult<stxlib::PipePair> piped = stxlib::create_pipe();
+    if (piped.failed()) return;
+    stxlib::PipePair pair = static_cast<stxlib::OperationResult<stxlib::PipePair>&&>(piped).take_value();
+    if (opening.keep_open.load(std::memory_order_acquire) == 0) {
+        stxlib::PipePair closed = static_cast<stxlib::PipePair&&>(pair);
+        static_cast<void>(closed);
+    }
+    if (opening.keep_open.load(std::memory_order_acquire) == 0) {
+        stxlib::io::Loop ended = static_cast<stxlib::io::Loop&&>(loop);
+        static_cast<void>(ended);
+    }
+    opening.reached.store(1, std::memory_order_release);
+    volatile unsigned long long counter = 0;
+    for (;;) counter = counter + 1;
+}
+
+// Every handle a run's I/O opens is in its ledger, and every close of one
+// passes the ledger: closed by their owners, none is held; left open, the
+// kill closes them all.
+void every_handle_passes_the_ledger() {
+    {
+        Opening opening;
+        ManagedThread thread;
+        CHECK(thread.start(&opens_handles, &opening, ManagedThreadBudget{}).succeeded());
+        CHECK(wait_flag(opening.reached));
+        const ManagedThreadDiagnostics seen = thread.diagnostics();
+        CHECK(seen.handles_held == 0);
+        CHECK(seen.handles_untracked == 0);
+        thread.condemn();
+        CHECK(wait_reclaimed(thread));
+        CHECK(thread.diagnostics().handles_closed_at_kill == 0);
+    }
+    Opening opening;
+    opening.keep_open.store(1, std::memory_order_release);
+    ManagedThread thread;
+    CHECK(thread.start(&opens_handles, &opening, ManagedThreadBudget{}).succeeded());
+    CHECK(wait_flag(opening.reached));
+    // The loop's poller, the pair's two ends and the pipe's two.
+    CHECK(thread.diagnostics().handles_held >= 5);
+    thread.condemn();
+    CHECK(wait_reclaimed(thread));
+    CHECK(thread.diagnostics().handles_closed_at_kill >= 5);
 }
 #endif
 
@@ -464,6 +527,7 @@ int main() {
     crash_is_crashed();
     late_return_is_killed();
     plain_lock_left_by_a_crash_is_torn();
+    every_handle_passes_the_ledger();
 #endif
     condition_wait_is_killed();
     robust_lock_is_torn();

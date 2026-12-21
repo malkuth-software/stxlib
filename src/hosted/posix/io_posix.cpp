@@ -120,6 +120,18 @@ void close_descriptor(const int descriptor) noexcept {
     static_cast<void>(::close(descriptor));
 }
 
+} // namespace
+
+void posix::close_ledgered(const int descriptor) noexcept {
+    close_descriptor(descriptor);
+}
+
+void posix::ledger_descriptor(const int descriptor) noexcept {
+    managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(descriptor));
+}
+
+namespace {
+
 [[nodiscard]] Byte* path_record(LoopState& loop, const u32 listener) noexcept {
     Byte* const result = loop.backend_records + static_cast<usize>(listener) * posix::listener_path_bytes;
     return result;
@@ -698,6 +710,7 @@ OperationResult<HandlePair> open_pair(LoopState& loop) noexcept {
         return OperationResult<HandlePair>::failure(
             host_failure::record(kind_of(error), operation, HostCode::none, posix::errno_code(error)));
     }
+    for (const int end : ends) managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(end));
     const HandlePair result{static_cast<i64>(ends[0]), static_cast<i64>(ends[1])};
     return OperationResult<HandlePair>::success(result);
 }
