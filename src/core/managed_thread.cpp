@@ -707,9 +707,11 @@ void finish(Slot& slot, const ManagedThreadState cause, const bool on_run_thread
     // decides it once, settle's compare-exchange), for the owner's hook; the
     // owner sees it only once everything is released (state(), reclaimed()).
     const ManagedThreadState final_state = settle(slot, cause);
+    // The locks go first, so the owner's hook can take what the run held
+    // (it finds it torn) instead of waiting on itself.
+    break_locks(slot, on_run_thread);
     if (slot.reclaimed != nullptr) slot.reclaimed(slot.context, final_state);
     close_ledger(slot);
-    break_locks(slot, on_run_thread);
     // A run that returned keeps the blocks it handed out alive: its arena
     // drains (the supervisor takes their releases, look_at) and is
     // reclaimed when the last comes back. A kill or a crash reclaims it now.

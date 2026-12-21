@@ -121,13 +121,18 @@ namespace {
 // owner_ is written by the holder and read by any thread that locks, so it
 // is accessed atomically; a reader compares it with its own identity, which
 // only it ever stores.
+// The broken mark (the top bit) is not part of the holder and survives
+// every owner change: only mark_whole clears it.
 u64 owner_of(u64& owner) noexcept {
-    const u64 result = std::atomic_ref<u64>(owner).load(std::memory_order_relaxed);
+    const u64 word = std::atomic_ref<u64>(owner).load(std::memory_order_relaxed);
+    const u64 result = word & ~managed::broken_mutex_mark;
     return result;
 }
 
 void set_owner(u64& owner, const u64 value) noexcept {
-    std::atomic_ref<u64>(owner).store(value, std::memory_order_relaxed);
+    const u64 word = std::atomic_ref<u64>(owner).load(std::memory_order_relaxed);
+    const u64 kept = word & managed::broken_mutex_mark;
+    std::atomic_ref<u64>(owner).store(kept | value, std::memory_order_relaxed);
 }
 
 // Before taking the lock: the caller must not hold it already.
@@ -148,13 +153,11 @@ void require_predicate(const WaitPredicate predicate) noexcept {
     STXLIB_REQUIRE(predicate != nullptr, "ConditionVariable: a wait needs a predicate");
 }
 
-// A ManagedThread's crash left this Mutex broken (managed_runtime.hpp,
-// broken_mutex_mark): what it guards may be half-written, and a Mutex cannot
-// say so to its next holder. State shared with managed content belongs
-// under a RobustMutex (managed_thread.hpp, "Locks").
-[[noreturn]] void broken_mutex() noexcept {
-    lock_defect("a Mutex was left held by a crashed ManagedThread: its state cannot be trusted (use a RobustMutex "
-                "for state shared with managed content)");
+// A ManagedThread's crash left this Mutex torn (managed_runtime.hpp,
+// broken_mutex_mark), and its taker declared it cannot recover
+// (ScopedLock(mutex, fail_if_torn)).
+[[noreturn]] void torn_unrecoverable() noexcept {
+    lock_defect("a Mutex was left held by a crashed ManagedThread and its taker cannot recover torn state");
 }
 
 bool marked_broken(u64& owner) noexcept {
@@ -167,7 +170,7 @@ bool marked_broken(u64& owner) noexcept {
 
 // The root of a crashed ManagedThread (managed_thread.cpp, break_locks):
 // marks the Mutex broken and, on the thread that holds it, lets it go, so
-// the next lock reports instead of waiting for ever.
+// the next lock takes it and reports torn instead of waiting for ever.
 void detail::break_plain_mutex(void* const address, const bool on_holder_thread) noexcept {
     Mutex& mutex = *static_cast<Mutex*>(address);
     std::atomic_ref<u64>(mutex.owner_).fetch_or(managed::broken_mutex_mark, std::memory_order_acq_rel);
@@ -176,9 +179,10 @@ void detail::break_plain_mutex(void* const address, const bool on_holder_thread)
 
 namespace {
 
-void note_taken(Mutex& mutex, u64& owner) noexcept {
-    if (marked_broken(owner)) broken_mutex();
+LockIntegrity note_taken(Mutex& mutex, u64& owner) noexcept {
     managed::plain_lock_taken(&mutex);
+    const LockIntegrity result = marked_broken(owner) ? LockIntegrity::torn : LockIntegrity::whole;
+    return result;
 }
 
 } // namespace
@@ -196,16 +200,30 @@ Mutex::~Mutex() {
 // count follows the acquisition, and the release takes a preempt that
 // waited for it.
 void Mutex::lock() noexcept {
+    static_cast<void>(acquire());
+}
+
+LockIntegrity Mutex::acquire() noexcept {
     managed::plain_lock_entering();
 #if defined(STXLIB_LOCK_CHECKS)
     const u64 caller = check_not_held(owner_);
     thread_backend::mutex_lock(MutableView<unsigned char>(storage_).data());
-    note_taken(*this, owner_);
+    const LockIntegrity result = note_taken(*this, owner_);
     set_owner(owner_, caller);
 #else
     thread_backend::mutex_lock(storage_);
-    note_taken(*this, owner_);
+    const LockIntegrity result = note_taken(*this, owner_);
 #endif
+    return result;
+}
+
+void Mutex::mark_whole() noexcept {
+    std::atomic_ref<u64>(owner_).fetch_and(~managed::broken_mutex_mark, std::memory_order_acq_rel);
+}
+
+ScopedLock::ScopedLock(Mutex& mutex, FailIfTorn) noexcept : mutex_(mutex) {
+    integrity_ = mutex_.acquire();
+    if (integrity_ == LockIntegrity::torn) torn_unrecoverable();
 }
 
 bool Mutex::try_lock() noexcept {
@@ -216,7 +234,7 @@ bool Mutex::try_lock() noexcept {
     const u64 caller = check_not_held(owner_);
     const bool result = thread_backend::mutex_try_lock(MutableView<unsigned char>(storage_).data());
     if (result) {
-        note_taken(*this, owner_);
+        static_cast<void>(note_taken(*this, owner_));
         set_owner(owner_, caller);
     } else {
         managed::plain_lock_released(this);
@@ -225,7 +243,7 @@ bool Mutex::try_lock() noexcept {
     managed::plain_lock_entering();
     const bool result = thread_backend::mutex_try_lock(storage_);
     if (result) {
-        note_taken(*this, owner_);
+        static_cast<void>(note_taken(*this, owner_));
     } else {
         managed::plain_lock_released(this);
     }

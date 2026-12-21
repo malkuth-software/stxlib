@@ -299,6 +299,58 @@ void plain_lock_defers_the_kill() {
     held.plain.unlock();
 }
 
+#if !defined(__EMSCRIPTEN__)
+struct Crashing final {
+    stxlib::Mutex plain;
+    std::atomic<int> hook_torn{0};
+};
+
+void faults_holding_plain(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    Crashing& crashing = *static_cast<Crashing*>(context);
+    stxlib::ScopedLock lock(crashing.plain);
+    volatile int* volatile target = nullptr;
+    *target = 1;
+}
+
+// The owner's hook takes the lock the run left: it is let go first, so the
+// hook finds it torn instead of waiting on itself.
+void takes_left_lock(void* const context, const ManagedThreadState state) noexcept {
+    static_cast<void>(state);
+    Crashing& crashing = *static_cast<Crashing*>(context);
+    const stxlib::ScopedLock lock(crashing.plain);
+    crashing.hook_torn.store(lock.torn() ? 1 : 2, std::memory_order_release);
+}
+
+// Any lock a crashed holder left, whoever takes it next (the run's own
+// hook, then every other taker): taken, never a fail-fast, and torn for
+// each until one marks the state consistent.
+void plain_lock_left_by_a_crash_is_torn() {
+    Crashing crashing;
+    ManagedThread thread;
+    thread.set_reclaimed(&takes_left_lock);
+    CHECK(thread.start(&faults_holding_plain, &crashing, ManagedThreadBudget{}).succeeded());
+    CHECK(wait_reclaimed(thread));
+    CHECK(thread.state() == ManagedThreadState::crashed);
+    CHECK(thread.diagnostics().locks_broken >= 1);
+    CHECK(crashing.hook_torn.load(std::memory_order_acquire) == 1);
+    {
+        const stxlib::ScopedLock lock(crashing.plain);
+        CHECK(lock.torn());
+    }
+    CHECK(crashing.plain.try_lock());
+    crashing.plain.unlock();
+    {
+        stxlib::ScopedLock lock(crashing.plain);
+        CHECK(lock.torn());
+        lock.mark_consistent();
+        CHECK(!lock.torn());
+    }
+    const stxlib::ScopedLock lock(crashing.plain, stxlib::fail_if_torn);
+    CHECK(!lock.torn());
+}
+#endif
+
 struct Allocating final {
     std::atomic<int> reached{0};
     void* escaped{nullptr};
@@ -411,6 +463,7 @@ int main() {
 #if !defined(__EMSCRIPTEN__)
     crash_is_crashed();
     late_return_is_killed();
+    plain_lock_left_by_a_crash_is_torn();
 #endif
     condition_wait_is_killed();
     robust_lock_is_torn();

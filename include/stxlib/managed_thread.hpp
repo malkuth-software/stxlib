@@ -40,11 +40,14 @@
 //
 // Locks: a thread holding a Mutex or RecursiveMutex is in a critical section
 // and is preempted only when it lets go (Mutex's held span cannot be torn by
-// a preempt). A crash while holding one marks it broken, and the next lock
-// of a broken Mutex fails fast: its state cannot be trusted and the type
-// cannot say so. State shared with managed content goes under a
-// RobustMutex, whose held span is preemptible: a lock left held by a killed
-// or crashed thread is broken, and the next lock succeeds and reports torn.
+// a preempt). A crash while holding one marks it broken and lets it go;
+// the next lock succeeds, and its ScopedLock reports torn (integrity()),
+// as does every later one until a holder marks the state consistent. Only
+// a caller that declares it cannot recover (ScopedLock(mutex,
+// fail_if_torn)) fails fast. State shared with managed content goes under
+// a RobustMutex, whose held span is preemptible: a lock left held by a
+// killed or crashed thread is broken the same way. The locks are let go
+// before the reclaimed hook runs, so the hook may take them.
 //
 // Preemption (forced, always): the supervisor condemns a run (condemn(), a
 // passed deadline, a missed heartbeat) and preempts it. POSIX (Linux,
@@ -253,8 +256,9 @@ public:
     [[nodiscard]] OperationStatus start(Entry entry, void* context, const ManagedThreadBudget& budget) noexcept;
 
     // Runs once a run ends however it ends, before the arena goes, with the
-    // context and the final state. It must not block, and it may allocate
-    // only inside a ProcessHeapScope. Set before start.
+    // context and the final state, after the run's locks were broken and let
+    // go (a lock it takes may report torn). It must not block; everything it
+    // allocates is the process heap's. Set before start.
     using Reclaimed = void (*)(void* context, ManagedThreadState state) noexcept;
     void set_reclaimed(Reclaimed reclaimed) noexcept { reclaimed_ = reclaimed; }
 
@@ -322,12 +326,7 @@ private:
 // is broken. The next lock succeeds and says torn; it stays broken until a
 // holder marks the state consistent (RobustLock::mark_consistent), so no
 // acquirer can miss it. Not recursive; any thread may lock it.
-enum class LockIntegrity : u8 {
-    whole = 0,
-    // The last holder was taken back while holding it: the guarded state
-    // may be half-written.
-    torn = 1,
-};
+// LockIntegrity is threads.hpp's.
 
 class RobustLock;
 
