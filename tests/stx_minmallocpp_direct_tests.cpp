@@ -756,10 +756,80 @@ void run_growth(const GrowthPlan plan, GrowthTally& tally, Slot* const in, Slot*
     for (unsigned char* const block : live) release_checked(block, tally, out == nullptr);
 }
 
+// The random sequences above grow a block in place only when its
+// neighbourhood allows, so whether they grow a mapping or a page of one
+// block at all depends on what earlier tests and other threads left. On
+// wasm32 that can be never: there a mapping reserves exactly the bytes it
+// first commits (region.cpp, huge_reservation), so it grows only back into
+// a tail it gave up, and a block reaches a mapping below singleton_limit
+// only through an alignment above a slice. The two growths below are sure
+// on every target, so the checks that growth happened do not hang on prior
+// state.
+
+// A mapping of its own grows back into the tail it gave up: its
+// reservation is its own, so no other thread can take that tail. 34 MiB
+// is past huge_threshold where addresses are wide; the alignment of two
+// slices makes it a mapping on wasm32 too (layout.hpp, singleton_admits).
+void force_mapping_growth(GrowthTally& tally) {
+    using stxlib::stx_minmallocpp::slice_bytes;
+    const SizedBlock made = allocate_at_least(static_cast<usize>(34) * 1024 * 1024, 2 * slice_bytes);
+    unsigned char* const block = static_cast<unsigned char*>(made.address);
+    if (block == nullptr || kind_of(block) != BlockKind::huge) {
+        fail(tally);
+        if (block != nullptr) static_cast<void>(release(block));
+        return;
+    }
+    mark(block, 0, made.bytes);
+    const usize shrunk = resize_in_place(block, made.bytes / 2);
+    if (shrunk == 0 || shrunk >= made.bytes || !marked(block, shrunk)) fail(tally);
+    if (shrunk != 0 && shrunk < made.bytes) static_cast<void>(tally.huge_shrunk.fetch_add(1));
+    const usize grown = resize_in_place(block, made.bytes);
+    if (grown != made.bytes || usable_size(block) != made.bytes) fail(tally);
+    if (grown == made.bytes) {
+        static_cast<void>(tally.huge_grown.fetch_add(1));
+        mark(block, shrunk, grown);
+    }
+    release_checked(block, tally, false);
+}
+
+// A page of one block takes back the tail it just gave up, which directly
+// follows it (growth_rules). Only with no other thread allocating is that
+// tail sure to be free still, so this runs alone.
+void force_single_growth(GrowthTally& tally) {
+    using stxlib::stx_minmallocpp::slice_bytes;
+    const SizedBlock made = allocate_at_least(600000, 16);
+    unsigned char* const block = static_cast<unsigned char*>(made.address);
+    if (block == nullptr || kind_of(block) != BlockKind::single) {
+        fail(tally);
+        if (block != nullptr) static_cast<void>(release(block));
+        return;
+    }
+    mark(block, 0, made.bytes);
+    const usize shrunk = resize_in_place(block, 100000);
+    if (shrunk != 2 * slice_bytes || !marked(block, shrunk)) fail(tally);
+    if (shrunk != 0 && shrunk < made.bytes) static_cast<void>(tally.single_shrunk.fetch_add(1));
+    const usize grown = resize_in_place(block, made.bytes);
+    if (grown != made.bytes || usable_size(block) != made.bytes) fail(tally);
+    if (grown == made.bytes) {
+        static_cast<void>(tally.single_grown.fetch_add(1));
+        mark(block, shrunk, grown);
+    }
+    release_checked(block, tally, true);
+}
+
+// A member of growth_across_threads: a sure growth of a mapping while the
+// others run, then its random sequence.
+void grow_among_others(const GrowthPlan plan, GrowthTally& tally, Slot* const in, Slot* const out) {
+    force_mapping_growth(tally);
+    run_growth(plan, tally, in, out);
+}
+
 void growth_sequences() {
     GrowthTally tally{};
     const GrowthPlan plan{.seed = 7, .steps = 6000, .live_limit = 64, .budget = 768 * 1024 * 1024, .largest = 72 * 1024 * 1024};
     run_growth(plan, tally, nullptr, nullptr);
+    force_mapping_growth(tally);
+    force_single_growth(tally);
     report("growth sequences", tally);
     if (tally.failures.load() != 0) std::printf("growth sequences: %zu failures, the first at line %d\n", tally.failures.load(), tally.first_line.load());
     CHECK(tally.failures.load() == 0);
@@ -783,7 +853,7 @@ void growth_across_threads() {
     for (usize member = 0; member < members; ++member) {
         const GrowthPlan plan{.seed = 100 + member, .steps = 3000, .live_limit = 24, .budget = 160 * 1024 * 1024,
                               .largest = 40 * 1024 * 1024};
-        threads.emplace_back(run_growth, plan, std::ref(tally), &slots[member], &slots[(member + 1) % members]);
+        threads.emplace_back(grow_among_others, plan, std::ref(tally), &slots[member], &slots[(member + 1) % members]);
     }
     for (std::thread& thread : threads) thread.join();
     report("growth across threads", tally);
@@ -792,6 +862,7 @@ void growth_across_threads() {
         unsigned char* const block = static_cast<unsigned char*>(slot.block.exchange(nullptr));
         if (block != nullptr) release_checked(block, left, true);
     }
+    force_single_growth(tally);
     if (tally.failures.load() != 0) std::printf("growth across threads: %zu failures, the first at line %d\n", tally.failures.load(), tally.first_line.load());
     CHECK(tally.failures.load() == 0 && left.failures.load() == 0);
     CHECK(tally.single_grown.load() != 0 && tally.huge_grown.load() != 0);
