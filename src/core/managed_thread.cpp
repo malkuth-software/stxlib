@@ -813,7 +813,7 @@ Slot* take_slot(Registry& known) noexcept {
         reset_slot(slot);
         slot.generation.store(seen + 1, std::memory_order_relaxed);
         slot.phase.store(static_cast<u32>(Phase::starting), std::memory_order_relaxed);
-        slot.arena.base = base + static_cast<uptr>(arena_offset);
+        slot.arena.base = slot_base(known, index) + static_cast<uptr>(arena_offset);
         slot.arena.bytes = known.slot_bytes - arena_offset;
         return &slot;
     }

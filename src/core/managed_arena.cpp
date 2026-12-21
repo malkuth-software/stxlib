@@ -9,7 +9,6 @@
 #include "core/managed_runtime.hpp"
 #include "core/managed_slot.hpp"
 #include "hosted/managed_thread_backend.hpp"
-#include "state/state.hpp"
 #include "stxlib/casts.hpp"
 #include "stxlib/memory.hpp"
 
@@ -49,12 +48,12 @@ void* void_at(const uptr address) noexcept {
     return result;
 }
 
+} // namespace
+
 uptr slot_base(const Registry& registry, const u32 index) noexcept {
     const uptr result = registry.slots_base + static_cast<uptr>(index) * static_cast<uptr>(registry.slot_bytes);
     return result;
 }
-
-} // namespace
 
 void remember_range(const Registry& registry) noexcept {
     const uptr low = registry.slots_base;

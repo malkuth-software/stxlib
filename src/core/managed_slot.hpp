@@ -212,6 +212,8 @@ static_assert(sizeof(Registry) <= registry_bytes, "the registry fits its pages")
 // reads one saved word of a run's stack, which the caller checked lies
 // inside it, aligned.
 void remember_range(const Registry& registry) noexcept;
+// Slot `index`'s first address, as an integer (for the arena's bounds).
+[[nodiscard]] uptr slot_base(const Registry& registry, u32 index) noexcept;
 [[nodiscard]] void* slot_address(const Registry& registry, u32 index, u64 offset) noexcept;
 [[nodiscard]] uptr read_stack_word(uptr address) noexcept;
 // The arena's own work for the root and the supervisor: drain_remote
