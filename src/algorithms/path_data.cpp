@@ -196,39 +196,60 @@ void Reader::stage_arc(const Point radii, const double rotation_degrees, const b
     double sine = 0.0;
     double cosine = 0.0;
     math::sincosd(rotation_degrees, sine, cosine);
-    // The endpoints' half difference in the ellipse's own axes (SVG F.6.5).
-    const double half_x = (begin.x - end.x) * 0.5;
-    const double half_y = (begin.y - end.y) * 0.5;
-    const double turned_x = cosine * half_x + sine * half_y;
-    const double turned_y = -sine * half_x + cosine * half_y;
-    const double reach = (turned_x * turned_x) / (radius_x * radius_x) + (turned_y * turned_y) / (radius_y * radius_y);
-    if (reach > 1.0) {
-        const double grow = std::sqrt(reach);
-        radius_x = radius_x * grow;
-        radius_y = radius_y * grow;
+    // The endpoints' half difference in the ellipse's own axes (SVG F.6.5),
+    // divided by its larger part, so it is at most sqrt(2) whatever the
+    // coordinates; the geometry below is worked on the ellipse's unit
+    // circle, where every quantity is bounded, and no square of a radius
+    // or a coordinate is formed.
+    const double half_x = begin.x * 0.5 - end.x * 0.5;
+    const double half_y = begin.y * 0.5 - end.y * 0.5;
+    const double chord_scale = std::fabs(half_x) > std::fabs(half_y) ? std::fabs(half_x) : std::fabs(half_y);
+    if (chord_scale == 0.0) {
+        staged.add(Verb::line, View<Point>(&end, 1));
+        return;
     }
-    const double rx2 = radius_x * radius_x;
-    const double ry2 = radius_y * radius_y;
-    const double tx2 = turned_x * turned_x;
-    const double ty2 = turned_y * turned_y;
-    const double numerator = rx2 * ry2 - rx2 * ty2 - ry2 * tx2;
-    const double denominator = rx2 * ty2 + ry2 * tx2;
-    double ratio = 0.0;
-    if (denominator > 0.0) {
-        ratio = numerator / denominator;
-        if (ratio < 0.0) ratio = 0.0;
+    const double scaled_x = half_x / chord_scale;
+    const double scaled_y = half_y / chord_scale;
+    const double turned_x = cosine * scaled_x + sine * scaled_y;
+    const double turned_y = -sine * scaled_x + cosine * scaled_y;
+    // The half chord on the unit circle. Radii so far from the chord's
+    // size that a double cannot hold the ratio (or both so large that the
+    // chord vanishes beside them) leave no arc to draw: a line, as zero
+    // radii are.
+    double unit_x = turned_x * (chord_scale / radius_x);
+    double unit_y = turned_y * (chord_scale / radius_y);
+    const double unit_scale = std::fabs(unit_x) > std::fabs(unit_y) ? std::fabs(unit_x) : std::fabs(unit_y);
+    if (!std::isfinite(unit_scale) || unit_scale == 0.0) {
+        staged.add(Verb::line, View<Point>(&end, 1));
+        return;
     }
-    const double side = large_arc == sweep ? -1.0 : 1.0;
-    const double factor = side * std::sqrt(ratio);
-    const double centre_turned_x = factor * radius_x * turned_y / radius_y;
-    const double centre_turned_y = -factor * radius_y * turned_x / radius_x;
-    const Point centre{cosine * centre_turned_x - sine * centre_turned_y + (begin.x + end.x) * 0.5,
-                       sine * centre_turned_x + cosine * centre_turned_y + (begin.y + end.y) * 0.5};
-    const double start_x = (turned_x - centre_turned_x) / radius_x;
-    const double start_y = (turned_y - centre_turned_y) / radius_y;
-    const double end_x = (-turned_x - centre_turned_x) / radius_x;
-    const double end_y = (-turned_y - centre_turned_y) / radius_y;
+    const double unit_reach =
+        unit_scale * std::sqrt((unit_x / unit_scale) * (unit_x / unit_scale) + (unit_y / unit_scale) * (unit_y / unit_scale));
+    // The centre on the unit circle, at most 1 from the chord's middle.
+    double centre_unit_x = 0.0;
+    double centre_unit_y = 0.0;
+    if (unit_reach >= 1.0) {
+        // Radii too small for the chord grow until it is a diameter.
+        radius_x = radius_x * unit_reach;
+        radius_y = radius_y * unit_reach;
+        unit_x = unit_x / unit_reach;
+        unit_y = unit_y / unit_reach;
+    } else {
+        const double side = large_arc == sweep ? -1.0 : 1.0;
+        const double offset = side * std::sqrt(1.0 - unit_reach * unit_reach);
+        centre_unit_x = offset * unit_y / unit_reach;
+        centre_unit_y = -offset * unit_x / unit_reach;
+    }
+    const double centre_turned_x = radius_x * centre_unit_x;
+    const double centre_turned_y = radius_y * centre_unit_y;
+    const Point centre{cosine * centre_turned_x - sine * centre_turned_y + (begin.x * 0.5 + end.x * 0.5),
+                       sine * centre_turned_x + cosine * centre_turned_y + (begin.y * 0.5 + end.y * 0.5)};
+    const double start_x = unit_x - centre_unit_x;
+    const double start_y = unit_y - centre_unit_y;
+    const double end_x = -unit_x - centre_unit_x;
+    const double end_y = -unit_y - centre_unit_y;
     const double start_angle = math::atan2(start_y, start_x);
+    // Within one turn by construction, so the piece count is 1 to 4.
     double sweep_angle = math::atan2(start_x * end_y - start_y * end_x, start_x * end_x + start_y * end_y);
     if (!sweep && sweep_angle > 0.0) sweep_angle = sweep_angle - whole_turn;
     if (sweep && sweep_angle < 0.0) sweep_angle = sweep_angle + whole_turn;
@@ -422,6 +443,14 @@ Result Reader::run() noexcept {
             closes = true;
             break;
         default: return stopped(Problem::syntax);
+        }
+        // A point the text names but a double cannot hold (a relative
+        // step past the largest double) is not path data, like a number
+        // that overflows; so every point read is finite.
+        for (u32 index = 0U; index < staged.point_count; ++index) {
+            if (!std::isfinite(staged.points[index].x) || !std::isfinite(staged.points[index].y)) {
+                return stopped_at(Problem::syntax, command_start);
+            }
         }
         if (!commit(staged)) return stopped_at(Problem::storage_exceeded, command_start);
         if (upper == 'M') start_ = next_current;
