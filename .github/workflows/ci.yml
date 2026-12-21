@@ -479,7 +479,7 @@ jobs:
       - name: Install clang 23 and libc++ from Alpine
         run: |
           apk add --no-cache build-base cmake ninja python3 git ccache tar \
-            clang23 libc++-dev libc++-static llvm-libunwind-dev compiler-rt
+            clang23 libc++-dev libc++-static llvm-libunwind-dev compiler-rt linux-headers
           ln -sf "$(command -v clang-23 || ls /usr/lib/llvm23/bin/clang)" /usr/local/bin/clang
           ln -sf "$(command -v clang++-23 || ls /usr/lib/llvm23/bin/clang++)" /usr/local/bin/clang++
       - uses: actions/checkout@v7
