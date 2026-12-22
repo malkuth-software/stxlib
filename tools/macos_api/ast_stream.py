@@ -141,7 +141,8 @@ def iter_nodes(text: str, wanted) -> Iterator[tuple[dict, str]]:
         kind = head_kind(text, begin, end)
         if kind == 'LinkageSpecDecl':
             block = json.loads(text[begin:end])
-            state = tracker.current
+            # The block's own location comes first in the text, so its first child may elide the file.
+            state = walk_files({key: value for key, value in block.items() if key != 'inner'}, tracker.current)
             for child in block.get('inner', []):
                 child_file = own_file(child, state)
                 if wanted(child.get('kind', ''), child.get('name', '')):
