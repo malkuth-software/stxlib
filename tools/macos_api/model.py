@@ -251,6 +251,19 @@ def members_of(node: dict) -> tuple[list, list, list]:
     return methods, properties, type_parameters
 
 
+def rename_type_parameters(methods: list, properties: list, names: dict) -> None:
+    """A category may name the class's type parameters its own way (NSDictionary<K, V>); its members
+    are spelled with the class's names."""
+    def renamed(spelling: str) -> str:
+        return IDENTIFIER.sub(lambda match: names.get(match.group(0), match.group(0)), spelling)
+    for method in methods:
+        method['returns'] = renamed(method['returns'])
+        for parameter in method['parameters']:
+            parameter['type'] = renamed(parameter['type'])
+    for item in properties:
+        item['type'] = renamed(item['type'])
+
+
 def reference_names(items: Optional[list]) -> list[str]:
     return [item.get('name', '') for item in items or [] if item.get('name')]
 
@@ -325,8 +338,11 @@ class Model:
                     'properties': properties, 'type_parameters': type_parameters, 'file': file,
                     'defined': defining, 'root': 'ObjCRootClassAttr' in attribute_kinds(node)}
         elif kind == 'ObjCCategoryDecl':
-            methods, properties, _ = members_of(node)
-            self.categories.append({'class': (node.get('interface') or {}).get('name', ''), 'name': name,
+            methods, properties, own = members_of(node)
+            class_name = (node.get('interface') or {}).get('name', '')
+            of_class = self.classes.get(class_name, {}).get('type_parameters', [])
+            rename_type_parameters(methods, properties, {mine['name']: item['name'] for mine, item in zip(own, of_class)})
+            self.categories.append({'class': class_name, 'name': name,
                                     'protocols': reference_names(node.get('protocols')), 'methods': methods,
                                     'properties': properties, 'file': file})
         elif kind == 'ObjCProtocolDecl':

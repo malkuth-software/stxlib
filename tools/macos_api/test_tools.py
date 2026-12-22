@@ -70,6 +70,31 @@ class StreamTests(unittest.TestCase):
         self.assertEqual(found, [('f', '/sdk/usr/include/e.h')])
 
 
+class ClassTests(unittest.TestCase):
+    def test_a_definition_wins_over_every_forward_declaration(self):
+        # clang writes the superclass on each @class of a class the header set defines.
+        forward = {'id': '0x1', 'kind': 'ObjCInterfaceDecl', 'name': 'C', 'super': {'name': 'NSObject'}}
+        definition = dict(forward, id='0x2', inner=[{'kind': 'ObjCTypeParamDecl', 'name': 'T'},
+                                                    {'kind': 'ObjCMethodDecl', 'name': 'count', 'instance': True,
+                                                     'returnType': {'qualType': 'int'}}])
+        for order in ([forward, definition], [definition, forward]):
+            built = model.Model()
+            for node in order:
+                built.add(node, '/sdk/usr/include/c.h')
+            self.assertEqual([item['name'] for item in built.classes['C']['type_parameters']], ['T'])
+            self.assertEqual(len(built.classes['C']['methods']), 1)
+
+    def test_category_members_use_the_class_names_of_type_parameters(self):
+        def class_node(kind, parameter, **more):
+            method = {'kind': 'ObjCMethodDecl', 'name': 'first', 'instance': True,
+                      'returnType': {'qualType': parameter + ' *'}}
+            return dict({'kind': kind, 'inner': [{'kind': 'ObjCTypeParamDecl', 'name': parameter}, method]}, **more)
+        built = model.Model()
+        built.add(class_node('ObjCInterfaceDecl', 'Item', id='0x1', name='C'), '/sdk/c.h')
+        built.add(class_node('ObjCCategoryDecl', 'T', id='0x2', name='More', interface={'name': 'C'}), '/sdk/c.h')
+        self.assertEqual(built.categories[0]['methods'][0]['returns'], 'Item *')
+
+
 class TypeTests(unittest.TestCase):
     def test_nullability_never_survives(self):
         for spelling in ('NSString * _Nonnull', 'id _Nullable', 'void (^ _Nullable)(BOOL)', 'char *_Null_unspecified *',
