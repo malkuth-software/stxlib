@@ -44,6 +44,9 @@ def strip_system_libraries(command: list) -> list:
         if item in ('-framework', '-weak_framework', '-F'):
             index += 2
             continue
+        if item == '-Xlinker' and command[index + 1:index + 2] in (['-framework'], ['-weak_framework']):
+            index += 4
+            continue
         if item.startswith('-F') or item in SYSTEM_LIBRARIES:
             index += 1
             continue
@@ -69,13 +72,28 @@ def strip_system_libraries(command: list) -> list:
     return kept
 
 
+def linker_view(command: list) -> list:
+    """The command with what -Xlinker and -Wl, hand the linker as plain arguments (an archive loaded
+    whole is `-Xlinker -force_load -Xlinker <archive>`)."""
+    view = []
+    for index, item in enumerate(command):
+        if item == '-Xlinker':
+            continue
+        if item.startswith('-Wl,') and not (index > 0 and command[index - 1] == '-Xlinker'):
+            view.extend(item[4:].split(','))
+        else:
+            view.append(item)
+    return view
+
+
 def link_inputs(command: list) -> list:
     """Objects and archives the command reads: file arguments, and -l archives found on -L."""
+    command = linker_view(command)
     directories, names, files = [], [], []
     index = 0
     while index < len(command):
         item = command[index]
-        if item in ('-o', '-arch', '-target', '-install_name', '-rpath', '-isysroot', '-Xlinker'):
+        if item in ('-o', '-arch', '-target', '-install_name', '-rpath', '-isysroot'):
             index += 2
             continue
         if item.startswith('-L') and len(item) > 2:

@@ -13,6 +13,7 @@ those checks rely on, each over a class of inputs, not one case.
 
 import json
 import pathlib
+import os
 import sys
 import tempfile
 import unittest
@@ -352,6 +353,16 @@ class ConsumerRequestTests(unittest.TestCase):
         self.assertIn('_stat', text)
         self.assertTrue(text.startswith('--- !tapi-tbd\n'))
         self.assertTrue(text.rstrip().endswith('...'))
+
+    def test_inputs_however_they_reach_the_linker(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            paths = {}
+            for name in ('plain.o', 'libwhole.a', 'libjoined.a', 'libnamed.a'):
+                paths[name] = os.path.join(folder, name)
+                pathlib.Path(paths[name]).write_bytes(b'')
+            command = ['clang++', '-o', 'program.o', paths['plain.o'], '-Xlinker', '-force_load', '-Xlinker',
+                       paths['libwhole.a'], '-Wl,-force_load,' + paths['libjoined.a'], '-L' + folder, '-lnamed']
+            self.assertEqual(sorted(link_by_name.link_inputs(command)), sorted(paths.values()))
 
     def test_link_lines_lose_sdk_library_flags(self):
         command = ['ld64.lld', '-arch', 'arm64', 'a.o', '-framework', 'AppKit', '-F/x', '-lSystem', '-lobjc',
