@@ -11,6 +11,7 @@
 // block its starter supplies before any word is set. Its atomic operations
 // are the compiler's: the C++ library's header needs vector registers.
 
+#include "stxlib/tracing.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib::trace {
@@ -52,7 +53,6 @@ inline constexpr usize count_capacity = 4096;
 inline constexpr usize count_probes = 8;
 inline constexpr usize thread_capacity = 64;
 inline constexpr u32 muted_calls = u32_max;
-inline constexpr u32 default_call_limit = 400;
 
 struct alignas(64) ThreadTrace final {
     u64 written;               // events ever written; the newest event_capacity are kept
@@ -94,3 +94,10 @@ struct Trace final {
 }
 
 } // namespace stxlib::trace
+
+// What entries_<arch>.S calls, from every module.
+extern "C" {
+STXLIB_TRACE_API void stxlib_trace_entered(stxlib::u64 body, stxlib::uptr stack) noexcept;
+STXLIB_TRACE_API void stxlib_trace_left(stxlib::uptr stack) noexcept;
+STXLIB_TRACE_API void stxlib_trace_left_frame(stxlib::uptr stack) noexcept;
+}

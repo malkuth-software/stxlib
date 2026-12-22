@@ -19,9 +19,6 @@ __declspec(dllimport) void* VirtualAlloc(void* address, usize bytes, u32 kind, u
 __declspec(dllimport) void* GetStdHandle(u32 which);
 __declspec(dllimport) int WriteFile(void* file, const void* bytes, u32 count, u32* written, void* overlapped);
 [[noreturn]] __declspec(dllimport) void ExitProcess(u32 code);
-void stxlib_trace_entered(u64 body, stxlib::uptr stack) noexcept;
-void stxlib_trace_left(stxlib::uptr stack) noexcept;
-void stxlib_trace_left_frame(stxlib::uptr stack) noexcept;
 void start();
 #pragma function(memset)
 void* memset(void* target, int value, usize count) {

@@ -627,6 +627,42 @@ if(STXLIB_EXCEPTIONS AND GUI_FORMS_STATIC_CXX_RUNTIME AND NOT stxlib_exception_a
 endif()
 message(STATUS "STXlib's own exception runtime: ${stxlib_own_exceptions}")
 
+# Function tracing (src/hosted/trace/engine.hpp), where the compiler has the
+# pass that branches to it. The engine is in stxlib_state, one for the
+# program; the entries and the word each function tests are in
+# stxlib_boundary, a private copy in every module. A target whose functions
+# are to be traced adds -fstx-trace itself.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag(-fstx-trace STXLIB_COMPILER_TRACES)
+set(stxlib_trace_arch "")
+if(CMAKE_OSX_ARCHITECTURES)
+    set(stxlib_trace_processor "${CMAKE_OSX_ARCHITECTURES}")
+else()
+    set(stxlib_trace_processor "${CMAKE_SYSTEM_PROCESSOR}")
+endif()
+if(stxlib_trace_processor MATCHES "^(aarch64|arm64|ARM64)$")
+    set(stxlib_trace_arch arm64)
+elseif(stxlib_trace_processor MATCHES "^(x86_64|amd64|AMD64)$")
+    set(stxlib_trace_arch x64)
+endif()
+if(STXLIB_COMPILER_TRACES AND NOT stxlib_trace_arch STREQUAL "")
+    set(stxlib_function_trace ON)
+    if(CMAKE_CXX_COMPILER_TARGET AND NOT CMAKE_ASM_COMPILER_TARGET)
+        set(CMAKE_ASM_COMPILER_TARGET "${CMAKE_CXX_COMPILER_TARGET}")
+    endif()
+    enable_language(ASM)
+    list(APPEND STXLIB_STATE_SOURCES src/hosted/trace/engine.cpp src/hosted/trace/modules.cpp)
+    # The engine runs with the traced program's vector registers in use, and
+    # neither file is ever traced itself.
+    set_source_files_properties(src/hosted/trace/engine.cpp PROPERTIES
+        COMPILE_OPTIONS "-mgeneral-regs-only;-fno-stx-trace")
+    set_source_files_properties(src/hosted/trace/modules.cpp PROPERTIES COMPILE_OPTIONS -fno-stx-trace)
+else()
+    set(stxlib_function_trace OFF)
+    list(APPEND STXLIB_STATE_SOURCES src/hosted/trace/untraced.cpp)
+endif()
+message(STATUS "STXlib's function tracing: ${stxlib_function_trace}")
+
 if(STXLIB_STATE_SHARED)
     add_library(stxlib_state SHARED ${STXLIB_STATE_SOURCES})
     target_compile_definitions(stxlib_state PUBLIC STXLIB_STATE_SHARED)
@@ -949,6 +985,16 @@ else()
     list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/surface_unsupported.cpp)
 endif()
 
+if(stxlib_function_trace)
+    list(APPEND STXLIB_BOUNDARY_SOURCES
+        src/hosted/trace/entries_${stxlib_trace_arch}.S
+        src/hosted/trace/module.cpp)
+    set_source_files_properties(src/hosted/trace/entries_${stxlib_trace_arch}.S PROPERTIES
+        COMPILE_OPTIONS -Wno-unused-command-line-argument)
+endif()
+if(stxlib_function_trace)
+    set_source_files_properties(src/hosted/trace/module.cpp PROPERTIES COMPILE_OPTIONS -fno-stx-trace)
+endif()
 add_library(stxlib_boundary STATIC ${STXLIB_BOUNDARY_SOURCES})
 if(stxlib_outline_atomics)
     target_sources(stxlib_boundary PRIVATE $<TARGET_OBJECTS:stxlib_outline_atomics>)

@@ -71,4 +71,13 @@ void begin_trace_frame() noexcept {
     static_cast<void>(__atomic_fetch_add(&trace.frame, static_cast<u32>(1), __ATOMIC_RELAXED));
 }
 
+u64 trace_events_recorded() noexcept {
+    u64 result = 0;
+    if (trace.threads == nullptr) return result;
+    for (usize index = 0; index < thread_capacity; ++index) {
+        result += __atomic_load_n(&trace.threads[index].written, __ATOMIC_RELAXED);
+    }
+    return result;
+}
+
 } // namespace stxlib::trace
