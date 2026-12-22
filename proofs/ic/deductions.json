@@ -3258,7 +3258,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3272,7 +3272,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Mutex::lock read at src/core/threads.cpp:161 in the state held (owner_ == current_thread().value()) with STXLIB_LOCK_CHECKS defined",
+        "Mutex::lock read at src/core/threads.cpp:162 in the state held (owner_ == current_thread().value()) with STXLIB_LOCK_CHECKS defined",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3281,7 +3281,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3305,7 +3305,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3319,7 +3319,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Mutex::try_lock read at src/core/threads.cpp:171 in the state held (owner_ == current_thread().value()) with STXLIB_LOCK_CHECKS defined",
+        "Mutex::try_lock read at src/core/threads.cpp:172 in the state held (owner_ == current_thread().value()) with STXLIB_LOCK_CHECKS defined",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3328,7 +3328,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3352,7 +3352,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3367,7 +3367,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Mutex::unlock read at src/core/threads.cpp:184 in the state free (owner_ != current_thread().value()) with STXLIB_LOCK_CHECKS defined",
+        "Mutex::unlock read at src/core/threads.cpp:185 in the state free (owner_ != current_thread().value()) with STXLIB_LOCK_CHECKS defined",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3376,7 +3376,7 @@
       "declaration": "include/stxlib/mutex.ic.toml",
       "declaration_sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3401,7 +3401,7 @@
       "declaration": "include/stxlib/recursive_mutex.ic.toml",
       "declaration_sha256": "b423c73792626a1acc2602bfe386df502349a29569b7cc2efb0389b32a607382",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3424,7 +3424,7 @@
       "declaration": "include/stxlib/recursive_mutex.ic.toml",
       "declaration_sha256": "b423c73792626a1acc2602bfe386df502349a29569b7cc2efb0389b32a607382",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3447,7 +3447,7 @@
       "declaration": "include/stxlib/recursive_mutex.ic.toml",
       "declaration_sha256": "b423c73792626a1acc2602bfe386df502349a29569b7cc2efb0389b32a607382",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3461,7 +3461,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "RecursiveMutex::unlock read at src/core/threads.cpp:355 in the state free (holder_ != current_thread().value())",
+        "RecursiveMutex::unlock read at src/core/threads.cpp:356 in the state free (holder_ != current_thread().value())",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -4067,7 +4067,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4077,7 +4077,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/threads.cpp:484"
+        "guard at src/core/threads.cpp:485"
       ]
     },
     {
@@ -4085,7 +4085,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4095,7 +4095,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/threads.cpp:484"
+        "guard at src/core/threads.cpp:485"
       ]
     },
     {
@@ -4103,7 +4103,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4113,7 +4113,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/threads.cpp:490"
+        "guard at src/core/threads.cpp:491"
       ]
     },
     {
@@ -4121,7 +4121,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4131,7 +4131,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/threads.cpp:490"
+        "guard at src/core/threads.cpp:491"
       ]
     },
     {
@@ -4139,7 +4139,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4151,7 +4151,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Thread::join read at src/core/threads.cpp:533 in the state empty (state_ == nullptr || (*state_).joined)",
+        "Thread::join read at src/core/threads.cpp:534 in the state empty (state_ == nullptr || (*state_).joined)",
         "path 1: returns JoinResult::not_joinable"
       ]
     },
@@ -4160,7 +4160,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4183,7 +4183,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4195,7 +4195,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Thread::abandon read at src/core/threads.cpp:546 in the state empty (state_ == nullptr || (*state_).joined)",
+        "Thread::abandon read at src/core/threads.cpp:547 in the state empty (state_ == nullptr || (*state_).joined)",
         "path 1: returns AbandonResult::not_joinable"
       ]
     },
@@ -4204,7 +4204,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "626a14bcbb06d4db1b88b7ca023c2be81dfe175e6fa8a168aaf056f193f6388b"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
