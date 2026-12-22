@@ -1,0 +1,96 @@
+#pragma once
+
+// Function tracing (README.md beside this file). The compiler's pass
+// (-fstx-trace) makes each traced function test its module's
+// stx_trace_word at entry and where it leaves; while the word is not zero
+// the function goes through entries_<arch>.S to the engine here, which
+// keeps each thread's open functions and writes its events.
+//
+// The engine runs between any two instructions of a program, so it takes no
+// lock, allocates nothing and uses no vector register. Its memory is one
+// block its starter supplies before any word is set. Its atomic operations
+// are the compiler's: the C++ library's header needs vector registers.
+
+#include "stxlib/types.hpp"
+
+namespace stxlib::trace {
+
+enum class EventKind : u8 {
+    entered = 1,
+    returned = 2,
+    // Left without returning: an exception, longjmp or a tail call the pass
+    // could not mark. Its time is that of the thread's next event.
+    abandoned = 3,
+    // The function was entered more often in one frame than its limit; no
+    // later call of it on this thread is recorded.
+    muted = 4,
+    fact = 5, // a named fact: `subject` is the name's address
+};
+
+// 16 bytes. `subject` is the address of a function's body, which no image
+// places above 2^56, with the kind in its top byte.
+struct Event final {
+    u64 ticks;
+    u64 subject_and_kind;
+};
+static_assert(sizeof(Event) == 16);
+
+struct OpenFunction final {
+    uptr stack;   // the stack pointer at its entry
+    u64 subject;  // its body; the highest bit is set when it is not recorded
+};
+
+struct CallCount final {
+    u64 subject;
+    u32 frame;
+    u32 calls; // muted_calls once muted
+};
+
+inline constexpr usize event_capacity = 65536;  // a thread's newest events, 1 MiB
+inline constexpr usize open_capacity = 1024;    // deeper functions are counted, not kept
+inline constexpr usize count_capacity = 4096;
+inline constexpr usize count_probes = 8;
+inline constexpr usize thread_capacity = 64;
+inline constexpr u32 muted_calls = u32_max;
+inline constexpr u32 default_call_limit = 400;
+
+struct alignas(64) ThreadTrace final {
+    u64 written;               // events ever written; the newest event_capacity are kept
+    u32 claimed;               // 1 once a thread has it
+    u32 open_count;
+    u64 deep;                  // functions open past open_capacity now
+    u64 thread;                // the thread's identity, or 0
+    u64 too_deep;              // functions entered past open_capacity
+    u64 uncounted;             // calls whose function had no place in `counts`
+    OpenFunction open[open_capacity];
+    CallCount counts[count_capacity];
+    Event events[event_capacity];
+};
+
+struct Trace final {
+    ThreadTrace* threads{nullptr};
+    u32 frame{1};
+    u64 threads_refused{0};
+    u32 call_limit{default_call_limit};
+};
+
+// The program's one trace, in stxlib_state.
+[[nodiscard]] Trace& program_trace() noexcept;
+
+// The calling thread's place in it, or null; and where that is kept.
+[[nodiscard]] void*& thread_place() noexcept;
+
+[[nodiscard]] inline u64 ticks_now() noexcept {
+    u64 result = 0;
+#if defined(__aarch64__) || defined(_M_ARM64)
+    __asm__ volatile("mrs %0, cntvct_el0" : "=r"(result));
+#else
+    u32 low = 0;
+    u32 high = 0;
+    __asm__ volatile("rdtsc" : "=a"(low), "=d"(high));
+    result = (static_cast<u64>(high) << 32) | low;
+#endif
+    return result;
+}
+
+} // namespace stxlib::trace

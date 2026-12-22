@@ -119,7 +119,7 @@
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 18;
+inline constexpr u32 layout_version = 19;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the
@@ -308,6 +308,9 @@ struct ThreadFlags final {
     void* exception_landing{nullptr};
     u32 exceptions_uncaught{0};
     u32 exception_stopping{0};
+    // The thread's place in the function trace (hosted/trace/engine.hpp);
+    // null until its first traced call.
+    void* trace_place{nullptr};
     // The failure reserve: the shadow stack and record of a thread with no
     // block (its allocation failed, or the hook has released it).
     ReserveShadow reserve{};
