@@ -6297,6 +6297,7 @@ NSTerminateCancel
 NSTerminateNow
 NSTextField
 NSTextInputClient
+NSTextInputContext
 NSThread
 NSTimeInterval
 NSTimer

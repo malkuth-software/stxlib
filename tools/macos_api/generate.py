@@ -110,6 +110,8 @@ MEMBER_MACRO = re.compile(r'[a-z]{1,6}_[a-z][a-z0-9_]*')
 HELPERS = {
     'NSMakeRect': {'body': '{result} r; r.origin.x = {0}; r.origin.y = {1}; r.size.width = {2}; r.size.height = {3}; return r;'},
     'CGRectMake': {'body': '{result} r; r.origin.x = {0}; r.origin.y = {1}; r.size.width = {2}; r.size.height = {3}; return r;'},
+    'NSEdgeInsetsMake': {'body': '{result} e; e.top = {0}; e.left = {1}; e.bottom = {2}; e.right = {3}; return e;'},
+    'NSRectToCGRect': {'body': 'return {0};'},
     'NSMakePoint': {'body': '{result} p; p.x = {0}; p.y = {1}; return p;'},
     'CGPointMake': {'body': '{result} p; p.x = {0}; p.y = {1}; return p;'},
     'NSMakeSize': {'body': '{result} s; s.width = {0}; s.height = {1}; return s;'},

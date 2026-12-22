@@ -333,8 +333,12 @@ class Model:
                                           if kind in FUNCTION_ATTRIBUTES)}
             self.functions.setdefault(name, entry)
         elif kind == 'VarDecl':
+            # `extern "C" T name;` carries no storage class of its own; a header's constant with a value
+            # and none is C++'s internal linkage.
+            initialized = 'init' in node
             entry = {'name': name, 'type': clean_type(node.get('type', {}).get('qualType', '')), 'file': file,
-                     'storage': node.get('storageClass', ''), 'initialized': 'init' in node}
+                     'storage': node.get('storageClass', '') or ('static' if initialized else 'extern'),
+                     'initialized': initialized}
             self.variables.setdefault(name, entry)
         elif kind == 'ObjCInterfaceDecl':
             methods, properties, type_parameters = members_of(node)
