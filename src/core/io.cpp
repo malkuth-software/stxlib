@@ -30,6 +30,7 @@
 #include "core/io/io_state.hpp"
 #include "core/io/loop_calls.hpp"
 #include "hosted/io_backend.hpp"
+#include "hosted/trace/wait.hpp"
 
 #include <cstring>
 #include <new>
@@ -1349,11 +1350,17 @@ void publish_counters(LoopState& state) noexcept {
     return served;
 }
 
+[[nodiscard]] OperationResult<u32> harvest(LoopState& state, const bool block) noexcept {
+    if (!block) return backend::wait(state, false);
+    const trace::WaitScope waiting{};
+    return backend::wait(state, true);
+}
+
 // One pass: sleep (or poll), harvest, take the shared facts, serve.
 [[nodiscard]] OperationResult<u32> serve_pass(LoopState& state, const bool may_block) noexcept {
     bool block = may_block && !has_work(state);
     if (block) block = sleep_or_poll(state);
-    const OperationResult<u32> harvested = backend::wait(state, block);
+    const OperationResult<u32> harvested = harvest(state, block);
     if (block) {
         store_word(state.posted, 1);
         state.counters.wakes += 1;

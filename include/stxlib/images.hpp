@@ -81,6 +81,17 @@ struct describe_address_t final {
 };
 inline constexpr describe_address_t describe_address{};
 
+// A symbol's linker name as its source spells it, written into `output` and
+// cut to it: "stxlib::ConditionVariable::wait(...)". The linker name itself,
+// borrowed from `symbol`, where the C++ runtime cannot read it or it is
+// longer than 4,096 bytes. Allocates and frees one block, so it is for a
+// report's reader and not for a fault reporter.
+struct symbol_for_display_t final {
+    [[nodiscard]] View<char> operator()(View<char> symbol STXLIB_LIFETIMEBOUND,
+                                        MutableView<char> output STXLIB_LIFETIMEBOUND) const noexcept;
+};
+inline constexpr symbol_for_display_t symbol_for_display{};
+
 // ---- image regions --------------------------------------------------------
 
 // The region to find, spelled in each image format's terms. A program

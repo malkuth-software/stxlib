@@ -2,6 +2,7 @@
 // -mgeneral-regs-only and without tracing.
 
 #include "hosted/trace/engine.hpp"
+#include "hosted/trace/wait.hpp"
 
 namespace stxlib::trace {
 
@@ -89,7 +90,24 @@ void close_below(ThreadTrace& thread, const uptr stack, const u64 ticks) noexcep
     }
 }
 
+void note_wait(const EventKind kind) noexcept {
+    if (__atomic_load_n(&program_trace().threads, __ATOMIC_ACQUIRE) == nullptr) return;
+    const u64 ticks = ticks_now();
+    ThreadTrace* const place = current();
+    if (place == nullptr) return;
+    const u64 innermost = place->open_count == 0 ? 0 : place->open[place->open_count - 1].subject;
+    write_event(*place, ticks, innermost & ~unrecorded, kind);
+}
+
 } // namespace
+
+void note_wait_begins() noexcept {
+    note_wait(EventKind::waiting);
+}
+
+void note_wait_ends() noexcept {
+    note_wait(EventKind::resumed);
+}
 
 } // namespace stxlib::trace
 

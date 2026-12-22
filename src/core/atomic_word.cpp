@@ -15,6 +15,7 @@
 #include "stxlib/tracing_marks.hpp"
 
 #include "hosted/atomic_wait_backend.hpp"
+#include "hosted/trace/wait.hpp"
 
 namespace stxlib {
 
@@ -31,6 +32,7 @@ u32 AtomicWord::wait(const u32 expected, const MemoryOrder order) const noexcept
     for (;;) {
         const u32 observed = load(order);
         if (observed != expected) return observed;
+        const trace::WaitScope waiting{};
         static_cast<void>(atomic_wait_backend::wait(&value_, expected, false, Duration()));
     }
 }
@@ -41,6 +43,7 @@ WaitResult AtomicWord::wait_until(const u32 expected, const IntervalTime deadlin
         if (load(order) != expected) return WaitResult::satisfied;
         const IntervalTime now = IntervalTime::now();
         if (!(now < deadline)) return WaitResult::timed_out;
+        const trace::WaitScope waiting{};
         static_cast<void>(atomic_wait_backend::wait(&value_, expected, true, deadline.since(now)));
     }
 }

@@ -13,6 +13,7 @@
 #include "core/threads_ic_checks.hpp"
 #include "hosted/host.hpp"
 #include "hosted/thread_backend.hpp"
+#include "hosted/trace/wait.hpp"
 #include "state/state.hpp"
 #include "stxlib/fail_fast.hpp"
 #include "stxlib/memory.hpp"
@@ -79,6 +80,7 @@ void sleep_until_t::operator()(const IntervalTime deadline) const noexcept {
     for (;;) {
         const IntervalTime now = IntervalTime::now();
         if (!(now < deadline)) return;
+        const trace::WaitScope waiting{};
         thread_backend::sleep_for(deadline.since(now));
     }
 }
@@ -215,6 +217,7 @@ bool host_wait(unsigned char (&condition_storage)[64], unsigned char (&mutex_sto
     static_cast<void>(owner);
 #endif
     bool host_timeout = false;
+    const trace::WaitScope waiting{};
     if (timed) {
         host_timeout = thread_backend::condition_wait_for(condition, mutex, interval);
     } else {
@@ -535,6 +538,7 @@ JoinResult Thread::join() noexcept {
     if (state_ == nullptr || (*state_).joined) return JoinResult::not_joinable;
     State& started = *state_;
     if (current_thread() == started.identity) return JoinResult::self_join;
+    const trace::WaitScope waiting{};
     thread_backend::thread_join(started.host);
     started.joined = true;
     return JoinResult::joined;
@@ -555,6 +559,7 @@ AbandonResult Thread::abandon() noexcept {
         // Only the body's last steps are left: join, then release here. A
         // thread abandoning itself cannot reach this branch, since its own
         // entry has not returned.
+        const trace::WaitScope waiting{};
         thread_backend::thread_join(host);
         release_state(held);
         return AbandonResult::already_finished;

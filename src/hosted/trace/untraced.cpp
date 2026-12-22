@@ -2,6 +2,7 @@
 // (modules.hpp): it never starts.
 
 #include "hosted/trace/modules.hpp"
+#include "hosted/trace/wait.hpp"
 
 namespace stxlib::trace {
 
@@ -12,6 +13,10 @@ bool start_trace(const u32 call_limit, const i64 now_nanoseconds) noexcept {
 }
 
 void next_trace_frame() noexcept {}
+
+void note_wait_begins() noexcept {}
+
+void note_wait_ends() noexcept {}
 
 u64 count_trace_events() noexcept {
     return 0;

@@ -745,6 +745,8 @@ using ::stxlib::surface_modifier_alt;
 using ::stxlib::surface_modifier_control;
 using ::stxlib::surface_modifier_meta;
 using ::stxlib::surface_modifier_shift;
+using ::stxlib::symbol_for_display;
+using ::stxlib::symbol_for_display_t;
 namespace syntax = ::stxlib::syntax;
 using ::stxlib::take_or_fail_fast;
 using ::stxlib::take_or_fail_fast_t;

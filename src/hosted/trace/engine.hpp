@@ -25,7 +25,11 @@ enum class EventKind : u8 {
     // The function was entered more often in one frame than its limit; no
     // later call of it on this thread is recorded.
     muted = 4,
-    fact = 5, // a named fact: `subject` is the name's address
+    // The thread began to wait, and went on (wait.hpp). `subject` is the
+    // innermost open function, or 0.
+    waiting = 5,
+    resumed = 6,
+    fact = 7, // a named fact: `subject` is the name's address
 };
 
 // 16 bytes. `subject` is the address of a function's body, which no image

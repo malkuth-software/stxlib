@@ -50,6 +50,30 @@ STXLIB_UNTRACED void work() {
     return address >= function && address - function <= 64;
 }
 
+// Each sleep is one pair, as long as the sleep, on this thread.
+STXLIB_UNTRACED void check_waits(const MutableView<trace::TraceEvent> room) {
+    constexpr i64 slept = 3000000;
+    for (u32 turn = 0; turn < 4; ++turn) sleep_for(Duration::nanoseconds(slept));
+    const trace::TraceClock clock = trace::trace_clock();
+    const double nanoseconds = static_cast<double>(clock.now_nanoseconds - clock.begin_nanoseconds) /
+                               static_cast<double>(clock.now_ticks - clock.begin_ticks);
+    u32 pairs = 0;
+    for (usize place = 0; place < trace::trace_thread_capacity; ++place) {
+        const trace::TraceThreadReading reading = trace::read_trace_thread(place, room);
+        if (reading.thread != current_thread().value()) continue;
+        u64 began = 0;
+        for (usize index = 0; index < reading.given; ++index) {
+            const trace::TraceEvent& event = room[index];
+            if (event.kind == trace::TraceEventKind::waiting) began = event.ticks;
+            if (event.kind != trace::TraceEventKind::resumed || began == 0) continue;
+            pairs += static_cast<double>(event.ticks - began) * nanoseconds > 0.9 * static_cast<double>(slept) ? 1 : 0;
+            began = 0;
+        }
+    }
+    // The last event may be left out of a reading.
+    check(pairs == 4 || pairs == 3, "a sleep is a wait");
+}
+
 } // namespace
 
 STXLIB_UNTRACED int main() {
@@ -63,6 +87,7 @@ STXLIB_UNTRACED int main() {
     std::thread worker(work);
     const std::unique_ptr<trace::TraceEvent[]> events(new trace::TraceEvent[trace::trace_event_capacity]);
     const MutableView<trace::TraceEvent> room(events.get(), trace::trace_event_capacity);
+    check_waits(room);
     u64 given = 0;
     u64 wrapped = 0;
     for (u32 readings = 0; readings < 200;) {

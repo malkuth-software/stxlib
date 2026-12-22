@@ -44,6 +44,10 @@ enum class TraceEventKind : u8 {
     // Called more often in one frame than the limit; its later calls on this
     // thread are not recorded.
     muted = 4,
+    // The thread waited from the first to the second, inside `function`: the
+    // innermost open, or 0 when the trace knows none.
+    waiting = 5,
+    resumed = 6,
 };
 
 struct TraceEvent final {
