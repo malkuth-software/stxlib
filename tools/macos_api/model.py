@@ -158,6 +158,9 @@ class Record:
         self.file = file
         self.complete = bool(node.get('completeDefinition'))
         self.attributes = attribute_kinds(node) & RECORD_ATTRIBUTES
+        # A C++ unit's libdispatch types derive from dispatch_object_s, which is what converts them.
+        self.bases = ['%s %s' % (self.tag, clean_type(base['type']['qualType']).split()[-1])
+                      for base in node.get('bases', [])]
         self.fields: list[dict] = []
         pending: Optional[Record] = None
         for child in node.get('inner', []):
@@ -183,7 +186,7 @@ class Record:
 
     def references(self) -> list[tuple[str, bool]]:
         """(type spelling, needs complete) for every field, nested records included."""
-        result: list[tuple[str, bool]] = []
+        result: list[tuple[str, bool]] = [(base, True) for base in self.bases]
         for field in self.fields:
             if 'nested_named' in field:
                 result.extend(field['nested_named'].references())
