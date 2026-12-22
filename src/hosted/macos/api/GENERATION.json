@@ -1,7 +1,7 @@
 {
  "command": "python3 -I tools/macos_api/generate.py",
  "compiler": "Homebrew clang version 23.1.7",
- "generator_commit": "d980920c8ab7d57892a09a35201897596de02b87",
+ "generator_commit": "4b3bad7919413f7af19344908d1675599b63ceee",
  "generator_tree_dirty": false,
  "host": {
   "machine": "arm64",
@@ -11,7 +11,7 @@
   "tools/macos_api/PIN.json": "9b90d503b4d02a90777edd282fe0645f6ffe63c4072bbfa4408a060e9e0e51c4",
   "tools/macos_api/ast_stream.py": "0c5fe5be89e03640e3f6928fbaf6ccb210955edf96beb6f0dfc56ff501723ba9",
   "tools/macos_api/emit.py": "48301a7c436bdbb3dac923f37abaa2d2bb27b5176ba86697a8d36619f97fd838",
-  "tools/macos_api/generate.py": "742a39ce7c0ea56ab8b93633650b97e7230c79c5b57d197039f59873c1342d57",
+  "tools/macos_api/generate.py": "87c439bbadf9366e176acc93ec3d3826ec497def186b8922540b65256be1a89d",
   "tools/macos_api/model.py": "6bd51750254b7f1dead33283ace49c0e8a62b0d14523663742564855343de159",
   "tools/macos_api/probes.py": "af6bdd20898c9b9f52c95bff4b03a84008449b1d7f6f018ce8d6ee3295476f85",
   "tools/macos_api/roots.txt": "ad879330241c4760b495bfed744eb353da72027adf292cfdaaf287df33f7a8ee",
@@ -151,7 +151,7 @@
   "include/wctype.h": "b3f5dbcb74991edc8f2e919ea00ed5befd0a25c9094918e4ce5da3067b28a9e8",
   "include/xlocale.h": "986f1e17ff644c7345d6cf7fd57610a64e394ba6b323cd25980679374f4254f2",
   "include/zlib.h": "67f3e8bbe0bb911d3c3d9f13e65b89f77867766e418fc018e182eee705c75c2b",
-  "install_names.json": "9c375c739ab86e0c580f2631e8b6a13f9b10e333a34ae323b225dabe3715e141"
+  "install_names.json": "24ee526fe334f4d986541ecf7bde20a2cd8239bfd910ea2021a6bec96f6303d7"
  },
  "sdk_build": "24E241",
  "sdk_version": "15.4",
