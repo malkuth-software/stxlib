@@ -192,10 +192,11 @@ UNTRACED Seen read(const ThreadTrace& thread, const void* const function) {
 
 UNTRACED int main() {
     const u64 off = all();
+    if (!begin_trace(100000)) {
+        std::printf("tracing did not start\n");
+        return 1;
+    }
     Trace& trace = program_trace();
-    trace.threads = static_cast<ThreadTrace*>(std::calloc(thread_capacity, sizeof(ThreadTrace)));
-    trace.call_limit = 100000;
-    stx_trace_word = 1;
     const u64 on = all();
     u64 other = 0;
     std::thread([&]() { other = all(); }).join();

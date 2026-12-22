@@ -75,7 +75,7 @@ struct Trace final {
 };
 
 // The program's one trace, in stxlib_state.
-[[nodiscard]] Trace& program_trace() noexcept;
+[[nodiscard]] STXLIB_TRACE_API Trace& program_trace() noexcept;
 
 // The calling thread's place in it, or null; and where that is kept.
 [[nodiscard]] void*& thread_place() noexcept;

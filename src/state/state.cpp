@@ -49,6 +49,7 @@
 #include "hosted/stack_bounds_backend.hpp"
 #include "hosted/thread_exit_backend.hpp"
 #include "stxlib/detail/early_exit.hpp"
+#include "stxlib/tracing_marks.hpp"
 #include "stxlib/view.hpp"
 
 #include <atomic>
@@ -427,7 +428,8 @@ ThreadState* thread_state(const u32 expected_layout) noexcept {
     return result;
 }
 
-ThreadFlags* thread_flags(const u32 expected_layout) noexcept {
+// The trace's engine calls it from inside any function.
+STXLIB_UNTRACED ThreadFlags* thread_flags(const u32 expected_layout) noexcept {
     if (expected_layout != layout_key) return nullptr;
     ThreadFlags* const result = &anchor.flags;
     return result;

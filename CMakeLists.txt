@@ -629,9 +629,10 @@ message(STATUS "STXlib's own exception runtime: ${stxlib_own_exceptions}")
 
 # Function tracing (src/hosted/trace/engine.hpp), where the compiler has the
 # pass that branches to it. The engine is in stxlib_state, one for the
-# program; the entries and the word each function tests are in
-# stxlib_boundary, a private copy in every module. A target whose functions
-# are to be traced adds -fstx-trace itself.
+# program. The entries and the word each function tests are private to a
+# module: they are in stxlib_state too, and in stxlib_boundary as well where
+# stxlib_state is a module of its own. A target whose functions are to be
+# traced adds -fstx-trace itself.
 include(CheckCXXCompilerFlag)
 check_cxx_compiler_flag(-fstx-trace STXLIB_COMPILER_TRACES)
 set(stxlib_trace_arch "")
@@ -651,17 +652,28 @@ if(STXLIB_COMPILER_TRACES AND NOT stxlib_trace_arch STREQUAL "")
         set(CMAKE_ASM_COMPILER_TARGET "${CMAKE_CXX_COMPILER_TARGET}")
     endif()
     enable_language(ASM)
-    list(APPEND STXLIB_STATE_SOURCES src/hosted/trace/engine.cpp src/hosted/trace/modules.cpp)
+    set(stxlib_trace_module_sources
+        src/hosted/trace/entries_${stxlib_trace_arch}.S
+        src/hosted/trace/module.cpp)
+    list(APPEND STXLIB_STATE_SOURCES src/hosted/trace/engine.cpp src/hosted/trace/modules.cpp
+        ${stxlib_trace_module_sources})
     # The engine runs with the traced program's vector registers in use, and
-    # neither file is ever traced itself.
+    # none of these files is ever traced itself.
     set_source_files_properties(src/hosted/trace/engine.cpp PROPERTIES
         COMPILE_OPTIONS "-mgeneral-regs-only;-fno-stx-trace")
-    set_source_files_properties(src/hosted/trace/modules.cpp PROPERTIES COMPILE_OPTIONS -fno-stx-trace)
+    set_source_files_properties(src/hosted/trace/modules.cpp src/hosted/trace/module.cpp PROPERTIES
+        COMPILE_OPTIONS -fno-stx-trace)
+    set_source_files_properties(src/hosted/trace/entries_${stxlib_trace_arch}.S PROPERTIES
+        COMPILE_OPTIONS -Wno-unused-command-line-argument)
 else()
     set(stxlib_function_trace OFF)
     list(APPEND STXLIB_STATE_SOURCES src/hosted/trace/untraced.cpp)
 endif()
 message(STATUS "STXlib's function tracing: ${stxlib_function_trace}")
+set(stxlib_traced "")
+if(stxlib_function_trace)
+    set(stxlib_traced $<$<COMPILE_LANGUAGE:CXX>:-fstx-trace>)
+endif()
 
 if(STXLIB_STATE_SHARED)
     add_library(stxlib_state SHARED ${STXLIB_STATE_SOURCES})
@@ -701,7 +713,7 @@ target_compile_definitions(stxlib_state PRIVATE
     $<$<BOOL:${STXLIB_STATE_SHARED}>:STXLIB_STATE_BUILDING>
     $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>
     $<$<BOOL:${stxlib_tags_on}>:STXLIB_ALLOCATION_TAGS>)
-target_compile_options(stxlib_state PRIVATE ${stxlib_warnings} -fno-exceptions)
+target_compile_options(stxlib_state PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_traced})
 target_link_libraries(stxlib_state PRIVATE Threads::Threads)
 if(stxlib_own_exceptions)
     target_compile_definitions(stxlib_state PRIVATE STXLIB_STATIC_CXX_RUNTIME)
@@ -985,15 +997,8 @@ else()
     list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/surface_unsupported.cpp)
 endif()
 
-if(stxlib_function_trace)
-    list(APPEND STXLIB_BOUNDARY_SOURCES
-        src/hosted/trace/entries_${stxlib_trace_arch}.S
-        src/hosted/trace/module.cpp)
-    set_source_files_properties(src/hosted/trace/entries_${stxlib_trace_arch}.S PROPERTIES
-        COMPILE_OPTIONS -Wno-unused-command-line-argument)
-endif()
-if(stxlib_function_trace)
-    set_source_files_properties(src/hosted/trace/module.cpp PROPERTIES COMPILE_OPTIONS -fno-stx-trace)
+if(stxlib_function_trace AND STXLIB_STATE_SHARED)
+    list(APPEND STXLIB_BOUNDARY_SOURCES ${stxlib_trace_module_sources})
 endif()
 add_library(stxlib_boundary STATIC ${STXLIB_BOUNDARY_SOURCES})
 if(stxlib_outline_atomics)
@@ -1012,7 +1017,7 @@ target_compile_definitions(stxlib_boundary PRIVATE
     $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>
     $<$<BOOL:${stxlib_tags_on}>:STXLIB_ALLOCATION_TAGS>
     $<$<BOOL:${stxlib_lock_checks_on}>:STXLIB_LOCK_CHECKS>)
-target_compile_options(stxlib_boundary PRIVATE ${stxlib_warnings} -fno-exceptions)
+target_compile_options(stxlib_boundary PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_traced})
 # Native traces walk the frame-pointer chain (src/hosted/posix/trace_posix.cpp),
 # so every STXlib target keeps frame pointers when shadowing is on.
 # Consumers that want full traces through their own frames on Linux build
@@ -1398,7 +1403,7 @@ target_include_directories(stxlib_algorithms
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_features(stxlib_algorithms PUBLIC cxx_std_20)
-target_compile_options(stxlib_algorithms PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_frame_pointers})
+target_compile_options(stxlib_algorithms PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_traced} ${stxlib_frame_pointers})
 set_target_properties(stxlib_algorithms PROPERTIES
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
@@ -1450,7 +1455,7 @@ target_include_directories(stxlib_mcp
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_features(stxlib_mcp PUBLIC cxx_std_20)
-target_compile_options(stxlib_mcp PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_frame_pointers})
+target_compile_options(stxlib_mcp PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_traced} ${stxlib_frame_pointers})
 set_target_properties(stxlib_mcp PROPERTIES
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
@@ -1476,7 +1481,7 @@ target_include_directories(stxlib_dbus
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_features(stxlib_dbus PUBLIC cxx_std_20)
-target_compile_options(stxlib_dbus PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_frame_pointers})
+target_compile_options(stxlib_dbus PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_traced} ${stxlib_frame_pointers})
 set_target_properties(stxlib_dbus PROPERTIES
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
@@ -1555,7 +1560,7 @@ target_include_directories(stxlib_audio
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_features(stxlib_audio PUBLIC cxx_std_20)
-target_compile_options(stxlib_audio PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_frame_pointers})
+target_compile_options(stxlib_audio PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_traced} ${stxlib_frame_pointers})
 set_target_properties(stxlib_audio PROPERTIES
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
@@ -3136,6 +3141,18 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_gate_no_exceptions_tests PRIVATE stxlib::boundary)
     target_compile_options(stxlib_gate_no_exceptions_tests PRIVATE ${stxlib_test_warnings} -fno-exceptions)
     add_test(NAME stxlib_gate_no_exceptions_tests COMMAND stxlib_gate_no_exceptions_tests)
+
+    # A traced program gives the answers it gives untraced, and every entry in
+    # its trace has its end, through exceptions, longjmp and tail calls.
+    if(stxlib_function_trace AND STXLIB_EXCEPTIONS)
+        foreach(level IN ITEMS 0 1 2 3)
+            add_executable(stxlib_trace_o${level}_tests tests/trace/conformance.cpp)
+            target_link_libraries(stxlib_trace_o${level}_tests PRIVATE stxlib::boundary Threads::Threads)
+            target_include_directories(stxlib_trace_o${level}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+            target_compile_options(stxlib_trace_o${level}_tests PRIVATE -O${level} -fstx-trace)
+            add_test(NAME stxlib_trace_o${level}_tests COMMAND stxlib_trace_o${level}_tests)
+        endforeach()
+    endif()
 
     # Must-end cases, one process each.
     if(STXLIB_EXCEPTIONS)

@@ -2,19 +2,43 @@
 
 #include "hosted/trace/modules.hpp"
 
-#include "core/spin_lock.hpp"
+#include "hosted/thread_exit_backend.hpp"
 #include "hosted/trace/engine.hpp"
 #include "state/state.hpp"
 #include "state/stx_minmallocpp/os.hpp"
+
+#include <atomic>
 
 namespace stxlib::trace {
 
 namespace {
 
 constinit Trace trace{};
-constinit state::SpinLock modules_lock{};
+constinit std::atomic<bool> modules_lock{false};
 constinit ModuleEntry* first_module = nullptr;
 constinit bool tracing = false;
+
+// Held around list edits and the switch only, which call nothing. From the
+// process's end on it is refused: a thread the host has stopped may hold it
+// (src/state/state.cpp, "Process end").
+class ModulesLock final {
+public:
+    ModulesLock() noexcept {
+        while (modules_lock.exchange(true, std::memory_order_acquire)) {
+            if (thread_exit_backend::process_ending()) return;
+        }
+        held_ = true;
+    }
+    ~ModulesLock() {
+        if (held_) modules_lock.store(false, std::memory_order_release);
+    }
+    ModulesLock(const ModulesLock&) = delete;
+    ModulesLock& operator=(const ModulesLock&) = delete;
+    [[nodiscard]] bool held() const noexcept { return held_; }
+
+private:
+    bool held_ = false;
+};
 
 void set_word(u32& word) noexcept {
     // Traced functions read it with a plain load.
@@ -32,14 +56,16 @@ void*& thread_place() noexcept {
 }
 
 void join_modules(ModuleEntry& entry) noexcept {
-    const spin::Guard guard(modules_lock);
+    const ModulesLock lock{};
+    if (!lock.held()) return;
     entry.next = first_module;
     first_module = &entry;
     if (tracing) set_word(*entry.word);
 }
 
 void leave_modules(ModuleEntry& entry) noexcept {
-    const spin::Guard guard(modules_lock);
+    const ModulesLock lock{};
+    if (!lock.held()) return;
     ModuleEntry** link = &first_module;
     while (*link != nullptr && *link != &entry) link = &(**link).next;
     if (*link == &entry) *link = entry.next;
@@ -55,8 +81,8 @@ bool begin_trace(const u32 call_limit) noexcept {
         stx_minmallocpp::os::release(memory, bytes);
         return false;
     }
-    const spin::Guard guard(modules_lock);
-    if (tracing) {
+    const ModulesLock lock{};
+    if (!lock.held() || tracing) {
         stx_minmallocpp::os::release(memory, bytes);
         return false;
     }
