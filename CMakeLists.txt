@@ -2160,7 +2160,13 @@ if(STXLIB_TESTS)
     # (tests/prefer_tests.cpp): std's three-argument remove is never chosen
     # where STXlib has a remove, and the header refuses the wrong scopes.
     if(NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
-        set(stxlib_prefer_compile ${CMAKE_CXX_COMPILER} -std=c++20 -fsyntax-only
+        # With the build's own flags: they name the C++ library's headers where
+        # the compiler does not find them itself (the own runtime on Windows).
+        separate_arguments(stxlib_prefer_flags NATIVE_COMMAND "${CMAKE_CXX_FLAGS}")
+        if(CMAKE_CXX_COMPILER_TARGET)
+            list(APPEND stxlib_prefer_flags "--target=${CMAKE_CXX_COMPILER_TARGET}")
+        endif()
+        set(stxlib_prefer_compile ${CMAKE_CXX_COMPILER} ${stxlib_prefer_flags} -std=c++20 -fsyntax-only
             -I${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/tests/prefer_tests.cpp)
         add_test(NAME stxlib_prefer_cases COMMAND ${stxlib_prefer_compile})
         add_test(NAME stxlib_prefer_refuses_three_arguments
