@@ -98,6 +98,11 @@ RUNTIME_SYMBOLS = [
     '__dyld_get_image_header', '__dyld_image_count', '__dyld_get_image_vmaddr_slide', '__dyld_find_unwind_sections',
     '___error', '_dladdr', '_dlsym', '_dlopen', '_dlclose', '_dlerror', '__availability_version_check',
     '_dispatch_once', '_dispatch_once_f',
+    # Constant collections and numbers, and what an Objective-C type is caught by.
+    '___kCFBooleanTrue', '___kCFBooleanFalse', '___NSArray0__struct', '___NSDictionary0__struct',
+    '_OBJC_CLASS_$_NSConstantArray', '_OBJC_CLASS_$_NSConstantDictionary',
+    '_OBJC_CLASS_$_NSConstantIntegerNumber', '_OBJC_CLASS_$_NSConstantFloatNumber',
+    '_OBJC_CLASS_$_NSConstantDoubleNumber', '_objc_ehtype_vtable', '_OBJC_EHTYPE_id',
     # libSystem's, which no SDK header declares; STXlib declares them itself (atomic_wait_macos.cpp).
     '___ulock_wait', '___ulock_wake',
 ]
