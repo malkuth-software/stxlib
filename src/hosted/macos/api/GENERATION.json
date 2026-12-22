@@ -1,7 +1,7 @@
 {
  "command": "python3 -I tools/macos_api/generate.py",
  "compiler": "Homebrew clang version 23.1.7",
- "generator_commit": "da30eacb86ab279a15b7269af2557a1d9d6806f8",
+ "generator_commit": "d980920c8ab7d57892a09a35201897596de02b87",
  "generator_tree_dirty": false,
  "host": {
   "machine": "arm64",
@@ -9,21 +9,21 @@
  },
  "inputs": {
   "tools/macos_api/PIN.json": "9b90d503b4d02a90777edd282fe0645f6ffe63c4072bbfa4408a060e9e0e51c4",
-  "tools/macos_api/ast_stream.py": "a70bcc2ae0b238ff3176ca6b11b79a9dc39333f88c1889709c19097e18b8db4c",
+  "tools/macos_api/ast_stream.py": "0c5fe5be89e03640e3f6928fbaf6ccb210955edf96beb6f0dfc56ff501723ba9",
   "tools/macos_api/emit.py": "48301a7c436bdbb3dac923f37abaa2d2bb27b5176ba86697a8d36619f97fd838",
   "tools/macos_api/generate.py": "742a39ce7c0ea56ab8b93633650b97e7230c79c5b57d197039f59873c1342d57",
-  "tools/macos_api/model.py": "3f09fe4d1bcfefbc31913be035d53a3e85ecf937d94e03492f7abb371a97fbae",
+  "tools/macos_api/model.py": "6bd51750254b7f1dead33283ace49c0e8a62b0d14523663742564855343de159",
   "tools/macos_api/probes.py": "af6bdd20898c9b9f52c95bff4b03a84008449b1d7f6f018ce8d6ee3295476f85",
-  "tools/macos_api/roots.txt": "d0db11cb0e157862ed49ff4b61580541890eeca31a2f6025cf431f920536532d",
+  "tools/macos_api/roots.txt": "ad879330241c4760b495bfed744eb353da72027adf292cfdaaf287df33f7a8ee",
   "tools/macos_api/scan.py": "e92047a95a473ff107c1d836a8911c96217c0e96048db03dc465b6d23a6ad915",
-  "tools/macos_api/sources.json": "95bda309fe5a3d8f7dc4cca4375526c8ee6bf117942c8360ce4e7cf6b2e016de"
+  "tools/macos_api/sources.json": "09889da0a589109d7bfb484348f9ad4f2687b72be345d5e15e1feaf882303ec5"
  },
  "method": "Go method: facts observed by our generator on our own Mac against the installed SDK (CrossCompileOSX provenance/policy.json, amendment_4)",
  "minimum_macos": "14.0",
  "outputs": {
-  "check/facts_check.mm": "31f584261ede35f5bb647ca874a28d89ec17efd7cc9891a5836b68e33cdef463",
-  "check/layout_check.mm": "0dff7604a757aa2a0a7d02765fa79469688838bdc87c01c28cc4e60184638496",
-  "facts.json": "7f7009fa335c66a9ee1b709b4905fea53319fcd39c993c272a0a4c7f7d61e04f",
+  "check/facts_check.mm": "97ed863970a5f8a6021b87c587693c94bcbeed23f0d6463a2d06869e03eae334",
+  "check/layout_check.mm": "e6aca31322930afbfc9430bdbb72ab664eb3c06ad7188d0d44292082d0316f81",
+  "facts.json": "a64075b91883c9a063cc890f537520bf65ca7d9888619c2d95f8ec5f7ade1063",
   "frameworks/AppKit.framework/INSTALL_NAME": "4a1d7f82e3ef23946ae6c98c1aa3f0f0a4f7977bb9d4430c673487d20c145659",
   "frameworks/ApplicationServices.framework/INSTALL_NAME": "f80ce4ffcbb608dd9b78c9dfe4eab1145223a39b83cd7af2de0d99b7b64076bc",
   "frameworks/AudioToolbox.framework/INSTALL_NAME": "c064e24b1ccb7d1cae79525d018a8cada92e25f06f41d55fdf8b4ceda06453e9",
@@ -116,8 +116,8 @@
   "include/stdio.h": "e39813b89ddf0940f2cb0fbb5215570083b6a48cbc0e5a7d6f826bf1d1f264a0",
   "include/stdlib.h": "909e6d5834cf2fd2b65b2268f5113aeac8ea886afd51653e17a92f5eec6687c7",
   "include/string.h": "b1f9e8020c03fe47e0cca257b3efd4cb20d21fbf251401675359a027d9cd9272",
-  "include/stxmac/frameworks.h": "b039f58b831a5ff894be8f0df67ed3403d7f715b93d7151e8f1929595847470f",
-  "include/stxmac/system.h": "6374ae2b21ad6d1fa720a4f19c45c7e69653217d3d9dde495083faab2c3f9f9d",
+  "include/stxmac/frameworks.h": "01ee37a0b5fcb6a122e28a06ec1093dea6743c7c68b5876ba551dc68b652b2db",
+  "include/stxmac/system.h": "b79c7edf7d710bc3ff5f94045e4c35a64be9fada7b8a689875415d41fbea03eb",
   "include/sys/_types/_mbstate_t.h": "144a71b292993360111aca228315b87fa06eedf0488f732f07d9b56530a3a601",
   "include/sys/disk.h": "835240c78b6cef7d82ec4cb147c5577ca96ab4dca29bc7bdc1f74f1b2d568074",
   "include/sys/event.h": "8338a02306428e5e7bfd512257b0277c6d3211361906b1ebd60a8e25ced65b4c",
@@ -151,7 +151,7 @@
   "include/wctype.h": "b3f5dbcb74991edc8f2e919ea00ed5befd0a25c9094918e4ce5da3067b28a9e8",
   "include/xlocale.h": "986f1e17ff644c7345d6cf7fd57610a64e394ba6b323cd25980679374f4254f2",
   "include/zlib.h": "67f3e8bbe0bb911d3c3d9f13e65b89f77867766e418fc018e182eee705c75c2b",
-  "install_names.json": "ce5d29b048e5269f89b30dd15d51a43147986e6fe58ea7278335a46066d43358"
+  "install_names.json": "9c375c739ab86e0c580f2631e8b6a13f9b10e333a34ae323b225dabe3715e141"
  },
  "sdk_build": "24E241",
  "sdk_version": "15.4",

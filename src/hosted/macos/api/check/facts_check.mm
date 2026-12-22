@@ -486,6 +486,7 @@ int main(void) {
     stxmac_u("align:IOHIDReportType", alignof(IOHIDReportType), 0);
     stxmac_u("align:IOOptionBits", alignof(IOOptionBits), 0);
     stxmac_u("align:IOReturn", alignof(IOReturn), 0);
+    stxmac_u("align:LPVOID", alignof(LPVOID), 0);
     stxmac_u("align:LogicalAddress", alignof(LogicalAddress), 0);
     stxmac_u("align:MacPolygon", alignof(MacPolygon), 0);
     stxmac_u("align:MachineInformation", alignof(MachineInformation), 0);
@@ -513,6 +514,7 @@ int main(void) {
     stxmac_u("align:NSBindingName", alignof(NSBindingName), 0);
     stxmac_u("align:NSBindingOption", alignof(NSBindingOption), 0);
     stxmac_u("align:NSBitmapFormat", alignof(NSBitmapFormat), 0);
+    stxmac_u("align:NSCellType", alignof(NSCellType), 0);
     stxmac_u("align:NSColorSpaceName", alignof(NSColorSpaceName), 0);
     stxmac_u("align:NSColorType", alignof(NSColorType), 0);
     stxmac_u("align:NSComparisonResult", alignof(NSComparisonResult), 0);
@@ -601,6 +603,7 @@ int main(void) {
     stxmac_u("align:UInt32", alignof(UInt32), 0);
     stxmac_u("align:UInt64", alignof(UInt64), 0);
     stxmac_u("align:UInt8", alignof(UInt8), 0);
+    stxmac_u("align:ULONG", alignof(ULONG), 0);
     stxmac_u("align:UNAuthorizationOptions", alignof(UNAuthorizationOptions), 0);
     stxmac_u("align:UNNotificationCategoryOptions", alignof(UNNotificationCategoryOptions), 0);
     stxmac_u("align:UNNotificationInterruptionLevel", alignof(UNNotificationInterruptionLevel), 0);
@@ -1084,6 +1087,7 @@ int main(void) {
     stxmac_u("enum:NSISO2022JPStringEncoding", (__UINT64_TYPE__)(NSISO2022JPStringEncoding), (__INT64_TYPE__)(NSISO2022JPStringEncoding) < 0);
     stxmac_u("enum:NSISOLatin1StringEncoding", (__UINT64_TYPE__)(NSISOLatin1StringEncoding), (__INT64_TYPE__)(NSISOLatin1StringEncoding) < 0);
     stxmac_u("enum:NSISOLatin2StringEncoding", (__UINT64_TYPE__)(NSISOLatin2StringEncoding), (__INT64_TYPE__)(NSISOLatin2StringEncoding) < 0);
+    stxmac_u("enum:NSImageCellType", (__UINT64_TYPE__)(NSImageCellType), (__INT64_TYPE__)(NSImageCellType) < 0);
     stxmac_u("enum:NSJapaneseEUCStringEncoding", (__UINT64_TYPE__)(NSJapaneseEUCStringEncoding), (__INT64_TYPE__)(NSJapaneseEUCStringEncoding) < 0);
     stxmac_u("enum:NSLayoutAttributeBaseline", (__UINT64_TYPE__)(NSLayoutAttributeBaseline), (__INT64_TYPE__)(NSLayoutAttributeBaseline) < 0);
     stxmac_u("enum:NSLayoutAttributeBottom", (__UINT64_TYPE__)(NSLayoutAttributeBottom), (__INT64_TYPE__)(NSLayoutAttributeBottom) < 0);
@@ -1102,6 +1106,7 @@ int main(void) {
     stxmac_u("enum:NSMacOSRomanStringEncoding", (__UINT64_TYPE__)(NSMacOSRomanStringEncoding), (__INT64_TYPE__)(NSMacOSRomanStringEncoding) < 0);
     stxmac_u("enum:NSNEXTSTEPStringEncoding", (__UINT64_TYPE__)(NSNEXTSTEPStringEncoding), (__INT64_TYPE__)(NSNEXTSTEPStringEncoding) < 0);
     stxmac_u("enum:NSNonLossyASCIIStringEncoding", (__UINT64_TYPE__)(NSNonLossyASCIIStringEncoding), (__INT64_TYPE__)(NSNonLossyASCIIStringEncoding) < 0);
+    stxmac_u("enum:NSNullCellType", (__UINT64_TYPE__)(NSNullCellType), (__INT64_TYPE__)(NSNullCellType) < 0);
     stxmac_u("enum:NSOrderedAscending", (__UINT64_TYPE__)(NSOrderedAscending), (__INT64_TYPE__)(NSOrderedAscending) < 0);
     stxmac_u("enum:NSOrderedDescending", (__UINT64_TYPE__)(NSOrderedDescending), (__INT64_TYPE__)(NSOrderedDescending) < 0);
     stxmac_u("enum:NSOrderedSame", (__UINT64_TYPE__)(NSOrderedSame), (__INT64_TYPE__)(NSOrderedSame) < 0);
@@ -1124,6 +1129,7 @@ int main(void) {
     stxmac_u("enum:NSTextAlignmentLeft", (__UINT64_TYPE__)(NSTextAlignmentLeft), (__INT64_TYPE__)(NSTextAlignmentLeft) < 0);
     stxmac_u("enum:NSTextAlignmentNatural", (__UINT64_TYPE__)(NSTextAlignmentNatural), (__INT64_TYPE__)(NSTextAlignmentNatural) < 0);
     stxmac_u("enum:NSTextAlignmentRight", (__UINT64_TYPE__)(NSTextAlignmentRight), (__INT64_TYPE__)(NSTextAlignmentRight) < 0);
+    stxmac_u("enum:NSTextCellType", (__UINT64_TYPE__)(NSTextCellType), (__INT64_TYPE__)(NSTextCellType) < 0);
     stxmac_u("enum:NSTrackingActiveAlways", (__UINT64_TYPE__)(NSTrackingActiveAlways), (__INT64_TYPE__)(NSTrackingActiveAlways) < 0);
     stxmac_u("enum:NSTrackingActiveInActiveApp", (__UINT64_TYPE__)(NSTrackingActiveInActiveApp), (__INT64_TYPE__)(NSTrackingActiveInActiveApp) < 0);
     stxmac_u("enum:NSTrackingActiveInKeyWindow", (__UINT64_TYPE__)(NSTrackingActiveInKeyWindow), (__INT64_TYPE__)(NSTrackingActiveInKeyWindow) < 0);
@@ -3443,6 +3449,7 @@ int main(void) {
     stxmac_u("size:IOHIDReportType", sizeof(IOHIDReportType), 0);
     stxmac_u("size:IOOptionBits", sizeof(IOOptionBits), 0);
     stxmac_u("size:IOReturn", sizeof(IOReturn), 0);
+    stxmac_u("size:LPVOID", sizeof(LPVOID), 0);
     stxmac_u("size:LogicalAddress", sizeof(LogicalAddress), 0);
     stxmac_u("size:MacPolygon", sizeof(MacPolygon), 0);
     stxmac_u("size:MachineInformation", sizeof(MachineInformation), 0);
@@ -3470,6 +3477,7 @@ int main(void) {
     stxmac_u("size:NSBindingName", sizeof(NSBindingName), 0);
     stxmac_u("size:NSBindingOption", sizeof(NSBindingOption), 0);
     stxmac_u("size:NSBitmapFormat", sizeof(NSBitmapFormat), 0);
+    stxmac_u("size:NSCellType", sizeof(NSCellType), 0);
     stxmac_u("size:NSColorSpaceName", sizeof(NSColorSpaceName), 0);
     stxmac_u("size:NSColorType", sizeof(NSColorType), 0);
     stxmac_u("size:NSComparisonResult", sizeof(NSComparisonResult), 0);
@@ -3558,6 +3566,7 @@ int main(void) {
     stxmac_u("size:UInt32", sizeof(UInt32), 0);
     stxmac_u("size:UInt64", sizeof(UInt64), 0);
     stxmac_u("size:UInt8", sizeof(UInt8), 0);
+    stxmac_u("size:ULONG", sizeof(ULONG), 0);
     stxmac_u("size:UNAuthorizationOptions", sizeof(UNAuthorizationOptions), 0);
     stxmac_u("size:UNNotificationCategoryOptions", sizeof(UNNotificationCategoryOptions), 0);
     stxmac_u("size:UNNotificationInterruptionLevel", sizeof(UNNotificationInterruptionLevel), 0);
@@ -4572,6 +4581,8 @@ int main(void) {
     printf("encode\t%s\t%s %s %s\n", "NSView -updateTrackingAreas", @encode(void), @encode(id), @encode(SEL));
     printf("encode\t%s\t%s %s %s %s %s\n", "NSView -displayLinkWithTarget:selector:", @encode(CADisplayLink *), @encode(id), @encode(SEL), @encode(id __strong), @encode(SEL));
     printf("encode\t%s\t%s %s %s %s\n", "NSDictionary -objectForKeyedSubscript:", @encode(id), @encode(id), @encode(SEL), @encode(id __strong));
+    printf("encode\t%s\t%s %s %s %s\n", "NSCell -performClick:", @encode(void), @encode(id), @encode(SEL), @encode(id __strong));
+    printf("encode\t%s\t%s %s %s\n", "NSCell -mnemonic", @encode(NSString *), @encode(id), @encode(SEL));
     printf("encode\t%s\t%s %s %s\n", "NSMenuItem -mnemonic", @encode(NSString *), @encode(id), @encode(SEL));
     printf("encode\t%s\t%s %s %s\n", "NSDictionary +dictionary", @encode(id), @encode(id), @encode(SEL));
     printf("encode\t%s\t%s %s %s %s %s %s\n", "NSDictionary +dictionaryWithObjects:forKeys:count:", @encode(id), @encode(id), @encode(SEL), @encode(id const __unsafe_unretained *), @encode(id<NSCopying> const __unsafe_unretained *), @encode(NSUInteger));
@@ -4715,6 +4726,13 @@ int main(void) {
     printf("encode\t%s\t%s %s %s\n", "NSBundle -load", @encode(BOOL), @encode(id), @encode(SEL));
     printf("encode\t%s\t%s %s %s %s\n", "NSBundle -objectForInfoDictionaryKey:", @encode(id), @encode(id), @encode(SEL), @encode(NSString * __strong));
     printf("encode\t%s\t%s %s %s %s\n", "NSButton -highlight:", @encode(void), @encode(id), @encode(SEL), @encode(BOOL));
+    printf("encode\t%s\t%s %s %s %s\n", "NSButtonCell -performClick:", @encode(void), @encode(id), @encode(SEL), @encode(id __strong));
+    printf("encode\t%s\t%s %s %s %s\n", "NSButtonCell -mouseExited:", @encode(void), @encode(id), @encode(SEL), @encode(NSEvent * __strong));
+    printf("encode\t%s\t%s %s %s\n", "NSCell -init", @encode(id), @encode(id), @encode(SEL));
+    printf("encode\t%s\t%s %s %s %s\n", "NSCell -sendActionOn:", @encode(NSInteger), @encode(id), @encode(SEL), @encode(NSEventMask));
+    printf("encode\t%s\t%s %s %s %s\n", "NSCell -compare:", @encode(NSComparisonResult), @encode(id), @encode(SEL), @encode(id __strong));
+    printf("encode\t%s\t%s %s %s %s %s %s\n", "NSCell -highlight:withFrame:inView:", @encode(void), @encode(id), @encode(SEL), @encode(BOOL), @encode(NSRect), @encode(NSView * __strong));
+    printf("encode\t%s\t%s %s %s %s %s %s\n", "NSCell -menuForEvent:inRect:ofView:", @encode(NSMenu *), @encode(id), @encode(SEL), @encode(NSEvent * __strong), @encode(NSRect), @encode(NSView * __strong));
     printf("encode\t%s\t%s %s %s\n", "NSColor -init", @encode(id), @encode(id), @encode(SEL));
     printf("encode\t%s\t%s %s %s %s %s %s %s\n", "NSColor +colorWithSRGBRed:green:blue:alpha:", @encode(NSColor *), @encode(id), @encode(SEL), @encode(CGFloat), @encode(CGFloat), @encode(CGFloat), @encode(CGFloat));
     printf("encode\t%s\t%s %s %s %s\n", "NSColor -colorUsingColorSpace:", @encode(NSColor *), @encode(id), @encode(SEL), @encode(NSColorSpace * __strong));

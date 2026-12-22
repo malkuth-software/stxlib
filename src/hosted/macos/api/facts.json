@@ -161,6 +161,9 @@
    "NSAccessibilityStaticText protocol - accessibilityAttributedStringForRange:": "@32@0:8{_NSRange=QQ}16",
    "NSAccessibilityStaticText protocol - accessibilityValue": "@16@0:8",
    "NSAccessibilityStaticText protocol - accessibilityVisibleCharacterRange": "{_NSRange=QQ}16@0:8",
+   "NSActionCell class - action": ":16@0:8",
+   "NSActionCell class - tag": "q16@0:8",
+   "NSActionCell class - target": "@16@0:8",
    "NSAlert class - accessoryView": "@16@0:8",
    "NSAlert class - addButtonWithTitle:": "@24@0:8@16",
    "NSAlert class - alertStyle": "Q16@0:8",
@@ -295,6 +298,41 @@
    "NSButton class - sound": "@16@0:8",
    "NSButton class - state": "q16@0:8",
    "NSButton class - title": "@16@0:8",
+   "NSButtonCell class - backgroundColor": "@16@0:8",
+   "NSButtonCell class - isOpaque": "B16@0:8",
+   "NSButtonCell class - isTransparent": "B16@0:8",
+   "NSButtonCell class - keyEquivalent": "@16@0:8",
+   "NSButtonCell class - mouseExited:": "v24@0:8@16",
+   "NSButtonCell class - performClick:": "v24@0:8@16",
+   "NSButtonCell class - sound": "@16@0:8",
+   "NSButtonCell class - title": "@16@0:8",
+   "NSCell class - acceptsFirstResponder": "B16@0:8",
+   "NSCell class - action": ":16@0:8",
+   "NSCell class - alignment": "q16@0:8",
+   "NSCell class - compare:": "q24@0:8@16",
+   "NSCell class - doubleValue": "d16@0:8",
+   "NSCell class - font": "@16@0:8",
+   "NSCell class - formatter": "@16@0:8",
+   "NSCell class - highlight:withFrame:inView:": "v60@0:8B16{CGRect={CGPoint=dd}{CGSize=dd}}20@52",
+   "NSCell class - image": "@16@0:8",
+   "NSCell class - init": "@16@0:8",
+   "NSCell class - isEditable": "B16@0:8",
+   "NSCell class - isEnabled": "B16@0:8",
+   "NSCell class - isOpaque": "B16@0:8",
+   "NSCell class - isScrollable": "B16@0:8",
+   "NSCell class - keyEquivalent": "@16@0:8",
+   "NSCell class - menu": "@16@0:8",
+   "NSCell class - menuForEvent:inRect:ofView:": "@64@0:8@16{CGRect={CGPoint=dd}{CGSize=dd}}24@56",
+   "NSCell class - mnemonic": "@16@0:8",
+   "NSCell class - nextState": "q16@0:8",
+   "NSCell class - performClick:": "v24@0:8@16",
+   "NSCell class - sendActionOn:": "q24@0:8Q16",
+   "NSCell class - state": "q16@0:8",
+   "NSCell class - stringValue": "@16@0:8",
+   "NSCell class - tag": "q16@0:8",
+   "NSCell class - target": "@16@0:8",
+   "NSCell class - title": "@16@0:8",
+   "NSCell class - type": "Q16@0:8",
    "NSColor class + clearColor": "@16@0:8",
    "NSColor class + colorWithSRGBRed:green:blue:alpha:": "@48@0:8d16d24d32d40",
    "NSColor class + controlAccentColor": "@16@0:8",
@@ -1362,8 +1400,13 @@
    "OSSpinLockUnlock": "_OSSpinLockUnlock",
    "UNNotificationDefaultActionIdentifier": "_UNNotificationDefaultActionIdentifier",
    "UNNotificationDismissActionIdentifier": "_UNNotificationDismissActionIdentifier",
+   "UTTypeData": "_UTTypeData",
+   "UTTypePlainText": "_UTTypePlainText",
+   "_Block_copy": "__Block_copy",
+   "_Block_release": "__Block_release",
    "_DefaultRuneLocale": "__DefaultRuneLocale",
    "_Exit": "__Exit",
+   "_NSConcreteGlobalBlock": "__NSConcreteGlobalBlock",
    "_NSGetArgc": "__NSGetArgc",
    "_NSGetArgv": "__NSGetArgv",
    "_NSGetEnviron": "__NSGetEnviron",
@@ -1381,6 +1424,7 @@
    "_dispatch_main_q": "__dispatch_main_q",
    "_dispatch_source_type_timer": "__dispatch_source_type_timer",
    "_dyld_get_image_header": "__dyld_get_image_header",
+   "_dyld_get_image_vmaddr_slide": "__dyld_get_image_vmaddr_slide",
    "_dyld_image_count": "__dyld_image_count",
    "_dyld_register_func_for_remove_image": "__dyld_register_func_for_remove_image",
    "_exit": "__exit",
@@ -2588,6 +2632,10 @@
     "int",
     4
    ],
+   "align:LPVOID": [
+    "int",
+    8
+   ],
    "align:LogicalAddress": [
     "int",
     8
@@ -2693,6 +2741,10 @@
     8
    ],
    "align:NSBitmapFormat": [
+    "int",
+    8
+   ],
+   "align:NSCellType": [
     "int",
     8
    ],
@@ -3047,6 +3099,10 @@
    "align:UInt8": [
     "int",
     1
+   ],
+   "align:ULONG": [
+    "int",
+    4
    ],
    "align:UNAuthorizationOptions": [
     "int",
@@ -4992,6 +5048,10 @@
     "int",
     9
    ],
+   "enum:NSImageCellType": [
+    "int",
+    2
+   ],
    "enum:NSJapaneseEUCStringEncoding": [
     "int",
     3
@@ -5063,6 +5123,10 @@
    "enum:NSNonLossyASCIIStringEncoding": [
     "int",
     7
+   ],
+   "enum:NSNullCellType": [
+    "int",
+    0
    ],
    "enum:NSOrderedAscending": [
     "int",
@@ -5151,6 +5215,10 @@
    "enum:NSTextAlignmentRight": [
     "int",
     2
+   ],
+   "enum:NSTextCellType": [
+    "int",
+    1
    ],
    "enum:NSTrackingActiveAlways": [
     "int",
@@ -15571,6 +15639,10 @@
     "int",
     4
    ],
+   "size:LPVOID": [
+    "int",
+    8
+   ],
    "size:LogicalAddress": [
     "int",
     8
@@ -15676,6 +15748,10 @@
     8
    ],
    "size:NSBitmapFormat": [
+    "int",
+    8
+   ],
+   "size:NSCellType": [
     "int",
     8
    ],
@@ -16030,6 +16106,10 @@
    "size:UInt8": [
     "int",
     1
+   ],
+   "size:ULONG": [
+    "int",
+    4
    ],
    "size:UNAuthorizationOptions": [
     "int",
@@ -19800,6 +19880,9 @@
    "NSAccessibilityStaticText protocol - accessibilityAttributedStringForRange:": "@32@0:8{_NSRange=QQ}16",
    "NSAccessibilityStaticText protocol - accessibilityValue": "@16@0:8",
    "NSAccessibilityStaticText protocol - accessibilityVisibleCharacterRange": "{_NSRange=QQ}16@0:8",
+   "NSActionCell class - action": ":16@0:8",
+   "NSActionCell class - tag": "q16@0:8",
+   "NSActionCell class - target": "@16@0:8",
    "NSAlert class - accessoryView": "@16@0:8",
    "NSAlert class - addButtonWithTitle:": "@24@0:8@16",
    "NSAlert class - alertStyle": "Q16@0:8",
@@ -19934,6 +20017,41 @@
    "NSButton class - sound": "@16@0:8",
    "NSButton class - state": "q16@0:8",
    "NSButton class - title": "@16@0:8",
+   "NSButtonCell class - backgroundColor": "@16@0:8",
+   "NSButtonCell class - isOpaque": "c16@0:8",
+   "NSButtonCell class - isTransparent": "c16@0:8",
+   "NSButtonCell class - keyEquivalent": "@16@0:8",
+   "NSButtonCell class - mouseExited:": "v24@0:8@16",
+   "NSButtonCell class - performClick:": "v24@0:8@16",
+   "NSButtonCell class - sound": "@16@0:8",
+   "NSButtonCell class - title": "@16@0:8",
+   "NSCell class - acceptsFirstResponder": "c16@0:8",
+   "NSCell class - action": ":16@0:8",
+   "NSCell class - alignment": "q16@0:8",
+   "NSCell class - compare:": "q24@0:8@16",
+   "NSCell class - doubleValue": "d16@0:8",
+   "NSCell class - font": "@16@0:8",
+   "NSCell class - formatter": "@16@0:8",
+   "NSCell class - highlight:withFrame:inView:": "v60@0:8c16{CGRect={CGPoint=dd}{CGSize=dd}}20@52",
+   "NSCell class - image": "@16@0:8",
+   "NSCell class - init": "@16@0:8",
+   "NSCell class - isEditable": "c16@0:8",
+   "NSCell class - isEnabled": "c16@0:8",
+   "NSCell class - isOpaque": "c16@0:8",
+   "NSCell class - isScrollable": "c16@0:8",
+   "NSCell class - keyEquivalent": "@16@0:8",
+   "NSCell class - menu": "@16@0:8",
+   "NSCell class - menuForEvent:inRect:ofView:": "@64@0:8@16{CGRect={CGPoint=dd}{CGSize=dd}}24@56",
+   "NSCell class - mnemonic": "@16@0:8",
+   "NSCell class - nextState": "q16@0:8",
+   "NSCell class - performClick:": "v24@0:8@16",
+   "NSCell class - sendActionOn:": "q24@0:8Q16",
+   "NSCell class - state": "q16@0:8",
+   "NSCell class - stringValue": "@16@0:8",
+   "NSCell class - tag": "q16@0:8",
+   "NSCell class - target": "@16@0:8",
+   "NSCell class - title": "@16@0:8",
+   "NSCell class - type": "Q16@0:8",
    "NSColor class + clearColor": "@16@0:8",
    "NSColor class + colorWithSRGBRed:green:blue:alpha:": "@48@0:8d16d24d32d40",
    "NSColor class + controlAccentColor": "@16@0:8",
@@ -21001,8 +21119,13 @@
    "OSSpinLockUnlock": "_OSSpinLockUnlock",
    "UNNotificationDefaultActionIdentifier": "_UNNotificationDefaultActionIdentifier",
    "UNNotificationDismissActionIdentifier": "_UNNotificationDismissActionIdentifier",
+   "UTTypeData": "_UTTypeData",
+   "UTTypePlainText": "_UTTypePlainText",
+   "_Block_copy": "__Block_copy",
+   "_Block_release": "__Block_release",
    "_DefaultRuneLocale": "__DefaultRuneLocale",
    "_Exit": "__Exit",
+   "_NSConcreteGlobalBlock": "__NSConcreteGlobalBlock",
    "_NSGetArgc": "__NSGetArgc",
    "_NSGetArgv": "__NSGetArgv",
    "_NSGetEnviron": "__NSGetEnviron",
@@ -21021,6 +21144,7 @@
    "_dispatch_main_q": "__dispatch_main_q",
    "_dispatch_source_type_timer": "__dispatch_source_type_timer",
    "_dyld_get_image_header": "__dyld_get_image_header",
+   "_dyld_get_image_vmaddr_slide": "__dyld_get_image_vmaddr_slide",
    "_dyld_image_count": "__dyld_image_count",
    "_dyld_register_func_for_remove_image": "__dyld_register_func_for_remove_image",
    "_exit": "__exit",
@@ -22239,6 +22363,10 @@
     "int",
     4
    ],
+   "align:LPVOID": [
+    "int",
+    8
+   ],
    "align:LogicalAddress": [
     "int",
     8
@@ -22348,6 +22476,10 @@
     8
    ],
    "align:NSBitmapFormat": [
+    "int",
+    8
+   ],
+   "align:NSCellType": [
     "int",
     8
    ],
@@ -22706,6 +22838,10 @@
    "align:UInt8": [
     "int",
     1
+   ],
+   "align:ULONG": [
+    "int",
+    4
    ],
    "align:UNAuthorizationOptions": [
     "int",
@@ -24695,6 +24831,10 @@
     "int",
     9
    ],
+   "enum:NSImageCellType": [
+    "int",
+    2
+   ],
    "enum:NSJapaneseEUCStringEncoding": [
     "int",
     3
@@ -24766,6 +24906,10 @@
    "enum:NSNonLossyASCIIStringEncoding": [
     "int",
     7
+   ],
+   "enum:NSNullCellType": [
+    "int",
+    0
    ],
    "enum:NSOrderedAscending": [
     "int",
@@ -24852,6 +24996,10 @@
     4
    ],
    "enum:NSTextAlignmentRight": [
+    "int",
+    1
+   ],
+   "enum:NSTextCellType": [
     "int",
     1
    ],
@@ -36918,6 +37066,10 @@
     "int",
     4
    ],
+   "size:LPVOID": [
+    "int",
+    8
+   ],
    "size:LogicalAddress": [
     "int",
     8
@@ -37027,6 +37179,10 @@
     8
    ],
    "size:NSBitmapFormat": [
+    "int",
+    8
+   ],
+   "size:NSCellType": [
     "int",
     8
    ],
@@ -37385,6 +37541,10 @@
    "size:UInt8": [
     "int",
     1
+   ],
+   "size:ULONG": [
+    "int",
+    4
    ],
    "size:UNAuthorizationOptions": [
     "int",

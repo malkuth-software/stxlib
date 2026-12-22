@@ -43,6 +43,10 @@ extern "C" {
 #endif
 
 #if defined(__OBJC__)
+@protocol OS_dispatch_queue_serial;
+#endif
+
+#if defined(__OBJC__)
 @protocol OS_dispatch_semaphore;
 #endif
 
@@ -2841,6 +2845,10 @@ extern void OSSpinLockLock(volatile OSSpinLock *);
 
 extern void OSSpinLockUnlock(volatile OSSpinLock *);
 
+extern void *_Block_copy(const void *);
+
+extern void _Block_release(const void *);
+
 extern void _Exit(int) __attribute__((noreturn));
 
 extern int *_NSGetArgc(void);
@@ -2868,6 +2876,8 @@ extern __darwin_ct_rune_t __tolower(__darwin_ct_rune_t);
 extern __darwin_ct_rune_t __toupper(__darwin_ct_rune_t);
 
 extern const struct mach_header *_dyld_get_image_header(uint32_t);
+
+extern intptr_t _dyld_get_image_vmaddr_slide(uint32_t);
 
 extern uint32_t _dyld_image_count(void);
 
@@ -4514,6 +4524,8 @@ extern double y1(double);
 extern const char *zlibVersion(void);
 
 extern _RuneLocale _DefaultRuneLocale;
+
+extern void * _NSConcreteGlobalBlock[32];
 
 extern int __mb_cur_max;
 

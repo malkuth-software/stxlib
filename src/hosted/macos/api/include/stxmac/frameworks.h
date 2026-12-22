@@ -47,6 +47,10 @@ extern "C" {
 #endif
 
 #if defined(__OBJC__)
+@class NSActionCell;
+#endif
+
+#if defined(__OBJC__)
 @class NSAlert;
 #endif
 
@@ -1340,6 +1344,8 @@ typedef struct __IOHIDManager *IOHIDManagerRef;
 
 typedef enum IOHIDReportType IOHIDReportType;
 
+typedef void *LPVOID;
+
 typedef void *LogicalAddress;
 
 typedef struct MacPolygon MacPolygon;
@@ -1781,6 +1787,14 @@ enum NSBackingStoreType : NSUInteger {
 #endif
 
 #if defined(__OBJC__)
+enum NSCellType : NSUInteger {
+    NSNullCellType = 0,
+    NSTextCellType = 1,
+    NSImageCellType = 2,
+};
+#endif
+
+#if defined(__OBJC__)
 enum NSCompositingOperation : NSUInteger {
     NSCompositingOperationClear = 0,
     NSCompositingOperationCopy = 1,
@@ -1955,6 +1969,10 @@ enum : NSBitmapFormat {
     NSBitmapFormatSixteenBitBigEndian = 1024,
     NSBitmapFormatThirtyTwoBitBigEndian = 2048,
 };
+#endif
+
+#if defined(__OBJC__)
+typedef enum NSCellType NSCellType;
 #endif
 
 #if defined(__OBJC__)
@@ -2824,6 +2842,8 @@ typedef UInt8 Byte;
 
 typedef Byte Bytef;
 
+typedef UInt32 ULONG;
+
 #if defined(__OBJC__)
 typedef NSUInteger UNAuthorizationOptions;
 #endif
@@ -3644,6 +3664,14 @@ extern NSString *const __strong UNNotificationDismissActionIdentifier;
 #endif
 
 #if defined(__OBJC__)
+extern UTType *const __strong UTTypeData;
+#endif
+
+#if defined(__OBJC__)
+extern UTType *const __strong UTTypePlainText;
+#endif
+
+#if defined(__OBJC__)
 extern const CALayerContentsGravity __strong kCAGravityResize;
 #endif
 
@@ -4072,6 +4100,48 @@ extern const double_t pi;
 #endif
 
 #if defined(__OBJC__)
+@protocol OS_dispatch_object <NSObject>
+@optional
+@end
+#endif
+
+#if defined(__OBJC__)
+@protocol OS_dispatch_queue <OS_dispatch_object>
+@optional
+@end
+#endif
+
+#if defined(__OBJC__)
+@protocol OS_dispatch_queue_attr <OS_dispatch_object>
+@optional
+@end
+#endif
+
+#if defined(__OBJC__)
+@protocol OS_dispatch_queue_serial <OS_dispatch_queue>
+@optional
+@end
+#endif
+
+#if defined(__OBJC__)
+@protocol OS_dispatch_queue_main <OS_dispatch_queue_serial>
+@optional
+@end
+#endif
+
+#if defined(__OBJC__)
+@protocol OS_dispatch_semaphore <OS_dispatch_object>
+@optional
+@end
+#endif
+
+#if defined(__OBJC__)
+@protocol OS_dispatch_source <OS_dispatch_object>
+@optional
+@end
+#endif
+
+#if defined(__OBJC__)
 @protocol UNUserNotificationCenterDelegate <NSObject>
 @optional
 - (void)userNotificationCenter:(UNUserNotificationCenter * __strong)arg0 didReceiveNotificationResponse:(UNNotificationResponse * __strong)arg1 withCompletionHandler:(void (^ __strong)())arg2;
@@ -4240,6 +4310,55 @@ __attribute__((objc_root_class))
 + (instancetype)bundleWithPath:(NSString * __strong)arg0;
 - (BOOL)load;
 - (id)objectForInfoDictionaryKey:(NSString * __strong)arg0;
+@end
+#endif
+
+#if defined(__OBJC__)
+@interface NSCell : NSObject <NSCopying, NSCoding, NSUserInterfaceItemIdentification, NSAccessibilityElement, NSAccessibility>
+@property (readwrite, assign, unsafe_unretained, atomic) SEL action;
+@property (readwrite, assign, unsafe_unretained, atomic) NSTextAlignment alignment;
+@property (readwrite, assign, unsafe_unretained, atomic) double doubleValue;
+@property (readwrite, assign, unsafe_unretained, atomic, getter=isEditable) BOOL editable;
+@property (readwrite, assign, unsafe_unretained, atomic, getter=isEnabled) BOOL enabled;
+@property (readwrite, strong, atomic) NSFont *font;
+@property (readwrite, strong, atomic) __kindof NSFormatter *formatter;
+@property (readwrite, strong, atomic) NSImage *image;
+@property (readonly, copy, atomic) NSString *keyEquivalent;
+@property (readwrite, strong, atomic) NSMenu *menu;
+@property (readonly, atomic, getter=isOpaque) BOOL opaque;
+@property (readwrite, assign, unsafe_unretained, atomic, getter=isScrollable) BOOL scrollable;
+@property (readwrite, assign, unsafe_unretained, atomic) NSControlStateValue state;
+@property (readwrite, copy, atomic) NSString *stringValue;
+@property (readwrite, assign, unsafe_unretained, atomic) NSInteger tag;
+@property (readwrite, weak, atomic) id target;
+@property (readwrite, copy, atomic) NSString *title;
+@property (readwrite, assign, unsafe_unretained, atomic) NSCellType type;
+- (NSComparisonResult)compare:(id __strong)arg0;
+- (void)highlight:(BOOL)arg0 withFrame:(NSRect)arg1 inView:(NSView * __strong)arg2;
+- (instancetype)init __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (NSMenu *)menuForEvent:(NSEvent * __strong)arg0 inRect:(NSRect)arg1 ofView:(NSView * __strong)arg2;
+- (NSInteger)sendActionOn:(NSEventMask)arg0;
+@end
+#endif
+
+#if defined(__OBJC__)
+@interface NSActionCell : NSCell
+@property (readwrite, assign, unsafe_unretained, atomic) SEL action;
+@property (readwrite, assign, unsafe_unretained, atomic) NSInteger tag;
+@property (readwrite, weak, atomic) id target;
+@end
+#endif
+
+#if defined(__OBJC__)
+@interface NSButtonCell : NSActionCell
+@property (readwrite, copy, atomic) NSColor *backgroundColor;
+@property (readwrite, copy, atomic) NSString *keyEquivalent;
+@property (readonly, atomic, getter=isOpaque) BOOL opaque;
+@property (readwrite, strong, atomic) NSSound *sound;
+@property (readwrite, copy, atomic) NSString *title;
+@property (readwrite, assign, unsafe_unretained, atomic, getter=isTransparent) BOOL transparent;
+- (void)mouseExited:(NSEvent * __strong)arg0;
+- (void)performClick:(id __strong)arg0;
 @end
 #endif
 
@@ -5291,6 +5410,15 @@ __attribute__((objc_root_class))
 - (id)attribute:(NSAttributedStringKey __strong)arg0 atIndex:(NSUInteger)arg1 longestEffectiveRange:(NSRangePointer)arg2 inRange:(NSRange)arg3;
 - (instancetype)initWithString:(NSString * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithString:(NSString * __strong)arg0 attributes:(NSDictionary<NSAttributedStringKey,id> * __strong)arg1 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+@end
+#endif
+
+#if defined(__OBJC__)
+@interface NSCell (StxmacAppKit)
+@property (readonly, atomic) BOOL acceptsFirstResponder;
+@property (readonly, atomic) NSInteger nextState;
+- (NSString *)mnemonic;
+- (void)performClick:(id __strong)arg0;
 @end
 #endif
 
