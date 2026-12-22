@@ -243,6 +243,38 @@ STXLIB_TEST_NOINLINE int through_crowded() {
     return static_cast<int>(total % 1000003);
 }
 
+// Calls whose arguments go on the stack: on x86-64 Linux they are pushed for
+// the one call, and the handler or cleanup it lands in expects them gone.
+STXLIB_TEST_NOINLINE long long many(const Thrower thrower, const int a, const int b, const int c, const int d, const int e,
+                                    const int f, const int g, const int h, const int i, const int j, const int k,
+                                    const int l, const int m) {
+    deep(1, thrower);
+    return a + b + c + d + e + f + g + h + i + j + k + l + m;
+}
+STXLIB_TEST_NOINLINE long long stack_arguments(const Thrower thrower, const int from) {
+    long long kept[4] = {from, from + 1, from + 2, from + 3};
+    const Guard outer(1);
+    long long total = 0;
+    try {
+        const Guard inner(2);
+        total += many(thrower, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13);
+        total += many(thrower, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 0, 0, 0);
+    } catch (const int value) {
+        total += value;
+    }
+    deep(1, throw_nothing);
+    return total * 1000 + kept[0] * kept[1] + kept[2] * kept[3];
+}
+STXLIB_TEST_NOINLINE long long through_arguments() {
+    long long total = stack_arguments(throw_nothing, 2) + stack_arguments(throw_int, 3);
+    try {
+        total += stack_arguments(throw_both, 4);
+    } catch (const Base& base) {
+        total += base.code;
+    }
+    return total;
+}
+
 // --- cleanups --------------------------------------------------------------------------
 
 STXLIB_TEST_NOINLINE int nested(const int throws) {
@@ -654,6 +686,10 @@ int run_all(const bool stock) {
     line("classified", classified(throw_int), classified(throw_both), classified(throw_enum));
     line("passed-on", passed_on(false), passed_on(true));
     line("crowded", through_crowded());
+    guards = 0;
+    const long long arguments = through_arguments();
+    line("arguments", arguments, guards);
+    guards = 0;
     line("frames", big_frame(5), variable_frame(500));
     std::vector<int> numbers(3, 9);
     line("library", library_at(numbers, 3), library_made(), library_nested());

@@ -261,6 +261,7 @@ struct Row final {
     i64 frame_offset{0};
     const Byte* frame_expression{nullptr}; // or this expression's value
     Saved saved[column_count]{};
+    u64 pushed{0}; // bytes of arguments pushed for a call (DW_CFA_GNU_args_size)
 };
 
 class RowReader final {
@@ -412,7 +413,7 @@ private:
         // here the saved return address is signed. Every one is stripped.
         case 0x2c:
         case 0x2d: return true;
-        case 0x2e: static_cast<void>(take_unsigned(cursor)); return true; // DW_CFA_GNU_args_size
+        case 0x2e: row_.pushed = take_unsigned(cursor); return true; // DW_CFA_GNU_args_size
         default: return false;
         }
     }
@@ -495,6 +496,16 @@ bool step_dwarf_frame(const Frame& frame, Context& context) noexcept {
     context = caller;
     return true;
 }
+
+#if defined(__x86_64__)
+uptr landing_stack(const Frame& frame, const Context& context) noexcept {
+    Description description{};
+    if (!read_description(frame.unwind, description)) return 0;
+    RowReader reader{description, context.address - 1};
+    if (!reader.read(description)) return 0;
+    return stack_of(context) + static_cast<uptr>(reader.row().pushed);
+}
+#endif
 
 } // namespace stxlib::exceptions
 

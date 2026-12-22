@@ -109,6 +109,14 @@ struct ProgramRuntime final {
 // Moves `context` from this frame to its caller's; false when the entry
 // cannot be read. An address of 0 afterwards is the end of the stack.
 [[nodiscard]] bool step_out(const Module& module, const Frame& frame, Context& context) noexcept;
+// The stack pointer the frame's landing pads expect: without the arguments
+// pushed for the call it is in. 0 when the entry cannot be read.
+#if defined(__x86_64__) && !defined(_WIN32)
+[[nodiscard]] uptr landing_stack(const Frame& frame, const Context& context) noexcept;
+#else
+// Room for a call's arguments is part of the frame here.
+[[nodiscard]] inline uptr landing_stack(const Frame&, const Context& context) noexcept { return stack_of(context); }
+#endif
 
 enum class FrameOwner : u8 {
     ours = 0,

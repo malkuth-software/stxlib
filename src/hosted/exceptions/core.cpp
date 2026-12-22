@@ -150,13 +150,18 @@ void drop_flight(Flight& flight) noexcept {
 
 // --- the two walks -------------------------------------------------------------------------
 
-[[noreturn]] void land(Flight& flight, Context& context, const uptr landing, const i64 selector) noexcept {
+[[noreturn]] void land(Flight& flight, const Frame& frame, Context& context, const uptr landing,
+                       const i64 selector) noexcept {
+    const uptr stack = landing_stack(frame, context);
+    if (stack == 0) stop("one of our unwind entries could not be read", &flight);
 #if defined(__aarch64__) || defined(_M_ARM64)
     context.x[0] = reinterpret_cast<u64>(&flight.header);
     context.x[1] = static_cast<u64>(selector);
+    context.stack = stack;
 #else
     context.general[0] = reinterpret_cast<u64>(&flight.header); // rax
     context.general[2] = static_cast<u64>(selector);            // rdx
+    context.general[stack_register] = stack;
 #endif
     context.address = landing;
     stxlib_exception_restore(&context);
@@ -171,14 +176,14 @@ void drop_flight(Flight& flight) noexcept {
         if (find_owner(module, context, frame) != FrameOwner::ours) {
             stop("a frame changed while an exception was unwinding", &flight);
         }
-        if (stack_of(context) == flight.handler_stack && frame.start == flight.handler_function) {
+        if (frame.start == flight.handler_function && landing_stack(frame, context) == flight.handler_stack) {
             ThreadExceptions thread = thread_exceptions();
             thread.landing = &flight;
             set_thread_exceptions(thread);
-            land(flight, context, flight.landing, flight.selector);
+            land(flight, frame, context, flight.landing, flight.selector);
         }
         const Catch found = look_up(module, frame, context.address, flight.shared);
-        if (found.kind == CatchKind::cleanup) land(flight, context, found.landing, 0);
+        if (found.kind == CatchKind::cleanup) land(flight, frame, context, found.landing, 0);
         if (!step_out(module, frame, context)) stop("a frame of ours could not be unwound", &flight);
     }
 }
@@ -270,7 +275,8 @@ void raise(Flight& flight, Context& thrower) noexcept {
             if (what.kind == CatchKind::forbidden) stop("it would leave a function declared noexcept", &flight);
             if (what.kind == CatchKind::unreadable) stop("one of our catch tables could not be read", &flight);
             if (what.kind == CatchKind::handler) {
-                flight.handler_stack = stack_of(walk);
+                flight.handler_stack = landing_stack(frame, walk);
+                if (flight.handler_stack == 0) stop("one of our unwind entries could not be read", &flight);
                 flight.handler_function = frame.start;
                 flight.landing = what.landing;
                 flight.selector = what.selector;
