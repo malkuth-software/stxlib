@@ -266,18 +266,6 @@ struct tm;
 
 struct ucred;
 
-struct unwind_info_compressed_second_level_page_header;
-
-struct unwind_info_regular_second_level_entry;
-
-struct unwind_info_regular_second_level_page_header;
-
-struct unwind_info_section_header;
-
-struct unwind_info_section_header_index_entry;
-
-struct unwind_info_section_header_lsda_index_entry;
-
 struct winsize;
 
 struct xucred;
@@ -834,6 +822,20 @@ union wait;
 
 #define POSIX_SPAWN_SETSIGMASK 8
 
+#define PRId64 "lld"
+
+#define PRIdPTR "ld"
+
+#define PRIu64 "llu"
+
+#define PRIu8 "hhu"
+
+#define PRIuPTR "lu"
+
+#define PRIx64 "llx"
+
+#define PRIxPTR "lx"
+
 #define PROT_EXEC 4
 
 #define PROT_NONE 0
@@ -885,6 +887,8 @@ union wait;
 #define SEEK_END 2
 
 #define SEEK_SET 0
+
+#define SEG_TEXT "__TEXT"
 
 #define SIGABRT 6
 
@@ -994,12 +998,6 @@ union wait;
 
 #define UINTPTR_MAX 0xfffffffffffffffful
 
-#define UNWIND_SECOND_LEVEL_COMPRESSED 3
-
-#define UNWIND_SECOND_LEVEL_REGULAR 2
-
-#define UNWIND_SECTION_VERSION 1
-
 #define UTIME_OMIT (-2)
 
 #define WEOF (-1)
@@ -1075,80 +1073,6 @@ union wait;
 enum DYLD_BOOL {
     FALSE = 0,
     TRUE = 1,
-};
-
-enum {
-    UNWIND_ARM64_MODE_MASK = 0xf000000,
-    UNWIND_ARM64_MODE_FRAMELESS = 0x2000000,
-    UNWIND_ARM64_MODE_DWARF = 0x3000000,
-    UNWIND_ARM64_MODE_FRAME = 0x4000000,
-    UNWIND_ARM64_FRAME_X19_X20_PAIR = 1,
-    UNWIND_ARM64_FRAME_X21_X22_PAIR = 2,
-    UNWIND_ARM64_FRAME_X23_X24_PAIR = 4,
-    UNWIND_ARM64_FRAME_X25_X26_PAIR = 8,
-    UNWIND_ARM64_FRAME_X27_X28_PAIR = 16,
-    UNWIND_ARM64_FRAME_D8_D9_PAIR = 256,
-    UNWIND_ARM64_FRAME_D10_D11_PAIR = 512,
-    UNWIND_ARM64_FRAME_D12_D13_PAIR = 1024,
-    UNWIND_ARM64_FRAME_D14_D15_PAIR = 2048,
-    UNWIND_ARM64_FRAMELESS_STACK_SIZE_MASK = 0xfff000,
-    UNWIND_ARM64_DWARF_SECTION_OFFSET = 0xffffff,
-};
-
-enum {
-    UNWIND_IS_NOT_FUNCTION_START = 0x80000000u,
-    UNWIND_HAS_LSDA = 0x40000000,
-    UNWIND_PERSONALITY_MASK = 0x30000000,
-};
-
-enum {
-    UNWIND_X86_64_MODE_MASK = 0xf000000,
-    UNWIND_X86_64_MODE_RBP_FRAME = 0x1000000,
-    UNWIND_X86_64_MODE_STACK_IMMD = 0x2000000,
-    UNWIND_X86_64_MODE_STACK_IND = 0x3000000,
-    UNWIND_X86_64_MODE_DWARF = 0x4000000,
-    UNWIND_X86_64_RBP_FRAME_REGISTERS = 32767,
-    UNWIND_X86_64_RBP_FRAME_OFFSET = 0xff0000,
-    UNWIND_X86_64_FRAMELESS_STACK_SIZE = 0xff0000,
-    UNWIND_X86_64_FRAMELESS_STACK_ADJUST = 57344,
-    UNWIND_X86_64_FRAMELESS_STACK_REG_COUNT = 7168,
-    UNWIND_X86_64_FRAMELESS_STACK_REG_PERMUTATION = 1023,
-    UNWIND_X86_64_DWARF_SECTION_OFFSET = 0xffffff,
-};
-
-enum {
-    UNWIND_X86_64_REG_NONE = 0,
-    UNWIND_X86_64_REG_RBX = 1,
-    UNWIND_X86_64_REG_R12 = 2,
-    UNWIND_X86_64_REG_R13 = 3,
-    UNWIND_X86_64_REG_R14 = 4,
-    UNWIND_X86_64_REG_R15 = 5,
-    UNWIND_X86_64_REG_RBP = 6,
-};
-
-enum {
-    UNWIND_X86_MODE_MASK = 0xf000000,
-    UNWIND_X86_MODE_EBP_FRAME = 0x1000000,
-    UNWIND_X86_MODE_STACK_IMMD = 0x2000000,
-    UNWIND_X86_MODE_STACK_IND = 0x3000000,
-    UNWIND_X86_MODE_DWARF = 0x4000000,
-    UNWIND_X86_EBP_FRAME_REGISTERS = 32767,
-    UNWIND_X86_EBP_FRAME_OFFSET = 0xff0000,
-    UNWIND_X86_FRAMELESS_STACK_SIZE = 0xff0000,
-    UNWIND_X86_FRAMELESS_STACK_ADJUST = 57344,
-    UNWIND_X86_FRAMELESS_STACK_REG_COUNT = 7168,
-    UNWIND_X86_FRAMELESS_STACK_REG_PERMUTATION = 1023,
-    UNWIND_X86_DWARF_SECTION_OFFSET = 0xffffff,
-};
-
-enum {
-    UNWIND_X86_REG_NONE = 0,
-    UNWIND_X86_REG_EBX = 1,
-    UNWIND_X86_REG_ECX = 2,
-    UNWIND_X86_REG_EDX = 3,
-    UNWIND_X86_REG_EDI = 4,
-    UNWIND_X86_REG_ESI = 5,
-    UNWIND_X86_REG_EBP = 6,
 };
 
 struct FTW {
@@ -2431,41 +2355,6 @@ struct thread_time_constraint_policy {
     boolean_t preemptible;
 };
 
-struct unwind_info_compressed_second_level_page_header {
-    uint32_t kind;
-    uint16_t entryPageOffset;
-    uint16_t entryCount;
-    uint16_t encodingsPageOffset;
-    uint16_t encodingsCount;
-};
-
-struct unwind_info_regular_second_level_page_header {
-    uint32_t kind;
-    uint16_t entryPageOffset;
-    uint16_t entryCount;
-};
-
-struct unwind_info_section_header {
-    uint32_t version;
-    uint32_t commonEncodingsArraySectionOffset;
-    uint32_t commonEncodingsArrayCount;
-    uint32_t personalityArraySectionOffset;
-    uint32_t personalityArrayCount;
-    uint32_t indexSectionOffset;
-    uint32_t indexCount;
-};
-
-struct unwind_info_section_header_index_entry {
-    uint32_t functionOffset;
-    uint32_t secondLevelPagesSectionOffset;
-    uint32_t lsdaIndexArraySectionOffset;
-};
-
-struct unwind_info_section_header_lsda_index_entry {
-    uint32_t functionOffset;
-    uint32_t lsdaOffset;
-};
-
 union lc_str {
     uint32_t offset;
 };
@@ -2481,13 +2370,6 @@ struct dylib_command {
     uint32_t cmd;
     uint32_t cmdsize;
     struct dylib dylib;
-};
-
-typedef uint32_t compact_unwind_encoding_t;
-
-struct unwind_info_regular_second_level_entry {
-    uint32_t functionOffset;
-    compact_unwind_encoding_t encoding;
 };
 
 typedef uint32_t copyfile_flags_t;

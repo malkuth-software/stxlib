@@ -1562,9 +1562,6 @@ macro NS_VALID_UNTIL_END_OF_SCOPE: no expression by itself (a member name, a key
 macro UINT16_C: function-like, and FORMS has none of ours
 macro UINT32_C: function-like, and FORMS has none of ours
 macro UINT64_C: function-like, and FORMS has none of ours
-macro UNWIND_INFO_COMPRESSED_ENTRY_ENCODING_INDEX: function-like, and FORMS has none of ours
-macro UNWIND_INFO_COMPRESSED_ENTRY_FUNC_OFFSET: function-like, and FORMS has none of ours
-macro __COMPACT_UNWIND_ENCODING__: no expression by itself (a member name, a keyword or an attribute)
 macro __OSX_AVAILABLE_STARTING: function-like, and FORMS has none of ours
 macro __alloc_size: function-like, and FORMS has none of ours
 macro __assert: function-like, and FORMS has none of ours

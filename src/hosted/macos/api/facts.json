@@ -3238,10 +3238,6 @@
     "int",
     4
    ],
-   "align:compact_unwind_encoding_t": [
-    "int",
-    4
-   ],
    "align:copyfile_flags_t": [
     "int",
     4
@@ -3973,30 +3969,6 @@
    "align:struct tm": [
     "int",
     8
-   ],
-   "align:struct unwind_info_compressed_second_level_page_header": [
-    "int",
-    4
-   ],
-   "align:struct unwind_info_regular_second_level_entry": [
-    "int",
-    4
-   ],
-   "align:struct unwind_info_regular_second_level_page_header": [
-    "int",
-    4
-   ],
-   "align:struct unwind_info_section_header": [
-    "int",
-    4
-   ],
-   "align:struct unwind_info_section_header_index_entry": [
-    "int",
-    4
-   ],
-   "align:struct unwind_info_section_header_lsda_index_entry": [
-    "int",
-    4
    ],
    "align:struct wide": [
     "int",
@@ -5617,230 +5589,6 @@
    "enum:UNNotificationPresentationOptionSound": [
     "int",
     2
-   ],
-   "enum:UNWIND_ARM64_DWARF_SECTION_OFFSET": [
-    "int",
-    16777215
-   ],
-   "enum:UNWIND_ARM64_FRAMELESS_STACK_SIZE_MASK": [
-    "int",
-    16773120
-   ],
-   "enum:UNWIND_ARM64_FRAME_D10_D11_PAIR": [
-    "int",
-    512
-   ],
-   "enum:UNWIND_ARM64_FRAME_D12_D13_PAIR": [
-    "int",
-    1024
-   ],
-   "enum:UNWIND_ARM64_FRAME_D14_D15_PAIR": [
-    "int",
-    2048
-   ],
-   "enum:UNWIND_ARM64_FRAME_D8_D9_PAIR": [
-    "int",
-    256
-   ],
-   "enum:UNWIND_ARM64_FRAME_X19_X20_PAIR": [
-    "int",
-    1
-   ],
-   "enum:UNWIND_ARM64_FRAME_X21_X22_PAIR": [
-    "int",
-    2
-   ],
-   "enum:UNWIND_ARM64_FRAME_X23_X24_PAIR": [
-    "int",
-    4
-   ],
-   "enum:UNWIND_ARM64_FRAME_X25_X26_PAIR": [
-    "int",
-    8
-   ],
-   "enum:UNWIND_ARM64_FRAME_X27_X28_PAIR": [
-    "int",
-    16
-   ],
-   "enum:UNWIND_ARM64_MODE_DWARF": [
-    "int",
-    50331648
-   ],
-   "enum:UNWIND_ARM64_MODE_FRAME": [
-    "int",
-    67108864
-   ],
-   "enum:UNWIND_ARM64_MODE_FRAMELESS": [
-    "int",
-    33554432
-   ],
-   "enum:UNWIND_ARM64_MODE_MASK": [
-    "int",
-    251658240
-   ],
-   "enum:UNWIND_HAS_LSDA": [
-    "int",
-    1073741824
-   ],
-   "enum:UNWIND_IS_NOT_FUNCTION_START": [
-    "int",
-    2147483648
-   ],
-   "enum:UNWIND_PERSONALITY_MASK": [
-    "int",
-    805306368
-   ],
-   "enum:UNWIND_X86_64_DWARF_SECTION_OFFSET": [
-    "int",
-    16777215
-   ],
-   "enum:UNWIND_X86_64_FRAMELESS_STACK_ADJUST": [
-    "int",
-    57344
-   ],
-   "enum:UNWIND_X86_64_FRAMELESS_STACK_REG_COUNT": [
-    "int",
-    7168
-   ],
-   "enum:UNWIND_X86_64_FRAMELESS_STACK_REG_PERMUTATION": [
-    "int",
-    1023
-   ],
-   "enum:UNWIND_X86_64_FRAMELESS_STACK_SIZE": [
-    "int",
-    16711680
-   ],
-   "enum:UNWIND_X86_64_MODE_DWARF": [
-    "int",
-    67108864
-   ],
-   "enum:UNWIND_X86_64_MODE_MASK": [
-    "int",
-    251658240
-   ],
-   "enum:UNWIND_X86_64_MODE_RBP_FRAME": [
-    "int",
-    16777216
-   ],
-   "enum:UNWIND_X86_64_MODE_STACK_IMMD": [
-    "int",
-    33554432
-   ],
-   "enum:UNWIND_X86_64_MODE_STACK_IND": [
-    "int",
-    50331648
-   ],
-   "enum:UNWIND_X86_64_RBP_FRAME_OFFSET": [
-    "int",
-    16711680
-   ],
-   "enum:UNWIND_X86_64_RBP_FRAME_REGISTERS": [
-    "int",
-    32767
-   ],
-   "enum:UNWIND_X86_64_REG_NONE": [
-    "int",
-    0
-   ],
-   "enum:UNWIND_X86_64_REG_R12": [
-    "int",
-    2
-   ],
-   "enum:UNWIND_X86_64_REG_R13": [
-    "int",
-    3
-   ],
-   "enum:UNWIND_X86_64_REG_R14": [
-    "int",
-    4
-   ],
-   "enum:UNWIND_X86_64_REG_R15": [
-    "int",
-    5
-   ],
-   "enum:UNWIND_X86_64_REG_RBP": [
-    "int",
-    6
-   ],
-   "enum:UNWIND_X86_64_REG_RBX": [
-    "int",
-    1
-   ],
-   "enum:UNWIND_X86_DWARF_SECTION_OFFSET": [
-    "int",
-    16777215
-   ],
-   "enum:UNWIND_X86_EBP_FRAME_OFFSET": [
-    "int",
-    16711680
-   ],
-   "enum:UNWIND_X86_EBP_FRAME_REGISTERS": [
-    "int",
-    32767
-   ],
-   "enum:UNWIND_X86_FRAMELESS_STACK_ADJUST": [
-    "int",
-    57344
-   ],
-   "enum:UNWIND_X86_FRAMELESS_STACK_REG_COUNT": [
-    "int",
-    7168
-   ],
-   "enum:UNWIND_X86_FRAMELESS_STACK_REG_PERMUTATION": [
-    "int",
-    1023
-   ],
-   "enum:UNWIND_X86_FRAMELESS_STACK_SIZE": [
-    "int",
-    16711680
-   ],
-   "enum:UNWIND_X86_MODE_DWARF": [
-    "int",
-    67108864
-   ],
-   "enum:UNWIND_X86_MODE_EBP_FRAME": [
-    "int",
-    16777216
-   ],
-   "enum:UNWIND_X86_MODE_MASK": [
-    "int",
-    251658240
-   ],
-   "enum:UNWIND_X86_MODE_STACK_IMMD": [
-    "int",
-    33554432
-   ],
-   "enum:UNWIND_X86_MODE_STACK_IND": [
-    "int",
-    50331648
-   ],
-   "enum:UNWIND_X86_REG_EBP": [
-    "int",
-    6
-   ],
-   "enum:UNWIND_X86_REG_EBX": [
-    "int",
-    1
-   ],
-   "enum:UNWIND_X86_REG_ECX": [
-    "int",
-    2
-   ],
-   "enum:UNWIND_X86_REG_EDI": [
-    "int",
-    4
-   ],
-   "enum:UNWIND_X86_REG_EDX": [
-    "int",
-    3
-   ],
-   "enum:UNWIND_X86_REG_ESI": [
-    "int",
-    5
-   ],
-   "enum:UNWIND_X86_REG_NONE": [
-    "int",
-    0
    ],
    "enum:_CLOCK_MONOTONIC": [
     "int",
@@ -10258,94 +10006,6 @@
     "int",
     8
    ],
-   "fieldsize:struct unwind_info_compressed_second_level_page_header:encodingsCount": [
-    "int",
-    2
-   ],
-   "fieldsize:struct unwind_info_compressed_second_level_page_header:encodingsPageOffset": [
-    "int",
-    2
-   ],
-   "fieldsize:struct unwind_info_compressed_second_level_page_header:entryCount": [
-    "int",
-    2
-   ],
-   "fieldsize:struct unwind_info_compressed_second_level_page_header:entryPageOffset": [
-    "int",
-    2
-   ],
-   "fieldsize:struct unwind_info_compressed_second_level_page_header:kind": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_regular_second_level_entry:encoding": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_regular_second_level_entry:functionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_regular_second_level_page_header:entryCount": [
-    "int",
-    2
-   ],
-   "fieldsize:struct unwind_info_regular_second_level_page_header:entryPageOffset": [
-    "int",
-    2
-   ],
-   "fieldsize:struct unwind_info_regular_second_level_page_header:kind": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header:commonEncodingsArrayCount": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header:commonEncodingsArraySectionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header:indexCount": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header:indexSectionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header:personalityArrayCount": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header:personalityArraySectionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header:version": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header_index_entry:functionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header_index_entry:lsdaIndexArraySectionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header_index_entry:secondLevelPagesSectionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header_lsda_index_entry:functionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header_lsda_index_entry:lsdaOffset": [
-    "int",
-    4
-   ],
    "fieldsize:struct wide:hi": [
     "int",
     4
@@ -11707,32 +11367,32 @@
     8
    ],
    "macro:PRId64": [
-    "pointer-value",
-    4295336728
+    "string",
+    "6c6c6400"
    ],
    "macro:PRIdPTR": [
-    "pointer-value",
-    4295336746
+    "string",
+    "6c6400"
    ],
    "macro:PRIu64": [
-    "pointer-value",
-    4295336762
+    "string",
+    "6c6c7500"
    ],
    "macro:PRIu8": [
-    "pointer-value",
-    4295336778
+    "string",
+    "68687500"
    ],
    "macro:PRIuPTR": [
-    "pointer-value",
-    4295336796
+    "string",
+    "6c7500"
    ],
    "macro:PRIx64": [
-    "pointer-value",
-    4295336812
+    "string",
+    "6c6c7800"
    ],
    "macro:PRIxPTR": [
-    "pointer-value",
-    4295336830
+    "string",
+    "6c7800"
    ],
    "macro:PROT_EXEC": [
     "int",
@@ -11839,8 +11499,8 @@
     0
    ],
    "macro:SEG_TEXT": [
-    "pointer-value",
-    4295337334
+    "string",
+    "5f5f5445585400"
    ],
    "macro:SIGABRT": [
     "int",
@@ -12058,18 +11718,6 @@
     "int",
     18446744073709551615
    ],
-   "macro:UNWIND_SECOND_LEVEL_COMPRESSED": [
-    "int",
-    3
-   ],
-   "macro:UNWIND_SECOND_LEVEL_REGULAR": [
-    "int",
-    2
-   ],
-   "macro:UNWIND_SECTION_VERSION": [
-    "int",
-    1
-   ],
    "macro:UTIME_OMIT": [
     "int",
     -2
@@ -12215,28 +11863,28 @@
     1060
    ],
    "macro:kIOHIDDeviceUsageKey": [
-    "pointer-value",
-    4295339001
+    "string",
+    "446576696365557361676500"
    ],
    "macro:kIOHIDDeviceUsagePageKey": [
-    "pointer-value",
-    4295339044
+    "string",
+    "44657669636555736167655061676500"
    ],
    "macro:kIOHIDLocationIDKey": [
-    "pointer-value",
-    4295339086
+    "string",
+    "4c6f636174696f6e494400"
    ],
    "macro:kIOHIDProductIDKey": [
-    "pointer-value",
-    4295339122
+    "string",
+    "50726f64756374494400"
    ],
    "macro:kIOHIDReportDescriptorKey": [
-    "pointer-value",
-    4295339164
+    "string",
+    "5265706f727444657363726970746f7200"
    ],
    "macro:kIOHIDVendorIDKey": [
-    "pointer-value",
-    4295339205
+    "string",
+    "56656e646f72494400"
    ],
    "macro:kIOReturnSuccess": [
     "int",
@@ -14581,94 +14229,6 @@
     "int",
     48
    ],
-   "offset:struct unwind_info_compressed_second_level_page_header:encodingsCount": [
-    "int",
-    10
-   ],
-   "offset:struct unwind_info_compressed_second_level_page_header:encodingsPageOffset": [
-    "int",
-    8
-   ],
-   "offset:struct unwind_info_compressed_second_level_page_header:entryCount": [
-    "int",
-    6
-   ],
-   "offset:struct unwind_info_compressed_second_level_page_header:entryPageOffset": [
-    "int",
-    4
-   ],
-   "offset:struct unwind_info_compressed_second_level_page_header:kind": [
-    "int",
-    0
-   ],
-   "offset:struct unwind_info_regular_second_level_entry:encoding": [
-    "int",
-    4
-   ],
-   "offset:struct unwind_info_regular_second_level_entry:functionOffset": [
-    "int",
-    0
-   ],
-   "offset:struct unwind_info_regular_second_level_page_header:entryCount": [
-    "int",
-    6
-   ],
-   "offset:struct unwind_info_regular_second_level_page_header:entryPageOffset": [
-    "int",
-    4
-   ],
-   "offset:struct unwind_info_regular_second_level_page_header:kind": [
-    "int",
-    0
-   ],
-   "offset:struct unwind_info_section_header:commonEncodingsArrayCount": [
-    "int",
-    8
-   ],
-   "offset:struct unwind_info_section_header:commonEncodingsArraySectionOffset": [
-    "int",
-    4
-   ],
-   "offset:struct unwind_info_section_header:indexCount": [
-    "int",
-    24
-   ],
-   "offset:struct unwind_info_section_header:indexSectionOffset": [
-    "int",
-    20
-   ],
-   "offset:struct unwind_info_section_header:personalityArrayCount": [
-    "int",
-    16
-   ],
-   "offset:struct unwind_info_section_header:personalityArraySectionOffset": [
-    "int",
-    12
-   ],
-   "offset:struct unwind_info_section_header:version": [
-    "int",
-    0
-   ],
-   "offset:struct unwind_info_section_header_index_entry:functionOffset": [
-    "int",
-    0
-   ],
-   "offset:struct unwind_info_section_header_index_entry:lsdaIndexArraySectionOffset": [
-    "int",
-    8
-   ],
-   "offset:struct unwind_info_section_header_index_entry:secondLevelPagesSectionOffset": [
-    "int",
-    4
-   ],
-   "offset:struct unwind_info_section_header_lsda_index_entry:functionOffset": [
-    "int",
-    0
-   ],
-   "offset:struct unwind_info_section_header_lsda_index_entry:lsdaOffset": [
-    "int",
-    4
-   ],
    "offset:struct wide:hi": [
     "int",
     4
@@ -16025,10 +15585,6 @@
     "int",
     4
    ],
-   "size:compact_unwind_encoding_t": [
-    "int",
-    4
-   ],
    "size:copyfile_flags_t": [
     "int",
     4
@@ -16760,30 +16316,6 @@
    "size:struct tm": [
     "int",
     56
-   ],
-   "size:struct unwind_info_compressed_second_level_page_header": [
-    "int",
-    12
-   ],
-   "size:struct unwind_info_regular_second_level_entry": [
-    "int",
-    8
-   ],
-   "size:struct unwind_info_regular_second_level_page_header": [
-    "int",
-    8
-   ],
-   "size:struct unwind_info_section_header": [
-    "int",
-    28
-   ],
-   "size:struct unwind_info_section_header_index_entry": [
-    "int",
-    12
-   ],
-   "size:struct unwind_info_section_header_lsda_index_entry": [
-    "int",
-    8
    ],
    "size:struct wide": [
     "int",
@@ -18196,31 +17728,31 @@
   },
   "PRId64": {
    "domain": "system",
-   "kind": "alias"
+   "kind": "string"
   },
   "PRIdPTR": {
    "domain": "system",
-   "kind": "alias"
+   "kind": "string"
   },
   "PRIu64": {
    "domain": "system",
-   "kind": "alias"
+   "kind": "string"
   },
   "PRIu8": {
    "domain": "system",
-   "kind": "alias"
+   "kind": "string"
   },
   "PRIuPTR": {
    "domain": "system",
-   "kind": "alias"
+   "kind": "string"
   },
   "PRIx64": {
    "domain": "system",
-   "kind": "alias"
+   "kind": "string"
   },
   "PRIxPTR": {
    "domain": "system",
-   "kind": "alias"
+   "kind": "string"
   },
   "PROT_EXEC": {
    "domain": "system",
@@ -18328,7 +17860,7 @@
   },
   "SEG_TEXT": {
    "domain": "system",
-   "kind": "alias"
+   "kind": "string"
   },
   "SIGABRT": {
    "domain": "system",
@@ -18546,18 +18078,6 @@
    "domain": "system",
    "kind": "int"
   },
-  "UNWIND_SECOND_LEVEL_COMPRESSED": {
-   "domain": "system",
-   "kind": "int"
-  },
-  "UNWIND_SECOND_LEVEL_REGULAR": {
-   "domain": "system",
-   "kind": "int"
-  },
-  "UNWIND_SECTION_VERSION": {
-   "domain": "system",
-   "kind": "int"
-  },
   "UTIME_OMIT": {
    "domain": "system",
    "kind": "int"
@@ -18709,27 +18229,27 @@
   },
   "kIOHIDDeviceUsageKey": {
    "domain": "frameworks",
-   "kind": "alias"
+   "kind": "string"
   },
   "kIOHIDDeviceUsagePageKey": {
    "domain": "frameworks",
-   "kind": "alias"
+   "kind": "string"
   },
   "kIOHIDLocationIDKey": {
    "domain": "frameworks",
-   "kind": "alias"
+   "kind": "string"
   },
   "kIOHIDProductIDKey": {
    "domain": "frameworks",
-   "kind": "alias"
+   "kind": "string"
   },
   "kIOHIDReportDescriptorKey": {
    "domain": "frameworks",
-   "kind": "alias"
+   "kind": "string"
   },
   "kIOHIDVendorIDKey": {
    "domain": "frameworks",
-   "kind": "alias"
+   "kind": "string"
   },
   "kIOReturnSuccess": {
    "domain": "frameworks",
@@ -22035,10 +21555,6 @@
     "int",
     4
    ],
-   "align:compact_unwind_encoding_t": [
-    "int",
-    4
-   ],
    "align:copyfile_flags_t": [
     "int",
     4
@@ -22802,30 +22318,6 @@
    "align:struct tm": [
     "int",
     8
-   ],
-   "align:struct unwind_info_compressed_second_level_page_header": [
-    "int",
-    4
-   ],
-   "align:struct unwind_info_regular_second_level_entry": [
-    "int",
-    4
-   ],
-   "align:struct unwind_info_regular_second_level_page_header": [
-    "int",
-    4
-   ],
-   "align:struct unwind_info_section_header": [
-    "int",
-    4
-   ],
-   "align:struct unwind_info_section_header_index_entry": [
-    "int",
-    4
-   ],
-   "align:struct unwind_info_section_header_lsda_index_entry": [
-    "int",
-    4
    ],
    "align:struct wide": [
     "int",
@@ -24450,230 +23942,6 @@
    "enum:UNNotificationPresentationOptionSound": [
     "int",
     2
-   ],
-   "enum:UNWIND_ARM64_DWARF_SECTION_OFFSET": [
-    "int",
-    16777215
-   ],
-   "enum:UNWIND_ARM64_FRAMELESS_STACK_SIZE_MASK": [
-    "int",
-    16773120
-   ],
-   "enum:UNWIND_ARM64_FRAME_D10_D11_PAIR": [
-    "int",
-    512
-   ],
-   "enum:UNWIND_ARM64_FRAME_D12_D13_PAIR": [
-    "int",
-    1024
-   ],
-   "enum:UNWIND_ARM64_FRAME_D14_D15_PAIR": [
-    "int",
-    2048
-   ],
-   "enum:UNWIND_ARM64_FRAME_D8_D9_PAIR": [
-    "int",
-    256
-   ],
-   "enum:UNWIND_ARM64_FRAME_X19_X20_PAIR": [
-    "int",
-    1
-   ],
-   "enum:UNWIND_ARM64_FRAME_X21_X22_PAIR": [
-    "int",
-    2
-   ],
-   "enum:UNWIND_ARM64_FRAME_X23_X24_PAIR": [
-    "int",
-    4
-   ],
-   "enum:UNWIND_ARM64_FRAME_X25_X26_PAIR": [
-    "int",
-    8
-   ],
-   "enum:UNWIND_ARM64_FRAME_X27_X28_PAIR": [
-    "int",
-    16
-   ],
-   "enum:UNWIND_ARM64_MODE_DWARF": [
-    "int",
-    50331648
-   ],
-   "enum:UNWIND_ARM64_MODE_FRAME": [
-    "int",
-    67108864
-   ],
-   "enum:UNWIND_ARM64_MODE_FRAMELESS": [
-    "int",
-    33554432
-   ],
-   "enum:UNWIND_ARM64_MODE_MASK": [
-    "int",
-    251658240
-   ],
-   "enum:UNWIND_HAS_LSDA": [
-    "int",
-    1073741824
-   ],
-   "enum:UNWIND_IS_NOT_FUNCTION_START": [
-    "int",
-    2147483648
-   ],
-   "enum:UNWIND_PERSONALITY_MASK": [
-    "int",
-    805306368
-   ],
-   "enum:UNWIND_X86_64_DWARF_SECTION_OFFSET": [
-    "int",
-    16777215
-   ],
-   "enum:UNWIND_X86_64_FRAMELESS_STACK_ADJUST": [
-    "int",
-    57344
-   ],
-   "enum:UNWIND_X86_64_FRAMELESS_STACK_REG_COUNT": [
-    "int",
-    7168
-   ],
-   "enum:UNWIND_X86_64_FRAMELESS_STACK_REG_PERMUTATION": [
-    "int",
-    1023
-   ],
-   "enum:UNWIND_X86_64_FRAMELESS_STACK_SIZE": [
-    "int",
-    16711680
-   ],
-   "enum:UNWIND_X86_64_MODE_DWARF": [
-    "int",
-    67108864
-   ],
-   "enum:UNWIND_X86_64_MODE_MASK": [
-    "int",
-    251658240
-   ],
-   "enum:UNWIND_X86_64_MODE_RBP_FRAME": [
-    "int",
-    16777216
-   ],
-   "enum:UNWIND_X86_64_MODE_STACK_IMMD": [
-    "int",
-    33554432
-   ],
-   "enum:UNWIND_X86_64_MODE_STACK_IND": [
-    "int",
-    50331648
-   ],
-   "enum:UNWIND_X86_64_RBP_FRAME_OFFSET": [
-    "int",
-    16711680
-   ],
-   "enum:UNWIND_X86_64_RBP_FRAME_REGISTERS": [
-    "int",
-    32767
-   ],
-   "enum:UNWIND_X86_64_REG_NONE": [
-    "int",
-    0
-   ],
-   "enum:UNWIND_X86_64_REG_R12": [
-    "int",
-    2
-   ],
-   "enum:UNWIND_X86_64_REG_R13": [
-    "int",
-    3
-   ],
-   "enum:UNWIND_X86_64_REG_R14": [
-    "int",
-    4
-   ],
-   "enum:UNWIND_X86_64_REG_R15": [
-    "int",
-    5
-   ],
-   "enum:UNWIND_X86_64_REG_RBP": [
-    "int",
-    6
-   ],
-   "enum:UNWIND_X86_64_REG_RBX": [
-    "int",
-    1
-   ],
-   "enum:UNWIND_X86_DWARF_SECTION_OFFSET": [
-    "int",
-    16777215
-   ],
-   "enum:UNWIND_X86_EBP_FRAME_OFFSET": [
-    "int",
-    16711680
-   ],
-   "enum:UNWIND_X86_EBP_FRAME_REGISTERS": [
-    "int",
-    32767
-   ],
-   "enum:UNWIND_X86_FRAMELESS_STACK_ADJUST": [
-    "int",
-    57344
-   ],
-   "enum:UNWIND_X86_FRAMELESS_STACK_REG_COUNT": [
-    "int",
-    7168
-   ],
-   "enum:UNWIND_X86_FRAMELESS_STACK_REG_PERMUTATION": [
-    "int",
-    1023
-   ],
-   "enum:UNWIND_X86_FRAMELESS_STACK_SIZE": [
-    "int",
-    16711680
-   ],
-   "enum:UNWIND_X86_MODE_DWARF": [
-    "int",
-    67108864
-   ],
-   "enum:UNWIND_X86_MODE_EBP_FRAME": [
-    "int",
-    16777216
-   ],
-   "enum:UNWIND_X86_MODE_MASK": [
-    "int",
-    251658240
-   ],
-   "enum:UNWIND_X86_MODE_STACK_IMMD": [
-    "int",
-    33554432
-   ],
-   "enum:UNWIND_X86_MODE_STACK_IND": [
-    "int",
-    50331648
-   ],
-   "enum:UNWIND_X86_REG_EBP": [
-    "int",
-    6
-   ],
-   "enum:UNWIND_X86_REG_EBX": [
-    "int",
-    1
-   ],
-   "enum:UNWIND_X86_REG_ECX": [
-    "int",
-    2
-   ],
-   "enum:UNWIND_X86_REG_EDI": [
-    "int",
-    4
-   ],
-   "enum:UNWIND_X86_REG_EDX": [
-    "int",
-    3
-   ],
-   "enum:UNWIND_X86_REG_ESI": [
-    "int",
-    5
-   ],
-   "enum:UNWIND_X86_REG_NONE": [
-    "int",
-    0
    ],
    "enum:_CLOCK_MONOTONIC": [
     "int",
@@ -29899,94 +29167,6 @@
     "int",
     8
    ],
-   "fieldsize:struct unwind_info_compressed_second_level_page_header:encodingsCount": [
-    "int",
-    2
-   ],
-   "fieldsize:struct unwind_info_compressed_second_level_page_header:encodingsPageOffset": [
-    "int",
-    2
-   ],
-   "fieldsize:struct unwind_info_compressed_second_level_page_header:entryCount": [
-    "int",
-    2
-   ],
-   "fieldsize:struct unwind_info_compressed_second_level_page_header:entryPageOffset": [
-    "int",
-    2
-   ],
-   "fieldsize:struct unwind_info_compressed_second_level_page_header:kind": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_regular_second_level_entry:encoding": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_regular_second_level_entry:functionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_regular_second_level_page_header:entryCount": [
-    "int",
-    2
-   ],
-   "fieldsize:struct unwind_info_regular_second_level_page_header:entryPageOffset": [
-    "int",
-    2
-   ],
-   "fieldsize:struct unwind_info_regular_second_level_page_header:kind": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header:commonEncodingsArrayCount": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header:commonEncodingsArraySectionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header:indexCount": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header:indexSectionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header:personalityArrayCount": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header:personalityArraySectionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header:version": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header_index_entry:functionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header_index_entry:lsdaIndexArraySectionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header_index_entry:secondLevelPagesSectionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header_lsda_index_entry:functionOffset": [
-    "int",
-    4
-   ],
-   "fieldsize:struct unwind_info_section_header_lsda_index_entry:lsdaOffset": [
-    "int",
-    4
-   ],
    "fieldsize:struct wide:hi": [
     "int",
     4
@@ -31352,32 +30532,32 @@
     8
    ],
    "macro:PRId64": [
-    "pointer-value",
-    4307175665
+    "string",
+    "6c6c6400"
    ],
    "macro:PRIdPTR": [
-    "pointer-value",
-    4307175683
+    "string",
+    "6c6400"
    ],
    "macro:PRIu64": [
-    "pointer-value",
-    4307175699
+    "string",
+    "6c6c7500"
    ],
    "macro:PRIu8": [
-    "pointer-value",
-    4307175715
+    "string",
+    "68687500"
    ],
    "macro:PRIuPTR": [
-    "pointer-value",
-    4307175733
+    "string",
+    "6c7500"
    ],
    "macro:PRIx64": [
-    "pointer-value",
-    4307175749
+    "string",
+    "6c6c7800"
    ],
    "macro:PRIxPTR": [
-    "pointer-value",
-    4307175767
+    "string",
+    "6c7800"
    ],
    "macro:PROT_EXEC": [
     "int",
@@ -31484,8 +30664,8 @@
     0
    ],
    "macro:SEG_TEXT": [
-    "pointer-value",
-    4307176271
+    "string",
+    "5f5f5445585400"
    ],
    "macro:SIGABRT": [
     "int",
@@ -31703,18 +30883,6 @@
     "int",
     18446744073709551615
    ],
-   "macro:UNWIND_SECOND_LEVEL_COMPRESSED": [
-    "int",
-    3
-   ],
-   "macro:UNWIND_SECOND_LEVEL_REGULAR": [
-    "int",
-    2
-   ],
-   "macro:UNWIND_SECTION_VERSION": [
-    "int",
-    1
-   ],
    "macro:UTIME_OMIT": [
     "int",
     -2
@@ -31860,28 +31028,28 @@
     1060
    ],
    "macro:kIOHIDDeviceUsageKey": [
-    "pointer-value",
-    4307177938
+    "string",
+    "446576696365557361676500"
    ],
    "macro:kIOHIDDeviceUsagePageKey": [
-    "pointer-value",
-    4307177981
+    "string",
+    "44657669636555736167655061676500"
    ],
    "macro:kIOHIDLocationIDKey": [
-    "pointer-value",
-    4307178023
+    "string",
+    "4c6f636174696f6e494400"
    ],
    "macro:kIOHIDProductIDKey": [
-    "pointer-value",
-    4307178059
+    "string",
+    "50726f64756374494400"
    ],
    "macro:kIOHIDReportDescriptorKey": [
-    "pointer-value",
-    4307178101
+    "string",
+    "5265706f727444657363726970746f7200"
    ],
    "macro:kIOHIDVendorIDKey": [
-    "pointer-value",
-    4307178142
+    "string",
+    "56656e646f72494400"
    ],
    "macro:kIOReturnSuccess": [
     "int",
@@ -35034,94 +34202,6 @@
     "int",
     48
    ],
-   "offset:struct unwind_info_compressed_second_level_page_header:encodingsCount": [
-    "int",
-    10
-   ],
-   "offset:struct unwind_info_compressed_second_level_page_header:encodingsPageOffset": [
-    "int",
-    8
-   ],
-   "offset:struct unwind_info_compressed_second_level_page_header:entryCount": [
-    "int",
-    6
-   ],
-   "offset:struct unwind_info_compressed_second_level_page_header:entryPageOffset": [
-    "int",
-    4
-   ],
-   "offset:struct unwind_info_compressed_second_level_page_header:kind": [
-    "int",
-    0
-   ],
-   "offset:struct unwind_info_regular_second_level_entry:encoding": [
-    "int",
-    4
-   ],
-   "offset:struct unwind_info_regular_second_level_entry:functionOffset": [
-    "int",
-    0
-   ],
-   "offset:struct unwind_info_regular_second_level_page_header:entryCount": [
-    "int",
-    6
-   ],
-   "offset:struct unwind_info_regular_second_level_page_header:entryPageOffset": [
-    "int",
-    4
-   ],
-   "offset:struct unwind_info_regular_second_level_page_header:kind": [
-    "int",
-    0
-   ],
-   "offset:struct unwind_info_section_header:commonEncodingsArrayCount": [
-    "int",
-    8
-   ],
-   "offset:struct unwind_info_section_header:commonEncodingsArraySectionOffset": [
-    "int",
-    4
-   ],
-   "offset:struct unwind_info_section_header:indexCount": [
-    "int",
-    24
-   ],
-   "offset:struct unwind_info_section_header:indexSectionOffset": [
-    "int",
-    20
-   ],
-   "offset:struct unwind_info_section_header:personalityArrayCount": [
-    "int",
-    16
-   ],
-   "offset:struct unwind_info_section_header:personalityArraySectionOffset": [
-    "int",
-    12
-   ],
-   "offset:struct unwind_info_section_header:version": [
-    "int",
-    0
-   ],
-   "offset:struct unwind_info_section_header_index_entry:functionOffset": [
-    "int",
-    0
-   ],
-   "offset:struct unwind_info_section_header_index_entry:lsdaIndexArraySectionOffset": [
-    "int",
-    8
-   ],
-   "offset:struct unwind_info_section_header_index_entry:secondLevelPagesSectionOffset": [
-    "int",
-    4
-   ],
-   "offset:struct unwind_info_section_header_lsda_index_entry:functionOffset": [
-    "int",
-    0
-   ],
-   "offset:struct unwind_info_section_header_lsda_index_entry:lsdaOffset": [
-    "int",
-    4
-   ],
    "offset:struct wide:hi": [
     "int",
     4
@@ -36518,10 +35598,6 @@
     "int",
     4
    ],
-   "size:compact_unwind_encoding_t": [
-    "int",
-    4
-   ],
    "size:copyfile_flags_t": [
     "int",
     4
@@ -37285,30 +36361,6 @@
    "size:struct tm": [
     "int",
     56
-   ],
-   "size:struct unwind_info_compressed_second_level_page_header": [
-    "int",
-    12
-   ],
-   "size:struct unwind_info_regular_second_level_entry": [
-    "int",
-    8
-   ],
-   "size:struct unwind_info_regular_second_level_page_header": [
-    "int",
-    8
-   ],
-   "size:struct unwind_info_section_header": [
-    "int",
-    28
-   ],
-   "size:struct unwind_info_section_header_index_entry": [
-    "int",
-    12
-   ],
-   "size:struct unwind_info_section_header_lsda_index_entry": [
-    "int",
-    8
    ],
    "size:struct wide": [
     "int",

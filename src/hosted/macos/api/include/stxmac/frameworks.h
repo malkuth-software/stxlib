@@ -732,6 +732,18 @@ union ExceptionInfo;
 union Vector128Intel;
 #endif
 
+#define kIOHIDDeviceUsageKey "DeviceUsage"
+
+#define kIOHIDDeviceUsagePageKey "DeviceUsagePage"
+
+#define kIOHIDLocationIDKey "LocationID"
+
+#define kIOHIDProductIDKey "ProductID"
+
+#define kIOHIDReportDescriptorKey "ReportDescriptor"
+
+#define kIOHIDVendorIDKey "VendorID"
+
 #define kIOReturnSuccess 0
 
 enum IOHIDReportType {
