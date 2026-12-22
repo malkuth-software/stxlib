@@ -68,6 +68,8 @@ RESOURCE_HEADERS = {
     'arm_acle.h', 'arm_fp16.h', 'arm_bf16.h', 'arm_sve.h', 'arm_sme.h', 'immintrin.h', 'x86intrin.h',
     'emmintrin.h', 'xmmintrin.h', 'pmmintrin.h', 'tmmintrin.h', 'smmintrin.h', 'nmmintrin.h', 'wmmintrin.h',
     'avxintrin.h', 'avx2intrin.h', 'intrin.h', 'stdckdint.h', '__stddef_max_align_t.h',
+    # The runtimes' own, built from LLVM's source with the target's libc++ (tools/macos_runtimes).
+    'libunwind.h', '__libunwind_config.h', 'unwind_itanium.h', 'unwind_arm_ehabi.h',
 }
 # What the compiler emits calls or references to without any header naming them (ARC, blocks,
 # literals, message sends, stack protection, thread-local variables, @available): their
@@ -131,7 +133,9 @@ HELPERS = {
 }
 # Function-like macros we write ourselves, each solved from the SDK macro's observed behaviour:
 # `bits` and `predicate` over every 16-bit input of the argument type, `filler` by sentinels per
-# argument, `lvalue0` by the address its expansion designates.
+# argument, `lvalue0` by the address its expansion designates, `initializer` by the bytes of an
+# object it initializes; `call` names a library function of the SDK, and the facts program compares
+# what the two calls return.
 FORMS = {
     'WIFEXITED': {'family': 'predicate', 'argument': 'int'},
     'WEXITSTATUS': {'family': 'bits', 'argument': 'int'},
@@ -148,6 +152,13 @@ FORMS = {
     'EV_SET': {'family': 'filler', 'record': 'struct kevent',
                'arguments': ['uintptr_t', 'short', 'unsigned short', 'unsigned int', 'intptr_t', 'void *']},
     'mach_task_self': {'family': 'lvalue0'},
+    'PTHREAD_MUTEX_INITIALIZER': {'family': 'initializer', 'type': 'pthread_mutex_t'},
+    'PTHREAD_RECURSIVE_MUTEX_INITIALIZER': {'family': 'initializer', 'type': 'pthread_mutex_t'},
+    'PTHREAD_COND_INITIALIZER': {'family': 'initializer', 'type': 'pthread_cond_t'},
+    'PTHREAD_RWLOCK_INITIALIZER': {'family': 'initializer', 'type': 'pthread_rwlock_t'},
+    'PTHREAD_ONCE_INIT': {'family': 'initializer', 'type': 'pthread_once_t'},
+    'MB_CUR_MAX': {'family': 'call', 'function': '___mb_cur_max', 'parameters': (), 'result': 'size_t'},
+    'MB_CUR_MAX_L': {'family': 'call', 'function': '___mb_cur_max_l', 'parameters': ('locale',), 'result': 'size_t'},
 }
 
 
@@ -238,8 +249,12 @@ class Run:
         for arch in self.pin['architectures']:
             for name, info in probes.macro_names(self.toolchain, arch, self.umbrella, self.work).items():
                 self.macro_info.setdefault(name, info)
+        predefined = probes.predefined_macros(self.toolchain, self.pin['architectures'])
+        for name in sorted(self.tokens & set(self.macro_info) - predefined - set(FORMS) - declared):
+            if self.macro_info[name]['function_like'] and model_module.domain_of(self.macro_info[name]['file']) != 'resource':
+                self.report.append('macro %s: function-like, and FORMS has none of ours' % name)
         candidates = sorted(name for name, info in self.macro_info.items()
-                            if name in self.tokens and not info['function_like'] and name not in declared
+                            if name in self.tokens and name not in predefined and not info['function_like'] and name not in declared
                             and model_module.domain_of(info['file']) != 'resource' and name not in FORMS)
         work, arch = self.work, 'arm64'
         typed = probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'mt',
@@ -268,6 +283,8 @@ class Run:
                 entry['kind'] = 'string'
             elif is_integral(entry['canonical']):
                 entry['kind'] = 'int'
+            elif objc_model.typedefs.get(entry['type'], {}).get('tag_id') in objc_model.enums_by_id:
+                entry['kind'] = 'enum'
             elif entry['canonical'] in ('double', 'float'):
                 entry['kind'] = 'float'
             elif '*' in entry['canonical'] and '@' not in qualified and not is_objc_object(entry['canonical'], objc_model):
@@ -287,6 +304,8 @@ class Run:
                     del self.classes[name]
         # Member names (sa_handler): an untyped macro that names a member of a record whose fields
         # share its prefix.
+        for name in sorted(set(candidates) - set(typed)):
+            self.report.append('macro %s: no expression by itself (a member name, a keyword or an attribute)' % name)
         untyped = sorted(name for name in set(candidates) - set(typed) if MEMBER_MACRO.fullmatch(name))
         members = {}
         for name in untyped:
@@ -317,7 +336,7 @@ class Run:
         for name, entry in sorted(self.classes.items()):
             kind = entry['kind']
             key = 'macro:' + name
-            if kind == 'int':
+            if kind in ('int', 'enum'):
                 statements.append('stxmac_u("%s", (__UINT64_TYPE__)(%s), (%s) < 0);' % (key, name, name))
             elif kind == 'float':
                 statements.append('stxmac_f("%s", (double)(%s));' % (key, name))
@@ -337,6 +356,11 @@ class Run:
         for name, form in sorted(FORMS.items()):
             if name in self.tokens and form['family'] == 'lvalue0':
                 statements.append('stxmac_p("form:%s", (const void *)&(%s()));' % (name, name))
+            elif name in self.tokens and form['family'] == 'initializer':
+                statements.append('{ static %s v = %s; stxmac_b("form:%s", &v, sizeof v); }' % (form['type'], name, name))
+            elif name in self.tokens and form['family'] == 'call':
+                argument = '((locale_t)0)' if form['parameters'] else ''
+                statements.append('stxmac_u("form:%s", (__UINT64_TYPE__)%s%s, 0);' % (name, name, argument))
         return statements
 
     def observe_macros(self) -> None:
@@ -358,7 +382,8 @@ class Run:
     def extra_roots(self) -> set:
         """Names the macro classes and helpers reach: the variables an alias or address names, the
         function an lvalue calls, the records a member name lives in."""
-        roots = set()
+        roots = {FORMS[name][key] for name in FORMS if name in self.tokens for key in ('type', 'function')
+                 if key in FORMS[name]}
         for arch in self.pin['architectures']:
             values = self.facts[arch]['values']
             for name, entry in self.classes.items():
@@ -370,6 +395,8 @@ class Run:
                     roots.add(entry['function'])
                 elif entry['kind'] == 'member':
                     roots.add(entry['record_name'])
+                elif entry['kind'] == 'enum':
+                    roots.add(entry['type'])
             for key, value in values.items():
                 if (key.startswith('helper:') or key.startswith('form:')) and value[0] == 'pointer' and value[2]:
                     roots.add(value[2])
@@ -545,12 +572,35 @@ class Run:
                 text = self.filler_text(name, form, arch)
                 if text:
                     out[name] = {'text': text, 'domain': 'system'}
+            elif form['family'] == 'initializer':
+                text = self.initializer_text(name, form, arch)
+                if text:
+                    out[name] = {'text': text, 'domain': 'system', 'deps': {('typedef', form['type'])}}
+            elif form['family'] == 'call':
+                if form['function'] not in self.models[(arch, language)].functions:
+                    self.report.append('form %s on %s: the SDK declares no %s' % (name, arch, form['function']))
+                    continue
+                head = '%s(%s)' % (name, ', '.join(form['parameters'])) if form['parameters'] else name
+                out[name] = {'text': '#define %s ((%s)%s(%s))' % (
+                    head, form['result'], form['function'], ', '.join('(%s)' % item for item in form['parameters'])),
+                    'domain': 'system', 'deps': {('function', form['function'])}}
             elif form['family'] == 'lvalue0':
                 value = values.get('form:' + name)
                 if value and value[0] == 'pointer' and value[2]:
                     out[name] = {'text': '#define %s() %s' % (name, value[2]), 'domain': 'system',
                                  'deps': {('variable', value[2])}}
         return out
+
+    def initializer_text(self, name: str, form: dict, arch: str) -> str:
+        """An initializer from the observed bytes: every record of the family holds one leading
+        integer (its signature) and zeros."""
+        observed = self.facts[arch]['values'].get('form:' + name)
+        if observed is None:
+            return ''
+        if any(observed[1][8:]):
+            self.report.append('form %s on %s: more than a leading integer' % (name, arch))
+            return ''
+        return '#define %s { %s, { 0 } }' % (name, emit.int_literal(int.from_bytes(observed[1][:8], 'little'), 'long'))
 
     def filler_text(self, name: str, form: dict, arch: str) -> str:
         values = self.facts[arch]['values']

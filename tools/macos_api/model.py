@@ -390,6 +390,13 @@ class Selection:
         self.members: dict[tuple, list] = {}
 
 
+def defines_tag(model: Model, name: str) -> bool:
+    """Whether this typedef is the one an unnamed record or enum was written in. clang gives a typedef of
+    that typedef (`typedef __mbstate_t __darwin_mbstate_t`) the same tag, but its type is spelled
+    with the first one's name."""
+    return not any(other != name and other in model.typedefs for other in type_references(model.typedefs[name]['type'])[1])
+
+
 def select(model: Model, tokens: set, extra_variables: Iterable[str] = (), excluded: Iterable[str] = ()) -> Selection:
     """The closure of the root tokens over the model.
 
@@ -502,14 +509,14 @@ def select(model: Model, tokens: set, extra_variables: Iterable[str] = (), exclu
                     continue
                 selection.typedefs.add(name)
                 typedef = model.typedefs[name]
-                if typedef['tag_id'] and typedef['tag_id'] in model.records_by_id:
+                if defines_tag(model, name) and typedef['tag_id'] in model.records_by_id:
                     record = model.records_by_id[typedef['tag_id']]
                     if not record.name:
                         selection.records.add(record.id)
                         for spelling, _ in record.references():
                             take_type(spelling)
                         continue
-                if typedef['tag_id'] and typedef['tag_id'] in model.enums_by_id:
+                if defines_tag(model, name) and typedef['tag_id'] in model.enums_by_id:
                     enum = model.enums_by_id[typedef['tag_id']]
                     if not enum['name'] and enum['enumerators']:
                         add_enum('enum@' + enum['enumerators'][0])

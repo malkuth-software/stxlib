@@ -162,6 +162,16 @@ def parse_macro_definitions(text: str) -> dict:
     return macros
 
 
+def predefined_macros(toolchain: Toolchain, architectures: Iterable[str]) -> set:
+    """What the compiler defines before any header, in either language: never ours to define."""
+    names = set()
+    for arch in architectures:
+        for language in ('objc', 'plain'):
+            output = run([toolchain.clangxx] + toolchain.compile_flags(arch, language) + ['-E', '-dM', '/dev/null']).stdout
+            names |= {line.split()[1].split('(')[0] for line in output.decode('utf-8').splitlines() if line.startswith('#define ')}
+    return names
+
+
 def macro_names(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: pathlib.Path) -> dict:
     out = work / ('macros-%s.txt' % arch)
     run([toolchain.clangxx] + toolchain.compile_flags(arch, 'objc') + ['-E', '-dD', str(umbrella)],

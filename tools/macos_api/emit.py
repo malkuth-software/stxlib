@@ -27,6 +27,8 @@ SUFFIX = {'int': '', 'unsigned int': 'u', 'long': 'l', 'unsigned long': 'ul', 'l
           'unsigned long long': 'ull'}
 UNSIGNED_TYPES = {'unsigned int', 'unsigned long', 'unsigned long long', 'unsigned char', 'unsigned short',
                   'bool', '_Bool'}
+# Declared by clang itself in Objective-C; a plain C or C++ unit takes the typedefs the SDK gives them.
+OBJC_BUILTIN_TYPES = {'id', 'SEL', 'Class', 'instancetype'}
 FORBIDDEN_TEXT = ('/Applications/', '.sdk/', 'unnamed struct', 'unnamed union', 'unnamed enum',
                   '(anonymous', 'Xcode', 'Copyright')
 
@@ -177,7 +179,9 @@ class Resolver:
         self.model = model
         self.selection = selection
         self.inline_typedefs = {}  # record or enum key -> typedef name that defines it inline
-        for name in selection.typedefs:
+        for name in sorted(selection.typedefs):
+            if not model_module.defines_tag(model, name):
+                continue
             tag_id = model.typedefs[name]['tag_id']
             if tag_id in model.records_by_id and not model.records_by_id[tag_id].name:
                 self.inline_typedefs[('record', tag_id)] = name
@@ -337,6 +341,8 @@ class Emitter:
                 self.add(Block('fwd-tag', key, '%s %s;' % (record.tag, record.name), (), domain(record.file),
                                framework(record.file)))
         for name in sorted(selection.typedefs):
+            if self.language == 'objc' and name in OBJC_BUILTIN_TYPES:
+                continue
             typedef = model.typedefs[name]
             tag_id = typedef['tag_id']
             if ('record', tag_id) in self.resolver.inline_typedefs and self.resolver.inline_typedefs[('record', tag_id)] == name:
@@ -477,7 +483,7 @@ class Emitter:
             deps |= {('protocol', item) for item in adopted}
             self.add(Block('protocol', name, text, deps, model_module.domain_of(entry['file']),
                            model_module.framework_of(entry['file'])))
-        for name in sorted(selection.classes):
+        for name in sorted(selection.classes - {'Protocol'}):
             entry = model.classes[name]
             parameters = [item['name'] for item in entry['type_parameters']]
             members, deps = self.member_lines(selection.members.get(('class', name), []), parameters)
@@ -529,6 +535,9 @@ class Emitter:
         if kind == 'int' and value is not None and value[0] == 'int':
             text = '#define %s %s' % (name, int_literal(value[1], classification.get('canonical', 'int')))
             self.add(Block('macro-value', name, text, (), domain))
+        elif kind == 'enum' and value is not None and value[0] == 'int':
+            text = '#define %s ((%s)%s)' % (name, classification['type'], int_literal(value[1]))
+            self.add(Block('macro-symbol', name, text, {('typedef', classification['type'])}, domain))
         elif kind == 'float' and value is not None and value[0] == 'float':
             text = '#define %s %s' % (name, float_literal(value[1], classification.get('canonical', 'double')))
             self.add(Block('macro-value', name, text, (), domain))
