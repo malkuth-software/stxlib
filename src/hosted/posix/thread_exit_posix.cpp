@@ -142,6 +142,19 @@ void* armed() noexcept {
     return result;
 }
 
+#if defined(STXLIB_STATE_PRIVATE)
+// The key goes with the module: a thread that exits after the unload would
+// otherwise call release_thread_block in unmapped code. pthread_key_delete
+// calls no destructor; the blocks it would have released went back with
+// the allocator's memory (state.cpp, release_private_module). The phase
+// returns to unmade, so a late first touch makes a key again.
+void release_hook() noexcept {
+    if (key_phase.load(std::memory_order_acquire) != 2) return;
+    static_cast<void>(::pthread_key_delete(key));
+    key_phase.store(0, std::memory_order_release);
+}
+#endif
+
 } // namespace thread_exit_backend
 
 namespace state {

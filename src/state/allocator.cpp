@@ -433,4 +433,44 @@ const AllocatorCalls* allocator(const u32 expected_layout) noexcept {
     return result;
 }
 
+#if defined(STXLIB_STATE_PRIVATE)
+#if !defined(STXLIB_ALLOCATION_TAGS)
+#error "a private state over the host backend keeps the tags (CMakeLists.txt): its module end releases the blocks its registry names"
+#endif
+namespace detail {
+
+// The private module's end over the host backend (thread_exit_backend.hpp):
+// every block the registry still names goes back to the C library, then the
+// registry's table, and the registry starts again empty. The table is let
+// go under the lock and walked after it (AGENTS.md, rule 1): nothing else of
+// the module runs by now (stxlib/module_release.hpp, "When").
+void release_allocator_module() noexcept {
+    uptr* table = nullptr;
+    usize capacity = 0;
+    {
+        const RegistryGuard lock;
+        table = registry.slots;
+        capacity = registry.capacity;
+        registry.slots = nullptr;
+        registry.capacity = 0;
+        registry.live = 0;
+        registry.removed = 0;
+    }
+    if (table == nullptr) return;
+    for (usize index = 0; index < capacity; ++index) {
+        const uptr address = table[index];
+        if (address == empty_slot || address == removed_slot) continue;
+        unsigned char* const block = reinterpret_cast<unsigned char*>(address);
+        u64 offset_value = 0;
+        std::memcpy(&offset_value, block - offset_slot, sizeof(offset_value));
+        const u64 cleared = 0;
+        std::memcpy(block - tag_slot, &cleared, sizeof(cleared));
+        backend_release(block - static_cast<usize>(offset_value));
+    }
+    backend_release(table);
+}
+
+} // namespace detail
+#endif
+
 } // namespace stxlib::state

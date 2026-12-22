@@ -158,6 +158,18 @@ void trim_orphan() noexcept;
 // Abandons every page of the heap and frees its slot. The thread's exit.
 void retire_heap(Heap& heap) noexcept;
 
+#if defined(STXLIB_STATE_PRIVATE)
+// A private module's end (stxlib/module_release.hpp): every region, huge
+// mapping and the heap table go back to the host at once, the directory,
+// the structure and the static heaps start again as constant
+// initialisation left them, the calling thread is unbound and the
+// thread-exit key is deleted. A later allocation starts the allocator
+// again. Nothing else of the module runs by then; the locks are taken in
+// their order (orphan, then structure) only so that the tables are read
+// whole.
+void release_module() noexcept;
+#endif
+
 // allocate and release (allocator.hpp) for a caller that already has the
 // calling thread's heap, and allocate for one that also has the size class:
 // what the public calls do after they read the thread's pointer. `heap` is

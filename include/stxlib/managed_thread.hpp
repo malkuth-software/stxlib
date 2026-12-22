@@ -188,6 +188,12 @@ enum class ManagedThreadFailure : u32 {
     already_instantiated = 4,
     // A count or size outside the bounds below.
     configuration_out_of_range = 5,
+    // A build whose state is private to its module (STXLIB_STATE_PRIVATE:
+    // a guest inside another program): no ManagedThread runs there, and
+    // none of its process-wide signal or exception handlers is installed
+    // (owner ruling B, 2026-12-21: "no managedthread- we are ourselves the
+    // interface for the shim").
+    refused_in_guest = 6,
 };
 
 // The range's shape, fixed at instantiation.

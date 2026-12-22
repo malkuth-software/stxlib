@@ -12,6 +12,13 @@
 #else
 #define STXLIB_STATE_API
 #endif
+#elif defined(STXLIB_STATE_PRIVATE)
+// A private state (STXLIB_STATE_PRIVATE, CMakeLists.txt): a guest module
+// inside another program (GUI.Forms' guest UI) keeps its own copy, which
+// no other module may bind, so the accessors are hidden with the rest of
+// STXlib. Two guests of different STXlib versions in one process then
+// never meet (owner ruling A, 2026-12-21: "private. always private.").
+#define STXLIB_STATE_API __attribute__((visibility("hidden")))
 #else
 #define STXLIB_STATE_API __attribute__((visibility("default")))
 #endif

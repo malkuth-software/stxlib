@@ -172,6 +172,10 @@ bool process_ending() noexcept {
     return result;
 }
 
+#if defined(STXLIB_STATE_PRIVATE)
+void release_thread_exit() noexcept {}
+#endif
+
 } // namespace stxlib::stx_minmallocpp::os
 
 // The C library's own copy (src/hosted/windows/libc/heap/minmallocpp.cpp,

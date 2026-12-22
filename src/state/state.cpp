@@ -48,6 +48,7 @@
 #include "state/state.hpp"
 
 #include "core/managed_poll.hpp"
+#include "stxlib/module_release.hpp"
 
 #include "hosted/stack_bounds_backend.hpp"
 #include "hosted/thread_exit_backend.hpp"
@@ -614,6 +615,68 @@ void end_thread(void* const armed) noexcept {
     release_bytes(block);
 }
 
+#if defined(STXLIB_STATE_PRIVATE)
+// A private module's end (stxlib/module_release.hpp). The thread blocks are
+// not walked: each lives in the allocator's memory, which goes back whole
+// below, and their records' release callbacks are this module's own code,
+// which nothing will run again. Only what the host still holds is undone:
+// the thread-exit hook first, so that no thread exiting meanwhile is
+// handed a block that is about to go, then the allocator. The registry and
+// the calling thread's anchor start again empty, so a late first touch
+// (a static destructor that runs after this one) makes a fresh block.
+void release_private_module() noexcept {
+    if (thread_exit_backend::process_ending()) return;
+    thread_exit_backend::release_hook();
+    {
+        const FlagLock lock(registry_lock);
+        registry_head = nullptr;
+    }
+    anchor.block = nullptr;
+    anchor.flags.phase = ThreadPhase::none;
+    release_allocator_module();
+}
+#endif
+
 } // namespace detail
 
 } // namespace stxlib::state
+
+namespace stxlib {
+
+#if defined(STXLIB_STATE_PRIVATE)
+namespace {
+
+// Set by permit_module_release, cleared by hold_module_release.
+constinit std::atomic<bool> module_release_permitted{false};
+
+// The module-end object (stxlib/module_release.hpp, "When"): constant-
+// initialised, so it exists before any static constructor runs; its
+// destructor runs with the module's static destructors, at its unload.
+struct PrivateModuleEnd final {
+    constexpr PrivateModuleEnd() noexcept = default;
+    ~PrivateModuleEnd() {
+        if (!module_release_permitted.load(std::memory_order_acquire)) return;
+        state::detail::release_private_module();
+    }
+    PrivateModuleEnd(const PrivateModuleEnd&) = delete;
+    PrivateModuleEnd& operator=(const PrivateModuleEnd&) = delete;
+};
+
+constinit PrivateModuleEnd private_module_end{};
+
+} // namespace
+
+void permit_module_release() noexcept { module_release_permitted.store(true, std::memory_order_release); }
+
+void hold_module_release() noexcept { module_release_permitted.store(false, std::memory_order_release); }
+
+bool module_state_private() noexcept { return true; }
+#else
+void permit_module_release() noexcept {}
+
+void hold_module_release() noexcept {}
+
+bool module_state_private() noexcept { return false; }
+#endif
+
+} // namespace stxlib

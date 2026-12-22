@@ -277,6 +277,13 @@ struct Structure final {
 
 extern constinit Structure structure;
 
+#if defined(STXLIB_STATE_PRIVATE)
+// Releases every region and huge mapping and clears the directory
+// (heap.cpp, release_module). The structure lock is held; the structure's
+// own fields are reset by the caller after it lets go.
+void release_regions_locked() noexcept;
+#endif
+
 // ---- operations ----------------------------------------------------------------------
 
 // Takes `count` slices whose first slice index is a multiple of

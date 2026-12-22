@@ -516,4 +516,19 @@ usize resize_huge(const u32 cell, const uptr address, const usize bytes) noexcep
     return wanted;
 }
 
+#if defined(STXLIB_STATE_PRIVATE)
+void release_regions_locked() noexcept {
+    for (usize index = 0; index < structure.region_count; ++index) {
+        const uptr base = structure.region_bases[index];
+        if (base != 0) os::release(reinterpret_cast<void*>(base), region_bytes);
+    }
+    for (usize index = 0; index < structure.huge_made; ++index) {
+        HugeRecord& record = structure.huge[index];
+        const uptr block = record.block.load(std::memory_order_relaxed);
+        if (block != 0 && record.reserved_bytes != 0) os::release(reinterpret_cast<void*>(block), record.reserved_bytes);
+    }
+    for (usize cell = 0; cell < directory_cells; ++cell) directory[cell] = 0;
+}
+#endif
+
 } // namespace stxlib::stx_minmallocpp

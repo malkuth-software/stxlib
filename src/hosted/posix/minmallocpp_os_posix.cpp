@@ -185,4 +185,12 @@ void mark_thread_ended() noexcept {
     static_cast<void>(::pthread_setspecific(exit_key, &ended_mark));
 }
 
+#if defined(STXLIB_STATE_PRIVATE)
+void release_thread_exit() noexcept {
+    if (key_state.load(std::memory_order_acquire) != key_made) return;
+    static_cast<void>(::pthread_key_delete(exit_key));
+    key_state.store(key_unmade, std::memory_order_release);
+}
+#endif
+
 } // namespace stxlib::stx_minmallocpp::os

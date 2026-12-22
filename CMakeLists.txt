@@ -457,6 +457,23 @@ option(STXLIB_STATE_SHARED "Build stxlib_state as a shared library (required whe
 if(STXLIB_HOST_FAMILY STREQUAL "emscripten" AND STXLIB_STATE_SHARED)
     message(FATAL_ERROR "STXLIB_STATE_SHARED is not available for Emscripten: the program is one wasm module")
 endif()
+# A state private to the one module that links it (include/stxlib/
+# module_release.hpp): a guest module inside another program (GUI.Forms'
+# GUIForms::Guest), which keeps its own copy beside any other STXlib in the
+# process, of any version, shares it with none (owner ruling A, 2026-12-21:
+# "private. always private."), runs no ManagedThread (ruling B) and gives
+# everything back at its unload. Static, with hidden accessors; the host
+# backend keeps its tags, whose registry names every block the unload
+# releases. Not for Emscripten (one module) or the fixed-region backend.
+option(STXLIB_STATE_PRIVATE "STXlib's state private to its one module (a guest inside another program): hidden, no ManagedThread, released at unload" OFF)
+if(STXLIB_STATE_PRIVATE)
+    if(STXLIB_STATE_SHARED)
+        message(FATAL_ERROR "STXLIB_STATE_PRIVATE needs STXLIB_STATE_SHARED=OFF: a private state is static in its module")
+    endif()
+    if(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        message(FATAL_ERROR "STXLIB_STATE_PRIVATE is not available for Emscripten: the program is one wasm module")
+    endif()
+endif()
 # The allocator's backend (include/stxlib/memory.hpp).
 # - stx_minmallocpp, the default: STXlib's own allocator
 #   (src/state/stx_minmallocpp), inspired by and derived from mimalloc v3,
@@ -495,6 +512,9 @@ message(STATUS "STXlib allocator backend: ${STXLIB_ALLOCATOR}")
 # still turns them off.
 if(STXLIB_ALLOCATOR STREQUAL "host" AND STXLIB_ALLOCATION_TAGS STREQUAL "AUTO")
     set(stxlib_tags_on "1")
+endif()
+if(STXLIB_STATE_PRIVATE AND STXLIB_ALLOCATOR STREQUAL "host" AND NOT stxlib_tags_on)
+    message(FATAL_ERROR "STXLIB_STATE_PRIVATE over the host backend needs the allocation tags: the unload releases the blocks their registry names")
 endif()
 # The fixed-region backend (STXC G1; src/hosted/fixed_region/
 # minmallocpp_os_fixed.cpp): every allocation from one block sized at build
@@ -680,6 +700,12 @@ else()
     add_library(stxlib_state STATIC ${STXLIB_STATE_SOURCES})
 endif()
 add_library(stxlib::state ALIAS stxlib_state)
+if(STXLIB_STATE_PRIVATE)
+    if(NOT STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "OFF")
+        message(FATAL_ERROR "STXLIB_STATE_PRIVATE is not available with the fixed-region backend")
+    endif()
+    target_compile_definitions(stxlib_state PUBLIC STXLIB_STATE_PRIVATE)
+endif()
 if(stxlib_fixed_region_definitions)
     target_compile_definitions(stxlib_state PUBLIC ${stxlib_fixed_region_definitions})
 endif()
@@ -3199,6 +3225,34 @@ if(STXLIB_TESTS)
             add_dependencies(stxlib_allocator_unload_tests stxlib_allocator_unload_library)
             add_test(NAME stxlib_allocator_unload_tests COMMAND stxlib_allocator_unload_tests
                      $<TARGET_FILE:stxlib_allocator_unload_library>)
+        endif()
+
+        # Private modules' ends (tests/private_module_unload_tests.cpp): two
+        # separately linked modules, each with its own private state, are
+        # loaded together, allocate on several threads (huge blocks
+        # included), permit their release and are unloaded, 200 times. Each
+        # round must give back every mapping and both thread-exit keys
+        # (/proc/self/maps and the pthread key index return to where they
+        # were), and LeakSanitizer must find nothing at exit. Linux with a
+        # private state (STXLIB_STATE_PRIVATE=ON), either backend.
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND STXLIB_STATE_PRIVATE)
+            foreach(stxlib_private_module IN ITEMS first second)
+                add_library(stxlib_private_module_${stxlib_private_module} MODULE
+                            tests/private_module_unload_library.cpp)
+                target_link_libraries(stxlib_private_module_${stxlib_private_module} PRIVATE stxlib::boundary
+                                      Threads::Threads)
+                target_compile_options(stxlib_private_module_${stxlib_private_module} PRIVATE ${stxlib_test_warnings})
+                set_target_properties(stxlib_private_module_${stxlib_private_module} PROPERTIES
+                                      CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+            endforeach()
+            add_executable(stxlib_private_module_unload_tests tests/private_module_unload_tests.cpp)
+            target_link_libraries(stxlib_private_module_unload_tests PRIVATE ${CMAKE_DL_LIBS} Threads::Threads)
+            target_compile_options(stxlib_private_module_unload_tests PRIVATE ${stxlib_test_warnings})
+            add_dependencies(stxlib_private_module_unload_tests stxlib_private_module_first
+                             stxlib_private_module_second)
+            add_test(NAME stxlib_private_module_unload_tests COMMAND stxlib_private_module_unload_tests
+                     $<TARGET_FILE:stxlib_private_module_first> $<TARGET_FILE:stxlib_private_module_second>)
+            set_tests_properties(stxlib_private_module_unload_tests PROPERTIES TIMEOUT 60)
         endif()
 
         # The allocator at process end (the logic review's L-05): a library

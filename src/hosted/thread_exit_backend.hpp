@@ -65,10 +65,35 @@ namespace stxlib::thread_exit_backend {
 [[nodiscard]] inline bool process_ending() noexcept { return false; }
 #endif
 
+#if defined(STXLIB_STATE_PRIVATE)
+// A private state's unload (state.cpp, "A private module's end"): the host
+// forgets the hook, so that no thread exiting after the module is gone
+// calls into it. POSIX: the key is deleted (pthread_key_delete runs no
+// destructor); Windows: nothing, the TLS callback goes with the image.
+// Calls nothing that can exit early.
+void release_hook() noexcept;
+#endif
+
 } // namespace stxlib::thread_exit_backend
 
 namespace stxlib::state::detail {
 
 void end_thread(void* block) noexcept;
+
+#if defined(STXLIB_STATE_PRIVATE)
+// The private module's end (state.cpp, "A private module's end"):
+// everything the state and its allocator hold goes back to the host at
+// once. Called by the module-end object in state.cpp, once the module's
+// user has said that nothing of the module runs any more
+// (stxlib/module_release.hpp).
+void release_private_module() noexcept;
+
+// The allocator's part (allocator.cpp, or stx_minmallocpp's heap.cpp):
+// every block, every mapping and the tables, returned at once, and the
+// allocator back to its unstarted state, so that a late allocation (a
+// destructor that runs after this one) starts it again rather than reading
+// released memory.
+void release_allocator_module() noexcept;
+#endif
 
 } // namespace stxlib::state::detail
