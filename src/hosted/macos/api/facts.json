@@ -10284,6 +10284,10 @@
     "int",
     4321
    ],
+   "macro:BUFSIZ": [
+    "int",
+    1024
+   ],
    "macro:BYTE_ORDER": [
     "int",
     1234
@@ -10407,6 +10411,10 @@
    "macro:CAP_BIT_NB": [
     "int",
     74
+   ],
+   "macro:CLOCKS_PER_SEC": [
+    "int",
+    1000000
    ],
    "macro:CLOCK_MONOTONIC": [
     "int",
@@ -10889,6 +10897,14 @@
     "int",
     1
    ],
+   "macro:FILENAME_MAX": [
+    "int",
+    1024
+   ],
+   "macro:FOPEN_MAX": [
+    "int",
+    20
+   ],
    "macro:FP_INFINITE": [
     "int",
     2
@@ -10986,6 +11002,10 @@
     73
    ],
    "macro:HUGE_VAL": [
+    "float",
+    "7ff0000000000000"
+   ],
+   "macro:HUGE_VALF": [
     "float",
     "7ff0000000000000"
    ],
@@ -11129,6 +11149,10 @@
     "int",
     3
    ],
+   "macro:L_tmpnam": [
+    "int",
+    1024
+   ],
    "macro:MACH_TASK_BASIC_INFO": [
     "int",
     20
@@ -11164,6 +11188,14 @@
    "macro:MAP_PRIVATE": [
     "int",
     2
+   ],
+   "macro:MATH_ERREXCEPT": [
+    "int",
+    2
+   ],
+   "macro:MATH_ERRNO": [
+    "int",
+    1
    ],
    "macro:MAXFLOAT": [
     "float",
@@ -11366,13 +11398,237 @@
     "int",
     8
    ],
+   "macro:PRIX16": [
+    "string",
+    "685800"
+   ],
+   "macro:PRIX32": [
+    "string",
+    "5800"
+   ],
+   "macro:PRIX64": [
+    "string",
+    "6c6c5800"
+   ],
+   "macro:PRIX8": [
+    "string",
+    "68685800"
+   ],
+   "macro:PRIXFAST16": [
+    "string",
+    "685800"
+   ],
+   "macro:PRIXFAST32": [
+    "string",
+    "5800"
+   ],
+   "macro:PRIXFAST64": [
+    "string",
+    "6c6c5800"
+   ],
+   "macro:PRIXFAST8": [
+    "string",
+    "68685800"
+   ],
+   "macro:PRIXLEAST16": [
+    "string",
+    "685800"
+   ],
+   "macro:PRIXLEAST32": [
+    "string",
+    "5800"
+   ],
+   "macro:PRIXLEAST64": [
+    "string",
+    "6c6c5800"
+   ],
+   "macro:PRIXLEAST8": [
+    "string",
+    "68685800"
+   ],
+   "macro:PRIXMAX": [
+    "string",
+    "6a5800"
+   ],
+   "macro:PRIXPTR": [
+    "string",
+    "6c5800"
+   ],
+   "macro:PRId16": [
+    "string",
+    "686400"
+   ],
+   "macro:PRId32": [
+    "string",
+    "6400"
+   ],
    "macro:PRId64": [
     "string",
     "6c6c6400"
    ],
+   "macro:PRId8": [
+    "string",
+    "68686400"
+   ],
+   "macro:PRIdFAST16": [
+    "string",
+    "686400"
+   ],
+   "macro:PRIdFAST32": [
+    "string",
+    "6400"
+   ],
+   "macro:PRIdFAST64": [
+    "string",
+    "6c6c6400"
+   ],
+   "macro:PRIdFAST8": [
+    "string",
+    "68686400"
+   ],
+   "macro:PRIdLEAST16": [
+    "string",
+    "686400"
+   ],
+   "macro:PRIdLEAST32": [
+    "string",
+    "6400"
+   ],
+   "macro:PRIdLEAST64": [
+    "string",
+    "6c6c6400"
+   ],
+   "macro:PRIdLEAST8": [
+    "string",
+    "68686400"
+   ],
+   "macro:PRIdMAX": [
+    "string",
+    "6a6400"
+   ],
    "macro:PRIdPTR": [
     "string",
     "6c6400"
+   ],
+   "macro:PRIi16": [
+    "string",
+    "686900"
+   ],
+   "macro:PRIi32": [
+    "string",
+    "6900"
+   ],
+   "macro:PRIi64": [
+    "string",
+    "6c6c6900"
+   ],
+   "macro:PRIi8": [
+    "string",
+    "68686900"
+   ],
+   "macro:PRIiFAST16": [
+    "string",
+    "686900"
+   ],
+   "macro:PRIiFAST32": [
+    "string",
+    "6900"
+   ],
+   "macro:PRIiFAST64": [
+    "string",
+    "6c6c6900"
+   ],
+   "macro:PRIiFAST8": [
+    "string",
+    "68686900"
+   ],
+   "macro:PRIiLEAST16": [
+    "string",
+    "686900"
+   ],
+   "macro:PRIiLEAST32": [
+    "string",
+    "6900"
+   ],
+   "macro:PRIiLEAST64": [
+    "string",
+    "6c6c6900"
+   ],
+   "macro:PRIiLEAST8": [
+    "string",
+    "68686900"
+   ],
+   "macro:PRIiMAX": [
+    "string",
+    "6a6900"
+   ],
+   "macro:PRIiPTR": [
+    "string",
+    "6c6900"
+   ],
+   "macro:PRIo16": [
+    "string",
+    "686f00"
+   ],
+   "macro:PRIo32": [
+    "string",
+    "6f00"
+   ],
+   "macro:PRIo64": [
+    "string",
+    "6c6c6f00"
+   ],
+   "macro:PRIo8": [
+    "string",
+    "68686f00"
+   ],
+   "macro:PRIoFAST16": [
+    "string",
+    "686f00"
+   ],
+   "macro:PRIoFAST32": [
+    "string",
+    "6f00"
+   ],
+   "macro:PRIoFAST64": [
+    "string",
+    "6c6c6f00"
+   ],
+   "macro:PRIoFAST8": [
+    "string",
+    "68686f00"
+   ],
+   "macro:PRIoLEAST16": [
+    "string",
+    "686f00"
+   ],
+   "macro:PRIoLEAST32": [
+    "string",
+    "6f00"
+   ],
+   "macro:PRIoLEAST64": [
+    "string",
+    "6c6c6f00"
+   ],
+   "macro:PRIoLEAST8": [
+    "string",
+    "68686f00"
+   ],
+   "macro:PRIoMAX": [
+    "string",
+    "6a6f00"
+   ],
+   "macro:PRIoPTR": [
+    "string",
+    "6c6f00"
+   ],
+   "macro:PRIu16": [
+    "string",
+    "687500"
+   ],
+   "macro:PRIu32": [
+    "string",
+    "7500"
    ],
    "macro:PRIu64": [
     "string",
@@ -11382,13 +11638,97 @@
     "string",
     "68687500"
    ],
+   "macro:PRIuFAST16": [
+    "string",
+    "687500"
+   ],
+   "macro:PRIuFAST32": [
+    "string",
+    "7500"
+   ],
+   "macro:PRIuFAST64": [
+    "string",
+    "6c6c7500"
+   ],
+   "macro:PRIuFAST8": [
+    "string",
+    "68687500"
+   ],
+   "macro:PRIuLEAST16": [
+    "string",
+    "687500"
+   ],
+   "macro:PRIuLEAST32": [
+    "string",
+    "7500"
+   ],
+   "macro:PRIuLEAST64": [
+    "string",
+    "6c6c7500"
+   ],
+   "macro:PRIuLEAST8": [
+    "string",
+    "68687500"
+   ],
+   "macro:PRIuMAX": [
+    "string",
+    "6a7500"
+   ],
    "macro:PRIuPTR": [
     "string",
     "6c7500"
    ],
+   "macro:PRIx16": [
+    "string",
+    "687800"
+   ],
+   "macro:PRIx32": [
+    "string",
+    "7800"
+   ],
    "macro:PRIx64": [
     "string",
     "6c6c7800"
+   ],
+   "macro:PRIx8": [
+    "string",
+    "68687800"
+   ],
+   "macro:PRIxFAST16": [
+    "string",
+    "687800"
+   ],
+   "macro:PRIxFAST32": [
+    "string",
+    "7800"
+   ],
+   "macro:PRIxFAST64": [
+    "string",
+    "6c6c7800"
+   ],
+   "macro:PRIxFAST8": [
+    "string",
+    "68687800"
+   ],
+   "macro:PRIxLEAST16": [
+    "string",
+    "687800"
+   ],
+   "macro:PRIxLEAST32": [
+    "string",
+    "7800"
+   ],
+   "macro:PRIxLEAST64": [
+    "string",
+    "6c6c7800"
+   ],
+   "macro:PRIxLEAST8": [
+    "string",
+    "68687800"
+   ],
+   "macro:PRIxMAX": [
+    "string",
+    "6a7800"
    ],
    "macro:PRIxPTR": [
     "string",
@@ -11425,6 +11765,10 @@
    "macro:PTHREAD_MUTEX_RECURSIVE": [
     "int",
     2
+   ],
+   "macro:RAND_MAX": [
+    "int",
+    2147483647
    ],
    "macro:RB_AUTOBOOT": [
     "int",
@@ -11485,6 +11829,286 @@
    "macro:SCHED_FIFO": [
     "int",
     4
+   ],
+   "macro:SCNd16": [
+    "string",
+    "686400"
+   ],
+   "macro:SCNd32": [
+    "string",
+    "6400"
+   ],
+   "macro:SCNd64": [
+    "string",
+    "6c6c6400"
+   ],
+   "macro:SCNd8": [
+    "string",
+    "68686400"
+   ],
+   "macro:SCNdFAST16": [
+    "string",
+    "686400"
+   ],
+   "macro:SCNdFAST32": [
+    "string",
+    "6400"
+   ],
+   "macro:SCNdFAST64": [
+    "string",
+    "6c6c6400"
+   ],
+   "macro:SCNdFAST8": [
+    "string",
+    "68686400"
+   ],
+   "macro:SCNdLEAST16": [
+    "string",
+    "686400"
+   ],
+   "macro:SCNdLEAST32": [
+    "string",
+    "6400"
+   ],
+   "macro:SCNdLEAST64": [
+    "string",
+    "6c6c6400"
+   ],
+   "macro:SCNdLEAST8": [
+    "string",
+    "68686400"
+   ],
+   "macro:SCNdMAX": [
+    "string",
+    "6a6400"
+   ],
+   "macro:SCNdPTR": [
+    "string",
+    "6c6400"
+   ],
+   "macro:SCNi16": [
+    "string",
+    "686900"
+   ],
+   "macro:SCNi32": [
+    "string",
+    "6900"
+   ],
+   "macro:SCNi64": [
+    "string",
+    "6c6c6900"
+   ],
+   "macro:SCNi8": [
+    "string",
+    "68686900"
+   ],
+   "macro:SCNiFAST16": [
+    "string",
+    "686900"
+   ],
+   "macro:SCNiFAST32": [
+    "string",
+    "6900"
+   ],
+   "macro:SCNiFAST64": [
+    "string",
+    "6c6c6900"
+   ],
+   "macro:SCNiFAST8": [
+    "string",
+    "68686900"
+   ],
+   "macro:SCNiLEAST16": [
+    "string",
+    "686900"
+   ],
+   "macro:SCNiLEAST32": [
+    "string",
+    "6900"
+   ],
+   "macro:SCNiLEAST64": [
+    "string",
+    "6c6c6900"
+   ],
+   "macro:SCNiLEAST8": [
+    "string",
+    "68686900"
+   ],
+   "macro:SCNiMAX": [
+    "string",
+    "6a6900"
+   ],
+   "macro:SCNiPTR": [
+    "string",
+    "6c6900"
+   ],
+   "macro:SCNo16": [
+    "string",
+    "686f00"
+   ],
+   "macro:SCNo32": [
+    "string",
+    "6f00"
+   ],
+   "macro:SCNo64": [
+    "string",
+    "6c6c6f00"
+   ],
+   "macro:SCNo8": [
+    "string",
+    "68686f00"
+   ],
+   "macro:SCNoFAST16": [
+    "string",
+    "686f00"
+   ],
+   "macro:SCNoFAST32": [
+    "string",
+    "6f00"
+   ],
+   "macro:SCNoFAST64": [
+    "string",
+    "6c6c6f00"
+   ],
+   "macro:SCNoFAST8": [
+    "string",
+    "68686f00"
+   ],
+   "macro:SCNoLEAST16": [
+    "string",
+    "686f00"
+   ],
+   "macro:SCNoLEAST32": [
+    "string",
+    "6f00"
+   ],
+   "macro:SCNoLEAST64": [
+    "string",
+    "6c6c6f00"
+   ],
+   "macro:SCNoLEAST8": [
+    "string",
+    "68686f00"
+   ],
+   "macro:SCNoMAX": [
+    "string",
+    "6a6f00"
+   ],
+   "macro:SCNoPTR": [
+    "string",
+    "6c6f00"
+   ],
+   "macro:SCNu16": [
+    "string",
+    "687500"
+   ],
+   "macro:SCNu32": [
+    "string",
+    "7500"
+   ],
+   "macro:SCNu64": [
+    "string",
+    "6c6c7500"
+   ],
+   "macro:SCNu8": [
+    "string",
+    "68687500"
+   ],
+   "macro:SCNuFAST16": [
+    "string",
+    "687500"
+   ],
+   "macro:SCNuFAST32": [
+    "string",
+    "7500"
+   ],
+   "macro:SCNuFAST64": [
+    "string",
+    "6c6c7500"
+   ],
+   "macro:SCNuFAST8": [
+    "string",
+    "68687500"
+   ],
+   "macro:SCNuLEAST16": [
+    "string",
+    "687500"
+   ],
+   "macro:SCNuLEAST32": [
+    "string",
+    "7500"
+   ],
+   "macro:SCNuLEAST64": [
+    "string",
+    "6c6c7500"
+   ],
+   "macro:SCNuLEAST8": [
+    "string",
+    "68687500"
+   ],
+   "macro:SCNuMAX": [
+    "string",
+    "6a7500"
+   ],
+   "macro:SCNuPTR": [
+    "string",
+    "6c7500"
+   ],
+   "macro:SCNx16": [
+    "string",
+    "687800"
+   ],
+   "macro:SCNx32": [
+    "string",
+    "7800"
+   ],
+   "macro:SCNx64": [
+    "string",
+    "6c6c7800"
+   ],
+   "macro:SCNx8": [
+    "string",
+    "68687800"
+   ],
+   "macro:SCNxFAST16": [
+    "string",
+    "687800"
+   ],
+   "macro:SCNxFAST32": [
+    "string",
+    "7800"
+   ],
+   "macro:SCNxFAST64": [
+    "string",
+    "6c6c7800"
+   ],
+   "macro:SCNxFAST8": [
+    "string",
+    "68687800"
+   ],
+   "macro:SCNxLEAST16": [
+    "string",
+    "687800"
+   ],
+   "macro:SCNxLEAST32": [
+    "string",
+    "7800"
+   ],
+   "macro:SCNxLEAST64": [
+    "string",
+    "6c6c7800"
+   ],
+   "macro:SCNxLEAST8": [
+    "string",
+    "68687800"
+   ],
+   "macro:SCNxMAX": [
+    "string",
+    "6a7800"
+   ],
+   "macro:SCNxPTR": [
+    "string",
+    "6c7800"
    ],
    "macro:SEEK_CUR": [
     "int",
@@ -11581,6 +12205,10 @@
    "macro:SIG_DFL": [
     "pointer-value",
     0
+   ],
+   "macro:SIG_ERR": [
+    "pointer-value",
+    18446744073709551615
    ],
    "macro:SIG_IGN": [
     "pointer-value",
@@ -11705,6 +12333,10 @@
    "macro:TIOCOUTQ": [
     "int",
     1074033779
+   ],
+   "macro:TMP_MAX": [
+    "int",
+    308915776
    ],
    "macro:UINT32_MAX": [
     "int",
@@ -11889,6 +12521,10 @@
    "macro:kIOReturnSuccess": [
     "int",
     0
+   ],
+   "macro:math_errhandling": [
+    "int",
+    2
    ],
    "macro:stderr": [
     "pointer",
@@ -16646,6 +17282,10 @@
    "domain": "system",
    "kind": "int"
   },
+  "BUFSIZ": {
+   "domain": "system",
+   "kind": "int"
+  },
   "BYTE_ORDER": {
    "domain": "system",
    "kind": "int"
@@ -16767,6 +17407,10 @@
    "kind": "int"
   },
   "CAP_BIT_NB": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "CLOCKS_PER_SEC": {
    "domain": "system",
    "kind": "int"
   },
@@ -17250,6 +17894,14 @@
    "domain": "system",
    "kind": "int"
   },
+  "FILENAME_MAX": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "FOPEN_MAX": {
+   "domain": "system",
+   "kind": "int"
+  },
   "FP_INFINITE": {
    "domain": "system",
    "kind": "int"
@@ -17347,6 +17999,10 @@
    "kind": "int"
   },
   "HUGE_VAL": {
+   "domain": "system",
+   "kind": "float"
+  },
+  "HUGE_VALF": {
    "domain": "system",
    "kind": "float"
   },
@@ -17490,6 +18146,10 @@
    "domain": "system",
    "kind": "int"
   },
+  "L_tmpnam": {
+   "domain": "system",
+   "kind": "int"
+  },
   "MACH_TASK_BASIC_INFO": {
    "domain": "system",
    "kind": "int"
@@ -17523,6 +18183,14 @@
    "kind": "int"
   },
   "MAP_PRIVATE": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "MATH_ERREXCEPT": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "MATH_ERRNO": {
    "domain": "system",
    "kind": "int"
   },
@@ -17726,11 +18394,235 @@
    "domain": "system",
    "kind": "int"
   },
+  "PRIX16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIX32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIX64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIX8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIXFAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIXFAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIXFAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIXFAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIXLEAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIXLEAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIXLEAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIXLEAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIXMAX": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIXPTR": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRId16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRId32": {
+   "domain": "system",
+   "kind": "string"
+  },
   "PRId64": {
    "domain": "system",
    "kind": "string"
   },
+  "PRId8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIdFAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIdFAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIdFAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIdFAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIdLEAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIdLEAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIdLEAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIdLEAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIdMAX": {
+   "domain": "system",
+   "kind": "string"
+  },
   "PRIdPTR": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIi16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIi32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIi64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIi8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIiFAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIiFAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIiFAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIiFAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIiLEAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIiLEAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIiLEAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIiLEAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIiMAX": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIiPTR": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIo16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIo32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIo64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIo8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIoFAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIoFAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIoFAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIoFAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIoLEAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIoLEAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIoLEAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIoLEAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIoMAX": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIoPTR": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIu16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIu32": {
    "domain": "system",
    "kind": "string"
   },
@@ -17742,11 +18634,95 @@
    "domain": "system",
    "kind": "string"
   },
+  "PRIuFAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIuFAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIuFAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIuFAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIuLEAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIuLEAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIuLEAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIuLEAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIuMAX": {
+   "domain": "system",
+   "kind": "string"
+  },
   "PRIuPTR": {
    "domain": "system",
    "kind": "string"
   },
+  "PRIx16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIx32": {
+   "domain": "system",
+   "kind": "string"
+  },
   "PRIx64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIx8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIxFAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIxFAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIxFAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIxFAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIxLEAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIxLEAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIxLEAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIxLEAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "PRIxMAX": {
    "domain": "system",
    "kind": "string"
   },
@@ -17783,6 +18759,10 @@
    "kind": "int"
   },
   "PTHREAD_MUTEX_RECURSIVE": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "RAND_MAX": {
    "domain": "system",
    "kind": "int"
   },
@@ -17845,6 +18825,286 @@
   "SCHED_FIFO": {
    "domain": "system",
    "kind": "int"
+  },
+  "SCNd16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNd32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNd64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNd8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNdFAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNdFAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNdFAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNdFAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNdLEAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNdLEAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNdLEAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNdLEAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNdMAX": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNdPTR": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNi16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNi32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNi64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNi8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNiFAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNiFAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNiFAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNiFAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNiLEAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNiLEAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNiLEAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNiLEAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNiMAX": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNiPTR": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNo16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNo32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNo64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNo8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNoFAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNoFAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNoFAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNoFAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNoLEAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNoLEAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNoLEAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNoLEAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNoMAX": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNoPTR": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNu16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNu32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNu64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNu8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNuFAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNuFAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNuFAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNuFAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNuLEAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNuLEAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNuLEAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNuLEAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNuMAX": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNuPTR": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNx16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNx32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNx64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNx8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNxFAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNxFAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNxFAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNxFAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNxLEAST16": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNxLEAST32": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNxLEAST64": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNxLEAST8": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNxMAX": {
+   "domain": "system",
+   "kind": "string"
+  },
+  "SCNxPTR": {
+   "domain": "system",
+   "kind": "string"
   },
   "SEEK_CUR": {
    "domain": "system",
@@ -17939,6 +19199,10 @@
    "kind": "int"
   },
   "SIG_DFL": {
+   "domain": "system",
+   "kind": "pointer"
+  },
+  "SIG_ERR": {
    "domain": "system",
    "kind": "pointer"
   },
@@ -18063,6 +19327,10 @@
    "kind": "int"
   },
   "TIOCOUTQ": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "TMP_MAX": {
    "domain": "system",
    "kind": "int"
   },
@@ -18253,6 +19521,10 @@
   },
   "kIOReturnSuccess": {
    "domain": "frameworks",
+   "kind": "int"
+  },
+  "math_errhandling": {
+   "domain": "system",
    "kind": "int"
   },
   "sa_handler": {
@@ -29449,6 +30721,10 @@
     "int",
     4321
    ],
+   "macro:BUFSIZ": [
+    "int",
+    1024
+   ],
    "macro:BYTE_ORDER": [
     "int",
     1234
@@ -29572,6 +30848,10 @@
    "macro:CAP_BIT_NB": [
     "int",
     74
+   ],
+   "macro:CLOCKS_PER_SEC": [
+    "int",
+    1000000
    ],
    "macro:CLOCK_MONOTONIC": [
     "int",
@@ -30054,6 +31334,14 @@
     "int",
     1
    ],
+   "macro:FILENAME_MAX": [
+    "int",
+    1024
+   ],
+   "macro:FOPEN_MAX": [
+    "int",
+    20
+   ],
    "macro:FP_INFINITE": [
     "int",
     2
@@ -30151,6 +31439,10 @@
     73
    ],
    "macro:HUGE_VAL": [
+    "float",
+    "7ff0000000000000"
+   ],
+   "macro:HUGE_VALF": [
     "float",
     "7ff0000000000000"
    ],
@@ -30294,6 +31586,10 @@
     "int",
     3
    ],
+   "macro:L_tmpnam": [
+    "int",
+    1024
+   ],
    "macro:MACH_TASK_BASIC_INFO": [
     "int",
     20
@@ -30329,6 +31625,14 @@
    "macro:MAP_PRIVATE": [
     "int",
     2
+   ],
+   "macro:MATH_ERREXCEPT": [
+    "int",
+    2
+   ],
+   "macro:MATH_ERRNO": [
+    "int",
+    1
    ],
    "macro:MAXFLOAT": [
     "float",
@@ -30531,13 +31835,237 @@
     "int",
     8
    ],
+   "macro:PRIX16": [
+    "string",
+    "685800"
+   ],
+   "macro:PRIX32": [
+    "string",
+    "5800"
+   ],
+   "macro:PRIX64": [
+    "string",
+    "6c6c5800"
+   ],
+   "macro:PRIX8": [
+    "string",
+    "68685800"
+   ],
+   "macro:PRIXFAST16": [
+    "string",
+    "685800"
+   ],
+   "macro:PRIXFAST32": [
+    "string",
+    "5800"
+   ],
+   "macro:PRIXFAST64": [
+    "string",
+    "6c6c5800"
+   ],
+   "macro:PRIXFAST8": [
+    "string",
+    "68685800"
+   ],
+   "macro:PRIXLEAST16": [
+    "string",
+    "685800"
+   ],
+   "macro:PRIXLEAST32": [
+    "string",
+    "5800"
+   ],
+   "macro:PRIXLEAST64": [
+    "string",
+    "6c6c5800"
+   ],
+   "macro:PRIXLEAST8": [
+    "string",
+    "68685800"
+   ],
+   "macro:PRIXMAX": [
+    "string",
+    "6a5800"
+   ],
+   "macro:PRIXPTR": [
+    "string",
+    "6c5800"
+   ],
+   "macro:PRId16": [
+    "string",
+    "686400"
+   ],
+   "macro:PRId32": [
+    "string",
+    "6400"
+   ],
    "macro:PRId64": [
     "string",
     "6c6c6400"
    ],
+   "macro:PRId8": [
+    "string",
+    "68686400"
+   ],
+   "macro:PRIdFAST16": [
+    "string",
+    "686400"
+   ],
+   "macro:PRIdFAST32": [
+    "string",
+    "6400"
+   ],
+   "macro:PRIdFAST64": [
+    "string",
+    "6c6c6400"
+   ],
+   "macro:PRIdFAST8": [
+    "string",
+    "68686400"
+   ],
+   "macro:PRIdLEAST16": [
+    "string",
+    "686400"
+   ],
+   "macro:PRIdLEAST32": [
+    "string",
+    "6400"
+   ],
+   "macro:PRIdLEAST64": [
+    "string",
+    "6c6c6400"
+   ],
+   "macro:PRIdLEAST8": [
+    "string",
+    "68686400"
+   ],
+   "macro:PRIdMAX": [
+    "string",
+    "6a6400"
+   ],
    "macro:PRIdPTR": [
     "string",
     "6c6400"
+   ],
+   "macro:PRIi16": [
+    "string",
+    "686900"
+   ],
+   "macro:PRIi32": [
+    "string",
+    "6900"
+   ],
+   "macro:PRIi64": [
+    "string",
+    "6c6c6900"
+   ],
+   "macro:PRIi8": [
+    "string",
+    "68686900"
+   ],
+   "macro:PRIiFAST16": [
+    "string",
+    "686900"
+   ],
+   "macro:PRIiFAST32": [
+    "string",
+    "6900"
+   ],
+   "macro:PRIiFAST64": [
+    "string",
+    "6c6c6900"
+   ],
+   "macro:PRIiFAST8": [
+    "string",
+    "68686900"
+   ],
+   "macro:PRIiLEAST16": [
+    "string",
+    "686900"
+   ],
+   "macro:PRIiLEAST32": [
+    "string",
+    "6900"
+   ],
+   "macro:PRIiLEAST64": [
+    "string",
+    "6c6c6900"
+   ],
+   "macro:PRIiLEAST8": [
+    "string",
+    "68686900"
+   ],
+   "macro:PRIiMAX": [
+    "string",
+    "6a6900"
+   ],
+   "macro:PRIiPTR": [
+    "string",
+    "6c6900"
+   ],
+   "macro:PRIo16": [
+    "string",
+    "686f00"
+   ],
+   "macro:PRIo32": [
+    "string",
+    "6f00"
+   ],
+   "macro:PRIo64": [
+    "string",
+    "6c6c6f00"
+   ],
+   "macro:PRIo8": [
+    "string",
+    "68686f00"
+   ],
+   "macro:PRIoFAST16": [
+    "string",
+    "686f00"
+   ],
+   "macro:PRIoFAST32": [
+    "string",
+    "6f00"
+   ],
+   "macro:PRIoFAST64": [
+    "string",
+    "6c6c6f00"
+   ],
+   "macro:PRIoFAST8": [
+    "string",
+    "68686f00"
+   ],
+   "macro:PRIoLEAST16": [
+    "string",
+    "686f00"
+   ],
+   "macro:PRIoLEAST32": [
+    "string",
+    "6f00"
+   ],
+   "macro:PRIoLEAST64": [
+    "string",
+    "6c6c6f00"
+   ],
+   "macro:PRIoLEAST8": [
+    "string",
+    "68686f00"
+   ],
+   "macro:PRIoMAX": [
+    "string",
+    "6a6f00"
+   ],
+   "macro:PRIoPTR": [
+    "string",
+    "6c6f00"
+   ],
+   "macro:PRIu16": [
+    "string",
+    "687500"
+   ],
+   "macro:PRIu32": [
+    "string",
+    "7500"
    ],
    "macro:PRIu64": [
     "string",
@@ -30547,13 +32075,97 @@
     "string",
     "68687500"
    ],
+   "macro:PRIuFAST16": [
+    "string",
+    "687500"
+   ],
+   "macro:PRIuFAST32": [
+    "string",
+    "7500"
+   ],
+   "macro:PRIuFAST64": [
+    "string",
+    "6c6c7500"
+   ],
+   "macro:PRIuFAST8": [
+    "string",
+    "68687500"
+   ],
+   "macro:PRIuLEAST16": [
+    "string",
+    "687500"
+   ],
+   "macro:PRIuLEAST32": [
+    "string",
+    "7500"
+   ],
+   "macro:PRIuLEAST64": [
+    "string",
+    "6c6c7500"
+   ],
+   "macro:PRIuLEAST8": [
+    "string",
+    "68687500"
+   ],
+   "macro:PRIuMAX": [
+    "string",
+    "6a7500"
+   ],
    "macro:PRIuPTR": [
     "string",
     "6c7500"
    ],
+   "macro:PRIx16": [
+    "string",
+    "687800"
+   ],
+   "macro:PRIx32": [
+    "string",
+    "7800"
+   ],
    "macro:PRIx64": [
     "string",
     "6c6c7800"
+   ],
+   "macro:PRIx8": [
+    "string",
+    "68687800"
+   ],
+   "macro:PRIxFAST16": [
+    "string",
+    "687800"
+   ],
+   "macro:PRIxFAST32": [
+    "string",
+    "7800"
+   ],
+   "macro:PRIxFAST64": [
+    "string",
+    "6c6c7800"
+   ],
+   "macro:PRIxFAST8": [
+    "string",
+    "68687800"
+   ],
+   "macro:PRIxLEAST16": [
+    "string",
+    "687800"
+   ],
+   "macro:PRIxLEAST32": [
+    "string",
+    "7800"
+   ],
+   "macro:PRIxLEAST64": [
+    "string",
+    "6c6c7800"
+   ],
+   "macro:PRIxLEAST8": [
+    "string",
+    "68687800"
+   ],
+   "macro:PRIxMAX": [
+    "string",
+    "6a7800"
    ],
    "macro:PRIxPTR": [
     "string",
@@ -30590,6 +32202,10 @@
    "macro:PTHREAD_MUTEX_RECURSIVE": [
     "int",
     2
+   ],
+   "macro:RAND_MAX": [
+    "int",
+    2147483647
    ],
    "macro:RB_AUTOBOOT": [
     "int",
@@ -30650,6 +32266,286 @@
    "macro:SCHED_FIFO": [
     "int",
     4
+   ],
+   "macro:SCNd16": [
+    "string",
+    "686400"
+   ],
+   "macro:SCNd32": [
+    "string",
+    "6400"
+   ],
+   "macro:SCNd64": [
+    "string",
+    "6c6c6400"
+   ],
+   "macro:SCNd8": [
+    "string",
+    "68686400"
+   ],
+   "macro:SCNdFAST16": [
+    "string",
+    "686400"
+   ],
+   "macro:SCNdFAST32": [
+    "string",
+    "6400"
+   ],
+   "macro:SCNdFAST64": [
+    "string",
+    "6c6c6400"
+   ],
+   "macro:SCNdFAST8": [
+    "string",
+    "68686400"
+   ],
+   "macro:SCNdLEAST16": [
+    "string",
+    "686400"
+   ],
+   "macro:SCNdLEAST32": [
+    "string",
+    "6400"
+   ],
+   "macro:SCNdLEAST64": [
+    "string",
+    "6c6c6400"
+   ],
+   "macro:SCNdLEAST8": [
+    "string",
+    "68686400"
+   ],
+   "macro:SCNdMAX": [
+    "string",
+    "6a6400"
+   ],
+   "macro:SCNdPTR": [
+    "string",
+    "6c6400"
+   ],
+   "macro:SCNi16": [
+    "string",
+    "686900"
+   ],
+   "macro:SCNi32": [
+    "string",
+    "6900"
+   ],
+   "macro:SCNi64": [
+    "string",
+    "6c6c6900"
+   ],
+   "macro:SCNi8": [
+    "string",
+    "68686900"
+   ],
+   "macro:SCNiFAST16": [
+    "string",
+    "686900"
+   ],
+   "macro:SCNiFAST32": [
+    "string",
+    "6900"
+   ],
+   "macro:SCNiFAST64": [
+    "string",
+    "6c6c6900"
+   ],
+   "macro:SCNiFAST8": [
+    "string",
+    "68686900"
+   ],
+   "macro:SCNiLEAST16": [
+    "string",
+    "686900"
+   ],
+   "macro:SCNiLEAST32": [
+    "string",
+    "6900"
+   ],
+   "macro:SCNiLEAST64": [
+    "string",
+    "6c6c6900"
+   ],
+   "macro:SCNiLEAST8": [
+    "string",
+    "68686900"
+   ],
+   "macro:SCNiMAX": [
+    "string",
+    "6a6900"
+   ],
+   "macro:SCNiPTR": [
+    "string",
+    "6c6900"
+   ],
+   "macro:SCNo16": [
+    "string",
+    "686f00"
+   ],
+   "macro:SCNo32": [
+    "string",
+    "6f00"
+   ],
+   "macro:SCNo64": [
+    "string",
+    "6c6c6f00"
+   ],
+   "macro:SCNo8": [
+    "string",
+    "68686f00"
+   ],
+   "macro:SCNoFAST16": [
+    "string",
+    "686f00"
+   ],
+   "macro:SCNoFAST32": [
+    "string",
+    "6f00"
+   ],
+   "macro:SCNoFAST64": [
+    "string",
+    "6c6c6f00"
+   ],
+   "macro:SCNoFAST8": [
+    "string",
+    "68686f00"
+   ],
+   "macro:SCNoLEAST16": [
+    "string",
+    "686f00"
+   ],
+   "macro:SCNoLEAST32": [
+    "string",
+    "6f00"
+   ],
+   "macro:SCNoLEAST64": [
+    "string",
+    "6c6c6f00"
+   ],
+   "macro:SCNoLEAST8": [
+    "string",
+    "68686f00"
+   ],
+   "macro:SCNoMAX": [
+    "string",
+    "6a6f00"
+   ],
+   "macro:SCNoPTR": [
+    "string",
+    "6c6f00"
+   ],
+   "macro:SCNu16": [
+    "string",
+    "687500"
+   ],
+   "macro:SCNu32": [
+    "string",
+    "7500"
+   ],
+   "macro:SCNu64": [
+    "string",
+    "6c6c7500"
+   ],
+   "macro:SCNu8": [
+    "string",
+    "68687500"
+   ],
+   "macro:SCNuFAST16": [
+    "string",
+    "687500"
+   ],
+   "macro:SCNuFAST32": [
+    "string",
+    "7500"
+   ],
+   "macro:SCNuFAST64": [
+    "string",
+    "6c6c7500"
+   ],
+   "macro:SCNuFAST8": [
+    "string",
+    "68687500"
+   ],
+   "macro:SCNuLEAST16": [
+    "string",
+    "687500"
+   ],
+   "macro:SCNuLEAST32": [
+    "string",
+    "7500"
+   ],
+   "macro:SCNuLEAST64": [
+    "string",
+    "6c6c7500"
+   ],
+   "macro:SCNuLEAST8": [
+    "string",
+    "68687500"
+   ],
+   "macro:SCNuMAX": [
+    "string",
+    "6a7500"
+   ],
+   "macro:SCNuPTR": [
+    "string",
+    "6c7500"
+   ],
+   "macro:SCNx16": [
+    "string",
+    "687800"
+   ],
+   "macro:SCNx32": [
+    "string",
+    "7800"
+   ],
+   "macro:SCNx64": [
+    "string",
+    "6c6c7800"
+   ],
+   "macro:SCNx8": [
+    "string",
+    "68687800"
+   ],
+   "macro:SCNxFAST16": [
+    "string",
+    "687800"
+   ],
+   "macro:SCNxFAST32": [
+    "string",
+    "7800"
+   ],
+   "macro:SCNxFAST64": [
+    "string",
+    "6c6c7800"
+   ],
+   "macro:SCNxFAST8": [
+    "string",
+    "68687800"
+   ],
+   "macro:SCNxLEAST16": [
+    "string",
+    "687800"
+   ],
+   "macro:SCNxLEAST32": [
+    "string",
+    "7800"
+   ],
+   "macro:SCNxLEAST64": [
+    "string",
+    "6c6c7800"
+   ],
+   "macro:SCNxLEAST8": [
+    "string",
+    "68687800"
+   ],
+   "macro:SCNxMAX": [
+    "string",
+    "6a7800"
+   ],
+   "macro:SCNxPTR": [
+    "string",
+    "6c7800"
    ],
    "macro:SEEK_CUR": [
     "int",
@@ -30746,6 +32642,10 @@
    "macro:SIG_DFL": [
     "pointer-value",
     0
+   ],
+   "macro:SIG_ERR": [
+    "pointer-value",
+    18446744073709551615
    ],
    "macro:SIG_IGN": [
     "pointer-value",
@@ -30870,6 +32770,10 @@
    "macro:TIOCOUTQ": [
     "int",
     1074033779
+   ],
+   "macro:TMP_MAX": [
+    "int",
+    308915776
    ],
    "macro:UINT32_MAX": [
     "int",
@@ -31054,6 +32958,10 @@
    "macro:kIOReturnSuccess": [
     "int",
     0
+   ],
+   "macro:math_errhandling": [
+    "int",
+    2
    ],
    "macro:stderr": [
     "pointer",

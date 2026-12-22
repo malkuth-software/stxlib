@@ -300,6 +300,8 @@ union wait;
 
 #define BIG_ENDIAN 4321
 
+#define BUFSIZ 1024
+
 #define BYTE_ORDER 1234
 
 #define CAP_BIT_AdvSIMD 49
@@ -361,6 +363,8 @@ union wait;
 #define CAP_BIT_FEAT_SSBS 35
 
 #define CAP_BIT_NB 74
+
+#define CLOCKS_PER_SEC 0xf4240ul
 
 #define CODESET 0
 
@@ -590,6 +594,10 @@ union wait;
 
 #define FD_CLOEXEC 1
 
+#define FILENAME_MAX 1024
+
+#define FOPEN_MAX 20
+
 #define FP_INFINITE 2
 
 #define FP_NAN 1
@@ -639,6 +647,8 @@ union wait;
 #define F_SETNOSIGPIPE 73
 
 #define HUGE_VAL __builtin_inf()
+
+#define HUGE_VALF __builtin_inff()
 
 #define IFF_LOOPBACK 8
 
@@ -710,6 +720,8 @@ union wait;
 
 #define LOG_ERR 3
 
+#define L_tmpnam 1024
+
 #define MACH_TASK_BASIC_INFO 20
 
 #define MACH_TASK_BASIC_INFO_COUNT 12ul
@@ -727,6 +739,10 @@ union wait;
 #define MAP_NORESERVE 64
 
 #define MAP_PRIVATE 2
+
+#define MATH_ERREXCEPT 2
+
+#define MATH_ERRNO 1
 
 #define MAXFLOAT (0x1.fffffe0000000p+127f)
 
@@ -826,17 +842,171 @@ union wait;
 
 #define POSIX_SPAWN_SETSIGMASK 8
 
+#define PRIX16 "hX"
+
+#define PRIX32 "X"
+
+#define PRIX64 "llX"
+
+#define PRIX8 "hhX"
+
+#define PRIXFAST16 "hX"
+
+#define PRIXFAST32 "X"
+
+#define PRIXFAST64 "llX"
+
+#define PRIXFAST8 "hhX"
+
+#define PRIXLEAST16 "hX"
+
+#define PRIXLEAST32 "X"
+
+#define PRIXLEAST64 "llX"
+
+#define PRIXLEAST8 "hhX"
+
+#define PRIXMAX "jX"
+
+#define PRIXPTR "lX"
+
+#define PRId16 "hd"
+
+#define PRId32 "d"
+
 #define PRId64 "lld"
 
+#define PRId8 "hhd"
+
+#define PRIdFAST16 "hd"
+
+#define PRIdFAST32 "d"
+
+#define PRIdFAST64 "lld"
+
+#define PRIdFAST8 "hhd"
+
+#define PRIdLEAST16 "hd"
+
+#define PRIdLEAST32 "d"
+
+#define PRIdLEAST64 "lld"
+
+#define PRIdLEAST8 "hhd"
+
+#define PRIdMAX "jd"
+
 #define PRIdPTR "ld"
+
+#define PRIi16 "hi"
+
+#define PRIi32 "i"
+
+#define PRIi64 "lli"
+
+#define PRIi8 "hhi"
+
+#define PRIiFAST16 "hi"
+
+#define PRIiFAST32 "i"
+
+#define PRIiFAST64 "lli"
+
+#define PRIiFAST8 "hhi"
+
+#define PRIiLEAST16 "hi"
+
+#define PRIiLEAST32 "i"
+
+#define PRIiLEAST64 "lli"
+
+#define PRIiLEAST8 "hhi"
+
+#define PRIiMAX "ji"
+
+#define PRIiPTR "li"
+
+#define PRIo16 "ho"
+
+#define PRIo32 "o"
+
+#define PRIo64 "llo"
+
+#define PRIo8 "hho"
+
+#define PRIoFAST16 "ho"
+
+#define PRIoFAST32 "o"
+
+#define PRIoFAST64 "llo"
+
+#define PRIoFAST8 "hho"
+
+#define PRIoLEAST16 "ho"
+
+#define PRIoLEAST32 "o"
+
+#define PRIoLEAST64 "llo"
+
+#define PRIoLEAST8 "hho"
+
+#define PRIoMAX "jo"
+
+#define PRIoPTR "lo"
+
+#define PRIu16 "hu"
+
+#define PRIu32 "u"
 
 #define PRIu64 "llu"
 
 #define PRIu8 "hhu"
 
+#define PRIuFAST16 "hu"
+
+#define PRIuFAST32 "u"
+
+#define PRIuFAST64 "llu"
+
+#define PRIuFAST8 "hhu"
+
+#define PRIuLEAST16 "hu"
+
+#define PRIuLEAST32 "u"
+
+#define PRIuLEAST64 "llu"
+
+#define PRIuLEAST8 "hhu"
+
+#define PRIuMAX "ju"
+
 #define PRIuPTR "lu"
 
+#define PRIx16 "hx"
+
+#define PRIx32 "x"
+
 #define PRIx64 "llx"
+
+#define PRIx8 "hhx"
+
+#define PRIxFAST16 "hx"
+
+#define PRIxFAST32 "x"
+
+#define PRIxFAST64 "llx"
+
+#define PRIxFAST8 "hhx"
+
+#define PRIxLEAST16 "hx"
+
+#define PRIxLEAST32 "x"
+
+#define PRIxLEAST64 "llx"
+
+#define PRIxLEAST8 "hhx"
+
+#define PRIxMAX "jx"
 
 #define PRIxPTR "lx"
 
@@ -855,6 +1025,8 @@ union wait;
 #define PTHREAD_CREATE_DETACHED 2
 
 #define PTHREAD_MUTEX_RECURSIVE 2
+
+#define RAND_MAX 0x7fffffff
 
 #define RB_AUTOBOOT 0
 
@@ -885,6 +1057,146 @@ union wait;
 #define SA_SIGINFO 64
 
 #define SCHED_FIFO 4
+
+#define SCNd16 "hd"
+
+#define SCNd32 "d"
+
+#define SCNd64 "lld"
+
+#define SCNd8 "hhd"
+
+#define SCNdFAST16 "hd"
+
+#define SCNdFAST32 "d"
+
+#define SCNdFAST64 "lld"
+
+#define SCNdFAST8 "hhd"
+
+#define SCNdLEAST16 "hd"
+
+#define SCNdLEAST32 "d"
+
+#define SCNdLEAST64 "lld"
+
+#define SCNdLEAST8 "hhd"
+
+#define SCNdMAX "jd"
+
+#define SCNdPTR "ld"
+
+#define SCNi16 "hi"
+
+#define SCNi32 "i"
+
+#define SCNi64 "lli"
+
+#define SCNi8 "hhi"
+
+#define SCNiFAST16 "hi"
+
+#define SCNiFAST32 "i"
+
+#define SCNiFAST64 "lli"
+
+#define SCNiFAST8 "hhi"
+
+#define SCNiLEAST16 "hi"
+
+#define SCNiLEAST32 "i"
+
+#define SCNiLEAST64 "lli"
+
+#define SCNiLEAST8 "hhi"
+
+#define SCNiMAX "ji"
+
+#define SCNiPTR "li"
+
+#define SCNo16 "ho"
+
+#define SCNo32 "o"
+
+#define SCNo64 "llo"
+
+#define SCNo8 "hho"
+
+#define SCNoFAST16 "ho"
+
+#define SCNoFAST32 "o"
+
+#define SCNoFAST64 "llo"
+
+#define SCNoFAST8 "hho"
+
+#define SCNoLEAST16 "ho"
+
+#define SCNoLEAST32 "o"
+
+#define SCNoLEAST64 "llo"
+
+#define SCNoLEAST8 "hho"
+
+#define SCNoMAX "jo"
+
+#define SCNoPTR "lo"
+
+#define SCNu16 "hu"
+
+#define SCNu32 "u"
+
+#define SCNu64 "llu"
+
+#define SCNu8 "hhu"
+
+#define SCNuFAST16 "hu"
+
+#define SCNuFAST32 "u"
+
+#define SCNuFAST64 "llu"
+
+#define SCNuFAST8 "hhu"
+
+#define SCNuLEAST16 "hu"
+
+#define SCNuLEAST32 "u"
+
+#define SCNuLEAST64 "llu"
+
+#define SCNuLEAST8 "hhu"
+
+#define SCNuMAX "ju"
+
+#define SCNuPTR "lu"
+
+#define SCNx16 "hx"
+
+#define SCNx32 "x"
+
+#define SCNx64 "llx"
+
+#define SCNx8 "hhx"
+
+#define SCNxFAST16 "hx"
+
+#define SCNxFAST32 "x"
+
+#define SCNxFAST64 "llx"
+
+#define SCNxFAST8 "hhx"
+
+#define SCNxLEAST16 "hx"
+
+#define SCNxLEAST32 "x"
+
+#define SCNxLEAST64 "llx"
+
+#define SCNxLEAST8 "hhx"
+
+#define SCNxMAX "jx"
+
+#define SCNxPTR "lx"
 
 #define SEEK_CUR 1
 
@@ -933,6 +1245,8 @@ union wait;
 #define SIG_BLOCK 1
 
 #define SIG_DFL ((void (*)(int))0l)
+
+#define SIG_ERR ((void (*)(int))(-1l))
 
 #define SIG_IGN ((void (*)(int))1l)
 
@@ -995,6 +1309,8 @@ union wait;
 #define TIOCGWINSZ 0x40087468ul
 
 #define TIOCOUTQ 0x40047473ul
+
+#define TMP_MAX 0x1269ae40
 
 #define UINT32_MAX 0xffffffffu
 
@@ -1073,6 +1389,8 @@ union wait;
 #define __IPHONE_5_0 50000
 
 #define __MAC_10_6 1060
+
+#define math_errhandling 2
 
 enum DYLD_BOOL {
     FALSE = 0,
