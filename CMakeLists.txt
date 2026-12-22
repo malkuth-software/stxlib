@@ -572,6 +572,58 @@ else()
         src/hosted/posix/thread_exit_posix.cpp
         src/hosted/posix/stack_bounds_posix.cpp)
 endif()
+# STXlib's own exception runtime (src/hosted/exceptions/README.md) in place
+# of libc++abi's exception members and libunwind, on the hosts it is written
+# for, where the toolchain links the C++ runtime from static archives
+# (GUI_FORMS_STATIC_CXX_RUNTIME, set by the toolchain file and by nothing
+# else): only there can an archive member be left out of a link. In
+# stxlib_state, because the thread's exceptions are its state and every
+# module that shares it shares the runtime. Windows' form is in
+# src/hosted/windows/msvc_runtime.
+set(stxlib_own_exceptions OFF)
+set(stxlib_exception_arch "")
+if(STXLIB_HOST_FAMILY STREQUAL "macos")
+    set(stxlib_exception_processor "${CMAKE_OSX_ARCHITECTURES}")
+    if(stxlib_exception_processor STREQUAL "")
+        set(stxlib_exception_processor "${CMAKE_SYSTEM_PROCESSOR}")
+    endif()
+    if(stxlib_exception_processor STREQUAL "arm64")
+        set(stxlib_exception_arch arm64)
+    endif()
+elseif(STXLIB_HOST_FAMILY MATCHES "^(glibc|musl)$")
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+        set(stxlib_exception_arch arm64)
+    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+        set(stxlib_exception_arch x64)
+    endif()
+endif()
+if(STXLIB_EXCEPTIONS AND GUI_FORMS_STATIC_CXX_RUNTIME AND NOT stxlib_exception_arch STREQUAL "")
+    set(stxlib_own_exceptions ON)
+    if(CMAKE_CXX_COMPILER_TARGET AND NOT CMAKE_ASM_COMPILER_TARGET)
+        set(CMAKE_ASM_COMPILER_TARGET "${CMAKE_CXX_COMPILER_TARGET}")
+    endif()
+    enable_language(ASM)
+    list(APPEND STXLIB_STATE_SOURCES
+        src/hosted/exceptions/catch_table.cpp
+        src/hosted/exceptions/core.cpp
+        src/hosted/exceptions/dwarf_frames.cpp
+        src/hosted/exceptions/entries_${stxlib_exception_arch}.S
+        src/hosted/exceptions/guarded.cpp
+        src/hosted/exceptions/host_posix.cpp
+        src/hosted/exceptions/outside_walk.cpp
+        src/hosted/exceptions/symbols_itanium.cpp
+        src/hosted/exceptions/types_itanium.cpp)
+    if(STXLIB_HOST_FAMILY STREQUAL "macos")
+        list(APPEND STXLIB_STATE_SOURCES src/hosted/exceptions/frames_macos.cpp)
+    else()
+        list(APPEND STXLIB_STATE_SOURCES src/hosted/exceptions/frames_elf.cpp)
+    endif()
+    # Its calls of code that may not throw are guarded by its one file built
+    # with exceptions.
+    list(APPEND STXLIB_EXCEPTION_RECORDER src/hosted/exceptions/guarded.cpp)
+endif()
+message(STATUS "STXlib's own exception runtime: ${stxlib_own_exceptions}")
+
 if(STXLIB_STATE_SHARED)
     add_library(stxlib_state SHARED ${STXLIB_STATE_SOURCES})
     target_compile_definitions(stxlib_state PUBLIC STXLIB_STATE_SHARED)
@@ -612,6 +664,26 @@ target_compile_definitions(stxlib_state PRIVATE
     $<$<BOOL:${stxlib_tags_on}>:STXLIB_ALLOCATION_TAGS>)
 target_compile_options(stxlib_state PRIVATE ${stxlib_warnings} -fno-exceptions)
 target_link_libraries(stxlib_state PRIVATE Threads::Threads)
+if(stxlib_own_exceptions)
+    target_compile_definitions(stxlib_state PRIVATE STXLIB_STATIC_CXX_RUNTIME)
+    # A function of ours without an unwind record stops an exception that
+    # reaches it, and clang leaves them out of -fno-exceptions code on Apple.
+    # The synchronous form there: a record that follows each epilogue has no
+    # compact encoding.
+    if(APPLE)
+        set(stxlib_unwind_tables -funwind-tables)
+    else()
+        set(stxlib_unwind_tables -fasynchronous-unwind-tables)
+    endif()
+    target_compile_options(stxlib_state PUBLIC $<$<NOT:$<COMPILE_LANGUAGE:ASM>>:${stxlib_unwind_tables}>)
+    target_link_libraries(stxlib_state PUBLIC ${CMAKE_DL_LIBS})
+    if(STXLIB_STATE_SHARED AND NOT APPLE)
+        # Under a version of their own, so that another C++ runtime's library
+        # in the process never binds to them.
+        target_link_options(stxlib_state PRIVATE
+            "LINKER:--version-script=${CMAKE_CURRENT_SOURCE_DIR}/src/hosted/exceptions/exports.map")
+    endif()
+endif()
 # Never unloaded under a thread whose block it holds (thread_exit_windows.cpp
 # pins the DLL the same way).
 if(STXLIB_STATE_SHARED AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -899,6 +971,9 @@ target_compile_options(stxlib_boundary PRIVATE ${stxlib_warnings} -fno-exception
 # frame records always.
 set(stxlib_frame_pointers $<$<BOOL:${stxlib_shadow_on}>:-fno-omit-frame-pointer>)
 target_compile_options(stxlib_boundary PRIVATE ${stxlib_frame_pointers})
+if(stxlib_own_exceptions)
+    target_compile_definitions(stxlib_boundary PRIVATE STXLIB_STATIC_CXX_RUNTIME)
+endif()
 if(STXLIB_EXCEPTIONS)
     set_source_files_properties(${STXLIB_EXCEPTION_RECORDER} PROPERTIES COMPILE_OPTIONS "-fexceptions")
 else()
@@ -956,7 +1031,10 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "glibc")
 #endif
 int main() { return 0; }
 ]=] stxlib_libcxx_on_glibc)
-    if(stxlib_libcxx_on_glibc)
+    # With STXlib's own exception runtime no exception of ours uses any
+    # _Unwind_ function, and its personality reads libgcc_s's contexts with
+    # libgcc_s's functions.
+    if(stxlib_libcxx_on_glibc AND NOT stxlib_own_exceptions)
         # The shared object by its file name: `-lgcc_s` finds libgcc_s.so, which on
         # Debian and Ubuntu is a linker script naming libgcc.a too, so the static
         # archive came ahead of STXlib's own outline-atomics helpers and both
@@ -3121,6 +3199,37 @@ if(STXLIB_TESTS)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/console_process_check.cmake)
     endif()
 
+    # Throwing, catching and unwinding (tests/exceptions): one program with
+    # one expected output, whichever C++ runtime it runs on, so a build on
+    # the toolchain's own runtime checks the expectations and a build on
+    # STXlib's checks the runtime.
+    if(STXLIB_EXCEPTIONS AND NOT WIN32 AND NOT STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        add_executable(stxlib_exception_conformance tests/exceptions/conformance.cpp)
+        target_link_libraries(stxlib_exception_conformance PRIVATE stxlib::boundary)
+        target_compile_options(stxlib_exception_conformance PRIVATE ${stxlib_test_warnings} -fexceptions -frtti)
+        add_test(NAME stxlib_exception_all
+            COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:stxlib_exception_conformance> -DMODE=all
+                    -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/conformance.expected
+                    -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/compare.cmake)
+        if(stxlib_own_exceptions)
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS tests/exceptions/modes.txt)
+            file(STRINGS tests/exceptions/modes.txt stxlib_exception_modes REGEX "^[a-z]")
+            foreach(entry IN LISTS stxlib_exception_modes)
+                string(REGEX MATCH "^([a-z_]+)[|]([^|]*)[|](.*)$" entry "${entry}")
+                add_test(NAME stxlib_exception_${CMAKE_MATCH_1}
+                    COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:stxlib_exception_conformance>
+                            -DMODE=${CMAKE_MATCH_1} "-DAFTER=${CMAKE_MATCH_2}" "-DREPORT=${CMAKE_MATCH_3}"
+                            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/compare.cmake)
+            endforeach()
+        endif()
+        # The reserve a throw takes when memory has run out, against a model.
+        add_executable(stxlib_exception_reserve_tests tests/exceptions/reserve_tests.cpp)
+        target_link_libraries(stxlib_exception_reserve_tests PRIVATE stxlib::boundary Threads::Threads)
+        target_include_directories(stxlib_exception_reserve_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_options(stxlib_exception_reserve_tests PRIVATE ${stxlib_test_warnings})
+        add_test(NAME stxlib_exception_reserve_tests COMMAND stxlib_exception_reserve_tests)
+    endif()
+
     # Two modules, one state (tests/two_module_tests.cpp): a shared library
     # with its own hidden copy of the boundary, and an executable with
     # another; an exception thrown in the executable unwinds a frame opened
@@ -3401,6 +3510,11 @@ if(STXLIB_TESTS)
                 set(stxlib_exception_allowed --allow exception_shadow.cpp --allow optional_copy.cpp
                     --allow current_exception.cpp)
             endif()
+            if(stxlib_own_exceptions)
+                # The runtime itself defines them.
+                list(APPEND stxlib_exception_allowed --allow entries_ --allow frames_macos.cpp --allow frames_elf.cpp
+                    --allow guarded.cpp --allow symbols_itanium.cpp)
+            endif()
             add_test(NAME stxlib_no_exception_symbols
                 COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_no_exceptions.py
                         --nm ${CMAKE_NM}
@@ -3595,7 +3709,7 @@ install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/third_party/whatwg-entities/LICENSE
 option(STXLIB_MSVC_RUNTIME "Build STXlib's startup shim and C++ runtime for the x64 and arm64 MSVC targets (unproven)" OFF)
 if(STXLIB_MSVC_RUNTIME)
     if(NOT WIN32 OR MINGW OR NOT CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
-        message(FATAL_ERROR "STXLIB_MSVC_RUNTIME is for x86_64-pc-windows-msvc or aarch64-pc-windows-msvc with clang only")
+        message(FATAL_ERROR "STXLIB_MSVC_RUNTIME is for <x86_64|aarch64>-<pc|stx>-windows-msvc with clang only")
     endif()
     # The runtime's thunks and setjmp are assembly (thunks_<arch>.S,
     # setjmp_<arch>.S); a language is enabled in the highest directory that
@@ -3603,8 +3717,12 @@ if(STXLIB_MSVC_RUNTIME)
     include("${CMAKE_CURRENT_SOURCE_DIR}/src/hosted/windows/windows_arch.cmake")
     set(CMAKE_ASM_COMPILER_TARGET "${STXLIB_WINDOWS_TRIPLE}")
     enable_language(ASM)
-    # The startup shim's probes follow STXlib's own tests switch.
+    # The startup shim's probes follow STXlib's own tests switch. They link
+    # Microsoft's vcruntime, which cannot serve the stx target's exceptions.
     set(STXLIB_MSVC_STARTUP_TESTS ${STXLIB_TESTS})
+    if(STXLIB_WINDOWS_STX_EXCEPTIONS)
+        set(STXLIB_MSVC_STARTUP_TESTS OFF)
+    endif()
     add_subdirectory(src/hosted/windows_msvc_startup)
     add_subdirectory(src/hosted/windows/msvc_runtime)
     message(STATUS "STXlib MSVC startup shim and C++ runtime: ON (unproven)")

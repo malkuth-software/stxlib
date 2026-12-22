@@ -72,6 +72,7 @@ LIBCXX_INPUTS: tuple[str, ...] = ('tools/windows_libcxx', 'tools/windows_own_run
 # What the own runtime's build reads from this checkout besides libc++: its sources (the startup,
 # the C++ runtime, the builtins, the import library definitions), the toolchain file and this tool.
 RUNTIME_INPUTS: tuple[str, ...] = ('src/hosted/windows', 'src/hosted/windows_msvc_startup',
+                                   'src/hosted/exceptions',
                                    'cmake/windows-msvc-own.cmake', 'tools/windows_own_runtime.py')
 # The Windows targets: architecture -> (triple, CMAKE_SYSTEM_PROCESSOR).
 ARCHES: dict[str, tuple[str, str]] = {'x64': ('x86_64-pc-windows-msvc', 'AMD64'),
@@ -107,6 +108,18 @@ def default_arch() -> str:
     return 'x64'
 
 
+def windows_target(arch: str) -> str:
+    """The triple to build for: GUI_FORMS_WINDOWS_TARGET, which the toolchain file reads too
+    (cmake/windows-msvc-own.cmake), naming a compiler's stx target, else ARCHES' own."""
+    target: str = ARCHES[arch][0]
+    given: str = os.environ.get('GUI_FORMS_WINDOWS_TARGET', '').strip()
+    if given in ('', target):
+        return target
+    if given != target.replace('-pc-', '-stx-'):
+        raise SystemExit(f'GUI_FORMS_WINDOWS_TARGET is {given}, which is not a target for {arch}')
+    return given
+
+
 def tree_digest(relative: str) -> str:
     """The sha256 of every file under ROOT/relative (or of that file), by path and content."""
     base: Path = ROOT / relative
@@ -121,6 +134,8 @@ def tree_digest(relative: str) -> str:
 
 def libcxx_stamp(arch: str) -> dict[str, str]:
     stamp: dict[str, str] = {'llvm': LLVM_SOURCE_SHA256, 'arch': arch}
+    if windows_target(arch) != ARCHES[arch][0]:
+        stamp['target'] = windows_target(arch)
     relative: str
     for relative in LIBCXX_INPUTS:
         stamp[relative] = tree_digest(relative)
@@ -297,7 +312,7 @@ def build_libcxx(out: Path, jobs: int, arch: str) -> Path:
     shutil.rmtree(out / 'libcxx-tree', ignore_errors=True)
     environment: dict[str, str] = dict(own_environment(), LLVM_SRC=llvm_source.as_posix(),
                                        BUILD_DIR=(out / 'libcxx-tree').as_posix(), PREFIX=prefix.as_posix(),
-                                       JOBS=str(jobs), TARGET=ARCHES[arch][0])
+                                       JOBS=str(jobs), TARGET=windows_target(arch))
     run('sh', script, environment=environment)
     # The licence every image that embeds libc++ ships.
     shutil.copyfile(llvm_source / 'libcxx/LICENSE.TXT', prefix / 'LICENSE.TXT')

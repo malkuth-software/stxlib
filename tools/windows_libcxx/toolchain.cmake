@@ -17,16 +17,16 @@
 # here, and libc++ is a static library.
 
 set(STXLIB_LIBCXX_TARGET "x86_64-pc-windows-msvc" CACHE STRING "The Windows triple libc++ is built for")
-if(STXLIB_LIBCXX_TARGET STREQUAL "x86_64-pc-windows-msvc")
+if(STXLIB_LIBCXX_TARGET MATCHES "^x86_64-(pc|stx)-windows-msvc$")
     set(CMAKE_SYSTEM_PROCESSOR "AMD64")
-elseif(STXLIB_LIBCXX_TARGET STREQUAL "aarch64-pc-windows-msvc")
+elseif(STXLIB_LIBCXX_TARGET MATCHES "^aarch64-(pc|stx)-windows-msvc$")
     # CMake keeps a toolchain's processor only with a system name
     # (CMakeDetermineSystem.cmake); nothing is run while libc++ is built, so
     # the cross-compiling mark this sets costs nothing.
     set(CMAKE_SYSTEM_NAME Windows)
     set(CMAKE_SYSTEM_PROCESSOR "ARM64")
 else()
-    message(FATAL_ERROR "libc++ is built here for x86_64-pc-windows-msvc or aarch64-pc-windows-msvc, not ${STXLIB_LIBCXX_TARGET}")
+    message(FATAL_ERROR "libc++ is built here for <x86_64|aarch64>-<pc|stx>-windows-msvc, not ${STXLIB_LIBCXX_TARGET}")
 endif()
 
 find_program(_stx_clang NAMES clang REQUIRED)
@@ -96,5 +96,9 @@ file(TO_CMAKE_PATH "${_stx_resource}/include" _stx_resource_include)
 # generated include folder).
 # api_gaps.h: Windows API names libc++ needs that the API headers lack yet.
 set(_stx_flags "-nostdinc -isystem \"${_stx_resource_include}\" -isystem \"${STXLIB_CRT_INCLUDE}\" -isystem \"${STXLIB_API_INCLUDE}\" -include \"${CMAKE_CURRENT_LIST_DIR}/api_gaps.h\" -D_WIN32_WINNT=0x0A00 -DWINVER=0x0A00")
+if(STXLIB_LIBCXX_TARGET MATCHES "-stx-")
+    # Every function needs an unwind record (cmake/windows-msvc-own.cmake).
+    string(APPEND _stx_flags " -fasynchronous-unwind-tables")
+endif()
 set(CMAKE_C_FLAGS_INIT "${_stx_flags}")
 set(CMAKE_CXX_FLAGS_INIT "${_stx_flags}")

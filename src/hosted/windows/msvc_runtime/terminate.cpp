@@ -13,6 +13,11 @@
 
 #include "runtime_state.hpp"
 
+#include "hosted/exceptions/selection.hpp"
+#if defined(STXLIB_OWN_EXCEPTIONS)
+#include "hosted/exceptions/runtime.hpp"
+#endif
+
 #include "stxlib/detail/early_exit.hpp"
 
 #include <atomic>
@@ -47,7 +52,11 @@ constinit std::atomic<UnexpectedHandler> unexpected_handler{nullptr};
 extern "C" {
 
 [[noreturn]] void __std_terminate() {
+#if defined(STXLIB_OWN_EXCEPTIONS)
+    stxlib::exceptions::terminate_program(); // names the exception first
+#else
     stxlib::msvc_runtime::terminate_now();
+#endif
 }
 
 int _purecall() {
@@ -78,7 +87,9 @@ void unexpected() {  // declared noreturn by eh.h
 
 // For a startup's SetUnhandledExceptionFilter (Microsoft Learn,
 // "SetUnhandledExceptionFilter function"): a C++ exception that reached no
-// handler terminates; anything else goes on to the system's default.
+// handler terminates; anything else goes on to the system's default. On the
+// stx target our own exceptions never reach the system, so one that does is
+// another runtime's.
 LONG WINAPI stxlib_msvc_unhandled_exception_filter(EXCEPTION_POINTERS* const pointers) {
     const EXCEPTION_RECORD* const record = (*pointers).ExceptionRecord;
     if (record != nullptr && stxlib::msvc_runtime::is_cxx_exception(*record)) stxlib::msvc_runtime::terminate_now();

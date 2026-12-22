@@ -11,6 +11,8 @@
 
 #include "runtime_state.hpp"
 
+#include "hosted/exceptions/selection.hpp"
+
 #include <atomic>
 #include <exception>
 #include <new>
@@ -25,6 +27,8 @@ void raise_bad_cast() {
 void raise_bad_typeid() {
     throw std::bad_typeid();
 }
+
+#if !defined(STXLIB_OWN_EXCEPTIONS) // the exception runtime's reserve takes its place
 
 namespace {
 
@@ -55,5 +59,7 @@ void* bad_alloc_object(const ThrowInfo** const info) noexcept {
     *info = static_cast<const ThrowInfo*>(__GetExceptionInfo(*object));
     return object;
 }
+
+#endif
 
 } // namespace stxlib::msvc_runtime

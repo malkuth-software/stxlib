@@ -1,0 +1,42 @@
+; The shared runtime's exports (stxlib_msvc_runtime.dll) on
+; <arch>-stx-windows-msvc: what our clang's code and libc++
+; (_LIBCPP_NO_VCRUNTIME) import, with STXlib's own exception runtime
+; (src/hosted/exceptions). stxlib_msvc_runtime.def is the pc target's list
+; and says what each module links for itself instead.
+LIBRARY stxlib_msvc_runtime
+EXPORTS
+    __stx_throw
+    __stx_rethrow
+    __stx_personality_v1
+    _Unwind_Resume
+    __cxa_allocate_exception
+    __cxa_free_exception
+    __cxa_get_exception_ptr
+    __cxa_begin_catch
+    __cxa_end_catch
+    ; An image's mark asks which runtime it reaches (module_mark.hpp).
+    stxlib_exception_runtime_identity
+    ; STXlib's exception recorder (src/hosted/cxx_runtime/current_exception.cpp).
+    stxlib_exception_current_trace
+    stxlib_msvc_current_exception_type_name
+    __uncaught_exceptions
+    __std_terminate
+    ; Structured exceptions and setjmp, for system faults and C code.
+    __C_specific_handler
+    _setjmp
+    _setjmpex
+    longjmp
+    __RTtypeid
+    __RTDynamicCast
+    __RTCastToVoid
+    _purecall
+    set_unexpected
+    _get_unexpected
+    unexpected
+    ; The exception_ptr bridge libc++ 23 calls (tools/windows_libcxx/exception_pointer_stx.ipp).
+    ?capture_current@msvc_runtime@stxlib@@YAPEAXXZ
+    ?capture_object@msvc_runtime@stxlib@@YAPEAXPEBX0@Z
+    ?retain_exception@msvc_runtime@stxlib@@YAXPEAX@Z
+    ?release_exception@msvc_runtime@stxlib@@YAXPEAX@Z
+    ?rethrow_captured@msvc_runtime@stxlib@@YAXPEAX@Z
+    stxlib_msvc_unhandled_exception_filter
