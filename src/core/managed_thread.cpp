@@ -1002,23 +1002,24 @@ constexpr Duration leaving_wait = Duration::milliseconds(200);
 // its arena is out. A thread that is still ending may have blocks out and
 // give them back as it ends (its thread-local objects: on Windows after
 // the run left), so a held arena counts as leaving until the thread is
-// gone; blocks still out after that are another thread's, with no end to
-// wait for.
+// gone, and for leaving_wait after the run finished: the last blocks may be
+// back but not yet drained by the supervisor. Blocks out longer than that
+// are another thread's, with no end to wait for. A slot that is free counts
+// too: it was freed since take_slot looked, or its last holder is giving
+// its pages back (drop_holder).
 bool slot_leaving(const Registry& known) noexcept {
+    const i64 now = now_ns();
     for (u32 index = 0; index < known.slot_count; ++index) {
         const Slot& slot = slot_at(known, index);
         const u32 phase = slot.phase.load(std::memory_order_acquire);
-        // Free, but its generation has not moved on: the last holder is
-        // giving its pages back (drop_holder).
-        if (phase == static_cast<u32>(Phase::free) &&
-            (known.generations[index].load(std::memory_order_acquire) & 1U) != 0) {
-            return true;
-        }
+        if (phase == static_cast<u32>(Phase::free)) return true;
         if (phase != static_cast<u32>(Phase::live)) continue;
         if (slot.reclaimed_done.load(std::memory_order_acquire) == 0) continue;
         const u32 holders = slot.holders.load(std::memory_order_acquire);
         if ((holders & owner_holds) != 0) continue;
-        if ((holders & run_holds) == 0 && slot.arena.in_use.load(std::memory_order_acquire) != 0) continue;
+        const bool recent =
+            now - slot.finished_ns.load(std::memory_order_relaxed) < leaving_wait.count_nanoseconds();
+        if ((holders & run_holds) == 0 && !recent && slot.arena.in_use.load(std::memory_order_acquire) != 0) continue;
         return true;
     }
     return false;
