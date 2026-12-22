@@ -33,7 +33,8 @@ extern const int _fltused = 0x9875;
 // Marks the image as ours to the exception runtime (module_mark.hpp): here
 // because every image's entry point brings this file in.
 __attribute__((used, section(".stxmod"))) extern const stxlib::exceptions::ModuleMark stxlib_exception_module_mark = {
-    stxlib::exceptions::module_mark_magic, &__stx_personality_v1, &stxlib_exception_runtime_identity};
+    stxlib::exceptions::module_mark_magic, &__stx_personality_v1, &stxlib_exception_runtime_identity,
+    &terminate};
 #endif
 
 }  // extern "C"

@@ -17,6 +17,22 @@ constinit const stxlib::u8 runtime_identity = 1;
 
 } // namespace
 
+namespace stxlib::exceptions {
+
+// No other runtime's exception enters our code here: the personality below
+// stops the program in the search. What reaches these is a damaged header.
+void resume_foreign(Header* const header) noexcept {
+    static_cast<void>(header);
+    stop("a cleanup went on with something that is not an exception of ours", nullptr);
+}
+
+void rethrow_foreign(Header* const header) noexcept {
+    static_cast<void>(header);
+    stop("a bare throw found something that is not an exception of ours", nullptr);
+}
+
+} // namespace stxlib::exceptions
+
 extern "C" {
 
 const void* stxlib_exception_runtime_identity() noexcept {

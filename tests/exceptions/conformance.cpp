@@ -629,7 +629,7 @@ void threads() {
     line("threads", sums[0], sums[1], sums[2], sums[3]);
 }
 
-int run_all() {
+int run_all(const bool stock) {
     line("which", which(throw_nothing), which(throw_both), which(throw_int), which(throw_diamond), which(throw_pointer),
          which(throw_null));
     line("which2", which(throw_text), which(throw_enum), which(throw_ambiguous), which(throw_hidden), which(throw_big));
@@ -649,7 +649,7 @@ int run_all() {
     line("constructing", constructed, guards);
     line("uncaught", uncaught_counts(), std::uncaught_exceptions());
     captured();
-    line("captured-pointer", captured_pointer());
+    if (!stock) line("captured-pointer", captured_pointer());
     line("rethrown", rethrown(50));
     line("classified", classified(throw_int), classified(throw_both), classified(throw_enum));
     line("passed-on", passed_on(false), passed_on(true));
@@ -732,7 +732,10 @@ void stopping(const char* const mode) {
 
 int main(const int count, char** const arguments) {
     const char* const mode = count > 1 ? arguments[1] : "all";
-    if (std::strcmp(mode, "all") == 0) return run_all();
+    if (std::strcmp(mode, "all") == 0) return run_all(false);
+    // libc++abi and libstdc++ crash when a thrown pointer is kept, thrown again
+    // and caught by reference, so their run leaves that case out.
+    if (std::strcmp(mode, "stock") == 0) return run_all(true);
     line("before the throw");
     try {
         // A handler for what no mode throws: ours, passed over by the search.

@@ -41,6 +41,7 @@ void release_storage(void* const block) noexcept {
 void write_error(const char* const text, const usize count) noexcept {
     usize done = 0;
     while (done < count) {
+        // stxc-wait: host-unbounded the last report of a program that is stopping; no io layer is safe to use there
         const ssize_t written = ::write(STDERR_FILENO, text + done, count - done);
         if (written <= 0) return; // no place to say so
         done += static_cast<usize>(written);

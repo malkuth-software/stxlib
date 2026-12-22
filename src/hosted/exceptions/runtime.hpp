@@ -92,6 +92,11 @@ struct Frame final {
     u32 encoding{0};               // an entry small enough to be a number
 };
 
+#if defined(_WIN32)
+// terminate of the program's own image, when that is an image of ours other
+// than the runtime's; else null.
+[[nodiscard]] void (*program_terminate() noexcept)();
+#endif
 // The image holding `address`; false when none does.
 [[nodiscard]] bool find_module(uptr address, Module& module) noexcept;
 // The entry for the function holding `address`; false when the image has none.

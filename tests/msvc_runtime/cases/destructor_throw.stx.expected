@@ -1,0 +1,5 @@
+thrower destructor throws
+destructor throw without unwinding caught 2
+thrower destructor throws
+terminate handler
+exit 3

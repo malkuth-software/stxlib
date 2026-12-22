@@ -55,6 +55,14 @@ const ModuleMark* find_mark(const uptr base) noexcept {
 
 } // namespace
 
+void (*program_terminate() noexcept)() {
+    const uptr base = reinterpret_cast<uptr>(GetModuleHandleW(nullptr));
+    if (base == reinterpret_cast<uptr>(&__ImageBase)) return nullptr;
+    const ModuleMark* const mark = find_mark(base);
+    if (mark == nullptr || (*mark).runtime() != stxlib_exception_runtime_identity()) return nullptr;
+    return (*mark).terminate;
+}
+
 bool find_module(const uptr address, Module& module) noexcept {
     void* found = nullptr;
     if (RtlPcToFileHeader(reinterpret_cast<void*>(address), &found) == nullptr) return false;

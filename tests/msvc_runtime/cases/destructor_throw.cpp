@@ -1,5 +1,7 @@
 // A destructor that throws while another exception unwinds its frame:
-// std::terminate ([except.terminate]p1).
+// std::terminate ([except.terminate]p1). On the stx target, as on macOS and
+// Linux, that destructor's body runs up to its throw; the funclet runtimes
+// stop before it (destructor_throw.stx.expected).
 
 #include "case_support.hpp"
 

@@ -3,7 +3,8 @@
 // The mark that tells our images from others on Windows. The startup library
 // puts one in every image linked with our toolchain (src/hosted/
 // windows_msvc_startup/sections.cpp), in its own section: how that image
-// names our personality, and which runtime it reaches. Two images are one
+// names our personality, which runtime it reaches, and its own C library's
+// terminate, which holds the handler that image's code set. Two images are one
 // program's only when both reach the same runtime; an image with a runtime
 // of its own is foreign to this one. No headers of the C++ library, which
 // the startup library is built before.
@@ -17,6 +18,7 @@ struct ModuleMark final {
     unsigned long long magic;
     int (*personality)(void*, void*, void*, void*);
     const void* (*runtime)();
+    void (*terminate)();
 };
 
 } // namespace stxlib::exceptions

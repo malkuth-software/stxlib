@@ -1,15 +1,18 @@
 # Runs one mode of the exception conformance program (conformance.cpp).
 #   PROGRAM   the program
-#   MODE      all, or a mode of modes.txt
+#   MODE      all; stock, which is all without captured-pointer; or a mode of modes.txt
 #   EXPECTED  the file the output of `all` must equal
 #   AFTER     for the other modes, stdout after "before the throw"
 #   REPORT    for the other modes, a pattern stderr must match
 execute_process(COMMAND "${PROGRAM}" "${MODE}" RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors)
 string(REPLACE "\r\n" "\n" output "${output}")
-if(MODE STREQUAL "all")
+if(MODE MATCHES "^(all|stock)$")
     file(READ "${EXPECTED}" expected)
+    if(MODE STREQUAL "stock")
+        string(REGEX REPLACE "captured-pointer [0-9]+\n" "" expected "${expected}")
+    endif()
     if(NOT result EQUAL 0)
-        message(FATAL_ERROR "all ended with ${result}\n${output}${errors}")
+        message(FATAL_ERROR "${MODE} ended with ${result}\n${output}${errors}")
     endif()
 else()
     set(expected "before the throw\n")

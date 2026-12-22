@@ -3210,8 +3210,12 @@ if(STXLIB_TESTS)
         add_executable(stxlib_exception_conformance tests/exceptions/conformance.cpp)
         target_link_libraries(stxlib_exception_conformance PRIVATE stxlib::boundary)
         target_compile_options(stxlib_exception_conformance PRIVATE ${stxlib_test_warnings} -fexceptions -frtti)
+        set(stxlib_exception_mode stock)
+        if(stxlib_own_exceptions)
+            set(stxlib_exception_mode all)
+        endif()
         add_test(NAME stxlib_exception_all
-            COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:stxlib_exception_conformance> -DMODE=all
+            COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:stxlib_exception_conformance> -DMODE=${stxlib_exception_mode}
                     -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/conformance.expected
                     -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/compare.cmake)
         if(stxlib_own_exceptions)

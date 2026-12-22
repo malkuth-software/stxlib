@@ -130,6 +130,8 @@ def matches_expected(case: str, ours_bin: pathlib.Path, log_dir: pathlib.Path,
         return False
     output, code = run_program(program, log_dir, f"ours_{case}")
     expected = (expected_file or CASES_DIR / f"{case}.expected").read_text(encoding="utf-8").rstrip("\n").split("\n")
+    # A last line "exit <code>" is the exit code of a case that ends by std::terminate.
+    wanted_code = int(expected.pop().split()[1]) if expected[-1].startswith("exit ") else 0
     actual = output.rstrip("\n").split("\n")
     for index in range(max(len(expected), len(actual))):
         wanted = expected[index] if index < len(expected) else "<end>"
@@ -137,10 +139,10 @@ def matches_expected(case: str, ours_bin: pathlib.Path, log_dir: pathlib.Path,
         if got not in wanted.split(" || "):
             print(f"DIFFER  {case}: line {index + 1}: expected {wanted!r} ours {got!r}")
             return False
-    if code != 0:
-        print(f"DIFFER  {case}: exit {code}")
+    if code != wanted_code:
+        print(f"DIFFER  {case}: exit {code}, expected {wanted_code}")
         return False
-    print(f"match   {case} expected (exit 0)")
+    print(f"match   {case} expected (exit {code})")
     return True
 
 

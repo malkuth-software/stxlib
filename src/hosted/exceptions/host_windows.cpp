@@ -75,10 +75,18 @@ void release_storage(void* const block) noexcept {
 
 void write_error(const char* const text, const usize count) noexcept {
     DWORD written = 0;
+    // stxc-wait: host-unbounded the last report of a program that is stopping; no io layer is safe to use there
     WriteFile(GetStdHandle(STD_ERROR_HANDLE), text, static_cast<DWORD>(count), &written, nullptr);
 }
 
 void run_terminate_handler() noexcept {
+    // Each image has its own C library, and std::set_terminate keeps the
+    // handler there: a shared runtime asks the program's, not its own.
+    void (*const of_program)() = program_terminate();
+    if (of_program != nullptr) {
+        STXLIB_EARLY_EXIT_WHOLE("the thread's record says the program is stopping");
+        of_program();
+    }
     msvc_runtime::terminate_now(); // the C library runs the handler, then aborts
 }
 

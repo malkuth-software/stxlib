@@ -267,6 +267,8 @@ namespace {
 
 using Handler = void (*)();
 
+static_assert(std::atomic<Handler>::is_always_lock_free, "atomic of a function pointer must be lock-free");
+
 constinit std::atomic<Handler> terminate_handler{nullptr};
 constinit std::atomic<Handler> new_handler{nullptr};
 
