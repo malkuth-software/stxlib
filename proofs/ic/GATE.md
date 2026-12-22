@@ -26,25 +26,25 @@ Run: 20000 legal and 20000 misuse cases of up to 48 steps per component, seed 0x
 | stxlib::io::Loop | 15 | 9 of 12 | 10 + 12 | not run | not run | not run | not run | 20 / 21 (1 open, covered by blocks or tests) |
 | stxlib::io::LoopThread | 2 | 3 of 4 | 4 + 2 | not run | not run | not run | not run | 1 / 3 (2 open, covered by blocks or tests) |
 | stxlib::io::Stopping | 1 | 1 of 1 | 2 + 1 | not run | not run | not run | not run | 1 / 2 (1 open, covered by blocks or tests) |
-| stxlib::ManagedThread | 0 | 2 of 2 | 3 + 0 | not run | not run | not run | not run | 0 / 1 (1 open, covered by blocks or tests) |
+| stxlib::ManagedThread | 0 | 2 of 2 | 3 + 0 | not run | not run | not run | not run | 1 / 1 |
 | stxlib::memory | 2 | 6 of 6 | 7 + 2 | 1 of 1 | 5 of 6 | 0 / 0 | 0 | 4 / 5 (1 open, covered by blocks or tests) |
-| stxlib::Mutex | 3 | 3 of 3 | 4 + 3 | 2 of 2 | 5 of 3 | 0 / 0 | 0 | 0 / 6 (6 open, covered by blocks or tests) |
+| stxlib::Mutex | 3 | 3 of 3 | 4 + 3 | 2 of 2 | 5 of 3 | 0 / 0 | 0 | 6 / 6 |
 | stxlib::RecursiveMutex | 1 | 3 of 4 | 4 + 0 | 2 of 2 | 8 of 6 | 0 / 0 | 0 | 3 / 3 |
 | stxlib::settings::Schema | 4 | 5 of 5 | 6 + 4 | not run | not run | not run | not run | 4 / 4 |
 | stxlib::settings::Store | 4 | 5 of 6 | 6 + 4 | not run | not run | not run | not run | 4 / 4 |
 | stxlib::StopCallback | 1 | 1 of 1 | 1 + 1 | 0 of 3 | 0 of 3 | 0 / 0 | 0 | 1 / 1 |
 | stxlib::StopSource | 1 | 5 of 6 | 6 + 1 | 3 of 3 | 17 of 14 | 0 / 0 | 0 | 2 / 2 |
 | stxlib::StopToken | 0 | 2 of 4 | 3 + 0 | 1 of 3 | 3 of 6 | 0 / 0 | 0 | 0 / 0 |
-| stxlib::AtomicPool | 10 | 6 of 6 | 7 + 10 | 3 of 3 | 16 of 13 | 0 / 0 | 0 | 17 / 18 (1 open, covered by blocks or tests) |
+| stxlib::AtomicPool | 10 | 6 of 6 | 7 + 10 | 3 of 3 | 16 of 13 | 0 / 0 | 0 | 18 / 18 |
 | stxlib::Thread | 4 | 5 of 5 | 6 + 4 | 2 of 2 | 10 of 8 | 0 / 0 | 0 | 8 / 8 |
 | stxlib::UniqueLock | 6 | 7 of 11 | 8 + 6 | 3 of 3 | 18 of 15 | 0 / 0 | 0 | 10 / 10 |
 | stxlib::Vector | 9 | 22 of 22 | 23 + 10 | 1 of 1 | 23 of 22 | 0 / 0 | 0 | 10 / 10 |
-| stxlib::io::detail::Lane | 21 | 8 of 8 | 9 + 21 | not run | not run | not run | not run | 28 / 29 (1 open, covered by blocks or tests) |
+| stxlib::io::detail::Lane | 21 | 8 of 8 | 9 + 21 | not run | not run | not run | not run | 29 / 29 |
 | stxlib::io::detail::ListenerMachine | 26 | 8 of 8 | 9 + 26 | not run | not run | not run | not run | 33 / 33 |
-| stxlib::io::detail::StreamLife | 20 | 6 of 6 | 7 + 20 | not run | not run | not run | not run | 25 / 26 (1 open, covered by blocks or tests) |
+| stxlib::io::detail::StreamLife | 20 | 6 of 6 | 7 + 20 | not run | not run | not run | not run | 26 / 26 |
 | stxlib::io::detail::ReceiveDirection | 93 | 14 of 14 | 15 + 93 | not run | not run | not run | not run | 106 / 106 |
 | stxlib::io::detail::SendDirection | 78 | 13 of 13 | 14 + 78 | not run | not run | not run | not run | 90 / 90 |
-| stxlib::stx_minmallocpp | 2 | 4 of 7 | 5 + 5 | not run | not run | not run | not run | 29 / 32 (3 open, covered by blocks or tests) |
+| stxlib::stx_minmallocpp | 2 | 4 of 7 | 5 + 5 | not run | not run | not run | not run | 31 / 32 (1 open, covered by blocks or tests) |
 
 ## Calls the engine does not drive
 

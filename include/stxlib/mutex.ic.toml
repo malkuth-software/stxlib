@@ -21,14 +21,21 @@ initial = "free"
 # The states as conditions over the Mutex's members, for the calling thread,
 # in builds with lock checks (STXLIB_LOCK_CHECKS), the builds where the
 # requirements are checked (the engine's requirement_guard says the same).
+# The word's top bit marks a mutex a crashed ManagedThread left held; it is
+# not part of the holder.
 [represents]
-states = { free = "owner_ != current_thread().value()", held = "owner_ == current_thread().value()" }
+states = { free = "(owner_ & ~managed::broken_mutex_mark) != current_thread().value()", held = "(owner_ & ~managed::broken_mutex_mark) == current_thread().value()" }
 sources = ["src/core/threads.cpp", "include/stxlib/threads.hpp"]
 build = ["STXLIB_LOCK_CHECKS"]
 assume = [
   { holds = "current_thread().value() != 0", because = "a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp)" },
+  { holds = "(current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value()", because = "a thread's identity counts up from 1, and 2^63 threads, one each nanosecond, take 292 years to reach the top bit" },
 ]
 succeeds = { try_lock = "result" }
+untouching = [
+  { call = "managed::plain_lock_taken(&mutex)", because = "it records the mutex's address in the ManagedThread's own list of held locks" },
+  { call = "managed::plain_lock_released(this)", because = "it drops the mutex's address from the ManagedThread's own list of held locks" },
+]
 
 [engine]
 object = "stxlib::Mutex"

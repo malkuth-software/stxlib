@@ -441,6 +441,10 @@ def typestate_reading(tool, root: pathlib.Path, declarations: list) -> None:
     outcome = states.transition(view, 'drop', ('open',), 'closed')
     check(outcome.held, 'I15 a member that returns a pointer is read: ' + outcome.why)
     mutex = [item for item in declarations if item.path.endswith('/mutex.ic.toml')][0]
+    check(states.unmarked('((x & m) | (v)) & ~m') == 'v & ~m', 'I15 a mark kept beside a new value masks off')
+    check(states.unmarked('((x & n) | (v)) & ~m').startswith('('), 'I15 a value beside another mark keeps its brackets')
+    check(states.unmarked('(x & n) | (v & ~m)') == '(x & n) | (v & ~m)', 'I15 a mark cleared inside a value stays there')
+    check(states.unmarked('((x & m) | (0)) & ~m') == '0', 'I15 zero beside a kept mark is zero')
     checked = deducer.typestate_view(root, mutex)
     held = tool.refusal_of('requirement', 'test')
     outcome = states.typestate_refusal(checked, 'lock', 'held', held, 'stxlib::HostCode', deducer.case_mapping)

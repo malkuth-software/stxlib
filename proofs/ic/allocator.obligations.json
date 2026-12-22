@@ -150,40 +150,103 @@
       "id": "stxlib.stx_minmallocpp.ownership_weak_memory",
       "kind": "stated",
       "statement": "Under every execution the C11 memory model allows, the ownership protocol (release_remote, collect, abandon, claim, free_released) loses no release, frees a page exactly once when its last block comes back, never reaches an integrity stop, and has no data race on the owner's plain fields.",
-      "level": "none",
-      "tool": null,
+      "level": "model-checked",
+      "tool": "GenMC",
       "premises": [
-        "the model's steps are the code's (each names the line it copies; a change to heap.cpp or page.hpp's protocol changes the model)",
-        "one page of one bitmap word and two releasing threads show every ordering of the protocol's operations on a page (the protocol's operations on one page touch only that page's state, free and remote words)"
+        "the model's steps are the code's (each names the line of heap.cpp or page.hpp it copies)",
+        "one page of one bitmap word and two releasing threads show every ordering of the protocol's operations on a page",
+        "GenMC explores every execution RC11 allows for the model's bounded loops"
       ],
-      "status": "open",
-      "method": "GenMC (RC11) over proofs/genmc/stx_minmallocpp_ownership.c, a step-for-step model of the protocol with each operation's memory order, in three scenarios (abandon racing two releases; collect racing two releases, the store-buffering case; abandon with a block kept live), and two deliberately broken variants that must fail (a relaxed remote test in collect; no announcement).",
+      "status": "discharged",
+      "method": "GenMC (RC11) over proofs/genmc/stx_minmallocpp_ownership.c: three scenarios pass, two broken variants fail.",
       "covered_by": {
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
       },
-      "not_deduced": "deduction proved against an older source: src/state/stx_minmallocpp/heap.cpp (hash 0faa49f04423...); run ic_deduce first"
+      "proved_against": {
+        "proofs/genmc/stx_minmallocpp_ownership.c": "4ace14826c29b35a221afa9962aa482fd118b4ea83b54bfa890995178a1ed482",
+        "src/state/stx_minmallocpp/heap.cpp": "b0c4bf729dcf54022457d892509ec2475033470bed2da3f9f06fff6327969cd8",
+        "src/state/stx_minmallocpp/page.hpp": "59358f00e8c836b4ee4ef90a5f4029eae1b9f762d2aa6a48a08eca8ae500878f"
+      },
+      "runs": [
+        {
+          "command": "genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_ownership.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=2 proofs/genmc/stx_minmallocpp_ownership.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=3 proofs/genmc/stx_minmallocpp_ownership.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=2 -DBROKEN_RELAXED_TEST proofs/genmc/stx_minmallocpp_ownership.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=1 -DBROKEN_NO_ANNOUNCE proofs/genmc/stx_minmallocpp_ownership.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Threads 2 and 3 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
+        }
+      ]
     },
     {
       "id": "stxlib.stx_minmallocpp.growth_weak_memory",
       "kind": "stated",
       "statement": "Under every execution the C11 memory model allows, resizing a page of one block in place while other threads release a neighbouring page, allocate, trim and read the block's size keeps every slice in exactly one run, never gives one slice to two blocks, never decommits a unit a grown block uses, and has no data race.",
-      "level": "none",
-      "tool": null,
+      "level": "model-checked",
+      "tool": "GenMC",
       "premises": [
-        "the model's steps are the code's (each names the function of heap.cpp or region.cpp it copies; a change there changes the model)",
-        "the structure lock is an acquire on taking and a release on letting go (page.hpp, LockScope), modelled as a mutex",
-        "a region of 4 slices in 2 units, a grower, a neighbour that releases and allocates, a trimmer and a reader show every ordering of those operations on one run's neighbours"
+        "the model's steps are the code's (each names the function of heap.cpp or region.cpp it copies)",
+        "the structure lock is an acquire on taking and a release on letting go, modelled as a mutex",
+        "a region of 4 slices in 2 units and four threads (grower, neighbour, trimmer, reader) show every ordering of the operations on one run's neighbours",
+        "GenMC explores every execution RC11 allows for the model's bounded loops"
       ],
-      "status": "open",
-      "method": "GenMC (RC11) over proofs/genmc/stx_minmallocpp_growth.c, a step-for-step model of resize_singleton, extend_run and shorten_run against free_page, take_run with make_page, decommit_idle_units and locate_live's reads, in two scenarios (grow then shrink; grow by two slices), and a deliberately broken variant that must fail (the grown slices not counted in their units); two more, run by hand since GenMC reports them as races rather than as an assertion, must report a race (the run extended without the lock; block_bytes written as a plain field).",
+      "status": "discharged",
+      "method": "GenMC (RC11) over proofs/genmc/stx_minmallocpp_growth.c: two scenarios pass, one broken variant fails (the two race variants, which GenMC reports as races and not as a named assertion, are run by hand: the model's header).",
       "covered_by": {
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
       },
-      "not_deduced": "deduction proved against an older source: src/state/stx_minmallocpp/heap.cpp (hash 0faa49f04423...), src/state/stx_minmallocpp/region.cpp (hash 50e6caa3cda7...); run ic_deduce first"
+      "proved_against": {
+        "proofs/genmc/stx_minmallocpp_growth.c": "179c645cefb4a53ed8195eb02efffa5af1ae79924f2654514242fc67668a2d62",
+        "src/state/stx_minmallocpp/heap.cpp": "b0c4bf729dcf54022457d892509ec2475033470bed2da3f9f06fff6327969cd8",
+        "src/state/stx_minmallocpp/region.cpp": "cedde297eb0182c64af5edd9fa1176b972869489fec7a230b04513f3acd73709",
+        "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+      },
+      "runs": [
+        {
+          "command": "genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_growth.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=2 proofs/genmc/stx_minmallocpp_growth.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
+        },
+        {
+          "command": "genmc -- -DSCENARIO=1 -DBROKEN_UNCOUNTED_GROW proofs/genmc/stx_minmallocpp_growth.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
+        }
+      ]
     },
     {
       "id": "stxlib.stx_minmallocpp.bit_made_free",

@@ -224,7 +224,7 @@ runs = [
 ]
 
 [[check]]
-id = "stxlib.managed_thread.handshakes_hold"
+id = "stxlib.managedthread.handshakes_hold"
 declaration = "include/stxlib/managed_thread.ic.toml"
 tool = "GenMC"
 level = "model-checked"

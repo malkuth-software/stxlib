@@ -225,13 +225,14 @@ STXLIB_UNTRACED void Mutex::lock() noexcept {
 }
 
 STXLIB_UNTRACED LockIntegrity Mutex::acquire() noexcept {
-    managed::plain_lock_entering();
 #if defined(STXLIB_LOCK_CHECKS)
     const u64 caller = check_not_held(owner_);
+    managed::plain_lock_entering();
     thread_backend::mutex_lock(MutableView<unsigned char>(storage_).data());
     const LockIntegrity result = note_taken(*this, owner_);
     set_owner(owner_, caller);
 #else
+    managed::plain_lock_entering();
     thread_backend::mutex_lock(storage_);
     const LockIntegrity result = note_taken(*this, owner_);
 #endif
@@ -254,8 +255,8 @@ STXLIB_UNTRACED bool Mutex::try_lock() noexcept {
     // A run whose lock record is full is refused the try (no lock it holds
     // goes unrecorded); a failed try counts nothing (the count follows the
     // acquisition).
-    if (!managed::plain_lock_try_entering()) return false;
     const u64 caller = check_not_held(owner_);
+    if (!managed::plain_lock_try_entering()) return false;
     const bool result = thread_backend::mutex_try_lock(MutableView<unsigned char>(storage_).data());
     if (result) {
         static_cast<void>(note_taken(*this, owner_));

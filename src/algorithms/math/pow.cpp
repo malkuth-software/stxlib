@@ -59,6 +59,7 @@
 // special input follows C99 Annex F.
 
 #include "stxlib/math.hpp"
+#include "stxlib/tracing_marks.hpp"
 #include "stxlib/types.hpp"
 
 #include "exp_core.hpp"
@@ -180,7 +181,7 @@ static_assert(pow_grid_table_valid(), "pow_grid_table1024.hpp breaks a fact pow_
 // x^y for positive finite x (normal or subnormal) and 2^-80 <= |y| < 2^64
 // (pow_y_kernel_low, pow_y_kernel_high). The head of this file gives the
 // steps and their exactness.
-double pow_positive(const double x, const double y) noexcept {
+STXLIB_UNTRACED double pow_positive(const double x, const double y) noexcept {
     double scaled = x;
     std::int64_t exponent_adjust = 0;
     if (x < smallest_normal) {
@@ -313,7 +314,7 @@ double pow_zero_or_infinite_base(const double x, const double y) noexcept {
 
 namespace today {
 
-double pow(const double x, const double y) noexcept {
+STXLIB_UNTRACED double pow(const double x, const double y) noexcept {
     // The common case in one test: x positive, normal and finite; y in the
     // kernel's range (2^-80 <= |y| < 2^64).
     const std::uint64_t x_bits = std::bit_cast<std::uint64_t>(x);
@@ -373,7 +374,7 @@ STXLIB_MATH_COLD float pow_float_accurate(const float x, const float y) noexcept
 // (pow_float_accurate).
 namespace today {
 
-float pow(const float x, const float y) noexcept {
+STXLIB_UNTRACED float pow(const float x, const float y) noexcept {
     const double xd = detail::widen(x);
     const double yd = detail::widen(y);
     const std::uint64_t x_bits = std::bit_cast<std::uint64_t>(xd);
@@ -392,7 +393,7 @@ float pow(const float x, const float y) noexcept {
 // path serves arguments that are not subnormal and results it does not
 // flush (a region zero from nonzero arguments is a flushed underflow);
 // today's kernel serves the rest, so the unflushed contract holds on both.
-double pow(const double x, const double y) noexcept {
+STXLIB_UNTRACED double pow(const double x, const double y) noexcept {
 #if STXLIB_MATH_REGION_POW_DOUBLE
     if (paths::not_subnormal(x) && paths::not_subnormal(y)) {
         const double region_result = region::pow(x, y);
@@ -403,7 +404,7 @@ double pow(const double x, const double y) noexcept {
     return result;
 }
 
-float pow(const float x, const float y) noexcept {
+STXLIB_UNTRACED float pow(const float x, const float y) noexcept {
 #if STXLIB_MATH_REGION_POW_FLOAT
     if (paths::not_subnormal(x) && paths::not_subnormal(y)) {
         const float region_result = region::pow(x, y);

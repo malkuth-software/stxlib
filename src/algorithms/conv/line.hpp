@@ -9,6 +9,7 @@
 // field values equal the Surface's to rounding and its encoded bytes on every measured
 // fixture (work/conv/FFT_MATH.md Part II); tests/conv_tests.cpp holds golden digests.
 
+#include "stxlib/tracing_marks.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib::conv::detail {
@@ -93,7 +94,7 @@ inline Jet jet_of(const usize node, const usize n) noexcept {
 }
 
 // First and second jets at window[centre] (window = y[i-3 .. i+4], centre 3 or 4).
-inline void node_jet(const double* window, const usize centre, const Jet kind, double& m, double& q) noexcept {
+STXLIB_UNTRACED inline void node_jet(const double* window, const usize centre, const Jet kind, double& m, double& q) noexcept {
     const double before3 = window[centre >= 3 ? centre - 3 : 0];
     const double before2 = window[centre - 2];
     const double before1 = window[centre - 1];
@@ -236,7 +237,7 @@ inline double capacity_threshold(double c0, double c1, double c2, double c3, dou
 // returns true when admission is idle: the raw currents are one-signed, or every one lies in
 // its box, and the cell's currents are then the raw ones. Without them (end cells, as
 // stx_conv's compile_line_cell) it always projects and writes the admitted currents.
-inline bool admit_cell(const double* window, const CellShape& shape, const double* raw, double* admitted, const bool idle_tests) noexcept {
+STXLIB_UNTRACED inline bool admit_cell(const double* window, const CellShape& shape, const double* raw, double* admitted, const bool idle_tests) noexcept {
     const double delta = window[4] - window[3];
     if (idle_tests && one_signed(raw, delta)) return true;
     double left_m = 0.0;
