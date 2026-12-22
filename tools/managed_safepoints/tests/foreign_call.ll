@@ -19,7 +19,7 @@ entry:
 ; CHECK: %stxlib.above = icmp uge i64 ptrtoint (ptr @ext to i64), ptrtoint (ptr @__start_stxlib_managed_text to i64)
 ; CHECK: %stxlib.below = icmp ult i64 ptrtoint (ptr @ext to i64), ptrtoint (ptr @__stop_stxlib_managed_text to i64)
 ; CHECK: %stxlib.step = zext i1 %stxlib.outside to i32
-; CHECK: %stxlib.depth.word = getelementptr inbounds i8, ptr %stxlib.words, i64 4
+; CHECK: %stxlib.depth.word = getelementptr inbounds i8, ptr %stxlib.words, i32 4
 ; CHECK: %stxlib.depth = load atomic i32, ptr %stxlib.depth.word monotonic, align 4
 ; CHECK: %stxlib.depth.in = add i32 %stxlib.depth, %stxlib.step
 ; CHECK: store atomic i32 %stxlib.depth.in, ptr %stxlib.depth.word monotonic, align 4

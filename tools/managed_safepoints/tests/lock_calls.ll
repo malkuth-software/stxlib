@@ -17,7 +17,7 @@ entry:
 ; CHECK-LABEL: @guarded(ptr %mutex, ptr %value)
 ; CHECK: %taken = call i32 @pthread_mutex_lock(ptr %mutex)
 ; CHECK: %stxlib.depth.out = sub i32
-; CHECK: %stxlib.locks.word = getelementptr inbounds i8, ptr %stxlib.words, i64 8
+; CHECK: %stxlib.locks.word = getelementptr inbounds i8, ptr %stxlib.words, i32 8
 ; CHECK: %stxlib.locked = icmp eq i32 %taken, 0
 ; CHECK: %stxlib.locked.count = zext i1 %stxlib.locked to i32
 ; CHECK: %stxlib.locks.in = add i32 %stxlib.locks, %stxlib.locked.count

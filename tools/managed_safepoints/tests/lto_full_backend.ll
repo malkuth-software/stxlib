@@ -26,11 +26,10 @@ entry:
 
 attributes #0 = { "stxlib-managed-pending" }
 
-; CHECK-LABEL: @plain(ptr %list)
+; CHECK-LABEL: @plain(ptr nofree captures(address) %list) local_unnamed_addr #0 {
 ; CHECK-NOT: stxlib_managed_poll_slow
 ; CHECK: ret void
-; CHECK-LABEL: @f(ptr %list)
-; CHECK: section "stxlib_managed_text"
+; CHECK-LABEL: @f(ptr nofree captures(address) %list) local_unnamed_addr #1 section "stxlib_managed_text"
 ; CHECK: %stxlib.depth.in = add i32 %stxlib.depth, 1
 ; CHECK: call void @plain(ptr %list)
 ; CHECK: %stxlib.depth.out = sub i32 %stxlib.depth.back, 1

@@ -19,7 +19,7 @@ exit:
 }
 
 ; CHECK-LABEL: @walk(ptr %list) #0 section "stxlib_managed_text"
-; CHECK: %stxlib.words = call ptr @llvm.threadlocal.address.p0(ptr @stxlib_managed_poll_words)
+; CHECK: %stxlib.words = call align 16 ptr @llvm.threadlocal.address.p0(ptr align 16 @stxlib_managed_poll_words)
 ; CHECK-NOT: call void @stxlib_managed_poll_slow()
 ; CHECK: loop:
 ; CHECK: %next = load ptr, ptr %node

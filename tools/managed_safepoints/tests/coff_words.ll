@@ -21,15 +21,15 @@ entry:
 ; CHECK-LABEL: @f(i32 %x) #0 section ".text$stxmanaged_m"
 ; CHECK-NEXT: entry:
 ; CHECK-NEXT: %slot = alloca i32, align 4
-; CHECK-NEXT: %stxlib.words.at.address = call ptr @llvm.threadlocal.address.p0(ptr @stxlib_managed_poll_words_at)
+; CHECK-NEXT: %stxlib.words.at.address = call align 8 ptr @llvm.threadlocal.address.p0(ptr align 8 @stxlib_managed_poll_words_at)
 ; CHECK-NEXT: %stxlib.words.at = load ptr, ptr %stxlib.words.at.address, align 8
 ; CHECK-NEXT: %stxlib.words.unset = icmp eq ptr %stxlib.words.at, null
 ; CHECK-NEXT: br i1 %stxlib.words.unset,
 ; CHECK: %stxlib.words.got = call ptr @stxlib_managed_poll_resolve()
 ; CHECK: %stxlib.words = phi ptr [ %stxlib.words.at, %entry ], [ %stxlib.words.got,
-; CHECK-NEXT: %stxlib.condemn = load atomic i32, ptr %stxlib.words monotonic, align 4
+; CHECK-NEXT: = load atomic i32, ptr %stxlib.words monotonic, align 4
 ; CHECK: store i32 %x, ptr %slot, align 4
-; CHECK: %stxlib.depth.word = getelementptr inbounds i8, ptr %stxlib.words, i64 4
+; CHECK: %stxlib.depth.word = getelementptr inbounds i8, ptr %stxlib.words, i32 4
 ; CHECK: call void @ext(i32 %x)
 ; CHECK-NOT: stxlib.words.at
 ; CHECK: ret void

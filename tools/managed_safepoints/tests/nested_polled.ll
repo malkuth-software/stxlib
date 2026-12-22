@@ -44,6 +44,6 @@ exit:
 ; CHECK: stxlib.strip.refill:
 ; CHECK: call void @stxlib_managed_poll_slow()
 ; CHECK: outer.latch:
-; CHECK: %stxlib.condemn = load atomic i32
+; CHECK: = load atomic i32, ptr %stxlib.words monotonic, align 4
 ; CHECK: call void @stxlib_managed_poll_slow()
 ; CHECK: br i1 %more.rows, label %outer, label %exit

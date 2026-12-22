@@ -24,7 +24,7 @@ entry:
 ; CHECK-LABEL: @caller(i32 %x) #0 section "stxlib_managed_text"
 ; CHECK-NEXT: entry:
 ; CHECK-NEXT: %slot = alloca i32, align 4
-; CHECK-NEXT: %stxlib.words = call ptr @llvm.threadlocal.address.p0(ptr @stxlib_managed_poll_words)
+; CHECK-NEXT: %stxlib.words = call align 16 ptr @llvm.threadlocal.address.p0(ptr align 16 @stxlib_managed_poll_words)
 ; CHECK-NEXT: %stxlib.condemn = load atomic i32, ptr %stxlib.words monotonic, align 4
 ; CHECK: call void @stxlib_managed_poll_slow()
 ; CHECK-NOT: stxlib.depth

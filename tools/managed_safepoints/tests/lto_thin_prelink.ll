@@ -12,8 +12,7 @@ entry:
   ret void
 }
 
-; CHECK-LABEL: @f(i32 %x)
-; CHECK: section "stxlib_managed_text"
+; CHECK-LABEL: @f(i32 %x) local_unnamed_addr #0 section "stxlib_managed_text"
 ; CHECK: call void @stxlib_managed_poll_slow()
 ; CHECK: call void @ext(i32 %x)
 ; CHECK: "stxlib-managed"="1"

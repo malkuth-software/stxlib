@@ -12,7 +12,7 @@ entry:
 }
 
 ; CHECK-LABEL: @f(i32 %x)
-; CHECK: @llvm.threadlocal.address.p0(ptr @stxlib_managed_poll_words)
+; CHECK: @llvm.threadlocal.address.p0(ptr align 16 @stxlib_managed_poll_words)
 ; CHECK-NOT: @llvm.threadlocal.address.p0
 ; CHECK: call void @stxlib_managed_poll_slow()
 ; CHECK: call void @ext(i32 %x)
