@@ -72,7 +72,7 @@ the generator cannot express is listed in `generated_report.txt`.
 
 ## Running it (the M4)
 
-The generator runs only on a Mac with the SDK (macOS 15 SDK, Xcode 16.4)
+The generator runs only on a Mac with the SDK (the newest installed macOS 15, `PIN.json` `sdk`)
 and LLVM 23.1.7 (Homebrew `llvm@23`, or `PIN.json` `clang`). From an STXlib
 checkout with GUI.Forms, stx and the devkit at the `sources.json` paths
 (`STXMAC_SOURCE_<NAME>` overrides one) and LLVM's source unpacked:

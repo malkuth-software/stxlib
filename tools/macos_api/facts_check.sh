@@ -23,7 +23,7 @@ llvm_bin=${STXMAC_LLVM_BIN:-$(dirname "$(command -v clang)")}
 case "$mode" in
 native)
     arch=$2; out=$3
-    sdk=$(xcrun --sdk macosx --show-sdk-path)
+    sdk=${STXMAC_SDK:-$(xcrun --sdk "macosx$(python3 -I -c "import json,sys; print(json.load(open(sys.argv[1]))['sdk_version'])" "$api/GENERATION.json")" --show-sdk-path)}
     work=$(mktemp -d)
     frameworks=$(python3 -I -c "import json,sys; print(' '.join('-framework ' + f for f in json.load(open(sys.argv[1]))['frameworks']))" "$here/PIN.json")
     # shellcheck disable=SC2086

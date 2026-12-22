@@ -158,6 +158,23 @@ def capture(command: list) -> str:
     return subprocess.run(command, check=True, capture_output=True, text=True).stdout.strip()
 
 
+def pinned_sdk(major: str) -> str:
+    """The newest installed macOS SDK of PIN.json's major release, as GUI.Forms' native builds choose it
+    (template_harness harness/cmake/llvm-macos-sdk.cmake); never another release."""
+    developer = capture(['xcode-select', '-p'])
+    folders = [pathlib.Path('/Library/Developer/CommandLineTools/SDKs'),
+               pathlib.Path(developer) / 'Platforms/MacOSX.platform/Developer/SDKs']
+    found = []
+    for folder in folders:
+        for path in folder.glob('MacOSX%s*.sdk' % major):
+            version = path.name[len('MacOSX'):-len('.sdk')]
+            if re.fullmatch(re.escape(major) + r'(\.[0-9]+)*', version):
+                found.append(([int(part) for part in version.split('.')], str(path)))
+    if not found:
+        raise SystemExit('generate: no macOS %s SDK in %s' % (major, ' or '.join(str(folder) for folder in folders)))
+    return max(found)[1]
+
+
 class Run:
     """One generation: the probes' work folder, the toolchain, and everything observed."""
 
@@ -166,8 +183,8 @@ class Run:
         self.work = work
         self.pin = json.loads((HERE / 'PIN.json').read_text(encoding='utf-8'))
         self.headers_asked, self.tokens = scan.read_roots(HERE / 'roots.txt')
-        if sdk == 'xcrun':
-            sdk = capture(['xcrun', '--sdk', 'macosx', '--show-sdk-path'])
+        if not sdk.startswith('/'):
+            sdk = pinned_sdk(sdk)
         self.sdk = sdk
         self.toolchain = probes.Toolchain(self.pin['clang'], sdk, self.pin['minimum_macos'], self.pin['llvm_bin'])
         self.report: list[str] = []
@@ -933,8 +950,8 @@ def generation_record(run_: 'Run', files: dict, command: list) -> dict:
     return {
         'method': 'Go method: facts observed by our generator on our own Mac against the installed SDK '
                   '(CrossCompileOSX provenance/policy.json, amendment_4)',
-        'sdk_version': capture(['xcrun', '--sdk', 'macosx', '--show-sdk-version']),
-        'sdk_build': capture(['xcrun', '--sdk', 'macosx', '--show-sdk-build-version']),
+        'sdk_version': capture(['xcrun', '--sdk', run_.sdk, '--show-sdk-version']),
+        'sdk_build': capture(['xcrun', '--sdk', run_.sdk, '--show-sdk-build-version']),
         'host': {'macos': platform.mac_ver()[0], 'machine': platform.machine()},
         'compiler': capture([run_.toolchain.clang, '--version']).splitlines()[0],
         'generator_commit': commit, 'generator_tree_dirty': dirty,
