@@ -332,10 +332,16 @@ OperationStatus AtomicPool::run(const View<PoolTask> tasks) noexcept {
         pool.batch_owner.store(0, std::memory_order_relaxed);
         return OperationStatus::success();
     }
+    // The caller owns the workers' batch too, so a wait on another thread is
+    // refused (not_batch_owner) instead of sleeping on done_cv beside this
+    // one: the batch's one notify_one wakes its one waiter (audit R-048).
+    // batch_open stays false, as on the caller path.
+    pool.batch_owner.store(current_thread().value(), std::memory_order_relaxed);
     ScopedLock sleep(pool.sleep_lock);
     publish_batch(pool, tasks.data(), count);
     pool.done_cv.wait(sleep, batch_finished, &pool);
     pool.tasks = nullptr;
+    pool.batch_owner.store(0, std::memory_order_relaxed);
     return OperationStatus::success();
 }
 

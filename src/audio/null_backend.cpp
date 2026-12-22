@@ -64,7 +64,8 @@ OperationStatus NullBackend::open(Engine& engine) noexcept {
         const u32 channels = setup_.output_channels < engine.output_channels() ? setup_.output_channels
                                                                                : engine.output_channels();
         const DeviceFormat format = null_format(setup_, channels == 0 ? 1U : channels);
-        const OperationStatus prepared = engine.prepare_output(format);
+        const OperationResult<AdmittedFormat> admitted = engine.admit(format);
+        const OperationStatus prepared = admitted.failed() ? admitted.status() : engine.prepare_output(*admitted.value());
         if (prepared.failed()) return prepared;
         if (!allocate_bytes(static_cast<usize>(format.period_frames) * format.channels * bytes, output_bytes_)) {
             return host_failure::failed(ErrorKind::out_of_memory, "stxlib.audio.null.open", HostCode::none);
@@ -74,7 +75,8 @@ OperationStatus NullBackend::open(Engine& engine) noexcept {
         const u32 channels = setup_.input_channels < engine.input_channels() ? setup_.input_channels
                                                                              : engine.input_channels();
         const DeviceFormat format = null_format(setup_, channels == 0 ? 1U : channels);
-        const OperationStatus prepared = engine.prepare_input(format);
+        const OperationResult<AdmittedFormat> admitted = engine.admit(format);
+        const OperationStatus prepared = admitted.failed() ? admitted.status() : engine.prepare_input(*admitted.value());
         if (prepared.failed()) return prepared;
         // Room for a period of a capture clock up to 10% fast.
         if (!allocate_bytes(static_cast<usize>(format.period_frames) * 2U * format.channels * bytes, input_bytes_)) {
@@ -102,17 +104,18 @@ OperationStatus NullBackend::start() noexcept {
     return OperationStatus::success();
 }
 
-void NullBackend::stop() noexcept {
+OperationStatus NullBackend::stop() noexcept {
     delivering_.store(0U, MemoryOrder::release);
-    if (!thread_running_) return;
+    if (!thread_running_) return OperationStatus::success();
     thread_.request_stop();
     // stxc-wait: join stop then join: request_stop() just above; the delivery loop reads it after each sleep of one period at most
     static_cast<void>(thread_.join());
     thread_running_ = false;
+    return OperationStatus::success();
 }
 
 void NullBackend::close() noexcept {
-    stop();
+    static_cast<void>(stop());
     output_bytes_ = Buffer<Byte>();
     input_bytes_ = Buffer<Byte>();
 }

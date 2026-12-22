@@ -24,6 +24,10 @@ only consumers built with exceptions need. CI runs the tests
 through `tools/ci_ctest.py`, which runs every tree's ctest.
 `.github/workflows/ci.yml` has every leg.
 
+Calls between STXlib's exported functions bind directly on every platform
+(`-fno-semantic-interposition` on ELF shared builds), and interposing
+STXlib's symbols is unsupported.
+
 ## macOS
 
 STXlib supports macOS 15 and later (deployment target 15.0 or above),

@@ -182,7 +182,7 @@ public:
         return Step::violation;
     }
 
-    // Retires freed the resume room.
+    // Every grant retired: compaction can make room.
     // ic: Admitted in full; then ready. In closed, armed, ready, probe_lent, read_lent, cancelling, ended, failed:
     // ic: returns Step::ignored, unchanged. Returns Step.
     [[nodiscard]] Step room_returned() noexcept {

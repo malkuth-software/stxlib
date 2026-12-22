@@ -1,0 +1,54 @@
+# Behavioural constraints of stxlib::ManagedThread (managed_thread.hpp), the
+# IC declaration (template_harness docs/ic_declarations.md; STXlib's project
+# file is tools/ic/project.toml). Edit this file, then run
+#   python3 -B tools/ic_deduce.py generate --config tools/ic/project.toml
+#   python3 -B tools/ic_declarations.py generate --config tools/ic/project.toml
+#
+# A ManagedThread runs once. Its run is condemned by condemn(), its deadline
+# or its missed heartbeat, taken to its root at a safe point (or abandoned,
+# let_go(), until it reaches one), and reclaimed by its root; the reclaim is
+# kept. A crashed run is abandoned and never reclaimed. The supervisor never
+# waits on a run.
+
+schema = 1
+component = "ManagedThread"
+namespace = "stxlib"
+header = "include/stxlib/managed_thread.hpp"
+anchor = "class ManagedThread final {"
+keys = { manifest = "stxlib::ManagedThread" }
+thread = "any"
+states = ["unstarted", "reclaimed"]
+initial = "unstarted"
+state_query = { call = "reclaimed", observes = { unstarted = "false", reclaimed = "true" } }
+
+# The block engine's view (tests/ic/engine): an unstarted ManagedThread by
+# default construction (no slot is taken until start).
+[engine]
+object = "stxlib::ManagedThread"
+includes = ["stxlib/managed_thread.hpp"]
+make = "default"
+
+[[call]]
+name = "condemn"
+declarations = ["void condemn() noexcept;"]
+in = ["unstarted", "reclaimed"]
+engine = { invoke = "object.condemn()" }
+
+[[call]]
+name = "reclaimed"
+declarations = ["[[nodiscard]] bool reclaimed() const noexcept;"]
+returns = { type = "bool" }
+engine = { invoke = "object.reclaimed()", result_type = "bool" }
+
+# The handshakes between the supervisor, the owner and the run are
+# properties of every weak-memory execution: GenMC's to decide, discharged
+# by the runs tools/ic_record_run.py records.
+[[obligation]]
+id = "handshakes_hold"
+statement = "Under every execution the C11 memory model allows: the supervisor never sends a preempt to a run's thread after the thread has ended (the signalling and root_entered pair); a slot whose owner and run let go at the same time is freed exactly once; a condemn racing the entry's return decides the final state once (ended exactly when the condemn lost); a run that parks inside a SafeRegion untaken is never abandoned as outside every region (the safe_depth and condemned pair); a run that reached its root ends killed, never abandoned; no arena page is decommitted while a late release reads it (the releasers and closing pair); the next holder of a RobustMutex a killed run held finds it torn; a ledger entry raced by the root and a closer on another thread is closed exactly once; the slot's reuse sees everything the owner's reclaimed hook did on the run's root; and a condemn racing the run's registration of its poll words always raises the run's poll word."
+method = "GenMC (RC11) over proofs/genmc/stxlib_managed_thread.c, a model of send_preempt and leave, drop_holder, condemn_slot and settle, SafeRegion against look_at's abandon, the abandon against the take, arena_release against reclaim_arena, break_locks against the next lock, close_ledger against remove_entry, finish's hook against the reap, and run_slot's registration against raise_poll_condemn, in ten scenarios, with ten deliberately broken variants that must fail."
+model_check = "tools/ic/model_checks.toml"
+premises = [
+  "the model's steps are the code's (send_preempt, leave, drop_holder, condemn_slot, settle, SafeRegion, may_take, look_at, break_locks, RobustMutex::lock, close_ledger, remove_entry, finish, run_slot and raise_poll_condemn in src/core/managed_thread.cpp; arena_release and reclaim_arena in src/core/managed_arena.cpp)",
+  "the host's thread ends only after the run's last store to its slot (thread_gone), as the start routine returns after the root",
+]

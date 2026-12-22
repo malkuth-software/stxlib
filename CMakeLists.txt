@@ -747,6 +747,27 @@ if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp" AND NOT WIN32)
     target_link_libraries(stxlib_state PRIVATE Threads::Threads)
 endif()
 
+# Calls between a shared library's own exported functions bind directly
+# (docs/building.md). On ELF (Linux, FreeBSD, Haiku) a function of default
+# visibility in position-independent code may be interposed by a definition
+# earlier in the lookup order, so the compiler must call it through the PLT
+# and may not inline it into its callers in the library;
+# -fno-semantic-interposition lets it assume the library's own definition.
+# Mach-O and PE bind them directly already. Interposing STXlib's symbols is
+# unsupported. Static archives and programs need nothing: their calls bind
+# at the final link.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag(-fno-semantic-interposition STXLIB_HAS_NO_SEMANTIC_INTERPOSITION)
+function(stxlib_bind_exports_directly target)
+    if(STXLIB_HAS_NO_SEMANTIC_INTERPOSITION AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|FreeBSD|Haiku)$")
+        target_compile_options(${target} PRIVATE
+            "$<BUILD_INTERFACE:$<$<COMPILE_LANGUAGE:C,CXX>:-fno-semantic-interposition>>")
+    endif()
+endfunction()
+if(STXLIB_STATE_SHARED)
+    stxlib_bind_exports_directly(stxlib_state)
+endif()
+
 # ---- stxlib::boundary -------------------------------------------------------
 set(STXLIB_BOUNDARY_SOURCES
     src/core/atomic_rules.cpp
@@ -768,6 +789,8 @@ set(STXLIB_BOUNDARY_SOURCES
     src/core/known_directories.cpp
     src/core/library.cpp
     src/core/local_time.cpp
+    src/core/managed_arena.cpp
+    src/core/managed_thread.cpp
     src/core/memory.cpp
     src/core/optional_copy.cpp
     src/core/path.cpp
@@ -800,7 +823,8 @@ set(STXLIB_BOUNDARY_SOURCES
 # recorder reads the current exception's type from it
 # (src/hosted/cxx_runtime/current_exception.cpp).
 if(GUI_FORMS_MSVC_RUNTIME STREQUAL "OWN")
-    set_property(SOURCE src/hosted/cxx_runtime/current_exception.cpp APPEND PROPERTY COMPILE_DEFINITIONS STXLIB_OWN_MSVC_RUNTIME)
+    set_property(SOURCE src/hosted/cxx_runtime/current_exception.cpp src/core/managed_thread.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS STXLIB_OWN_MSVC_RUNTIME)
 endif()
 
 # Interface modules per family. POSIX services shared by macOS, glibc, musl
@@ -820,6 +844,7 @@ set(STXLIB_HOSTED_POSIX_SOURCES
     src/hosted/posix/home_posix.cpp
     src/hosted/posix/library_posix.cpp
     src/hosted/posix/local_time_posix.cpp
+    src/hosted/posix/managed_thread_posix.cpp
     src/hosted/posix/pages_posix.cpp
     src/hosted/posix/pipes_posix.cpp
     src/hosted/posix/terminal_posix.cpp
@@ -877,6 +902,7 @@ set(STXLIB_HOSTED_EMSCRIPTEN_SOURCES
     src/hosted/emscripten/clocks_emscripten.cpp
     src/hosted/emscripten/images_emscripten.cpp
     src/hosted/emscripten/local_time_emscripten.cpp
+    src/hosted/emscripten/managed_thread_emscripten.cpp
     src/hosted/emscripten/pipes_emscripten.cpp
     src/hosted/emscripten/process_emscripten.cpp
     src/hosted/emscripten/runtime_emscripten.cpp
@@ -921,6 +947,7 @@ set(STXLIB_HOSTED_WINDOWS_SOURCES
     src/hosted/windows/images_windows.cpp
     src/hosted/windows/known_folders_windows.cpp
     src/hosted/windows/local_time_windows.cpp
+    src/hosted/windows/managed_thread_windows.cpp
     src/hosted/windows/pages_windows.cpp
     src/hosted/windows/pipes_windows.cpp
     src/hosted/windows/process_windows.cpp
@@ -1001,6 +1028,47 @@ if(stxlib_function_trace)
         src/hosted/trace/entries_${stxlib_trace_arch}.S
         src/hosted/trace/module.cpp)
 endif()
+# The ManagedThread range's build defaults (include/stxlib/managed_thread.hpp,
+# default_managed_thread_configuration): slots, and each slot's MiB of
+# address space. A program may instantiate another shape at its start.
+# Linear memory on the web has no reservation, so its defaults are small.
+if(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+    set(stxlib_managed_slots_default 2)
+    set(stxlib_managed_slot_mib_default 32)
+else()
+    set(stxlib_managed_slots_default 8)
+    set(stxlib_managed_slot_mib_default 256)
+endif()
+set(STXLIB_MANAGED_THREAD_SLOTS ${stxlib_managed_slots_default} CACHE STRING
+    "ManagedThread slots reserved at instantiation (1 to 256)")
+set(STXLIB_MANAGED_THREAD_SLOT_MIB ${stxlib_managed_slot_mib_default} CACHE STRING
+    "ManagedThread address space per slot, MiB (4 to 65536)")
+if(NOT STXLIB_MANAGED_THREAD_SLOTS MATCHES "^[0-9]+$" OR STXLIB_MANAGED_THREAD_SLOTS LESS 1
+   OR STXLIB_MANAGED_THREAD_SLOTS GREATER 256)
+    message(FATAL_ERROR "STXLIB_MANAGED_THREAD_SLOTS must be 1 to 256")
+endif()
+if(NOT STXLIB_MANAGED_THREAD_SLOT_MIB MATCHES "^[0-9]+$" OR STXLIB_MANAGED_THREAD_SLOT_MIB LESS 4
+   OR STXLIB_MANAGED_THREAD_SLOT_MIB GREATER 65536)
+    message(FATAL_ERROR "STXLIB_MANAGED_THREAD_SLOT_MIB must be 4 to 65536")
+endif()
+# The shape reaches src/core/managed_thread.cpp as constexpr values in a
+# generated header, not as macros (STXC text passes).
+set(stxlib_generated_dir "${CMAKE_CURRENT_BINARY_DIR}/stxlib_generated")
+file(CONFIGURE OUTPUT "${stxlib_generated_dir}/managed_thread_shape.hpp" CONTENT
+"#pragma once
+
+// Generated by STXlib's CMakeLists.txt from STXLIB_MANAGED_THREAD_SLOTS and
+// STXLIB_MANAGED_THREAD_SLOT_MIB: the ManagedThread range's build defaults.
+
+#include \"stxlib/types.hpp\"
+
+namespace stxlib::managed {
+
+inline constexpr u32 build_slot_count = @STXLIB_MANAGED_THREAD_SLOTS@;
+inline constexpr u64 build_slot_mib = @STXLIB_MANAGED_THREAD_SLOT_MIB@;
+
+} // namespace stxlib::managed
+" @ONLY)
 add_library(stxlib_boundary STATIC ${STXLIB_BOUNDARY_SOURCES})
 if(stxlib_outline_atomics)
     target_sources(stxlib_boundary PRIVATE $<TARGET_OBJECTS:stxlib_outline_atomics>)
@@ -1011,7 +1079,8 @@ target_include_directories(stxlib_boundary
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
     PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${stxlib_generated_dir})
 target_compile_features(stxlib_boundary PUBLIC cxx_std_20)
 target_compile_definitions(stxlib_boundary PRIVATE
     $<$<AND:$<PLATFORM_ID:Linux>,$<NOT:$<BOOL:${stxlib_surface_framebuffer}>>>:STXLIB_SURFACE_UNSUPPORTED>
@@ -1645,8 +1714,10 @@ if(STXLIB_TESTS)
                                batch_queue)
     # ThreadSanitizer's runtime defines the global operator new, which
     # std_allocator_tests replaces to count; the two do not link together.
+    # managed_thread_tests jumps out of signal handlers (siglongjmp past the
+    # content's frames), which ThreadSanitizer's interceptors do not follow.
     if(NOT stxlib_tsan)
-        list(APPEND stxlib_boundary_tests std_allocator)
+        list(APPEND stxlib_boundary_tests std_allocator managed_thread)
     endif()
     if(STXLIB_EXCEPTIONS)
         list(APPEND stxlib_boundary_tests gate trampoline shadow)
@@ -3840,3 +3911,100 @@ if(STXLIB_MSVC_RUNTIME)
     add_subdirectory(src/hosted/windows/msvc_runtime)
     message(STATUS "STXlib MSVC startup shim and C++ runtime: ON (unproven)")
 endif()
+
+# ---- the ManagedThread safe-point profile (opt-in) ----------------------------
+# The pass plugin content is compiled with (tools/managed_safepoints/
+# README.md) and stxlib_managed_profile(target), which applies it
+# (cmake/StxlibManagedProfile.cmake). The plugin is built as a project of its
+# own against the LLVM of this build's clang (the harness's 23.1.7), with
+# that compiler's own standard library: it is loaded into clang, never
+# linked into a product. Clang-cl loads no plugins, so there is none for
+# Windows; nor for Emscripten or a cross build, whose content compilers are
+# not the host clang the plugin is built for. Where the compiler has the
+# pass built in (our toolchain packages: tools/managed_safepoints/llvm,
+# Windows included) stxlib_managed_profile needs no plugin at all, and the
+# plugin is not built.
+option(STXLIB_MANAGED_SAFEPOINTS "Build the ManagedThread safe-point pass plugin (stxlib_managed_profile)" OFF)
+set(STXLIB_MANAGED_SAFEPOINTS_LLVM_DIR "" CACHE PATH
+    "LLVM's CMake package for the plugin (default: lib/cmake/llvm beside the C++ compiler)")
+set(STXLIB_MANAGED_SAFEPOINTS_PLUGIN "" CACHE INTERNAL "The managed safe-point pass plugin")
+if(STXLIB_MANAGED_SAFEPOINTS)
+    set(stxlib_managed_skip "")
+    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibManagedProfile.cmake")
+    if(STXLIB_MANAGED_SAFEPOINTS_BUILT_IN)
+        set(stxlib_managed_skip "a compiler with the pass built in (no plugin needed)")
+    elseif(WIN32)
+        set(stxlib_managed_skip "Windows (clang-cl loads no pass plugins; use a toolchain with the pass built in)")
+    elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        set(stxlib_managed_skip "Emscripten")
+    elseif(CMAKE_CROSSCOMPILING)
+        set(stxlib_managed_skip "a cross build")
+    elseif(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        set(stxlib_managed_skip "a compiler other than clang")
+    endif()
+    set(stxlib_managed_llvm_dir "${STXLIB_MANAGED_SAFEPOINTS_LLVM_DIR}")
+    if(stxlib_managed_skip STREQUAL "" AND stxlib_managed_llvm_dir STREQUAL "")
+        get_filename_component(stxlib_managed_compiler "${CMAKE_CXX_COMPILER}" REALPATH)
+        get_filename_component(stxlib_managed_bin "${stxlib_managed_compiler}" DIRECTORY)
+        set(stxlib_managed_llvm_dir "${stxlib_managed_bin}/../lib/cmake/llvm")
+    endif()
+    if(stxlib_managed_skip STREQUAL "" AND NOT EXISTS "${stxlib_managed_llvm_dir}/LLVMConfig.cmake")
+        set(stxlib_managed_skip "no LLVMConfig.cmake in ${stxlib_managed_llvm_dir}")
+    endif()
+    if(STXLIB_MANAGED_SAFEPOINTS_BUILT_IN)
+        message(STATUS "STXLIB_MANAGED_SAFEPOINTS: the compiler has the pass built in; stxlib_managed_profile "
+                       "uses it, and no plugin is built")
+    elseif(NOT stxlib_managed_skip STREQUAL "")
+        message(WARNING "STXLIB_MANAGED_SAFEPOINTS: skipped for ${stxlib_managed_skip}; stxlib_managed_profile "
+                        "builds content uninstrumented")
+    else()
+        include(ExternalProject)
+        set(stxlib_managed_binary "${CMAKE_CURRENT_BINARY_DIR}/managed_safepoints")
+        set(stxlib_managed_plugin
+            "${stxlib_managed_binary}/stxlib_managed_safepoints${CMAKE_SHARED_MODULE_SUFFIX}")
+        set(stxlib_managed_driver "${stxlib_managed_binary}/managed_safepoints_check${CMAKE_EXECUTABLE_SUFFIX}")
+        set(stxlib_managed_arguments
+            "-DLLVM_DIR=${stxlib_managed_llvm_dir}"
+            "-DCMAKE_BUILD_TYPE=Release"
+            "-DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}"
+            "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}")
+        if(CMAKE_OSX_SYSROOT)
+            list(APPEND stxlib_managed_arguments "-DCMAKE_OSX_SYSROOT=${CMAKE_OSX_SYSROOT}")
+        endif()
+        if(CMAKE_OSX_DEPLOYMENT_TARGET)
+            list(APPEND stxlib_managed_arguments "-DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+        endif()
+        # No CMAKE_CXX_FLAGS: STXlib's own (its libc++, sanitizers) must not
+        # reach a module loaded into clang.
+        ExternalProject_Add(stxlib_managed_safepoints
+            SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools/managed_safepoints"
+            BINARY_DIR "${stxlib_managed_binary}"
+            CMAKE_ARGS ${stxlib_managed_arguments}
+            BUILD_BYPRODUCTS "${stxlib_managed_plugin}" "${stxlib_managed_driver}"
+            INSTALL_COMMAND ""
+            BUILD_ALWAYS ON)
+        set(STXLIB_MANAGED_SAFEPOINTS_PLUGIN "${stxlib_managed_plugin}" CACHE INTERNAL
+            "The managed safe-point pass plugin")
+        install(FILES "${stxlib_managed_plugin}" DESTINATION ${CMAKE_INSTALL_LIBDIR}/stxlib)
+        if(STXLIB_TESTS)
+            file(GLOB stxlib_managed_tests CONFIGURE_DEPENDS
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/managed_safepoints/tests/*.ll")
+            foreach(stxlib_managed_test IN LISTS stxlib_managed_tests)
+                get_filename_component(stxlib_managed_name "${stxlib_managed_test}" NAME_WE)
+                add_test(NAME stxlib_managed_safepoints_${stxlib_managed_name}
+                         COMMAND "${stxlib_managed_driver}" "${stxlib_managed_test}")
+            endforeach()
+            add_test(NAME stxlib_managed_safepoints_clang
+                     COMMAND ${CMAKE_COMMAND}
+                             "-DCOMPILER=${CMAKE_CXX_COMPILER}"
+                             "-DPLUGIN=${stxlib_managed_plugin}"
+                             "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tools/managed_safepoints/tests/e2e_content.cpp"
+                             "-DOUTPUT=${stxlib_managed_binary}/e2e_content.ll"
+                             -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/managed_safepoints/tests/clang_profile.cmake")
+        endif()
+        message(STATUS "STXlib managed safe-point plugin: ON (LLVM ${stxlib_managed_llvm_dir})")
+    endif()
+endif()
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibManagedProfile.cmake")
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibManagedProfile.cmake"
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/stxlib)

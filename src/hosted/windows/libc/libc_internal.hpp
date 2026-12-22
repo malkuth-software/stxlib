@@ -159,9 +159,24 @@ private:
 
 // ---- descriptors ------------------------------------------------------------------
 
-// The handle behind an open descriptor, or INVALID_HANDLE_VALUE with errno
-// EBADF.
-[[nodiscard]] HANDLE descriptor_handle(int descriptor) noexcept;
+// An open descriptor's handle with the descriptor's entry held for the
+// hold's life, so a close on another thread waits until the call that uses
+// the handle is done (read_descriptor and write_descriptor hold it the same
+// way). The handle is INVALID_HANDLE_VALUE, with errno EBADF, when the
+// descriptor is not open. Hold one descriptor at a time, except the spawn's
+// standard three, taken in order.
+class HandleHold final {
+public:
+    explicit HandleHold(int descriptor) noexcept;
+    HandleHold(const HandleHold&) = delete;
+    HandleHold& operator=(const HandleHold&) = delete;
+    ~HandleHold();
+    [[nodiscard]] HANDLE handle() const noexcept { return handle_; }
+
+private:
+    Lock* lock_ = nullptr;
+    HANDLE handle_ = INVALID_HANDLE_VALUE;
+};
 // Writes bytes through a descriptor: a console gets them as UTF-16 (a
 // sequence split across calls is completed on the next one). Returns the
 // bytes taken, or -1 with errno set.

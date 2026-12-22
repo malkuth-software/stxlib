@@ -441,7 +441,7 @@ public:
     [[nodiscard]] Backend kind() const noexcept override { return Backend::alsa; }
     [[nodiscard]] OperationStatus open(Engine& engine) noexcept override;
     [[nodiscard]] OperationStatus start() noexcept override;
-    void stop() noexcept override;
+    [[nodiscard]] OperationStatus stop() noexcept override;
     void close() noexcept override;
 
 private:
@@ -487,7 +487,8 @@ OperationStatus AlsaBackend::open(Engine& engine) noexcept {
             close();
             return open_failure(error);
         }
-        const OperationStatus prepared = engine.prepare_output(output_.format);
+        const OperationResult<AdmittedFormat> admitted = engine.admit(output_.format);
+        const OperationStatus prepared = admitted.failed() ? admitted.status() : engine.prepare_output(*admitted.value());
         if (prepared.failed()) {
             close();
             return prepared;
@@ -499,7 +500,8 @@ OperationStatus AlsaBackend::open(Engine& engine) noexcept {
             close();
             return open_failure(error);
         }
-        const OperationStatus prepared = engine.prepare_input(input_.format);
+        const OperationResult<AdmittedFormat> admitted = engine.admit(input_.format);
+        const OperationStatus prepared = admitted.failed() ? admitted.status() : engine.prepare_input(*admitted.value());
         if (prepared.failed()) {
             close();
             return prepared;
@@ -531,8 +533,8 @@ OperationStatus AlsaBackend::start() noexcept {
     return OperationStatus::success();
 }
 
-void AlsaBackend::stop() noexcept {
-    if (!thread_running_) return;
+OperationStatus AlsaBackend::stop() noexcept {
+    if (!thread_running_) return OperationStatus::success();
     thread_.request_stop();
     const u64 one = 1;
     // stxc-wait: peer the eventfd is non-blocking (EFD_NONBLOCK): never blocks
@@ -549,10 +551,11 @@ void AlsaBackend::stop() noexcept {
         static_cast<void>(control(input_.fd, SNDRV_PCM_IOCTL_DROP, nullptr));
         static_cast<void>(control(input_.fd, SNDRV_PCM_IOCTL_PREPARE, nullptr));
     }
+    return OperationStatus::success();
 }
 
 void AlsaBackend::close() noexcept {
-    stop();
+    static_cast<void>(stop());
     close_fd(output_.fd);
     close_fd(input_.fd);
     close_fd(wake_fd_);

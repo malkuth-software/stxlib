@@ -9,6 +9,7 @@
 
 #include "stxlib/memory.hpp"
 
+#include "core/managed_runtime.hpp"
 #include "core/report.hpp"
 #include "hosted/host.hpp"
 #include "state/state.hpp"
@@ -80,12 +81,27 @@ bool tags_checked_t::operator()() const noexcept {
     return result;
 }
 
+// On a ManagedThread the run's arena serves (managed_thread.hpp, "Memory"),
+// unless a ProcessHeapScope is open; release finds an arena block by its
+// address, whichever thread releases it.
 void* allocate_t::operator()(const usize size, const usize alignment) const noexcept {
+    managed::Slot* const slot = managed::allocating_slot();
+    if (slot != nullptr) {
+        void* const arena_block = managed::arena_allocate(*slot, size, alignment);
+        return arena_block;
+    }
+    managed::CriticalScope critical;
     void* const result = module_calls().allocate(size, alignment);
     return result;
 }
 
 SizedBlock allocate_at_least_t::operator()(const usize size, const usize alignment) const noexcept {
+    managed::Slot* const slot = managed::allocating_slot();
+    if (slot != nullptr) {
+        const SizedBlock arena_block = managed::arena_allocate_at_least(*slot, size, alignment);
+        return arena_block;
+    }
+    managed::CriticalScope critical;
     const state::SizedBlock block = module_calls().allocate_at_least(size, alignment);
     const SizedBlock result{.address = block.address, .bytes = block.address != nullptr ? block.bytes : 0};
     return result;
@@ -93,12 +109,19 @@ SizedBlock allocate_at_least_t::operator()(const usize size, const usize alignme
 
 usize resize_in_place_t::operator()(void* const address, const usize size) const noexcept {
     if (address == nullptr) return 0;
+    if (managed::in_range(address)) return 0;
+    managed::CriticalScope critical;
     const usize result = module_calls().resize_in_place(address, size);
     return result;
 }
 
 void release_t::operator()(void* const address) const noexcept {
     if (address == nullptr) return;
+    if (managed::in_range(address)) {
+        managed::arena_release(address);
+        return;
+    }
+    managed::CriticalScope critical;
     const state::ReleaseOutcome outcome = module_calls().release(address);
     if (outcome == state::ReleaseOutcome::refused) reject_release();
 }

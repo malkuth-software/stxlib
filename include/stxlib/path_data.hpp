@@ -105,8 +105,10 @@ struct Point final {
 enum class Problem : u8 {
     none = 0,
     // Not SVG path data at `error_offset`: a missing number or flag, a
-    // stray character, a number that overflows, coordinates after Z with
-    // no command, or a path that does not start with a move.
+    // stray character, a number that overflows, a point past the largest
+    // double (a relative step, a reflected control, an arc), coordinates
+    // after Z with no command, or a path that does not start with a move.
+    // Every point of a read is finite.
     syntax = 1,
     // read() only: the command at `error_offset` did not fit the storage.
     storage_exceeded = 2,

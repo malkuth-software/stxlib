@@ -213,7 +213,6 @@ void clear_accepting(StreamRecord& record, const bool discard) noexcept {
 
 struct StreamSizes final {
     usize message_limit{0};
-    usize resume_room{0};
 };
 
 // The effective limits of a stream's options, or false when they are out
@@ -235,10 +234,7 @@ struct StreamSizes final {
     const usize largest = window - framing_bytes;
     const usize limit = options.message_limit == 0 ? largest : options.message_limit;
     if (limit > largest) return false;
-    const usize resume = options.resume_room_bytes == 0 ? window / 4 : options.resume_room_bytes;
-    if (resume > window) return false;
     sizes.message_limit = limit;
-    sizes.resume_room = resume;
     return true;
 }
 
@@ -306,7 +302,6 @@ void return_free_slot(LoopState& state, const u32 slot) noexcept {
     record.scan = 0;
     record.tail = 0;
     record.message_limit = sizes.message_limit;
-    record.resume_room = sizes.resume_room;
     record.send_offset = 0;
     record.lent_through = 0;
     store_relaxed(record.retired_end, 0);
@@ -764,8 +759,11 @@ void receive_pass(LoopState& state, StreamRecord& record, const u32 slot) noexce
     }
 }
 
-// Retires moved head (granted delivery); a full window resumes once the
-// resume room is free and no grant is live, so compaction can make it.
+// Retires moved head (granted delivery); a full window resumes once no
+// grant is live, so compaction can make room. Nothing frees more after
+// that: no retire is left to come, so waiting for more room there would
+// stall a long unfinished message for ever (audit R-047). receive_pass
+// compacts, and ends a message that still has no room as oversized.
 void advance_head(LoopState& state, StreamRecord& record, const u32 slot) noexcept {
     const u64 end = load_acquire(record.retired_end);
     if (record.options.delivery == Delivery::granted && end > record.head && end <= record.delivered_end) {
@@ -783,9 +781,7 @@ void advance_head(LoopState& state, StreamRecord& record, const u32 slot) noexce
         if (record.life.state() == LifeState::open) frame(state, record, slot);
         return;
     }
-    const usize window = state.limits.receive_window_bytes;
     if (record.head != record.delivered_end) return;
-    if (window - static_cast<usize>(record.tail - record.head) < record.resume_room) return;
     note(state, record, record.receive.room_returned());
     state.paused[mask_word(slot)] &= ~mask_bit(slot);
     state.readable[mask_word(slot)] |= mask_bit(slot);

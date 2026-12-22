@@ -25,6 +25,8 @@
 
 #include "hosted/file_backend.hpp"
 
+#include "core/managed_runtime.hpp"
+
 #include "stxlib/environment.hpp"
 
 #if defined(__EMSCRIPTEN__)
@@ -131,6 +133,30 @@ int open_retrying(const char* const name, const int flags, const mode_t permissi
     int fd = ::open(name, flags, permissions);
     while (fd < 0 && errno == EINTR) fd = ::open(name, flags, permissions);
     return fd;
+}
+
+// Opens and records the descriptor in the run's ledger as one critical
+// step (managed_runtime.hpp), so a preempt never strands it: the
+// descriptor, or -1 with `error` set (errno's, or 0 when the ledger was
+// full: the descriptor was closed unrecorded, and the caller fails with
+// FileStatus::table_full).
+int open_recorded(const char* const name, const int flags, const mode_t permissions, int& error) noexcept {
+    const managed::CriticalScope step;
+    error = 0;
+    const int fd = open_retrying(name, flags, permissions);
+    if (fd < 0) {
+        error = errno;
+        return -1;
+    }
+    if (managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(fd))) return fd;
+    static_cast<void>(::close(fd));
+    return -1;
+}
+
+// A recorded descriptor's close on an open's own failure path.
+void close_recorded(const int fd) noexcept {
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(fd))) return;
+    static_cast<void>(::close(fd));
 }
 
 // Flushes the descriptor's content as `level` says; Durability::none does
@@ -255,17 +281,20 @@ Outcome open(const char* const name, const FileMode mode, i64& handle) noexcept 
     handle = no_handle;
     const int flags = open_flags(mode);
     if (flags < 0) return failure(FileStatus::io_error);
-    const int fd = open_retrying(name, flags, 0666);
-    if (fd < 0) return from_errno(errno);
+    // On a ManagedThread the descriptor is the run's until closed, and
+    // closed at its kill (managed_runtime.hpp, the ledger).
+    int opened_error = 0;
+    const int fd = open_recorded(name, flags, 0666, opened_error);
+    if (fd < 0) return opened_error != 0 ? from_errno(opened_error) : failure(FileStatus::table_full);
     if (mode == FileMode::read) {
         struct stat information{};
         if (::fstat(fd, &information) != 0) {
             const int error = errno;
-            (void)::close(fd);
+            close_recorded(fd);
             return from_errno(error);
         }
         if (S_ISDIR(information.st_mode)) {
-            (void)::close(fd);
+            close_recorded(fd);
             return failure(FileStatus::is_a_directory);
         }
     }
@@ -328,6 +357,7 @@ Outcome sync(const i64 handle, const Durability level) noexcept {
 // POSIX leaves a descriptor's state unspecified after close fails with
 // EINTR; Linux and macOS release it, so close is never retried.
 Outcome close(const i64 handle) noexcept {
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(handle))) return success();
     if (::close(descriptor(handle)) != 0 && errno != EINTR) return from_errno(errno);
     return success();
 }
@@ -451,8 +481,9 @@ Outcome identify(const char* const name, FileIdentity& identity) noexcept {
 // the lock and stalling the owner's programs.
 Outcome open_lock(const char* const name, i64& handle) noexcept {
     handle = no_handle;
-    const int fd = open_retrying(name, O_RDWR | O_CREAT | O_CLOEXEC, 0600);
-    if (fd < 0) return from_errno(errno);
+    int opened_error = 0;
+    const int fd = open_recorded(name, O_RDWR | O_CREAT | O_CLOEXEC, 0600, opened_error);
+    if (fd < 0) return opened_error != 0 ? from_errno(opened_error) : failure(FileStatus::table_full);
     handle = static_cast<i64>(fd);
     return success();
 }
@@ -478,11 +509,16 @@ Outcome replace(const char* const from, const char* const to, const Durability l
 #if defined(__EMSCRIPTEN__)
     if (level == Durability::durable && !web_backend::rename_can_be_durable(to)) return from_errno(ENOTSUP);
 #endif
-    if (::rename(from, to) != 0) return from_errno(errno);
-    if (level != Durability::durable) return success();
+    if (level != Durability::durable) {
+        if (::rename(from, to) != 0) return from_errno(errno);
+        return success();
+    }
     // Make the rename itself durable by flushing the directory that holds
-    // `to`. Filesystems that cannot flush a directory report EINVAL or
-    // ENOTSUP; the rename has still happened, so those are not failures.
+    // `to`. The directory is opened before the rename, so every failure is
+    // reported with the old file in place; once the rename is done the call
+    // succeeds (files.hpp, write_file): the flush after it is the last step,
+    // and a filesystem that cannot flush a directory (EINVAL, ENOTSUP) or a
+    // flush that fails leaves the new file named, not the old one.
     Growable<char> directory;
     const char* const slash = std::strrchr(to, '/');
     if (slash == nullptr) {
@@ -495,9 +531,8 @@ Outcome replace(const char* const from, const char* const to, const Durability l
     if (!directory.push('\0')) return no_memory();
     Descriptor fd(open_retrying(directory.data(), O_RDONLY | O_DIRECTORY | O_CLOEXEC, 0));
     if (fd.get() < 0) return from_errno(errno);
-    const int flushed = flush_descriptor(fd.get(), Durability::durable);
-    const int error = errno;
-    if (flushed != 0 && error != EINVAL && error != ENOTSUP) return from_errno(error);
+    if (::rename(from, to) != 0) return from_errno(errno);
+    (void)flush_descriptor(fd.get(), Durability::durable);
     return success();
 }
 
@@ -823,23 +858,32 @@ Outcome copy_file(const char* const from, const char* const to, const CopyMode m
     if (S_ISDIR(described.st_mode)) return failure(FileStatus::is_a_directory);
     if (!S_ISREG(described.st_mode)) return failure(FileStatus::unsupported);
     struct stat existing{};
-    if (::stat(to, &existing) == 0) {
+    const bool target_existed = ::stat(to, &existing) == 0;
+    if (target_existed) {
         if (existing.st_dev == described.st_dev && existing.st_ino == described.st_ino) {
             return failure(FileStatus::already_exists);
         }
         if (mode == CopyMode::fail_if_exists) return failure(FileStatus::already_exists);
     }
-    const int flags = O_WRONLY | O_CREAT | O_CLOEXEC | (mode == CopyMode::replace ? O_TRUNC : O_EXCL);
+    // No O_TRUNC: the old content goes only once the bits are set (below).
+    const int flags = O_WRONLY | O_CREAT | O_CLOEXEC | (mode == CopyMode::replace ? 0 : O_EXCL);
     const mode_t kept_bits = static_cast<mode_t>(carried == CopyPermissions::with_special_bits ? 07777 : 0777);
     const mode_t permissions = static_cast<mode_t>(described.st_mode & kept_bits);
     Descriptor target(open_retrying(to, flags, permissions));
     if (target.get() < 0) return from_errno(errno);
-    // An existing target keeps its old permission bits through O_TRUNC, so
-    // they are narrowed before the first byte is written, not after the last
-    // (A-stxlib-hosted-01-F8): a reader allowed by the old bits can open it
-    // only while it is still empty. The descriptor was opened for writing,
-    // so it stays writable whatever the new bits say.
-    if (::fchmod(target.get(), permissions) != 0) return from_errno(errno);
+    // The bits are set before the old content is cut and the first byte
+    // written (A-stxlib-hosted-01-F8): a reader allowed by the old bits can
+    // open it only while it is still empty. A refused fchmod (a target the
+    // caller does not own, a volume that cannot hold the mode) leaves an
+    // existing target as it was, and removes one this call created. The
+    // descriptor was opened for writing, so it stays writable whatever the
+    // new bits say.
+    if (::fchmod(target.get(), permissions) != 0) {
+        const int refused = errno;
+        if (!target_existed) (void)::unlink(to);
+        return from_errno(refused);
+    }
+    if (::ftruncate(target.get(), 0) != 0) return from_errno(errno);
     Byte chunk[16384]{};
     for (;;) {
         usize got = 0;

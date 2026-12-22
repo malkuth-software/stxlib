@@ -117,9 +117,6 @@ struct StreamOptions final {
     // The longest message; 0 means the receive window less one byte. A
     // longer message ends the stream with StreamEnd::oversized.
     usize message_limit{0};
-    // Reads resume once retires have freed this much; 0 means a quarter of
-    // the window.
-    usize resume_room_bytes{0};
     // When the peer ends its sending, close the stream (flush mode).
     // Otherwise the stream stays open for sending and receive_ended says
     // that the peer ended.

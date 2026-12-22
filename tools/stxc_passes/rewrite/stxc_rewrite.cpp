@@ -36,6 +36,13 @@
 //   has checked. Reported only; each site needs a construction fix. Its
 //   coverage (what it traced, and what it could not) is printed as
 //   `stxc-coverage<TAB>key<TAB>count` lines.
+// - managed-profile: the ManagedThread safe-point profile's source check
+//   (managed_profile.hpp): in the units compiled with
+//   stxlib_managed_profile (STXLIB_MANAGED_PROFILE defined), the sites from
+//   which the profile cannot prove a condemned run reaches a safe point.
+//   Whole-program: give it every profiled unit of the build in one run.
+//   Reported only; its coverage is printed as stxc-coverage lines
+//   (managed-*).
 //
 // The four conversion bans (integrity upgrade, section 3), reported only:
 // conversions that are dangerous or may be undefined. A conversion that
@@ -128,6 +135,7 @@
 // Exit status: 0, or 3 when a unit did not compile.
 
 #include "cond_init.hpp"
+#include "managed_profile.hpp"
 
 #include "clang/AST/ASTConsumer.h"
 #include "clang/AST/ASTContext.h"
@@ -147,6 +155,7 @@
 #include "clang/Frontend/FrontendAction.h"
 #include "clang/UnifiedSymbolResolution/USRGeneration.h"
 #include "clang/Lex/Lexer.h"
+#include "clang/Lex/PreprocessorOptions.h"
 #include "clang/Tooling/CommonOptionsParser.h"
 #include "clang/Tooling/Core/Replacement.h"
 #include "clang/Tooling/ReplacementsYaml.h"
@@ -180,7 +189,7 @@ llvm::cl::opt<std::string> mode_option("mode", llvm::cl::init("check"),
 llvm::cl::opt<std::string> rules_option("rules", llvm::cl::Required,
                                         llvm::cl::desc("Comma-separated rules: comma, public-data, integer, "
                                                        "cond-init, narrow-multiply, array-decay, "
-                                                       "dangerous-conversion, virtual-base"),
+                                                       "dangerous-conversion, virtual-base, managed-profile"),
                                         llvm::cl::cat(rewrite_category));
 llvm::cl::opt<std::string> paths_option("paths", llvm::cl::Required, llvm::cl::desc("The scope file"),
                                         llvm::cl::cat(rewrite_category));
@@ -223,6 +232,7 @@ struct Settings {
     bool dangerous_conversion = false;
     bool virtual_base = false;
     bool cond_init = false;
+    bool managed_profile = false;
     std::string root;
     std::vector<std::string> scope_directories;
     std::vector<std::string> exempt_paths;
@@ -254,6 +264,7 @@ struct Output {
     std::set<std::string> candidates;
     std::set<std::string> findings;
     std::map<std::string, std::uint64_t> coverage;
+    stxc_managed_profile::Facts managed;
 };
 
 [[nodiscard]] std::string trimmed(llvm::StringRef text) {
@@ -315,6 +326,8 @@ void split_names(llvm::StringRef text, std::vector<std::string>& names) {
             settings.virtual_base = true;
         } else if (rule == "cond-init") {
             settings.cond_init = true;
+        } else if (rule == "managed-profile") {
+            settings.managed_profile = true;
         } else {
             llvm::errs() << "stxc_rewrite: unknown rule " << rule << "\n";
             return false;
@@ -490,20 +503,28 @@ public:
         return source_manager_.getFileLoc(location);
     }
 
-    void report(const clang::SourceLocation location, llvm::StringRef rule, const std::string& message) {
+    // `path:line:column` of a file location in scope, otherwise "".
+    [[nodiscard]] std::string where(const clang::SourceLocation location) {
         if (location.isInvalid() || location.isMacroID() || !writable(location)) {
-            return;
+            return "";
         }
         const clang::PresumedLoc presumed = source_manager_.getPresumedLoc(location, false);
         if (presumed.isInvalid()) {
-            return;
+            return "";
         }
         const std::string path = path_of(source_manager_.getFileID(location));
         std::string line;
         llvm::raw_string_ostream stream(line);
-        stream << path << ":" << presumed.getLine() << ":" << presumed.getColumn() << ": warning: " << message
-               << " [stxc-" << rule << "]";
-        output_.findings.insert(stream.str());
+        stream << path << ":" << presumed.getLine() << ":" << presumed.getColumn();
+        return stream.str();
+    }
+
+    void report(const clang::SourceLocation location, llvm::StringRef rule, const std::string& message) {
+        const std::string place = where(location);
+        if (place.empty()) {
+            return;
+        }
+        output_.findings.insert(place + ": warning: " + message + " [stxc-" + rule.str() + "]");
     }
 
 private:
@@ -2308,11 +2329,35 @@ private:
     }
 };
 
+// The scope and counts of the managed-profile check.
+class ManagedSink final : public stxc_managed_profile::Sink {
+public:
+    ManagedSink(clang::SourceManager& source_manager, const Settings& settings, Output& output)
+        : output_(output), sites_(source_manager, settings, output) {}
+
+    [[nodiscard]] std::string where(const clang::SourceLocation location) override {
+        return sites_.where(location);
+    }
+
+    void count(llvm::StringRef key, const std::uint64_t amount) override {
+        output_.coverage[key.str()] += amount;
+    }
+
+private:
+    Output& output_;
+    SiteScope sites_;
+};
+
 class Consumer : public clang::ASTConsumer {
 public:
-    Consumer(const Settings& settings, Output& output) : settings_(settings), output_(output) {}
+    Consumer(const Settings& settings, Output& output, const bool profiled)
+        : settings_(settings), output_(output), profiled_(profiled) {}
 
     void HandleTranslationUnit(clang::ASTContext& context) override {
+        if (settings_.managed_profile) {
+            ManagedSink sink(context.getSourceManager(), settings_, output_);
+            stxc_managed_profile::collect_unit(context, profiled_, sink, output_.managed);
+        }
         if (settings_.comma || settings_.public_data || settings_.integer || settings_.cond_init) {
             Visitor visitor(context, settings_, output_);
             if (settings_.comma || settings_.public_data || settings_.integer) {
@@ -2333,7 +2378,21 @@ public:
 private:
     const Settings& settings_;
     Output& output_;
+    const bool profiled_;
 };
+
+// Whether the unit's command line defines STXLIB_MANAGED_PROFILE (what
+// stxlib_managed_profile adds beside the plugin).
+[[nodiscard]] bool managed_profiled(const clang::CompilerInstance& instance) {
+    bool result = false;
+    for (const std::pair<std::string, bool>& macro : instance.getPreprocessorOpts().Macros) {
+        const llvm::StringRef text(macro.first);
+        if (text == "STXLIB_MANAGED_PROFILE" || text.starts_with("STXLIB_MANAGED_PROFILE=")) {
+            result = !macro.second;
+        }
+    }
+    return result;
+}
 
 class Action : public clang::ASTFrontendAction {
 public:
@@ -2341,9 +2400,8 @@ public:
 
     std::unique_ptr<clang::ASTConsumer> CreateASTConsumer(clang::CompilerInstance& instance,
                                                           llvm::StringRef file) override {
-        static_cast<void>(instance);
         static_cast<void>(file);
-        return std::make_unique<Consumer>(settings_, output_);
+        return std::make_unique<Consumer>(settings_, output_, managed_profiled(instance));
     }
 
 private:
@@ -2400,6 +2458,9 @@ int main(int argc, const char** argv) {
     clang::tooling::ClangTool tool((*parser).getCompilations(), (*parser).getSourcePathList());
     ActionFactory factory(settings, output);
     const int status = tool.run(&factory);
+    if (settings.managed_profile) {
+        stxc_managed_profile::judge(output.managed, output.findings, output.coverage);
+    }
     for (const std::string& finding : output.findings) {
         llvm::outs() << finding << "\n";
     }
