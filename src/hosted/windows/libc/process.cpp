@@ -387,7 +387,7 @@ uintptr_t __cdecl _beginthreadex(void* const security, const unsigned stack_size
                                  const _beginthreadex_proc_type start_address, void* const argument,
                                  const unsigned initial_flags, unsigned* const thread_identifier) {
     if (start_address == nullptr) libc::invalid_parameter();
-    libc::ThreadStart* const start = static_cast<libc::ThreadStart*>(malloc(sizeof(libc::ThreadStart)));
+    libc::ThreadStart* const start = static_cast<libc::ThreadStart*>(libc::keep_zeroed(1, sizeof(libc::ThreadStart)));
     if (start == nullptr) {
         libc::set_errno(ENOMEM);
         return 0;
@@ -410,7 +410,7 @@ uintptr_t __cdecl _beginthread(const _beginthread_proc_type start_address, const
     if (start_address == nullptr) libc::invalid_parameter();
     // Two records: the start, and the thread's own handle (filled before it
     // runs: the thread is created suspended).
-    libc::ThreadStart* const start = static_cast<libc::ThreadStart*>(calloc(2, sizeof(libc::ThreadStart)));
+    libc::ThreadStart* const start = static_cast<libc::ThreadStart*>(libc::keep_zeroed(2, sizeof(libc::ThreadStart)));
     if (start == nullptr) {
         libc::set_errno(ENOMEM);
         return static_cast<uintptr_t>(-1);

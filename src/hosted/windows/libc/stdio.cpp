@@ -172,7 +172,7 @@ void choose_mode(FILE& stream) noexcept {
 void ensure_buffer(FILE& stream) noexcept {
     choose_mode(stream);
     if (stream.buffer_mode == _IONBF || stream.capacity != 0) return;
-    char* const buffer = static_cast<char*>(malloc(default_capacity));
+    char* const buffer = static_cast<char*>(keep_zeroed(default_capacity, 1));
     if (buffer == nullptr) {
         stream.buffer_mode = _IONBF;
         return;
@@ -389,7 +389,7 @@ Mode parse_mode(const char* const text) noexcept {
 }
 
 FILE* new_stream(const int descriptor, const Mode& mode) noexcept {
-    FILE* const stream = static_cast<FILE*>(calloc(1, sizeof(FILE)));
+    FILE* const stream = static_cast<FILE*>(keep_zeroed(1, sizeof(FILE)));
     if (stream == nullptr) {
         set_errno(ENOMEM);
         return nullptr;
@@ -878,7 +878,7 @@ int __cdecl setvbuf(FILE* const stream, char* const buffer, const int mode, cons
         file.buffer = buffer;
         file.capacity = size;
     } else {
-        char* const allocated = static_cast<char*>(malloc(size));
+        char* const allocated = static_cast<char*>(libc::keep_zeroed(size, 1));
         if (allocated == nullptr) {
             file.buffer_mode = _IONBF;
             return 0;

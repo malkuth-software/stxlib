@@ -122,6 +122,27 @@ void* resize_block(void* const block, const size_t size, const size_t alignment)
 
 }  // namespace
 
+void* keep_zeroed(const size_t count, const size_t size) noexcept {
+#if defined(STXLIB_LIBC_SANITIZER_ALLOCATOR)
+    // free is compiler-rt's there, and so is this block.
+    void* const block = calloc(count, size);
+    return block;
+#else
+    if (size != 0 && count > largest_request / size) {
+        set_errno(ENOMEM);
+        return nullptr;
+    }
+    const size_t bytes = count * size;
+    void* const block = heap::allocate_kept(bytes == 0 ? 1 : bytes, default_alignment);
+    if (block == nullptr) {
+        set_errno(ENOMEM);
+        return nullptr;
+    }
+    memset(block, 0, bytes);
+    return block;
+#endif
+}
+
 }  // namespace stxlib::windows_libc
 
 namespace libc = stxlib::windows_libc;

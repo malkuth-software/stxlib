@@ -105,9 +105,18 @@ bool same_text(const Unit* const left, const Unit* const right) noexcept {
     return false;
 }
 
-// value (from malloc) as name's kept storage in cache: an equal kept value
-// is returned and value freed; a new one replaces the latest, which becomes
-// the previous (the one before is freed). Null with ENOMEM.
+// text as kept storage, or null with ENOMEM.
+template <class Unit>
+Unit* kept_copy(const Unit* const text) noexcept {
+    const size_t units = text_length(text) + 1;
+    Unit* const copy = static_cast<Unit*>(keep_zeroed(units, sizeof(Unit)));
+    if (copy != nullptr) memcpy(copy, text, units * sizeof(Unit));
+    return copy;
+}
+
+// value (from malloc, always freed here) as name's kept storage in cache:
+// an equal kept value is returned; a new one replaces the latest, which
+// becomes the previous (the one before is freed). Null with ENOMEM.
 template <class Unit>
 Unit* keep(Entry<Unit>*& cache, const Unit* const name, Unit* const value) noexcept {
     const Hold hold(cache_lock);
@@ -124,28 +133,31 @@ Unit* keep(Entry<Unit>*& cache, const Unit* const name, Unit* const value) noexc
             (*entry).value = swapped;
             return swapped;
         }
+        Unit* const latest = kept_copy(value);
+        free(value);
+        if (latest == nullptr) return nullptr;
         free((*entry).previous);
         (*entry).previous = (*entry).value;
-        (*entry).value = value;
-        return value;
+        (*entry).value = latest;
+        return latest;
     }
-    Entry<Unit>* const entry = static_cast<Entry<Unit>*>(malloc(sizeof(Entry<Unit>)));
-    const size_t name_bytes = (text_length(name) + 1) * sizeof(Unit);
-    Unit* const name_copy = static_cast<Unit*>(malloc(name_bytes));
-    if (entry == nullptr || name_copy == nullptr) {
+    Entry<Unit>* const entry = static_cast<Entry<Unit>*>(keep_zeroed(1, sizeof(Entry<Unit>)));
+    Unit* const name_copy = kept_copy(name);
+    Unit* const value_copy = kept_copy(value);
+    free(value);
+    if (entry == nullptr || name_copy == nullptr || value_copy == nullptr) {
         free(entry);
         free(name_copy);
-        free(value);
+        free(value_copy);
         set_errno(ENOMEM);
         return nullptr;
     }
-    memcpy(name_copy, name, name_bytes);
     (*entry).next = cache;
     (*entry).name = name_copy;
-    (*entry).value = value;
+    (*entry).value = value_copy;
     (*entry).previous = nullptr;
     cache = entry;
-    return value;
+    return value_copy;
 }
 
 // The narrow value of a variable as kept storage, or null.

@@ -20,7 +20,11 @@ namespace stxlib::windows_libc::heap {
 // Nothing else changes: no errno, no output. `bytes` may be zero.
 [[nodiscard]] void* allocate(size_t bytes, size_t alignment) noexcept;
 
-// Takes back a block from allocate. False when `block` is not the start of
+// The same from the process heap always, never a ManagedThread's arena: for
+// what the C library itself keeps past the call (memory.cpp, keep_zeroed).
+[[nodiscard]] void* allocate_kept(size_t bytes, size_t alignment) noexcept;
+
+// Takes back a block from allocate or allocate_kept. False when `block` is not the start of
 // one of this backend's live blocks; the backend then leaves it alone.
 [[nodiscard]] bool release(void* block) noexcept;
 

@@ -44,6 +44,12 @@ void* allocate(const size_t bytes, const size_t alignment) noexcept {
     return block;
 }
 
+// This backend knows no arena: every block is the process's.
+void* allocate_kept(const size_t bytes, const size_t alignment) noexcept {
+    void* const block = allocate(bytes, alignment);
+    return block;
+}
+
 bool release(void* const block) noexcept {
     if (!is_block(block)) return false;
     const bool result = HeapFree(GetProcessHeap(), 0, block) != FALSE;

@@ -173,6 +173,11 @@ void* allocate(const size_t bytes, const size_t alignment) noexcept {
         void* const run_block = (*arena).allocate(bytes, alignment);
         if (run_block != nullptr) return run_block;
     }
+    void* const block = allocate_kept(bytes, alignment);
+    return block;
+}
+
+void* allocate_kept(const size_t bytes, const size_t alignment) noexcept {
     void* const block = stx_minmallocpp::allocate(bytes, alignment);
     if (block != nullptr || !stx_minmallocpp::os::process_ending()) return block;
     void* const late = exit_allocate(bytes, alignment);

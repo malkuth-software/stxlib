@@ -97,7 +97,7 @@ Descriptor* ensure_slot(const int descriptor) noexcept {
     if (blocks[index] == nullptr) {
         // Zeroed memory is a valid table: SRWLOCK_INIT is all zero bits and
         // every other member's zero is its closed state.
-        Descriptor* const block = static_cast<Descriptor*>(calloc(block_size, sizeof(Descriptor)));
+        Descriptor* const block = static_cast<Descriptor*>(keep_zeroed(block_size, sizeof(Descriptor)));
         if (block == nullptr) return nullptr;
         __atomic_store_n(&blocks[index], block, __ATOMIC_RELEASE);
     }
@@ -321,7 +321,7 @@ enum class Fill { filled, ended, failed };
 // one shows whether an LF follows it.
 Fill fill_console_input(Descriptor& entry) noexcept {
     if (entry.input == nullptr) {
-        entry.input = static_cast<char*>(malloc(console_input_capacity));
+        entry.input = static_cast<char*>(keep_zeroed(console_input_capacity, 1));
         if (entry.input == nullptr) {
             set_errno(ENOMEM);
             return Fill::failed;
