@@ -12,6 +12,7 @@
 // timed_out by that clock alone, after a load found the word unchanged.
 
 #include "stxlib/atomic_word.hpp"
+#include "stxlib/tracing_marks.hpp"
 
 #include "hosted/atomic_wait_backend.hpp"
 
@@ -50,8 +51,8 @@ WaitResult AtomicWord::wait_for(const u32 expected, const Duration interval, con
     return result;
 }
 
-void AtomicWord::notify_one() noexcept { atomic_wait_backend::wake_one(&value_); }
+STXLIB_UNTRACED void AtomicWord::notify_one() noexcept { atomic_wait_backend::wake_one(&value_); }
 
-void AtomicWord::notify_all() noexcept { atomic_wait_backend::wake_all(&value_); }
+STXLIB_UNTRACED void AtomicWord::notify_all() noexcept { atomic_wait_backend::wake_all(&value_); }
 
 } // namespace stxlib

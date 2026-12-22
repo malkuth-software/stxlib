@@ -71,7 +71,7 @@ void leave_modules(ModuleEntry& entry) noexcept {
     if (*link == &entry) *link = entry.next;
 }
 
-bool begin_trace(const u32 call_limit) noexcept {
+bool start_trace(const u32 call_limit) noexcept {
     // Zeroed by the host, and backed only where a thread writes.
     const usize page = stx_minmallocpp::os::page_bytes();
     const usize bytes = (sizeof(ThreadTrace) * thread_capacity + page - 1) / page * page;
@@ -93,11 +93,11 @@ bool begin_trace(const u32 call_limit) noexcept {
     return true;
 }
 
-void begin_trace_frame() noexcept {
+void next_trace_frame() noexcept {
     static_cast<void>(__atomic_fetch_add(&trace.frame, static_cast<u32>(1), __ATOMIC_RELAXED));
 }
 
-u64 trace_events_recorded() noexcept {
+u64 count_trace_events() noexcept {
     u64 result = 0;
     if (trace.threads == nullptr) return result;
     for (usize index = 0; index < thread_capacity; ++index) {

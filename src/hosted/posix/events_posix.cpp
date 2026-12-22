@@ -22,6 +22,7 @@
 
 #include "stxlib/capabilities.hpp"
 #include "stxlib/events.hpp"
+#include "stxlib/tracing_marks.hpp"
 
 #include "core/host_failure.hpp"
 #include "state/state.hpp"
@@ -60,7 +61,7 @@ constexpr EventSignal event_signals[state::watched_signal_count] = {
 // The signal handler. It calls only process_state (see the top of this
 // file) and a lock-free fetch_or; a layout mismatch, which the module would
 // have reported at its first access, records nothing.
-void record_event(const int signal_number) {
+STXLIB_UNTRACED void record_event(const int signal_number) {
     state::ProcessState* const process = state::process_state(state::layout_key);
     if (process == nullptr) return;
     for (const EventSignal& mapping : event_signals) {

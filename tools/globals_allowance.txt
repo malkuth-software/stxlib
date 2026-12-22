@@ -119,6 +119,10 @@ src/state/state.cpp process_state_instance
 src/state/state.cpp stxlib_debugger_anchor
 src/state/state.cpp types
 src/state/state.cpp registry_head
+src/hosted/trace/modules.cpp first_module
+src/hosted/trace/modules.cpp trace
+src/hosted/trace/modules.cpp tracing
+src/hosted/trace/module.cpp stx_trace_word
 src/state/stx_minmallocpp/heap.cpp unbound_heap
 src/state/stx_minmallocpp/heap.cpp ended_heap
 src/state/stx_minmallocpp/heap.cpp orphan_heap

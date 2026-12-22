@@ -119,6 +119,8 @@
 #include "stxlib/thread_records.hpp"
 #include "stxlib/thread_safety.hpp"
 #include "stxlib/threads.hpp"
+#include "stxlib/tracing.hpp"
+#include "stxlib/tracing_marks.hpp"
 #include "stxlib/trampoline.hpp"
 #include "stxlib/transcode.hpp"
 #include "stxlib/trivial_relocation.hpp"
@@ -764,6 +766,7 @@ using ::stxlib::thread_record_alignment_limit;
 using ::stxlib::thread_record_size_limit;
 using ::stxlib::thread_record_t;
 using ::stxlib::thread_record_type_capacity;
+namespace trace = ::stxlib::trace;
 using ::stxlib::trampoline_capacity_limit;
 using ::stxlib::trampoline_generation_limit;
 using ::stxlib::trampoline_index_bits;

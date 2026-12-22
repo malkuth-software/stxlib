@@ -11,7 +11,7 @@
 // block its starter supplies before any word is set. Its atomic operations
 // are the compiler's: the C++ library's header needs vector registers.
 
-#include "stxlib/tracing.hpp"
+#include "state/api.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib::trace {
@@ -75,7 +75,7 @@ struct Trace final {
 };
 
 // The program's one trace, in stxlib_state.
-[[nodiscard]] STXLIB_TRACE_API Trace& program_trace() noexcept;
+[[nodiscard]] STXLIB_STATE_API Trace& program_trace() noexcept;
 
 // The calling thread's place in it, or null; and where that is kept.
 [[nodiscard]] void*& thread_place() noexcept;
@@ -97,7 +97,7 @@ struct Trace final {
 
 // What entries_<arch>.S calls, from every module.
 extern "C" {
-STXLIB_TRACE_API void stxlib_trace_entered(stxlib::u64 body, stxlib::uptr stack) noexcept;
-STXLIB_TRACE_API void stxlib_trace_left(stxlib::uptr stack) noexcept;
-STXLIB_TRACE_API void stxlib_trace_left_frame(stxlib::uptr stack) noexcept;
+STXLIB_STATE_API void stxlib_trace_entered(stxlib::u64 body, stxlib::uptr stack) noexcept;
+STXLIB_STATE_API void stxlib_trace_left(stxlib::uptr stack) noexcept;
+STXLIB_STATE_API void stxlib_trace_left_frame(stxlib::uptr stack) noexcept;
 }

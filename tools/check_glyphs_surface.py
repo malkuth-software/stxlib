@@ -99,6 +99,8 @@ TOOLCHAIN_HELPERS = frozenset({
     'memset_pattern4', 'memset_pattern8', 'memset_pattern16',
     'memset_chk', 'memcpy_chk', 'memmove_chk',
     'stack_chk_fail', 'stack_chk_guard', 'chkstk_ms', 'chkstk', 'fltused',
+    # -fstx-trace (src/hosted/trace/engine.hpp): the module's word and the bookkeeping's entries.
+    'stx_trace_word', 'stx_trace_enter', 'stx_trace_leave', 'stx_trace_leave_to', 'stx_trace_leave_frame',
     # -fstack-protector-strong on the MSVC target (CMakeLists.txt): the check and the cookie.
     'security_check_cookie', 'security_cookie',
     'GLOBAL_OFFSET_TABLE_',

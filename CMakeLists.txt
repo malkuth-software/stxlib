@@ -629,10 +629,10 @@ message(STATUS "STXlib's own exception runtime: ${stxlib_own_exceptions}")
 
 # Function tracing (src/hosted/trace/engine.hpp), where the compiler has the
 # pass that branches to it. The engine is in stxlib_state, one for the
-# program. The entries and the word each function tests are private to a
-# module: they are in stxlib_state too, and in stxlib_boundary as well where
-# stxlib_state is a module of its own. A target whose functions are to be
-# traced adds -fstx-trace itself.
+# program; the entries and the word each function tests are in
+# stxlib_boundary, a private copy in every module. A target whose functions
+# are to be traced adds -fstx-trace itself. stxlib_state is never traced: the
+# engine stands on it.
 include(CheckCXXCompilerFlag)
 check_cxx_compiler_flag(-fstx-trace STXLIB_COMPILER_TRACES)
 set(stxlib_trace_arch "")
@@ -652,11 +652,7 @@ if(STXLIB_COMPILER_TRACES AND NOT stxlib_trace_arch STREQUAL "")
         set(CMAKE_ASM_COMPILER_TARGET "${CMAKE_CXX_COMPILER_TARGET}")
     endif()
     enable_language(ASM)
-    set(stxlib_trace_module_sources
-        src/hosted/trace/entries_${stxlib_trace_arch}.S
-        src/hosted/trace/module.cpp)
-    list(APPEND STXLIB_STATE_SOURCES src/hosted/trace/engine.cpp src/hosted/trace/modules.cpp
-        ${stxlib_trace_module_sources})
+    list(APPEND STXLIB_STATE_SOURCES src/hosted/trace/engine.cpp src/hosted/trace/modules.cpp)
     # The engine runs with the traced program's vector registers in use, and
     # none of these files is ever traced itself.
     set_source_files_properties(src/hosted/trace/engine.cpp PROPERTIES
@@ -671,8 +667,10 @@ else()
 endif()
 message(STATUS "STXlib's function tracing: ${stxlib_function_trace}")
 set(stxlib_traced "")
+set(stxlib_untraced "")
 if(stxlib_function_trace)
     set(stxlib_traced $<$<COMPILE_LANGUAGE:CXX>:-fstx-trace>)
+    set(stxlib_untraced $<$<COMPILE_LANGUAGE:CXX>:-fno-stx-trace>)
 endif()
 
 if(STXLIB_STATE_SHARED)
@@ -713,7 +711,7 @@ target_compile_definitions(stxlib_state PRIVATE
     $<$<BOOL:${STXLIB_STATE_SHARED}>:STXLIB_STATE_BUILDING>
     $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>
     $<$<BOOL:${stxlib_tags_on}>:STXLIB_ALLOCATION_TAGS>)
-target_compile_options(stxlib_state PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_traced})
+target_compile_options(stxlib_state PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_untraced})
 target_link_libraries(stxlib_state PRIVATE Threads::Threads)
 if(stxlib_own_exceptions)
     target_compile_definitions(stxlib_state PRIVATE STXLIB_STATIC_CXX_RUNTIME)
@@ -788,6 +786,7 @@ set(STXLIB_BOUNDARY_SOURCES
     src/core/stop_token.cpp
     src/core/thread_pool.cpp
     src/core/threads.cpp
+    src/core/tracing.cpp
     src/core/thread_records.cpp
     src/core/trampoline.cpp
     src/core/vocabulary.cpp
@@ -997,8 +996,10 @@ else()
     list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/surface_unsupported.cpp)
 endif()
 
-if(stxlib_function_trace AND STXLIB_STATE_SHARED)
-    list(APPEND STXLIB_BOUNDARY_SOURCES ${stxlib_trace_module_sources})
+if(stxlib_function_trace)
+    list(APPEND STXLIB_BOUNDARY_SOURCES
+        src/hosted/trace/entries_${stxlib_trace_arch}.S
+        src/hosted/trace/module.cpp)
 endif()
 add_library(stxlib_boundary STATIC ${STXLIB_BOUNDARY_SOURCES})
 if(stxlib_outline_atomics)
@@ -1032,6 +1033,17 @@ if(STXLIB_EXCEPTIONS)
     set_source_files_properties(${STXLIB_EXCEPTION_RECORDER} PROPERTIES COMPILE_OPTIONS "-fexceptions")
 else()
     target_compile_definitions(stxlib_boundary PUBLIC STXLIB_NO_EXCEPTION_RECORDER)
+endif()
+if(stxlib_function_trace)
+    # What runs while a program fails, before every allocation, or for the
+    # trace's own times.
+    foreach(source IN ITEMS core/exception_shadow core/fail_fast core/memory core/report core/require
+            core/shadow_frames core/stack_trace hosted/c_library/c_library hosted/cxx_runtime/clocks
+            hosted/cxx_runtime/current_exception hosted/emscripten/clocks_emscripten
+            hosted/emscripten/trace_emscripten hosted/posix/clocks_posix hosted/posix/trace_posix
+            hosted/windows/clocks_windows hosted/windows/trace_windows)
+        set_property(SOURCE src/${source}.cpp APPEND PROPERTY COMPILE_OPTIONS -fno-stx-trace)
+    endforeach()
 endif()
 # Each module that links the boundary keeps its copy private (hidden
 # symbols) and may be a shared library (position-independent code).

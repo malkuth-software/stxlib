@@ -37,6 +37,7 @@
 
 #include "stxlib/atomic_word.hpp"
 #include "stxlib/threads.hpp"
+#include "stxlib/tracing_marks.hpp"
 
 #include "core/host_failure.hpp"
 #include "core/io/io_state.hpp"
@@ -227,7 +228,7 @@ AtomicWord child_pipe_write{0};
 
 // Async-signal-safe: reads and one write on non-blocking descriptors.
 // Draining first makes every signal a new edge in every loop's epoll.
-void on_child_signal(const int signal_number) {
+STXLIB_UNTRACED void on_child_signal(const int signal_number) {
     static_cast<void>(signal_number);
     const int saved = errno;
     const u32 read_end = child_pipe_read.load(MemoryOrder::acquire);

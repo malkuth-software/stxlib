@@ -4,6 +4,7 @@
 // answer both times; then the events are checked for pairing.
 
 #include "hosted/trace/engine.hpp"
+#include "hosted/trace/modules.hpp"
 
 #include <csetjmp>
 #include <cstdio>
@@ -192,7 +193,7 @@ UNTRACED Seen read(const ThreadTrace& thread, const void* const function) {
 
 UNTRACED int main() {
     const u64 off = all();
-    if (!begin_trace(100000)) {
+    if (!start_trace(100000)) {
         std::printf("tracing did not start\n");
         return 1;
     }

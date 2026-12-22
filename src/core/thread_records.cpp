@@ -5,6 +5,7 @@
 // error records.
 
 #include "stxlib/thread_records.hpp"
+#include "stxlib/tracing_marks.hpp"
 
 #include "state/state.hpp"
 
@@ -57,7 +58,7 @@ OperationResult<ThreadRecordSlot> register_thread_record_t::operator()(const Thr
     return OperationResult<ThreadRecordSlot>::success(ThreadRecordSlot::from_index(slot));
 }
 
-OperationResult<void*> thread_record_t::operator()(const ThreadRecordSlot slot) const noexcept {
+STXLIB_UNTRACED OperationResult<void*> thread_record_t::operator()(const ThreadRecordSlot slot) const noexcept {
     void* record = nullptr;
     const state::RecordStatus status = state::thread_record_get(state::layout_key, slot.index(), &record);
     if (status != state::RecordStatus::ok) {
@@ -66,7 +67,7 @@ OperationResult<void*> thread_record_t::operator()(const ThreadRecordSlot slot) 
     return OperationResult<void*>::success(record);
 }
 
-void* existing_thread_record_t::operator()(const ThreadRecordSlot slot) const noexcept {
+STXLIB_UNTRACED void* existing_thread_record_t::operator()(const ThreadRecordSlot slot) const noexcept {
     void* const result = state::thread_record_existing(state::layout_key, slot.index());
     return result;
 }

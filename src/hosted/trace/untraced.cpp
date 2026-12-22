@@ -1,18 +1,18 @@
 // Function tracing in a build whose compiler does not trace
-// (include/stxlib/tracing.hpp): it never starts.
+// (modules.hpp): it never starts.
 
-#include "stxlib/tracing.hpp"
+#include "hosted/trace/modules.hpp"
 
 namespace stxlib::trace {
 
-bool begin_trace(const u32 call_limit) noexcept {
+bool start_trace(const u32 call_limit) noexcept {
     static_cast<void>(call_limit);
     return false;
 }
 
-void begin_trace_frame() noexcept {}
+void next_trace_frame() noexcept {}
 
-u64 trace_events_recorded() noexcept {
+u64 count_trace_events() noexcept {
     return 0;
 }
 

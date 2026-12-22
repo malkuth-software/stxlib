@@ -18,6 +18,7 @@
 
 #include "core/surface_input.hpp"
 #include "stxlib/surface.hpp"
+#include "stxlib/tracing_marks.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib::surface_os {
@@ -85,7 +86,7 @@ inline constexpr int unsupported_format = -1;
 [[nodiscard]] int map_framebuffer(int device, usize bytes, Byte*& screen) noexcept;
 // Puts the device back as describe_framebuffer found it. Async-signal-safe
 // (ioctl only).
-void restore_framebuffer(int device, const FramebufferSaved& saved) noexcept;
+STXLIB_UNTRACED void restore_framebuffer(int device, const FramebufferSaved& saved) noexcept;
 
 // The terminal's modes before the surface took it.
 struct TerminalSaved final {
@@ -110,7 +111,7 @@ struct TerminalSaved final {
 [[nodiscard]] int enter_graphics(int terminal) noexcept;
 // Puts back text mode, the keyboard mode and the switching mode.
 // Async-signal-safe (ioctl only).
-void restore_terminal(int terminal, const TerminalSaved& saved) noexcept;
+STXLIB_UNTRACED void restore_terminal(int terminal, const TerminalSaved& saved) noexcept;
 // Lets a requested switch away go ahead (VT_RELDISP 1), or answers the
 // switch back (VT_RELDISP VT_ACKACQ).
 [[nodiscard]] int release_display(int terminal) noexcept;

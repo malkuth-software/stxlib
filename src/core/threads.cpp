@@ -18,6 +18,7 @@
 #include "stxlib/memory.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/thread_records.hpp"
+#include "stxlib/tracing_marks.hpp"
 #include "stxlib/types.hpp"
 #include "stxlib/view.hpp"
 
@@ -56,7 +57,7 @@ u64 issue_identity() noexcept {
 
 } // namespace
 
-ThreadIdentity current_thread_t::operator()() const noexcept {
+STXLIB_UNTRACED ThreadIdentity current_thread_t::operator()() const noexcept {
     state::ThreadFlags& thread = state::current_flags();
     if (thread.thread_identity == 0) {
         const u64 issued = issue_identity();
@@ -158,7 +159,7 @@ Mutex::~Mutex() {
     thread_backend::mutex_destroy(MutableView<unsigned char>(storage_).data());
 }
 
-void Mutex::lock() noexcept {
+STXLIB_UNTRACED void Mutex::lock() noexcept {
 #if defined(STXLIB_LOCK_CHECKS)
     const u64 caller = check_not_held(owner_);
     thread_backend::mutex_lock(MutableView<unsigned char>(storage_).data());
@@ -168,7 +169,7 @@ void Mutex::lock() noexcept {
 #endif
 }
 
-bool Mutex::try_lock() noexcept {
+STXLIB_UNTRACED bool Mutex::try_lock() noexcept {
 #if defined(STXLIB_LOCK_CHECKS)
     // A try on a mutex the caller holds is the same defect (the host's
     // answer would be EBUSY on one host and EDEADLK or success on another).
@@ -181,7 +182,7 @@ bool Mutex::try_lock() noexcept {
     return result;
 }
 
-void Mutex::unlock() noexcept {
+STXLIB_UNTRACED void Mutex::unlock() noexcept {
 #if defined(STXLIB_LOCK_CHECKS)
     check_held(owner_);
     set_owner(owner_, 0);
@@ -294,11 +295,11 @@ WaitResult ConditionVariable::wait_for(UniqueLock& lock, const WaitPredicate pre
     return result;
 }
 
-void ConditionVariable::notify_one() noexcept {
+STXLIB_UNTRACED void ConditionVariable::notify_one() noexcept {
     thread_backend::condition_notify_one(MutableView<unsigned char>(storage_).data());
 }
 
-void ConditionVariable::notify_all() noexcept {
+STXLIB_UNTRACED void ConditionVariable::notify_all() noexcept {
     thread_backend::condition_notify_all(MutableView<unsigned char>(storage_).data());
 }
 
@@ -327,7 +328,7 @@ RecursiveMutex::~RecursiveMutex() {
     if (holder_of(holder_) != 0) lock_defect("a RecursiveMutex was destroyed while held");
 }
 
-void RecursiveMutex::lock() noexcept {
+STXLIB_UNTRACED void RecursiveMutex::lock() noexcept {
     const u64 caller = current_thread().value();
     if (holder_of(holder_) == caller) {
         if (depth_ == maximum_recursive_depth) lock_defect("a RecursiveMutex was locked past its greatest depth");
@@ -339,7 +340,7 @@ void RecursiveMutex::lock() noexcept {
     depth_ = 1;
 }
 
-bool RecursiveMutex::try_lock() noexcept {
+STXLIB_UNTRACED bool RecursiveMutex::try_lock() noexcept {
     const u64 caller = current_thread().value();
     if (holder_of(holder_) == caller) {
         if (depth_ == maximum_recursive_depth) lock_defect("a RecursiveMutex was locked past its greatest depth");
@@ -352,7 +353,7 @@ bool RecursiveMutex::try_lock() noexcept {
     return true;
 }
 
-void RecursiveMutex::unlock() noexcept {
+STXLIB_UNTRACED void RecursiveMutex::unlock() noexcept {
     if (holder_of(holder_) != current_thread().value()) {
         lock_defect("a thread unlocked a RecursiveMutex it does not hold");
     }

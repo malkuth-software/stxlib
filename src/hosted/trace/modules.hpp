@@ -4,8 +4,7 @@
 // (modules.cpp, in stxlib_state). Tracing is switched on once, normally at
 // launch; functions already running then are not in the trace.
 
-#include "state/state.hpp"
-#include "stxlib/tracing.hpp"
+#include "state/api.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib::trace {
@@ -17,5 +16,10 @@ struct ModuleEntry final {
 
 STXLIB_STATE_API void join_modules(ModuleEntry& entry) noexcept;
 STXLIB_STATE_API void leave_modules(ModuleEntry& entry) noexcept;
+
+// What stxlib/tracing.hpp promises, for the program's one trace.
+[[nodiscard]] STXLIB_STATE_API bool start_trace(u32 call_limit) noexcept;
+STXLIB_STATE_API void next_trace_frame() noexcept;
+[[nodiscard]] STXLIB_STATE_API u64 count_trace_events() noexcept;
 
 } // namespace stxlib::trace

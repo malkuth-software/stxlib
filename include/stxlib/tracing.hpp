@@ -8,16 +8,6 @@
 
 #include "stxlib/types.hpp"
 
-#if !defined(_WIN32)
-#define STXLIB_TRACE_API __attribute__((visibility("default")))
-#elif defined(STXLIB_STATE_BUILDING)
-#define STXLIB_TRACE_API __declspec(dllexport)
-#elif defined(STXLIB_STATE_SHARED)
-#define STXLIB_TRACE_API __declspec(dllimport)
-#else
-#define STXLIB_TRACE_API
-#endif
-
 namespace stxlib::trace {
 
 // Calls of one function in one frame before it is muted for the rest of the
@@ -29,12 +19,21 @@ inline constexpr u32 default_call_limit = 400;
 // with nothing changed, when its memory cannot be had, when it is already
 // on, or when STXlib was built by a compiler that does not trace.
 // call_limit 0: no function is muted.
-[[nodiscard]] STXLIB_TRACE_API bool begin_trace(u32 call_limit = default_call_limit) noexcept;
+struct begin_trace_t final {
+    [[nodiscard]] bool operator()(u32 call_limit = default_call_limit) const noexcept;
+};
+inline constexpr begin_trace_t begin_trace{};
 
 // Starts the next frame: each function's calls are counted from nought.
-STXLIB_TRACE_API void begin_trace_frame() noexcept;
+struct begin_trace_frame_t final {
+    void operator()() const noexcept;
+};
+inline constexpr begin_trace_frame_t begin_trace_frame{};
 
 // Events recorded so far on every thread, those since overwritten included.
-[[nodiscard]] STXLIB_TRACE_API u64 trace_events_recorded() noexcept;
+struct trace_events_recorded_t final {
+    [[nodiscard]] u64 operator()() const noexcept;
+};
+inline constexpr trace_events_recorded_t trace_events_recorded{};
 
 } // namespace stxlib::trace

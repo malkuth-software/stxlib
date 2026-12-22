@@ -80,6 +80,7 @@
 // of stxlib_state with constant initialisation. The allocator's backend is
 // stx_minmallocpp (the default) or malloc.
 
+#include "state/api.hpp"
 #include "stxlib/debugger_anchor.hpp"
 #include "stxlib/detail/early_exit.hpp"
 #include "stxlib/error.hpp"
@@ -98,22 +99,6 @@
 #if defined(__HAIKU__) || defined(STXLIB_CENSUS)
 // std-rules: allow(pthread) Haiku's atomic-wait buckets (atomic_wait_haiku.cpp, host code) are process state, kept here so every module shares them
 #include <pthread.h>
-#endif
-
-// The accessors' linkage. STXLIB_STATE_BUILDING is defined only while the
-// shared stxlib_state is compiled (CMakeLists.txt): a static archive's
-// objects carry no dllexport, so the module that links it exports none of
-// these names on Windows.
-#if defined(_WIN32)
-#if defined(STXLIB_STATE_BUILDING)
-#define STXLIB_STATE_API __declspec(dllexport)
-#elif defined(STXLIB_STATE_SHARED)
-#define STXLIB_STATE_API __declspec(dllimport)
-#else
-#define STXLIB_STATE_API
-#endif
-#else
-#define STXLIB_STATE_API __attribute__((visibility("default")))
 #endif
 
 namespace stxlib::state {
