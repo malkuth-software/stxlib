@@ -36,6 +36,6 @@
   ],
   "excluded_tokens": [
     "check", "require", "verify", "nil", "Nil", "NULL", "YES", "NO", "assert", "offsetof",
-    "va_start", "va_end", "va_arg", "va_copy", "bool", "true", "false"
+    "va_start", "va_end", "va_arg", "va_copy", "bool", "true", "false", "IUnknown"
   ]
 }
