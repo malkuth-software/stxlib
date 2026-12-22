@@ -1,5 +1,5 @@
 # STXlib and its consumers for macOS 14.0 and later, arm64 (arm64-apple-macos14.0)
-# and x86_64 (x86_64-apple-macos14.0), built on Linux or Windows with LLVM's
+# and x86_64 (x86_64-apple-macos14.0), built on Linux, Windows or a Mac with LLVM's
 # tools and no Apple SDK on the build host: the Go method (CrossCompileOSX
 # provenance/policy.json, amendment 4; owner, 2026-12-15). Every header and
 # library description the build reads is STXlib's:
@@ -112,11 +112,28 @@ if(STXMAC_LLVM_BIN)
 endif()
 find_program(_stxmac_clang NAMES clang HINTS ${_stxmac_hints} REQUIRED)
 get_filename_component(_stxmac_bin "${_stxmac_clang}" DIRECTORY)
-foreach(_stxmac_tool clang++ ld64.lld llvm-ar llvm-ranlib llvm-nm llvm-otool llvm-install-name-tool llvm-strip
-        llvm-lipo)
+# llvm-otool is llvm-objdump and llvm-install-name-tool is llvm-objcopy under
+# another name; a package without the second names gets them in this build.
+foreach(_stxmac_pair llvm-otool:llvm-objdump llvm-install-name-tool:llvm-objcopy)
+    string(REPLACE ":" ";" _stxmac_pair "${_stxmac_pair}")
+    list(GET _stxmac_pair 0 _stxmac_alias)
+    list(GET _stxmac_pair 1 _stxmac_program)
+    find_program(_stxmac_alias_of NAMES ${_stxmac_program} HINTS "${_stxmac_bin}" NO_CACHE REQUIRED NO_DEFAULT_PATH)
+    get_filename_component(_stxmac_suffix "${_stxmac_alias_of}" LAST_EXT)
+    if(NOT CMAKE_HOST_WIN32)
+        set(_stxmac_suffix "")
+    endif()
+    if(NOT EXISTS "${_stxmac_bin}/${_stxmac_alias}${_stxmac_suffix}")
+        file(MAKE_DIRECTORY "${STXMAC_WORK}/tools")
+        file(CREATE_LINK "${_stxmac_alias_of}" "${STXMAC_WORK}/tools/${_stxmac_alias}${_stxmac_suffix}"
+             SYMBOLIC COPY_ON_ERROR)
+    endif()
+    unset(_stxmac_alias_of)
+endforeach()
+foreach(_stxmac_tool clang++ ld64.lld llvm-ar llvm-ranlib llvm-nm llvm-otool llvm-install-name-tool llvm-strip)
     string(MAKE_C_IDENTIFIER "${_stxmac_tool}" _stxmac_variable)
-    find_program(_stxmac_${_stxmac_variable} NAMES ${_stxmac_tool} HINTS "${_stxmac_bin}" ${_stxmac_hints} REQUIRED
-                 NO_DEFAULT_PATH)
+    find_program(_stxmac_${_stxmac_variable} NAMES ${_stxmac_tool} HINTS "${_stxmac_bin}" ${_stxmac_hints}
+                 "${STXMAC_WORK}/tools" REQUIRED NO_DEFAULT_PATH)
 endforeach()
 find_program(_stxmac_python NAMES python3 REQUIRED)
 set(CMAKE_C_COMPILER "${_stxmac_clang}")
@@ -134,7 +151,6 @@ set(CMAKE_STRIP "${_stxmac_llvm_strip}" CACHE FILEPATH "llvm-strip (cmake/macos-
 set(CMAKE_LINKER "${_stxmac_ld64_lld}" CACHE FILEPATH "ld64.lld (cmake/macos-from-linux.cmake)" FORCE)
 set(CMAKE_INSTALL_NAME_TOOL "${_stxmac_llvm_install_name_tool}" CACHE FILEPATH "llvm-install-name-tool" FORCE)
 set(CMAKE_OTOOL "${_stxmac_llvm_otool}" CACHE FILEPATH "llvm-otool" FORCE)
-set(CMAKE_LIPO "${_stxmac_llvm_lipo}" CACHE FILEPATH "llvm-lipo" FORCE)
 # Darwin archives (llvm-ar writes GNU archives on Linux by default), and a
 # ranlib without Apple's cctools options (cmake/macos-from-linux-rules.cmake,
 # read after CMake's Darwin platform rules).
