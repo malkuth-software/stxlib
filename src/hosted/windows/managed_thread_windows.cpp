@@ -274,8 +274,9 @@ PreemptStep preempt(managed::Slot& slot) noexcept {
     // Inside a system call's region: the call is asked to end now (as
     // io_blocking_windows.cpp's cancel does); its return takes the root. The
     // thread runs again by now: once it is in its root, a call there is the
-    // cleanup's and is left alone. A cancel that finds no call is sent again
-    // at the next attempt.
+    // cleanup's and is left alone (a root entered after this check waits for
+    // the signalling count this runs inside before it cleans up). A cancel
+    // that finds no call is sent again at the next attempt.
     if (cancel && slot.root_entered.load(std::memory_order_seq_cst) == 0) {
         static_cast<void>(CancelSynchronousIo(thread));
     }

@@ -42,9 +42,10 @@
 //   - root_entered: stored once by the root (seq_cst) before its cleanup;
 //     signalling: a count, raised and lowered (seq_cst) around each
 //     preempt by the supervisor and around each write to the run's poll
-//     words by a condemner; the root's last act waits for it to read 0, so
-//     neither a preempt nor a write to the thread's record reaches a
-//     thread that has ended (the Dekker pair);
+//     words by a condemner; the root waits for it to read 0 before its
+//     cleanup and again as its last act, so no preempt reaches the owner's
+//     hook, and neither a preempt nor a write to the thread's record
+//     reaches a thread that has ended (the Dekker pair);
 //   - holders: one bit for the owner, one for the run; the last to clear
 //     its bit frees the slot;
 //   - the arena, the ledger and the lock lists: the run's thread only, but

@@ -1,4 +1,4 @@
-// Weak-memory model check of ManagedThread's ten handshakes between the
+// Weak-memory model check of ManagedThread's eleven handshakes between the
 // supervisor, the owner and the run (src/core/managed_thread.cpp; the
 // fields are src/core/managed_slot.hpp's). Each step names the function it
 // copies; keep them in step.
@@ -83,9 +83,15 @@
 //   All four accesses seq_cst. Property: the run's poll word ends raised.
 //   -DBROKEN_RELAXED_REGISTER makes them relaxed.
 //
+// SCENARIO 11, the preempt against the owner's hook (managed_thread.cpp
+//   send_preempt and finish): as scenario 1, with the root's first wait for
+//   signalling == 0, before its cleanup. Property: no preempt is sent once
+//   the hook may run (on Windows it would cancel the hook's system call).
+//   -DBROKEN_NO_WAIT leaves that wait out.
+//
 // Run (GenMC 0.20; the compiler's arguments follow "--"):
 //   genmc -- -DSCENARIO=1 proofs/genmc/stxlib_managed_thread.c
-// and SCENARIO=2 to 10, and each broken variant with its scenario. The
+// and SCENARIO=2 to 11, and each broken variant with its scenario. The
 // runs are recorded by tools/ic_record_run.py (tools/ic/model_checks.toml).
 
 #include <assert.h>
@@ -143,6 +149,36 @@ static void* run(void* argument) {
     }
     // thread_gone, then the host ends the thread and frees it.
     atomic_store_explicit(&thread_freed, 1, memory_order_relaxed);
+    return 0;
+}
+
+#elif SCENARIO == 11
+
+static atomic_int signalling;
+static atomic_int root_entered;
+static atomic_int in_hook;
+
+static void* supervisor(void* argument) {
+    (void)argument;
+    atomic_fetch_add_explicit(&signalling, 1, memory_order_seq_cst);
+    if (atomic_load_explicit(&root_entered, memory_order_seq_cst) == 0) {
+        // CancelSynchronousIo: the thread's call must still be the run's.
+        assert(atomic_load_explicit(&in_hook, memory_order_relaxed) == 0);
+    }
+    atomic_fetch_sub_explicit(&signalling, 1, memory_order_seq_cst);
+    return 0;
+}
+
+static void* run(void* argument) {
+    (void)argument;
+    // finish: root_entered.exchange(1), then await_signals.
+    atomic_exchange_explicit(&root_entered, 1, memory_order_seq_cst);
+#if !defined(BROKEN_NO_WAIT)
+    while (atomic_load_explicit(&signalling, memory_order_seq_cst) != 0) {
+    }
+#endif
+    // The owner's reclaimed hook.
+    atomic_store_explicit(&in_hook, 1, memory_order_relaxed);
     return 0;
 }
 

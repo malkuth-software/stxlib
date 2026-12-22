@@ -541,6 +541,15 @@ void release_wake(Slot& slot) noexcept {
     managed_backend::release_condemn_wake(slot);
 }
 
+// Waits until no preempt is being sent and no poll word written. Once
+// root_entered is stored none starts again (send_preempt reads it inside
+// the signalling count: the Dekker pair).
+void await_signals(Slot& slot) noexcept {
+    while (slot.signalling.load(std::memory_order_seq_cst) != 0) {
+        managed_backend::sleep_for(Duration::microseconds(50));
+    }
+}
+
 // The cleanup, after the jump or the entry's return, always on the run's
 // own thread: the owner's hook runs here, never on the supervisor.
 void finish(Slot& slot, const ManagedThreadState cause) noexcept {
@@ -549,6 +558,9 @@ void finish(Slot& slot, const ManagedThreadState cause) noexcept {
         // reclaimed already; this thread stops here.
         for (;;) managed_backend::sleep_for(Duration::milliseconds(1000));
     }
+    // A preempt under way ends first: on Windows it may cancel the thread's
+    // system call, which from here on would be the owner's hook's.
+    await_signals(slot);
     // From here every allocation is the process heap's.
     slot.heap_scope_depth = 1;
     // The final state is decided first (a condemn racing the entry's return
@@ -578,9 +590,7 @@ void finish(Slot& slot, const ManagedThreadState cause) noexcept {
 // Dekker pair with the supervisor's signalling), then say the thread no
 // longer needs the slot.
 void leave(Slot& slot) noexcept {
-    while (slot.signalling.load(std::memory_order_seq_cst) != 0) {
-        managed_backend::sleep_for(Duration::microseconds(50));
-    }
+    await_signals(slot);
     managed_backend::leaving(slot);
     slot.thread_gone.store(1, std::memory_order_seq_cst);
 }

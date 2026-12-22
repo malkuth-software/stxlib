@@ -4,14 +4,14 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "include/stxlib/managed_thread.ic.toml",
-    "sha256": "648242199214576da3470ea19bbdbc0b7e274231605d8bdd2d4366253b4f48be"
+    "sha256": "25bff32fb4e14f0ca72ef852d965bea982e85911c7a73ea5227c56361fbd5069"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
     {
       "id": "stxlib.managedthread.handshakes_hold",
       "kind": "stated",
-      "statement": "Under every execution the C11 memory model allows: the supervisor never sends a preempt to a run's thread after the thread has ended (the signalling and root_entered pair); a slot whose owner and run let go at the same time is freed exactly once; a condemn racing the entry's return decides the final state once (ended exactly when the condemn lost); a run that parks inside a SafeRegion untaken is never abandoned as outside every region (the safe_depth and condemned pair); a run that reached its root ends killed, never abandoned; no arena page is decommitted while a late release reads it (the releasers and closing pair); the next holder of a RobustMutex a killed run held finds it torn; a ledger entry raced by the root and a closer on another thread is closed exactly once; the slot's reuse sees everything the owner's reclaimed hook did on the run's root; and a condemn racing the run's registration of its poll words always raises the run's poll word.",
+      "statement": "Under every execution the C11 memory model allows: the supervisor never sends a preempt to a run's thread after the thread has ended (the signalling and root_entered pair), nor once the owner's hook may run on it; a slot whose owner and run let go at the same time is freed exactly once; a condemn racing the entry's return decides the final state once (ended exactly when the condemn lost); a run that parks inside a SafeRegion untaken is never abandoned as outside every region (the safe_depth and condemned pair); a run that reached its root ends killed, never abandoned; no arena page is decommitted while a late release reads it (the releasers and closing pair); the next holder of a RobustMutex a killed run held finds it torn; a ledger entry raced by the root and a closer on another thread is closed exactly once; the slot's reuse sees everything the owner's reclaimed hook did on the run's root; and a condemn racing the run's registration of its poll words always raises the run's poll word.",
       "level": "model-checked",
       "tool": "GenMC",
       "premises": [
@@ -19,17 +19,17 @@
         "GenMC explores every execution RC11 allows for the model's bounded threads"
       ],
       "status": "discharged",
-      "method": "GenMC (RC11) over proofs/genmc/stxlib_managed_thread.c: ten scenarios pass, ten broken variants fail (relaxed preempt handshake, load-then-store holder release, plain state claims, relaxed safe-region Dekker pair, plain abandon, relaxed arena claim, relaxed lock break, load-then-store ledger claims, relaxed reclaimed store, relaxed poll-words registration).",
+      "method": "GenMC (RC11) over proofs/genmc/stxlib_managed_thread.c: eleven scenarios pass, eleven broken variants fail (no wait before the hook, relaxed preempt handshake, load-then-store holder release, plain state claims, relaxed safe-region Dekker pair, plain abandon, relaxed arena claim, relaxed lock break, load-then-store ledger claims, relaxed reclaimed store, relaxed poll-words registration).",
       "covered_by": {
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
       },
       "proved_against": {
-        "proofs/genmc/stxlib_managed_thread.c": "6a484b2bb40a6db95d93b9d7b2912cd1b0d86f66a01d5a32dd4932d028d6a976",
-        "src/core/managed_thread.cpp": "d4f4e7dc29b5dbb12bb75589f8402a8da0592b5664a4a45f52d015e038f6a48e",
+        "proofs/genmc/stxlib_managed_thread.c": "754dc319d895af314278b8cad72e6baec3cdbeba12584c4996457636eb74f852",
+        "src/core/managed_thread.cpp": "ba8d498ccd3f54e3a22d0b8437437b193c6a2c91af42a6604b273566ddd0bfb6",
         "src/core/managed_arena.cpp": "27a6b0d66fe2271162633efea2d66c430d455142110db1d519e85165b2c535bb",
-        "src/core/managed_slot.hpp": "a1d1785b0ec7621510848f2ec2bb824b9218ff0e27ea88cb17d475c7322f5b25",
+        "src/core/managed_slot.hpp": "7837ffee0b654b6df19ef0b483404b38014aee0188ed2ff14e084bf88c3c36d9",
         "include/stxlib/managed_thread.hpp": "7a827c7796d6c3ee57e0e904edcf95f99c321c7ae78f817894926e1bd950206c"
       },
       "runs": [
@@ -37,7 +37,7 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 7.17s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_managed_thread.c",
@@ -61,7 +61,7 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=5 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.08s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=6 proofs/genmc/stxlib_managed_thread.c",
@@ -79,7 +79,7 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=8 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.04s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=9 proofs/genmc/stxlib_managed_thread.c",
@@ -89,6 +89,12 @@
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=10 proofs/genmc/stxlib_managed_thread.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.03s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=11 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
           "last_line": "Total wall-clock time: 0.03s"
@@ -115,7 +121,7 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=4 -DBROKEN_RELAXED_REGION proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.04s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=5 -DBROKEN_PLAIN_ABANDON proofs/genmc/stxlib_managed_thread.c",
@@ -133,25 +139,31 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=7 -DBROKEN_RELAXED_BREAK proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.06s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=8 -DBROKEN_LEDGER_LOAD_THEN_STORE proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.05s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=9 -DBROKEN_RELAXED_RECLAIMED proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.05s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=10 -DBROKEN_RELAXED_REGISTER proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=11 -DBROKEN_NO_WAIT proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.05s"
         }
       ]
     }

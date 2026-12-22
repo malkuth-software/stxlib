@@ -4,6 +4,7 @@
 # sha256-pinned release archive on Linux); on Windows the pinned LLVM, CMake,
 # Ninja and ccache release archives (harness/windows_toolchain.json, restored
 # by .github/actions/windows-tools). CI checks it out at ./template_harness.
+# a778bdf compiles C++ without post-RA machine sinking on an LLVM that lacks the landing-pad fix (gf1).
 [harness]
 repository = "malkuth-software/template_harness"
-commit = "38958268ce6881cce8b28cebe4e940c448b709b2"
+commit = "a778bdf553313920055b7d8d91708c663e07573a"
