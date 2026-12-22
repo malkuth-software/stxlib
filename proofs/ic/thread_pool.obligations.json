@@ -22,7 +22,7 @@
       "evidence": "generated check stxlib::detail::ic::thread_pool::admits_create_some_threads, called in src/core/thread_pool.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -38,7 +38,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -55,7 +55,7 @@
       "evidence": "generated check stxlib::detail::ic::thread_pool::admits_create_thread_limit, called in src/core/thread_pool.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -71,7 +71,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -88,7 +88,7 @@
       "evidence": "generated check stxlib::detail::ic::thread_pool::admits_batch_task_limit, called in src/core/thread_pool.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -104,7 +104,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -133,7 +133,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -163,7 +163,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -180,7 +180,7 @@
       "evidence": "generated check stxlib::detail::ic::thread_pool::admits_begin_some_tasks, called in src/core/thread_pool.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -197,7 +197,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -214,7 +214,7 @@
       "evidence": "generated check stxlib::detail::ic::thread_pool::admits_batch_task_limit, called in src/core/thread_pool.cpp",
       "method": "source structure: each evaluation of the predicate guards the declared refusal (through selector helpers and status mappings where the source uses them)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -230,7 +230,7 @@
       "status": "discharged",
       "method": "source structure: only const locals, guards and their refusals, output resets and read-only checks precede the guard in its function (and the call that relays its status)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -263,7 +263,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -292,7 +292,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -322,7 +322,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -355,7 +355,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
@@ -384,63 +384,27 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0"
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       }
     },
     {
       "id": "stxlib.atomicpool.batch_wake_never_lost",
       "kind": "stated",
       "statement": "Under every execution the C11 memory model allows, a batch published with one work_cv.notify_one per task, at most one per worker, while sleep_lock is held, is always finished: a worker that reads no ticket and counts itself asleep under sleep_lock before the publish is reached by a wake, a worker that looks after the publish sees the tickets, and the first worker awake claims every ticket left; every task runs exactly once.",
-      "level": "model-checked",
-      "tool": "GenMC",
+      "level": "none",
+      "tool": null,
       "premises": [
         "the model's steps are the code's (publish_batch and run_worker in src/core/thread_pool.cpp)",
-        "GenMC explores every execution RC11 allows for the model's bounded threads"
+        "ConditionVariable::notify_one wakes at most one thread blocked in wait and is lost when none is, and wait rechecks its predicate under the mutex after every wake (threads.cpp)"
       ],
-      "status": "discharged",
-      "method": "GenMC (RC11) over proofs/genmc/stxlib_pool_wake.c: three scenarios pass, two broken variants fail (publish and wake without sleep_lock, the store-buffer shape; wakes before the tickets).",
+      "status": "open",
+      "method": "GenMC (RC11) over proofs/genmc/stxlib_pool_wake.c, a model of publish_batch and run_worker with work_cv as sleeper and wake counts under sleep_lock, in three scenarios (two workers and one task; two workers and two tasks; three workers and one task), with two deliberately broken variants that must fail (the publish and its wakes without sleep_lock, the store-buffer shape; the wakes sent before the tickets are stored). A worker in the model leaves its block only when it finds a wake, as ConditionVariable::wait does; a worker still blocked returns, and main judges whether a wake was owed to it.",
       "covered_by": {
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
       },
-      "proved_against": {
-        "proofs/genmc/stxlib_pool_wake.c": "ba4bb7c5257fcdc4301682c45661cce7f30d9335923a84ee9f57bf333528393e",
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0",
-        "include/stxlib/thread_pool.hpp": "2186650640c19270caa7d372d58000e7b2997d97ce261bd587a4d31e21d3d0c7"
-      },
-      "runs": [
-        {
-          "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_pool_wake.c",
-          "expect": "pass",
-          "ended": "pass",
-          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_pool_wake.c",
-          "expect": "pass",
-          "ended": "pass",
-          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc --disable-estimation -- -DSCENARIO=3 proofs/genmc/stxlib_pool_wake.c",
-          "expect": "pass",
-          "ended": "pass",
-          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_UNLOCKED_PUBLISH proofs/genmc/stxlib_pool_wake.c",
-          "expect": "fail",
-          "ended": "fail",
-          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        },
-        {
-          "command": "genmc --disable-estimation -- -DSCENARIO=3 -DBROKEN_WAKE_BEFORE_PUBLISH proofs/genmc/stxlib_pool_wake.c",
-          "expect": "fail",
-          "ended": "fail",
-          "last_line": "Tip: Threads 1 and 2 could benefit from symmetry reduction. Consider using __VERIFIER_spawn_symmetric()."
-        }
-      ]
+      "not_deduced": "deduction proved against an older source: src/core/thread_pool.cpp (hash 4d64838a13c6...); run ic_deduce first"
     }
   ]
 }

@@ -39,12 +39,21 @@ namespace stxlib {
 // may go ahead. Called by the module's last owner (GUI.Forms: the last
 // GuestSurface's destructor, after its threads are joined). A later use of
 // the module (a new GuestSurface) withdraws it (hold_module_release).
-void permit_module_release() noexcept;
+struct permit_module_release_t final {
+    void operator()() const noexcept;
+};
+inline constexpr permit_module_release_t permit_module_release{};
 
 // Withdraws permit_module_release: the module is in use again.
-void hold_module_release() noexcept;
+struct hold_module_release_t final {
+    void operator()() const noexcept;
+};
+inline constexpr hold_module_release_t hold_module_release{};
 
 // Whether this build's state is private to the module (STXLIB_STATE_PRIVATE).
-[[nodiscard]] bool module_state_private() noexcept;
+struct module_state_private_t final {
+    [[nodiscard]] bool operator()() const noexcept;
+};
+inline constexpr module_state_private_t module_state_private{};
 
 } // namespace stxlib

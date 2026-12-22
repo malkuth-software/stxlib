@@ -180,6 +180,7 @@ src/core/float_exact.hpp	macro.object	#define STXLIB_FLOAT_EXACT_INLINE __attrib
 src/core/float_exact.hpp	macro.object	#define STXLIB_FLOAT_EXACT_INLINE inline	stays: an inlining keyword spelled per compiler; constexpr cannot carry one
 src/state/api.hpp	macro.flag	#define STXLIB_STATE_API	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
 src/state/api.hpp	macro.object	#define STXLIB_STATE_API __attribute__((visibility("default")))	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
+src/state/api.hpp	macro.object	#define STXLIB_STATE_API __attribute__((visibility("hidden")))	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
 src/state/api.hpp	macro.object	#define STXLIB_STATE_API __declspec(dllexport)	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
 src/state/api.hpp	macro.object	#define STXLIB_STATE_API __declspec(dllimport)	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
 src/state/state.cpp	macro.object	#define STXLIB_DEBUGGER_ANCHOR_SECTION __attribute__((used, retain, section(".stxshdw")))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one

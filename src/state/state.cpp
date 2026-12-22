@@ -662,21 +662,21 @@ struct PrivateModuleEnd final {
     PrivateModuleEnd& operator=(const PrivateModuleEnd&) = delete;
 };
 
-constinit PrivateModuleEnd private_module_end{};
+constinit const PrivateModuleEnd private_module_end{};
 
 } // namespace
 
-void permit_module_release() noexcept { module_release_permitted.store(true, std::memory_order_release); }
+void permit_module_release_t::operator()() const noexcept { module_release_permitted.store(true, std::memory_order_release); }
 
-void hold_module_release() noexcept { module_release_permitted.store(false, std::memory_order_release); }
+void hold_module_release_t::operator()() const noexcept { module_release_permitted.store(false, std::memory_order_release); }
 
-bool module_state_private() noexcept { return true; }
+bool module_state_private_t::operator()() const noexcept { return true; }
 #else
-void permit_module_release() noexcept {}
+void permit_module_release_t::operator()() const noexcept {}
 
-void hold_module_release() noexcept {}
+void hold_module_release_t::operator()() const noexcept {}
 
-bool module_state_private() noexcept { return false; }
+bool module_state_private_t::operator()() const noexcept { return false; }
 #endif
 
 } // namespace stxlib

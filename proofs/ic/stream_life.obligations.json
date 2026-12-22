@@ -33,7 +33,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -60,7 +60,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -87,7 +87,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -114,7 +114,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -141,7 +141,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -169,7 +169,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -196,7 +196,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -223,7 +223,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -250,7 +250,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -277,7 +277,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -305,7 +305,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -332,7 +332,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -359,7 +359,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -386,7 +386,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -413,7 +413,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -441,7 +441,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -468,7 +468,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -495,7 +495,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -522,7 +522,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -549,7 +549,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -577,7 +577,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -604,7 +604,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -631,7 +631,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -658,7 +658,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
@@ -685,64 +685,27 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
       }
     },
     {
       "id": "stxlib.io.detail.streamlife.cancel_race_weak_memory",
       "kind": "stated",
       "statement": "Under every execution the C11 memory model allows, a close request (a sequentially consistent fetch_or of the closing mask, then the posted flag's exchange and the backend wake) is never lost by a waiter that decides to sleep (store posted 0, re-check the masks), is acted on once however often it is sent, is not undone by a later readable edge, and a close racing a lent Windows record's packet frees the slot exactly once, never before the packet arrives.",
-      "level": "model-checked",
-      "tool": "GenMC",
+      "level": "none",
+      "tool": null,
       "premises": [
         "the model's steps are the code's (post_fact, serve_pass, sleep_or_poll, begin_close and take_returned in src/core/io.cpp)",
-        "the kernel's wait is a count of wakes delivered and taken; IOCP delivers exactly one packet per started operation",
-        "GenMC explores every execution RC11 allows for the model's bounded loops"
+        "the kernel's wait is modelled as a count of wakes delivered and taken; IOCP delivers exactly one packet for an operation that started (Microsoft's documentation of CancelIoEx and I/O completion ports; confirmed on the builder by tests/io_windows_probe.cpp)"
       ],
-      "status": "discharged",
-      "method": "GenMC (RC11) over proofs/genmc/stxlib_io_cancel.c: two scenarios pass, three broken variants fail.",
+      "status": "open",
+      "method": "GenMC (RC11) over proofs/genmc/stxlib_io_cancel.c, a model of Loop::close, the waiter's harvest and its sleep decision, and the Windows close of a stream whose probe is lent, in two scenarios, with three deliberately broken variants that must fail (posted cleared after the re-check; the store-buffering case with relaxed accesses; the record taken as returned when the cancel is issued).",
       "covered_by": {
         "mechanism": "model check",
         "file": "tools/ic/model_checks.toml",
         "what": "the runs the file lists, recorded by tools/ic_record_run.py in proofs/ic/model_checks.json; discharged when every run ended as expected"
       },
-      "proved_against": {
-        "proofs/genmc/stxlib_io_cancel.c": "d5cd05933594f54b157445c22ca49050325097c84d3e9f8ecddd296d5134634e",
-        "src/core/io.cpp": "8e94189c6f0a15f5b6ab0ef3bbba1226fc83783d6ef0d6a8661c52f097000c78",
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
-      },
-      "runs": [
-        {
-          "command": "genmc -- -DSCENARIO=1 proofs/genmc/stxlib_io_cancel.c",
-          "expect": "pass",
-          "ended": "pass",
-          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=2 proofs/genmc/stxlib_io_cancel.c",
-          "expect": "pass",
-          "ended": "pass",
-          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=1 -DBROKEN_POST_AFTER_RECHECK proofs/genmc/stxlib_io_cancel.c",
-          "expect": "fail",
-          "ended": "fail",
-          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=1 -DBROKEN_RELAXED_SLEEP proofs/genmc/stxlib_io_cancel.c",
-          "expect": "fail",
-          "ended": "fail",
-          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
-        },
-        {
-          "command": "genmc -- -DSCENARIO=2 -DBROKEN_RELEASE_ON_CANCEL proofs/genmc/stxlib_io_cancel.c",
-          "expect": "fail",
-          "ended": "fail",
-          "last_line": "Tip: Estimating state-space size before verification. For better performance, you can use --disable-estimation."
-        }
-      ]
+      "not_deduced": "deduction proved against an older source: src/core/io.cpp (hash 8e94189c6f0a...), src/core/io/io_machines.hpp (hash b4e93da71354...); run ic_deduce first"
     }
   ]
 }

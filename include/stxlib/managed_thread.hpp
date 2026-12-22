@@ -304,6 +304,9 @@ struct ManagedThreadDiagnostics final {
 // One managed run, owned. Made, started, condemned and destroyed by one
 // owning thread; diagnostics() and state() may be read from any thread
 // while the owner keeps it.
+// ic: stxlib::ManagedThread: generated from include/stxlib/managed_thread.ic.toml by tools/ic_declarations.py; edit the
+// ic: declaration, not these lines. States: unstarted (initial), reclaimed. Observed by reclaimed(): unstarted false,
+// ic: reclaimed true. Thread: any, unless a call says otherwise.
 class ManagedThread final {
 public:
     using Entry = void (*)(const StopSignal& stop, void* context) noexcept;
@@ -346,12 +349,14 @@ public:
     // ManagedThread profile meets it at its next poll), and the supervisor
     // preempts it at its next look. Never waits; idempotent; nothing for a
     // run that has ended.
+    // ic: Admitted in unstarted, reclaimed.
     void condemn() noexcept;
     // Asks the entry to stop cooperatively (its StopSignal), no preempt.
     void request_stop() noexcept;
 
     [[nodiscard]] ManagedThreadState state() const noexcept;
     // True in killed and ended.
+    // ic: Returns bool.
     [[nodiscard]] bool reclaimed() const noexcept;
     // True once the owner lets the run go: reclaimed, or abandoned
     // (abandoned_unsafe, unkillable_abandoned, crashed_abandoned). Nothing

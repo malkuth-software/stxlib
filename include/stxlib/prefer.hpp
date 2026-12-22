@@ -83,10 +83,12 @@
 #include "stxlib/json_tape.hpp"
 #include "stxlib/library.hpp"
 #include "stxlib/local_time.hpp"
+#include "stxlib/managed_thread.hpp"
 #include "stxlib/markdown.hpp"
 #include "stxlib/math.hpp"
 #include "stxlib/mcp.hpp"
 #include "stxlib/memory.hpp"
+#include "stxlib/module_release.hpp"
 #include "stxlib/numeric_text.hpp"
 #include "stxlib/optional.hpp"
 #include "stxlib/ordered_map.hpp"
@@ -195,6 +197,7 @@ using ::stxlib::EventWatch;
 using ::stxlib::ExceptionClass;
 using ::stxlib::ExceptionClassifier;
 using ::stxlib::FailFastReporter;
+using ::stxlib::FailIfTorn;
 using ::stxlib::FallibleCopy;
 using ::stxlib::File;
 using ::stxlib::FileIdentity;
@@ -204,6 +207,7 @@ using ::stxlib::FileLock;
 using ::stxlib::FileMode;
 using ::stxlib::ForeignCode;
 using ::stxlib::ForeignFamily;
+using ::stxlib::ForeignLockScope;
 using ::stxlib::FrozenMap;
 using ::stxlib::FrozenTextMap;
 using ::stxlib::GateFrame;
@@ -250,6 +254,16 @@ using ::stxlib::Library;
 using ::stxlib::LinkMode;
 using ::stxlib::LiveSlot;
 using ::stxlib::LocalTime;
+using ::stxlib::LockIntegrity;
+using ::stxlib::ManagedCallBudget;
+using ::stxlib::ManagedCallOverrun;
+using ::stxlib::ManagedThread;
+using ::stxlib::ManagedThreadBudget;
+using ::stxlib::ManagedThreadConfiguration;
+using ::stxlib::ManagedThreadDiagnostics;
+using ::stxlib::ManagedThreadFailure;
+using ::stxlib::ManagedThreadReason;
+using ::stxlib::ManagedThreadState;
 using ::stxlib::MemoryOrder;
 using ::stxlib::MultiLock;
 using ::stxlib::MutableView;
@@ -278,6 +292,7 @@ using ::stxlib::PoolTask;
 using ::stxlib::PriorityQueue;
 using ::stxlib::ProcessArguments;
 using ::stxlib::ProcessEvent;
+using ::stxlib::ProcessHeapScope;
 using ::stxlib::ProcessMemory;
 using ::stxlib::ProtocolStreams;
 using ::stxlib::RawTerminal;
@@ -285,6 +300,8 @@ using ::stxlib::RecursiveLock;
 using ::stxlib::RecursiveMutex;
 using ::stxlib::RemoveTreeLimits;
 using ::stxlib::Revocation;
+using ::stxlib::RobustLock;
+using ::stxlib::RobustMutex;
 using ::stxlib::Rounding;
 using ::stxlib::RowExtent;
 using ::stxlib::RowHeightIndex;
@@ -444,6 +461,8 @@ using ::stxlib::debugger_anchor_magic;
 using ::stxlib::debugger_anchor_section_name;
 using ::stxlib::debugger_thread_capacity;
 using ::stxlib::default_argument_limit;
+using ::stxlib::default_managed_thread_configuration;
+using ::stxlib::default_managed_thread_configuration_t;
 using ::stxlib::default_thread_stack_bytes;
 using ::stxlib::describe_address;
 using ::stxlib::describe_address_t;
@@ -474,6 +493,7 @@ using ::stxlib::existing_thread_record;
 using ::stxlib::existing_thread_record_t;
 using ::stxlib::fail_fast;
 using ::stxlib::fail_fast_t;
+using ::stxlib::fail_if_torn;
 namespace fft = ::stxlib::fft;
 using ::stxlib::fill_entropy;
 using ::stxlib::fill_entropy_t;
@@ -497,6 +517,8 @@ using ::stxlib::function_identity;
 using ::stxlib::function_identity_t;
 namespace glyphs = ::stxlib::glyphs;
 namespace hash = ::stxlib::hash;
+using ::stxlib::hold_module_release;
+using ::stxlib::hold_module_release_t;
 using ::stxlib::host_zone;
 using ::stxlib::host_zone_t;
 using ::stxlib::i16;
@@ -515,6 +537,8 @@ using ::stxlib::inspect;
 using ::stxlib::inspect_t;
 using ::stxlib::install_fail_fast_reporter;
 using ::stxlib::install_fail_fast_reporter_t;
+using ::stxlib::instantiate_managed_threads;
+using ::stxlib::instantiate_managed_threads_t;
 using ::stxlib::invoke_callback;
 using ::stxlib::invoke_callback_classified;
 using ::stxlib::invoke_callback_classified_t;
@@ -597,11 +621,19 @@ using ::stxlib::local_time_in_t;
 using ::stxlib::local_time_t;
 using ::stxlib::lock_checks_enabled;
 using ::stxlib::lock_checks_enabled_t;
+using ::stxlib::managed_overrun_capacity;
+using ::stxlib::managed_stack_sample_capacity;
+using ::stxlib::managed_thread_reason_name;
+using ::stxlib::managed_thread_reason_name_t;
+using ::stxlib::managed_thread_state_name;
+using ::stxlib::managed_thread_state_name_t;
 namespace markdown = ::stxlib::markdown;
 namespace math = ::stxlib::math;
 using ::stxlib::maximum_environment_bytes;
 using ::stxlib::maximum_exit_tasks;
 using ::stxlib::maximum_iso8601_bytes;
+using ::stxlib::maximum_managed_thread_slot_bytes;
+using ::stxlib::maximum_managed_thread_slots;
 using ::stxlib::maximum_multi_lock_count;
 using ::stxlib::maximum_path_bytes;
 using ::stxlib::maximum_pool_threads;
@@ -612,7 +644,10 @@ using ::stxlib::maximum_thread_stack_bytes;
 using ::stxlib::maximum_wake_wait_handles;
 namespace mcp = ::stxlib::mcp;
 namespace memory = ::stxlib::memory;
+using ::stxlib::minimum_managed_thread_slot_bytes;
 using ::stxlib::minimum_thread_stack_bytes;
+using ::stxlib::module_state_private;
+using ::stxlib::module_state_private_t;
 using ::stxlib::mount_web_storage;
 using ::stxlib::mount_web_storage_t;
 using ::stxlib::not_found;
@@ -635,6 +670,8 @@ using ::stxlib::parked_shadow_trace_room;
 using ::stxlib::parse_iso8601;
 using ::stxlib::parse_iso8601_t;
 namespace path_data = ::stxlib::path_data;
+using ::stxlib::permit_module_release;
+using ::stxlib::permit_module_release_t;
 using ::stxlib::persist_web_storage;
 using ::stxlib::persist_web_storage_on_page_hide;
 using ::stxlib::persist_web_storage_on_page_hide_t;
