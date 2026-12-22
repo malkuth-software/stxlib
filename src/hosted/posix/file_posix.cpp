@@ -869,7 +869,8 @@ Outcome copy_file(const char* const from, const char* const to, const CopyMode m
     const int flags = O_WRONLY | O_CREAT | O_CLOEXEC | (mode == CopyMode::replace ? 0 : O_EXCL);
     const mode_t kept_bits = static_cast<mode_t>(carried == CopyPermissions::with_special_bits ? 07777 : 0777);
     const mode_t permissions = static_cast<mode_t>(described.st_mode & kept_bits);
-    Descriptor target(open_retrying(to, flags, permissions));
+    const mode_t ordinary = static_cast<mode_t>(permissions & 0777);
+    Descriptor target(open_retrying(to, flags, ordinary));
     if (target.get() < 0) return from_errno(errno);
     // The bits are set before the old content is cut and the first byte
     // written (A-stxlib-hosted-01-F8): a reader allowed by the old bits can
@@ -877,8 +878,10 @@ Outcome copy_file(const char* const from, const char* const to, const CopyMode m
     // caller does not own, a volume that cannot hold the mode) leaves an
     // existing target as it was, and removes one this call created. The
     // descriptor was opened for writing, so it stays writable whatever the
-    // new bits say.
-    if (::fchmod(target.get(), permissions) != 0) {
+    // new bits say. The special bits wait for the whole content: the kernel
+    // clears them at a truncation or a write, and a program that runs as its
+    // owner is never seen half written.
+    if (::fchmod(target.get(), ordinary) != 0) {
         const int refused = errno;
         if (!target_existed) (void)::unlink(to);
         return from_errno(refused);
@@ -897,6 +900,11 @@ Outcome copy_file(const char* const from, const char* const to, const CopyMode m
             if (!given.ok()) return given;
             written = written + put;
         }
+    }
+    if (permissions != ordinary && ::fchmod(target.get(), permissions) != 0) {
+        const int refused = errno;
+        if (!target_existed) (void)::unlink(to);
+        return from_errno(refused);
     }
     const int closed = target.close_now();
     if (closed != 0) return from_errno(closed);
