@@ -45,6 +45,7 @@ import json
 import os
 import pathlib
 import platform
+import plistlib
 import re
 import shutil
 import subprocess
@@ -208,8 +209,13 @@ class Run:
         self.headers = probes.existing_headers(self.sdk, asked)
         for header in sorted(set(asked) - set(self.headers)):
             self.report.append('header %s: not in the SDK (another platform\'s)' % header)
+        existing = self.headers
+        self.headers = probes.self_contained(self.toolchain, existing, self.work, 'objc')
+        for header in sorted(set(existing) - set(self.headers)):
+            self.report.append('header %s: a part of another header, not included by itself' % header)
         self.umbrella = self.work / 'umbrella.h'
-        self.umbrella.write_text(probes.umbrella_text(self.headers), encoding='utf-8')
+        self.umbrella.write_text(probes.umbrella_text(
+            self.headers, probes.self_contained(self.toolchain, self.headers, self.work, 'plain')), encoding='utf-8')
         for arch, language in emit.VARIANTS:
             dump = probes.ast_dump(self.toolchain, arch, 'objc' if language == 'objc' else 'plain',
                                    self.umbrella, self.work / 'ast.json')
@@ -947,11 +953,12 @@ def generation_record(run_: 'Run', files: dict, command: list) -> dict:
                         'model.py', 'probes.py', 'scan.py']):
         inputs['tools/macos_api/' + name] = sha256((HERE / name).read_bytes())
     outputs = {path: sha256(text.encode('utf-8')) for path, text in sorted(files.items())}
+    # The SDK's own record of the system it describes; xcrun knows only the selected Xcode's SDKs.
+    system = plistlib.loads((pathlib.Path(run_.sdk) / 'System/Library/CoreServices/SystemVersion.plist').read_bytes())
     return {
         'method': 'Go method: facts observed by our generator on our own Mac against the installed SDK '
                   '(CrossCompileOSX provenance/policy.json, amendment_4)',
-        'sdk_version': capture(['xcrun', '--sdk', run_.sdk, '--show-sdk-version']),
-        'sdk_build': capture(['xcrun', '--sdk', run_.sdk, '--show-sdk-build-version']),
+        'sdk_version': system['ProductVersion'], 'sdk_build': system['ProductBuildVersion'],
         'host': {'macos': platform.mac_ver()[0], 'machine': platform.machine()},
         'compiler': capture([run_.toolchain.clang, '--version']).splitlines()[0],
         'generator_commit': commit, 'generator_tree_dirty': dirty,
@@ -979,10 +986,14 @@ def main() -> int:
     parser.add_argument('--work', default='')
     parser.add_argument('--sdk', default='')
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--sdk-path', action='store_true', help='print the SDK PIN.json chooses and stop')
     arguments = parser.parse_args()
     if platform.system() != 'Darwin':
         print('generate.py runs on a Mac we own, against the SDK installed there (the Go method)', file=sys.stderr)
         return 2
+    if arguments.sdk_path:
+        print(pinned_sdk(json.loads((HERE / 'PIN.json').read_text(encoding='utf-8'))['sdk']))
+        return 0
     root = pathlib.Path(arguments.root).resolve()
     work = pathlib.Path(arguments.work) if arguments.work else pathlib.Path(tempfile.mkdtemp(prefix='stxmac-'))
     work.mkdir(parents=True, exist_ok=True)
