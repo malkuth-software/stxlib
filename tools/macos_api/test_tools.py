@@ -354,6 +354,16 @@ class ConsumerRequestTests(unittest.TestCase):
         self.assertTrue(text.startswith('--- !tapi-tbd\n'))
         self.assertTrue(text.rstrip().endswith('...'))
 
+    def test_only_a_root_class_keeps_its_fields(self) -> None:
+        built = model.Model()
+        field = {'kind': 'ObjCIvarDecl', 'name': 'isa', 'type': {'qualType': 'Class'}}
+        # clang writes a root class's `super` as a reference without a name.
+        for name, above in (('Root', {'id': '0x0'}), ('Below', {'id': '0x1', 'kind': 'ObjCInterfaceDecl', 'name': 'Root'})):
+            built.add({'kind': 'ObjCInterfaceDecl', 'name': name, 'super': above, 'inner': [field]},
+                      '/usr/include/objc/NSObject.h')
+        self.assertEqual(built.classes['Root']['ivars'], [('isa', 'Class')])
+        self.assertEqual(built.classes['Below']['ivars'], [])
+
     def test_inputs_however_they_reach_the_linker(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             paths = {}
