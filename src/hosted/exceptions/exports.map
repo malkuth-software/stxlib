@@ -1,0 +1,34 @@
+# The exception runtime's exports from a shared stxlib_state on ELF, under a
+# version of their own (symbols_itanium.hpp, entries_<arch>.S). Another C++
+# runtime asks for its own versions of these names and so never gets these.
+STXLIB_EXCEPTIONS_1 {
+global:
+    __cxa_allocate_exception;
+    __cxa_free_exception;
+    __cxa_allocate_dependent_exception;
+    __cxa_free_dependent_exception;
+    __cxa_init_primary_exception;
+    __cxa_throw;
+    __cxa_rethrow;
+    __cxa_get_exception_ptr;
+    __cxa_begin_catch;
+    __cxa_end_catch;
+    __cxa_call_terminate;
+    __cxa_current_exception_type;
+    __cxa_uncaught_exceptions;
+    __cxa_uncaught_exception;
+    __cxa_increment_exception_refcount;
+    __cxa_decrement_exception_refcount;
+    __cxa_current_primary_exception;
+    __cxa_rethrow_primary_exception;
+    __gxx_personality_v0;
+    _Unwind_Resume;
+    _Unwind_Backtrace;
+    _Unwind_GetIP;
+    _ZSt9terminatev;
+    _ZSt13set_terminatePFvvE;
+    _ZSt13get_terminatev;
+    _ZSt15set_new_handlerPFvvE;
+    _ZSt15get_new_handlerv;
+    stxlib_exception_*;
+};

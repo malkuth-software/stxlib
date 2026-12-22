@@ -91,6 +91,10 @@ STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_CANCEL void flush_c_stream(bool erro
 // a build without the exception recorder (STXLIB_EXCEPTIONS OFF).
 #if !defined(STXLIB_NO_EXCEPTION_RECORDER)
 [[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT const char* current_exception_type_name() noexcept;
+// The addresses where the exception being handled was first thrown,
+// innermost first, and their count: 0 when there is none, or where the C++
+// runtime keeps no trace (any but STXlib's own, src/hosted/exceptions).
+[[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT usize current_exception_trace(uptr* addresses, usize capacity) noexcept;
 #endif
 
 // Demangles the NUL-terminated `mangled` into `output` (cut to `capacity`

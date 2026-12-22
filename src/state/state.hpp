@@ -49,6 +49,8 @@
 // (protocol_streams_claimed; include/stxlib/pipes.hpp). Layout 16
 // (2026-12-15) gives AllocatorCalls allocate_at_least and resize_in_place
 // (stx_minmallocpp's capacity out and growth in place, allocator.hpp).
+// Layout 18 (2026-12-21) gives the anchor the thread's exceptions
+// (src/hosted/exceptions).
 //
 // Why (the GUI.Forms coordinator's constraint, 2026-11-13): on Windows each
 // module that links the static C++ runtime and STXlib statically has its
@@ -117,7 +119,7 @@
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 17;
+inline constexpr u32 layout_version = 18;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the
@@ -257,8 +259,8 @@ enum class ThreadPhase : u8 {
 // in state.cpp bounds it): the three counters 24 bytes, the depth, flag and
 // phase bytes 8, the stack bounds 16, the reserve 2,016 (its stack 24 + 8 x
 // 120 frames + 32 of pending capture and ring counters, its record 40 + 8 x
-// 120): 2,064 bytes; with the block pointer the anchor is 2,072 bytes of
-// TLS per thread.
+// 120), and the exceptions 24: 2,088 bytes; with the block pointer the
+// anchor is 2,096 bytes of TLS per thread.
 //
 // What a thread on the reserve records, compared with a block's
 // ThreadState: error-record sequence numbers and shadow-record numbers are
@@ -297,6 +299,15 @@ struct ThreadFlags final {
     // hook's rebuild of the anchor (above) starts them again at 0.
     uptr stack_low{0};
     uptr stack_high{0};
+    // The thread's exceptions, for STXlib's own exception runtime
+    // (hosted/exceptions/host_posix.cpp): the innermost in a handler, the one
+    // sent to a handler that has not begun, how many are uncaught, and
+    // whether the thread is stopping. In the anchor because a throw may not
+    // depend on an allocation.
+    void* exception_handled{nullptr};
+    void* exception_landing{nullptr};
+    u32 exceptions_uncaught{0};
+    u32 exception_stopping{0};
     // The failure reserve: the shadow stack and record of a thread with no
     // block (its allocation failed, or the hook has released it).
     ReserveShadow reserve{};
@@ -305,7 +316,7 @@ struct ThreadFlags final {
 // The per-thread budget, per build type (house style §1, "account for peak
 // storage"; audit A, S3). Since layout 10 ThreadState is a block allocated
 // on the thread's first touch of STXlib (threads that never touch it carry
-// only the 2,072-byte anchor, ThreadFlags with its failure reserve). By field
+// only the 2,096-byte anchor, ThreadFlags with its failure reserve). By field
 // arithmetic on a 64-bit host:
 //                         development                  release
 //   frames            64 x 120          =  7,680       7,680

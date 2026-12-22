@@ -88,7 +88,7 @@ struct Anchor final {
 
 static_assert(std::is_trivially_destructible_v<Anchor>, "rule 2: every thread_local is trivially destructible");
 static_assert(sizeof(Anchor) <= 2112,
-              "the anchor (2,072 bytes by state.hpp's arithmetic, and hook_refused with its padding) is the only TLS "
+              "the anchor (2,096 bytes by state.hpp's arithmetic, and hook_refused with its padding) is the only TLS "
               "stxlib_state adds per thread");
 
 constinit thread_local Anchor anchor{};

@@ -14,6 +14,9 @@
 
 #include "hosted/windows_msvc_startup/startup.hpp"
 
+#include "hosted/exceptions/module_mark.hpp"
+#include "hosted/exceptions/selection.hpp"
+
 extern "C" {
 
 __attribute__((used, section(".CRT$XIA"))) extern const _PIFV __xi_a[1] = {nullptr};
@@ -25,6 +28,13 @@ __attribute__((used, section(".CRT$XCZ"))) extern const _PVFV __xc_z[1] = {nullp
 // point (Learn's "CRT initialization" does not name it; the study's
 // section 5). Its value is conventional and unused.
 extern const int _fltused = 0x9875;
+
+#if defined(STXLIB_OWN_EXCEPTIONS)
+// Marks the image as ours to the exception runtime (module_mark.hpp): here
+// because every image's entry point brings this file in.
+__attribute__((used, section(".stxmod"))) extern const stxlib::exceptions::ModuleMark stxlib_exception_module_mark = {
+    stxlib::exceptions::module_mark_magic, &__stx_personality_v1, &stxlib_exception_runtime_identity};
+#endif
 
 }  // extern "C"
 

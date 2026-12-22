@@ -31,7 +31,7 @@
 // them, so a release callback may call STXlib.
 //
 // STXlib's own per-thread cost: one trivially destructible thread_local
-// anchor of 2,072 bytes (64-bit hosts; a static_assert bounds it), in the
+// anchor of 2,096 bytes (64-bit hosts; a static_assert bounds it), in the
 // default TLS model (global-dynamic in the shared stxlib_state, so it loads
 // through dlopen as well as at start; static TLS when loaded at start), plus
 // a block allocated on the thread's first touch of STXlib. The anchor holds
