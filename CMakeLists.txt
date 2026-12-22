@@ -621,6 +621,9 @@ if(STXLIB_EXCEPTIONS AND GUI_FORMS_STATIC_CXX_RUNTIME AND NOT stxlib_exception_a
     # Its calls of code that may not throw are guarded by its one file built
     # with exceptions.
     list(APPEND STXLIB_EXCEPTION_RECORDER src/hosted/exceptions/guarded.cpp)
+    # The target's C++ options mean nothing to the assembler.
+    set_source_files_properties(src/hosted/exceptions/entries_${stxlib_exception_arch}.S PROPERTIES
+        COMPILE_OPTIONS -Wno-unused-command-line-argument)
 endif()
 message(STATUS "STXlib's own exception runtime: ${stxlib_own_exceptions}")
 
