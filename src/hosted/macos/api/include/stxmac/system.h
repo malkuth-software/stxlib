@@ -153,6 +153,10 @@ struct dispatch_queue_main_s;
 struct dispatch_queue_s;
 
 #if !defined(__OBJC__)
+struct dispatch_queue_serial_s;
+#endif
+
+#if !defined(__OBJC__)
 struct dispatch_semaphore_s;
 #endif
 
@@ -1203,25 +1207,59 @@ struct dispatch_object_s {
 #endif
 
 #if !defined(__OBJC__)
-struct dispatch_queue_attr_s {
+struct dispatch_queue_attr_s
+#ifdef __cplusplus
+    : public struct dispatch_object_s
+#endif
+    {
 };
 #endif
 
-#if !defined(__OBJC__)
-struct dispatch_queue_main_s {
-};
-#endif
-
+#if defined(__OBJC__)
 struct dispatch_queue_s {
 };
-
-#if !defined(__OBJC__)
-struct dispatch_semaphore_s {
+#elif !defined(__OBJC__)
+struct dispatch_queue_s
+#ifdef __cplusplus
+    : public struct dispatch_object_s
+#endif
+    {
 };
 #endif
 
 #if !defined(__OBJC__)
-struct dispatch_source_s {
+struct dispatch_queue_serial_s
+#ifdef __cplusplus
+    : public struct dispatch_queue_s
+#endif
+    {
+};
+#endif
+
+#if !defined(__OBJC__)
+struct dispatch_queue_main_s
+#ifdef __cplusplus
+    : public struct dispatch_queue_serial_s
+#endif
+    {
+};
+#endif
+
+#if !defined(__OBJC__)
+struct dispatch_semaphore_s
+#ifdef __cplusplus
+    : public struct dispatch_object_s
+#endif
+    {
+};
+#endif
+
+#if !defined(__OBJC__)
+struct dispatch_source_s
+#ifdef __cplusplus
+    : public struct dispatch_object_s
+#endif
+    {
 };
 #endif
 

@@ -1,7 +1,7 @@
 {
  "command": "python3 -I tools/macos_api/generate.py",
  "compiler": "Homebrew clang version 23.1.7",
- "generator_commit": "0fbcebd0f69bb33b9283d806c394061fe14de142",
+ "generator_commit": "12ed74c39383c75cb5ab951024386c0d0cd64165",
  "generator_tree_dirty": false,
  "host": {
   "machine": "arm64",
@@ -10,9 +10,9 @@
  "inputs": {
   "tools/macos_api/PIN.json": "9b90d503b4d02a90777edd282fe0645f6ffe63c4072bbfa4408a060e9e0e51c4",
   "tools/macos_api/ast_stream.py": "a70bcc2ae0b238ff3176ca6b11b79a9dc39333f88c1889709c19097e18b8db4c",
-  "tools/macos_api/emit.py": "f7c6d3808f57bf458c1aa5249c91160d65156ce309968a85cd0f469c74dc1e57",
+  "tools/macos_api/emit.py": "8ef1ee21e239cd8dbdf8acad3ebb7cea9d3c7cdba2df455f2f24f1c5f9e9fbe9",
   "tools/macos_api/generate.py": "25d13ad2edfdb48265e3606ba35d975f84ab0e7ccd68d2cfe0d23685db1c2c1d",
-  "tools/macos_api/model.py": "ce84d2e56bdc403d228a15eec886c62dfb42aba6dc553b46fe0f8dd4be68abc3",
+  "tools/macos_api/model.py": "127c805ada07dd86bf6b6ac8044174fb3ee9a077ba2dc2be4206ac5126c8d7d2",
   "tools/macos_api/probes.py": "af6bdd20898c9b9f52c95bff4b03a84008449b1d7f6f018ce8d6ee3295476f85",
   "tools/macos_api/roots.txt": "84c077a5fd18fe4b5d06e48f24369d7b5ef7ab86e43a564ed45a5a6a3a2ebc0c",
   "tools/macos_api/scan.py": "e92047a95a473ff107c1d836a8911c96217c0e96048db03dc465b6d23a6ad915",
@@ -117,7 +117,7 @@
   "include/stdlib.h": "909e6d5834cf2fd2b65b2268f5113aeac8ea886afd51653e17a92f5eec6687c7",
   "include/string.h": "b1f9e8020c03fe47e0cca257b3efd4cb20d21fbf251401675359a027d9cd9272",
   "include/stxmac/frameworks.h": "ed3e59e24a4ce180097c8c9a57306d62a32e67234d1ad7c05a32ad01673737de",
-  "include/stxmac/system.h": "153b0dbd26b81fcb7c6f5c98c5855229988a62653e1a04bac2fd44083a64adc7",
+  "include/stxmac/system.h": "37923fc2a74a3bc363d859bf258244d3af840b316bd1276287d3a823f5ea3137",
   "include/sys/_types/_mbstate_t.h": "144a71b292993360111aca228315b87fa06eedf0488f732f07d9b56530a3a601",
   "include/sys/disk.h": "835240c78b6cef7d82ec4cb147c5577ca96ab4dca29bc7bdc1f74f1b2d568074",
   "include/sys/event.h": "8338a02306428e5e7bfd512257b0277c6d3211361906b1ebd60a8e25ced65b4c",
