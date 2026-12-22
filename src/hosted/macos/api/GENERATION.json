@@ -1,7 +1,7 @@
 {
  "command": "python3 -I tools/macos_api/generate.py",
  "compiler": "Homebrew clang version 23.1.7",
- "generator_commit": "685b3baa55411d5d569a4860212c49c9ff33c7cb",
+ "generator_commit": "2f3d1142c7dbc29fa27bf5d912d35ab4c81599f1",
  "generator_tree_dirty": false,
  "host": {
   "machine": "arm64",
@@ -12,7 +12,7 @@
   "tools/macos_api/ast_stream.py": "0c5fe5be89e03640e3f6928fbaf6ccb210955edf96beb6f0dfc56ff501723ba9",
   "tools/macos_api/emit.py": "302cc5c9ea63dbb89a89e245f366581ea1358981eb169fd296e96bf2e59d791c",
   "tools/macos_api/generate.py": "13ad64ca1705b82dde6412bbbd55d7e4833a80f86207585ee1a4c269b5f00cc0",
-  "tools/macos_api/model.py": "594dc9012d1d270f2e4d4d921b37f715a95f43de963c7a8c2f2ac90c55b1092f",
+  "tools/macos_api/model.py": "646ba20bc1aa74bbdd523bd5b2be8ed2f10fb168185de43469821bfb6c1896f6",
   "tools/macos_api/probes.py": "af6bdd20898c9b9f52c95bff4b03a84008449b1d7f6f018ce8d6ee3295476f85",
   "tools/macos_api/roots.txt": "ad879330241c4760b495bfed744eb353da72027adf292cfdaaf287df33f7a8ee",
   "tools/macos_api/scan.py": "e92047a95a473ff107c1d836a8911c96217c0e96048db03dc465b6d23a6ad915",
@@ -116,7 +116,7 @@
   "include/stdio.h": "e39813b89ddf0940f2cb0fbb5215570083b6a48cbc0e5a7d6f826bf1d1f264a0",
   "include/stdlib.h": "909e6d5834cf2fd2b65b2268f5113aeac8ea886afd51653e17a92f5eec6687c7",
   "include/string.h": "b1f9e8020c03fe47e0cca257b3efd4cb20d21fbf251401675359a027d9cd9272",
-  "include/stxmac/frameworks.h": "01ee37a0b5fcb6a122e28a06ec1093dea6743c7c68b5876ba551dc68b652b2db",
+  "include/stxmac/frameworks.h": "21f7e9d53fc071a5884d9b79d977e75b2cd4f125717157876850b99787a3bc41",
   "include/stxmac/system.h": "b79c7edf7d710bc3ff5f94045e4c35a64be9fada7b8a689875415d41fbea03eb",
   "include/sys/_types/_mbstate_t.h": "144a71b292993360111aca228315b87fa06eedf0488f732f07d9b56530a3a601",
   "include/sys/disk.h": "835240c78b6cef7d82ec4cb147c5577ca96ab4dca29bc7bdc1f74f1b2d568074",

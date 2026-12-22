@@ -4152,7 +4152,9 @@ extern const double_t pi;
 
 #if defined(__OBJC__)
 __attribute__((objc_root_class))
-@interface NSObject <NSObject>
+@interface NSObject <NSObject> {
+    __unsafe_unretained Class isa;
+}
 + (instancetype)alloc __attribute__((ns_returns_retained));
 + (Class)class;
 - (id)copy __attribute__((ns_returns_retained));
