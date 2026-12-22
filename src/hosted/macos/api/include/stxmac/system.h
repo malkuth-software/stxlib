@@ -266,14 +266,6 @@ struct tm;
 
 struct ucred;
 
-struct unw_addr_space;
-
-struct unw_context_t;
-
-struct unw_cursor_t;
-
-struct unw_proc_info_t;
-
 struct unwind_info_compressed_second_level_page_header;
 
 struct unwind_info_regular_second_level_entry;
@@ -746,8 +738,6 @@ union wait;
 
 #define MAXFLOAT (0x1.fffffe0000000p+127f)
 
-#define MB_CUR_MAX 1
-
 #define MB_LEN_MAX 6
 
 #define MH_MAGIC_64 0xfeedfacfu
@@ -982,14 +972,6 @@ union wait;
 
 #define S_IWUSR 128
 
-#define TARGET_IPHONE_SIMULATOR 0
-
-#define TARGET_OS_IPHONE 0
-
-#define TARGET_OS_OSX 1
-
-#define TARGET_OS_SIMULATOR 0
-
 #define TCSANOW 0
 
 #define THREAD_BASIC_INFO 3
@@ -1072,74 +1054,6 @@ union wait;
 
 #define _CTYPE_X 0x10000l
 
-#define _LIBUNWIND_CONTEXT_SIZE 167
-
-#define _LIBUNWIND_CURSOR_SIZE 204
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER 287
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER_ARM 287
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER_ARM64 95
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER_HEXAGON 34
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER_LOONGARCH 64
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER_MIPS 65
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER_OR1K 32
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER_PPC 112
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER_PPC64 116
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER_RISCV 64
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER_S390X 83
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER_SPARC 31
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER_SPARC64 31
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER_VE 143
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER_X86 8
-
-#define _LIBUNWIND_HIGHEST_DWARF_REGISTER_X86_64 32
-
-#define _LIBUNWIND_TARGET_AARCH64 1
-
-#define _LIBUNWIND_TARGET_ARM 1
-
-#define _LIBUNWIND_TARGET_HEXAGON 1
-
-#define _LIBUNWIND_TARGET_LOONGARCH 1
-
-#define _LIBUNWIND_TARGET_MIPS_NEWABI 1
-
-#define _LIBUNWIND_TARGET_MIPS_O32 1
-
-#define _LIBUNWIND_TARGET_OR1K 1
-
-#define _LIBUNWIND_TARGET_PPC 1
-
-#define _LIBUNWIND_TARGET_PPC64 1
-
-#define _LIBUNWIND_TARGET_RISCV 1
-
-#define _LIBUNWIND_TARGET_S390X 1
-
-#define _LIBUNWIND_TARGET_SPARC 1
-
-#define _LIBUNWIND_TARGET_SPARC64 1
-
-#define _LIBUNWIND_TARGET_VE 1
-
-#define _LIBUNWIND_TARGET_X86_64 1
-
-#define _LIBUNWIND_VERSION 15000
-
 #define _PC_PATH_MAX 5
 
 #define _POSIX_TIMERS (-1)
@@ -1154,281 +1068,9 @@ union wait;
 
 #define _XOPEN_PATH_MAX 1024
 
-#define __APPLE__ 1
-
-#if defined(__aarch64__)
-#define __ARM_ARCH 8
-#endif
-
-#if defined(__aarch64__)
-#define __ARM_ARCH_PROFILE 65
-#endif
-
-#if defined(__aarch64__)
-#define __ARM_FEATURE_ATOMICS 1
-#endif
-
-#if defined(__aarch64__)
-#define __ARM_FEATURE_CLZ 1
-#endif
-
-#if defined(__aarch64__)
-#define __ARM_FEATURE_CRC32 1
-#endif
-
-#if defined(__aarch64__)
-#define __ARM_FEATURE_PAUTH 1
-#endif
-
-#if defined(__aarch64__)
-#define __ARM_FEATURE_SHA2 1
-#endif
-
-#if defined(__aarch64__)
-#define __ARM_FP 14
-#endif
-
-#if defined(__aarch64__)
-#define __ARM_NEON 1
-#endif
-
-#if defined(__aarch64__)
-#define __ARM_NEON__ 1
-#endif
-
-#define __ATOMIC_ACQUIRE 2
-
-#define __ATOMIC_ACQ_REL 4
-
-#define __ATOMIC_CONSUME 1
-
-#define __ATOMIC_RELAXED 0
-
-#define __ATOMIC_RELEASE 3
-
-#define __ATOMIC_SEQ_CST 5
-
-#if defined(__aarch64__)
-#define __BITINT_MAXWIDTH__ 128
-#elif defined(__x86_64__)
-#define __BITINT_MAXWIDTH__ 0x800000
-#endif
-
-#define __BYTE_ORDER__ 1234
-
-#define __CHAR_BIT__ 8
-
-#define __CLANG_ATOMIC_BOOL_LOCK_FREE 2
-
-#define __CLANG_ATOMIC_CHAR16_T_LOCK_FREE 2
-
-#define __CLANG_ATOMIC_CHAR32_T_LOCK_FREE 2
-
-#define __CLANG_ATOMIC_CHAR8_T_LOCK_FREE 2
-
-#define __CLANG_ATOMIC_CHAR_LOCK_FREE 2
-
-#define __CLANG_ATOMIC_INT_LOCK_FREE 2
-
-#define __CLANG_ATOMIC_LLONG_LOCK_FREE 2
-
-#define __CLANG_ATOMIC_LONG_LOCK_FREE 2
-
-#define __CLANG_ATOMIC_POINTER_LOCK_FREE 2
-
-#define __CLANG_ATOMIC_SHORT_LOCK_FREE 2
-
-#define __CLANG_ATOMIC_WCHAR_T_LOCK_FREE 2
-
-#define __DBL_DENORM_MIN__ (0x0.0000000000001p-1022)
-
-#define __DBL_DIG__ 15
-
-#define __DBL_EPSILON__ (0x1.0000000000000p-52)
-
-#define __DBL_MANT_DIG__ 53
-
-#define __DBL_MAX_10_EXP__ 308
-
-#define __DBL_MAX_EXP__ 1024
-
-#define __DBL_MAX__ (0x1.fffffffffffffp+1023)
-
-#define __DBL_MIN_10_EXP__ (-307)
-
-#define __DBL_MIN_EXP__ (-1021)
-
-#define __DBL_MIN__ (0x1.0000000000000p-1022)
-
-#define __DEPRECATED 1
-
-#define __DYNAMIC__ 1
-
-#define __ENVIRONMENT_MAC_OS_X_VERSION_MIN_REQUIRED__ 0x222e0
-
-#define __FLT_DENORM_MIN__ (0x1.0000000000000p-149f)
-
-#define __FLT_DIG__ 6
-
-#define __FLT_EPSILON__ (0x1.0000000000000p-23f)
-
-#define __FLT_MANT_DIG__ 24
-
-#define __FLT_MAX_10_EXP__ 38
-
-#define __FLT_MAX_EXP__ 128
-
-#define __FLT_MAX__ (0x1.fffffe0000000p+127f)
-
-#define __FLT_MIN_10_EXP__ (-37)
-
-#define __FLT_MIN_EXP__ (-125)
-
-#define __FLT_MIN__ (0x1.0000000000000p-126f)
-
-#define __FLT_RADIX__ 2
-
-#define __GCC_ATOMIC_BOOL_LOCK_FREE 2
-
-#define __GCC_ATOMIC_CHAR16_T_LOCK_FREE 2
-
-#define __GCC_ATOMIC_CHAR32_T_LOCK_FREE 2
-
-#define __GCC_ATOMIC_CHAR8_T_LOCK_FREE 2
-
-#define __GCC_ATOMIC_CHAR_LOCK_FREE 2
-
-#define __GCC_ATOMIC_INT_LOCK_FREE 2
-
-#define __GCC_ATOMIC_LLONG_LOCK_FREE 2
-
-#define __GCC_ATOMIC_LONG_LOCK_FREE 2
-
-#define __GCC_ATOMIC_POINTER_LOCK_FREE 2
-
-#define __GCC_ATOMIC_SHORT_LOCK_FREE 2
-
-#define __GCC_ATOMIC_WCHAR_T_LOCK_FREE 2
-
-#define __GCC_CONSTRUCTIVE_SIZE 64
-
-#if defined(__aarch64__)
-#define __GCC_DESTRUCTIVE_SIZE 128
-#elif defined(__x86_64__)
-#define __GCC_DESTRUCTIVE_SIZE 64
-#endif
-
-#define __GCC_HAVE_DWARF2_CFI_ASM 1
-
-#define __GNUC_MINOR__ 2
-
-#define __GNUC_PATCHLEVEL__ 1
-
-#define __GNUC__ 4
-
 #define __IPHONE_5_0 50000
 
-#if defined(__aarch64__)
-#define __LDBL_DIG__ 15
-#elif defined(__x86_64__)
-#define __LDBL_DIG__ 18
-#endif
-
-#if defined(__aarch64__)
-#define __LDBL_MANT_DIG__ 53
-#elif defined(__x86_64__)
-#define __LDBL_MANT_DIG__ 64
-#endif
-
-#if defined(__aarch64__)
-#define __LDBL_MAX_10_EXP__ 308
-#elif defined(__x86_64__)
-#define __LDBL_MAX_10_EXP__ 4932
-#endif
-
-#if defined(__aarch64__)
-#define __LDBL_MAX_EXP__ 1024
-#elif defined(__x86_64__)
-#define __LDBL_MAX_EXP__ 16384
-#endif
-
-#if defined(__aarch64__)
-#define __LDBL_MIN_10_EXP__ (-307)
-#elif defined(__x86_64__)
-#define __LDBL_MIN_10_EXP__ (-4931)
-#endif
-
-#if defined(__aarch64__)
-#define __LDBL_MIN_EXP__ (-1021)
-#elif defined(__x86_64__)
-#define __LDBL_MIN_EXP__ (-16381)
-#endif
-
-#define __LITTLE_ENDIAN__ 1
-
-#define __LP64__ 1
-
-#define __MACH__ 1
-
 #define __MAC_10_6 1060
-
-#define __OBJC__ 1
-
-#define __ORDER_BIG_ENDIAN__ 4321
-
-#define __ORDER_LITTLE_ENDIAN__ 1234
-
-#define __PIC__ 2
-
-#define __SIZEOF_INT128__ 16
-
-#define __SIZEOF_LONG_LONG__ 8
-
-#define __SIZEOF_LONG__ 8
-
-#define __SIZEOF_POINTER__ 8
-
-#define __SIZEOF_SIZE_T__ 8
-
-#define __STDCPP_DEFAULT_NEW_ALIGNMENT__ 16ul
-
-#define __STDCPP_THREADS__ 1
-
-#define __STDC_HOSTED__ 1
-
-#if defined(__aarch64__)
-#define __aarch64__ 1
-#endif
-
-#if defined(__aarch64__)
-#define __arm64__ 1
-#endif
-
-#define __clang__ 1
-
-#define __clang_major__ 23
-
-#define __clang_minor__ 1
-
-#define __cplusplus 0x31512l
-
-#define __cpp_aligned_new 0x31386l
-
-#define __cpp_char8_t 0x315dfl
-
-#define __cpp_exceptions 0x30c1fl
-
-#define __cpp_impl_destroying_delete 0x3144el
-
-#define __cpp_pack_indexing 0x31647l
-
-#define __cpp_rtti 0x30c1fl
-
-#define __cpp_sized_deallocation 0x3125dl
-
-#define __cpp_static_call_operator 0x315dfl
-
-#define __pic__ 2
 
 enum DYLD_BOOL {
     FALSE = 0,
@@ -1507,1114 +1149,6 @@ enum {
     UNWIND_X86_REG_EDI = 4,
     UNWIND_X86_REG_ESI = 5,
     UNWIND_X86_REG_EBP = 6,
-};
-
-enum {
-    UNW_AARCH64_X0 = 0,
-    UNW_AARCH64_X1 = 1,
-    UNW_AARCH64_X2 = 2,
-    UNW_AARCH64_X3 = 3,
-    UNW_AARCH64_X4 = 4,
-    UNW_AARCH64_X5 = 5,
-    UNW_AARCH64_X6 = 6,
-    UNW_AARCH64_X7 = 7,
-    UNW_AARCH64_X8 = 8,
-    UNW_AARCH64_X9 = 9,
-    UNW_AARCH64_X10 = 10,
-    UNW_AARCH64_X11 = 11,
-    UNW_AARCH64_X12 = 12,
-    UNW_AARCH64_X13 = 13,
-    UNW_AARCH64_X14 = 14,
-    UNW_AARCH64_X15 = 15,
-    UNW_AARCH64_X16 = 16,
-    UNW_AARCH64_X17 = 17,
-    UNW_AARCH64_X18 = 18,
-    UNW_AARCH64_X19 = 19,
-    UNW_AARCH64_X20 = 20,
-    UNW_AARCH64_X21 = 21,
-    UNW_AARCH64_X22 = 22,
-    UNW_AARCH64_X23 = 23,
-    UNW_AARCH64_X24 = 24,
-    UNW_AARCH64_X25 = 25,
-    UNW_AARCH64_X26 = 26,
-    UNW_AARCH64_X27 = 27,
-    UNW_AARCH64_X28 = 28,
-    UNW_AARCH64_X29 = 29,
-    UNW_AARCH64_FP = 29,
-    UNW_AARCH64_X30 = 30,
-    UNW_AARCH64_LR = 30,
-    UNW_AARCH64_X31 = 31,
-    UNW_AARCH64_SP = 31,
-    UNW_AARCH64_PC = 32,
-    UNW_AARCH64_RA_SIGN_STATE = 34,
-    UNW_AARCH64_V0 = 64,
-    UNW_AARCH64_V1 = 65,
-    UNW_AARCH64_V2 = 66,
-    UNW_AARCH64_V3 = 67,
-    UNW_AARCH64_V4 = 68,
-    UNW_AARCH64_V5 = 69,
-    UNW_AARCH64_V6 = 70,
-    UNW_AARCH64_V7 = 71,
-    UNW_AARCH64_V8 = 72,
-    UNW_AARCH64_V9 = 73,
-    UNW_AARCH64_V10 = 74,
-    UNW_AARCH64_V11 = 75,
-    UNW_AARCH64_V12 = 76,
-    UNW_AARCH64_V13 = 77,
-    UNW_AARCH64_V14 = 78,
-    UNW_AARCH64_V15 = 79,
-    UNW_AARCH64_V16 = 80,
-    UNW_AARCH64_V17 = 81,
-    UNW_AARCH64_V18 = 82,
-    UNW_AARCH64_V19 = 83,
-    UNW_AARCH64_V20 = 84,
-    UNW_AARCH64_V21 = 85,
-    UNW_AARCH64_V22 = 86,
-    UNW_AARCH64_V23 = 87,
-    UNW_AARCH64_V24 = 88,
-    UNW_AARCH64_V25 = 89,
-    UNW_AARCH64_V26 = 90,
-    UNW_AARCH64_V27 = 91,
-    UNW_AARCH64_V28 = 92,
-    UNW_AARCH64_V29 = 93,
-    UNW_AARCH64_V30 = 94,
-    UNW_AARCH64_V31 = 95,
-    UNW_ARM64_X0 = 0,
-    UNW_ARM64_X1 = 1,
-    UNW_ARM64_X2 = 2,
-    UNW_ARM64_X3 = 3,
-    UNW_ARM64_X4 = 4,
-    UNW_ARM64_X5 = 5,
-    UNW_ARM64_X6 = 6,
-    UNW_ARM64_X7 = 7,
-    UNW_ARM64_X8 = 8,
-    UNW_ARM64_X9 = 9,
-    UNW_ARM64_X10 = 10,
-    UNW_ARM64_X11 = 11,
-    UNW_ARM64_X12 = 12,
-    UNW_ARM64_X13 = 13,
-    UNW_ARM64_X14 = 14,
-    UNW_ARM64_X15 = 15,
-    UNW_ARM64_X16 = 16,
-    UNW_ARM64_X17 = 17,
-    UNW_ARM64_X18 = 18,
-    UNW_ARM64_X19 = 19,
-    UNW_ARM64_X20 = 20,
-    UNW_ARM64_X21 = 21,
-    UNW_ARM64_X22 = 22,
-    UNW_ARM64_X23 = 23,
-    UNW_ARM64_X24 = 24,
-    UNW_ARM64_X25 = 25,
-    UNW_ARM64_X26 = 26,
-    UNW_ARM64_X27 = 27,
-    UNW_ARM64_X28 = 28,
-    UNW_ARM64_X29 = 29,
-    UNW_ARM64_FP = 29,
-    UNW_ARM64_X30 = 30,
-    UNW_ARM64_LR = 30,
-    UNW_ARM64_X31 = 31,
-    UNW_ARM64_SP = 31,
-    UNW_ARM64_PC = 32,
-    UNW_ARM64_RA_SIGN_STATE = 34,
-    UNW_ARM64_D0 = 64,
-    UNW_ARM64_D1 = 65,
-    UNW_ARM64_D2 = 66,
-    UNW_ARM64_D3 = 67,
-    UNW_ARM64_D4 = 68,
-    UNW_ARM64_D5 = 69,
-    UNW_ARM64_D6 = 70,
-    UNW_ARM64_D7 = 71,
-    UNW_ARM64_D8 = 72,
-    UNW_ARM64_D9 = 73,
-    UNW_ARM64_D10 = 74,
-    UNW_ARM64_D11 = 75,
-    UNW_ARM64_D12 = 76,
-    UNW_ARM64_D13 = 77,
-    UNW_ARM64_D14 = 78,
-    UNW_ARM64_D15 = 79,
-    UNW_ARM64_D16 = 80,
-    UNW_ARM64_D17 = 81,
-    UNW_ARM64_D18 = 82,
-    UNW_ARM64_D19 = 83,
-    UNW_ARM64_D20 = 84,
-    UNW_ARM64_D21 = 85,
-    UNW_ARM64_D22 = 86,
-    UNW_ARM64_D23 = 87,
-    UNW_ARM64_D24 = 88,
-    UNW_ARM64_D25 = 89,
-    UNW_ARM64_D26 = 90,
-    UNW_ARM64_D27 = 91,
-    UNW_ARM64_D28 = 92,
-    UNW_ARM64_D29 = 93,
-    UNW_ARM64_D30 = 94,
-    UNW_ARM64_D31 = 95,
-};
-
-enum {
-    UNW_ARM_R0 = 0,
-    UNW_ARM_R1 = 1,
-    UNW_ARM_R2 = 2,
-    UNW_ARM_R3 = 3,
-    UNW_ARM_R4 = 4,
-    UNW_ARM_R5 = 5,
-    UNW_ARM_R6 = 6,
-    UNW_ARM_R7 = 7,
-    UNW_ARM_R8 = 8,
-    UNW_ARM_R9 = 9,
-    UNW_ARM_R10 = 10,
-    UNW_ARM_R11 = 11,
-    UNW_ARM_R12 = 12,
-    UNW_ARM_SP = 13,
-    UNW_ARM_R13 = 13,
-    UNW_ARM_LR = 14,
-    UNW_ARM_R14 = 14,
-    UNW_ARM_IP = 15,
-    UNW_ARM_R15 = 15,
-    UNW_ARM_S0 = 64,
-    UNW_ARM_S1 = 65,
-    UNW_ARM_S2 = 66,
-    UNW_ARM_S3 = 67,
-    UNW_ARM_S4 = 68,
-    UNW_ARM_S5 = 69,
-    UNW_ARM_S6 = 70,
-    UNW_ARM_S7 = 71,
-    UNW_ARM_S8 = 72,
-    UNW_ARM_S9 = 73,
-    UNW_ARM_S10 = 74,
-    UNW_ARM_S11 = 75,
-    UNW_ARM_S12 = 76,
-    UNW_ARM_S13 = 77,
-    UNW_ARM_S14 = 78,
-    UNW_ARM_S15 = 79,
-    UNW_ARM_S16 = 80,
-    UNW_ARM_S17 = 81,
-    UNW_ARM_S18 = 82,
-    UNW_ARM_S19 = 83,
-    UNW_ARM_S20 = 84,
-    UNW_ARM_S21 = 85,
-    UNW_ARM_S22 = 86,
-    UNW_ARM_S23 = 87,
-    UNW_ARM_S24 = 88,
-    UNW_ARM_S25 = 89,
-    UNW_ARM_S26 = 90,
-    UNW_ARM_S27 = 91,
-    UNW_ARM_S28 = 92,
-    UNW_ARM_S29 = 93,
-    UNW_ARM_S30 = 94,
-    UNW_ARM_S31 = 95,
-    UNW_ARM_WR0 = 112,
-    UNW_ARM_WR1 = 113,
-    UNW_ARM_WR2 = 114,
-    UNW_ARM_WR3 = 115,
-    UNW_ARM_WR4 = 116,
-    UNW_ARM_WR5 = 117,
-    UNW_ARM_WR6 = 118,
-    UNW_ARM_WR7 = 119,
-    UNW_ARM_WR8 = 120,
-    UNW_ARM_WR9 = 121,
-    UNW_ARM_WR10 = 122,
-    UNW_ARM_WR11 = 123,
-    UNW_ARM_WR12 = 124,
-    UNW_ARM_WR13 = 125,
-    UNW_ARM_WR14 = 126,
-    UNW_ARM_WR15 = 127,
-    UNW_ARM_RA_AUTH_CODE = 143,
-    UNW_ARM_WC0 = 192,
-    UNW_ARM_WC1 = 193,
-    UNW_ARM_WC2 = 194,
-    UNW_ARM_WC3 = 195,
-    UNW_ARM_D0 = 256,
-    UNW_ARM_D1 = 257,
-    UNW_ARM_D2 = 258,
-    UNW_ARM_D3 = 259,
-    UNW_ARM_D4 = 260,
-    UNW_ARM_D5 = 261,
-    UNW_ARM_D6 = 262,
-    UNW_ARM_D7 = 263,
-    UNW_ARM_D8 = 264,
-    UNW_ARM_D9 = 265,
-    UNW_ARM_D10 = 266,
-    UNW_ARM_D11 = 267,
-    UNW_ARM_D12 = 268,
-    UNW_ARM_D13 = 269,
-    UNW_ARM_D14 = 270,
-    UNW_ARM_D15 = 271,
-    UNW_ARM_D16 = 272,
-    UNW_ARM_D17 = 273,
-    UNW_ARM_D18 = 274,
-    UNW_ARM_D19 = 275,
-    UNW_ARM_D20 = 276,
-    UNW_ARM_D21 = 277,
-    UNW_ARM_D22 = 278,
-    UNW_ARM_D23 = 279,
-    UNW_ARM_D24 = 280,
-    UNW_ARM_D25 = 281,
-    UNW_ARM_D26 = 282,
-    UNW_ARM_D27 = 283,
-    UNW_ARM_D28 = 284,
-    UNW_ARM_D29 = 285,
-    UNW_ARM_D30 = 286,
-    UNW_ARM_D31 = 287,
-};
-
-enum {
-    UNW_ESUCCESS = 0,
-    UNW_EUNSPEC = (-6540),
-    UNW_ENOMEM = (-6541),
-    UNW_EBADREG = (-6542),
-    UNW_EREADONLYREG = (-6543),
-    UNW_ESTOPUNWIND = (-6544),
-    UNW_EINVALIDIP = (-6545),
-    UNW_EBADFRAME = (-6546),
-    UNW_EINVAL = (-6547),
-    UNW_EBADVERSION = (-6548),
-    UNW_ENOINFO = (-6549),
-    UNW_ECROSSRASIGNING = (-6550),
-};
-
-enum {
-    UNW_HEXAGON_R0 = 0,
-    UNW_HEXAGON_R1 = 1,
-    UNW_HEXAGON_R2 = 2,
-    UNW_HEXAGON_R3 = 3,
-    UNW_HEXAGON_R4 = 4,
-    UNW_HEXAGON_R5 = 5,
-    UNW_HEXAGON_R6 = 6,
-    UNW_HEXAGON_R7 = 7,
-    UNW_HEXAGON_R8 = 8,
-    UNW_HEXAGON_R9 = 9,
-    UNW_HEXAGON_R10 = 10,
-    UNW_HEXAGON_R11 = 11,
-    UNW_HEXAGON_R12 = 12,
-    UNW_HEXAGON_R13 = 13,
-    UNW_HEXAGON_R14 = 14,
-    UNW_HEXAGON_R15 = 15,
-    UNW_HEXAGON_R16 = 16,
-    UNW_HEXAGON_R17 = 17,
-    UNW_HEXAGON_R18 = 18,
-    UNW_HEXAGON_R19 = 19,
-    UNW_HEXAGON_R20 = 20,
-    UNW_HEXAGON_R21 = 21,
-    UNW_HEXAGON_R22 = 22,
-    UNW_HEXAGON_R23 = 23,
-    UNW_HEXAGON_R24 = 24,
-    UNW_HEXAGON_R25 = 25,
-    UNW_HEXAGON_R26 = 26,
-    UNW_HEXAGON_R27 = 27,
-    UNW_HEXAGON_R28 = 28,
-    UNW_HEXAGON_R29 = 29,
-    UNW_HEXAGON_R30 = 30,
-    UNW_HEXAGON_R31 = 31,
-    UNW_HEXAGON_P3_0 = 32,
-    UNW_HEXAGON_PC = 33,
-};
-
-enum {
-    UNW_LOONGARCH_R0 = 0,
-    UNW_LOONGARCH_R1 = 1,
-    UNW_LOONGARCH_R2 = 2,
-    UNW_LOONGARCH_R3 = 3,
-    UNW_LOONGARCH_R4 = 4,
-    UNW_LOONGARCH_R5 = 5,
-    UNW_LOONGARCH_R6 = 6,
-    UNW_LOONGARCH_R7 = 7,
-    UNW_LOONGARCH_R8 = 8,
-    UNW_LOONGARCH_R9 = 9,
-    UNW_LOONGARCH_R10 = 10,
-    UNW_LOONGARCH_R11 = 11,
-    UNW_LOONGARCH_R12 = 12,
-    UNW_LOONGARCH_R13 = 13,
-    UNW_LOONGARCH_R14 = 14,
-    UNW_LOONGARCH_R15 = 15,
-    UNW_LOONGARCH_R16 = 16,
-    UNW_LOONGARCH_R17 = 17,
-    UNW_LOONGARCH_R18 = 18,
-    UNW_LOONGARCH_R19 = 19,
-    UNW_LOONGARCH_R20 = 20,
-    UNW_LOONGARCH_R21 = 21,
-    UNW_LOONGARCH_R22 = 22,
-    UNW_LOONGARCH_R23 = 23,
-    UNW_LOONGARCH_R24 = 24,
-    UNW_LOONGARCH_R25 = 25,
-    UNW_LOONGARCH_R26 = 26,
-    UNW_LOONGARCH_R27 = 27,
-    UNW_LOONGARCH_R28 = 28,
-    UNW_LOONGARCH_R29 = 29,
-    UNW_LOONGARCH_R30 = 30,
-    UNW_LOONGARCH_R31 = 31,
-    UNW_LOONGARCH_F0 = 32,
-    UNW_LOONGARCH_F1 = 33,
-    UNW_LOONGARCH_F2 = 34,
-    UNW_LOONGARCH_F3 = 35,
-    UNW_LOONGARCH_F4 = 36,
-    UNW_LOONGARCH_F5 = 37,
-    UNW_LOONGARCH_F6 = 38,
-    UNW_LOONGARCH_F7 = 39,
-    UNW_LOONGARCH_F8 = 40,
-    UNW_LOONGARCH_F9 = 41,
-    UNW_LOONGARCH_F10 = 42,
-    UNW_LOONGARCH_F11 = 43,
-    UNW_LOONGARCH_F12 = 44,
-    UNW_LOONGARCH_F13 = 45,
-    UNW_LOONGARCH_F14 = 46,
-    UNW_LOONGARCH_F15 = 47,
-    UNW_LOONGARCH_F16 = 48,
-    UNW_LOONGARCH_F17 = 49,
-    UNW_LOONGARCH_F18 = 50,
-    UNW_LOONGARCH_F19 = 51,
-    UNW_LOONGARCH_F20 = 52,
-    UNW_LOONGARCH_F21 = 53,
-    UNW_LOONGARCH_F22 = 54,
-    UNW_LOONGARCH_F23 = 55,
-    UNW_LOONGARCH_F24 = 56,
-    UNW_LOONGARCH_F25 = 57,
-    UNW_LOONGARCH_F26 = 58,
-    UNW_LOONGARCH_F27 = 59,
-    UNW_LOONGARCH_F28 = 60,
-    UNW_LOONGARCH_F29 = 61,
-    UNW_LOONGARCH_F30 = 62,
-    UNW_LOONGARCH_F31 = 63,
-};
-
-enum {
-    UNW_MIPS_R0 = 0,
-    UNW_MIPS_R1 = 1,
-    UNW_MIPS_R2 = 2,
-    UNW_MIPS_R3 = 3,
-    UNW_MIPS_R4 = 4,
-    UNW_MIPS_R5 = 5,
-    UNW_MIPS_R6 = 6,
-    UNW_MIPS_R7 = 7,
-    UNW_MIPS_R8 = 8,
-    UNW_MIPS_R9 = 9,
-    UNW_MIPS_R10 = 10,
-    UNW_MIPS_R11 = 11,
-    UNW_MIPS_R12 = 12,
-    UNW_MIPS_R13 = 13,
-    UNW_MIPS_R14 = 14,
-    UNW_MIPS_R15 = 15,
-    UNW_MIPS_R16 = 16,
-    UNW_MIPS_R17 = 17,
-    UNW_MIPS_R18 = 18,
-    UNW_MIPS_R19 = 19,
-    UNW_MIPS_R20 = 20,
-    UNW_MIPS_R21 = 21,
-    UNW_MIPS_R22 = 22,
-    UNW_MIPS_R23 = 23,
-    UNW_MIPS_R24 = 24,
-    UNW_MIPS_R25 = 25,
-    UNW_MIPS_R26 = 26,
-    UNW_MIPS_R27 = 27,
-    UNW_MIPS_R28 = 28,
-    UNW_MIPS_R29 = 29,
-    UNW_MIPS_R30 = 30,
-    UNW_MIPS_R31 = 31,
-    UNW_MIPS_F0 = 32,
-    UNW_MIPS_F1 = 33,
-    UNW_MIPS_F2 = 34,
-    UNW_MIPS_F3 = 35,
-    UNW_MIPS_F4 = 36,
-    UNW_MIPS_F5 = 37,
-    UNW_MIPS_F6 = 38,
-    UNW_MIPS_F7 = 39,
-    UNW_MIPS_F8 = 40,
-    UNW_MIPS_F9 = 41,
-    UNW_MIPS_F10 = 42,
-    UNW_MIPS_F11 = 43,
-    UNW_MIPS_F12 = 44,
-    UNW_MIPS_F13 = 45,
-    UNW_MIPS_F14 = 46,
-    UNW_MIPS_F15 = 47,
-    UNW_MIPS_F16 = 48,
-    UNW_MIPS_F17 = 49,
-    UNW_MIPS_F18 = 50,
-    UNW_MIPS_F19 = 51,
-    UNW_MIPS_F20 = 52,
-    UNW_MIPS_F21 = 53,
-    UNW_MIPS_F22 = 54,
-    UNW_MIPS_F23 = 55,
-    UNW_MIPS_F24 = 56,
-    UNW_MIPS_F25 = 57,
-    UNW_MIPS_F26 = 58,
-    UNW_MIPS_F27 = 59,
-    UNW_MIPS_F28 = 60,
-    UNW_MIPS_F29 = 61,
-    UNW_MIPS_F30 = 62,
-    UNW_MIPS_F31 = 63,
-    UNW_MIPS_HI = 64,
-    UNW_MIPS_LO = 65,
-};
-
-enum {
-    UNW_OR1K_R0 = 0,
-    UNW_OR1K_R1 = 1,
-    UNW_OR1K_R2 = 2,
-    UNW_OR1K_R3 = 3,
-    UNW_OR1K_R4 = 4,
-    UNW_OR1K_R5 = 5,
-    UNW_OR1K_R6 = 6,
-    UNW_OR1K_R7 = 7,
-    UNW_OR1K_R8 = 8,
-    UNW_OR1K_R9 = 9,
-    UNW_OR1K_R10 = 10,
-    UNW_OR1K_R11 = 11,
-    UNW_OR1K_R12 = 12,
-    UNW_OR1K_R13 = 13,
-    UNW_OR1K_R14 = 14,
-    UNW_OR1K_R15 = 15,
-    UNW_OR1K_R16 = 16,
-    UNW_OR1K_R17 = 17,
-    UNW_OR1K_R18 = 18,
-    UNW_OR1K_R19 = 19,
-    UNW_OR1K_R20 = 20,
-    UNW_OR1K_R21 = 21,
-    UNW_OR1K_R22 = 22,
-    UNW_OR1K_R23 = 23,
-    UNW_OR1K_R24 = 24,
-    UNW_OR1K_R25 = 25,
-    UNW_OR1K_R26 = 26,
-    UNW_OR1K_R27 = 27,
-    UNW_OR1K_R28 = 28,
-    UNW_OR1K_R29 = 29,
-    UNW_OR1K_R30 = 30,
-    UNW_OR1K_R31 = 31,
-    UNW_OR1K_EPCR = 32,
-};
-
-enum {
-    UNW_PPC64_R0 = 0,
-    UNW_PPC64_R1 = 1,
-    UNW_PPC64_R2 = 2,
-    UNW_PPC64_R3 = 3,
-    UNW_PPC64_R4 = 4,
-    UNW_PPC64_R5 = 5,
-    UNW_PPC64_R6 = 6,
-    UNW_PPC64_R7 = 7,
-    UNW_PPC64_R8 = 8,
-    UNW_PPC64_R9 = 9,
-    UNW_PPC64_R10 = 10,
-    UNW_PPC64_R11 = 11,
-    UNW_PPC64_R12 = 12,
-    UNW_PPC64_R13 = 13,
-    UNW_PPC64_R14 = 14,
-    UNW_PPC64_R15 = 15,
-    UNW_PPC64_R16 = 16,
-    UNW_PPC64_R17 = 17,
-    UNW_PPC64_R18 = 18,
-    UNW_PPC64_R19 = 19,
-    UNW_PPC64_R20 = 20,
-    UNW_PPC64_R21 = 21,
-    UNW_PPC64_R22 = 22,
-    UNW_PPC64_R23 = 23,
-    UNW_PPC64_R24 = 24,
-    UNW_PPC64_R25 = 25,
-    UNW_PPC64_R26 = 26,
-    UNW_PPC64_R27 = 27,
-    UNW_PPC64_R28 = 28,
-    UNW_PPC64_R29 = 29,
-    UNW_PPC64_R30 = 30,
-    UNW_PPC64_R31 = 31,
-    UNW_PPC64_F0 = 32,
-    UNW_PPC64_F1 = 33,
-    UNW_PPC64_F2 = 34,
-    UNW_PPC64_F3 = 35,
-    UNW_PPC64_F4 = 36,
-    UNW_PPC64_F5 = 37,
-    UNW_PPC64_F6 = 38,
-    UNW_PPC64_F7 = 39,
-    UNW_PPC64_F8 = 40,
-    UNW_PPC64_F9 = 41,
-    UNW_PPC64_F10 = 42,
-    UNW_PPC64_F11 = 43,
-    UNW_PPC64_F12 = 44,
-    UNW_PPC64_F13 = 45,
-    UNW_PPC64_F14 = 46,
-    UNW_PPC64_F15 = 47,
-    UNW_PPC64_F16 = 48,
-    UNW_PPC64_F17 = 49,
-    UNW_PPC64_F18 = 50,
-    UNW_PPC64_F19 = 51,
-    UNW_PPC64_F20 = 52,
-    UNW_PPC64_F21 = 53,
-    UNW_PPC64_F22 = 54,
-    UNW_PPC64_F23 = 55,
-    UNW_PPC64_F24 = 56,
-    UNW_PPC64_F25 = 57,
-    UNW_PPC64_F26 = 58,
-    UNW_PPC64_F27 = 59,
-    UNW_PPC64_F28 = 60,
-    UNW_PPC64_F29 = 61,
-    UNW_PPC64_F30 = 62,
-    UNW_PPC64_F31 = 63,
-    UNW_PPC64_LR = 65,
-    UNW_PPC64_CTR = 66,
-    UNW_PPC64_CR0 = 68,
-    UNW_PPC64_CR1 = 69,
-    UNW_PPC64_CR2 = 70,
-    UNW_PPC64_CR3 = 71,
-    UNW_PPC64_CR4 = 72,
-    UNW_PPC64_CR5 = 73,
-    UNW_PPC64_CR6 = 74,
-    UNW_PPC64_CR7 = 75,
-    UNW_PPC64_XER = 76,
-    UNW_PPC64_V0 = 77,
-    UNW_PPC64_V1 = 78,
-    UNW_PPC64_V2 = 79,
-    UNW_PPC64_V3 = 80,
-    UNW_PPC64_V4 = 81,
-    UNW_PPC64_V5 = 82,
-    UNW_PPC64_V6 = 83,
-    UNW_PPC64_V7 = 84,
-    UNW_PPC64_V8 = 85,
-    UNW_PPC64_V9 = 86,
-    UNW_PPC64_V10 = 87,
-    UNW_PPC64_V11 = 88,
-    UNW_PPC64_V12 = 89,
-    UNW_PPC64_V13 = 90,
-    UNW_PPC64_V14 = 91,
-    UNW_PPC64_V15 = 92,
-    UNW_PPC64_V16 = 93,
-    UNW_PPC64_V17 = 94,
-    UNW_PPC64_V18 = 95,
-    UNW_PPC64_V19 = 96,
-    UNW_PPC64_V20 = 97,
-    UNW_PPC64_V21 = 98,
-    UNW_PPC64_V22 = 99,
-    UNW_PPC64_V23 = 100,
-    UNW_PPC64_V24 = 101,
-    UNW_PPC64_V25 = 102,
-    UNW_PPC64_V26 = 103,
-    UNW_PPC64_V27 = 104,
-    UNW_PPC64_V28 = 105,
-    UNW_PPC64_V29 = 106,
-    UNW_PPC64_V30 = 107,
-    UNW_PPC64_V31 = 108,
-    UNW_PPC64_VRSAVE = 109,
-    UNW_PPC64_VSCR = 110,
-    UNW_PPC64_TFHAR = 114,
-    UNW_PPC64_TFIAR = 115,
-    UNW_PPC64_TEXASR = 116,
-    UNW_PPC64_VS0 = 32,
-    UNW_PPC64_VS1 = 33,
-    UNW_PPC64_VS2 = 34,
-    UNW_PPC64_VS3 = 35,
-    UNW_PPC64_VS4 = 36,
-    UNW_PPC64_VS5 = 37,
-    UNW_PPC64_VS6 = 38,
-    UNW_PPC64_VS7 = 39,
-    UNW_PPC64_VS8 = 40,
-    UNW_PPC64_VS9 = 41,
-    UNW_PPC64_VS10 = 42,
-    UNW_PPC64_VS11 = 43,
-    UNW_PPC64_VS12 = 44,
-    UNW_PPC64_VS13 = 45,
-    UNW_PPC64_VS14 = 46,
-    UNW_PPC64_VS15 = 47,
-    UNW_PPC64_VS16 = 48,
-    UNW_PPC64_VS17 = 49,
-    UNW_PPC64_VS18 = 50,
-    UNW_PPC64_VS19 = 51,
-    UNW_PPC64_VS20 = 52,
-    UNW_PPC64_VS21 = 53,
-    UNW_PPC64_VS22 = 54,
-    UNW_PPC64_VS23 = 55,
-    UNW_PPC64_VS24 = 56,
-    UNW_PPC64_VS25 = 57,
-    UNW_PPC64_VS26 = 58,
-    UNW_PPC64_VS27 = 59,
-    UNW_PPC64_VS28 = 60,
-    UNW_PPC64_VS29 = 61,
-    UNW_PPC64_VS30 = 62,
-    UNW_PPC64_VS31 = 63,
-    UNW_PPC64_VS32 = 77,
-    UNW_PPC64_VS33 = 78,
-    UNW_PPC64_VS34 = 79,
-    UNW_PPC64_VS35 = 80,
-    UNW_PPC64_VS36 = 81,
-    UNW_PPC64_VS37 = 82,
-    UNW_PPC64_VS38 = 83,
-    UNW_PPC64_VS39 = 84,
-    UNW_PPC64_VS40 = 85,
-    UNW_PPC64_VS41 = 86,
-    UNW_PPC64_VS42 = 87,
-    UNW_PPC64_VS43 = 88,
-    UNW_PPC64_VS44 = 89,
-    UNW_PPC64_VS45 = 90,
-    UNW_PPC64_VS46 = 91,
-    UNW_PPC64_VS47 = 92,
-    UNW_PPC64_VS48 = 93,
-    UNW_PPC64_VS49 = 94,
-    UNW_PPC64_VS50 = 95,
-    UNW_PPC64_VS51 = 96,
-    UNW_PPC64_VS52 = 97,
-    UNW_PPC64_VS53 = 98,
-    UNW_PPC64_VS54 = 99,
-    UNW_PPC64_VS55 = 100,
-    UNW_PPC64_VS56 = 101,
-    UNW_PPC64_VS57 = 102,
-    UNW_PPC64_VS58 = 103,
-    UNW_PPC64_VS59 = 104,
-    UNW_PPC64_VS60 = 105,
-    UNW_PPC64_VS61 = 106,
-    UNW_PPC64_VS62 = 107,
-    UNW_PPC64_VS63 = 108,
-};
-
-enum {
-    UNW_PPC_R0 = 0,
-    UNW_PPC_R1 = 1,
-    UNW_PPC_R2 = 2,
-    UNW_PPC_R3 = 3,
-    UNW_PPC_R4 = 4,
-    UNW_PPC_R5 = 5,
-    UNW_PPC_R6 = 6,
-    UNW_PPC_R7 = 7,
-    UNW_PPC_R8 = 8,
-    UNW_PPC_R9 = 9,
-    UNW_PPC_R10 = 10,
-    UNW_PPC_R11 = 11,
-    UNW_PPC_R12 = 12,
-    UNW_PPC_R13 = 13,
-    UNW_PPC_R14 = 14,
-    UNW_PPC_R15 = 15,
-    UNW_PPC_R16 = 16,
-    UNW_PPC_R17 = 17,
-    UNW_PPC_R18 = 18,
-    UNW_PPC_R19 = 19,
-    UNW_PPC_R20 = 20,
-    UNW_PPC_R21 = 21,
-    UNW_PPC_R22 = 22,
-    UNW_PPC_R23 = 23,
-    UNW_PPC_R24 = 24,
-    UNW_PPC_R25 = 25,
-    UNW_PPC_R26 = 26,
-    UNW_PPC_R27 = 27,
-    UNW_PPC_R28 = 28,
-    UNW_PPC_R29 = 29,
-    UNW_PPC_R30 = 30,
-    UNW_PPC_R31 = 31,
-    UNW_PPC_F0 = 32,
-    UNW_PPC_F1 = 33,
-    UNW_PPC_F2 = 34,
-    UNW_PPC_F3 = 35,
-    UNW_PPC_F4 = 36,
-    UNW_PPC_F5 = 37,
-    UNW_PPC_F6 = 38,
-    UNW_PPC_F7 = 39,
-    UNW_PPC_F8 = 40,
-    UNW_PPC_F9 = 41,
-    UNW_PPC_F10 = 42,
-    UNW_PPC_F11 = 43,
-    UNW_PPC_F12 = 44,
-    UNW_PPC_F13 = 45,
-    UNW_PPC_F14 = 46,
-    UNW_PPC_F15 = 47,
-    UNW_PPC_F16 = 48,
-    UNW_PPC_F17 = 49,
-    UNW_PPC_F18 = 50,
-    UNW_PPC_F19 = 51,
-    UNW_PPC_F20 = 52,
-    UNW_PPC_F21 = 53,
-    UNW_PPC_F22 = 54,
-    UNW_PPC_F23 = 55,
-    UNW_PPC_F24 = 56,
-    UNW_PPC_F25 = 57,
-    UNW_PPC_F26 = 58,
-    UNW_PPC_F27 = 59,
-    UNW_PPC_F28 = 60,
-    UNW_PPC_F29 = 61,
-    UNW_PPC_F30 = 62,
-    UNW_PPC_F31 = 63,
-    UNW_PPC_MQ = 64,
-    UNW_PPC_LR = 65,
-    UNW_PPC_CTR = 66,
-    UNW_PPC_AP = 67,
-    UNW_PPC_CR0 = 68,
-    UNW_PPC_CR1 = 69,
-    UNW_PPC_CR2 = 70,
-    UNW_PPC_CR3 = 71,
-    UNW_PPC_CR4 = 72,
-    UNW_PPC_CR5 = 73,
-    UNW_PPC_CR6 = 74,
-    UNW_PPC_CR7 = 75,
-    UNW_PPC_XER = 76,
-    UNW_PPC_V0 = 77,
-    UNW_PPC_V1 = 78,
-    UNW_PPC_V2 = 79,
-    UNW_PPC_V3 = 80,
-    UNW_PPC_V4 = 81,
-    UNW_PPC_V5 = 82,
-    UNW_PPC_V6 = 83,
-    UNW_PPC_V7 = 84,
-    UNW_PPC_V8 = 85,
-    UNW_PPC_V9 = 86,
-    UNW_PPC_V10 = 87,
-    UNW_PPC_V11 = 88,
-    UNW_PPC_V12 = 89,
-    UNW_PPC_V13 = 90,
-    UNW_PPC_V14 = 91,
-    UNW_PPC_V15 = 92,
-    UNW_PPC_V16 = 93,
-    UNW_PPC_V17 = 94,
-    UNW_PPC_V18 = 95,
-    UNW_PPC_V19 = 96,
-    UNW_PPC_V20 = 97,
-    UNW_PPC_V21 = 98,
-    UNW_PPC_V22 = 99,
-    UNW_PPC_V23 = 100,
-    UNW_PPC_V24 = 101,
-    UNW_PPC_V25 = 102,
-    UNW_PPC_V26 = 103,
-    UNW_PPC_V27 = 104,
-    UNW_PPC_V28 = 105,
-    UNW_PPC_V29 = 106,
-    UNW_PPC_V30 = 107,
-    UNW_PPC_V31 = 108,
-    UNW_PPC_VRSAVE = 109,
-    UNW_PPC_VSCR = 110,
-    UNW_PPC_SPE_ACC = 111,
-    UNW_PPC_SPEFSCR = 112,
-};
-
-enum {
-    UNW_REG_IP = (-1),
-    UNW_REG_SP = (-2),
-};
-
-enum {
-    UNW_RISCV_X0 = 0,
-    UNW_RISCV_X1 = 1,
-    UNW_RISCV_X2 = 2,
-    UNW_RISCV_X3 = 3,
-    UNW_RISCV_X4 = 4,
-    UNW_RISCV_X5 = 5,
-    UNW_RISCV_X6 = 6,
-    UNW_RISCV_X7 = 7,
-    UNW_RISCV_X8 = 8,
-    UNW_RISCV_X9 = 9,
-    UNW_RISCV_X10 = 10,
-    UNW_RISCV_X11 = 11,
-    UNW_RISCV_X12 = 12,
-    UNW_RISCV_X13 = 13,
-    UNW_RISCV_X14 = 14,
-    UNW_RISCV_X15 = 15,
-    UNW_RISCV_X16 = 16,
-    UNW_RISCV_X17 = 17,
-    UNW_RISCV_X18 = 18,
-    UNW_RISCV_X19 = 19,
-    UNW_RISCV_X20 = 20,
-    UNW_RISCV_X21 = 21,
-    UNW_RISCV_X22 = 22,
-    UNW_RISCV_X23 = 23,
-    UNW_RISCV_X24 = 24,
-    UNW_RISCV_X25 = 25,
-    UNW_RISCV_X26 = 26,
-    UNW_RISCV_X27 = 27,
-    UNW_RISCV_X28 = 28,
-    UNW_RISCV_X29 = 29,
-    UNW_RISCV_X30 = 30,
-    UNW_RISCV_X31 = 31,
-    UNW_RISCV_F0 = 32,
-    UNW_RISCV_F1 = 33,
-    UNW_RISCV_F2 = 34,
-    UNW_RISCV_F3 = 35,
-    UNW_RISCV_F4 = 36,
-    UNW_RISCV_F5 = 37,
-    UNW_RISCV_F6 = 38,
-    UNW_RISCV_F7 = 39,
-    UNW_RISCV_F8 = 40,
-    UNW_RISCV_F9 = 41,
-    UNW_RISCV_F10 = 42,
-    UNW_RISCV_F11 = 43,
-    UNW_RISCV_F12 = 44,
-    UNW_RISCV_F13 = 45,
-    UNW_RISCV_F14 = 46,
-    UNW_RISCV_F15 = 47,
-    UNW_RISCV_F16 = 48,
-    UNW_RISCV_F17 = 49,
-    UNW_RISCV_F18 = 50,
-    UNW_RISCV_F19 = 51,
-    UNW_RISCV_F20 = 52,
-    UNW_RISCV_F21 = 53,
-    UNW_RISCV_F22 = 54,
-    UNW_RISCV_F23 = 55,
-    UNW_RISCV_F24 = 56,
-    UNW_RISCV_F25 = 57,
-    UNW_RISCV_F26 = 58,
-    UNW_RISCV_F27 = 59,
-    UNW_RISCV_F28 = 60,
-    UNW_RISCV_F29 = 61,
-    UNW_RISCV_F30 = 62,
-    UNW_RISCV_F31 = 63,
-    UNW_RISCV_VLENB = 7202,
-};
-
-enum {
-    UNW_S390X_R0 = 0,
-    UNW_S390X_R1 = 1,
-    UNW_S390X_R2 = 2,
-    UNW_S390X_R3 = 3,
-    UNW_S390X_R4 = 4,
-    UNW_S390X_R5 = 5,
-    UNW_S390X_R6 = 6,
-    UNW_S390X_R7 = 7,
-    UNW_S390X_R8 = 8,
-    UNW_S390X_R9 = 9,
-    UNW_S390X_R10 = 10,
-    UNW_S390X_R11 = 11,
-    UNW_S390X_R12 = 12,
-    UNW_S390X_R13 = 13,
-    UNW_S390X_R14 = 14,
-    UNW_S390X_R15 = 15,
-    UNW_S390X_F0 = 16,
-    UNW_S390X_F2 = 17,
-    UNW_S390X_F4 = 18,
-    UNW_S390X_F6 = 19,
-    UNW_S390X_F1 = 20,
-    UNW_S390X_F3 = 21,
-    UNW_S390X_F5 = 22,
-    UNW_S390X_F7 = 23,
-    UNW_S390X_F8 = 24,
-    UNW_S390X_F10 = 25,
-    UNW_S390X_F12 = 26,
-    UNW_S390X_F14 = 27,
-    UNW_S390X_F9 = 28,
-    UNW_S390X_F11 = 29,
-    UNW_S390X_F13 = 30,
-    UNW_S390X_F15 = 31,
-    UNW_S390X_PSWM = 64,
-    UNW_S390X_PSWA = 65,
-};
-
-enum {
-    UNW_SPARC_G0 = 0,
-    UNW_SPARC_G1 = 1,
-    UNW_SPARC_G2 = 2,
-    UNW_SPARC_G3 = 3,
-    UNW_SPARC_G4 = 4,
-    UNW_SPARC_G5 = 5,
-    UNW_SPARC_G6 = 6,
-    UNW_SPARC_G7 = 7,
-    UNW_SPARC_O0 = 8,
-    UNW_SPARC_O1 = 9,
-    UNW_SPARC_O2 = 10,
-    UNW_SPARC_O3 = 11,
-    UNW_SPARC_O4 = 12,
-    UNW_SPARC_O5 = 13,
-    UNW_SPARC_O6 = 14,
-    UNW_SPARC_O7 = 15,
-    UNW_SPARC_L0 = 16,
-    UNW_SPARC_L1 = 17,
-    UNW_SPARC_L2 = 18,
-    UNW_SPARC_L3 = 19,
-    UNW_SPARC_L4 = 20,
-    UNW_SPARC_L5 = 21,
-    UNW_SPARC_L6 = 22,
-    UNW_SPARC_L7 = 23,
-    UNW_SPARC_I0 = 24,
-    UNW_SPARC_I1 = 25,
-    UNW_SPARC_I2 = 26,
-    UNW_SPARC_I3 = 27,
-    UNW_SPARC_I4 = 28,
-    UNW_SPARC_I5 = 29,
-    UNW_SPARC_I6 = 30,
-    UNW_SPARC_I7 = 31,
-};
-
-enum {
-    UNW_VE_S0 = 0,
-    UNW_VE_S1 = 1,
-    UNW_VE_S2 = 2,
-    UNW_VE_S3 = 3,
-    UNW_VE_S4 = 4,
-    UNW_VE_S5 = 5,
-    UNW_VE_S6 = 6,
-    UNW_VE_S7 = 7,
-    UNW_VE_S8 = 8,
-    UNW_VE_S9 = 9,
-    UNW_VE_S10 = 10,
-    UNW_VE_S11 = 11,
-    UNW_VE_S12 = 12,
-    UNW_VE_S13 = 13,
-    UNW_VE_S14 = 14,
-    UNW_VE_S15 = 15,
-    UNW_VE_S16 = 16,
-    UNW_VE_S17 = 17,
-    UNW_VE_S18 = 18,
-    UNW_VE_S19 = 19,
-    UNW_VE_S20 = 20,
-    UNW_VE_S21 = 21,
-    UNW_VE_S22 = 22,
-    UNW_VE_S23 = 23,
-    UNW_VE_S24 = 24,
-    UNW_VE_S25 = 25,
-    UNW_VE_S26 = 26,
-    UNW_VE_S27 = 27,
-    UNW_VE_S28 = 28,
-    UNW_VE_S29 = 29,
-    UNW_VE_S30 = 30,
-    UNW_VE_S31 = 31,
-    UNW_VE_S32 = 32,
-    UNW_VE_S33 = 33,
-    UNW_VE_S34 = 34,
-    UNW_VE_S35 = 35,
-    UNW_VE_S36 = 36,
-    UNW_VE_S37 = 37,
-    UNW_VE_S38 = 38,
-    UNW_VE_S39 = 39,
-    UNW_VE_S40 = 40,
-    UNW_VE_S41 = 41,
-    UNW_VE_S42 = 42,
-    UNW_VE_S43 = 43,
-    UNW_VE_S44 = 44,
-    UNW_VE_S45 = 45,
-    UNW_VE_S46 = 46,
-    UNW_VE_S47 = 47,
-    UNW_VE_S48 = 48,
-    UNW_VE_S49 = 49,
-    UNW_VE_S50 = 50,
-    UNW_VE_S51 = 51,
-    UNW_VE_S52 = 52,
-    UNW_VE_S53 = 53,
-    UNW_VE_S54 = 54,
-    UNW_VE_S55 = 55,
-    UNW_VE_S56 = 56,
-    UNW_VE_S57 = 57,
-    UNW_VE_S58 = 58,
-    UNW_VE_S59 = 59,
-    UNW_VE_S60 = 60,
-    UNW_VE_S61 = 61,
-    UNW_VE_S62 = 62,
-    UNW_VE_S63 = 63,
-    UNW_VE_V0 = 64,
-    UNW_VE_V1 = 65,
-    UNW_VE_V2 = 66,
-    UNW_VE_V3 = 67,
-    UNW_VE_V4 = 68,
-    UNW_VE_V5 = 69,
-    UNW_VE_V6 = 70,
-    UNW_VE_V7 = 71,
-    UNW_VE_V8 = 72,
-    UNW_VE_V9 = 73,
-    UNW_VE_V10 = 74,
-    UNW_VE_V11 = 75,
-    UNW_VE_V12 = 76,
-    UNW_VE_V13 = 77,
-    UNW_VE_V14 = 78,
-    UNW_VE_V15 = 79,
-    UNW_VE_V16 = 80,
-    UNW_VE_V17 = 81,
-    UNW_VE_V18 = 82,
-    UNW_VE_V19 = 83,
-    UNW_VE_V20 = 84,
-    UNW_VE_V21 = 85,
-    UNW_VE_V22 = 86,
-    UNW_VE_V23 = 87,
-    UNW_VE_V24 = 88,
-    UNW_VE_V25 = 89,
-    UNW_VE_V26 = 90,
-    UNW_VE_V27 = 91,
-    UNW_VE_V28 = 92,
-    UNW_VE_V29 = 93,
-    UNW_VE_V30 = 94,
-    UNW_VE_V31 = 95,
-    UNW_VE_V32 = 96,
-    UNW_VE_V33 = 97,
-    UNW_VE_V34 = 98,
-    UNW_VE_V35 = 99,
-    UNW_VE_V36 = 100,
-    UNW_VE_V37 = 101,
-    UNW_VE_V38 = 102,
-    UNW_VE_V39 = 103,
-    UNW_VE_V40 = 104,
-    UNW_VE_V41 = 105,
-    UNW_VE_V42 = 106,
-    UNW_VE_V43 = 107,
-    UNW_VE_V44 = 108,
-    UNW_VE_V45 = 109,
-    UNW_VE_V46 = 110,
-    UNW_VE_V47 = 111,
-    UNW_VE_V48 = 112,
-    UNW_VE_V49 = 113,
-    UNW_VE_V50 = 114,
-    UNW_VE_V51 = 115,
-    UNW_VE_V52 = 116,
-    UNW_VE_V53 = 117,
-    UNW_VE_V54 = 118,
-    UNW_VE_V55 = 119,
-    UNW_VE_V56 = 120,
-    UNW_VE_V57 = 121,
-    UNW_VE_V58 = 122,
-    UNW_VE_V59 = 123,
-    UNW_VE_V60 = 124,
-    UNW_VE_V61 = 125,
-    UNW_VE_V62 = 126,
-    UNW_VE_V63 = 127,
-    UNW_VE_VM0 = 128,
-    UNW_VE_VM1 = 129,
-    UNW_VE_VM2 = 130,
-    UNW_VE_VM3 = 131,
-    UNW_VE_VM4 = 132,
-    UNW_VE_VM5 = 133,
-    UNW_VE_VM6 = 134,
-    UNW_VE_VM7 = 135,
-    UNW_VE_VM8 = 136,
-    UNW_VE_VM9 = 137,
-    UNW_VE_VM10 = 138,
-    UNW_VE_VM11 = 139,
-    UNW_VE_VM12 = 140,
-    UNW_VE_VM13 = 141,
-    UNW_VE_VM14 = 142,
-    UNW_VE_VM15 = 143,
-    UNW_VE_VIXR = 144,
-    UNW_VE_VL = 145,
-};
-
-enum {
-    UNW_X86_64_RAX = 0,
-    UNW_X86_64_RDX = 1,
-    UNW_X86_64_RCX = 2,
-    UNW_X86_64_RBX = 3,
-    UNW_X86_64_RSI = 4,
-    UNW_X86_64_RDI = 5,
-    UNW_X86_64_RBP = 6,
-    UNW_X86_64_RSP = 7,
-    UNW_X86_64_R8 = 8,
-    UNW_X86_64_R9 = 9,
-    UNW_X86_64_R10 = 10,
-    UNW_X86_64_R11 = 11,
-    UNW_X86_64_R12 = 12,
-    UNW_X86_64_R13 = 13,
-    UNW_X86_64_R14 = 14,
-    UNW_X86_64_R15 = 15,
-    UNW_X86_64_RIP = 16,
-    UNW_X86_64_XMM0 = 17,
-    UNW_X86_64_XMM1 = 18,
-    UNW_X86_64_XMM2 = 19,
-    UNW_X86_64_XMM3 = 20,
-    UNW_X86_64_XMM4 = 21,
-    UNW_X86_64_XMM5 = 22,
-    UNW_X86_64_XMM6 = 23,
-    UNW_X86_64_XMM7 = 24,
-    UNW_X86_64_XMM8 = 25,
-    UNW_X86_64_XMM9 = 26,
-    UNW_X86_64_XMM10 = 27,
-    UNW_X86_64_XMM11 = 28,
-    UNW_X86_64_XMM12 = 29,
-    UNW_X86_64_XMM13 = 30,
-    UNW_X86_64_XMM14 = 31,
-    UNW_X86_64_XMM15 = 32,
-};
-
-enum {
-    UNW_X86_EAX = 0,
-    UNW_X86_ECX = 1,
-    UNW_X86_EDX = 2,
-    UNW_X86_EBX = 3,
-    UNW_X86_EBP = 4,
-    UNW_X86_ESP = 5,
-    UNW_X86_ESI = 6,
-    UNW_X86_EDI = 7,
 };
 
 struct FTW {
@@ -2834,12 +1368,6 @@ struct objc_class {
 #endif
 
 #if !defined(__OBJC__)
-struct objc_object {
-    OBJC_ISA_AVAILABILITY Class isa;
-};
-#endif
-
-#if !defined(__OBJC__)
 struct objc_selector {
 };
 #endif
@@ -2885,9 +1413,6 @@ struct tm {
 struct ucred {
 };
 
-struct unw_addr_space {
-};
-
 struct winsize {
     unsigned short ws_row;
     unsigned short ws_col;
@@ -2926,10 +1451,14 @@ typedef bool BOOL;
 typedef signed char BOOL;
 #endif
 
-#if defined(__OBJC__)
-typedef Class Class;
-#elif !defined(__OBJC__)
+#if !defined(__OBJC__)
 typedef struct objc_class *Class;
+#endif
+
+#if !defined(__OBJC__)
+struct objc_object {
+    Class isa;
+};
 #endif
 
 typedef struct dl_info Dl_info;
@@ -2952,9 +1481,7 @@ typedef unsigned long NSUInteger;
 typedef struct objc_object Protocol;
 #endif
 
-#if defined(__OBJC__)
-typedef SEL SEL;
-#elif !defined(__OBJC__)
+#if !defined(__OBJC__)
 typedef struct objc_selector *SEL;
 #endif
 
@@ -3065,6 +1592,8 @@ typedef union {
     char __mbstate8[128];
     long long _mbstateL;
 } __mbstate_t;
+
+typedef __mbstate_t __darwin_mbstate_t;
 
 typedef unsigned short __uint16_t;
 
@@ -3455,9 +1984,7 @@ struct group {
     char **gr_mem;
 };
 
-#if defined(__OBJC__)
-typedef id id;
-#elif !defined(__OBJC__)
+#if !defined(__OBJC__)
 typedef struct objc_object *id;
 #endif
 
@@ -4001,14 +2528,6 @@ struct statfs {
     uint32_t f_reserved[7];
 };
 
-struct unw_context_t {
-    uint64_t data[167];
-};
-
-struct unw_cursor_t {
-    uint64_t data[204];
-};
-
 typedef uint64_t dispatch_time_t;
 
 typedef uint64_t mach_vm_size_t;
@@ -4058,33 +2577,6 @@ struct kevent {
 };
 #pragma pack(pop)
 
-typedef struct unw_addr_space *unw_addr_space_t;
-
-typedef struct unw_context_t unw_context_t;
-
-typedef struct unw_cursor_t unw_cursor_t;
-
-typedef double unw_fpreg_t;
-
-typedef struct unw_proc_info_t unw_proc_info_t;
-
-typedef int unw_regnum_t;
-
-typedef uintptr_t unw_word_t;
-
-struct unw_proc_info_t {
-    unw_word_t start_ip;
-    unw_word_t end_ip;
-    unw_word_t lsda;
-    unw_word_t handler;
-    unw_word_t gp;
-    unw_word_t flags;
-    uint32_t format;
-    uint32_t unwind_info_size;
-    unw_word_t unwind_info;
-    unw_word_t extra;
-};
-
 typedef __darwin_useconds_t useconds_t;
 
 typedef __darwin_va_list va_list;
@@ -4120,6 +2612,10 @@ extern char ***_NSGetArgv(void);
 extern char ***_NSGetEnviron(void);
 
 extern int _NSGetExecutablePath(char *, uint32_t *);
+
+extern int ___mb_cur_max(void);
+
+extern int ___mb_cur_max_l(locale_t);
 
 extern void __assert_rtn(const char *, const char *, int, const char *) __attribute__((noreturn));
 
@@ -5609,32 +4105,6 @@ extern int unmount(const char *, int);
 
 extern int unsetenv(const char *);
 
-extern int unw_get_fpreg(unw_cursor_t *, unw_regnum_t, unw_fpreg_t *);
-
-extern int unw_get_proc_info(unw_cursor_t *, unw_proc_info_t *);
-
-extern int unw_get_proc_name(unw_cursor_t *, char *, size_t, unw_word_t *);
-
-extern int unw_get_reg(unw_cursor_t *, unw_regnum_t, unw_word_t *);
-
-extern int unw_getcontext(unw_context_t *);
-
-extern int unw_init_local(unw_cursor_t *, unw_context_t *);
-
-extern int unw_is_fpreg(unw_cursor_t *, unw_regnum_t);
-
-extern int unw_is_signal_frame(unw_cursor_t *);
-
-extern const char *unw_regname(unw_cursor_t *, unw_regnum_t);
-
-extern int unw_resume(unw_cursor_t *);
-
-extern int unw_set_fpreg(unw_cursor_t *, unw_regnum_t, unw_fpreg_t);
-
-extern int unw_set_reg(unw_cursor_t *, unw_regnum_t, unw_word_t);
-
-extern int unw_step(unw_cursor_t *);
-
 extern locale_t uselocale(locale_t);
 
 extern int usleep(useconds_t);
@@ -5643,94 +4113,58 @@ extern int utimensat(int, const char *, const struct timespec *, int);
 
 extern int utimes(const char *, const struct timeval *);
 
-#if defined(__aarch64__)
 extern int vasprintf(char **, const char *, va_list);
-#elif defined(__x86_64__)
-extern int vasprintf(char **, const char *, __va_list_tag *);
-#endif
 
-#if defined(__aarch64__)
 extern int vasprintf_l(char **, locale_t, const char *, va_list);
-#elif defined(__x86_64__)
-extern int vasprintf_l(char **, locale_t, const char *, __va_list_tag *);
-#endif
 
-#if defined(__aarch64__)
 extern int vfprintf(FILE *, const char *, va_list);
-#elif defined(__x86_64__)
-extern int vfprintf(FILE *, const char *, __va_list_tag *);
-#endif
 
-#if defined(__aarch64__)
 extern int vfscanf(FILE *, const char *, va_list);
-#elif defined(__x86_64__)
-extern int vfscanf(FILE *, const char *, __va_list_tag *);
-#endif
 
 #if defined(__aarch64__)
 extern int vfwprintf(FILE *, const wchar_t *, __darwin_va_list);
 #elif defined(__x86_64__)
-extern int vfwprintf(FILE *, const wchar_t *, __va_list_tag *);
+extern int vfwprintf(FILE *, const wchar_t *, va_list);
 #endif
 
 #if defined(__aarch64__)
 extern int vfwscanf(FILE *, const wchar_t *, __darwin_va_list);
 #elif defined(__x86_64__)
-extern int vfwscanf(FILE *, const wchar_t *, __va_list_tag *);
+extern int vfwscanf(FILE *, const wchar_t *, va_list);
 #endif
 
-#if defined(__aarch64__)
 extern int vprintf(const char *, va_list);
-#elif defined(__x86_64__)
-extern int vprintf(const char *, __va_list_tag *);
-#endif
 
-#if defined(__aarch64__)
 extern int vscanf(const char *, va_list);
-#elif defined(__x86_64__)
-extern int vscanf(const char *, __va_list_tag *);
-#endif
 
-#if defined(__aarch64__)
 extern int vsnprintf(char *, size_t, const char *, va_list);
-#elif defined(__x86_64__)
-extern int vsnprintf(char *, size_t, const char *, __va_list_tag *);
-#endif
 
-#if defined(__aarch64__)
 extern int vsprintf(char *, const char *, va_list);
-#elif defined(__x86_64__)
-extern int vsprintf(char *, const char *, __va_list_tag *);
-#endif
 
-#if defined(__aarch64__)
 extern int vsscanf(const char *, const char *, va_list);
-#elif defined(__x86_64__)
-extern int vsscanf(const char *, const char *, __va_list_tag *);
-#endif
 
 #if defined(__aarch64__)
 extern int vswprintf(wchar_t *, size_t, const wchar_t *, __darwin_va_list);
 #elif defined(__x86_64__)
-extern int vswprintf(wchar_t *, size_t, const wchar_t *, __va_list_tag *);
+extern int vswprintf(wchar_t *, size_t, const wchar_t *, va_list);
 #endif
 
 #if defined(__aarch64__)
 extern int vswscanf(const wchar_t *, const wchar_t *, __darwin_va_list);
 #elif defined(__x86_64__)
-extern int vswscanf(const wchar_t *, const wchar_t *, __va_list_tag *);
+extern int vswscanf(const wchar_t *, const wchar_t *, va_list);
 #endif
 
 #if defined(__aarch64__)
 extern int vwprintf(const wchar_t *, __darwin_va_list);
 #elif defined(__x86_64__)
-extern int vwprintf(const wchar_t *, __va_list_tag *);
+extern int vwprintf(const wchar_t *, va_list);
 #endif
 
 #if defined(__aarch64__)
 extern int vwscanf(const wchar_t *, __darwin_va_list);
 #elif defined(__x86_64__)
-extern int vwscanf(const wchar_t *, __va_list_tag *);
+extern int vwscanf(const wchar_t *, va_list);
 #endif
 
 extern pid_t wait(int *);
@@ -5857,15 +4291,17 @@ extern const struct dispatch_source_type_s _dispatch_source_type_timer;
 
 extern mach_port_t mach_task_self_;
 
-extern unw_addr_space_t unw_local_addr_space;
-
 extern vm_size_t vm_page_size;
 
-#if defined(__OBJC__)
-__attribute__((objc_root_class))
-@interface Protocol
-@end
-#endif
+#define CLOCK_MONOTONIC ((clockid_t)6)
+
+#define CLOCK_MONOTONIC_RAW ((clockid_t)4)
+
+#define CLOCK_REALTIME ((clockid_t)0)
+
+#define CLOCK_THREAD_CPUTIME_ID ((clockid_t)16)
+
+#define CLOCK_UPTIME_RAW ((clockid_t)8)
 
 #define DISPATCH_SOURCE_TYPE_TIMER ((const struct dispatch_source_type_s *)&_dispatch_source_type_timer)
 
@@ -5889,6 +4325,18 @@ __attribute__((objc_root_class))
 
 #define EV_SET(stxmac_p, stxmac_a0, stxmac_a1, stxmac_a2, stxmac_a3, stxmac_a4, stxmac_a5) do { struct kevent *stxmac_q = (stxmac_p); (*stxmac_q).ident = (stxmac_a0); (*stxmac_q).filter = (stxmac_a1); (*stxmac_q).flags = (stxmac_a2); (*stxmac_q).fflags = (stxmac_a3); (*stxmac_q).data = (stxmac_a4); (*stxmac_q).udata = (stxmac_a5); } while (0)
 
+#define MB_CUR_MAX ((size_t)___mb_cur_max())
+
+#define MB_CUR_MAX_L(locale) ((size_t)___mb_cur_max_l((locale)))
+
+#define PTHREAD_COND_INITIALIZER { 0x3cb0b1bbl, { 0 } }
+
+#define PTHREAD_MUTEX_INITIALIZER { 0x32aaaba7l, { 0 } }
+
+#define PTHREAD_ONCE_INIT { 0x30b1bcbal, { 0 } }
+
+#define PTHREAD_RWLOCK_INITIALIZER { 0x2da8b3b4l, { 0 } }
+
 #define S_ISBLK(stxmac_x) (((((int)(stxmac_x)) >> 12) & 0xf) == 0x6)
 
 #define S_ISCHR(stxmac_x) (((((int)(stxmac_x)) >> 12) & 0xf) == 0x2)
@@ -5910,6 +4358,18 @@ __attribute__((objc_root_class))
 #define WIFSIGNALED(stxmac_x) ((((int)(stxmac_x)) & 0x7f) != 0x0 && (((int)(stxmac_x)) & 0x7f) != 0x7f)
 
 #define WTERMSIG(stxmac_x) ((((int)(stxmac_x)) & 0x7f))
+
+#if defined(__aarch64__)
+#define __darwin_arm_thread_state64_get_fp(state) ((state).__fp)
+#endif
+
+#if defined(__aarch64__)
+#define __darwin_arm_thread_state64_get_pc(state) ((state).__pc)
+#endif
+
+#if defined(__aarch64__)
+#define __darwin_arm_thread_state64_get_sp(state) ((state).__sp)
+#endif
 
 #define mach_task_self() mach_task_self_
 

@@ -8,18 +8,9 @@ facts probe on arm64: stxmac_u("enum:UNNotificationCategoryOptionAllowInCarPlay"
 facts probe on x86_64: stxmac_u("enum:UNAuthorizationOptionAnnouncement", (__UINT64_TYPE__)(UNAuthorizationOptionAnnouncement), (__INT64_TYPE__)(UNAuthorizationOptionAnnouncement) < 0); does not compile
 facts probe on x86_64: stxmac_u("enum:UNNotificationCategoryOptionAllowAnnouncement", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement) < 0); does not compile
 facts probe on x86_64: stxmac_u("enum:UNNotificationCategoryOptionAllowInCarPlay", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay) < 0); does not compile
-facts probe on x86_64: stxmac_u("macro:__ARM_ARCH", (__UINT64_TYPE__)(__ARM_ARCH), (__ARM_ARCH) < 0); does not compile
-facts probe on x86_64: stxmac_u("macro:__ARM_ARCH_PROFILE", (__UINT64_TYPE__)(__ARM_ARCH_PROFILE), (__ARM_ARCH_PROFILE) < 0); does not compile
-facts probe on x86_64: stxmac_u("macro:__ARM_FEATURE_ATOMICS", (__UINT64_TYPE__)(__ARM_FEATURE_ATOMICS), (__ARM_FEATURE_ATOMICS) < 0); does not compile
-facts probe on x86_64: stxmac_u("macro:__ARM_FEATURE_CLZ", (__UINT64_TYPE__)(__ARM_FEATURE_CLZ), (__ARM_FEATURE_CLZ) < 0); does not compile
-facts probe on x86_64: stxmac_u("macro:__ARM_FEATURE_CRC32", (__UINT64_TYPE__)(__ARM_FEATURE_CRC32), (__ARM_FEATURE_CRC32) < 0); does not compile
-facts probe on x86_64: stxmac_u("macro:__ARM_FEATURE_PAUTH", (__UINT64_TYPE__)(__ARM_FEATURE_PAUTH), (__ARM_FEATURE_PAUTH) < 0); does not compile
-facts probe on x86_64: stxmac_u("macro:__ARM_FEATURE_SHA2", (__UINT64_TYPE__)(__ARM_FEATURE_SHA2), (__ARM_FEATURE_SHA2) < 0); does not compile
-facts probe on x86_64: stxmac_u("macro:__ARM_FP", (__UINT64_TYPE__)(__ARM_FP), (__ARM_FP) < 0); does not compile
-facts probe on x86_64: stxmac_u("macro:__ARM_NEON", (__UINT64_TYPE__)(__ARM_NEON), (__ARM_NEON) < 0); does not compile
-facts probe on x86_64: stxmac_u("macro:__ARM_NEON__", (__UINT64_TYPE__)(__ARM_NEON__), (__ARM_NEON__) < 0); does not compile
-facts probe on x86_64: stxmac_u("macro:__aarch64__", (__UINT64_TYPE__)(__aarch64__), (__aarch64__) < 0); does not compile
-facts probe on x86_64: stxmac_u("macro:__arm64__", (__UINT64_TYPE__)(__arm64__), (__arm64__) < 0); does not compile
+facts probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_fp", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_fp(k), 0); } does not compile
+facts probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_pc", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_pc(k), 0); } does not compile
+facts probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_sp", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_sp(k), 0); } does not compile
 header CrashReporterClient.h: not in the SDK (another platform's)
 header OS.h: not in the SDK (another platform's)
 header System/pthread_machdep.h: not in the SDK (another platform's)
@@ -1541,8 +1532,6 @@ header uchar.h: not in the SDK (another platform's)
 header ufs/ffs/fs.h: not in the SDK (another platform's)
 header ufs/ufs/dinode.h: not in the SDK (another platform's)
 header unknwn.h: not in the SDK (another platform's)
-header unwind_arm_ehabi.h: a part of another header, not included by itself
-header unwind_itanium.h: a part of another header, not included by itself
 header vcruntime_exception.h: not in the SDK (another platform's)
 header vcruntime_new.h: not in the SDK (another platform's)
 header vcruntime_typeinfo.h: not in the SDK (another platform's)
@@ -1561,37 +1550,49 @@ inline function NSEdgeInsetsMake: not exported and no helper
 inline function NSRectToCGRect: not exported and no helper
 inline function major: not exported and no helper
 inline function minor: not exported and no helper
-macro CLOCK_MONOTONIC: type clockid_t, not a value we spell
-macro CLOCK_MONOTONIC_RAW: type clockid_t, not a value we spell
-macro CLOCK_REALTIME: type clockid_t, not a value we spell
-macro CLOCK_THREAD_CPUTIME_ID: type clockid_t, not a value we spell
-macro CLOCK_UPTIME_RAW: type clockid_t, not a value we spell
+macro AVAILABLE_MAC_OS_X_VERSION_10_6_AND_LATER: no expression by itself (a member name, a keyword or an attribute)
+macro CFSTR: function-like, and FORMS has none of ours
 macro I: type _Complex float, not a value we spell
-macro __ARM_ARCH: int
-macro __ARM_ARCH_PROFILE: int
-macro __ARM_FEATURE_ATOMICS: int
-macro __ARM_FEATURE_CLZ: int
-macro __ARM_FEATURE_CRC32: int
-macro __ARM_FEATURE_PAUTH: int
-macro __ARM_FEATURE_SHA2: int
-macro __ARM_FP: int
-macro __ARM_NEON: int
-macro __ARM_NEON__: int
-macro __LDBL_DENORM_MIN__: type long double, not a value we spell
-macro __LDBL_EPSILON__: type long double, not a value we spell
-macro __LDBL_MAX__: type long double, not a value we spell
-macro __LDBL_MIN__: type long double, not a value we spell
-macro __aarch64__: int
-macro __arm64__: int
-pre probe on x86_64: stxmac_u("macro:__ARM_ARCH", (__UINT64_TYPE__)(__ARM_ARCH), (__ARM_ARCH) < 0); does not compile
-pre probe on x86_64: stxmac_u("macro:__ARM_ARCH_PROFILE", (__UINT64_TYPE__)(__ARM_ARCH_PROFILE), (__ARM_ARCH_PROFILE) < 0); does not compile
-pre probe on x86_64: stxmac_u("macro:__ARM_FEATURE_ATOMICS", (__UINT64_TYPE__)(__ARM_FEATURE_ATOMICS), (__ARM_FEATURE_ATOMICS) < 0); does not compile
-pre probe on x86_64: stxmac_u("macro:__ARM_FEATURE_CLZ", (__UINT64_TYPE__)(__ARM_FEATURE_CLZ), (__ARM_FEATURE_CLZ) < 0); does not compile
-pre probe on x86_64: stxmac_u("macro:__ARM_FEATURE_CRC32", (__UINT64_TYPE__)(__ARM_FEATURE_CRC32), (__ARM_FEATURE_CRC32) < 0); does not compile
-pre probe on x86_64: stxmac_u("macro:__ARM_FEATURE_PAUTH", (__UINT64_TYPE__)(__ARM_FEATURE_PAUTH), (__ARM_FEATURE_PAUTH) < 0); does not compile
-pre probe on x86_64: stxmac_u("macro:__ARM_FEATURE_SHA2", (__UINT64_TYPE__)(__ARM_FEATURE_SHA2), (__ARM_FEATURE_SHA2) < 0); does not compile
-pre probe on x86_64: stxmac_u("macro:__ARM_FP", (__UINT64_TYPE__)(__ARM_FP), (__ARM_FP) < 0); does not compile
-pre probe on x86_64: stxmac_u("macro:__ARM_NEON", (__UINT64_TYPE__)(__ARM_NEON), (__ARM_NEON) < 0); does not compile
-pre probe on x86_64: stxmac_u("macro:__ARM_NEON__", (__UINT64_TYPE__)(__ARM_NEON__), (__ARM_NEON__) < 0); does not compile
-pre probe on x86_64: stxmac_u("macro:__aarch64__", (__UINT64_TYPE__)(__aarch64__), (__aarch64__) < 0); does not compile
-pre probe on x86_64: stxmac_u("macro:__arm64__", (__UINT64_TYPE__)(__arm64__), (__arm64__) < 0); does not compile
+macro INT64_C: function-like, and FORMS has none of ours
+macro MAX: function-like, and FORMS has none of ours
+macro MIN: function-like, and FORMS has none of ours
+macro NS_ASSUME_NONNULL_BEGIN: no expression by itself (a member name, a keyword or an attribute)
+macro NS_ASSUME_NONNULL_END: no expression by itself (a member name, a keyword or an attribute)
+macro NS_VALID_UNTIL_END_OF_SCOPE: no expression by itself (a member name, a keyword or an attribute)
+macro UINT16_C: function-like, and FORMS has none of ours
+macro UINT32_C: function-like, and FORMS has none of ours
+macro UINT64_C: function-like, and FORMS has none of ours
+macro UNWIND_INFO_COMPRESSED_ENTRY_ENCODING_INDEX: function-like, and FORMS has none of ours
+macro UNWIND_INFO_COMPRESSED_ENTRY_FUNC_OFFSET: function-like, and FORMS has none of ours
+macro __COMPACT_UNWIND_ENCODING__: no expression by itself (a member name, a keyword or an attribute)
+macro __OSX_AVAILABLE_STARTING: function-like, and FORMS has none of ours
+macro __alloc_size: function-like, and FORMS has none of ours
+macro __assert: function-like, and FORMS has none of ours
+macro __inline: no expression by itself (a member name, a keyword or an attribute)
+macro __restrict: no expression by itself (a member name, a keyword or an attribute)
+macro __volatile: no expression by itself (a member name, a keyword or an attribute)
+macro complex: no expression by itself (a member name, a keyword or an attribute)
+macro deflateInit2: function-like, and FORMS has none of ours
+macro fpclassify: function-like, and FORMS has none of ours
+macro inflateInit2: function-like, and FORMS has none of ours
+macro inflateInit: function-like, and FORMS has none of ours
+macro isfinite: function-like, and FORMS has none of ours
+macro isgreater: function-like, and FORMS has none of ours
+macro isgreaterequal: function-like, and FORMS has none of ours
+macro isinf: function-like, and FORMS has none of ours
+macro isless: function-like, and FORMS has none of ours
+macro islessequal: function-like, and FORMS has none of ours
+macro islessgreater: function-like, and FORMS has none of ours
+macro isnan: function-like, and FORMS has none of ours
+macro isnormal: function-like, and FORMS has none of ours
+macro isunordered: function-like, and FORMS has none of ours
+macro roundup: function-like, and FORMS has none of ours
+macro sa_handler: no expression by itself (a member name, a keyword or an attribute)
+macro sa_sigaction: no expression by itself (a member name, a keyword or an attribute)
+macro setbit: function-like, and FORMS has none of ours
+macro signbit: function-like, and FORMS has none of ours
+macro st_atime: no expression by itself (a member name, a keyword or an attribute)
+macro st_mtime: no expression by itself (a member name, a keyword or an attribute)
+pre probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_fp", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_fp(k), 0); } does not compile
+pre probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_pc", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_pc(k), 0); } does not compile
+pre probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_sp", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_sp(k), 0); } does not compile

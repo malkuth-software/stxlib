@@ -10,6 +10,9 @@
 #include <stdbool.h>
 #include <stxmac/supplement.h>
 #include <stxmac/system.h>
+#if defined(__x86_64__)
+#include <emmintrin.h>
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -61,10 +64,6 @@ extern "C" {
 
 #if defined(__OBJC__)
 @class NSApplication;
-#endif
-
-#if defined(__OBJC__)
-@class NSArray;
 #endif
 
 #if defined(__OBJC__)
@@ -125,10 +124,6 @@ extern "C" {
 
 #if defined(__OBJC__)
 @class NSDate;
-#endif
-
-#if defined(__OBJC__)
-@class NSDictionary;
 #endif
 
 #if defined(__OBJC__)
@@ -200,19 +195,11 @@ extern "C" {
 #endif
 
 #if defined(__OBJC__)
-@class NSMutableArray;
-#endif
-
-#if defined(__OBJC__)
 @class NSMutableAttributedString;
 #endif
 
 #if defined(__OBJC__)
 @class NSMutableData;
-#endif
-
-#if defined(__OBJC__)
-@class NSMutableDictionary;
 #endif
 
 #if defined(__OBJC__)
@@ -285,10 +272,6 @@ extern "C" {
 
 #if defined(__OBJC__)
 @class NSScreen;
-#endif
-
-#if defined(__OBJC__)
-@class NSSet;
 #endif
 
 #if defined(__OBJC__)
@@ -665,8 +648,6 @@ struct ExceptionInformation;
 struct FPUInformationIntel64;
 #endif
 
-struct IUnknown;
-
 struct MacPolygon;
 
 #if defined(__x86_64__)
@@ -888,9 +869,6 @@ struct ComponentRecord {
     long data[1];
 };
 #pragma pack(pop)
-
-struct IUnknown {
-};
 
 #if defined(__x86_64__)
 struct MachineInformationIntel64 {
@@ -1483,15 +1461,6 @@ typedef enum NSEventSubtype NSEventSubtype;
 
 #if defined(__OBJC__)
 typedef NSString *NSExceptionName;
-#endif
-
-#if defined(__OBJC__)
-typedef struct {
-    unsigned long state;
-    __unsafe_unretained id *itemsPtr;
-    unsigned long *mutationsPtr;
-    unsigned long extra[5];
-} NSFastEnumerationState;
 #endif
 
 #if defined(__OBJC__)
@@ -2925,6 +2894,35 @@ struct ExceptionInformation {
     VectorInformation *vectorImage;
 };
 
+#if defined(__OBJC__)
+@class NSArray<__covariant ObjectType>;
+#endif
+
+#if defined(__OBJC__)
+@class NSDictionary<__covariant KeyType, __covariant ObjectType>;
+#endif
+
+#if defined(__OBJC__)
+@class NSMutableArray<ObjectType>;
+#endif
+
+#if defined(__OBJC__)
+@class NSMutableDictionary<KeyType, ObjectType>;
+#endif
+
+#if defined(__OBJC__)
+@class NSSet<__covariant ObjectType>;
+#endif
+
+#if defined(__OBJC__)
+typedef struct {
+    unsigned long state;
+    __unsafe_unretained id *itemsPtr;
+    unsigned long *mutationsPtr;
+    unsigned long extra[5];
+} NSFastEnumerationState;
+#endif
+
 enum CGBlendMode : int32_t {
     kCGBlendModeNormal = 0,
     kCGBlendModeMultiply = 1,
@@ -3175,7 +3173,7 @@ extern CGError CGAssociateMouseAndMouseCursorPosition(boolean_t);
 
 extern CGColorSpaceRef CGColorSpaceCreateWithName(CFStringRef);
 
-extern void CGColorSpaceRelease(CF_RELEASES_ARGUMENT CGColorSpaceRef);
+extern void CGColorSpaceRelease(CGColorSpaceRef);
 
 extern CGColorSpaceRef CGColorSpaceRetain(CGColorSpaceRef);
 
@@ -3334,15 +3332,15 @@ static const NSWindowLevel NSStatusWindowLevel = 25;
 #endif
 
 #if defined(__OBJC__)
-extern __typeof__(API_UNAVAILABLE(tvos) NSString *const __strong) UNNotificationDefaultActionIdentifier;
+extern NSString *const __strong UNNotificationDefaultActionIdentifier;
 #endif
 
 #if defined(__OBJC__)
-extern __typeof__(API_UNAVAILABLE(tvos) NSString *const __strong) UNNotificationDismissActionIdentifier;
+extern NSString *const __strong UNNotificationDismissActionIdentifier;
 #endif
 
 #if defined(__OBJC__)
-extern __typeof__(API_UNAVAILABLE(watchos) const CALayerContentsGravity __strong) kCAGravityResize;
+extern const CALayerContentsGravity __strong kCAGravityResize;
 #endif
 
 extern const CFAllocatorRef kCFAllocatorDefault;
@@ -3464,43 +3462,43 @@ extern const double_t pi;
 #if defined(__OBJC__)
 @protocol NSAccessibility <NSObject>
 @optional
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.10)) NSArray *) accessibilityChildren;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.13)) NSArray<id<NSAccessibilityElement>> *) accessibilityChildrenInNavigationOrder;
+@property (readwrite, copy, atomic) NSArray *accessibilityChildren;
+@property (readwrite, copy, atomic) NSArray<id<NSAccessibilityElement>> *accessibilityChildrenInNavigationOrder;
 @property (readwrite, assign, unsafe_unretained, atomic) NSInteger accessibilityColumnCount;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.10)) NSArray *) accessibilityColumnHeaderUIElements;
+@property (readwrite, copy, atomic) NSArray *accessibilityColumnHeaderUIElements;
 @property (readwrite, assign, unsafe_unretained, atomic) NSRange accessibilityColumnIndexRange;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.13)) NSArray<NSAccessibilityCustomAction *> *) accessibilityCustomActions;
+@property (readwrite, copy, atomic) NSArray<NSAccessibilityCustomAction *> *accessibilityCustomActions;
 @property (readwrite, assign, unsafe_unretained, atomic) NSInteger accessibilityDisclosureLevel;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isAccessibilityElement) BOOL accessibilityElement;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isAccessibilityEnabled) BOOL accessibilityEnabled;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isAccessibilityExpanded) BOOL accessibilityExpanded;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isAccessibilityFocused) BOOL accessibilityFocused;
 @property (readwrite, assign, unsafe_unretained, atomic) NSRect accessibilityFrame;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.10)) NSString *) accessibilityHelp;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.10)) NSString *) accessibilityIdentifier;
+@property (readwrite, copy, atomic) NSString *accessibilityHelp;
+@property (readwrite, copy, atomic) NSString *accessibilityIdentifier;
 @property (readwrite, assign, unsafe_unretained, atomic) NSInteger accessibilityIndex;
 @property (readwrite, assign, unsafe_unretained, atomic) NSInteger accessibilityInsertionPointLineNumber;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.10)) NSString *) accessibilityLabel;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.10)) NSArray *) accessibilityLinkedUIElements;
-@property (readwrite, strong, atomic) __typeof__(API_AVAILABLE(macos(10.10)) id) accessibilityMaxValue;
-@property (readwrite, strong, atomic) __typeof__(API_AVAILABLE(macos(10.10)) id) accessibilityMinValue;
+@property (readwrite, copy, atomic) NSString *accessibilityLabel;
+@property (readwrite, copy, atomic) NSArray *accessibilityLinkedUIElements;
+@property (readwrite, strong, atomic) id accessibilityMaxValue;
+@property (readwrite, strong, atomic) id accessibilityMinValue;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isAccessibilityModal) BOOL accessibilityModal;
 @property (readwrite, assign, unsafe_unretained, atomic) NSInteger accessibilityNumberOfCharacters;
 @property (readwrite, assign, unsafe_unretained, atomic) NSAccessibilityOrientation accessibilityOrientation;
-@property (readwrite, weak, atomic) __typeof__(API_AVAILABLE(macos(10.10)) id) accessibilityParent;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.10)) NSString *) accessibilityPlaceholderValue;
+@property (readwrite, weak, atomic) id accessibilityParent;
+@property (readwrite, copy, atomic) NSString *accessibilityPlaceholderValue;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isAccessibilityProtectedContent) BOOL accessibilityProtectedContent;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.10)) NSAccessibilityRole) accessibilityRole;
+@property (readwrite, copy, atomic) NSAccessibilityRole accessibilityRole;
 @property (readwrite, assign, unsafe_unretained, atomic) NSInteger accessibilityRowCount;
 @property (readwrite, assign, unsafe_unretained, atomic) NSRange accessibilityRowIndexRange;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isAccessibilitySelected) BOOL accessibilitySelected;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.10)) NSString *) accessibilitySelectedText;
+@property (readwrite, copy, atomic) NSString *accessibilitySelectedText;
 @property (readwrite, assign, unsafe_unretained, atomic) NSRange accessibilitySelectedTextRange;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.10)) NSAccessibilitySubrole) accessibilitySubrole;
-@property (readwrite, weak, atomic) __typeof__(API_AVAILABLE(macos(10.10)) id) accessibilityTitleUIElement;
-@property (readwrite, strong, atomic) __typeof__(API_AVAILABLE(macos(10.10)) id) accessibilityValue;
+@property (readwrite, copy, atomic) NSAccessibilitySubrole accessibilitySubrole;
+@property (readwrite, weak, atomic) id accessibilityTitleUIElement;
+@property (readwrite, strong, atomic) id accessibilityValue;
 @property (readwrite, assign, unsafe_unretained, atomic) NSRange accessibilityVisibleCharacterRange;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.10)) NSArray *) accessibilityVisibleChildren;
+@property (readwrite, copy, atomic) NSArray *accessibilityVisibleChildren;
 - (NSAttributedString *)accessibilityAttributedStringForRange:(NSRange)arg0;
 - (NSRect)accessibilityFrameForRange:(NSRange)arg0;
 - (NSInteger)accessibilityLineForIndex:(NSInteger)arg0;
@@ -3564,8 +3562,8 @@ extern const double_t pi;
 #if defined(__OBJC__)
 @protocol NSAppearanceCustomization <NSObject>
 @optional
-@property (readwrite, strong, atomic) __typeof__(API_AVAILABLE(macos(10.9)) NSAppearance *) appearance;
-@property (readonly, strong, atomic) __typeof__(API_AVAILABLE(macos(10.9)) NSAppearance *) effectiveAppearance;
+@property (readwrite, strong, atomic) NSAppearance *appearance;
+@property (readonly, strong, atomic) NSAppearance *effectiveAppearance;
 @end
 #endif
 
@@ -3613,7 +3611,7 @@ extern const double_t pi;
 @protocol NSDraggingInfo <NSObject>
 @optional
 @property (readonly, atomic) NSPoint draggingLocation;
-@property (readonly, atomic) NS_SWIFT_UI_ACTOR NSPasteboard *draggingPasteboard;
+@property (readonly, atomic) NSPasteboard *draggingPasteboard;
 @property (readonly, atomic) NSInteger draggingSequenceNumber;
 @property (readonly, atomic) NSDragOperation draggingSourceOperationMask;
 @end
@@ -3731,7 +3729,7 @@ extern const double_t pi;
 #if defined(__OBJC__)
 @protocol NSValidatedUserInterfaceItem
 @optional
-@property (readonly, atomic) NS_SWIFT_UI_ACTOR SEL action;
+@property (readonly, atomic) SEL action;
 @property (readonly, atomic) NSInteger tag;
 @end
 #endif
@@ -3873,7 +3871,7 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSAlert : NSObject
-@property (readwrite, strong, atomic) __typeof__(API_AVAILABLE(macos(10.5)) NSView *) accessoryView;
+@property (readwrite, strong, atomic) NSView *accessoryView;
 @property (readwrite, assign, unsafe_unretained, atomic) NSAlertStyle alertStyle;
 @property (readonly, copy, atomic) NSArray<NSButton *> *buttons;
 @property (readwrite, weak, atomic) id<NSAlertDelegate> delegate;
@@ -3891,7 +3889,7 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSAppearance : NSObject <NSSecureCoding>
-@property (readonly, copy, atomic) __typeof__(API_AVAILABLE(macos(10.9)) NSAppearanceName) name;
+@property (readonly, copy, atomic) NSAppearanceName name;
 - (NSAppearanceName)bestMatchFromAppearancesWithNames:(NSArray<NSAppearanceName> * __strong)arg0;
 @end
 #endif
@@ -3945,7 +3943,7 @@ __attribute__((objc_root_class))
 @property (readonly, atomic) CGFloat blueComponent;
 @property (class, readonly, strong, atomic) NSColor *clearColor;
 @property (readonly, strong, atomic) NSColorSpace *colorSpace;
-@property (class, readonly, strong, atomic) __typeof__(API_AVAILABLE(macos(10.14)) NSColor *) controlAccentColor;
+@property (class, readonly, strong, atomic) NSColor *controlAccentColor;
 @property (readonly, atomic) CGFloat greenComponent;
 @property (readonly, atomic) CGFloat redComponent;
 @property (class, readonly, strong, atomic) NSColor *selectedTextBackgroundColor;
@@ -3961,8 +3959,8 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSColorSpace : NSObject <NSSecureCoding>
-@property (readonly, atomic) __typeof__(API_AVAILABLE(macos(10.5)) CGColorSpaceRef) CGColorSpace;
-@property (class, readonly, strong, atomic) __typeof__(API_AVAILABLE(macos(10.5)) NSColorSpace *) sRGBColorSpace;
+@property (readonly, atomic) CGColorSpaceRef CGColorSpace;
+@property (class, readonly, strong, atomic) NSColorSpace *sRGBColorSpace;
 @end
 #endif
 
@@ -3974,7 +3972,7 @@ __attribute__((objc_root_class))
 @property (class, readonly, strong, atomic) NSCursor *currentCursor;
 @property (readonly, atomic) NSPoint hotSpot;
 @property (readonly, strong, atomic) NSImage *image;
-@property (class, readonly, strong, atomic) __typeof__(API_AVAILABLE(macos(10.5)) NSCursor *) operationNotAllowedCursor;
+@property (class, readonly, strong, atomic) NSCursor *operationNotAllowedCursor;
 @property (class, readonly, strong, atomic) NSCursor *pointingHandCursor;
 + (NSCursor *)frameResizeCursorFromPosition:(NSCursorFrameResizePosition)arg0 inDirections:(NSCursorFrameResizeDirections)arg1;
 + (void)hide;
@@ -3989,7 +3987,7 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSData : NSObject <NSCopying, NSMutableCopying, NSSecureCoding>
-@property (readonly, atomic) NS_RETURNS_INNER_POINTER const void *bytes;
+@property (readonly, atomic) const void *bytes;
 @property (readonly, atomic) NSUInteger length;
 @end
 #endif
@@ -4040,7 +4038,7 @@ __attribute__((objc_root_class))
 @property (readonly, atomic) NSInteger buttonNumber;
 @property (readonly, copy, atomic) NSString *characters;
 @property (readonly, atomic) NSInteger clickCount;
-@property (readonly, strong, atomic) __typeof__(API_DEPRECATED("This method always returns nil. If you need access to the current drawing context, use [NSGraphicsContext currentContext] inside of a draw operation.", macos(10.0,10.12)) NSGraphicsContext *) context;
+@property (readonly, strong, atomic) NSGraphicsContext *context;
 @property (readonly, atomic) NSInteger data1;
 @property (readonly, atomic) NSInteger data2;
 @property (readonly, atomic) CGFloat deltaX;
@@ -4095,7 +4093,7 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSGraphicsContext : NSObject
-@property (readonly, atomic) NS_RETURNS_INNER_POINTER CGContextRef CGContext;
+@property (readonly, atomic) CGContextRef CGContext;
 @property (readonly, copy, atomic) NSDictionary<NSGraphicsContextAttributeKey,id> *attributes;
 @property (class, readwrite, strong, atomic) NSGraphicsContext *currentContext;
 @property (readonly, atomic, getter=isFlipped) BOOL flipped;
@@ -4106,7 +4104,7 @@ __attribute__((objc_root_class))
 @interface NSImage : NSObject
 @property (readwrite, copy, atomic) NSColor *backgroundColor;
 @property (readwrite, weak, atomic) id<NSImageDelegate> delegate;
-@property (readonly, copy, atomic) __typeof__(API_AVAILABLE(macos(14.0)) NSLocale *) locale;
+@property (readonly, copy, atomic) NSLocale *locale;
 @property (readonly, copy, atomic) NSArray<NSImageRep *> *representations;
 @property (readwrite, assign, unsafe_unretained, atomic) NSSize size;
 @property (readonly, atomic, getter=isValid) BOOL valid;
@@ -4138,11 +4136,11 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSBitmapImageRep : NSImageRep <NSSecureCoding>
-@property (readonly, atomic) NS_RETURNS_INNER_POINTER unsigned char *bitmapData;
+@property (readonly, atomic) unsigned char *bitmapData;
 @property (readonly, atomic) NSBitmapFormat bitmapFormat;
 @property (readonly, atomic) NSInteger bitsPerPixel;
 @property (readonly, atomic) NSInteger bytesPerRow;
-@property (readonly, strong, atomic) __typeof__(API_AVAILABLE(macos(10.6)) NSColorSpace *) colorSpace;
+@property (readonly, strong, atomic) NSColorSpace *colorSpace;
 @property (readonly, atomic, getter=isPlanar) BOOL planar;
 @property (readonly, atomic) NSInteger samplesPerPixel;
 + (instancetype)imageRepWithData:(NSData * __strong)arg0;
@@ -4156,7 +4154,7 @@ __attribute__((objc_root_class))
 @interface NSMenu : NSObject <NSCopying, NSCoding, NSUserInterfaceItemIdentification, NSAppearanceCustomization, NSAccessibilityElement, NSAccessibility>
 @property (readwrite, assign, unsafe_unretained, atomic) BOOL autoenablesItems;
 @property (readwrite, weak, atomic) id<NSMenuDelegate> delegate;
-@property (readwrite, strong, atomic) __typeof__(API_AVAILABLE(macos(10.6)) NSFont *) font;
+@property (readwrite, strong, atomic) NSFont *font;
 @property (readonly, atomic) NSSize size;
 @property (readwrite, copy, atomic) NSString *title;
 - (void)addItem:(NSMenuItem * __strong)arg0;
@@ -4186,7 +4184,7 @@ __attribute__((objc_root_class))
 @property (readwrite, weak, atomic) id target;
 @property (readwrite, copy, atomic) NSString *title;
 @property (readwrite, copy, atomic) NSString *toolTip;
-@property (readwrite, strong, atomic) __typeof__(API_AVAILABLE(macos(10.5)) NSView *) view;
+@property (readwrite, strong, atomic) NSView *view;
 - (instancetype)initWithTitle:(NSString * __strong)arg0 action:(SEL)arg1 keyEquivalent:(NSString * __strong)arg2 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 + (NSMenuItem *)separatorItem;
 @end
@@ -4194,7 +4192,7 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSMethodSignature : NSObject
-@property (readonly, atomic) NS_RETURNS_INNER_POINTER const char *methodReturnType;
+@property (readonly, atomic) const char *methodReturnType;
 @end
 #endif
 
@@ -4214,7 +4212,7 @@ __attribute__((objc_root_class))
 #if defined(__OBJC__)
 @interface NSMutableData : NSData
 @property (readwrite, assign, unsafe_unretained, atomic) NSUInteger length;
-@property (readonly, atomic) NS_RETURNS_INNER_POINTER void *mutableBytes;
+@property (readonly, atomic) void *mutableBytes;
 @end
 #endif
 
@@ -4306,7 +4304,7 @@ __attribute__((objc_root_class))
 @property (readonly, strong, atomic) NSGraphicsContext *context;
 @property (class, readwrite, strong, atomic) NSPrintOperation *currentOperation;
 @property (readonly, atomic) NSInteger currentPage;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.5)) NSString *) jobTitle;
+@property (readwrite, copy, atomic) NSString *jobTitle;
 @property (readwrite, copy, atomic) NSPrintInfo *printInfo;
 @property (readwrite, assign, unsafe_unretained, atomic) BOOL showsPrintPanel;
 @property (readwrite, assign, unsafe_unretained, atomic) BOOL showsProgressPanel;
@@ -4389,7 +4387,7 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSRunLoop : NSObject
-@property (class, readonly, strong, atomic) __typeof__(NS_SWIFT_UNAVAILABLE_FROM_ASYNC("currentRunLoop cannot be used from async contexts.") NSRunLoop *) currentRunLoop;
+@property (class, readonly, strong, atomic) NSRunLoop *currentRunLoop;
 @property (class, readonly, strong, atomic) NSRunLoop *mainRunLoop;
 - (void)addTimer:(NSTimer * __strong)arg0 forMode:(NSRunLoopMode __strong)arg1;
 @end
@@ -4398,7 +4396,7 @@ __attribute__((objc_root_class))
 #if defined(__OBJC__)
 @interface NSScreen : NSObject
 @property (readonly, atomic) CGFloat backingScaleFactor;
-@property (readonly, strong, atomic) __typeof__(API_AVAILABLE(macos(10.6)) NSColorSpace *) colorSpace;
+@property (readonly, strong, atomic) NSColorSpace *colorSpace;
 @property (readonly, atomic) NSWindowDepth depth;
 @property (readonly, copy, atomic) NSDictionary<NSDeviceDescriptionKey,id> *deviceDescription;
 @property (readonly, atomic) NSRect frame;
@@ -4441,7 +4439,7 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSStatusItem : NSObject
-@property (readonly, strong, atomic) __typeof__(API_AVAILABLE(macos(10.10)) NSStatusBarButton *) button;
+@property (readonly, strong, atomic) NSStatusBarButton *button;
 @property (readwrite, assign, unsafe_unretained, atomic) CGFloat length;
 @property (readwrite, strong, atomic) NSMenu *menu;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isVisible) BOOL visible;
@@ -4507,7 +4505,7 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSURL : NSObject <NSSecureCoding, NSCopying>
-@property (readonly, atomic) NS_RETURNS_INNER_POINTER const char *fileSystemRepresentation;
+@property (readonly, atomic) const char *fileSystemRepresentation;
 @property (readonly, atomic, getter=isFileURL) BOOL fileURL;
 @property (readonly, copy, atomic) NSString *fragment;
 @property (readonly, copy, atomic) NSString *host;
@@ -4571,11 +4569,11 @@ __attribute__((objc_root_class))
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isHidden) BOOL hidden;
 @property (readonly, atomic, getter=isHiddenOrHasHiddenAncestor) BOOL hiddenOrHasHiddenAncestor;
 @property (readonly, atomic) BOOL inLiveResize;
-@property (readonly, strong, atomic) __typeof__(API_AVAILABLE(macos(10.6)) NSTextInputContext *) inputContext;
-@property (readwrite, strong, atomic) __typeof__(API_AVAILABLE(macos(10.5)) CALayer *) layer;
+@property (readonly, strong, atomic) NSTextInputContext *inputContext;
+@property (readwrite, strong, atomic) CALayer *layer;
 @property (readwrite, assign, unsafe_unretained, atomic) BOOL needsDisplay;
 @property (readonly, atomic, getter=isOpaque) BOOL opaque;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.5)) NSShadow *) shadow;
+@property (readwrite, copy, atomic) NSShadow *shadow;
 @property (readwrite, copy, atomic) NSArray<__kindof NSView *> *subviews;
 @property (readonly, assign, unsafe_unretained, atomic) NSView *superview;
 @property (readonly, atomic) NSInteger tag;
@@ -4640,7 +4638,7 @@ __attribute__((objc_root_class))
 @interface NSColorWell : NSControl
 @property (readonly, atomic, getter=isActive) BOOL active;
 @property (readwrite, copy, atomic) NSColor *color;
-@property (readwrite, strong, atomic) __typeof__(API_AVAILABLE(macos(13.0)) NSImage *) image;
+@property (readwrite, strong, atomic) NSImage *image;
 - (void)activate:(BOOL)arg0;
 @end
 #endif
@@ -4701,7 +4699,7 @@ __attribute__((objc_root_class))
 @property (readonly, atomic) BOOL canBecomeKeyWindow;
 @property (readonly, atomic) BOOL canBecomeMainWindow;
 @property (readwrite, assign, unsafe_unretained, atomic) NSWindowCollectionBehavior collectionBehavior;
-@property (readwrite, strong, atomic) __typeof__(API_AVAILABLE(macos(10.6)) NSColorSpace *) colorSpace;
+@property (readwrite, strong, atomic) NSColorSpace *colorSpace;
 @property (readwrite, assign, unsafe_unretained, atomic) NSSize contentMinSize;
 @property (readwrite, strong, atomic) __kindof NSView *contentView;
 @property (readwrite, retain, atomic) NSButtonCell *defaultButtonCell;
@@ -4724,7 +4722,7 @@ __attribute__((objc_root_class))
 @property (readonly, strong, atomic) NSScreen *screen;
 @property (readonly, atomic, getter=isSheet) BOOL sheet;
 @property (readwrite, assign, unsafe_unretained, atomic) NSWindowStyleMask styleMask;
-@property (readonly, strong, atomic) __typeof__(API_AVAILABLE(macos(10.13)) NSWindowTab *) tab;
+@property (readonly, strong, atomic) NSWindowTab *tab;
 @property (readwrite, copy, atomic) NSString *title;
 @property (readwrite, assign, unsafe_unretained, atomic) NSWindowTitleVisibility titleVisibility;
 @property (readwrite, assign, unsafe_unretained, atomic) BOOL titlebarAppearsTransparent;
@@ -4786,13 +4784,13 @@ __attribute__((objc_root_class))
 @interface NSSavePanel : NSPanel
 @property (readonly, copy, atomic) NSURL *URL;
 @property (readwrite, strong, atomic) NSView *accessoryView;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(11.0)) NSArray<UTType *> *) allowedContentTypes;
+@property (readwrite, copy, atomic) NSArray<UTType *> *allowedContentTypes;
 @property (readwrite, weak, atomic) id<NSOpenSavePanelDelegate> delegate;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.6)) NSURL *) directoryURL;
+@property (readwrite, copy, atomic) NSURL *directoryURL;
 @property (readonly, atomic, getter=isExpanded) BOOL expanded;
 @property (readwrite, copy, atomic) NSUserInterfaceItemIdentifier identifier;
 @property (readwrite, copy, atomic) NSString *message;
-@property (readwrite, copy, atomic) __typeof__(API_AVAILABLE(macos(10.6)) NSString *) nameFieldStringValue;
+@property (readwrite, copy, atomic) NSString *nameFieldStringValue;
 @property (readwrite, copy, atomic) NSString *title;
 - (void)beginSheetModalForWindow:(NSWindow * __strong)arg0 completionHandler:(void (^ __strong)(NSModalResponse))arg1;
 - (void)beginWithCompletionHandler:(void (^ __strong)(NSModalResponse))arg0;
@@ -4849,23 +4847,23 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface UNNotificationContent : NSObject <NSCopying, NSMutableCopying, NSSecureCoding>
-@property (readonly, copy, atomic) __typeof__(API_UNAVAILABLE(tvos) NSString *) body;
-@property (readonly, copy, atomic) __typeof__(API_UNAVAILABLE(tvos) NSString *) categoryIdentifier;
+@property (readonly, copy, atomic) NSString *body;
+@property (readonly, copy, atomic) NSString *categoryIdentifier;
 @property (readonly, assign, unsafe_unretained, atomic) UNNotificationInterruptionLevel interruptionLevel;
-@property (readonly, copy, atomic) __typeof__(API_UNAVAILABLE(tvos) UNNotificationSound *) sound;
-@property (readonly, copy, atomic) __typeof__(API_UNAVAILABLE(tvos) NSString *) title;
-@property (readonly, copy, atomic) __typeof__(API_UNAVAILABLE(tvos) NSDictionary *) userInfo;
+@property (readonly, copy, atomic) UNNotificationSound *sound;
+@property (readonly, copy, atomic) NSString *title;
+@property (readonly, copy, atomic) NSDictionary *userInfo;
 @end
 #endif
 
 #if defined(__OBJC__)
 @interface UNMutableNotificationContent : UNNotificationContent
-@property (readwrite, copy, atomic) __typeof__(API_UNAVAILABLE(tvos) NSString *) body;
-@property (readwrite, copy, atomic) __typeof__(API_UNAVAILABLE(tvos) NSString *) categoryIdentifier;
+@property (readwrite, copy, atomic) NSString *body;
+@property (readwrite, copy, atomic) NSString *categoryIdentifier;
 @property (readwrite, assign, unsafe_unretained, atomic) UNNotificationInterruptionLevel interruptionLevel;
-@property (readwrite, copy, atomic) __typeof__(API_UNAVAILABLE(tvos) UNNotificationSound *) sound;
-@property (readwrite, copy, atomic) __typeof__(API_UNAVAILABLE(tvos) NSString *) title;
-@property (readwrite, copy, atomic) __typeof__(API_UNAVAILABLE(tvos) NSDictionary *) userInfo;
+@property (readwrite, copy, atomic) UNNotificationSound *sound;
+@property (readwrite, copy, atomic) NSString *title;
+@property (readwrite, copy, atomic) NSDictionary *userInfo;
 @end
 #endif
 
@@ -4931,10 +4929,10 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSApplication (StxmacAppKit) <NSAppearanceCustomization>
-@property (readwrite, strong, atomic) __typeof__(API_AVAILABLE(macos(10.14)) NSAppearance *) appearance;
-@property (readonly, strong, atomic) __typeof__(API_DEPRECATED("This method always returns nil. If you need access to the current drawing context, use [NSGraphicsContext currentContext] inside of a draw operation.", macos(10.0,10.12)) NSGraphicsContext *) context;
+@property (readwrite, strong, atomic) NSAppearance *appearance;
+@property (readonly, strong, atomic) NSGraphicsContext *context;
 @property (readonly, strong, atomic) NSEvent *currentEvent;
-@property (readonly, strong, atomic) __typeof__(API_AVAILABLE(macos(10.14)) NSAppearance *) effectiveAppearance;
+@property (readonly, strong, atomic) NSAppearance *effectiveAppearance;
 @property (readonly, copy, atomic) NSArray<NSWindow *> *orderedWindows;
 - (void)application:(NSApplication * __strong)arg0 printFiles:(NSArray<NSString *> * __strong)arg1;
 - (NSModalSession)beginModalSessionForWindow:(NSWindow * __strong)arg0 relativeToWindow:(NSWindow * __strong)arg1 __attribute__((objc_returns_inner_pointer));
@@ -4945,7 +4943,7 @@ __attribute__((objc_root_class))
 #endif
 
 #if defined(__OBJC__)
-@interface NSArray (StxmacFoundation)
+@interface NSArray<ObjectType> (StxmacFoundation)
 @property (readonly, copy, atomic) NSString *description;
 @property (readonly, nonatomic) ObjectType firstObject;
 - (void)addObserver:(NSObject * __strong)arg0 forKeyPath:(NSString * __strong)arg1 options:(NSKeyValueObservingOptions)arg2 context:(void *)arg3;
@@ -4983,7 +4981,7 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSColor (StxmacAppKit) <NSAccessibilityColor>
-@property (readonly, copy, atomic) __typeof__(API_DEPRECATED("Use -type and NSColorType instead", macos(10.0,10.14)) NSColorSpaceName) colorSpaceName;
+@property (readonly, copy, atomic) NSColorSpaceName colorSpaceName;
 @end
 #endif
 
@@ -4996,8 +4994,8 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSCursor (StxmacAppKit)
-@property (class, readonly, strong, atomic) __typeof__(API_DEPRECATED("Use either `+[NSCursor columnResizeCursorInDirections:]` or `+[NSCursor frameResizeCursorFromPosition:inDirections:]` instead, depending on whether a divider is being re-positioned or a rectangular frame is being resized.", macos(10.0, API_TO_BE_DEPRECATED)) NSCursor *) resizeLeftRightCursor;
-@property (class, readonly, strong, atomic) __typeof__(API_DEPRECATED("Use either `+[NSCursor rowResizeCursorInDirections:]` or `+[NSCursor frameResizeCursorFromPosition:inDirections:]` instead, depending on whether a divider is being re-positioned or a rectangular frame is being resized.", macos(10.0, API_TO_BE_DEPRECATED)) NSCursor *) resizeUpDownCursor;
+@property (class, readonly, strong, atomic) NSCursor *resizeLeftRightCursor;
+@property (class, readonly, strong, atomic) NSCursor *resizeUpDownCursor;
 - (instancetype)initWithImage:(NSImage * __strong)arg0 foregroundColorHint:(NSColor * __strong)arg1 backgroundColorHint:(NSColor * __strong)arg2 hotSpot:(NSPoint)arg3 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (void)mouseExited:(NSEvent * __strong)arg0;
 @end
@@ -5025,7 +5023,7 @@ __attribute__((objc_root_class))
 #endif
 
 #if defined(__OBJC__)
-@interface NSDictionary (StxmacFoundation) <NSFastEnumeration>
+@interface NSDictionary<KeyType, ObjectType> (StxmacFoundation) <NSFastEnumeration>
 @property (readonly, copy, atomic) NSString *description;
 - (NSUInteger)countByEnumeratingWithState:(NSFastEnumerationState *)arg0 objects:(__unsafe_unretained KeyType *)arg1 count:(NSUInteger)arg2;
 + (instancetype)dictionary;
@@ -5035,15 +5033,10 @@ __attribute__((objc_root_class))
 @end
 #endif
 
-#if (defined(__aarch64__) && defined(__OBJC__))
+#if defined(__OBJC__)
 @interface NSException (StxmacFoundation)
 + (void)raise:(NSExceptionName __strong)arg0 format:(NSString * __strong)arg1, ...;
 + (void)raise:(NSExceptionName __strong)arg0 format:(NSString * __strong)arg1 arguments:(va_list)arg2;
-@end
-#elif (defined(__x86_64__) && defined(__OBJC__))
-@interface NSException (StxmacFoundation)
-+ (void)raise:(NSExceptionName __strong)arg0 format:(NSString * __strong)arg1, ...;
-+ (void)raise:(NSExceptionName __strong)arg0 format:(NSString * __strong)arg1 arguments:(__va_list_tag *)arg2;
 @end
 #endif
 
@@ -5060,7 +5053,7 @@ __attribute__((objc_root_class))
 #endif
 
 #if defined(__OBJC__)
-@interface NSMutableArray (StxmacFoundation)
+@interface NSMutableArray<ObjectType> (StxmacFoundation)
 + (instancetype)arrayWithCapacity:(NSUInteger)arg0;
 - (void)setObject:(ObjectType __strong)arg0 atIndexedSubscript:(NSUInteger)arg1;
 @end
@@ -5081,7 +5074,7 @@ __attribute__((objc_root_class))
 #endif
 
 #if defined(__OBJC__)
-@interface NSMutableDictionary (StxmacFoundation)
+@interface NSMutableDictionary<KeyType, ObjectType> (StxmacFoundation)
 - (void)setObject:(ObjectType __strong)arg0 forKeyedSubscript:(KeyType<NSCopying> __strong)arg1;
 @end
 #endif
@@ -5198,7 +5191,7 @@ __attribute__((objc_root_class))
 #endif
 
 #if defined(__OBJC__)
-@interface NSSet (StxmacFoundation)
+@interface NSSet<ObjectType> (StxmacFoundation)
 @property (readonly, copy, atomic) NSString *description;
 - (void)addObserver:(NSObject * __strong)arg0 forKeyPath:(NSString * __strong)arg1 options:(NSKeyValueObservingOptions)arg2 context:(void *)arg3;
 - (BOOL)containsObject:(ObjectType __strong)arg0;
@@ -5217,13 +5210,13 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSStatusItem (StxmacAppKit)
-@property (readwrite, assign, unsafe_unretained, atomic) __typeof__(API_DEPRECATED("Use the receiver's button.action instead", macos(10.0,10.14)) SEL) action;
+@property (readwrite, assign, unsafe_unretained, atomic) SEL action;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isEnabled) BOOL enabled;
-@property (readwrite, strong, atomic) __typeof__(API_DEPRECATED("Use the receiver's button.image instead", macos(10.0,10.14)) NSImage *) image;
-@property (readwrite, weak, atomic) __typeof__(API_DEPRECATED("Use the receiver's button.target instead", macos(10.0,10.14)) id) target;
-@property (readwrite, copy, atomic) __typeof__(API_DEPRECATED("Use the receiver's button.title instead", macos(10.0,10.14)) NSString *) title;
-@property (readwrite, copy, atomic) __typeof__(API_DEPRECATED("Use the receiver's button.toolTip instead", macos(10.0,10.14)) NSString *) toolTip;
-@property (readwrite, strong, atomic) __typeof__(API_DEPRECATED("Use the standard button property instead", macos(10.0,10.14)) NSView *) view;
+@property (readwrite, strong, atomic) NSImage *image;
+@property (readwrite, weak, atomic) id target;
+@property (readwrite, copy, atomic) NSString *title;
+@property (readwrite, copy, atomic) NSString *toolTip;
+@property (readwrite, strong, atomic) NSView *view;
 - (NSInteger)sendActionOn:(NSEventMask)arg0;
 @end
 #endif
@@ -5236,10 +5229,10 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSString (StxmacFoundation) <NSItemProviderReading, NSItemProviderWriting>
-@property (readonly, atomic) NS_RETURNS_INNER_POINTER const char *UTF8String;
+@property (readonly, atomic) const char *UTF8String;
 @property (readonly, copy, atomic) NSString *description;
 @property (readonly, atomic) double doubleValue;
-@property (readonly, atomic) NS_RETURNS_INNER_POINTER const char *fileSystemRepresentation;
+@property (readonly, atomic) const char *fileSystemRepresentation;
 @property (readonly, atomic) NSUInteger hash;
 @property (readonly, copy, atomic) NSString *lastPathComponent;
 - (NSComparisonResult)compare:(NSString * __strong)arg0;
