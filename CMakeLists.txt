@@ -93,6 +93,21 @@ if(STXLIB_INTEGER_CHECKS)
     add_link_options(${stxlib_integer_flags})
 endif()
 
+# LLVM 23's post-register-allocation machine sinking can move a copy into a
+# landing pad, over the exception pointer, and the catch then crashes
+# (llvm/llvm-project#224802, fixed in LLVM 24 and in our gf2 package). The
+# toolchain files of template_harness and GUI.Forms turn the pass off; a build
+# without one of them (STXlib's own CI) gets the switch here. Never twice:
+# LLVM refuses a repeated option. Windows' C++ ABI and the web have no landing
+# pads.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION MATCHES "^23\\."
+   AND NOT WIN32 AND NOT EMSCRIPTEN AND NOT CMAKE_CXX_FLAGS MATCHES "-disable-postra-machine-sink")
+    execute_process(COMMAND "${CMAKE_CXX_COMPILER}" --version OUTPUT_VARIABLE stxlib_clang_banner ERROR_QUIET)
+    if(NOT stxlib_clang_banner MATCHES "^gf([2-9]|[1-9][0-9]+) ")
+        add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:SHELL:-mllvm -disable-postra-machine-sink>")
+    endif()
+endif()
+
 # AUTO switches: on in Debug and in builds whose flags enable a sanitizer.
 if("${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_INIT}" MATCHES "-fsanitize=" OR STXLIB_INTEGER_CHECKS)
     set(stxlib_sanitized ON)
