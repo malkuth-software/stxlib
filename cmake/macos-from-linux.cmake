@@ -159,8 +159,12 @@ set(CMAKE_USER_MAKE_RULES_OVERRIDE "${CMAKE_CURRENT_LIST_DIR}/macos-from-linux-r
 # --- the headers -----------------------------------------------------------------
 execute_process(COMMAND "${_stxmac_clang}" -print-resource-dir OUTPUT_VARIABLE _stxmac_resource
                 OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
-set(_stxmac_c "--no-default-config -nostdinc -isystem \"${_stxmac_resource}/include\" -isystem \"${STXMAC_API}/include\"")
-set(_stxmac_cxx "--no-default-config -nostdinc -nostdinc++")
+# clang takes its default linker version from the machine it was built on, and
+# chooses how it calls Objective-C methods by it: named here (SDK 15.4's own),
+# so every build machine compiles the same code.
+set(_stxmac_driver "--no-default-config -mlinker-version=1167")
+set(_stxmac_c "${_stxmac_driver} -nostdinc -isystem \"${_stxmac_resource}/include\" -isystem \"${STXMAC_API}/include\"")
+set(_stxmac_cxx "${_stxmac_driver} -nostdinc -nostdinc++")
 if(STXMAC_RUNTIMES_PREFIX)
     file(TO_CMAKE_PATH "${STXMAC_RUNTIMES_PREFIX}" STXMAC_RUNTIMES_PREFIX)
     set(_stxmac_cxx "${_stxmac_cxx} -isystem \"${STXMAC_RUNTIMES_PREFIX}/include/c++/v1\"")
