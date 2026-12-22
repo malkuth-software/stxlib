@@ -417,7 +417,7 @@ def select(model: Model, tokens: set, extra_variables: Iterable[str] = (), exclu
     excluded_names = set(excluded)
     roots = set(tokens) - excluded_names
     selection = Selection()
-    type_queue: list[str] = []
+    type_queue: list[str] = ['id', 'SEL', 'Class']
     tag_queue: list[tuple[str, str]] = []
 
     def take_type(spelling: str, type_parameters: Iterable[str] = ()) -> None:

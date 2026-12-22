@@ -194,10 +194,15 @@ class Resolver:
         name = self.inline_typedefs.get(key)
         return ('typedef', name) if name else key
 
+    def objc_builtins(self, spelling: str) -> set:
+        """The typedefs a plain C or C++ unit needs for id, SEL and Class."""
+        words = set(model_module.IDENTIFIER.findall(spelling)) & OBJC_BUILTIN_TYPES
+        return {('typedef', name) for name in words & self.selection.typedefs}
+
     def declared(self, spelling: str) -> set:
         """Keys a declaration using this type needs declared before it (typedefs and enums)."""
         tags, names = model_module.type_references(spelling)
-        keys = set()
+        keys = self.objc_builtins(spelling)
         for name in names:
             if name in self.selection.typedefs:
                 keys.add(('typedef', name))
@@ -524,7 +529,8 @@ class Emitter:
             owner = model.classes[class_name]
             members, deps = self.member_lines(dedupe_members(group['members']),
                                               [item['name'] for item in owner['type_parameters']])
-            head = '@interface %s (Stxmac%s)' % (class_name, framework_name)
+            parameters = ', '.join(item['name'] for item in owner['type_parameters'])
+            head = '@interface %s%s (Stxmac%s)' % (class_name, '<%s>' % parameters if parameters else '', framework_name)
             if group['protocols']:
                 head += ' <%s>' % ', '.join(group['protocols'])
             deps |= {('protocol', item) for item in group['protocols']} | {('class', class_name)}
