@@ -49,6 +49,13 @@ OBJC_KINDS = {'ObjCInterfaceDecl', 'ObjCCategoryDecl', 'ObjCProtocolDecl'}
 C_KINDS = {'TypedefDecl', 'RecordDecl', 'CXXRecordDecl', 'EnumDecl', 'FunctionDecl', 'VarDecl'}
 
 
+def fuller(entry: dict, methods: list, properties: list, type_parameters: list) -> bool:
+    """Whether a declaration carries more than the one kept. clang writes the superclass and protocols
+    of a defined class on every `@class` of it too, so only the members tell the definition."""
+    kept = entry['methods'] + entry['properties'] + entry.get('type_parameters', [])
+    return len(methods) + len(properties) + len(type_parameters) > len(kept)
+
+
 def clean_type(spelling: str) -> str:
     """A type spelling without nullability qualifiers (they change no code; dropping them keeps the
     headers free of nullability-completeness rules)."""
@@ -311,7 +318,7 @@ class Model:
             methods, properties, type_parameters = members_of(node)
             entry = self.classes.get(name)
             defining = bool(node.get('inner')) or 'super' in node
-            if entry is None or (defining and not entry['defined']):
+            if entry is None or (defining and not entry['defined']) or fuller(entry, methods, properties, type_parameters):
                 self.classes[name] = {
                     'name': name, 'super': (node.get('super') or {}).get('name', ''),
                     'protocols': reference_names(node.get('protocols')), 'methods': methods,
@@ -326,7 +333,7 @@ class Model:
             methods, properties, _ = members_of(node)
             defining = bool(node.get('inner')) or bool(node.get('protocols'))
             entry = self.protocols.get(name)
-            if entry is None or (defining and not entry['defined']):
+            if entry is None or (defining and not entry['defined']) or fuller(entry, methods, properties, []):
                 self.protocols[name] = {'name': name, 'protocols': reference_names(node.get('protocols')),
                                         'methods': methods, 'properties': properties, 'file': file,
                                         'defined': defining}
