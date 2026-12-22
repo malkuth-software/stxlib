@@ -100,7 +100,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "${STXMAC_MINIMUM}" CACHE STRING "Minimum macOS 
 file(READ "${STXMAC_API}/GENERATION.json" _stxmac_generation)
 string(JSON STXMAC_SDK_VERSION GET "${_stxmac_generation}" sdk_version)
 set(_stxmac_sysroot "${STXMAC_WORK}/sysroot")
-set(_stxmac_settings "{\n  \"CanonicalName\": \"macosx${STXMAC_SDK_VERSION}\",\n  \"Version\": \"${STXMAC_SDK_VERSION}\",\n"
+string(CONCAT _stxmac_settings "{\n  \"CanonicalName\": \"macosx${STXMAC_SDK_VERSION}\",\n  \"Version\": \"${STXMAC_SDK_VERSION}\",\n"
                      "  \"MaximumDeploymentTarget\": \"${STXMAC_SDK_VERSION}.99\"\n}\n")
 file(CONFIGURE OUTPUT "${_stxmac_sysroot}/SDKSettings.json" CONTENT "${_stxmac_settings}" @ONLY)
 set(CMAKE_OSX_SYSROOT "${_stxmac_sysroot}" CACHE PATH "The build's sysroot: SDKSettings.json only (cmake/macos-from-linux.cmake)" FORCE)
@@ -209,13 +209,13 @@ foreach(_stxmac_required include/c++/v1/__config_site lib/libc++.a lib/libc++abi
                             "build it with tools/macos_runtimes/build_runtimes.sh")
     endif()
 endforeach()
-set(_stxmac_link "--no-default-config -fuse-ld=lld --ld-path=\"${_stxmac_ld64_lld}\" -nostdlib -Wl,-adhoc_codesign "
-                 "-Wl,-headerpad_max_install_names")
+string(CONCAT _stxmac_link "--no-default-config -fuse-ld=lld --ld-path=\"${_stxmac_ld64_lld}\" -nostdlib -Wl,-adhoc_codesign "
+              "-Wl,-headerpad_max_install_names")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "${_stxmac_link}")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "${_stxmac_link}")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "${_stxmac_link}")
 set(CMAKE_LINKER_TYPE LLD)
-set(_stxmac_runtime_archives "\"${STXMAC_RUNTIMES_PREFIX}/lib/libc++.a\" \"${STXMAC_RUNTIMES_PREFIX}/lib/libc++abi.a\" "
+string(CONCAT _stxmac_runtime_archives "\"${STXMAC_RUNTIMES_PREFIX}/lib/libc++.a\" \"${STXMAC_RUNTIMES_PREFIX}/lib/libc++abi.a\" "
                              "\"${STXMAC_RUNTIMES_PREFIX}/lib/libunwind.a\" \"${STXMAC_RUNTIMES_PREFIX}/lib/libclang_rt.osx.a\"")
 set(_stxmac_c_archives "\"${STXMAC_RUNTIMES_PREFIX}/lib/libclang_rt.osx.a\"")
 set(CMAKE_C_STANDARD_LIBRARIES_INIT "${_stxmac_c_archives}")
