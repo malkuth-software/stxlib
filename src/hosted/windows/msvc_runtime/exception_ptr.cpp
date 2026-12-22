@@ -5,10 +5,16 @@
 // from msvcp140; supplying them here keeps libc++ unpatched (the queue
 // entry's question on exception_ptr records the comparison).
 //
-// Representation. libc++ gives exception_ptr two pointers (__ptr1_,
-// __ptr2_, libcxx/include/__exception/exception_ptr.h); this runtime uses
-// the first for a reference-counted ExceptionBlock and keeps the second
-// null. A block owns a copy of the exception object, made with the thrown
+// Representation. libc++ before 23 gives exception_ptr two pointers
+// (__ptr1_, __ptr2_, libcxx/include/__exception/exception_ptr.h); libc++ 23
+// gives it one. This runtime uses the first word for a reference-counted
+// ExceptionBlock, and every function below reads and writes that word
+// only: a libc++ 23 built without the bridge (exception_pointer_stx.ipp,
+// tools/windows_own_runtime.py) still calls these with the address of its
+// one-word exception_ptr, and writing a second word there is a stack
+// overrun in the caller's frame (a /GS trip, 0xc0000409:
+// gui_forms_delegate_event_tests' delivering case, whose
+// std::current_exception wrote past the exception_ptr it returned). A block owns a copy of the exception object, made with the thrown
 // type's copy constructor (catchable type entry 0, the exact type), and
 // destroys it with the ThrowInfo's destructor when the last reference
 // goes. A structured exception captured under -EHa keeps only its record.
@@ -158,7 +164,6 @@ void __cdecl __ExceptionPtrCreate(void* storage) {
     using namespace stxlib::msvc_runtime;
     Pointer& pointer = as_pointer(storage);
     pointer.block = nullptr;
-    pointer.unused = nullptr;
 }
 
 void __cdecl __ExceptionPtrDestroy(void* storage) {
@@ -175,7 +180,6 @@ void __cdecl __ExceptionPtrCopy(void* storage, const void* other) {
     ExceptionBlock* const block = as_pointer(other).block;
     retain_block(block);
     pointer.block = block;
-    pointer.unused = nullptr;
 }
 
 void __cdecl __ExceptionPtrAssign(void* storage, const void* other) {
@@ -200,6 +204,7 @@ bool __cdecl __ExceptionPtrToBool(const void* storage) {
     return result;
 }
 
+// Swaps the first words only, as every function here touches only them.
 void __cdecl __ExceptionPtrSwap(void* left, void* right) {
     using namespace stxlib::msvc_runtime;
     Pointer& a = as_pointer(left);
@@ -213,7 +218,6 @@ void __cdecl __ExceptionPtrCurrentException(void* storage) {
     using namespace stxlib::msvc_runtime;
     Pointer& pointer = as_pointer(storage);
     pointer.block = nullptr;
-    pointer.unused = nullptr;
     const CatchRecord* const record = innermost_catch();
     if (record == nullptr) return;
     const HandledException& exception = (*record).exception;
