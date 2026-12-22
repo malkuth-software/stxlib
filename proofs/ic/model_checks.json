@@ -243,7 +243,7 @@
       "declaration_sha256": "851f6c8cea38f65e5d894eb3f084ad7089470d76c8aec9c1fe4d09aabd2c3ddf",
       "sources": {
         "proofs/genmc/stxlib_io_lanes.c": "842816a858cc1dd6a9e480e621892783abbb5adaccc59f1d336c8a1aeee2aff2",
-        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02",
+        "src/core/io.cpp": "8e94189c6f0a15f5b6ab0ef3bbba1226fc83783d6ef0d6a8661c52f097000c78",
         "src/core/io/io_state.hpp": "557c8db7e0dc8ec4cad2cecf38c04c73c2b14ae4316449ac76f2890c9cf7fdbf"
       },
       "level": "model-checked",
@@ -254,7 +254,7 @@
         "two lanes, two producers and four messages show every ordering of the protocol's operations on one stream",
         "GenMC explores every execution RC11 allows for the model's bounded loops; the model has no assume: as in the code, a claim that finds no lane is refused and the waiter stops at the first unpublished ticket, and main gathers the rest after the joins"
       ],
-      "recorded": "2026-12-14",
+      "recorded": "2026-12-22",
       "runs": [
         {
           "command": "genmc -- -DSCENARIO=1 proofs/genmc/stxlib_io_lanes.c",
@@ -300,7 +300,7 @@
       "declaration_sha256": "fd22a41e208eae23e06735a5d117c9f8183537752b8cc8a88c6832f1cf49dbbd",
       "sources": {
         "proofs/genmc/stxlib_io_cancel.c": "d5cd05933594f54b157445c22ca49050325097c84d3e9f8ecddd296d5134634e",
-        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02",
+        "src/core/io.cpp": "8e94189c6f0a15f5b6ab0ef3bbba1226fc83783d6ef0d6a8661c52f097000c78",
         "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
       },
       "level": "model-checked",
@@ -311,7 +311,7 @@
         "the kernel's wait is a count of wakes delivered and taken; IOCP delivers exactly one packet per started operation",
         "GenMC explores every execution RC11 allows for the model's bounded loops"
       ],
-      "recorded": "2026-12-14",
+      "recorded": "2026-12-22",
       "runs": [
         {
           "command": "genmc -- -DSCENARIO=1 proofs/genmc/stxlib_io_cancel.c",
