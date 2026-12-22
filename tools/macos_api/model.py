@@ -17,6 +17,10 @@ from typing import Iterable, Optional
 
 IDENTIFIER = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 NULLABILITY = re.compile(r'\s*\b(_Nonnull|_Nullable_result|_Nullable|_Null_unspecified)\b')
+# An SDK attribute macro clang leaves in a spelling (API_AVAILABLE(macos(10.10)), NS_RETURNS_INNER_POINTER):
+# upper-case words joined by underscores, which no type of the SDK's is named. Those that change code
+# are read from their attribute nodes.
+ATTRIBUTE_MACRO = re.compile(r'\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b(?:\((?:[^()]|\([^()]*\))*\))?\s*')
 ATTRIBUTE = re.compile(r'__attribute__\(\((?:[^()]|\([^()]*\))*\)\)')
 TAG = re.compile(r'\b(struct|union|enum)\s+([A-Za-z_][A-Za-z0-9_]*)')
 # Words in a type spelling that are not names of declarations.
@@ -59,7 +63,9 @@ def fuller(entry: dict, methods: list, properties: list, type_parameters: list) 
 def clean_type(spelling: str) -> str:
     """A type spelling without nullability qualifiers (they change no code; dropping them keeps the
     headers free of nullability-completeness rules)."""
-    text = NULLABILITY.sub('', spelling)
+    text = ATTRIBUTE_MACRO.sub('', NULLABILITY.sub('', spelling))
+    # x86_64's va_list as a parameter: C has no name for the array's element.
+    text = re.sub(r'(?:struct )?__va_list_tag \*', 'va_list', text)
     text = re.sub(r'\s+', ' ', text).strip()
     return text.replace(' *', ' *').replace('( ', '(').replace(' )', ')')
 
@@ -524,8 +530,10 @@ def select(model: Model, tokens: set, extra_variables: Iterable[str] = (), exclu
             elif name in model.enums:
                 add_enum(name)
             elif name in model.classes:
-                if name not in selection.classes:
+                if name not in selection.classes and name not in selection.forward_classes:
                     selection.forward_classes.add(name)
+                    for item in model.classes[name]['type_parameters']:
+                        take_type(item['bound'])
             elif name in model.protocols:
                 if name not in selection.protocols:
                     selection.forward_protocols.add(name)

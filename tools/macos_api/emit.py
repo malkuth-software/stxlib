@@ -467,8 +467,12 @@ class Emitter:
         model = self.model
         selection = self.selection
         for name in sorted(selection.forward_classes | selection.classes):
-            entry = model.classes.get(name, {'file': ''})
-            self.add(Block('fwd-class', name, '@class %s;' % name, (), model_module.domain_of(entry['file']),
+            entry = model.classes.get(name, {'file': '', 'type_parameters': []})
+            deps = set()
+            for item in entry['type_parameters']:
+                deps |= self.resolver.declared(item['bound'])
+            self.add(Block('fwd-class', name, '@class %s%s;' % (name, type_parameter_text(entry['type_parameters'])),
+                           deps, model_module.domain_of(entry['file']),
                            model_module.framework_of(entry['file'])))
         for name in sorted(selection.forward_protocols | selection.protocols):
             entry = model.protocols.get(name, {'file': ''})
