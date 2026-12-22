@@ -69,7 +69,9 @@ frame on the stack cannot be unloaded.
   C++ type does not, and a noexcept function stops with a report. A frame of
   Objective-C++ names `__objc_personality_v0`; our walk reads its table as our
   own, so a C++ exception runs its cleanups and reaches its C++ catches and
-  its `@catch (...)`. When the system's runtime ends or rethrows an exception
+  its `@catch (...)`. This runtime defines that routine too: it answers for
+  our exceptions, which an `@finally` or `@throw` gives to the system's
+  unwinder, and passes the system's own on. When the system's runtime ends or rethrows an exception
   of ours, `Header::release` and the system's unwinder keep the count right.
 - Linux. A foreign C++ exception stops the program in its search. glibc's
   thread cancellation unwinds our frames and lands in `catch (...)`, as with
@@ -92,6 +94,7 @@ frame on the stack cannot be unloaded.
 `tests/exceptions`: one program with one expected output for all platforms
 (meant to pass on the stock runtimes too), its modes that stop, and the reserve.
 `tests/msvc_runtime` runs them on Windows with the older cases.
+`objective_c.mm` is macOS's: `NSException` through C++, C++ through Objective-C++.
 
 ## Sources
 

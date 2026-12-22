@@ -32,21 +32,6 @@ namespace stxlib::exceptions {
 
 namespace {
 
-// Objective-C++ functions name their own personality, whose tables have the
-// same form: C++ clauses match as ours do, Objective-C's class clauses never
-// match a C++ exception, and @catch (...) takes any. Asked of the loader,
-// since a program without Objective-C has no such name; 0 until found.
-constinit std::atomic<uptr> objective_c_personality{0};
-
-uptr find_objective_c_personality() noexcept {
-    const uptr known = objective_c_personality.load(std::memory_order_acquire);
-    if (known != 0) return known;
-    STXLIB_EARLY_EXIT_NONE("dlsym neither unwinds nor calls back");
-    const uptr found = reinterpret_cast<uptr>(dlsym(RTLD_DEFAULT, "__objc_personality_v0"));
-    objective_c_personality.store(found, std::memory_order_release);
-    return found;
-}
-
 #if defined(STXLIB_STATE_SHARED)
 
 // The name an image was linked by, or null: its load command's text.
@@ -95,12 +80,32 @@ void describe(const mach_header_64& header, Module& module) noexcept {
     module.dwarf = getsectiondata(&header, SEG_TEXT, "__eh_frame", &bytes);
 }
 
+// The address of the system's __objc_personality_v0; 0 until found.
+constinit std::atomic<uptr> systems_objective_c{0};
+
 } // namespace
 
+Personality find_systems_objective_c() noexcept {
+    const uptr known = systems_objective_c.load(std::memory_order_acquire);
+    if (known != 0) return reinterpret_cast<Personality>(known);
+    // By its library: this runtime defines the name too, and an image that
+    // links it need not link Objective-C.
+    STXLIB_EARLY_EXIT_NONE("dlopen of a loaded library runs no initialiser, and dlsym calls nothing");
+    void* const library = dlopen("/usr/lib/libobjc.A.dylib", RTLD_LAZY | RTLD_NOLOAD);
+    if (library == nullptr) return nullptr;
+    const uptr found = reinterpret_cast<uptr>(dlsym(library, "__objc_personality_v0"));
+    systems_objective_c.store(found, std::memory_order_release);
+    return reinterpret_cast<Personality>(found);
+}
+
+// Objective-C++ functions name a personality of their own, whose tables have
+// the same form: C++ clauses match as ours do, Objective-C's class clauses
+// never match a C++ exception, and @catch (...) takes any.
 bool reads_catch_table(const uptr personality) noexcept {
     if (personality == 0) return false;
     if (personality == reinterpret_cast<uptr>(&__gxx_personality_v0)) return true;
-    return personality == find_objective_c_personality();
+    if (personality == reinterpret_cast<uptr>(&__objc_personality_v0)) return true;
+    return personality == reinterpret_cast<uptr>(find_systems_objective_c());
 }
 
 bool find_module(const uptr address, Module& module) noexcept {

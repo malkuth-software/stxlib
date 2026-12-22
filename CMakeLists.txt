@@ -989,6 +989,12 @@ set_target_properties(stxlib_boundary PROPERTIES
     VISIBILITY_INLINES_HIDDEN ON
     POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(stxlib_boundary PUBLIC stxlib_state Threads::Threads)
+if(APPLE AND stxlib_own_exceptions)
+    # Ahead of every library a target names: a Mach-O link takes a symbol from
+    # the first library that has it, and __objc_personality_v0
+    # (symbols_itanium.cpp) is libobjc's too, which any framework brings.
+    target_link_options(stxlib_boundary INTERFACE "$<TARGET_LINKER_FILE:$<TARGET_NAME:stxlib_state>>")
+endif()
 if(STXLIB_HOST_FAMILY STREQUAL "windows")
     # BCryptGenRandom (entropy_windows.cpp); ShellExecuteW (desktop_windows.cpp);
     # QueryInterruptTimePrecise and QueryUnbiasedInterruptTimePrecise
@@ -3228,6 +3234,27 @@ if(STXLIB_TESTS)
                             -DMODE=${CMAKE_MATCH_1} "-DAFTER=${CMAKE_MATCH_2}" "-DREPORT=${CMAKE_MATCH_3}"
                             -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/compare.cmake)
             endforeach()
+        endif()
+        # With Objective-C++ (tests/exceptions/objective_c.mm); the expected
+        # file is what Apple's own runtime prints.
+        if(APPLE AND stxlib_own_exceptions)
+            add_executable(stxlib_exception_objective_c tests/exceptions/objective_c.mm)
+            set_source_files_properties(tests/exceptions/objective_c.mm PROPERTIES LANGUAGE CXX
+                COMPILE_OPTIONS "-x;objective-c++;-fobjc-arc;-fobjc-arc-exceptions;-fno-objc-msgsend-class-selector-stubs")
+            target_link_libraries(stxlib_exception_objective_c PRIVATE stxlib::boundary "-framework Foundation" objc)
+            target_compile_options(stxlib_exception_objective_c PRIVATE ${stxlib_test_warnings} -fexceptions -frtti)
+            add_test(NAME stxlib_exception_objective_c
+                COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:stxlib_exception_objective_c> -DMODE=all
+                        -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/objective_c.expected
+                        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/compare.cmake)
+            add_test(NAME stxlib_exception_objective_c_system
+                COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:stxlib_exception_objective_c> -DMODE=system
+                        "-DAFTER=" "-DREPORT=nothing in our code catches this"
+                        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/compare.cmake)
+            add_test(NAME stxlib_exception_objective_c_noexcept
+                COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:stxlib_exception_objective_c> -DMODE=noexcept
+                        "-DAFTER=" "-DREPORT=thrown by another runtime"
+                        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/compare.cmake)
         endif()
         # The reserve a throw takes when memory has run out, against a model.
         add_executable(stxlib_exception_reserve_tests tests/exceptions/reserve_tests.cpp)

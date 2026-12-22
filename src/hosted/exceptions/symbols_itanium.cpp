@@ -150,6 +150,27 @@ int __gxx_personality_v0(const int version, const int actions, const stxlib::u64
     return reason_install_context;
 }
 
+#if defined(__APPLE__)
+// The same question for a frame of Objective-C++, which names this routine.
+// The system's own answers for its exceptions, whose clauses name classes.
+// It knows ours only as a foreign one, which no C++ clause takes, so one
+// that an @finally or an @throw passed on would miss every catch of its type
+// in an Objective-C++ function. CMakeLists.txt puts this library ahead of
+// libobjc in every link.
+int __objc_personality_v0(const int version, const int actions, const stxlib::u64 exception_class,
+                          stxlib::exceptions::Header* const header, void* const context) {
+    using namespace stxlib::exceptions;
+    if (is_ours(*header)) {
+        const int answer = __gxx_personality_v0(version, actions, exception_class, header, context);
+        return answer;
+    }
+    const Personality systems = find_systems_objective_c();
+    if (systems == nullptr) stop("an Objective-C exception came, and the system's Objective-C runtime is absent", nullptr);
+    const int answer = systems(version, actions, exception_class, header, context);
+    return answer;
+}
+#endif
+
 void* __cxa_allocate_exception(const stxlib::usize bytes) noexcept {
     void* const result = stxlib::exceptions::allocate_object(bytes);
     return result;

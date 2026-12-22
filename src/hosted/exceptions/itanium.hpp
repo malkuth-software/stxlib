@@ -21,3 +21,17 @@ namespace stxlib::exceptions {
 
 extern "C" STXLIB_EXCEPTION_API int __gxx_personality_v0(int version, int actions, stxlib::u64 exception_class,
                                                          stxlib::exceptions::Header* header, void* context);
+#if defined(__APPLE__)
+extern "C" STXLIB_EXCEPTION_API int __objc_personality_v0(int version, int actions, stxlib::u64 exception_class,
+                                                         stxlib::exceptions::Header* header, void* context);
+
+namespace stxlib::exceptions {
+
+using Personality = decltype(&__gxx_personality_v0);
+
+// The system's own __objc_personality_v0 (frames_macos.cpp); null in a
+// process without Objective-C.
+[[nodiscard]] Personality find_systems_objective_c() noexcept;
+
+} // namespace stxlib::exceptions
+#endif
