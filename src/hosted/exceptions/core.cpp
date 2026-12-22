@@ -91,19 +91,20 @@ void write_report(const char* const why, const Flight* const flight) noexcept {
 // --- blocks -----------------------------------------------------------------------------
 
 [[nodiscard]] void* take_block(const usize bytes, u32& slot) noexcept {
-    slot = 0;
-    void* const block = allocate_storage(bytes);
-    if (block != nullptr) return block;
-    void* const kept = reserve.take(bytes, slot);
-    return kept;
+#if defined(_WIN32)
+    void* const block = process_runtime().take(bytes, slot);
+#else
+    void* const block = take_own_block(bytes, slot);
+#endif
+    return block;
 }
 
 void drop_block(void* const block, const u32 slot) noexcept {
-    if (slot == 0) {
-        release_storage(block);
-    } else {
-        reserve.give_back(slot);
-    }
+#if defined(_WIN32)
+    process_runtime().drop(block, slot);
+#else
+    drop_own_block(block, slot);
+#endif
 }
 
 // Another runtime caught our exception as a foreign one and has finished
@@ -205,6 +206,22 @@ private:
 };
 
 } // namespace
+
+void* take_own_block(const usize bytes, u32& slot) noexcept {
+    slot = 0;
+    void* const block = allocate_storage(bytes);
+    if (block != nullptr) return block;
+    void* const kept = reserve.take(bytes, slot);
+    return kept;
+}
+
+void drop_own_block(void* const block, const u32 slot) noexcept {
+    if (slot == 0) {
+        release_storage(block);
+    } else {
+        reserve.give_back(slot);
+    }
+}
 
 FrameOwner find_owner(Module& module, const Context& context, Frame& frame) noexcept {
     if (context.address == 0) return FrameOwner::foreign;

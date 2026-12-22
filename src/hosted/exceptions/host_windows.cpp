@@ -6,8 +6,9 @@
 // directory, and an exception must work before and without them. The slots
 // hold values, not a block, so a thread's end releases nothing.
 //
-// Storage is the C library's malloc of the image this runtime is linked
-// into, which is STXlib's allocator (../windows/libc).
+// Storage is the C library's malloc of the image this copy is linked into,
+// which is STXlib's allocator (../windows/libc). In a program of ours only
+// the program's copy is asked for either (ProcessRuntime).
 
 #include "hosted/exceptions/runtime.hpp"
 
@@ -42,9 +43,7 @@ DWORD slot_of(std::atomic<DWORD>& kept) noexcept {
     return expected;
 }
 
-} // namespace
-
-ThreadExceptions thread_exceptions() noexcept {
+ThreadExceptions own_thread() noexcept {
     // TlsGetValue clears the thread's last error, which a throw must not.
     const DWORD error = GetLastError();
     ThreadExceptions result{};
@@ -57,11 +56,42 @@ ThreadExceptions thread_exceptions() noexcept {
     return result;
 }
 
-void set_thread_exceptions(const ThreadExceptions& thread) noexcept {
+void set_own_thread(const ThreadExceptions& thread) noexcept {
     const u64 counts = static_cast<u64>(thread.stopping) << 32 | thread.uncaught;
     TlsSetValue(slot_of(slots.handled), thread.handled);
     TlsSetValue(slot_of(slots.landing), thread.landing);
     TlsSetValue(slot_of(slots.counts), reinterpret_cast<void*>(static_cast<uptr>(counts)));
+}
+
+constinit const ProcessRuntime own_runtime{&own_thread, &set_own_thread, &take_own_block, &drop_own_block};
+
+// The program's image never changes, so every thread finds the same answer.
+constinit std::atomic<const ProcessRuntime*> chosen_runtime{nullptr};
+static_assert(std::atomic<const ProcessRuntime*>::is_always_lock_free, "atomic of a pointer must be lock-free");
+
+} // namespace
+
+const ProcessRuntime& process_runtime() noexcept {
+    const ProcessRuntime* const kept = chosen_runtime.load(std::memory_order_acquire);
+    if (kept != nullptr) return *kept;
+    const ProcessRuntime* const programs = find_program_runtime().runtime;
+    const ProcessRuntime* const chosen = programs != nullptr ? programs : &own_runtime;
+    chosen_runtime.store(chosen, std::memory_order_release);
+    return *chosen;
+}
+
+bool in_program_of_ours() noexcept {
+    const bool result = find_program_runtime().runtime != nullptr;
+    return result;
+}
+
+ThreadExceptions thread_exceptions() noexcept {
+    const ThreadExceptions result = process_runtime().thread();
+    return result;
+}
+
+void set_thread_exceptions(const ThreadExceptions& thread) noexcept {
+    process_runtime().set_thread(thread);
 }
 
 void* allocate_storage(const usize bytes) noexcept {
@@ -81,8 +111,8 @@ void write_error(const char* const text, const usize count) noexcept {
 
 void run_terminate_handler() noexcept {
     // Each image has its own C library, and std::set_terminate keeps the
-    // handler there: a shared runtime asks the program's, not its own.
-    void (*const of_program)() = program_terminate();
+    // handler there: every copy of the runtime asks the program's first.
+    void (*const of_program)() = find_program_runtime().terminate;
     if (of_program != nullptr) {
         STXLIB_EARLY_EXIT_WHOLE("the thread's record says the program is stopping");
         of_program();
@@ -95,5 +125,9 @@ void end_process() noexcept {
 }
 
 } // namespace stxlib::exceptions
+
+extern "C" const void* stxlib_exception_runtime_identity() noexcept {
+    return &stxlib::exceptions::own_runtime;
+}
 
 #endif

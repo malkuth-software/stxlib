@@ -41,14 +41,19 @@ because only there can an archive's member be left out of the link.
 ## Which modules are ours
 
 The module that holds the runtime always is: the linker names it, so it is
-known without any setup, whether it is a program or a library under a program
-in another language. Any other module is ours when it uses this very runtime:
+right in a program, and in a library of ours under a program written in
+another language. Any other module:
 
-- Windows: its startup library left a mark, and the mark leads to this
-  runtime (`module_mark.hpp`);
-- macOS and Linux: it links the shared `stxlib_state` that holds this
-  runtime. Where `stxlib_state` is static, each module has a runtime of its
-  own, and they are foreign to each other.
+- Windows: every image of ours carries a mark (`module_mark.hpp`) and may
+  link its own static copy of this runtime. In a program of ours, every
+  marked image is ours, and all copies use the program's thread records and
+  storage (`runtime.hpp`, `ProcessRuntime`), so an exception crosses between
+  them. In another toolchain's program, a marked image is ours only when it
+  reaches this very copy (the shared runtime); two libraries with a static
+  copy each are foreign to each other.
+- macOS and Linux: a module is ours when it links the shared `stxlib_state`
+  that holds this runtime. Where `stxlib_state` is static, each module has a
+  runtime of its own, and they are foreign to each other.
 
 Nothing is registered. Each walk asks the loader, so modules loaded and
 unloaded later, and walks on other threads, need no care: a module with a

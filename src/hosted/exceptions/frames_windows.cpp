@@ -5,13 +5,15 @@
 // handling"; the PE headers, "PE Format". Leaving a frame is in
 // step_windows_<arch>.cpp.
 //
-// Which images are ours. The image holding this runtime always is, whether
-// that is a program, a library under a foreign program, or the shared
-// runtime itself; the linker names it (__ImageBase). Another image is ours
-// when it carries our startup library's mark and the mark leads back to this
-// very runtime. Nothing is registered, so loading, unloading and other
-// threads need no care: the loader's own list is asked (RtlPcToFileHeader),
-// and an image with a frame on this stack cannot be going away.
+// Which images are ours. The image holding this copy of the runtime always
+// is, whether that is a program, a library under a foreign program, or the
+// shared runtime itself; the linker names it (__ImageBase). Another image is
+// ours when it carries our startup library's mark and either the program
+// does too, so that all of them use the program's records (runtime.hpp,
+// ProcessRuntime), or it reaches this very copy. Nothing is registered, so
+// loading, unloading and other threads need no care: the loader's own list
+// is asked (RtlPcToFileHeader), and an image with a frame on this stack
+// cannot be going away.
 
 #include "hosted/exceptions/reading.hpp"
 #include "hosted/exceptions/windows_entries.hpp"
@@ -55,12 +57,13 @@ const ModuleMark* find_mark(const uptr base) noexcept {
 
 } // namespace
 
-void (*program_terminate() noexcept)() {
-    const uptr base = reinterpret_cast<uptr>(GetModuleHandleW(nullptr));
-    if (base == reinterpret_cast<uptr>(&__ImageBase)) return nullptr;
-    const ModuleMark* const mark = find_mark(base);
-    if (mark == nullptr || (*mark).runtime() != stxlib_exception_runtime_identity()) return nullptr;
-    return (*mark).terminate;
+ProgramRuntime find_program_runtime() noexcept {
+    ProgramRuntime result{};
+    const ModuleMark* const mark = find_mark(reinterpret_cast<uptr>(GetModuleHandleW(nullptr)));
+    if (mark == nullptr) return result;
+    result.runtime = static_cast<const ProcessRuntime*>((*mark).runtime());
+    result.terminate = (*mark).terminate;
+    return result;
 }
 
 bool find_module(const uptr address, Module& module) noexcept {
@@ -81,7 +84,8 @@ bool find_module(const uptr address, Module& module) noexcept {
         return true;
     }
     const ModuleMark* const mark = find_mark(base);
-    if (mark == nullptr || (*mark).runtime() != stxlib_exception_runtime_identity()) return true;
+    if (mark == nullptr) return true;
+    if (!in_program_of_ours() && (*mark).runtime() != stxlib_exception_runtime_identity()) return true;
     module.handler = reinterpret_cast<uptr>((*mark).personality);
     module.ours = true;
     return true;

@@ -93,9 +93,14 @@ struct Frame final {
 };
 
 #if defined(_WIN32)
-// terminate of the program's own image, when that is an image of ours other
-// than the runtime's; else null.
-[[nodiscard]] void (*program_terminate() noexcept)();
+struct ProcessRuntime;
+// The runtime the program's own image reaches and that image's terminate,
+// when the program is ours; else nulls.
+struct ProgramRuntime final {
+    const ProcessRuntime* runtime{nullptr};
+    void (*terminate)(){nullptr};
+};
+[[nodiscard]] ProgramRuntime find_program_runtime() noexcept;
 #endif
 // The image holding `address`; false when none does.
 [[nodiscard]] bool find_module(uptr address, Module& module) noexcept;
@@ -197,6 +202,28 @@ struct ThreadExceptions final {
 
 [[nodiscard]] ThreadExceptions thread_exceptions() noexcept;
 void set_thread_exceptions(const ThreadExceptions& thread) noexcept;
+
+// One exception's block: from the heap, or from the reserve (`slot` is then
+// not 0); null when both are out.
+[[nodiscard]] void* take_own_block(usize bytes, u32& slot) noexcept;
+void drop_own_block(void* block, u32 slot) noexcept;
+
+#if defined(_WIN32)
+// Every image of ours may link its own static copy of this runtime. The
+// copies run the same code; what a process must have once is this: the
+// threads' records and the blocks' storage. In a program of ours all copies
+// use the program's, so an exception crosses between its images. In another
+// toolchain's program each copy uses its own, and our libraries there are
+// foreign to each other.
+struct ProcessRuntime final {
+    ThreadExceptions (*thread)() noexcept;
+    void (*set_thread)(const ThreadExceptions& thread) noexcept;
+    void* (*take)(usize bytes, u32& slot) noexcept;
+    void (*drop)(void* block, u32 slot) noexcept;
+};
+[[nodiscard]] const ProcessRuntime& process_runtime() noexcept;
+[[nodiscard]] bool in_program_of_ours() noexcept;
+#endif
 
 // Storage aligned to 16, from STXlib's allocator; null when there is none.
 [[nodiscard]] void* allocate_storage(usize bytes) noexcept;

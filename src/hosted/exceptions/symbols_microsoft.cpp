@@ -10,13 +10,6 @@
 
 #include "hosted/windows/msvc_runtime/runtime_state.hpp"
 
-namespace {
-
-// Any variable of this runtime would do: its address tells runtimes apart.
-constinit const stxlib::u8 runtime_identity = 1;
-
-} // namespace
-
 namespace stxlib::exceptions {
 
 // No other runtime's exception enters our code here: the personality below
@@ -34,10 +27,6 @@ void rethrow_foreign(Header* const header) noexcept {
 } // namespace stxlib::exceptions
 
 extern "C" {
-
-const void* stxlib_exception_runtime_identity() noexcept {
-    return &runtime_identity;
-}
 
 void* __cxa_allocate_exception(const stxlib::usize bytes) noexcept {
     void* const result = stxlib::exceptions::allocate_object(bytes);

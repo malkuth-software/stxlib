@@ -3,11 +3,11 @@
 // The mark that tells our images from others on Windows. The startup library
 // puts one in every image linked with our toolchain (src/hosted/
 // windows_msvc_startup/sections.cpp), in its own section: how that image
-// names our personality, which runtime it reaches, and its own C library's
-// terminate, which holds the handler that image's code set. Two images are one
-// program's only when both reach the same runtime; an image with a runtime
-// of its own is foreign to this one. No headers of the C++ library, which
-// the startup library is built before.
+// names our personality, the runtime it reaches (its own static copy, or a
+// shared one), and its own C library's terminate, which holds the handler
+// that image's code set. The magic number changes with the layout of the
+// runtime's records, so an image built with another layout is foreign. No
+// headers of the C++ library, which the startup library is built before.
 
 namespace stxlib::exceptions {
 
@@ -26,6 +26,6 @@ struct ModuleMark final {
 extern "C" {
 // The language handler clang names in every function with a landing pad.
 int __stx_personality_v1(void* record, void* frame, void* context, void* dispatcher) noexcept;
-// The address of a variable of the runtime this image reaches.
+// The runtime this image reaches (runtime.hpp, ProcessRuntime).
 const void* stxlib_exception_runtime_identity() noexcept;
 }
