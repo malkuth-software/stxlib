@@ -4517,6 +4517,7 @@ int main(void) {
     stxmac_helper_NSMinY();
     stxmac_helper_NSRectToCGRect();
     stxmac_helper_NSWidth();
+    printf("instance\tNSObject\t%s\n", @encode(NSObject));
     printf("encode\t%s\t%s %s %s\n", "NSObject +version", @encode(NSInteger), @encode(id), @encode(SEL));
     printf("encode\t%s\t%s %s %s\n", "NSArray +array", @encode(id), @encode(id), @encode(SEL));
     printf("encode\t%s\t%s %s %s %s %s\n", "NSArray +arrayWithObjects:count:", @encode(id), @encode(id), @encode(SEL), @encode(id const __unsafe_unretained *), @encode(NSUInteger));

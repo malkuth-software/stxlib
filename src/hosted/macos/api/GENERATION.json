@@ -1,7 +1,7 @@
 {
  "command": "python3 -I tools/macos_api/generate.py",
  "compiler": "Homebrew clang version 23.1.7",
- "generator_commit": "4b3bad7919413f7af19344908d1675599b63ceee",
+ "generator_commit": "685b3baa55411d5d569a4860212c49c9ff33c7cb",
  "generator_tree_dirty": false,
  "host": {
   "machine": "arm64",
@@ -10,9 +10,9 @@
  "inputs": {
   "tools/macos_api/PIN.json": "9b90d503b4d02a90777edd282fe0645f6ffe63c4072bbfa4408a060e9e0e51c4",
   "tools/macos_api/ast_stream.py": "0c5fe5be89e03640e3f6928fbaf6ccb210955edf96beb6f0dfc56ff501723ba9",
-  "tools/macos_api/emit.py": "48301a7c436bdbb3dac923f37abaa2d2bb27b5176ba86697a8d36619f97fd838",
-  "tools/macos_api/generate.py": "87c439bbadf9366e176acc93ec3d3826ec497def186b8922540b65256be1a89d",
-  "tools/macos_api/model.py": "6bd51750254b7f1dead33283ace49c0e8a62b0d14523663742564855343de159",
+  "tools/macos_api/emit.py": "302cc5c9ea63dbb89a89e245f366581ea1358981eb169fd296e96bf2e59d791c",
+  "tools/macos_api/generate.py": "13ad64ca1705b82dde6412bbbd55d7e4833a80f86207585ee1a4c269b5f00cc0",
+  "tools/macos_api/model.py": "594dc9012d1d270f2e4d4d921b37f715a95f43de963c7a8c2f2ac90c55b1092f",
   "tools/macos_api/probes.py": "af6bdd20898c9b9f52c95bff4b03a84008449b1d7f6f018ce8d6ee3295476f85",
   "tools/macos_api/roots.txt": "ad879330241c4760b495bfed744eb353da72027adf292cfdaaf287df33f7a8ee",
   "tools/macos_api/scan.py": "e92047a95a473ff107c1d836a8911c96217c0e96048db03dc465b6d23a6ad915",
@@ -21,7 +21,7 @@
  "method": "Go method: facts observed by our generator on our own Mac against the installed SDK (CrossCompileOSX provenance/policy.json, amendment_4)",
  "minimum_macos": "14.0",
  "outputs": {
-  "check/facts_check.mm": "97ed863970a5f8a6021b87c587693c94bcbeed23f0d6463a2d06869e03eae334",
+  "check/facts_check.mm": "16a5735b14a0bfd72c3590342ada60cbb8b74d2d56bb049caddbb7fe68ba3635",
   "check/layout_check.mm": "e6aca31322930afbfc9430bdbb72ab664eb3c06ad7188d0d44292082d0316f81",
   "facts.json": "a64075b91883c9a063cc890f537520bf65ca7d9888619c2d95f8ec5f7ade1063",
   "frameworks/AppKit.framework/INSTALL_NAME": "4a1d7f82e3ef23946ae6c98c1aa3f0f0a4f7977bb9d4430c673487d20c145659",
