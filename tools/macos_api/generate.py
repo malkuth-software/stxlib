@@ -134,7 +134,7 @@ HELPERS = {
 # Function-like macros we write ourselves, each solved from the SDK macro's observed behaviour:
 # `bits` and `predicate` over every 16-bit input of the argument type, `filler` by sentinels per
 # argument, `lvalue0` by the address its expansion designates, `initializer` by the bytes of an
-# object it initializes; `call` names a library function of the SDK, and the facts program compares
+# object it initializes, `field` by which word of a numbered record it reads; `call` names a library function of the SDK, and the facts program compares
 # what the two calls return.
 FORMS = {
     'WIFEXITED': {'family': 'predicate', 'argument': 'int'},
@@ -159,6 +159,10 @@ FORMS = {
     'PTHREAD_ONCE_INIT': {'family': 'initializer', 'type': 'pthread_once_t'},
     'MB_CUR_MAX': {'family': 'call', 'function': '___mb_cur_max', 'parameters': (), 'result': 'size_t'},
     'MB_CUR_MAX_L': {'family': 'call', 'function': '___mb_cur_max_l', 'parameters': ('locale',), 'result': 'size_t'},
+    '__darwin_arm_thread_state64_get_pc': {'family': 'field', 'record': 'struct __darwin_arm_thread_state64'},
+    '__darwin_arm_thread_state64_get_sp': {'family': 'field', 'record': 'struct __darwin_arm_thread_state64'},
+    '__darwin_arm_thread_state64_get_fp': {'family': 'field', 'record': 'struct __darwin_arm_thread_state64'},
+    'assert': {'family': 'assert', 'function': '__assert_rtn'},
 }
 
 
@@ -358,6 +362,10 @@ class Run:
                 statements.append('stxmac_p("form:%s", (const void *)&(%s()));' % (name, name))
             elif name in self.tokens and form['family'] == 'initializer':
                 statements.append('{ static %s v = %s; stxmac_b("form:%s", &v, sizeof v); }' % (form['type'], name, name))
+            elif name in self.tokens and form['family'] == 'field':
+                statements.append('{ %s k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) '
+                                  '{ __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } '
+                                  'stxmac_u("form:%s", (__UINT64_TYPE__)%s(k), 0); }' % (form['record'], name, name))
             elif name in self.tokens and form['family'] == 'call':
                 argument = '((locale_t)0)' if form['parameters'] else ''
                 statements.append('stxmac_u("form:%s", (__UINT64_TYPE__)%s%s, 0);' % (name, name, argument))
@@ -384,6 +392,7 @@ class Run:
         function an lvalue calls, the records a member name lives in."""
         roots = {FORMS[name][key] for name in FORMS if name in self.tokens for key in ('type', 'function')
                  if key in FORMS[name]}
+        roots |= {FORMS[name]['record'].split()[-1] for name in FORMS if name in self.tokens and 'record' in FORMS[name]}
         for arch in self.pin['architectures']:
             values = self.facts[arch]['values']
             for name, entry in self.classes.items():
@@ -576,6 +585,19 @@ class Run:
                 text = self.initializer_text(name, form, arch)
                 if text:
                     out[name] = {'text': text, 'domain': 'system', 'deps': {('typedef', form['type'])}}
+            elif form['family'] == 'field':
+                observed = values.get('form:' + name)
+                if observed is None:
+                    continue
+                offset = 8 * (observed[1] - 1)
+                record = self.models[(arch, language)].records.get(form['record'])
+                paths = [path for path in (field_paths(record, '') if record else ())
+                         if values.get('offset:%s:%s' % (form['record'], path), ('', -1))[1] == offset]
+                if len(paths) != 1:
+                    self.report.append('form %s on %s: %d fields at offset %d' % (name, arch, len(paths), offset))
+                    continue
+                out[name] = {'text': '#define %s(state) ((state).%s)' % (name, paths[0]), 'domain': 'system',
+                             'deps': {('record', form['record'])}}
             elif form['family'] == 'call':
                 if form['function'] not in self.models[(arch, language)].functions:
                     self.report.append('form %s on %s: the SDK declares no %s' % (name, arch, form['function']))
@@ -697,7 +719,7 @@ class Run:
                                                            ['stxmac/system.h'])
         for header in self.headers:
             domain = 'frameworks' if self.header_domain(header) == 'frameworks' else 'system'
-            files['include/' + header] = wrapper_text(header, domain)
+            files['include/' + header] = assert_text() if header == 'assert.h' else wrapper_text(header, domain)
         files['install_names.json'] = json.dumps(self.install_table(), indent=1, sort_keys=True) + '\n'
         for framework, path in sorted(self.install_table()['frameworks'].items()):
             files['frameworks/%s.framework/INSTALL_NAME' % framework] = path + '\n'
@@ -985,6 +1007,14 @@ def header_text(guard: str, domain: str, chunks: list, includes: list) -> str:
 def wrapper_text(header: str, domain: str) -> str:
     return ('/* <%s>: STXlib\'s macOS declarations. Generated by tools/macos_api/generate.py; do not edit. */\n'
             '#pragma once\n#include <stxmac/%s.h>\n' % (header, domain))
+
+
+def assert_text() -> str:
+    """<assert.h>, which C defines to follow NDEBUG at each inclusion."""
+    return ('/* <assert.h>: STXlib\'s macOS declarations. Generated by tools/macos_api/generate.py; do not edit. */\n'
+            '#include <stxmac/system.h>\n#undef assert\n#ifdef NDEBUG\n#define assert(condition) ((void)0)\n#else\n'
+            '#define assert(condition) \\\n'
+            '    ((condition) ? (void)0 : __assert_rtn(__func__, __FILE__, __LINE__, #condition))\n#endif\n')
 
 
 def write_tree(out: pathlib.Path, files: dict) -> None:
