@@ -1,0 +1,14 @@
+outside a catch 0
+captured 1 live 1
+copies compare 1
+rethrown 1 live 1
+captured object unchanged by a rethrown copy 99
+one pointer left live 1
+none left live 0
+made 2
+different pointers compare 0
+made standard made error
+outer outer
+nested inner
+scalar 7 uncaught 0
+live at end 0

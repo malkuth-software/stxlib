@@ -1,0 +1,19 @@
+which 0 4078 2042 6005 5209 5000
+which2 1116 3004 9000 9000 8011
+registers 50518 393283
+nested 0 5 105 3213542135421
+during-cleanup 120 16
+by-value 2212
+loops 166
+constructing 8 1
+uncaught 10 0
+captured 170 1 1 0 0 1
+captured-pointer 217
+rethrown 1239
+classified 10421007 20411007 30001007
+passed-on 5 11
+crowded 69462
+frames -9 45
+library 1 2 3
+inside-foreign 42
+threads 86000 86000 86000 86000

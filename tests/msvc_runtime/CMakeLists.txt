@@ -12,6 +12,9 @@
 #           -DGUI_FORMS_OWN_RUNTIME_SOURCE=<STXlib with crt/ and api/ headers>
 #           -DGUI_FORMS_LIBCXX_PREFIX=<libc++ built against them, _LIBCPP_NO_VCRUNTIME>
 #           -DSTXLIB_LLVM_LIBC_SOURCE=<the pinned LLVM source's libc folder>
+#   For STXlib's own exceptions the ours side is configured with
+#   GUI_FORMS_WINDOWS_TARGET=<arch>-stx-windows-msvc in the environment and a
+#   compiler that has that target; the oracle side stays on pc.
 # The oracle side links what the toolchain links by default (Microsoft's
 # startup objects, vcruntime140.dll, msvcp140.dll for exception_ptr, the
 # UCRT). The ours side drops every Microsoft runtime library, C and C++, and
@@ -165,6 +168,13 @@ target_link_libraries(cross_dll_library PRIVATE stx_msvc_startup stxlib_msvc_run
 target_link_options(cross_dll_library PRIVATE "LINKER:/ENTRY:_DllMainCRTStartup")
 add_ours_case(case_cross_dll_shared "${suite_dir}/cases/cross_dll.cpp" stxlib_msvc_runtime)
 target_link_libraries(case_cross_dll_shared PRIVATE cross_dll_library)
+
+# The exception program every platform runs (tests/exceptions), against its
+# one expected output.
+add_ours_case(case_exceptions "${suite_dir}/../exceptions/conformance.cpp" stxlib_msvc_runtime_static)
+add_ours_case(case_exceptions_shared "${suite_dir}/../exceptions/conformance.cpp" stxlib_msvc_runtime)
+# Which exception runtime the trees hold, for run_conformance.py.
+file(WRITE "${CMAKE_BINARY_DIR}/bin/target.txt" "${STXLIB_WINDOWS_TRIPLE}\n")
 
 # c_dll: two images, each with its own copy of the C library and its heap
 # (compared with the oracle, like cross_dll).

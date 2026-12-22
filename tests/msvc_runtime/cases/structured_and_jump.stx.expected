@@ -1,0 +1,16 @@
+filter accepting sees e0000001
+handler got e0000001
+filter inner sees e0000002
+filter outer sees e0000002
+outer handler
+resume filter sees e0000001
+resumed after the raise
+finally abnormal=1
+handler after finally
+body
+finally abnormal=0
+setjmp returned 0 in round 0
+setjmp returned 5 in round 1
+finally on longjmp abnormal=1
+setjmp returned 7 in round 2
+setjmp returned 1 in round 3

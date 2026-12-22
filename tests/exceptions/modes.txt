@@ -1,0 +1,13 @@
+# The programs' modes that end the process, one per line, for the CMake tests
+# (CMakeLists.txt) and the Windows runner (tools/msvc_runtime/run_conformance.py):
+#   mode|what stdout holds after "before the throw"|a pattern the report on stderr must match
+# A destructor or a handler that must not run prints a line, so an exception
+# that unwound first, or crossed a frame that is not ours, shows.
+uncaught||nothing in our code catches this.*type .*Both.*0x
+foreign||(nothing in our code catches this|has no unwind entry).*type .*0x
+noexcept||(left a function declared noexcept|leave a function declared noexcept|std::terminate was called).*type .*Both.*0x
+destructor||(left a function declared noexcept|leave a function declared noexcept|std::terminate was called).*type .*Both.*0x
+cleanup_throw||(left a function declared noexcept|leave a function declared noexcept|std::terminate was called).*type .*Both.*0x
+rethrow_nothing||a bare throw with no exception being handled
+rethrow_empty||(an empty exception_ptr was rethrown|std::terminate was called)
+terminate_handler|terminate handler sees 42|nothing in our code catches this.*type .*0x
