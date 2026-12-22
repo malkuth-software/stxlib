@@ -536,24 +536,40 @@ private:
     bool ended_ = false;
 };
 
+// llvm-libc's parser takes an argument for %%, which has none, and would
+// then store every later value through the wrong pointer. So %% is matched
+// here, and a new parser goes on behind it with the arguments not yet used:
+// `arguments` is advanced beside the parser's own copy.
 template <class Source>
 int scan(Source& reader, const char* const text, ArgList& arguments) noexcept {
-    scanf_core::Parser<ArgList> parser(text, arguments);
     int status = scanf_core::READ_OK;
     // Conversions completed (for the EOF rule) and assignments (the result).
     int completed = 0;
     int assigned = 0;
-    for (scanf_core::FormatSection section = parser.get_next_section();
-         !section.raw_string.empty() && status == scanf_core::READ_OK; section = parser.get_next_section()) {
-        if (section.has_conv) {
+    const char* rest = text;
+    while (*rest != '\0' && status == scanf_core::READ_OK) {
+        if (rest[0] == '%' && rest[1] == '%') {
+            // White space before it is skipped (C17 7.21.6.2, paragraph 8).
+            status = scanf_core::raw_match(&reader, " %");
+            rest = rest + 2;
+            continue;
+        }
+        scanf_core::Parser<ArgList> parser(rest, arguments);
+        while (*rest != '\0' && status == scanf_core::READ_OK && !(rest[0] == '%' && rest[1] == '%')) {
+            const scanf_core::FormatSection section = parser.get_next_section();
+            if (rest[0] == '%' && (section.flags & scanf_core::FormatFlags::NO_WRITE) == 0) {
+                static_cast<void>(arguments.next_var<void*>());
+            }
+            rest = rest + section.raw_string.size();
+            if (!section.has_conv) {
+                status = scanf_core::raw_match(&reader, section.raw_string);
+                continue;
+            }
             status = scanf_core::convert(&reader, section);
-            const bool counted = section.conv_name != 'n' && section.conv_name != '%';
-            if (counted && status == scanf_core::READ_OK) {
+            if (section.conv_name != 'n' && status == scanf_core::READ_OK) {
                 completed = completed + 1;
                 if ((section.flags & scanf_core::FormatFlags::NO_WRITE) == 0) assigned = assigned + 1;
             }
-        } else {
-            status = scanf_core::raw_match(&reader, section.raw_string);
         }
     }
     if (status != scanf_core::READ_OK && completed == 0 && reader.ended()) return EOF;
