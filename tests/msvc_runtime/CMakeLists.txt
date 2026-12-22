@@ -58,6 +58,7 @@ set(conformance_cases
     destructor_throw
     noexcept_violation
     exception_pointer
+    exception_pointer_strings
     structured
     rtti
     threads
@@ -190,3 +191,10 @@ add_ours_case(case_c_text "${suite_dir}/cases/c_text.cpp" stxlib_msvc_runtime_st
 # and parses UTF-8 only in a UTF-8 locale.
 add_ours_case(case_c_rules "${suite_dir}/cases/c_rules.cpp" stxlib_msvc_runtime_static)
 add_ours_case(case_c_heap_guard "${suite_dir}/cases/c_heap_guard.cpp" stxlib_msvc_runtime_static)
+
+# exception_pointer_header: an exception class thrown only from a
+# precompiled header, whose catchable type clang may emit without its copy
+# constructor (cases/exception_pointer_header.hpp says when). Checked
+# against its .expected file: vcruntime would copy the same bits.
+add_ours_case(case_exception_pointer_header "${suite_dir}/cases/exception_pointer_header.cpp" stxlib_msvc_runtime_static)
+target_precompile_headers(case_exception_pointer_header PRIVATE "${suite_dir}/cases/exception_pointer_header.hpp")

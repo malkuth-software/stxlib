@@ -39,6 +39,7 @@ CASES = [
     "destructor_throw",
     "noexcept_violation",
     "exception_pointer",
+    "exception_pointer_strings",
     "structured",
     "rtti",
     "threads",
@@ -57,7 +58,7 @@ CASES = CASES + ["c_format", "c_threads", "c_spawn"]
 SHARED_ONLY_CASES = ["cross_dll", "c_dll"]
 
 # Cases with an expected output in the suite instead of an oracle run.
-EXPECTED_CASES = ["c_text", "c_rules", "c_heap_guard"]
+EXPECTED_CASES = ["c_text", "c_rules", "c_heap_guard", "exception_pointer_header"]
 
 CASES_DIR = pathlib.Path(__file__).resolve().parents[2] / "tests" / "msvc_runtime" / "cases"
 

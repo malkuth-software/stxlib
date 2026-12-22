@@ -19,6 +19,13 @@
 // destroys it with the ThrowInfo's destructor when the last reference
 // goes. A structured exception captured under -EHa keeps only its record.
 //
+// The copy constructor is the one the compiler wrote into the catchable
+// type; a class entry without one is copied bit for bit, as vcruntime does.
+// Clang leaves it out when the throw was analysed only in a precompiled
+// header or module (llvm/llvm-project issue 53486): the bitwise copy then
+// shares the object's heap text, and the second destruction frees it twice
+// (tests/msvc_runtime/cases/exception_pointer_header.cpp).
+//
 // Storage comes from the process heap (HeapAlloc on GetProcessHeap,
 // Microsoft Learn), released only here. When a block cannot be allocated,
 // the exception_ptr refers to one permanent block holding std::bad_alloc,
