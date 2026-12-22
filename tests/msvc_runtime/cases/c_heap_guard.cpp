@@ -42,22 +42,31 @@ constexpr DWORD fast_fail_status = 0xC0000409u;
 // before main returns.
 int ending_case = 0;
 
+// The same pointer, which the compiler can no longer follow to its malloc.
+// Without this an optimised build removes a block that is only allocated
+// and released, both releases with it, and the case tests nothing.
+void* unseen(void* const block) {
+    void* volatile kept = block;
+    void* const result = kept;
+    return result;
+}
+
 // One "-at-end" case's misuse, from the TLS callback. Returning means the
 // heap accepted the pointer; the child then ends with status 0.
 void misuse_at_end(const int which) {
     if (which == 1) {
         void* const foreign = HeapAlloc(GetProcessHeap(), 0, 256);
-        if (foreign != nullptr) free(foreign);
+        if (foreign != nullptr) free(unseen(foreign));
     }
     if (which == 2) {
-        void* const block = malloc(256);
+        void* const block = unseen(malloc(256));
         free(block);
         free(block);
     }
     if (which == 3) {
         // Every path the allocator has for this size takes a lock, so once
         // the process is ending the exit arena serves it.
-        void* const block = malloc(5000000);
+        void* const block = unseen(malloc(5000000));
         free(block);
         free(block);
     }
@@ -72,8 +81,8 @@ void NTAPI at_end(PVOID const module, const DWORD reason, PVOID const reserved) 
 // Each case hands one heap entry a pointer it must refuse; returning from
 // it means the entry accepted the pointer.
 void misuse(const char* const name) {
-    unsigned char* const block = static_cast<unsigned char*>(malloc(256));
-    unsigned char* const other = static_cast<unsigned char*>(malloc(256));
+    unsigned char* const block = static_cast<unsigned char*>(unseen(malloc(256)));
+    unsigned char* const other = static_cast<unsigned char*>(unseen(malloc(256)));
     if (block == nullptr || other == nullptr) _exit(2);
     memset(block, 0x5A, 256);
     const char* const at_end_names[] = {"free-foreign-at-end", "free-twice-at-end", "free-arena-twice-at-end"};
@@ -102,7 +111,7 @@ void misuse(const char* const name) {
     }
     if (strcmp(name, "free-stack") == 0) {
         alignas(64) unsigned char stack[64] = {};
-        free(stack);
+        free(unseen(stack));
     }
     if (strcmp(name, "realloc-freed") == 0) {
         free(other);
@@ -111,7 +120,7 @@ void misuse(const char* const name) {
     if (strcmp(name, "realloc-interior") == 0) static_cast<void>(realloc(block + 48, 8));
     if (strcmp(name, "msize-interior") == 0) static_cast<void>(_msize(block + 48));
     if (strcmp(name, "aligned-free-interior") == 0) {
-        unsigned char* const aligned = static_cast<unsigned char*>(_aligned_malloc(256, 64));
+        unsigned char* const aligned = static_cast<unsigned char*>(unseen(_aligned_malloc(256, 64)));
         if (aligned == nullptr) _exit(2);
         _aligned_free(aligned + 64);
     }
