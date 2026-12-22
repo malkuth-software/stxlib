@@ -163,6 +163,43 @@ void return_is_ended_and_slots_reuse() {
     }
 }
 
+// A thread-local object that owns a block and releases it as its thread
+// ends, which may be after the run left its slot.
+class ThreadBlock final {
+public:
+    ThreadBlock() noexcept : block_(stxlib::memory::allocate(4096, 16)) {}
+    ~ThreadBlock() { stxlib::memory::release(block_); }
+    ThreadBlock(const ThreadBlock&) = delete;
+    ThreadBlock& operator=(const ThreadBlock&) = delete;
+    [[nodiscard]] bool made() const noexcept { return block_ != nullptr; }
+
+private:
+    void* block_{nullptr};
+};
+
+void keeps_a_thread_block(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    thread_local ThreadBlock kept{};
+    (*static_cast<Spin*>(context)).reached.store(kept.made() ? 1 : 2, std::memory_order_release);
+}
+
+// The class: runs let go one after another, faster than their threads end
+// and with thread-local blocks still out, never leave a start without a
+// slot.
+void a_leaving_run_never_refuses_a_start() {
+    for (int round = 0; round < 128; ++round) {
+        Spin spin;
+        ManagedThread thread;
+        CHECK(thread.start(&keeps_a_thread_block, &spin, ManagedThreadBudget{}).succeeded());
+        // No sleep: the next start comes as soon as this run is reclaimed.
+        const IntervalTime started = IntervalTime::now();
+        while (!thread.reclaimed() && !(reclaim_limit < IntervalTime::now().since(started))) {
+        }
+        CHECK(thread.reclaimed());
+        CHECK(spin.reached.load(std::memory_order_acquire) == 1);
+    }
+}
+
 // Every run stuck at once, half of them spinning and half parked: the
 // supervisor still condemns each by its deadline (it never waits on
 // content), kills the parked ones, abandons the spinning ones, and those
@@ -587,6 +624,7 @@ int main() {
     spin_is_abandoned_then_reclaimed();
     safe_points_kill();
     return_is_ended_and_slots_reuse();
+    a_leaving_run_never_refuses_a_start();
     supervisor_outlives_stuck_runs();
     missed_heartbeat_is_killed();
 #if !defined(__EMSCRIPTEN__)
