@@ -997,14 +997,28 @@ Slot* take_slot(Registry& known) noexcept {
 // How long a start waits for a leaving slot (below) before it refuses.
 constexpr Duration leaving_wait = Duration::milliseconds(200);
 
-// Whether some slot is held only by its run, reclaimed, whose thread is
-// ending: the supervisor's next look frees it.
+// Whether some slot its owner let go is about to be freed: its run is
+// reclaimed and its thread is ending, or its thread is gone and nothing of
+// its arena is out. A thread that is still ending may have blocks out and
+// give them back as it ends (its thread-local objects: on Windows after
+// the run left), so a held arena counts as leaving until the thread is
+// gone; blocks still out after that are another thread's, with no end to
+// wait for.
 bool slot_leaving(const Registry& known) noexcept {
     for (u32 index = 0; index < known.slot_count; ++index) {
         const Slot& slot = slot_at(known, index);
-        if (slot.phase.load(std::memory_order_acquire) != static_cast<u32>(Phase::live)) continue;
+        const u32 phase = slot.phase.load(std::memory_order_acquire);
+        // Free, but its generation has not moved on: the last holder is
+        // giving its pages back (drop_holder).
+        if (phase == static_cast<u32>(Phase::free) &&
+            (known.generations[index].load(std::memory_order_acquire) & 1U) != 0) {
+            return true;
+        }
+        if (phase != static_cast<u32>(Phase::live)) continue;
         if (slot.reclaimed_done.load(std::memory_order_acquire) == 0) continue;
-        if (slot.holders.load(std::memory_order_acquire) != run_holds) continue;
+        const u32 holders = slot.holders.load(std::memory_order_acquire);
+        if ((holders & owner_holds) != 0) continue;
+        if ((holders & run_holds) == 0 && slot.arena.in_use.load(std::memory_order_acquire) != 0) continue;
         return true;
     }
     return false;
