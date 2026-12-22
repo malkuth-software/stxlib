@@ -98,6 +98,8 @@ RUNTIME_SYMBOLS = [
     '__dyld_get_image_header', '__dyld_image_count', '__dyld_get_image_vmaddr_slide', '__dyld_find_unwind_sections',
     '___error', '_dladdr', '_dlsym', '_dlopen', '_dlclose', '_dlerror', '__availability_version_check',
     '_dispatch_once', '_dispatch_once_f',
+    # libSystem's, which no SDK header declares; STXlib declares them itself (atomic_wait_macos.cpp).
+    '___ulock_wait', '___ulock_wake',
 ]
 RUNTIME_SYMBOLS_X86_64 = ['_objc_msgSend_stret', '_objc_msgSend_fpret', '_objc_msgSend_fp2ret',
                           '_objc_msgSendSuper2_stret']
