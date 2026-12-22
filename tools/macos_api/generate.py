@@ -70,6 +70,7 @@ RESOURCE_HEADERS = {
     'avxintrin.h', 'avx2intrin.h', 'intrin.h', 'stdckdint.h', '__stddef_max_align_t.h',
     # The runtimes' own, built from LLVM's source with the target's libc++ (tools/macos_runtimes).
     'libunwind.h', '__libunwind_config.h', 'unwind_itanium.h', 'unwind_arm_ehabi.h',
+    'mach-o/compact_unwind_encoding.h',
 }
 # What the compiler emits calls or references to without any header naming them (ARC, blocks,
 # literals, message sends, stack protection, thread-local variables, @available): their
