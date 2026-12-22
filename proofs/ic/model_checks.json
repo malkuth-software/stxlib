@@ -351,7 +351,7 @@
       "declaration_sha256": "25bff32fb4e14f0ca72ef852d965bea982e85911c7a73ea5227c56361fbd5069",
       "sources": {
         "proofs/genmc/stxlib_managed_thread.c": "754dc319d895af314278b8cad72e6baec3cdbeba12584c4996457636eb74f852",
-        "src/core/managed_thread.cpp": "38bb58051f5fb99aad14df44b4fa6821e670f0eae9fd2aae6797ed155e989e57",
+        "src/core/managed_thread.cpp": "250ff37463879450be8697a1f54ba90efc9ef471e4685b956c0a62678d4cd4e8",
         "src/core/managed_arena.cpp": "27a6b0d66fe2271162633efea2d66c430d455142110db1d519e85165b2c535bb",
         "src/core/managed_slot.hpp": "7837ffee0b654b6df19ef0b483404b38014aee0188ed2ff14e084bf88c3c36d9",
         "include/stxlib/managed_thread.hpp": "7a827c7796d6c3ee57e0e904edcf95f99c321c7ae78f817894926e1bd950206c"
@@ -369,13 +369,13 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.29s"
+          "last_line": "Total wall-clock time: 0.34s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.04s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=3 proofs/genmc/stxlib_managed_thread.c",
@@ -393,13 +393,13 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=5 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.05s"
+          "last_line": "Total wall-clock time: 0.04s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=6 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.04s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=7 proofs/genmc/stxlib_managed_thread.c",
@@ -411,37 +411,37 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=8 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.04s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=9 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.04s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=10 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.05s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=11 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.05s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_RELAXED_HANDSHAKE proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.04s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=2 -DBROKEN_LOAD_THEN_STORE proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.04s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=3 -DBROKEN_PLAIN_STATE proofs/genmc/stxlib_managed_thread.c",
@@ -453,49 +453,49 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=4 -DBROKEN_RELAXED_REGION proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.06s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=5 -DBROKEN_PLAIN_ABANDON proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.05s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=6 -DBROKEN_RELAXED_ARENA proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.05s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=7 -DBROKEN_RELAXED_BREAK proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.05s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=8 -DBROKEN_LEDGER_LOAD_THEN_STORE proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.05s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=9 -DBROKEN_RELAXED_RECLAIMED proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.04s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=10 -DBROKEN_RELAXED_REGISTER proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.04s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=11 -DBROKEN_NO_WAIT proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.05s"
+          "last_line": "Total wall-clock time: 0.03s"
         }
       ]
     },
