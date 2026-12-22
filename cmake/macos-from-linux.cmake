@@ -189,7 +189,9 @@ foreach(_stxmac_find_root IN LISTS STXMAC_FIND_ROOTS)
     file(TO_CMAKE_PATH "${_stxmac_find_root}" _stxmac_find_root)
     list(APPEND CMAKE_FIND_ROOT_PATH "${_stxmac_find_root}")
 endforeach()
-set(CMAKE_SYSTEM_FRAMEWORK_PATH "/frameworks")
+# CMAKE_FRAMEWORK_PATH and not the SYSTEM one, which CMake's Darwin platform
+# file sets after this.
+set(CMAKE_FRAMEWORK_PATH "/frameworks")
 set(CMAKE_SYSTEM_PREFIX_PATH "/")
 set(CMAKE_FIND_FRAMEWORK FIRST)
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
