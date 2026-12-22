@@ -265,14 +265,15 @@ class Run:
                              {name: 'auto stxmac_mt_%s = (%s);' % (name, name) for name in candidates})
         types = probes.declared_types(self.toolchain, arch, 'objc', self.umbrella, work, 'mt',
                                       {name: 'auto stxmac_mt_%s = (%s);' % (name, name) for name in typed})
+        # A string literal is an lvalue too, so the literals are told apart first.
+        strings = probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'st',
+                               {name: 'constexpr const char stxmac_st_%s[] = %s;' % (name, name) for name in typed})
         aliases = probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'la',
-                               {name: 'constexpr const void *stxmac_la_%s = &(%s);' % (name, name) for name in typed})
+                               {name: 'constexpr const void *stxmac_la_%s = &(%s);' % (name, name)
+                                for name in typed if name not in strings})
         lvalues = probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'lf',
                                {name: 'void *stxmac_lf_%s() { return (void *)&(%s); }' % (name, name)
-                                for name in typed if name not in aliases})
-        strings = probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'st',
-                               {name: 'constexpr const char stxmac_st_%s[] = %s;' % (name, name)
-                                for name in typed if name not in aliases and name not in lvalues})
+                                for name in typed if name not in strings and name not in aliases})
         self.classes = {}
         for name in sorted(typed):
             qualified, canonical = types.get(name, ('', ''))
@@ -698,6 +699,7 @@ class Run:
                 if item['kind'] in ('alias',):
                     symbol = item.get('symbols', {}).get(arch)
                     if not symbol:
+                        self.report.append('macro %s on %s: an lvalue no exported symbol names' % (name, arch))
                         continue
                     item['symbol'] = symbol
                 if item['kind'] == 'member':
