@@ -26,6 +26,11 @@ TraceThreadReading read_trace_thread_t::operator()(const usize place, const Muta
     return reading;
 }
 
+usize read_trace_counts_t::operator()(const usize place, const MutableView<TraceCount> room) const noexcept {
+    const usize given = read_counts(place, room);
+    return given;
+}
+
 TraceClock trace_clock_t::operator()() const noexcept {
     const TraceClock clock = read_clock(IntervalTime::now().count_nanoseconds());
     return clock;

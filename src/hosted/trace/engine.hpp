@@ -49,11 +49,12 @@ struct CallCount final {
     u64 subject;
     u32 frame;
     u32 calls; // muted_calls once muted
+    u64 total; // every call since the trace began, the muted ones too
 };
 
 inline constexpr usize event_capacity = 65536;  // a thread's newest events, 1 MiB
 inline constexpr usize open_capacity = 1024;    // deeper functions are counted, not kept
-inline constexpr usize count_capacity = 4096;
+inline constexpr usize count_capacity = 16384;
 inline constexpr usize count_probes = 8;
 inline constexpr usize thread_capacity = 64;
 inline constexpr u32 muted_calls = u32_max;

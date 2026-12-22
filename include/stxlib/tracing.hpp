@@ -82,6 +82,21 @@ struct read_trace_thread_t final {
 };
 inline constexpr read_trace_thread_t read_trace_thread{};
 
+// How often one thread has called a function since the trace began: every
+// call, those made while it is muted and those whose events are overwritten
+// included.
+struct TraceCount final {
+    uptr function; // as TraceEvent::function
+    u64 calls;
+};
+// Functions counted on each thread; the calls of later ones are not.
+inline constexpr usize trace_count_capacity = 16384;
+// Copies one thread's counts into `room`, in no order, and returns how many.
+struct read_trace_counts_t final {
+    [[nodiscard]] usize operator()(usize place, MutableView<TraceCount> room) const noexcept;
+};
+inline constexpr read_trace_counts_t read_trace_counts{};
+
 // The clock of TraceEvent::ticks against IntervalTime: both read when the
 // trace began and again now. An event's time is begin_nanoseconds plus
 // (ticks - begin_ticks) * (now_nanoseconds - begin_nanoseconds) /

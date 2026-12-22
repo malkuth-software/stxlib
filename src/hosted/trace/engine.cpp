@@ -51,16 +51,18 @@ void write_event(ThreadTrace& thread, const u64 ticks, const u64 subject, const 
     const Trace& trace = program_trace();
     const u32 frame = __atomic_load_n(&trace.frame, __ATOMIC_RELAXED);
     const u64 mixed = (subject >> 2) * 0x9E3779B97F4A7C15ULL;
-    const usize first = static_cast<usize>(mixed >> 52);
+    const usize first = static_cast<usize>(mixed >> 50);
     for (usize probe = 0; probe < count_probes; ++probe) {
         CallCount& count = thread.counts[(first + probe) % count_capacity];
         if (count.subject == 0) {
-            count.subject = subject;
+            __atomic_store_n(&count.subject, subject, __ATOMIC_RELAXED);
             count.frame = frame;
             count.calls = 1;
+            count.total = 1;
             return true;
         }
         if (count.subject != subject) continue;
+        __atomic_store_n(&count.total, count.total + 1, __ATOMIC_RELAXED);
         if (count.calls == muted_calls) return false;
         if (count.frame != frame) {
             count.frame = frame;

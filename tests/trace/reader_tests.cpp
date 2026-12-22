@@ -124,6 +124,18 @@ STXLIB_UNTRACED int main() {
     }
     stopping.store(true);
     worker.join();
+    // outer calls inner twice, and the worker's counts keep every call.
+    const std::unique_ptr<trace::TraceCount[]> counts(new trace::TraceCount[trace::trace_count_capacity]);
+    u64 inner_calls = 0;
+    u64 outer_calls = 0;
+    for (usize place = 0; place < trace::trace_thread_capacity; ++place) {
+        const usize known = trace::read_trace_counts(place, MutableView<trace::TraceCount>(counts.get(), trace::trace_count_capacity));
+        for (usize index = 0; index < known; ++index) {
+            if (within(counts[index].function, reinterpret_cast<uptr>(&inner))) inner_calls += counts[index].calls;
+            if (within(counts[index].function, reinterpret_cast<uptr>(&outer))) outer_calls += counts[index].calls;
+        }
+    }
+    check(outer_calls > trace::trace_event_capacity && inner_calls == 2 * outer_calls, "every call is counted");
     check(given != 0, "the worker's events are read");
     check(wrapped != 0, "the newest are kept");
     const trace::TraceClock clock = trace::trace_clock();

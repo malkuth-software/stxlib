@@ -174,6 +174,22 @@ TraceThreadReading read_thread(const usize place, const MutableView<TraceEvent> 
     return result;
 }
 
+usize read_counts(const usize place, const MutableView<TraceCount> room) noexcept {
+    if (!has_begun() || place >= thread_capacity) return 0;
+    const ThreadTrace& source = trace.threads[place];
+    if (__atomic_load_n(&source.claimed, __ATOMIC_ACQUIRE) == 0) return 0;
+    TraceCount* const counts = room.data();
+    usize given = 0;
+    for (usize index = 0; index < count_capacity && given < room.count(); ++index) {
+        const CallCount& count = source.counts[index];
+        const u64 subject = __atomic_load_n(&count.subject, __ATOMIC_RELAXED);
+        if (subject == 0) continue;
+        counts[given] = TraceCount{static_cast<uptr>(subject), __atomic_load_n(&count.total, __ATOMIC_RELAXED)};
+        ++given;
+    }
+    return given;
+}
+
 TraceClock read_clock(const i64 now_nanoseconds) noexcept {
     TraceClock result{};
     if (!has_begun()) return result;

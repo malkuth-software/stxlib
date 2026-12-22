@@ -28,6 +28,12 @@ TraceThreadReading read_thread(const usize place, const MutableView<TraceEvent> 
     return TraceThreadReading{};
 }
 
+usize read_counts(const usize place, const MutableView<TraceCount> room) noexcept {
+    static_cast<void>(place);
+    static_cast<void>(room);
+    return 0;
+}
+
 TraceClock read_clock(const i64 now_nanoseconds) noexcept {
     static_cast<void>(now_nanoseconds);
     return TraceClock{};
