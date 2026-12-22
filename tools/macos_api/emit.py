@@ -506,6 +506,8 @@ class Emitter:
             if adopted:
                 head += ' <%s>' % ', '.join(adopted)
             deps |= {('protocol', item) for item in adopted}
+            if entry['ivars']:
+                head += ' {\n%s\n}' % '\n'.join('    %s;' % declarator(spelling, item) for item, spelling in entry['ivars'])
             prefix = []
             if not entry['super']:
                 prefix.append('__attribute__((objc_root_class))')

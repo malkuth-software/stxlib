@@ -349,6 +349,11 @@ class Model:
                     'name': name, 'super': (node.get('super') or {}).get('name', ''),
                     'protocols': reference_names(node.get('protocols')), 'methods': methods,
                     'properties': properties, 'type_parameters': type_parameters, 'file': file,
+                    # A root class's instance variables: the compiler lays a class that derives from it
+                    # straight after them. Below any other class the runtime moves the start.
+                    'ivars': [(child.get('name', ''), clean_type(child.get('type', {}).get('qualType', '')))
+                              for child in node.get('inner', []) if child.get('kind') == 'ObjCIvarDecl'
+                              and 'super' not in node],
                     'defined': defining, 'root': 'ObjCRootClassAttr' in attribute_kinds(node)}
         elif kind == 'ObjCCategoryDecl':
             methods, properties, own = members_of(node)

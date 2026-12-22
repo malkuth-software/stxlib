@@ -835,7 +835,9 @@ class Run:
     def method_encodings(self) -> list:
         built = self.models[('arm64', 'objc')]
         selection = self.selections[('arm64', 'objc')]
-        lines = []
+        # A root class encodes its instance variables, which place every class of ours below it.
+        lines = ['printf("instance\\t%s\\t%%s\\n", @encode(%s));' % (name, name) for name in sorted(selection.classes)
+                 if not built.classes[name]['super'] and name != 'Protocol']
         for (kind, owner), members in sorted(selection.members.items(), key=lambda item: str(item[0])):
             owner_name = built.categories[owner]['class'] if kind == 'category' else owner
             parameters = set()
