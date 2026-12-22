@@ -3300,7 +3300,235 @@ extern uLong crc32(uLong, const Bytef *, uInt);
 extern relop relation(double_t, double_t);
 
 #if defined(__OBJC__)
+extern const NSAccessibilityNotificationUserInfoKey __strong NSAccessibilityAnnouncementKey;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityNotificationName __strong NSAccessibilityAnnouncementRequestedNotification;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityButtonRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityCellRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityCheckBoxRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityComboBoxRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityActionName __strong NSAccessibilityDecrementAction;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityAttributeName __strong NSAccessibilityFocusedAttribute;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityNotificationName __strong NSAccessibilityFocusedUIElementChangedNotification;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityGroupRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityImageRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityActionName __strong NSAccessibilityIncrementAction;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityNotificationName __strong NSAccessibilityLayoutChangedNotification;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityLevelIndicatorRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityLinkRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityListRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityMenuBarItemRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityMenuBarRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityMenuButtonRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityMenuItemRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityMenuRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityOutlineRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilitySubrole __strong NSAccessibilityOutlineRowSubrole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityActionName __strong NSAccessibilityPressAction;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityNotificationUserInfoKey __strong NSAccessibilityPriorityKey;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityProgressIndicatorRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityRadioButtonRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityRadioGroupRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityNotificationName __strong NSAccessibilityRowCollapsedNotification;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityNotificationName __strong NSAccessibilityRowExpandedNotification;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityRowRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityScrollBarRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilitySubrole __strong NSAccessibilitySearchFieldSubrole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityAttributeName __strong NSAccessibilitySelectedAttribute;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityNotificationName __strong NSAccessibilitySelectedChildrenChangedNotification;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityNotificationName __strong NSAccessibilitySelectedRowsChangedNotification;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityNotificationName __strong NSAccessibilitySelectedTextChangedNotification;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityAttributeName __strong NSAccessibilitySelectedTextRangeAttribute;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityActionName __strong NSAccessibilityShowMenuAction;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilitySliderRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilitySplitGroupRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityStaticTextRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilitySubrole __strong NSAccessibilitySwitchSubrole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilitySubrole __strong NSAccessibilityTabButtonSubrole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityTabGroupRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityTableRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityTextAreaRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityTextFieldRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityRole __strong NSAccessibilityToolbarRole;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityAttributeName __strong NSAccessibilityValueAttribute;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAccessibilityNotificationName __strong NSAccessibilityValueChangedNotification;
+#endif
+
+#if defined(__OBJC__)
 static const NSModalResponse NSAlertFirstButtonReturn = 1000;
+#endif
+
+#if defined(__OBJC__)
+extern __kindof NSApplication *__strong NSApp;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAppearanceName __strong NSAppearanceNameAqua;
+#endif
+
+#if defined(__OBJC__)
+extern const NSAppearanceName __strong NSAppearanceNameDarkAqua;
+#endif
+
+#if defined(__OBJC__)
+extern NSNotificationName __strong NSApplicationDidBecomeActiveNotification;
+#endif
+
+#if defined(__OBJC__)
+extern NSNotificationName __strong NSApplicationDidChangeScreenParametersNotification;
+#endif
+
+#if defined(__OBJC__)
+extern NSNotificationName __strong NSApplicationDidResignActiveNotification;
 #endif
 
 #if defined(__OBJC__)
@@ -3312,7 +3540,23 @@ static const NSControlStateValue NSControlStateValueOn = 1;
 #endif
 
 #if defined(__OBJC__)
+extern const NSNotificationName __strong NSCurrentLocaleDidChangeNotification;
+#endif
+
+#if defined(__OBJC__)
+extern const NSRunLoopMode __strong NSDefaultRunLoopMode;
+#endif
+
+#if defined(__OBJC__)
+extern NSColorSpaceName __strong NSDeviceRGBColorSpace;
+#endif
+
+#if defined(__OBJC__)
 static const NSWindowLevel NSFloatingWindowLevel = 3;
+#endif
+
+#if defined(__OBJC__)
+extern NSRunLoopMode __strong NSModalPanelRunLoopMode;
 #endif
 
 #if defined(__OBJC__)
@@ -3336,11 +3580,59 @@ static const NSInteger NSNotFound = 0x7fffffffffffffffll;
 #endif
 
 #if defined(__OBJC__)
+extern const NSPasteboardType __strong NSPasteboardTypeFileURL;
+#endif
+
+#if defined(__OBJC__)
+extern const NSPasteboardType __strong NSPasteboardTypePNG;
+#endif
+
+#if defined(__OBJC__)
+extern const NSPasteboardType __strong NSPasteboardTypeString;
+#endif
+
+#if defined(__OBJC__)
+extern const NSPasteboardType __strong NSPasteboardTypeTIFF;
+#endif
+
+#if defined(__OBJC__)
+extern const NSPasteboardReadingOptionKey __strong NSPasteboardURLReadingFileURLsOnlyKey;
+#endif
+
+#if defined(__OBJC__)
+extern const NSRunLoopMode __strong NSRunLoopCommonModes;
+#endif
+
+#if defined(__OBJC__)
 static const CGFloat NSSquareStatusItemLength = (-0x1.0000000000000p+1);
 #endif
 
 #if defined(__OBJC__)
 static const NSWindowLevel NSStatusWindowLevel = 25;
+#endif
+
+#if defined(__OBJC__)
+extern NSNotificationName __strong NSSystemColorsDidChangeNotification;
+#endif
+
+#if defined(__OBJC__)
+extern NSNotificationName __strong NSWindowWillCloseNotification;
+#endif
+
+#if defined(__OBJC__)
+extern const NSNotificationName __strong NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification;
+#endif
+
+#if defined(__OBJC__)
+extern const NSPoint NSZeroPoint;
+#endif
+
+#if defined(__OBJC__)
+extern const NSRect NSZeroRect;
+#endif
+
+#if defined(__OBJC__)
+extern const NSSize NSZeroSize;
 #endif
 
 #if defined(__OBJC__)
@@ -3384,6 +3676,8 @@ extern const CFDictionaryKeyCallBacks kCFTypeDictionaryKeyCallBacks;
 extern const CFDictionaryValueCallBacks kCFTypeDictionaryValueCallBacks;
 
 extern const CFSetCallBacks kCFTypeSetCallBacks;
+
+extern const CFStringRef kCGColorSpaceSRGB;
 
 extern const CFStringRef kCTFontFamilyNameAttribute;
 
@@ -4477,6 +4771,15 @@ __attribute__((objc_root_class))
 #endif
 
 #if defined(__OBJC__)
+@interface NSTextInputContext : NSObject
+@property (readonly, atomic) id<NSTextInputClient> client;
+- (void)activate;
+- (void)discardMarkedText;
+- (instancetype)init __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+@end
+#endif
+
+#if defined(__OBJC__)
 @interface NSThread : NSObject
 @property (readonly, atomic, getter=isCancelled) BOOL cancelled;
 @property (readonly, atomic, getter=isFinished) BOOL finished;
@@ -5372,6 +5675,12 @@ static inline CGRect CGRectMake(CGFloat stxmac_a0, CGFloat stxmac_a1, CGFloat st
 }
 
 #if defined(__OBJC__)
+static inline NSEdgeInsets NSEdgeInsetsMake(CGFloat stxmac_a0, CGFloat stxmac_a1, CGFloat stxmac_a2, CGFloat stxmac_a3) {
+    NSEdgeInsets e; e.top = stxmac_a0; e.left = stxmac_a1; e.bottom = stxmac_a2; e.right = stxmac_a3; return e;
+}
+#endif
+
+#if defined(__OBJC__)
 static inline CGFloat NSHeight(NSRect stxmac_a0) {
     return stxmac_a0.size.height;
 }
@@ -5434,6 +5743,12 @@ static inline CGFloat NSMinX(NSRect stxmac_a0) {
 #if defined(__OBJC__)
 static inline CGFloat NSMinY(NSRect stxmac_a0) {
     return stxmac_a0.origin.y;
+}
+#endif
+
+#if defined(__OBJC__)
+static inline CGRect NSRectToCGRect(NSRect stxmac_a0) {
+    return stxmac_a0;
 }
 #endif
 

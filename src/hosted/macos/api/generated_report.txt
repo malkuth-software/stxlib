@@ -1546,8 +1546,6 @@ header winioctl.h: not in the SDK (another platform's)
 header winnt.h: not in the SDK (another platform's)
 header zircon/features.h: not in the SDK (another platform's)
 header zircon/syscalls.h: not in the SDK (another platform's)
-inline function NSEdgeInsetsMake: not exported and no helper
-inline function NSRectToCGRect: not exported and no helper
 inline function major: not exported and no helper
 inline function minor: not exported and no helper
 macro AVAILABLE_MAC_OS_X_VERSION_10_6_AND_LATER: no expression by itself (a member name, a keyword or an attribute)

@@ -145,6 +145,7 @@ static void stxmac_b(const char *key, const void *bytes, __SIZE_TYPE__ size) {
 static void stxmac_helper_CFRangeMake(void) { CFIndex stxmac_sample_0; memset(&stxmac_sample_0, 0x3f, sizeof stxmac_sample_0); CFIndex stxmac_sample_1; memset(&stxmac_sample_1, 0x40, sizeof stxmac_sample_1); CFRange stxmac_result = CFRangeMake(stxmac_sample_0, stxmac_sample_1); stxmac_b("helper:CFRangeMake", &stxmac_result, sizeof stxmac_result); }
 static void stxmac_helper_CGPointMake(void) { CGFloat stxmac_sample_0; memset(&stxmac_sample_0, 0x3f, sizeof stxmac_sample_0); CGFloat stxmac_sample_1; memset(&stxmac_sample_1, 0x40, sizeof stxmac_sample_1); CGPoint stxmac_result = CGPointMake(stxmac_sample_0, stxmac_sample_1); stxmac_b("helper:CGPointMake", &stxmac_result, sizeof stxmac_result); }
 static void stxmac_helper_CGRectMake(void) { CGFloat stxmac_sample_0; memset(&stxmac_sample_0, 0x3f, sizeof stxmac_sample_0); CGFloat stxmac_sample_1; memset(&stxmac_sample_1, 0x40, sizeof stxmac_sample_1); CGFloat stxmac_sample_2; memset(&stxmac_sample_2, 0x41, sizeof stxmac_sample_2); CGFloat stxmac_sample_3; memset(&stxmac_sample_3, 0x42, sizeof stxmac_sample_3); CGRect stxmac_result = CGRectMake(stxmac_sample_0, stxmac_sample_1, stxmac_sample_2, stxmac_sample_3); stxmac_b("helper:CGRectMake", &stxmac_result, sizeof stxmac_result); }
+static void stxmac_helper_NSEdgeInsetsMake(void) { CGFloat stxmac_sample_0; memset(&stxmac_sample_0, 0x3f, sizeof stxmac_sample_0); CGFloat stxmac_sample_1; memset(&stxmac_sample_1, 0x40, sizeof stxmac_sample_1); CGFloat stxmac_sample_2; memset(&stxmac_sample_2, 0x41, sizeof stxmac_sample_2); CGFloat stxmac_sample_3; memset(&stxmac_sample_3, 0x42, sizeof stxmac_sample_3); NSEdgeInsets stxmac_result = NSEdgeInsetsMake(stxmac_sample_0, stxmac_sample_1, stxmac_sample_2, stxmac_sample_3); stxmac_b("helper:NSEdgeInsetsMake", &stxmac_result, sizeof stxmac_result); }
 static void stxmac_helper_NSHeight(void) { NSRect stxmac_sample_0; memset(&stxmac_sample_0, 0x3f, sizeof stxmac_sample_0); CGFloat stxmac_result = NSHeight(stxmac_sample_0); stxmac_b("helper:NSHeight", &stxmac_result, sizeof stxmac_result); }
 static void stxmac_helper_NSIsEmptyRect(void) { NSRect stxmac_sample_0; memset(&stxmac_sample_0, 0x3f, sizeof stxmac_sample_0); BOOL stxmac_result = NSIsEmptyRect(stxmac_sample_0); stxmac_b("helper:NSIsEmptyRect", &stxmac_result, sizeof stxmac_result); }
 static void stxmac_helper_NSMakePoint(void) { CGFloat stxmac_sample_0; memset(&stxmac_sample_0, 0x3f, sizeof stxmac_sample_0); CGFloat stxmac_sample_1; memset(&stxmac_sample_1, 0x40, sizeof stxmac_sample_1); NSPoint stxmac_result = NSMakePoint(stxmac_sample_0, stxmac_sample_1); stxmac_b("helper:NSMakePoint", &stxmac_result, sizeof stxmac_result); }
@@ -157,6 +158,7 @@ static void stxmac_helper_NSMidX(void) { NSRect stxmac_sample_0; memset(&stxmac_
 static void stxmac_helper_NSMidY(void) { NSRect stxmac_sample_0; memset(&stxmac_sample_0, 0x3f, sizeof stxmac_sample_0); CGFloat stxmac_result = NSMidY(stxmac_sample_0); stxmac_b("helper:NSMidY", &stxmac_result, sizeof stxmac_result); }
 static void stxmac_helper_NSMinX(void) { NSRect stxmac_sample_0; memset(&stxmac_sample_0, 0x3f, sizeof stxmac_sample_0); CGFloat stxmac_result = NSMinX(stxmac_sample_0); stxmac_b("helper:NSMinX", &stxmac_result, sizeof stxmac_result); }
 static void stxmac_helper_NSMinY(void) { NSRect stxmac_sample_0; memset(&stxmac_sample_0, 0x3f, sizeof stxmac_sample_0); CGFloat stxmac_result = NSMinY(stxmac_sample_0); stxmac_b("helper:NSMinY", &stxmac_result, sizeof stxmac_result); }
+static void stxmac_helper_NSRectToCGRect(void) { NSRect stxmac_sample_0; memset(&stxmac_sample_0, 0x3f, sizeof stxmac_sample_0); CGRect stxmac_result = NSRectToCGRect(stxmac_sample_0); stxmac_b("helper:NSRectToCGRect", &stxmac_result, sizeof stxmac_result); }
 static void stxmac_helper_NSWidth(void) { NSRect stxmac_sample_0; memset(&stxmac_sample_0, 0x3f, sizeof stxmac_sample_0); CGFloat stxmac_result = NSWidth(stxmac_sample_0); stxmac_b("helper:NSWidth", &stxmac_result, sizeof stxmac_result); }
 static void stxmac_ps(const char *key, const void *pointer) {
     Dl_info info; memset(&info, 0, sizeof info);
@@ -4491,6 +4493,7 @@ int main(void) {
     stxmac_helper_CFRangeMake();
     stxmac_helper_CGPointMake();
     stxmac_helper_CGRectMake();
+    stxmac_helper_NSEdgeInsetsMake();
     stxmac_helper_NSHeight();
     stxmac_helper_NSIsEmptyRect();
     stxmac_helper_NSMakePoint();
@@ -4503,6 +4506,7 @@ int main(void) {
     stxmac_helper_NSMidY();
     stxmac_helper_NSMinX();
     stxmac_helper_NSMinY();
+    stxmac_helper_NSRectToCGRect();
     stxmac_helper_NSWidth();
     printf("encode\t%s\t%s %s %s\n", "NSObject +version", @encode(NSInteger), @encode(id), @encode(SEL));
     printf("encode\t%s\t%s %s %s\n", "NSArray +array", @encode(id), @encode(id), @encode(SEL));
@@ -4853,6 +4857,9 @@ int main(void) {
     printf("encode\t%s\t%s %s %s %s\n", "NSStatusBar -removeStatusItem:", @encode(void), @encode(id), @encode(SEL), @encode(NSStatusItem * __strong));
     printf("encode\t%s\t%s %s %s %s\n", "NSString -characterAtIndex:", @encode(unichar), @encode(id), @encode(SEL), @encode(NSUInteger));
     printf("encode\t%s\t%s %s %s\n", "NSString -init", @encode(id), @encode(id), @encode(SEL));
+    printf("encode\t%s\t%s %s %s\n", "NSTextInputContext -init", @encode(id), @encode(id), @encode(SEL));
+    printf("encode\t%s\t%s %s %s\n", "NSTextInputContext -activate", @encode(void), @encode(id), @encode(SEL));
+    printf("encode\t%s\t%s %s %s\n", "NSTextInputContext -discardMarkedText", @encode(void), @encode(id), @encode(SEL));
     printf("encode\t%s\t%s %s %s\n", "NSThread +exit", @encode(void), @encode(id), @encode(SEL));
     printf("encode\t%s\t%s %s %s\n", "NSThread -init", @encode(id), @encode(id), @encode(SEL));
     printf("encode\t%s\t%s %s %s\n", "NSThread -cancel", @encode(void), @encode(id), @encode(SEL));

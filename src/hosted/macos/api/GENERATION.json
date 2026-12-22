@@ -1,7 +1,7 @@
 {
  "command": "python3 -I tools/macos_api/generate.py",
  "compiler": "Homebrew clang version 23.1.7",
- "generator_commit": "ae59634f72f1b24e01908e5f4948504b6ee0a43e",
+ "generator_commit": "da30eacb86ab279a15b7269af2557a1d9d6806f8",
  "generator_tree_dirty": false,
  "host": {
   "machine": "arm64",
@@ -11,19 +11,19 @@
   "tools/macos_api/PIN.json": "9b90d503b4d02a90777edd282fe0645f6ffe63c4072bbfa4408a060e9e0e51c4",
   "tools/macos_api/ast_stream.py": "a70bcc2ae0b238ff3176ca6b11b79a9dc39333f88c1889709c19097e18b8db4c",
   "tools/macos_api/emit.py": "48301a7c436bdbb3dac923f37abaa2d2bb27b5176ba86697a8d36619f97fd838",
-  "tools/macos_api/generate.py": "a92e366ff6130b780c9314ea1a2f988a10a5c7984ff8d612a838a0191442b122",
-  "tools/macos_api/model.py": "127c805ada07dd86bf6b6ac8044174fb3ee9a077ba2dc2be4206ac5126c8d7d2",
+  "tools/macos_api/generate.py": "742a39ce7c0ea56ab8b93633650b97e7230c79c5b57d197039f59873c1342d57",
+  "tools/macos_api/model.py": "3f09fe4d1bcfefbc31913be035d53a3e85ecf937d94e03492f7abb371a97fbae",
   "tools/macos_api/probes.py": "af6bdd20898c9b9f52c95bff4b03a84008449b1d7f6f018ce8d6ee3295476f85",
-  "tools/macos_api/roots.txt": "7e62ac2597cc1de1de6768da88efe766fdc408d529d46aa52075c0175f80e8ce",
+  "tools/macos_api/roots.txt": "d0db11cb0e157862ed49ff4b61580541890eeca31a2f6025cf431f920536532d",
   "tools/macos_api/scan.py": "e92047a95a473ff107c1d836a8911c96217c0e96048db03dc465b6d23a6ad915",
-  "tools/macos_api/sources.json": "2e8e1eac2634f5e6f3439d5c578b11ef24154fe4c68185aba57c220210cf68a8"
+  "tools/macos_api/sources.json": "95bda309fe5a3d8f7dc4cca4375526c8ee6bf117942c8360ce4e7cf6b2e016de"
  },
  "method": "Go method: facts observed by our generator on our own Mac against the installed SDK (CrossCompileOSX provenance/policy.json, amendment_4)",
  "minimum_macos": "14.0",
  "outputs": {
-  "check/facts_check.mm": "3ebc33d16b8b7c2a305cb5bc8213cb936380935d784822c0ff6138a40c17ed64",
+  "check/facts_check.mm": "31f584261ede35f5bb647ca874a28d89ec17efd7cc9891a5836b68e33cdef463",
   "check/layout_check.mm": "0dff7604a757aa2a0a7d02765fa79469688838bdc87c01c28cc4e60184638496",
-  "facts.json": "11eed06853f01a32dae64eeb184eb0f4988445c52d0013eb5c54c1c4da5072aa",
+  "facts.json": "7f7009fa335c66a9ee1b709b4905fea53319fcd39c993c272a0a4c7f7d61e04f",
   "frameworks/AppKit.framework/INSTALL_NAME": "4a1d7f82e3ef23946ae6c98c1aa3f0f0a4f7977bb9d4430c673487d20c145659",
   "frameworks/ApplicationServices.framework/INSTALL_NAME": "f80ce4ffcbb608dd9b78c9dfe4eab1145223a39b83cd7af2de0d99b7b64076bc",
   "frameworks/AudioToolbox.framework/INSTALL_NAME": "c064e24b1ccb7d1cae79525d018a8cada92e25f06f41d55fdf8b4ceda06453e9",
@@ -39,7 +39,7 @@
   "frameworks/QuartzCore.framework/INSTALL_NAME": "b4df44d3ea34c744d4968ccf9dfa8bd40c8139204768ceffa505308adcbe6b5c",
   "frameworks/UniformTypeIdentifiers.framework/INSTALL_NAME": "037382c0f0261143bf3f4bf239b6295b8c10b189dd393310cb3606ca5f40b3cb",
   "frameworks/UserNotifications.framework/INSTALL_NAME": "c37e15ed0761cf0c200449ef8827b2d93186011ca055c4957647048dd40ab508",
-  "generated_report.txt": "caccf7938751c4aa7ecc2c6fc7c48b855d2eab15cdc8e25b63941551c841961b",
+  "generated_report.txt": "15977cb0de9cf9faec6036bdf4b0483d2dff1c5fb181dd0b780fbc9c66bf6920",
   "include/AppKit/AppKit.h": "0861e78aed0bba2d0bd18d2ad8b32259cd5b20cb4335dc88e1071d2338c03d97",
   "include/AudioToolbox/AudioToolbox.h": "e40e128f2bee2fc05124e47e5fcdb1abd048a15246b82e033740b0b409f91ef5",
   "include/Availability.h": "075712d8be9a1b39215e243e49ba4310f51e51aa54852451b65e11f979ba292a",
@@ -116,7 +116,7 @@
   "include/stdio.h": "e39813b89ddf0940f2cb0fbb5215570083b6a48cbc0e5a7d6f826bf1d1f264a0",
   "include/stdlib.h": "909e6d5834cf2fd2b65b2268f5113aeac8ea886afd51653e17a92f5eec6687c7",
   "include/string.h": "b1f9e8020c03fe47e0cca257b3efd4cb20d21fbf251401675359a027d9cd9272",
-  "include/stxmac/frameworks.h": "ed3e59e24a4ce180097c8c9a57306d62a32e67234d1ad7c05a32ad01673737de",
+  "include/stxmac/frameworks.h": "b039f58b831a5ff894be8f0df67ed3403d7f715b93d7151e8f1929595847470f",
   "include/stxmac/system.h": "6374ae2b21ad6d1fa720a4f19c45c7e69653217d3d9dde495083faab2c3f9f9d",
   "include/sys/_types/_mbstate_t.h": "144a71b292993360111aca228315b87fa06eedf0488f732f07d9b56530a3a601",
   "include/sys/disk.h": "835240c78b6cef7d82ec4cb147c5577ca96ab4dca29bc7bdc1f74f1b2d568074",
@@ -151,7 +151,7 @@
   "include/wctype.h": "b3f5dbcb74991edc8f2e919ea00ed5befd0a25c9094918e4ce5da3067b28a9e8",
   "include/xlocale.h": "986f1e17ff644c7345d6cf7fd57610a64e394ba6b323cd25980679374f4254f2",
   "include/zlib.h": "67f3e8bbe0bb911d3c3d9f13e65b89f77867766e418fc018e182eee705c75c2b",
-  "install_names.json": "d64802a80a7be12b603ed4769d1c11039cb5db77d023b64eb574616d5d8c05eb"
+  "install_names.json": "ce5d29b048e5269f89b30dd15d51a43147986e6fe58ea7278335a46066d43358"
  },
  "sdk_build": "24E241",
  "sdk_version": "15.4",
