@@ -542,7 +542,14 @@ def select(model: Model, tokens: set, extra_variables: Iterable[str] = (), exclu
                     for item in model.classes[name]['type_parameters']:
                         take_type(item['bound'])
             elif name in model.protocols:
-                if name not in selection.protocols:
+                entry = model.protocols[name]
+                if name in selection.protocols:
+                    continue
+                if entry['protocols'] and not entry['methods'] and not entry['properties']:
+                    # What it adopts is all it says, and what converts it (OS_dispatch_queue).
+                    selection.protocols.add(name)
+                    type_queue.extend(entry['protocols'])
+                else:
                     selection.forward_protocols.add(name)
         while tag_queue:
             tag, name = tag_queue.pop()

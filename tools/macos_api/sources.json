@@ -23,7 +23,7 @@
                     "objc/runtime.h", "objc/message.h", "Block.h", "dispatch/dispatch.h", "inttypes.h",
                     "Foundation/Foundation.h", "AppKit/AppKit.h", "CoreFoundation/CoreFoundation.h"],
   "extra_roots": [
-    "NSTextInputContext", "NSArray", "NSDictionary", "NSNumber", "NSValue", "NSString", "NSConstantString", "NSObject",
+    "NSTextInputContext", "NSButtonCell", "_dyld_get_image_vmaddr_slide", "NSArray", "NSDictionary", "NSNumber", "NSValue", "NSString", "NSConstantString", "NSObject",
     "arrayWithObjects", "dictionaryWithObjects", "objectAtIndexedSubscript", "setObject",
     "objectForKeyedSubscript", "countByEnumeratingWithState", "NSFastEnumerationState",
     "objc_enumerationMutation", "stringWithUTF8String", "valueWithBytes",

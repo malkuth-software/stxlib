@@ -135,19 +135,22 @@ def walk_files(node: dict, current: str) -> str:
 
 def iter_nodes(text: str, wanted) -> Iterator[tuple[dict, str]]:
     """Yields (node, file) for every top-level node `wanted(kind, name)` accepts, and for the
-    children of `extern "C"` blocks (LinkageSpecDecl), which are decoded and walked in order."""
+    children of `extern "C"` blocks (LinkageSpecDecl), nested ones too, decoded and walked in order."""
+    def children(block: dict, current: str) -> Iterator[tuple[dict, str]]:
+        # The block's own location comes first in the text, so its first child may elide the file.
+        state = walk_files({key: value for key, value in block.items() if key != 'inner'}, current)
+        for child in block.get('inner', []):
+            if child.get('kind') == 'LinkageSpecDecl':
+                yield from children(child, state)
+            elif wanted(child.get('kind', ''), child.get('name', '')):
+                yield child, own_file(child, state)
+            state = walk_files(child, state)
+
     tracker = FileTracker()
     for begin, end in top_level_spans(text):
         kind = head_kind(text, begin, end)
         if kind == 'LinkageSpecDecl':
-            block = json.loads(text[begin:end])
-            # The block's own location comes first in the text, so its first child may elide the file.
-            state = walk_files({key: value for key, value in block.items() if key != 'inner'}, tracker.current)
-            for child in block.get('inner', []):
-                child_file = own_file(child, state)
-                if wanted(child.get('kind', ''), child.get('name', '')):
-                    yield child, child_file
-                state = walk_files(child, state)
+            yield from children(json.loads(text[begin:end]), tracker.current)
             tracker.advance(text, begin, end)
             continue
         name = head_name(text, begin, end)

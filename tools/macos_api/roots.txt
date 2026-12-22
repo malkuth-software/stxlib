@@ -6147,6 +6147,7 @@ NSBitmapFormatAlphaNonpremultiplied
 NSBitmapImageRep
 NSBundle
 NSButton
+NSButtonCell
 NSColor
 NSColorSpace
 NSColorWell
@@ -22502,6 +22503,7 @@ _drawTrace
 _drawing
 _dyld_find_unwind_sections
 _dyld_get_image_header
+_dyld_get_image_vmaddr_slide
 _dyld_image_count
 _dyld_register_func_for_remove_image
 _ef67
