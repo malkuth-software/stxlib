@@ -12,9 +12,11 @@
 // suspended anywhere, a host wait included, may hold a host lock): it is
 // SuspendThread, GetThreadContext (which waits until the suspension has
 // taken effect, Raymond Chen, "The Old New Thing", 2015-09-03 "SuspendThread
-// is asynchronous"), the sample (core: take_preempt), CancelSynchronousIo
-// when the run is inside a system call's SafeRegion (the call returns, and
-// the region's exit takes the root), and ResumeThread. A ResumeThread that
+// is asynchronous"), the sample (core: take_preempt), ResumeThread, and
+// then, when the run was inside a system call's SafeRegion,
+// CancelSynchronousIo (the call returns, and the region's exit takes the
+// root). The cancel waits for the call to end, which a suspended thread
+// never does, so it comes after the resume. A ResumeThread that
 // fails is counted (resume_failures) and retried before anything else at
 // the next attempt, so a run is never left suspended silently. The root
 // runs above the content's frames (enter_root) and ends the thread with
@@ -25,10 +27,12 @@
 // stack overflow, illegal or privileged instruction, in-page error, the
 // integer and floating-point traps), with the exception code as the crash
 // code. A fault is no safe point: the run is abandoned (core:
-// abandon_crash) and the thread parks on the slot's root stack for the
-// process's life. Every other exception, a C++ throw included, and every
-// exception of a thread that is not a run, passes on
-// (EXCEPTION_CONTINUE_SEARCH).
+// abandon_crash) and the thread parks for the process's life on its own
+// stack, below the fault: under Control Flow Guard the system ends the
+// process when a handler resumes a thread with a stack pointer outside that
+// thread's stack (FAST_FAIL_INVALID_SET_OF_CONTEXT). Every other exception,
+// a C++ throw included, and every exception of a thread that is not a run,
+// passes on (EXCEPTION_CONTINUE_SEARCH).
 //
 // The supervisor's calls (SuspendThread, Get/SetThreadContext,
 // ResumeThread, GetThreadTimes, WaitForSingleObject with zero timeout) take
@@ -79,11 +83,6 @@ ForeignCode last_error() noexcept {
     for (;;) Sleep(INFINITE);
 }
 
-uptr root_stack_top(managed::Slot& slot) noexcept {
-    const uptr top = reinterpret_cast<uptr>(&slot) + static_cast<uptr>(managed::control_bytes + managed::stack_bytes);
-    return top & ~static_cast<uptr>(15);
-}
-
 struct Registers final {
     uptr pc;
     uptr sp;
@@ -123,7 +122,9 @@ void aim(CONTEXT& context, const uptr target, const uptr argument, const uptr to
 #endif
 }
 
-bool is_crash(const DWORD code) noexcept {
+// The EXCEPTION_ codes are signed NTSTATUS values; a record holds the same
+// bits as a DWORD.
+bool is_crash(const NTSTATUS code) noexcept {
     switch (code) {
     case EXCEPTION_ACCESS_VIOLATION:
     case EXCEPTION_STACK_OVERFLOW:
@@ -149,29 +150,31 @@ bool is_crash(const DWORD code) noexcept {
 
 LONG CALLBACK on_exception(EXCEPTION_POINTERS* const pointers) {
     const EXCEPTION_RECORD& record = *(*pointers).ExceptionRecord;
-    if (!is_crash(record.ExceptionCode)) return EXCEPTION_CONTINUE_SEARCH;
+    const NTSTATUS code = static_cast<NTSTATUS>(record.ExceptionCode);
+    if (!is_crash(code)) return EXCEPTION_CONTINUE_SEARCH;
     void* const held = state::current_flags().managed;
     if (held == nullptr) return EXCEPTION_CONTINUE_SEARCH;
     CONTEXT& context = *(*pointers).ContextRecord;
+    // Where the thread parks: at this handler's own depth. That is below the
+    // faulting frame, whose memory other threads may still read, and it is
+    // committed stack, after a stack overflow too.
+    const unsigned char here = 0;
+    const uptr parking = reinterpret_cast<uptr>(&here) & ~static_cast<uptr>(15);
     if (held == managed::tombstone()) {
-        // The parking stack: the top of the faulting stack's own frame is no
-        // longer trusted, so the thread parks on what is left of it below
-        // the fault, well clear of the guard.
-        const uptr parking = (registers_of(context).sp - 4096) & ~static_cast<uptr>(15);
         aim(context, reinterpret_cast<uptr>(&park_trampoline), 0, parking);
         return EXCEPTION_CONTINUE_EXECUTION;
     }
     managed::Slot& slot = *static_cast<managed::Slot*>(held);
     const Registers at = registers_of(context);
     uptr address = reinterpret_cast<uptr>(record.ExceptionAddress);
-    if ((record.ExceptionCode == EXCEPTION_ACCESS_VIOLATION || record.ExceptionCode == EXCEPTION_IN_PAGE_ERROR) &&
+    if ((code == EXCEPTION_ACCESS_VIOLATION || code == EXCEPTION_IN_PAGE_ERROR) &&
         record.NumberParameters >= 2) {
         address = static_cast<uptr>(record.ExceptionInformation[1]);
     }
     if (!managed::abandon_crash(slot, static_cast<i64>(record.ExceptionCode), address, at.pc, at.sp)) {
         return EXCEPTION_CONTINUE_SEARCH;
     }
-    aim(context, reinterpret_cast<uptr>(&park_trampoline), 0, root_stack_top(slot));
+    aim(context, reinterpret_cast<uptr>(&park_trampoline), 0, parking);
     return EXCEPTION_CONTINUE_EXECUTION;
 }
 
@@ -267,11 +270,16 @@ PreemptStep preempt(managed::Slot& slot) noexcept {
         const Registers at = registers_of(context);
         cancel = managed::take_preempt(slot, at.pc, at.sp, at.frame);
     }
+    if (!resume(slot, thread)) return PreemptStep::refused;
     // Inside a system call's region: the call is asked to end now (as
-    // io_blocking_windows.cpp's cancel does); its return takes the root.
-    if (cancel) static_cast<void>(CancelSynchronousIo(thread));
-    const PreemptStep result = resume(slot, thread) ? PreemptStep::sent : PreemptStep::refused;
-    return result;
+    // io_blocking_windows.cpp's cancel does); its return takes the root. The
+    // thread runs again by now: once it is in its root, a call there is the
+    // cleanup's and is left alone. A cancel that finds no call is sent again
+    // at the next attempt.
+    if (cancel && slot.root_entered.load(std::memory_order_seq_cst) == 0) {
+        static_cast<void>(CancelSynchronousIo(thread));
+    }
+    return PreemptStep::sent;
 }
 
 Duration cpu_time(managed::Slot& slot) noexcept {
