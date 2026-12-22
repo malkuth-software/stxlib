@@ -31,7 +31,7 @@ Outputs, `src/hosted/macos/api/`:
 - `include/<header>`: one header per SDK header name our sources include,
   each including one of the two;
 - `include/stxmac/supplement.h`: hand-written compiler glue (nil, YES/NO
-  through clang's keywords, the nullability pragmas, Block_copy); no fact;
+  through clang's keywords, the nullability pragmas, CFSTR, Block_copy); no fact;
 - `install_names.json`, `frameworks/<Name>.framework/INSTALL_NAME`;
 - `check/layout_check.mm`, `check/facts_check.mm`, `facts.json`;
 - `GENERATION.json` (SDK version, generator commit, command, triples, minimum
@@ -57,7 +57,14 @@ Outputs, `src/hosted/macos/api/`:
 - **Function-like macros** are ours, each solved from the SDK macro's
   behaviour over every 16-bit input: a field or a predicate on a field
   (`WEXITSTATUS`, `WIFEXITED`, `S_ISDIR`), or a record filler found by
-  sentinels (`EV_SET`). `generate.py FORMS` lists them.
+  sentinels (`EV_SET`), an initializer from the bytes it writes
+  (`PTHREAD_MUTEX_INITIALIZER`), a field accessor from the word it reads, or
+  a call to the library function behind it (`MB_CUR_MAX`). `generate.py FORMS`
+  lists them, and the report names each one our sources use that has no form.
+  `<assert.h>` follows `NDEBUG` at every inclusion.
+- **Never declared**: what clang predefines or declares itself (`__APPLE__`,
+  and `id`, `SEL`, `Class` in Objective-C), and libunwind's headers, which the
+  runtimes install (`tools/macos_runtimes`).
 - **Inline functions** the SDK defines in headers are declared `extern` when
   a library exports them (the link probe shows the bind), else defined by
   our helper table (`generate.py HELPERS`), whose results `facts_check.mm`
