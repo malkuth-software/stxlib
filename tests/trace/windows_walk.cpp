@@ -31,6 +31,7 @@ void* memset(void* target, int value, usize count) {
 namespace stxlib::trace {
 namespace { constinit Trace trace{}; void* place = nullptr; }
 Trace& program_trace() noexcept { return trace; }
+u64 thread_number() noexcept { return 0; }
 void*& thread_place() noexcept { return place; }
 }
 

@@ -3,11 +3,12 @@
 #include "stxlib/tracing.hpp"
 
 #include "hosted/trace/modules.hpp"
+#include "stxlib/clocks.hpp"
 
 namespace stxlib::trace {
 
 bool begin_trace_t::operator()(const u32 call_limit) const noexcept {
-    const bool started = start_trace(call_limit);
+    const bool started = start_trace(call_limit, IntervalTime::now().count_nanoseconds());
     return started;
 }
 
@@ -18,6 +19,16 @@ void begin_trace_frame_t::operator()() const noexcept {
 u64 trace_events_recorded_t::operator()() const noexcept {
     const u64 recorded = count_trace_events();
     return recorded;
+}
+
+TraceThreadReading read_trace_thread_t::operator()(const usize place, const MutableView<TraceEvent> room) const noexcept {
+    const TraceThreadReading reading = read_thread(place, room);
+    return reading;
+}
+
+TraceClock trace_clock_t::operator()() const noexcept {
+    const TraceClock clock = read_clock(IntervalTime::now().count_nanoseconds());
+    return clock;
 }
 
 } // namespace stxlib::trace

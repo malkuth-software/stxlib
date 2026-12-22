@@ -193,7 +193,7 @@ UNTRACED Seen read(const ThreadTrace& thread, const void* const function) {
 
 UNTRACED int main() {
     const u64 off = all();
-    if (!start_trace(100000)) {
+    if (!start_trace(100000, 0)) {
         std::printf("tracing did not start\n");
         return 1;
     }

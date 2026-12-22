@@ -71,7 +71,9 @@ struct Trace final {
     ThreadTrace* threads{nullptr};
     u32 frame{1};
     u64 threads_refused{0};
-    u32 call_limit{default_call_limit};
+    u32 call_limit{0};
+    u64 begin_ticks{0};
+    i64 begin_nanoseconds{0};
 };
 
 // The program's one trace, in stxlib_state.
@@ -79,6 +81,9 @@ struct Trace final {
 
 // The calling thread's place in it, or null; and where that is kept.
 [[nodiscard]] void*& thread_place() noexcept;
+
+// The calling thread's ThreadIdentity, or 0 while it has none.
+[[nodiscard]] u64 thread_number() noexcept;
 
 [[nodiscard]] inline u64 ticks_now() noexcept {
     u64 result = 0;

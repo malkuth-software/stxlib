@@ -3164,6 +3164,10 @@ if(STXLIB_TESTS)
             target_compile_options(stxlib_trace_o${level}_tests PRIVATE -O${level} -fstx-trace)
             add_test(NAME stxlib_trace_o${level}_tests COMMAND stxlib_trace_o${level}_tests)
         endforeach()
+        add_executable(stxlib_trace_reader_tests tests/trace/reader_tests.cpp)
+        target_link_libraries(stxlib_trace_reader_tests PRIVATE stxlib::boundary Threads::Threads)
+        target_compile_options(stxlib_trace_reader_tests PRIVATE ${stxlib_test_warnings} -fstx-trace)
+        add_test(NAME stxlib_trace_reader_tests COMMAND stxlib_trace_reader_tests)
     endif()
 
     # Must-end cases, one process each.

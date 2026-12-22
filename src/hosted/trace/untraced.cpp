@@ -5,7 +5,8 @@
 
 namespace stxlib::trace {
 
-bool start_trace(const u32 call_limit) noexcept {
+bool start_trace(const u32 call_limit, const i64 now_nanoseconds) noexcept {
+    static_cast<void>(now_nanoseconds);
     static_cast<void>(call_limit);
     return false;
 }
@@ -14,6 +15,17 @@ void next_trace_frame() noexcept {}
 
 u64 count_trace_events() noexcept {
     return 0;
+}
+
+TraceThreadReading read_thread(const usize place, const MutableView<TraceEvent> room) noexcept {
+    static_cast<void>(place);
+    static_cast<void>(room);
+    return TraceThreadReading{};
+}
+
+TraceClock read_clock(const i64 now_nanoseconds) noexcept {
+    static_cast<void>(now_nanoseconds);
+    return TraceClock{};
 }
 
 } // namespace stxlib::trace

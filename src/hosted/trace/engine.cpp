@@ -11,10 +11,11 @@ constexpr u64 unrecorded = static_cast<u64>(1) << 63;
 constexpr u32 kind_shift = 56;
 
 // The place is reserved before it is written: a signal handler that traces
-// between the two takes the next place.
+// between the two takes the next place. Released, so that a reader who sees
+// the count sees every event before this one.
 void write_event(ThreadTrace& thread, const u64 ticks, const u64 subject, const EventKind kind) noexcept {
     const u64 place = thread.written;
-    __atomic_store_n(&thread.written, place + 1, __ATOMIC_RELAXED);
+    __atomic_store_n(&thread.written, place + 1, __ATOMIC_RELEASE);
     __atomic_signal_fence(__ATOMIC_SEQ_CST);
     Event& event = thread.events[place % event_capacity];
     event.ticks = ticks;
@@ -28,6 +29,7 @@ void write_event(ThreadTrace& thread, const u64 ticks, const u64 subject, const 
         ThreadTrace& candidate = trace.threads[index];
         u32 free = 0;
         if (__atomic_compare_exchange_n(&candidate.claimed, &free, static_cast<u32>(1), false, __ATOMIC_ACQ_REL, __ATOMIC_RELAXED)) {
+            candidate.thread = thread_number();
             thread_place() = &candidate;
             return &candidate;
         }
