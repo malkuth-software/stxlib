@@ -516,11 +516,9 @@ wchar_t* __cdecl _wgetcwd(wchar_t* const buffer, const int size) {
     if (here == nullptr) return nullptr;
     const size_t needed = wcslen(here) + 1;
     if (buffer == nullptr) {
-        if (size > 0 && static_cast<size_t>(size) > needed) {
-            wchar_t* const grown = static_cast<wchar_t*>(libc::own_resize(here, static_cast<size_t>(size) * sizeof(wchar_t)));
-            if (grown != nullptr) return grown;
-        }
-        return here;
+        wchar_t* const handed = libc::hand_out(here, size > 0 ? static_cast<size_t>(size) : 0);
+        libc::own_release(here);
+        return handed;
     }
     if (size <= 0 || needed > static_cast<size_t>(size)) {
         libc::own_release(here);
@@ -540,11 +538,9 @@ char* __cdecl _getcwd(char* const buffer, const int size) {
     if (narrow == nullptr) return nullptr;
     const size_t needed = strlen(narrow) + 1;
     if (buffer == nullptr) {
-        if (size > 0 && static_cast<size_t>(size) > needed) {
-            char* const grown = static_cast<char*>(libc::own_resize(narrow, static_cast<size_t>(size)));
-            if (grown != nullptr) return grown;
-        }
-        return narrow;
+        char* const handed = libc::hand_out(narrow, size > 0 ? static_cast<size_t>(size) : 0);
+        libc::own_release(narrow);
+        return handed;
     }
     if (size <= 0 || needed > static_cast<size_t>(size)) {
         libc::own_release(narrow);
@@ -560,7 +556,11 @@ wchar_t* __cdecl _wfullpath(wchar_t* const absolute, const wchar_t* const relati
     const wchar_t* const source = relative == nullptr || relative[0] == L'\0' ? L"." : relative;
     wchar_t* const full = libc::full_path(source);
     if (full == nullptr) return nullptr;
-    if (absolute == nullptr) return full;
+    if (absolute == nullptr) {
+        wchar_t* const handed = libc::hand_out(full, 0);
+        libc::own_release(full);
+        return handed;
+    }
     const size_t needed = wcslen(full) + 1;
     if (needed > size) {
         libc::own_release(full);
@@ -579,7 +579,12 @@ char* __cdecl _fullpath(char* const absolute, const char* const relative, const 
     if (full == nullptr) return nullptr;
     char* const narrow = libc::narrow(full);
     libc::own_release(full);
-    if (narrow == nullptr || absolute == nullptr) return narrow;
+    if (narrow == nullptr) return nullptr;
+    if (absolute == nullptr) {
+        char* const handed = libc::hand_out(narrow, 0);
+        libc::own_release(narrow);
+        return handed;
+    }
     const size_t needed = strlen(narrow) + 1;
     if (needed > size) {
         libc::own_release(narrow);

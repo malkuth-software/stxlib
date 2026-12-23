@@ -296,15 +296,10 @@ errno_t __cdecl _dupenv_s(char** const buffer, size_t* const size, const char* c
     if (size != nullptr) *size = 0;
     const char* const value = libc::cached_narrow(name);
     if (value == nullptr) return 0;
-    const size_t needed = strlen(value) + 1;
-    char* const copy = static_cast<char*>(libc::own_allocate(needed));
-    if (copy == nullptr) {
-        libc::set_errno(ENOMEM);
-        return ENOMEM;
-    }
-    memcpy(copy, value, needed);
+    char* const copy = libc::hand_out(value, 0);
+    if (copy == nullptr) return ENOMEM;
     *buffer = copy;
-    if (size != nullptr) *size = needed;
+    if (size != nullptr) *size = strlen(copy) + 1;
     return 0;
 }
 
@@ -314,8 +309,11 @@ errno_t __cdecl _wdupenv_s(wchar_t** const buffer, size_t* const size, const wch
     if (size != nullptr) *size = 0;
     wchar_t* const value = libc::read_variable(name);
     if (value == nullptr) return 0;
-    *buffer = value;
-    if (size != nullptr) *size = wcslen(value) + 1;
+    wchar_t* const copy = libc::hand_out(value, 0);
+    libc::own_release(value);
+    if (copy == nullptr) return ENOMEM;
+    *buffer = copy;
+    if (size != nullptr) *size = wcslen(copy) + 1;
     return 0;
 }
 

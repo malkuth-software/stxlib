@@ -137,9 +137,8 @@ int encode_utf16(char32_t point, wchar_t* out) noexcept;
 
 // The C library's own memory, for everything it allocates itself: what it
 // keeps past the call (the descriptor table, streams and their buffers, the
-// exit tables, the getenv cache), what it frees before it returns, and what
-// it hands to the caller (widen, getcwd, _strdup). Always the process
-// heap's (heap/heap.hpp, allocate): only the public malloc family
+// exit tables, the getenv cache) and what it frees before it returns, but
+// not what it hands to the caller (hand_out). Always the process heap's (heap/heap.hpp, allocate): only the public malloc family
 // (memory.cpp) takes a ManagedThread's arena, which goes at the run's kill.
 // As malloc, calloc, realloc and free otherwise: null with ENOMEM; a block
 // of either kind is released by free or own_release; a pointer that is no
@@ -148,6 +147,16 @@ int encode_utf16(char32_t point, wchar_t* out) noexcept;
 [[nodiscard]] void* own_zeroed(size_t count, size_t size) noexcept;
 [[nodiscard]] void* own_resize(void* block, size_t size) noexcept;
 void own_release(void* block) noexcept;
+
+// A copy of `text` for the caller to free. What a C function hands to the
+// program (_strdup, _wcsdup, _dupenv_s, _wdupenv_s, and _getcwd, _wgetcwd,
+// _fullpath and _wfullpath without a buffer) is the program's, as malloc's
+// blocks are: the public malloc's, so on a ManagedThread it is the run's
+// arena's and goes at the run's kill, and nothing of the library's keeps
+// it. At least `at_least` units (0: the text and its terminator). Null for
+// a null text, and null with ENOMEM.
+[[nodiscard]] char* hand_out(const char* text, size_t at_least) noexcept;
+[[nodiscard]] wchar_t* hand_out(const wchar_t* text, size_t at_least) noexcept;
 
 // A narrow (UTF-8) string as a new UTF-16 string from malloc, or null with
 // errno set (EILSEQ for invalid UTF-8, ENOMEM).
