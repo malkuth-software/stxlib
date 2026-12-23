@@ -2418,7 +2418,6 @@ int main(void) {
     stxmac_u("macro:AT_FDCWD", (__UINT64_TYPE__)(AT_FDCWD), (AT_FDCWD) < 0);
     stxmac_u("macro:AT_REMOVEDIR", (__UINT64_TYPE__)(AT_REMOVEDIR), (AT_REMOVEDIR) < 0);
     stxmac_u("macro:AT_SYMLINK_NOFOLLOW", (__UINT64_TYPE__)(AT_SYMLINK_NOFOLLOW), (AT_SYMLINK_NOFOLLOW) < 0);
-    stxmac_u("macro:B0", (__UINT64_TYPE__)(B0), (B0) < 0);
     stxmac_u("macro:BIG_ENDIAN", (__UINT64_TYPE__)(BIG_ENDIAN), (BIG_ENDIAN) < 0);
     stxmac_u("macro:BUFSIZ", (__UINT64_TYPE__)(BUFSIZ), (BUFSIZ) < 0);
     stxmac_u("macro:BYTE_ORDER", (__UINT64_TYPE__)(BYTE_ORDER), (BYTE_ORDER) < 0);

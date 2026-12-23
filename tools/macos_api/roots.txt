@@ -2716,7 +2716,6 @@ AvoidDestroyingGenericCategory
 AvoidDestroyingIostreamCategory
 AvoidDestroyingSystemCategory
 B
-B0
 B1
 B2
 B3
@@ -49803,6 +49802,7 @@ localizedDescription
 localsPtr
 localtime
 localtime_exists
+localtime_r
 locate
 locate_bundled_fonts
 locate_zone
@@ -62377,7 +62377,6 @@ tokenCount
 tokenValue
 token_br
 token_data
-token_t
 tokens
 tokens_offset
 tolerance

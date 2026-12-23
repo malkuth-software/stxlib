@@ -2,16 +2,12 @@
 enumerator UNAuthorizationOptionAnnouncement: no value observed
 enumerator UNNotificationCategoryOptionAllowAnnouncement: no value observed
 enumerator UNNotificationCategoryOptionAllowInCarPlay: no value observed
-facts probe on arm64: stxmac_u("align:token_t", alignof(token_t), 0); does not compile
 facts probe on arm64: stxmac_u("enum:UNAuthorizationOptionAnnouncement", (__UINT64_TYPE__)(UNAuthorizationOptionAnnouncement), (__INT64_TYPE__)(UNAuthorizationOptionAnnouncement) < 0); does not compile
 facts probe on arm64: stxmac_u("enum:UNNotificationCategoryOptionAllowAnnouncement", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement) < 0); does not compile
 facts probe on arm64: stxmac_u("enum:UNNotificationCategoryOptionAllowInCarPlay", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay) < 0); does not compile
-facts probe on arm64: stxmac_u("size:token_t", sizeof(token_t), 0); does not compile
-facts probe on x86_64: stxmac_u("align:token_t", alignof(token_t), 0); does not compile
 facts probe on x86_64: stxmac_u("enum:UNAuthorizationOptionAnnouncement", (__UINT64_TYPE__)(UNAuthorizationOptionAnnouncement), (__INT64_TYPE__)(UNAuthorizationOptionAnnouncement) < 0); does not compile
 facts probe on x86_64: stxmac_u("enum:UNNotificationCategoryOptionAllowAnnouncement", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement) < 0); does not compile
 facts probe on x86_64: stxmac_u("enum:UNNotificationCategoryOptionAllowInCarPlay", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay) < 0); does not compile
-facts probe on x86_64: stxmac_u("size:token_t", sizeof(token_t), 0); does not compile
 facts probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_fp", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_fp(k), 0); } does not compile
 facts probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_pc", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_pc(k), 0); } does not compile
 facts probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_sp", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_sp(k), 0); } does not compile

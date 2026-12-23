@@ -1793,6 +1793,7 @@
    "localeconv": "_localeconv",
    "localeconv_l": "_localeconv_l",
    "localtime": "_localtime",
+   "localtime_r": "_localtime_r",
    "log": "_log",
    "log10": "_log10",
    "log10f": "_log10f",
@@ -10698,10 +10699,6 @@
     "int",
     32
    ],
-   "macro:B0": [
-    "int",
-    0
-   ],
    "macro:BIG_ENDIAN": [
     "int",
     4321
@@ -17872,10 +17869,6 @@
    "domain": "system",
    "kind": "int"
   },
-  "B0": {
-   "domain": "system",
-   "kind": "int"
-  },
   "BIG_ENDIAN": {
    "domain": "system",
    "kind": "int"
@@ -22051,6 +22044,7 @@
    "localeconv": "_localeconv",
    "localeconv_l": "_localeconv_l",
    "localtime": "_localtime",
+   "localtime_r": "_localtime_r",
    "log": "_log",
    "log10": "_log10",
    "log10f": "_log10f",
@@ -31828,10 +31822,6 @@
    "macro:AT_SYMLINK_NOFOLLOW": [
     "int",
     32
-   ],
-   "macro:B0": [
-    "int",
-    0
    ],
    "macro:BIG_ENDIAN": [
     "int",

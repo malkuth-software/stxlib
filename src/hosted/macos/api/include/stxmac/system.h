@@ -140,8 +140,6 @@ struct _xlocale;
 
 struct addrinfo;
 
-struct au_token;
-
 struct dirent;
 
 #if !defined(__OBJC__)
@@ -305,8 +303,6 @@ union wait;
 #define AT_REMOVEDIR 128
 
 #define AT_SYMLINK_NOFOLLOW 32
-
-#define B0 0
 
 #define BIG_ENDIAN 4321
 
@@ -1581,9 +1577,6 @@ struct _telldir {
 struct _xlocale {
 };
 
-struct au_token {
-};
-
 #if !defined(__OBJC__)
 struct dispatch_object_s {
 };
@@ -2631,8 +2624,6 @@ struct thread_basic_info {
     integer_t suspend_count;
     integer_t sleep_time;
 };
-
-typedef struct au_token token_t;
 
 typedef unsigned int uInt;
 
@@ -3724,6 +3715,8 @@ extern struct lconv *localeconv(void);
 extern struct lconv *localeconv_l(locale_t);
 
 extern struct tm *localtime(const time_t *);
+
+extern struct tm *localtime_r(const time_t *, struct tm *);
 
 extern double log(double);
 

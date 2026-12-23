@@ -7,3 +7,6 @@
 #define assert(condition) \
     ((condition) ? (void)0 : __assert_rtn(__func__, __FILE__, __LINE__, #condition))
 #endif
+#if !defined(__cplusplus) && (!defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L)
+#define static_assert _Static_assert
+#endif
