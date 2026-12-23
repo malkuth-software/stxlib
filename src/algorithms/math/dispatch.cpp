@@ -27,6 +27,7 @@
 // once and never changes again.
 
 #include "stxlib/math.hpp"
+#include "stxlib/tracing_marks.hpp"
 
 #define STXLIB_MATH_DECLARE_VARIANT unflushed
 #include "variant_functions.hpp"
@@ -613,7 +614,7 @@ float exp(const float x) noexcept {
     return result;
 }
 
-double exp(const double x) noexcept {
+STXLIB_UNTRACED double exp(const double x) noexcept {
     const double result = (*(*active.load(std::memory_order_relaxed)).exp_d)(x);
     return result;
 }
@@ -648,12 +649,12 @@ float log10(const float x) noexcept {
     return result;
 }
 
-double pow(const double x, const double y) noexcept {
+STXLIB_UNTRACED double pow(const double x, const double y) noexcept {
     const double result = (*(*active.load(std::memory_order_relaxed)).pow_d)(x, y);
     return result;
 }
 
-float pow(const float x, const float y) noexcept {
+STXLIB_UNTRACED float pow(const float x, const float y) noexcept {
     const float result = (*(*active.load(std::memory_order_relaxed)).pow_f)(x, y);
     return result;
 }
@@ -911,7 +912,7 @@ float exp(const float x) noexcept {
     return result;
 }
 
-double exp(const double x) noexcept {
+STXLIB_UNTRACED double exp(const double x) noexcept {
     const double result = native::exp(x);
     return result;
 }
@@ -946,12 +947,12 @@ float log10(const float x) noexcept {
     return result;
 }
 
-double pow(const double x, const double y) noexcept {
+STXLIB_UNTRACED double pow(const double x, const double y) noexcept {
     const double result = native::pow(x, y);
     return result;
 }
 
-float pow(const float x, const float y) noexcept {
+STXLIB_UNTRACED float pow(const float x, const float y) noexcept {
     const float result = native::pow(x, y);
     return result;
 }

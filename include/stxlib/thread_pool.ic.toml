@@ -41,7 +41,7 @@ states = { empty = "state_ == nullptr", idle = "state_ != nullptr && !(*state_).
 sources = ["src/core/thread_pool.cpp", "include/stxlib/thread_pool.hpp"]
 assume = [
   { holds = "!is_worker()", because = "the states are the owner's view; a worker of the pool calling into it is refused as called_from_worker, which tests/thread_pool_tests.cpp covers" },
-  { holds = "current_thread().value() != 0", because = "a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp)" },
+  { holds = "current_thread().value() != 0", because = "a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp)" },
 ]
 untouching = [
   { call = ".done_cv.wait(", because = "the batch's wait releases and retakes sleep_lock and reads the batch through batch_finished; it writes neither batch_open nor batch_owner (ConditionVariable::wait, threads.cpp; batch_finished, thread_pool.cpp)" },

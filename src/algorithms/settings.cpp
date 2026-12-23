@@ -22,6 +22,7 @@
 #include "stxlib/casts.hpp"
 #include "stxlib/clocks.hpp"
 #include "stxlib/hash.hpp"
+#include "stxlib/hash_map.hpp"
 #include "stxlib/numeric_text.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/text_view.hpp"
@@ -135,6 +136,10 @@ public:
     // in the caller.
     [[nodiscard]] static MigrationEntries entries_of(EntryTable& table, const SchemaState& schema) noexcept {
         return MigrationEntries(table, schema);
+    }
+    [[nodiscard]] static bool index_entries(MigrationEntries& entries) noexcept {
+        const bool result = entries.index_keys();
+        return result;
     }
     [[nodiscard]] static const SchemaState* schema_of(const Schema& schema) noexcept {
         const SchemaState* const result = schema.state_.get();
@@ -323,6 +328,77 @@ bool replace_values(const EntryTable& table, const TextView key, const Vector<Ut
     if (!placed) {
         for (usize item = 0; item < values.count(); ++item) {
             if (!push_entry(output.entries, key, values[item].view(), 0)) return false;
+        }
+    }
+    return true;
+}
+
+// One key of a rebuild (rebuild_table): when `replace`, its values become
+// values[first, first + count), at the place of its first value (or at the
+// end, in the list's order, when it had none); otherwise its entries stay.
+struct Replacement final {
+    TextView key{};
+    bool replace{false};
+    usize first{0};
+    usize count{0};
+};
+
+// The keys of a replacement list, each to its position in the list, so an
+// entry is matched to its key by one lookup, not a scan of the list.
+struct KeyPositions final {
+    HashTextIndex index{};
+    Vector<usize> of_slot{};
+};
+
+// Requirement: the list's keys are distinct (schema keys, and undeclared
+// keys, which no schema key equals).
+bool index_keys(const Vector<Replacement>& list, KeyPositions& positions) noexcept {
+    positions.index.clear();
+    positions.of_slot.clear();
+    for (usize index = 0; index < list.count(); ++index) {
+        const HashInserted put = positions.index.insert(list[index].key);
+        if (put.outcome == HashInsertion::refused) return false;
+        STXLIB_REQUIRE(put.outcome == HashInsertion::inserted, "settings: a key twice in one rebuild");
+        if (put.slot >= positions.of_slot.count() && positions.of_slot.resize(usize{put.slot} + 1U).failed()) {
+            return false;
+        }
+        positions.of_slot[put.slot] = index;
+    }
+    return true;
+}
+
+// The list position of `key`, or the list's count when it has none.
+usize position_of(const KeyPositions& positions, const usize count, const TextView key) noexcept {
+    const HashSlot found = positions.index.find(key);
+    const usize result = found.found ? positions.of_slot[found.slot] : count;
+    return result;
+}
+
+// `table` with every replacing key's values replaced, built into `output`
+// in one pass over the table: the work follows the entries once, however
+// many keys are replaced.
+bool rebuild_table(const EntryTable& table, const Vector<Replacement>& list, const KeyPositions& positions,
+                   const Vector<Utf8String>& values, EntryTable& output) noexcept {
+    output.entries.clear();
+    Vector<bool> placed;
+    if (placed.resize(list.count()).failed()) return false;
+    for (usize index = 0; index < table.entries.count(); ++index) {
+        const Entry& entry = table.entries[index];
+        const usize at = position_of(positions, list.count(), entry.key.view());
+        if (at < list.count() && list[at].replace) {
+            if (placed[at]) continue;
+            placed[at] = true;
+            for (usize item = 0; item < list[at].count; ++item) {
+                if (!push_entry(output.entries, list[at].key, values[list[at].first + item].view(), 0)) return false;
+            }
+            continue;
+        }
+        if (!push_entry(output.entries, entry.key.view(), entry.value.view(), entry.line)) return false;
+    }
+    for (usize at = 0; at < list.count(); ++at) {
+        if (!list[at].replace || placed[at]) continue;
+        for (usize item = 0; item < list[at].count; ++item) {
+            if (!push_entry(output.entries, list[at].key, values[list[at].first + item].view(), 0)) return false;
         }
     }
     return true;
@@ -964,6 +1040,7 @@ Migrated migrate(const SchemaState& schema, ParsedFile& parsed) noexcept {
         const MigrationStep step = step_from(schema, from);
         if (step == nullptr) return Migrated::failed;
         MigrationEntries entries = detail::SettingsAccess::entries_of(parsed.table, schema);
+        if (!detail::SettingsAccess::index_entries(entries)) return Migrated::failed;
         // STXLIB_EARLY_EXIT_WHOLE: the step runs on this table alone; no lock
         // is held and no store state is half-updated (the header).
         const OperationStatus stepped = step(entries);
@@ -1210,40 +1287,71 @@ bool merge(StoreState& state, const EntryTable& disk, EntryTable& merged, Vector
     const SchemaState& schema = *state.schema;
     written = 0;
     applied.clear();
-    if (!copy_table(disk, merged)) return false;
-    Vector<Utf8String> on_disk;
-    Vector<Utf8String> mine;
-    EntryTable next{};
+    // The keys in question: the changed declared keys, in schema order, then
+    // the removals. One pass over the disk compares each key's values there
+    // with what this store loaded; a second builds the merged table.
+    Vector<Replacement> list;
+    Vector<usize> schema_of;
     for (usize index = 0; index < schema.keys.count(); ++index) {
         if (applied.push(false).failed()) return false;
-        Pending& pending = state.pending[index];
-        if (!pending.changed) continue;
-        const TextView key = schema.keys[index].key.view();
-        if (!values_of(disk, key, on_disk)) return false;
-        if (!same_values(on_disk, pending.original)) {
-            if (!note_conflict(state, index)) return false;
-            continue;
-        }
-        if (!file_values(schema.keys[index], state.values[index], mine)) return false;
-        if (!replace_values(merged, key, mine, next)) return false;
-        merged.entries = static_cast<Vector<Entry>&&>(next.entries);
-        next.entries = Vector<Entry>();
-        applied[index] = true;
-        written = written + 1;
+        if (!state.pending[index].changed) continue;
+        Replacement key{};
+        key.key = schema.keys[index].key.view();
+        if (list.push(static_cast<Replacement&&>(key)).failed()) return false;
+        if (schema_of.push(static_cast<usize>(index)).failed()) return false;
     }
-    // An undeclared key leaves where the disk still holds what this store
-    // read for it; another writer's newer value stays.
-    mine.clear();
+    const usize declared = list.count();
     for (usize index = 0; index < state.removals.count(); ++index) {
-        const TextView key = state.removals[index].key.view();
-        if (!values_of(disk, key, on_disk)) return false;
-        if (on_disk.empty() || !same_values(on_disk, state.removals[index].original)) continue;
-        if (!replace_values(merged, key, mine, next)) return false;
-        merged.entries = static_cast<Vector<Entry>&&>(next.entries);
-        next.entries = Vector<Entry>();
+        Replacement key{};
+        key.key = state.removals[index].key.view();
+        if (list.push(static_cast<Replacement&&>(key)).failed()) return false;
+    }
+    KeyPositions positions{};
+    if (!index_keys(list, positions)) return false;
+    // matched[k]: the disk's values of key k seen so far; same[k]: each was
+    // the loaded value in its place.
+    Vector<usize> matched;
+    Vector<bool> same;
+    if (matched.resize(list.count()).failed() || same.resize(list.count()).failed()) return false;
+    for (usize at = 0; at < list.count(); ++at) same[at] = true;
+    for (usize index = 0; index < disk.entries.count(); ++index) {
+        const Entry& entry = disk.entries[index];
+        const usize at = position_of(positions, list.count(), entry.key.view());
+        if (at == list.count()) continue;
+        const Vector<Utf8String>& original =
+            at < declared ? state.pending[schema_of[at]].original : state.removals[at - declared].original;
+        if (matched[at] >= original.count() || entry.value != original[matched[at]]) same[at] = false;
+        matched[at] = matched[at] + 1;
+    }
+    Vector<Utf8String> values;
+    Vector<Utf8String> mine;
+    for (usize at = 0; at < list.count(); ++at) {
+        const Vector<Utf8String>& original =
+            at < declared ? state.pending[schema_of[at]].original : state.removals[at - declared].original;
+        const bool unchanged = same[at] && matched[at] == original.count();
+        if (at < declared) {
+            const usize index = schema_of[at];
+            if (!unchanged) {
+                if (!note_conflict(state, index)) return false;
+                continue;
+            }
+            if (!file_values(schema.keys[index], state.values[index], mine)) return false;
+            list[at].first = values.count();
+            list[at].count = mine.count();
+            for (usize item = 0; item < mine.count(); ++item) {
+                if (values.push(static_cast<Utf8String&&>(mine[item])).failed()) return false;
+            }
+            applied[index] = true;
+        } else {
+            // An undeclared key leaves where the disk still holds what this
+            // store read for it; another writer's newer value stays.
+            if (matched[at] == 0 || !unchanged) continue;
+        }
+        list[at].replace = true;
         written = written + 1;
     }
-    return true;
+    const bool result = rebuild_table(disk, list, positions, values, merged);
+    return result;
 }
 
 OperationResult<SaveOutcome> save_failure(const OperationStatus status) noexcept {
@@ -1398,22 +1506,33 @@ constexpr Operation finish_operation = "stxlib.settings.finish";
 // This store's whole view as a table (unknown keys from base kept).
 bool view_table(const StoreState& state, EntryTable& output) noexcept {
     const SchemaState& schema = *state.schema;
-    if (!copy_table(state.base, output)) return false;
+    // Every declared key takes this store's values and every removal none,
+    // in one rebuild of the base.
+    Vector<Replacement> list;
     Vector<Utf8String> values;
-    EntryTable next{};
+    Vector<Utf8String> mine;
     for (usize index = 0; index < schema.keys.count(); ++index) {
-        if (!file_values(schema.keys[index], state.values[index], values)) return false;
-        if (!replace_values(output, schema.keys[index].key.view(), values, next)) return false;
-        output.entries = static_cast<Vector<Entry>&&>(next.entries);
-        next.entries = Vector<Entry>();
+        if (!file_values(schema.keys[index], state.values[index], mine)) return false;
+        Replacement key{};
+        key.key = schema.keys[index].key.view();
+        key.replace = true;
+        key.first = values.count();
+        key.count = mine.count();
+        for (usize item = 0; item < mine.count(); ++item) {
+            if (values.push(static_cast<Utf8String&&>(mine[item])).failed()) return false;
+        }
+        if (list.push(static_cast<Replacement&&>(key)).failed()) return false;
     }
-    values.clear();
     for (usize index = 0; index < state.removals.count(); ++index) {
-        if (!replace_values(output, state.removals[index].key.view(), values, next)) return false;
-        output.entries = static_cast<Vector<Entry>&&>(next.entries);
-        next.entries = Vector<Entry>();
+        Replacement key{};
+        key.key = state.removals[index].key.view();
+        key.replace = true;
+        if (list.push(static_cast<Replacement&&>(key)).failed()) return false;
     }
-    return true;
+    KeyPositions positions{};
+    if (!index_keys(list, positions)) return false;
+    const bool result = rebuild_table(state.base, list, positions, values, output);
+    return result;
 }
 
 OperationStatus write_conflict_copy(StoreState& state) noexcept {
@@ -1487,37 +1606,32 @@ TextView MigrationEntries::value(const TextView key, const usize index) const no
     return TextView();
 }
 
-usize MigrationEntries::key_count() const noexcept {
-    usize result = 0;
+// The first value of each distinct key, in one pass with a text index.
+bool MigrationEntries::index_keys() noexcept {
+    firsts_.clear();
+    HashTextIndex seen;
     for (usize index = 0; index < (*table_).entries.count(); ++index) {
-        bool first = true;
-        for (usize before = 0; before < index; ++before) {
-            if ((*table_).entries[before].key.equals((*table_).entries[index].key.view())) {
-                first = false;
-                break;
-            }
+        const HashInserted put = seen.insert((*table_).entries[index].key.view());
+        if (put.outcome == HashInsertion::refused) {
+            firsts_.clear();
+            return false;
         }
-        if (first) result = result + 1;
+        if (put.outcome == HashInsertion::inserted && firsts_.push(static_cast<usize>(index)).failed()) {
+            firsts_.clear();
+            return false;
+        }
     }
+    return true;
+}
+
+usize MigrationEntries::key_count() const noexcept {
+    const usize result = firsts_.count();
     return result;
 }
 
 TextView MigrationEntries::key(const usize index) const noexcept {
-    usize seen = 0;
-    for (usize at = 0; at < (*table_).entries.count(); ++at) {
-        bool first = true;
-        for (usize before = 0; before < at; ++before) {
-            if ((*table_).entries[before].key.equals((*table_).entries[at].key.view())) {
-                first = false;
-                break;
-            }
-        }
-        if (!first) continue;
-        if (seen == index) return (*table_).entries[at].key.view();
-        seen = seen + 1;
-    }
-    STXLIB_REQUIRE(false, "MigrationEntries::key: index past the keys");
-    return TextView();
+    STXLIB_REQUIRE(index < firsts_.count(), "MigrationEntries::key: index past the keys");
+    return (*table_).entries[firsts_[index]].key.view();
 }
 
 bool MigrationEntries::declares(const TextView key) const noexcept {
@@ -1530,22 +1644,38 @@ OperationStatus MigrationEntries::rename_key(const TextView from, const TextView
     if (!valid_key(from) || !valid_key(to)) return refused(ErrorKind::invalid_argument, operation, HostCode::invalid_name);
     if (from == to) return OperationStatus::success();
     remove_key(to);
+    // `to` has no values now, so each renamed entry keeps its place among
+    // the first values: the index holds, unless a rename is cut short.
     for (usize index = 0; index < (*table_).entries.count(); ++index) {
         Entry& entry = (*table_).entries[index];
-        if (entry.key.equals(from) && entry.key.assign(to).failed()) return exhausted(operation);
+        if (entry.key.equals(from) && entry.key.assign(to).failed()) {
+            static_cast<void>(index_keys());
+            return exhausted(operation);
+        }
     }
     return OperationStatus::success();
 }
 
+// One pass: the kept entries close up in order, and the first values of
+// the kept keys stay first, at their new places.
 void MigrationEntries::remove_key(const TextView key) noexcept {
-    usize index = 0;
-    while (index < (*table_).entries.count()) {
-        if ((*table_).entries[index].key.equals(key)) {
-            (*table_).entries.erase(index);
-            continue;
+    Vector<Entry>& entries = (*table_).entries;
+    usize write = 0;
+    usize first_at = 0;
+    usize kept_firsts = 0;
+    for (usize read = 0; read < entries.count(); ++read) {
+        const bool first = first_at < firsts_.count() && firsts_[first_at] == read;
+        if (first) first_at = first_at + 1;
+        if (entries[read].key.equals(key)) continue;
+        if (first) {
+            firsts_[kept_firsts] = write;
+            kept_firsts = kept_firsts + 1;
         }
-        index = index + 1;
+        if (write != read) entries[write] = static_cast<Entry&&>(entries[read]);
+        write = write + 1;
     }
+    entries.truncate(write);
+    firsts_.truncate(kept_firsts);
 }
 
 OperationStatus MigrationEntries::set(const TextView key, const TextView value) noexcept {
@@ -1558,6 +1688,7 @@ OperationStatus MigrationEntries::set(const TextView key, const TextView value) 
     EntryTable next{};
     if (!replace_values(*table_, key, values, next)) return exhausted(operation);
     (*table_).entries = static_cast<Vector<Entry>&&>(next.entries);
+    if (!index_keys()) return exhausted(operation);
     return OperationStatus::success();
 }
 
@@ -1565,12 +1696,23 @@ OperationStatus MigrationEntries::append(const TextView key, const TextView valu
     constexpr Operation operation = "stxlib.settings.migration.append";
     if (!valid_key(key)) return refused(ErrorKind::invalid_argument, operation, HostCode::invalid_name);
     usize at = (*table_).entries.count();
+    bool known = false;
     for (usize index = 0; index < (*table_).entries.count(); ++index) {
-        if ((*table_).entries[index].key.equals(key)) at = index + 1;
+        if ((*table_).entries[index].key.equals(key)) {
+            at = index + 1;
+            known = true;
+        }
     }
     Vector<Entry> single;
     if (!push_entry(single, key, value, 0)) return exhausted(operation);
+    if (!known && firsts_.reserve(firsts_.count() + 1).failed()) return exhausted(operation);
     if ((*table_).entries.insert(at, static_cast<Entry&&>(single[0])).failed()) return exhausted(operation);
+    // The first values after the new one move one place; a new key's first
+    // value is the last.
+    for (usize index = 0; index < firsts_.count(); ++index) {
+        if (firsts_[index] >= at) firsts_[index] = firsts_[index] + 1;
+    }
+    if (!known) static_cast<void>(firsts_.push(static_cast<usize>(at)));
     return OperationStatus::success();
 }
 

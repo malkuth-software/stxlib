@@ -27,6 +27,8 @@ SUFFIX = {'int': '', 'unsigned int': 'u', 'long': 'l', 'unsigned long': 'ul', 'l
           'unsigned long long': 'ull'}
 UNSIGNED_TYPES = {'unsigned int', 'unsigned long', 'unsigned long long', 'unsigned char', 'unsigned short',
                   'bool', '_Bool'}
+# Declared by clang itself in Objective-C; a plain C or C++ unit takes the typedefs the SDK gives them.
+OBJC_BUILTIN_TYPES = {'id', 'SEL', 'Class', 'instancetype'}
 FORBIDDEN_TEXT = ('/Applications/', '.sdk/', 'unnamed struct', 'unnamed union', 'unnamed enum',
                   '(anonymous', 'Xcode', 'Copyright')
 
@@ -177,7 +179,9 @@ class Resolver:
         self.model = model
         self.selection = selection
         self.inline_typedefs = {}  # record or enum key -> typedef name that defines it inline
-        for name in selection.typedefs:
+        for name in sorted(selection.typedefs):
+            if not model_module.defines_tag(model, name):
+                continue
             tag_id = model.typedefs[name]['tag_id']
             if tag_id in model.records_by_id and not model.records_by_id[tag_id].name:
                 self.inline_typedefs[('record', tag_id)] = name
@@ -190,10 +194,15 @@ class Resolver:
         name = self.inline_typedefs.get(key)
         return ('typedef', name) if name else key
 
+    def objc_builtins(self, spelling: str) -> set:
+        """The typedefs a plain C or C++ unit needs for id, SEL and Class."""
+        words = set(model_module.IDENTIFIER.findall(spelling)) & OBJC_BUILTIN_TYPES
+        return {('typedef', name) for name in words & self.selection.typedefs}
+
     def declared(self, spelling: str) -> set:
         """Keys a declaration using this type needs declared before it (typedefs and enums)."""
         tags, names = model_module.type_references(spelling)
-        keys = set()
+        keys = self.objc_builtins(spelling)
         for name in names:
             if name in self.selection.typedefs:
                 keys.add(('typedef', name))
@@ -293,6 +302,8 @@ class Emitter:
             tail += ' __attribute__((packed))'
         if 'AlignedAttr' in record.attributes and align is not None:
             tail += ' __attribute__((aligned(%d)))' % align[1]
+        if record.bases:
+            head += '\n#ifdef __cplusplus\n    : %s\n#endif\n   ' % ', '.join('public ' + base.split()[-1] for base in record.bases)
         lines = [head + ' {'] + self.record_body(record, '    ') + ['}%s%s;' % (tail, ' ' + typedef_name if typedef_name else '')]
         if 'MaxFieldAlignmentAttr' in record.attributes and align is not None:
             lines = ['#pragma pack(push, %d)' % align[1]] + lines + ['#pragma pack(pop)']
@@ -337,6 +348,8 @@ class Emitter:
                 self.add(Block('fwd-tag', key, '%s %s;' % (record.tag, record.name), (), domain(record.file),
                                framework(record.file)))
         for name in sorted(selection.typedefs):
+            if self.language == 'objc' and name in OBJC_BUILTIN_TYPES:
+                continue
             typedef = model.typedefs[name]
             tag_id = typedef['tag_id']
             if ('record', tag_id) in self.resolver.inline_typedefs and self.resolver.inline_typedefs[('record', tag_id)] == name:
@@ -461,8 +474,12 @@ class Emitter:
         model = self.model
         selection = self.selection
         for name in sorted(selection.forward_classes | selection.classes):
-            entry = model.classes.get(name, {'file': ''})
-            self.add(Block('fwd-class', name, '@class %s;' % name, (), model_module.domain_of(entry['file']),
+            entry = model.classes.get(name, {'file': '', 'type_parameters': []})
+            deps = set()
+            for item in entry['type_parameters']:
+                deps |= self.resolver.declared(item['bound'])
+            self.add(Block('fwd-class', name, '@class %s%s;' % (name, type_parameter_text(entry['type_parameters'])),
+                           deps, model_module.domain_of(entry['file']),
                            model_module.framework_of(entry['file'])))
         for name in sorted(selection.forward_protocols | selection.protocols):
             entry = model.protocols.get(name, {'file': ''})
@@ -477,7 +494,7 @@ class Emitter:
             deps |= {('protocol', item) for item in adopted}
             self.add(Block('protocol', name, text, deps, model_module.domain_of(entry['file']),
                            model_module.framework_of(entry['file'])))
-        for name in sorted(selection.classes):
+        for name in sorted(selection.classes - {'Protocol'}):
             entry = model.classes[name]
             parameters = [item['name'] for item in entry['type_parameters']]
             members, deps = self.member_lines(selection.members.get(('class', name), []), parameters)
@@ -489,6 +506,8 @@ class Emitter:
             if adopted:
                 head += ' <%s>' % ', '.join(adopted)
             deps |= {('protocol', item) for item in adopted}
+            if entry['ivars']:
+                head += ' {\n%s\n}' % '\n'.join('    %s;' % declarator(spelling, item) for item, spelling in entry['ivars'])
             prefix = []
             if not entry['super']:
                 prefix.append('__attribute__((objc_root_class))')
@@ -514,7 +533,8 @@ class Emitter:
             owner = model.classes[class_name]
             members, deps = self.member_lines(dedupe_members(group['members']),
                                               [item['name'] for item in owner['type_parameters']])
-            head = '@interface %s (Stxmac%s)' % (class_name, framework_name)
+            parameters = ', '.join(item['name'] for item in owner['type_parameters'])
+            head = '@interface %s%s (Stxmac%s)' % (class_name, '<%s>' % parameters if parameters else '', framework_name)
             if group['protocols']:
                 head += ' <%s>' % ', '.join(group['protocols'])
             deps |= {('protocol', item) for item in group['protocols']} | {('class', class_name)}
@@ -529,6 +549,9 @@ class Emitter:
         if kind == 'int' and value is not None and value[0] == 'int':
             text = '#define %s %s' % (name, int_literal(value[1], classification.get('canonical', 'int')))
             self.add(Block('macro-value', name, text, (), domain))
+        elif kind == 'enum' and value is not None and value[0] == 'int':
+            text = '#define %s ((%s)%s)' % (name, classification['type'], int_literal(value[1]))
+            self.add(Block('macro-symbol', name, text, {('typedef', classification['type'])}, domain))
         elif kind == 'float' and value is not None and value[0] == 'float':
             text = '#define %s %s' % (name, float_literal(value[1], classification.get('canonical', 'double')))
             self.add(Block('macro-value', name, text, (), domain))

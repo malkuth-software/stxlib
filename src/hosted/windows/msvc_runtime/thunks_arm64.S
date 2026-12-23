@@ -63,74 +63,12 @@ stxlib_msvc_call_guarded:
     ret
 .seh_endproc
 
-// The body both funclet thunks share: x16 = funclet, x0/x1 its arguments,
-// x3 = the parent's GpNvRegs. Saves x19-x30 in a 96-byte frame, loads the
-// parent's x19..x29, calls, restores.
-.macro STXLIB_FUNCLET_THUNK name, guard=
-    .globl  \name
-    .def    \name
-    .scl    2
-    .type   32
-    .endef
-    .p2align 2
-\name:
-.seh_proc \name
-.ifnb \guard
-    .seh_handler \guard, @except
-.endif
-    stp     x19, x20, [sp, #-96]!
-    .seh_save_regp_x x19, 96
-    stp     x21, x22, [sp, #16]
-    .seh_save_regp x21, 16
-    stp     x23, x24, [sp, #32]
-    .seh_save_regp x23, 32
-    stp     x25, x26, [sp, #48]
-    .seh_save_regp x25, 48
-    stp     x27, x28, [sp, #64]
-    .seh_save_regp x27, 64
-    stp     x29, x30, [sp, #80]
-    .seh_save_fplr 80
-    .seh_endprologue
-    mov     x16, x0
-    mov     x0, x1
-    mov     x1, x2
-    ldp     x19, x20, [x3, #0]
-    ldp     x21, x22, [x3, #16]
-    ldp     x23, x24, [x3, #32]
-    ldp     x25, x26, [x3, #48]
-    ldp     x27, x28, [x3, #64]
-    ldr     x29, [x3, #80]
-    blr     x16
-    nop
-    .seh_startepilogue
-    ldp     x29, x30, [sp, #80]
-    .seh_save_fplr 80
-    ldp     x27, x28, [sp, #64]
-    .seh_save_regp x27, 64
-    ldp     x25, x26, [sp, #48]
-    .seh_save_regp x25, 48
-    ldp     x23, x24, [sp, #32]
-    .seh_save_regp x23, 32
-    ldp     x21, x22, [sp, #16]
-    .seh_save_regp x21, 16
-    ldp     x19, x20, [sp], #96
-    .seh_save_regp_x x19, 96
-    .seh_endepilogue
-    ret
-.seh_endproc
-.endm
+#include "funclet_thunk_arm64.h"
 
 // void stxlib_msvc_call_funclet_guarded(funclet, first, second, nonvolatiles):
 // a C++ cleanup funclet, called with x0 = first, x1 = second and the
 // parent's x19..x29, under stxlib_msvc_terminate_guard.
 STXLIB_FUNCLET_THUNK stxlib_msvc_call_funclet_guarded, stxlib_msvc_terminate_guard
-
-// void stxlib_msvc_call_funclet(funclet, first, second, nonvolatiles):
-// the same without the guard, for an SEH __finally funclet (x0 = abnormal
-// termination, x1 = the parent's frame pointer), whose exceptions the
-// system dispatches as nested exceptions. No language handler: an
-// exception passes through this frame.
-STXLIB_FUNCLET_THUNK stxlib_msvc_call_funclet
 
 // void* stxlib_msvc_call_catch(funclet, parent_establisher, record, nonvolatiles):
 // calls the catch funclet with x1 = the parent's establisher frame and the

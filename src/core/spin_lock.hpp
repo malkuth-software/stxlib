@@ -61,6 +61,7 @@
 // None of those host calls takes an STXlib lock, so no cycle can form.
 
 #include "stxlib/detail/early_exit.hpp"
+#include "stxlib/tracing_marks.hpp"
 #include "hosted/host.hpp"
 #include "state/state.hpp"
 
@@ -70,7 +71,7 @@ namespace stxlib::spin {
 
 // Takes the lock; false only when it is held and the process is ending
 // (see "Process end" above), and then it is not taken.
-[[nodiscard]] inline bool lock(state::SpinLock& target) noexcept {
+STXLIB_UNTRACED [[nodiscard]] inline bool lock(state::SpinLock& target) noexcept {
     u32 attempts = 0;
     while (target.held.exchange(1, std::memory_order_acquire) != 0) {
         while (target.held.load(std::memory_order_relaxed) != 0) {

@@ -433,13 +433,32 @@ def parse(text: str) -> Formula:
     for operator in ('!=', '=='):
         sides: list[str] = split_top(text, operator)
         if len(sides) == 2 and not re.search(r'[<>]=?$', sides[0]) and not sides[1].startswith('='):
-            left: str = canon(sides[0])
-            right: str = canon(sides[1])
+            left: str = unmarked(canon(sides[0]))
+            right: str = unmarked(canon(sides[1]))
             if left == right:
                 return ('const', operator == '==')
             atom: Formula = ('atom', ' == '.join(sorted((left, right))))
             return ('not', atom) if operator == '!=' else atom
     return ('atom', canon(text))
+
+
+def unmarked(side: str) -> str:
+    """A side `((x & m) | v) & ~m`, a word whose mark `m` is kept beside a new value and masked off again, as
+    `v & ~m`; and `0 & ~m` as 0. Both hold for every x, v and m."""
+    parts: list[str] = split_top(strip_parentheses(side), '&')
+    if len(parts) != 2 or not parts[1].strip().startswith('~'):
+        return side
+    mark: str = canon(parts[1].strip()[1:])
+    value: str = strip_parentheses(canon(parts[0]))
+    halves: list[str] = split_top(value, '|')
+    if len(halves) == 2:
+        kept: list[str] = split_top(strip_parentheses(canon(halves[0])), '&')
+        if len(kept) == 2 and canon(kept[1]) == mark:
+            value = strip_parentheses(canon(halves[1]))
+    if value == '0':
+        return '0'
+    plain: bool = re.search(r'\s[|&^]\s|[?]', value) is None
+    return canon((value if plain else '(' + value + ')') + ' & ~' + mark)
 
 
 def atoms_of(formula: Formula, into: set[str]) -> None:
@@ -856,6 +875,10 @@ class Reader:
             raise Unread('a branch of #if on a condition this reader does not decide')
         if text.startswith('static_assert') or text.startswith('static_cast<void>(0)'):
             return [path]
+        dropped: re.Match[str] | None = re.fullmatch(r'static_cast<void>\((.+)\)', text)
+        if dropped and matching(text, len('static_cast<void>'), '(', ')') == len(text) - 1:
+            # A call whose result is dropped is the call.
+            text = dropped.group(1).strip()
         check: re.Match[str] | None = re.match(r'(STXLIB_REQUIRE|STXLIB_\w*CHECK\w*)\s*\(', text)
         if check:
             close: int = matching(text, check.end() - 1, '(', ')')
@@ -1037,6 +1060,10 @@ def locations_of(view: View) -> set[str]:
         atoms_of(parse(condition), atoms)
         for atom in atoms:
             for side in atom.split(' == '):
+                masked: list[str] = split_top(side, '&')
+                if len(masked) == 2 and masked[1].strip().startswith('~'):
+                    # A word read without its mark is still that word.
+                    side = canon(masked[0])
                 if not constant(side) and re.fullmatch(r'(\(\*\w+\)|\w+_)(\.\w+)*', side):
                     found.add(side)
     return found

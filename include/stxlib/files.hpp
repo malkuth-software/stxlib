@@ -345,7 +345,11 @@ private:
 // while another process holds the old file open; where the volume refuses it,
 // MoveFileExW with MOVEFILE_REPLACE_EXISTING. Capability::atomic_replace
 // stays false there, because the fallback may be taken. On failure the old file, if any,
-// is unchanged and the temporary file is removed. A path without a final
+// is unchanged and the temporary file is removed. Success means the rename
+// is done: with Durability::durable the content is flushed before it, and
+// the flush of the rename itself (the directory on POSIX hosts, the renamed
+// file on Windows) is its last step, which does not turn a done replacement
+// into a reported failure. A path without a final
 // name ("/", ".") fails with invalid_argument, HostCode::invalid_name.
 // The replacement is a new file: on POSIX hosts it takes the replaced
 // regular file's permission bits (st_mode & 0777, read through a link;

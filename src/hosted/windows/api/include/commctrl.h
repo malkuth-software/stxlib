@@ -2669,6 +2669,16 @@
 #include "stxwin_types.h"
 
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+__declspec(dllimport) LRESULT __stdcall DefSubclassProc(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+__declspec(dllimport) BOOL __stdcall RemoveWindowSubclass(HWND hWnd, SUBCLASSPROC pfnSubclass, UINT_PTR uIdSubclass);
+__declspec(dllimport) BOOL __stdcall SetWindowSubclass(HWND hWnd, SUBCLASSPROC pfnSubclass, UINT_PTR uIdSubclass, DWORD_PTR dwRefData);
+#ifdef __cplusplus
+}
+#endif
+
 #endif /* RC_INVOKED */
 
 #endif /* STXWIN_COMMCTRL_H */

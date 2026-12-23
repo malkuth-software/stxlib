@@ -12,7 +12,11 @@ those checks rely on, each over a class of inputs, not one case.
 """
 
 import json
+import math
 import pathlib
+import os
+import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -68,6 +72,31 @@ class StreamTests(unittest.TestCase):
                   'inner': [{'id': '0xa', 'kind': 'FunctionDecl', 'name': 'f', 'type': {'qualType': 'int (void)'}}]}]
         found = [(node['name'], file) for node, file in ast_stream.iter_nodes(dump(nodes), model.Model.wants)]
         self.assertEqual(found, [('f', '/sdk/usr/include/e.h')])
+
+
+class ClassTests(unittest.TestCase):
+    def test_a_definition_wins_over_every_forward_declaration(self):
+        # clang writes the superclass on each @class of a class the header set defines.
+        forward = {'id': '0x1', 'kind': 'ObjCInterfaceDecl', 'name': 'C', 'super': {'name': 'NSObject'}}
+        definition = dict(forward, id='0x2', inner=[{'kind': 'ObjCTypeParamDecl', 'name': 'T'},
+                                                    {'kind': 'ObjCMethodDecl', 'name': 'count', 'instance': True,
+                                                     'returnType': {'qualType': 'int'}}])
+        for order in ([forward, definition], [definition, forward]):
+            built = model.Model()
+            for node in order:
+                built.add(node, '/sdk/usr/include/c.h')
+            self.assertEqual([item['name'] for item in built.classes['C']['type_parameters']], ['T'])
+            self.assertEqual(len(built.classes['C']['methods']), 1)
+
+    def test_category_members_use_the_class_names_of_type_parameters(self):
+        def class_node(kind, parameter, **more):
+            method = {'kind': 'ObjCMethodDecl', 'name': 'first', 'instance': True,
+                      'returnType': {'qualType': parameter + ' *'}}
+            return dict({'kind': kind, 'inner': [{'kind': 'ObjCTypeParamDecl', 'name': parameter}, method]}, **more)
+        built = model.Model()
+        built.add(class_node('ObjCInterfaceDecl', 'Item', id='0x1', name='C'), '/sdk/c.h')
+        built.add(class_node('ObjCCategoryDecl', 'T', id='0x2', name='More', interface={'name': 'C'}), '/sdk/c.h')
+        self.assertEqual(built.categories[0]['methods'][0]['returns'], 'Item *')
 
 
 class TypeTests(unittest.TestCase):
@@ -268,6 +297,35 @@ class FormTests(unittest.TestCase):
         for kind in (0o040000, 0o100000, 0o120000, 0o020000, 0o060000, 0o010000, 0o140000):
             self.check_family(lambda x, kind=kind: int((x & 0o170000) == kind), 'is')
 
+    def test_bit_sets_hold_only_when_every_index_is_its_own_bit(self):
+        identity = b''.join(index.to_bytes(2, 'little') for index in range(1024))
+        swapped = b''.join((index ^ 24).to_bytes(2, 'little') for index in range(1024))
+        for name in ('FD_SET', 'FD_CLR', 'FD_ISSET'):
+            form = generate.FORMS[name]
+            text = generate.bitset_text(name, form, identity)
+            self.assertTrue(text.startswith('#define %s(' % name))
+            self.assertIn('stxmac_i < 8 * sizeof(struct fd_set)', text)
+            self.assertEqual(generate.bitset_text(name, form, swapped), '')
+            self.assertEqual(generate.bitset_text(name, form, identity[:-2] + b'\xff\xff'), '')
+        self.assertTrue(generate.bitset_text('FD_ZERO', generate.FORMS['FD_ZERO'], bytes(128)))
+        self.assertEqual(generate.bitset_text('FD_ZERO', generate.FORMS['FD_ZERO'], bytes(127) + b'\x01'), '')
+
+    def test_classification_follows_the_standard_on_every_sample(self):
+        for name, form in generate.FORMS.items():
+            if form['family'] != 'classify':
+                continue
+            answers = bytearray()
+            for sample in generate.CLASSIFY_SAMPLES:
+                value = struct.unpack('<d', struct.pack('<Q', sample))[0]
+                answers.append({'isnan': math.isnan(value), 'isinf': math.isinf(value), 'isfinite': math.isfinite(value),
+                                'isnormal': math.isfinite(value) and abs(value) >= sys.float_info.min,
+                                'signbit': math.copysign(1.0, value) < 0}[name])
+            self.assertIn(form['builtin'], generate.classify_text(name, form, bytes(answers)))
+            for index in range(len(answers)):
+                wrong = bytearray(answers)
+                wrong[index] ^= 1
+                self.assertEqual(generate.classify_text(name, form, bytes(wrong)), '')
+
     def test_no_form_for_arithmetic(self):
         self.assertIsNone(generate.solve_field_function([(x * 3) & 0xffff for x in range(65536)]))
 
@@ -287,6 +345,16 @@ class ScanTests(unittest.TestCase):
             self.assertTrue(scan.other_platform(path), path)
         self.assertEqual(scan.system_includes('#include <stdio.h>\n#include <stxlib/x.h>\n#import <AppKit/AppKit.h>\n'
                                               '#include <vector>\n', ['stxlib/']), ['stdio.h', 'AppKit/AppKit.h'])
+
+    def test_every_file_of_a_marked_source_faces(self):
+        with tempfile.TemporaryDirectory() as folder:
+            git = ['git', '-C', folder, '-c', 'user.name=t', '-c', 'user.email=t@example.invalid']
+            pathlib.Path(folder, 'plain.c').write_text('#include "own.h"\nint reached_indirectly;\n', encoding='utf-8')
+            for command in (['init', '-q'], ['add', '-A'], ['commit', '-q', '--no-gpg-sign', '-m', 'x']):
+                subprocess.run(git + command, check=True, capture_output=True)
+            source = {'name': 'no_such_override', 'path': folder, 'revision': 'HEAD', 'roots': []}
+            self.assertNotIn('reached_indirectly', scan.scan({'sources': [source]})[1])
+            self.assertIn('reached_indirectly', scan.scan({'sources': [dict(source, every_file=True)]})[1])
 
     def test_roots_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -327,6 +395,43 @@ class ConsumerRequestTests(unittest.TestCase):
         self.assertIn('_stat', text)
         self.assertTrue(text.startswith('--- !tapi-tbd\n'))
         self.assertTrue(text.rstrip().endswith('...'))
+
+    def test_a_link_can_bind_every_system_function_and_only_the_used_ones_of_the_rest(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            paths, unmapped = link_by_name.write_requests(self.TABLE, 'arm64', '14.0', pathlib.Path(folder),
+                                                          {'_objc_msgSend'})
+            texts = {pathlib.Path(path).name.split('-')[0]: pathlib.Path(path).read_text(encoding='utf-8')
+                     for path in paths}
+        self.assertEqual((sorted(texts), unmapped), (['libSystem.B.dylib', 'libobjc.A.dylib'], []))
+        self.assertIn('_stat', texts['libSystem.B.dylib'])
+
+    def test_a_library_stub_lists_all_of_that_library_only(self):
+        text = link_by_name.library_stub(self.TABLE, 'arm64', 'AppKit', '14.0')
+        self.assertIn("install-name:    '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'", text)
+        self.assertIn("objc-classes:    [ 'NSView' ]", text)
+        self.assertNotIn('_stat', text)
+        with self.assertRaises(SystemExit):
+            link_by_name.library_stub(self.TABLE, 'arm64', 'libmissing.dylib', '14.0')
+
+    def test_only_a_root_class_keeps_its_fields(self) -> None:
+        built = model.Model()
+        field = {'kind': 'ObjCIvarDecl', 'name': 'isa', 'type': {'qualType': 'Class'}}
+        # clang writes a root class's `super` as a reference without a name.
+        for name, above in (('Root', {'id': '0x0'}), ('Below', {'id': '0x1', 'kind': 'ObjCInterfaceDecl', 'name': 'Root'})):
+            built.add({'kind': 'ObjCInterfaceDecl', 'name': name, 'super': above, 'inner': [field]},
+                      '/usr/include/objc/NSObject.h')
+        self.assertEqual(built.classes['Root']['ivars'], [('isa', 'Class')])
+        self.assertEqual(built.classes['Below']['ivars'], [])
+
+    def test_inputs_however_they_reach_the_linker(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            paths = {}
+            for name in ('plain.o', 'libwhole.a', 'libjoined.a', 'libnamed.a'):
+                paths[name] = os.path.join(folder, name)
+                pathlib.Path(paths[name]).write_bytes(b'')
+            command = ['clang++', '-o', 'program.o', paths['plain.o'], '-Xlinker', '-force_load', '-Xlinker',
+                       paths['libwhole.a'], '-Wl,-force_load,' + paths['libjoined.a'], '-L' + folder, '-lnamed']
+            self.assertEqual(sorted(link_by_name.link_inputs(command)), sorted(paths.values()))
 
     def test_link_lines_lose_sdk_library_flags(self):
         command = ['ld64.lld', '-arch', 'arm64', 'a.o', '-framework', 'AppKit', '-F/x', '-lSystem', '-lobjc',

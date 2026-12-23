@@ -43,7 +43,12 @@ namespace stxlib::stx_minmallocpp::os {
 // Reserves `bytes` of address space at a multiple of `alignment`, with no
 // access and no memory behind it. `bytes` and `alignment` are multiples of
 // the page size and `alignment` is a power of two. Null when the host
-// refuses. At most a fixed number of host calls.
+// refuses; that takes a lack of room, never other threads' reservations
+// and releases made at the same time. The room asked of the host is a free
+// hole of `bytes + alignment` (address space, where addresses are
+// reserved; linear memory on the web, where a lost race against another
+// caller of the break costs at most one alignment more). At most a fixed
+// number of host calls.
 [[nodiscard]] void* reserve(usize bytes, usize alignment) noexcept;
 
 // Makes [address, address + bytes), whole pages inside a reservation,
@@ -58,8 +63,11 @@ namespace stxlib::stx_minmallocpp::os {
 // caller relies on the contents of a range it decommitted.
 void decommit(void* address, usize bytes) noexcept;
 
-// Releases a whole reservation made by reserve.
-void release(void* address, usize bytes) noexcept;
+// Releases a whole reservation made by reserve(bytes, alignment), given
+// by the address reserve returned. False, with nothing released, when the
+// host shows that the address is not one: the allocator's own state is
+// then contradicted (region.cpp, release_reservation).
+[[nodiscard]] bool release(void* address, usize bytes, usize alignment) noexcept;
 
 // Lets another thread run; used only while waiting for a lock.
 void yield() noexcept;
@@ -94,6 +102,14 @@ void yield() noexcept;
 // Tells the host that the calling thread has given up what it armed, so
 // the hook will not be called with it (end_thread, allocator.hpp).
 void mark_thread_ended() noexcept;
+
+#if defined(STXLIB_STATE_PRIVATE)
+// A private module's end (heap.cpp, release_module): the host forgets the
+// thread-exit hook, so that no thread exiting after the unload calls into
+// the module. POSIX: the key is deleted; Windows: nothing (the hook is a
+// TLS callback of the image).
+void release_thread_exit() noexcept;
+#endif
 
 // True once the process has begun to end in a way that stops its other
 // threads where they stand (Windows: ExitProcess, which stops every other

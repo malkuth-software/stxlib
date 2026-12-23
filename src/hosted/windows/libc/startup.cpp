@@ -139,7 +139,7 @@ bool build_wide_arguments() noexcept {
     const int count = split_command_line(line, nullptr, nullptr);
     const size_t pointers = (static_cast<size_t>(count) + 1) * sizeof(wchar_t*);
     const size_t text_units = length + static_cast<size_t>(count) + 1;
-    void* const block = malloc(pointers + text_units * sizeof(wchar_t));
+    void* const block = own_allocate(pointers + text_units * sizeof(wchar_t));
     if (block == nullptr) return false;
     wchar_t** const array = static_cast<wchar_t**>(block);
     wchar_t* const text = reinterpret_cast<wchar_t*>(static_cast<unsigned char*>(block) + pointers);
@@ -153,7 +153,7 @@ bool build_wide_arguments() noexcept {
 char* narrow_lenient(const wchar_t* const text) noexcept {
     const int bytes = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
     if (bytes <= 0) return nullptr;
-    char* const result = static_cast<char*>(malloc(static_cast<size_t>(bytes)));
+    char* const result = static_cast<char*>(own_allocate(static_cast<size_t>(bytes)));
     if (result == nullptr) return nullptr;
     static_cast<void>(WideCharToMultiByte(CP_UTF8, 0, text, -1, result, bytes, nullptr, nullptr));
     return result;
@@ -163,14 +163,14 @@ char* narrow_lenient(const wchar_t* const text) noexcept {
 template <class Text>
 void free_array(Text** const array) noexcept {
     if (array == nullptr) return;
-    for (size_t index = 0; array[index] != nullptr; ++index) free(array[index]);
-    free(array);
+    for (size_t index = 0; array[index] != nullptr; ++index) own_release(array[index]);
+    own_release(array);
 }
 
 bool build_narrow_arguments() noexcept {
     if (narrow_arguments != nullptr) return true;
     if (!build_wide_arguments()) return false;
-    char** const array = static_cast<char**>(calloc(static_cast<size_t>(argument_count) + 1, sizeof(char*)));
+    char** const array = static_cast<char**>(own_zeroed(static_cast<size_t>(argument_count) + 1, sizeof(char*)));
     if (array == nullptr) return false;
     for (int index = 0; index < argument_count; ++index) {
         array[index] = narrow_lenient(wide_arguments[index]);
@@ -190,13 +190,13 @@ wchar_t** build_wide_environment() noexcept {
     for (const wchar_t* entry = block; *entry != L'\0'; entry = entry + wcslen(entry) + 1) {
         if (*entry != L'=') count = count + 1;
     }
-    wchar_t** array = static_cast<wchar_t**>(calloc(count + 1, sizeof(wchar_t*)));
+    wchar_t** array = static_cast<wchar_t**>(own_zeroed(count + 1, sizeof(wchar_t*)));
     if (array != nullptr) {
         size_t index = 0;
         for (const wchar_t* entry = block; *entry != L'\0'; entry = entry + wcslen(entry) + 1) {
             if (*entry == L'=') continue;
             const size_t bytes = (wcslen(entry) + 1) * sizeof(wchar_t);
-            wchar_t* const copy = static_cast<wchar_t*>(malloc(bytes));
+            wchar_t* const copy = static_cast<wchar_t*>(own_allocate(bytes));
             if (copy == nullptr) {
                 free_array(array);
                 array = nullptr;
@@ -237,7 +237,7 @@ int register_in(_onexit_table_t* const table, const _PVFV function) noexcept {
     if ((*table)._last == (*table)._end) {
         const size_t used = static_cast<size_t>((*table)._last - (*table)._first);
         const size_t capacity = used == 0 ? 32 : used * 2;
-        _PVFV* const grown = static_cast<_PVFV*>(realloc((*table)._first, capacity * sizeof(_PVFV)));
+        _PVFV* const grown = static_cast<_PVFV*>(own_resize((*table)._first, capacity * sizeof(_PVFV)));
         if (grown == nullptr) return -1;
         (*table)._first = grown;
         (*table)._last = grown + used;
@@ -256,7 +256,7 @@ void run_table(_onexit_table_t* const table) noexcept {
             const MaybeHold hold(table_lock, !ending);
             if (!hold.held()) return;
             if ((*table)._first == nullptr || (*table)._last == (*table)._first) {
-                free((*table)._first);
+                own_release((*table)._first);
                 (*table)._first = nullptr;
                 (*table)._last = nullptr;
                 (*table)._end = nullptr;
@@ -447,7 +447,7 @@ int __cdecl _initialize_narrow_environment(void) {
     if (wide == nullptr) return -1;
     size_t count = 0;
     while (wide[count] != nullptr) count = count + 1;
-    char** const array = static_cast<char**>(calloc(count + 1, sizeof(char*)));
+    char** const array = static_cast<char**>(libc::own_zeroed(count + 1, sizeof(char*)));
     if (array == nullptr) {
         libc::free_array(wide);
         return -1;

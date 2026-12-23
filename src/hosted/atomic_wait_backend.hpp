@@ -17,6 +17,7 @@
 
 #include "stxlib/detail/early_exit.hpp"
 #include "stxlib/clocks.hpp"
+#include "stxlib/tracing_marks.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib::atomic_wait_backend {
@@ -30,7 +31,7 @@ namespace stxlib::atomic_wait_backend {
 [[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT bool wait(const u32* word, u32 expected, bool timed,
                                                                          Duration interval) noexcept;
 // Wakes at least one thread sleeping in wait on `word`, or every one.
-STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void wake_one(const u32* word) noexcept;
-STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void wake_all(const u32* word) noexcept;
+STXLIB_UNTRACED STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void wake_one(const u32* word) noexcept;
+STXLIB_UNTRACED STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void wake_all(const u32* word) noexcept;
 
 } // namespace stxlib::atomic_wait_backend

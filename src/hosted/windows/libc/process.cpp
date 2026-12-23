@@ -35,7 +35,7 @@ struct ThreadStart final {
 
 DWORD WINAPI run_thread(void* const parameter) {
     ThreadStart start = *static_cast<ThreadStart*>(parameter);
-    free(parameter);
+    own_release(parameter);
     if (start.extended != nullptr) {
         const unsigned code = start.extended(start.argument);
         _endthreadex(code);
@@ -62,13 +62,13 @@ public:
     WideBuffer() noexcept = default;
     WideBuffer(const WideBuffer&) = delete;
     WideBuffer& operator=(const WideBuffer&) = delete;
-    ~WideBuffer() { free(data_); }
+    ~WideBuffer() { own_release(data_); }
 
     [[nodiscard]] bool append(const wchar_t* const text, const size_t count) noexcept {
         if (length_ + count + 1 > capacity_) {
             size_t grown = capacity_ == 0 ? 256 : capacity_ * 2;
             while (grown < length_ + count + 1) grown = grown * 2;
-            wchar_t* const larger = static_cast<wchar_t*>(realloc(data_, grown * sizeof(wchar_t)));
+            wchar_t* const larger = static_cast<wchar_t*>(own_resize(data_, grown * sizeof(wchar_t)));
             if (larger == nullptr) {
                 set_errno(ENOMEM);
                 return false;
@@ -162,7 +162,7 @@ bool resolve(const wchar_t* const path, const bool search, WideBuffer& found) no
         }
         cursor = end != nullptr ? end + 1 : cursor + length;
     }
-    free(list);
+    own_release(list);
     if (!located) set_errno(ENOENT);
     return located;
 }
@@ -177,10 +177,9 @@ bool join_arguments(const wchar_t* const* const arguments, WideBuffer& line) noe
 }
 
 // The standard handles the child receives: this image's descriptors 0 to 2.
-HANDLE standard_handle(const int descriptor, const DWORD which) noexcept {
-    const int saved = errno;
-    HANDLE handle = descriptor_handle(descriptor);
-    set_errno(saved);
+// held is the descriptor's hold, kept until the child has its handles.
+HANDLE standard_handle(const HandleHold& held, const DWORD which) noexcept {
+    HANDLE handle = held.handle();
     if (handle == INVALID_HANDLE_VALUE) handle = GetStdHandle(which);
     return handle;
 }
@@ -199,14 +198,27 @@ intptr_t start_process(const int mode, const wchar_t* const path, const bool sea
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     startup.dwFlags = STARTF_USESTDHANDLES;
-    startup.hStdInput = standard_handle(0, STD_INPUT_HANDLE);
-    startup.hStdOutput = standard_handle(1, STD_OUTPUT_HANDLE);
-    startup.hStdError = standard_handle(2, STD_ERROR_HANDLE);
     DWORD flags = CREATE_UNICODE_ENVIRONMENT;
     if (mode == _P_DETACH) flags = flags | DETACHED_PROCESS;
     PROCESS_INFORMATION started{};
-    if (CreateProcessW(program.data(), line.data(), nullptr, nullptr, TRUE, flags, const_cast<wchar_t*>(environment),
-                       nullptr, &startup, &started) == FALSE) {
+    BOOL created = FALSE;
+    {
+        // Descriptors 0 to 2 stay held, in order, until CreateProcessW has
+        // given the child their handles: a close on another thread waits.
+        // A descriptor that is not open is no error here (the console's
+        // standard handle goes instead), so errno is kept.
+        const int saved = errno;
+        const HandleHold input(0);
+        const HandleHold output(1);
+        const HandleHold error(2);
+        set_errno(saved);
+        startup.hStdInput = standard_handle(input, STD_INPUT_HANDLE);
+        startup.hStdOutput = standard_handle(output, STD_OUTPUT_HANDLE);
+        startup.hStdError = standard_handle(error, STD_ERROR_HANDLE);
+        created = CreateProcessW(program.data(), line.data(), nullptr, nullptr, TRUE, flags,
+                                 const_cast<wchar_t*>(environment), nullptr, &startup, &started);
+    }
+    if (created == FALSE) {
         set_errno_from_last_error();
         return -1;
     }
@@ -238,14 +250,14 @@ public:
     WideList& operator=(const WideList&) = delete;
     ~WideList() {
         if (items_ == nullptr) return;
-        for (size_t index = 0; index < count_; ++index) free(items_[index]);
-        free(items_);
+        for (size_t index = 0; index < count_; ++index) own_release(items_[index]);
+        own_release(items_);
     }
 
     [[nodiscard]] bool fill(const char* const* const strings) noexcept {
         size_t count = 0;
         while (strings[count] != nullptr) count = count + 1;
-        items_ = static_cast<wchar_t**>(calloc(count + 1, sizeof(wchar_t*)));
+        items_ = static_cast<wchar_t**>(own_zeroed(count + 1, sizeof(wchar_t*)));
         if (items_ == nullptr) {
             set_errno(ENOMEM);
             return false;
@@ -276,7 +288,7 @@ intptr_t start_narrow(const int mode, const char* const path, const bool search,
         if (block == nullptr) return -1;
     }
     const intptr_t result = start_process(mode, wide_path.get(), search, wide_arguments.get(), block);
-    free(block);
+    own_release(block);
     return result;
 }
 
@@ -288,7 +300,7 @@ intptr_t start_wide(const int mode, const wchar_t* const path, const bool search
         if (block == nullptr) return -1;
     }
     const intptr_t result = start_process(mode, path, search, arguments, block);
-    free(block);
+    own_release(block);
     return result;
 }
 
@@ -309,7 +321,7 @@ bool collect(const Unit* const first, va_list list, const bool with_environment,
         while (va_arg(counting, const Unit*) != nullptr) count = count + 1;
     }
     va_end(counting);
-    out.arguments = static_cast<const Unit**>(calloc(count + 1, sizeof(const Unit*)));
+    out.arguments = static_cast<const Unit**>(own_zeroed(count + 1, sizeof(const Unit*)));
     if (out.arguments == nullptr) {
         set_errno(ENOMEM);
         return false;
@@ -328,7 +340,7 @@ intptr_t spawn_listed(const int mode, const char* const path, const bool search,
     Collected<char> collected{nullptr, nullptr};
     if (!collect(first, list, with_environment, collected)) return -1;
     const intptr_t result = start_narrow(mode, path, search, collected.arguments, collected.environment);
-    free(collected.arguments);
+    own_release(collected.arguments);
     return result;
 }
 
@@ -337,7 +349,7 @@ intptr_t spawn_listed(const int mode, const wchar_t* const path, const bool sear
     Collected<wchar_t> collected{nullptr, nullptr};
     if (!collect(first, list, with_environment, collected)) return -1;
     const intptr_t result = start_wide(mode, path, search, collected.arguments, collected.environment);
-    free(collected.arguments);
+    own_release(collected.arguments);
     return result;
 }
 
@@ -347,7 +359,7 @@ int run_command(const wchar_t* const command) noexcept {
     wchar_t* const value = read_variable(L"COMSPEC");
     if (value != nullptr) {
         named = value[0] != L'\0' && interpreter.append(value);
-        free(value);
+        own_release(value);
     }
     if (!named && !interpreter.append(L"cmd.exe")) return -1;
     if (command == nullptr) {
@@ -375,7 +387,7 @@ uintptr_t __cdecl _beginthreadex(void* const security, const unsigned stack_size
                                  const _beginthreadex_proc_type start_address, void* const argument,
                                  const unsigned initial_flags, unsigned* const thread_identifier) {
     if (start_address == nullptr) libc::invalid_parameter();
-    libc::ThreadStart* const start = static_cast<libc::ThreadStart*>(malloc(sizeof(libc::ThreadStart)));
+    libc::ThreadStart* const start = static_cast<libc::ThreadStart*>(libc::own_zeroed(1, sizeof(libc::ThreadStart)));
     if (start == nullptr) {
         libc::set_errno(ENOMEM);
         return 0;
@@ -385,7 +397,7 @@ uintptr_t __cdecl _beginthreadex(void* const security, const unsigned stack_size
     HANDLE const thread = CreateThread(static_cast<SECURITY_ATTRIBUTES*>(security), stack_size, &libc::run_thread,
                                        start, initial_flags, &identifier);
     if (thread == nullptr) {
-        free(start);
+        libc::own_release(start);
         libc::set_errno_from_last_error();
         return 0;
     }
@@ -398,7 +410,7 @@ uintptr_t __cdecl _beginthread(const _beginthread_proc_type start_address, const
     if (start_address == nullptr) libc::invalid_parameter();
     // Two records: the start, and the thread's own handle (filled before it
     // runs: the thread is created suspended).
-    libc::ThreadStart* const start = static_cast<libc::ThreadStart*>(calloc(2, sizeof(libc::ThreadStart)));
+    libc::ThreadStart* const start = static_cast<libc::ThreadStart*>(libc::own_zeroed(2, sizeof(libc::ThreadStart)));
     if (start == nullptr) {
         libc::set_errno(ENOMEM);
         return static_cast<uintptr_t>(-1);
@@ -407,7 +419,7 @@ uintptr_t __cdecl _beginthread(const _beginthread_proc_type start_address, const
     HANDLE const thread =
         CreateThread(nullptr, stack_size, &libc::run_plain_thread, start, CREATE_SUSPENDED, nullptr);
     if (thread == nullptr) {
-        free(start);
+        libc::own_release(start);
         libc::set_errno_from_last_error();
         return static_cast<uintptr_t>(-1);
     }

@@ -43,6 +43,8 @@ UNDER = 'src/algorithms/textlayout/'
 TOOLCHAIN_HELPERS = frozenset({
     'memset', 'memcpy', 'memmove', 'bzero',
     'stack_chk_fail', 'stack_chk_guard', 'chkstk_ms', 'GLOBAL_OFFSET_TABLE_',
+    # -fstx-trace (src/hosted/trace/engine.hpp): the module's word and the bookkeeping's entries.
+    'stx_trace_word', 'stx_trace_enter', 'stx_trace_leave', 'stx_trace_leave_to', 'stx_trace_leave_frame',
     # MSVC ABI: the stack probe, and the floating-point marker the own runtime
     # defines (src/hosted/windows_msvc_startup/sections.cpp), as the CRT does.
     'chkstk', 'fltused',

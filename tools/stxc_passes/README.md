@@ -30,7 +30,7 @@ In apply order (`passes.toml`):
 | `public-data-struct` | D1 | tool | rewrite | a class with public data is a struct |
 | `shadow` | D1 | tidy | verdicts | `-Wshadow-all` |
 | `narrowing` | D1 | tidy | verdicts | implicit narrowing and sign changes (`-Wconversion -Wsign-conversion -Wdouble-promotion`, `bugprone-narrowing-conversions`) |
-| `special-members` | D1 | tidy | verdicts | special members all or none (`cppcoreguidelines-special-member-functions`) |
+| `special-members` | D1 | tidy | verdicts | special members all or none (`cppcoreguidelines-special-member-functions`), save what says nothing (below) |
 | `unused` | D1 | tidy | verdicts | no unused variable, parameter or function (`-Wunused*`) |
 | `integer-types` | D2 | tool | rewrite | fixed-width integers; container loop counters `std::size_t` |
 | `narrow-multiply` | IU3 | tool | gate | no `*` computed in `int` from a promoted unsigned operand narrower than int that can overflow it |
@@ -175,6 +175,49 @@ a read after them is reported; templates are traced in their first
 instantiation; past fixed sizes it drops conditions, which reports more,
 never less. A clean run says the trace found no such read on the units it
 read, and no more than that.
+
+### The ManagedThread profile's check (managed-profile)
+
+`stxc_rewrite --rules managed-profile` reads the units compiled with
+`stxlib_managed_profile` (their command line defines
+`STXLIB_MANAGED_PROFILE`; `cmake/StxlibManagedProfile.cmake`) and says
+where the safe-point plugin (`tools/managed_safepoints`) cannot prove that a
+condemned run reaches a safe point: a call into project code no profiled
+unit defines, a virtual call that may reach one, a call through a function
+pointer, a profiled callback handed to foreign code, the address of an
+inline function, inline assembly, setjmp and longjmp, and a profiled unit
+built with exceptions. Only sites reachable from a ManagedThread entry
+count; a declared cancellation boundary (`STXLIB_MANAGED_BOUNDARY`) stops
+the walk, and STXlib's own functions decide their own safe points.
+`rewrite/managed_profile.hpp` has the graph and the blind spots.
+
+It is whole-program: facts from every unit are judged together, so
+`stxc_passes.py` runs it once over every profiled unit in scope, in shard 1
+of a sharded check, whatever a pull request's selection. Its counts
+(`managed-*`) go into `--coverage` under `(whole program)`. STXlib's own
+units are never profiled, so its gate reads none; GUI.Forms' content
+targets are what it judges. The fixtures are in `fixtures/managed_profile`
+(ManagedProfileFixtureTests).
+
+### What special-members does not ask (special-members)
+
+The rule is there for a class that can be copied or moved by accident: one
+that frees in its destructor while an implicit copy shares what it frees.
+It does not look for leaks. clang-tidy asks every class that declares one
+special member for all five; two of its asks say nothing and are not
+findings:
+
+- the move members of a class whose copy constructor and copy assignment
+  are deleted (`AllowMissingMoveFunctionsWhenCopyIsDeleted`): a
+  user-declared copy suppresses the implicit move, so an rvalue finds the
+  deleted copy;
+- the destructor of a class whose declared copy and move members are all
+  deleted (`special_members_say_nothing` in `stxc_passes.py`, read from the
+  class's text): it is neither copied nor moved, and its implicit
+  destructor is the only one it can have.
+
+`fixtures/special_members` holds both shapes and the classes still
+reported (`SpecialMemberTests`).
 
 ### What the rewrites keep
 

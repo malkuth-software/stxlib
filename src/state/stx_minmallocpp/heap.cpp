@@ -718,4 +718,24 @@ void retire_heap(Heap& heap) noexcept {
     free_heap_slot(heap);
 }
 
+#if defined(STXLIB_STATE_PRIVATE)
+void release_module() noexcept {
+    if (os::process_ending()) return;
+    {
+        const LockScope orphan(orphan_lock);
+        const LockScope scope(structure.lock);
+        if (structure.heap_table != nullptr) release_reservation(structure.heap_table, heap_table_bytes, slice_bytes);
+        release_regions_locked();
+    }
+    // Back to constant initialisation, once no lock is held: each object is
+    // trivially destructible, so a new one is built over it.
+    ::new (static_cast<void*>(&structure)) Structure{};
+    ::new (static_cast<void*>(&orphan_heap)) Heap{.owner = owner_orphan, .clean_state = owned_state(owner_orphan)};
+    ::new (static_cast<void*>(&unbound_heap)) Heap{};
+    ::new (static_cast<void*>(&ended_heap)) Heap{};
+    current_heap = &unbound_heap;
+    os::release_thread_exit();
+}
+#endif
+
 } // namespace stxlib::stx_minmallocpp

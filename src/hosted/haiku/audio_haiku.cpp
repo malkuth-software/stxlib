@@ -39,7 +39,7 @@ public:
     [[nodiscard]] Backend kind() const noexcept override { return Backend::haiku; }
     [[nodiscard]] OperationStatus open(Engine& engine) noexcept override;
     [[nodiscard]] OperationStatus start() noexcept override;
-    void stop() noexcept override;
+    [[nodiscard]] OperationStatus stop() noexcept override;
     void close() noexcept override;
 
 private:
@@ -115,7 +115,8 @@ OperationStatus HaikuBackend::open(Engine& engine) noexcept {
         close();
         return host_failure::failed(ErrorKind::unsupported, "stxlib.audio.haiku.open", HostCode::none);
     }
-    const OperationStatus prepared = engine.prepare_output(format_);
+    const OperationResult<AdmittedFormat> admitted = engine.admit(format_);
+    const OperationStatus prepared = admitted.failed() ? admitted.status() : engine.prepare_output(*admitted.value());
     if (prepared.failed()) {
         close();
         return prepared;
@@ -136,15 +137,16 @@ OperationStatus HaikuBackend::start() noexcept {
 }
 
 // Stop(true, true) returns once the play hook has returned.
-void HaikuBackend::stop() noexcept {
-    if (player_.empty() || !running_) return;
+OperationStatus HaikuBackend::stop() noexcept {
+    if (player_.empty() || !running_) return OperationStatus::success();
     stopping_ = true;
     (*player_).Stop(true, true);
     running_ = false;
+    return OperationStatus::success();
 }
 
 void HaikuBackend::close() noexcept {
-    stop();
+    static_cast<void>(stop());
     player_ = Unique<BSoundPlayer>();
     engine_ = nullptr;
 }

@@ -6,11 +6,16 @@
     {
       "id": "stxlib.atomicpool.batch_wake_never_lost",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "proofs/genmc/stxlib_pool_wake.c": "ba4bb7c5257fcdc4301682c45661cce7f30d9335923a84ee9f57bf333528393e",
-        "src/core/thread_pool.cpp": "4d64838a13c647e4026d2db753b1576a26b7392b32df817b176634bdd1de3cf0",
+        "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931",
         "include/stxlib/thread_pool.hpp": "2186650640c19270caa7d372d58000e7b2997d97ce261bd587a4d31e21d3d0c7"
+      },
+      "model_code": {
+        "proofs/genmc/stxlib_pool_wake.c": "bca68464639fb636fb4bdccaf12a941cb9c5c6de948ce030810ae54c7910d358",
+        "src/core/thread_pool.cpp": "7df2507ea1e2f290dc47df7f2f74d7171498010074a278384ebbc4533898b7c2",
+        "include/stxlib/thread_pool.hpp": "b796fa7f95d8f58c91b9da3277aa81b6b6dea4b16f8ca46676e9376494d821b2"
       },
       "level": "model-checked",
       "tool": "GenMC",
@@ -19,7 +24,7 @@
         "the model's steps are the code's (publish_batch and run_worker in src/core/thread_pool.cpp)",
         "GenMC explores every execution RC11 allows for the model's bounded threads"
       ],
-      "recorded": "2026-12-12",
+      "recorded": "2026-12-23",
       "runs": [
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_pool_wake.c",
@@ -62,6 +67,11 @@
         "src/core/channels.cpp": "59715f02d846d363e7cbef6d06b2e02937950f05eb090d230992d8fdd3e94ada",
         "include/stxlib/channels.hpp": "b371cc75ac8d5f52c56bd1ff6e58d8a05a540762955f2b9ae87225d06f6ffd94"
       },
+      "model_code": {
+        "proofs/genmc/stxlib_context_wake.c": "f92ae2afa20fa95148d5218431db00a9dad26a81b95da8925c308fe846ad0560",
+        "src/core/channels.cpp": "0980e3a5b8812b0b083fd308d9de7f53adb30db51defe19fff6f62bb90dbe7df",
+        "include/stxlib/channels.hpp": "2aa8e82671ee9bd6ce27d385c49dd642ff1bbdef05d20a207f106032852b9fa0"
+      },
       "level": "model-checked",
       "tool": "GenMC",
       "method": "GenMC (RC11) over proofs/genmc/stxlib_context_wake.c: two scenarios pass, two broken variants fail (check before register; cancel's unlocked look at the registration, the store-buffer shape).",
@@ -69,31 +79,31 @@
         "the model's steps are the code's (Context::cancel, ContextWaiter, select_receivable and ChannelNotifier in src/core/channels.cpp)",
         "GenMC explores every execution RC11 allows for the model's bounded threads"
       ],
-      "recorded": "2026-12-20",
+      "recorded": "2026-12-23",
       "runs": [
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_context_wake.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.04s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_context_wake.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.04s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_CHECK_BEFORE_REGISTER proofs/genmc/stxlib_context_wake.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.04s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_UNLOCKED_REGISTERED_CHECK proofs/genmc/stxlib_context_wake.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.04s"
         }
       ]
     },
@@ -105,6 +115,10 @@
         "proofs/genmc/stxlib_batch_queue.c": "50beea0768c2fa1bab30fb3790cc7a31e7841056f85fed68602e7c76c0c09c78",
         "include/stxlib/detail/batch_queue.hpp": "b7aed7eec101c6b5e1276abcdeefd2fd095d9bc53e9491276485c65f4918a33a"
       },
+      "model_code": {
+        "proofs/genmc/stxlib_batch_queue.c": "c291c078549e0c266e9dbd696a48beeac8c8282af7f207cd50a33f7eb734ca7b",
+        "include/stxlib/detail/batch_queue.hpp": "92f0b826c9315a6ba99d6ba217a363fa2385114178214795eab64d32a61abbf7"
+      },
       "level": "model-checked",
       "tool": "GenMC",
       "method": "GenMC (RC11 and IMM) over proofs/genmc/stxlib_batch_queue.c: five scenarios pass and five broken variants fail, under each model.",
@@ -113,7 +127,7 @@
         "two producers, two detaches and up to five nodes show every ordering of the protocol's operations on the one head word",
         "GenMC explores every execution RC11 (the default) and IMM (--imm) allow for the model's bounded loops; a push's retry bound exceeds the other writes to the head in every scenario, so no execution leaves a push unplaced (asserted)"
       ],
-      "recorded": "2026-12-20",
+      "recorded": "2026-12-23",
       "runs": [
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_batch_queue.c",
@@ -125,13 +139,13 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_batch_queue.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.05s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=3 proofs/genmc/stxlib_batch_queue.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.04s"
+          "last_line": "Total wall-clock time: 0.08s"
         },
         {
           "command": "genmc --disable-estimation --imm -- -DSCENARIO=1 proofs/genmc/stxlib_batch_queue.c",
@@ -243,8 +257,13 @@
       "declaration_sha256": "851f6c8cea38f65e5d894eb3f084ad7089470d76c8aec9c1fe4d09aabd2c3ddf",
       "sources": {
         "proofs/genmc/stxlib_io_lanes.c": "842816a858cc1dd6a9e480e621892783abbb5adaccc59f1d336c8a1aeee2aff2",
-        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02",
-        "src/core/io/io_state.hpp": "557c8db7e0dc8ec4cad2cecf38c04c73c2b14ae4316449ac76f2890c9cf7fdbf"
+        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a",
+        "src/core/io/io_state.hpp": "4fa88b1fb836af10100f6cb6b55a89004ae2e9991b76b1a8b9eabb826f8369bd"
+      },
+      "model_code": {
+        "proofs/genmc/stxlib_io_lanes.c": "6d540d639c8f7128dbc20333a4b2243d5e1266afe158499be058d3074a7cf2cf",
+        "src/core/io.cpp": "9905353c09c2600e0083756054d67bb049623f5b094c5c6f6a0686585e158c1e",
+        "src/core/io/io_state.hpp": "7d77cf407e20ccf4d3abde598527c648d771db0d52fadb7d922d21bc3f471b37"
       },
       "level": "model-checked",
       "tool": "GenMC",
@@ -254,7 +273,7 @@
         "two lanes, two producers and four messages show every ordering of the protocol's operations on one stream",
         "GenMC explores every execution RC11 allows for the model's bounded loops; the model has no assume: as in the code, a claim that finds no lane is refused and the waiter stops at the first unpublished ticket, and main gathers the rest after the joins"
       ],
-      "recorded": "2026-12-14",
+      "recorded": "2026-12-23",
       "runs": [
         {
           "command": "genmc -- -DSCENARIO=1 proofs/genmc/stxlib_io_lanes.c",
@@ -300,8 +319,13 @@
       "declaration_sha256": "fd22a41e208eae23e06735a5d117c9f8183537752b8cc8a88c6832f1cf49dbbd",
       "sources": {
         "proofs/genmc/stxlib_io_cancel.c": "d5cd05933594f54b157445c22ca49050325097c84d3e9f8ecddd296d5134634e",
-        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02",
-        "src/core/io/io_machines.hpp": "b4e93da7135453accb85f5c617d884a301697e2c430c8278603eb4d6ccf9e555"
+        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a",
+        "src/core/io/io_machines.hpp": "5cc5b1567e5de992d1e011c6a79a87ccedf745cb1e6a3e00bfece17f080744ff"
+      },
+      "model_code": {
+        "proofs/genmc/stxlib_io_cancel.c": "82a55e3581cd603334e8fdfe06a68f55d92e89fd1b8a8dc124b8ec4190f1ba06",
+        "src/core/io.cpp": "9905353c09c2600e0083756054d67bb049623f5b094c5c6f6a0686585e158c1e",
+        "src/core/io/io_machines.hpp": "b394d304b96018bfc2a3517722cb093e13cfb4db998d3b5796394a16792bf125"
       },
       "level": "model-checked",
       "tool": "GenMC",
@@ -311,7 +335,7 @@
         "the kernel's wait is a count of wakes delivered and taken; IOCP delivers exactly one packet per started operation",
         "GenMC explores every execution RC11 allows for the model's bounded loops"
       ],
-      "recorded": "2026-12-14",
+      "recorded": "2026-12-23",
       "runs": [
         {
           "command": "genmc -- -DSCENARIO=1 proofs/genmc/stxlib_io_cancel.c",
@@ -346,14 +370,264 @@
       ]
     },
     {
+      "id": "stxlib.managedthread.handshakes_hold",
+      "declaration": "include/stxlib/managed_thread.ic.toml",
+      "declaration_sha256": "8e7e756df5c60f90dbfe72c959c35291383b102e7c34249a1c4fc6b1262f4866",
+      "sources": {
+        "proofs/genmc/stxlib_managed_thread.c": "d247d255dc1fbc781107e4f4a991681811b3c8e99f62c6251c2c567cbea44f3f",
+        "src/core/managed_thread.cpp#send_preempt": "74b824f05e16f2666270095e869fcdc9f25a85ea2087eb9706d6cf9c7852aa4e",
+        "src/core/managed_thread.cpp#raise_poll_condemn": "8358312979e78682c65e6822a37ad17b263016a2bfaf78895395a6da3a248502",
+        "src/core/managed_thread.cpp#await_signals": "4146e633a535cd235962f9ec5f7da64d988dcdf8f82ba7c04c4e5a6c93b11e2d",
+        "src/core/managed_thread.cpp#finish": "8bba91d0d9efbc0f30f01c6a623a07467a08b3bc99ace98484977c884e8b0f32",
+        "src/core/managed_thread.cpp#leave": "3bc58405f1a7f43318d6220de500a922b79bf40d3088c5de90a4c07abd160f9c",
+        "src/core/managed_thread.cpp#drop_holder": "d058c8e3e55f411d8eb337fdaaf361ce4fcfe919e4ec2bc475716350f303213e",
+        "src/core/managed_thread.cpp#ManagedThread::~ManagedThread": "79ad52a735891b1aaccc2883b8c421f16261d83f6f5317f9cdea5e23bfc3d1f9",
+        "src/core/managed_thread.cpp#free_finished": "80afde09c3f01f6afb8e5c19d843daf796eb3ca639ee896e668d8c8d83ae594e",
+        "src/core/managed_slot.hpp#owner_holds": "08f4acb2b309852fa8e08b59e1e4d531dd4800faee6e79e21193bfb78c2c89fb",
+        "src/core/managed_slot.hpp#run_holds": "ef6e4a25d29a2abbf5e13d976a9b9eab8382c6951615047c14447e0c61f260df",
+        "src/core/managed_thread.cpp#condemn_slot": "3768c9cc34d7361bf42758b2c2e9922d635fd1bcdb9fe3308ae2a26b7f5be37f",
+        "src/core/managed_thread.cpp#settle": "e4970d61be721df1ff655d47cd06636e9e0106c96c0e50da048255d7696afaa4",
+        "src/core/managed_thread.cpp#SafeRegion::SafeRegion": "252bb115177b5cff2de9d38b029921a818ce781c808ff789c7e5bee0f2b1ed07",
+        "src/core/managed_thread.cpp#may_take": "6848c9790efeef29c888f2e9ecbc220ca064a511e624b7a7a5da18f1207592d1",
+        "src/core/managed_thread.cpp#take_at_safe_point": "8b7e7bc54d2ac7d50e4e311ea54d9d8a3201a040d7b10d1f0ab42c89a413f8ff",
+        "src/core/managed_thread.cpp#look_at": "fca8be7db04fd3e456625ce53ac7920037d7aa6c9f066e3035481da6b6483376",
+        "src/core/managed_arena.cpp#arena_release": "eb2c629a7202e824ddbb6cad6703713dcc177010e87613e7fad11d74bcd98122",
+        "src/core/managed_arena.cpp#reclaim_arena": "43faefbca8f23364b87629b5a28e37ae2085ef23a4d26beadeb9e3f5c64d749a",
+        "src/core/managed_thread.cpp#break_locks": "d361e31532563e2ec2ca1519390a398ca4c4e699fbf06d2cb2258e931aa7d36d",
+        "src/core/managed_thread.cpp#break_held": "58557bd5c11ba71b676dca6f89f80d497560e9071f18903ba0c061a3e2ddb0df",
+        "src/core/managed_thread.cpp#RobustMutex::lock": "907b3e5ddc9bf0b38d4ecafaf65ed22730101d4e18d3712e6eb9a9cac034ec60",
+        "include/stxlib/managed_thread.hpp#RobustMutex": "6ac144a4dc94769093f93aefd5e66282b366dc069f571b61dd031533e3bb01db",
+        "src/core/managed_thread.cpp#close_ledger": "d19de0f95d866c8e2d49136beb71f2aad63fd390b5fbed104df234a88ebe710e",
+        "src/core/managed_thread.cpp#remove_entry": "7dd721302b3acd321ce36becc5ebe90b681df3d90a49b67c1c843dca9a6d204f",
+        "src/core/managed_thread.cpp#closed_by_reclaim": "07bc475c6e9e23e0971520e896c8ddb446629ba41125d4f2040266239384cbf4",
+        "src/core/managed_thread.cpp#managed_backend::run_slot": "1afcc9b28e098f1ebcb3c43079e6eaf326c26d494a233f87bcc3e6c3ae802b0d",
+        "src/core/managed_thread.cpp#ManagedThread::start": "c15e290964a03c723adeed12efa8bcc3681bc373998b13babe0d2ad9816b453d",
+        "src/core/managed_thread.cpp#take_slot": "bfbaf9d8ec00d21a9bccf519cd32bacb64b3bd59e0b3e3bb9f0522e4864d946a",
+        "src/core/managed_thread.cpp#take_free": "75b60731a9e6555bed1cd3d6237acec40621f61d47158ce2ad7298fe2b22e815",
+        "src/core/managed_thread.cpp#reset_slot": "cba9b3b282fde9e911c0b97c81456250688d52e657a4827bd7cb32ff40a87625",
+        "src/core/managed_arena.cpp#drain_remote": "5ed01f884b2d1371e47b67158b59a7343aa34bd8c37b58c1cc6cd9a226f64359",
+        "src/core/managed_slot.hpp#arena_holds": "9d180d3154a30b7b0c1e393d9bed104c468cd196a5bd27eccd1cb0cd4e7d3d2f",
+        "src/core/managed_slot.hpp#freeing_holds": "929d9e475c0c118ea87e421744fd79985f763d69fdd6c0d6dac4dfa3f9b226ba",
+        "src/core/managed_thread.cpp#supervise": "2ffd16898e62d91433ccd68e5c1529cff3e7b6d6c0586739835d5be8458caf51",
+        "src/core/managed_arena.cpp#slot_built": "d37bfd00b5ef1ccc871dd5878cd423517e54993f0164fbb0336c4a63d4213fab",
+        "src/core/managed_thread.cpp#ManagedThread::await_end": "993c3d766e194081de5ea59949622e2da1813df30378c4c75602ed85e70e635e",
+        "src/core/managed_thread.cpp#await_run_gone": "ee556783539bd18bb9d1cdfb47bc1ec5890d57b414c0b27a9b333e4ef74fd474",
+        "src/core/managed_thread.cpp#gone_step": "ca80aa59e10207ab753ff4a0c1324de6345b18be1a94039e121c1f7052972e52",
+        "src/core/managed_thread.cpp#take_last_steps": "a777fe5214dd47b802fcb12d4e6de9ad0408d6e18f6f2c157cc193bd8a05d344",
+        "src/core/managed_thread.cpp#mark_gone": "18b1453883f923f55c663563f3e0d60eafba3c03dbb7f45e1866938589fb4ab8",
+        "src/hosted/posix/managed_thread_posix.cpp#exit_pass": "b0ff4d0181da380714a6af623cbcffd68c830cbe6fe9d9d5cce37945b33b44b7",
+        "src/hosted/windows/managed_thread_windows.cpp#await_gone": "d8340b79a3c5b1c5642cdbcf0d1dfa5ad8d81dc29f79c0c99a9b61ed78952f69",
+        "src/hosted/windows/managed_thread_windows.cpp#reap": "3aca9108349e9319a9f7cca6142596a44ed3bb122a022ddbb9df0e59307dc587",
+        "src/hosted/posix/managed_thread_posix.cpp#await_gone": "35d91ffcb8e520dc8fb0a3e2496fea294c4d4de8c3a0a08c199ade01bf6036e0",
+        "src/hosted/posix/managed_thread_posix.cpp#reap": "4f01ab76a5f441a975c32a07ef7b9b5e453ec6614339e6bd9622a5732593861d",
+        "src/hosted/emscripten/managed_thread_emscripten.cpp#exit_pass": "b0ff4d0181da380714a6af623cbcffd68c830cbe6fe9d9d5cce37945b33b44b7",
+        "src/hosted/emscripten/managed_thread_emscripten.cpp#await_gone": "35d91ffcb8e520dc8fb0a3e2496fea294c4d4de8c3a0a08c199ade01bf6036e0",
+        "src/hosted/emscripten/managed_thread_emscripten.cpp#reap": "4f01ab76a5f441a975c32a07ef7b9b5e453ec6614339e6bd9622a5732593861d",
+        "src/core/managed_thread.cpp#sample_cpu_time": "3d62a5a3563fffc58118e688410653e23d3639eebee19d895b7935f41fa017f0"
+      },
+      "model_code": {
+        "proofs/genmc/stxlib_managed_thread.c": "2a460e657207a9973631a34eced557f100964d221f806c9858648294e686d0bc"
+      },
+      "level": "model-checked",
+      "tool": "GenMC",
+      "method": "GenMC (RC11) over proofs/genmc/stxlib_managed_thread.c: fourteen scenarios pass, fifteen broken variants fail (no wait before the hook, relaxed preempt handshake, load-then-store holder release, plain state claims, relaxed safe-region Dekker pair, plain abandon, relaxed arena claim, relaxed lock break, load-then-store ledger claims, relaxed reclaimed store, relaxed poll-words registration, a finished slot's last steps taken without freeing_holds, a start that publishes its run's holders relaxed, a slot's first build published relaxed, an owner's wait for its run's thread and arena taken without freeing_holds).",
+      "premises": [
+        "the model's steps are the code's: the definitions its copies lines name, each hashed alone, so a change to any reopens the check and a change elsewhere in their files does not",
+        "GenMC explores every execution RC11 allows for the model's bounded threads"
+      ],
+      "recorded": "2026-12-23",
+      "runs": [
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_managed_thread.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_managed_thread.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.02s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=3 proofs/genmc/stxlib_managed_thread.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Automatically adjusting memory model to RA. You can disable this behavior with -disable-mm-detector."
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=4 proofs/genmc/stxlib_managed_thread.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Automatically adjusting memory model to SC. You can disable this behavior with -disable-mm-detector."
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=5 proofs/genmc/stxlib_managed_thread.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=6 proofs/genmc/stxlib_managed_thread.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=7 proofs/genmc/stxlib_managed_thread.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Tip: Automatically adjusting memory model to RA. You can disable this behavior with -disable-mm-detector."
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=8 proofs/genmc/stxlib_managed_thread.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=9 proofs/genmc/stxlib_managed_thread.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=10 proofs/genmc/stxlib_managed_thread.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.03s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=11 proofs/genmc/stxlib_managed_thread.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=12 proofs/genmc/stxlib_managed_thread.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.40s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=13 proofs/genmc/stxlib_managed_thread.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=14 proofs/genmc/stxlib_managed_thread.c",
+          "expect": "pass",
+          "ended": "pass",
+          "last_line": "Total wall-clock time: 0.09s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_RELAXED_HANDSHAKE proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=2 -DBROKEN_LOAD_THEN_STORE proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=3 -DBROKEN_PLAIN_STATE proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Tip: Automatically adjusting memory model to RA. You can disable this behavior with -disable-mm-detector."
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=4 -DBROKEN_RELAXED_REGION proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=5 -DBROKEN_PLAIN_ABANDON proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=6 -DBROKEN_RELAXED_ARENA proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=7 -DBROKEN_RELAXED_BREAK proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=8 -DBROKEN_LEDGER_LOAD_THEN_STORE proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=9 -DBROKEN_RELAXED_RECLAIMED proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=10 -DBROKEN_RELAXED_REGISTER proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=11 -DBROKEN_NO_WAIT proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=12 -DBROKEN_NO_CLAIM proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.06s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=12 -DBROKEN_RELAXED_START proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.06s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=13 -DBROKEN_RELAXED_BUILT proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.04s"
+        },
+        {
+          "command": "genmc --disable-estimation -- -DSCENARIO=14 -DBROKEN_WAIT_UNCLAIMED proofs/genmc/stxlib_managed_thread.c",
+          "expect": "fail",
+          "ended": "fail",
+          "last_line": "Total wall-clock time: 0.07s"
+        }
+      ]
+    },
+    {
       "id": "stxlib.stx_minmallocpp.growth_weak_memory",
       "declaration": "src/state/stx_minmallocpp/allocator.ic.toml",
       "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
       "sources": {
         "proofs/genmc/stx_minmallocpp_growth.c": "179c645cefb4a53ed8195eb02efffa5af1ae79924f2654514242fc67668a2d62",
-        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43",
-        "src/state/stx_minmallocpp/region.cpp": "50e6caa3cda764ef5b98718460057c4f65a2e6b2df2e36fdb958303e775b4350",
+        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0",
+        "src/state/stx_minmallocpp/region.cpp": "3d03c94070cf6aaf0214571381ecf76c63a266832e61e1c526bcb70f2479f59e",
         "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
+      },
+      "model_code": {
+        "proofs/genmc/stx_minmallocpp_growth.c": "d664a75a0a980dc93fc28a343031c0f707e0aff0fd24ecddd95a30bed3c719eb",
+        "src/state/stx_minmallocpp/heap.cpp": "817673ff9974b988ebf56de4eb1a839cb574f8e4222b1e569e5c2d4a7e28b111",
+        "src/state/stx_minmallocpp/region.cpp": "f9651ed25100afecff790b024008bd18003e4364c905f338dc841582336c0dcc",
+        "src/state/stx_minmallocpp/allocator.cpp": "05e3b0e2facb5c24c5efbfeaa8628fa095f915a87687f98eab7a121941107be1"
       },
       "level": "model-checked",
       "tool": "GenMC",
@@ -364,7 +638,7 @@
         "a region of 4 slices in 2 units and four threads (grower, neighbour, trimmer, reader) show every ordering of the operations on one run's neighbours",
         "GenMC explores every execution RC11 allows for the model's bounded loops"
       ],
-      "recorded": "2026-12-15",
+      "recorded": "2026-12-23",
       "runs": [
         {
           "command": "genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_growth.c",
@@ -392,8 +666,13 @@
       "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
       "sources": {
         "proofs/genmc/stx_minmallocpp_ownership.c": "4ace14826c29b35a221afa9962aa482fd118b4ea83b54bfa890995178a1ed482",
-        "src/state/stx_minmallocpp/heap.cpp": "0faa49f04423e9413d7cafa3941529b0c7072aed3d2d74519c525b3f76571b43",
-        "src/state/stx_minmallocpp/page.hpp": "59358f00e8c836b4ee4ef90a5f4029eae1b9f762d2aa6a48a08eca8ae500878f"
+        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0",
+        "src/state/stx_minmallocpp/page.hpp": "83003316e9506973a8d016044b4e42bb565769e0560f5f1de84240c9c29e0e25"
+      },
+      "model_code": {
+        "proofs/genmc/stx_minmallocpp_ownership.c": "cdbae26188786bc6d84d079a65e5228cd315dcd4bb3b6e033554a4e9624309a7",
+        "src/state/stx_minmallocpp/heap.cpp": "817673ff9974b988ebf56de4eb1a839cb574f8e4222b1e569e5c2d4a7e28b111",
+        "src/state/stx_minmallocpp/page.hpp": "fcc5d9d3d0b74858be27db46425b4839381286e54668a4e6de7b543be4d1ac52"
       },
       "level": "model-checked",
       "tool": "GenMC",
@@ -403,7 +682,7 @@
         "one page of one bitmap word and two releasing threads show every ordering of the protocol's operations on a page",
         "GenMC explores every execution RC11 allows for the model's bounded loops"
       ],
-      "recorded": "2026-12-15",
+      "recorded": "2026-12-23",
       "runs": [
         {
           "command": "genmc -- -DSCENARIO=1 proofs/genmc/stx_minmallocpp_ownership.c",

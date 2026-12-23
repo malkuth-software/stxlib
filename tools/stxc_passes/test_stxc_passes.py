@@ -15,7 +15,9 @@ first sweep broke (rollup 2) and compile the result; they need LLVM 23
 rewrite, a built stxc_rewrite (STXC_REWRITE, or `build-tool`'s), and are
 skipped without them or under STXC_FIXTURES=0. CondInitFixtureTests run
 stxc_rewrite's cond-init trace over fixtures/cond_init, one file per stage,
-and need the same.
+and need the same; so do ManagedProfileFixtureTests, which run the
+managed-profile check once over the small program in
+fixtures/managed_profile. ManagedProfileSelectionTests need nothing.
 """
 from __future__ import annotations
 
@@ -1496,6 +1498,67 @@ class ConversionBanTests(unittest.TestCase):
                 self.assertEqual(self.findings(unit), set())
 
 
+# The fixtures of the special-members pass (fixtures/special_members/README.md).
+SPECIAL_MEMBER_FIXTURES: Path = Path(__file__).resolve().parent / 'fixtures' / 'special_members'
+SPECIAL_MEMBER_MARK: re.Pattern[str] = re.compile(r'// expect: (cppcoreguidelines-special-member-functions)')
+
+
+@unittest.skipUnless(llvm_bin() is not None, 'needs LLVM 23 (STXC_LLVM_BIN)')
+class SpecialMemberTests(unittest.TestCase):
+    """clang-tidy's special-member check with the repository's options, then
+    special_members_say_nothing: each class that can be copied or moved by
+    accident found on its head line, nothing found for an ask that says
+    nothing."""
+
+    def findings(self, unit: Path) -> set[tuple[int, str]]:
+        llvm: Path = llvm_bin() or Path()
+        chosen: passes.Pass = passes.load_config(passes.DEFAULT_CONFIG).pass_named('special-members')
+        options: dict[str, str] = {key: str(value).lower() if isinstance(value, bool) else str(value)
+                                   for key, value in chosen.options.items()}
+        command: list[str] = [str(llvm / 'clang-tidy'), '--quiet', '--checks=-*,' + ','.join(chosen.checks),
+                              '--config=' + json.dumps({'CheckOptions': options}), str(unit), '--',
+                              '-std=c++20']
+        sdk: str = sdk_path()
+        if sdk:
+            command.extend(['-isysroot', sdk])
+        completed: subprocess.CompletedProcess[str] = subprocess.run(command, capture_output=True, text=True)
+        self.assertEqual(completed.returncode, 0, completed.stdout + completed.stderr)
+        lines: list[str] = unit.read_text(encoding='utf-8').splitlines()
+        found: set[tuple[int, str]] = set()
+        line: str
+        for line in completed.stdout.splitlines():
+            match: re.Match[str] | None = passes.FINDING_LINE.match(line.strip())
+            if match is None or Path(match.group('path')).name != unit.name:
+                continue
+            number: int = int(match.group('line'))
+            if passes.special_members_say_nothing(match.group('message'), lines, number):
+                continue
+            found.add((number, match.group('checks')))
+        return found
+
+    @staticmethod
+    def expected(unit: Path) -> set[tuple[int, str]]:
+        marks: set[tuple[int, str]] = set()
+        number: int
+        text: str
+        for number, text in enumerate(unit.read_text(encoding='utf-8').splitlines(), 1):
+            match: re.Match[str] | None = SPECIAL_MEMBER_MARK.search(text)
+            if match:
+                marks.add((number, match.group(1)))
+        return marks
+
+    def test_accidental_copies_and_moves_are_found_where_marked(self) -> None:
+        unit: Path = SPECIAL_MEMBER_FIXTURES / 'special_members.fail.cpp'
+        marks: set[tuple[int, str]] = self.expected(unit)
+        self.assertTrue(marks)
+        self.assertEqual(self.findings(unit), marks)
+
+    def test_asks_that_say_nothing_are_not_findings(self) -> None:
+        unit: Path = SPECIAL_MEMBER_FIXTURES / 'special_members.pass.cpp'
+        self.assertEqual(self.expected(unit), set())
+        self.assertEqual(self.findings(unit), set())
+
+
 COND_INIT_FIXTURES: Path = Path(__file__).resolve().parent / 'fixtures' / 'cond_init'
 EXPECT: re.Pattern[str] = re.compile(r'//\s*expect:\s*(?P<rule>cond-init[\w-]*)\s*$')
 
@@ -1565,6 +1628,96 @@ class CondInitFixtureTests(unittest.TestCase):
 
     def test_stage_5_struct_size_records(self) -> None:
         self.run_fixture('abi.cpp')
+
+
+class ManagedProfileSelectionTests(unittest.TestCase):
+    """The managed-profile check reads exactly the units compiled with
+    STXLIB_MANAGED_PROFILE, however the define is spelled."""
+
+    def test_defines_select_units(self) -> None:
+        database: list[dict[str, object]] = [
+            {'directory': '/b', 'file': '/r/a.cpp', 'arguments': ['clang++', '-DSTXLIB_MANAGED_PROFILE=1', '-c']},
+            {'directory': '/b', 'file': '/r/b.cpp', 'command': 'clang++ -D STXLIB_MANAGED_PROFILE -c /r/b.cpp'},
+            {'directory': '/b', 'file': '/r/c.cpp', 'arguments': ['clang++', '-DSTXLIB_MANAGED_PROFILE_X=1']},
+            {'directory': '/b', 'file': '/r/d.cpp', 'arguments': ['clang++', '-DOTHER', '-c']},
+        ]
+        self.assertEqual({path.name for path in passes.profiled_units(database)}, {'a.cpp', 'b.cpp'})
+
+    def test_rule_is_whole_program(self) -> None:
+        self.assertIn('managed-profile', passes.TOOL_RULES)
+        self.assertIn('managed-profile', passes.WHOLE_PROGRAM_RULES)
+
+
+MANAGED_PROFILE_FIXTURES: Path = Path(__file__).resolve().parent / 'fixtures' / 'managed_profile'
+MANAGED_EXPECT: re.Pattern[str] = re.compile(r'//\s*expect:\s*(?P<rule>managed-[\w-]+)\s*$')
+
+
+@unittest.skipUnless(llvm_bin() is not None and rewrite_tool() is not None,
+                     'needs LLVM 23 and a built stxc_rewrite (STXC_REWRITE)')
+class ManagedProfileFixtureTests(unittest.TestCase):
+    """The managed-profile check over fixtures/managed_profile in one run:
+    every `// expect:` line is reported with its rule and no other line is
+    (a boundary's and an unreached function's sites included); the counts
+    say what it read."""
+
+    def test_fixture_program(self) -> None:
+        llvm: Path = llvm_bin() or Path()
+        tool: Path = rewrite_tool() or Path()
+        with tempfile.TemporaryDirectory() as directory:
+            root: Path = Path(directory).resolve()
+            shutil.copytree(MANAGED_PROFILE_FIXTURES, root, dirs_exist_ok=True)
+            expected: set[tuple[str, int, str]] = set()
+            unit_name: str
+            for unit_name in ('content.cpp', 'exceptions.cpp', 'plain.cpp'):
+                number: int
+                line: str
+                for number, line in enumerate((root / 'src' / unit_name).read_text(encoding='utf-8').splitlines(),
+                                              1):
+                    match: re.Match[str] | None = MANAGED_EXPECT.search(line)
+                    if match:
+                        expected.add((unit_name, number, 'stxc-' + match.group('rule')))
+            build: Path = root / 'build'
+            build.mkdir()
+            base: list[str] = [str(llvm / 'clang++'), '-std=c++20']
+            sdk: str = sdk_path()
+            if sdk:
+                base.extend(['-isysroot', sdk])
+            flags: dict[str, list[str]] = {
+                'content.cpp': ['-DSTXLIB_MANAGED_PROFILE=1', '-fno-exceptions'],
+                'exceptions.cpp': ['-DSTXLIB_MANAGED_PROFILE=1', '-fexceptions'],
+                'plain.cpp': [],
+            }
+            database: list[dict[str, object]] = []
+            unit_paths: list[str] = []
+            for unit_name, unit_flags in flags.items():
+                unit: Path = root / 'src' / unit_name
+                unit_paths.append(str(unit))
+                database.append({'directory': str(build), 'file': str(unit),
+                                 'arguments': [*base, *unit_flags, '-c', str(unit), '-o', unit_name + '.o']})
+            (build / 'compile_commands.json').write_text(json.dumps(database), encoding='utf-8')
+            scope_file: Path = build / 'scope.txt'
+            scope_file.write_text(f'root {root}\nscope src\n', encoding='utf-8')
+            command: list[str] = [str(tool), '-p', str(build), '--mode', 'check', '--rules', 'managed-profile',
+                                  '--paths', str(scope_file), *passes.tool_extra_arguments(database), *unit_paths]
+            completed: subprocess.CompletedProcess[str] = subprocess.run(command, capture_output=True, text=True)
+        output: str = completed.stdout + completed.stderr
+        self.assertEqual(completed.returncode, 0, output)
+        found: set[tuple[str, int, str]] = set()
+        for line in output.splitlines():
+            match = passes.FINDING_LINE.match(line.strip())
+            if match:
+                found.add((Path(match.group('path')).name, int(match.group('line')), match.group('checks')))
+        self.assertEqual(sorted(found - expected), [], f'reported, not expected:\n{output}')
+        self.assertEqual(sorted(expected - found), [], f'expected, not reported:\n{output}')
+        coverage: dict[str, int] = passes.parse_coverage(output)
+        self.assertEqual(coverage.get('managed-units-profiled'), 2, output)
+        self.assertEqual(coverage.get('managed-units-unprofiled'), 1, output)
+        self.assertEqual(coverage.get('managed-roots'), 1, output)
+        self.assertGreaterEqual(coverage.get('managed-boundaries', 0), 1, output)
+        self.assertGreaterEqual(coverage.get('managed-loops-covered', 0), 1, output)
+        self.assertGreaterEqual(coverage.get('managed-calls-aware', 0), 1, output)
+        self.assertGreaterEqual(coverage.get('managed-calls-boundary', 0), 1, output)
+        self.assertGreaterEqual(coverage.get('managed-calls-covered', 0), 1, output)
 
 
 if __name__ == '__main__':

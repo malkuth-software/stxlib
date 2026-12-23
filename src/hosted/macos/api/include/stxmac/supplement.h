@@ -48,6 +48,9 @@
 /* Boxable records: `@(rect)` needs the record marked objc_boxable. */
 #define STXMAC_BOXABLE __attribute__((objc_boxable))
 
+/* A constant CFString: clang's builtin, which takes a string literal. */
+#define CFSTR(text) ((CFStringRef)__builtin___CFStringMakeConstantString("" text ""))
+
 /* The Blocks ABI's copy and release, through its runtime entries (generated
    with the rest of the Blocks runtime in system.h). */
 #define Block_copy(block) ((__typeof__(block))_Block_copy((const void *)(block)))

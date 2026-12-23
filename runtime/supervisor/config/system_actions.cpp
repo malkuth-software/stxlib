@@ -18,6 +18,7 @@
 
 #include "../../common/console_line.h"
 #include "sysctl_value.h"
+#include "stxlib/tracing_marks.hpp"
 
 namespace stxconfig {
 
@@ -527,7 +528,7 @@ namespace {
 // channel: the control channel to place as descriptor 3, or -1; with -1,
 // descriptor 3 is closed with the rest, so that the service cannot mistake
 // an inherited descriptor for a channel.
-[[noreturn]] void become_service(const char* const* arguments, const char* const* environment,
+STXLIB_UNTRACED [[noreturn]] void become_service(const char* const* arguments, const char* const* environment,
                                  const char* directory, int channel) noexcept {
     (void)setsid();
     sigset_t none{};
@@ -560,7 +561,7 @@ namespace {
 // A target's child: as become_service, but first the target's identity,
 // which it can never give up again (setuid from root to a non-root uid sets
 // all three uids). Only async-signal-safe calls.
-[[noreturn]] void become_target(const char* const* arguments, const char* const* environment, const char* directory,
+STXLIB_UNTRACED [[noreturn]] void become_target(const char* const* arguments, const char* const* environment, const char* directory,
                                 std::uint32_t identity, int output) noexcept {
     (void)setsid();
     // Standard output and error into the supervisor's pipe (K17,

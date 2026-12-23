@@ -151,4 +151,36 @@ inline ShadowReference take_for_current_handler() noexcept {
     return take_for_handler(state::current_flags().reserve);
 }
 
+#if !defined(STXLIB_NO_EXCEPTION_RECORDER)
+// Puts the handled exception's own trace, taken where it was thrown, in
+// place of the native trace of the record `captured` names, which was taken
+// at a scope or at the catch. Leaves the record alone where the C++ runtime
+// keeps no trace, and in stores without one.
+template <typename Store>
+void prefer_exception_trace_in(Store& store, const ShadowReference captured) noexcept {
+    if constexpr (Store::trace_capacity > 0) {
+        if (captured.sequence == 0 || store.shadow_count == 0) return;
+        typename Store::Record& record = store.shadows[store.shadow_newest];
+        if (record.sequence != captured.sequence) return;
+        uptr thrown[Store::trace_capacity];
+        const usize count = host::current_exception_trace(MutableView<uptr>(thrown).data(), Store::trace_capacity);
+        if (count == 0) return;
+        for (usize index = 0; index < count; ++index) record.trace[index] = thrown[index];
+        record.trace_count = count;
+    } else {
+        static_cast<void>(store);
+        static_cast<void>(captured);
+    }
+}
+
+inline void prefer_exception_trace(const ShadowReference captured) noexcept {
+    state::ThreadState* const thread = state::current_thread_state();
+    if (thread != nullptr) {
+        prefer_exception_trace_in((*thread).shadow, captured);
+    } else {
+        prefer_exception_trace_in(state::current_flags().reserve, captured);
+    }
+}
+#endif
+
 } // namespace stxlib::shadow_capture

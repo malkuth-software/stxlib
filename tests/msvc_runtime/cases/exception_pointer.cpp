@@ -1,7 +1,10 @@
 // std::exception_ptr: current_exception inside and outside a catch,
 // rethrow_exception after the catch has ended, copies and comparison,
 // make_exception_ptr, nested_exception, and that captured objects are
-// destroyed when the last pointer goes.
+// destroyed when the last pointer goes. Microsoft's runtime copies the
+// object for each capture and rethrow; STXlib's own never does, so there a
+// change made through one pointer shows in the others and fewer objects are
+// alive (exception_pointer.stx.expected).
 
 #include "case_support.hpp"
 

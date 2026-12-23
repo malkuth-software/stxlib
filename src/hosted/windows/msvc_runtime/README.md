@@ -1,11 +1,23 @@
-# STXlib's MSVC C++ runtime (x86_64-pc-windows-msvc, aarch64-pc-windows-msvc)
+# STXlib's MSVC C++ runtime (x86_64 and aarch64, -pc- and -stx-windows-msvc)
+
+Two targets share this directory. `<arch>-pc-windows-msvc` is clang's
+Microsoft target, whose exceptions run in funclets under
+`__CxxFrameHandler3`. `<arch>-stx-windows-msvc` has the same object ABI and
+STXlib's exceptions: ordinary landing pads and the runtime of every platform,
+[`src/hosted/exceptions`](../../exceptions/README.md). The compiler's target
+chooses, through `../windows_arch.cmake` here and
+`src/hosted/exceptions/selection.hpp` in the sources; there is no option.
+The stx target needs a compiler with our patch, so the funclet runtime stays
+until such a compiler is the pinned one.
 
 STXlib's own clean-room replacement for Microsoft's vcruntime on the MSVC
 target, compiled by the pinned clang 23 (never the MSVC compiler). STXlib
-hosts what we do not trust the host with (owner, 2026-11-16); this is the one
-place in STXlib that implements exception machinery, and its own code stays
+hosts what we do not trust the host with (owner, 2026-11-16); this and
+`src/hosted/exceptions` are the places in STXlib that implement exception machinery, and its own code stays
 exception-free except the two files that construct and throw the C++
-library's types (`cxx_hooks.cpp`, `new_delete.cpp`). The sources consulted are
+library's types (`cxx_hooks.cpp`, `new_delete.cpp`) and, on the stx target,
+the two that call or copy foreign objects (`src/hosted/exceptions`,
+`guarded.cpp` and `copied_microsoft.cpp`). The sources consulted are
 in [REFERENCES.md](REFERENCES.md).
 
 x64 and arm64 (owner, 2026-12-05, windows-arm64 study D2: one source with
@@ -25,7 +37,7 @@ REFERENCES.md. What it supplies:
 | `__std_terminate`, `_purecall`, `set_unexpected`, `_get_unexpected`, `unexpected`, the unhandled-exception filter | `terminate.cpp` |
 | Throwing std::bad_alloc, bad_cast, bad_typeid | `cxx_hooks.cpp` |
 | Per module: memcpy and the vcruntime string group, operator new and delete (one archive member per function, so a program may replace some of them) | `strings.cpp`, `new_delete.cpp` |
-| `__C_specific_handler` (`__try`/`__except`/`__finally`), `_setjmp`, `_setjmpex`, `longjmp` (unwinding) | `structured_handler.cpp`, `setjmp_x64.S`, `setjmp_arm64.S`, `jump.cpp` |
+| `__C_specific_handler` (`__try`/`__except`/`__finally`), `_setjmp`, `_setjmpex`, `longjmp` (unwinding) | `structured_handler.cpp`, `funclet_arm64.S`, `setjmp_x64.S`, `setjmp_arm64.S`, `jump.cpp` |
 | The one include for the C library and the Windows API, shared with the startup shim: STXlib's own headers (`src/hosted/windows/crt/include`, `src/hosted/windows/api/include`) plus the three names they lack (WinMain, wWinMain, `__fastfail`), so both build with `-nostdinc` | `system_interim.h` |
 
 The per-image pieces belong to the startup shim (`src/hosted/windows_msvc_startup/`), by the MSVC target's per-symbol owner table (2026-11-17): `__chkstk`, `_fltused`, thread-safe statics, TLS, the image entry points and the exit tables. The shared form's DLL takes its entry (`_DllMainCRTStartup`) from the shim, so `stxlib_msvc_runtime` is defined only where the `stx_msvc_startup` target exists.
@@ -65,6 +77,32 @@ CLANG64) and every other host are unchanged. The two MSVC-target edits
 outside these directories (`src/hosted/windows/minmallocpp_os_windows.cpp`'s
 TLS callback and `src/hosted/cxx_runtime/current_exception.cpp`) are under
 `_MSC_VER`, which MinGW's clang does not define.
+
+## To delete
+
+When the pinned compiler has the stx target and every Windows build uses it:
+
+- `throw.cpp`, `frame_handler.cpp`, `exception_ptr.cpp`, `runtime_state.cpp`,
+  `thunks_x64.S`, `thunks_arm64.S`; `funclet_thunk_arm64.h` folds into
+  `funclet_arm64.S`;
+- in `runtime_state.hpp` all but `is_cxx_exception(EXCEPTION_RECORD)`,
+  `terminate_now`, `fail_fast` and the exception_ptr bridge; in
+  `msvc_abi.hpp` the FuncInfo, unwind map, try map and handler types;
+- `bad_alloc_object` in `cxx_hooks.cpp`; `stxlib_msvc_runtime.def`, with
+  `stxlib_msvc_runtime_stx.def` in its place;
+- the pc branches of `CMakeLists.txt`, `terminate.cpp`, `cxx_hooks.cpp`,
+  `../windows_arch.cmake`, `cmake/windows-msvc-own.cmake`,
+  `tools/windows_own_runtime.py` and `tools/windows_libcxx/toolchain.cmake`,
+  and `selection.hpp`'s Windows test;
+- the `exception_ptr.cpp` and `runtime_state.cpp` lines of
+  `tools/globals_allowance.txt`, and `CxxThrowException` and
+  `CxxFrameHandler*` in `tools/check_no_exceptions.py`.
+
+These stay: `terminate.cpp`, `rtti.cpp`, `structured_handler.cpp`,
+`funclet_arm64.S`, `jump.cpp`, `setjmp_<arch>.S`, `cxx_hooks.cpp` and the
+per-module files. System faults still arrive as structured exceptions, and
+`__try` still handles them; on the stx target no C++ function takes part in
+them, so neither a fault nor `longjmp` runs a C++ destructor.
 
 ## What the two parts replace
 

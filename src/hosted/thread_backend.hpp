@@ -16,6 +16,7 @@
 #include "stxlib/detail/early_exit.hpp"
 #include "stxlib/clocks.hpp"
 #include "stxlib/error.hpp"
+#include "stxlib/tracing_marks.hpp"
 #include "stxlib/types.hpp"
 
 namespace stxlib::thread_backend {
@@ -25,9 +26,9 @@ inline constexpr usize storage_alignment = 16;
 
 STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void mutex_create(unsigned char* storage) noexcept;
 STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void mutex_destroy(unsigned char* storage) noexcept;
-STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void mutex_lock(unsigned char* storage) noexcept;
-[[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT bool mutex_try_lock(unsigned char* storage) noexcept;
-STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void mutex_unlock(unsigned char* storage) noexcept;
+STXLIB_UNTRACED STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void mutex_lock(unsigned char* storage) noexcept;
+STXLIB_UNTRACED [[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT bool mutex_try_lock(unsigned char* storage) noexcept;
+STXLIB_UNTRACED STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void mutex_unlock(unsigned char* storage) noexcept;
 
 STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void condition_create(unsigned char* storage) noexcept;
 STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void condition_destroy(unsigned char* storage) noexcept;
@@ -36,8 +37,8 @@ STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_CANCEL void condition_wait(unsigned 
 // As condition_wait for at most `interval` (positive). True when the host
 // reports a timeout; core decides by the clock whether the deadline passed.
 [[nodiscard]] STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_CANCEL bool condition_wait_for(unsigned char* condition, unsigned char* mutex, Duration interval) noexcept;
-STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void condition_notify_one(unsigned char* condition) noexcept;
-STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void condition_notify_all(unsigned char* condition) noexcept;
+STXLIB_UNTRACED STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void condition_notify_one(unsigned char* condition) noexcept;
+STXLIB_UNTRACED STXLIB_EARLY_EXIT_FOREIGN STXLIB_EARLY_EXIT_NO_EXIT void condition_notify_all(unsigned char* condition) noexcept;
 
 // Starts a host thread running run_started_thread(argument), with a stack
 // of `stack_bytes` (within threads.hpp's bounds) rounded up to the host's

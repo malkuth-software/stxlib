@@ -64,6 +64,12 @@ void* allocate(const size_t bytes, const size_t alignment) noexcept {
     return reinterpret_cast<void*>(aligned);
 }
 
+// This backend knows no arena: every block is the process's.
+void* allocate_for_caller(const size_t bytes, const size_t alignment) noexcept {
+    void* const block = allocate(bytes, alignment);
+    return block;
+}
+
 bool release(void* const block) noexcept {
     const void* const start = start_of(block);
     if (start == nullptr) return false;

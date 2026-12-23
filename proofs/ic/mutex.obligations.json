@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "include/stxlib/mutex.ic.toml",
-    "sha256": "3d6a96480f55a5b8a56788d070e3ab16589fe8e552d3f964eb44707ad197a0a8"
+    "sha256": "3c160439a94a9d5646008c445149abc4d08842e5dabd9b016e4b29d9093f7032"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -16,8 +16,10 @@
       "tool": "tools/ic_deduce.py",
       "premises": [
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
-        "the state free is owner_ != current_thread().value() (the declaration's represents)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "the state free is (owner_ & ~managed::broken_mutex_mark) != current_thread().value() (the declaration's represents)",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
+        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (state::issue_thread_identity refuses past state::last_issued_identity, 2^63 - 1 (state.cpp), and a static_assert holds that bound one below broken_mutex_mark (threads.cpp))",
+        "managed::plain_lock_taken(&mutex) changes no state member (it records the mutex's address in the ManagedThread's own list of held locks)",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
@@ -35,7 +37,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       }
     },
     {
@@ -46,8 +48,9 @@
       "tool": "tools/ic_deduce.py",
       "premises": [
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
-        "the state held is owner_ == current_thread().value() (the declaration's represents)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "the state held is (owner_ & ~managed::broken_mutex_mark) == current_thread().value() (the declaration's represents)",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
+        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (state::issue_thread_identity refuses past state::last_issued_identity, 2^63 - 1 (state.cpp), and a static_assert holds that bound one below broken_mutex_mark (threads.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
@@ -64,7 +67,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       }
     },
     {
@@ -75,8 +78,11 @@
       "tool": "tools/ic_deduce.py",
       "premises": [
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
-        "the state free is owner_ != current_thread().value() (the declaration's represents)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "the state free is (owner_ & ~managed::broken_mutex_mark) != current_thread().value() (the declaration's represents)",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
+        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (state::issue_thread_identity refuses past state::last_issued_identity, 2^63 - 1 (state.cpp), and a static_assert holds that bound one below broken_mutex_mark (threads.cpp))",
+        "plain_lock_try_entering() in a condition only reads",
+        "managed::plain_lock_taken(&mutex) changes no state member (it records the mutex's address in the ManagedThread's own list of held locks)",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
@@ -94,7 +100,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       }
     },
     {
@@ -105,8 +111,9 @@
       "tool": "tools/ic_deduce.py",
       "premises": [
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
-        "the state held is owner_ == current_thread().value() (the declaration's represents)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "the state held is (owner_ & ~managed::broken_mutex_mark) == current_thread().value() (the declaration's represents)",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
+        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (state::issue_thread_identity refuses past state::last_issued_identity, 2^63 - 1 (state.cpp), and a static_assert holds that bound one below broken_mutex_mark (threads.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
@@ -123,7 +130,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       }
     },
     {
@@ -134,9 +141,11 @@
       "tool": "tools/ic_deduce.py",
       "premises": [
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
-        "the state held is owner_ == current_thread().value() (the declaration's represents)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "the state held is (owner_ & ~managed::broken_mutex_mark) == current_thread().value() (the declaration's represents)",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
+        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (state::issue_thread_identity refuses past state::last_issued_identity, 2^63 - 1 (state.cpp), and a static_assert holds that bound one below broken_mutex_mark (threads.cpp))",
         "current_thread() in a condition only reads",
+        "managed::plain_lock_released(this) changes no state member (it drops the mutex's address from the ManagedThread's own list of held locks)",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
@@ -154,7 +163,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       }
     },
     {
@@ -165,8 +174,9 @@
       "tool": "tools/ic_deduce.py",
       "premises": [
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
-        "the state free is owner_ != current_thread().value() (the declaration's represents)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "the state free is (owner_ & ~managed::broken_mutex_mark) != current_thread().value() (the declaration's represents)",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
+        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (state::issue_thread_identity refuses past state::last_issued_identity, 2^63 - 1 (state.cpp), and a static_assert holds that bound one below broken_mutex_mark (threads.cpp))",
         "current_thread() in a condition only reads",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
@@ -184,7 +194,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "a4922a398403898683eb37a8043dc69dfd12fb3bf4e28cec339967f7b18a5a87"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       }
     }
   ]

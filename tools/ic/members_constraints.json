@@ -376,6 +376,18 @@
       "declaration": "include/stxlib/frozen_text_map.ic.toml"
     },
     {
+      "type": "stxlib::ManagedThread",
+      "member": "condemn",
+      "constraints": "Admitted in unstarted, reclaimed.",
+      "declaration": "include/stxlib/managed_thread.ic.toml"
+    },
+    {
+      "type": "stxlib::ManagedThread",
+      "member": "reclaimed",
+      "constraints": "Returns bool.",
+      "declaration": "include/stxlib/managed_thread.ic.toml"
+    },
+    {
       "type": "stxlib::Mutex",
       "member": "lock",
       "constraints": "Admitted in free; then held. In held: requirement, unchanged.",

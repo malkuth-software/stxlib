@@ -51,7 +51,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/io.cpp": "f47fe82e4a71dd5814c67798e672570346c3ed3b5f8d829837e0679070ef4c02"
+        "src/core/io.cpp": "0f7933856ae70c9b8b3fd086af3d72c51ec6779005513928775d8d77a277f59a"
       }
     }
   ]

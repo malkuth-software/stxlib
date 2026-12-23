@@ -1,0 +1,42 @@
+  caught Probe
+NSException through C++ frames: live 0 destroyed 2 in flight 0
+  caught NSRangeException
+Foundation's own: live 0 destroyed 2 in flight 0
+  caught by catch (...)
+NSException in catch (...): live 0 destroyed 2 in flight 0
+  rethrown Probe
+NSException rethrown by C++: live 0 destroyed 3 in flight 0
+  inside it 7
+a C++ exception inside its handler: live 0 destroyed 3 in flight 0
+  caught 7
+C++ past @catch (NSException*): live 0 destroyed 1 in flight 0
+  @finally
+  caught 7
+C++ through @finally: live 0 destroyed 1 in flight 0
+  caught 7
+C++ through @autoreleasepool: live 0 destroyed 1 in flight 0
+  caught by @catch (...)
+C++ in @catch (...): live 0 destroyed 1 in flight 0
+  rethrown 7
+C++ rethrown by @throw: live 0 destroyed 2 in flight 0
+  caught Probe
+NSException through C++ frames: live 0 destroyed 2 in flight 0
+  caught NSRangeException
+Foundation's own: live 0 destroyed 2 in flight 0
+  caught by catch (...)
+NSException in catch (...): live 0 destroyed 2 in flight 0
+  rethrown Probe
+NSException rethrown by C++: live 0 destroyed 3 in flight 0
+  inside it 7
+a C++ exception inside its handler: live 0 destroyed 3 in flight 0
+  caught 7
+C++ past @catch (NSException*): live 0 destroyed 1 in flight 0
+  @finally
+  caught 7
+C++ through @finally: live 0 destroyed 1 in flight 0
+  caught 7
+C++ through @autoreleasepool: live 0 destroyed 1 in flight 0
+  caught by @catch (...)
+C++ in @catch (...): live 0 destroyed 1 in flight 0
+  rethrown 7
+C++ rethrown by @throw: live 0 destroyed 2 in flight 0

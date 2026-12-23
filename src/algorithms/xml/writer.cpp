@@ -142,9 +142,34 @@ void Writer::append_bytes(const char* const bytes, const usize count) noexcept {
     buffer_count_ += count;
 }
 
-TextView Writer::output_text(const usize offset, const usize count) const noexcept {
-    const TextView result = stxlib::detail::TextViewAccess::adopt_validated(output_data() + offset, count);
-    return result;
+// Appends output[offset, offset + count), written earlier and so before
+// the end. The bounded form copies within its block (the piece never
+// overlaps what is appended). A Utf8String may move on any append, and a
+// view into it would take the string's aliased path, a copy of the whole
+// output: the piece goes through a buffer of the writer's own instead,
+// re-read at its offset after each append and cut at sequence starts.
+void Writer::append_output(const usize offset, const usize count) noexcept {
+    if (string_ == nullptr) {
+        append_bytes(output_data() + offset, count);
+        return;
+    }
+    constexpr usize chunk_bytes = 256U;
+    char chunk[chunk_bytes];
+    usize done = 0U;
+    while (done < count && failure_ == Error::none) {
+        usize take = count - done < chunk_bytes ? count - done : chunk_bytes;
+        const char* const source = output_data() + offset + done;
+        // A cut before the end falls on a sequence start (a piece is whole
+        // UTF-8); a sequence is at most 4 bytes, so the cut stays positive.
+        if (done + take < count) {
+            while ((static_cast<unsigned char>(source[take]) & 0xC0U) == 0x80U) --take;
+        }
+        for (usize index = 0U; index < take; ++index) chunk[index] = source[index];
+        // The cut, stated against the chunk's own bound (take <= chunk_bytes).
+        const View<char> piece = View<char>(chunk).first(take);
+        append_bytes(piece.data(), piece.count());
+        done += take;
+    }
 }
 
 // Whether the open start tag already has an attribute named `name`, read
@@ -408,7 +433,7 @@ void Writer::end_element() noexcept {
     } else {
         if (frame.ends_with_block_child) indent(depth);
         append("</");
-        append(output_text(frame.name_offset, frame.name_count));
+        append_output(frame.name_offset, frame.name_count);
         append(">");
     }
     if (!frame.inline_self) append("\n");

@@ -116,6 +116,10 @@ ErrorRecord record_of(const Outcome outcome, const Operation operation) noexcept
     case FileStatus::out_of_memory:
         kind = ErrorKind::out_of_memory;
         break;
+    case FileStatus::table_full:
+        kind = ErrorKind::limit_exceeded;
+        code = HostCode::table_full;
+        break;
     }
     const ErrorRecord result = host_failure::record(kind, operation, code, outcome.foreign);
     return result;

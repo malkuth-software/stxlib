@@ -239,7 +239,9 @@ wake. A harvest takes at most 64 events and only ORs bits.
 
 **POSIX.** Every handle is non-blocking and close-on-exec. `Loop::create`
 calls `ignore_broken_pipes` (events.hpp), so a write to a closed peer is
-`EPIPE`, never a signal. `listen_local` and `connect_local` are AF_UNIX
+`EPIPE`, never a signal. A guest module (`STXLIB_STATE_PRIVATE`) leaves the
+host program's dispositions alone: each write holds SIGPIPE on its thread
+and takes back the one it raised (`hosted/posix/broken_pipe.hpp`). `listen_local` and `connect_local` are AF_UNIX
 stream sockets; `open_pair` is `socketpair`. TCP sockets are adopted. A
 listener removes the socket path it made when it closes; an existing path
 is refused (`limit_exceeded`, `HostCode::busy`), never removed. An accept
@@ -317,8 +319,9 @@ byte it has not looked at, so each byte is looked at once.
   exceeds `message_limit` (principle 3), so a message is always contiguous.
 - **Backpressure.** When `[tail, end)` is empty and compaction cannot make
   room, receive moves to `full` (the `paused` bit): no read is issued, the
-  kernel buffer fills and the peer's writes slow. Reads resume when retires
-  free `resume_room_bytes` (default a quarter of the window). No writer
+  kernel buffer fills and the peer's writes slow. Reads resume once every
+  grant is retired, when compaction can make room (nothing frees more
+  after that). No writer
   anywhere blocks on a peer.
 - **Budget.** A pass reads at most one window per stream; a stream cut
   short keeps its `readable` bit and the next wait polls.
@@ -628,7 +631,7 @@ The product's own transitions, all made by the waiter in `serve_stream`:
 | `edge` (readable edge (epoll, kqueue, poll)) | i | **ready** | **ready** | i | V | V | i | i | i |
 | `would_block` (EAGAIN or WSAEWOULDBLOCK) | V | V | **armed** | V | V | V | V | V | V |
 | `window_full` (no room and no compaction possible) | V | V | **full** | V | V | V | V | V | V |
-| `room_returned` (retires freed the resume room) | i | i | i | **ready** | i | i | i | i | i |
+| `room_returned` (every grant retired) | i | i | i | **ready** | i | i | i | i | i |
 | `probe_issued` (Windows: nothing to read; zero-byte read pended) | V | V | **probe_lent** | V | V | V | V | V | V |
 | `read_pended` (Windows: a Peek-sized read pended) | V | V | **read_lent** | V | V | V | V | V | V |
 | `lent_completed` (Windows: the lent record's packet) | V | V | V | V | **ready** | **ready** | V | V | V |

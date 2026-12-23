@@ -5,10 +5,10 @@
   "languages": ["objc", "plain"],
   "clang": "/opt/homebrew/opt/llvm@23/bin/clang",
   "llvm_bin": "/opt/homebrew/opt/llvm@23/bin",
-  "sdk": "xcrun",
+  "sdk": "15",
   "frameworks": ["AppKit", "Foundation", "CoreFoundation", "CoreGraphics", "CoreText", "CoreVideo",
                  "QuartzCore", "IOKit", "UniformTypeIdentifiers", "UserNotifications", "CoreServices",
-                 "ApplicationServices", "CoreAudio", "AudioToolbox", "Carbon"],
+                 "ApplicationServices", "CoreAudio", "AudioToolbox", "Carbon", "ImageIO"],
   "libraries": ["objc"],
   "output": "src/hosted/macos/api"
 }

@@ -55,25 +55,25 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_context_wake.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.04s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_context_wake.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.04s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_CHECK_BEFORE_REGISTER proofs/genmc/stxlib_context_wake.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.04s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_UNLOCKED_REGISTERED_CHECK proofs/genmc/stxlib_context_wake.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.03s"
+          "last_line": "Total wall-clock time: 0.04s"
         }
       ]
     }

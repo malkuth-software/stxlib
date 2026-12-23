@@ -84,7 +84,7 @@ wchar_t* __cdecl _wsetlocale(const int category, const wchar_t* const locale) {
     char* const narrow = libc::narrow(locale);
     if (narrow == nullptr) return nullptr;
     const char* const result = setlocale(category, narrow);
-    free(narrow);
+    libc::own_release(narrow);
     if (result == nullptr) return nullptr;
     return libc::wide_locale_name;
 }
@@ -103,7 +103,7 @@ _locale_t __cdecl _wcreate_locale(const int category, const wchar_t* const local
     char* const narrow = libc::narrow(locale);
     if (narrow == nullptr) return nullptr;
     const _locale_t result = _create_locale(category, narrow);
-    free(narrow);
+    libc::own_release(narrow);
     return result;
 }
 

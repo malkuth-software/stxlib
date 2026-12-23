@@ -5,7 +5,10 @@
 #include "stxlib/images.hpp"
 
 #include "core/host_failure.hpp"
+#include "hosted/host.hpp"
 #include "hosted/image_backend.hpp"
+
+#include <cstring>
 
 namespace stxlib {
 
@@ -14,6 +17,7 @@ namespace {
 // The longest names each format's fields hold (images.hpp).
 constexpr usize mach_o_name_bytes = 16;
 constexpr usize pe_name_bytes = 8;
+constexpr usize longest_symbol = 4096;
 
 bool name_fits(const TextView name, const usize limit) noexcept {
     const bool result = !name.empty() && name.count() <= limit;
@@ -60,6 +64,18 @@ OperationResult<AddressDescription> describe_address_t::operator()(const uptr ad
     const OperationStatus described = image_backend::describe(address, image_name_room, symbol_name_room, description);
     if (described.failed()) return OperationResult<AddressDescription>::failure(*described.error());
     return OperationResult<AddressDescription>::success(description);
+}
+
+View<char> symbol_for_display_t::operator()(const View<char> symbol STXLIB_LIFETIMEBOUND,
+                                            const MutableView<char> output STXLIB_LIFETIMEBOUND) const noexcept {
+    if (symbol.count() == 0 || symbol.count() > longest_symbol || output.count() == 0) return symbol;
+    char terminated[longest_symbol + 1];
+    char* const name = MutableView<char>(terminated).data();
+    std::memcpy(name, symbol.data(), symbol.count());
+    name[symbol.count()] = '\0';
+    const usize written = host::demangle_type_name(name, output.data(), output.count());
+    if (written == 0) return symbol;
+    return View<char>(output.data(), written);
 }
 
 OperationStatus visit_image_regions_t::operator()(const ImageRegionQuery& query, const ImageRegionVisitor visitor,

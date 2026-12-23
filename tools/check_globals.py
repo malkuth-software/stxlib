@@ -8,7 +8,11 @@ be one of:
                storage does not count; stxlib's atomic words do);
   sync         its type is itself a synchronisation object (Mutex,
                RecursiveMutex, ConditionVariable, OnceFlag), which is the
-               lock, not the data;
+               lock, not the data; or a lock of the file's own: a type it
+               marks as a capability (STXLIB_CAPABILITY or
+               [[clang::capability]]) that declares an acquire or try-acquire
+               function and whose data members are all atomics or sync
+               types;
   thread       thread_local, and trivially destructible: a scalar, pointer
                or array of them, or a type a static_assert in the same file
                proves trivially destructible (__is_trivially_destructible
@@ -57,6 +61,11 @@ import sys
 SOURCE_SUFFIXES = {'.cpp', '.hpp', '.h', '.cc', '.inc', '.mm'}
 ATOMIC = re.compile(r'\b(?:std::)?atomic\b|\bAtomic[A-Z]\w*|\bAtomicWord\b|\batomic_flag\b')
 SYNC = re.compile(r'\b(?:stxlib::)?(?:Mutex|RecursiveMutex|ConditionVariable|OnceFlag)\b')
+CAPABILITY_TYPE = re.compile(r'\b(?:class|struct)\s+(?:STXLIB_CAPABILITY\s*\([^)]*\)|\[\[clang::capability\s*\([^)]*\)\]\])'
+                             r'\s*(\w+)[^{;]*\{')
+ACQUIRING = re.compile(r'\bSTXLIB_(?:TRY_)?LOCK_FUNCTION\b|\bSTXLIB_(?:TRY_)?ACQUIRE\s*\(|'
+                       r'\b(?:try_)?acquire_capability\b')
+MEMBER_SKIP = re.compile(r'^(?:using|typedef|friend|static|template|enum|class|struct|constexpr|static_assert)\b')
 GUARDED = re.compile(r'\b\w*(?:PT_)?GUARDED_BY\s*\(')
 SCALAR = re.compile(r'^(?:(?:unsigned|signed|const|volatile|static|thread_local|constinit|inline|long|short)\s+)*'
                     r'(?:bool|char|char8_t|char16_t|char32_t|wchar_t|int|long|short|unsigned|float|double|'
@@ -210,6 +219,40 @@ def is_constant(statement: str, name: str) -> bool:
     return True
 
 
+def own_locks(file_text: str) -> set[str]:
+    """The lock types a file declares itself: marked as a capability, with an
+    acquire or try-acquire function, and holding only atomics and sync types."""
+    text = strip(file_text)
+    found: set[str] = set()
+    for match in CAPABILITY_TYPE.finditer(text):
+        depth = 1
+        index = match.end()
+        while index < len(text) and depth > 0:
+            depth += {'{': 1, '}': -1}.get(text[index], 0)
+            index += 1
+        body = text[match.end():index - 1]
+        if not ACQUIRING.search(body):
+            continue
+        flat = body
+        while True:
+            collapsed = re.sub(r'\{[^{}]*\}', '', flat)
+            if collapsed == flat:
+                break
+            flat = collapsed
+        flat = re.sub(r'\b(?:public|private|protected)\s*:', ';', flat)
+        whole = True
+        for piece in re.split(r'[;{}]', flat):
+            member = ' '.join(piece.split())
+            if not member or '(' in member or MEMBER_SKIP.match(member):
+                continue
+            head = re.split(r'=', member, maxsplit=1)[0]
+            if not (ATOMIC.search(head) or SYNC.search(head)):
+                whole = False
+        if whole:
+            found.add(match.group(1))
+    return found
+
+
 def classify(statement: str, name: str, lines_above: str, file_text: str) -> str:
     head = re.split(r'=|\{', statement, maxsplit=1)[0]
     if GUARDED.search(statement):
@@ -217,6 +260,9 @@ def classify(statement: str, name: str, lines_above: str, file_text: str) -> str
     if ATOMIC.search(head):
         return 'atomic'
     if SYNC.search(head):
+        return 'sync'
+    head_words = set(re.findall(r'\w+', head))
+    if '*' not in head and any(lock in head_words for lock in own_locks(file_text)):
         return 'sync'
     if re.search(r'\bthread_local\b', head):
         bare = re.sub(r'\b(?:static|thread_local|constinit|inline)\b', ' ', head).strip()

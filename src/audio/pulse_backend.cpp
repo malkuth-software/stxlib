@@ -159,12 +159,16 @@ pulse::StreamRequest stream_request(const Engine& engine, const u32 channels, co
     return result;
 }
 
-DeviceFormat granted_format(const pulse::StreamReply& reply, const bool playback) noexcept {
-    DeviceFormat result{};
+// What the server granted, as a device format; false for a sample format
+// we have no SampleFormat for. The server may grant another rate or
+// channel count than we asked; the engine admits or refuses those
+// (Engine::admit).
+bool granted_format(const pulse::StreamReply& reply, const bool playback, DeviceFormat& result) noexcept {
+    result = DeviceFormat{};
     result.rate = reply.spec.rate;
     result.channels = reply.spec.channels;
     SampleFormat format = SampleFormat::f32;
-    if (!pulse::sample_format_of(reply.spec.format, format)) format = SampleFormat::f32;
+    if (!pulse::sample_format_of(reply.spec.format, format)) return false;
     result.format = format;
     const u32 frame_bytes = sample_bytes(format) * (result.channels == 0 ? 1U : result.channels);
     // The sink's or source's own latency; for capture also the fragment we
@@ -182,7 +186,11 @@ DeviceFormat granted_format(const pulse::StreamReply& reply, const bool playback
     result.period_frames = period_bytes / frame_bytes;
     if (result.period_frames == 0) result.period_frames = 1;
     if (playback) result.queue_frames = reply.attributes.tlength / frame_bytes;
-    return result;
+    return true;
+}
+
+OperationStatus unknown_granted_format() noexcept {
+    return host_failure::failed(ErrorKind::unsupported, "stxlib.audio.pulse.open", HostCode::none);
 }
 
 } // namespace
@@ -199,7 +207,7 @@ public:
     [[nodiscard]] Backend kind() const noexcept override { return Backend::pulse; }
     [[nodiscard]] OperationStatus open(Engine& engine) noexcept override;
     [[nodiscard]] OperationStatus start() noexcept override;
-    void stop() noexcept override;
+    [[nodiscard]] OperationStatus stop() noexcept override;
     void close() noexcept override;
 
     // Shared with list_pulse_devices: connect and run a session to ready.
@@ -216,6 +224,7 @@ private:
     static void run(const StopSignal& stop, void* context) noexcept;
 
     [[nodiscard]] OperationStatus prepare(Engine& engine) noexcept;
+    [[nodiscard]] OperationStatus admit_granted(Engine& engine, Direction direction) noexcept;
     void flush_outgoing() noexcept;
     void pump_playback() noexcept;
     void take_command() noexcept;
@@ -306,8 +315,15 @@ void PulseBackend::on_recreated(void* const context, const Direction direction, 
         backend.act(engine.apply(MachineInput::reroute_failed, direction), direction);
         return;
     }
-    // The new stream has our spec again (the server converts); uncork it if
-    // the stream runs.
+    // The new stream's spec may differ from the old one's (the new default
+    // at another rate or channel count): admit it again, which rebuilds
+    // the direction's scratch and resampler and the frame size, on this
+    // thread, between engine calls. What admit refuses fails the reroute.
+    if (backend.admit_granted(engine, direction).failed()) {
+        backend.act(engine.apply(MachineInput::reroute_failed, direction), direction);
+        return;
+    }
+    // Uncork it if the stream runs.
     if (backend.streams_running_) backend.session_.cork(direction, false);
     engine.rerouted(direction);
 }
@@ -562,14 +578,33 @@ OperationStatus PulseBackend::open(Engine& engine) noexcept {
     return OperationStatus::success();
 }
 
-// The engine's device side from what the server granted. On the owner's
-// thread while the device thread waits for go_.
+// One direction's granted spec, admitted and prepared (Engine::admit): at
+// open, on the owner's thread while the device thread waits for go_, and
+// again after a recreate, on the device thread.
+OperationStatus PulseBackend::admit_granted(Engine& engine, const Direction direction) noexcept {
+    const bool playback = direction == Direction::playback;
+    DeviceFormat format{};
+    if (!granted_format(playback ? session_.playback() : session_.record(), playback, format)) {
+        return unknown_granted_format();
+    }
+    const OperationResult<AdmittedFormat> admitted = engine.admit(format);
+    if (admitted.failed()) return admitted.status();
+    const OperationStatus prepared =
+        playback ? engine.prepare_output(*admitted.value()) : engine.prepare_input(*admitted.value());
+    if (prepared.failed()) return prepared;
+    const u32 frame_bytes = sample_bytes(format.format) * format.channels;
+    if (playback) {
+        playback_frame_bytes_ = frame_bytes;
+    } else {
+        record_frame_bytes_ = frame_bytes;
+    }
+    return OperationStatus::success();
+}
+
 OperationStatus PulseBackend::prepare(Engine& engine) noexcept {
     if (engine.wants_output()) {
-        const DeviceFormat format = granted_format(session_.playback(), true);
-        const OperationStatus prepared = engine.prepare_output(format);
-        if (prepared.failed()) return prepared;
-        playback_frame_bytes_ = sample_bytes(format.format) * format.channels;
+        const OperationStatus admitted = admit_granted(engine, Direction::playback);
+        if (admitted.failed()) return admitted;
         OperationResult<Buffer<Byte>> audio = Buffer<Byte>::allocate_zeroed(chunk_bytes);
         OperationResult<Buffer<Byte>> frame = Buffer<Byte>::allocate_zeroed(chunk_bytes + pulse::descriptor_bytes);
         if (audio.failed() || frame.failed()) {
@@ -579,10 +614,8 @@ OperationStatus PulseBackend::prepare(Engine& engine) noexcept {
         frame_ = static_cast<OperationResult<Buffer<Byte>>&&>(frame).take_value();
     }
     if (engine.wants_input()) {
-        const DeviceFormat format = granted_format(session_.record(), false);
-        const OperationStatus prepared = engine.prepare_input(format);
-        if (prepared.failed()) return prepared;
-        record_frame_bytes_ = sample_bytes(format.format) * format.channels;
+        const OperationStatus admitted = admit_granted(engine, Direction::capture);
+        if (admitted.failed()) return admitted;
     }
     return OperationStatus::success();
 }
@@ -604,7 +637,9 @@ OperationStatus PulseBackend::send_command(const Command command) noexcept {
 
 OperationStatus PulseBackend::start() noexcept { return send_command(Command::start); }
 
-void PulseBackend::stop() noexcept { static_cast<void>(send_command(Command::stop)); }
+// The device thread's acknowledgement, within the command limit; a failure
+// says it may still be running (security audit 2026-12-20, R-050's class).
+OperationStatus PulseBackend::stop() noexcept { return send_command(Command::stop); }
 
 void PulseBackend::close() noexcept {
     if (thread_running_) {

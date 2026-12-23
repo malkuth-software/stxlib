@@ -11,6 +11,8 @@
 #include "state/state.hpp"
 
 #include "state/stx_minmallocpp/allocator.hpp"
+#include "state/stx_minmallocpp/heap.hpp"
+#include "hosted/thread_exit_backend.hpp"
 
 namespace stxlib::state {
 
@@ -56,5 +58,15 @@ const AllocatorCalls* allocator(const u32 expected_layout) noexcept {
     const AllocatorCalls* const result = &calls;
     return result;
 }
+
+#if defined(STXLIB_STATE_PRIVATE)
+namespace detail {
+
+// The private module's end over stx_minmallocpp (thread_exit_backend.hpp):
+// heap.cpp's release_module returns every mapping at once.
+void release_allocator_module() noexcept { stx_minmallocpp::release_module(); }
+
+} // namespace detail
+#endif
 
 } // namespace stxlib::state

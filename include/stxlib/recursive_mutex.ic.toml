@@ -24,7 +24,7 @@ state_query = { call = "held_by_current_thread", observes = { free = "false", he
 states = { free = "holder_ != current_thread().value()", held = "holder_ == current_thread().value()" }
 sources = ["src/core/threads.cpp", "include/stxlib/threads.hpp"]
 assume = [
-  { holds = "current_thread().value() != 0", because = "a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp)" },
+  { holds = "current_thread().value() != 0", because = "a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp)" },
 ]
 succeeds = { try_lock = "result" }
 

@@ -14,7 +14,7 @@ text, text stub, module map, library or SDK-built object leaves the Mac.
 | File | Role |
 | --- | --- |
 | `scan.py` | the roots: the system headers our sources include and the identifiers of every macOS-facing file (`roots.txt`) |
-| `sources.json` | what scan.py reads, at pinned revisions: STXlib, GUI.Forms, stx, the devkit, and LLVM 23.1.7's libc++, libc++abi, libunwind and compiler-rt builtins |
+| `sources.json` | what scan.py reads, at pinned revisions: STXlib, GUI.Forms, stx, the devkit, the applications that ship a macOS program (Plan Paint, SwiftEdit, PlaySuite, Pocket Library), the image codecs Plan Paint builds from source, and LLVM 23.1.7's libc++, libc++abi, libunwind and compiler-rt builtins |
 | `PIN.json` | the minimum macOS (14.0), the architectures, the compiler, the frameworks the probes link |
 | `generate.py` | the generator: reads the SDK through the probes and writes the tree below |
 | `probes.py` | the probes: AST dumps, trial compiles, the values, symbols and Objective-C runtime programs |
@@ -31,7 +31,7 @@ Outputs, `src/hosted/macos/api/`:
 - `include/<header>`: one header per SDK header name our sources include,
   each including one of the two;
 - `include/stxmac/supplement.h`: hand-written compiler glue (nil, YES/NO
-  through clang's keywords, the nullability pragmas, Block_copy); no fact;
+  through clang's keywords, the nullability pragmas, CFSTR, Block_copy); no fact;
 - `install_names.json`, `frameworks/<Name>.framework/INSTALL_NAME`;
 - `check/layout_check.mm`, `check/facts_check.mm`, `facts.json`;
 - `GENERATION.json` (SDK version, generator commit, command, triples, minimum
@@ -57,7 +57,16 @@ Outputs, `src/hosted/macos/api/`:
 - **Function-like macros** are ours, each solved from the SDK macro's
   behaviour over every 16-bit input: a field or a predicate on a field
   (`WEXITSTATUS`, `WIFEXITED`, `S_ISDIR`), or a record filler found by
-  sentinels (`EV_SET`). `generate.py FORMS` lists them.
+  sentinels (`EV_SET`), an initializer from the bytes it writes
+  (`PTHREAD_MUTEX_INITIALIZER`), a field accessor from the word it reads, or
+  a call to the library function behind it (`MB_CUR_MAX`), a bit set from the bit
+  each index changes (`FD_SET`), or clang's builtin where the macro answers as it
+  does (`isnan`, in C; C++ has functions of the name). `generate.py FORMS`
+  lists them, and the report names each one our sources use that has no form.
+  `<assert.h>` follows `NDEBUG` at every inclusion.
+- **Never declared**: what clang predefines or declares itself (`__APPLE__`,
+  and `id`, `SEL`, `Class` in Objective-C), and libunwind's headers, which the
+  runtimes install (`tools/macos_runtimes`).
 - **Inline functions** the SDK defines in headers are declared `extern` when
   a library exports them (the link probe shows the bind), else defined by
   our helper table (`generate.py HELPERS`), whose results `facts_check.mm`
@@ -72,9 +81,13 @@ the generator cannot express is listed in `generated_report.txt`.
 
 ## Running it (the M4)
 
-The generator runs only on a Mac with the SDK (macOS 15 SDK, Xcode 16.4)
+`scan.py` runs on any host that holds the sources, and a bare clone serves as a
+source; `generate.py` and the native facts run on a Mac, read `roots.txt`, and
+need none of the sources. So the scan's `roots.txt` can come from another host.
+
+The generator runs only on a Mac with the SDK (the newest installed macOS 15, `PIN.json` `sdk`)
 and LLVM 23.1.7 (Homebrew `llvm@23`, or `PIN.json` `clang`). From an STXlib
-checkout with GUI.Forms, stx and the devkit at the `sources.json` paths
+checkout with the other repositories at the `sources.json` paths, each holding its pinned revision
 (`STXMAC_SOURCE_<NAME>` overrides one) and LLVM's source unpacked:
 
     python3 -I tools/macos_api/test_tools.py

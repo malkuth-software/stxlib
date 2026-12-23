@@ -23,7 +23,29 @@
 // mangled. Against vcruntime both functions answer as host.hpp allows when
 // the runtime cannot say.
 
+#include "hosted/exceptions/selection.hpp"
 #include "hosted/host.hpp"
+
+#if !defined(STXLIB_NO_EXCEPTION_RECORDER)
+#if defined(STXLIB_OWN_EXCEPTIONS)
+extern "C" stxlib::usize stxlib_exception_current_trace(stxlib::uptr* addresses, stxlib::usize capacity) noexcept;
+#endif
+
+namespace stxlib::host {
+
+usize current_exception_trace(uptr* const addresses, const usize capacity) noexcept {
+#if defined(STXLIB_OWN_EXCEPTIONS)
+    const usize result = stxlib_exception_current_trace(addresses, capacity);
+    return result;
+#else
+    static_cast<void>(addresses);
+    static_cast<void>(capacity);
+    return 0;
+#endif
+}
+
+} // namespace stxlib::host
+#endif
 
 #if defined(_MSC_VER)
 

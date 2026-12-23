@@ -15,7 +15,7 @@ A file is macOS-facing when it is Objective-C++ (`.mm`), when its path has a
 `macos`, `darwin`, `apple`, `posix` or `kqueue` directory or stem suffix,
 when it includes a system header (an angle-bracket `.h` include that is not
 one of ours, `first_party` in sources.json), or when it belongs to a plain
-directory source. Files of other platforms' directories (`windows`,
+directory source or to a git source marked `every_file`. Files of other platforms' directories (`windows`,
 `linux`, `web`, `emscripten`, `freebsd`, `haiku`, `elf`) are not, unless
 they are also macOS-facing by path. Comments and literals are removed
 before identifiers are taken; preprocessor conditions are not evaluated,
@@ -154,7 +154,7 @@ def scan(sources: dict) -> tuple[set, set]:
         location = os.path.expanduser(source_path(source))
         if source.get('revision'):
             files = git_files(location, source['revision'], source.get('roots', []), source.get('exclude', []))
-            every_file_faces = False
+            every_file_faces = bool(source.get('every_file'))
         else:
             files = directory_files(pathlib.Path(location), source.get('roots', []), source.get('exclude', []))
             every_file_faces = True

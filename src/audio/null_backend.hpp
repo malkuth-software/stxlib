@@ -11,7 +11,9 @@
 //     period from the queue (a short queue is an underflow, reported once
 //     per dry spell), then the backend tops the queue up to the inventory's
 //     level (Engine::output_wanted). stall(n) skips n top-ups, as a busy
-//     machine would;
+//     machine would; stall_series repeats a stall on the device's own
+//     clock, so the calm between stalls does not depend on when the test
+//     thread runs;
 //   - input_skew_ppm runs the capture clock that much fast (or slow) of
 //     the playback clock, for the duplex drift control.
 // Its device ids are "" (the default) and "null"; any other is not found.
@@ -62,7 +64,7 @@ public:
     [[nodiscard]] Backend kind() const noexcept override { return Backend::null; }
     [[nodiscard]] OperationStatus open(Engine& engine) noexcept override;
     [[nodiscard]] OperationStatus start() noexcept override;
-    void stop() noexcept override;
+    [[nodiscard]] OperationStatus stop() noexcept override;
     void close() noexcept override;
 
     // Any thread: handled on the device thread's next period.
@@ -71,6 +73,10 @@ public:
     // Any thread: the next `periods` periods play from the queue without
     // topping it up.
     void stall(u32 periods) noexcept;
+    // Any thread: `rounds` stalls of `periods` each, `apart` (at least 1)
+    // topped-up periods between them, counted by the device thread. One
+    // series at a time; a stall() call meanwhile ends the series after it.
+    void stall_series(u32 periods, u32 rounds, u32 apart) noexcept;
     // Periods the device thread has run; render calls made.
     [[nodiscard]] u64 periods() const noexcept;
     // Waits until the device thread has run `count` more periods than now,
@@ -100,6 +106,12 @@ private:
     AtomicWord periods_{0};
     AtomicWord reroutes_{0};
     AtomicWord stall_{0};
+    // A stall series (stall_series): its stall and gap lengths, written
+    // before series_left_, which counts the stalls still to come and is
+    // published before stall_.
+    AtomicWord series_periods_{0};
+    AtomicWord series_apart_{0};
+    AtomicWord series_left_{0};
     AtomicWord queued_word_{0};
     // Set while the device delivers periods (start .. stop, or until a loss).
     AtomicWord delivering_{0};
@@ -109,6 +121,8 @@ private:
     u32 queued_{0};
     bool primed_{false};
     bool dry_{false};
+    // Device thread: topped-up periods left before the series' next stall.
+    u32 apart_left_{0};
     u64 input_millionths_{0};
 };
 

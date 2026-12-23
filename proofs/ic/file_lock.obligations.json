@@ -35,7 +35,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/files.cpp": "9dfaab3f7e4dc04934ee265cb8c7bd2bf9ed2370ba3ba39862676bbf5f8a9e05"
+        "src/core/files.cpp": "824fa523f7336553b1b6924ba2e39f05273a0e340f6c082370b8669fab44347b"
       }
     }
   ]

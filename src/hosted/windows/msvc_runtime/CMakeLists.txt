@@ -30,25 +30,59 @@ include("${CMAKE_CURRENT_LIST_DIR}/../windows_arch.cmake")
 set(stxlib_msvc_runtime_dir "${CMAKE_CURRENT_SOURCE_DIR}")
 get_filename_component(stxlib_msvc_runtime_include "${CMAKE_CURRENT_SOURCE_DIR}/../../../../include" ABSOLUTE)
 
-# The runtime proper, kept free of exceptions and RTTI.
-add_library(stxlib_msvc_runtime_core OBJECT
-    "${stxlib_msvc_runtime_dir}/runtime_state.cpp"
-    "${stxlib_msvc_runtime_dir}/throw.cpp"
-    "${stxlib_msvc_runtime_dir}/frame_handler.cpp"
+# The runtime proper, kept free of exceptions and RTTI. The parts of the
+# exception handling differ by target (windows_arch.cmake): STXlib's own
+# runtime for the stx vendor, the funclet runtime for pc. The second goes
+# when the pinned compiler has the stx target (README.md, "To delete").
+get_filename_component(stxlib_exceptions_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../exceptions" ABSOLUTE)
+get_filename_component(stxlib_msvc_runtime_sources "${CMAKE_CURRENT_SOURCE_DIR}/../../.." ABSOLUTE)
+set(stxlib_msvc_runtime_core_sources
     "${stxlib_msvc_runtime_dir}/terminate.cpp"
     "${stxlib_msvc_runtime_dir}/rtti.cpp"
-    "${stxlib_msvc_runtime_dir}/exception_ptr.cpp"
     "${stxlib_msvc_runtime_dir}/structured_handler.cpp"
     "${stxlib_msvc_runtime_dir}/jump.cpp"
-    "${stxlib_msvc_runtime_dir}/thunks_${STXLIB_WINDOWS_ASM_SUFFIX}.S"
     "${stxlib_msvc_runtime_dir}/setjmp_${STXLIB_WINDOWS_ASM_SUFFIX}.S")
-target_include_directories(stxlib_msvc_runtime_core PRIVATE "${stxlib_msvc_runtime_include}")
+if(STXLIB_WINDOWS_ARCH STREQUAL "arm64")
+    list(APPEND stxlib_msvc_runtime_core_sources "${stxlib_msvc_runtime_dir}/funclet_arm64.S")
+endif()
+set(stxlib_msvc_runtime_hooks_sources "${stxlib_msvc_runtime_dir}/cxx_hooks.cpp")
+if(STXLIB_WINDOWS_STX_EXCEPTIONS)
+    list(APPEND stxlib_msvc_runtime_core_sources
+        "${stxlib_exceptions_dir}/catch_table.cpp"
+        "${stxlib_exceptions_dir}/core.cpp"
+        "${stxlib_exceptions_dir}/entries_${STXLIB_WINDOWS_ASM_SUFFIX}.S"
+        "${stxlib_exceptions_dir}/frames_windows.cpp"
+        "${stxlib_exceptions_dir}/host_windows.cpp"
+        "${stxlib_exceptions_dir}/step_windows_${STXLIB_WINDOWS_ASM_SUFFIX}.cpp"
+        "${stxlib_exceptions_dir}/symbols_microsoft.cpp"
+        "${stxlib_exceptions_dir}/types_microsoft.cpp")
+    list(APPEND stxlib_msvc_runtime_hooks_sources
+        "${stxlib_exceptions_dir}/copied_microsoft.cpp"
+        "${stxlib_exceptions_dir}/guarded.cpp")
+    set(stxlib_msvc_runtime_exports "${stxlib_msvc_runtime_dir}/stxlib_msvc_runtime_stx.def")
+else()
+    list(APPEND stxlib_msvc_runtime_core_sources
+        "${stxlib_msvc_runtime_dir}/runtime_state.cpp"
+        "${stxlib_msvc_runtime_dir}/throw.cpp"
+        "${stxlib_msvc_runtime_dir}/frame_handler.cpp"
+        "${stxlib_msvc_runtime_dir}/exception_ptr.cpp"
+        "${stxlib_msvc_runtime_dir}/thunks_${STXLIB_WINDOWS_ASM_SUFFIX}.S")
+    set(stxlib_msvc_runtime_exports "${stxlib_msvc_runtime_dir}/stxlib_msvc_runtime.def")
+endif()
+message(STATUS "MSVC runtime: exceptions for ${STXLIB_WINDOWS_TRIPLE}")
+add_library(stxlib_msvc_runtime_core OBJECT ${stxlib_msvc_runtime_core_sources})
+target_include_directories(stxlib_msvc_runtime_core PRIVATE "${stxlib_msvc_runtime_include}" "${stxlib_msvc_runtime_sources}")
 target_compile_options(stxlib_msvc_runtime_core PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions -fno-rtti>)
+if(STXLIB_WINDOWS_STX_EXCEPTIONS)
+    # An exception walks out through these too; whichever toolchain file is used.
+    target_compile_options(stxlib_msvc_runtime_core PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fasynchronous-unwind-tables>)
+endif()
 
 # The hooks that construct and throw libc++'s std::bad_alloc, bad_cast and
-# bad_typeid: one of the two files built with exceptions.
-add_library(stxlib_msvc_runtime_hooks OBJECT "${stxlib_msvc_runtime_dir}/cxx_hooks.cpp")
-target_include_directories(stxlib_msvc_runtime_hooks PRIVATE "${stxlib_msvc_runtime_include}")
+# bad_typeid, and the guarded calls and copies of the exception runtime:
+# with new_delete.cpp below, the files built with exceptions.
+add_library(stxlib_msvc_runtime_hooks OBJECT ${stxlib_msvc_runtime_hooks_sources})
+target_include_directories(stxlib_msvc_runtime_hooks PRIVATE "${stxlib_msvc_runtime_include}" "${stxlib_msvc_runtime_sources}")
 target_compile_options(stxlib_msvc_runtime_hooks PRIVATE -fexceptions -fcxx-exceptions)
 
 add_library(stxlib_msvc_runtime_static STATIC
@@ -89,7 +123,7 @@ if(TARGET stx_msvc_startup)
 add_library(stxlib_msvc_runtime SHARED
     $<TARGET_OBJECTS:stxlib_msvc_runtime_core>
     $<TARGET_OBJECTS:stxlib_msvc_runtime_hooks>
-    "${stxlib_msvc_runtime_dir}/stxlib_msvc_runtime.def")
+    "${stxlib_msvc_runtime_exports}")
 target_link_libraries(stxlib_msvc_runtime PRIVATE stx_msvc_startup stxlib_msvc_runtime_module)
 target_link_options(stxlib_msvc_runtime PRIVATE "LINKER:/ENTRY:_DllMainCRTStartup")
 else()

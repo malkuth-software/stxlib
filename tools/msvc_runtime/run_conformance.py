@@ -9,7 +9,12 @@ library, static (case_<name>.exe) and shared (case_<name>_shared.exe). A
 case matches when its stdout and exit code equal the oracle's. A case in
 EXPECTED_CASES is built on the ours side only and compared with
 tests/msvc_runtime/cases/<name>.expected instead (exit code 0; a line
-"a || b" accepts either). The import scan then checks that no program or
+"a || b" accepts either). The exceptions program of every platform
+(tests/exceptions) is compared the same way with conformance.expected. In
+trees built for <arch>-stx-windows-msvc (bin/target.txt), whose exceptions
+are STXlib's own, a case with a <name>.stx.expected is compared with that
+instead of the oracle, because there the two runtimes differ on purpose,
+and the exceptions program's stopping modes (modes.txt) run too. The import scan then checks that no program or
 DLL of the ours tree imports a C or C++ runtime DLL: vcruntime140*,
 msvcp140*, ucrtbase*, msvcrt or an api-ms-win-crt-* forwarder.
 
@@ -27,6 +32,7 @@ matches and the scan is clean.
 
 import argparse
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -39,6 +45,7 @@ CASES = [
     "destructor_throw",
     "noexcept_violation",
     "exception_pointer",
+    "exception_pointer_strings",
     "structured",
     "rtti",
     "threads",
@@ -57,19 +64,21 @@ CASES = CASES + ["c_format", "c_threads", "c_spawn"]
 SHARED_ONLY_CASES = ["cross_dll", "c_dll"]
 
 # Cases with an expected output in the suite instead of an oracle run.
-EXPECTED_CASES = ["c_text", "c_rules", "c_heap_guard"]
+EXPECTED_CASES = ["c_text", "c_rules", "c_heap_guard", "exception_pointer_header"]
 
-CASES_DIR = pathlib.Path(__file__).resolve().parents[2] / "tests" / "msvc_runtime" / "cases"
+TESTS_DIR = pathlib.Path(__file__).resolve().parents[2] / "tests"
+CASES_DIR = TESTS_DIR / "msvc_runtime" / "cases"
+EXCEPTIONS_DIR = TESTS_DIR / "exceptions"
 
 FORBIDDEN_IMPORT_PREFIXES = ("vcruntime", "msvcp", "ucrtbase", "msvcrt", "api-ms-win-crt-")
 
 TIMEOUT_SECONDS = 120
 
 
-def run_program(program: pathlib.Path, log_dir: pathlib.Path, label: str) -> tuple[str, int]:
+def run_program(program: pathlib.Path, log_dir: pathlib.Path, label: str, mode: str = "") -> tuple[str, int]:
     try:
         completed = subprocess.run(
-            [str(program)],
+            [str(program), mode] if mode else [str(program)],
             cwd=str(program.parent),
             stdin=subprocess.DEVNULL,
             capture_output=True,
@@ -114,13 +123,16 @@ def compare(case: str, oracle: tuple[str, int], ours_bin: pathlib.Path, suffix: 
     return False
 
 
-def matches_expected(case: str, ours_bin: pathlib.Path, log_dir: pathlib.Path) -> bool:
+def matches_expected(case: str, ours_bin: pathlib.Path, log_dir: pathlib.Path,
+                     expected_file: pathlib.Path | None = None) -> bool:
     program = ours_bin / f"case_{case}.exe"
     if not program.exists():
         print(f"MISSING {case}: {program.name}")
         return False
     output, code = run_program(program, log_dir, f"ours_{case}")
-    expected = (CASES_DIR / f"{case}.expected").read_text(encoding="utf-8").rstrip("\n").split("\n")
+    expected = (expected_file or CASES_DIR / f"{case}.expected").read_text(encoding="utf-8").rstrip("\n").split("\n")
+    # A last line "exit <code>" is the exit code of a case that ends by std::terminate.
+    wanted_code = int(expected.pop().split()[1]) if expected[-1].startswith("exit ") else 0
     actual = output.rstrip("\n").split("\n")
     for index in range(max(len(expected), len(actual))):
         wanted = expected[index] if index < len(expected) else "<end>"
@@ -128,10 +140,25 @@ def matches_expected(case: str, ours_bin: pathlib.Path, log_dir: pathlib.Path) -
         if got not in wanted.split(" || "):
             print(f"DIFFER  {case}: line {index + 1}: expected {wanted!r} ours {got!r}")
             return False
-    if code != 0:
-        print(f"DIFFER  {case}: exit {code}")
+    if code != wanted_code:
+        print(f"DIFFER  {case}: exit {code}, expected {wanted_code}")
         return False
-    print(f"match   {case} expected (exit 0)")
+    print(f"match   {case} expected (exit {code})")
+    return True
+
+
+def stops_with_report(program: str, line: str, ours_bin: pathlib.Path, log_dir: pathlib.Path) -> bool:
+    """One stopping mode of the exceptions program: a line of modes.txt."""
+    mode, after, pattern = line.split("|", 2)
+    label = f"ours_{program}_{mode}"
+    output, code = run_program(ours_bin / f"case_{program}.exe", log_dir, label, mode)
+    errors = (log_dir / f"{label}.err").read_text(encoding="utf-8")
+    wanted = "before the throw\n" + (after + "\n" if after else "")
+    if output != wanted or code == 0 or re.search(pattern, errors, re.DOTALL) is None:
+        print(f"DIFFER  {program} {mode}: exit {code}; stdout {output!r}; report matches {pattern!r}: "
+              f"{re.search(pattern, errors, re.DOTALL) is not None}")
+        return False
+    print(f"match   {program} {mode} (exit {code})")
     return True
 
 
@@ -173,8 +200,17 @@ def main() -> int:
     selected = arguments.case
     total = 0
     matched = 0
+    target_file = arguments.ours_bin / "target.txt"
+    own_exceptions = target_file.exists() and "-stx-" in target_file.read_text(encoding="utf-8")
     for case in CASES + SHARED_ONLY_CASES:
         if selected and case not in selected:
+            continue
+        own_expected = CASES_DIR / f"{case}.stx.expected"
+        if own_exceptions and own_expected.exists():
+            for suffix in ["", "_shared"]:
+                total = total + 1
+                if matches_expected(case + suffix, arguments.ours_bin, arguments.log_dir, own_expected):
+                    matched = matched + 1
             continue
         oracle_program = arguments.oracle_bin / f"case_{case}.exe"
         if not oracle_program.exists():
@@ -193,6 +229,17 @@ def main() -> int:
         total = total + 1
         if matches_expected(case, arguments.ours_bin, arguments.log_dir):
             matched = matched + 1
+    if not selected or "exceptions" in selected:
+        modes = [text for text in (EXCEPTIONS_DIR / "modes.txt").read_text(encoding="utf-8").splitlines()
+                 if text and not text.startswith("#")]
+        for program in ["exceptions", "exceptions_shared"]:
+            total = total + 1
+            if matches_expected(program, arguments.ours_bin, arguments.log_dir, EXCEPTIONS_DIR / "conformance.expected"):
+                matched = matched + 1
+            for line in modes if own_exceptions else []:
+                total = total + 1
+                if stops_with_report(program, line, arguments.ours_bin, arguments.log_dir):
+                    matched = matched + 1
     clean = scan(arguments.readobj, arguments.ours_bin, arguments.oracle_bin)
     print(f"summary: {matched}/{total} comparisons match; import scan {'clean' if clean else 'FAILED'}")
     return 0 if matched == total and clean else 1

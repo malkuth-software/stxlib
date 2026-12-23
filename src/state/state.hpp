@@ -49,6 +49,17 @@
 // (protocol_streams_claimed; include/stxlib/pipes.hpp). Layout 16
 // (2026-12-15) gives AllocatorCalls allocate_at_least and resize_in_place
 // (stx_minmallocpp's capacity out and growth in place, allocator.hpp).
+// Layout 18 (2026-12-21) gives the process state CoreAudio's listener
+// queue and its set of live backends (audio_coreaudio_macos.cpp).
+// Layout 19 (2026-12-21) gives the anchor the ManagedThread slot it runs
+// (ThreadFlags::managed) and the process state the ManagedThread registry
+// (managed_registry; include/stxlib/managed_thread.hpp).
+// Layout 20 (2026-12-22) gives the anchor the thread's exceptions
+// (src/hosted/exceptions) and its place in the function trace
+// (src/hosted/trace).
+// Layout 21 (2026-12-23) gives the process state the ManagedThread exit
+// mark's key (managed_exit_key; hosted/posix/managed_thread_posix.cpp), so
+// a run started from any module arms the one key.
 //
 // Why (the GUI.Forms coordinator's constraint, 2026-11-13): on Windows each
 // module that links the static C++ runtime and STXlib statically has its
@@ -78,6 +89,7 @@
 // of stxlib_state with constant initialisation. The allocator's backend is
 // stx_minmallocpp (the default) or malloc.
 
+#include "state/api.hpp"
 #include "stxlib/debugger_anchor.hpp"
 #include "stxlib/detail/early_exit.hpp"
 #include "stxlib/error.hpp"
@@ -98,26 +110,10 @@
 #include <pthread.h>
 #endif
 
-// The accessors' linkage. STXLIB_STATE_BUILDING is defined only while the
-// shared stxlib_state is compiled (CMakeLists.txt): a static archive's
-// objects carry no dllexport, so the module that links it exports none of
-// these names on Windows.
-#if defined(_WIN32)
-#if defined(STXLIB_STATE_BUILDING)
-#define STXLIB_STATE_API __declspec(dllexport)
-#elif defined(STXLIB_STATE_SHARED)
-#define STXLIB_STATE_API __declspec(dllimport)
-#else
-#define STXLIB_STATE_API
-#endif
-#else
-#define STXLIB_STATE_API __attribute__((visibility("default")))
-#endif
-
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 17;
+inline constexpr u32 layout_version = 21;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the
@@ -253,12 +249,12 @@ enum class ThreadPhase : u8 {
 // it again, zero, when the hook reads it: the hook rebuilds it from the
 // armed block (state.cpp, end_thread).
 //
-// Size (layout 12, by field arithmetic on a 64-bit host; the static_assert
+// Size (layout 20, by field arithmetic on a 64-bit host; the static_assert
 // in state.cpp bounds it): the three counters 24 bytes, the depth, flag and
-// phase bytes 8, the stack bounds 16, the reserve 2,016 (its stack 24 + 8 x
-// 120 frames + 32 of pending capture and ring counters, its record 40 + 8 x
-// 120): 2,064 bytes; with the block pointer the anchor is 2,072 bytes of
-// TLS per thread.
+// phase bytes 8, the stack bounds 16, the managed slot 8, the exceptions 24,
+// the trace place 8, and the reserve 2,016 (its stack 24 + 8 x 120 frames +
+// 32 of pending capture and ring counters, its record 40 + 8 x 120): 2,104
+// bytes; with the block pointer the anchor is 2,112 bytes of TLS per thread.
 //
 // What a thread on the reserve records, compared with a block's
 // ThreadState: error-record sequence numbers and shadow-record numbers are
@@ -297,6 +293,24 @@ struct ThreadFlags final {
     // hook's rebuild of the anchor (above) starts them again at 0.
     uptr stack_low{0};
     uptr stack_high{0};
+    // The thread's exceptions, for STXlib's own exception runtime
+    // (hosted/exceptions/host_posix.cpp): the innermost in a handler, the one
+    // sent to a handler that has not begun, how many are uncaught, and
+    // whether the thread is stopping. In the anchor because a throw may not
+    // depend on an allocation.
+    void* exception_handled{nullptr};
+    void* exception_landing{nullptr};
+    u32 exceptions_uncaught{0};
+    u32 exception_stopping{0};
+    // The thread's place in the function trace (hosted/trace/engine.hpp);
+    // null until its first traced call.
+    void* trace_place{nullptr};
+    // The ManagedThread slot this thread runs (layout 19;
+    // src/core/managed_thread.cpp, managed_runtime.hpp), or null. Set by the
+    // run's start routine before its entry, and by the root to the
+    // tombstone once the slot is reclaimed; read by the allocator, the
+    // locks, the ledger and the family's signal and exception handlers.
+    void* managed{nullptr};
     // The failure reserve: the shadow stack and record of a thread with no
     // block (its allocation failed, or the hook has released it).
     ReserveShadow reserve{};
@@ -305,7 +319,7 @@ struct ThreadFlags final {
 // The per-thread budget, per build type (house style §1, "account for peak
 // storage"; audit A, S3). Since layout 10 ThreadState is a block allocated
 // on the thread's first touch of STXlib (threads that never touch it carry
-// only the 2,072-byte anchor, ThreadFlags with its failure reserve). By field
+// only the 2,112-byte anchor, ThreadFlags with its failure reserve). By field
 // arithmetic on a 64-bit host:
 //                         development                  release
 //   frames            64 x 120          =  7,680       7,680
@@ -345,6 +359,9 @@ inline constexpr usize exit_task_capacity = 32;
 inline constexpr usize saved_signal_action_bytes = 256;
 inline constexpr usize watched_signal_count = 5;
 inline constexpr usize abandoned_child_capacity = 256;
+// The backends CoreAudio's listener queue serves at once
+// (audio_coreaudio_macos.cpp).
+inline constexpr usize audio_listener_capacity = 64;
 
 // One entry of the debugger registry (stxlib/debugger_anchor.hpp,
 // DebuggerThreadEntry, whose layout this mirrors with atomics; state.cpp
@@ -364,6 +381,12 @@ enum class ReporterPhase : i32 {
     installing = 1,
     installed = 2,
 };
+
+// The last thread identity the issuer gives (issue_thread_identity, for
+// current_thread and the trace's thread_number). The top bit is never part of an identity: a Mutex's
+// owner word uses it to mark a holder that crashed (core/managed_runtime.hpp,
+// broken_mutex_mark).
+inline constexpr u64 last_issued_identity = (static_cast<u64>(1) << 63) - 1;
 
 struct ProcessState final {
     u32 layout{layout_key};
@@ -422,8 +445,9 @@ struct ProcessState final {
     i64 abandoned_children[abandoned_child_capacity]{};
     usize abandoned_child_count{0};
     u64 abandoned_children_lost{0};
-    // Threads (threads.cpp): the last thread identity issued; identities are
-    // never reused, and the issuer refuses at 2^64 - 1.
+    // Threads (issue_thread_identity): the last thread identity issued;
+    // identities are never reused, and the issuer refuses past
+    // last_issued_identity.
     std::atomic<u64> last_thread_identity{0};
     // Windows' ICU (local_time_windows.cpp), loaded on first use and kept
     // for the process's life: its module handle, published once.
@@ -451,6 +475,23 @@ struct ProcessState final {
     // lost update only lowers the reported peak to a reading that was
     // itself true.
     std::atomic<u64> peak_resident_seen{0};
+    // The ManagedThread registry (layout 19; src/core/managed_thread.cpp):
+    // the reserved range's header, published once by
+    // instantiate_managed_threads; null before. Every module finds the one
+    // range through it.
+    std::atomic<void*> managed_registry{nullptr};
+    // Serialises instantiate_managed_threads (0 free, 1 taken).
+    std::atomic<u32> managed_instantiating{0};
+    // The ManagedThread exit mark's key (layout 21; POSIX and the web: a
+    // pthread key, as its integer value): made once, by the first
+    // instantiation (serialised by managed_instantiating), before anything
+    // else of the range, and published by managed_exit_key_made (release),
+    // so every module's runs arm the same key. Unused on Windows.
+    std::atomic<u64> managed_exit_key{0};
+    std::atomic<u32> managed_exit_key_made{0};
+    // The tombstone a reclaimed run's anchor points at (managed_slot.hpp):
+    // only its address is used, one for the process, outside the range.
+    std::atomic<u8> managed_tombstone{0};
 #if defined(__HAIKU__) || defined(STXLIB_CENSUS)
     // Haiku's atomic waits (layout 17; atomic_wait_haiku.cpp): the table of
     // buckets a word's waiters park on, chosen by the word's address. One
@@ -463,6 +504,12 @@ struct ProcessState final {
     static constexpr usize wait_bucket_count = 64;
     WaitBucket wait_buckets[wait_bucket_count]{};
 #endif
+    // CoreAudio's listener queue (layout 18; hosted
+    // audio_coreaudio_macos.cpp): a dispatch queue made on first use and
+    // published once, never released; and the backends it serves, read and
+    // written only by tasks on that queue. Unused elsewhere.
+    std::atomic<void*> audio_listener_queue{nullptr};
+    void* audio_listening[audio_listener_capacity]{};
 };
 
 // What memory::release did with an address (allocator.cpp).
@@ -575,6 +622,12 @@ STXLIB_STATE_API void note_thread_stack(u32 expected_layout) noexcept;
 // calls nothing that can wait or exit early.
 STXLIB_STATE_API bool process_ending(u32 expected_layout) noexcept;
 
+// Issues the process's next thread identity, 1 to last_issued_identity and
+// never reused; 0 once every one is issued (house style, section 3: refuse,
+// never wrap). The one issuer, for current_thread (core/threads.cpp) and
+// the trace's thread_number (hosted/trace/modules.cpp).
+STXLIB_STATE_API u64 issue_thread_identity(u32 expected_layout) noexcept;
+
 // Ends the process after a layout mismatch, writing `message` to the host's
 // error stream and aborting. It uses no thread state, so it cannot recurse
 // into an accessor (src/hosted/<family>/thread_exit_<family>.cpp).
@@ -602,6 +655,11 @@ inline ProcessState& current_process() noexcept {
     ProcessState* const process = process_state(layout_key);
     if (process == nullptr) refuse_layout(layout_refusal);
     return *process;
+}
+
+inline u64 issue_current_identity() noexcept {
+    const u64 result = issue_thread_identity(layout_key);
+    return result;
 }
 
 inline void note_current_stack() noexcept {

@@ -7,6 +7,7 @@
 
 #include "algorithms/stx_hash/index_core.hpp"
 #include "stxlib/memory.hpp"
+#include "stxlib/tracing_marks.hpp"
 
 #include <new>
 
@@ -89,7 +90,7 @@ HashSlot HashIndex::find(const u64 key) const noexcept {
     return slot_of((*integer_core(state_)).find(key));
 }
 
-HashInserted HashIndex::insert(const u64 key) noexcept {
+STXLIB_UNTRACED HashInserted HashIndex::insert(const u64 key) noexcept {
     if (state_ == nullptr) {
         void* const block = memory::allocate(sizeof(IntegerCore), alignof(IntegerCore));
         if (block == nullptr) return HashInserted{};

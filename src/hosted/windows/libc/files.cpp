@@ -50,14 +50,14 @@ wchar_t* current_directory() noexcept {
         set_errno_from_last_error();
         return nullptr;
     }
-    wchar_t* const buffer = static_cast<wchar_t*>(malloc(static_cast<size_t>(needed) * sizeof(wchar_t)));
+    wchar_t* const buffer = static_cast<wchar_t*>(own_allocate(static_cast<size_t>(needed) * sizeof(wchar_t)));
     if (buffer == nullptr) {
         set_errno(ENOMEM);
         return nullptr;
     }
     const DWORD length = GetCurrentDirectoryW(needed, buffer);
     if (length == 0 || length >= needed) {
-        free(buffer);
+        own_release(buffer);
         set_errno_from_last_error();
         return nullptr;
     }
@@ -70,14 +70,14 @@ wchar_t* full_path(const wchar_t* const relative) noexcept {
         set_errno_from_last_error();
         return nullptr;
     }
-    wchar_t* const buffer = static_cast<wchar_t*>(malloc(static_cast<size_t>(needed) * sizeof(wchar_t)));
+    wchar_t* const buffer = static_cast<wchar_t*>(own_allocate(static_cast<size_t>(needed) * sizeof(wchar_t)));
     if (buffer == nullptr) {
         set_errno(ENOMEM);
         return nullptr;
     }
     const DWORD length = GetFullPathNameW(relative, needed, buffer, nullptr);
     if (length == 0 || length >= needed) {
-        free(buffer);
+        own_release(buffer);
         set_errno_from_last_error();
         return nullptr;
     }
@@ -106,7 +106,7 @@ int drive_number(const wchar_t* const path) noexcept {
     } else {
         wchar_t* const here = current_directory();
         if (here != nullptr && here[0] != L'\0' && here[1] == L':') letter = here[0];
-        free(here);
+        own_release(here);
     }
     if (letter >= L'a' && letter <= L'z') letter = static_cast<wchar_t>(letter - L'a' + L'A');
     const int number = letter >= L'A' && letter <= L'Z' ? letter - L'A' : 0;
@@ -163,7 +163,8 @@ bool status_of_path(const wchar_t* const path, Status& status) noexcept {
 }
 
 bool status_of_descriptor(const int descriptor, Status& status) noexcept {
-    HANDLE const handle = descriptor_handle(descriptor);
+    const HandleHold held(descriptor);
+    HANDLE const handle = held.handle();
     if (handle == INVALID_HANDLE_VALUE) return false;
     status = Status{};
     const DWORD type = GetFileType(handle);
@@ -515,19 +516,17 @@ wchar_t* __cdecl _wgetcwd(wchar_t* const buffer, const int size) {
     if (here == nullptr) return nullptr;
     const size_t needed = wcslen(here) + 1;
     if (buffer == nullptr) {
-        if (size > 0 && static_cast<size_t>(size) > needed) {
-            wchar_t* const grown = static_cast<wchar_t*>(realloc(here, static_cast<size_t>(size) * sizeof(wchar_t)));
-            if (grown != nullptr) return grown;
-        }
-        return here;
+        wchar_t* const handed = libc::hand_out(here, size > 0 ? static_cast<size_t>(size) : 0);
+        libc::own_release(here);
+        return handed;
     }
     if (size <= 0 || needed > static_cast<size_t>(size)) {
-        free(here);
+        libc::own_release(here);
         libc::set_errno(ERANGE);
         return nullptr;
     }
     memcpy(buffer, here, needed * sizeof(wchar_t));
-    free(here);
+    libc::own_release(here);
     return buffer;
 }
 
@@ -535,23 +534,21 @@ char* __cdecl _getcwd(char* const buffer, const int size) {
     wchar_t* const here = libc::current_directory();
     if (here == nullptr) return nullptr;
     char* const narrow = libc::narrow(here);
-    free(here);
+    libc::own_release(here);
     if (narrow == nullptr) return nullptr;
     const size_t needed = strlen(narrow) + 1;
     if (buffer == nullptr) {
-        if (size > 0 && static_cast<size_t>(size) > needed) {
-            char* const grown = static_cast<char*>(realloc(narrow, static_cast<size_t>(size)));
-            if (grown != nullptr) return grown;
-        }
-        return narrow;
+        char* const handed = libc::hand_out(narrow, size > 0 ? static_cast<size_t>(size) : 0);
+        libc::own_release(narrow);
+        return handed;
     }
     if (size <= 0 || needed > static_cast<size_t>(size)) {
-        free(narrow);
+        libc::own_release(narrow);
         libc::set_errno(ERANGE);
         return nullptr;
     }
     memcpy(buffer, narrow, needed);
-    free(narrow);
+    libc::own_release(narrow);
     return buffer;
 }
 
@@ -559,15 +556,19 @@ wchar_t* __cdecl _wfullpath(wchar_t* const absolute, const wchar_t* const relati
     const wchar_t* const source = relative == nullptr || relative[0] == L'\0' ? L"." : relative;
     wchar_t* const full = libc::full_path(source);
     if (full == nullptr) return nullptr;
-    if (absolute == nullptr) return full;
+    if (absolute == nullptr) {
+        wchar_t* const handed = libc::hand_out(full, 0);
+        libc::own_release(full);
+        return handed;
+    }
     const size_t needed = wcslen(full) + 1;
     if (needed > size) {
-        free(full);
+        libc::own_release(full);
         libc::set_errno(ERANGE);
         return nullptr;
     }
     memcpy(absolute, full, needed * sizeof(wchar_t));
-    free(full);
+    libc::own_release(full);
     return absolute;
 }
 
@@ -577,16 +578,21 @@ char* __cdecl _fullpath(char* const absolute, const char* const relative, const 
     wchar_t* const full = libc::full_path(wide.get());
     if (full == nullptr) return nullptr;
     char* const narrow = libc::narrow(full);
-    free(full);
-    if (narrow == nullptr || absolute == nullptr) return narrow;
+    libc::own_release(full);
+    if (narrow == nullptr) return nullptr;
+    if (absolute == nullptr) {
+        char* const handed = libc::hand_out(narrow, 0);
+        libc::own_release(narrow);
+        return handed;
+    }
     const size_t needed = strlen(narrow) + 1;
     if (needed > size) {
-        free(narrow);
+        libc::own_release(narrow);
         libc::set_errno(ERANGE);
         return nullptr;
     }
     memcpy(absolute, narrow, needed);
-    free(narrow);
+    libc::own_release(narrow);
     return absolute;
 }
 
@@ -654,7 +660,8 @@ int __cdecl _utime64(const char* const path, struct __utimbuf64* const times) {
 }
 
 int __cdecl _futime64(const int descriptor, struct __utimbuf64* const times) {
-    HANDLE const handle = libc::descriptor_handle(descriptor);
+    const libc::HandleHold held(descriptor);
+    HANDLE const handle = held.handle();
     if (handle == INVALID_HANDLE_VALUE) return -1;
     const int result = libc::set_times(handle, times);
     return result;

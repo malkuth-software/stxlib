@@ -17,6 +17,10 @@ from typing import Iterable, Optional
 
 IDENTIFIER = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 NULLABILITY = re.compile(r'\s*\b(_Nonnull|_Nullable_result|_Nullable|_Null_unspecified)\b')
+# An SDK attribute macro clang leaves in a spelling (API_AVAILABLE(macos(10.10)), NS_RETURNS_INNER_POINTER):
+# upper-case words joined by underscores, which no type of the SDK's is named. Those that change code
+# are read from their attribute nodes.
+ATTRIBUTE_MACRO = re.compile(r'\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b(?:\((?:[^()]|\([^()]*\))*\))?\s*')
 ATTRIBUTE = re.compile(r'__attribute__\(\((?:[^()]|\([^()]*\))*\)\)')
 TAG = re.compile(r'\b(struct|union|enum)\s+([A-Za-z_][A-Za-z0-9_]*)')
 # Words in a type spelling that are not names of declarations.
@@ -49,10 +53,19 @@ OBJC_KINDS = {'ObjCInterfaceDecl', 'ObjCCategoryDecl', 'ObjCProtocolDecl'}
 C_KINDS = {'TypedefDecl', 'RecordDecl', 'CXXRecordDecl', 'EnumDecl', 'FunctionDecl', 'VarDecl'}
 
 
+def fuller(entry: dict, methods: list, properties: list, type_parameters: list) -> bool:
+    """Whether a declaration carries more than the one kept. clang writes the superclass and protocols
+    of a defined class on every `@class` of it too, so only the members tell the definition."""
+    kept = entry['methods'] + entry['properties'] + entry.get('type_parameters', [])
+    return len(methods) + len(properties) + len(type_parameters) > len(kept)
+
+
 def clean_type(spelling: str) -> str:
     """A type spelling without nullability qualifiers (they change no code; dropping them keeps the
     headers free of nullability-completeness rules)."""
-    text = NULLABILITY.sub('', spelling)
+    text = ATTRIBUTE_MACRO.sub('', NULLABILITY.sub('', spelling))
+    # x86_64's va_list as a parameter: C has no name for the array's element.
+    text = re.sub(r'(?:struct )?__va_list_tag \*', 'va_list', text)
     text = re.sub(r'\s+', ' ', text).strip()
     return text.replace(' *', ' *').replace('( ', '(').replace(' )', ')')
 
@@ -145,6 +158,9 @@ class Record:
         self.file = file
         self.complete = bool(node.get('completeDefinition'))
         self.attributes = attribute_kinds(node) & RECORD_ATTRIBUTES
+        # A C++ unit's libdispatch types derive from dispatch_object_s, which is what converts them.
+        self.bases = ['%s %s' % (self.tag, clean_type(base['type']['qualType']).split()[-1])
+                      for base in node.get('bases', [])]
         self.fields: list[dict] = []
         pending: Optional[Record] = None
         for child in node.get('inner', []):
@@ -170,7 +186,7 @@ class Record:
 
     def references(self) -> list[tuple[str, bool]]:
         """(type spelling, needs complete) for every field, nested records included."""
-        result: list[tuple[str, bool]] = []
+        result: list[tuple[str, bool]] = [(base, True) for base in self.bases]
         for field in self.fields:
             if 'nested_named' in field:
                 result.extend(field['nested_named'].references())
@@ -244,6 +260,19 @@ def members_of(node: dict) -> tuple[list, list, list]:
     return methods, properties, type_parameters
 
 
+def rename_type_parameters(methods: list, properties: list, names: dict) -> None:
+    """A category may name the class's type parameters its own way (NSDictionary<K, V>); its members
+    are spelled with the class's names."""
+    def renamed(spelling: str) -> str:
+        return IDENTIFIER.sub(lambda match: names.get(match.group(0), match.group(0)), spelling)
+    for method in methods:
+        method['returns'] = renamed(method['returns'])
+        for parameter in method['parameters']:
+            parameter['type'] = renamed(parameter['type'])
+    for item in properties:
+        item['type'] = renamed(item['type'])
+
+
 def reference_names(items: Optional[list]) -> list[str]:
     return [item.get('name', '') for item in items or [] if item.get('name')]
 
@@ -304,29 +333,41 @@ class Model:
                                           if kind in FUNCTION_ATTRIBUTES)}
             self.functions.setdefault(name, entry)
         elif kind == 'VarDecl':
+            # `extern "C" T name;` carries no storage class of its own; a header's constant with a value
+            # and none is C++'s internal linkage.
+            initialized = 'init' in node
             entry = {'name': name, 'type': clean_type(node.get('type', {}).get('qualType', '')), 'file': file,
-                     'storage': node.get('storageClass', ''), 'initialized': 'init' in node}
+                     'storage': node.get('storageClass', '') or ('static' if initialized else 'extern'),
+                     'initialized': initialized}
             self.variables.setdefault(name, entry)
         elif kind == 'ObjCInterfaceDecl':
             methods, properties, type_parameters = members_of(node)
             entry = self.classes.get(name)
             defining = bool(node.get('inner')) or 'super' in node
-            if entry is None or (defining and not entry['defined']):
+            if entry is None or (defining and not entry['defined']) or fuller(entry, methods, properties, type_parameters):
                 self.classes[name] = {
                     'name': name, 'super': (node.get('super') or {}).get('name', ''),
                     'protocols': reference_names(node.get('protocols')), 'methods': methods,
                     'properties': properties, 'type_parameters': type_parameters, 'file': file,
+                    # A root class's instance variables: the compiler lays a class that derives from it
+                    # straight after them. Below any other class the runtime moves the start.
+                    'ivars': [(child.get('name', ''), clean_type(child.get('type', {}).get('qualType', '')))
+                              for child in node.get('inner', []) if child.get('kind') == 'ObjCIvarDecl'
+                              and not (node.get('super') or {}).get('name')],
                     'defined': defining, 'root': 'ObjCRootClassAttr' in attribute_kinds(node)}
         elif kind == 'ObjCCategoryDecl':
-            methods, properties, _ = members_of(node)
-            self.categories.append({'class': (node.get('interface') or {}).get('name', ''), 'name': name,
+            methods, properties, own = members_of(node)
+            class_name = (node.get('interface') or {}).get('name', '')
+            of_class = self.classes.get(class_name, {}).get('type_parameters', [])
+            rename_type_parameters(methods, properties, {mine['name']: item['name'] for mine, item in zip(own, of_class)})
+            self.categories.append({'class': class_name, 'name': name,
                                     'protocols': reference_names(node.get('protocols')), 'methods': methods,
                                     'properties': properties, 'file': file})
         elif kind == 'ObjCProtocolDecl':
             methods, properties, _ = members_of(node)
             defining = bool(node.get('inner')) or bool(node.get('protocols'))
             entry = self.protocols.get(name)
-            if entry is None or (defining and not entry['defined']):
+            if entry is None or (defining and not entry['defined']) or fuller(entry, methods, properties, []):
                 self.protocols[name] = {'name': name, 'protocols': reference_names(node.get('protocols')),
                                         'methods': methods, 'properties': properties, 'file': file,
                                         'defined': defining}
@@ -367,6 +408,13 @@ class Selection:
         self.members: dict[tuple, list] = {}
 
 
+def defines_tag(model: Model, name: str) -> bool:
+    """Whether this typedef is the one an unnamed record or enum was written in. clang gives a typedef of
+    that typedef (`typedef __mbstate_t __darwin_mbstate_t`) the same tag, but its type is spelled
+    with the first one's name."""
+    return not any(other != name and other in model.typedefs for other in type_references(model.typedefs[name]['type'])[1])
+
+
 def select(model: Model, tokens: set, extra_variables: Iterable[str] = (), excluded: Iterable[str] = ()) -> Selection:
     """The closure of the root tokens over the model.
 
@@ -381,7 +429,7 @@ def select(model: Model, tokens: set, extra_variables: Iterable[str] = (), exclu
     excluded_names = set(excluded)
     roots = set(tokens) - excluded_names
     selection = Selection()
-    type_queue: list[str] = []
+    type_queue: list[str] = ['id', 'SEL', 'Class']
     tag_queue: list[tuple[str, str]] = []
 
     def take_type(spelling: str, type_parameters: Iterable[str] = ()) -> None:
@@ -479,14 +527,14 @@ def select(model: Model, tokens: set, extra_variables: Iterable[str] = (), exclu
                     continue
                 selection.typedefs.add(name)
                 typedef = model.typedefs[name]
-                if typedef['tag_id'] and typedef['tag_id'] in model.records_by_id:
+                if defines_tag(model, name) and typedef['tag_id'] in model.records_by_id:
                     record = model.records_by_id[typedef['tag_id']]
                     if not record.name:
                         selection.records.add(record.id)
                         for spelling, _ in record.references():
                             take_type(spelling)
                         continue
-                if typedef['tag_id'] and typedef['tag_id'] in model.enums_by_id:
+                if defines_tag(model, name) and typedef['tag_id'] in model.enums_by_id:
                     enum = model.enums_by_id[typedef['tag_id']]
                     if not enum['name'] and enum['enumerators']:
                         add_enum('enum@' + enum['enumerators'][0])
@@ -494,10 +542,19 @@ def select(model: Model, tokens: set, extra_variables: Iterable[str] = (), exclu
             elif name in model.enums:
                 add_enum(name)
             elif name in model.classes:
-                if name not in selection.classes:
+                if name not in selection.classes and name not in selection.forward_classes:
                     selection.forward_classes.add(name)
+                    for item in model.classes[name]['type_parameters']:
+                        take_type(item['bound'])
             elif name in model.protocols:
-                if name not in selection.protocols:
+                entry = model.protocols[name]
+                if name in selection.protocols:
+                    continue
+                if entry['protocols'] and not entry['methods'] and not entry['properties']:
+                    # What it adopts is all it says, and what converts it (OS_dispatch_queue).
+                    selection.protocols.add(name)
+                    type_queue.extend(entry['protocols'])
+                else:
                     selection.forward_protocols.add(name)
         while tag_queue:
             tag, name = tag_queue.pop()

@@ -1833,16 +1833,235 @@ def older_text_reason(names: list[str], hashes: dict[object, object]) -> str:
 
 
 def stale_sources(root: Path, hashes: dict[object, object]) -> list[str]:
-    """The named files whose current text (line endings normalised) is not the one hashed, or that are gone."""
+    """The named sources (source_hash) whose current text is not the one hashed, or that are gone."""
     older: list[str] = []
     name: object
     for name in hashes:
-        file: Path = root / str(name)
-        # Line endings normalised: a Windows checkout may hold the sources with CRLF.
-        if not file.is_file() or \
-                hashlib.sha256(file.read_bytes().replace(b'\r\n', b'\n')).hexdigest() != hashes[name]:
+        if source_hash(root, str(name)) != hashes[name]:
             older.append(str(name))
     return older
+
+
+def source_hash(root: Path, name: str) -> str | None:
+    """The hash a model-check record keeps for one of its sources: `path` is the whole file (line endings
+    normalised: a Windows checkout may hold it with CRLF); `path#name` is only what a model copies from it,
+    every definition of that function, type or constant (cxx_definitions), so a change elsewhere in the file
+    leaves the record current and a change to a copied step reopens it. None when the file is gone or names
+    no such definition."""
+    path, _, item = name.partition('#')
+    file: Path = root / path
+    if not file.is_file():
+        return None
+    text: str = file.read_bytes().replace(b'\r\n', b'\n').decode('utf-8')
+    if not item:
+        return hashlib.sha256(text.encode('utf-8')).hexdigest()
+    found: list[str] = cxx_definitions(text, item)
+    if not found:
+        return None
+    return hashlib.sha256('\n'.join(found).encode('utf-8')).hexdigest()
+
+
+COPIES_LINE: re.Pattern[str] = re.compile(r'^\s*//\s*copies:\s*(.+?)\s*$', re.MULTILINE)
+
+
+def model_copies(root: Path, path: str) -> list[str]:
+    """The steps a model says it copies: every `path#name` on its `// copies:` lines, in order, once each.
+    Empty for a file that is gone or has none."""
+    file: Path = root / path
+    if not file.is_file():
+        return []
+    found: list[str] = []
+    for line in COPIES_LINE.findall(file.read_bytes().replace(b'\r\n', b'\n').decode('utf-8')):
+        for item in re.split(r'[,\s]+', line):
+            if '#' in item and item not in found:
+                found.append(item)
+    return found
+
+
+def check_sources(root: Path, listed: list[str]) -> list[str]:
+    """A model check's sources: those it lists, then the steps each listed whole file says it copies
+    (model_copies), so the copied steps are the model's own word and no hand list beside it."""
+    result: list[str] = list(dict.fromkeys(listed))
+    for name in listed:
+        if '#' in name:
+            continue
+        for copied in model_copies(root, name):
+            if copied not in result:
+                result.append(copied)
+    return result
+
+
+def code_hash(root: Path, path: str) -> str | None:
+    """A model's code alone: comments and whitespace dropped (masked_cxx), so a comment's edit is no change
+    to the model. None when the file is gone."""
+    file: Path = root / path
+    if not file.is_file():
+        return None
+    text: str = file.read_bytes().replace(b'\r\n', b'\n').decode('utf-8')
+    return hashlib.sha256(' '.join(masked_cxx(text).split()).encode('utf-8')).hexdigest()
+
+
+def copied_steps_restamped(recorded: dict[object, object], current: dict[str, str | None],
+                           recorded_code: dict[object, object] | None = None,
+                           current_code: dict[str, str | None] | None = None) -> list[str]:
+    """The copied steps (`path#name` sources) whose hash changed, or that are new, while every model (a
+    whole-file source) kept its code: a re-run then would stamp a changed step as proved by a model nobody
+    revised. A model's code is compared without its comments when the record keeps it (code_hash), so a
+    reworded comment does not count as a revision. Empty when there is no earlier record, when no step
+    changed, or when a model's code changed too."""
+    if not recorded:
+        return []
+    if recorded_code and current_code is not None:
+        model_changed: bool = any(recorded_code.get(name) != value for name, value in current_code.items())
+    else:
+        model_changed = any(recorded.get(name) != value for name, value in current.items() if '#' not in name)
+    if model_changed:
+        return []
+    return sorted(name for name, value in current.items() if '#' in name and recorded.get(name) != value)
+
+
+def masked_cxx(text: str) -> str:
+    """The C or C++ text with comments and the insides of string and character literals blanked, each
+    character kept in place (newlines too), so positions in it are positions in the text."""
+    out: list[str] = list(text)
+    size: int = len(text)
+    index: int = 0
+
+    def blank(low: int, high: int) -> None:
+        for at in range(low, high):
+            if out[at] != '\n':
+                out[at] = ' '
+
+    while index < size:
+        if text.startswith('//', index):
+            end: int = text.find('\n', index)
+            end = size if end < 0 else end
+            blank(index, end)
+            index = end
+            continue
+        if text.startswith('/*', index):
+            end = text.find('*/', index + 2)
+            end = size if end < 0 else end + 2
+            blank(index, end)
+            index = end
+            continue
+        character: str = text[index]
+        if character == 'R' and text.startswith('R"', index) and (index == 0 or not (text[index - 1].isalnum() or
+                                                                                     text[index - 1] == '_')):
+            opening: int = text.find('(', index + 2)
+            if opening >= 0:
+                closing: str = ')' + text[index + 2:opening] + '"'
+                end = text.find(closing, opening + 1)
+                end = size if end < 0 else end + len(closing)
+                blank(index + 2, end - 1)
+                index = end
+                continue
+        if character == "'" and index > 0 and text[index - 1].isalnum():
+            # A digit separator (1'000), not a character literal.
+            index += 1
+            continue
+        if character in '"\'':
+            end = index + 1
+            while end < size and text[end] != character and text[end] != '\n':
+                end += 2 if text[end] == '\\' else 1
+            end = min(end + 1, size)
+            blank(index + 1, end - 1)
+            index = end
+            continue
+        index += 1
+    return ''.join(out)
+
+
+def matching_close(masked: str, opening: int) -> int:
+    """The index of the bracket that closes the one at `opening` in masked text, or -1."""
+    pairs: dict[str, str] = {'(': ')', '{': '}', '[': ']'}
+    first: str = masked[opening]
+    depth: int = 0
+    index: int
+    for index in range(opening, len(masked)):
+        if masked[index] == first:
+            depth += 1
+        elif masked[index] == pairs[first]:
+            depth -= 1
+            if depth == 0:
+                return index
+    return -1
+
+
+CXX_QUALIFIER = re.compile(r'\s*(?:const\b|volatile\b|noexcept\b(?:\s*\([^)]*\))?|override\b|final\b|&&|&|'
+                           r'\[\[[^\]]*\]\]|->[^{;]*)')
+CXX_INITIALIZER = re.compile(r'\s*[A-Za-z_][\w:]*(?:<[^<>{};]*>)?\s*')
+
+
+def body_opening(masked: str, index: int) -> int:
+    """After a function's parameter list (index just past its `)`): the index of its body's `{`, past its
+    qualifiers and a constructor's initializers, or -1 when what follows is no body (a call, a declaration)."""
+    size: int = len(masked)
+    while True:
+        qualifier: re.Match[str] | None = CXX_QUALIFIER.match(masked, index)
+        if qualifier is None or qualifier.end() == index:
+            break
+        index = qualifier.end()
+    while index < size and masked[index].isspace():
+        index += 1
+    if index < size and masked[index] == ':' and not masked.startswith('::', index):
+        index += 1
+        while True:
+            member: re.Match[str] | None = CXX_INITIALIZER.match(masked, index)
+            if member is None:
+                return -1
+            index = member.end()
+            if index >= size or masked[index] not in '({':
+                return -1
+            index = matching_close(masked, index)
+            if index < 0:
+                return -1
+            index += 1
+            while index < size and masked[index].isspace():
+                index += 1
+            if index < size and masked[index] == ',':
+                index += 1
+                continue
+            break
+    return index if index < size and masked[index] == '{' else -1
+
+
+def cxx_definitions(text: str, name: str) -> list[str]:
+    """Every definition of `name` in C or C++ text, each with its comments dropped and its spacing collapsed:
+    a function with a body (`name(...) qualifiers {...}`, a qualified name such as `RobustMutex::lock` for one
+    defined out of its class), from the end of the statement before it, so its return type counts; a
+    struct, class, union or enum with a body (its attributes before its name allowed); a constexpr
+    constant. Calls and declarations are no
+    definitions. A reading of the text, not a parse: it serves the model-check records, whose copied steps
+    are named functions of our own sources."""
+    masked: str = masked_cxx(text)
+    escaped: str = re.escape(name)
+    spans: list[tuple[int, int]] = []
+    found: re.Match[str]
+    for found in re.finditer(r'(?<![\w:~.>])' + escaped + r'\s*\(', masked):
+        closing: int = matching_close(masked, found.end() - 1)
+        if closing < 0:
+            continue
+        opening: int = body_opening(masked, closing + 1)
+        if opening < 0:
+            continue
+        end: int = matching_close(masked, opening)
+        if end < 0:
+            continue
+        start: int = max(masked.rfind(';', 0, found.start()), masked.rfind('}', 0, found.start()),
+                         masked.rfind('{', 0, found.start())) + 1
+        spans.append((start, end + 1))
+    # A type's attributes (an upper-case macro such as STXLIB_CAPABILITY(...), or [[...]]) may stand between
+    # its key and its name.
+    for found in re.finditer(r'\b(?:struct|class|union|enum)\s+(?:class\s+|struct\s+)?'
+                             r'(?:[A-Z_][A-Z0-9_]*\s*\([^()]*\)\s*|\[\[[^\]]*\]\]\s*)*' + escaped +
+                             r'\b[^;{()]*\{', masked):
+        end = matching_close(masked, found.end() - 1)
+        if end >= 0:
+            spans.append((found.start(), end + 1))
+    for found in re.finditer(r'\bconstexpr\b[^;{}=()]*(?<![\w:])' + escaped + r'\s*(?:=|\{)[^;]*;', masked):
+        spans.append((found.start(), found.end()))
+    return [' '.join(masked[low:high].split()) for low, high in sorted(spans)]
 
 
 def unused_predicates(project: Project, declarations: list[Declaration], outputs: dict[str, str]) -> list[str]:

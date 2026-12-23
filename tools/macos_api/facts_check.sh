@@ -2,7 +2,7 @@
 # Builds src/hosted/macos/api/check/ and compares what the two sides say.
 #
 #   facts_check.sh native <arch> <out>   on a Mac: facts_check.mm against the SDK
-#                                        (xcrun's), built and run; prints the facts
+#                                        (PIN.json's), built and run; prints the facts
 #   facts_check.sh cross <arch> <exe>    anywhere: layout_check.mm syntax-only and
 #                                        facts_check.mm built against the generated
 #                                        headers and linked by name; the program
@@ -23,7 +23,7 @@ llvm_bin=${STXMAC_LLVM_BIN:-$(dirname "$(command -v clang)")}
 case "$mode" in
 native)
     arch=$2; out=$3
-    sdk=$(xcrun --sdk macosx --show-sdk-path)
+    sdk=${STXMAC_SDK:-$(python3 -I "$here/generate.py" --sdk-path)}
     work=$(mktemp -d)
     frameworks=$(python3 -I -c "import json,sys; print(' '.join('-framework ' + f for f in json.load(open(sys.argv[1]))['frameworks']))" "$here/PIN.json")
     # shellcheck disable=SC2086

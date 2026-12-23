@@ -22,6 +22,8 @@ include/stxlib/detail/early_exit.hpp	macro.object	#define STXLIB_NO_UNWIND STXLI
 include/stxlib/detail/poison.hpp	macro.object	#define STXLIB_POISONING 0	stays: a build switch read by #if (whether AddressSanitizer is on, for the slot poisoning)
 include/stxlib/detail/poison.hpp	macro.object	#define STXLIB_POISONING 1	stays: a build switch read by #if (whether AddressSanitizer is on, for the slot poisoning)
 include/stxlib/detail/poison.hpp	macro.object	#define STXLIB_POISONING 1	stays: a build switch read by #if (whether AddressSanitizer is on, for the slot poisoning)
+include/stxlib/managed_thread.hpp	macro.flag	#define STXLIB_MANAGED_BOUNDARY	stays: the empty form of an attribute or export macro
+include/stxlib/managed_thread.hpp	macro.object	#define STXLIB_MANAGED_BOUNDARY [[clang::annotate("stxlib.managed.boundary")]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
 include/stxlib/require.hpp	macro.function	#define STXLIB_REQUIRE(condition, message) \	stays: needs __FILE__ and __LINE__ of the caller and must not evaluate the message unless the condition fails; std::source_location is the later by-hand change
 include/stxlib/thread_safety.hpp	macro.flag	#define STXLIB_LOCK_FUNCTION	stays: the empty form of an attribute or export macro
 include/stxlib/thread_safety.hpp	macro.flag	#define STXLIB_LOCK_STATE_FUNCTION	stays: the empty form of an attribute or export macro
@@ -56,6 +58,12 @@ include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_SCOPED_CAPABILITY [
 include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_THREAD_SAFETY_ATTRIBUTES 1	stays: a build switch read by #if
 include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_TRY_LOCK_FUNCTION [[clang::try_acquire_capability(true), clang::no_thread_safety_analysis]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
 include/stxlib/thread_safety.hpp	macro.object	#define STXLIB_UNLOCK_FUNCTION [[clang::release_capability, clang::no_thread_safety_analysis]]	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
+include/stxlib/tracing_marks.hpp	macro.flag	#define STXLIB_KERNEL	stays: an attribute our compiler has and others lack; constexpr cannot carry one; approved for new code on 2026-12-23, as the coordinator recorded
+include/stxlib/tracing_marks.hpp	macro.flag	#define STXLIB_UNTRACED	stays: an attribute our compiler has and others lack; constexpr cannot carry one; approved for new code on 2026-12-23, as the coordinator recorded
+include/stxlib/tracing_marks.hpp	macro.object	#define STXLIB_KERNEL [[clang::annotate("stx.kernel")]]	stays: an attribute our compiler has and others lack; constexpr cannot carry one; approved for new code on 2026-12-23, as the coordinator recorded
+include/stxlib/tracing_marks.hpp	macro.object	#define STXLIB_KERNEL [[clang::stx_kernel]]	stays: an attribute our compiler has and others lack; constexpr cannot carry one; approved for new code on 2026-12-23, as the coordinator recorded
+include/stxlib/tracing_marks.hpp	macro.object	#define STXLIB_UNTRACED [[clang::annotate("stx.untraced")]]	stays: an attribute our compiler has and others lack; constexpr cannot carry one; approved for new code on 2026-12-23, as the coordinator recorded
+include/stxlib/tracing_marks.hpp	macro.object	#define STXLIB_UNTRACED [[clang::stx_untraced]]	stays: an attribute our compiler has and others lack; constexpr cannot carry one; approved for new code on 2026-12-23, as the coordinator recorded
 src/algorithms/conv/kernels_avx2_fma.cpp	macro.object	#define STXLIB_CONV_LEVEL 2	stays: a build switch read by #if
 src/algorithms/conv/kernels_avx2_fma.cpp	macro.object	#define STXLIB_CONV_VARIANT avx2_fma	stays: a build switch read by #if
 src/algorithms/conv/kernels_scalar.cpp	macro.object	#define STXLIB_CONV_LEVEL 0	stays: a build switch read by #if
@@ -170,15 +178,16 @@ src/core/float_exact.hpp	macro.function	#define STXLIB_FLOAT_REQUIRE(condition, 
 src/core/float_exact.hpp	macro.object	#define STXLIB_FLOAT_EXACT_FUSED 1	stays: a build switch read by #if
 src/core/float_exact.hpp	macro.object	#define STXLIB_FLOAT_EXACT_INLINE __attribute__((always_inline)) inline	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
 src/core/float_exact.hpp	macro.object	#define STXLIB_FLOAT_EXACT_INLINE inline	stays: an inlining keyword spelled per compiler; constexpr cannot carry one
+src/state/api.hpp	macro.flag	#define STXLIB_STATE_API	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
+src/state/api.hpp	macro.object	#define STXLIB_STATE_API __attribute__((visibility("default")))	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
+src/state/api.hpp	macro.object	#define STXLIB_STATE_API __attribute__((visibility("hidden")))	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute; approved for new code on 2026-12-23, as the coordinator recorded
+src/state/api.hpp	macro.object	#define STXLIB_STATE_API __declspec(dllexport)	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
+src/state/api.hpp	macro.object	#define STXLIB_STATE_API __declspec(dllimport)	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
 src/state/state.cpp	macro.object	#define STXLIB_DEBUGGER_ANCHOR_SECTION __attribute__((used, retain, section(".stxshdw")))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
 src/state/state.cpp	macro.object	#define STXLIB_DEBUGGER_ANCHOR_SECTION __attribute__((used, section(".stxshdw")))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
 src/state/state.cpp	macro.object	#define STXLIB_DEBUGGER_ANCHOR_SECTION __attribute__((used, section(".stxshdw")))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
 src/state/state.cpp	macro.object	#define STXLIB_DEBUGGER_ANCHOR_SECTION __attribute__((used, section("__DATA,.stxshdw")))	stays: an attribute or keyword spelled per compiler; constexpr cannot carry one
 src/state/state.cpp	macro.object	#define STXLIB_DEBUGGER_ANCHOR_SECTION __declspec(allocate(".stxshdw"))	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
-src/state/state.hpp	macro.flag	#define STXLIB_STATE_API	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
-src/state/state.hpp	macro.object	#define STXLIB_STATE_API __attribute__((visibility("default")))	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
-src/state/state.hpp	macro.object	#define STXLIB_STATE_API __declspec(dllexport)	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
-src/state/state.hpp	macro.object	#define STXLIB_STATE_API __declspec(dllimport)	stays: the shared-library export attribute, which differs by platform and build; constexpr cannot carry an attribute
 src/state/stx_minmallocpp/page.hpp	macro.function	#define STX_MINMALLOCPP_CHECK(condition) \	stays: a checked-build assertion that records __FILE__/__LINE__ and vanishes (with its condition) in other builds
 src/state/stx_minmallocpp/page.hpp	macro.function	#define STX_MINMALLOCPP_CHECK(condition) static_cast<void>(0)	stays: a checked-build assertion that records __FILE__/__LINE__ and vanishes (with its condition) in other builds
 src/state/stx_minmallocpp/page.hpp	macro.function	#define STX_MINMALLOCPP_STEP() ::stxlib::stx_minmallocpp::interleave_step()	stays: the interleaving checker hook, nothing outside that build; a function call would survive in release builds

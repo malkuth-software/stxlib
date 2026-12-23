@@ -28,11 +28,13 @@ constexpr double drift_slew = 1.0e-5;
 constexpr double drift_gain = 1.0e-3;
 
 // The message names the field that failed.
-OperationStatus invalid(const TextView field) noexcept {
+ErrorRecord invalid_record(const TextView field) noexcept {
     const ErrorRecord record =
         ErrorRecord::make(ErrorKind::invalid_argument, "stxlib.audio.stream.open", ErrorDetail{.message = field});
-    return OperationStatus::failure(record);
+    return record;
 }
+
+OperationStatus invalid(const TextView field) noexcept { return OperationStatus::failure(invalid_record(field)); }
 
 bool allocate_floats(const usize count, Buffer<float>& result) noexcept {
     OperationResult<Buffer<float>> made = Buffer<float>::allocate_zeroed(count);
@@ -110,11 +112,28 @@ bool Engine::follows_default(const Direction direction) const noexcept {
 
 void Engine::set_backend(const Backend backend) noexcept { backend_ = backend; }
 
-OperationStatus Engine::prepare_output(const DeviceFormat& device) noexcept {
+OperationResult<AdmittedFormat> Engine::admit(const DeviceFormat& device) const noexcept {
     if (!format_known(device.format) || device.channels == 0 || device.channels > maximum_channels ||
-        device.rate == 0) {
-        return invalid("output device format");
+        device.rate == 0 || rate_ == 0) {
+        return OperationResult<AdmittedFormat>::failure(invalid_record("device format"));
     }
+    const u64 device_rate = device.rate;
+    const u64 stream_rate = rate_;
+    if (device_rate * maximum_device_ratio < stream_rate || device_rate > stream_rate * maximum_device_ratio) {
+        return OperationResult<AdmittedFormat>::failure(invalid_record("device rate"));
+    }
+    // Program frames per device frame, rounded up, times two for the drift
+    // clamp; the output FIFO's call bound (8192 frames) may come on top.
+    const u64 per_frame = 2U * ((stream_rate + device_rate - 1U) / device_rate);
+    constexpr u64 fifo_frames = 8192U;
+    u64 chunk = (static_cast<u64>(capture_scratch_frames) - fifo_frames) / per_frame;
+    if (chunk > maximum_device_frames) chunk = maximum_device_frames;
+    const AdmittedFormat admitted(device, static_cast<u32>(chunk));
+    return OperationResult<AdmittedFormat>::success(admitted);
+}
+
+OperationStatus Engine::prepare_output(const AdmittedFormat& admitted) noexcept {
+    const DeviceFormat& device = admitted.format();
     OutputPath& path = output_;
     path.ready = false;
     path.device = device;
@@ -153,14 +172,12 @@ u32 Engine::output_wanted(const u32 queued) const noexcept {
     return level - queued;
 }
 
-OperationStatus Engine::prepare_input(const DeviceFormat& device) noexcept {
-    if (!format_known(device.format) || device.channels == 0 || device.channels > maximum_channels ||
-        device.rate == 0) {
-        return invalid("input device format");
-    }
+OperationStatus Engine::prepare_input(const AdmittedFormat& admitted) noexcept {
+    const DeviceFormat& device = admitted.format();
     InputPath& path = input_;
     path.ready = false;
     path.device = device;
+    path.chunk_frames = admitted.capture_chunk_frames();
     if (path.device.period_frames == 0 || path.device.period_frames > maximum_device_frames) {
         path.device.period_frames = maximum_device_frames;
     }
@@ -177,12 +194,11 @@ OperationStatus Engine::prepare_input(const DeviceFormat& device) noexcept {
         path.latency_thousandths.store(latency_thousandths_of(path.resampler), MemoryOrder::release);
     }
     path.correction = 0.0;
-    // Room for the converted frames of one device call at the largest ratio
-    // (2x nominal, the resampler's clamp) plus its four-frame groups.
-    const usize converted_frames = static_cast<usize>(maximum_device_frames) * 2U * 4U + 64U;
+    // One frame capacity for the converted and the mapped frames
+    // (capture_scratch_frames), each of up to maximum_channels floats.
     if (!allocate_floats(static_cast<usize>(maximum_device_frames) * maximum_channels, path.device_floats) ||
-        !allocate_floats(converted_frames * maximum_channels, path.converted) ||
-        !allocate_floats(converted_frames * maximum_channels, path.mapped) ||
+        !allocate_floats(capture_scratch_frames * maximum_channels, path.converted) ||
+        !allocate_floats(capture_scratch_frames * maximum_channels, path.mapped) ||
         !allocate_floats(static_cast<usize>(maximum_block_frames) * maximum_channels, path.program)) {
         return exhausted();
     }
@@ -437,14 +453,18 @@ void Engine::run_program(const u32 frames, const DeviceTiming& timing, const boo
         for (usize index = 0; index < samples; ++index) out[index] = 0.0F;
         output_view = MutableView<float>(out, samples);
     }
+    // Counted before the program's process runs: a process that hands the
+    // block on and wakes a reader (BlockingStream's rings publish with a
+    // release store) makes the count visible to that reader, which reads it
+    // after its acquire of the ring.
+    count(counters_.blocks, 1);
+    count(counters_.frames, frames);
     BlockAnswer answer = BlockAnswer::carry_on;
     if (callbacks_.process != nullptr) {
         STXLIB_EARLY_EXIT_WHOLE("the engine's block state is complete before the program's callback runs");
         answer = callbacks_.process(callbacks_.context, block, input_view, output_view);
     }
     position_ += frames;
-    count(counters_.blocks, 1);
-    count(counters_.frames, frames);
     if (answer == BlockAnswer::drain) {
         const Transition taken = apply(MachineInput::program_drain, Direction::playback);
         // Nothing is queued in a capture-only stream: drained at once.
@@ -574,7 +594,9 @@ void Engine::capture_floats(const float* const in, const u32 frames, const Devic
     usize converted_frames = frames;
     if (path.resample) {
         float* const out = path.converted.mutable_view().data();
-        const usize capacity = path.converted.count() / device_channels;
+        // The frame capacity both scratch buffers share, whatever the
+        // device's and the program's channel counts.
+        const usize capacity = capture_scratch_frames;
         usize done = 0;
         usize wrote = 0;
         while (done < frames && wrote < capacity) {
@@ -618,7 +640,7 @@ void Engine::capture(const Byte* const bytes, const u32 frames, const DeviceTimi
     u32 done = 0;
     while (done < frames) {
         const u32 left = frames - done;
-        const u32 chunk = left < maximum_device_frames ? left : maximum_device_frames;
+        const u32 chunk = left < input_.chunk_frames ? left : input_.chunk_frames;
         decode_samples(input_.device.format, bytes + static_cast<usize>(done) * bytes_per_frame,
                        static_cast<usize>(chunk) * channels, floats);
         capture_floats(floats, chunk, timing);

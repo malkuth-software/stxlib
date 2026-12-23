@@ -44,6 +44,7 @@
 #if defined(__cpp_exceptions)
 #include "core/error_writer.hpp"
 #include "core/shadow_capture.hpp"
+#include "hosted/exceptions/selection.hpp"
 #include "hosted/host.hpp"
 
 #include <atomic>
@@ -53,6 +54,9 @@
 #include <new>
 #if defined(__GLIBCXX__)
 #include <cxxabi.h> // abi::__forced_unwind (libstdc++'s <bits/cxxabi_forced.h>)
+#elif defined(STXLIB_OWN_EXCEPTIONS) && defined(__GLIBC__)
+// STXlib's own exception runtime says so itself (hosted/exceptions).
+extern "C" bool stxlib_exception_current_is_forced_unwind() noexcept;
 #elif defined(_LIBCPP_VERSION) && defined(__GLIBC__)
 #define STXLIB_FORCED_UNWIND_BY_CLASS 1
 #include <cxxabi.h> // libc++abi: abi::__cxa_current_primary_exception
@@ -139,6 +143,7 @@ void keep_recent(state::ThreadState& thread, const ErrorRecord& record) noexcept
 void finish_record(ErrorRecord& record, const StandardClass& standard) noexcept {
     detail::ErrorRecordWriter::copy_foreign_message(record, standard.what);
     const ShadowReference shadow = shadow_capture::take_for_current_handler();
+    shadow_capture::prefer_exception_trace(shadow);
     detail::ErrorRecordWriter::set_shadow(record, shadow);
 #if defined(STXLIB_SHADOW)
     detail::ErrorRecordWriter::copy_exception_type(record, host::current_exception_type_name());
@@ -260,6 +265,8 @@ void fail_fast_if_cancelled(const Operation operation) noexcept {
     } catch (...) {
         // Any other exception: the gate's handler goes on with it.
     }
+#elif defined(STXLIB_OWN_EXCEPTIONS) && defined(__GLIBC__)
+    if (stxlib_exception_current_is_forced_unwind()) fail_fast_cancelled(operation);
 #elif defined(STXLIB_FORCED_UNWIND_BY_CLASS)
     if (handling_forced_unwind()) fail_fast_cancelled(operation);
 #else

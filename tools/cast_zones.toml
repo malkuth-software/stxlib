@@ -18,11 +18,14 @@ host = [
     "appliance",
     "include/stxlib/library.hpp",
 ]
-# The allocator zone: stx_minmallocpp and the state's host-allocator backend.
+# The allocator zone: stx_minmallocpp and the state's host-allocator backend,
+# and the ManagedThread's range map and arena (its slots, stacks and runs'
+# blocks are carved from the reserved range there, and only there).
 allocator = [
     "src/state/stx_minmallocpp",
     "src/state/allocator.cpp",
     "src/state/state.cpp",
+    "src/core/managed_arena.cpp",
 ]
 
 # Shrink-only. Each entry is converted by its own item.

@@ -93,7 +93,7 @@ struct ThreadTag;
 using ThreadIdentity = Identity<ThreadTag>;
 
 // The calling thread's identity, issued on its first call. The issuer is
-// process-wide (stxlib_state); exhausting 2^64 - 1 identities fails fast.
+// process-wide (stxlib_state); exhausting 2^63 - 1 identities fails fast.
 struct current_thread_t final {
     [[nodiscard]] ThreadIdentity operator()() const noexcept;
 };
@@ -174,6 +174,29 @@ class STXLIB_SCOPED_CAPABILITY UniqueLock;
 class STXLIB_CAPABILITY("recursive mutex") RecursiveMutex;
 class STXLIB_SCOPED_CAPABILITY RecursiveLock;
 
+namespace detail {
+// The root of a crashed ManagedThread (src/core/threads.cpp): marks a held
+// Mutex broken and, on its holder's thread, lets it go (managed_thread.hpp,
+// "Locks").
+void break_plain_mutex(void* mutex, bool on_holder_thread) noexcept;
+} // namespace detail
+
+// What a lock found when it took its mutex (Mutex through ScopedLock, and
+// RobustMutex, managed_thread.hpp).
+enum class LockIntegrity : u8 {
+    whole = 0,
+    // A holder was taken back (a crash or a kill) while holding it: the
+    // guarded state may be half-written. It stays torn for every later
+    // taker until one marks the state consistent.
+    torn = 1,
+};
+
+// A caller that cannot recover from torn state declares it at the lock:
+// ScopedLock(mutex, fail_if_torn) fails fast on a torn Mutex. Every other
+// lock succeeds and reports.
+struct FailIfTorn final {};
+inline constexpr FailIfTorn fail_if_torn{};
+
 // A non-recursive mutual-exclusion lock. Locking it twice on one thread, or
 // unlocking it from a thread that does not hold it, is a defect (D11,
 // above), trapped in check builds. Prefer ScopedLock.
@@ -200,26 +223,52 @@ public:
 
 private:
     friend class ConditionVariable;
+    friend class ScopedLock;
+    friend void detail::break_plain_mutex(void* mutex, bool on_holder_thread) noexcept;
+    // lock(), saying whether a crashed holder left the state torn.
+    STXLIB_LOCK_FUNCTION
+    [[nodiscard]] LockIntegrity acquire() noexcept;
+    // The holder repaired or discarded the torn state; held.
+    void mark_whole() noexcept;
     alignas(16) unsigned char storage_[64];
     // The holder's ThreadIdentity value, 0 when free; kept in check builds
-    // only (in every build the field exists, so the layout is one).
+    // only (in every build the field exists, so the layout is one). Its top
+    // bit marks the Mutex broken by a crashed ManagedThread's root, in every
+    // build (managed_thread.hpp, "Locks"): every later lock succeeds and the
+    // ScopedLock reports torn, until a holder marks it consistent.
     u64 owner_{0};
 };
 
 // Holds a Mutex for its own lifetime. A condition wait releases and
 // reacquires it, and it is held again when the wait returns.
+// A lock left by a crashed holder is taken all the same and reports torn
+// (integrity()); the caller repairs or discards the state and says so
+// (mark_consistent), or declares at the lock that it cannot (fail_if_torn).
 class STXLIB_EARLY_EXIT_LOCK ScopedLock final {
 public:
-    explicit ScopedLock(Mutex& mutex) noexcept STXLIB_ACQUIRE(mutex) : mutex_(mutex) { mutex_.lock(); }
+    explicit ScopedLock(Mutex& mutex) noexcept STXLIB_ACQUIRE(mutex) : mutex_(mutex) {
+        integrity_ = mutex_.acquire();
+    }
+    // Fails fast when the Mutex is torn: for a caller that cannot recover.
+    ScopedLock(Mutex& mutex, FailIfTorn) noexcept STXLIB_ACQUIRE(mutex);
     ~ScopedLock() STXLIB_RELEASE() { mutex_.unlock(); }
     ScopedLock(const ScopedLock&) = delete;
     ScopedLock& operator=(const ScopedLock&) = delete;
     ScopedLock(ScopedLock&&) = delete;
     ScopedLock& operator=(ScopedLock&&) = delete;
 
+    [[nodiscard]] LockIntegrity integrity() const noexcept { return integrity_; }
+    [[nodiscard]] bool torn() const noexcept { return integrity_ == LockIntegrity::torn; }
+    // The state is consistent again: later takers find the Mutex whole.
+    void mark_consistent() noexcept {
+        mutex_.mark_whole();
+        integrity_ = LockIntegrity::whole;
+    }
+
 private:
     friend class ConditionVariable;
     Mutex& mutex_;
+    LockIntegrity integrity_{LockIntegrity::whole};
 };
 
 // A Mutex held for a scope that may let it go and take it again before the

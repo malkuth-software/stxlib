@@ -53,6 +53,9 @@ EXCEPTION_RUNTIME = frozenset({
     'CxxFrameHandler3',
     'CxxFrameHandler4',
     'CxxThrowException',
+    'stx_throw',
+    'stx_rethrow',
+    'stx_personality_v1',
 })
 
 OBJECT_SUFFIXES = ('.o', '.obj')

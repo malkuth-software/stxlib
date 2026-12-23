@@ -78,17 +78,17 @@ public:
     Bytes(const Bytes&) = delete;
     Bytes& operator=(const Bytes&) = delete;
     ~Bytes() {
-        if (data_ != small_) free(data_);
+        if (data_ != small_) own_release(data_);
     }
 
     [[nodiscard]] bool append(const char* const bytes, const size_t count) noexcept {
         if (length_ + count + 1 > capacity_) {
             size_t grown = capacity_ * 2;
             while (grown < length_ + count + 1) grown = grown * 2;
-            char* const larger = static_cast<char*>(malloc(grown));
+            char* const larger = static_cast<char*>(own_allocate(grown));
             if (larger == nullptr) return false;
             memcpy(larger, data_, length_);
-            if (data_ != small_) free(data_);
+            if (data_ != small_) own_release(data_);
             data_ = larger;
             capacity_ = grown;
         }
@@ -139,6 +139,9 @@ int convert_wide(printf_core::Writer<mode>& writer, const printf_core::FormatSec
         char32_t point = wide[index];
         if (point >= 0xDC00 && point <= 0xDFFF) return printf_core::ILLEGAL_WIDE_CHAR;
         if (point >= 0xD800 && point <= 0xDBFF) {
+            // The pair's four bytes would pass the limit: stop before reading
+            // the unit after it, which the precision does not cover.
+            if (text.length() + 4 > limit) break;
             const char32_t low = wide[index + 1];
             if (low < 0xDC00 || low > 0xDFFF) return printf_core::ILLEGAL_WIDE_CHAR;
             point = 0x10000 + ((point - 0xD800) << 10) + (low - 0xDC00);
@@ -208,7 +211,8 @@ size_t translate_conversion(const char* const text, size_t at, Bytes& out, bool&
     // Null: the length is ISO C's and is copied as written.
     const char* replaced = nullptr;
     size_t after = at;
-    const char next = text[at + 1];
+    // The second character only when the first is not the terminator.
+    const char next = text[at] == '\0' ? '\0' : text[at + 1];
     if (text[at] == 'I' && next == '6' && text[at + 2] == '4') {
         replaced = "ll";
         after = at + 3;
@@ -321,14 +325,14 @@ bool format_whole(Bytes& out, const char* const text, va_list arguments) noexcep
         if (!appended) set_errno(ENOMEM);
         return appended;
     }
-    char* const whole = static_cast<char*>(malloc(static_cast<size_t>(length)));
+    char* const whole = static_cast<char*>(own_allocate(static_cast<size_t>(length)));
     if (whole == nullptr) {
         set_errno(ENOMEM);
         return false;
     }
     const int64_t again = format_to_memory(whole, static_cast<size_t>(length), text, arguments);
     const bool appended = again == length && out.append(whole, static_cast<size_t>(length));
-    free(whole);
+    own_release(whole);
     if (!appended && again == length) set_errno(ENOMEM);
     return appended;
 }
@@ -395,7 +399,7 @@ bool narrow_format(Bytes& out, const wchar_t* const wide) noexcept {
     char* const narrowed = narrow(wide);
     if (narrowed == nullptr) return false;
     const bool appended = out.append(narrowed, strlen(narrowed));
-    free(narrowed);
+    own_release(narrowed);
     if (!appended) set_errno(ENOMEM);
     return appended;
 }
@@ -417,14 +421,14 @@ int64_t widen_into(const char* const bytes, const size_t length, wchar_t* const 
         static_cast<void>(MultiByteToWideChar(CP_UTF8, 0, bytes, static_cast<int>(length), out, units));
         return units;
     }
-    wchar_t* const whole = static_cast<wchar_t*>(malloc(static_cast<size_t>(units) * sizeof(wchar_t)));
+    wchar_t* const whole = static_cast<wchar_t*>(own_allocate(static_cast<size_t>(units) * sizeof(wchar_t)));
     if (whole == nullptr) {
         set_errno(ENOMEM);
         return -1;
     }
     static_cast<void>(MultiByteToWideChar(CP_UTF8, 0, bytes, static_cast<int>(length), whole, units));
     memcpy(out, whole, capacity * sizeof(wchar_t));
-    free(whole);
+    own_release(whole);
     return units;
 }
 
@@ -536,24 +540,40 @@ private:
     bool ended_ = false;
 };
 
+// llvm-libc's parser takes an argument for %%, which has none, and would
+// then store every later value through the wrong pointer. So %% is matched
+// here, and a new parser goes on behind it with the arguments not yet used:
+// `arguments` is advanced beside the parser's own copy.
 template <class Source>
 int scan(Source& reader, const char* const text, ArgList& arguments) noexcept {
-    scanf_core::Parser<ArgList> parser(text, arguments);
     int status = scanf_core::READ_OK;
     // Conversions completed (for the EOF rule) and assignments (the result).
     int completed = 0;
     int assigned = 0;
-    for (scanf_core::FormatSection section = parser.get_next_section();
-         !section.raw_string.empty() && status == scanf_core::READ_OK; section = parser.get_next_section()) {
-        if (section.has_conv) {
+    const char* rest = text;
+    while (*rest != '\0' && status == scanf_core::READ_OK) {
+        if (rest[0] == '%' && rest[1] == '%') {
+            // White space before it is skipped (C17 7.21.6.2, paragraph 8).
+            status = scanf_core::raw_match(&reader, " %");
+            rest = rest + 2;
+            continue;
+        }
+        scanf_core::Parser<ArgList> parser(rest, arguments);
+        while (*rest != '\0' && status == scanf_core::READ_OK && !(rest[0] == '%' && rest[1] == '%')) {
+            const scanf_core::FormatSection section = parser.get_next_section();
+            if (rest[0] == '%' && (section.flags & scanf_core::FormatFlags::NO_WRITE) == 0) {
+                static_cast<void>(arguments.next_var<void*>());
+            }
+            rest = rest + section.raw_string.size();
+            if (!section.has_conv) {
+                status = scanf_core::raw_match(&reader, section.raw_string);
+                continue;
+            }
             status = scanf_core::convert(&reader, section);
-            const bool counted = section.conv_name != 'n' && section.conv_name != '%';
-            if (counted && status == scanf_core::READ_OK) {
+            if (section.conv_name != 'n' && status == scanf_core::READ_OK) {
                 completed = completed + 1;
                 if ((section.flags & scanf_core::FormatFlags::NO_WRITE) == 0) assigned = assigned + 1;
             }
-        } else {
-            status = scanf_core::raw_match(&reader, section.raw_string);
         }
     }
     if (status != scanf_core::READ_OK && completed == 0 && reader.ended()) return EOF;

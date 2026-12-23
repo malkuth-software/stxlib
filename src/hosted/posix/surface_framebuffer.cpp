@@ -54,6 +54,7 @@
 #include "hosted/surface_framebuffer_os.hpp"
 #include "stxlib/clocks.hpp"
 #include "stxlib/memory.hpp"
+#include "stxlib/tracing_marks.hpp"
 
 #include <atomic>
 #include <cerrno>
@@ -187,7 +188,7 @@ std::atomic<bool> exit_hook_registered{false};
 
 // The terminal and the framebuffer as they were, once: from close, the
 // signal path or atexit, whichever comes first. Async-signal-safe.
-void restore_screen() noexcept {
+STXLIB_UNTRACED void restore_screen() noexcept {
     if (!restore_armed.exchange(false, std::memory_order_acq_rel)) return;
     const int terminal = signal_terminal.load(std::memory_order_acquire);
     if (terminal >= 0) surface_os::restore_terminal(terminal, surface_state.terminal_saved);
@@ -195,9 +196,9 @@ void restore_screen() noexcept {
     if (framebuffer >= 0) surface_os::restore_framebuffer(framebuffer, surface_state.framebuffer_saved);
 }
 
-void restore_at_exit() noexcept { restore_screen(); }
+STXLIB_UNTRACED void restore_at_exit() noexcept { restore_screen(); }
 
-void wake_with(const char letter) noexcept {
+STXLIB_UNTRACED void wake_with(const char letter) noexcept {
     const int wake = signal_wake.load(std::memory_order_acquire);
     if (wake < 0) return;
     const int saved_errno = errno;
@@ -207,9 +208,9 @@ void wake_with(const char letter) noexcept {
 }
 
 // SIGUSR1 and SIGUSR2: the terminal asks to switch away, or switched back.
-void switch_signal(const int number) noexcept { wake_with(number == release_signal ? 'R' : 'A'); }
+STXLIB_UNTRACED void switch_signal(const int number) noexcept { wake_with(number == release_signal ? 'R' : 'A'); }
 
-[[nodiscard]] usize end_index(const int number) noexcept {
+STXLIB_UNTRACED [[nodiscard]] usize end_index(const int number) noexcept {
     usize found = 0U;
     for (usize index = 0U; index < end_signal_count; ++index) {
         if (end_signals[index] == number) found = index;
@@ -221,7 +222,7 @@ void switch_signal(const int number) noexcept { wake_with(number == release_sign
 // program did not end, so the screen is put back and the handler before
 // gets the signal (the default ends the process), delivered when this
 // handler returns.
-void end_signal(const int number) noexcept {
+STXLIB_UNTRACED void end_signal(const int number) noexcept {
     if (end_requests.fetch_add(1U, std::memory_order_acq_rel) == 0U) {
         wake_with('T');
         return;
@@ -235,7 +236,7 @@ void end_signal(const int number) noexcept {
 // kernel raised happens again when this handler returns, now going to the
 // handler before; abort() and a signal another process sent do not, so
 // they are raised again.
-void crash_signal(const int number, siginfo_t* const info, void* const context) noexcept {
+STXLIB_UNTRACED void crash_signal(const int number, siginfo_t* const info, void* const context) noexcept {
     (void)context;
     restore_screen();
     usize found = 0U;

@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""tools/check_globals.py's own tests (STXC F4): each kind is admitted,
-each unsafe global is found, constants and functions are not globals, and
+"""tools/check_globals.py's own tests (STXC F4): each kind is admitted (a
+lock of the file's own among them: marked as a capability, with an acquire
+function and only atomic state), each unsafe global is found (a lock type
+without the mark, a marked one with plain state, and a marked one with no
+acquire function among them), constants and functions are not globals, and
 the allowance is shrink-only."""
 from __future__ import annotations
 
@@ -19,6 +22,15 @@ const char* const name = "x";
 std::atomic<int> counter{0};
 stxlib::Mutex lock{};
 int guarded STXLIB_GUARDED_BY(lock){0};
+class STXLIB_CAPABILITY("hand") HandLock final {
+public:
+    STXLIB_TRY_LOCK_FUNCTION bool take() noexcept { return !taken_.exchange(true); }
+    STXLIB_UNLOCK_FUNCTION void give_back() noexcept { taken_.store(false); }
+private:
+    std::atomic<bool> taken_{false};
+};
+HandLock hand{};
+int held STXLIB_GUARDED_BY(hand){0};
 thread_local int depth{0};
 thread_local void* last{nullptr};
 struct Record final { int a{0}; };
@@ -49,6 +61,19 @@ void body() {
 class Holder final {
     static int shared;
 };
+class Unmarked final { int taken_{0}; };
+Unmarked unmarked_lock{};
+class STXLIB_CAPABILITY("plain") PlainState final {
+public:
+    STXLIB_TRY_LOCK_FUNCTION bool take() noexcept { return taken_++ == 0; }
+private:
+    int taken_{0};
+};
+PlainState plain_state{};
+class STXLIB_CAPABILITY("idle") NoAcquire final {
+    std::atomic<bool> taken_{false};
+};
+NoAcquire no_acquire{};
 } // namespace demo
 '''
 
@@ -76,11 +101,11 @@ def main() -> int:
         (directory / 'unsafe.cpp').write_text(UNSAFE, encoding='utf-8')
         status, output = run(directory)
         expect(status == 1, 'the unsafe globals passed')
-        for name in ('plain', 'changing', 'big', 'unflagged', 'calls', 'shared'):
+        for name in ('plain', 'changing', 'big', 'unflagged', 'calls', 'shared', 'unmarked_lock', 'plain_state', 'no_acquire'):
             expect(f' {name}: ' in output, name + ' was not found:\n' + output)
         allowance = directory / 'allowance.txt'
         allowance.write_text(''.join(f'unsafe.cpp {n}\n' for n in
-                                     ('plain', 'changing', 'big', 'unflagged', 'calls', 'shared', 'gone')),
+                                     ('plain', 'changing', 'big', 'unflagged', 'calls', 'shared', 'unmarked_lock', 'plain_state', 'no_acquire', 'gone')),
                              encoding='utf-8')
         status, output = run(directory, '--allowance', str(allowance))
         expect(status == 1 and 'STALE unsafe.cpp gone' in output, 'a stale allowance line passed:\n' + output)

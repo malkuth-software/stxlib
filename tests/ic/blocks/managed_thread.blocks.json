@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "component": "stxlib::ManagedThread",
+  "declaration": "include/stxlib/managed_thread.ic.toml",
+  "generated_by": "tools/ic_declarations.py",
+  "status": "stub: the block bodies are phase IC2 (the engine); each block says what its body must do",
+  "states": [
+    "unstarted",
+    "reclaimed"
+  ],
+  "initial": "unstarted",
+  "state_query": "reclaimed",
+  "blocks": [
+    {
+      "name": "stxlib.managedthread.condemn.unstarted",
+      "mode": "legal",
+      "call": "condemn",
+      "kind": "member",
+      "thread": "any",
+      "state": "unstarted",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::ManagedThread",
+          "state": "unstarted"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.managedthread.condemn.reclaimed",
+      "mode": "legal",
+      "call": "condemn",
+      "kind": "member",
+      "thread": "any",
+      "state": "reclaimed",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::ManagedThread",
+          "state": "reclaimed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {}
+    },
+    {
+      "name": "stxlib.managedthread.reclaimed.unstarted",
+      "mode": "legal",
+      "call": "reclaimed",
+      "kind": "member",
+      "thread": "any",
+      "state": "unstarted",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::ManagedThread",
+          "state": "unstarted"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "bool"
+      }
+    },
+    {
+      "name": "stxlib.managedthread.reclaimed.reclaimed",
+      "mode": "legal",
+      "call": "reclaimed",
+      "kind": "member",
+      "thread": "any",
+      "state": "reclaimed",
+      "moves": null,
+      "inputs": [
+        {
+          "name": "self",
+          "type": "stxlib::ManagedThread",
+          "state": "reclaimed"
+        }
+      ],
+      "requires": [],
+      "fails": [],
+      "returns": {
+        "type": "bool"
+      }
+    }
+  ]
+}

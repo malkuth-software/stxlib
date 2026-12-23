@@ -155,7 +155,13 @@ void decommit(void* const address, const usize bytes) noexcept {
     static_cast<void>(::mmap(address, bytes, reserved_protection, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0));
 }
 
-void release(void* const address, const usize bytes) noexcept { static_cast<void>(::munmap(address, bytes)); }
+// mmap's reservations are trimmed to the block (reserve), so the block is
+// the reservation; munmap refuses only an address that is not page-aligned.
+bool release(void* const address, const usize bytes, const usize alignment) noexcept {
+    static_cast<void>(alignment);
+    const bool result = ::munmap(address, bytes) == 0;
+    return result;
+}
 #endif
 
 void yield() noexcept { static_cast<void>(::sched_yield()); }
@@ -184,5 +190,13 @@ void mark_thread_ended() noexcept {
     if (key_state.load(std::memory_order_acquire) != key_made) return;
     static_cast<void>(::pthread_setspecific(exit_key, &ended_mark));
 }
+
+#if defined(STXLIB_STATE_PRIVATE)
+void release_thread_exit() noexcept {
+    if (key_state.load(std::memory_order_acquire) != key_made) return;
+    static_cast<void>(::pthread_key_delete(exit_key));
+    key_state.store(key_unmade, std::memory_order_release);
+}
+#endif
 
 } // namespace stxlib::stx_minmallocpp::os

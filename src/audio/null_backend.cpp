@@ -64,7 +64,8 @@ OperationStatus NullBackend::open(Engine& engine) noexcept {
         const u32 channels = setup_.output_channels < engine.output_channels() ? setup_.output_channels
                                                                                : engine.output_channels();
         const DeviceFormat format = null_format(setup_, channels == 0 ? 1U : channels);
-        const OperationStatus prepared = engine.prepare_output(format);
+        const OperationResult<AdmittedFormat> admitted = engine.admit(format);
+        const OperationStatus prepared = admitted.failed() ? admitted.status() : engine.prepare_output(*admitted.value());
         if (prepared.failed()) return prepared;
         if (!allocate_bytes(static_cast<usize>(format.period_frames) * format.channels * bytes, output_bytes_)) {
             return host_failure::failed(ErrorKind::out_of_memory, "stxlib.audio.null.open", HostCode::none);
@@ -74,7 +75,8 @@ OperationStatus NullBackend::open(Engine& engine) noexcept {
         const u32 channels = setup_.input_channels < engine.input_channels() ? setup_.input_channels
                                                                              : engine.input_channels();
         const DeviceFormat format = null_format(setup_, channels == 0 ? 1U : channels);
-        const OperationStatus prepared = engine.prepare_input(format);
+        const OperationResult<AdmittedFormat> admitted = engine.admit(format);
+        const OperationStatus prepared = admitted.failed() ? admitted.status() : engine.prepare_input(*admitted.value());
         if (prepared.failed()) return prepared;
         // Room for a period of a capture clock up to 10% fast.
         if (!allocate_bytes(static_cast<usize>(format.period_frames) * 2U * format.channels * bytes, input_bytes_)) {
@@ -102,17 +104,18 @@ OperationStatus NullBackend::start() noexcept {
     return OperationStatus::success();
 }
 
-void NullBackend::stop() noexcept {
+OperationStatus NullBackend::stop() noexcept {
     delivering_.store(0U, MemoryOrder::release);
-    if (!thread_running_) return;
+    if (!thread_running_) return OperationStatus::success();
     thread_.request_stop();
     // stxc-wait: join stop then join: request_stop() just above; the delivery loop reads it after each sleep of one period at most
     static_cast<void>(thread_.join());
     thread_running_ = false;
+    return OperationStatus::success();
 }
 
 void NullBackend::close() noexcept {
-    stop();
+    static_cast<void>(stop());
     output_bytes_ = Buffer<Byte>();
     input_bytes_ = Buffer<Byte>();
 }
@@ -123,7 +126,18 @@ void NullBackend::set_default_available(const bool available) noexcept {
     available_.store(available ? 1U : 0U, MemoryOrder::release);
 }
 
-void NullBackend::stall(const u32 periods) noexcept { stall_.store(periods, MemoryOrder::release); }
+void NullBackend::stall(const u32 periods) noexcept {
+    series_left_.store(0, MemoryOrder::release);
+    stall_.store(periods, MemoryOrder::release);
+}
+
+void NullBackend::stall_series(const u32 periods, const u32 rounds, const u32 apart) noexcept {
+    if (rounds == 0) return;
+    series_periods_.store(periods, MemoryOrder::relaxed);
+    series_apart_.store(apart > 0 ? apart : 1U, MemoryOrder::relaxed);
+    series_left_.store(rounds - 1U, MemoryOrder::release);
+    stall_.store(periods, MemoryOrder::release);
+}
 
 u64 NullBackend::periods() const noexcept { return periods_.load(MemoryOrder::acquire); }
 
@@ -256,6 +270,10 @@ void NullBackend::play_period(const DeviceTiming& timing) noexcept {
     const u32 stalled = stall_.load(MemoryOrder::acquire);
     if (stalled != 0) {
         static_cast<void>(stall_.fetch_sub(1U, MemoryOrder::acquire_release));
+        // A series' stall ends: the gap to its next one starts.
+        if (stalled == 1U && series_left_.load(MemoryOrder::acquire) != 0) {
+            apart_left_ = series_apart_.load(MemoryOrder::relaxed);
+        }
     } else {
         u32 wanted = engine.output_wanted(queued_);
         while (wanted != 0) {
@@ -266,6 +284,13 @@ void NullBackend::play_period(const DeviceTiming& timing) noexcept {
             primed_ = true;
         }
         if (queued_ >= period) dry_ = false;
+        if (apart_left_ != 0) {
+            --apart_left_;
+            if (apart_left_ == 0 && series_left_.load(MemoryOrder::acquire) != 0) {
+                static_cast<void>(series_left_.fetch_sub(1U, MemoryOrder::acquire_release));
+                stall_.store(series_periods_.load(MemoryOrder::relaxed), MemoryOrder::release);
+            }
+        }
     }
     queued_word_.store(queued_, MemoryOrder::release);
 }

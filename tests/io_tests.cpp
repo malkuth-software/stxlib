@@ -502,7 +502,6 @@ void backpressure_and_grant_debt() {
     Loop loop = make_loop(limits);
     StreamOptions granted;
     granted.delivery = Delivery::granted;
-    granted.resume_room_bytes = 64;
     const StreamPair pair = make_pair(loop, StreamOptions{}, first, granted, second);
     char line[41];
     std::memset(line, 'g', 39);

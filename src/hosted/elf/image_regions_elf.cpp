@@ -19,6 +19,7 @@
 #include "hosted/image_backend.hpp"
 
 #include "core/host_failure.hpp"
+#include "stxlib/tracing_marks.hpp"
 
 #include <cstddef>
 
@@ -52,7 +53,7 @@ struct Search final {
 };
 
 // Whether a PT_LOAD segment of the object holds `address`.
-bool holds(const dl_phdr_info& information, const uptr address) noexcept {
+STXLIB_UNTRACED bool holds(const dl_phdr_info& information, const uptr address) noexcept {
     for (usize index = 0; index < static_cast<usize>(information.dlpi_phnum); ++index) {
         const ProgramHeader& header = information.dlpi_phdr[index];
         if (header.p_type != PT_LOAD) continue;
@@ -64,7 +65,7 @@ bool holds(const dl_phdr_info& information, const uptr address) noexcept {
 }
 
 // Visits the object's note segments; false when the visitor asks to stop.
-bool visit_notes(const dl_phdr_info& information, const Search& search) noexcept {
+STXLIB_UNTRACED bool visit_notes(const dl_phdr_info& information, const Search& search) noexcept {
     for (usize index = 0; index < static_cast<usize>(information.dlpi_phnum); ++index) {
         const ProgramHeader& header = information.dlpi_phdr[index];
         if (header.p_type != PT_NOTE || header.p_memsz == 0) continue;
@@ -81,7 +82,7 @@ bool visit_notes(const dl_phdr_info& information, const Search& search) noexcept
 
 // dl_iterate_phdr's callback: its type is checked against the declaration
 // where it is passed. Non-zero stops the iteration.
-int visit_object(dl_phdr_info* const information, const std::size_t, void* const data) {
+STXLIB_UNTRACED int visit_object(dl_phdr_info* const information, const std::size_t, void* const data) {
     Search& search = *static_cast<Search*>(data);
     if (search.containing) {
         if (!holds(*information, search.address)) return 0;

@@ -104,6 +104,19 @@ elseif(_gf_windows_arch STREQUAL "arm64")
 else()
     message(FATAL_ERROR "GUI_FORMS_WINDOWS_ARCH is x64 or arm64, not ${_gf_windows_arch}")
 endif()
+# The compiler that has our stx target (STXlib's own exceptions,
+# src/hosted/exceptions) is named with its target: GUI_FORMS_WINDOWS_TARGET
+# in the environment, <arch>-stx-windows-msvc. When that compiler is the
+# pinned one, the two triples above become stx and this goes.
+if(DEFINED ENV{GUI_FORMS_WINDOWS_TARGET} AND NOT "$ENV{GUI_FORMS_WINDOWS_TARGET}" STREQUAL "")
+    string(REPLACE "-pc-" "-stx-" _gf_stx_target "${GUI_FORMS_WINDOWS_TARGET}")
+    if(NOT "$ENV{GUI_FORMS_WINDOWS_TARGET}" STREQUAL "${GUI_FORMS_WINDOWS_TARGET}"
+       AND NOT "$ENV{GUI_FORMS_WINDOWS_TARGET}" STREQUAL "${_gf_stx_target}")
+        message(FATAL_ERROR "GUI_FORMS_WINDOWS_TARGET is $ENV{GUI_FORMS_WINDOWS_TARGET}; for ${_gf_windows_arch} it is "
+                            "${GUI_FORMS_WINDOWS_TARGET} or ${_gf_stx_target}")
+    endif()
+    set(GUI_FORMS_WINDOWS_TARGET "$ENV{GUI_FORMS_WINDOWS_TARGET}")
+endif()
 # The architecture's name in the Visual C++ and SDK library directories and
 # for llvm-lib /machine: (x64, arm64), and llvm-dlltool's -m.
 set(GUI_FORMS_WINDOWS_ARCH "${_gf_windows_arch}" CACHE STRING "The Windows target: x64 or arm64 (cmake/windows-msvc-own.cmake)")
@@ -334,3 +347,10 @@ set(CMAKE_SHARED_LINKER_FLAGS_INIT "${_gf_link}")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "${_gf_link}")
 
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+
+# On the stx target a function without an unwind record stops an exception
+# that reaches it, and clang leaves the record out of some that cannot throw.
+if(GUI_FORMS_WINDOWS_TARGET MATCHES "-stx-")
+    string(APPEND CMAKE_C_FLAGS_INIT " -fasynchronous-unwind-tables")
+    string(APPEND CMAKE_CXX_FLAGS_INIT " -fasynchronous-unwind-tables")
+endif()

@@ -145,7 +145,7 @@ void retire_stream(FILE* const stream) noexcept {
         free_now = (*stream).pins == 0;
         (*stream).retired = !free_now;
     }
-    if (free_now) free(stream);
+    if (free_now) own_release(stream);
 }
 
 // Ends the process unless stream is one of this image's: a standard stream
@@ -172,7 +172,7 @@ void choose_mode(FILE& stream) noexcept {
 void ensure_buffer(FILE& stream) noexcept {
     choose_mode(stream);
     if (stream.buffer_mode == _IONBF || stream.capacity != 0) return;
-    char* const buffer = static_cast<char*>(malloc(default_capacity));
+    char* const buffer = static_cast<char*>(own_zeroed(default_capacity, 1));
     if (buffer == nullptr) {
         stream.buffer_mode = _IONBF;
         return;
@@ -389,7 +389,7 @@ Mode parse_mode(const char* const text) noexcept {
 }
 
 FILE* new_stream(const int descriptor, const Mode& mode) noexcept {
-    FILE* const stream = static_cast<FILE*>(calloc(1, sizeof(FILE)));
+    FILE* const stream = static_cast<FILE*>(own_zeroed(1, sizeof(FILE)));
     if (stream == nullptr) {
         set_errno(ENOMEM);
         return nullptr;
@@ -436,7 +436,7 @@ int close_unlocked(FILE& stream) noexcept {
     if ((stream.flags & open_stream) == 0) return EOF;
     if ((stream.flags & writing) != 0 && !flush_pending_write(stream)) result = EOF;
     if (_close(stream.descriptor) != 0) result = EOF;
-    if ((stream.flags & owns_buffer) != 0) free(stream.buffer);
+    if ((stream.flags & owns_buffer) != 0) own_release(stream.buffer);
     stream.buffer = nullptr;
     stream.capacity = 0;
     stream.start = 0;
@@ -645,7 +645,7 @@ void flush_listed() noexcept {
         const Hold hold(list_lock);
         for (FILE* stream = open_streams; stream != nullptr; stream = (*stream).next) count = count + 1;
         if (count == 0) return;
-        pinned = static_cast<FILE**>(malloc(count * sizeof(FILE*)));
+        pinned = static_cast<FILE**>(own_allocate(count * sizeof(FILE*)));
         if (pinned == nullptr) {
             flush_listed_free_unlocked();
             return;
@@ -670,8 +670,8 @@ void flush_listed() noexcept {
             if ((*stream).pins != 0 || !(*stream).retired) pinned[index] = nullptr;
         }
     }
-    for (size_t index = 0; index < count; ++index) free(pinned[index]);
-    free(pinned);
+    for (size_t index = 0; index < count; ++index) own_release(pinned[index]);
+    own_release(pinned);
 }
 
 }  // namespace
@@ -785,7 +785,7 @@ FILE* __cdecl _fdopen(const int descriptor, const char* const mode) {
         libc::set_errno(EINVAL);
         return nullptr;
     }
-    if (libc::descriptor_handle(descriptor) == INVALID_HANDLE_VALUE) return nullptr;
+    if (libc::HandleHold(descriptor).handle() == INVALID_HANDLE_VALUE) return nullptr;
     FILE* const stream = libc::new_stream(descriptor, parsed);
     return stream;
 }
@@ -866,7 +866,7 @@ int __cdecl setvbuf(FILE* const stream, char* const buffer, const int mode, cons
     }
     const libc::StreamHold hold(file);
     static_cast<void>(libc::flush_pending_write(file));
-    if ((file.flags & libc::owns_buffer) != 0) free(file.buffer);
+    if ((file.flags & libc::owns_buffer) != 0) libc::own_release(file.buffer);
     file.flags = (file.flags & ~static_cast<unsigned>(libc::owns_buffer)) | libc::mode_chosen;
     file.buffer = nullptr;
     file.capacity = 0;
@@ -878,7 +878,7 @@ int __cdecl setvbuf(FILE* const stream, char* const buffer, const int mode, cons
         file.buffer = buffer;
         file.capacity = size;
     } else {
-        char* const allocated = static_cast<char*>(malloc(size));
+        char* const allocated = static_cast<char*>(libc::own_zeroed(size, 1));
         if (allocated == nullptr) {
             file.buffer_mode = _IONBF;
             return 0;

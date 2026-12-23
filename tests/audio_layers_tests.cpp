@@ -310,7 +310,10 @@ NullBackend& null_of(Stream& stream) { return *static_cast<NullBackend*>(StreamA
 
 // Stalls make the queue run dry: each is one underflow and one raise until
 // the ceiling; calm then drains it a period at a time to the floor. The
-// facts follow the level and the latency is the level's.
+// facts follow the level and the latency is the level's. The stalls run as
+// one series on the device's clock: on the unpaced device, a test thread
+// late between stalls let ten seconds of device time pass and the level
+// step down before the next stall (one lower too many, or a raise more).
 void inventory_on_null() {
     StreamConfig config{};
     config.rate = 48000;
@@ -333,11 +336,10 @@ void inventory_on_null() {
     CHECK(stream.start().succeeded());
     CHECK(backend.wait_periods(20, wait_limit));
     CHECK(stream.counters().output_underflows == 0);
-    for (u32 round = 0; round < 5; ++round) {
-        // Longer than the largest level: the queue runs dry once.
-        backend.stall(12);
-        CHECK(backend.wait_periods(16, wait_limit));
-    }
+    // Five stalls longer than the largest level, four periods apart: the
+    // queue runs dry once each.
+    backend.stall_series(12, 5, 4);
+    CHECK(backend.wait_periods(5U * 16U, wait_limit));
     StreamCounters counters = stream.counters();
     CHECK(counters.output_underflows == 5);
     CHECK(counters.output_inventory_raises == 3); // 1920, 3840, 4800

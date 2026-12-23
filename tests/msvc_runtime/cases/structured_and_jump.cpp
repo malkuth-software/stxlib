@@ -2,6 +2,9 @@
 // __C_specific_handler, _setjmp and longjmp: filters that accept, decline
 // and resume; __finally on an exception, on normal exit and on longjmp;
 // longjmp across frames with C++ destructors; longjmp(buffer, 0).
+// Microsoft's runtime runs those destructors. On the stx target longjmp
+// unwinds __finally blocks only, as a jump over destructors is undefined in
+// C++ (structured_and_jump.stx.expected).
 
 #include "case_support.hpp"
 

@@ -45,7 +45,7 @@
 //
 // On arm64 (Microsoft Learn, "ARM64 exception handling"; LLVM 22.1.8):
 // - The PC is looked up at ControlPc - 4 when ControlPcIsUnwound is set,
-//   for the reason frame_handler.cpp gives (the scope entries' labels are
+//   because a return address lies past its call (the scope entries' labels are
 //   unadjusted, WinException.cpp emitSEHActionsForRange).
 // - The second argument of a filter and of a __finally funclet is the
 //   parent's frame pointer x29, not the establisher frame: clang's filters
@@ -56,7 +56,7 @@
 //   frame's x29 from DISPATCHER_CONTEXT.NonVolatileRegisters. A parent that
 //   realigns its stack reaches its locals through x19 instead, which the
 //   __finally funclet reads directly, so the funclet is called through
-//   stxlib_msvc_call_funclet (thunks_arm64.S), which loads the parent's
+//   stxlib_msvc_call_funclet (funclet_arm64.S), which loads the parent's
 //   x19..x29. A filter of such a parent gets x29 as well; LLVM itself
 //   leaves that case open (its FIXME in AArch64 eh.recoverfp lowering).
 //
@@ -68,7 +68,7 @@
 #include "stxlib/types.hpp"
 
 #if defined(_M_ARM64)
-// thunks_arm64.S: calls funclet(first, second) with x19..x29 loaded from
+// funclet_arm64.S: calls funclet(first, second) with x19..x29 loaded from
 // nonvolatiles.
 extern "C" void stxlib_msvc_call_funclet(const void* funclet, void* first, void* second, const stxlib::u64* nonvolatiles);
 #endif
@@ -113,7 +113,7 @@ const u64* frame_nonvolatiles(const DISPATCHER_CONTEXT& dispatcher) {
 }
 #endif
 
-// The image offset of the PC the frame is in (frame_handler.cpp, frame_pc).
+// The image offset of the PC the frame is in.
 u32 frame_offset(const DISPATCHER_CONTEXT& dispatcher) {
     u64 pc = dispatcher.ControlPc;
 #if defined(_M_ARM64)

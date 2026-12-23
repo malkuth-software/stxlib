@@ -390,14 +390,19 @@ void decommit(void* const address, const usize bytes) noexcept {
     }
 }
 
-void release(void* const address, const usize bytes) noexcept {
-    decommit(address, bytes);
+bool release(void* const address, const usize bytes, const usize alignment) noexcept {
+    static_cast<void>(alignment);
     const uptr begin = reinterpret_cast<uptr>(address);
-    const BlockLock scope;
-    if (!block.ready || begin < block.begin || begin > block.end || bytes > static_cast<usize>(block.end - begin)) {
-        return;
+    {
+        const BlockLock scope;
+        if (!block.ready || begin < block.begin || begin > block.end || bytes > static_cast<usize>(block.end - begin)) {
+            return false;
+        }
     }
+    decommit(address, bytes);
+    const BlockLock scope;
     give_range(begin, begin + bytes);
+    return true;
 }
 
 usize fixed_region_committed() noexcept {

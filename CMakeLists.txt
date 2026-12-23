@@ -93,6 +93,21 @@ if(STXLIB_INTEGER_CHECKS)
     add_link_options(${stxlib_integer_flags})
 endif()
 
+# LLVM 23's post-register-allocation machine sinking can move a copy into a
+# landing pad, over the exception pointer, and the catch then crashes
+# (llvm/llvm-project#224802, fixed in LLVM 24 and in our gf2 package). The
+# toolchain files of template_harness and GUI.Forms turn the pass off; a build
+# without one of them (STXlib's own CI) gets the switch here. Never twice:
+# LLVM refuses a repeated option. Windows' C++ ABI and the web have no landing
+# pads.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND CMAKE_CXX_COMPILER_VERSION MATCHES "^23\\."
+   AND NOT WIN32 AND NOT EMSCRIPTEN AND NOT CMAKE_CXX_FLAGS MATCHES "-disable-postra-machine-sink")
+    execute_process(COMMAND "${CMAKE_CXX_COMPILER}" --version OUTPUT_VARIABLE stxlib_clang_banner ERROR_QUIET)
+    if(NOT stxlib_clang_banner MATCHES "^gf([2-9]|[1-9][0-9]+) ")
+        add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:SHELL:-mllvm -disable-postra-machine-sink>")
+    endif()
+endif()
+
 # AUTO switches: on in Debug and in builds whose flags enable a sanitizer.
 if("${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_INIT}" MATCHES "-fsanitize=" OR STXLIB_INTEGER_CHECKS)
     set(stxlib_sanitized ON)
@@ -457,6 +472,23 @@ option(STXLIB_STATE_SHARED "Build stxlib_state as a shared library (required whe
 if(STXLIB_HOST_FAMILY STREQUAL "emscripten" AND STXLIB_STATE_SHARED)
     message(FATAL_ERROR "STXLIB_STATE_SHARED is not available for Emscripten: the program is one wasm module")
 endif()
+# A state private to the one module that links it (include/stxlib/
+# module_release.hpp): a guest module inside another program (GUI.Forms'
+# GUIForms::Guest), which keeps its own copy beside any other STXlib in the
+# process, of any version, shares it with none (owner ruling A, 2026-12-21:
+# "private. always private."), runs no ManagedThread (ruling B) and gives
+# everything back at its unload. Static, with hidden accessors; the host
+# backend keeps its tags, whose registry names every block the unload
+# releases. Not for Emscripten (one module) or the fixed-region backend.
+option(STXLIB_STATE_PRIVATE "STXlib's state private to its one module (a guest inside another program): hidden, no ManagedThread, released at unload" OFF)
+if(STXLIB_STATE_PRIVATE)
+    if(STXLIB_STATE_SHARED)
+        message(FATAL_ERROR "STXLIB_STATE_PRIVATE needs STXLIB_STATE_SHARED=OFF: a private state is static in its module")
+    endif()
+    if(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        message(FATAL_ERROR "STXLIB_STATE_PRIVATE is not available for Emscripten: the program is one wasm module")
+    endif()
+endif()
 # The allocator's backend (include/stxlib/memory.hpp).
 # - stx_minmallocpp, the default: STXlib's own allocator
 #   (src/state/stx_minmallocpp), inspired by and derived from mimalloc v3,
@@ -495,6 +527,9 @@ message(STATUS "STXlib allocator backend: ${STXLIB_ALLOCATOR}")
 # still turns them off.
 if(STXLIB_ALLOCATOR STREQUAL "host" AND STXLIB_ALLOCATION_TAGS STREQUAL "AUTO")
     set(stxlib_tags_on "1")
+endif()
+if(STXLIB_STATE_PRIVATE AND STXLIB_ALLOCATOR STREQUAL "host" AND NOT stxlib_tags_on)
+    message(FATAL_ERROR "STXLIB_STATE_PRIVATE over the host backend needs the allocation tags: the unload releases the blocks their registry names")
 endif()
 # The fixed-region backend (STXC G1; src/hosted/fixed_region/
 # minmallocpp_os_fixed.cpp): every allocation from one block sized at build
@@ -572,6 +607,107 @@ else()
         src/hosted/posix/thread_exit_posix.cpp
         src/hosted/posix/stack_bounds_posix.cpp)
 endif()
+# STXlib's own exception runtime (src/hosted/exceptions/README.md) in place
+# of libc++abi's exception members and libunwind, on the hosts it is written
+# for, where the toolchain links the C++ runtime from static archives
+# (GUI_FORMS_STATIC_CXX_RUNTIME, set by the toolchain file and by nothing
+# else): only there can an archive member be left out of a link. In
+# stxlib_state, because the thread's exceptions are its state and every
+# module that shares it shares the runtime. Windows' form is in
+# src/hosted/windows/msvc_runtime.
+set(stxlib_own_exceptions OFF)
+set(stxlib_exception_arch "")
+if(STXLIB_HOST_FAMILY STREQUAL "macos")
+    set(stxlib_exception_processor "${CMAKE_OSX_ARCHITECTURES}")
+    if(stxlib_exception_processor STREQUAL "")
+        set(stxlib_exception_processor "${CMAKE_SYSTEM_PROCESSOR}")
+    endif()
+    if(stxlib_exception_processor STREQUAL "arm64")
+        set(stxlib_exception_arch arm64)
+    endif()
+elseif(STXLIB_HOST_FAMILY MATCHES "^(glibc|musl)$")
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(aarch64|arm64)$")
+        set(stxlib_exception_arch arm64)
+    elseif(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|amd64|AMD64)$")
+        set(stxlib_exception_arch x64)
+    endif()
+endif()
+if(STXLIB_EXCEPTIONS AND GUI_FORMS_STATIC_CXX_RUNTIME AND NOT stxlib_exception_arch STREQUAL "")
+    set(stxlib_own_exceptions ON)
+    if(CMAKE_CXX_COMPILER_TARGET AND NOT CMAKE_ASM_COMPILER_TARGET)
+        set(CMAKE_ASM_COMPILER_TARGET "${CMAKE_CXX_COMPILER_TARGET}")
+    endif()
+    enable_language(ASM)
+    list(APPEND STXLIB_STATE_SOURCES
+        src/hosted/exceptions/catch_table.cpp
+        src/hosted/exceptions/core.cpp
+        src/hosted/exceptions/dwarf_frames.cpp
+        src/hosted/exceptions/entries_${stxlib_exception_arch}.S
+        src/hosted/exceptions/guarded.cpp
+        src/hosted/exceptions/host_posix.cpp
+        src/hosted/exceptions/outside_walk.cpp
+        src/hosted/exceptions/symbols_itanium.cpp
+        src/hosted/exceptions/types_itanium.cpp)
+    if(STXLIB_HOST_FAMILY STREQUAL "macos")
+        list(APPEND STXLIB_STATE_SOURCES src/hosted/exceptions/frames_macos.cpp)
+    else()
+        list(APPEND STXLIB_STATE_SOURCES src/hosted/exceptions/frames_elf.cpp)
+    endif()
+    # Its calls of code that may not throw are guarded by its one file built
+    # with exceptions.
+    list(APPEND STXLIB_EXCEPTION_RECORDER src/hosted/exceptions/guarded.cpp)
+    # The target's C++ options mean nothing to the assembler.
+    set_source_files_properties(src/hosted/exceptions/entries_${stxlib_exception_arch}.S PROPERTIES
+        COMPILE_OPTIONS -Wno-unused-command-line-argument)
+endif()
+message(STATUS "STXlib's own exception runtime: ${stxlib_own_exceptions}")
+
+# Function tracing (src/hosted/trace/engine.hpp), where the compiler has the
+# pass that branches to it. The engine is in stxlib_state, one for the
+# program; the entries and the word each function tests are in
+# stxlib_boundary, a private copy in every module. A target whose functions
+# are to be traced adds -fstx-trace itself. stxlib_state is never traced: the
+# engine stands on it.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag(-fstx-trace STXLIB_COMPILER_TRACES)
+set(stxlib_trace_arch "")
+if(CMAKE_OSX_ARCHITECTURES)
+    set(stxlib_trace_processor "${CMAKE_OSX_ARCHITECTURES}")
+else()
+    set(stxlib_trace_processor "${CMAKE_SYSTEM_PROCESSOR}")
+endif()
+if(stxlib_trace_processor MATCHES "^(aarch64|arm64|ARM64)$")
+    set(stxlib_trace_arch arm64)
+elseif(stxlib_trace_processor MATCHES "^(x86_64|amd64|AMD64)$")
+    set(stxlib_trace_arch x64)
+endif()
+if(STXLIB_COMPILER_TRACES AND NOT stxlib_trace_arch STREQUAL "")
+    set(stxlib_function_trace ON)
+    if(CMAKE_CXX_COMPILER_TARGET AND NOT CMAKE_ASM_COMPILER_TARGET)
+        set(CMAKE_ASM_COMPILER_TARGET "${CMAKE_CXX_COMPILER_TARGET}")
+    endif()
+    enable_language(ASM)
+    list(APPEND STXLIB_STATE_SOURCES src/hosted/trace/engine.cpp src/hosted/trace/modules.cpp)
+    # The engine runs with the traced program's vector registers in use, and
+    # none of these files is ever traced itself.
+    set_source_files_properties(src/hosted/trace/engine.cpp PROPERTIES
+        COMPILE_OPTIONS "-mgeneral-regs-only;-fno-stx-trace")
+    set_source_files_properties(src/hosted/trace/modules.cpp src/hosted/trace/module.cpp PROPERTIES
+        COMPILE_OPTIONS -fno-stx-trace)
+    set_source_files_properties(src/hosted/trace/entries_${stxlib_trace_arch}.S PROPERTIES
+        COMPILE_OPTIONS -Wno-unused-command-line-argument)
+else()
+    set(stxlib_function_trace OFF)
+    list(APPEND STXLIB_STATE_SOURCES src/hosted/trace/untraced.cpp)
+endif()
+message(STATUS "STXlib's function tracing: ${stxlib_function_trace}")
+set(stxlib_traced "")
+set(stxlib_untraced "")
+if(stxlib_function_trace)
+    set(stxlib_traced $<$<COMPILE_LANGUAGE:CXX>:-fstx-trace>)
+    set(stxlib_untraced $<$<COMPILE_LANGUAGE:CXX>:-fno-stx-trace>)
+endif()
+
 if(STXLIB_STATE_SHARED)
     add_library(stxlib_state SHARED ${STXLIB_STATE_SOURCES})
     target_compile_definitions(stxlib_state PUBLIC STXLIB_STATE_SHARED)
@@ -579,6 +715,12 @@ else()
     add_library(stxlib_state STATIC ${STXLIB_STATE_SOURCES})
 endif()
 add_library(stxlib::state ALIAS stxlib_state)
+if(STXLIB_STATE_PRIVATE)
+    if(NOT STXLIB_MINMALLOCPP_FIXED_REGION STREQUAL "OFF")
+        message(FATAL_ERROR "STXLIB_STATE_PRIVATE is not available with the fixed-region backend")
+    endif()
+    target_compile_definitions(stxlib_state PUBLIC STXLIB_STATE_PRIVATE)
+endif()
 if(stxlib_fixed_region_definitions)
     target_compile_definitions(stxlib_state PUBLIC ${stxlib_fixed_region_definitions})
 endif()
@@ -610,8 +752,28 @@ target_compile_definitions(stxlib_state PRIVATE
     $<$<BOOL:${STXLIB_STATE_SHARED}>:STXLIB_STATE_BUILDING>
     $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>
     $<$<BOOL:${stxlib_tags_on}>:STXLIB_ALLOCATION_TAGS>)
-target_compile_options(stxlib_state PRIVATE ${stxlib_warnings} -fno-exceptions)
+target_compile_options(stxlib_state PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_untraced})
 target_link_libraries(stxlib_state PRIVATE Threads::Threads)
+if(stxlib_own_exceptions)
+    target_compile_definitions(stxlib_state PRIVATE STXLIB_STATIC_CXX_RUNTIME)
+    # A function of ours without an unwind record stops an exception that
+    # reaches it, and clang leaves them out of -fno-exceptions code on Apple.
+    # The synchronous form there: a record that follows each epilogue has no
+    # compact encoding.
+    if(APPLE)
+        set(stxlib_unwind_tables -funwind-tables)
+    else()
+        set(stxlib_unwind_tables -fasynchronous-unwind-tables)
+    endif()
+    target_compile_options(stxlib_state PUBLIC $<$<NOT:$<COMPILE_LANGUAGE:ASM>>:${stxlib_unwind_tables}>)
+    target_link_libraries(stxlib_state PUBLIC ${CMAKE_DL_LIBS})
+    if(STXLIB_STATE_SHARED AND NOT APPLE)
+        # Under a version of their own, so that another C++ runtime's library
+        # in the process never binds to them.
+        target_link_options(stxlib_state PRIVATE
+            "LINKER:--version-script=${CMAKE_CURRENT_SOURCE_DIR}/src/hosted/exceptions/exports.map")
+    endif()
+endif()
 # Never unloaded under a thread whose block it holds (thread_exit_windows.cpp
 # pins the DLL the same way).
 if(STXLIB_STATE_SHARED AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -624,6 +786,27 @@ set_target_properties(stxlib_state PROPERTIES
 if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp" AND NOT WIN32)
     # The thread-exit hook is a pthread key (minmallocpp_os_posix.cpp).
     target_link_libraries(stxlib_state PRIVATE Threads::Threads)
+endif()
+
+# Calls between a shared library's own exported functions bind directly
+# (docs/building.md). On ELF (Linux, FreeBSD, Haiku) a function of default
+# visibility in position-independent code may be interposed by a definition
+# earlier in the lookup order, so the compiler must call it through the PLT
+# and may not inline it into its callers in the library;
+# -fno-semantic-interposition lets it assume the library's own definition.
+# Mach-O and PE bind them directly already. Interposing STXlib's symbols is
+# unsupported. Static archives and programs need nothing: their calls bind
+# at the final link.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag(-fno-semantic-interposition STXLIB_HAS_NO_SEMANTIC_INTERPOSITION)
+function(stxlib_bind_exports_directly target)
+    if(STXLIB_HAS_NO_SEMANTIC_INTERPOSITION AND CMAKE_SYSTEM_NAME MATCHES "^(Linux|FreeBSD|Haiku)$")
+        target_compile_options(${target} PRIVATE
+            "$<BUILD_INTERFACE:$<$<COMPILE_LANGUAGE:C,CXX>:-fno-semantic-interposition>>")
+    endif()
+endfunction()
+if(STXLIB_STATE_SHARED)
+    stxlib_bind_exports_directly(stxlib_state)
 endif()
 
 # ---- stxlib::boundary -------------------------------------------------------
@@ -647,6 +830,8 @@ set(STXLIB_BOUNDARY_SOURCES
     src/core/known_directories.cpp
     src/core/library.cpp
     src/core/local_time.cpp
+    src/core/managed_arena.cpp
+    src/core/managed_thread.cpp
     src/core/memory.cpp
     src/core/optional_copy.cpp
     src/core/path.cpp
@@ -665,6 +850,7 @@ set(STXLIB_BOUNDARY_SOURCES
     src/core/stop_token.cpp
     src/core/thread_pool.cpp
     src/core/threads.cpp
+    src/core/tracing.cpp
     src/core/thread_records.cpp
     src/core/trampoline.cpp
     src/core/vocabulary.cpp
@@ -678,7 +864,8 @@ set(STXLIB_BOUNDARY_SOURCES
 # recorder reads the current exception's type from it
 # (src/hosted/cxx_runtime/current_exception.cpp).
 if(GUI_FORMS_MSVC_RUNTIME STREQUAL "OWN")
-    set_property(SOURCE src/hosted/cxx_runtime/current_exception.cpp APPEND PROPERTY COMPILE_DEFINITIONS STXLIB_OWN_MSVC_RUNTIME)
+    set_property(SOURCE src/hosted/cxx_runtime/current_exception.cpp src/core/managed_thread.cpp
+        APPEND PROPERTY COMPILE_DEFINITIONS STXLIB_OWN_MSVC_RUNTIME)
 endif()
 
 # Interface modules per family. POSIX services shared by macOS, glibc, musl
@@ -698,6 +885,7 @@ set(STXLIB_HOSTED_POSIX_SOURCES
     src/hosted/posix/home_posix.cpp
     src/hosted/posix/library_posix.cpp
     src/hosted/posix/local_time_posix.cpp
+    src/hosted/posix/managed_thread_posix.cpp
     src/hosted/posix/pages_posix.cpp
     src/hosted/posix/pipes_posix.cpp
     src/hosted/posix/terminal_posix.cpp
@@ -755,6 +943,7 @@ set(STXLIB_HOSTED_EMSCRIPTEN_SOURCES
     src/hosted/emscripten/clocks_emscripten.cpp
     src/hosted/emscripten/images_emscripten.cpp
     src/hosted/emscripten/local_time_emscripten.cpp
+    src/hosted/emscripten/managed_thread_emscripten.cpp
     src/hosted/emscripten/pipes_emscripten.cpp
     src/hosted/emscripten/process_emscripten.cpp
     src/hosted/emscripten/runtime_emscripten.cpp
@@ -799,6 +988,7 @@ set(STXLIB_HOSTED_WINDOWS_SOURCES
     src/hosted/windows/images_windows.cpp
     src/hosted/windows/known_folders_windows.cpp
     src/hosted/windows/local_time_windows.cpp
+    src/hosted/windows/managed_thread_windows.cpp
     src/hosted/windows/pages_windows.cpp
     src/hosted/windows/pipes_windows.cpp
     src/hosted/windows/process_windows.cpp
@@ -874,6 +1064,59 @@ else()
     list(APPEND STXLIB_BOUNDARY_SOURCES src/hosted/surface_unsupported.cpp)
 endif()
 
+if(stxlib_function_trace)
+    list(APPEND STXLIB_BOUNDARY_SOURCES
+        src/hosted/trace/entries_${stxlib_trace_arch}.S
+        src/hosted/trace/module.cpp)
+endif()
+# The ManagedThread range's build defaults (include/stxlib/managed_thread.hpp,
+# default_managed_thread_configuration): slots, and each slot's MiB of
+# address space. A program may instantiate another shape at its start.
+# Native targets (all 64-bit): 64 slots of 256 MiB reserve 16 GiB + 1 MiB of
+# address space, never charged (Windows MEM_RESERVE; POSIX PROT_NONE with
+# MAP_NORESERVE). What is committed at instantiation is the registry (1 MiB)
+# and each slot's control pages (256 KiB, 16 MiB in all, of which each Slot's
+# own size is written); a run commits its stack and arena as it uses them.
+# A process under an address-space limit (ulimit -v) below that is refused
+# the range, and every start reports it. Linear memory on the web has no
+# reservation (sbrk grows it by the whole range), so its defaults stay small.
+if(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+    set(stxlib_managed_slots_default 2)
+    set(stxlib_managed_slot_mib_default 32)
+else()
+    set(stxlib_managed_slots_default 64)
+    set(stxlib_managed_slot_mib_default 256)
+endif()
+set(STXLIB_MANAGED_THREAD_SLOTS ${stxlib_managed_slots_default} CACHE STRING
+    "ManagedThread slots reserved at instantiation (1 to 256)")
+set(STXLIB_MANAGED_THREAD_SLOT_MIB ${stxlib_managed_slot_mib_default} CACHE STRING
+    "ManagedThread address space per slot, MiB (4 to 65536)")
+if(NOT STXLIB_MANAGED_THREAD_SLOTS MATCHES "^[0-9]+$" OR STXLIB_MANAGED_THREAD_SLOTS LESS 1
+   OR STXLIB_MANAGED_THREAD_SLOTS GREATER 256)
+    message(FATAL_ERROR "STXLIB_MANAGED_THREAD_SLOTS must be 1 to 256")
+endif()
+if(NOT STXLIB_MANAGED_THREAD_SLOT_MIB MATCHES "^[0-9]+$" OR STXLIB_MANAGED_THREAD_SLOT_MIB LESS 4
+   OR STXLIB_MANAGED_THREAD_SLOT_MIB GREATER 65536)
+    message(FATAL_ERROR "STXLIB_MANAGED_THREAD_SLOT_MIB must be 4 to 65536")
+endif()
+# The shape reaches src/core/managed_thread.cpp as constexpr values in a
+# generated header, not as macros (STXC text passes).
+set(stxlib_generated_dir "${CMAKE_CURRENT_BINARY_DIR}/stxlib_generated")
+file(CONFIGURE OUTPUT "${stxlib_generated_dir}/managed_thread_shape.hpp" CONTENT
+"#pragma once
+
+// Generated by STXlib's CMakeLists.txt from STXLIB_MANAGED_THREAD_SLOTS and
+// STXLIB_MANAGED_THREAD_SLOT_MIB: the ManagedThread range's build defaults.
+
+#include \"stxlib/types.hpp\"
+
+namespace stxlib::managed {
+
+inline constexpr u32 build_slot_count = @STXLIB_MANAGED_THREAD_SLOTS@;
+inline constexpr u64 build_slot_mib = @STXLIB_MANAGED_THREAD_SLOT_MIB@;
+
+} // namespace stxlib::managed
+" @ONLY)
 add_library(stxlib_boundary STATIC ${STXLIB_BOUNDARY_SOURCES})
 if(stxlib_outline_atomics)
     target_sources(stxlib_boundary PRIVATE $<TARGET_OBJECTS:stxlib_outline_atomics>)
@@ -884,14 +1127,15 @@ target_include_directories(stxlib_boundary
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
         $<INSTALL_INTERFACE:include>
     PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${stxlib_generated_dir})
 target_compile_features(stxlib_boundary PUBLIC cxx_std_20)
 target_compile_definitions(stxlib_boundary PRIVATE
     $<$<AND:$<PLATFORM_ID:Linux>,$<NOT:$<BOOL:${stxlib_surface_framebuffer}>>>:STXLIB_SURFACE_UNSUPPORTED>
     $<$<BOOL:${stxlib_shadow_on}>:STXLIB_SHADOW>
     $<$<BOOL:${stxlib_tags_on}>:STXLIB_ALLOCATION_TAGS>
     $<$<BOOL:${stxlib_lock_checks_on}>:STXLIB_LOCK_CHECKS>)
-target_compile_options(stxlib_boundary PRIVATE ${stxlib_warnings} -fno-exceptions)
+target_compile_options(stxlib_boundary PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_traced})
 # Native traces walk the frame-pointer chain (src/hosted/posix/trace_posix.cpp),
 # so every STXlib target keeps frame pointers when shadowing is on.
 # Consumers that want full traces through their own frames on Linux build
@@ -899,10 +1143,24 @@ target_compile_options(stxlib_boundary PRIVATE ${stxlib_warnings} -fno-exception
 # frame records always.
 set(stxlib_frame_pointers $<$<BOOL:${stxlib_shadow_on}>:-fno-omit-frame-pointer>)
 target_compile_options(stxlib_boundary PRIVATE ${stxlib_frame_pointers})
+if(stxlib_own_exceptions)
+    target_compile_definitions(stxlib_boundary PRIVATE STXLIB_STATIC_CXX_RUNTIME)
+endif()
 if(STXLIB_EXCEPTIONS)
     set_source_files_properties(${STXLIB_EXCEPTION_RECORDER} PROPERTIES COMPILE_OPTIONS "-fexceptions")
 else()
     target_compile_definitions(stxlib_boundary PUBLIC STXLIB_NO_EXCEPTION_RECORDER)
+endif()
+if(stxlib_function_trace)
+    # What runs while a program fails, before every allocation, or for the
+    # trace's own times.
+    foreach(source IN ITEMS core/exception_shadow core/fail_fast core/memory core/report core/require
+            core/shadow_frames core/stack_trace hosted/c_library/c_library hosted/cxx_runtime/clocks
+            hosted/cxx_runtime/current_exception hosted/emscripten/clocks_emscripten
+            hosted/emscripten/trace_emscripten hosted/posix/clocks_posix hosted/posix/trace_posix
+            hosted/windows/clocks_windows hosted/windows/trace_windows)
+        set_property(SOURCE src/${source}.cpp APPEND PROPERTY COMPILE_OPTIONS -fno-stx-trace)
+    endforeach()
 endif()
 # Each module that links the boundary keeps its copy private (hidden
 # symbols) and may be a shared library (position-independent code).
@@ -911,6 +1169,12 @@ set_target_properties(stxlib_boundary PROPERTIES
     VISIBILITY_INLINES_HIDDEN ON
     POSITION_INDEPENDENT_CODE ON)
 target_link_libraries(stxlib_boundary PUBLIC stxlib_state Threads::Threads)
+if(APPLE AND stxlib_own_exceptions)
+    # Ahead of every library a target names: a Mach-O link takes a symbol from
+    # the first library that has it, and __objc_personality_v0
+    # (symbols_itanium.cpp) is libobjc's too, which any framework brings.
+    target_link_options(stxlib_boundary INTERFACE "$<TARGET_LINKER_FILE:$<TARGET_NAME:stxlib_state>>")
+endif()
 if(STXLIB_HOST_FAMILY STREQUAL "windows")
     # BCryptGenRandom (entropy_windows.cpp); ShellExecuteW (desktop_windows.cpp);
     # QueryInterruptTimePrecise and QueryUnbiasedInterruptTimePrecise
@@ -956,7 +1220,10 @@ elseif(STXLIB_HOST_FAMILY STREQUAL "glibc")
 #endif
 int main() { return 0; }
 ]=] stxlib_libcxx_on_glibc)
-    if(stxlib_libcxx_on_glibc)
+    # With STXlib's own exception runtime no exception of ours uses any
+    # _Unwind_ function, and its personality reads libgcc_s's contexts with
+    # libgcc_s's functions.
+    if(stxlib_libcxx_on_glibc AND NOT stxlib_own_exceptions)
         # The shared object by its file name: `-lgcc_s` finds libgcc_s.so, which on
         # Debian and Ubuntu is a linker script naming libgcc.a too, so the static
         # archive came ahead of STXlib's own outline-atomics helpers and both
@@ -1265,7 +1532,7 @@ target_include_directories(stxlib_algorithms
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_features(stxlib_algorithms PUBLIC cxx_std_20)
-target_compile_options(stxlib_algorithms PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_frame_pointers})
+target_compile_options(stxlib_algorithms PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_traced} ${stxlib_frame_pointers})
 set_target_properties(stxlib_algorithms PROPERTIES
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
@@ -1317,7 +1584,7 @@ target_include_directories(stxlib_mcp
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_features(stxlib_mcp PUBLIC cxx_std_20)
-target_compile_options(stxlib_mcp PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_frame_pointers})
+target_compile_options(stxlib_mcp PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_traced} ${stxlib_frame_pointers})
 set_target_properties(stxlib_mcp PROPERTIES
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
@@ -1343,7 +1610,7 @@ target_include_directories(stxlib_dbus
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_features(stxlib_dbus PUBLIC cxx_std_20)
-target_compile_options(stxlib_dbus PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_frame_pointers})
+target_compile_options(stxlib_dbus PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_traced} ${stxlib_frame_pointers})
 set_target_properties(stxlib_dbus PROPERTIES
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
@@ -1422,7 +1689,7 @@ target_include_directories(stxlib_audio
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_features(stxlib_audio PUBLIC cxx_std_20)
-target_compile_options(stxlib_audio PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_frame_pointers})
+target_compile_options(stxlib_audio PRIVATE ${stxlib_warnings} -fno-exceptions ${stxlib_traced} ${stxlib_frame_pointers})
 set_target_properties(stxlib_audio PROPERTIES
     CXX_VISIBILITY_PRESET hidden
     VISIBILITY_INLINES_HIDDEN ON
@@ -1495,8 +1762,10 @@ if(STXLIB_TESTS)
                                batch_queue)
     # ThreadSanitizer's runtime defines the global operator new, which
     # std_allocator_tests replaces to count; the two do not link together.
+    # managed_thread_tests jumps out of signal handlers (siglongjmp past the
+    # content's frames), which ThreadSanitizer's interceptors do not follow.
     if(NOT stxlib_tsan)
-        list(APPEND stxlib_boundary_tests std_allocator)
+        list(APPEND stxlib_boundary_tests std_allocator managed_thread)
     endif()
     if(STXLIB_EXCEPTIONS)
         list(APPEND stxlib_boundary_tests gate trampoline shadow)
@@ -1913,7 +2182,13 @@ if(STXLIB_TESTS)
     # (tests/prefer_tests.cpp): std's three-argument remove is never chosen
     # where STXlib has a remove, and the header refuses the wrong scopes.
     if(NOT CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
-        set(stxlib_prefer_compile ${CMAKE_CXX_COMPILER} -std=c++20 -fsyntax-only
+        # With the build's own flags: they name the C++ library's headers where
+        # the compiler does not find them itself (the own runtime on Windows).
+        separate_arguments(stxlib_prefer_flags NATIVE_COMMAND "${CMAKE_CXX_FLAGS}")
+        if(CMAKE_CXX_COMPILER_TARGET)
+            list(APPEND stxlib_prefer_flags "--target=${CMAKE_CXX_COMPILER_TARGET}")
+        endif()
+        set(stxlib_prefer_compile ${CMAKE_CXX_COMPILER} ${stxlib_prefer_flags} -std=c++20 -fsyntax-only
             -I${CMAKE_CURRENT_SOURCE_DIR}/include ${CMAKE_CURRENT_SOURCE_DIR}/tests/prefer_tests.cpp)
         add_test(NAME stxlib_prefer_cases COMMAND ${stxlib_prefer_compile})
         add_test(NAME stxlib_prefer_refuses_three_arguments
@@ -2166,11 +2441,29 @@ if(STXLIB_TESTS)
     # step (PREPARE) instead of in every part, which still compile the large
     # field (a field is not written to a file). The counts below aim at
     # about 30 s a part under TSan on the GitHub runners at the worst
-    # cache factor.
+    # cache factor. The NUC runner (four threads of an i7-1165G7) is about
+    # twice as slow under TSan: there three parts of the uncached canons
+    # took 62 to 87 s each (2026-12-16: affine_canon_uncached up to 87 s,
+    # its vector128 part 0; mesh_canon_uncached up to 80 s), so about 260
+    # and 240 s whole a level. An uncached part shares nothing with the
+    # others, so its cost is the whole over the count: ten and nine parts
+    # put one near 26 s there, under 30 s with room for the field each part
+    # compiles. regional_axis_canon's parts took 13 to 25 s and keep three;
+    # its _prepare step is one process (the whole large render) and took
+    # 63 s (scalar) and 94 s (vector128) there, which no part count changes.
     set(stxlib_conv_sanitized_parts projective_canon_strong=4 composited_affine=4 affine_canon_uncached=2
         mesh_canon_uncached=2 regional_axis_canon=3 projective_canon_mild=2)
-    set(stxlib_conv_tsan_parts projective_canon_strong=8 composited_affine=8 affine_canon_uncached=3
-        mesh_canon_uncached=3 regional_axis_canon=3 projective_canon_mild=4)
+    set(stxlib_conv_tsan_parts projective_canon_strong=8 composited_affine=8 affine_canon_uncached=10
+        mesh_canon_uncached=9 regional_axis_canon=3 projective_canon_mild=4)
+    # A Debug tree runs the slowest sections in parts too: whole, the strong
+    # canon took over 60 s a level on the NUC runner (2026-12-16; mild 31 s,
+    # composited_affine 34 to over 60 s), so the counts aim at about 20 s a part.
+    set(stxlib_conv_debug_parts projective_canon_strong=4 composited_affine=3 projective_canon_mild=2
+        affine_canon_uncached=2 mesh_canon_uncached=2 regional_axis_canon=2)
+    set(stxlib_conv_debug OFF)
+    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+        set(stxlib_conv_debug ON)
+    endif()
     # Every section but k1_tiers_identical once per SIMD level and not also
     # unforced: the machine's own level runs through its forced entry, and a
     # skip means only that the machine lacks the tier (tests/forced_level.hpp).
@@ -2181,6 +2474,14 @@ if(STXLIB_TESTS)
                 set(parts ${CMAKE_MATCH_1})
             endif()
         endforeach()
+        set(plain 1)
+        if(stxlib_conv_debug)
+            foreach(entry IN LISTS stxlib_conv_debug_parts)
+                if(entry MATCHES "^${section}=([0-9]+)$")
+                    set(plain ${CMAKE_MATCH_1})
+                endif()
+            endforeach()
+        endif()
         set(tsan_parts ${parts})
         foreach(entry IN LISTS stxlib_conv_tsan_parts)
             if(entry MATCHES "^${section}=([0-9]+)$")
@@ -2192,11 +2493,11 @@ if(STXLIB_TESTS)
             set(prepare PREPARE)
         endif()
         if(section STREQUAL "k1_tiers_identical")
-            stxlib_add_sanitizer_shards(stxlib_conv_${section} 1 ${parts} TSAN ${tsan_parts} COLLECT ${prepare}
+            stxlib_add_sanitizer_shards(stxlib_conv_${section} ${plain} ${parts} TSAN ${tsan_parts} COLLECT ${prepare}
                 COMMAND stxlib_conv_tests ${section})
         else()
             foreach(level IN ITEMS scalar vector128 avx2_fma)
-                stxlib_add_sanitizer_shards(stxlib_conv_${section}_${level} 1 ${parts} TSAN ${tsan_parts} COLLECT ${prepare}
+                stxlib_add_sanitizer_shards(stxlib_conv_${section}_${level} ${plain} ${parts} TSAN ${tsan_parts} COLLECT ${prepare}
                     ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_conv_tests ${section})
             endforeach()
         endif()
@@ -2566,11 +2867,18 @@ if(STXLIB_TESTS)
     # cross-architecture determinism evidence on an FMA machine. Its kernel
     # objects define the library's math symbols, so the linker never pulls
     # the library's own math objects into it. `--exhaustive` and `--bench`
-    # stay out of ctest. From stx_auxlib b6e330a. Each binary runs as one
-    # ctest entry per function family (`--part`, math_tests.cpp's
-    # part_names), so each entry stays inside the one-minute test budget.
+    # stay out of ctest. From stx_auxlib b6e330a. Each runs as one test per
+    # section (tests/math_tests.cpp's table: <test>_<section>): whole, a
+    # forced level took over 60 s on GitHub's windows-2022 runner, still in
+    # its pow checks at the limit, and 140 s under TSan on the NUC
+    # (2026-12-16). Twelve sections, each family's float screen apart from
+    # its double checks, put a part near a twelfth of that, about 5 to 15 s
+    # on the Windows runner and well under 30 s under TSan on the NUC, the
+    # float screens being the larger parts. stxlib_math_tests_sections checks
+    # this list against the test's table.
+    set(stxlib_math_sections sincos sincos_reduction sincos_float exp exp_float log log_float pow hypot
+        inverse_trig remaining flush)
     if(STXLIB_EXCEPTIONS)
-        set(stxlib_math_parts sincos exp log pow hypot inverse_trig remaining flush)
         add_executable(stxlib_math_tests tests/math_tests.cpp)
         add_executable(stxlib_math_dekker_tests tests/math_tests.cpp ${STXLIB_MATH_SOURCES})
         target_compile_definitions(stxlib_math_dekker_tests PRIVATE STXLIB_MATH_DEKKER STXLIB_MATH_VARIANT=native)
@@ -2582,14 +2890,14 @@ if(STXLIB_TESTS)
             # needs contraction off too: contracted, its own self-check fails.
             target_compile_options(${math_test} PRIVATE ${stxlib_frame_pointers} ${stxlib_math_options})
             # stxlib_math_tests runs once per forced level below where the
-            # build dispatches (the machine's own level among them), so not
-            # also unforced.
+            # build dispatches, so not also unforced (tests/forced_level.hpp).
             if(NOT (math_test STREQUAL "stxlib_math_tests" AND STXLIB_MATH_DISPATCH))
-                foreach(part IN LISTS stxlib_math_parts)
-                    add_test(NAME ${math_test}_${part} COMMAND ${math_test} --part ${part})
+                foreach(section IN LISTS stxlib_math_sections)
+                    add_test(NAME ${math_test}_${section} COMMAND ${math_test} ${section})
                 endforeach()
             endif()
         endforeach()
+        add_test(NAME stxlib_math_tests_sections COMMAND stxlib_math_tests --sections ${stxlib_math_sections})
         # exp2, expm1, log1p, sin and cos (roadmap R1): accuracy against the
         # references, the float screen (with `--exhaustive`, every float: with
         # tools/math/r1_certificate.py the proof of correct rounding) and the
@@ -2629,9 +2937,9 @@ if(STXLIB_TESTS)
         # (tests/forced_level.hpp), as for fft, fft_walk and conv.
         if(STXLIB_MATH_DISPATCH)
             foreach(level IN ITEMS scalar vector128 avx2_fma)
-                foreach(part IN LISTS stxlib_math_parts)
-                    add_test(NAME stxlib_math_tests_${level}_${part} COMMAND stxlib_math_tests --part ${part})
-                    set_tests_properties(stxlib_math_tests_${level}_${part} PROPERTIES
+                foreach(section IN LISTS stxlib_math_sections)
+                    add_test(NAME stxlib_math_tests_${level}_${section} COMMAND stxlib_math_tests ${section})
+                    set_tests_properties(stxlib_math_tests_${level}_${section} PROPERTIES
                         ENVIRONMENT "STX_SIMD_LEVEL=${level}" SKIP_RETURN_CODE 77)
                 endforeach()
             endforeach()
@@ -2648,9 +2956,28 @@ if(STXLIB_TESTS)
         target_link_libraries(stxlib_${sequence_test}_tests PRIVATE stxlib::algorithms)
         target_include_directories(stxlib_${sequence_test}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_${sequence_test}_tests PRIVATE ${stxlib_test_warnings})
-        add_test(NAME stxlib_${sequence_test}_tests COMMAND stxlib_${sequence_test}_tests)
-        set_tests_properties(stxlib_${sequence_test}_tests PROPERTIES TIMEOUT 60)
     endforeach()
+    add_test(NAME stxlib_sequence_tree_tests COMMAND stxlib_sequence_tree_tests)
+    set_tests_properties(stxlib_sequence_tree_tests PROPERTIES TIMEOUT 60)
+    # The exhaustive check in parts under TSan (`--shard K/N`: its 28 items,
+    # five start states and the packing cases per configuration, dealt out
+    # by index): whole, it took 5 s on GitHub's windows-2022 runner and ran
+    # past its 60 s limit under TSan on the NUC (2026-12-16; the run was cut
+    # there, so its whole time is not known). Six parts of four or five
+    # items keep a part within the 30 s the sanitizer counts aim at for a
+    # whole run of up to three minutes there. ASan and the plain trees run
+    # it whole.
+    set(stxlib_sequence_exhaustive_tsan_parts 6)
+    stxlib_add_sanitizer_shards(stxlib_sequence_tree_exhaustive_tests 1 1
+        TSAN ${stxlib_sequence_exhaustive_tsan_parts} COMMAND stxlib_sequence_tree_exhaustive_tests)
+    if(stxlib_tsan)
+        math(EXPR stxlib_sequence_exhaustive_last "${stxlib_sequence_exhaustive_tsan_parts} - 1")
+        foreach(shard RANGE ${stxlib_sequence_exhaustive_last})
+            set_tests_properties(stxlib_sequence_tree_exhaustive_tests_${shard} PROPERTIES TIMEOUT 60)
+        endforeach()
+    else()
+        set_tests_properties(stxlib_sequence_tree_exhaustive_tests PROPERTIES TIMEOUT 60)
+    endif()
     # The fixed-order reductions (src/core/float_reduce.hpp, F5 = 1): the
     # shape by hand and against a restatement, and the pool forms against
     # the serial chunked forms at 1, 2, 3 and 8 threads.
@@ -2980,6 +3307,34 @@ if(STXLIB_TESTS)
                      $<TARGET_FILE:stxlib_allocator_unload_library>)
         endif()
 
+        # Private modules' ends (tests/private_module_unload_tests.cpp): two
+        # separately linked modules, each with its own private state, are
+        # loaded together, allocate on several threads (huge blocks
+        # included), permit their release and are unloaded, 200 times. Each
+        # round must give back every mapping and both thread-exit keys
+        # (/proc/self/maps and the pthread key index return to where they
+        # were), and LeakSanitizer must find nothing at exit. Linux with a
+        # private state (STXLIB_STATE_PRIVATE=ON), either backend.
+        if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND STXLIB_STATE_PRIVATE)
+            foreach(stxlib_private_module IN ITEMS first second)
+                add_library(stxlib_private_module_${stxlib_private_module} MODULE
+                            tests/private_module_unload_library.cpp)
+                target_link_libraries(stxlib_private_module_${stxlib_private_module} PRIVATE stxlib::boundary
+                                      Threads::Threads)
+                target_compile_options(stxlib_private_module_${stxlib_private_module} PRIVATE ${stxlib_test_warnings})
+                set_target_properties(stxlib_private_module_${stxlib_private_module} PROPERTIES
+                                      CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+            endforeach()
+            add_executable(stxlib_private_module_unload_tests tests/private_module_unload_tests.cpp)
+            target_link_libraries(stxlib_private_module_unload_tests PRIVATE ${CMAKE_DL_LIBS} Threads::Threads)
+            target_compile_options(stxlib_private_module_unload_tests PRIVATE ${stxlib_test_warnings})
+            add_dependencies(stxlib_private_module_unload_tests stxlib_private_module_first
+                             stxlib_private_module_second)
+            add_test(NAME stxlib_private_module_unload_tests COMMAND stxlib_private_module_unload_tests
+                     $<TARGET_FILE:stxlib_private_module_first> $<TARGET_FILE:stxlib_private_module_second>)
+            set_tests_properties(stxlib_private_module_unload_tests PROPERTIES TIMEOUT 60)
+        endif()
+
         # The allocator at process end (the logic review's L-05): a library
         # whose threads allocate until the host stops them, and whose
         # detach-time destructor then allocates on every locking path
@@ -3003,6 +3358,22 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_gate_no_exceptions_tests PRIVATE stxlib::boundary)
     target_compile_options(stxlib_gate_no_exceptions_tests PRIVATE ${stxlib_test_warnings} -fno-exceptions)
     add_test(NAME stxlib_gate_no_exceptions_tests COMMAND stxlib_gate_no_exceptions_tests)
+
+    # A traced program gives the answers it gives untraced, and every entry in
+    # its trace has its end, through exceptions, longjmp and tail calls.
+    if(stxlib_function_trace AND STXLIB_EXCEPTIONS)
+        foreach(level IN ITEMS 0 1 2 3)
+            add_executable(stxlib_trace_o${level}_tests tests/trace/conformance.cpp)
+            target_link_libraries(stxlib_trace_o${level}_tests PRIVATE stxlib::boundary Threads::Threads)
+            target_include_directories(stxlib_trace_o${level}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+            target_compile_options(stxlib_trace_o${level}_tests PRIVATE -O${level} -fstx-trace)
+            add_test(NAME stxlib_trace_o${level}_tests COMMAND stxlib_trace_o${level}_tests)
+        endforeach()
+        add_executable(stxlib_trace_reader_tests tests/trace/reader_tests.cpp)
+        target_link_libraries(stxlib_trace_reader_tests PRIVATE stxlib::boundary Threads::Threads)
+        target_compile_options(stxlib_trace_reader_tests PRIVATE ${stxlib_test_warnings} -fstx-trace)
+        add_test(NAME stxlib_trace_reader_tests COMMAND stxlib_trace_reader_tests)
+    endif()
 
     # Must-end cases, one process each.
     if(STXLIB_EXCEPTIONS)
@@ -3119,6 +3490,62 @@ if(STXLIB_TESTS)
                 -DPROGRAM=$<TARGET_FILE:stxlib_console_process_tests>
                 -DWORK=${CMAKE_CURRENT_BINARY_DIR}/console_process_work
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/console_process_check.cmake)
+    endif()
+
+    # Throwing, catching and unwinding (tests/exceptions): one program with
+    # one expected output, whichever C++ runtime it runs on, so a build on
+    # the toolchain's own runtime checks the expectations and a build on
+    # STXlib's checks the runtime.
+    if(STXLIB_EXCEPTIONS AND NOT WIN32 AND NOT STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        add_executable(stxlib_exception_conformance tests/exceptions/conformance.cpp)
+        target_link_libraries(stxlib_exception_conformance PRIVATE stxlib::boundary)
+        target_compile_options(stxlib_exception_conformance PRIVATE ${stxlib_test_warnings} -fexceptions -frtti)
+        set(stxlib_exception_mode stock)
+        if(stxlib_own_exceptions)
+            set(stxlib_exception_mode all)
+        endif()
+        add_test(NAME stxlib_exception_all
+            COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:stxlib_exception_conformance> -DMODE=${stxlib_exception_mode}
+                    -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/conformance.expected
+                    -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/compare.cmake)
+        if(stxlib_own_exceptions)
+            set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS tests/exceptions/modes.txt)
+            file(STRINGS tests/exceptions/modes.txt stxlib_exception_modes REGEX "^[a-z]")
+            foreach(entry IN LISTS stxlib_exception_modes)
+                string(REGEX MATCH "^([a-z_]+)[|]([^|]*)[|](.*)$" entry "${entry}")
+                add_test(NAME stxlib_exception_${CMAKE_MATCH_1}
+                    COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:stxlib_exception_conformance>
+                            -DMODE=${CMAKE_MATCH_1} "-DAFTER=${CMAKE_MATCH_2}" "-DREPORT=${CMAKE_MATCH_3}"
+                            -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/compare.cmake)
+            endforeach()
+        endif()
+        # With Objective-C++ (tests/exceptions/objective_c.mm); the expected
+        # file is what Apple's own runtime prints.
+        if(APPLE AND stxlib_own_exceptions)
+            add_executable(stxlib_exception_objective_c tests/exceptions/objective_c.mm)
+            set_source_files_properties(tests/exceptions/objective_c.mm PROPERTIES LANGUAGE CXX
+                COMPILE_OPTIONS "-x;objective-c++;-fobjc-arc;-fobjc-arc-exceptions;-fno-objc-msgsend-class-selector-stubs")
+            target_link_libraries(stxlib_exception_objective_c PRIVATE stxlib::boundary "-framework Foundation" objc)
+            target_compile_options(stxlib_exception_objective_c PRIVATE ${stxlib_test_warnings} -fexceptions -frtti)
+            add_test(NAME stxlib_exception_objective_c
+                COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:stxlib_exception_objective_c> -DMODE=all
+                        -DEXPECTED=${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/objective_c.expected
+                        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/compare.cmake)
+            add_test(NAME stxlib_exception_objective_c_system
+                COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:stxlib_exception_objective_c> -DMODE=system
+                        "-DAFTER=" "-DREPORT=nothing in our code catches this"
+                        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/compare.cmake)
+            add_test(NAME stxlib_exception_objective_c_noexcept
+                COMMAND ${CMAKE_COMMAND} -DPROGRAM=$<TARGET_FILE:stxlib_exception_objective_c> -DMODE=noexcept
+                        "-DAFTER=" "-DREPORT=thrown by another runtime"
+                        -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/exceptions/compare.cmake)
+        endif()
+        # The reserve a throw takes when memory has run out, against a model.
+        add_executable(stxlib_exception_reserve_tests tests/exceptions/reserve_tests.cpp)
+        target_link_libraries(stxlib_exception_reserve_tests PRIVATE stxlib::boundary Threads::Threads)
+        target_include_directories(stxlib_exception_reserve_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+        target_compile_options(stxlib_exception_reserve_tests PRIVATE ${stxlib_test_warnings})
+        add_test(NAME stxlib_exception_reserve_tests COMMAND stxlib_exception_reserve_tests)
     endif()
 
     # Two modules, one state (tests/two_module_tests.cpp): a shared library
@@ -3401,6 +3828,11 @@ if(STXLIB_TESTS)
                 set(stxlib_exception_allowed --allow exception_shadow.cpp --allow optional_copy.cpp
                     --allow current_exception.cpp)
             endif()
+            if(stxlib_own_exceptions)
+                # The runtime itself defines them.
+                list(APPEND stxlib_exception_allowed --allow entries_ --allow frames_macos.cpp --allow frames_elf.cpp
+                    --allow guarded.cpp --allow symbols_itanium.cpp)
+            endif()
             add_test(NAME stxlib_no_exception_symbols
                 COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tools/check_no_exceptions.py
                         --nm ${CMAKE_NM}
@@ -3595,7 +4027,7 @@ install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/third_party/whatwg-entities/LICENSE
 option(STXLIB_MSVC_RUNTIME "Build STXlib's startup shim and C++ runtime for the x64 and arm64 MSVC targets (unproven)" OFF)
 if(STXLIB_MSVC_RUNTIME)
     if(NOT WIN32 OR MINGW OR NOT CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
-        message(FATAL_ERROR "STXLIB_MSVC_RUNTIME is for x86_64-pc-windows-msvc or aarch64-pc-windows-msvc with clang only")
+        message(FATAL_ERROR "STXLIB_MSVC_RUNTIME is for <x86_64|aarch64>-<pc|stx>-windows-msvc with clang only")
     endif()
     # The runtime's thunks and setjmp are assembly (thunks_<arch>.S,
     # setjmp_<arch>.S); a language is enabled in the highest directory that
@@ -3603,9 +4035,110 @@ if(STXLIB_MSVC_RUNTIME)
     include("${CMAKE_CURRENT_SOURCE_DIR}/src/hosted/windows/windows_arch.cmake")
     set(CMAKE_ASM_COMPILER_TARGET "${STXLIB_WINDOWS_TRIPLE}")
     enable_language(ASM)
-    # The startup shim's probes follow STXlib's own tests switch.
+    # The startup shim's probes follow STXlib's own tests switch. They link
+    # Microsoft's vcruntime, which cannot serve the stx target's exceptions.
     set(STXLIB_MSVC_STARTUP_TESTS ${STXLIB_TESTS})
+    if(STXLIB_WINDOWS_STX_EXCEPTIONS)
+        set(STXLIB_MSVC_STARTUP_TESTS OFF)
+    endif()
     add_subdirectory(src/hosted/windows_msvc_startup)
     add_subdirectory(src/hosted/windows/msvc_runtime)
     message(STATUS "STXlib MSVC startup shim and C++ runtime: ON (unproven)")
 endif()
+
+# ---- the ManagedThread safe-point profile (opt-in) ----------------------------
+# The pass plugin content is compiled with (tools/managed_safepoints/
+# README.md) and stxlib_managed_profile(target), which applies it
+# (cmake/StxlibManagedProfile.cmake). The plugin is built as a project of its
+# own against the LLVM of this build's clang (the harness's 23.1.7), with
+# that compiler's own standard library: it is loaded into clang, never
+# linked into a product. Clang-cl loads no plugins, so there is none for
+# Windows; nor for Emscripten or a cross build, whose content compilers are
+# not the host clang the plugin is built for. Where the compiler has the
+# pass built in (our toolchain packages: tools/managed_safepoints/llvm,
+# Windows included) stxlib_managed_profile needs no plugin at all, and the
+# plugin is not built.
+option(STXLIB_MANAGED_SAFEPOINTS "Build the ManagedThread safe-point pass plugin (stxlib_managed_profile)" OFF)
+set(STXLIB_MANAGED_SAFEPOINTS_LLVM_DIR "" CACHE PATH
+    "LLVM's CMake package for the plugin (default: lib/cmake/llvm beside the C++ compiler)")
+set(STXLIB_MANAGED_SAFEPOINTS_PLUGIN "" CACHE INTERNAL "The managed safe-point pass plugin")
+if(STXLIB_MANAGED_SAFEPOINTS)
+    set(stxlib_managed_skip "")
+    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibManagedProfile.cmake")
+    if(STXLIB_MANAGED_SAFEPOINTS_BUILT_IN)
+        set(stxlib_managed_skip "a compiler with the pass built in (no plugin needed)")
+    elseif(WIN32)
+        set(stxlib_managed_skip "Windows (clang-cl loads no pass plugins; use a toolchain with the pass built in)")
+    elseif(STXLIB_HOST_FAMILY STREQUAL "emscripten")
+        set(stxlib_managed_skip "Emscripten")
+    elseif(CMAKE_CROSSCOMPILING)
+        set(stxlib_managed_skip "a cross build")
+    elseif(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        set(stxlib_managed_skip "a compiler other than clang")
+    endif()
+    set(stxlib_managed_llvm_dir "${STXLIB_MANAGED_SAFEPOINTS_LLVM_DIR}")
+    if(stxlib_managed_skip STREQUAL "" AND stxlib_managed_llvm_dir STREQUAL "")
+        get_filename_component(stxlib_managed_compiler "${CMAKE_CXX_COMPILER}" REALPATH)
+        get_filename_component(stxlib_managed_bin "${stxlib_managed_compiler}" DIRECTORY)
+        set(stxlib_managed_llvm_dir "${stxlib_managed_bin}/../lib/cmake/llvm")
+    endif()
+    if(stxlib_managed_skip STREQUAL "" AND NOT EXISTS "${stxlib_managed_llvm_dir}/LLVMConfig.cmake")
+        set(stxlib_managed_skip "no LLVMConfig.cmake in ${stxlib_managed_llvm_dir}")
+    endif()
+    if(STXLIB_MANAGED_SAFEPOINTS_BUILT_IN)
+        message(STATUS "STXLIB_MANAGED_SAFEPOINTS: the compiler has the pass built in; stxlib_managed_profile "
+                       "uses it, and no plugin is built")
+    elseif(NOT stxlib_managed_skip STREQUAL "")
+        message(WARNING "STXLIB_MANAGED_SAFEPOINTS: skipped for ${stxlib_managed_skip}; stxlib_managed_profile "
+                        "builds content uninstrumented")
+    else()
+        include(ExternalProject)
+        set(stxlib_managed_binary "${CMAKE_CURRENT_BINARY_DIR}/managed_safepoints")
+        set(stxlib_managed_plugin
+            "${stxlib_managed_binary}/stxlib_managed_safepoints${CMAKE_SHARED_MODULE_SUFFIX}")
+        set(stxlib_managed_driver "${stxlib_managed_binary}/managed_safepoints_check${CMAKE_EXECUTABLE_SUFFIX}")
+        set(stxlib_managed_arguments
+            "-DLLVM_DIR=${stxlib_managed_llvm_dir}"
+            "-DCMAKE_BUILD_TYPE=Release"
+            "-DCMAKE_C_COMPILER=${CMAKE_C_COMPILER}"
+            "-DCMAKE_CXX_COMPILER=${CMAKE_CXX_COMPILER}")
+        if(CMAKE_OSX_SYSROOT)
+            list(APPEND stxlib_managed_arguments "-DCMAKE_OSX_SYSROOT=${CMAKE_OSX_SYSROOT}")
+        endif()
+        if(CMAKE_OSX_DEPLOYMENT_TARGET)
+            list(APPEND stxlib_managed_arguments "-DCMAKE_OSX_DEPLOYMENT_TARGET=${CMAKE_OSX_DEPLOYMENT_TARGET}")
+        endif()
+        # No CMAKE_CXX_FLAGS: STXlib's own (its libc++, sanitizers) must not
+        # reach a module loaded into clang.
+        ExternalProject_Add(stxlib_managed_safepoints
+            SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tools/managed_safepoints"
+            BINARY_DIR "${stxlib_managed_binary}"
+            CMAKE_ARGS ${stxlib_managed_arguments}
+            BUILD_BYPRODUCTS "${stxlib_managed_plugin}" "${stxlib_managed_driver}"
+            INSTALL_COMMAND ""
+            BUILD_ALWAYS ON)
+        set(STXLIB_MANAGED_SAFEPOINTS_PLUGIN "${stxlib_managed_plugin}" CACHE INTERNAL
+            "The managed safe-point pass plugin")
+        install(FILES "${stxlib_managed_plugin}" DESTINATION ${CMAKE_INSTALL_LIBDIR}/stxlib)
+        if(STXLIB_TESTS)
+            file(GLOB stxlib_managed_tests CONFIGURE_DEPENDS
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/managed_safepoints/tests/*.ll")
+            foreach(stxlib_managed_test IN LISTS stxlib_managed_tests)
+                get_filename_component(stxlib_managed_name "${stxlib_managed_test}" NAME_WE)
+                add_test(NAME stxlib_managed_safepoints_${stxlib_managed_name}
+                         COMMAND "${stxlib_managed_driver}" "${stxlib_managed_test}")
+            endforeach()
+            add_test(NAME stxlib_managed_safepoints_clang
+                     COMMAND ${CMAKE_COMMAND}
+                             "-DCOMPILER=${CMAKE_CXX_COMPILER}"
+                             "-DPLUGIN=${stxlib_managed_plugin}"
+                             "-DSOURCE=${CMAKE_CURRENT_SOURCE_DIR}/tools/managed_safepoints/tests/e2e_content.cpp"
+                             "-DOUTPUT=${stxlib_managed_binary}/e2e_content.ll"
+                             -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/managed_safepoints/tests/clang_profile.cmake")
+        endif()
+        message(STATUS "STXlib managed safe-point plugin: ON (LLVM ${stxlib_managed_llvm_dir})")
+    endif()
+endif()
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibManagedProfile.cmake")
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StxlibManagedProfile.cmake"
+        DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/stxlib)

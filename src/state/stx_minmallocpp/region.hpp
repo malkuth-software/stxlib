@@ -277,7 +277,20 @@ struct Structure final {
 
 extern constinit Structure structure;
 
+#if defined(STXLIB_STATE_PRIVATE)
+// Releases every region and huge mapping and clears the directory
+// (heap.cpp, release_module). The structure lock is held; the structure's
+// own fields are reset by the caller after it lets go.
+void release_regions_locked() noexcept;
+#endif
+
 // ---- operations ----------------------------------------------------------------------
+
+// Releases a reservation made by os::reserve(bytes, alignment); stops the
+// process (integrity_stop, released_unreserved) when the host shows the
+// address is not one, since every address released is one the allocator
+// recorded.
+void release_reservation(void* address, usize bytes, usize alignment) noexcept;
 
 // Takes `count` slices whose first slice index is a multiple of
 // `alignment_slices` (a power of two; 1 for no alignment), committing the

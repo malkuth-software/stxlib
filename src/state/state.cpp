@@ -4,7 +4,8 @@
 // CMakeLists.txt).
 //
 // Per-thread state (layout 10; notes planning/stages/E-thread-records.md):
-// the only thread_local is the Anchor below, trivially destructible
+// the thread_locals are the Anchor below and the ManagedThread profile's
+// poll words (core/managed_poll.hpp), both trivially destructible
 // (decision 2026-11-15, rule 2). On a thread's first touch, the block
 // holding its ThreadState and its consumer records is allocated through
 // the allocator (allocator.cpp), which never unwinds, linked into the
@@ -46,9 +47,13 @@
 
 #include "state/state.hpp"
 
+#include "core/managed_poll.hpp"
+#include "stxlib/module_release.hpp"
+
 #include "hosted/stack_bounds_backend.hpp"
 #include "hosted/thread_exit_backend.hpp"
 #include "stxlib/detail/early_exit.hpp"
+#include "stxlib/tracing_marks.hpp"
 #include "stxlib/view.hpp"
 
 #include <atomic>
@@ -87,12 +92,36 @@ struct Anchor final {
 };
 
 static_assert(std::is_trivially_destructible_v<Anchor>, "rule 2: every thread_local is trivially destructible");
-static_assert(sizeof(Anchor) <= 2112,
-              "the anchor (2,072 bytes by state.hpp's arithmetic, and hook_refused with its padding) is the only TLS "
+static_assert(sizeof(Anchor) <= 2120,
+              "the anchor (2,112 bytes by state.hpp's arithmetic, and hook_refused with its padding) is the only TLS "
               "stxlib_state adds per thread");
 
 constinit thread_local Anchor anchor{};
 constinit ProcessState process_state_instance{};
+
+} // namespace
+
+} // namespace stxlib::state
+
+// The ManagedThread profile's per-thread words (core/managed_poll.hpp): the
+// second thread_local of stxlib_state, trivially destructible and
+// constant-initialised to zero, defined here once for every module, since
+// the pass reads it by its name from content in any of them, with default
+// visibility. Not on Windows, which exports no thread_local from a DLL: a
+// run's record is its slot's there, reached through a per-module pointer
+// (core/managed_poll.hpp, core/managed_thread.cpp).
+static_assert(std::is_trivially_destructible_v<stxlib::managed_poll::Words>,
+              "rule 2: every thread_local is trivially destructible");
+#if !defined(_WIN32)
+extern "C" {
+__attribute__((visibility("default"))) constinit thread_local stxlib::managed_poll::Words
+    stxlib_managed_poll_words{};
+}
+#endif
+
+namespace stxlib::state {
+
+namespace {
 
 // ---- the debugger anchor (stxlib/debugger_anchor.hpp) -----------------------------
 
@@ -427,7 +456,8 @@ ThreadState* thread_state(const u32 expected_layout) noexcept {
     return result;
 }
 
-ThreadFlags* thread_flags(const u32 expected_layout) noexcept {
+// The trace's engine calls it from inside any function.
+STXLIB_UNTRACED ThreadFlags* thread_flags(const u32 expected_layout) noexcept {
     if (expected_layout != layout_key) return nullptr;
     ThreadFlags* const result = &anchor.flags;
     return result;
@@ -436,6 +466,18 @@ ThreadFlags* thread_flags(const u32 expected_layout) noexcept {
 ProcessState* process_state(const u32 expected_layout) noexcept {
     if (expected_layout != layout_key) return nullptr;
     ProcessState* const result = &process_state_instance;
+    return result;
+}
+
+STXLIB_UNTRACED u64 issue_thread_identity(const u32 expected_layout) noexcept {
+    if (expected_layout != layout_key) refuse_layout(layout_refusal);
+    std::atomic<u64>& last = process_state_instance.last_thread_identity;
+    u64 value = last.load(std::memory_order_relaxed);
+    for (;;) {
+        if (value >= last_issued_identity) return 0;
+        if (last.compare_exchange_weak(value, value + 1, std::memory_order_relaxed)) break;
+    }
+    const u64 result = value + 1;
     return result;
 }
 
@@ -585,6 +627,68 @@ void end_thread(void* const armed) noexcept {
     release_bytes(block);
 }
 
+#if defined(STXLIB_STATE_PRIVATE)
+// A private module's end (stxlib/module_release.hpp). The thread blocks are
+// not walked: each lives in the allocator's memory, which goes back whole
+// below, and their records' release callbacks are this module's own code,
+// which nothing will run again. Only what the host still holds is undone:
+// the thread-exit hook first, so that no thread exiting meanwhile is
+// handed a block that is about to go, then the allocator. The registry and
+// the calling thread's anchor start again empty, so a late first touch
+// (a static destructor that runs after this one) makes a fresh block.
+void release_private_module() noexcept {
+    if (thread_exit_backend::process_ending()) return;
+    thread_exit_backend::release_hook();
+    {
+        const FlagLock lock(registry_lock);
+        registry_head = nullptr;
+    }
+    anchor.block = nullptr;
+    anchor.flags.phase = ThreadPhase::none;
+    release_allocator_module();
+}
+#endif
+
 } // namespace detail
 
 } // namespace stxlib::state
+
+namespace stxlib {
+
+#if defined(STXLIB_STATE_PRIVATE)
+namespace {
+
+// Set by permit_module_release, cleared by hold_module_release.
+constinit std::atomic<bool> module_release_permitted{false};
+
+// The module-end object (stxlib/module_release.hpp, "When"): constant-
+// initialised, so it exists before any static constructor runs; its
+// destructor runs with the module's static destructors, at its unload.
+struct PrivateModuleEnd final {
+    constexpr PrivateModuleEnd() noexcept = default;
+    ~PrivateModuleEnd() {
+        if (!module_release_permitted.load(std::memory_order_acquire)) return;
+        state::detail::release_private_module();
+    }
+    PrivateModuleEnd(const PrivateModuleEnd&) = delete;
+    PrivateModuleEnd& operator=(const PrivateModuleEnd&) = delete;
+};
+
+constinit const PrivateModuleEnd private_module_end{};
+
+} // namespace
+
+void permit_module_release_t::operator()() const noexcept { module_release_permitted.store(true, std::memory_order_release); }
+
+void hold_module_release_t::operator()() const noexcept { module_release_permitted.store(false, std::memory_order_release); }
+
+bool module_state_private_t::operator()() const noexcept { return true; }
+#else
+void permit_module_release_t::operator()() const noexcept {}
+
+void hold_module_release_t::operator()() const noexcept {}
+
+bool module_state_private_t::operator()() const noexcept { return false; }
+#endif
+
+} // namespace stxlib

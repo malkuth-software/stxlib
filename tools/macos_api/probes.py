@@ -28,6 +28,7 @@ writes leaves the Mac; the generator keeps only the facts parsed here:
   used method's type encoding.
 """
 
+import concurrent.futures
 import json
 import os
 import pathlib
@@ -88,10 +89,12 @@ class Toolchain:
         return flags
 
 
-def umbrella_text(headers: Iterable[str]) -> str:
+def umbrella_text(headers: Iterable[str], plain: Iterable[str]) -> str:
+    """Every header; those outside `plain` hold Objective-C and are read in Objective-C++ only."""
+    headers, plain = sorted(headers), set(plain)
     lines = ['// The SDK headers our sources include (tools/macos_api/roots.txt), for the probes.']
-    for header in sorted(headers):
-        lines.append('#include <%s>' % header)
+    lines += ['#include <%s>' % header for header in headers if header in plain]
+    lines += ['#ifdef __OBJC__'] + ['#include <%s>' % header for header in headers if header not in plain] + ['#endif']
     return '\n'.join(lines) + '\n'
 
 
@@ -118,6 +121,24 @@ def existing_headers(sdk: str, headers: Iterable[str]) -> list:
     return found
 
 
+def self_contained(toolchain: 'Toolchain', headers: Iterable[str], work: pathlib.Path, language: str) -> list:
+    """The headers that compile when included alone in `language`. In Objective-C++ the others are parts another header includes in
+    its own order (unwind.h's unwind_itanium.h and unwind_arm_ehabi.h, one per ABI), so the umbrella
+    leaves them to it."""
+    def compiles(entry: tuple) -> bool:
+        index, header = entry
+        source = work / ('alone-%d.mm' % index)
+        source.write_text('#include <%s>\n' % header, encoding='utf-8')
+        result = run([toolchain.clangxx] + toolchain.compile_flags('arm64', language) +
+                     ['-fsyntax-only', str(source)], check=False)
+        source.unlink()
+        return result.returncode == 0
+    listed = sorted(headers)
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        kept = list(pool.map(compiles, enumerate(listed)))
+    return [header for header, keep in zip(listed, kept) if keep]
+
+
 def ast_dump(toolchain: Toolchain, arch: str, language: str, umbrella: pathlib.Path,
              out: pathlib.Path) -> pathlib.Path:
     run([toolchain.clangxx] + toolchain.compile_flags(arch, language) +
@@ -139,6 +160,16 @@ def parse_macro_definitions(text: str) -> dict:
         if match:
             macros[match.group(1)] = {'file': current, 'function_like': match.group(2) is not None}
     return macros
+
+
+def predefined_macros(toolchain: Toolchain, architectures: Iterable[str]) -> set:
+    """What the compiler defines before any header, in either language: never ours to define."""
+    names = set()
+    for arch in architectures:
+        for language in ('objc', 'plain'):
+            output = run([toolchain.clangxx] + toolchain.compile_flags(arch, language) + ['-E', '-dM', '/dev/null']).stdout
+            names |= {line.split()[1].split('(')[0] for line in output.decode('utf-8').splitlines() if line.startswith('#define ')}
+    return names
 
 
 def macro_names(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: pathlib.Path) -> dict:

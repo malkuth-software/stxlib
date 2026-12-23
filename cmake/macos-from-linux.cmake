@@ -1,5 +1,5 @@
 # STXlib and its consumers for macOS 14.0 and later, arm64 (arm64-apple-macos14.0)
-# and x86_64 (x86_64-apple-macos14.0), built on Linux or Windows with LLVM's
+# and x86_64 (x86_64-apple-macos14.0), built on Linux, Windows or a Mac with LLVM's
 # tools and no Apple SDK on the build host: the Go method (CrossCompileOSX
 # provenance/policy.json, amendment 4; owner, 2026-12-15). Every header and
 # library description the build reads is STXlib's:
@@ -100,7 +100,7 @@ set(CMAKE_OSX_DEPLOYMENT_TARGET "${STXMAC_MINIMUM}" CACHE STRING "Minimum macOS 
 file(READ "${STXMAC_API}/GENERATION.json" _stxmac_generation)
 string(JSON STXMAC_SDK_VERSION GET "${_stxmac_generation}" sdk_version)
 set(_stxmac_sysroot "${STXMAC_WORK}/sysroot")
-set(_stxmac_settings "{\n  \"CanonicalName\": \"macosx${STXMAC_SDK_VERSION}\",\n  \"Version\": \"${STXMAC_SDK_VERSION}\",\n"
+string(CONCAT _stxmac_settings "{\n  \"CanonicalName\": \"macosx${STXMAC_SDK_VERSION}\",\n  \"Version\": \"${STXMAC_SDK_VERSION}\",\n"
                      "  \"MaximumDeploymentTarget\": \"${STXMAC_SDK_VERSION}.99\"\n}\n")
 file(CONFIGURE OUTPUT "${_stxmac_sysroot}/SDKSettings.json" CONTENT "${_stxmac_settings}" @ONLY)
 set(CMAKE_OSX_SYSROOT "${_stxmac_sysroot}" CACHE PATH "The build's sysroot: SDKSettings.json only (cmake/macos-from-linux.cmake)" FORCE)
@@ -112,11 +112,28 @@ if(STXMAC_LLVM_BIN)
 endif()
 find_program(_stxmac_clang NAMES clang HINTS ${_stxmac_hints} REQUIRED)
 get_filename_component(_stxmac_bin "${_stxmac_clang}" DIRECTORY)
-foreach(_stxmac_tool clang++ ld64.lld llvm-ar llvm-ranlib llvm-nm llvm-otool llvm-install-name-tool llvm-strip
-        llvm-lipo)
+# llvm-otool is llvm-objdump and llvm-install-name-tool is llvm-objcopy under
+# another name; a package without the second names gets them in this build.
+foreach(_stxmac_pair llvm-otool:llvm-objdump llvm-install-name-tool:llvm-objcopy)
+    string(REPLACE ":" ";" _stxmac_pair "${_stxmac_pair}")
+    list(GET _stxmac_pair 0 _stxmac_alias)
+    list(GET _stxmac_pair 1 _stxmac_program)
+    find_program(_stxmac_alias_of NAMES ${_stxmac_program} HINTS "${_stxmac_bin}" NO_CACHE REQUIRED NO_DEFAULT_PATH)
+    get_filename_component(_stxmac_suffix "${_stxmac_alias_of}" LAST_EXT)
+    if(NOT CMAKE_HOST_WIN32)
+        set(_stxmac_suffix "")
+    endif()
+    if(NOT EXISTS "${_stxmac_bin}/${_stxmac_alias}${_stxmac_suffix}")
+        file(MAKE_DIRECTORY "${STXMAC_WORK}/tools")
+        file(CREATE_LINK "${_stxmac_alias_of}" "${STXMAC_WORK}/tools/${_stxmac_alias}${_stxmac_suffix}"
+             SYMBOLIC COPY_ON_ERROR)
+    endif()
+    unset(_stxmac_alias_of)
+endforeach()
+foreach(_stxmac_tool clang++ ld64.lld llvm-ar llvm-ranlib llvm-nm llvm-otool llvm-install-name-tool llvm-strip)
     string(MAKE_C_IDENTIFIER "${_stxmac_tool}" _stxmac_variable)
-    find_program(_stxmac_${_stxmac_variable} NAMES ${_stxmac_tool} HINTS "${_stxmac_bin}" ${_stxmac_hints} REQUIRED
-                 NO_DEFAULT_PATH)
+    find_program(_stxmac_${_stxmac_variable} NAMES ${_stxmac_tool} HINTS "${_stxmac_bin}" ${_stxmac_hints}
+                 "${STXMAC_WORK}/tools" REQUIRED NO_DEFAULT_PATH)
 endforeach()
 find_program(_stxmac_python NAMES python3 REQUIRED)
 set(CMAKE_C_COMPILER "${_stxmac_clang}")
@@ -134,7 +151,6 @@ set(CMAKE_STRIP "${_stxmac_llvm_strip}" CACHE FILEPATH "llvm-strip (cmake/macos-
 set(CMAKE_LINKER "${_stxmac_ld64_lld}" CACHE FILEPATH "ld64.lld (cmake/macos-from-linux.cmake)" FORCE)
 set(CMAKE_INSTALL_NAME_TOOL "${_stxmac_llvm_install_name_tool}" CACHE FILEPATH "llvm-install-name-tool" FORCE)
 set(CMAKE_OTOOL "${_stxmac_llvm_otool}" CACHE FILEPATH "llvm-otool" FORCE)
-set(CMAKE_LIPO "${_stxmac_llvm_lipo}" CACHE FILEPATH "llvm-lipo" FORCE)
 # Darwin archives (llvm-ar writes GNU archives on Linux by default), and a
 # ranlib without Apple's cctools options (cmake/macos-from-linux-rules.cmake,
 # read after CMake's Darwin platform rules).
@@ -143,13 +159,22 @@ set(CMAKE_USER_MAKE_RULES_OVERRIDE "${CMAKE_CURRENT_LIST_DIR}/macos-from-linux-r
 # --- the headers -----------------------------------------------------------------
 execute_process(COMMAND "${_stxmac_clang}" -print-resource-dir OUTPUT_VARIABLE _stxmac_resource
                 OUTPUT_STRIP_TRAILING_WHITESPACE COMMAND_ERROR_IS_FATAL ANY)
-set(_stxmac_c "--no-default-config -nostdinc -isystem \"${_stxmac_resource}/include\" -isystem \"${STXMAC_API}/include\"")
-set(_stxmac_cxx "--no-default-config -nostdinc -nostdinc++")
+# clang takes its default linker version from the machine it was built on, and
+# chooses how it calls Objective-C methods by it: named here (SDK 15.4's own),
+# so every build machine compiles the same code.
+set(_stxmac_driver "--no-default-config -mlinker-version=1167")
+set(_stxmac_c "${_stxmac_driver} -nostdinc -isystem \"${_stxmac_resource}/include\" -isystem \"${STXMAC_API}/include\"")
+set(_stxmac_cxx "${_stxmac_driver} -nostdinc -nostdinc++")
 if(STXMAC_RUNTIMES_PREFIX)
     file(TO_CMAKE_PATH "${STXMAC_RUNTIMES_PREFIX}" STXMAC_RUNTIMES_PREFIX)
     set(_stxmac_cxx "${_stxmac_cxx} -isystem \"${STXMAC_RUNTIMES_PREFIX}/include/c++/v1\"")
 endif()
 set(_stxmac_cxx "${_stxmac_cxx} -isystem \"${_stxmac_resource}/include\" -isystem \"${STXMAC_API}/include\"")
+if(STXMAC_RUNTIMES_PREFIX)
+    # libunwind's own headers (libunwind.h, mach-o/compact_unwind_encoding.h), after every other.
+    set(_stxmac_c "${_stxmac_c} -isystem \"${STXMAC_RUNTIMES_PREFIX}/include\"")
+    set(_stxmac_cxx "${_stxmac_cxx} -isystem \"${STXMAC_RUNTIMES_PREFIX}/include\"")
+endif()
 set(CMAKE_C_FLAGS_INIT "${_stxmac_c}")
 set(CMAKE_ASM_FLAGS_INIT "${_stxmac_c}")
 set(CMAKE_OBJC_FLAGS_INIT "${_stxmac_c} -fno-objc-msgsend-class-selector-stubs")
@@ -168,7 +193,9 @@ foreach(_stxmac_find_root IN LISTS STXMAC_FIND_ROOTS)
     file(TO_CMAKE_PATH "${_stxmac_find_root}" _stxmac_find_root)
     list(APPEND CMAKE_FIND_ROOT_PATH "${_stxmac_find_root}")
 endforeach()
-set(CMAKE_SYSTEM_FRAMEWORK_PATH "/frameworks")
+# CMAKE_FRAMEWORK_PATH and not the SYSTEM one, which CMake's Darwin platform
+# file sets after this.
+set(CMAKE_FRAMEWORK_PATH "/frameworks")
 set(CMAKE_SYSTEM_PREFIX_PATH "/")
 set(CMAKE_FIND_FRAMEWORK FIRST)
 set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
@@ -188,13 +215,13 @@ foreach(_stxmac_required include/c++/v1/__config_site lib/libc++.a lib/libc++abi
                             "build it with tools/macos_runtimes/build_runtimes.sh")
     endif()
 endforeach()
-set(_stxmac_link "--no-default-config -fuse-ld=lld --ld-path=\"${_stxmac_ld64_lld}\" -nostdlib -Wl,-adhoc_codesign "
-                 "-Wl,-headerpad_max_install_names")
+string(CONCAT _stxmac_link "--no-default-config -fuse-ld=lld --ld-path=\"${_stxmac_ld64_lld}\" -nostdlib -Wl,-adhoc_codesign "
+              "-Wl,-headerpad_max_install_names")
 set(CMAKE_EXE_LINKER_FLAGS_INIT "${_stxmac_link}")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "${_stxmac_link}")
 set(CMAKE_MODULE_LINKER_FLAGS_INIT "${_stxmac_link}")
 set(CMAKE_LINKER_TYPE LLD)
-set(_stxmac_runtime_archives "\"${STXMAC_RUNTIMES_PREFIX}/lib/libc++.a\" \"${STXMAC_RUNTIMES_PREFIX}/lib/libc++abi.a\" "
+string(CONCAT _stxmac_runtime_archives "\"${STXMAC_RUNTIMES_PREFIX}/lib/libc++.a\" \"${STXMAC_RUNTIMES_PREFIX}/lib/libc++abi.a\" "
                              "\"${STXMAC_RUNTIMES_PREFIX}/lib/libunwind.a\" \"${STXMAC_RUNTIMES_PREFIX}/lib/libclang_rt.osx.a\"")
 set(_stxmac_c_archives "\"${STXMAC_RUNTIMES_PREFIX}/lib/libclang_rt.osx.a\"")
 set(CMAKE_C_STANDARD_LIBRARIES_INIT "${_stxmac_c_archives}")
@@ -207,5 +234,16 @@ set(_stxmac_launcher "${_stxmac_python}" -I "${_stxmac_root}/tools/macos_api/lin
 foreach(_stxmac_lang C CXX OBJC OBJCXX)
     set(CMAKE_${_stxmac_lang}_LINKER_LAUNCHER "${_stxmac_launcher}")
 endforeach()
+# libSystem's stub with every function the generated declarations carry, for a nested build that links
+# without the launcher to ask which functions exist (Meson's has_function; a CMake project's own checks
+# go through the launcher). Nothing that ships is linked with it.
+set(STXMAC_SYSTEM_STUB "${STXMAC_WORK}/libSystem.tbd")
+get_property(_stxmac_in_try_compile GLOBAL PROPERTY IN_TRY_COMPILE)
+if(NOT _stxmac_in_try_compile)
+    execute_process(COMMAND "${_stxmac_python}" -I "${_stxmac_root}/tools/macos_api/link_by_name.py"
+                            --table "${STXMAC_API}/install_names.json" --arch "${STXMAC_ARCH}"
+                            --minimum "${STXMAC_MINIMUM}" --stub "${STXMAC_SYSTEM_STUB}"
+                    COMMAND_ERROR_IS_FATAL ANY)
+endif()
 # A static C++ runtime, as on GUI.Forms' other targets (cmake/llvm.cmake).
 set(GUI_FORMS_STATIC_CXX_RUNTIME ON CACHE BOOL "The C++ runtime is linked statically" FORCE)

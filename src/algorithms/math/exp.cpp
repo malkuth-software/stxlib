@@ -2,6 +2,7 @@
 // in exp_core.hpp.
 
 #include "stxlib/math.hpp"
+#include "stxlib/tracing_marks.hpp"
 
 #include "exp_core.hpp"
 
@@ -48,7 +49,7 @@ double exp_outside(const double x) noexcept {
 } // namespace detail
 
 // e^x for a double (contract in stxlib/math.hpp).
-double exp(const double x) noexcept {
+STXLIB_UNTRACED double exp(const double x) noexcept {
     if (!detail::exp_fast_path(x)) return detail::exp_outside(x);
     double head = 0.0;
     double tail = 0.0;

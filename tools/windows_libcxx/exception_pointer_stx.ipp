@@ -54,9 +54,11 @@ exception_ptr current_exception() noexcept {
 }
 
 [[noreturn]] void rethrow_exception(exception_ptr value) {
+#if !__is_target_vendor(stx) // there the runtime stops the program and says why, as on every platform
     if (!value) {
         throw bad_exception();
     }
+#endif
     stxlib::msvc_runtime::rethrow_captured(value.__ptr_);
 }
 nested_exception::nested_exception() noexcept : __ptr_(current_exception()) {}

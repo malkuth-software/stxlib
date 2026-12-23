@@ -54,6 +54,7 @@
 
 #include "core/host_failure.hpp"
 #include "core/io/io_state.hpp"
+#include "core/managed_runtime.hpp"
 #include "hosted/io_backend.hpp"
 
 #include <cstdint>
@@ -201,11 +202,42 @@ void complete_now(LoopState& loop, Pending& pending, const u32 slot) noexcept {
     return result;
 }
 
+// The run's ledger (managed_runtime.hpp), as io_posix keeps it: every
+// handle this module opens is recorded on a ManagedThread, in the same
+// critical step as the host's open (the caller's CriticalScope), and every
+// close asks first, since a killed run's root may have closed it already.
+// `made` is the host's result, `failed` its failure value: the handle, or
+// `failed` with the last error ERROR_TOO_MANY_OPEN_FILES when the ledger
+// was full (the handle then closed unrecorded).
+[[nodiscard]] HANDLE recorded(const HANDLE made, const HANDLE failed) noexcept {
+    if (made == failed) return made;
+    if (managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(made)))) {
+        return made;
+    }
+    static_cast<void>(::CloseHandle(made));
+    ::SetLastError(ERROR_TOO_MANY_OPEN_FILES);
+    return failed;
+}
+
+// The failure kind of an open: limit_exceeded for a full table.
+[[nodiscard]] ErrorKind open_failure_kind(const DWORD error) noexcept {
+    const ErrorKind result = error == ERROR_TOO_MANY_OPEN_FILES ? ErrorKind::limit_exceeded : ErrorKind::foreign_failure;
+    return result;
+}
+
+void close_ledgered(const HANDLE handle) noexcept {
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(reinterpret_cast<uptr>(handle)))) {
+        return;
+    }
+    static_cast<void>(::CloseHandle(handle));
+}
+
 void close_kind(const i64 handle, const HandleKind kind) noexcept {
     if (kind == HandleKind::socket) {
+        if (!managed::ledger_closed(managed::LedgerKind::socket, static_cast<u64>(handle))) return;
         static_cast<void>(::closesocket(socket_of(handle)));
     } else {
-        static_cast<void>(::CloseHandle(handle_of(handle)));
+        close_ledgered(handle_of(handle));
     }
 }
 
@@ -288,8 +320,10 @@ void close_kind(const i64 handle, const HandleKind kind) noexcept {
                                    const DWORD instances) noexcept {
     const DWORD open_mode = PIPE_ACCESS_DUPLEX | FILE_FLAG_OVERLAPPED | (first ? FILE_FLAG_FIRST_PIPE_INSTANCE : 0);
     const DWORD pipe_mode = PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS;
-    const HANDLE result =
-        ::CreateNamedPipeW(name, open_mode, pipe_mode, instances, 64 * 1024, 64 * 1024, 0, &own.attributes);
+    const managed::CriticalScope step;
+    const HANDLE result = recorded(
+        ::CreateNamedPipeW(name, open_mode, pipe_mode, instances, 64 * 1024, 64 * 1024, 0, &own.attributes),
+        INVALID_HANDLE_VALUE);
     return result;
 }
 
@@ -336,14 +370,15 @@ usize record_bytes(const u32 streams, const u32 listeners) noexcept {
 }
 
 OperationStatus open(LoopState& loop) noexcept {
-    const HANDLE port = ::CreateIoCompletionPort(INVALID_HANDLE_VALUE, nullptr, 0, 1);
+    const managed::CriticalScope step;
+    const HANDLE port = recorded(::CreateIoCompletionPort(INVALID_HANDLE_VALUE, nullptr, 0, 1), nullptr);
     if (port == nullptr) {
-        return host_failure::failed(ErrorKind::foreign_failure, "stxlib.io.create", HostCode::none,
-                                    error_code(::GetLastError()));
+        const DWORD error = ::GetLastError();
+        return host_failure::failed(open_failure_kind(error), "stxlib.io.create", HostCode::none, error_code(error));
     }
     const DWORD error = build_security(loop_record(loop));
     if (error != 0) {
-        static_cast<void>(::CloseHandle(port));
+        close_ledgered(port);
         return host_failure::failed(ErrorKind::foreign_failure, "stxlib.io.create", HostCode::none, error_code(error));
     }
     loop.poller.handle = value_of(port);
@@ -353,7 +388,7 @@ OperationStatus open(LoopState& loop) noexcept {
 void close(LoopState& loop) noexcept {
     const HANDLE port = port_of(loop);
     loop.poller.handle = -1;
-    if (port != nullptr) static_cast<void>(::CloseHandle(port));
+    if (port != nullptr) close_ledgered(port);
 }
 
 OperationResult<u32> wait(LoopState& loop, const bool block) noexcept {
@@ -681,12 +716,12 @@ OperationStatus listen(LoopState& loop, const u32 listener, const TextView name)
     if (instance == INVALID_HANDLE_VALUE) {
         const DWORD error = ::GetLastError();
         const bool taken = error == ERROR_ACCESS_DENIED || error == ERROR_PIPE_BUSY;
-        return host_failure::failed(taken ? ErrorKind::limit_exceeded : ErrorKind::foreign_failure, operation,
+        return host_failure::failed(taken ? ErrorKind::limit_exceeded : open_failure_kind(error), operation,
                                     taken ? HostCode::busy : HostCode::none, error_code(error));
     }
     const DWORD error = associate(loop, instance);
     if (error != 0) {
-        static_cast<void>(::CloseHandle(instance));
+        close_ledgered(instance);
         return host_failure::failed(ErrorKind::foreign_failure, operation, HostCode::none, error_code(error));
     }
     TokenRecord& record = token_record(loop, loop.limits.streams + listener);
@@ -720,7 +755,7 @@ AcceptStep accept(LoopState& loop, const u32 listener) noexcept {
         }
         const DWORD error = associate(loop, instance);
         if (error != 0) {
-            static_cast<void>(::CloseHandle(instance));
+            close_ledgered(instance);
             result.kind = AcceptStep::Kind::failed;
             result.code = error_code(error);
             return result;
@@ -786,7 +821,7 @@ void close_listener(LoopState& loop, const u32 listener) noexcept {
     record.instance = nullptr;
     record.connected = 0;
     loop.listeners[listener].handle = -1;
-    if (instance != nullptr) static_cast<void>(::CloseHandle(instance));
+    if (instance != nullptr) close_ledgered(instance);
 }
 
 OperationResult<i64> connect_local(const TextView name) noexcept {
@@ -799,8 +834,10 @@ OperationResult<i64> connect_local(const TextView name) noexcept {
     // SECURITY_IDENTIFICATION: the server may learn who we are, never act
     // as us.
     const DWORD flags = FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION;
-    const HANDLE client =
-        ::CreateFileW(units, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, flags, nullptr);
+    const managed::CriticalScope step;
+    const HANDLE client = recorded(
+        ::CreateFileW(units, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, flags, nullptr),
+        INVALID_HANDLE_VALUE);
     if (client == INVALID_HANDLE_VALUE) {
         const DWORD error = ::GetLastError();
         if (error == ERROR_PIPE_BUSY) {
@@ -808,14 +845,14 @@ OperationResult<i64> connect_local(const TextView name) noexcept {
                 host_failure::record(ErrorKind::limit_exceeded, operation, HostCode::busy, error_code(error)));
         }
         return OperationResult<i64>::failure(
-            host_failure::record(ErrorKind::foreign_failure, operation, HostCode::none, error_code(error)));
+            host_failure::record(open_failure_kind(error), operation, HostCode::none, error_code(error)));
     }
     // The user's own: a server of another user (a squatter) hears nothing.
     alignas(8) Byte room[user_bytes];
     const PSID own = token_user(::GetCurrentProcess(), room);
     ULONG server = 0;
     if (own == nullptr || ::GetNamedPipeServerProcessId(client, &server) == FALSE || !same_user(server, own)) {
-        static_cast<void>(::CloseHandle(client));
+        close_ledgered(client);
         return OperationResult<i64>::failure(
             host_failure::record(ErrorKind::permission_denied, operation, HostCode::none));
     }
@@ -850,16 +887,21 @@ OperationResult<HandlePair> open_pair(LoopState& loop) noexcept {
             const DWORD error = ::GetLastError();
             if (error == ERROR_ACCESS_DENIED || error == ERROR_PIPE_BUSY) continue;
             return OperationResult<HandlePair>::failure(
-                host_failure::record(ErrorKind::foreign_failure, operation, HostCode::none, error_code(error)));
+                host_failure::record(open_failure_kind(error), operation, HostCode::none, error_code(error)));
         }
-        const HANDLE client = ::CreateFileW(units, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+        HANDLE client = INVALID_HANDLE_VALUE;
+        {
+            const managed::CriticalScope step;
+            client = recorded(::CreateFileW(units, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
                                             FILE_FLAG_OVERLAPPED | SECURITY_SQOS_PRESENT | SECURITY_IDENTIFICATION,
-                                            nullptr);
+                                            nullptr),
+                              INVALID_HANDLE_VALUE);
+        }
         if (client == INVALID_HANDLE_VALUE) {
             const DWORD error = ::GetLastError();
-            static_cast<void>(::CloseHandle(server));
+            close_ledgered(server);
             return OperationResult<HandlePair>::failure(
-                host_failure::record(ErrorKind::foreign_failure, operation, HostCode::none, error_code(error)));
+                host_failure::record(open_failure_kind(error), operation, HostCode::none, error_code(error)));
         }
         // The client is connected already, so the server's connect answers
         // ERROR_PIPE_CONNECTED at once and lends nothing.
@@ -881,8 +923,8 @@ OperationResult<HandlePair> open_pair(LoopState& loop) noexcept {
             DWORD ignored = 0;
             static_cast<void>(::GetOverlappedResult(server, &overlapped, &ignored, TRUE));
         }
-        static_cast<void>(::CloseHandle(client));
-        static_cast<void>(::CloseHandle(server));
+        close_ledgered(client);
+        close_ledgered(server);
         if (error != ERROR_PIPE_CONNECTED) {
             return OperationResult<HandlePair>::failure(
                 host_failure::record(ErrorKind::foreign_failure, operation, HostCode::none, error_code(error)));

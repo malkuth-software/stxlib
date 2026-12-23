@@ -45,6 +45,7 @@ import json
 import os
 import pathlib
 import platform
+import plistlib
 import re
 import shutil
 import subprocess
@@ -67,6 +68,9 @@ RESOURCE_HEADERS = {
     'arm_acle.h', 'arm_fp16.h', 'arm_bf16.h', 'arm_sve.h', 'arm_sme.h', 'immintrin.h', 'x86intrin.h',
     'emmintrin.h', 'xmmintrin.h', 'pmmintrin.h', 'tmmintrin.h', 'smmintrin.h', 'nmmintrin.h', 'wmmintrin.h',
     'avxintrin.h', 'avx2intrin.h', 'intrin.h', 'stdckdint.h', '__stddef_max_align_t.h',
+    # The runtimes' own, built from LLVM's source with the target's libc++ (tools/macos_runtimes).
+    'libunwind.h', '__libunwind_config.h', 'unwind_itanium.h', 'unwind_arm_ehabi.h',
+    'mach-o/compact_unwind_encoding.h',
 }
 # What the compiler emits calls or references to without any header naming them (ARC, blocks,
 # literals, message sends, stack protection, thread-local variables, @available): their
@@ -94,6 +98,15 @@ RUNTIME_SYMBOLS = [
     '__dyld_get_image_header', '__dyld_image_count', '__dyld_get_image_vmaddr_slide', '__dyld_find_unwind_sections',
     '___error', '_dladdr', '_dlsym', '_dlopen', '_dlclose', '_dlerror', '__availability_version_check',
     '_dispatch_once', '_dispatch_once_f',
+    # Constant collections and numbers, and what an Objective-C type is caught by.
+    '___kCFBooleanTrue', '___kCFBooleanFalse', '___NSArray0__struct', '___NSDictionary0__struct',
+    '_OBJC_CLASS_$_NSConstantArray', '_OBJC_CLASS_$_NSConstantDictionary',
+    '_OBJC_CLASS_$_NSConstantIntegerNumber', '_OBJC_CLASS_$_NSConstantFloatNumber',
+    '_OBJC_CLASS_$_NSConstantDoubleNumber', '_objc_ehtype_vtable', '_OBJC_EHTYPE_id',
+    # libSystem's, which no SDK header declares; STXlib declares them itself (atomic_wait_macos.cpp).
+    '___ulock_wait', '___ulock_wake',
+    # libSystem's too, declared by the program that reads it (environ(7)).
+    '_environ',
 ]
 RUNTIME_SYMBOLS_X86_64 = ['_objc_msgSend_stret', '_objc_msgSend_fpret', '_objc_msgSend_fp2ret',
                           '_objc_msgSendSuper2_stret']
@@ -104,6 +117,8 @@ MEMBER_MACRO = re.compile(r'[a-z]{1,6}_[a-z][a-z0-9_]*')
 HELPERS = {
     'NSMakeRect': {'body': '{result} r; r.origin.x = {0}; r.origin.y = {1}; r.size.width = {2}; r.size.height = {3}; return r;'},
     'CGRectMake': {'body': '{result} r; r.origin.x = {0}; r.origin.y = {1}; r.size.width = {2}; r.size.height = {3}; return r;'},
+    'NSEdgeInsetsMake': {'body': '{result} e; e.top = {0}; e.left = {1}; e.bottom = {2}; e.right = {3}; return e;'},
+    'NSRectToCGRect': {'body': 'return {0};'},
     'NSMakePoint': {'body': '{result} p; p.x = {0}; p.y = {1}; return p;'},
     'CGPointMake': {'body': '{result} p; p.x = {0}; p.y = {1}; return p;'},
     'NSMakeSize': {'body': '{result} s; s.width = {0}; s.height = {1}; return s;'},
@@ -130,7 +145,10 @@ HELPERS = {
 }
 # Function-like macros we write ourselves, each solved from the SDK macro's observed behaviour:
 # `bits` and `predicate` over every 16-bit input of the argument type, `filler` by sentinels per
-# argument, `lvalue0` by the address its expansion designates.
+# argument, `lvalue0` by the address its expansion designates, `initializer` by the bytes of an
+# object it initializes, `field` by which word of a numbered record it reads; `call` names a library function of the SDK, and the facts program compares
+# what the two calls return; `bitset` by the bit each index sets, clears or reads; `classify` by the
+# answers on CLASSIFY_SAMPLES, which the compiler's own builtin must give too.
 FORMS = {
     'WIFEXITED': {'family': 'predicate', 'argument': 'int'},
     'WEXITSTATUS': {'family': 'bits', 'argument': 'int'},
@@ -147,7 +165,34 @@ FORMS = {
     'EV_SET': {'family': 'filler', 'record': 'struct kevent',
                'arguments': ['uintptr_t', 'short', 'unsigned short', 'unsigned int', 'intptr_t', 'void *']},
     'mach_task_self': {'family': 'lvalue0'},
+    'PTHREAD_MUTEX_INITIALIZER': {'family': 'initializer', 'type': 'pthread_mutex_t'},
+    'PTHREAD_RECURSIVE_MUTEX_INITIALIZER': {'family': 'initializer', 'type': 'pthread_mutex_t'},
+    'PTHREAD_COND_INITIALIZER': {'family': 'initializer', 'type': 'pthread_cond_t'},
+    'PTHREAD_RWLOCK_INITIALIZER': {'family': 'initializer', 'type': 'pthread_rwlock_t'},
+    'PTHREAD_ONCE_INIT': {'family': 'initializer', 'type': 'pthread_once_t'},
+    'MB_CUR_MAX': {'family': 'call', 'function': '___mb_cur_max', 'parameters': (), 'result': 'size_t'},
+    'MB_CUR_MAX_L': {'family': 'call', 'function': '___mb_cur_max_l', 'parameters': ('locale',), 'result': 'size_t'},
+    '__darwin_arm_thread_state64_get_pc': {'family': 'field', 'record': 'struct __darwin_arm_thread_state64'},
+    '__darwin_arm_thread_state64_get_sp': {'family': 'field', 'record': 'struct __darwin_arm_thread_state64'},
+    '__darwin_arm_thread_state64_get_fp': {'family': 'field', 'record': 'struct __darwin_arm_thread_state64'},
+    'assert': {'family': 'assert', 'function': '__assert_rtn'},
+    'FD_ZERO': {'family': 'bitset', 'operation': 'zero', 'record': 'struct fd_set'},
+    'FD_SET': {'family': 'bitset', 'operation': 'set', 'record': 'struct fd_set'},
+    'FD_CLR': {'family': 'bitset', 'operation': 'clear', 'record': 'struct fd_set'},
+    'FD_ISSET': {'family': 'bitset', 'operation': 'test', 'record': 'struct fd_set'},
+    'isnan': {'family': 'classify', 'builtin': '__builtin_isnan'},
+    'isinf': {'family': 'classify', 'builtin': '__builtin_isinf'},
+    'isfinite': {'family': 'classify', 'builtin': '__builtin_isfinite'},
+    'isnormal': {'family': 'classify', 'builtin': '__builtin_isnormal'},
+    'signbit': {'family': 'classify', 'builtin': '__builtin_signbit'},
 }
+# The doubles the classification macros are asked about, as bit patterns: both zeros, one, the
+# smallest subnormal and normal, the largest finite, both infinities and four NaNs.
+CLASSIFY_SAMPLES = (
+    0x0000000000000000, 0x8000000000000000, 0x3ff0000000000000, 0xbff0000000000000, 0x0000000000000001,
+    0x8000000000000001, 0x0010000000000000, 0x7fefffffffffffff, 0x7ff0000000000000, 0xfff0000000000000,
+    0x7ff8000000000000, 0xfff8000000000000, 0x7ff0000000000001, 0xffffffffffffffff,
+)
 
 
 def sha256(data: bytes) -> str:
@@ -158,6 +203,23 @@ def capture(command: list) -> str:
     return subprocess.run(command, check=True, capture_output=True, text=True).stdout.strip()
 
 
+def pinned_sdk(major: str) -> str:
+    """The newest installed macOS SDK of PIN.json's major release, as GUI.Forms' native builds choose it
+    (template_harness harness/cmake/llvm-macos-sdk.cmake); never another release."""
+    developer = capture(['xcode-select', '-p'])
+    folders = [pathlib.Path('/Library/Developer/CommandLineTools/SDKs'),
+               pathlib.Path(developer) / 'Platforms/MacOSX.platform/Developer/SDKs']
+    found = []
+    for folder in folders:
+        for path in folder.glob('MacOSX%s*.sdk' % major):
+            version = path.name[len('MacOSX'):-len('.sdk')]
+            if re.fullmatch(re.escape(major) + r'(\.[0-9]+)*', version):
+                found.append(([int(part) for part in version.split('.')], str(path)))
+    if not found:
+        raise SystemExit('generate: no macOS %s SDK in %s' % (major, ' or '.join(str(folder) for folder in folders)))
+    return max(found)[1]
+
+
 class Run:
     """One generation: the probes' work folder, the toolchain, and everything observed."""
 
@@ -166,8 +228,8 @@ class Run:
         self.work = work
         self.pin = json.loads((HERE / 'PIN.json').read_text(encoding='utf-8'))
         self.headers_asked, self.tokens = scan.read_roots(HERE / 'roots.txt')
-        if sdk == 'xcrun':
-            sdk = capture(['xcrun', '--sdk', 'macosx', '--show-sdk-path'])
+        if not sdk.startswith('/'):
+            sdk = pinned_sdk(sdk)
         self.sdk = sdk
         self.toolchain = probes.Toolchain(self.pin['clang'], sdk, self.pin['minimum_macos'], self.pin['llvm_bin'])
         self.report: list[str] = []
@@ -191,8 +253,13 @@ class Run:
         self.headers = probes.existing_headers(self.sdk, asked)
         for header in sorted(set(asked) - set(self.headers)):
             self.report.append('header %s: not in the SDK (another platform\'s)' % header)
+        existing = self.headers
+        self.headers = probes.self_contained(self.toolchain, existing, self.work, 'objc')
+        for header in sorted(set(existing) - set(self.headers)):
+            self.report.append('header %s: a part of another header, not included by itself' % header)
         self.umbrella = self.work / 'umbrella.h'
-        self.umbrella.write_text(probes.umbrella_text(self.headers), encoding='utf-8')
+        self.umbrella.write_text(probes.umbrella_text(
+            self.headers, probes.self_contained(self.toolchain, self.headers, self.work, 'plain')), encoding='utf-8')
         for arch, language in emit.VARIANTS:
             dump = probes.ast_dump(self.toolchain, arch, 'objc' if language == 'objc' else 'plain',
                                    self.umbrella, self.work / 'ast.json')
@@ -215,22 +282,27 @@ class Run:
         for arch in self.pin['architectures']:
             for name, info in probes.macro_names(self.toolchain, arch, self.umbrella, self.work).items():
                 self.macro_info.setdefault(name, info)
+        predefined = probes.predefined_macros(self.toolchain, self.pin['architectures'])
+        for name in sorted(self.tokens & set(self.macro_info) - predefined - set(FORMS) - declared):
+            if self.macro_info[name]['function_like'] and model_module.domain_of(self.macro_info[name]['file']) != 'resource':
+                self.report.append('macro %s: function-like, and FORMS has none of ours' % name)
         candidates = sorted(name for name, info in self.macro_info.items()
-                            if name in self.tokens and not info['function_like'] and name not in declared
+                            if name in self.tokens and name not in predefined and not info['function_like'] and name not in declared
                             and model_module.domain_of(info['file']) != 'resource' and name not in FORMS)
         work, arch = self.work, 'arm64'
         typed = probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'mt',
                              {name: 'auto stxmac_mt_%s = (%s);' % (name, name) for name in candidates})
         types = probes.declared_types(self.toolchain, arch, 'objc', self.umbrella, work, 'mt',
                                       {name: 'auto stxmac_mt_%s = (%s);' % (name, name) for name in typed})
+        # A string literal is an lvalue too, so the literals are told apart first.
+        strings = probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'st',
+                               {name: 'constexpr const char stxmac_st_%s[] = %s;' % (name, name) for name in typed})
         aliases = probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'la',
-                               {name: 'constexpr const void *stxmac_la_%s = &(%s);' % (name, name) for name in typed})
+                               {name: 'constexpr const void *stxmac_la_%s = &(%s);' % (name, name)
+                                for name in typed if name not in strings})
         lvalues = probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'lf',
                                {name: 'void *stxmac_lf_%s() { return (void *)&(%s); }' % (name, name)
-                                for name in typed if name not in aliases})
-        strings = probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'st',
-                               {name: 'constexpr const char stxmac_st_%s[] = %s;' % (name, name)
-                                for name in typed if name not in aliases and name not in lvalues})
+                                for name in typed if name not in strings and name not in aliases})
         self.classes = {}
         for name in sorted(typed):
             qualified, canonical = types.get(name, ('', ''))
@@ -245,6 +317,8 @@ class Run:
                 entry['kind'] = 'string'
             elif is_integral(entry['canonical']):
                 entry['kind'] = 'int'
+            elif objc_model.typedefs.get(entry['type'], {}).get('tag_id') in objc_model.enums_by_id:
+                entry['kind'] = 'enum'
             elif entry['canonical'] in ('double', 'float'):
                 entry['kind'] = 'float'
             elif '*' in entry['canonical'] and '@' not in qualified and not is_objc_object(entry['canonical'], objc_model):
@@ -264,6 +338,8 @@ class Run:
                     del self.classes[name]
         # Member names (sa_handler): an untyped macro that names a member of a record whose fields
         # share its prefix.
+        for name in sorted(set(candidates) - set(typed)):
+            self.report.append('macro %s: no expression by itself (a member name, a keyword or an attribute)' % name)
         untyped = sorted(name for name in set(candidates) - set(typed) if MEMBER_MACRO.fullmatch(name))
         members = {}
         for name in untyped:
@@ -294,7 +370,7 @@ class Run:
         for name, entry in sorted(self.classes.items()):
             kind = entry['kind']
             key = 'macro:' + name
-            if kind == 'int':
+            if kind in ('int', 'enum'):
                 statements.append('stxmac_u("%s", (__UINT64_TYPE__)(%s), (%s) < 0);' % (key, name, name))
             elif kind == 'float':
                 statements.append('stxmac_f("%s", (double)(%s));' % (key, name))
@@ -314,6 +390,15 @@ class Run:
         for name, form in sorted(FORMS.items()):
             if name in self.tokens and form['family'] == 'lvalue0':
                 statements.append('stxmac_p("form:%s", (const void *)&(%s()));' % (name, name))
+            elif name in self.tokens and form['family'] == 'initializer':
+                statements.append('{ static %s v = %s; stxmac_b("form:%s", &v, sizeof v); }' % (form['type'], name, name))
+            elif name in self.tokens and form['family'] == 'field':
+                statements.append('{ %s k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) '
+                                  '{ __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } '
+                                  'stxmac_u("form:%s", (__UINT64_TYPE__)%s(k), 0); }' % (form['record'], name, name))
+            elif name in self.tokens and form['family'] == 'call':
+                argument = '((locale_t)0)' if form['parameters'] else ''
+                statements.append('stxmac_u("form:%s", (__UINT64_TYPE__)%s%s, 0);' % (name, name, argument))
         return statements
 
     def observe_macros(self) -> None:
@@ -335,7 +420,9 @@ class Run:
     def extra_roots(self) -> set:
         """Names the macro classes and helpers reach: the variables an alias or address names, the
         function an lvalue calls, the records a member name lives in."""
-        roots = set()
+        roots = {FORMS[name][key] for name in FORMS if name in self.tokens for key in ('type', 'function')
+                 if key in FORMS[name]}
+        roots |= {FORMS[name]['record'].split()[-1] for name in FORMS if name in self.tokens and 'record' in FORMS[name]}
         for arch in self.pin['architectures']:
             values = self.facts[arch]['values']
             for name, entry in self.classes.items():
@@ -347,6 +434,8 @@ class Run:
                     roots.add(entry['function'])
                 elif entry['kind'] == 'member':
                     roots.add(entry['record_name'])
+                elif entry['kind'] == 'enum':
+                    roots.add(entry['type'])
             for key, value in values.items():
                 if (key.startswith('helper:') or key.startswith('form:')) and value[0] == 'pointer' and value[2]:
                     roots.add(value[2])
@@ -415,6 +504,14 @@ class Run:
                     '{ static unsigned short t[65536]; for (unsigned int x = 0; x < 65536; ++x) { %s v = (%s)x; '
                     't[x] = (unsigned short)(%s(v)); } stxmac_b("form:%s", t, sizeof t); }'
                     % (form['argument'], form['argument'], name, name))
+            elif form['family'] == 'bitset':
+                statements.append(bitset_statement(name, form))
+            elif form['family'] == 'classify':
+                statements.append(
+                    '{ static const __UINT64_TYPE__ s[] = { %s }; unsigned char t[sizeof s / sizeof s[0]]; '
+                    'for (unsigned int i = 0; i < sizeof t; ++i) { double v; memcpy(&v, &s[i], sizeof v); '
+                    't[i] = (%s(v)) ? 1 : 0; } stxmac_b("form:%s", t, sizeof t); }'
+                    % (', '.join('0x%xULL' % sample for sample in CLASSIFY_SAMPLES), name, name))
             elif form['family'] == 'filler':
                 count = len(form['arguments'])
                 for position in range(count):
@@ -518,16 +615,64 @@ class Run:
                     self.report.append('form %s on %s: no shift-and-mask form fits' % (name, arch))
                     continue
                 out[name] = {'text': field_form_text(name, form['argument'], solved), 'domain': 'system'}
+            elif form['family'] in ('bitset', 'classify'):
+                observed = values.get('form:' + name)
+                if observed is None:
+                    self.report.append('form %s on %s: not observed' % (name, arch))
+                    continue
+                bitset = form['family'] == 'bitset'
+                text = bitset_text(name, form, observed[1]) if bitset else classify_text(name, form, observed[1])
+                if not text:
+                    self.report.append('form %s on %s: the observed behaviour is not the family\'s' % (name, arch))
+                    continue
+                out[name] = {'text': text, 'domain': 'system',
+                             'deps': {('record', form['record'])} if bitset else set()}
             elif form['family'] == 'filler':
                 text = self.filler_text(name, form, arch)
                 if text:
                     out[name] = {'text': text, 'domain': 'system'}
+            elif form['family'] == 'initializer':
+                text = self.initializer_text(name, form, arch)
+                if text:
+                    out[name] = {'text': text, 'domain': 'system', 'deps': {('typedef', form['type'])}}
+            elif form['family'] == 'field':
+                observed = values.get('form:' + name)
+                if observed is None:
+                    continue
+                offset = 8 * (observed[1] - 1)
+                record = self.models[(arch, language)].records.get(form['record'])
+                paths = [path for path in (field_paths(record, '') if record else ())
+                         if values.get('offset:%s:%s' % (form['record'], path), ('', -1))[1] == offset]
+                if len(paths) != 1:
+                    self.report.append('form %s on %s: %d fields at offset %d' % (name, arch, len(paths), offset))
+                    continue
+                out[name] = {'text': '#define %s(state) ((state).%s)' % (name, paths[0]), 'domain': 'system',
+                             'deps': {('record', form['record'])}}
+            elif form['family'] == 'call':
+                if form['function'] not in self.models[(arch, language)].functions:
+                    self.report.append('form %s on %s: the SDK declares no %s' % (name, arch, form['function']))
+                    continue
+                head = '%s(%s)' % (name, ', '.join(form['parameters'])) if form['parameters'] else name
+                out[name] = {'text': '#define %s ((%s)%s(%s))' % (
+                    head, form['result'], form['function'], ', '.join('(%s)' % item for item in form['parameters'])),
+                    'domain': 'system', 'deps': {('function', form['function'])}}
             elif form['family'] == 'lvalue0':
                 value = values.get('form:' + name)
                 if value and value[0] == 'pointer' and value[2]:
                     out[name] = {'text': '#define %s() %s' % (name, value[2]), 'domain': 'system',
                                  'deps': {('variable', value[2])}}
         return out
+
+    def initializer_text(self, name: str, form: dict, arch: str) -> str:
+        """An initializer from the observed bytes: every record of the family holds one leading
+        integer (its signature) and zeros."""
+        observed = self.facts[arch]['values'].get('form:' + name)
+        if observed is None:
+            return ''
+        if any(observed[1][8:]):
+            self.report.append('form %s on %s: more than a leading integer' % (name, arch))
+            return ''
+        return '#define %s { %s, { 0 } }' % (name, emit.int_literal(int.from_bytes(observed[1][:8], 'little'), 'long'))
 
     def filler_text(self, name: str, form: dict, arch: str) -> str:
         values = self.facts[arch]['values']
@@ -603,6 +748,7 @@ class Run:
                 if item['kind'] in ('alias',):
                     symbol = item.get('symbols', {}).get(arch)
                     if not symbol:
+                        self.report.append('macro %s on %s: an lvalue no exported symbol names' % (name, arch))
                         continue
                     item['symbol'] = symbol
                 if item['kind'] == 'member':
@@ -624,7 +770,7 @@ class Run:
                                                            ['stxmac/system.h'])
         for header in self.headers:
             domain = 'frameworks' if self.header_domain(header) == 'frameworks' else 'system'
-            files['include/' + header] = wrapper_text(header, domain)
+            files['include/' + header] = assert_text() if header == 'assert.h' else wrapper_text(header, domain)
         files['install_names.json'] = json.dumps(self.install_table(), indent=1, sort_keys=True) + '\n'
         for framework, path in sorted(self.install_table()['frameworks'].items()):
             files['frameworks/%s.framework/INSTALL_NAME' % framework] = path + '\n'
@@ -670,7 +816,7 @@ class Run:
 
     def layout_check(self) -> str:
         lines = ['// Generated by tools/macos_api/generate.py: every observed size, alignment and offset.',
-                 '// Compiled syntax-only as Objective-C++ for both targets against include/ (tools/macos_api/check.sh).',
+                 '// Compiled syntax-only as Objective-C++ for both targets against include/ (facts_check.sh layout).',
                  '#include <AppKit/AppKit.h>' if any(h.startswith('AppKit/') for h in self.headers) else '',
                  '#include <stxmac/frameworks.h>']
         for arch in self.pin['architectures']:
@@ -714,8 +860,7 @@ class Run:
         encodings = self.method_encodings()
         prelude = probes.VALUES_PRELUDE + '\n'.join(samples[name] for name in sorted(samples))
         lines = ['// Generated by tools/macos_api/generate.py: prints every fact the headers state.',
-                 '#include <AppKit/AppKit.h>' if any(h.startswith('AppKit/') for h in self.headers) else '',
-                 '#include <dlfcn.h>', '#include <stdio.h>', '#include <string.h>', '#include <objc/runtime.h>',
+                 *('#include <%s>' % header for header in self.headers),
                  prelude,
                  'static void stxmac_ps(const char *key, const void *pointer) {',
                  '    Dl_info info; memset(&info, 0, sizeof info);',
@@ -729,7 +874,9 @@ class Run:
     def method_encodings(self) -> list:
         built = self.models[('arm64', 'objc')]
         selection = self.selections[('arm64', 'objc')]
-        lines = []
+        # A root class encodes its instance variables, which place every class of ours below it.
+        lines = ['printf("instance\\t%s\\t%%s\\n", @encode(%s));' % (name, name) for name in sorted(selection.classes)
+                 if not built.classes[name]['super'] and name != 'Protocol']
         for (kind, owner), members in sorted(selection.members.items(), key=lambda item: str(item[0])):
             owner_name = built.categories[owner]['class'] if kind == 'category' else owner
             parameters = set()
@@ -739,9 +886,10 @@ class Run:
                 if 'selector' not in member:
                     continue
                 spellings = [member['returns']] + ['id', 'SEL'] + [item['type'] for item in member['parameters']]
-                encoded = ' '.join('@encode(%s)' % encodable(spelling, parameters) for spelling in spellings)
+                encoded = ', '.join('@encode(%s)' % encodable(spelling, parameters) for spelling in spellings)
                 label = '%s %s%s' % (owner_name, '-' if member['instance'] else '+', member['selector'])
-                lines.append('printf("encode\\t%%s\\t%%s\\n", "%s", %s);' % (label, encoded))
+                lines.append('printf("encode\\t%%s\\t%s\\n", "%s", %s);' % (
+                    ' '.join(['%s'] * len(spellings)), label, encoded))
         return lines
 
     def facts_document(self) -> dict:
@@ -891,6 +1039,63 @@ def field_form_text(name: str, argument: str, solved) -> str:
     return '#define %s(stxmac_x) (%s)' % (name, expression)
 
 
+def bitset_statement(name: str, form: dict) -> str:
+    """The probe of one bit-set macro: per index, the position of the one bit it changed (set, clear)
+    or reads (test), as 16-bit numbers in the bytes' own bit order; 0xffff where it did anything
+    else. `zero` prints the record after it, from all ones."""
+    record = form['record']
+    if form['operation'] == 'zero':
+        return '{ %s k; memset(&k, 0xff, sizeof k); %s(&k); stxmac_b("form:%s", &k, sizeof k); }' % (record, name, name)
+    body = {
+        'set': 'memset(&k, 0, sizeof k); %s((int)i, &k); memcpy(b, &k, sizeof k);' % name,
+        'clear': 'memset(&k, 0xff, sizeof k); %s((int)i, &k); memcpy(b, &k, sizeof k); '
+                 'for (unsigned int j = 0; j < sizeof b; ++j) { b[j] = (unsigned char)~b[j]; }' % name,
+        # Bit j alone in the set: the index the macro finds set.
+        'test': 'for (unsigned int j = 0; j < 8 * sizeof b; ++j) { memset(&k, 0, sizeof k); '
+                '((unsigned char *)&k)[j / 8] = (unsigned char)(1u << (j %% 8)); '
+                'b[j / 8] = (unsigned char)((b[j / 8] & ~(1u << (j %% 8))) | ((%s((int)i, &k) ? 1u : 0u) << (j %% 8))); }' % name,
+    }[form['operation']]
+    return ('{ static unsigned short t[8 * sizeof(%s)]; for (unsigned int i = 0; i < 8 * sizeof(%s); ++i) '
+            '{ %s k; unsigned char b[sizeof k]; memset(b, 0, sizeof b); %s t[i] = 0xffff; unsigned int n = 0; '
+            'for (unsigned int j = 0; j < 8 * sizeof b; ++j) { if (b[j / 8] >> (j %% 8) & 1) { ++n; t[i] = (unsigned short)j; } } '
+            'if (n != 1) { t[i] = 0xffff; } } stxmac_b("form:%s", t, sizeof t); }' % (record, record, record, body, name))
+
+
+def bitset_text(name: str, form: dict, observed: bytes) -> str:
+    """The macro over the record's bytes, when index n was seen to mean bit n of them; '' otherwise. An
+    index outside the record touches nothing and reads as clear."""
+    if form['operation'] == 'zero':
+        return '' if any(observed) else '#define %s(stxmac_p) __builtin_memset((stxmac_p), 0, sizeof(%s))' % (name, form['record'])
+    positions = [int.from_bytes(observed[index:index + 2], 'little') for index in range(0, len(observed), 2)]
+    if not positions or positions != list(range(len(positions))):
+        return ''
+    inside = 'stxmac_i < 8 * sizeof(%s)' % form['record']
+    bit = '(1u << (stxmac_i & 7))'
+    if form['operation'] == 'test':
+        return ('#define %s(stxmac_n, stxmac_p) __extension__ ({ unsigned int stxmac_i = (unsigned int)(stxmac_n); '
+                'const unsigned char *stxmac_b = (const unsigned char *)(stxmac_p); '
+                '%s && (stxmac_b[stxmac_i >> 3] & %s) != 0; })' % (name, inside, bit))
+    operation = '|= (unsigned char)%s' % bit if form['operation'] == 'set' else '&= (unsigned char)~%s' % bit
+    return ('#define %s(stxmac_n, stxmac_p) do { unsigned int stxmac_i = (unsigned int)(stxmac_n); '
+            'unsigned char *stxmac_b = (unsigned char *)(stxmac_p); '
+            'if (%s) { stxmac_b[stxmac_i >> 3] %s; } } while (0)' % (name, inside, operation))
+
+
+def classify(name: str, bits: int) -> bool:
+    """What a classification macro answers for the double of this bit pattern (IEEE 754)."""
+    exponent, fraction = bits >> 52 & 0x7ff, bits & ((1 << 52) - 1)
+    return {'isnan': exponent == 0x7ff and fraction != 0, 'isinf': exponent == 0x7ff and fraction == 0,
+            'isfinite': exponent != 0x7ff, 'isnormal': 0 < exponent < 0x7ff, 'signbit': bool(bits >> 63)}[name]
+
+
+def classify_text(name: str, form: dict, observed: bytes) -> str:
+    """The macro as clang's builtin, when the SDK's answered every sample as the standard says. C only:
+    C++ has functions of these names (libc++'s math.h)."""
+    if list(observed) != [int(classify(name, sample)) for sample in CLASSIFY_SAMPLES]:
+        return ''
+    return '#ifndef __cplusplus\n#define %s(stxmac_x) %s(stxmac_x)\n#endif' % (name, form['builtin'])
+
+
 def header_text(guard: str, domain: str, chunks: list, includes: list) -> str:
     what = {'system': 'the C library, POSIX, Mach, dyld, libdispatch, Blocks and the Objective-C runtime',
             'frameworks': 'the macOS frameworks'}[domain]
@@ -901,6 +1106,8 @@ def header_text(guard: str, domain: str, chunks: list, includes: list) -> str:
              '#include <stddef.h>', '#include <stdint.h>', '#include <stdarg.h>', '#include <stdbool.h>',
              '#include <stxmac/supplement.h>']
     lines.extend('#include <%s>' % item for item in includes)
+    if any('__m128' in chunk for chunk in chunks):
+        lines += ['#if defined(__x86_64__)', '#include <emmintrin.h>', '#endif']
     lines += ['', '#ifdef __cplusplus', 'extern "C" {', '#endif', '']
     for chunk in chunks:
         lines.append(chunk)
@@ -912,6 +1119,16 @@ def header_text(guard: str, domain: str, chunks: list, includes: list) -> str:
 def wrapper_text(header: str, domain: str) -> str:
     return ('/* <%s>: STXlib\'s macOS declarations. Generated by tools/macos_api/generate.py; do not edit. */\n'
             '#pragma once\n#include <stxmac/%s.h>\n' % (header, domain))
+
+
+def assert_text() -> str:
+    """<assert.h>, which C defines to follow NDEBUG at each inclusion; before C23 it is where C finds static_assert."""
+    return ('/* <assert.h>: STXlib\'s macOS declarations. Generated by tools/macos_api/generate.py; do not edit. */\n'
+            '#include <stxmac/system.h>\n#undef assert\n#ifdef NDEBUG\n#define assert(condition) ((void)0)\n#else\n'
+            '#define assert(condition) \\\n'
+            '    ((condition) ? (void)0 : __assert_rtn(__func__, __FILE__, __LINE__, #condition))\n#endif\n'
+            '#if !defined(__cplusplus) && (!defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L)\n'
+            '#define static_assert _Static_assert\n#endif\n')
 
 
 def write_tree(out: pathlib.Path, files: dict) -> None:
@@ -930,11 +1147,12 @@ def generation_record(run_: 'Run', files: dict, command: list) -> dict:
                         'model.py', 'probes.py', 'scan.py']):
         inputs['tools/macos_api/' + name] = sha256((HERE / name).read_bytes())
     outputs = {path: sha256(text.encode('utf-8')) for path, text in sorted(files.items())}
+    # The SDK's own record of the system it describes; xcrun knows only the selected Xcode's SDKs.
+    system = plistlib.loads((pathlib.Path(run_.sdk) / 'System/Library/CoreServices/SystemVersion.plist').read_bytes())
     return {
         'method': 'Go method: facts observed by our generator on our own Mac against the installed SDK '
                   '(CrossCompileOSX provenance/policy.json, amendment_4)',
-        'sdk_version': capture(['xcrun', '--sdk', 'macosx', '--show-sdk-version']),
-        'sdk_build': capture(['xcrun', '--sdk', 'macosx', '--show-sdk-build-version']),
+        'sdk_version': system['ProductVersion'], 'sdk_build': system['ProductBuildVersion'],
         'host': {'macos': platform.mac_ver()[0], 'machine': platform.machine()},
         'compiler': capture([run_.toolchain.clang, '--version']).splitlines()[0],
         'generator_commit': commit, 'generator_tree_dirty': dirty,
@@ -962,10 +1180,14 @@ def main() -> int:
     parser.add_argument('--work', default='')
     parser.add_argument('--sdk', default='')
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--sdk-path', action='store_true', help='print the SDK PIN.json chooses and stop')
     arguments = parser.parse_args()
     if platform.system() != 'Darwin':
         print('generate.py runs on a Mac we own, against the SDK installed there (the Go method)', file=sys.stderr)
         return 2
+    if arguments.sdk_path:
+        print(pinned_sdk(json.loads((HERE / 'PIN.json').read_text(encoding='utf-8'))['sdk']))
+        return 0
     root = pathlib.Path(arguments.root).resolve()
     work = pathlib.Path(arguments.work) if arguments.work else pathlib.Path(tempfile.mkdtemp(prefix='stxmac-'))
     work.mkdir(parents=True, exist_ok=True)

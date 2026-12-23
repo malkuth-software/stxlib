@@ -93,8 +93,8 @@ void create_records(LoopState& loop) noexcept {
     if (!posix::open_cloexec_pipe(ends)) return false;
     if (!posix::set_flags(ends[0]) || !posix::set_flags(ends[1])) {
         const int error = errno;
-        static_cast<void>(::close(ends[0]));
-        static_cast<void>(::close(ends[1]));
+        posix::close_ledgered(ends[0]);
+        posix::close_ledgered(ends[1]);
         errno = error;
         return false;
     }
@@ -183,8 +183,8 @@ void close(LoopState& loop) noexcept {
     const i64 write_end = loop.poller.wake_write;
     loop.poller.wake_read = -1;
     loop.poller.wake_write = -1;
-    if (read_end >= 0) static_cast<void>(::close(descriptor_of(read_end)));
-    if (write_end >= 0) static_cast<void>(::close(descriptor_of(write_end)));
+    if (read_end >= 0) posix::close_ledgered(descriptor_of(read_end));
+    if (write_end >= 0) posix::close_ledgered(descriptor_of(write_end));
 }
 
 OperationResult<u32> wait(LoopState& loop, const bool block) noexcept {

@@ -498,6 +498,9 @@ enum class Integrity : u32 {
     live_count = 3,
     // An entry or exit check failed (check_failed).
     check = 4,
+    // A release of a reservation the host shows is not one
+    // (release_reservation, region.cpp).
+    released_unreserved = 5,
 };
 
 [[noreturn]] void integrity_stop(Integrity what) noexcept;

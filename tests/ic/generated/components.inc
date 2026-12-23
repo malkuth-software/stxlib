@@ -17,6 +17,7 @@
 #include "io_loop.blocks.inc"
 #include "io_loop_thread.blocks.inc"
 #include "io_stopping.blocks.inc"
+#include "managed_thread.blocks.inc"
 #include "memory.blocks.inc"
 #include "mutex.blocks.inc"
 #include "recursive_mutex.blocks.inc"
@@ -55,6 +56,7 @@ inline constexpr const ::stxlib_ic::Component* components[] = {
     &io_loop::component,
     &io_loop_thread::component,
     &io_stopping::component,
+    &managed_thread::component,
     &memory::component,
     &mutex::component,
     &recursive_mutex::component,

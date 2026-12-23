@@ -102,6 +102,11 @@ void scan_counts() {
     const int with_percent = sscanf("5% 6", "%d%% %d", &first, &second);
     const int with_count = sscanf("7", "%d%n", &first, &consumed);
     SAYF("sscanf counts: %d %d %d", with_skip, with_percent, with_count);
+    // A conversion that assigns nothing takes no argument: what follows it
+    // is stored where it belongs, and nowhere else.
+    int values[4] = {-1, -1, -1, -1};
+    const int stored = sscanf("5 % 6 7% 8", "%d%% %d %*d%% %d", &values[0], &values[1], &values[2]);
+    SAYF("sscanf values: %d: %d %d %d %d", stored, values[0], values[1], values[2], values[3]);
 }
 
 void quick_handler() {

@@ -152,10 +152,12 @@ Unit* tokenize(Unit* const text, const Unit* const delimiters, Unit** const cont
 }
 
 template <class Unit>
-Unit* duplicate(const Unit* const text) noexcept {
+Unit* handed_copy(const Unit* const text, const size_t at_least) noexcept {
     if (text == nullptr) return nullptr;
     const size_t count = length_of(text) + 1;
-    Unit* const copied = static_cast<Unit*>(malloc(count * sizeof(Unit)));
+    const size_t units = count > at_least ? count : at_least;
+    // The public malloc: the block is the caller's (hand_out).
+    Unit* const copied = static_cast<Unit*>(::malloc(units * sizeof(Unit)));
     if (copied == nullptr) {
         set_errno(ENOMEM);
         return nullptr;
@@ -296,6 +298,16 @@ errno_t copy_memory_s(void* const destination, const size_t size, const void* co
 
 }  // namespace
 
+char* hand_out(const char* const text, const size_t at_least) noexcept {
+    char* const result = handed_copy(text, at_least);
+    return result;
+}
+
+wchar_t* hand_out(const wchar_t* const text, const size_t at_least) noexcept {
+    wchar_t* const result = handed_copy(text, at_least);
+    return result;
+}
+
 }  // namespace stxlib::windows_libc
 
 namespace libc = stxlib::windows_libc;
@@ -414,7 +426,7 @@ errno_t __cdecl memmove_s(void* const destination, const rsize_t size, const voi
 }
 
 char* __cdecl _strdup(const char* const text) {
-    char* const result = libc::duplicate(text);
+    char* const result = libc::hand_out(text, 0);
     return result;
 }
 
@@ -587,7 +599,7 @@ errno_t __cdecl wmemmove_s(wchar_t* const destination, const rsize_t size, const
 }
 
 wchar_t* __cdecl _wcsdup(const wchar_t* const text) {
-    wchar_t* const result = libc::duplicate(text);
+    wchar_t* const result = libc::hand_out(text, 0);
     return result;
 }
 

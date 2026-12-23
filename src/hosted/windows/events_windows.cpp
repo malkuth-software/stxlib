@@ -9,6 +9,7 @@
 // pointer this module stores before installing it.
 
 #include "stxlib/events.hpp"
+#include "stxlib/tracing_marks.hpp"
 
 #include "core/host_failure.hpp"
 #include "state/state.hpp"
@@ -65,7 +66,7 @@ constexpr DWORD ending_poll_milliseconds = 10;
 // with it) or the hold above passes, then returns TRUE. A program that ends
 // itself meanwhile ends this thread with it. Interrupts return at once:
 // they have no timeout and do not end the process.
-BOOL WINAPI record_event(const DWORD control) {
+STXLIB_UNTRACED BOOL WINAPI record_event(const DWORD control) {
     state::ProcessState* const process = handler_state.load(std::memory_order_acquire);
     if (process == nullptr) return FALSE;
     const u8 bit = static_cast<u8>(event_of(control));

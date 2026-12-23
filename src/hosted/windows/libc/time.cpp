@@ -447,7 +447,7 @@ size_t __cdecl wcsftime(wchar_t* const buffer, const size_t size, const wchar_t*
     constexpr size_t largest_room = (0x7FFFFFFF - 1) / 3;
     const size_t room = size > largest_room ? largest_room : size;
     const size_t bytes = room * 3 + 1;
-    char* const narrow_result = static_cast<char*>(malloc(bytes));
+    char* const narrow_result = static_cast<char*>(libc::own_allocate(bytes));
     size_t units = 0;
     if (narrow_result != nullptr) {
         const size_t length = libc::format_time(narrow_result, bytes, narrow_format, time);
@@ -460,8 +460,8 @@ size_t __cdecl wcsftime(wchar_t* const buffer, const size_t size, const wchar_t*
         libc::set_errno(ENOMEM);
     }
     if (units == 0) buffer[0] = L'\0';
-    free(narrow_result);
-    free(narrow_format);
+    libc::own_release(narrow_result);
+    libc::own_release(narrow_format);
     return units;
 }
 

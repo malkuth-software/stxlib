@@ -81,6 +81,13 @@ library's whole purpose:
   per-thread records (`runtime_state.cpp`) are the C++ ABI's, not
   `stxlib_state`'s, and its files that construct and throw the C++ library's
   types are the only STXlib code that throws.
+- STXlib's own exception runtime (`src/hosted/exceptions/`) serves the
+  `<arch>-stx-windows-msvc` target, and macOS arm64 and Linux where the
+  toolchain links the C++ runtime statically. One runtime serves all of a
+  program's images; an exception never crosses a frame of any other module.
+  Its per-thread record is in `stxlib_state`'s anchor, and on Windows in TLS
+  slots of the runtime's image, for the reason given above. It is written
+  from the ABI documents; its README names them.
 - Third-party code is pinned and hashed in `PROVENANCE.md`, updated only by
   replacing it with another pinned, hashed release, never edited in place.
   Every download is the owner's approval first: file, source and size.

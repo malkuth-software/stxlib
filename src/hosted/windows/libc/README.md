@@ -64,7 +64,15 @@ gives:
   A block is the allocator's block itself, with nothing stored below it:
   the allocator aligns it (`_aligned_malloc`'s alignment included) and
   holds its usable size and liveness in its own page and huge-block
-  records (`memory.cpp`, `heap/heap.hpp`). `free`, `realloc` and `_msize`
+  records (`memory.cpp`, `heap/heap.hpp`). On a ManagedThread only the
+  public `malloc` family takes the run's arena (`heap::allocate_for_caller`);
+  everything the library allocates itself, kept or not, is the process
+  heap's (`own_allocate` and its three siblings, `libc_internal.hpp`), so
+  a run's kill never takes a table, a stream or a buffer the library still
+  uses. What a function hands to the program to free (`_strdup`,
+  `_dupenv_s`, `_getcwd` without a buffer and their kind) is the program's,
+  from the public `malloc` (`hand_out`), so it goes with a killed run as
+  its other blocks do. `free`, `realloc` and `_msize`
   ask the backend (`heap::release`, `heap::usable_size`) before they copy,
   size or release a block; a pointer it refuses, such as one into a block,
   a block freed already or memory that never came from the heap, is an

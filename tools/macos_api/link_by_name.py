@@ -10,13 +10,20 @@ command line, and the archives named by -l with the -L directories) leave
 undefined, maps each to its library's install name through the generated
 table (tools/macos_api/generate.py's install_names.json), writes one text
 stub per library that lists only those symbols (`--- !tapi-tbd`, version 4,
-written here), removes the command's -framework, -F, -lSystem and -lobjc
+written here; libSystem's lists every symbol the table gives it), removes the command's -framework, -F, -lSystem and -lobjc
 flags, and runs the command with the stubs added as inputs. The linker then
 writes LC_LOAD_DYLIB for each install name and binds each import to it, as
 Go's linker does for its programs; no Apple file takes part.
 
 A symbol the table lacks is left to the linker, which names it; add the API
 it belongs to to the generator's roots (tools/macos_api/README.md).
+
+  link_by_name.py --table <api>/install_names.json --arch arm64 --library libSystem.B.dylib --stub <file>
+
+writes one library's stub with every symbol the table gives it, for a build
+that does not link through the launcher and asks by linking which functions
+exist (Meson's has_function). cmake/macos-from-linux.cmake writes
+libSystem's and names it in STXMAC_SYSTEM_STUB.
 """
 
 import argparse
@@ -33,6 +40,7 @@ CLASS_PREFIXES = ('_OBJC_CLASS_$_', '_OBJC_METACLASS_$_')
 EHTYPE_PREFIX = '_OBJC_EHTYPE_$_'
 IVAR_PREFIX = '_OBJC_IVAR_$_'
 SELECTOR_STUB_PREFIX = '_objc_msgSend$'
+SYSTEM_LIBRARY = 'libSystem.B.dylib'
 
 
 def strip_system_libraries(command: list) -> list:
@@ -43,6 +51,9 @@ def strip_system_libraries(command: list) -> list:
         item = command[index]
         if item in ('-framework', '-weak_framework', '-F'):
             index += 2
+            continue
+        if item == '-Xlinker' and command[index + 1:index + 2] in (['-framework'], ['-weak_framework']):
+            index += 4
             continue
         if item.startswith('-F') or item in SYSTEM_LIBRARIES:
             index += 1
@@ -69,13 +80,28 @@ def strip_system_libraries(command: list) -> list:
     return kept
 
 
+def linker_view(command: list) -> list:
+    """The command with what -Xlinker and -Wl, hand the linker as plain arguments (an archive loaded
+    whole is `-Xlinker -force_load -Xlinker <archive>`)."""
+    view = []
+    for index, item in enumerate(command):
+        if item == '-Xlinker':
+            continue
+        if item.startswith('-Wl,') and not (index > 0 and command[index - 1] == '-Xlinker'):
+            view.extend(item[4:].split(','))
+        else:
+            view.append(item)
+    return view
+
+
 def link_inputs(command: list) -> list:
     """Objects and archives the command reads: file arguments, and -l archives found on -L."""
+    command = linker_view(command)
     directories, names, files = [], [], []
     index = 0
     while index < len(command):
         item = command[index]
-        if item in ('-o', '-arch', '-target', '-install_name', '-rpath', '-isysroot', '-Xlinker'):
+        if item in ('-o', '-arch', '-target', '-install_name', '-rpath', '-isysroot'):
             index += 2
             continue
         if item.startswith('-L') and len(item) > 2:
@@ -148,6 +174,17 @@ def requests(table: dict, arch: str, undefined: set) -> tuple[dict, list]:
     return result, unmapped
 
 
+def library_stub(table: dict, arch: str, library: str, minimum: str) -> str:
+    """The text stub of one library with every symbol the table gives it."""
+    install = table['symbols'].get(arch, {})
+    names = {symbol for symbol, path in install.items() if pathlib.PurePosixPath(path).name == library}
+    found, _ = requests(table, arch, names)
+    if len(found) != 1:
+        raise SystemExit('link_by_name: %d libraries named %s in the table' % (len(found), library))
+    path, request = next(iter(found.items()))
+    return tbd_text(path, table['libraries'].get(path, {}), arch, request, minimum)
+
+
 def yaml_list(items: list) -> str:
     return '[ %s ]' % ', '.join("'%s'" % item for item in items)
 
@@ -173,7 +210,11 @@ def tbd_text(path: str, versions: dict, arch: str, request: dict, minimum: str) 
 
 
 def write_requests(table: dict, arch: str, minimum: str, work: pathlib.Path, undefined: set) -> tuple[list, list]:
-    found, unmapped = requests(table, arch, undefined)
+    # Link-time optimisation calls C functions that no input names: std::sin is an intrinsic in bitcode and
+    # a call of _sin after code generation. The linker binds only what the program uses in the end.
+    system = {symbol for symbol, path in table['symbols'].get(arch, {}).items()
+              if pathlib.PurePosixPath(path).name == SYSTEM_LIBRARY}
+    found, unmapped = requests(table, arch, undefined | system)
     work.mkdir(parents=True, exist_ok=True)
     paths = []
     for path, request in sorted(found.items()):
@@ -191,14 +232,25 @@ def main() -> int:
     parser.add_argument('--table', required=True)
     parser.add_argument('--arch', required=True)
     parser.add_argument('--minimum', default='14.0')
-    parser.add_argument('--nm', required=True)
-    parser.add_argument('--work', required=True)
+    parser.add_argument('--nm')
+    parser.add_argument('--work')
+    parser.add_argument('--library', default=SYSTEM_LIBRARY)
+    parser.add_argument('--stub')
     parser.add_argument('command', nargs=argparse.REMAINDER)
     arguments = parser.parse_args()
+    table = json.loads(pathlib.Path(arguments.table).read_text(encoding='utf-8'))
+    if arguments.stub:
+        stub = pathlib.Path(arguments.stub)
+        text = library_stub(table, arguments.arch, arguments.library, arguments.minimum)
+        if not stub.is_file() or stub.read_text(encoding='utf-8') != text:
+            stub.parent.mkdir(parents=True, exist_ok=True)
+            stub.write_text(text, encoding='utf-8', newline='\n')
+        return 0
+    if not arguments.nm or not arguments.work:
+        parser.error('a link needs --nm and --work')
     command = arguments.command[1:] if arguments.command[:1] == ['--'] else arguments.command
     if not command:
         parser.error('no link command')
-    table = json.loads(pathlib.Path(arguments.table).read_text(encoding='utf-8'))
     output = command[command.index('-o') + 1] if '-o' in command else 'a.out'
     work = pathlib.Path(arguments.work) / (pathlib.PurePosixPath(output).name + '.request')
     undefined = undefined_symbols(arguments.nm, link_inputs(command), arguments.arch)

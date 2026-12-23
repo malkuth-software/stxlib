@@ -27,7 +27,25 @@ struct Scan final {
     bool started;
     // The last token can end a value (a name, a literal, a closing bracket).
     bool value_before;
+    // What failed look-aheads showed (LineCursor::look_from): `look_answer` for every start
+    // in [look_from, look_reach); none while look_reach is 0.
+    u32 look_from;
+    u32 look_reach;
+    u8 look_answer;
 };
+
+// The remembered answer for a look-ahead starting at `index`, when one covers it.
+[[nodiscard]] inline bool look_known(const Scan& scan, const u32 index, u8& answer) noexcept {
+    if (scan.look_reach == 0 || index < scan.look_from || index >= scan.look_reach) return false;
+    answer = scan.look_answer;
+    return true;
+}
+
+inline void look_remember(Scan& scan, const u32 from, const u32 reach, const u8 answer) noexcept {
+    scan.look_from = from;
+    scan.look_reach = reach;
+    scan.look_answer = answer;
+}
 
 [[nodiscard]] constexpr u64 pack_state(const u8 mode, const u8 rule, const u64 payload) noexcept {
     return static_cast<u64>(mode & 15u) | (static_cast<u64>(rule & 15u) << 4) | (payload << 8);

@@ -94,6 +94,9 @@ STXWIN_LIBCXX=<libc++ include dir> sh tools/windows_api_headers/probe.sh [--targ
   apply only with `PSAPI_VERSION` 2, its default (`IMPORT_ALIAS_CONDITIONS`).
   `PSAPI_VERSION` and mmiscapi.h's copies of the C library's `SEEK_*` are
   defined under `#ifndef` (`OVERRIDABLE_CONSTANTS`).
+- A function a program loads at run time and only names in `decltype`
+  (`RUNTIME_LOADED`: comctl32.dll's subclassing calls) is declared with the
+  types it needs and has no `.def` entry, so nothing can link its DLL.
 - A scoped enum (`#[scoped]`) is an `enum class` in C++; C sees its
   underlying type, since its enumerators would collide (several are named
   `None`).

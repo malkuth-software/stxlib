@@ -111,7 +111,7 @@ wchar_t* widen(const char* const text) noexcept {
         set_errno(EILSEQ);
         return nullptr;
     }
-    wchar_t* const result = static_cast<wchar_t*>(malloc(static_cast<size_t>(units) * sizeof(wchar_t)));
+    wchar_t* const result = static_cast<wchar_t*>(own_allocate(static_cast<size_t>(units) * sizeof(wchar_t)));
     if (result == nullptr) {
         set_errno(ENOMEM);
         return nullptr;
@@ -136,7 +136,7 @@ char* narrow(const wchar_t* const text) noexcept {
         set_errno(EILSEQ);
         return nullptr;
     }
-    char* const result = static_cast<char*>(malloc(static_cast<size_t>(bytes)));
+    char* const result = static_cast<char*>(own_allocate(static_cast<size_t>(bytes)));
     if (result == nullptr) {
         set_errno(ENOMEM);
         return nullptr;
@@ -148,7 +148,7 @@ char* narrow(const wchar_t* const text) noexcept {
 WideText::WideText(const char* const text) noexcept : text_(widen(text)) {}
 
 WideText::~WideText() {
-    free(text_);
+    own_release(text_);
 }
 
 }  // namespace stxlib::windows_libc

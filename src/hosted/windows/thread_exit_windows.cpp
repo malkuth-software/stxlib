@@ -149,6 +149,12 @@ void* armed() noexcept {
     return result;
 }
 
+#if defined(STXLIB_STATE_PRIVATE)
+// The TLS callback is part of the image and goes with it; nothing is
+// registered with the host.
+void release_hook() noexcept {}
+#endif
+
 bool process_ending() noexcept {
     if (process_detached.load(std::memory_order_acquire)) return true;
     const ShutdownQuery query = shutdown_query.load(std::memory_order_acquire);

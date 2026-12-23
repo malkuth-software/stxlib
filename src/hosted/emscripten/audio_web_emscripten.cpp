@@ -29,6 +29,22 @@
 // Ring layout (both directions): four u32 words (head: the reader's
 // position, tail: the writer's, flags, spare), then a float ring of a
 // power-of-two count. Positions count floats and wrap at 2^32.
+//
+// Who owns the rings (security audit 2026-12-20, R-006). The page holds
+// the rings' addresses: the worklet's views, the flag closures, and the
+// continuations of addModule and getUserMedia, which can run after the
+// program closed the stream. So once a page context exists the rings
+// belong to its page record, not to the backend: close() marks the record
+// closed (every closure tests that first and touches nothing after it),
+// tells the processor to end (a port message; process() then returns
+// false), stops any microphone stream, including one granted late, and
+// closes the context. Only when context.close() has settled, after which
+// the rendering thread runs no quantum, does the page release the rings
+// (stxlib_web_audio_release). close() does not wait for that: nothing
+// blocks. A context whose close never settles (a page being torn down)
+// keeps its rings: a bounded leak in an ending runtime, chosen over a
+// write into released memory, as storage_js_emscripten.cpp chooses for
+// its PendingSync.
 
 #include "audio/backend.hpp"
 
@@ -37,8 +53,27 @@
 
 #include "core/host_failure.hpp"
 
+#include <new>
+
 #include <emscripten/em_asm.h>
 #include <emscripten/em_js.h>
+#include <emscripten/em_macros.h>
+
+namespace stxlib::audio::detail {
+namespace {
+struct PageRings;
+void release_rings(PageRings* rings) noexcept;
+} // namespace
+} // namespace stxlib::audio::detail
+
+// The page's release of a closed stream's rings, called from the
+// continuation of context.close() with the block's address (a JavaScript
+// number, exact below 2^53), once.
+extern "C" __attribute__((visibility("default"), export_name("stxlib_web_audio_release"))) EMSCRIPTEN_KEEPALIVE void
+stxlib_web_audio_release(const double block) {
+    using stxlib::audio::detail::PageRings;
+    stxlib::audio::detail::release_rings(reinterpret_cast<PageRings*>(static_cast<stxlib::uptr>(block)));
+}
 
 namespace stxlib::audio::detail {
 
@@ -74,6 +109,26 @@ struct Ring final {
     [[nodiscard]] AtomicWord& flags() noexcept { return words[2]; }
 };
 
+// Both directions' rings, in one block from the library allocator, owned
+// by the backend until the page takes them (the header).
+struct PageRings final {
+    Ring output{};
+    Ring input{};
+};
+
+PageRings* make_rings() noexcept {
+    void* const block = memory::allocate(sizeof(PageRings), alignof(PageRings));
+    if (block == nullptr) return nullptr;
+    PageRings* const rings = ::new (block) PageRings;
+    return rings;
+}
+
+void release_rings(PageRings* const rings) noexcept {
+    if (rings == nullptr) return;
+    rings->~PageRings();
+    memory::release(rings);
+}
+
 bool allocate_ring(Ring& ring, const usize floats) noexcept {
     usize capacity = 1;
     while (capacity < floats) capacity <<= 1U;
@@ -101,18 +156,19 @@ int page_open(Ring& output, Ring& input, const u32 output_channels, const u32 in
             catch (error) { context = new Context({ latencyHint: "playback" }); }
             var id = audio.next++;
             var memory = HEAP8.buffer;
-            var record = { context: context, node: null, stream: null, source: null,
+            var record = { context: context, node: null, stream: null, source: null, closed: false,
                            outputWords: $0, outputData: $1, outputMask: $2, outputChannels: $3,
                            inputWords: $5, inputData: $6, inputMask: $7, inputChannels: $8 };
             audio.contexts.set(id, record);
             var flag = function (words, bit) {
-                if (words === 0) return;
+                if (record.closed || words === 0) return;
                 var view = new Int32Array(memory, words, 4);
                 Atomics.or(view, 2, bit);
                 Atomics.notify(view, 0);
             };
             var flagBoth = function (bit) { flag(record.outputWords, bit); flag(record.inputWords, bit); };
             context.onstatechange = function () {
+                if (record.closed) return;
                 if (context.state === "closed") flagBoth(2);
                 else if (context.state !== "running") flagBoth(4);
             };
@@ -121,6 +177,9 @@ int page_open(Ring& output, Ring& input, const u32 output_channels, const u32 in
                 "class StxlibAudio extends AudioWorkletProcessor {",
                 "  constructor(options) {",
                 "    super();",
+                "    this.done = false;",
+                "    var self = this;",
+                "    this.port.onmessage = function () { self.done = true; self.out = null; self.inp = null; };",
                 "    var o = options.processorOptions;",
                 "    this.out = o.outputWords ? { w: new Int32Array(o.memory, o.outputWords, 4),",
                 "      f: new Float32Array(o.memory, o.outputData, o.outputMask + 1), m: o.outputMask, c: o.outputChannels } : null;",
@@ -128,6 +187,7 @@ int page_open(Ring& output, Ring& input, const u32 output_channels, const u32 in
                 "      f: new Float32Array(o.memory, o.inputData, o.inputMask + 1), m: o.inputMask, c: o.inputChannels } : null;",
                 "  }",
                 "  process(inputs, outputs) {",
+                "    if (this.done) return false;",
                 "    var r = this.out;",
                 "    if (r && outputs.length > 0 && outputs[0].length > 0) {",
                 "      var out = outputs[0]; var frames = out[0].length;",
@@ -157,6 +217,7 @@ int page_open(Ring& output, Ring& input, const u32 output_channels, const u32 in
             ].join("\n");
             var url = URL.createObjectURL(new Blob([source], { type: "application/javascript" }));
             context.audioWorklet.addModule(url).then(function () {
+                if (record.closed) return;
                 try {
                     var node = new AudioWorkletNode(context, "stxlib-audio", {
                         numberOfInputs: record.inputChannels > 0 ? 1 : 0,
@@ -173,9 +234,15 @@ int page_open(Ring& output, Ring& input, const u32 output_channels, const u32 in
                     record.node = node;
                     if (record.inputChannels > 0 && navigator.mediaDevices) {
                         navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+                            if (record.closed) {
+                                stream.getTracks().forEach(function (track) { track.stop(); });
+                                return;
+                            }
                             record.stream = stream;
-                            record.source = context.createMediaStreamSource(stream);
-                            record.source.connect(node);
+                            try {
+                                record.source = context.createMediaStreamSource(stream);
+                                record.source.connect(node);
+                            } catch (error) { flag(record.inputWords, 16); }
                             stream.getAudioTracks().forEach(function (track) {
                                 track.onended = function () { flag(record.inputWords, 16); };
                             });
@@ -218,21 +285,43 @@ void page_suspend(const int id) noexcept {
     // clang-format on
 }
 
-void page_close(const int id) noexcept {
+// Ends the page's side of a stream and hands it the rings (the header):
+// true when the page took them and releases them once its context has
+// closed; false when there is no record, and the caller releases them.
+bool page_close(const int id, PageRings* const rings) noexcept {
     // clang-format off
-    MAIN_THREAD_EM_ASM({
+    const int taken = MAIN_THREAD_EM_ASM_INT({ return (function () {
+        var audio = Module.stxlibAudio;
+        var record = audio && audio.contexts.get($0);
+        if (!record) return 0;
+        audio.contexts.delete($0);
+        record.closed = true;
+        var released = false;
+        var release = function () {
+            if (released) return;
+            released = true;
+            _stxlib_web_audio_release($1);
+        };
         try {
-            var audio = Module.stxlibAudio;
-            var record = audio && audio.contexts.get($0);
-            if (!record) return;
-            audio.contexts.delete($0);
             if (record.stream) record.stream.getTracks().forEach(function (track) { track.stop(); });
-            if (record.node) record.node.disconnect();
+            if (record.node) {
+                record.node.port.postMessage(0);
+                record.node.disconnect();
+            }
             record.context.onstatechange = null;
-            record.context.close().catch(function () {});
+            if ("onsinkchange" in record.context) record.context.onsinkchange = null;
         } catch (error) {}
-    }, id);
+        try {
+            record.context.close().then(release, release);
+        } catch (error) {
+            // close() threw: the context is already closed (no quantum runs),
+            // so the rings can go now.
+            release();
+        }
+        return 1;
+    })(); }, id, address_number(rings));
     // clang-format on
+    return taken != 0;
 }
 
 } // namespace
@@ -248,7 +337,7 @@ public:
     [[nodiscard]] Backend kind() const noexcept override { return Backend::web_audio; }
     [[nodiscard]] OperationStatus open(Engine& engine) noexcept override;
     [[nodiscard]] OperationStatus start() noexcept override;
-    void stop() noexcept override;
+    [[nodiscard]] OperationStatus stop() noexcept override;
     void close() noexcept override;
 
 private:
@@ -259,8 +348,8 @@ private:
 
     Engine* engine_{nullptr};
     int page_{0};
-    Ring output_{};
-    Ring input_{};
+    // Owned here until close() hands them to the page (the header).
+    PageRings* rings_{nullptr};
     u32 output_channels_{0};
     u32 input_channels_{0};
     u32 rate_{0};
@@ -278,14 +367,18 @@ OperationStatus WebAudioBackend::open(Engine& engine) noexcept {
     engine.set_backend(Backend::web_audio);
     output_channels_ = engine.output_channels();
     input_channels_ = engine.input_channels();
+    rings_ = make_rings();
+    if (rings_ == nullptr) {
+        return host_failure::failed(ErrorKind::out_of_memory, "stxlib.audio.web_audio.open", HostCode::none);
+    }
     // A ring of twice the buffering at the highest rate we accept.
     const u64 frames = static_cast<u64>(engine.buffering().count_milliseconds()) * maximum_rate / 1000U * 2U;
-    if ((output_channels_ != 0 && !allocate_ring(output_, static_cast<usize>(frames) * output_channels_)) ||
-        (input_channels_ != 0 && !allocate_ring(input_, static_cast<usize>(frames) * input_channels_))) {
+    if ((output_channels_ != 0 && !allocate_ring(rings_->output, static_cast<usize>(frames) * output_channels_)) ||
+        (input_channels_ != 0 && !allocate_ring(rings_->input, static_cast<usize>(frames) * input_channels_))) {
         return host_failure::failed(ErrorKind::out_of_memory, "stxlib.audio.web_audio.open", HostCode::none);
     }
     u32 granted = 0;
-    page_ = page_open(output_, input_, output_channels_, input_channels_, engine.rate(), granted);
+    page_ = page_open(rings_->output, rings_->input, output_channels_, input_channels_, engine.rate(), granted);
     if (page_ == 0) return host_failure::failed(ErrorKind::unsupported, "stxlib.audio.web_audio.open", HostCode::none);
     rate_ = granted >= minimum_rate && granted <= maximum_rate ? granted : engine.rate();
     const Duration quantum = Duration::nanoseconds(static_cast<i64>(quantum_frames) * 1000000000LL / rate_);
@@ -298,8 +391,9 @@ OperationStatus WebAudioBackend::open(Engine& engine) noexcept {
         // The worklet's quantum in flight; the ring's fill is the inventory,
         // which the engine adds, up to the ring.
         format.latency = quantum;
-        format.queue_frames = static_cast<u32>((output_.mask + 1U) / output_channels_);
-        const OperationStatus prepared = engine.prepare_output(format);
+        format.queue_frames = static_cast<u32>((rings_->output.mask + 1U) / output_channels_);
+        const OperationResult<AdmittedFormat> admitted = engine.admit(format);
+        const OperationStatus prepared = admitted.failed() ? admitted.status() : engine.prepare_output(*admitted.value());
         if (prepared.failed()) return prepared;
         OperationResult<Buffer<Byte>> made =
             Buffer<Byte>::allocate_zeroed(static_cast<usize>(format.period_frames) * 4U * output_channels_);
@@ -313,7 +407,8 @@ OperationStatus WebAudioBackend::open(Engine& engine) noexcept {
         format.format = SampleFormat::f32;
         format.period_frames = quantum_frames * 4U;
         format.latency = quantum;
-        const OperationStatus prepared = engine.prepare_input(format);
+        const OperationResult<AdmittedFormat> admitted = engine.admit(format);
+        const OperationStatus prepared = admitted.failed() ? admitted.status() : engine.prepare_input(*admitted.value());
         if (prepared.failed()) return prepared;
         OperationResult<Buffer<Byte>> made =
             Buffer<Byte>::allocate_zeroed(static_cast<usize>(format.period_frames) * 4U * input_channels_);
@@ -337,20 +432,25 @@ OperationStatus WebAudioBackend::start() noexcept {
     return OperationStatus::success();
 }
 
-void WebAudioBackend::stop() noexcept {
+OperationStatus WebAudioBackend::stop() noexcept {
     if (page_ != 0) page_suspend(page_);
-    if (!thread_running_) return;
+    if (!thread_running_) return OperationStatus::success();
     thread_.request_stop();
-    output_.head().notify_all();
-    input_.tail().notify_all();
+    rings_->output.head().notify_all();
+    rings_->input.tail().notify_all();
     // stxc-wait: join stop then join: request_stop() and the ring notifications just above end the thread's waits
     static_cast<void>(thread_.join());
     thread_running_ = false;
+    return OperationStatus::success();
 }
 
 void WebAudioBackend::close() noexcept {
-    stop();
-    if (page_ != 0) page_close(page_);
+    static_cast<void>(stop());
+    // The device thread is joined; from here only the page can still reach
+    // the rings, so they go to it, or are released when it has none.
+    const bool taken = page_ != 0 && page_close(page_, rings_);
+    if (!taken) release_rings(rings_);
+    rings_ = nullptr;
     page_ = 0;
     engine_ = nullptr;
 }
@@ -384,7 +484,7 @@ void WebAudioBackend::handle_flags(Ring& ring, const Direction direction) noexce
 
 void WebAudioBackend::fill_output() noexcept {
     Engine& engine = *engine_;
-    Ring& ring = output_;
+    Ring& ring = rings_->output;
     const u32 period = quantum_frames * 4U;
     for (;;) {
         const u32 head = ring.head().load(MemoryOrder::acquire);
@@ -409,7 +509,7 @@ void WebAudioBackend::fill_output() noexcept {
 
 void WebAudioBackend::drain_input() noexcept {
     Engine& engine = *engine_;
-    Ring& ring = input_;
+    Ring& ring = rings_->input;
     const u32 period = quantum_frames * 4U;
     for (;;) {
         const u32 tail = ring.tail().load(MemoryOrder::acquire);
@@ -435,22 +535,22 @@ void WebAudioBackend::run(const StopSignal& stop, void* const context) noexcept 
     const Duration patience = Duration::milliseconds(20);
     while (!stop.requested() && !backend.lost_) {
         if (backend.input_channels_ != 0) {
-            backend.handle_flags(backend.input_, Direction::capture);
+            backend.handle_flags(backend.rings_->input, Direction::capture);
             backend.drain_input();
         }
         if (backend.output_channels_ != 0) {
-            backend.handle_flags(backend.output_, Direction::playback);
+            backend.handle_flags(backend.rings_->output, Direction::playback);
             backend.fill_output();
         }
         engine.deliver_notices();
         // The worklet moves the output ring's head (and the input ring's
         // tail) each quantum and notifies; a flag change notifies too.
         if (backend.output_channels_ != 0) {
-            const u32 seen = backend.output_.head().load(MemoryOrder::acquire);
-            static_cast<void>(backend.output_.head().wait_for(seen, patience));
+            const u32 seen = backend.rings_->output.head().load(MemoryOrder::acquire);
+            static_cast<void>(backend.rings_->output.head().wait_for(seen, patience));
         } else {
-            const u32 seen = backend.input_.tail().load(MemoryOrder::acquire);
-            static_cast<void>(backend.input_.tail().wait_for(seen, patience));
+            const u32 seen = backend.rings_->input.tail().load(MemoryOrder::acquire);
+            static_cast<void>(backend.rings_->input.tail().wait_for(seen, patience));
         }
     }
     engine.deliver_notices();

@@ -1046,7 +1046,7 @@ private:
     void indent(usize depth) noexcept;
     [[nodiscard]] usize output_count() const noexcept;
     [[nodiscard]] const char* output_data() const noexcept;
-    [[nodiscard]] TextView output_text(usize offset, usize count) const noexcept;
+    void append_output(usize offset, usize count) noexcept;
     [[nodiscard]] bool attribute_written(View<char> name) const noexcept;
     [[nodiscard]] detail::WriterFrame& top_frame() noexcept;
 

@@ -254,7 +254,7 @@ void set_unit_committed(RegionHeader& header, const usize unit, const bool commi
     const uptr base = reinterpret_cast<uptr>(reserved);
     const bool below_limit = (base >> address_bits) == 0 && ((base + region_bytes - 1) >> address_bits) == 0;
     if (!below_limit || !os::commit(reserved, eager_meta_slices * slice_bytes)) {
-        os::release(reserved, region_bytes);
+        release_reservation(reserved, region_bytes, region_bytes);
         return false;
     }
     // The header's lifetime begins here (region.hpp, RegionHeader).
@@ -394,6 +394,12 @@ void decommit_idle_units() noexcept {
     }
 }
 
+// ---- reservations --------------------------------------------------------------------
+
+void release_reservation(void* const address, const usize bytes, const usize alignment) noexcept {
+    if (!os::release(address, bytes, alignment)) integrity_stop(Integrity::released_unreserved);
+}
+
 // ---- huge mappings -------------------------------------------------------------------
 
 namespace {
@@ -452,7 +458,7 @@ void* allocate_huge(const usize bytes) noexcept {
     const uptr address = reinterpret_cast<uptr>(block);
     const bool below_limit = (address >> address_bits) == 0 && ((address + reserved - 1) >> address_bits) == 0;
     if (!below_limit || !os::commit(block, committed)) {
-        os::release(block, reserved);
+        release_reservation(block, reserved, region_bytes);
         give_huge_record(index);
         return nullptr;
     }
@@ -482,7 +488,7 @@ bool release_huge(const u32 cell, const uptr address) noexcept {
     for (usize cell_index = 0; cell_index < cells; ++cell_index) {
         set_directory_cell(first_cell + cell_index, cell_none);
     }
-    os::release(reinterpret_cast<void*>(address), reserved);
+    release_reservation(reinterpret_cast<void*>(address), reserved, region_bytes);
     give_huge_record(index);
     return true;
 }
@@ -515,5 +521,22 @@ usize resize_huge(const u32 cell, const uptr address, const usize bytes) noexcep
     record.committed_bytes.store(wanted, std::memory_order_relaxed);
     return wanted;
 }
+
+#if defined(STXLIB_STATE_PRIVATE)
+void release_regions_locked() noexcept {
+    for (usize index = 0; index < structure.region_count; ++index) {
+        const uptr base = structure.region_bases[index];
+        if (base != 0) release_reservation(reinterpret_cast<void*>(base), region_bytes, region_bytes);
+    }
+    for (usize index = 0; index < structure.huge_made; ++index) {
+        HugeRecord& record = structure.huge[index];
+        const uptr block = record.block.load(std::memory_order_relaxed);
+        if (block != 0 && record.reserved_bytes != 0) {
+            release_reservation(reinterpret_cast<void*>(block), record.reserved_bytes, region_bytes);
+        }
+    }
+    for (usize cell = 0; cell < directory_cells; ++cell) directory[cell] = 0;
+}
+#endif
 
 } // namespace stxlib::stx_minmallocpp

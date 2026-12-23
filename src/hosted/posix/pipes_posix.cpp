@@ -5,7 +5,8 @@
 //     no process holds the write end open; EINTR is retried.
 //   - write(2) on a pipe with no reader fails with EPIPE (and raises
 //     SIGPIPE unless ignored: create_pipe and claim_protocol_streams
-//     ignore it first, ignore_broken_pipes in events_posix.cpp).
+//     ignore it first, ignore_broken_pipes in events_posix.cpp; a guest
+//     module's writes hold it, broken_pipe.hpp).
 //   - fcntl(F_DUPFD_CLOEXEC, 3) duplicates a descriptor at 3 or above with
 //     close-on-exec set atomically (POSIX.1-2008).
 //   - dup2(2, 1) makes descriptor 1 refer to standard error's file.
@@ -18,8 +19,10 @@
 #include "stxlib/pipes.hpp"
 
 #include "core/host_failure.hpp"
+#include "core/managed_runtime.hpp"
 #include "core/spin_lock.hpp"
 #include "hosted/host.hpp"
+#include "hosted/posix/broken_pipe.hpp"
 #include "state/state.hpp"
 
 #include <atomic>
@@ -44,7 +47,31 @@ ErrorKind kind_of_open_failure(const int error) noexcept {
     return result;
 }
 
+bool open_pipe_ends(int (&ends)[2]) noexcept;
+void close_descriptor(int value) noexcept;
+
+// Both ends are the run's on a ManagedThread (managed_runtime.hpp, the
+// ledger), recorded in the same critical step as the pipe is made; a full
+// ledger refuses the pipe (false, errno EMFILE: limit_exceeded).
 bool open_pipe(int (&ends)[2]) noexcept {
+    const managed::CriticalScope step;
+    if (!open_pipe_ends(ends)) return false;
+    if (!managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(ends[0]))) {
+        static_cast<void>(::close(ends[0]));
+        static_cast<void>(::close(ends[1]));
+        errno = EMFILE;
+        return false;
+    }
+    if (!managed::ledger_opened(managed::LedgerKind::descriptor, static_cast<u64>(ends[1]))) {
+        close_descriptor(ends[0]);
+        static_cast<void>(::close(ends[1]));
+        errno = EMFILE;
+        return false;
+    }
+    return true;
+}
+
+bool open_pipe_ends(int (&ends)[2]) noexcept {
 #if defined(__APPLE__)
     if (::pipe(ends) != 0) return false;
     for (const int end : ends) {
@@ -67,6 +94,7 @@ void close_descriptor(const int value) noexcept {
     // close(2) is not retried on EINTR: on Linux and the BSDs the
     // descriptor is released even then, and a retry could close a
     // descriptor another thread has just been given.
+    if (!managed::ledger_closed(managed::LedgerKind::descriptor, static_cast<u64>(value))) return;
     static_cast<void>(::close(value));
 }
 
@@ -79,7 +107,10 @@ void PipeReader::close() noexcept {
     close_descriptor(value);
 }
 
+// A system call's safe region (managed_runtime.hpp): a condemned run is
+// taken inside the read, or at its return.
 OperationResult<PipeRead> PipeReader::read(const MutableView<Byte> into) noexcept {
+    const managed::SafeRegion region(managed::SafeRegion::Kind::system_call);
     const Operation operation = "stxlib.pipes.read";
     STXLIB_REQUIRE(!into.empty(), "PipeReader::read: no room");
     if (handle_ == closed) {
@@ -105,9 +136,11 @@ void PipeWriter::close() noexcept {
 }
 
 OperationStatus PipeWriter::write_all(const View<Byte> bytes) noexcept {
+    const managed::SafeRegion region(managed::SafeRegion::Kind::system_call);
     const Operation operation = "stxlib.pipes.write";
     if (handle_ == closed) return host_failure::failed(ErrorKind::disposed, operation, HostCode::closed_handle);
     usize written = 0;
+    const posix::BrokenPipeHold no_signal;
     while (written < bytes.count()) {
         const ssize_t result = ::write(descriptor(handle_), bytes.data() + written, bytes.count() - written);
         if (result > 0) {
