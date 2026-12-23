@@ -1007,28 +1007,29 @@ void reset_slot(Slot& slot) noexcept {
 // A free slot, taken (its registry generation odd) with its stack pages
 // committed; null when none is free or a commit is refused (then
 // `pages_refused` is set). A slot's
-// first take builds it (slot_built): its control pages are committed, only
-// as far as its Slot fills them, and its Slot made; the generation then
-// goes from 1 to 3 (release), so a reader that sees it built sees the
-// Slot. A refused commit there leaves the slot unbuilt and free again.
+// first take builds it: its control pages are committed, only as far as
+// its Slot fills them, its Slot made, and its built flag stored (release),
+// so a reader that sees it built (slot_built) sees the Slot. A refused
+// commit there leaves the slot unbuilt and free again.
 Slot* take_free(Registry& known, bool& pages_refused) noexcept {
     for (u32 index = 0; index < known.slot_count; ++index) {
         std::atomic<u32>& generation = known.generations[index];
         u32 seen = generation.load(std::memory_order_acquire);
         if ((seen & 1U) != 0) continue;
         if (!generation.compare_exchange_strong(seen, seen + 1, std::memory_order_acq_rel)) continue;
-        u32 taken = seen + 1;
-        if (seen == 0) {
+        const u32 taken = seen + 1;
+        // Only the slot's taker builds it, so the flag cannot change under
+        // this read.
+        if (!slot_built(known, index)) {
             void* const control = slot_address(known, index, 0);
             if (!managed_backend::commit(control, page_rounded(sizeof(Slot)))) {
-                generation.store(0, std::memory_order_release);
+                generation.store(seen + 2, std::memory_order_release);
                 pages_refused = true;
                 return nullptr;
             }
             Slot* const made = ::new (control) Slot();
             (*made).index = index;
-            taken = 3;
-            generation.store(taken, std::memory_order_release);
+            known.built[index].store(1, std::memory_order_release);
         }
         if (!managed_backend::commit(slot_address(known, index, control_bytes), stack_bytes)) {
             generation.store(taken + 1, std::memory_order_release);

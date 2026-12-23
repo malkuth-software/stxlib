@@ -145,11 +145,11 @@
 // SCENARIO 13, a slot's first take against the supervisor's look
 //   (managed_thread.cpp take_free, supervise and look_at; managed_arena.cpp
 //   slot_built): the slot was never used, so its control pages are not
-//   committed. The start compare-exchanges its generation 0 -> 1, commits
-//   and makes the Slot (its writes, modelled relaxed), and stores the generation 3
-//   (release); the supervisor reads the generation (acquire) and reads the
-//   Slot only when it is 2 or more. Property: the supervisor never reads a
-//   Slot that was not made. -DBROKEN_RELAXED_BUILT stores the generation
+//   committed. The start takes it (its generation 0 -> 1), commits and
+//   makes the Slot (its writes, modelled relaxed), and stores the slot's
+//   built flag (release); the supervisor reads the flag (acquire) and reads
+//   the Slot only when it is set. Property: the supervisor never reads a
+//   Slot that was not made. -DBROKEN_RELAXED_BUILT stores the flag
 //   relaxed.
 // copies: src/core/managed_thread.cpp#take_free, src/core/managed_thread.cpp#supervise
 // copies: src/core/managed_arena.cpp#slot_built
@@ -650,12 +650,13 @@ static void* start_b(void* argument) {
 // broken variant shows as the assertion rather than as a data race.
 static atomic_int slot_phase = -1;
 static atomic_uint generation = 0u;
+static atomic_uint built = 0u;
 static int read_unmade;
 
 static void* supervisor(void* argument) {
     (void)argument;
     // supervise: slot_built, then look_at.
-    if (atomic_load_explicit(&generation, memory_order_acquire) >= 2u) {
+    if (atomic_load_explicit(&built, memory_order_acquire) != 0u) {
         if (atomic_load_explicit(&slot_phase, memory_order_relaxed) == -1) read_unmade = 1;
     }
     return 0;
@@ -670,7 +671,7 @@ static void* run(void* argument) {
         return 0;
     }
     atomic_store_explicit(&slot_phase, 0, memory_order_relaxed);
-    atomic_store_explicit(&generation, 3u, BUILT);
+    atomic_store_explicit(&built, 1u, BUILT);
     return 0;
 }
 

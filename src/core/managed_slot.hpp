@@ -272,6 +272,10 @@ struct Registry final {
     std::atomic<u64> arena_need[maximum_managed_thread_slots]{};
     std::atomic<u64> arena_wrap_mark[maximum_managed_thread_slots]{};
     std::atomic<u32> arena_wraps[maximum_managed_thread_slots]{};
+    // Whether each slot was ever built (slot_built): 0 until its first take
+    // commits its control pages and makes its Slot, then 1 (release) for
+    // the process's life.
+    std::atomic<u8> built[maximum_managed_thread_slots]{};
     // The supervisor's own count of looks, for the diagnostics of a test
     // that every content thread being stuck does not stop it.
     std::atomic<u64> supervisor_looks{0};
@@ -282,10 +286,8 @@ static_assert(sizeof(Registry) <= registry_bytes, "the registry fits its pages")
 // The published registry, or null before instantiation.
 [[nodiscard]] Registry* registry() noexcept;
 [[nodiscard]] Slot& slot_at(const Registry& registry, u32 index) noexcept;
-// Whether slot `index` was ever built: its registry generation is 0 until
-// its first take, 1 while that take commits its control pages and makes its
-// Slot, and 2 or more from then on (odd taken, even free). Read first, with
-// acquire, by everything that reads a slot it does not hold; a slot never
+// Whether slot `index` was ever built (Registry::built, acquire). Read
+// first by everything that reads a slot it does not hold; a slot never
 // built has no pages.
 [[nodiscard]] bool slot_built(const Registry& registry, u32 index) noexcept;
 

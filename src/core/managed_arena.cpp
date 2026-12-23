@@ -70,7 +70,7 @@ Slot& slot_at(const Registry& registry, const u32 index) noexcept {
 }
 
 bool slot_built(const Registry& registry, const u32 index) noexcept {
-    const bool result = registry.generations[index].load(std::memory_order_acquire) >= 2;
+    const bool result = registry.built[index].load(std::memory_order_acquire) != 0;
     return result;
 }
 
