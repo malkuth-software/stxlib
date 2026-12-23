@@ -73,6 +73,7 @@
 #include "algorithms/fft/plan_state.hpp"
 #include "core/checked.hpp"
 #include "forced_level.hpp"
+#include "shard.hpp"
 #include "test_support.hpp"
 
 #include <cfloat>
@@ -356,6 +357,7 @@ void note(const Mode mode, const bool single, const double epsilons) {
 
 void against_direct_sum(const Mode mode, const usize smallest) {
     for (usize n = smallest; n <= 4096; n <<= 1) {
+        if (!stxlib_tests::next_case()) continue;
         const std::vector<double> x = random_signal(n, n + 17);
         const std::vector<WideComplex> table = twiddles(n);
         std::vector<ReferenceBin> want(bins_of(mode, n));
@@ -388,6 +390,7 @@ void against_direct_sum(const Mode mode, const usize smallest) {
 
 void large_bins(const Mode mode) {
     for (usize n = usize{1} << 17; n <= (usize{1} << 18); n <<= 1) {
+        if (!stxlib_tests::next_case()) continue;
         const std::vector<double> x = random_signal(n, n + 3);
         const std::vector<WideComplex> table = twiddles(n);
         Plan64 plan = plan64(n, mode);
@@ -455,6 +458,7 @@ void large_bins(const Mode mode) {
 
 void round_trip_and_parseval(const Mode mode, const usize smallest) {
     for (usize n = smallest; n <= (usize{1} << 20); n <<= 1) {
+        if (!stxlib_tests::next_case()) continue;
         const std::vector<double> x = random_signal(n, 3 * n + 1);
         const Wide signal_energy = signal_energy_of(x);
         const double bound = log2_of(n) + 2.0;
@@ -564,6 +568,7 @@ void tiers_agree(const Mode mode, const usize smallest) {
     for (const Level level : levels) {
         if (static_cast<int>(level) > static_cast<int>(hardware)) continue;
         for (usize n = smallest; n <= (usize{1} << 18); n <<= 1) {
+            if (!stxlib_tests::next_case()) continue;
             const std::vector<double> x = random_signal(n, 7 * n + 5);
             Plan64 reference = plan64_at(n, mode, Level::scalar);
             Plan64 tier = plan64_at(n, mode, level);
@@ -867,6 +872,7 @@ void dit_engine_choice() {
 void dit_against_direct_sum() {
     const Level selected = stxlib::simd::selected_level();
     for (usize n = 16; n <= 4096; n <<= 1) {
+        if (!stxlib_tests::next_case()) continue;
         const std::vector<double> x = random_signal(n, n + 17);
         const std::vector<WideComplex> table = twiddles(n);
         std::vector<ReferenceBin> want(bins_of(Mode::plain, n));
@@ -914,6 +920,7 @@ void dit_round_trip_and_parseval() {
     const Engines dit_then_dif{.forward = Engine::dit, .inverse = Engine::dif};
     const Engines dif_then_dit{.forward = Engine::dif, .inverse = Engine::dit};
     for (usize n = 16; n <= (usize{1} << 20); n <<= 1) {
+        if (!stxlib_tests::next_case()) continue;
         const std::vector<double> x = random_signal(n, 3 * n + 1);
         const Wide signal_energy = signal_energy_of(x);
         const double bound = log2_of(n) + 2.0;
@@ -949,6 +956,7 @@ void dit_tiers_agree() {
     for (const Level level : levels) {
         if (static_cast<int>(level) > static_cast<int>(hardware)) continue;
         for (usize n = 16; n <= (usize{1} << 18); n <<= 1) {
+            if (!stxlib_tests::next_case()) continue;
             const std::vector<double> x = random_signal(n, 7 * n + 5);
             Plan64 reference = engine_plan64(n, Level::scalar, dit_engines);
             Plan64 tier = engine_plan64(n, level, dit_engines);
@@ -1012,6 +1020,7 @@ template <typename Plan>
 void plan_bytes_match_make() {
     const Mode modes[]{Mode::plain, Mode::shifted};
     for (usize n = 2; n <= (usize{1} << 18); n <<= 1) {
+        if (!stxlib_tests::next_case()) continue;
         for (const Mode mode : modes) {
             if (mode == Mode::plain && n < 4) continue;
             const OperationResult<usize> wide_bytes = Plan64::bytes(n, mode);
@@ -1038,6 +1047,7 @@ void plan_bytes_match_make() {
     layouts[2].granule = 0;
     layouts[3].straight_line = false;
     for (usize n = 2; n <= (usize{1} << 14); n <<= 1) {
+        if (!stxlib_tests::next_case()) continue;
         for (const Mode mode : modes) {
             if (mode == Mode::plain && n < 4) continue;
             for (const Engines engines : engine_choices) {
@@ -1058,6 +1068,8 @@ void plan_bytes_match_make() {
         }
     }
 
+    // The small sizes and the refusals below are one case.
+    if (!stxlib_tests::next_case()) return;
     // The shifted walk's small sizes (walk_plan.cpp): N = 2 and 4 hold no
     // block (no table, rows or workspace), N = 8 its terminal row and row
     // strip only, and bytes counts exactly that.
@@ -1096,17 +1108,23 @@ void plan_bytes_match_make() {
 
 } // namespace
 
-int main() {
+// `--shard K/N` (tests/shard.hpp, cases dealt in program order): the size
+// loops of the transforms and each whole check below are the cases.
+int main(const int argc, char** const argv) {
+    if (!stxlib_tests::take_case_shard(argc, argv)) {
+        std::fprintf(stderr, "usage: stxlib_fft_tests [--shard K/N]\n");
+        return 2;
+    }
     const int forced_level = stxlib_tests::forced_level_status();
     if (forced_level != 0) return forced_level;
     const stxlib::TextView level = stxlib::simd::level_name(stxlib::simd::selected_level());
     std::printf("stx_fft tests: selected level %.*s, long double %d significand bits\n",
                 static_cast<int>(level.count()), level.data(), LDBL_MANT_DIG);
-    refusals();
-    spectrum_in_reals();
-    exact_cases();
-    subnormal_rule();
-    make_runs_the_selected_level();
+    if (stxlib_tests::next_case()) refusals();
+    if (stxlib_tests::next_case()) spectrum_in_reals();
+    if (stxlib_tests::next_case()) exact_cases();
+    if (stxlib_tests::next_case()) subnormal_rule();
+    if (stxlib_tests::next_case()) make_runs_the_selected_level();
     against_direct_sum(Mode::plain, 4);
     against_direct_sum(Mode::shifted, 2);
     large_bins(Mode::plain);
@@ -1115,7 +1133,7 @@ int main() {
     round_trip_and_parseval(Mode::shifted, 2);
     tiers_agree(Mode::plain, 4);
     tiers_agree(Mode::shifted, 2);
-    dit_engine_choice();
+    if (stxlib_tests::next_case()) dit_engine_choice();
     dit_against_direct_sum();
     dit_round_trip_and_parseval();
     dit_tiers_agree();
@@ -1123,5 +1141,6 @@ int main() {
     const Worst& record = worst();
     std::printf("worst relative L2 error in epsilons: plain64 %.3f shifted64 %.3f plain32 %.3f shifted32 %.3f\n",
                 record.plain64, record.shifted64, record.plain32, record.shifted32);
+    stxlib_tests::case_report("stx_fft");
     return stxlib_tests::finish("stx_fft");
 }

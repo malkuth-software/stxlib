@@ -41,6 +41,7 @@
 #include "stxlib/audio.hpp"
 #include "stxlib/simd.hpp"
 
+#include "shard.hpp"
 #include "test_support.hpp"
 
 #include <cmath>
@@ -362,6 +363,8 @@ void tiers_bit_identical() {
                                           stxlib::simd::Level::avx2_fma};
     for (const Pair& pair : pairs) {
         for (u32 channels = 1; channels <= 2; ++channels) {
+            // Each rate pair and channel count is a case (`--shard K/N`).
+            if (!stxlib_tests::next_case()) continue;
             ResamplerConfig config{};
             config.channels = channels;
             config.input_rate = pair.input;
@@ -587,13 +590,20 @@ int main(const int argument_count, char** const arguments) {
         for (const Part& part : parts) part.run();
         return stxlib_tests::finish("stxlib_audio_resampler_tests");
     }
-    if (argument_count == 3 && std::strcmp(arguments[1], "--part") == 0) {
+    // `--part NAME`, and for tiers `--shard K/N` too (tests/shard.hpp, its
+    // cases dealt: each rate pair and channel count).
+    const bool sharded = argument_count == 5 && std::strcmp(arguments[3], "--shard") == 0;
+    if ((argument_count == 3 || sharded) && std::strcmp(arguments[1], "--part") == 0 &&
+        stxlib_tests::take_case_shard(argument_count, arguments)) {
         for (const Part& part : parts) {
             if (std::strcmp(arguments[2], part.name) != 0) continue;
+            if (sharded && std::strcmp(part.name, "tiers") != 0) break;
             part.run();
+            if (sharded) stxlib_tests::case_report("stxlib_audio_resampler_tests");
             return stxlib_tests::finish("stxlib_audio_resampler_tests");
         }
     }
-    std::fprintf(stderr, "usage: stxlib_audio_resampler_tests [--part tiers|stereo|tones-1..4|snr|chunking|whole-1..3]\n");
+    std::fprintf(stderr, "usage: stxlib_audio_resampler_tests [--part tiers [--shard K/N]|stereo|tones-1..4|snr|"
+                         "chunking|whole-1..3]\n");
     return 2;
 }

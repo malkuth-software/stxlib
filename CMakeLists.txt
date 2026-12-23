@@ -2156,10 +2156,15 @@ if(STXLIB_TESTS)
             target_link_libraries(stxlib_${test_name}_tests PRIVATE Threads::Threads)
         endif()
         # conv runs as sections, drape once per SIMD level (below).
-        if(NOT test_name STREQUAL "conv" AND NOT test_name STREQUAL "drape")
+        if(NOT test_name STREQUAL "conv" AND NOT test_name STREQUAL "drape" AND NOT test_name STREQUAL "precedence")
             add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
         endif()
     endforeach()
+    # precedence in 4 parts (cases dealt, tests/shard.hpp; lifecycle, the
+    # longest chain, alone in its part): 61 s on the web tree (NUC,
+    # 2026-12-23), 2 s natively.
+    target_include_directories(stxlib_precedence_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+    stxlib_add_sanitizer_shards(stxlib_precedence_tests 4 4 COMMAND stxlib_precedence_tests)
     if(NOT STXLIB_XML_BOUNDED_ONLY)
         set_tests_properties(stxlib_xml_tests PROPERTIES TIMEOUT 300)
     endif()
@@ -2306,7 +2311,10 @@ if(STXLIB_TESTS)
     # The resampler's tests in parts (tests/audio_resampler_tests.cpp,
     # --part): the whole program took 170 s under TSan and 61 s under ASan
     # (STXlib CI, 2026-12-20). The parts run every check of the whole.
-    add_test(NAME stxlib_audio_resampler_tests COMMAND stxlib_audio_resampler_tests --part tiers)
+    # The tiers part in 9 parts (cases dealt, tests/shard.hpp: each rate
+    # pair and channel count; 9 deals the 192 kHz inputs apart): 135 s on
+    # the web tree (NUC, 2026-12-23), 32 s natively.
+    stxlib_add_sanitizer_shards(stxlib_audio_resampler_tests 9 9 COMMAND stxlib_audio_resampler_tests --part tiers)
     foreach(part IN ITEMS stereo tones-1 tones-2 tones-3 tones-4 snr chunking whole-1 whole-2 whole-3)
         add_test(NAME stxlib_audio_resampler_${part} COMMAND stxlib_audio_resampler_tests --part ${part})
     endforeach()
@@ -2337,10 +2345,12 @@ if(STXLIB_TESTS)
     # 60 s budget: the create run took 46 to 53 s whole in the plain and
     # Debug trees and over 60 s on Windows and under ASan and TSan; the
     # stream run 10 s in Release and 40 s under TSan before its abort
-    # (STXlib CI, 2026-12-20). The parts run exactly the inputs of the whole.
-    stxlib_add_sanitizer_shards(stxlib_audio_resampler_create_fuzz_standalone 3 7 TSAN 9
+    # (STXlib CI, 2026-12-20); on the web tree the create run took 386 s
+    # and the stream run 232 s in all (NUC, 2026-12-23), so 16 and 10 parts
+    # everywhere. The parts run exactly the inputs of the whole.
+    stxlib_add_sanitizer_shards(stxlib_audio_resampler_create_fuzz_standalone 16 16
         COMMAND stxlib_audio_resampler_create_fuzz_standalone)
-    stxlib_add_sanitizer_shards(stxlib_audio_resampler_stream_fuzz_standalone 2 4 TSAN 8
+    stxlib_add_sanitizer_shards(stxlib_audio_resampler_stream_fuzz_standalone 10 10
         COMMAND stxlib_audio_resampler_stream_fuzz_standalone)
     option(STXLIB_AUDIO_FUZZ "Build stxlib::audio's resampler libFuzzer drivers (Clang)" OFF)
     if(STXLIB_AUDIO_FUZZ)
@@ -2455,6 +2465,16 @@ if(STXLIB_TESTS)
         mesh_canon_uncached=2 regional_axis_canon=3 projective_canon_mild=2)
     set(stxlib_conv_tsan_parts projective_canon_strong=8 composited_affine=8 affine_canon_uncached=10
         mesh_canon_uncached=9 regional_axis_canon=3 projective_canon_mild=4)
+    # Every tree runs these sections in parts (STXlib CI budget, no test
+    # over a minute, on the web too): whole, a level took 153 to 248 s on
+    # the web tree (NUC, 2026-12-23: composited_affine 248 s,
+    # projective_canon_strong 243 s, affine_canon_uncached 198 s,
+    # mesh_canon_uncached 191 s, regional_axis_canon 185 s,
+    # projective_canon_mild 153 s) and 7 to 24 s natively. The counts aim
+    # at about 25 s a part there, with a part's field compile on top. The
+    # sanitized and TSan counts above stay as measured on their legs.
+    set(stxlib_conv_plain_parts projective_canon_strong=11 composited_affine=11 affine_canon_uncached=9
+        mesh_canon_uncached=9 regional_axis_canon=8 projective_canon_mild=7)
     # A Debug tree runs the slowest sections in parts too: whole, the strong
     # canon took over 60 s a level on the NUC runner (2026-12-16; mild 31 s,
     # composited_affine 34 to over 60 s), so the counts aim at about 20 s a part.
@@ -2475,9 +2495,14 @@ if(STXLIB_TESTS)
             endif()
         endforeach()
         set(plain 1)
+        foreach(entry IN LISTS stxlib_conv_plain_parts)
+            if(entry MATCHES "^${section}=([0-9]+)$")
+                set(plain ${CMAKE_MATCH_1})
+            endif()
+        endforeach()
         if(stxlib_conv_debug)
             foreach(entry IN LISTS stxlib_conv_debug_parts)
-                if(entry MATCHES "^${section}=([0-9]+)$")
+                if(entry MATCHES "^${section}=([0-9]+)$" AND CMAKE_MATCH_1 GREATER plain)
                     set(plain ${CMAKE_MATCH_1})
                 endif()
             endforeach()
@@ -2522,8 +2547,9 @@ if(STXLIB_TESTS)
     add_executable(stxlib_font_file_tests tests/font_file_tests.cpp)
     target_link_libraries(stxlib_font_file_tests PRIVATE stxlib::algorithms)
     target_compile_options(stxlib_font_file_tests PRIVATE ${stxlib_test_warnings})
-    # In 5 parts with a sanitizer (109 s whole on stxlib#16's asan leg).
-    stxlib_add_sanitizer_shards(stxlib_font_file_tests 1 5 COLLECT COMMAND stxlib_font_file_tests)
+    # In 8 parts everywhere: 213 s whole on the web tree (NUC, 2026-12-23;
+    # 11 s natively, 109 s on stxlib#16's asan leg).
+    stxlib_add_sanitizer_shards(stxlib_font_file_tests 8 8 COLLECT COMMAND stxlib_font_file_tests)
     # stxlib::glyphs: the hinter against letters the test draws
     # (tests/glyph_hinter_tests.cpp).
     add_executable(stxlib_glyph_hinter_tests tests/glyph_hinter_tests.cpp)
@@ -2662,8 +2688,10 @@ if(STXLIB_TESTS)
         target_compile_options(stxlib_${test_name}_checked_tests PRIVATE ${stxlib_test_warnings})
         target_compile_definitions(stxlib_${test_name}_checked_tests PRIVATE STXLIB_GLYPHS_CHECKS_EXPECTED)
         if(test_name STREQUAL "font_file")
-            # In 5 parts with a sanitizer (129 s whole on stxlib#16's asan leg).
-            stxlib_add_sanitizer_shards(stxlib_font_file_checked_tests 1 5 COLLECT COMMAND stxlib_font_file_checked_tests)
+            # In 10 parts everywhere: 273 s whole on the web tree (NUC,
+            # 2026-12-23; 16 s natively, 129 s on stxlib#16's asan leg).
+            stxlib_add_sanitizer_shards(stxlib_font_file_checked_tests 10 10 COLLECT
+                COMMAND stxlib_font_file_checked_tests)
         else()
             add_test(NAME stxlib_${test_name}_checked_tests COMMAND stxlib_${test_name}_checked_tests)
         endif()
@@ -3150,10 +3178,11 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_fft_tests PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_fft_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_fft_tests PRIVATE ${stxlib_test_warnings})
+    # In 5 parts a level (cases dealt, tests/shard.hpp): 79 to 90 s a level
+    # on the web tree (NUC, 2026-12-23), 5 to 6 s natively.
     foreach(level IN ITEMS scalar vector128 avx2_fma)
-        add_test(NAME stxlib_fft_tests_${level} COMMAND stxlib_fft_tests)
-        set_tests_properties(stxlib_fft_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}"
-            SKIP_RETURN_CODE 77)
+        stxlib_add_sanitizer_shards(stxlib_fft_tests_${level} 5 5
+            ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_fft_tests)
     endforeach()
     # The PSFT, the plain mode's kernel from N = 16 (tests/fft_walk_tests.cpp):
     # every size to 2^20 against a long-double DFT, round trip and magnitude,
@@ -3165,10 +3194,12 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_fft_walk_tests PRIVATE stxlib::algorithms Threads::Threads)
     target_include_directories(stxlib_fft_walk_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_fft_walk_tests PRIVATE ${stxlib_test_warnings})
+    # In 4 parts a level (cases dealt, tests/shard.hpp; the frozen hashes
+    # over every size are one case): 62 to 68 s a level on the web tree
+    # (NUC, 2026-12-23), under 4 s natively.
     foreach(level IN ITEMS scalar vector128 avx2_fma)
-        add_test(NAME stxlib_fft_walk_tests_${level} COMMAND stxlib_fft_walk_tests)
-        set_tests_properties(stxlib_fft_walk_tests_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}"
-            SKIP_RETURN_CODE 77)
+        stxlib_add_sanitizer_shards(stxlib_fft_walk_tests_${level} 4 4
+            ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_fft_walk_tests)
     endforeach()
     # The benchmark beside BFFT's (tests/fft_bench.cpp), for the integrator
     # to run by hand; not a ctest.
