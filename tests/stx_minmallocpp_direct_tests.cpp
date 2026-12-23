@@ -775,6 +775,13 @@ void force_mapping_growth(GrowthTally& tally) {
     const SizedBlock made = allocate_at_least(static_cast<usize>(34) * 1024 * 1024, 2 * slice_bytes);
     unsigned char* const block = static_cast<unsigned char*>(made.address);
     if (block == nullptr || kind_of(block) != BlockKind::huge) {
+        static const char* const kinds[] = {"in_class", "single", "huge"};
+        if (block == nullptr) {
+            std::printf("force_mapping_growth: allocate_at_least(34 MiB, two slices) gave null\n");
+        } else {
+            std::printf("force_mapping_growth: allocate_at_least(34 MiB, two slices) gave a block of kind %s, %zu bytes\n",
+                        kinds[static_cast<unsigned>(kind_of(block))], made.bytes);
+        }
         fail(tally);
         if (block != nullptr) static_cast<void>(release(block));
         return;
