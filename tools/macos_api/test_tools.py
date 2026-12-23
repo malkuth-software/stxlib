@@ -396,6 +396,15 @@ class ConsumerRequestTests(unittest.TestCase):
         self.assertTrue(text.startswith('--- !tapi-tbd\n'))
         self.assertTrue(text.rstrip().endswith('...'))
 
+    def test_a_link_can_bind_every_system_function_and_only_the_used_ones_of_the_rest(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            paths, unmapped = link_by_name.write_requests(self.TABLE, 'arm64', '14.0', pathlib.Path(folder),
+                                                          {'_objc_msgSend'})
+            texts = {pathlib.Path(path).name.split('-')[0]: pathlib.Path(path).read_text(encoding='utf-8')
+                     for path in paths}
+        self.assertEqual((sorted(texts), unmapped), (['libSystem.B.dylib', 'libobjc.A.dylib'], []))
+        self.assertIn('_stat', texts['libSystem.B.dylib'])
+
     def test_a_library_stub_lists_all_of_that_library_only(self):
         text = link_by_name.library_stub(self.TABLE, 'arm64', 'AppKit', '14.0')
         self.assertIn("install-name:    '/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'", text)

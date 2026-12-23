@@ -10,7 +10,7 @@ command line, and the archives named by -l with the -L directories) leave
 undefined, maps each to its library's install name through the generated
 table (tools/macos_api/generate.py's install_names.json), writes one text
 stub per library that lists only those symbols (`--- !tapi-tbd`, version 4,
-written here), removes the command's -framework, -F, -lSystem and -lobjc
+written here; libSystem's lists every symbol the table gives it), removes the command's -framework, -F, -lSystem and -lobjc
 flags, and runs the command with the stubs added as inputs. The linker then
 writes LC_LOAD_DYLIB for each install name and binds each import to it, as
 Go's linker does for its programs; no Apple file takes part.
@@ -40,6 +40,7 @@ CLASS_PREFIXES = ('_OBJC_CLASS_$_', '_OBJC_METACLASS_$_')
 EHTYPE_PREFIX = '_OBJC_EHTYPE_$_'
 IVAR_PREFIX = '_OBJC_IVAR_$_'
 SELECTOR_STUB_PREFIX = '_objc_msgSend$'
+SYSTEM_LIBRARY = 'libSystem.B.dylib'
 
 
 def strip_system_libraries(command: list) -> list:
@@ -209,7 +210,11 @@ def tbd_text(path: str, versions: dict, arch: str, request: dict, minimum: str) 
 
 
 def write_requests(table: dict, arch: str, minimum: str, work: pathlib.Path, undefined: set) -> tuple[list, list]:
-    found, unmapped = requests(table, arch, undefined)
+    # Link-time optimisation calls C functions that no input names: std::sin is an intrinsic in bitcode and
+    # a call of _sin after code generation. The linker binds only what the program uses in the end.
+    system = {symbol for symbol, path in table['symbols'].get(arch, {}).items()
+              if pathlib.PurePosixPath(path).name == SYSTEM_LIBRARY}
+    found, unmapped = requests(table, arch, undefined | system)
     work.mkdir(parents=True, exist_ok=True)
     paths = []
     for path, request in sorted(found.items()):
@@ -229,7 +234,7 @@ def main() -> int:
     parser.add_argument('--minimum', default='14.0')
     parser.add_argument('--nm')
     parser.add_argument('--work')
-    parser.add_argument('--library', default='libSystem.B.dylib')
+    parser.add_argument('--library', default=SYSTEM_LIBRARY)
     parser.add_argument('--stub')
     parser.add_argument('command', nargs=argparse.REMAINDER)
     arguments = parser.parse_args()

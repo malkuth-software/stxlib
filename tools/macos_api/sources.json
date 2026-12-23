@@ -73,10 +73,12 @@
     "L_tmpnam", "TMP_MAX", "SEEK_SET", "SEEK_CUR", "SEEK_END", "EXIT_SUCCESS", "EXIT_FAILURE", "RAND_MAX",
     "CLOCKS_PER_SEC", "WEOF", "LC_ALL", "LC_COLLATE", "LC_CTYPE", "LC_MONETARY", "LC_NUMERIC", "LC_TIME",
     "EDOM", "ERANGE", "EILSEQ", "SIGABRT", "SIGFPE", "SIGILL", "SIGINT", "SIGSEGV", "SIGTERM", "SIG_DFL",
-    "SIG_IGN", "SIG_ERR"
+    "SIG_IGN", "SIG_ERR", "localtime_r"
   ],
+  "extra_roots_note": "localtime_r: SwiftEdit's src/date_time.cpp calls it through <ctime>, and includes no system header by its C name.",
   "excluded_tokens": [
     "check", "require", "verify", "nil", "Nil", "NULL", "YES", "NO", "assert", "offsetof",
-    "va_start", "va_end", "va_arg", "va_copy", "bool", "true", "false", "IUnknown"
-  ]
+    "va_start", "va_end", "va_arg", "va_copy", "bool", "true", "false", "IUnknown", "B0", "token_t"
+  ],
+  "excluded_tokens_note": "B0 is a variable of libwebp, libtiff and STXlib's fft/dif.inc, and termios.h's macro for speed zero, which no source uses. token_t is libwebp's own type (src/enc/token_enc.c), and the SDK's for an audit token, which no source uses."
 }
