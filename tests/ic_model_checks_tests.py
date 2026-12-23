@@ -2,7 +2,8 @@
 """tools/ic_declarations.py's merge of recorded model-checker runs (STXC F2):
 a record counts only when every run ended as expected, and a counted record
 discharges an obligation only while its declaration and source hashes are
-current. Works on a temporary project; never touches proofs/ic."""
+current; a source named `path#name` is hashed as the definitions the model
+copies, not as the whole file. Works on a temporary project; never touches proofs/ic."""
 from __future__ import annotations
 
 import hashlib
@@ -67,6 +68,39 @@ def main() -> int:
         (root / 'model.c').write_text('int main(void) { return 1; }\n', encoding='utf-8')
         merged = json.loads(ic.deduced(project, declaration, json.dumps(obligations)))
         expect(all(item['status'] == 'open' for item in merged['obligations']), 'a changed source reopens it')
+
+        # The class: a record keeps the hash of what its model copies, never of a whole source file, so a
+        # change outside the copied steps keeps it and a change inside one reopens it.
+        code = ('// A step.\nbool step(int* word) noexcept {\n    return __atomic_exchange_n(word, 1, 5) == 0;\n}\n\n'
+                'void other() {\n    if (step(nullptr)) {\n    }\n}\n\n'
+                'struct Shape final {\n    int field{0};\n};\ninline constexpr unsigned bit = 4;\n')
+        (root / 'code.cpp').write_text(code, encoding='utf-8')
+        names = ('code.cpp#step', 'code.cpp#Shape', 'code.cpp#bit')
+        hashes = {name: ic.source_hash(root, name) for name in names}
+        expect(all(value is not None for value in hashes.values()), 'each copied step is found: ' + str(hashes))
+        expect(len(ic.cxx_definitions(code, 'step')) == 1, 'a call followed by a block is no definition')
+        expect(ic.source_hash(root, 'code.cpp#missing') is None, 'a step the file does not define has no hash')
+        edits = {
+            'a comment above the step': code.replace('// A step.', '// The step, reworded.'),
+            'another function': code.replace('if (step(nullptr))', 'if (!step(nullptr))'),
+        }
+        for what, edited in edits.items():
+            (root / 'code.cpp').write_text(edited, encoding='utf-8')
+            expect(ic.stale_sources(root, hashes) == [], what + ' leaves the record current')
+        reopening = {
+            'the step\'s body': (code.replace('== 0;', '!= 0;'), 'code.cpp#step'),
+            'the type\'s fields': (code.replace('int field{0};', 'int field{1};'), 'code.cpp#Shape'),
+            'the constant': (code.replace('bit = 4', 'bit = 8'), 'code.cpp#bit'),
+        }
+        for what, (edited, name) in reopening.items():
+            (root / 'code.cpp').write_text(edited, encoding='utf-8')
+            expect(ic.stale_sources(root, hashes) == [name], what + ' reopens ' + name)
+        # A copied step that changed under an unchanged model is refused, not re-stamped.
+        recorded = {'model.c': source_hash, 'code.cpp#step': hashes['code.cpp#step']}
+        expect(ic.copied_steps_restamped(recorded, {'model.c': source_hash, 'code.cpp#step': '1' * 64}) ==
+               ['code.cpp#step'], 'a step changed under an unchanged model is refused')
+        expect(ic.copied_steps_restamped(recorded, {'model.c': '2' * 64, 'code.cpp#step': '1' * 64}) == [],
+               'a step changed with its model is recorded')
     if failures:
         return 1
     print('ic_model_checks_tests: passed')

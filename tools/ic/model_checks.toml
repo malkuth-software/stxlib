@@ -228,17 +228,42 @@ id = "stxlib.managedthread.handshakes_hold"
 declaration = "include/stxlib/managed_thread.ic.toml"
 tool = "GenMC"
 level = "model-checked"
-method = "GenMC (RC11) over proofs/genmc/stxlib_managed_thread.c: eleven scenarios pass, eleven broken variants fail (no wait before the hook, relaxed preempt handshake, load-then-store holder release, plain state claims, relaxed safe-region Dekker pair, plain abandon, relaxed arena claim, relaxed lock break, load-then-store ledger claims, relaxed reclaimed store, relaxed poll-words registration)."
+method = "GenMC (RC11) over proofs/genmc/stxlib_managed_thread.c: twelve scenarios pass, thirteen broken variants fail (no wait before the hook, relaxed preempt handshake, load-then-store holder release, plain state claims, relaxed safe-region Dekker pair, plain abandon, relaxed arena claim, relaxed lock break, load-then-store ledger claims, relaxed reclaimed store, relaxed poll-words registration, a finished slot's last steps taken without freeing_holds, a start that does not wait for another taker)."
 premises = [
-  "the model's steps are the code's (send_preempt, leave, drop_holder, condemn_slot, settle, SafeRegion, may_take, look_at, break_locks, RobustMutex::lock, close_ledger, remove_entry and finish in src/core/managed_thread.cpp; arena_release and reclaim_arena in src/core/managed_arena.cpp)",
+  "the model's steps are the code's: the definitions the sources below name, each hashed alone, so a change to any reopens the check and a change elsewhere in their files does not",
   "GenMC explores every execution RC11 allows for the model's bounded threads",
 ]
+# The model whole; of the code, only the definitions its steps copy.
 sources = [
   "proofs/genmc/stxlib_managed_thread.c",
-  "src/core/managed_thread.cpp",
-  "src/core/managed_arena.cpp",
-  "src/core/managed_slot.hpp",
-  "include/stxlib/managed_thread.hpp",
+  "src/core/managed_thread.cpp#send_preempt",
+  "src/core/managed_thread.cpp#raise_poll_condemn",
+  "src/core/managed_thread.cpp#await_signals",
+  "src/core/managed_thread.cpp#leave",
+  "src/core/managed_thread.cpp#drop_holder",
+  "src/core/managed_thread.cpp#free_finished",
+  "src/core/managed_thread.cpp#take_free",
+  "src/core/managed_thread.cpp#take_slot",
+  "src/core/managed_thread.cpp#condemn_slot",
+  "src/core/managed_thread.cpp#settle",
+  "src/core/managed_thread.cpp#SafeRegion::SafeRegion",
+  "src/core/managed_thread.cpp#may_take",
+  "src/core/managed_thread.cpp#look_at",
+  "src/core/managed_thread.cpp#break_locks",
+  "src/core/managed_thread.cpp#break_held",
+  "src/core/managed_thread.cpp#RobustMutex::lock",
+  "src/core/managed_thread.cpp#close_ledger",
+  "src/core/managed_thread.cpp#remove_entry",
+  "src/core/managed_thread.cpp#finish",
+  "src/core/managed_thread.cpp#managed_backend::run_slot",
+  "src/core/managed_arena.cpp#arena_release",
+  "src/core/managed_arena.cpp#reclaim_arena",
+  "src/core/managed_arena.cpp#drain_remote",
+  "src/core/managed_slot.hpp#owner_holds",
+  "src/core/managed_slot.hpp#run_holds",
+  "src/core/managed_slot.hpp#arena_holds",
+  "src/core/managed_slot.hpp#freeing_holds",
+  "include/stxlib/managed_thread.hpp#RobustMutex",
 ]
 passing_text = "No errors were detected"
 failing_status = 42
@@ -255,6 +280,7 @@ runs = [
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=9", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=10", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=11", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=12", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_HANDSHAKE", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load_explicit(&thread_freed, memory_order_relaxed) == 0" },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=2", "-DBROKEN_LOAD_THEN_STORE", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load(&frees) == 1" },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=3", "-DBROKEN_PLAIN_STATE", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: (final_state == ENDED) == (condemn_won == 0)" },
@@ -266,4 +292,6 @@ runs = [
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=9", "-DBROKEN_RELAXED_RECLAIMED", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load_explicit(&hook_context, memory_order_relaxed) == 2" },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=10", "-DBROKEN_RELAXED_REGISTER", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load(&word) == 1" },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=11", "-DBROKEN_NO_WAIT", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load_explicit(&in_hook, memory_order_relaxed) == 0" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=12", "-DBROKEN_NO_CLAIM", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = ["Assertion violation: atomic_load(&reclaims) == 1", "Assertion violation: atomic_load(&reaps) == 1"] },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=12", "-DBROKEN_NO_AWAIT", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: started == 1" },
 ]

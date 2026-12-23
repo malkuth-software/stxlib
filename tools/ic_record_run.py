@@ -6,6 +6,10 @@ a property of every weak-memory execution is a model checker's to decide.
 This tool runs the checks tools/ic/model_checks.toml lists and writes what
 each run ended as, with the hashes of the declaration and the sources it
 ran against, to the project's model_checks file (proofs/ic/model_checks.json).
+A source is a whole file (the model) or `path#name`, only the definitions
+of `name` a model copies (ic_declarations.source_hash). A check whose
+copied steps changed while its model did not is refused: recording it would
+stamp a step nobody modelled as proved.
 tools/ic_declarations.py generate then discharges an obligation whose runs
 all ended as expected (a run expected to pass printed the check's passing
 text and exited 0; a run expected to fail did neither) while those hashes
@@ -54,10 +58,6 @@ import tomllib  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import ic_declarations as ic  # noqa: E402
-
-
-def file_hash(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes().replace(b'\r\n', b'\n')).hexdigest()
 
 
 def ended_as(returncode: int, output: str, passing_text: str, failing_text: list[str],
@@ -129,7 +129,17 @@ def main(argv: list[str]) -> int:
         if arguments.only and identifier != arguments.only:
             continue
         declaration = ic.load_declaration(root, str(check['declaration']))
-        sources = {str(name): file_hash(root / str(name)) for name in check.get('sources', [])}
+        sources = {str(name): ic.source_hash(root, str(name)) for name in check.get('sources', [])}
+        missing = sorted(name for name, value in sources.items() if value is None)
+        if missing:
+            print(f"ic_record_run: {identifier}: no such file or definition: {', '.join(missing)}", file=sys.stderr)
+            return 2
+        restamped = ic.copied_steps_restamped(existing.get(identifier, {}).get('sources', {}), sources)
+        if restamped:
+            print(f"ic_record_run: {identifier}: the copied steps {', '.join(restamped)} changed and the model did "
+                  'not; revise the model to copy them (or say there why it need not) before recording',
+                  file=sys.stderr)
+            return 2
         passing_text = str(check.get('passing_text', ''))
         check_failing = texts_of(check.get('failing_text', []))
         status_value = check.get('failing_status')

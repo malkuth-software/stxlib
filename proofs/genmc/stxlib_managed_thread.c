@@ -1,4 +1,4 @@
-// Weak-memory model check of ManagedThread's eleven handshakes between the
+// Weak-memory model check of ManagedThread's twelve handshakes between the
 // supervisor, the owner and the run (src/core/managed_thread.cpp; the
 // fields are src/core/managed_slot.hpp's). Each step names the function it
 // copies; keep them in step.
@@ -89,9 +89,24 @@
 //   the hook may run (on Windows it would cancel the hook's system call).
 //   -DBROKEN_NO_WAIT leaves that wait out.
 //
+// SCENARIO 12, a start against the supervisor's look at a finished slot
+//   (managed_thread.cpp take_slot, take_free, free_finished and
+//   drop_holder; managed_slot.hpp, freeing_holds): the slot's run returned
+//   with a block out and was reclaimed, its owner let go, its thread is
+//   gone and the block is back, so only the run's and the arena's holds
+//   are left. The supervisor takes the last steps (free_finished); the
+//   start, finding no slot free, takes them too, or waits while another
+//   taker holds freeing_holds, or while the slot is cleared but its
+//   generation has not moved on, and then takes the slot. Properties: the
+//   start is never refused a slot that was free to take, and each last
+//   step (the arena's reclaim, the thread's reap, the slot's free) runs
+//   once. -DBROKEN_NO_CLAIM takes the steps without freeing_holds (both
+//   reclaim); -DBROKEN_NO_AWAIT leaves the start's waits out (it is
+//   refused while the supervisor frees the slot).
+//
 // Run (GenMC 0.20; the compiler's arguments follow "--"):
 //   genmc -- -DSCENARIO=1 proofs/genmc/stxlib_managed_thread.c
-// and SCENARIO=2 to 11, and each broken variant with its scenario. The
+// and SCENARIO=2 to 12, and each broken variant with its scenario. The
 // runs are recorded by tools/ic_record_run.py (tools/ic/model_checks.toml).
 
 #include <assert.h>
@@ -447,6 +462,106 @@ static void* run(void* argument) {
     return 0;
 }
 
+#elif SCENARIO == 12
+
+#define OWNER_HOLDS 1u
+#define RUN_HOLDS 2u
+#define ARENA_HOLDS 4u
+#define FREEING_HOLDS 8u
+#define PHASE_FREE 0
+#define PHASE_LIVE 2
+
+// reclaimed_done is 1 and reap and the arena's drain succeed: the thread
+// is gone and the block is back.
+static atomic_uint holders = RUN_HOLDS | ARENA_HOLDS;
+static atomic_int phase = PHASE_LIVE;
+// The registry's generation: odd while the slot is taken.
+static atomic_uint generation = 1u;
+static atomic_int reclaims;
+static atomic_int reaps;
+static atomic_int frees;
+static int started;
+
+static int drop_holder(const unsigned bit) {
+    const unsigned previous = atomic_fetch_and_explicit(&holders, ~bit, memory_order_acq_rel);
+    if ((previous & bit) == 0) return 0;
+    if ((previous & ~bit) != 0) return 0;
+    atomic_store_explicit(&phase, PHASE_FREE, memory_order_release);
+    atomic_fetch_add_explicit(&frees, 1, memory_order_relaxed);
+    atomic_fetch_add_explicit(&generation, 1u, memory_order_acq_rel);
+    return 1;
+}
+
+static int free_finished(void) {
+    unsigned seen = atomic_load_explicit(&holders, memory_order_acquire);
+#if defined(BROKEN_NO_CLAIM)
+    if ((seen & (RUN_HOLDS | ARENA_HOLDS)) == 0) return 0;
+#else
+    do {
+        if ((seen & FREEING_HOLDS) != 0 || (seen & (RUN_HOLDS | ARENA_HOLDS)) == 0) return 0;
+    } while (!atomic_compare_exchange_weak_explicit(&holders, &seen, seen | FREEING_HOLDS, memory_order_acq_rel,
+                                                    memory_order_acquire));
+#endif
+    const int finished = atomic_load_explicit(&phase, memory_order_acquire) == PHASE_LIVE;
+    int freed = 0;
+    if (finished && (seen & ARENA_HOLDS) != 0) {
+        // drain_remote and reclaim_arena.
+        atomic_fetch_add_explicit(&reclaims, 1, memory_order_relaxed);
+        freed = drop_holder(ARENA_HOLDS) || freed;
+    }
+    if (finished && (seen & RUN_HOLDS) != 0) {
+        // reap (Windows: the handle is closed here).
+        atomic_fetch_add_explicit(&reaps, 1, memory_order_relaxed);
+        freed = drop_holder(RUN_HOLDS) || freed;
+    }
+#if !defined(BROKEN_NO_CLAIM)
+    freed = drop_holder(FREEING_HOLDS);
+#endif
+    return freed;
+}
+
+static int take_free(void) {
+    unsigned seen = atomic_load_explicit(&generation, memory_order_acquire);
+    if ((seen & 1u) != 0) return 0;
+    return atomic_compare_exchange_strong_explicit(&generation, &seen, seen + 1u, memory_order_acq_rel,
+                                                   memory_order_acquire);
+}
+
+static void* supervisor(void* argument) {
+    (void)argument;
+    // look_at.
+    free_finished();
+    return 0;
+}
+
+static void* run(void* argument) {
+    (void)argument;
+    // take_slot: none free, so the slot's own steps.
+    started = take_free();
+    if (started) return 0;
+#if defined(BROKEN_NO_AWAIT)
+    free_finished();
+    started = take_free();
+#else
+    for (;;) {
+        unsigned seen = atomic_load_explicit(&holders, memory_order_acquire);
+        while ((seen & FREEING_HOLDS) != 0 ||
+               (seen == 0 && (atomic_load_explicit(&generation, memory_order_acquire) & 1u) != 0)) {
+            seen = atomic_load_explicit(&holders, memory_order_acquire);
+        }
+        if ((seen & OWNER_HOLDS) != 0) break;
+        if (seen == 0) {
+            started = take_free();
+            break;
+        }
+        if (free_finished()) continue;
+        const unsigned left = atomic_load_explicit(&holders, memory_order_acquire);
+        if (left != 0 && (left & FREEING_HOLDS) == 0) break;
+    }
+#endif
+    return 0;
+}
+
 #endif
 
 int main(void) {
@@ -468,6 +583,11 @@ int main(void) {
     assert(atomic_load(&closes) == 1);
 #elif SCENARIO == 10
     assert(atomic_load(&word) == 1);
+#elif SCENARIO == 12
+    assert(atomic_load(&reclaims) == 1);
+    assert(atomic_load(&reaps) == 1);
+    assert(atomic_load(&frees) == 1);
+    assert(started == 1);
 #endif
     return 0;
 }
