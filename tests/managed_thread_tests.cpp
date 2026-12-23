@@ -183,21 +183,54 @@ void keeps_a_thread_block(const StopSignal& stop, void* const context) noexcept 
     (*static_cast<Spin*>(context)).reached.store(kept.made() ? 1 : 2, std::memory_order_release);
 }
 
-// The class: runs let go one after another, faster than their threads end
-// and with thread-local blocks still out, never leave a start without a
-// slot.
-void a_leaving_run_never_refuses_a_start() {
+// The class: the capacity. While fewer than slot_count runs count
+// (counted_runs; only this thread starts runs here, so the count can only
+// fall between the reading and the start), a start is never refused, even
+// right after runs let go with thread-local blocks still out; with
+// slot_count counting, a start is refused at once with no_free_slot.
+void starts_below_capacity_never_refused() {
+    const stxlib::u32 count = stxlib::default_managed_thread_configuration().slot_count;
     for (int round = 0; round < 128; ++round) {
         Spin spin;
         ManagedThread thread;
-        CHECK(thread.start(&keeps_a_thread_block, &spin, ManagedThreadBudget{}).succeeded());
+        const bool room = ManagedThread::counted_runs() < count;
+        const bool started = thread.start(&keeps_a_thread_block, &spin, ManagedThreadBudget{}).succeeded();
+        CHECK(started || !room);
+        if (!started) continue;
         // No sleep: the next start comes as soon as this run is reclaimed.
-        const IntervalTime started = IntervalTime::now();
-        while (!thread.reclaimed() && !(reclaim_limit < IntervalTime::now().since(started))) {
+        const IntervalTime began = IntervalTime::now();
+        while (!thread.reclaimed() && !(reclaim_limit < IntervalTime::now().since(began))) {
         }
         CHECK(thread.reclaimed());
         CHECK(spin.reached.load(std::memory_order_acquire) == 1);
     }
+    // Every slot taken by a run of ours: a refused start here is one whose
+    // slot is still held by a run above that has not ended; its end frees
+    // it.
+    Spin spins[stxlib::maximum_managed_thread_slots];
+    ManagedThread threads[stxlib::maximum_managed_thread_slots];
+    stxlib::u32 held = 0;
+    const IntervalTime filling = IntervalTime::now();
+    while (held < count && !(reclaim_limit < IntervalTime::now().since(filling))) {
+        if (threads[held].start(&sleeps_forever, &spins[held], ManagedThreadBudget{}).succeeded()) {
+            held = held + 1;
+        } else {
+            stxlib::sleep_for(Duration::milliseconds(1));
+        }
+    }
+    CHECK(held == count);
+    CHECK(ManagedThread::counted_runs() == count);
+    // slot_count runs count: refused at once.
+    Spin over;
+    ManagedThread refused;
+    const stxlib::OperationStatus beyond = refused.start(&sleeps_forever, &over, ManagedThreadBudget{});
+    CHECK(beyond.failed());
+    if (beyond.failed()) {
+        CHECK((*beyond.error()).kind() == stxlib::ErrorKind::limit_exceeded);
+        CHECK((*beyond.error()).code() == static_cast<stxlib::u32>(stxlib::ManagedThreadFailure::no_free_slot));
+    }
+    for (stxlib::u32 index = 0; index < held; ++index) threads[index].condemn();
+    for (stxlib::u32 index = 0; index < held; ++index) CHECK(wait_reclaimed(threads[index]));
 }
 
 // Every run stuck at once, half of them spinning and half parked: the
@@ -654,7 +687,7 @@ int main() {
     spin_is_abandoned_then_reclaimed();
     safe_points_kill();
     return_is_ended_and_slots_reuse();
-    a_leaving_run_never_refuses_a_start();
+    starts_below_capacity_never_refused();
     supervisor_outlives_stuck_runs();
     missed_heartbeat_is_killed();
 #if !defined(__EMSCRIPTEN__)

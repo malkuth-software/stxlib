@@ -17,10 +17,17 @@
 // `slot_bytes` each, reserved once (address space only; pages are committed
 // on demand) by the program's instantiation, or by the first start with the
 // build's sizes (STXLIB_MANAGED_THREAD_SLOTS, STXLIB_MANAGED_THREAD_SLOT_MIB,
-// CMakeLists.txt). Each range holds the run's control block, its ledger, the
-// root's stacks and its arena. A kill decommits the arena; the stacks go
-// when the slot is freed (its owner and its thread have both let go); the
-// control pages stay for the process's life (the supervisor reads them).
+// CMakeLists.txt; 64 slots on native targets, 2 on the web). Each range
+// holds the run's control block, its ledger, the root's stacks and its
+// arena. A kill decommits the arena; the stacks go when the slot is freed
+// (its owner and its thread have both let go); the control pages stay for
+// the process's life (the supervisor reads them).
+//
+// Capacity: up to slot_count runs exist at once. A run counts from its
+// start until its owner has let it go, its thread has ended and its arena's
+// blocks are all back (counted_runs); a crashed run counts for the
+// process's life. A start while slot_count runs count is refused at once
+// (limit_exceeded, no_free_slot); it never waits for one to end.
 //
 // Memory: while code runs on a ManagedThread, STXlib's allocator
 // (memory.hpp) and STXlib's own C library's malloc (Windows) serve it from
@@ -328,14 +335,14 @@ public:
     // so nothing they own is destroyed: the owner releases what it lent in
     // `reclaimed` (set_reclaimed), which runs once, on the run's own thread
     // (never the supervisor's), after the entry ends or is taken back. A
-    // crashed_abandoned run never runs it: what it lent stays lent. A slot
-    // whose run was reclaimed and let go is freed by the start itself once
-    // its thread is gone and its blocks are back; one whose thread is still
-    // ending counts as in use, and the start never waits for it.
+    // crashed_abandoned run never runs it: what it lent stays lent. Never
+    // refused for want of a slot while fewer than slot_count runs count
+    // (counted_runs); a slot whose run is done but not yet freed is freed
+    // by the start itself. Never waits.
     // Refused: no entry (invalid_argument, no_entry), a second start
-    // (invalid_argument, already_started), no free slot (limit_exceeded,
-    // no_free_slot), the host refusing the thread or the commit
-    // (limit_exceeded with the host's code).
+    // (invalid_argument, already_started), slot_count runs counting
+    // (limit_exceeded, no_free_slot), the host refusing the thread or the
+    // commit (limit_exceeded with the host's code).
     [[nodiscard]] OperationStatus start(Entry entry, void* context, const ManagedThreadBudget& budget) noexcept;
 
     // Runs once a run ends however it ends, before the arena goes, with the
@@ -383,6 +390,10 @@ public:
     [[nodiscard]] static bool stop_point() noexcept;
     // Whether the calling thread is a ManagedThread's run.
     [[nodiscard]] static bool on_managed_thread() noexcept;
+    // How many runs count against the range now (the capacity, above): 0
+    // before the range is reserved, at most its slot_count. From any
+    // thread; a moment's reading: starts raise it, ends lower it.
+    [[nodiscard]] static u32 counted_runs() noexcept;
 
 private:
     static constexpr u32 no_slot = 0xffffffffU;

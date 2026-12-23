@@ -18,7 +18,6 @@
 #include "core/managed_slot.hpp"
 #include "hosted/managed_thread_backend.hpp"
 #include "hosted/atomic_wait_backend.hpp"
-#include "hosted/host.hpp"
 #include "state/state.hpp"
 #include "stxlib/casts.hpp"
 #include "stxlib/fail_fast.hpp"
@@ -1029,12 +1028,11 @@ Slot* take_free(Registry& known) noexcept {
     return nullptr;
 }
 
-// Our own steps on a slot that a start in take_slot may wait out: a
-// freeing hold, a cleared slot whose generation has not moved on, a start
-// still placing its run. On a ManagedThread they are critical (its
-// runtime_depth), so a crash inside them ends the process (abandon_crash
-// refuses it) instead of parking the run with the slot claimed, and no
-// condemn takes the run there.
+// Our own steps on a slot: the start's take and placing, the owner's
+// release. On a ManagedThread they are critical (its runtime_depth), so a
+// crash inside them ends the process (abandon_crash refuses it) instead of
+// parking the run with a slot half taken or half freed, and no condemn
+// takes the run there.
 class OwnSteps final {
 public:
     OwnSteps() noexcept : run_(current_slot()) {
@@ -1055,37 +1053,18 @@ private:
 // A free slot, or else one this start frees itself: a slot whose run is
 // reclaimed and whose owner let go is freed here as the supervisor's look
 // would free it (free_finished), once its thread is gone and its arena's
-// blocks are back. A slot another taker is freeing is waited for, and so
-// is one whose last holder is still freeing it (its generation moves on
-// last, drop_holder) or a start still placing a run in it: each of those
-// runs only our own steps, none of which waits on anything. Null when
-// every slot is held by an owner, by a thread that has not ended, or by
-// blocks still out on another thread; the start is refused then, at once.
-// proofs/genmc/stxlib_managed_thread.c, scenario 12, checks this against
-// the supervisor's look.
+// blocks are back. Nothing is waited for: a slot another taker is freeing,
+// or one a start is placing a run in, counts as in use. Null when every
+// slot is in use (managed_thread.hpp, start); the start is refused then, at
+// once. proofs/genmc/stxlib_managed_thread.c, scenario 12, checks this
+// against the supervisor's look, the owner's release and a second start.
 Slot* take_slot(Registry& known) noexcept {
     Slot* result = take_free(known);
     for (u32 index = 0; result == nullptr && index < known.slot_count; ++index) {
         Slot& slot = slot_at(known, index);
-        const std::atomic<u32>& generation = known.generations[index];
-        for (;;) {
-            u32 holders = slot.holders.load(std::memory_order_acquire);
-            while ((holders & freeing_holds) != 0 ||
-                   (holders == 0 && (generation.load(std::memory_order_acquire) & 1U) != 0)) {
-                host::yield_thread();
-                holders = slot.holders.load(std::memory_order_acquire);
-            }
-            if ((holders & owner_holds) != 0) break;
-            if (holders == 0) {
-                result = take_free(known);
-                break;
-            }
-            if (free_finished(known, slot)) continue;
-            // Not freed: what is left is a thread still ending or blocks
-            // still out, unless another taker came in meanwhile.
-            const u32 left = slot.holders.load(std::memory_order_acquire);
-            if (left != 0 && (left & freeing_holds) == 0) break;
-        }
+        const u32 holders = slot.holders.load(std::memory_order_acquire);
+        if (holders == 0 || (holders & (owner_holds | freeing_holds)) != 0) continue;
+        if (free_finished(known, slot)) result = take_free(known);
     }
     return result;
 }
@@ -1288,6 +1267,18 @@ void ManagedThread::await_end() const noexcept {
             static_cast<void>(atomic_wait_backend::wait(&slot.end_word, 0U, false, Duration()));
         }
     }
+}
+
+u32 ManagedThread::counted_runs() noexcept {
+    const managed::Registry* const known = managed::registry();
+    if (known == nullptr) return 0;
+    // A slot counts while its generation is odd: from its take to its free
+    // (drop_holder moves it on last).
+    u32 result = 0;
+    for (u32 index = 0; index < (*known).slot_count; ++index) {
+        if (((*known).generations[index].load(std::memory_order_acquire) & 1U) != 0) result = result + 1;
+    }
+    return result;
 }
 
 ManagedThreadDiagnostics ManagedThread::diagnostics() const noexcept {
