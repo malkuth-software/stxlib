@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "include/stxlib/thread_pool.ic.toml",
-    "sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84"
+    "sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -116,7 +116,7 @@
       "premises": [
         "the state empty is state_ == nullptr (the declaration's represents)",
         "assumed: !is_worker() (the states are the owner's view; a worker of the pool calling into it is refused as called_from_worker, which tests/thread_pool_tests.cpp covers)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
@@ -145,7 +145,7 @@
       "premises": [
         "the state open is state_ != nullptr && (*state_).batch_open && (*state_).batch_owner == current_thread().value() (the declaration's represents)",
         "assumed: !is_worker() (the states are the owner's view; a worker of the pool calling into it is refused as called_from_worker, which tests/thread_pool_tests.cpp covers)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "current_thread() in a condition only reads",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
@@ -242,7 +242,7 @@
       "premises": [
         "the state idle is state_ != nullptr && !(*state_).batch_open && (*state_).batch_owner == 0 (the declaration's represents)",
         "assumed: !is_worker() (the states are the owner's view; a worker of the pool calling into it is refused as called_from_worker, which tests/thread_pool_tests.cpp covers)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "current_thread() in a condition only reads",
         "admits_begin_some_tasks() in a condition only reads",
         "a loop that writes no state member: for (u32 wake = 0; wake < wakes; ++wake) pool.work_cv.notify_one();",
@@ -275,7 +275,7 @@
       "premises": [
         "the state empty is state_ == nullptr (the declaration's represents)",
         "assumed: !is_worker() (the states are the owner's view; a worker of the pool calling into it is refused as called_from_worker, which tests/thread_pool_tests.cpp covers)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
@@ -304,7 +304,7 @@
       "premises": [
         "the state open is state_ != nullptr && (*state_).batch_open && (*state_).batch_owner == current_thread().value() (the declaration's represents)",
         "assumed: !is_worker() (the states are the owner's view; a worker of the pool calling into it is refused as called_from_worker, which tests/thread_pool_tests.cpp covers)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "current_thread() in a condition only reads",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
@@ -334,7 +334,7 @@
       "premises": [
         "the state idle is state_ != nullptr && !(*state_).batch_open && (*state_).batch_owner == 0 (the declaration's represents)",
         "assumed: !is_worker() (the states are the owner's view; a worker of the pool calling into it is refused as called_from_worker, which tests/thread_pool_tests.cpp covers)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "the state open is state_ != nullptr && (*state_).batch_open && (*state_).batch_owner == current_thread().value() (the declaration's represents)",
         ".done_cv.wait( changes no state member (the batch's wait releases and retakes sleep_lock and reads the batch through batch_finished; it writes neither batch_open nor batch_owner (ConditionVariable::wait, threads.cpp; batch_finished, thread_pool.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
@@ -367,7 +367,7 @@
       "premises": [
         "the state empty is state_ == nullptr (the declaration's represents)",
         "assumed: !is_worker() (the states are the owner's view; a worker of the pool calling into it is refused as called_from_worker, which tests/thread_pool_tests.cpp covers)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"

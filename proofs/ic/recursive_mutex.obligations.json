@@ -4,7 +4,7 @@
   "generated_by": "tools/ic_declarations.py",
   "declaration": {
     "path": "include/stxlib/recursive_mutex.ic.toml",
-    "sha256": "b423c73792626a1acc2602bfe386df502349a29569b7cc2efb0389b32a607382"
+    "sha256": "0c293bbb81f57991eb088b2532f59876dd0b635d7c427d8260bdafabb413ff1f"
   },
   "record": "level, tool, premises and status as in STXlib's verification programme, section 6; a discharged obligation records the source hash it was proved against",
   "obligations": [
@@ -15,7 +15,7 @@
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
       "premises": [
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
@@ -34,7 +34,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       }
     },
     {
@@ -44,7 +44,7 @@
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
       "premises": [
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
@@ -63,7 +63,7 @@
       },
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       }
     },
     {
@@ -74,7 +74,7 @@
       "tool": "tools/ic_deduce.py",
       "premises": [
         "the state free is holder_ != current_thread().value() (the declaration's represents)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "current_thread() in a condition only reads",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
@@ -92,7 +92,7 @@
       },
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "proved_against": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       }
     }
   ]

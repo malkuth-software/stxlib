@@ -3256,9 +3256,9 @@
     {
       "id": "stxlib.mutex.lock.outside.held",
       "declaration": "include/stxlib/mutex.ic.toml",
-      "declaration_sha256": "61368057f7bf453617f2331c5c073f8069b64b177238577eb4433d19ee95059c",
+      "declaration_sha256": "3c160439a94a9d5646008c445149abc4d08842e5dabd9b016e4b29d9093f7032",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3266,23 +3266,23 @@
       "premises": [
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
         "the state held is (owner_ & ~managed::broken_mutex_mark) == current_thread().value() (the declaration's represents)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
-        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (a thread's identity counts up from 1, and 2^63 threads, one each nanosecond, take 292 years to reach the top bit)",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
+        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (state::issue_thread_identity refuses past state::last_issued_identity, 2^63 - 1 (state.cpp), and a static_assert holds that bound one below broken_mutex_mark (threads.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Mutex::lock read at src/core/threads.cpp:223 in the state held ((owner_ & ~managed::broken_mutex_mark) == current_thread().value()) with STXLIB_LOCK_CHECKS defined",
+        "Mutex::lock read at src/core/threads.cpp:214 in the state held ((owner_ & ~managed::broken_mutex_mark) == current_thread().value()) with STXLIB_LOCK_CHECKS defined",
         "path 1: the process ends (a requirement)"
       ]
     },
     {
       "id": "stxlib.mutex.lock.moves",
       "declaration": "include/stxlib/mutex.ic.toml",
-      "declaration_sha256": "61368057f7bf453617f2331c5c073f8069b64b177238577eb4433d19ee95059c",
+      "declaration_sha256": "3c160439a94a9d5646008c445149abc4d08842e5dabd9b016e4b29d9093f7032",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3290,8 +3290,8 @@
       "premises": [
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
         "the state free is (owner_ & ~managed::broken_mutex_mark) != current_thread().value() (the declaration's represents)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
-        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (a thread's identity counts up from 1, and 2^63 threads, one each nanosecond, take 292 years to reach the top bit)",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
+        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (state::issue_thread_identity refuses past state::last_issued_identity, 2^63 - 1 (state.cpp), and a static_assert holds that bound one below broken_mutex_mark (threads.cpp))",
         "managed::plain_lock_taken(&mutex) changes no state member (it records the mutex's address in the ManagedThread's own list of held locks)",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
@@ -3306,9 +3306,9 @@
     {
       "id": "stxlib.mutex.try_lock.outside.held",
       "declaration": "include/stxlib/mutex.ic.toml",
-      "declaration_sha256": "61368057f7bf453617f2331c5c073f8069b64b177238577eb4433d19ee95059c",
+      "declaration_sha256": "3c160439a94a9d5646008c445149abc4d08842e5dabd9b016e4b29d9093f7032",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3316,23 +3316,23 @@
       "premises": [
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
         "the state held is (owner_ & ~managed::broken_mutex_mark) == current_thread().value() (the declaration's represents)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
-        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (a thread's identity counts up from 1, and 2^63 threads, one each nanosecond, take 292 years to reach the top bit)",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
+        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (state::issue_thread_identity refuses past state::last_issued_identity, 2^63 - 1 (state.cpp), and a static_assert holds that bound one below broken_mutex_mark (threads.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Mutex::try_lock read at src/core/threads.cpp:251 in the state held ((owner_ & ~managed::broken_mutex_mark) == current_thread().value()) with STXLIB_LOCK_CHECKS defined",
+        "Mutex::try_lock read at src/core/threads.cpp:242 in the state held ((owner_ & ~managed::broken_mutex_mark) == current_thread().value()) with STXLIB_LOCK_CHECKS defined",
         "path 1: the process ends (a requirement)"
       ]
     },
     {
       "id": "stxlib.mutex.try_lock.moves",
       "declaration": "include/stxlib/mutex.ic.toml",
-      "declaration_sha256": "61368057f7bf453617f2331c5c073f8069b64b177238577eb4433d19ee95059c",
+      "declaration_sha256": "3c160439a94a9d5646008c445149abc4d08842e5dabd9b016e4b29d9093f7032",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3340,8 +3340,8 @@
       "premises": [
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
         "the state free is (owner_ & ~managed::broken_mutex_mark) != current_thread().value() (the declaration's represents)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
-        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (a thread's identity counts up from 1, and 2^63 threads, one each nanosecond, take 292 years to reach the top bit)",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
+        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (state::issue_thread_identity refuses past state::last_issued_identity, 2^63 - 1 (state.cpp), and a static_assert holds that bound one below broken_mutex_mark (threads.cpp))",
         "plain_lock_try_entering() in a condition only reads",
         "managed::plain_lock_taken(&mutex) changes no state member (it records the mutex's address in the ManagedThread's own list of held locks)",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
@@ -3357,9 +3357,9 @@
     {
       "id": "stxlib.mutex.unlock.outside.free",
       "declaration": "include/stxlib/mutex.ic.toml",
-      "declaration_sha256": "61368057f7bf453617f2331c5c073f8069b64b177238577eb4433d19ee95059c",
+      "declaration_sha256": "3c160439a94a9d5646008c445149abc4d08842e5dabd9b016e4b29d9093f7032",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3367,24 +3367,24 @@
       "premises": [
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
         "the state free is (owner_ & ~managed::broken_mutex_mark) != current_thread().value() (the declaration's represents)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
-        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (a thread's identity counts up from 1, and 2^63 threads, one each nanosecond, take 292 years to reach the top bit)",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
+        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (state::issue_thread_identity refuses past state::last_issued_identity, 2^63 - 1 (state.cpp), and a static_assert holds that bound one below broken_mutex_mark (threads.cpp))",
         "current_thread() in a condition only reads",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Mutex::unlock read at src/core/threads.cpp:273 in the state free ((owner_ & ~managed::broken_mutex_mark) != current_thread().value()) with STXLIB_LOCK_CHECKS defined",
+        "Mutex::unlock read at src/core/threads.cpp:264 in the state free ((owner_ & ~managed::broken_mutex_mark) != current_thread().value()) with STXLIB_LOCK_CHECKS defined",
         "path 1: the process ends (a requirement)"
       ]
     },
     {
       "id": "stxlib.mutex.unlock.moves",
       "declaration": "include/stxlib/mutex.ic.toml",
-      "declaration_sha256": "61368057f7bf453617f2331c5c073f8069b64b177238577eb4433d19ee95059c",
+      "declaration_sha256": "3c160439a94a9d5646008c445149abc4d08842e5dabd9b016e4b29d9093f7032",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -3392,8 +3392,8 @@
       "premises": [
         "read with STXLIB_LOCK_CHECKS defined (the branches the sources take under it)",
         "the state held is (owner_ & ~managed::broken_mutex_mark) == current_thread().value() (the declaration's represents)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
-        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (a thread's identity counts up from 1, and 2^63 threads, one each nanosecond, take 292 years to reach the top bit)",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
+        "assumed: (current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value() (state::issue_thread_identity refuses past state::last_issued_identity, 2^63 - 1 (state.cpp), and a static_assert holds that bound one below broken_mutex_mark (threads.cpp))",
         "current_thread() in a condition only reads",
         "managed::plain_lock_released(this) changes no state member (it drops the mutex's address from the ManagedThread's own list of held locks)",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
@@ -3409,15 +3409,15 @@
     {
       "id": "stxlib.recursivemutex.lock.moves",
       "declaration": "include/stxlib/recursive_mutex.ic.toml",
-      "declaration_sha256": "b423c73792626a1acc2602bfe386df502349a29569b7cc2efb0389b32a607382",
+      "declaration_sha256": "0c293bbb81f57991eb088b2532f59876dd0b635d7c427d8260bdafabb413ff1f",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "premises": [
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
@@ -3432,15 +3432,15 @@
     {
       "id": "stxlib.recursivemutex.try_lock.moves",
       "declaration": "include/stxlib/recursive_mutex.ic.toml",
-      "declaration_sha256": "b423c73792626a1acc2602bfe386df502349a29569b7cc2efb0389b32a607382",
+      "declaration_sha256": "0c293bbb81f57991eb088b2532f59876dd0b635d7c427d8260bdafabb413ff1f",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
       "method": "every succeeding path through the call read in each admitting state, the moved-to state decided after its writes (tools/ic_typestate.py)",
       "premises": [
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says",
@@ -3455,23 +3455,23 @@
     {
       "id": "stxlib.recursivemutex.unlock.outside.free",
       "declaration": "include/stxlib/recursive_mutex.ic.toml",
-      "declaration_sha256": "b423c73792626a1acc2602bfe386df502349a29569b7cc2efb0389b32a607382",
+      "declaration_sha256": "0c293bbb81f57991eb088b2532f59876dd0b635d7c427d8260bdafabb413ff1f",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
       "method": "every path through the call read in the state, its conditions decided over their comparisons (tools/ic_typestate.py)",
       "premises": [
         "the state free is holder_ != current_thread().value() (the declaration's represents)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "current_thread() in a condition only reads",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "RecursiveMutex::unlock read at src/core/threads.cpp:472 in the state free (holder_ != current_thread().value())",
+        "RecursiveMutex::unlock read at src/core/threads.cpp:463 in the state free (holder_ != current_thread().value())",
         "path 1: the process ends (a requirement)"
       ]
     },
@@ -3719,7 +3719,7 @@
     {
       "id": "stxlib.atomicpool.create.requires.create_some_threads",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -3737,7 +3737,7 @@
     {
       "id": "stxlib.atomicpool.create.refusal.create_some_threads",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -3755,7 +3755,7 @@
     {
       "id": "stxlib.atomicpool.create.requires.create_thread_limit",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -3773,7 +3773,7 @@
     {
       "id": "stxlib.atomicpool.create.refusal.create_thread_limit",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -3791,7 +3791,7 @@
     {
       "id": "stxlib.atomicpool.run.requires.batch_task_limit",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -3809,7 +3809,7 @@
     {
       "id": "stxlib.atomicpool.run.refusal.batch_task_limit",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -3827,7 +3827,7 @@
     {
       "id": "stxlib.atomicpool.begin.requires.begin_some_tasks",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -3845,7 +3845,7 @@
     {
       "id": "stxlib.atomicpool.begin.refusal.begin_some_tasks",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -3865,7 +3865,7 @@
     {
       "id": "stxlib.atomicpool.begin.requires.batch_task_limit",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -3883,7 +3883,7 @@
     {
       "id": "stxlib.atomicpool.begin.refusal.batch_task_limit",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -3901,7 +3901,7 @@
     {
       "id": "stxlib.atomicpool.run.outside.empty",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -3911,7 +3911,7 @@
       "premises": [
         "the state empty is state_ == nullptr (the declaration's represents)",
         "assumed: !is_worker() (the states are the owner's view; a worker of the pool calling into it is refused as called_from_worker, which tests/thread_pool_tests.cpp covers)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
@@ -3924,7 +3924,7 @@
     {
       "id": "stxlib.atomicpool.run.outside.open",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -3934,7 +3934,7 @@
       "premises": [
         "the state open is state_ != nullptr && (*state_).batch_open && (*state_).batch_owner == current_thread().value() (the declaration's represents)",
         "assumed: !is_worker() (the states are the owner's view; a worker of the pool calling into it is refused as called_from_worker, which tests/thread_pool_tests.cpp covers)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "current_thread() in a condition only reads",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
@@ -3948,7 +3948,7 @@
     {
       "id": "stxlib.atomicpool.begin.outside.empty",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -3958,7 +3958,7 @@
       "premises": [
         "the state empty is state_ == nullptr (the declaration's represents)",
         "assumed: !is_worker() (the states are the owner's view; a worker of the pool calling into it is refused as called_from_worker, which tests/thread_pool_tests.cpp covers)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
@@ -3971,7 +3971,7 @@
     {
       "id": "stxlib.atomicpool.begin.outside.open",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -3981,7 +3981,7 @@
       "premises": [
         "the state open is state_ != nullptr && (*state_).batch_open && (*state_).batch_owner == current_thread().value() (the declaration's represents)",
         "assumed: !is_worker() (the states are the owner's view; a worker of the pool calling into it is refused as called_from_worker, which tests/thread_pool_tests.cpp covers)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "current_thread() in a condition only reads",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
@@ -3995,7 +3995,7 @@
     {
       "id": "stxlib.atomicpool.begin.moves",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -4005,7 +4005,7 @@
       "premises": [
         "the state idle is state_ != nullptr && !(*state_).batch_open && (*state_).batch_owner == 0 (the declaration's represents)",
         "assumed: !is_worker() (the states are the owner's view; a worker of the pool calling into it is refused as called_from_worker, which tests/thread_pool_tests.cpp covers)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "current_thread() in a condition only reads",
         "admits_begin_some_tasks() in a condition only reads",
         "a loop that writes no state member: for (u32 wake = 0; wake < wakes; ++wake) pool.work_cv.notify_one();",
@@ -4025,7 +4025,7 @@
     {
       "id": "stxlib.atomicpool.wait.outside.empty",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -4035,7 +4035,7 @@
       "premises": [
         "the state empty is state_ == nullptr (the declaration's represents)",
         "assumed: !is_worker() (the states are the owner's view; a worker of the pool calling into it is refused as called_from_worker, which tests/thread_pool_tests.cpp covers)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
         "a function called inside a condition only reads",
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
@@ -4048,7 +4048,7 @@
     {
       "id": "stxlib.atomicpool.wait.moves",
       "declaration": "include/stxlib/thread_pool.ic.toml",
-      "declaration_sha256": "3c0669c6598550de0d214e723d4a46ad72a02b19e22769f735f4e82093e6fb84",
+      "declaration_sha256": "3b27b6eea6ac2139094845071a9002f97107501d5f91a4b0d251e5f14b33c026",
       "sources": {
         "src/core/thread_pool.cpp": "677784e652491159d9a671b177926290a349f5156301b9d278a3ee380b6d3931"
       },
@@ -4058,7 +4058,7 @@
       "premises": [
         "the state idle is state_ != nullptr && !(*state_).batch_open && (*state_).batch_owner == 0 (the declaration's represents)",
         "assumed: !is_worker() (the states are the owner's view; a worker of the pool calling into it is refused as called_from_worker, which tests/thread_pool_tests.cpp covers)",
-        "assumed: current_thread().value() != 0 (a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp))",
+        "assumed: current_thread().value() != 0 (a thread's identity is never 0: state::issue_thread_identity refuses to issue it (state.cpp))",
         "the state open is state_ != nullptr && (*state_).batch_open && (*state_).batch_owner == current_thread().value() (the declaration's represents)",
         ".done_cv.wait( changes no state member (the batch's wait releases and retakes sleep_lock and reads the batch through batch_finished; it writes neither batch_open nor batch_owner (ConditionVariable::wait, threads.cpp; batch_finished, thread_pool.cpp))",
         "a member is named with a trailing underscore (AGENTS.md), so a call whose receiver and arguments name none, nor this, nor something a state member is a field of, does not change the state",
@@ -4077,7 +4077,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4087,7 +4087,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/threads.cpp:601"
+        "guard at src/core/threads.cpp:592"
       ]
     },
     {
@@ -4095,7 +4095,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4105,7 +4105,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/threads.cpp:601"
+        "guard at src/core/threads.cpp:592"
       ]
     },
     {
@@ -4113,7 +4113,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4123,7 +4123,7 @@
         "the guard's arguments are the declared parameters (as read at each site)"
       ],
       "steps": [
-        "guard at src/core/threads.cpp:607"
+        "guard at src/core/threads.cpp:598"
       ]
     },
     {
@@ -4131,7 +4131,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4141,7 +4141,7 @@
         "an earlier guard's refusal path ends in a return"
       ],
       "steps": [
-        "guard at src/core/threads.cpp:607"
+        "guard at src/core/threads.cpp:598"
       ]
     },
     {
@@ -4149,7 +4149,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4161,7 +4161,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Thread::join read at src/core/threads.cpp:650 in the state empty (state_ == nullptr || (*state_).joined)",
+        "Thread::join read at src/core/threads.cpp:641 in the state empty (state_ == nullptr || (*state_).joined)",
         "path 1: returns JoinResult::not_joinable"
       ]
     },
@@ -4170,7 +4170,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4193,7 +4193,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4205,7 +4205,7 @@
         "atomic loads and stores read as plain ones: one thread acts on the object at a time, as the declaration's thread rule says"
       ],
       "steps": [
-        "Thread::abandon read at src/core/threads.cpp:664 in the state empty (state_ == nullptr || (*state_).joined)",
+        "Thread::abandon read at src/core/threads.cpp:655 in the state empty (state_ == nullptr || (*state_).joined)",
         "path 1: returns AbandonResult::not_joinable"
       ]
     },
@@ -4214,7 +4214,7 @@
       "declaration": "include/stxlib/threads.ic.toml",
       "declaration_sha256": "6e5a117f611ac07202c00e74a0e2a1a9b18b7a8b71f8aec76156e1d3e71bac4b",
       "sources": {
-        "src/core/threads.cpp": "9b5fbfa52cbd4943c6df140f3b1a2b241a41a4d5d7655c3535df6f5be6a0c2e6"
+        "src/core/threads.cpp": "b9cf687bbe0718919dcf8309b6d09fac0a58fb33bb435616bc164e78caca558e"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4237,7 +4237,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "d07b59fc7ef83ca0d5feb3eb775481f27035b423b8c064b503f859f024898fc8"
+        "include/stxlib/threads.hpp": "525b4a4bcaa2e9988def047ccf529c5121057bb08b98ae4211e52c95ae4b2cd4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4259,7 +4259,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "d07b59fc7ef83ca0d5feb3eb775481f27035b423b8c064b503f859f024898fc8"
+        "include/stxlib/threads.hpp": "525b4a4bcaa2e9988def047ccf529c5121057bb08b98ae4211e52c95ae4b2cd4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4281,7 +4281,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "d07b59fc7ef83ca0d5feb3eb775481f27035b423b8c064b503f859f024898fc8"
+        "include/stxlib/threads.hpp": "525b4a4bcaa2e9988def047ccf529c5121057bb08b98ae4211e52c95ae4b2cd4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4303,7 +4303,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "d07b59fc7ef83ca0d5feb3eb775481f27035b423b8c064b503f859f024898fc8"
+        "include/stxlib/threads.hpp": "525b4a4bcaa2e9988def047ccf529c5121057bb08b98ae4211e52c95ae4b2cd4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4325,7 +4325,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "d07b59fc7ef83ca0d5feb3eb775481f27035b423b8c064b503f859f024898fc8"
+        "include/stxlib/threads.hpp": "525b4a4bcaa2e9988def047ccf529c5121057bb08b98ae4211e52c95ae4b2cd4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4347,7 +4347,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "d07b59fc7ef83ca0d5feb3eb775481f27035b423b8c064b503f859f024898fc8"
+        "include/stxlib/threads.hpp": "525b4a4bcaa2e9988def047ccf529c5121057bb08b98ae4211e52c95ae4b2cd4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4369,7 +4369,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "d07b59fc7ef83ca0d5feb3eb775481f27035b423b8c064b503f859f024898fc8"
+        "include/stxlib/threads.hpp": "525b4a4bcaa2e9988def047ccf529c5121057bb08b98ae4211e52c95ae4b2cd4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4391,7 +4391,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "d07b59fc7ef83ca0d5feb3eb775481f27035b423b8c064b503f859f024898fc8"
+        "include/stxlib/threads.hpp": "525b4a4bcaa2e9988def047ccf529c5121057bb08b98ae4211e52c95ae4b2cd4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4413,7 +4413,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "d07b59fc7ef83ca0d5feb3eb775481f27035b423b8c064b503f859f024898fc8"
+        "include/stxlib/threads.hpp": "525b4a4bcaa2e9988def047ccf529c5121057bb08b98ae4211e52c95ae4b2cd4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
@@ -4435,7 +4435,7 @@
       "declaration": "include/stxlib/unique_lock.ic.toml",
       "declaration_sha256": "bc2e50d9d4fd33facd02912eb6e3b4601b9c3d4b0a801636317155a42d096716",
       "sources": {
-        "include/stxlib/threads.hpp": "d07b59fc7ef83ca0d5feb3eb775481f27035b423b8c064b503f859f024898fc8"
+        "include/stxlib/threads.hpp": "525b4a4bcaa2e9988def047ccf529c5121057bb08b98ae4211e52c95ae4b2cd4"
       },
       "level": "deduced",
       "tool": "tools/ic_deduce.py",
