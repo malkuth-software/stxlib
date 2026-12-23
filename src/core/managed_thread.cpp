@@ -322,6 +322,7 @@ bool ledger_closed(const LedgerKind kind, const u64 value) noexcept {
     Registry* const known = registry();
     if (known == nullptr) return true;
     for (u32 index = 0; index < (*known).slot_count; ++index) {
+        if (!slot_built(*known, index)) continue;
         Slot& slot = slot_at(*known, index);
         if (&slot == own) continue;
         if (slot.phase.load(std::memory_order_acquire) != static_cast<u32>(Phase::live)) continue;
@@ -841,7 +842,10 @@ void supervise(const StopSignal& stop, void* const context) noexcept {
     for (;;) {
         const i64 now = now_ns();
         bool busy = false;
-        for (u32 index = 0; index < known.slot_count; ++index) look_at(known, slot_at(known, index), now, busy);
+        for (u32 index = 0; index < known.slot_count; ++index) {
+            // A slot never used has no block to look at.
+            if (slot_built(known, index)) look_at(known, slot_at(known, index), now, busy);
+        }
         known.supervisor_looks.fetch_add(1, std::memory_order_relaxed);
         managed_backend::sleep_for(busy ? busy_look : idle_look);
     }
@@ -861,6 +865,15 @@ bool shape_admitted(const ManagedThreadConfiguration& configuration) noexcept {
     if (configuration.slot_bytes % (static_cast<u64>(1) << 20) != 0) return false;
     if (configuration.kill_limit <= Duration::nanoseconds(0)) return false;
     return true;
+}
+
+// `bytes` rounded up to whole host pages: what is committed of the
+// registry and of each slot's control pages, only what their structures
+// fill.
+u64 page_rounded(const u64 bytes) noexcept {
+    const u64 page = managed_backend::page_bytes();
+    const u64 result = (bytes + page - 1) / page * page;
+    return result;
 }
 
 OperationStatus instantiate(const ManagedThreadConfiguration& configuration) noexcept {
@@ -893,8 +906,9 @@ OperationStatus instantiate(const ManagedThreadConfiguration& configuration) noe
             ErrorDetail{.foreign = failure, .message = "the host refused the ManagedThread range"});
         return OperationStatus::failure(record);
     }
-    if (!managed_backend::commit(reserved, registry_bytes) || !managed_backend::install_handlers(failure)) {
-        managed_backend::decommit(reserved, registry_bytes);
+    if (!managed_backend::commit(reserved, page_rounded(sizeof(Registry))) ||
+        !managed_backend::install_handlers(failure)) {
+        managed_backend::decommit(reserved, page_rounded(sizeof(Registry)));
         process.managed_instantiating.store(0, std::memory_order_release);
         const ErrorRecord record = ErrorRecord::make(
             ErrorKind::limit_exceeded, instantiate_operation,
@@ -906,23 +920,7 @@ OperationStatus instantiate(const ManagedThreadConfiguration& configuration) noe
     (*made).slot_bytes = configuration.slot_bytes;
     (*made).slots_base = address_value(reserved) + static_cast<uptr>(registry_bytes);
     (*made).kill_limit = configuration.kill_limit;
-    // Every slot's control pages, for the process's life: the supervisor's
-    // memory, so that a look never touches a page it could find gone.
-    for (u32 index = 0; index < configuration.slot_count; ++index) {
-        void* const control = slot_address(*made, index, 0);
-        if (!managed_backend::commit(control, control_bytes)) {
-            (*made).slot_count = index;
-            break;
-        }
-        Slot* const slot = ::new (control) Slot();
-        (*slot).index = index;
-    }
-    if ((*made).slot_count == 0) {
-        process.managed_instantiating.store(0, std::memory_order_release);
-        const ErrorRecord record = ErrorRecord::make(ErrorKind::out_of_memory, instantiate_operation,
-                                                     ErrorDetail{.message = "no ManagedThread slot could be committed"});
-        return OperationStatus::failure(record);
-    }
+    // No slot's pages yet: each is built at its first take (take_free).
     process.managed_registry.store(made, std::memory_order_release);
     remember_range(*made);
 #if defined(STXLIB_OWN_MSVC_RUNTIME)
@@ -1007,22 +1005,41 @@ void reset_slot(Slot& slot) noexcept {
 }
 
 // A free slot, taken (its registry generation odd) with its stack pages
-// committed; null when none is free or the commit is refused.
-Slot* take_free(Registry& known) noexcept {
+// committed; null when none is free or a commit is refused (then
+// `pages_refused` is set). A slot's
+// first take builds it (slot_built): its control pages are committed, only
+// as far as its Slot fills them, and its Slot made; the generation then
+// goes from 1 to 3 (release), so a reader that sees it built sees the
+// Slot. A refused commit there leaves the slot unbuilt and free again.
+Slot* take_free(Registry& known, bool& pages_refused) noexcept {
     for (u32 index = 0; index < known.slot_count; ++index) {
         std::atomic<u32>& generation = known.generations[index];
         u32 seen = generation.load(std::memory_order_acquire);
         if ((seen & 1U) != 0) continue;
         if (!generation.compare_exchange_strong(seen, seen + 1, std::memory_order_acq_rel)) continue;
+        u32 taken = seen + 1;
+        if (seen == 0) {
+            void* const control = slot_address(known, index, 0);
+            if (!managed_backend::commit(control, page_rounded(sizeof(Slot)))) {
+                generation.store(0, std::memory_order_release);
+                pages_refused = true;
+                return nullptr;
+            }
+            Slot* const made = ::new (control) Slot();
+            (*made).index = index;
+            taken = 3;
+            generation.store(taken, std::memory_order_release);
+        }
         if (!managed_backend::commit(slot_address(known, index, control_bytes), stack_bytes)) {
-            generation.store(seen + 2, std::memory_order_release);
+            generation.store(taken + 1, std::memory_order_release);
+            pages_refused = true;
             return nullptr;
         }
         Slot& slot = slot_at(known, index);
         reset_slot(slot);
-        slot.generation.store(seen + 1, std::memory_order_relaxed);
+        slot.generation.store(taken, std::memory_order_relaxed);
         slot.phase.store(static_cast<u32>(Phase::starting), std::memory_order_relaxed);
-        place_arena(known, slot, seen + 1);
+        place_arena(known, slot, taken);
         return &slot;
     }
     return nullptr;
@@ -1058,13 +1075,14 @@ private:
 // slot is in use (managed_thread.hpp, start); the start is refused then, at
 // once. proofs/genmc/stxlib_managed_thread.c, scenario 12, checks this
 // against the supervisor's look, the owner's release and a second start.
-Slot* take_slot(Registry& known) noexcept {
-    Slot* result = take_free(known);
+Slot* take_slot(Registry& known, bool& pages_refused) noexcept {
+    Slot* result = take_free(known, pages_refused);
     for (u32 index = 0; result == nullptr && index < known.slot_count; ++index) {
+        if (!slot_built(known, index)) continue;
         Slot& slot = slot_at(known, index);
         const u32 holders = slot.holders.load(std::memory_order_acquire);
         if (holders == 0 || (holders & (owner_holds | freeing_holds)) != 0) continue;
-        if (free_finished(known, slot)) result = take_free(known);
+        if (free_finished(known, slot)) result = take_free(known, pages_refused);
     }
     return result;
 }
@@ -1176,7 +1194,15 @@ OperationStatus ManagedThread::start(const Entry entry, void* const context,
     }
     managed::Registry& known = *managed::registry();
     const managed::OwnSteps steps{};
-    managed::Slot* const taken = managed::take_slot(known);
+    bool pages_refused = false;
+    managed::Slot* const taken = managed::take_slot(known, pages_refused);
+    if (taken == nullptr && pages_refused) {
+        // A slot was free, but the host would not commit its pages.
+        const ErrorRecord record =
+            ErrorRecord::make(ErrorKind::out_of_memory, managed::start_operation,
+                              ErrorDetail{.message = "the host refused a ManagedThread slot's pages"});
+        return OperationStatus::failure(record);
+    }
     if (taken == nullptr) {
         return managed::refuse(ErrorKind::limit_exceeded, managed::start_operation, ManagedThreadFailure::no_free_slot,
                                "every ManagedThread slot is in use");

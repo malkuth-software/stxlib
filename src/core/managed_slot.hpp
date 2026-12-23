@@ -6,7 +6,8 @@
 //
 // The range: [registry: registry_bytes][slot 0][slot 1]..., each slot
 // `slot_bytes` long:
-//   [0, control_bytes)                    this Slot (committed at start)
+//   [0, control_bytes)                    this Slot, committed and made at
+//                                         the slot's first take, then kept
 //   [control_bytes, + stack_bytes)        the signal stack (POSIX) or the
 //                                         root's fresh stack (Windows)
 //   [.., + guard_bytes)                   never committed
@@ -281,6 +282,12 @@ static_assert(sizeof(Registry) <= registry_bytes, "the registry fits its pages")
 // The published registry, or null before instantiation.
 [[nodiscard]] Registry* registry() noexcept;
 [[nodiscard]] Slot& slot_at(const Registry& registry, u32 index) noexcept;
+// Whether slot `index` was ever built: its registry generation is 0 until
+// its first take, 1 while that take commits its control pages and makes its
+// Slot, and 2 or more from then on (odd taken, even free). Read first, with
+// acquire, by everything that reads a slot it does not hold; a slot never
+// built has no pages.
+[[nodiscard]] bool slot_built(const Registry& registry, u32 index) noexcept;
 
 // The range's map (src/core/managed_arena.cpp, the ManagedThread's cast
 // zone). remember_range memoises the range's bounds for in_range;

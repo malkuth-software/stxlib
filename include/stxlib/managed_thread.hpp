@@ -19,9 +19,12 @@
 // build's sizes (STXLIB_MANAGED_THREAD_SLOTS, STXLIB_MANAGED_THREAD_SLOT_MIB,
 // CMakeLists.txt; 64 slots on native targets, 2 on the web). Each range
 // holds the run's control block, its ledger, the root's stacks and its
-// arena. A kill decommits the arena; the stacks go when the slot is freed
-// (its owner and its thread have both let go); the control pages stay for
-// the process's life (the supervisor reads them).
+// arena. Instantiation commits only the registry's pages (about 8 KiB);
+// a slot's control pages (as far as its control block fills them, about
+// 104 KiB) are committed at its first start, and stay for the process's life (the supervisor reads them), so a
+// program pays per slot it has used, never per slot it could use. A kill
+// decommits the arena; the stacks go when the slot is freed (its owner and
+// its thread have both let go).
 //
 // Capacity: up to slot_count runs exist at once. A run counts from its
 // start until its owner has let it go, its thread has ended and its arena's
@@ -341,8 +344,9 @@ public:
     // by the start itself. Never waits.
     // Refused: no entry (invalid_argument, no_entry), a second start
     // (invalid_argument, already_started), slot_count runs counting
-    // (limit_exceeded, no_free_slot), the host refusing the thread or the
-    // commit (limit_exceeded with the host's code).
+    // (limit_exceeded, no_free_slot), the host refusing a slot's pages
+    // (out_of_memory), the host refusing the thread (limit_exceeded with the
+    // host's code).
     [[nodiscard]] OperationStatus start(Entry entry, void* context, const ManagedThreadBudget& budget) noexcept;
 
     // Runs once a run ends however it ends, before the arena goes, with the

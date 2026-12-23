@@ -69,6 +69,11 @@ Slot& slot_at(const Registry& registry, const u32 index) noexcept {
     return result;
 }
 
+bool slot_built(const Registry& registry, const u32 index) noexcept {
+    const bool result = registry.generations[index].load(std::memory_order_acquire) >= 2;
+    return result;
+}
+
 void* slot_address(const Registry& registry, const u32 index, const u64 offset) noexcept {
     void* const result = void_at(slot_base(registry, index) + static_cast<uptr>(offset));
     return result;
@@ -220,6 +225,7 @@ Slot* slot_of_address(const void* const address) noexcept {
     if (value < (*known).slots_base) return nullptr;
     const u64 index = static_cast<u64>(value - (*known).slots_base) / (*known).slot_bytes;
     if (index >= (*known).slot_count) return nullptr;
+    if (!slot_built(*known, static_cast<u32>(index))) return nullptr;
     Slot& result = slot_at(*known, static_cast<u32>(index));
     return &result;
 }

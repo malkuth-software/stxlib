@@ -228,7 +228,7 @@ id = "stxlib.managedthread.handshakes_hold"
 declaration = "include/stxlib/managed_thread.ic.toml"
 tool = "GenMC"
 level = "model-checked"
-method = "GenMC (RC11) over proofs/genmc/stxlib_managed_thread.c: twelve scenarios pass, thirteen broken variants fail (no wait before the hook, relaxed preempt handshake, load-then-store holder release, plain state claims, relaxed safe-region Dekker pair, plain abandon, relaxed arena claim, relaxed lock break, load-then-store ledger claims, relaxed reclaimed store, relaxed poll-words registration, a finished slot's last steps taken without freeing_holds, a start that publishes its run's holders relaxed)."
+method = "GenMC (RC11) over proofs/genmc/stxlib_managed_thread.c: thirteen scenarios pass, fourteen broken variants fail (no wait before the hook, relaxed preempt handshake, load-then-store holder release, plain state claims, relaxed safe-region Dekker pair, plain abandon, relaxed arena claim, relaxed lock break, load-then-store ledger claims, relaxed reclaimed store, relaxed poll-words registration, a finished slot's last steps taken without freeing_holds, a start that publishes its run's holders relaxed, a slot's first build published relaxed)."
 premises = [
   "the model's steps are the code's: the definitions its copies lines name, each hashed alone, so a change to any reopens the check and a change elsewhere in their files does not",
   "GenMC explores every execution RC11 allows for the model's bounded threads",
@@ -252,6 +252,7 @@ runs = [
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=10", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=11", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=12", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=13", "proofs/genmc/stxlib_managed_thread.c"], expect = "pass" },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=1", "-DBROKEN_RELAXED_HANDSHAKE", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load_explicit(&thread_freed, memory_order_relaxed) == 0" },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=2", "-DBROKEN_LOAD_THEN_STORE", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load(&frees) == 1" },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=3", "-DBROKEN_PLAIN_STATE", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: (final_state == ENDED) == (condemn_won == 0)" },
@@ -265,4 +266,5 @@ runs = [
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=11", "-DBROKEN_NO_WAIT", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load_explicit(&in_hook, memory_order_relaxed) == 0" },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=12", "-DBROKEN_NO_CLAIM", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = ["Assertion violation: atomic_load(&reclaims) == 1", "Assertion violation: atomic_load(&reaps) == 1"] },
   { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=12", "-DBROKEN_RELAXED_START", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: atomic_load(&reaps) == 1" },
+  { command = ["genmc", "--disable-estimation", "--", "-DSCENARIO=13", "-DBROKEN_RELAXED_BUILT", "proofs/genmc/stxlib_managed_thread.c"], expect = "fail", failing_text = "Assertion violation: read_unmade == 0" },
 ]

@@ -1,4 +1,4 @@
-// Weak-memory model check of ManagedThread's twelve handshakes between the
+// Weak-memory model check of ManagedThread's thirteen handshakes between the
 // supervisor, the owner and the run (src/core/managed_thread.cpp; the
 // fields are src/core/managed_slot.hpp's). Each scenario's `// copies:`
 // lines name the definitions its steps copy (path#name); the record hashes
@@ -142,9 +142,21 @@
 // copies: src/core/managed_slot.hpp#owner_holds, src/core/managed_slot.hpp#run_holds
 // copies: src/core/managed_slot.hpp#arena_holds, src/core/managed_slot.hpp#freeing_holds
 //
+// SCENARIO 13, a slot's first take against the supervisor's look
+//   (managed_thread.cpp take_free, supervise and look_at; managed_arena.cpp
+//   slot_built): the slot was never used, so its control pages are not
+//   committed. The start compare-exchanges its generation 0 -> 1, commits
+//   and makes the Slot (its writes, modelled relaxed), and stores the generation 3
+//   (release); the supervisor reads the generation (acquire) and reads the
+//   Slot only when it is 2 or more. Property: the supervisor never reads a
+//   Slot that was not made. -DBROKEN_RELAXED_BUILT stores the generation
+//   relaxed.
+// copies: src/core/managed_thread.cpp#take_free, src/core/managed_thread.cpp#supervise
+// copies: src/core/managed_arena.cpp#slot_built
+//
 // Run (GenMC 0.20; the compiler's arguments follow "--"):
 //   genmc -- -DSCENARIO=1 proofs/genmc/stxlib_managed_thread.c
-// and SCENARIO=2 to 12, and each broken variant with its scenario. The
+// and SCENARIO=2 to 13, and each broken variant with its scenario. The
 // runs are recorded by tools/ic_record_run.py (tools/ic/model_checks.toml).
 
 #include <assert.h>
@@ -625,6 +637,43 @@ static void* start_b(void* argument) {
     return 0;
 }
 
+#elif SCENARIO == 13
+
+#if defined(BROKEN_RELAXED_BUILT)
+#define BUILT memory_order_relaxed
+#else
+#define BUILT memory_order_release
+#endif
+
+// The Slot's first field the supervisor reads (its phase); -1 stands for
+// pages not committed, a value no made Slot holds. Relaxed atomic, so the
+// broken variant shows as the assertion rather than as a data race.
+static atomic_int slot_phase = -1;
+static atomic_uint generation = 0u;
+static int read_unmade;
+
+static void* supervisor(void* argument) {
+    (void)argument;
+    // supervise: slot_built, then look_at.
+    if (atomic_load_explicit(&generation, memory_order_acquire) >= 2u) {
+        if (atomic_load_explicit(&slot_phase, memory_order_relaxed) == -1) read_unmade = 1;
+    }
+    return 0;
+}
+
+static void* run(void* argument) {
+    (void)argument;
+    // take_free, the slot's first take.
+    unsigned seen = 0u;
+    if (!atomic_compare_exchange_strong_explicit(&generation, &seen, 1u, memory_order_acq_rel,
+                                                 memory_order_acquire)) {
+        return 0;
+    }
+    atomic_store_explicit(&slot_phase, 0, memory_order_relaxed);
+    atomic_store_explicit(&generation, 3u, BUILT);
+    return 0;
+}
+
 #endif
 
 int main(void) {
@@ -642,7 +691,9 @@ int main(void) {
     pthread_join(threads[0], 0);
     pthread_join(threads[1], 0);
 #endif
-#if SCENARIO == 2
+#if SCENARIO == 13
+    assert(read_unmade == 0);
+#elif SCENARIO == 2
     assert(atomic_load(&frees) == 1);
     assert(atomic_load(&generation) == 1);
 #elif SCENARIO == 3
