@@ -724,7 +724,7 @@ void release_module() noexcept {
     {
         const LockScope orphan(orphan_lock);
         const LockScope scope(structure.lock);
-        if (structure.heap_table != nullptr) os::release(structure.heap_table, heap_table_bytes);
+        if (structure.heap_table != nullptr) release_reservation(structure.heap_table, heap_table_bytes, slice_bytes);
         release_regions_locked();
     }
     // Back to constant initialisation, once no lock is held: each object is

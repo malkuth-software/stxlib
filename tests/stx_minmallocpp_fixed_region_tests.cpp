@@ -129,7 +129,7 @@ void backend_directly() {
     CHECK(past <= run);
     CHECK(!os::commit(reserved, past));
     CHECK(os::fixed_region_committed() == before);
-    os::release(reserved, run);
+    CHECK(os::release(reserved, run, 4096));
     CHECK(os::fixed_region_committed() == before);
 }
 

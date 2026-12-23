@@ -895,9 +895,14 @@ void growth_across_threads() {
 // Mappings reserved and released on several threads at once: every
 // request the host can meet is met. A reservation that another thread's
 // reservation can make fail (a reserve that loses the address it chose,
-// a bounded number of tries running out) shows here as a null. Each
-// thread holds at most two mappings, so the host's memory is never what
-// runs out; the sizes and alignments vary so that the reservations differ.
+// a bounded number of tries running out) shows here as a null. Every
+// request is a mapping on every target: above huge_threshold and aligned
+// above a slice, which no page of one block takes (layout.hpp,
+// singleton_admits). Each thread holds at most two, so the host's memory
+// is never what runs out, and the sizes and alignments vary so that the
+// reservations differ. Where addresses are wide a mapping costs only its
+// host calls, so the rounds are many, for races enough to lose; on wasm32
+// each reservation is zeroed whole (16 MiB and more), so they are fewer.
 struct MappingTraffic final {
     std::atomic<usize> waiting{0};
     std::atomic<usize> nulls{0};
@@ -914,7 +919,7 @@ void map_among_others(const usize seed, const usize rounds, MappingTraffic& traf
     void* held = nullptr;
     for (usize round = 0; round < rounds; ++round) {
         const usize size = huge_threshold + 1 + ((seed * 7919 + round * 104729) % (4 * slice_bytes));
-        const usize alignment = (round % 2 == 0) ? 16 : 2 * slice_bytes;
+        const usize alignment = (round % 2 == 0) ? 2 * slice_bytes : 4 * slice_bytes;
         const SizedBlock made = allocate_at_least(size, alignment);
         if (made.address == nullptr) {
             if (traffic.nulls.fetch_add(1) == 0) std::printf("mapping traffic: allocate_at_least(%zu, %zu) gave null\n", size, alignment);
@@ -929,7 +934,7 @@ void map_among_others(const usize seed, const usize rounds, MappingTraffic& traf
 
 void mapping_traffic_never_refused() {
     constexpr usize members = 6;
-    constexpr usize rounds = 200;
+    constexpr usize rounds = stxlib::stx_minmallocpp::wide_addresses ? 200 : 8;
     MappingTraffic traffic{};
     traffic.waiting.store(members);
     std::vector<std::thread> threads{};

@@ -100,16 +100,19 @@ bool start_trace(const u32 call_limit, const i64 now_nanoseconds) noexcept {
     void* const memory = stx_minmallocpp::os::reserve(bytes, page);
     if (memory == nullptr) return false;
     if (!stx_minmallocpp::os::commit(memory, bytes)) {
-        stx_minmallocpp::os::release(memory, bytes);
+        // Just reserved here, so the host takes it back.
+        static_cast<void>(stx_minmallocpp::os::release(memory, bytes, page));
         return false;
     }
     if (!modules_lock.take()) {
-        stx_minmallocpp::os::release(memory, bytes);
+        // Just reserved here, so the host takes it back.
+        static_cast<void>(stx_minmallocpp::os::release(memory, bytes, page));
         return false;
     }
     if (tracing) {
         modules_lock.give_back();
-        stx_minmallocpp::os::release(memory, bytes);
+        // Just reserved here, so the host takes it back.
+        static_cast<void>(stx_minmallocpp::os::release(memory, bytes, page));
         return false;
     }
     trace.begin_ticks = ticks_now();

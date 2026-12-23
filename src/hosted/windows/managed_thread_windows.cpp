@@ -2,9 +2,14 @@
 //
 // The range is one reservation without access (VirtualAlloc MEM_RESERVE,
 // PAGE_NOACCESS), aligned by reserving the span plus the alignment, letting
-// it go and reserving again at the aligned address (retried when another
-// thread takes the address between the two calls). Commit is MEM_COMMIT,
-// decommit MEM_DECOMMIT (Microsoft's VirtualAlloc and VirtualFree pages).
+// it go and reserving again at the aligned address. When another thread
+// takes the address between the two calls, the larger reservation is made
+// once more and kept whole, the range being the aligned run inside it
+// (stx_minmallocpp's reserve, minmallocpp_os_windows.cpp, does the same):
+// a refusal is the host's lack of room, never other threads' reservations.
+// The range is never released (it lives as long as the process), so its
+// slack needs no release path. Commit is MEM_COMMIT, decommit MEM_DECOMMIT
+// (Microsoft's VirtualAlloc and VirtualFree pages).
 //
 // A run is a thread started with _beginthreadex, as stxlib::Thread's
 // (threads_windows.cpp: the C runtime's per-thread state). A preempt never
@@ -189,22 +194,25 @@ unsigned __stdcall thread_proc(void* const argument) {
 } // namespace
 
 void* reserve(const u64 bytes, const u64 alignment, ForeignCode& failure) noexcept {
-    for (u32 attempt = 0; attempt < 16; ++attempt) {
-        void* const probe =
-            VirtualAlloc(nullptr, static_cast<SIZE_T>(bytes + alignment), MEM_RESERVE, PAGE_NOACCESS);
-        if (probe == nullptr) {
-            failure = last_error();
-            return nullptr;
-        }
-        const uptr start = reinterpret_cast<uptr>(probe);
-        const uptr aligned = (start + static_cast<uptr>(alignment) - 1) & ~(static_cast<uptr>(alignment) - 1);
-        static_cast<void>(VirtualFree(probe, 0, MEM_RELEASE));
-        void* const kept =
-            VirtualAlloc(reinterpret_cast<void*>(aligned), static_cast<SIZE_T>(bytes), MEM_RESERVE, PAGE_NOACCESS);
-        if (kept != nullptr) return kept;
+    const SIZE_T span = static_cast<SIZE_T>(bytes + alignment);
+    const uptr mask = ~(static_cast<uptr>(alignment) - 1);
+    void* const probe = VirtualAlloc(nullptr, span, MEM_RESERVE, PAGE_NOACCESS);
+    if (probe == nullptr) {
+        failure = last_error();
+        return nullptr;
     }
-    failure = last_error();
-    return nullptr;
+    const uptr aligned = (reinterpret_cast<uptr>(probe) + static_cast<uptr>(alignment) - 1) & mask;
+    static_cast<void>(VirtualFree(probe, 0, MEM_RELEASE));
+    void* const exact = VirtualAlloc(reinterpret_cast<void*>(aligned), static_cast<SIZE_T>(bytes), MEM_RESERVE, PAGE_NOACCESS);
+    if (exact != nullptr) return exact;
+    // Another thread took the address: the larger reservation, kept.
+    void* const kept = VirtualAlloc(nullptr, span, MEM_RESERVE, PAGE_NOACCESS);
+    if (kept == nullptr) {
+        failure = last_error();
+        return nullptr;
+    }
+    void* const result = reinterpret_cast<void*>((reinterpret_cast<uptr>(kept) + static_cast<uptr>(alignment) - 1) & mask);
+    return result;
 }
 
 bool commit(void* const address, const u64 bytes) noexcept {

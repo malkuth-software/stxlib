@@ -155,7 +155,13 @@ void decommit(void* const address, const usize bytes) noexcept {
     static_cast<void>(::mmap(address, bytes, reserved_protection, MAP_PRIVATE | MAP_ANON | MAP_FIXED, -1, 0));
 }
 
-void release(void* const address, const usize bytes) noexcept { static_cast<void>(::munmap(address, bytes)); }
+// mmap's reservations are trimmed to the block (reserve), so the block is
+// the reservation; munmap refuses only an address that is not page-aligned.
+bool release(void* const address, const usize bytes, const usize alignment) noexcept {
+    static_cast<void>(alignment);
+    const bool result = ::munmap(address, bytes) == 0;
+    return result;
+}
 #endif
 
 void yield() noexcept { static_cast<void>(::sched_yield()); }

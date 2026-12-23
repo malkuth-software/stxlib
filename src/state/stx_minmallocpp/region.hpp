@@ -286,6 +286,12 @@ void release_regions_locked() noexcept;
 
 // ---- operations ----------------------------------------------------------------------
 
+// Releases a reservation made by os::reserve(bytes, alignment); stops the
+// process (integrity_stop, released_unreserved) when the host shows the
+// address is not one, since every address released is one the allocator
+// recorded.
+void release_reservation(void* address, usize bytes, usize alignment) noexcept;
+
 // Takes `count` slices whose first slice index is a multiple of
 // `alignment_slices` (a power of two; 1 for no alignment), committing the
 // units they touch and making a new region if no run fits. The structure

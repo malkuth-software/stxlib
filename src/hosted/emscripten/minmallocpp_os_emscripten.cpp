@@ -168,22 +168,32 @@ void give_range(const uptr begin, const uptr end) noexcept {
     return 0;
 }
 
-// Moves the break by `grow` and gives the aligned run of `bytes` in what it
-// took, the rest going to the free list; 0 when the memory cannot grow or
-// what it took holds no such run (then all of it goes to the free list).
-[[nodiscard]] uptr take_grown(const usize grow, const usize bytes, const usize alignment) noexcept {
-    if (grow > static_cast<usize>(INTPTR_MAX)) return 0;
+// A range taken from the break: [begin, end); begin 0 when the memory
+// cannot grow.
+struct Taken final {
+    uptr begin{0};
+    uptr end{0};
+};
+
+// Moves the break by `grow`.
+[[nodiscard]] Taken take_break(const usize grow) noexcept {
+    if (grow > static_cast<usize>(INTPTR_MAX)) return Taken{};
     void* const taken = ::sbrk(static_cast<intptr_t>(grow));
-    if (taken == reinterpret_cast<void*>(-1)) return 0;
-    const uptr first = reinterpret_cast<uptr>(taken);
-    const uptr last = first + grow;
-    const uptr placed = aligned_at_or_after(first, alignment);
-    if (placed != 0 && placed <= last && last - placed >= bytes) {
-        give_range(first, placed);
-        give_range(placed + bytes, last);
+    if (taken == reinterpret_cast<void*>(-1)) return Taken{};
+    const uptr begin = reinterpret_cast<uptr>(taken);
+    return Taken{.begin = begin, .end = begin + grow};
+}
+
+// The aligned run of `bytes` in `taken`, the rest of it going to the free
+// list; 0 when it holds no such run (then all of it goes to the list).
+[[nodiscard]] uptr place_in(const Taken taken, const usize bytes, const usize alignment) noexcept {
+    const uptr placed = aligned_at_or_after(taken.begin, alignment);
+    if (placed != 0 && placed <= taken.end && taken.end - placed >= bytes) {
+        give_range(taken.begin, placed);
+        give_range(placed + bytes, taken.end);
         return placed;
     }
-    give_range(first, last);
+    give_range(taken.begin, taken.end);
     return 0;
 }
 
@@ -191,23 +201,37 @@ void give_range(const uptr begin, const uptr end) noexcept {
 // when the memory cannot grow. The break moves first by the padding to
 // the next aligned address and `bytes`. Another sbrk (outside this
 // allocator, which holds the space lock) between reading the break and
-// moving it leaves what this took misplaced; it goes to the free list,
-// which is searched again, and then the break moves once more, by `bytes` and a whole alignment, which holds
-// an aligned run wherever it starts. So the run is refused only when the
-// memory cannot grow, never because of another sbrk; the slack goes to the
-// free list.
+// moving it leaves what this took misplaced, and it goes to the free list.
+// If it still ends at the break, the break moves on by just what completes
+// the aligned run that starts inside it, and the free list, which merges
+// the two pieces, gives the run: one alignment at most more than the run
+// needed. Only if another sbrk came between those two as well does the
+// break move once more, by `bytes` and a whole alignment, which holds an
+// aligned run wherever it starts. So the run is refused only when the
+// memory cannot grow, never because of another sbrk; what is left over
+// goes to the free list.
 [[nodiscard]] uptr take_from_break(const usize bytes, const usize alignment) noexcept {
     const uptr top = reinterpret_cast<uptr>(::sbrk(0));
     const uptr start = aligned_at_or_after(top, alignment);
     if (start == 0 || bytes > usize_max - (start - top)) return 0;
-    const uptr placed = take_grown(static_cast<usize>(start - top) + bytes, bytes, alignment);
+    const Taken first = take_break(static_cast<usize>(start - top) + bytes);
+    if (first.begin == 0) return 0;
+    const uptr placed = place_in(first, bytes, alignment);
     if (placed != 0) return placed;
-    // What was misplaced may join a listed range into one that holds the run.
-    const uptr listed = take_listed(bytes, alignment);
-    if (listed != 0) return listed;
+    const uptr inside = aligned_at_or_after(first.begin, alignment);
+    if (inside != 0 && bytes <= usize_max - inside && inside + bytes > first.end) {
+        const Taken more = take_break(static_cast<usize>(inside + bytes - first.end));
+        if (more.begin != 0) give_range(more.begin, more.end);
+        if (more.begin == first.end) {
+            const uptr joined = take_listed(bytes, alignment);
+            if (joined != 0) return joined;
+        }
+    }
     // reserve has made sure that bytes + alignment does not overflow.
-    const uptr sure = take_grown(bytes + alignment, bytes, alignment);
-    return sure;
+    const Taken sure = take_break(bytes + alignment);
+    if (sure.begin == 0) return 0;
+    const uptr result = place_in(sure, bytes, alignment);
+    return result;
 }
 
 } // namespace
@@ -234,10 +258,14 @@ bool commit(void* const address, const usize bytes) noexcept {
 
 void decommit(void* const address, const usize bytes) noexcept { std::memset(address, 0, bytes); }
 
-void release(void* const address, const usize bytes) noexcept {
+// A block's start is its reservation's here (reserve), so there is
+// nothing for the host to show; the range goes to the free list.
+bool release(void* const address, const usize bytes, const usize alignment) noexcept {
+    static_cast<void>(alignment);
     const uptr begin = reinterpret_cast<uptr>(address);
     const SpaceLock scope;
     give_range(begin, begin + bytes);
+    return true;
 }
 
 } // namespace stxlib::stx_minmallocpp::os

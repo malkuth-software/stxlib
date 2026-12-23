@@ -16,10 +16,13 @@
 // and kept: it holds an aligned run of `bytes` wherever it starts, and the
 // slack before and after that run stays reserved with it, address space
 // that costs nothing. So a reservation is refused only when the host has
-// no address space for it, never because of other threads' reservations,
-// and it takes at most four host calls. Releasing finds the reservation's
-// own start with VirtualQuery (AllocationBase), which is the block's
-// address unless the reservation was the larger one.
+// no free hole of bytes + alignment, never because of other threads'
+// reservations, and it takes at most four host calls. Releasing finds the
+// reservation's own start with VirtualQuery (AllocationBase), which is the
+// block's address unless the reservation was the larger one; a range the
+// host shows free, or a start further below the block than the alignment
+// reserve could have put between them, is no reservation of ours, and is
+// refused rather than freed.
 //
 // Committing is VirtualAlloc with MEM_COMMIT and PAGE_READWRITE; committed
 // pages read as zero. Windows charges commit here, so exhaustion arrives as
@@ -147,13 +150,17 @@ void decommit(void* const address, const usize bytes) noexcept {
     static_cast<void>(::VirtualFree(address, bytes, MEM_DECOMMIT));
 }
 
-void release(void* const address, const usize bytes) noexcept {
+bool release(void* const address, const usize bytes, const usize alignment) noexcept {
     static_cast<void>(bytes);
-    // The reservation's own start: the address itself, or before it for a
-    // reservation kept larger (reserve above).
+    // The reservation's own start: the address itself, or less than one
+    // alignment before it for a reservation kept larger (reserve above).
     MEMORY_BASIC_INFORMATION information{};
-    if (::VirtualQuery(address, &information, sizeof(information)) == 0) return;
-    static_cast<void>(::VirtualFree(information.AllocationBase, 0, MEM_RELEASE));
+    if (::VirtualQuery(address, &information, sizeof(information)) == 0) return false;
+    const uptr block = reinterpret_cast<uptr>(address);
+    const uptr start = reinterpret_cast<uptr>(information.AllocationBase);
+    if (information.State == MEM_FREE || start > block || block - start >= alignment) return false;
+    const bool result = ::VirtualFree(information.AllocationBase, 0, MEM_RELEASE) != FALSE;
+    return result;
 }
 #endif
 

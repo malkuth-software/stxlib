@@ -42,6 +42,7 @@ must_see = "VirtualAlloc"
 allowed = [
   { symbol = "VirtualAlloc", reason = "reserves and commits address space (os.hpp)" },
   { symbol = "VirtualFree", reason = "decommits and releases (os.hpp)" },
+  { symbol = "VirtualQuery", reason = "finds a reservation's own start before releasing it (os.hpp)" },
   { symbol = "GetSystemInfo", reason = "reads the page and allocation granularity once (os.hpp)" },
   { symbol = "SwitchToThread", reason = "backs off a contended spin (os.hpp)" },
   { symbol = "abort", reason = "the one exit on a broken invariant (os.hpp)" },
