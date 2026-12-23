@@ -28,8 +28,8 @@
 //
 // Capacity: up to slot_count runs exist at once. A run counts from its
 // start until its owner has let it go, its thread has ended and its arena's
-// blocks are all back (counted_runs); a crashed run counts for the
-// process's life. A start while slot_count runs count is refused at once
+// blocks are all back; a crashed run counts for the process's life. A
+// start while slot_count runs count is refused at once
 // (limit_exceeded, no_free_slot); it never waits for one to end.
 //
 // Memory: while code runs on a ManagedThread, STXlib's allocator
@@ -339,9 +339,9 @@ public:
     // `reclaimed` (set_reclaimed), which runs once, on the run's own thread
     // (never the supervisor's), after the entry ends or is taken back. A
     // crashed_abandoned run never runs it: what it lent stays lent. Never
-    // refused for want of a slot while fewer than slot_count runs count
-    // (counted_runs); a slot whose run is done but not yet freed is freed
-    // by the start itself. Never waits.
+    // refused for want of a slot while fewer than slot_count runs count; a
+    // slot whose run is done but not yet freed is freed by the start
+    // itself. Never waits.
     // Refused: no entry (invalid_argument, no_entry), a second start
     // (invalid_argument, already_started), slot_count runs counting
     // (limit_exceeded, no_free_slot), the host refusing a slot's pages
@@ -394,10 +394,6 @@ public:
     [[nodiscard]] static bool stop_point() noexcept;
     // Whether the calling thread is a ManagedThread's run.
     [[nodiscard]] static bool on_managed_thread() noexcept;
-    // How many runs count against the range now (the capacity, above): 0
-    // before the range is reserved, at most its slot_count. From any
-    // thread; a moment's reading: starts raise it, ends lower it.
-    [[nodiscard]] static u32 counted_runs() noexcept;
 
 private:
     static constexpr u32 no_slot = 0xffffffffU;

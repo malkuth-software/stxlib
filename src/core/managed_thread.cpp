@@ -1295,18 +1295,6 @@ void ManagedThread::await_end() const noexcept {
     }
 }
 
-u32 ManagedThread::counted_runs() noexcept {
-    const managed::Registry* const known = managed::registry();
-    if (known == nullptr) return 0;
-    // A slot counts while its generation is odd: from its take to its free
-    // (drop_holder moves it on last).
-    u32 result = 0;
-    for (u32 index = 0; index < (*known).slot_count; ++index) {
-        if (((*known).generations[index].load(std::memory_order_acquire) & 1U) != 0) result = result + 1;
-    }
-    return result;
-}
-
 ManagedThreadDiagnostics ManagedThread::diagnostics() const noexcept {
     ManagedThreadDiagnostics result{};
     if (slot_ == no_slot) return result;
