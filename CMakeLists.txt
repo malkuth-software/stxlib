@@ -1072,12 +1072,19 @@ endif()
 # The ManagedThread range's build defaults (include/stxlib/managed_thread.hpp,
 # default_managed_thread_configuration): slots, and each slot's MiB of
 # address space. A program may instantiate another shape at its start.
-# Linear memory on the web has no reservation, so its defaults are small.
+# Native targets (all 64-bit): 64 slots of 256 MiB reserve 16 GiB + 1 MiB of
+# address space, never charged (Windows MEM_RESERVE; POSIX PROT_NONE with
+# MAP_NORESERVE). What is committed at instantiation is the registry (1 MiB)
+# and each slot's control pages (256 KiB, 16 MiB in all, of which each Slot's
+# own size is written); a run commits its stack and arena as it uses them.
+# A process under an address-space limit (ulimit -v) below that is refused
+# the range, and every start reports it. Linear memory on the web has no
+# reservation (sbrk grows it by the whole range), so its defaults stay small.
 if(STXLIB_HOST_FAMILY STREQUAL "emscripten")
     set(stxlib_managed_slots_default 2)
     set(stxlib_managed_slot_mib_default 32)
 else()
-    set(stxlib_managed_slots_default 8)
+    set(stxlib_managed_slots_default 64)
     set(stxlib_managed_slot_mib_default 256)
 endif()
 set(STXLIB_MANAGED_THREAD_SLOTS ${stxlib_managed_slots_default} CACHE STRING
