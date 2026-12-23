@@ -1,4 +1,4 @@
-// Weak-memory model check of ManagedThread's thirteen handshakes between the
+// Weak-memory model check of ManagedThread's fourteen handshakes between the
 // supervisor, the owner and the run (src/core/managed_thread.cpp; the
 // fields are src/core/managed_slot.hpp's). Each scenario's `// copies:`
 // lines name the definitions its steps copy (path#name); the record hashes
@@ -154,9 +154,33 @@
 // copies: src/core/managed_thread.cpp#take_free, src/core/managed_thread.cpp#supervise
 // copies: src/core/managed_arena.cpp#slot_built
 //
+// SCENARIO 14, an owner's wait for its run's thread against the
+//   supervisor's looks (managed_thread.cpp ManagedThread::await_end,
+//   await_run_gone, gone_step, take_last_steps, free_finished, drop_holder,
+//   look_at, leave and ManagedThread::~ManagedThread; the backends'
+//   await_gone and reap): the run's root is done (reclaimed_done) and its
+//   thread is leaving; the owner awaits it, then lets go; the supervisor
+//   looks twice. The owner's wait takes freeing_holds, waits for the thread
+//   (Windows: on its handle), reaps it and drops the run's hold, and
+//   retries while another taker holds the claim; the thread signals its end
+//   (thread_gone, or the handle). Properties: the thread is reaped (the
+//   Windows handle closed) exactly once, never while the owner waits on it;
+//   the owner's wait returns only once the run's hold is gone; the slot is
+//   freed exactly once, by the owner's let-go or after it, so a full fill
+//   after it finds the slot free. -DBROKEN_WAIT_UNCLAIMED waits and reaps
+//   without the claim (the supervisor closes the handle under the wait, or
+//   both reap).
+// copies: src/core/managed_thread.cpp#ManagedThread::await_end, src/core/managed_thread.cpp#await_run_gone
+// copies: src/core/managed_thread.cpp#gone_step, src/core/managed_thread.cpp#take_last_steps
+// copies: src/core/managed_thread.cpp#free_finished, src/core/managed_thread.cpp#drop_holder
+// copies: src/core/managed_thread.cpp#look_at, src/core/managed_thread.cpp#leave
+// copies: src/core/managed_thread.cpp#ManagedThread::~ManagedThread
+// copies: src/hosted/windows/managed_thread_windows.cpp#await_gone, src/hosted/windows/managed_thread_windows.cpp#reap
+// copies: src/hosted/posix/managed_thread_posix.cpp#await_gone, src/hosted/posix/managed_thread_posix.cpp#reap
+//
 // Run (GenMC 0.20; the compiler's arguments follow "--"):
 //   genmc -- -DSCENARIO=1 proofs/genmc/stxlib_managed_thread.c
-// and SCENARIO=2 to 13, and each broken variant with its scenario. The
+// and SCENARIO=2 to 14, and each broken variant with its scenario. The
 // runs are recorded by tools/ic_record_run.py (tools/ic/model_checks.toml).
 
 #include <assert.h>
@@ -675,10 +699,114 @@ static void* run(void* argument) {
     return 0;
 }
 
+#elif SCENARIO == 14
+
+#define OWNER_HOLDS 1u
+#define RUN_HOLDS 2u
+#define FREEING_HOLDS 8u
+
+// The run's root is done; its thread has not yet ended.
+static atomic_uint holders = OWNER_HOLDS | RUN_HOLDS;
+static atomic_int reclaimed_done = 1;
+// thread_gone, or the Windows handle's signal.
+static atomic_int thread_gone;
+// The owner is inside the backend's wait on the thread (await_gone).
+static atomic_int waiting;
+static atomic_int reaps;
+static atomic_int closed_under_wait;
+static atomic_int frees;
+static int run_held_after_wait;
+
+static int drop_holder(const unsigned bit) {
+    const unsigned previous = atomic_fetch_and_explicit(&holders, ~bit, memory_order_acq_rel);
+    if ((previous & bit) == 0) return 0;
+    if ((previous & ~bit) != 0) return 0;
+    atomic_fetch_add_explicit(&frees, 1, memory_order_relaxed);
+    return 1;
+}
+
+// reap: the thread's end seen, the handle closed.
+static void reap_if_gone(const unsigned seen) {
+    if ((seen & RUN_HOLDS) == 0) return;
+    if (atomic_load_explicit(&thread_gone, memory_order_acquire) == 0) return;
+    if (atomic_load_explicit(&waiting, memory_order_seq_cst) != 0) {
+        atomic_fetch_add_explicit(&closed_under_wait, 1, memory_order_relaxed);
+    }
+    atomic_fetch_add_explicit(&reaps, 1, memory_order_relaxed);
+    drop_holder(RUN_HOLDS);
+}
+
+// take_last_steps: returns whether the claim was taken.
+static int take_last_steps(const int owner_waits) {
+    unsigned seen = atomic_load_explicit(&holders, memory_order_acquire);
+#if defined(BROKEN_WAIT_UNCLAIMED)
+    if (owner_waits) {
+        if ((seen & RUN_HOLDS) == 0) return 0;
+        atomic_store_explicit(&waiting, 1, memory_order_seq_cst);
+        while (atomic_load_explicit(&thread_gone, memory_order_acquire) == 0) {
+        }
+        atomic_store_explicit(&waiting, 0, memory_order_seq_cst);
+        reap_if_gone(seen);
+        return 1;
+    }
+#endif
+    do {
+        if ((seen & FREEING_HOLDS) != 0 || (seen & RUN_HOLDS) == 0) return 0;
+    } while (!atomic_compare_exchange_weak_explicit(&holders, &seen, seen | FREEING_HOLDS, memory_order_acq_rel,
+                                                    memory_order_acquire));
+    if (atomic_load_explicit(&reclaimed_done, memory_order_acquire) != 0) {
+        if (owner_waits) {
+            // await_gone, the whole wait (a sliced one only repeats it).
+            atomic_store_explicit(&waiting, 1, memory_order_seq_cst);
+            while (atomic_load_explicit(&thread_gone, memory_order_acquire) == 0) {
+            }
+            atomic_store_explicit(&waiting, 0, memory_order_seq_cst);
+        }
+        reap_if_gone(seen);
+    }
+    drop_holder(FREEING_HOLDS);
+    return 1;
+}
+
+static void* supervisor(void* argument) {
+    (void)argument;
+    for (int look = 0; look < 2; ++look) {
+        if (atomic_load_explicit(&reclaimed_done, memory_order_acquire) != 0) take_last_steps(0);
+    }
+    return 0;
+}
+
+static void* owner(void* argument) {
+    (void)argument;
+    // await_run_gone: retried while the supervisor holds the claim (it
+    // looks twice, so three steps suffice).
+    for (int step = 0; step < 3; ++step) {
+        if ((atomic_load_explicit(&holders, memory_order_acquire) & RUN_HOLDS) == 0) break;
+        take_last_steps(1);
+    }
+    run_held_after_wait = (atomic_load_explicit(&holders, memory_order_acquire) & RUN_HOLDS) != 0;
+    // ~ManagedThread.
+    drop_holder(OWNER_HOLDS);
+    return 0;
+}
+
+static void* run(void* argument) {
+    (void)argument;
+    // leave (or the host's end of the thread, on Windows).
+    atomic_store_explicit(&thread_gone, 1, memory_order_seq_cst);
+    return 0;
+}
+
 #endif
 
 int main(void) {
-#if SCENARIO == 12
+#if SCENARIO == 14
+    pthread_t threads[3];
+    pthread_create(&threads[0], 0, supervisor, 0);
+    pthread_create(&threads[1], 0, owner, 0);
+    pthread_create(&threads[2], 0, run, 0);
+    for (int index = 0; index < 3; ++index) pthread_join(threads[index], 0);
+#elif SCENARIO == 12
     pthread_t threads[4];
     pthread_create(&threads[0], 0, supervisor, 0);
     pthread_create(&threads[1], 0, owner, 0);
@@ -692,7 +820,13 @@ int main(void) {
     pthread_join(threads[0], 0);
     pthread_join(threads[1], 0);
 #endif
-#if SCENARIO == 13
+#if SCENARIO == 14
+    assert(atomic_load(&closed_under_wait) == 0);
+    assert(atomic_load(&reaps) == 1);
+    assert(run_held_after_wait == 0);
+    assert(atomic_load(&frees) == 1);
+    assert(atomic_load(&holders) == 0u);
+#elif SCENARIO == 13
     assert(read_unmade == 0);
 #elif SCENARIO == 2
     assert(atomic_load(&frees) == 1);

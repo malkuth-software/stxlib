@@ -22,6 +22,8 @@
 
 #include "hosted/managed_thread_backend.hpp"
 
+#include "hosted/atomic_wait_backend.hpp"
+
 #include "core/managed_runtime.hpp"
 #include "core/managed_slot.hpp"
 
@@ -108,7 +110,17 @@ Duration cpu_time(managed::Slot& slot) noexcept {
 }
 
 bool reap(managed::Slot& slot) noexcept {
-    const bool result = slot.thread_gone.load(std::memory_order_acquire) != 0;
+    const bool result = __atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE) != 0;
+    return result;
+}
+
+// The root's leave stores thread_gone and wakes the word.
+bool await_gone(managed::Slot& slot, const bool timed, const Duration interval) noexcept {
+    while (__atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE) == 0) {
+        const bool passed = atomic_wait_backend::wait(&slot.thread_gone, 0U, timed, interval);
+        if (timed && passed) break;
+    }
+    const bool result = __atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE) != 0;
     return result;
 }
 

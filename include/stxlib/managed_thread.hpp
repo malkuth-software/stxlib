@@ -28,9 +28,11 @@
 //
 // Capacity: up to slot_count runs exist at once. A run counts from its
 // start until its owner has let it go, its thread has ended and its arena's
-// blocks are all back; a crashed run counts for the process's life. A
-// start while slot_count runs count is refused at once
-// (limit_exceeded, no_free_slot); it never waits for one to end.
+// blocks are all back; a crashed run counts for the process's life. A run
+// whose end its owner awaited (await_end) has its thread's end behind it,
+// so it counts no longer than its owner holds it, unless blocks it handed
+// out are still out. A start while slot_count runs count is refused at
+// once (limit_exceeded, no_free_slot); it never waits for one to end.
 //
 // Memory: while code runs on a ManagedThread, STXlib's allocator
 // (memory.hpp) and STXlib's own C library's malloc (Windows) serve it from
@@ -374,12 +376,23 @@ public:
     // (abandoned_unsafe, unkillable_abandoned, crashed_abandoned). Nothing
     // waits on a run past this.
     [[nodiscard]] bool let_go() const noexcept;
-    // Blocks until the run has ended for good: its root ran (it returned, or
-    // was killed at a safe point, and was reclaimed) or it crashed and was
-    // abandoned. A join, for an owner whose run said it has nothing left but
-    // to return; a run that never returns is never waited for here, but
-    // condemned (condemn, the destructor). On a ManagedThread itself the wait
-    // is a safe point. At once when nothing was started.
+    // Blocks until the run has ended for good and its thread no longer
+    // holds the slot: its root ran (it returned, or was killed at a safe
+    // point, and was reclaimed) and its operating-system thread has left the
+    // slot (Windows: the thread has ended, its handle signalled; POSIX and
+    // the web: the root's last act on the slot is behind it), so letting go
+    // of this ManagedThread frees the slot at once, unless blocks the run
+    // handed out are still out (Memory, above). A run that crashed and was
+    // abandoned: until it is abandoned; its thread parks, and its slot
+    // counts for the process's life. A join, for an owner whose run said it
+    // has nothing left but to return; a run that never returns is never
+    // waited for here, but condemned (condemn, the destructor). A thread
+    // that never ends after its root (on Windows, one that faults in a
+    // thread_local destructor parks there for good) keeps this wait for
+    // good too. On a
+    // ManagedThread itself the wait is a safe point, met at least every
+    // 10 ms. At once when nothing was started, and when the wait was done
+    // before.
     void await_end() const noexcept;
     // A copy of what was recorded so far.
     [[nodiscard]] ManagedThreadDiagnostics diagnostics() const noexcept;

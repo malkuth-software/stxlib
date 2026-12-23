@@ -183,10 +183,13 @@ void keeps_a_thread_block(const StopSignal& stop, void* const context) noexcept 
     (*static_cast<Spin*>(context)).reached.store(kept.made() ? 1 : 2, std::memory_order_release);
 }
 
-// The class: the capacity, full. The program's first case, so every slot
-// is free by construction (no earlier run's thread can still be leaving):
-// slot_count starts of the test's own runs all succeed, and one more is
-// refused at once with no_free_slot.
+// The class: the capacity, full. slot_count starts of the test's own runs
+// all succeed, and one more is refused at once with no_free_slot. The
+// program's first case, before any run: a run awaited (await_end) frees
+// its slot when its owner lets go, but the other cases let runs go once
+// reclaimed() says so, and such a run's thread may still be leaving its
+// slot (starts_below_capacity_never_refused fills the range after awaited
+// runs).
 void capacity_fills_then_refuses() {
     const stxlib::u32 count = stxlib::default_managed_thread_configuration().slot_count;
     Spin spins[stxlib::maximum_managed_thread_slots];
@@ -206,9 +209,12 @@ void capacity_fills_then_refuses() {
     for (stxlib::u32 index = 0; index < count; ++index) CHECK(wait_reclaimed(threads[index]));
 }
 
-// The class: the capacity, below it. Back to back, each run's end awaited
-// before the next start, runs that ended with thread-local blocks still
-// out never refuse a start: the start frees a finished slot itself.
+// The class: awaited runs never cost a later start. Back to back, each
+// run's end awaited before the next start, runs that ended with
+// thread-local blocks still out never refuse a start (the start frees a
+// finished slot itself); and once they are all let go, slot_count runs
+// started at once all succeed, since an awaited run's thread has left its
+// slot by the time its owner lets go.
 void starts_below_capacity_never_refused() {
     for (int round = 0; round < 128; ++round) {
         Spin spin;
@@ -219,6 +225,17 @@ void starts_below_capacity_never_refused() {
         thread.await_end();
         CHECK(thread.reclaimed());
         CHECK(spin.reached.load(std::memory_order_acquire) == 1);
+    }
+    const stxlib::u32 count = stxlib::default_managed_thread_configuration().slot_count;
+    Spin spins[stxlib::maximum_managed_thread_slots];
+    ManagedThread threads[stxlib::maximum_managed_thread_slots];
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        CHECK(threads[index].start(&sleeps_forever, &spins[index], ManagedThreadBudget{}).succeeded());
+    }
+    for (stxlib::u32 index = 0; index < count; ++index) threads[index].condemn();
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        threads[index].await_end();
+        CHECK(threads[index].reclaimed());
     }
 }
 

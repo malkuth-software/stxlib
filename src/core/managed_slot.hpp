@@ -48,9 +48,10 @@
 //     hook, and neither a preempt nor a write to the thread's record
 //     reaches a thread that has ended (the Dekker pair);
 //   - holders: one bit for the owner, one for the run, one for an arena
-//     still draining, one for a taker of the last steps (free_finished:
-//     the supervisor, or a start that finds no slot free); the last to
-//     clear its bit frees the slot;
+//     still draining, one for a taker of the last steps (take_last_steps:
+//     the supervisor, a start that finds no slot free, or an owner in
+//     await_end waiting for its run's thread); the last to clear its bit
+//     frees the slot;
 //   - the arena, the ledger and the lock lists: the run's thread only, but
 //     for arena_release's remote stack (any thread pushes) and the root;
 //   - the arena's releasers and closing: a release counts itself in, then
@@ -155,7 +156,11 @@ struct Slot final {
     std::atomic<u32> root_entered{0};
     std::atomic<u32> signalling{0};
     std::atomic<u32> reclaimed_done{0};
-    std::atomic<u32> thread_gone{0};
+    // 1 once the root's last act on the slot is behind it (leave): POSIX's
+    // and the web's reap, and what their await_gone waits on with the
+    // host's atomic wait, so a plain word read with __atomic builtins, as
+    // end_word.
+    u32 thread_gone{0};
     // 1 once the run ended for good (its root's cleanup is done, or it
     // crashed and was abandoned): what ManagedThread::await_end waits on,
     // with the host's atomic wait (hosted/atomic_wait_backend.hpp), so a

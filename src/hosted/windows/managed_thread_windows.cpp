@@ -37,7 +37,9 @@
 // The supervisor's calls (SuspendThread, Get/SetThreadContext,
 // ResumeThread, GetThreadTimes, WaitForSingleObject with zero timeout) take
 // no lock a run can hold: the supervisor allocates nothing while a run is
-// suspended.
+// suspended. An owner in ManagedThread::await_end waits on the thread's
+// handle (await_gone) under the slot's freeing hold, which keeps every
+// other reaper, and so CloseHandle, away from it.
 
 #include "hosted/managed_thread_backend.hpp"
 
@@ -302,6 +304,21 @@ bool reap(managed::Slot& slot) noexcept {
     static_cast<void>(CloseHandle(words.thread));
     words.thread = nullptr;
     return true;
+}
+
+// The handle is signalled once the thread has ended for good: its
+// thread_local destructors and the DLLs' thread detach are behind it. Only
+// reap closes it, under the same hold as this wait.
+bool await_gone(managed::Slot& slot, const bool timed, const Duration interval) noexcept {
+    const HANDLE thread = words_of(slot).thread;
+    if (thread == nullptr) return true;
+    DWORD milliseconds = INFINITE;
+    if (timed) {
+        const i64 rounded = (interval.count_nanoseconds() + 999999) / 1000000;
+        milliseconds = rounded < 1 ? 1 : static_cast<DWORD>(rounded);
+    }
+    const bool result = WaitForSingleObject(thread, milliseconds) == WAIT_OBJECT_0;
+    return result;
 }
 
 // From a safe point: the root runs here, deeper on the run's own stack,
