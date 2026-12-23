@@ -541,8 +541,9 @@ STXLIB_TEST_NOINLINE int passed_on(const bool another_first) {
 // --- frames --------------------------------------------------------------------------------------
 
 STXLIB_TEST_NOINLINE int big_frame(const int from) {
-    volatile char room[3000];
-    for (int index = 0; index < 3000; index += 100) room[index] = static_cast<char>(from + index);
+    // Signed whatever the target's plain char is: room[200] holds a negative value.
+    volatile signed char room[3000];
+    for (int index = 0; index < 3000; index += 100) room[index] = static_cast<signed char>(from + index);
     try {
         deep(2, throw_int);
     } catch (const int value) {
