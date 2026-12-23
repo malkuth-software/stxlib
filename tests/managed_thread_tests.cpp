@@ -183,34 +183,17 @@ void keeps_a_thread_block(const StopSignal& stop, void* const context) noexcept 
     (*static_cast<Spin*>(context)).reached.store(kept.made() ? 1 : 2, std::memory_order_release);
 }
 
-// The class: the capacity. A start is never refused while fewer than
-// slot_count runs count, even right after runs ended with thread-local
-// blocks still out (back to back: each run's end awaited, then the next
-// started at once); with slot_count of this test's own runs held, a start
-// is refused at once with no_free_slot. Only this test starts runs here.
-void starts_below_capacity_never_refused() {
+// The class: the capacity, full. The program's first case, so every slot
+// is free by construction (no earlier run's thread can still be leaving):
+// slot_count starts of the test's own runs all succeed, and one more is
+// refused at once with no_free_slot.
+void capacity_fills_then_refuses() {
     const stxlib::u32 count = stxlib::default_managed_thread_configuration().slot_count;
-    for (int round = 0; round < 128; ++round) {
-        Spin spin;
-        ManagedThread thread;
-        const bool started = thread.start(&keeps_a_thread_block, &spin, ManagedThreadBudget{}).succeeded();
-        CHECK(started);
-        if (!started) continue;
-        thread.await_end();
-        CHECK(thread.reclaimed());
-        CHECK(spin.reached.load(std::memory_order_acquire) == 1);
-    }
-    // Every slot taken by a run of ours, each start succeeding.
     Spin spins[stxlib::maximum_managed_thread_slots];
     ManagedThread threads[stxlib::maximum_managed_thread_slots];
-    stxlib::u32 held = 0;
     for (stxlib::u32 index = 0; index < count; ++index) {
-        const bool started = threads[index].start(&sleeps_forever, &spins[index], ManagedThreadBudget{}).succeeded();
-        CHECK(started);
-        if (started) held = held + 1;
+        CHECK(threads[index].start(&sleeps_forever, &spins[index], ManagedThreadBudget{}).succeeded());
     }
-    CHECK(held == count);
-    // slot_count runs of ours held: refused at once.
     Spin over;
     ManagedThread refused;
     const stxlib::OperationStatus beyond = refused.start(&sleeps_forever, &over, ManagedThreadBudget{});
@@ -221,6 +204,22 @@ void starts_below_capacity_never_refused() {
     }
     for (stxlib::u32 index = 0; index < count; ++index) threads[index].condemn();
     for (stxlib::u32 index = 0; index < count; ++index) CHECK(wait_reclaimed(threads[index]));
+}
+
+// The class: the capacity, below it. Back to back, each run's end awaited
+// before the next start, runs that ended with thread-local blocks still
+// out never refuse a start: the start frees a finished slot itself.
+void starts_below_capacity_never_refused() {
+    for (int round = 0; round < 128; ++round) {
+        Spin spin;
+        ManagedThread thread;
+        const bool started = thread.start(&keeps_a_thread_block, &spin, ManagedThreadBudget{}).succeeded();
+        CHECK(started);
+        if (!started) continue;
+        thread.await_end();
+        CHECK(thread.reclaimed());
+        CHECK(spin.reached.load(std::memory_order_acquire) == 1);
+    }
 }
 
 // Every run stuck at once, half of them spinning and half parked: the
@@ -674,6 +673,8 @@ void call_overrun_is_reported() {
 int main() {
     CHECK(stxlib::instantiate_managed_threads(stxlib::default_managed_thread_configuration()).succeeded());
     CHECK(!ManagedThread::on_managed_thread());
+    // First: the range is wholly free only before any run.
+    capacity_fills_then_refuses();
     spin_is_abandoned_then_reclaimed();
     safe_points_kill();
     return_is_ended_and_slots_reuse();
