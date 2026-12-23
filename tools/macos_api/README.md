@@ -81,6 +81,10 @@ the generator cannot express is listed in `generated_report.txt`.
 
 ## Running it (the M4)
 
+`scan.py` runs on any host that holds the sources, and a bare clone serves as a
+source; `generate.py` and the native facts run on a Mac, read `roots.txt`, and
+need none of the sources. So the scan's `roots.txt` can come from another host.
+
 The generator runs only on a Mac with the SDK (the newest installed macOS 15, `PIN.json` `sdk`)
 and LLVM 23.1.7 (Homebrew `llvm@23`, or `PIN.json` `clang`). From an STXlib
 checkout with the other repositories at the `sources.json` paths, each holding its pinned revision
