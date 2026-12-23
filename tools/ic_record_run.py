@@ -7,8 +7,10 @@ This tool runs the checks tools/ic/model_checks.toml lists and writes what
 each run ended as, with the hashes of the declaration and the sources it
 ran against, to the project's model_checks file (proofs/ic/model_checks.json).
 A source is a whole file (the model) or `path#name`, only the definitions
-of `name` a model copies (ic_declarations.source_hash). A check whose
-copied steps changed while its model did not is refused: recording it would
+of `name` a model copies (ic_declarations.source_hash); a model's
+`// copies:` lines add the steps it copies (ic_declarations.check_sources).
+A check whose copied steps changed, or grew, while its model's code (its
+text without comments, code_hash) did not is refused: recording it would
 stamp a step nobody modelled as proved.
 tools/ic_declarations.py generate then discharges an obligation whose runs
 all ended as expected (a run expected to pass printed the check's passing
@@ -129,12 +131,16 @@ def main(argv: list[str]) -> int:
         if arguments.only and identifier != arguments.only:
             continue
         declaration = ic.load_declaration(root, str(check['declaration']))
-        sources = {str(name): ic.source_hash(root, str(name)) for name in check.get('sources', [])}
+        listed = [str(name) for name in check.get('sources', [])]
+        sources = {name: ic.source_hash(root, name) for name in ic.check_sources(root, listed)}
+        model_code = {name: ic.code_hash(root, name) for name in sources if '#' not in name}
         missing = sorted(name for name, value in sources.items() if value is None)
         if missing:
             print(f"ic_record_run: {identifier}: no such file or definition: {', '.join(missing)}", file=sys.stderr)
             return 2
-        restamped = ic.copied_steps_restamped(existing.get(identifier, {}).get('sources', {}), sources)
+        earlier = existing.get(identifier, {})
+        restamped = ic.copied_steps_restamped(earlier.get('sources', {}), sources, earlier.get('model_code', {}),
+                                              model_code)
         if restamped:
             print(f"ic_record_run: {identifier}: the copied steps {', '.join(restamped)} changed and the model did "
                   'not; revise the model to copy them (or say there why it need not) before recording',
@@ -165,6 +171,7 @@ def main(argv: list[str]) -> int:
             'declaration': declaration.path,
             'declaration_sha256': hashlib.sha256(declaration.text.encode('utf-8')).hexdigest(),
             'sources': sources,
+            'model_code': model_code,
             'level': str(check.get('level', 'model-checked')),
             'tool': str(check.get('tool', '')),
             'method': str(check.get('method', '')),

@@ -230,41 +230,12 @@ tool = "GenMC"
 level = "model-checked"
 method = "GenMC (RC11) over proofs/genmc/stxlib_managed_thread.c: twelve scenarios pass, thirteen broken variants fail (no wait before the hook, relaxed preempt handshake, load-then-store holder release, plain state claims, relaxed safe-region Dekker pair, plain abandon, relaxed arena claim, relaxed lock break, load-then-store ledger claims, relaxed reclaimed store, relaxed poll-words registration, a finished slot's last steps taken without freeing_holds, a start that does not wait for another taker)."
 premises = [
-  "the model's steps are the code's: the definitions the sources below name, each hashed alone, so a change to any reopens the check and a change elsewhere in their files does not",
+  "the model's steps are the code's: the definitions its copies lines name, each hashed alone, so a change to any reopens the check and a change elsewhere in their files does not",
   "GenMC explores every execution RC11 allows for the model's bounded threads",
 ]
-# The model whole; of the code, only the definitions its steps copy.
-sources = [
-  "proofs/genmc/stxlib_managed_thread.c",
-  "src/core/managed_thread.cpp#send_preempt",
-  "src/core/managed_thread.cpp#raise_poll_condemn",
-  "src/core/managed_thread.cpp#await_signals",
-  "src/core/managed_thread.cpp#leave",
-  "src/core/managed_thread.cpp#drop_holder",
-  "src/core/managed_thread.cpp#free_finished",
-  "src/core/managed_thread.cpp#take_free",
-  "src/core/managed_thread.cpp#take_slot",
-  "src/core/managed_thread.cpp#condemn_slot",
-  "src/core/managed_thread.cpp#settle",
-  "src/core/managed_thread.cpp#SafeRegion::SafeRegion",
-  "src/core/managed_thread.cpp#may_take",
-  "src/core/managed_thread.cpp#look_at",
-  "src/core/managed_thread.cpp#break_locks",
-  "src/core/managed_thread.cpp#break_held",
-  "src/core/managed_thread.cpp#RobustMutex::lock",
-  "src/core/managed_thread.cpp#close_ledger",
-  "src/core/managed_thread.cpp#remove_entry",
-  "src/core/managed_thread.cpp#finish",
-  "src/core/managed_thread.cpp#managed_backend::run_slot",
-  "src/core/managed_arena.cpp#arena_release",
-  "src/core/managed_arena.cpp#reclaim_arena",
-  "src/core/managed_arena.cpp#drain_remote",
-  "src/core/managed_slot.hpp#owner_holds",
-  "src/core/managed_slot.hpp#run_holds",
-  "src/core/managed_slot.hpp#arena_holds",
-  "src/core/managed_slot.hpp#freeing_holds",
-  "include/stxlib/managed_thread.hpp#RobustMutex",
-]
+# The model whole; of the code, only the definitions its steps copy, which
+# the model names on its own `// copies:` lines (ic_declarations.check_sources).
+sources = ["proofs/genmc/stxlib_managed_thread.c"]
 passing_text = "No errors were detected"
 failing_status = 42
 failing_text = "Assertion violation"

@@ -1861,14 +1861,61 @@ def source_hash(root: Path, name: str) -> str | None:
     return hashlib.sha256('\n'.join(found).encode('utf-8')).hexdigest()
 
 
-def copied_steps_restamped(recorded: dict[object, object], current: dict[str, str | None]) -> list[str]:
-    """The copied steps (`path#name` sources) whose hash changed while every whole file the record keeps (the
-    model) kept its own: a re-run then would stamp a changed step as proved by a model nobody revised.
-    Empty when there is no earlier record, when no step changed, or when the model changed too."""
+COPIES_LINE: re.Pattern[str] = re.compile(r'^\s*//\s*copies:\s*(.+?)\s*$', re.MULTILINE)
+
+
+def model_copies(root: Path, path: str) -> list[str]:
+    """The steps a model says it copies: every `path#name` on its `// copies:` lines, in order, once each.
+    Empty for a file that is gone or has none."""
+    file: Path = root / path
+    if not file.is_file():
+        return []
+    found: list[str] = []
+    for line in COPIES_LINE.findall(file.read_bytes().replace(b'\r\n', b'\n').decode('utf-8')):
+        for item in re.split(r'[,\s]+', line):
+            if '#' in item and item not in found:
+                found.append(item)
+    return found
+
+
+def check_sources(root: Path, listed: list[str]) -> list[str]:
+    """A model check's sources: those it lists, then the steps each listed whole file says it copies
+    (model_copies), so the copied steps are the model's own word and no hand list beside it."""
+    result: list[str] = list(dict.fromkeys(listed))
+    for name in listed:
+        if '#' in name:
+            continue
+        for copied in model_copies(root, name):
+            if copied not in result:
+                result.append(copied)
+    return result
+
+
+def code_hash(root: Path, path: str) -> str | None:
+    """A model's code alone: comments and whitespace dropped (masked_cxx), so a comment's edit is no change
+    to the model. None when the file is gone."""
+    file: Path = root / path
+    if not file.is_file():
+        return None
+    text: str = file.read_bytes().replace(b'\r\n', b'\n').decode('utf-8')
+    return hashlib.sha256(' '.join(masked_cxx(text).split()).encode('utf-8')).hexdigest()
+
+
+def copied_steps_restamped(recorded: dict[object, object], current: dict[str, str | None],
+                           recorded_code: dict[object, object] | None = None,
+                           current_code: dict[str, str | None] | None = None) -> list[str]:
+    """The copied steps (`path#name` sources) whose hash changed, or that are new, while every model (a
+    whole-file source) kept its code: a re-run then would stamp a changed step as proved by a model nobody
+    revised. A model's code is compared without its comments when the record keeps it (code_hash), so a
+    reworded comment does not count as a revision. Empty when there is no earlier record, when no step
+    changed, or when a model's code changed too."""
     if not recorded:
         return []
-    whole_changed: bool = any(recorded.get(name) != value for name, value in current.items() if '#' not in name)
-    if whole_changed:
+    if recorded_code and current_code is not None:
+        model_changed: bool = any(recorded_code.get(name) != value for name, value in current_code.items())
+    else:
+        model_changed = any(recorded.get(name) != value for name, value in current.items() if '#' not in name)
+    if model_changed:
         return []
     return sorted(name for name, value in current.items() if '#' in name and recorded.get(name) != value)
 
@@ -1983,7 +2030,8 @@ def cxx_definitions(text: str, name: str) -> list[str]:
     """Every definition of `name` in C or C++ text, each with its comments dropped and its spacing collapsed:
     a function with a body (`name(...) qualifiers {...}`, a qualified name such as `RobustMutex::lock` for one
     defined out of its class), from the end of the statement before it, so its return type counts; a
-    struct, class, union or enum with a body; a constexpr constant. Calls and declarations are no
+    struct, class, union or enum with a body (its attributes before its name allowed); a constexpr
+    constant. Calls and declarations are no
     definitions. A reading of the text, not a parse: it serves the model-check records, whose copied steps
     are named functions of our own sources."""
     masked: str = masked_cxx(text)
@@ -2003,7 +2051,10 @@ def cxx_definitions(text: str, name: str) -> list[str]:
         start: int = max(masked.rfind(';', 0, found.start()), masked.rfind('}', 0, found.start()),
                          masked.rfind('{', 0, found.start())) + 1
         spans.append((start, end + 1))
-    for found in re.finditer(r'\b(?:struct|class|union|enum)\s+(?:class\s+|struct\s+)?' + escaped +
+    # A type's attributes (an upper-case macro such as STXLIB_CAPABILITY(...), or [[...]]) may stand between
+    # its key and its name.
+    for found in re.finditer(r'\b(?:struct|class|union|enum)\s+(?:class\s+|struct\s+)?'
+                             r'(?:[A-Z_][A-Z0-9_]*\s*\([^()]*\)\s*|\[\[[^\]]*\]\]\s*)*' + escaped +
                              r'\b[^;{()]*\{', masked):
         end = matching_close(masked, found.end() - 1)
         if end >= 0:

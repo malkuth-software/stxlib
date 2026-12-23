@@ -1,7 +1,9 @@
 // Weak-memory model check of ManagedThread's twelve handshakes between the
 // supervisor, the owner and the run (src/core/managed_thread.cpp; the
-// fields are src/core/managed_slot.hpp's). Each step names the function it
-// copies; keep them in step.
+// fields are src/core/managed_slot.hpp's). Each scenario's `// copies:`
+// lines name the definitions its steps copy (path#name); the record hashes
+// those alone (tools/ic_declarations.py check_sources), so keep them in
+// step.
 //
 // SCENARIO 1, the preempt against the thread's end (managed_thread.cpp
 //   send_preempt, raise_poll_condemn and leave; managed_slot.hpp,
@@ -15,6 +17,9 @@
 //   the host frees the thread). Property: a preempt is never sent to a
 //   thread that has ended. -DBROKEN_RELAXED_HANDSHAKE makes the four
 //   accesses relaxed (store buffering lets both sides miss the other).
+// copies: src/core/managed_thread.cpp#send_preempt, src/core/managed_thread.cpp#raise_poll_condemn
+// copies: src/core/managed_thread.cpp#await_signals, src/core/managed_thread.cpp#finish
+// copies: src/core/managed_thread.cpp#leave
 //
 // SCENARIO 2, the slot's holders (drop_holder): the owner (the
 //   ManagedThread's destructor) and the supervisor (the reap of a reclaimed
@@ -22,6 +27,9 @@
 //   last frees the slot and raises its generation. Property: the slot is
 //   freed exactly once. -DBROKEN_LOAD_THEN_STORE clears the bit with a load
 //   and a store (both see the other's bit, nobody frees).
+// copies: src/core/managed_thread.cpp#drop_holder, src/core/managed_thread.cpp#ManagedThread::~ManagedThread
+// copies: src/core/managed_thread.cpp#free_finished, src/core/managed_slot.hpp#owner_holds
+// copies: src/core/managed_slot.hpp#run_holds
 //
 // SCENARIO 3, the condemn against the entry's return (condemn_slot and
 //   settle): the condemner compare-exchanges state running -> preempting;
@@ -29,6 +37,7 @@
 //   and otherwise ends as killed. Property: the run ends as ended exactly
 //   when the condemn lost. -DBROKEN_PLAIN_STATE replaces both
 //   compare-exchanges with a load and a store (both win).
+// copies: src/core/managed_thread.cpp#condemn_slot, src/core/managed_thread.cpp#settle
 //
 // SCENARIO 4, a safe region against the bounded abandon (SafeRegion's
 //   constructor, may_take, look_at; managed_slot.hpp, safe_depth): the
@@ -38,6 +47,9 @@
 //   All four accesses seq_cst. Property: a run that parks inside a region
 //   untaken is never also abandoned as outside every region (it is taken
 //   there instead). -DBROKEN_RELAXED_REGION makes them relaxed.
+// copies: src/core/managed_thread.cpp#SafeRegion::SafeRegion, src/core/managed_thread.cpp#may_take
+// copies: src/core/managed_thread.cpp#take_at_safe_point, src/core/managed_thread.cpp#look_at
+// copies: src/core/managed_thread.cpp#condemn_slot
 //
 // SCENARIO 5, the abandon against the take (look_at and settle): the
 //   supervisor compare-exchanges state preempting -> abandoned_unsafe; the
@@ -45,6 +57,7 @@
 //   run that reached its root ends killed, never abandoned.
 //   -DBROKEN_PLAIN_ABANDON replaces the compare-exchange with a load and a
 //   store.
+// copies: src/core/managed_thread.cpp#look_at, src/core/managed_thread.cpp#settle
 //
 // SCENARIO 6, a late release against the arena's reclaim (arena_release
 //   and reclaim_arena; managed_slot.hpp, releasers and closing): the
@@ -53,6 +66,7 @@
 //   decommits (the header's page goes) only when it is 0. All four
 //   accesses seq_cst. Property: no page goes while a release reads it.
 //   -DBROKEN_RELAXED_ARENA makes the four relaxed.
+// copies: src/core/managed_arena.cpp#arena_release, src/core/managed_arena.cpp#reclaim_arena
 //
 // SCENARIO 7, a RobustMutex broken by a root against its next taker
 //   (break_locks, RobustMutexAccess::break_held, RobustMutex::lock): the
@@ -60,6 +74,8 @@
 //   the waiter exchanges the word to 2 (acquire) until it reads 0, then
 //   reads broken (acquire). Property: the next holder of a lock a killed
 //   run held finds it torn. -DBROKEN_RELAXED_BREAK makes them relaxed.
+// copies: src/core/managed_thread.cpp#break_locks, src/core/managed_thread.cpp#break_held
+// copies: src/core/managed_thread.cpp#RobustMutex::lock, include/stxlib/managed_thread.hpp#RobustMutex
 //
 // SCENARIO 8, a ledger entry closed by a root against its closer on
 //   another thread (close_ledger, remove_entry, closed_by_reclaim): each
@@ -67,6 +83,8 @@
 //   closed_by_root, the closer to deleted) and closes the handle only when
 //   it won. Property: the handle is closed exactly once.
 //   -DBROKEN_LEDGER_LOAD_THEN_STORE replaces both with a load and a store.
+// copies: src/core/managed_thread.cpp#close_ledger, src/core/managed_thread.cpp#remove_entry
+// copies: src/core/managed_thread.cpp#closed_by_reclaim
 //
 // SCENARIO 9, the owner's reclaimed hook against the slot's reuse (finish
 //   and look_at's reap; the hook runs on the run's own root, never on the
@@ -75,6 +93,8 @@
 //   slot is reused) only after it reads reclaimed_done (acquire). Property:
 //   the reuse sees everything the hook did.
 //   -DBROKEN_RELAXED_RECLAIMED makes both relaxed.
+// copies: src/core/managed_thread.cpp#finish, src/core/managed_thread.cpp#look_at
+// copies: src/core/managed_thread.cpp#free_finished
 //
 // SCENARIO 10, the poll words' registration against a condemn (run_slot
 //   and raise_poll_condemn): the run stores poll_words, then reads
@@ -82,12 +102,16 @@
 //   condemned to 1, then reads poll_words and raises the word through it.
 //   All four accesses seq_cst. Property: the run's poll word ends raised.
 //   -DBROKEN_RELAXED_REGISTER makes them relaxed.
+// copies: src/core/managed_thread.cpp#managed_backend::run_slot, src/core/managed_thread.cpp#raise_poll_condemn
+// copies: src/core/managed_thread.cpp#condemn_slot
 //
 // SCENARIO 11, the preempt against the owner's hook (managed_thread.cpp
 //   send_preempt and finish): as scenario 1, with the root's first wait for
 //   signalling == 0, before its cleanup. Property: no preempt is sent once
 //   the hook may run (on Windows it would cancel the hook's system call).
 //   -DBROKEN_NO_WAIT leaves that wait out.
+// copies: src/core/managed_thread.cpp#send_preempt, src/core/managed_thread.cpp#finish
+// copies: src/core/managed_thread.cpp#await_signals
 //
 // SCENARIO 12, a start against the supervisor's look at a finished slot
 //   (managed_thread.cpp take_slot, take_free, free_finished and
@@ -103,6 +127,11 @@
 //   once. -DBROKEN_NO_CLAIM takes the steps without freeing_holds (both
 //   reclaim); -DBROKEN_NO_AWAIT leaves the start's waits out (it is
 //   refused while the supervisor frees the slot).
+// copies: src/core/managed_thread.cpp#take_slot, src/core/managed_thread.cpp#take_free
+// copies: src/core/managed_thread.cpp#free_finished, src/core/managed_thread.cpp#drop_holder
+// copies: src/core/managed_arena.cpp#drain_remote, src/core/managed_arena.cpp#reclaim_arena
+// copies: src/core/managed_slot.hpp#run_holds, src/core/managed_slot.hpp#arena_holds
+// copies: src/core/managed_slot.hpp#freeing_holds
 //
 // Run (GenMC 0.20; the compiler's arguments follow "--"):
 //   genmc -- -DSCENARIO=1 proofs/genmc/stxlib_managed_thread.c

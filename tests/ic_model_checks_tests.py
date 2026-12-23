@@ -3,7 +3,9 @@
 a record counts only when every run ended as expected, and a counted record
 discharges an obligation only while its declaration and source hashes are
 current; a source named `path#name` is hashed as the definitions the model
-copies, not as the whole file. Works on a temporary project; never touches proofs/ic."""
+copies, not as the whole file; the steps are read from the model's own
+copies lines, and a change to the model's comments never lifts the refusal
+of a changed step. Works on a temporary project; never touches proofs/ic."""
 from __future__ import annotations
 
 import hashlib
@@ -101,6 +103,31 @@ def main() -> int:
                ['code.cpp#step'], 'a step changed under an unchanged model is refused')
         expect(ic.copied_steps_restamped(recorded, {'model.c': '2' * 64, 'code.cpp#step': '1' * 64}) == [],
                'a step changed with its model is recorded')
+        # The class: the copied steps are the model's own word (its `// copies:` lines), and only a change
+        # to the model's code, never to its comments, lets a changed or new step be recorded.
+        model = ('// copies: code.cpp#step, code.cpp#Shape\n'
+                 'int main(void) {\n    // The step.\n    return 0;\n}\n')
+        (root / 'copying.c').write_text(model, encoding='utf-8')
+        (root / 'code.cpp').write_text(code, encoding='utf-8')
+        expect(ic.check_sources(root, ['copying.c']) == ['copying.c', 'code.cpp#step', 'code.cpp#Shape'],
+               'a model\'s copies lines name its steps: ' + str(ic.check_sources(root, ['copying.c'])))
+        before = ic.code_hash(root, 'copying.c')
+        (root / 'copying.c').write_text(model.replace('// The step.', '// The step, reworded at length.'),
+                                        encoding='utf-8')
+        expect(ic.code_hash(root, 'copying.c') == before, 'a comment is no change to the model\'s code')
+        steps = {'copying.c': ic.source_hash(root, 'copying.c'), 'code.cpp#step': '1' * 64}
+        expect(ic.copied_steps_restamped({'copying.c': '3' * 64, 'code.cpp#step': hashes['code.cpp#step']}, steps,
+                                         {'copying.c': before}, {'copying.c': before}) == ['code.cpp#step'],
+               'a reworded comment does not lift the refusal of a changed step')
+        grown = {'copying.c': '3' * 64, 'code.cpp#step': hashes['code.cpp#step'], 'code.cpp#Shape': '4' * 64}
+        expect(ic.copied_steps_restamped({'copying.c': '3' * 64, 'code.cpp#step': hashes['code.cpp#step']}, grown,
+                                         {'copying.c': before}, {'copying.c': before}) == ['code.cpp#Shape'],
+               'a step newly copied under unchanged model code is refused')
+        expect(ic.copied_steps_restamped({'code.cpp#step': hashes['code.cpp#step']}, steps, {'copying.c': before},
+                                         {'copying.c': '5' * 64}) == [],
+               'a step changed with its model\'s code is recorded')
+        marked = 'class STXLIB_CAPABILITY("lock") Marked final {\n    int word{0};\n};\n'
+        expect(len(ic.cxx_definitions(marked, 'Marked')) == 1, 'a type with an attribute macro is found')
     if failures:
         return 1
     print('ic_model_checks_tests: passed')
