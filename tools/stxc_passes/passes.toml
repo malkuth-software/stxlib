@@ -195,6 +195,9 @@ exempt = ["generated"]
 [pass.options]
 "cppcoreguidelines-special-member-functions.AllowSoleDefaultDtor" = false
 "cppcoreguidelines-special-member-functions.AllowMissingMoveFunctions" = false
+# A class whose copy is deleted gets no implicit move: its move members say
+# nothing (stxc_passes.py, special_members_say_nothing, says why).
+"cppcoreguidelines-special-member-functions.AllowMissingMoveFunctionsWhenCopyIsDeleted" = true
 
 [[pass]]
 id = "unused"
@@ -240,7 +243,7 @@ id = "array-decay"
 item = "IU3"
 kind = "tool"
 rules = ["array-decay"]
-what = "no array-to-pointer decay that no extent check or named helper covers: pass a span or a borrowed view (house style 7: borrowed spans; 3: state array shape and active length)"
+what = "no array-to-pointer decay that no extent check, named helper or count of the array's own size beside it covers: pass a span or a borrowed view (house style 7: borrowed spans; 3: state array shape and active length)"
 exempt = ["host", "generated"]
 # The functions an array may decay in: the views made from an array with
 # its bound, and the literal and extent types that keep the bound beside
