@@ -70,14 +70,13 @@ bool pipe_write_refused() noexcept {
 
 struct Ended final {
     bool ended{false};
-    stxlib::io::StreamEnd::Reason reason{};
 };
 
 void note_ended(void* const context, const stxlib::io::StreamId stream, const stxlib::io::StreamEnd& end) noexcept {
     static_cast<void>(stream);
+    static_cast<void>(end);
     Ended& seen = *static_cast<Ended*>(context);
     seen.ended = true;
-    seen.reason = end.reason;
 }
 
 // A loop's stream whose peer is gone: the send is written to a closed
