@@ -349,6 +349,9 @@ struct StreamFacts final {
 
 // Counters only grow.
 struct StreamCounters final {
+    // Blocks and their frames handed to the program: each is counted before
+    // the program's process runs, so a thread that a process woke (a
+    // BlockingStream's reader or writer) sees the block counted.
     u64 blocks{0};
     u64 frames{0};
     u64 output_underflows{0};

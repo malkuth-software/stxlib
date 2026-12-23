@@ -453,14 +453,18 @@ void Engine::run_program(const u32 frames, const DeviceTiming& timing, const boo
         for (usize index = 0; index < samples; ++index) out[index] = 0.0F;
         output_view = MutableView<float>(out, samples);
     }
+    // Counted before the program's process runs: a process that hands the
+    // block on and wakes a reader (BlockingStream's rings publish with a
+    // release store) makes the count visible to that reader, which reads it
+    // after its acquire of the ring.
+    count(counters_.blocks, 1);
+    count(counters_.frames, frames);
     BlockAnswer answer = BlockAnswer::carry_on;
     if (callbacks_.process != nullptr) {
         STXLIB_EARLY_EXIT_WHOLE("the engine's block state is complete before the program's callback runs");
         answer = callbacks_.process(callbacks_.context, block, input_view, output_view);
     }
     position_ += frames;
-    count(counters_.blocks, 1);
-    count(counters_.frames, frames);
     if (answer == BlockAnswer::drain) {
         const Transition taken = apply(MachineInput::program_drain, Direction::playback);
         // Nothing is queued in a capture-only stream: drained at once.
