@@ -34,32 +34,36 @@ namespace {
 
 #if defined(STXLIB_STATE_SHARED)
 
+// The image's load commands are walked as bytes: each command's head is
+// read out where it lies, and the walk steps by its cmdsize, so no step
+// forms a pointer to a command.
+
 // The name an image was linked by, or null: its load command's text.
-const char* command_name(const load_command& command, const u32 kind) noexcept {
-    if (command.cmd != kind) return nullptr;
-    const dylib_command& library = reinterpret_cast<const dylib_command&>(command);
-    return reinterpret_cast<const char*>(&command) + library.dylib.name.offset;
+const char* command_name(const Byte* const command, const u32 kind) noexcept {
+    if (read_at<load_command>(command).cmd != kind) return nullptr;
+    const dylib_command library = read_at<dylib_command>(command);
+    return reinterpret_cast<const char*>(command + library.dylib.name.offset);
 }
 
-const load_command* first_command(const mach_header_64& header) noexcept {
-    return reinterpret_cast<const load_command*>(&header + 1);
+const Byte* first_command(const mach_header_64& header) noexcept {
+    return reinterpret_cast<const Byte*>(&header + 1);
 }
 
-const load_command* next_command(const load_command* const command) noexcept {
-    return reinterpret_cast<const load_command*>(reinterpret_cast<const Byte*>(command) + (*command).cmdsize);
+const Byte* next_command(const Byte* const command) noexcept {
+    return command + read_at<load_command>(command).cmdsize;
 }
 
 bool links_this_runtime(const mach_header_64& other) noexcept {
     const char* own = nullptr;
-    const load_command* command = first_command(__dso_handle);
+    const Byte* command = first_command(__dso_handle);
     for (u32 index = 0; index < __dso_handle.ncmds && own == nullptr; ++index) {
-        own = command_name(*command, LC_ID_DYLIB);
+        own = command_name(command, LC_ID_DYLIB);
         command = next_command(command);
     }
     if (own == nullptr) return false;
     command = first_command(other);
     for (u32 index = 0; index < other.ncmds; ++index) {
-        const char* const linked = command_name(*command, LC_LOAD_DYLIB);
+        const char* const linked = command_name(command, LC_LOAD_DYLIB);
         if (linked != nullptr && __builtin_strcmp(linked, own) == 0) return true;
         command = next_command(command);
     }
