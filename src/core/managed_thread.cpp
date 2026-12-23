@@ -1029,6 +1029,29 @@ Slot* take_free(Registry& known) noexcept {
     return nullptr;
 }
 
+// Our own steps on a slot that a start in take_slot may wait out: a
+// freeing hold, a cleared slot whose generation has not moved on, a start
+// still placing its run. On a ManagedThread they are critical (its
+// runtime_depth), so a crash inside them ends the process (abandon_crash
+// refuses it) instead of parking the run with the slot claimed, and no
+// condemn takes the run there.
+class OwnSteps final {
+public:
+    OwnSteps() noexcept : run_(current_slot()) {
+        if (run_ != nullptr) critical_enter(*run_);
+    }
+    ~OwnSteps() {
+        if (run_ != nullptr) critical_leave(*run_);
+    }
+    OwnSteps(const OwnSteps&) = delete;
+    OwnSteps& operator=(const OwnSteps&) = delete;
+    OwnSteps(OwnSteps&&) = delete;
+    OwnSteps& operator=(OwnSteps&&) = delete;
+
+private:
+    Slot* run_;
+};
+
 // A free slot, or else one this start frees itself: a slot whose run is
 // reclaimed and whose owner let go is freed here as the supervisor's look
 // would free it (free_finished), once its thread is gone and its arena's
@@ -1143,6 +1166,7 @@ ManagedThread::~ManagedThread() {
     managed::Slot& slot = managed::slot_at(*known, slot_);
     // Let go first (AGENTS.md, rule 1).
     slot_ = no_slot;
+    const managed::OwnSteps steps{};
     static_cast<void>(managed::drop_holder(slot, managed::owner_holds));
 }
 
@@ -1172,6 +1196,7 @@ OperationStatus ManagedThread::start(const Entry entry, void* const context,
         if (made.failed() && managed::registry() == nullptr) return made;
     }
     managed::Registry& known = *managed::registry();
+    const managed::OwnSteps steps{};
     managed::Slot* const taken = managed::take_slot(known);
     if (taken == nullptr) {
         return managed::refuse(ErrorKind::limit_exceeded, managed::start_operation, ManagedThreadFailure::no_free_slot,
