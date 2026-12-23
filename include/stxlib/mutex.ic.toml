@@ -29,7 +29,7 @@ sources = ["src/core/threads.cpp", "include/stxlib/threads.hpp"]
 build = ["STXLIB_LOCK_CHECKS"]
 assume = [
   { holds = "current_thread().value() != 0", because = "a thread's identity is never 0: issue_identity refuses to issue it (threads.cpp)" },
-  { holds = "(current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value()", because = "a thread's identity counts up from 1, and 2^63 threads, one each nanosecond, take 292 years to reach the top bit" },
+  { holds = "(current_thread().value() & ~managed::broken_mutex_mark) == current_thread().value()", because = "issue_identity refuses past state::last_issued_identity, 2^63 - 1, and a static_assert holds that bound one below broken_mutex_mark (threads.cpp)" },
 ]
 succeeds = { try_lock = "result" }
 untouching = [

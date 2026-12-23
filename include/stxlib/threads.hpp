@@ -93,7 +93,7 @@ struct ThreadTag;
 using ThreadIdentity = Identity<ThreadTag>;
 
 // The calling thread's identity, issued on its first call. The issuer is
-// process-wide (stxlib_state); exhausting 2^64 - 1 identities fails fast.
+// process-wide (stxlib_state); exhausting 2^63 - 1 identities fails fast.
 struct current_thread_t final {
     [[nodiscard]] ThreadIdentity operator()() const noexcept;
 };

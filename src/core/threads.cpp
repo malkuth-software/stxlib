@@ -44,13 +44,18 @@ static_assert(sizeof(ConditionVariable) >= thread_backend::storage_bytes &&
     fail_fast(record);
 }
 
-// Issues the next identity from the process-wide issuer, or 0 when 2^64 - 1
-// have been issued (house style, section 3: refuse, never wrap).
+static_assert((state::last_issued_identity & managed::broken_mutex_mark) == 0 &&
+                  state::last_issued_identity + 1 == managed::broken_mutex_mark,
+              "every identity the issuer gives leaves the broken mark's bit clear");
+
+// Issues the next identity from the process-wide issuer, or 0 when
+// last_issued_identity (2^63 - 1) have been issued (house style, section 3:
+// refuse, never wrap).
 u64 issue_identity() noexcept {
     std::atomic<u64>& last = state::current_process().last_thread_identity;
     u64 value = last.load(std::memory_order_relaxed);
     for (;;) {
-        if (value == u64_max) return 0;
+        if (value >= state::last_issued_identity) return 0;
         if (last.compare_exchange_weak(value, value + 1, std::memory_order_relaxed)) break;
     }
     const u64 result = value + 1;

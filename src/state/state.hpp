@@ -379,6 +379,12 @@ enum class ReporterPhase : i32 {
     installed = 2,
 };
 
+// The last thread identity the issuer gives (threads.cpp, and the trace's
+// thread_number). The top bit is never part of an identity: a Mutex's
+// owner word uses it to mark a holder that crashed (core/managed_runtime.hpp,
+// broken_mutex_mark).
+inline constexpr u64 last_issued_identity = (static_cast<u64>(1) << 63) - 1;
+
 struct ProcessState final {
     u32 layout{layout_key};
     // Publishes `reporter`: written while installing, read after an acquire
@@ -437,7 +443,7 @@ struct ProcessState final {
     usize abandoned_child_count{0};
     u64 abandoned_children_lost{0};
     // Threads (threads.cpp): the last thread identity issued; identities are
-    // never reused, and the issuer refuses at 2^64 - 1.
+    // never reused, and the issuer refuses past last_issued_identity.
     std::atomic<u64> last_thread_identity{0};
     // Windows' ICU (local_time_windows.cpp), loaded on first use and kept
     // for the process's life: its module handle, published once.

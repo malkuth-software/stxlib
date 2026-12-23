@@ -76,7 +76,7 @@ u64 thread_number() noexcept {
     std::atomic<u64>& last = state::current_process().last_thread_identity;
     u64 value = last.load(std::memory_order_relaxed);
     do {
-        if (value == u64_max) return 0;
+        if (value >= state::last_issued_identity) return 0;
     } while (!last.compare_exchange_weak(value, value + 1, std::memory_order_relaxed));
     identity = value + 1;
     return identity;
