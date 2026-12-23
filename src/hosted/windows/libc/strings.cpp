@@ -166,16 +166,6 @@ Unit* handed_copy(const Unit* const text, const size_t at_least) noexcept {
     return copied;
 }
 
-char* hand_out(const char* const text, const size_t at_least) noexcept {
-    char* const result = handed_copy(text, at_least);
-    return result;
-}
-
-wchar_t* hand_out(const wchar_t* const text, const size_t at_least) noexcept {
-    wchar_t* const result = handed_copy(text, at_least);
-    return result;
-}
-
 template <class Unit>
 Unit* map_case(Unit* const text, const bool to_upper) noexcept {
     for (size_t index = 0; text[index] != 0; ++index) {
@@ -307,6 +297,16 @@ errno_t copy_memory_s(void* const destination, const size_t size, const void* co
 }
 
 }  // namespace
+
+char* hand_out(const char* const text, const size_t at_least) noexcept {
+    char* const result = handed_copy(text, at_least);
+    return result;
+}
+
+wchar_t* hand_out(const wchar_t* const text, const size_t at_least) noexcept {
+    wchar_t* const result = handed_copy(text, at_least);
+    return result;
+}
 
 }  // namespace stxlib::windows_libc
 
