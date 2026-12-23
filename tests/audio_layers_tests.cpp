@@ -35,6 +35,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <optional>
 #include <thread>
@@ -308,6 +309,18 @@ OperationResult<Stream> open_null(const StreamConfig& config, const StreamCallba
 
 NullBackend& null_of(Stream& stream) { return *static_cast<NullBackend*>(StreamAccess::backend_of(stream)); }
 
+// Waits for `count` more device periods; when they do not come in
+// `limit`, says how many did, so a failure tells a device thread that
+// crawled from one that stalled.
+bool periods_pass(const NullBackend& backend, const u64 count, const Duration limit, const char* const what) {
+    const u64 from = backend.periods();
+    if (backend.wait_periods(count, limit)) return true;
+    const u64 reached = backend.periods() - from;
+    std::fprintf(stderr, "%s: %llu of %llu periods in %lld ms\n", what, static_cast<unsigned long long>(reached),
+                 static_cast<unsigned long long>(count), static_cast<long long>(limit.count_nanoseconds() / 1000000));
+    return false;
+}
+
 // Stalls make the queue run dry: each is one underflow and one raise until
 // the ceiling; calm then drains it a period at a time to the floor. The
 // facts follow the level and the latency is the level's. The stalls run as
@@ -334,17 +347,17 @@ void inventory_on_null() {
     CHECK(facts.output_inventory_ceiling == 4800);
     CHECK(facts.output_latency.count_nanoseconds() == 20000000); // 960 frames at 48 kHz
     CHECK(stream.start().succeeded());
-    CHECK(backend.wait_periods(20, wait_limit));
+    CHECK(periods_pass(backend, 20, wait_limit, "inventory_on_null start"));
     CHECK(stream.counters().output_underflows == 0);
     // Five stalls longer than the largest level, four periods apart: the
     // queue runs dry once each.
     backend.stall_series(12, 5, 4);
-    CHECK(backend.wait_periods(5U * 16U, wait_limit));
+    CHECK(periods_pass(backend, 5U * 16U, wait_limit, "inventory_on_null stalls"));
     StreamCounters counters = stream.counters();
     CHECK(counters.output_underflows == 5);
     CHECK(counters.output_inventory_raises == 3); // 1920, 3840, 4800
     // 13 s of calm at most: one period at 10 s, then one every 2 s.
-    CHECK(backend.wait_periods(100U * 30U, wait_limit));
+    CHECK(periods_pass(backend, 100U * 30U, wait_limit, "inventory_on_null calm"));
     counters = stream.counters();
     facts = stream.facts();
     CHECK(facts.output_inventory_frames == 960);
@@ -381,7 +394,7 @@ void fixed_blocks() {
         if (opened.failed()) continue;
         Stream stream = static_cast<OperationResult<Stream>&&>(opened).take_value();
         CHECK(stream.start().succeeded());
-        CHECK(null_of(stream).wait_periods(400, wait_limit));
+        CHECK(periods_pass(null_of(stream), 400, wait_limit, "fixed_blocks"));
         CHECK(stream.abort().succeeded());
         CHECK(seen.blocks.load() > 100);
         CHECK(seen.wrong_size.load() == 0);
@@ -389,17 +402,39 @@ void fixed_blocks() {
 }
 
 // A capture clock 400 ppm fast or slow of playback: once settled, no
-// overflow and no underflow, over minutes of stream time.
+// overflow and no underflow.
+//
+// Sized so that drift breaks an uncontrolled ring within a few thousand
+// periods. Device periods and program blocks of P = 128 frames at 48 kHz,
+// 10 ms of buffering: the input ring holds 512 frames (4P, engine.cpp
+// prepare_input: 960 floats rounded up to 1024), and the input
+// inventory's floor and ceiling are both 256 frames (2P: inventory.cpp
+// configure; half the ring). 400 ppm moves the fill 0.0512 frames a
+// period. The ring starts at its level (2P) and the output's first pulls
+// leave about P: uncontrolled, -400 runs it dry after about 2,500
+// periods and, refilled to its level, again about 5,000 later; +400
+// fills it from about 2P after the capture to 4P after about 5,000
+// periods and then overflows every period. Controlled (engine.cpp
+// track_drift: a proportional control on the fill after each capture),
+// the fill settles 40 % above or below its level with a time constant of
+// 2,000 periods and never reaches either edge. So 3,000 periods settle
+// and 5,000 more are watched: an uncontrolled ring breaks at least once
+// after the settling, or twice in all, at either skew. Negative control:
+// drift_gain = 0 in engine.cpp must make this test fail at both skews.
 void duplex_drift() {
+    constexpr u32 period = 128;
     for (const i32 skew : {400, -400}) {
         StreamConfig config{};
         config.rate = 48000;
         config.output_channels = 2;
         config.input_channels = 2;
+        config.block_frames = period;
+        config.buffering = Duration::milliseconds(10);
         Seen seen{};
-        seen.size.store(480);
+        seen.size.store(period);
         const StreamCallbacks callbacks{.context = &seen, .process = &counting};
         NullDeviceSetup setup{};
+        setup.period_frames = period;
         setup.input_skew_ppm = skew;
         setup.paced = false;
         OperationResult<Stream> opened = open_null(config, callbacks, setup);
@@ -407,16 +442,16 @@ void duplex_drift() {
         if (opened.failed()) continue;
         Stream stream = static_cast<OperationResult<Stream>&&>(opened).take_value();
         NullBackend& backend = null_of(stream);
+        CHECK(stream.facts().input_inventory_ceiling == 2 * period);
         CHECK(stream.start().succeeded());
-        // 200 s of stream time: without the control the ring would
-        // overflow (+400 ppm) or run dry (-400 ppm) well before.
-        CHECK(backend.wait_periods(20000, Duration::seconds(120)));
+        CHECK(periods_pass(backend, 3000, Duration::seconds(40), "duplex_drift settling"));
         const StreamCounters settled = stream.counters();
-        CHECK(backend.wait_periods(10000, Duration::seconds(60)));
+        CHECK(periods_pass(backend, 5000, Duration::seconds(40), "duplex_drift watched"));
         const StreamCounters later = stream.counters();
         CHECK(later.input_overflows == settled.input_overflows);
         CHECK(later.input_underflows == settled.input_underflows);
         CHECK(later.input_overflows + later.input_underflows <= 1);
+        CHECK(seen.wrong_size.load() == 0);
         CHECK(stream.abort().succeeded());
     }
 }
@@ -466,7 +501,7 @@ void blocking_streams() {
     // A loss: write and read fail io_failure.
     NullBackend& backend = *static_cast<NullBackend*>(StreamAccess::backend_of(stream));
     backend.raise(NullEvent::device_lost);
-    CHECK(backend.wait_periods(4, wait_limit));
+    CHECK(periods_pass(backend, 4, wait_limit, "blocking_streams loss"));
     CHECK(stream.state() == StreamState::lost);
     std::vector<float> drained(2U * 48000U);
     // What was captured before the loss may still be read; then the failure.

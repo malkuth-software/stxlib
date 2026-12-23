@@ -355,24 +355,33 @@ void supervisor_outlives_stuck_runs() {
     }
 }
 
+// The heartbeat budget and the beats against it. The budget is 40 beat
+// intervals, so a sleep that overruns by most of the budget (a web
+// worker's sleep has overrun 5 ms by 45) still beats in time; the beats
+// last longer than the budget, so only they keep the run alive that long;
+// the missed beat is the park after them, which never ends.
+constexpr Duration beat_budget = Duration::milliseconds(200);
+constexpr Duration beat_interval = Duration::milliseconds(5);
+constexpr int beat_count = 50;
+
 void beats_then_stops(const StopSignal& stop, void* const context) noexcept {
     static_cast<void>(stop);
     Spin& spin = *static_cast<Spin*>(context);
-    for (int beat = 0; beat < 20; ++beat) {
+    for (int beat = 0; beat < beat_count; ++beat) {
         ManagedThread::heartbeat();
-        stxlib::sleep_for(Duration::milliseconds(5));
+        stxlib::sleep_for(beat_interval);
     }
     spin.reached.store(1, std::memory_order_release);
     park_at_safe_point();
 }
 
 // A missed heartbeat condemns, and the run, parked at a safe point, is
-// killed; the beats before it kept the run alive.
+// killed; the beats before it kept the run alive past the budget.
 void missed_heartbeat_is_killed() {
     Spin spin;
     ManagedThread thread;
     ManagedThreadBudget budget{};
-    budget.heartbeat = Duration::milliseconds(50);
+    budget.heartbeat = beat_budget;
     CHECK(thread.start(&beats_then_stops, &spin, budget).succeeded());
     CHECK(wait_reclaimed(thread));
     CHECK(spin.reached.load() == 1);
