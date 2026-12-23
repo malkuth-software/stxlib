@@ -165,7 +165,9 @@ void Writer::append_output(const usize offset, const usize count) noexcept {
             while ((static_cast<unsigned char>(source[take]) & 0xC0U) == 0x80U) --take;
         }
         for (usize index = 0U; index < take; ++index) chunk[index] = source[index];
-        append_bytes(chunk, take);
+        // The cut, stated against the chunk's own bound (take <= chunk_bytes).
+        const View<char> piece = View<char>(chunk).first(take);
+        append_bytes(piece.data(), piece.count());
         done += take;
     }
 }
