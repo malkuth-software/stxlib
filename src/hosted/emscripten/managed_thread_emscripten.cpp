@@ -1,7 +1,8 @@
 // ManagedThread on the web (Emscripten with pthreads;
 // hosted/managed_thread_backend.hpp).
 //
-// A run is a pthread, which Emscripten runs in a Web Worker. Wasm has no
+// A run is a joinable pthread, which Emscripten runs in a Web Worker,
+// joined by its reap (reap, below). Wasm has no
 // signals and no thread suspension, and a Worker is never terminated
 // (Worker.terminate() ends it at an arbitrary instruction, which the safe
 // points ruling rules out: managed_slot.hpp): a condemned run reaches its
@@ -23,6 +24,7 @@
 #include "hosted/managed_thread_backend.hpp"
 
 #include "hosted/atomic_wait_backend.hpp"
+#include "stxlib/detail/cancellation.hpp"
 
 #include "core/managed_runtime.hpp"
 #include "core/managed_slot.hpp"
@@ -40,6 +42,9 @@ namespace {
 
 struct Words final {
     pthread_t thread;
+    // 1 once reap has joined the thread (only the slot's freeing hold's
+    // holder reads or writes it; start clears it).
+    u32 joined;
 };
 
 static_assert(sizeof(Words) <= sizeof(managed::Slot::backend), "the web words fit the slot's backend words");
@@ -87,7 +92,8 @@ bool start(managed::Slot& slot, const usize stack_bytes, ForeignCode& failure) n
     pthread_attr_t attributes;
     int error = pthread_attr_init(&attributes);
     if (error == 0) error = pthread_attr_setstacksize(&attributes, stack_bytes);
-    if (error == 0) error = pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_DETACHED);
+    // Joinable: the join is the reap (reap, below).
+    if (error == 0) error = pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_JOINABLE);
     pthread_t thread{};
     if (error == 0) error = pthread_create(&thread, &attributes, &start_routine, &slot);
     static_cast<void>(pthread_attr_destroy(&attributes));
@@ -96,6 +102,7 @@ bool start(managed::Slot& slot, const usize stack_bytes, ForeignCode& failure) n
         return false;
     }
     words_of(slot).thread = thread;
+    words_of(slot).joined = 0;
     return true;
 }
 
@@ -109,17 +116,41 @@ Duration cpu_time(managed::Slot& slot) noexcept {
     return Duration{};
 }
 
+// The join: once the thread's GoneRecord is released (thread_gone), the
+// thread has only the rest of its exit left (the key destructors after
+// STXlib's, the C library's own teardown), and pthread_join returns once
+// the host has finished with it, its stack included. A slot whose thread is
+// not yet marked gone is not joined, so the supervisor and a start wait only
+// for that rest. The join is a cancellation point: cancellation stays off
+// across it (the caller holds the slot's freeing hold). A join the host
+// refuses (the thread no longer joinable) leaves nothing to wait for.
 bool reap(managed::Slot& slot) noexcept {
-    const bool result = __atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE) != 0;
-    return result;
+    Words& words = words_of(slot);
+    if (words.joined != 0) return true;
+    if (__atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE) == 0) return false;
+    {
+        const detail::CancellationHold no_cancel;
+        // stxc-wait: join stop then join: the thread's root is done and its GoneRecord released (thread_gone, read above), so only the rest of its exit is left
+        static_cast<void>(pthread_join(words.thread, nullptr));
+    }
+    words.joined = 1;
+    return true;
 }
 
 // core's mark_gone stores thread_gone and wakes the word (the GoneRecord's
-// release in STXlib's thread-exit hook, or the root's leave).
+// release in STXlib's thread-exit hook, or the root's leave when the thread
+// has no record). Timed: one host wait (a wake, a signal or the interval
+// ends it), so a ManagedThread waiting in slices meets its safe point after
+// each; untimed: until the word is set.
 bool await_gone(managed::Slot& slot, const bool timed, const Duration interval) noexcept {
-    while (__atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE) == 0) {
-        const bool passed = atomic_wait_backend::wait(&slot.thread_gone, 0U, timed, interval);
-        if (timed && passed) break;
+    if (timed) {
+        if (__atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE) == 0) {
+            static_cast<void>(atomic_wait_backend::wait(&slot.thread_gone, 0U, true, interval));
+        }
+    } else {
+        while (__atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE) == 0) {
+            static_cast<void>(atomic_wait_backend::wait(&slot.thread_gone, 0U, false, Duration()));
+        }
     }
     const bool result = __atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE) != 0;
     return result;

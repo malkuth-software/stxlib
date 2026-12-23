@@ -58,7 +58,11 @@
 namespace stxlib {
 
 // How many record types a process may register (STXlib's own state is not
-// one of them), and the largest record size and alignment accepted.
+// one of them; the ManagedThread range is: its instantiation registers one,
+// so a process with a range leaves thread_record_type_capacity - 1 for its
+// consumers, and an instantiation that finds none left is refused,
+// managed_thread.hpp, thread_record_refused), and the largest record size
+// and alignment accepted.
 inline constexpr usize thread_record_type_capacity = 16;
 inline constexpr usize thread_record_size_limit = 1024 * 1024;
 inline constexpr usize thread_record_alignment_limit = 64;

@@ -31,8 +31,7 @@
 // blocks are all back; a crashed run counts for the process's life. A run
 // whose end its owner awaited (await_end) has its thread's end and its
 // arena's return behind it, so it counts no longer than its owner holds
-// it, unless blocks it handed out are still out (await_end says on which
-// hosts a thread_local destructor's release is in by then). A start while slot_count runs count is refused at
+// it, unless blocks it handed out are still out. A start while slot_count runs count is refused at
 // once (limit_exceeded, no_free_slot); it never waits for one to end.
 //
 // Memory: while code runs on a ManagedThread, STXlib's allocator
@@ -207,6 +206,10 @@ enum class ManagedThreadFailure : u32 {
     // (owner ruling B, 2026-12-21: "no managedthread- we are ourselves the
     // interface for the shim").
     refused_in_guest = 6,
+    // Instantiation found the process's thread-record types all taken
+    // (thread_records.hpp, thread_record_type_capacity): the range takes
+    // one, its runs' GoneRecord, which says when a run's thread is gone.
+    thread_record_refused = 7,
 };
 
 // The range's shape, fixed at instantiation.
@@ -379,52 +382,38 @@ public:
     [[nodiscard]] bool let_go() const noexcept;
     // Blocks until the run has ended for good and holds nothing of its
     // slot: its root ran (it returned, or was killed at a safe point, and was
-    // reclaimed), its operating-system thread is gone, and the arena's
-    // blocks the thread released as it ended are back, so letting go of this
-    // ManagedThread frees the slot at once. "Gone" is, on Windows, the
-    // thread's handle signalled (the thread has ended: its thread_local
-    // destructors, the C++ runtime's and STXlib's own runtime's alike, and
-    // every DLL's thread detach are behind it); elsewhere, STXlib's
-    // thread-exit hook releasing the thread's record (thread_records.hpp),
-    // which comes after the C++ runtime's thread_local destructors where
-    // the host orders it so:
-    //   - glibc: guaranteed. start_thread (release/2.39,
-    //     nptl/pthread_create.c) runs __call_tls_dtors (every thread_local
-    //     destructor) before __nptl_deallocate_tsd (the key destructors,
-    //     the hook's among them).
-    //   - macOS: by key order, as STXlib reads dyld (libdyld,
-    //     ThreadLocalVariables: _tlv_atexit's terminators run from the
-    //     destructor of a key dyld makes as it starts), so that key's index
-    //     is below the hook's (made at the first touch of STXlib), and
-    //     libpthread runs key destructors in ascending index order
-    //     (src/pthread_tsd.c); tests/thread_records_tests.cpp prints the
-    //     order a host shows, and managed_thread_tests' capacity case fails
-    //     where it is the other way. Not covered: a thread_local first made
-    //     from a key destructor that runs after the hook (its destructor
-    //     runs in a later round).
-    //   - musl, FreeBSD, the web and other POSIX hosts: not established.
-    //     Where the C++ runtime keeps thread_local destructors under a key
-    //     of its own (musl has no __cxa_thread_atexit_impl, so libc++abi and
-    //     libstdc++ make one at the first thread_local), the hook may run
-    //     first.
-    //   - STXlib's own C library and runtime are Windows-only, and covered by
-    //     the handle.
-    // A release that comes after the hook, and a block still out when the
-    // thread is gone (handed to another thread, or leaked by the content),
-    // are not waited for: await_end returns, and the slot counts until the
-    // block comes back (Memory, above), when the supervisor frees it. So do
-    // a record type registered before the first ManagedThread whose release
-    // frees an arena block (records are released newest type first), and a
-    // run that calls end_thread_records itself. A run that crashed and was
+    // reclaimed), its operating-system thread has ended, and its arena is
+    // reclaimed, so letting go of this ManagedThread frees the slot at once.
+    // "Ended" is the host's own report that the thread has finished: on
+    // Windows its handle signalled, on POSIX and the web pthread_join
+    // returned (run threads are joinable, and the join is the reap). By then
+    // all of its thread-exit code has run, the C++ runtime's thread_local
+    // destructors, every key destructor and DLL thread detach included, in
+    // whatever order the host's C runtime keeps them, so what is said here
+    // does not depend on that order. The wait first waits for the run's
+    // GoneRecord (the thread record STXlib's thread-exit hook releases as the
+    // thread ends; managed_thread.cpp), then joins or waits on the handle.
+    // A block still out once the thread has ended (handed to another
+    // thread, or leaked by the content) is not waited for: await_end
+    // returns, and the slot counts until the block comes back (Memory,
+    // above), when the supervisor frees it. A run that crashed and was
     // abandoned: until it is abandoned; its thread parks, and its slot
     // counts for the process's life. A join, for an owner whose run said it
     // has nothing left but to return; a run that never returns is never
     // waited for here, but condemned (condemn, the destructor). A thread
     // that never ends after its root (on Windows, one that faults in a
     // thread_local destructor parks there for good) keeps this wait for
-    // good too. On a ManagedThread itself the wait is a safe point, met at
-    // least every 10 ms. At once when nothing was started, and when the
-    // wait was done before.
+    // good too.
+    // Never under the Windows loader lock: the run's thread ends only once
+    // every DLL's thread detach has run under that lock, so await_end from
+    // DllMain, from a static destructor run by FreeLibrary, from a thread
+    // record's release callback (they run at DLL_THREAD_DETACH) or from a
+    // thread_local destructor never returns. Nothing detects it.
+    // On a ManagedThread itself the wait is a safe point, met at least
+    // every 10 ms (each slice is one host wait), except while it joins: the
+    // join comes after the GoneRecord's release, and lasts only for the
+    // rest of the thread's exit. At once when nothing was started, and when
+    // the wait was done before.
     void await_end() const noexcept;
     // A copy of what was recorded so far.
     [[nodiscard]] ManagedThreadDiagnostics diagnostics() const noexcept;

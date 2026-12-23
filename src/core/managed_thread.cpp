@@ -514,6 +514,29 @@ bool drop_holder(Slot& slot, const u32 bit) noexcept {
     return true;
 }
 
+// Our own steps on a slot: the start's take and placing, the owner's
+// release, and the owner's take of the last steps in await_end. On a
+// ManagedThread they are critical (its runtime_depth), so a crash inside
+// them ends the process (abandon_crash refuses it) instead of parking the
+// run with a slot half taken or half freed, and no condemn takes the run
+// there.
+class OwnSteps final {
+public:
+    OwnSteps() noexcept : run_(current_slot()) {
+        if (run_ != nullptr) critical_enter(*run_);
+    }
+    ~OwnSteps() {
+        if (run_ != nullptr) critical_leave(*run_);
+    }
+    OwnSteps(const OwnSteps&) = delete;
+    OwnSteps& operator=(const OwnSteps&) = delete;
+    OwnSteps(OwnSteps&&) = delete;
+    OwnSteps& operator=(OwnSteps&&) = delete;
+
+private:
+    Slot* run_;
+};
+
 // How a taker of a slot's last steps meets the run's thread
 // (take_last_steps).
 enum class GoneWait : u8 {
@@ -541,7 +564,7 @@ struct LastSteps final {
 // and an owner awaiting its run's thread (await_run_gone). A taker that
 // finds the bit held leaves the slot to its holder. Only the holder reaps,
 // so the Windows handle an owner waits on under the hold is never closed
-// under its wait.
+// under its wait, and a POSIX thread is joined once.
 LastSteps take_last_steps(Registry& known, Slot& slot, const GoneWait wait, const Duration slice) noexcept {
     LastSteps result{false, false};
     u32 holders = slot.holders.load(std::memory_order_acquire);
@@ -587,12 +610,35 @@ bool free_finished(Registry& known, Slot& slot) noexcept {
     return steps.freed;
 }
 
-// One step of an owner's wait for its run's thread: the thread's step
-// under the hold, or, when another taker holds it (the supervisor's look,
-// which never waits, or a start's), a short sleep before the next.
+// One step of an owner's wait for its run's thread: the last steps under
+// the hold, as our own steps (OwnSteps: on a ManagedThread a crash there
+// ends the process rather than parking it with the hold set, and the
+// condemn it may meet at their end comes after the hold is dropped), or,
+// when another taker holds it (the supervisor's look or a start's, each
+// short), a short sleep before the next.
 void gone_step(Registry& known, Slot& slot, const GoneWait wait, const Duration slice) noexcept {
-    const LastSteps steps = take_last_steps(known, slot, wait, slice);
-    if (!steps.claimed) managed_backend::sleep_for(Duration::microseconds(50));
+    bool claimed = false;
+    {
+        const OwnSteps steps{};
+        claimed = take_last_steps(known, slot, wait, slice).claimed;
+    }
+    if (!claimed) managed_backend::sleep_for(Duration::microseconds(50));
+}
+
+// The run's CPU time, read under the slot's freeing hold while the run's
+// hold is set, so no taker reaps the thread (closing the Windows handle,
+// joining the POSIX thread) under the read; none when another taker holds
+// it, or the run's thread no longer holds the slot (the last read stays).
+void sample_cpu_time(Slot& slot) noexcept {
+    u32 holders = slot.holders.load(std::memory_order_acquire);
+    do {
+        if ((holders & freeing_holds) != 0 || (holders & run_holds) == 0) return;
+    } while (!slot.holders.compare_exchange_weak(holders, holders | freeing_holds, std::memory_order_acq_rel,
+                                                 std::memory_order_acquire));
+    slot.cpu_ns.store(managed_backend::cpu_time(slot).count_nanoseconds(), std::memory_order_relaxed);
+    // The run's hold is still set (only a claim's holder drops it), so this
+    // never frees the slot.
+    static_cast<void>(drop_holder(slot, freeing_holds));
 }
 
 // ManagedThread::await_end's second half, once the run's root is done:
@@ -715,10 +761,12 @@ void mark_gone(Slot& slot) noexcept {
 }
 
 // The run's last act on its slot: wait until no preempt is being sent (the
-// Dekker pair with the supervisor's signalling). The thread is gone later,
-// when STXlib's thread-exit hook releases its GoneRecord, after the C++
-// runtime's thread_local destructors (which may still release arena
-// blocks); a thread without the record is gone here.
+// Dekker pair with the supervisor's signalling). The thread is marked gone
+// later, when STXlib's thread-exit hook releases its GoneRecord; a thread
+// without the record is marked here. Either way the reap that follows
+// waits for the host's own report of the thread's end (the handle, the
+// join), so the thread's thread_local destructors are behind it whatever
+// their order against the hook.
 void leave(Slot& slot) noexcept {
     await_signals(slot);
     managed_backend::leaving(slot);
@@ -906,7 +954,7 @@ void look_at(Registry& known, Slot& slot, const i64 now, bool& busy) noexcept {
     const ManagedThreadState state = static_cast<ManagedThreadState>(slot.state.load(std::memory_order_acquire));
     if (state == ManagedThreadState::running) {
         check_budgets(slot, now);
-        slot.cpu_ns.store(managed_backend::cpu_time(slot).count_nanoseconds(), std::memory_order_relaxed);
+        sample_cpu_time(slot);
     }
     const ManagedThreadState looked = static_cast<ManagedThreadState>(slot.state.load(std::memory_order_acquire));
     // The bounded abandon (managed_slot.hpp, "Safe points only"): a
@@ -1021,16 +1069,23 @@ OperationStatus instantiate(const ManagedThreadConfiguration& configuration) noe
             ErrorDetail{.foreign = failure, .message = "the host refused the ManagedThread registry or handlers"});
         return OperationStatus::failure(record);
     }
+    // The GoneRecord type takes one of the process's thread-record types
+    // (thread_records.hpp), registered last, so a refusal leaves nothing
+    // registered; the range stays reserved, as at the refusals above.
+    using Registered = OperationResult<ThreadRecord<GoneRecord>>;
+    Registered gone = ThreadRecord<GoneRecord>::register_type<&gone_made, &gone_released>();
+    if (gone.failed()) {
+        managed_backend::decommit(reserved, page_rounded(sizeof(Registry)));
+        process.managed_instantiating.store(0, std::memory_order_release);
+        return refuse(ErrorKind::limit_exceeded, instantiate_operation, ManagedThreadFailure::thread_record_refused,
+                      "the ManagedThread range needs a thread-record type, and none was left");
+    }
     Registry* const made = ::new (reserved) Registry();
+    (*made).gone_record = static_cast<Registered&&>(gone).take_value();
     (*made).slot_count = configuration.slot_count;
     (*made).slot_bytes = configuration.slot_bytes;
     (*made).slots_base = address_value(reserved) + static_cast<uptr>(registry_bytes);
     (*made).kill_limit = configuration.kill_limit;
-    // Refused, the runs' leave says each thread is gone instead (earlier,
-    // before its thread_local destructors).
-    using Registered = OperationResult<ThreadRecord<GoneRecord>>;
-    Registered gone = ThreadRecord<GoneRecord>::register_type<&gone_made, &gone_released>();
-    if (gone.succeeded()) (*made).gone_record = static_cast<Registered&&>(gone).take_value();
     // No slot's pages yet: each is built at its first take (take_free).
     process.managed_registry.store(made, std::memory_order_release);
     remember_range(*made);
@@ -1158,28 +1213,6 @@ Slot* take_free(Registry& known, bool& pages_refused) noexcept {
     }
     return nullptr;
 }
-
-// Our own steps on a slot: the start's take and placing, the owner's
-// release. On a ManagedThread they are critical (its runtime_depth), so a
-// crash inside them ends the process (abandon_crash refuses it) instead of
-// parking the run with a slot half taken or half freed, and no condemn
-// takes the run there.
-class OwnSteps final {
-public:
-    OwnSteps() noexcept : run_(current_slot()) {
-        if (run_ != nullptr) critical_enter(*run_);
-    }
-    ~OwnSteps() {
-        if (run_ != nullptr) critical_leave(*run_);
-    }
-    OwnSteps(const OwnSteps&) = delete;
-    OwnSteps& operator=(const OwnSteps&) = delete;
-    OwnSteps(OwnSteps&&) = delete;
-    OwnSteps& operator=(OwnSteps&&) = delete;
-
-private:
-    Slot* run_;
-};
 
 // A free slot, or else one this start frees itself: a slot whose run is
 // reclaimed and whose owner let go is freed here as the supervisor's look

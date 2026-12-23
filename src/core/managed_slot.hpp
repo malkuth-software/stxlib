@@ -167,13 +167,13 @@ struct Slot final {
     std::atomic<u32> root_entered{0};
     std::atomic<u32> signalling{0};
     std::atomic<u32> reclaimed_done{0};
-    // 1 once the run's thread has no more use for the slot: stored by the
-    // release of the thread's GoneRecord, which STXlib's thread-exit hook
-    // runs after the C++ runtime's thread_local destructors (managed_thread.hpp,
-    // await_end, says on which hosts that order holds), or by the root's
-    // leave when the thread has no record. POSIX's and the web's reap, and
-    // what their await_gone waits on with the host's atomic wait, so a
-    // plain word read with __atomic builtins, as end_word.
+    // 1 once the run's thread is ending: stored by the release of the
+    // thread's GoneRecord, which STXlib's thread-exit hook runs as the
+    // thread ends, or by the root's leave when the thread has no record.
+    // POSIX's and the web's reap joins the thread only once it is set, so
+    // the join waits only for the rest of the exit; their await_gone waits
+    // on it with the host's atomic wait, so a plain word read with __atomic
+    // builtins, as end_word.
     u32 thread_gone{0};
     // 1 when the run's thread made its GoneRecord (run_slot), so its leave
     // leaves thread_gone to the hook. The run's thread only.

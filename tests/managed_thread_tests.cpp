@@ -164,9 +164,9 @@ void return_is_ended_and_slots_reuse() {
 }
 
 // A thread-local object that owns a block of the run's arena and releases
-// it as its thread ends: after the run's root, and before STXlib's
-// thread-exit hook says the thread is gone where the host orders it so
-// (managed_thread.hpp, await_end).
+// it as its thread ends: after the run's root, and before the host reports
+// the thread's end (managed_thread.hpp, await_end), whatever the order of
+// the host's thread-exit code.
 class ThreadBlock final {
 public:
     ThreadBlock() noexcept : block_(stxlib::memory::allocate(4096, 16)) {}
