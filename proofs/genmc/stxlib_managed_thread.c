@@ -113,25 +113,34 @@
 // copies: src/core/managed_thread.cpp#send_preempt, src/core/managed_thread.cpp#finish
 // copies: src/core/managed_thread.cpp#await_signals
 //
-// SCENARIO 12, a start against the supervisor's look at a finished slot
-//   (managed_thread.cpp take_slot, take_free, free_finished and
-//   drop_holder; managed_slot.hpp, freeing_holds): the slot's run returned
-//   with a block out and was reclaimed, its owner let go, its thread is
-//   gone and the block is back, so only the run's and the arena's holds
-//   are left. The supervisor takes the last steps (free_finished); the
-//   start, finding no slot free, takes them too, or waits while another
-//   taker holds freeing_holds, or while the slot is cleared but its
-//   generation has not moved on, and then takes the slot. Properties: the
-//   start is never refused a slot that was free to take, and each last
-//   step (the arena's reclaim, the thread's reap, the slot's free) runs
-//   once. -DBROKEN_NO_CLAIM takes the steps without freeing_holds (both
-//   reclaim); -DBROKEN_NO_AWAIT leaves the start's waits out (it is
-//   refused while the supervisor frees the slot).
-// copies: src/core/managed_thread.cpp#take_slot, src/core/managed_thread.cpp#take_free
+// SCENARIO 12, starts against a slot's release and reuse
+//   (managed_thread.cpp ManagedThread::start, take_slot, take_free,
+//   reset_slot, free_finished, drop_holder, look_at and
+//   ManagedThread::~ManagedThread; managed_slot.hpp, the holders bits):
+//   the slot's run returned with a block out and was reclaimed
+//   (reclaimed_done), its thread is gone and the block is back; its owner,
+//   the supervisor and two starts race. The owner drops its hold; the
+//   supervisor looks twice (free_finished when it reads reclaimed_done);
+//   each start takes the slot if it is free, or frees it itself when only
+//   the run's and the arena's holds are left and nobody else is freeing
+//   it, and else is refused at once. A start that takes the slot resets
+//   it (phase starting, reclaimed_done and thread_gone 0), publishes its
+//   holders (release) and goes live (release). Properties: at most one
+//   start takes the slot; the old run's last steps (the arena's reclaim,
+//   the thread's reap, the slot's free) run once each, and a look at the
+//   reused slot never takes them again for the new run (its holds stay);
+//   once everyone is done the slot is free, or held by the new run alone.
+//   -DBROKEN_NO_CLAIM takes the steps without freeing_holds (both
+//   reclaim); -DBROKEN_RELAXED_START publishes the new run's holders
+//   relaxed (a later look reads them with the old run's phase,
+//   reclaimed_done and thread_gone, and reaps the new run).
+// copies: src/core/managed_thread.cpp#ManagedThread::start, src/core/managed_thread.cpp#take_slot
+// copies: src/core/managed_thread.cpp#take_free, src/core/managed_thread.cpp#reset_slot
 // copies: src/core/managed_thread.cpp#free_finished, src/core/managed_thread.cpp#drop_holder
+// copies: src/core/managed_thread.cpp#look_at, src/core/managed_thread.cpp#ManagedThread::~ManagedThread
 // copies: src/core/managed_arena.cpp#drain_remote, src/core/managed_arena.cpp#reclaim_arena
-// copies: src/core/managed_slot.hpp#run_holds, src/core/managed_slot.hpp#arena_holds
-// copies: src/core/managed_slot.hpp#freeing_holds
+// copies: src/core/managed_slot.hpp#owner_holds, src/core/managed_slot.hpp#run_holds
+// copies: src/core/managed_slot.hpp#arena_holds, src/core/managed_slot.hpp#freeing_holds
 //
 // Run (GenMC 0.20; the compiler's arguments follow "--"):
 //   genmc -- -DSCENARIO=1 proofs/genmc/stxlib_managed_thread.c
@@ -498,18 +507,28 @@ static void* run(void* argument) {
 #define ARENA_HOLDS 4u
 #define FREEING_HOLDS 8u
 #define PHASE_FREE 0
+#define PHASE_STARTING 1
 #define PHASE_LIVE 2
 
-// reclaimed_done is 1 and reap and the arena's drain succeed: the thread
-// is gone and the block is back.
-static atomic_uint holders = RUN_HOLDS | ARENA_HOLDS;
+#if defined(BROKEN_RELAXED_START)
+#define PUBLISHING memory_order_relaxed
+#else
+#define PUBLISHING memory_order_release
+#endif
+
+// The old run: reclaimed, its thread gone (reap succeeds while thread_gone
+// is 1), its block back (the drain finds in_use 0).
+static atomic_uint holders = OWNER_HOLDS | RUN_HOLDS | ARENA_HOLDS;
 static atomic_int phase = PHASE_LIVE;
+static atomic_int reclaimed_done = 1;
+static atomic_int thread_gone = 1;
 // The registry's generation: odd while the slot is taken.
 static atomic_uint generation = 1u;
 static atomic_int reclaims;
 static atomic_int reaps;
 static atomic_int frees;
-static int started;
+static int started_a;
+static int started_b;
 
 static int drop_holder(const unsigned bit) {
     const unsigned previous = atomic_fetch_and_explicit(&holders, ~bit, memory_order_acq_rel);
@@ -531,14 +550,15 @@ static int free_finished(void) {
     } while (!atomic_compare_exchange_weak_explicit(&holders, &seen, seen | FREEING_HOLDS, memory_order_acq_rel,
                                                     memory_order_acquire));
 #endif
-    const int finished = atomic_load_explicit(&phase, memory_order_acquire) == PHASE_LIVE;
+    const int finished = atomic_load_explicit(&phase, memory_order_acquire) == PHASE_LIVE &&
+                         atomic_load_explicit(&reclaimed_done, memory_order_acquire) != 0;
     int freed = 0;
     if (finished && (seen & ARENA_HOLDS) != 0) {
-        // drain_remote and reclaim_arena.
+        // drain_remote, in_use 0, reclaim_arena.
         atomic_fetch_add_explicit(&reclaims, 1, memory_order_relaxed);
         freed = drop_holder(ARENA_HOLDS) || freed;
     }
-    if (finished && (seen & RUN_HOLDS) != 0) {
+    if (finished && (seen & RUN_HOLDS) != 0 && atomic_load_explicit(&thread_gone, memory_order_acquire) != 0) {
         // reap (Windows: the handle is closed here).
         atomic_fetch_add_explicit(&reaps, 1, memory_order_relaxed);
         freed = drop_holder(RUN_HOLDS) || freed;
@@ -552,53 +572,76 @@ static int free_finished(void) {
 static int take_free(void) {
     unsigned seen = atomic_load_explicit(&generation, memory_order_acquire);
     if ((seen & 1u) != 0) return 0;
-    return atomic_compare_exchange_strong_explicit(&generation, &seen, seen + 1u, memory_order_acq_rel,
-                                                   memory_order_acquire);
+    if (!atomic_compare_exchange_strong_explicit(&generation, &seen, seen + 1u, memory_order_acq_rel,
+                                                 memory_order_acquire)) {
+        return 0;
+    }
+    // reset_slot, then start's own stores; live last.
+    atomic_store_explicit(&holders, 0u, memory_order_relaxed);
+    atomic_store_explicit(&reclaimed_done, 0, memory_order_relaxed);
+    atomic_store_explicit(&thread_gone, 0, memory_order_relaxed);
+    atomic_store_explicit(&phase, PHASE_STARTING, memory_order_relaxed);
+    atomic_store_explicit(&holders, OWNER_HOLDS | RUN_HOLDS, PUBLISHING);
+    atomic_store_explicit(&phase, PHASE_LIVE, memory_order_release);
+    return 1;
+}
+
+// ManagedThread::start's take (take_slot): no wait anywhere.
+static int start(void) {
+    if (take_free()) return 1;
+    const unsigned seen = atomic_load_explicit(&holders, memory_order_acquire);
+    if (seen == 0 || (seen & (OWNER_HOLDS | FREEING_HOLDS)) != 0) return 0;
+    if (free_finished()) return take_free();
+    return 0;
+}
+
+static void look(void) {
+    if (atomic_load_explicit(&reclaimed_done, memory_order_acquire) != 0) free_finished();
 }
 
 static void* supervisor(void* argument) {
     (void)argument;
-    // look_at.
-    free_finished();
+    look();
+    look();
     return 0;
 }
 
-static void* run(void* argument) {
+static void* owner(void* argument) {
     (void)argument;
-    // take_slot: none free, so the slot's own steps.
-    started = take_free();
-    if (started) return 0;
-#if defined(BROKEN_NO_AWAIT)
-    free_finished();
-    started = take_free();
-#else
-    for (;;) {
-        unsigned seen = atomic_load_explicit(&holders, memory_order_acquire);
-        while ((seen & FREEING_HOLDS) != 0 ||
-               (seen == 0 && (atomic_load_explicit(&generation, memory_order_acquire) & 1u) != 0)) {
-            seen = atomic_load_explicit(&holders, memory_order_acquire);
-        }
-        if ((seen & OWNER_HOLDS) != 0) break;
-        if (seen == 0) {
-            started = take_free();
-            break;
-        }
-        if (free_finished()) continue;
-        const unsigned left = atomic_load_explicit(&holders, memory_order_acquire);
-        if (left != 0 && (left & FREEING_HOLDS) == 0) break;
-    }
-#endif
+    // ~ManagedThread.
+    drop_holder(OWNER_HOLDS);
+    return 0;
+}
+
+static void* start_a(void* argument) {
+    (void)argument;
+    started_a = start();
+    return 0;
+}
+
+static void* start_b(void* argument) {
+    (void)argument;
+    started_b = start();
     return 0;
 }
 
 #endif
 
 int main(void) {
+#if SCENARIO == 12
+    pthread_t threads[4];
+    pthread_create(&threads[0], 0, supervisor, 0);
+    pthread_create(&threads[1], 0, owner, 0);
+    pthread_create(&threads[2], 0, start_a, 0);
+    pthread_create(&threads[3], 0, start_b, 0);
+    for (int index = 0; index < 4; ++index) pthread_join(threads[index], 0);
+#else
     pthread_t threads[2];
     pthread_create(&threads[0], 0, supervisor, 0);
     pthread_create(&threads[1], 0, run, 0);
     pthread_join(threads[0], 0);
     pthread_join(threads[1], 0);
+#endif
 #if SCENARIO == 2
     assert(atomic_load(&frees) == 1);
     assert(atomic_load(&generation) == 1);
@@ -613,10 +656,17 @@ int main(void) {
 #elif SCENARIO == 10
     assert(atomic_load(&word) == 1);
 #elif SCENARIO == 12
+    assert(started_a + started_b <= 1);
     assert(atomic_load(&reclaims) == 1);
     assert(atomic_load(&reaps) == 1);
     assert(atomic_load(&frees) == 1);
-    assert(started == 1);
+    if (started_a + started_b == 1) {
+        assert(atomic_load(&holders) == (OWNER_HOLDS | RUN_HOLDS));
+        assert(atomic_load(&generation) == 3u);
+    } else {
+        assert(atomic_load(&holders) == 0u);
+        assert(atomic_load(&generation) == 2u);
+    }
 #endif
     return 0;
 }
