@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""tools/check_globals.py's own tests (STXC F4): each kind is admitted,
-each unsafe global is found, constants and functions are not globals, and
+"""tools/check_globals.py's own tests (STXC F4): each kind is admitted (a
+lock type the file marks as a capability among them), each unsafe global is
+found (a lock type without the mark among them), constants and functions are not globals, and
 the allowance is shrink-only."""
 from __future__ import annotations
 
@@ -19,6 +20,9 @@ const char* const name = "x";
 std::atomic<int> counter{0};
 stxlib::Mutex lock{};
 int guarded STXLIB_GUARDED_BY(lock){0};
+class STXLIB_CAPABILITY("hand") HandLock final { int taken_{0}; };
+HandLock hand{};
+int held STXLIB_GUARDED_BY(hand){0};
 thread_local int depth{0};
 thread_local void* last{nullptr};
 struct Record final { int a{0}; };
@@ -49,6 +53,8 @@ void body() {
 class Holder final {
     static int shared;
 };
+class Unmarked final { int taken_{0}; };
+Unmarked unmarked_lock{};
 } // namespace demo
 '''
 
@@ -76,11 +82,11 @@ def main() -> int:
         (directory / 'unsafe.cpp').write_text(UNSAFE, encoding='utf-8')
         status, output = run(directory)
         expect(status == 1, 'the unsafe globals passed')
-        for name in ('plain', 'changing', 'big', 'unflagged', 'calls', 'shared'):
+        for name in ('plain', 'changing', 'big', 'unflagged', 'calls', 'shared', 'unmarked_lock'):
             expect(f' {name}: ' in output, name + ' was not found:\n' + output)
         allowance = directory / 'allowance.txt'
         allowance.write_text(''.join(f'unsafe.cpp {n}\n' for n in
-                                     ('plain', 'changing', 'big', 'unflagged', 'calls', 'shared', 'gone')),
+                                     ('plain', 'changing', 'big', 'unflagged', 'calls', 'shared', 'unmarked_lock', 'gone')),
                              encoding='utf-8')
         status, output = run(directory, '--allowance', str(allowance))
         expect(status == 1 and 'STALE unsafe.cpp gone' in output, 'a stale allowance line passed:\n' + output)

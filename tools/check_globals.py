@@ -7,8 +7,9 @@ be one of:
   atomic       its type is an atomic (std::atomic, std::atomic_ref'd
                storage does not count; stxlib's atomic words do);
   sync         its type is itself a synchronisation object (Mutex,
-               RecursiveMutex, ConditionVariable, OnceFlag), which is the
-               lock, not the data;
+               RecursiveMutex, ConditionVariable, OnceFlag, or a type the
+               same file marks as a capability: STXLIB_CAPABILITY or
+               [[clang::capability]]), which is the lock, not the data;
   thread       thread_local, and trivially destructible: a scalar, pointer
                or array of them, or a type a static_assert in the same file
                proves trivially destructible (__is_trivially_destructible
@@ -57,6 +58,8 @@ import sys
 SOURCE_SUFFIXES = {'.cpp', '.hpp', '.h', '.cc', '.inc', '.mm'}
 ATOMIC = re.compile(r'\b(?:std::)?atomic\b|\bAtomic[A-Z]\w*|\bAtomicWord\b|\batomic_flag\b')
 SYNC = re.compile(r'\b(?:stxlib::)?(?:Mutex|RecursiveMutex|ConditionVariable|OnceFlag)\b')
+CAPABILITY_TYPE = re.compile(r'\b(?:class|struct)\s+(?:STXLIB_CAPABILITY\s*\([^)]*\)|\[\[clang::capability\s*\([^)]*\)\]\])'
+                             r'\s*(\w+)')
 GUARDED = re.compile(r'\b\w*(?:PT_)?GUARDED_BY\s*\(')
 SCALAR = re.compile(r'^(?:(?:unsigned|signed|const|volatile|static|thread_local|constinit|inline|long|short)\s+)*'
                     r'(?:bool|char|char8_t|char16_t|char32_t|wchar_t|int|long|short|unsigned|float|double|'
@@ -217,6 +220,9 @@ def classify(statement: str, name: str, lines_above: str, file_text: str) -> str
     if ATOMIC.search(head):
         return 'atomic'
     if SYNC.search(head):
+        return 'sync'
+    head_words = set(re.findall(r'\w+', head))
+    if '*' not in head and any(lock in head_words for lock in CAPABILITY_TYPE.findall(file_text)):
         return 'sync'
     if re.search(r'\bthread_local\b', head):
         bare = re.sub(r'\b(?:static|thread_local|constinit|inline)\b', ' ', head).strip()

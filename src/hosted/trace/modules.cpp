@@ -6,6 +6,7 @@
 #include "hosted/trace/engine.hpp"
 #include "state/state.hpp"
 #include "state/stx_minmallocpp/os.hpp"
+#include "stxlib/thread_safety.hpp"
 
 #include <atomic>
 
@@ -16,31 +17,35 @@ namespace {
 static_assert(thread_capacity == trace_thread_capacity && event_capacity == trace_event_capacity);
 
 constinit Trace trace{};
-constinit std::atomic<bool> modules_lock{false};
-constinit ModuleEntry* first_module = nullptr;
-constinit bool tracing = false;
-
-// Held around list edits and the switch only, which call nothing. From the
-// process's end on it is refused: a thread the host has stopped may hold it
-// (src/state/state.cpp, "Process end").
-class ModulesLock final {
+// Taken around list edits and the switch only, which call nothing. From the
+// process's end on a take is refused: a thread the host has stopped may hold
+// it (src/state/state.cpp, "Process end"). The list and the switch are
+// guarded by it, which Clang's thread-safety analysis checks.
+class STXLIB_CAPABILITY("trace modules") ModulesLock final {
 public:
-    ModulesLock() noexcept {
-        while (modules_lock.exchange(true, std::memory_order_acquire)) {
-            if (thread_exit_backend::process_ending()) return;
-        }
-        held_ = true;
-    }
-    ~ModulesLock() {
-        if (held_) modules_lock.store(false, std::memory_order_release);
-    }
+    constexpr ModulesLock() noexcept = default;
+    ~ModulesLock() = default;
     ModulesLock(const ModulesLock&) = delete;
     ModulesLock& operator=(const ModulesLock&) = delete;
-    [[nodiscard]] bool held() const noexcept { return held_; }
+    ModulesLock(ModulesLock&&) = delete;
+    ModulesLock& operator=(ModulesLock&&) = delete;
+
+    // Whether it was taken; false once the process is ending.
+    STXLIB_TRY_LOCK_FUNCTION [[nodiscard]] bool take() noexcept {
+        while (taken_.exchange(true, std::memory_order_acquire)) {
+            if (thread_exit_backend::process_ending()) return false;
+        }
+        return true;
+    }
+    STXLIB_UNLOCK_FUNCTION void give_back() noexcept { taken_.store(false, std::memory_order_release); }
 
 private:
-    bool held_ = false;
+    std::atomic<bool> taken_{false};
 };
+
+constinit ModulesLock modules_lock{};
+constinit ModuleEntry* first_module STXLIB_GUARDED_BY(modules_lock) = nullptr;
+constinit bool tracing STXLIB_GUARDED_BY(modules_lock) = false;
 
 void set_word(u32& word) noexcept {
     // Traced functions read it with a plain load.
@@ -78,19 +83,19 @@ u64 thread_number() noexcept {
 }
 
 void join_modules(ModuleEntry& entry) noexcept {
-    const ModulesLock lock{};
-    if (!lock.held()) return;
+    if (!modules_lock.take()) return;
     entry.next = first_module;
     first_module = &entry;
     if (tracing) set_word(*entry.word);
+    modules_lock.give_back();
 }
 
 void leave_modules(ModuleEntry& entry) noexcept {
-    const ModulesLock lock{};
-    if (!lock.held()) return;
+    if (!modules_lock.take()) return;
     ModuleEntry** link = &first_module;
     while (*link != nullptr && *link != &entry) link = &(**link).next;
     if (*link == &entry) *link = entry.next;
+    modules_lock.give_back();
 }
 
 bool start_trace(const u32 call_limit, const i64 now_nanoseconds) noexcept {
@@ -103,8 +108,12 @@ bool start_trace(const u32 call_limit, const i64 now_nanoseconds) noexcept {
         stx_minmallocpp::os::release(memory, bytes);
         return false;
     }
-    const ModulesLock lock{};
-    if (!lock.held() || tracing) {
+    if (!modules_lock.take()) {
+        stx_minmallocpp::os::release(memory, bytes);
+        return false;
+    }
+    if (tracing) {
+        modules_lock.give_back();
         stx_minmallocpp::os::release(memory, bytes);
         return false;
     }
@@ -114,6 +123,7 @@ bool start_trace(const u32 call_limit, const i64 now_nanoseconds) noexcept {
     __atomic_store_n(&trace.threads, static_cast<ThreadTrace*>(memory), __ATOMIC_RELEASE);
     tracing = true;
     for (ModuleEntry* entry = first_module; entry != nullptr; entry = (*entry).next) set_word(*(*entry).word);
+    modules_lock.give_back();
     return true;
 }
 
