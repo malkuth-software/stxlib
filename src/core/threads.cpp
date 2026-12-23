@@ -48,26 +48,12 @@ static_assert((state::last_issued_identity & managed::broken_mutex_mark) == 0 &&
                   state::last_issued_identity + 1 == managed::broken_mutex_mark,
               "every identity the issuer gives leaves the broken mark's bit clear");
 
-// Issues the next identity from the process-wide issuer, or 0 when
-// last_issued_identity (2^63 - 1) have been issued (house style, section 3:
-// refuse, never wrap).
-u64 issue_identity() noexcept {
-    std::atomic<u64>& last = state::current_process().last_thread_identity;
-    u64 value = last.load(std::memory_order_relaxed);
-    for (;;) {
-        if (value >= state::last_issued_identity) return 0;
-        if (last.compare_exchange_weak(value, value + 1, std::memory_order_relaxed)) break;
-    }
-    const u64 result = value + 1;
-    return result;
-}
-
 } // namespace
 
 STXLIB_UNTRACED ThreadIdentity current_thread_t::operator()() const noexcept {
     state::ThreadFlags& thread = state::current_flags();
     if (thread.thread_identity == 0) {
-        const u64 issued = issue_identity();
+        const u64 issued = state::issue_current_identity();
         if (issued == 0) identities_exhausted();
         thread.thread_identity = issued;
     }
@@ -616,7 +602,7 @@ OperationResult<Thread> Thread::start(const Entry entry, void* const context, co
                                           .message = "a thread's stack size is outside STXlib's bounds"});
         return OperationResult<Thread>::failure(refused);
     }
-    const u64 identity = issue_identity();
+    const u64 identity = state::issue_current_identity();
     if (identity == 0) {
         const ErrorRecord exhausted = ErrorRecord::make(
             ErrorKind::limit_exceeded, operation, ErrorDetail{.message = "every thread identity has been issued"});

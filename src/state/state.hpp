@@ -379,8 +379,8 @@ enum class ReporterPhase : i32 {
     installed = 2,
 };
 
-// The last thread identity the issuer gives (threads.cpp, and the trace's
-// thread_number). The top bit is never part of an identity: a Mutex's
+// The last thread identity the issuer gives (issue_thread_identity, for
+// current_thread and the trace's thread_number). The top bit is never part of an identity: a Mutex's
 // owner word uses it to mark a holder that crashed (core/managed_runtime.hpp,
 // broken_mutex_mark).
 inline constexpr u64 last_issued_identity = (static_cast<u64>(1) << 63) - 1;
@@ -442,8 +442,9 @@ struct ProcessState final {
     i64 abandoned_children[abandoned_child_capacity]{};
     usize abandoned_child_count{0};
     u64 abandoned_children_lost{0};
-    // Threads (threads.cpp): the last thread identity issued; identities are
-    // never reused, and the issuer refuses past last_issued_identity.
+    // Threads (issue_thread_identity): the last thread identity issued;
+    // identities are never reused, and the issuer refuses past
+    // last_issued_identity.
     std::atomic<u64> last_thread_identity{0};
     // Windows' ICU (local_time_windows.cpp), loaded on first use and kept
     // for the process's life: its module handle, published once.
@@ -611,6 +612,12 @@ STXLIB_STATE_API void note_thread_stack(u32 expected_layout) noexcept;
 // calls nothing that can wait or exit early.
 STXLIB_STATE_API bool process_ending(u32 expected_layout) noexcept;
 
+// Issues the process's next thread identity, 1 to last_issued_identity and
+// never reused; 0 once every one is issued (house style, section 3: refuse,
+// never wrap). The one issuer, for current_thread (core/threads.cpp) and
+// the trace's thread_number (hosted/trace/modules.cpp).
+STXLIB_STATE_API u64 issue_thread_identity(u32 expected_layout) noexcept;
+
 // Ends the process after a layout mismatch, writing `message` to the host's
 // error stream and aborting. It uses no thread state, so it cannot recurse
 // into an accessor (src/hosted/<family>/thread_exit_<family>.cpp).
@@ -638,6 +645,11 @@ inline ProcessState& current_process() noexcept {
     ProcessState* const process = process_state(layout_key);
     if (process == nullptr) refuse_layout(layout_refusal);
     return *process;
+}
+
+inline u64 issue_current_identity() noexcept {
+    const u64 result = issue_thread_identity(layout_key);
+    return result;
 }
 
 inline void note_current_stack() noexcept {

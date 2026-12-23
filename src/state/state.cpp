@@ -469,6 +469,18 @@ ProcessState* process_state(const u32 expected_layout) noexcept {
     return result;
 }
 
+STXLIB_UNTRACED u64 issue_thread_identity(const u32 expected_layout) noexcept {
+    if (expected_layout != layout_key) refuse_layout(layout_refusal);
+    std::atomic<u64>& last = process_state_instance.last_thread_identity;
+    u64 value = last.load(std::memory_order_relaxed);
+    for (;;) {
+        if (value >= last_issued_identity) return 0;
+        if (last.compare_exchange_weak(value, value + 1, std::memory_order_relaxed)) break;
+    }
+    const u64 result = value + 1;
+    return result;
+}
+
 RecordStatus thread_record_register(const u32 expected_layout, const ThreadRecordTypeEntry* const type,
                                     u32* const slot) noexcept {
     if (expected_layout != layout_key) return RecordStatus::layout_mismatch;
