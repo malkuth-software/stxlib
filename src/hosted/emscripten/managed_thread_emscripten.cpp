@@ -30,7 +30,9 @@
 #include "core/managed_slot.hpp"
 
 #include <emscripten/threading.h>
+#include <atomic>
 #include <errno.h>
+#include <limits.h>
 #include <pthread.h>
 #include <string.h>
 #include <time.h>
@@ -54,8 +56,64 @@ Words& words_of(managed::Slot& slot) noexcept {
     return result;
 }
 
+// The run's exit mark (managed_thread.hpp, await_end; Slot::thread_gone):
+// a key of the run's own whose destructor re-arms it (sets it to the slot
+// again) on every destructor pass up to the host's last, and only then
+// marks the thread gone (core: mark_gone), so the mark comes after every
+// other key destructor of the thread that finishes in an earlier pass.
+// POSIX gives no portable test for "no other key of the thread still holds
+// a value", so the destructor does not stop sooner: it re-arms through
+// every pass but the last. A host that stops its passes sooner (none that
+// STXlib supports does: glibc, musl, macOS and FreeBSD loop while a value
+// is set, up to PTHREAD_DESTRUCTOR_ITERATIONS) leaves the thread unmarked,
+// so only its owner joins it. In a glibc ThreadSanitizer build the mark
+// comes one pass early: the sanitizer's own key, made before this one,
+// ends the thread's sanitizer state in the last pass, and an instrumented
+// destructor run after it faults (thread_exit_posix.cpp says the same of
+// STXlib's own hook).
+#if defined(PTHREAD_DESTRUCTOR_ITERATIONS)
+constexpr u32 host_passes = PTHREAD_DESTRUCTOR_ITERATIONS;
+#else
+constexpr u32 host_passes = _POSIX_THREAD_DESTRUCTOR_ITERATIONS;
+#endif
+#if defined(__has_feature)
+#if __has_feature(thread_sanitizer) && defined(__GLIBC__)
+#define STXLIB_MANAGED_EXIT_MARK_EARLY 1
+#endif
+#endif
+#if defined(__SANITIZE_THREAD__) && defined(__GLIBC__) && !defined(STXLIB_MANAGED_EXIT_MARK_EARLY)
+#define STXLIB_MANAGED_EXIT_MARK_EARLY 1
+#endif
+#if defined(STXLIB_MANAGED_EXIT_MARK_EARLY)
+constexpr u32 mark_pass = host_passes - 1;
+#else
+constexpr u32 mark_pass = host_passes;
+#endif
+
+// The key, a write-once memo (AGENTS.md, "Hard boundaries"): made by
+// install_handlers in the one module that made the registry, before any
+// run starts, and published by exit_key_made (release); read by a run's
+// start and its destructor passes.
+constinit std::atomic<pthread_key_t> exit_key{};
+constinit std::atomic<bool> exit_key_made{false};
+
+extern "C" void exit_pass(void* const value) {
+    managed::Slot& slot = *static_cast<managed::Slot*>(value);
+    const u32 pass = slot.exit_passes.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (pass < mark_pass && pthread_setspecific(exit_key.load(std::memory_order_relaxed), value) == 0) return;
+    managed::mark_gone(slot);
+}
+
+// On the run's thread at its start: armed, the mark is the key's; else
+// (the host refused) the root's leave marks the thread.
+void arm_exit_mark(managed::Slot& slot) noexcept {
+    if (!exit_key_made.load(std::memory_order_acquire)) return;
+    if (pthread_setspecific(exit_key.load(std::memory_order_relaxed), &slot) == 0) slot.gone_at_exit = 1;
+}
+
 void* start_routine(void* const argument) {
     managed::Slot& slot = *static_cast<managed::Slot*>(argument);
+    arm_exit_mark(slot);
     run_slot(slot);
     return nullptr;
 }
@@ -84,7 +142,14 @@ void decommit(void* const address, const u64 bytes) noexcept { memset(address, 0
 u64 page_bytes() noexcept { return 65536; }
 
 bool install_handlers(ForeignCode& failure) noexcept {
-    static_cast<void>(failure);
+    pthread_key_t key{};
+    const int made = pthread_key_create(&key, &exit_pass);
+    if (made != 0) {
+        failure = ForeignCode::of(ForeignFamily::posix_errno, made);
+        return false;
+    }
+    exit_key.store(key, std::memory_order_relaxed);
+    exit_key_made.store(true, std::memory_order_release);
     return true;
 }
 
@@ -116,44 +181,48 @@ Duration cpu_time(managed::Slot& slot) noexcept {
     return Duration{};
 }
 
-// The join: once the thread's GoneRecord is released (thread_gone), the
-// thread has only the rest of its exit left (the key destructors after
-// STXlib's, the C library's own teardown), and pthread_join returns once
-// the host has finished with it, its stack included. A slot whose thread is
-// not yet marked gone is not joined, so the supervisor and a start wait only
-// for that rest. The join is a cancellation point: cancellation stays off
-// across it (the caller holds the slot's freeing hold). A join the host
-// refuses (the thread no longer joinable) leaves nothing to wait for.
+// The join, the host's own report of the thread's end. A thread not yet
+// marked gone (its exit mark: every key destructor but the last pass's is
+// behind it) is not joined here, so the supervisor and a start never wait
+// on content: the join waits only for the rest of the exit (the last
+// pass's other key destructors, the C library's own teardown). The join is
+// a cancellation point: cancellation stays off across it (the caller holds
+// the slot's freeing hold). A join the host refuses (the thread no longer
+// joinable) leaves nothing to wait for.
 bool reap(managed::Slot& slot) noexcept {
     Words& words = words_of(slot);
     if (words.joined != 0) return true;
     if (__atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE) == 0) return false;
     {
         const detail::CancellationHold no_cancel;
-        // stxc-wait: join stop then join: the thread's root is done and its GoneRecord released (thread_gone, read above), so only the rest of its exit is left
+        // stxc-wait: join stop then join: the thread's root is done and its exit mark set (thread_gone, read above), so only the rest of its exit is left
         static_cast<void>(pthread_join(words.thread, nullptr));
     }
     words.joined = 1;
     return true;
 }
 
-// core's mark_gone stores thread_gone and wakes the word (the GoneRecord's
-// release in STXlib's thread-exit hook, or the root's leave when the thread
-// has no record). Timed: one host wait (a wake, a signal or the interval
-// ends it), so a ManagedThread waiting in slices meets its safe point after
-// each; untimed: until the word is set.
+// Timed (an owner on a ManagedThread): one host wait on thread_gone (a
+// wake, a signal or the interval ends it), so the owner meets its safe
+// point after each, and reap joins once the mark is set. Untimed (an owner
+// on any other thread): the join itself, mark or no mark, since the owner
+// waits on its own run anyway.
 bool await_gone(managed::Slot& slot, const bool timed, const Duration interval) noexcept {
     if (timed) {
         if (__atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE) == 0) {
             static_cast<void>(atomic_wait_backend::wait(&slot.thread_gone, 0U, true, interval));
         }
-    } else {
-        while (__atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE) == 0) {
-            static_cast<void>(atomic_wait_backend::wait(&slot.thread_gone, 0U, false, Duration()));
-        }
+        const bool result = __atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE) != 0;
+        return result;
     }
-    const bool result = __atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE) != 0;
-    return result;
+    Words& words = words_of(slot);
+    if (words.joined == 0) {
+        const detail::CancellationHold no_cancel;
+        // stxc-wait: join stop then join: the owner's own run, whose root is done (await_end waited for its end first)
+        static_cast<void>(pthread_join(words.thread, nullptr));
+        words.joined = 1;
+    }
+    return true;
 }
 
 // A run reaching its root by itself (a condemn seen at a critical section's

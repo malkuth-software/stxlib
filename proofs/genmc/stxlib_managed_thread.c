@@ -14,7 +14,8 @@
 //   lowers the count. The run,
 //   in finish, exchanges root_entered to 1 (seq_cst), and in leave waits
 //   for signalling == 0 before it lets the thread end (thread_gone, from
-//   the thread-exit hook or leave itself, then the host frees the thread). Property: a preempt is never sent to a
+//   its exit key's last destructor pass or leave itself, then the host
+//   frees the thread). Property: a preempt is never sent to a
 //   thread that has ended. -DBROKEN_RELAXED_HANDSHAKE makes the four
 //   accesses relaxed (store buffering lets both sides miss the other).
 // copies: src/core/managed_thread.cpp#send_preempt, src/core/managed_thread.cpp#raise_poll_condemn
@@ -157,12 +158,13 @@
 // SCENARIO 14, an owner's wait for its run's thread against the
 //   supervisor's looks (managed_thread.cpp ManagedThread::await_end,
 //   await_run_gone, gone_step, take_last_steps, free_finished, drop_holder,
-//   look_at, mark_gone, gone_released and ManagedThread::~ManagedThread;
+//   look_at, mark_gone and ManagedThread::~ManagedThread; the backends'
+//   exit_pass,
 //   the backends' await_gone and reap): the run's root is done
 //   (reclaimed_done) with a block out (arena_holds). Its thread is then
-//   marked gone (thread_gone, from the thread-exit hook), and only after
-//   that gives the block back (a thread_local destructor the host runs
-//   after STXlib's hook, the order no host guarantees against), then ends
+//   marked gone (thread_gone, from its exit key's last destructor pass),
+//   and only after that gives the block back (a destructor of that last
+//   pass that runs after the mark, which no host orders against), then ends
 //   (the host's report: the join returns, the handle is signalled). The
 //   owner awaits, then lets go; the supervisor looks twice. A taker of the
 //   last steps claims freeing_holds, reaps the thread once it is marked
@@ -174,7 +176,7 @@
 //   the handle closed) exactly once, never while the owner waits on it;
 //   the arena is reclaimed exactly once; when the owner's wait returns the
 //   run holds nothing (neither the run's nor the arena's hold), whatever
-//   the order of the block's release against the hook; the slot is freed
+//   the order of the block's release against the mark; the slot is freed
 //   exactly once, by the owner's let-go at the latest.
 //   -DBROKEN_WAIT_UNCLAIMED waits and reaps without the claim (the
 //   supervisor reaps under the owner's wait, or both reap and reclaim).
@@ -182,7 +184,7 @@
 // copies: src/core/managed_thread.cpp#gone_step, src/core/managed_thread.cpp#take_last_steps
 // copies: src/core/managed_thread.cpp#free_finished, src/core/managed_thread.cpp#drop_holder
 // copies: src/core/managed_thread.cpp#look_at, src/core/managed_thread.cpp#leave
-// copies: src/core/managed_thread.cpp#mark_gone, src/core/managed_thread.cpp#gone_released
+// copies: src/core/managed_thread.cpp#mark_gone, src/hosted/posix/managed_thread_posix.cpp#exit_pass
 // copies: src/core/managed_thread.cpp#ManagedThread::~ManagedThread
 // copies: src/hosted/windows/managed_thread_windows.cpp#await_gone, src/hosted/windows/managed_thread_windows.cpp#reap
 // copies: src/hosted/posix/managed_thread_posix.cpp#await_gone, src/hosted/posix/managed_thread_posix.cpp#reap
@@ -720,7 +722,7 @@ static atomic_uint holders = OWNER_HOLDS | RUN_HOLDS | ARENA_HOLDS;
 static atomic_int reclaimed_done = 1;
 // The arena's in_use: the thread_local destructor's release brings it to 0.
 static atomic_int in_use = 1;
-// thread_gone (the hook's mark), and the host's report of the end.
+// thread_gone (the exit mark), and the host's report of the end.
 static atomic_int thread_gone;
 static atomic_int thread_ended;
 // The owner is inside the backend's wait on the thread (await_gone).
@@ -761,7 +763,9 @@ static void arena_step(const unsigned seen) {
     drop_holder(ARENA_HOLDS);
 }
 
-// await_gone, the whole wait (a sliced one only repeats it).
+// await_gone as an owner on a ManagedThread waits (for the mark, then the
+// reap's join; a sliced wait only repeats it); an owner on a plain thread
+// joins at once, the same wait for the end.
 static void owner_waits_for_thread(void) {
     atomic_store_explicit(&waiting, 1, memory_order_seq_cst);
     while (atomic_load_explicit(&thread_gone, memory_order_acquire) == 0) {
@@ -823,8 +827,8 @@ static void* owner(void* argument) {
 
 static void* run(void* argument) {
     (void)argument;
-    // The hook's mark_gone, then a thread_local destructor's release that
-    // the host runs after the hook (arena_release, then the drain's count),
+    // The exit mark's mark_gone, then a destructor's release that the host
+    // runs after it (arena_release, then the drain's count),
     // then the host's end of the thread (the join returns, the handle is
     // signalled).
     atomic_store_explicit(&thread_gone, 1, memory_order_seq_cst);

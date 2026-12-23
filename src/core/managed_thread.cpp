@@ -750,41 +750,29 @@ void finish(Slot& slot, const ManagedThreadState cause) noexcept {
     state::current_flags().managed = tombstone();
 }
 
-// Says the run's thread no longer needs the slot, and wakes an owner
-// waiting for that (POSIX and the web: managed_backend::await_gone). The
-// wake names only the word: the control pages stay committed for the
+// The run's last act on its slot: wait until no preempt is being sent (the
+// Dekker pair with the supervisor's signalling). The thread is marked gone
+// later, by the family's exit mark (POSIX and the web: its gone key's last
+// destructor pass); a thread without one is marked here. Either way the
+// reap that follows waits for the host's own report of the thread's end
+// (the handle, the join), so the thread's thread_local destructors are
+// behind it whatever their order.
+void leave(Slot& slot) noexcept {
+    await_signals(slot);
+    managed_backend::leaving(slot);
+    if (slot.gone_at_exit == 0) mark_gone(slot);
+}
+
+} // namespace
+
+// The wake names only the word: the control pages stay committed for the
 // process's life, so a wake that comes after the slot was freed and taken
-// again is a spurious one.
+// again is a spurious one. Calls nothing that blocks or allocates (the
+// exit mark runs it from a key destructor).
 void mark_gone(Slot& slot) noexcept {
     __atomic_store_n(&slot.thread_gone, 1U, __ATOMIC_SEQ_CST);
     atomic_wait_backend::wake_all(&slot.thread_gone);
 }
-
-// The run's last act on its slot: wait until no preempt is being sent (the
-// Dekker pair with the supervisor's signalling). The thread is marked gone
-// later, when STXlib's thread-exit hook releases its GoneRecord; a thread
-// without the record is marked here. Either way the reap that follows
-// waits for the host's own report of the thread's end (the handle, the
-// join), so the thread's thread_local destructors are behind it whatever
-// their order against the hook.
-void leave(Slot& slot) noexcept {
-    await_signals(slot);
-    managed_backend::leaving(slot);
-    if (slot.gone_by_record == 0) mark_gone(slot);
-}
-
-// The GoneRecord's callbacks (thread_records.hpp): zero-filled is the
-// record's start, and its release, on the ending thread inside STXlib's
-// thread-exit hook, says the thread is gone. The release reads the record
-// only: on macOS the thread's thread_local storage may be gone by then
-// (state.cpp, end_thread).
-void gone_made(GoneRecord* const record) noexcept { static_cast<void>(record); }
-
-void gone_released(GoneRecord* const record) noexcept {
-    if ((*record).slot != nullptr) mark_gone(*(*record).slot);
-}
-
-} // namespace
 
 void root(Slot& slot) noexcept {
     const ManagedThreadState cause = static_cast<ManagedThreadState>(slot.root_kind.load(std::memory_order_relaxed));
@@ -847,19 +835,6 @@ void managed_backend::run_slot(managed::Slot& slot) noexcept {
     slot.stack_low = flags.stack_low;
     slot.stack_high = flags.stack_high;
     slot.heartbeat_ns.store(managed::now_ns(), std::memory_order_relaxed);
-    // The thread's GoneRecord, made before the thread is the run's (so from
-    // the process heap): its release at the thread's end says the thread is
-    // gone. Without it the root's leave says so.
-    const managed::Registry& known = *managed::registry();
-    if (known.gone_record.slot().valid()) {
-        OperationResult<managed::GoneRecord*> made = known.gone_record.get();
-        if (made.succeeded()) {
-            using Made = OperationResult<managed::GoneRecord*>;
-            managed::GoneRecord* const taken = static_cast<Made&&>(made).take_value();
-            (*taken).slot = &slot;
-            slot.gone_by_record = 1;
-        }
-    }
     flags.managed = &slot;
     // The thread's poll words, registered for a condemner
     // (raise_poll_condemn); a new run starts uncondemned unless the condemn
@@ -1069,19 +1044,7 @@ OperationStatus instantiate(const ManagedThreadConfiguration& configuration) noe
             ErrorDetail{.foreign = failure, .message = "the host refused the ManagedThread registry or handlers"});
         return OperationStatus::failure(record);
     }
-    // The GoneRecord type takes one of the process's thread-record types
-    // (thread_records.hpp), registered last, so a refusal leaves nothing
-    // registered; the range stays reserved, as at the refusals above.
-    using Registered = OperationResult<ThreadRecord<GoneRecord>>;
-    Registered gone = ThreadRecord<GoneRecord>::register_type<&gone_made, &gone_released>();
-    if (gone.failed()) {
-        managed_backend::decommit(reserved, page_rounded(sizeof(Registry)));
-        process.managed_instantiating.store(0, std::memory_order_release);
-        return refuse(ErrorKind::limit_exceeded, instantiate_operation, ManagedThreadFailure::thread_record_refused,
-                      "the ManagedThread range needs a thread-record type, and none was left");
-    }
     Registry* const made = ::new (reserved) Registry();
-    (*made).gone_record = static_cast<Registered&&>(gone).take_value();
     (*made).slot_count = configuration.slot_count;
     (*made).slot_bytes = configuration.slot_bytes;
     (*made).slots_base = address_value(reserved) + static_cast<uptr>(registry_bytes);
@@ -1129,7 +1092,8 @@ void reset_slot(Slot& slot) noexcept {
     slot.heap_scope_depth = 0;
     slot.end_word = 0;
     slot.thread_gone = 0;
-    slot.gone_by_record = 0;
+    slot.gone_at_exit = 0;
+    slot.exit_passes.store(0, std::memory_order_relaxed);
     slot.call_depth = 0;
     slot.wake.store(-1, std::memory_order_relaxed);
     ::new (&slot.stop) StopSignal();
@@ -1484,6 +1448,8 @@ ManagedThreadDiagnostics ManagedThread::diagnostics() const noexcept {
     result.crash_code = slot.crash_code.load(std::memory_order_relaxed);
     result.crash_address = slot.crash_address.load(std::memory_order_relaxed);
     result.crash_pc = slot.crash_pc.load(std::memory_order_relaxed);
+    result.thread_gone = __atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE);
+    result.exit_passes = slot.exit_passes.load(std::memory_order_relaxed);
     const u32 overruns = slot.overrun_count.load(std::memory_order_acquire);
     result.overrun_count = overruns;
     const u32 kept = overruns < managed_overrun_capacity ? overruns : static_cast<u32>(managed_overrun_capacity);

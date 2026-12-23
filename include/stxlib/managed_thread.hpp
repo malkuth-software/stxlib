@@ -206,10 +206,6 @@ enum class ManagedThreadFailure : u32 {
     // (owner ruling B, 2026-12-21: "no managedthread- we are ourselves the
     // interface for the shim").
     refused_in_guest = 6,
-    // Instantiation found the process's thread-record types all taken
-    // (thread_records.hpp, thread_record_type_capacity): the range takes
-    // one, its runs' GoneRecord, which says when a run's thread is gone.
-    thread_record_refused = 7,
 };
 
 // The range's shape, fixed at instantiation.
@@ -311,6 +307,14 @@ struct ManagedThreadDiagnostics final {
     i64 crash_code{0};
     uptr crash_address{0};
     uptr crash_pc{0};
+    // The thread's end (await_end): 1 once the run's thread was marked gone
+    // (POSIX and the web: its exit mark's last destructor pass; Windows: its
+    // root's last act, the handle saying the rest), and the exit mark's
+    // destructor passes so far. A thread whose passes stopped short is held
+    // by its content's own key destructors (one that blocks or never ends);
+    // its slot stays held, and neither the supervisor nor a start joins it.
+    u32 thread_gone{0};
+    u32 exit_passes{0};
     // Blocking calls over budget: the count, and the first
     // managed_overrun_capacity of them.
     u32 overrun_count{0};
@@ -390,9 +394,25 @@ public:
     // all of its thread-exit code has run, the C++ runtime's thread_local
     // destructors, every key destructor and DLL thread detach included, in
     // whatever order the host's C runtime keeps them, so what is said here
-    // does not depend on that order. The wait first waits for the run's
-    // GoneRecord (the thread record STXlib's thread-exit hook releases as the
-    // thread ends; managed_thread.cpp), then joins or waits on the handle.
+    // does not depend on that order.
+    // The other reapers, the supervisor and a start, never wait on content:
+    // on POSIX and the web they join a thread only once its exit mark says
+    // it is gone. The mark is the last destructor pass of a key of the run's
+    // own, which re-arms itself on every pass up to the host's last
+    // (PTHREAD_DESTRUCTOR_ITERATIONS; one fewer in a glibc ThreadSanitizer
+    // build, whose own key ends the thread's sanitizer state in the last
+    // pass); POSIX has no portable test for "no other key still holds a
+    // value", so it does not stop sooner. Its mark comes after every other
+    // key destructor that finishes in an earlier pass, and leaves only that
+    // last pass's other destructors and the host's own teardown to the join.
+    // Content whose key destructor blocks (or whose thread never ends) is
+    // never marked: its slot stays held, shown in diagnostics (thread_gone,
+    // exit_passes), and only this owner's wait joins it. An owner on a plain
+    // thread joins without the mark, since it waits on its own run anyway;
+    // an owner on a ManagedThread waits for the mark in slices first, so it
+    // stays condemnable, and a run never marked keeps it waiting. On Windows
+    // every reaper waits on the handle, the supervisor and a start without
+    // blocking.
     // A block still out once the thread has ended (handed to another
     // thread, or leaked by the content) is not waited for: await_end
     // returns, and the slot counts until the block comes back (Memory,
@@ -411,9 +431,9 @@ public:
     // thread_local destructor never returns. Nothing detects it.
     // On a ManagedThread itself the wait is a safe point, met at least
     // every 10 ms (each slice is one host wait), except while it joins: the
-    // join comes after the GoneRecord's release, and lasts only for the
-    // rest of the thread's exit. At once when nothing was started, and when
-    // the wait was done before.
+    // join comes after the exit mark, and lasts only for the rest of the
+    // thread's exit. At once when nothing was started, and when the wait
+    // was done before.
     void await_end() const noexcept;
     // A copy of what was recorded so far.
     [[nodiscard]] ManagedThreadDiagnostics diagnostics() const noexcept;

@@ -61,7 +61,6 @@
 
 #include "core/managed_poll.hpp"
 #include "stxlib/managed_thread.hpp"
-#include "stxlib/thread_records.hpp"
 #include "stxlib/types.hpp"
 
 #include <atomic>
@@ -143,16 +142,6 @@ struct Arena final {
     std::atomic<u32> closing{0};
 };
 
-struct Slot;
-
-// A run's thread's record (thread_records.hpp), made at its start: its
-// release, run by STXlib's thread-exit hook as the thread ends, says the
-// thread is gone (managed_thread.cpp, gone_released). Null until the run
-// names its slot.
-struct GoneRecord final {
-    Slot* slot;
-};
-
 struct Slot final {
     u32 index{0};
     std::atomic<u32> generation{0};
@@ -167,17 +156,24 @@ struct Slot final {
     std::atomic<u32> root_entered{0};
     std::atomic<u32> signalling{0};
     std::atomic<u32> reclaimed_done{0};
-    // 1 once the run's thread is ending: stored by the release of the
-    // thread's GoneRecord, which STXlib's thread-exit hook runs as the
-    // thread ends, or by the root's leave when the thread has no record.
-    // POSIX's and the web's reap joins the thread only once it is set, so
-    // the join waits only for the rest of the exit; their await_gone waits
-    // on it with the host's atomic wait, so a plain word read with __atomic
-    // builtins, as end_word.
+    // 1 once the run's thread is gone but for the last of its exit: stored
+    // by mark_gone, from the family's exit mark (POSIX and the web: the last
+    // destructor pass of the run's gone key, after every other key
+    // destructor of the thread that finishes in an earlier pass) or, when
+    // the thread has none, from the root's leave. POSIX's and the web's
+    // reap joins the thread only once it is set, so a reaper other than the
+    // owner never waits on content; their await_gone waits on it with the
+    // host's atomic wait, so a plain word read with __atomic builtins, as
+    // end_word.
     u32 thread_gone{0};
-    // 1 when the run's thread made its GoneRecord (run_slot), so its leave
-    // leaves thread_gone to the hook. The run's thread only.
-    u32 gone_by_record{0};
+    // 1 when the family armed the thread's exit mark at its start (its
+    // start routine), so leave leaves thread_gone to it. The run's thread
+    // only.
+    u32 gone_at_exit{0};
+    // The exit mark's destructor passes so far (diagnostics: a thread whose
+    // passes stopped short of the host's last never reached it, its content
+    // blocking in an earlier key destructor).
+    std::atomic<u32> exit_passes{0};
     // 1 once the run ended for good (its root's cleanup is done, or it
     // crashed and was abandoned): what ManagedThread::await_end waits on,
     // with the host's atomic wait (hosted/atomic_wait_backend.hpp), so a
@@ -301,13 +297,14 @@ struct Registry final {
     // The supervisor's own count of looks, for the diagnostics of a test
     // that every content thread being stuck does not stop it.
     std::atomic<u64> supervisor_looks{0};
-    // The GoneRecord type, registered at instantiation (written before the
-    // registry is published, then read only); not valid when the
-    // registration was refused, and then every run's leave says it is gone.
-    ThreadRecord<GoneRecord> gone_record{};
 };
 
 static_assert(sizeof(Registry) <= registry_bytes, "the registry fits its pages");
+
+// Says the run's thread no longer needs the slot but for the last of its
+// exit (Slot::thread_gone), and wakes an owner waiting for that; from the
+// family's exit mark or from the root's leave (managed_thread.cpp).
+void mark_gone(Slot& slot) noexcept;
 
 // The published registry, or null before instantiation.
 [[nodiscard]] Registry* registry() noexcept;

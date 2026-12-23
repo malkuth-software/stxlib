@@ -8,8 +8,9 @@
 // The supervisor calls only preempt, reap, cpu_time and sleep_for, none of
 // which takes a lock the content can hold (the family modules say why).
 // reap is the one that may block: on POSIX and the web it joins, but only
-// a thread its GoneRecord already marked gone, so only for the rest of
-// that thread's exit.
+// a thread its exit mark already marked gone (the last destructor pass of
+// the run's own key), so only for the rest of that thread's exit, never for
+// content.
 
 #include "stxlib/clocks.hpp"
 #include "stxlib/error.hpp"
@@ -77,9 +78,8 @@ enum class PreemptStep : u8 {
 // True once the run's operating-system thread has ended, so the slot's
 // stacks may be decommitted: the host's own report (Windows: the handle is
 // signalled, and it is closed here; POSIX and the web: pthread_join has
-// returned, which reap calls once Slot::thread_gone is set, stored as
-// STXlib's thread-exit hook releases the thread's GoneRecord, or by the
-// root's last act when the thread has none). Windows never blocks; POSIX
+// returned, which reap calls once Slot::thread_gone is set, by the
+// family's exit mark or by the root's last act when the thread has none). Windows never blocks; POSIX
 // and the web block only in that join, for the rest of the thread's exit.
 // Called only by the holder of the slot's freeing_holds (core:
 // take_last_steps), and so is cpu_time (core: sample_cpu_time) while the
@@ -87,8 +87,9 @@ enum class PreemptStep : u8 {
 [[nodiscard]] bool reap(managed::Slot& slot) noexcept;
 // Waits until reap would find the thread gone (Windows: ended; POSIX and
 // the web: marked gone, so that reap's join is short): one host wait of at
-// most about `interval` when `timed` (it may end sooner), else until it
-// is. True when it is gone. Never closes
+// most about `interval` when `timed` (it may end sooner). Untimed, until the
+// thread has ended (POSIX and the web: the join itself, mark or no mark).
+// True when it is gone. Never closes
 // anything; called only by the holder of the slot's freeing_holds (an
 // owner in ManagedThread::await_end), so on Windows the handle it waits on
 // stays open under the wait. Takes no lock.
