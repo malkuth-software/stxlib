@@ -1182,7 +1182,9 @@ OperationStatus ManagedThread::start(const Entry entry, void* const context,
     slot.context = context;
     slot.reclaimed = reclaimed_;
     slot.budget = budget;
-    slot.holders.store(managed::owner_holds | managed::run_holds, std::memory_order_relaxed);
+    // Release: a taker whose claim reads these holders (free_finished)
+    // reads this run's reset fields, never the last run's.
+    slot.holders.store(managed::owner_holds | managed::run_holds, std::memory_order_release);
     slot.started_ns.store(managed::now_ns(), std::memory_order_relaxed);
     slot.heartbeat_ns.store(managed::now_ns(), std::memory_order_relaxed);
     slot.state.store(static_cast<u8>(ManagedThreadState::running), std::memory_order_relaxed);
@@ -1190,7 +1192,8 @@ OperationStatus ManagedThread::start(const Entry entry, void* const context,
     const bool wake = managed_backend::make_condemn_wake(slot);
     if (!wake || !managed_backend::start(slot, managed::run_stack_bytes, failure)) {
         if (wake) managed::release_wake(slot);
-        slot.holders.store(managed::owner_holds, std::memory_order_relaxed);
+        // A taker's freeing hold, if one came in, is kept.
+        static_cast<void>(slot.holders.fetch_and(~managed::run_holds, std::memory_order_acq_rel));
         static_cast<void>(managed::drop_holder(slot, managed::owner_holds));
         const ErrorRecord record =
             ErrorRecord::make(ErrorKind::limit_exceeded, managed::start_operation,
