@@ -35,6 +35,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <optional>
 #include <thread>
@@ -547,17 +548,24 @@ void open_refusals() {
     CHECK(opened.succeeded());
 }
 
+// Each test's name before it runs, so a run that stops or is stopped
+// shows where (checks print only when they fail).
+void run(const char* const name, void (*const test)()) {
+    std::fprintf(stderr, "stxlib_audio_layers_tests: %s\n", name);
+    test();
+}
+
 } // namespace
 
 int main() {
-    samples_round_trip();
-    channels_mapped();
-    ring_two_threads();
-    inventory_policy();
-    inventory_on_null();
-    fixed_blocks();
-    duplex_drift();
-    blocking_streams();
-    open_refusals();
+    run("samples_round_trip", &samples_round_trip);
+    run("channels_mapped", &channels_mapped);
+    run("ring_two_threads", &ring_two_threads);
+    run("inventory_policy", &inventory_policy);
+    run("inventory_on_null", &inventory_on_null);
+    run("fixed_blocks", &fixed_blocks);
+    run("duplex_drift", &duplex_drift);
+    run("blocking_streams", &blocking_streams);
+    run("open_refusals", &open_refusals);
     return stxlib_tests::finish("stxlib_audio_layers_tests");
 }
