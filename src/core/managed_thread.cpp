@@ -549,6 +549,14 @@ bool free_finished(Registry& known, Slot& slot) noexcept {
     return result;
 }
 
+// The run has ended for good: an owner in ManagedThread::await_end is
+// woken. The slot is not reused under it (its owner holds it), and the
+// control pages stay committed for the process's life.
+void tell_end(Slot& slot) noexcept {
+    __atomic_store_n(&slot.end_word, 1U, __ATOMIC_RELEASE);
+    atomic_wait_backend::wake_all(&slot.end_word);
+}
+
 // The final state of a run that reached its root: the cause it was jumped
 // with, or, after the entry returned, ended unless a condemn won first.
 ManagedThreadState settle(Slot& slot, const ManagedThreadState cause) noexcept {
@@ -622,6 +630,7 @@ void finish(Slot& slot, const ManagedThreadState cause) noexcept {
     slot.finished_ns.store(now_ns(), std::memory_order_relaxed);
     release_wake(slot);
     slot.reclaimed_done.store(1, std::memory_order_seq_cst);
+    tell_end(slot);
     state::current_flags().managed = tombstone();
 }
 
@@ -683,6 +692,7 @@ bool abandon_crash(Slot& slot, const i64 code, const uptr address, const uptr pc
     slot.reason.store(static_cast<u8>(ManagedThreadReason::crash), std::memory_order_relaxed);
     slot.finished_ns.store(now_ns(), std::memory_order_relaxed);
     slot.state.store(static_cast<u8>(ManagedThreadState::crashed_abandoned), std::memory_order_release);
+    tell_end(slot);
     return true;
 }
 
@@ -954,6 +964,7 @@ void reset_slot(Slot& slot) noexcept {
     slot.words.foreign_depth.store(0, std::memory_order_relaxed);
     slot.words.foreign_locks.store(0, std::memory_order_relaxed);
     slot.heap_scope_depth = 0;
+    slot.end_word = 0;
     slot.call_depth = 0;
     slot.wake.store(-1, std::memory_order_relaxed);
     ::new (&slot.stop) StopSignal();
@@ -1059,6 +1070,15 @@ Slot* take_slot(Registry& known) noexcept {
 } // namespace
 
 } // namespace managed
+
+namespace {
+
+// A run's wait for a RobustMutex or for another run's end is cut into
+// slices of this (a wait region: the host's wait is never jumped out of),
+// so a condemn is met within one.
+constexpr Duration robust_wait_slice = Duration::milliseconds(10);
+
+} // namespace
 
 // ---- the public interface ---------------------------------------------------
 
@@ -1225,6 +1245,23 @@ bool ManagedThread::let_go() const noexcept {
     return result;
 }
 
+void ManagedThread::await_end() const noexcept {
+    if (slot_ == no_slot) return;
+    managed::Slot& slot = managed::slot_at(*managed::registry(), slot_);
+    if (slot.generation.load(std::memory_order_acquire) != generation_) return;
+    // As RobustMutex::lock: a ManagedThread waits in slices, inside a
+    // SafeRegion, so a condemn takes it here.
+    managed::Slot* const own = managed::current_slot();
+    while (__atomic_load_n(&slot.end_word, __ATOMIC_ACQUIRE) == 0) {
+        if (own != nullptr) {
+            const managed::SafeRegion region(managed::SafeRegion::Kind::wait);
+            static_cast<void>(atomic_wait_backend::wait(&slot.end_word, 0U, true, robust_wait_slice));
+        } else {
+            static_cast<void>(atomic_wait_backend::wait(&slot.end_word, 0U, false, Duration()));
+        }
+    }
+}
+
 ManagedThreadDiagnostics ManagedThread::diagnostics() const noexcept {
     ManagedThreadDiagnostics result{};
     if (slot_ == no_slot) return result;
@@ -1340,15 +1377,6 @@ ManagedCallBudget::~ManagedCallBudget() {
 // Drepper's three-state lock ("Futexes Are Tricky", mutex 2) over the
 // atomic wait (hosted/atomic_wait_backend.hpp), so any thread, the root's
 // included, may let it go.
-namespace {
-
-// A run's wait for a RobustMutex is cut into slices of this (a wait
-// region: the host's wait is never jumped out of), so a condemn is met
-// within one.
-constexpr Duration robust_wait_slice = Duration::milliseconds(10);
-
-} // namespace
-
 // On a run, taking the word and registering the holder are one critical
 // step, so nothing takes the run between them (a lock taken unregistered
 // would never be broken); the wait between tries is a wait region, so a

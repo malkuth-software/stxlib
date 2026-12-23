@@ -363,6 +363,13 @@ public:
     // (abandoned_unsafe, unkillable_abandoned, crashed_abandoned). Nothing
     // waits on a run past this.
     [[nodiscard]] bool let_go() const noexcept;
+    // Blocks until the run has ended for good: its root ran (it returned, or
+    // was killed at a safe point, and was reclaimed) or it crashed and was
+    // abandoned. A join, for an owner whose run said it has nothing left but
+    // to return; a run that never returns is never waited for here, but
+    // condemned (condemn, the destructor). On a ManagedThread itself the wait
+    // is a safe point. At once when nothing was started.
+    void await_end() const noexcept;
     // A copy of what was recorded so far.
     [[nodiscard]] ManagedThreadDiagnostics diagnostics() const noexcept;
 

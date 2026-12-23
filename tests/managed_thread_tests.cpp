@@ -280,6 +280,36 @@ void crash_is_abandoned() {
     }
 }
 
+// The class: await_end returns for every way a run ends for good (it
+// returned, it was killed at a safe point, it crashed and was abandoned),
+// and by then the run is let go, so the owner's release condemns nothing.
+void await_end_returns_at_every_end() {
+    {
+        Spin spin;
+        ManagedThread thread;
+        CHECK(thread.start(&returns, &spin, ManagedThreadBudget{}).succeeded());
+        thread.await_end();
+        CHECK(thread.state() == ManagedThreadState::ended);
+    }
+    {
+        Spin spin;
+        ManagedThread thread;
+        CHECK(thread.start(&sleeps_forever, &spin, ManagedThreadBudget{}).succeeded());
+        CHECK(wait_flag(spin.reached));
+        thread.condemn();
+        thread.await_end();
+        CHECK(thread.state() == ManagedThreadState::killed);
+    }
+    {
+        ManagedThread thread;
+        CHECK(thread.start(&faults, nullptr, ManagedThreadBudget{}).succeeded());
+        thread.await_end();
+        CHECK(thread.state() == ManagedThreadState::crashed_abandoned);
+    }
+    ManagedThread unstarted;
+    unstarted.await_end();
+}
+
 struct Blocked final {
     std::atomic<int> reached{0};
 };
@@ -640,6 +670,7 @@ int main() {
 #if !defined(__EMSCRIPTEN__)
     // Last: an abandoned crash keeps its slot for the process's life.
     crash_is_abandoned();
+    await_end_returns_at_every_end();
     plain_lock_left_by_a_crash_is_torn();
 #endif
     return stxlib_tests::finish("managed_thread");

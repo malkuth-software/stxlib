@@ -155,6 +155,11 @@ struct Slot final {
     std::atomic<u32> signalling{0};
     std::atomic<u32> reclaimed_done{0};
     std::atomic<u32> thread_gone{0};
+    // 1 once the run ended for good (its root's cleanup is done, or it
+    // crashed and was abandoned): what ManagedThread::await_end waits on,
+    // with the host's atomic wait (hosted/atomic_wait_backend.hpp), so a
+    // plain word read with __atomic builtins, as RobustMutex's.
+    u32 end_word{0};
     // Windows: a ResumeThread the supervisor could not complete; it retries
     // before anything else (the run is never left suspended silently).
     std::atomic<u32> suspended_stuck{0};
