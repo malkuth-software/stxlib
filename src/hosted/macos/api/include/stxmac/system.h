@@ -140,6 +140,8 @@ struct _xlocale;
 
 struct addrinfo;
 
+struct au_token;
+
 struct dirent;
 
 #if !defined(__OBJC__)
@@ -296,11 +298,15 @@ union wait;
 
 #define AF_UNSPEC 0
 
+#define AT_EACCESS 16
+
 #define AT_FDCWD (-2)
 
 #define AT_REMOVEDIR 128
 
 #define AT_SYMLINK_NOFOLLOW 32
+
+#define B0 0
 
 #define BIG_ENDIAN 4321
 
@@ -374,6 +380,10 @@ union wait;
 
 #define COPYFILE_DATA 8
 
+#define COPYFILE_METADATA 7
+
+#define CSIZE 768
+
 #define CTLFLAG_WR 0x40000000
 
 #define CTLTYPE 15
@@ -383,6 +393,8 @@ union wait;
 #define CTLTYPE_STRING 3
 
 #define CTL_KERN 1
+
+#define CTL_MACHDEP 7
 
 #define CTL_MAXNAME 12
 
@@ -664,7 +676,13 @@ union wait;
 
 #define INFINITY __builtin_inff()
 
+#define INT16_MAX 32767
+
+#define INT16_MIN (-32768)
+
 #define INT32_MAX 0x7fffffff
+
+#define INT32_MIN (-2147483647 - 1)
 
 #define INT64_MAX 0x7fffffffffffffffll
 
@@ -743,6 +761,8 @@ union wait;
 #define MAP_NORESERVE 64
 
 #define MAP_PRIVATE 2
+
+#define MAP_SHARED 1
 
 #define MATH_ERREXCEPT 2
 
@@ -1030,11 +1050,23 @@ union wait;
 
 #define PTHREAD_MUTEX_RECURSIVE 2
 
+#if defined(__aarch64__)
+#define PTHREAD_STACK_MIN 16384
+#elif defined(__x86_64__)
+#define PTHREAD_STACK_MIN 8192
+#endif
+
+#define PTRDIFF_MAX 0x7fffffffffffffffl
+
 #define RAND_MAX 0x7fffffff
 
 #define RB_AUTOBOOT 0
 
 #define RB_HALT 8
+
+#define RENAME_SWAP 2
+
+#define RLIMIT_NOFILE 8
 
 #define RLIMIT_STACK 3
 
@@ -1316,13 +1348,23 @@ union wait;
 
 #define TMP_MAX 0x1269ae40
 
+#define UINT16_MAX 65535
+
 #define UINT32_MAX 0xffffffffu
 
 #define UINT64_MAX 0xffffffffffffffffull
 
+#define UINT8_MAX 255
+
 #define UINTPTR_MAX 0xfffffffffffffffful
 
+#define UTIME_NOW (-1)
+
 #define UTIME_OMIT (-2)
+
+#define VMIN 16
+
+#define VTIME 17
 
 #define WEOF (-1)
 
@@ -1332,11 +1374,21 @@ union wait;
 
 #define WNOWAIT 32
 
+#define W_OK 2
+
 #define XUCRED_VERSION 0
 
 #define X_OK 1
 
+#define Z_BEST_COMPRESSION 9
+
+#define Z_BINARY 0
+
 #define Z_BUF_ERROR (-5)
+
+#define Z_DATA_ERROR (-3)
+
+#define Z_DEFAULT_COMPRESSION (-1)
 
 #define Z_DEFAULT_STRATEGY 0
 
@@ -1348,7 +1400,13 @@ union wait;
 
 #define Z_HUFFMAN_ONLY 2
 
+#define Z_NO_COMPRESSION 0
+
+#define Z_NO_FLUSH 0
+
 #define Z_OK 0
+
+#define Z_PARTIAL_FLUSH 1
 
 #define Z_STREAM_END 1
 
@@ -1521,6 +1579,9 @@ struct _telldir {
 };
 
 struct _xlocale {
+};
+
+struct au_token {
 };
 
 #if !defined(__OBJC__)
@@ -2449,6 +2510,15 @@ typedef __darwin_pthread_rwlock_t pthread_rwlock_t;
 
 typedef __darwin_pthread_t pthread_t;
 
+typedef enum : unsigned int {
+    QOS_CLASS_USER_INTERACTIVE = 33,
+    QOS_CLASS_USER_INITIATED = 25,
+    QOS_CLASS_DEFAULT = 21,
+    QOS_CLASS_UTILITY = 17,
+    QOS_CLASS_BACKGROUND = 9,
+    QOS_CLASS_UNSPECIFIED = 0,
+} qos_class_t;
+
 typedef __uint64_t rlim_t;
 
 struct rlimit {
@@ -2562,6 +2632,8 @@ struct thread_basic_info {
     integer_t sleep_time;
 };
 
+typedef struct au_token token_t;
+
 typedef unsigned int uInt;
 
 typedef unsigned long uLong;
@@ -2571,6 +2643,8 @@ typedef uLong uLongf;
 typedef unsigned char u_char;
 
 typedef unsigned int u_int;
+
+typedef unsigned int u_int32_t;
 
 typedef unsigned short u_short;
 
@@ -3051,6 +3125,8 @@ extern int deflate(z_streamp, int);
 
 extern int deflateEnd(z_streamp);
 
+extern int deflateParams(z_streamp, int, int);
+
 extern int deflateReset(z_streamp);
 
 extern double difftime(time_t, time_t);
@@ -3181,6 +3257,8 @@ extern float erff(float);
 
 extern long double erfl(long double);
 
+extern int execv(const char *, char *const *);
+
 extern int execve(const char *, char *const *, char *const *);
 
 extern void exit(int) __attribute__((noreturn));
@@ -3209,9 +3287,13 @@ extern float fabsf(float);
 
 extern long double fabsl(long double);
 
+extern int faccessat(int, const char *, int, int);
+
 extern int fchmod(int, mode_t);
 
 extern int fchmodat(int, const char *, mode_t, int);
+
+extern int fchown(int, uid_t, gid_t);
 
 extern int fclose(FILE *);
 
@@ -3273,11 +3355,15 @@ extern wint_t fgetwc(FILE *);
 
 extern wchar_t *fgetws(wchar_t *, int, FILE *);
 
+extern ssize_t fgetxattr(int, const char *, void *, size_t, u_int32_t, int);
+
 extern int fileno(FILE *);
 
 #if defined(__x86_64__)
 extern int finite(double);
 #endif
+
+extern ssize_t flistxattr(int, char *, size_t, int);
 
 extern int flock(int, int);
 
@@ -3350,6 +3436,8 @@ extern int fseek(FILE *, long, int);
 extern int fseeko(FILE *, off_t, int);
 
 extern int fsetpos(FILE *, const fpos_t *);
+
+extern int fsetxattr(int, const char *, const void *, size_t, u_int32_t, int);
 
 #if defined(__aarch64__)
 extern int fstat(int, struct stat *);
@@ -3427,9 +3515,13 @@ extern int getifaddrs(struct ifaddrs **);
 
 extern ssize_t getline(char **, size_t *, FILE *);
 
+extern int getopt(int, char *const *, const char *);
+
 extern int getpeereid(int, uid_t *, gid_t *);
 
 extern pid_t getpid(void);
+
+extern struct passwd *getpwuid(uid_t);
 
 extern int getpwuid_r(uid_t, struct passwd *, char *, size_t, struct passwd **);
 
@@ -3606,6 +3698,8 @@ extern float lgammaf(float);
 extern long double lgammal(long double);
 
 extern int link(const char *, const char *);
+
+extern int linkat(int, const char *, int, const char *, int);
 
 extern int listen(int, int);
 
@@ -3831,6 +3925,8 @@ extern int posix_memalign(void **, size_t, size_t);
 
 extern int posix_spawn(pid_t *, const char *, const posix_spawn_file_actions_t *, const posix_spawnattr_t *, char *const *, char *const *);
 
+extern int posix_spawn_file_actions_addclose(posix_spawn_file_actions_t *, int);
+
 extern int posix_spawn_file_actions_adddup2(posix_spawn_file_actions_t *, int, int);
 
 extern int posix_spawn_file_actions_addinherit_np(posix_spawn_file_actions_t *, int);
@@ -3862,6 +3958,12 @@ extern long double powl(long double, long double);
 extern ssize_t pread(int, void *, size_t, off_t);
 
 extern int printf(const char *, ...);
+
+#if defined(__aarch64__)
+extern int pselect(int, fd_set *, fd_set *, fd_set *, const struct timespec *, const sigset_t *);
+#elif defined(__x86_64__)
+extern int pselect(int, fd_set *, fd_set *, fd_set *, const struct timespec *, const sigset_t *) __asm__("_pselect$1050");
+#endif
 
 extern int pthread_attr_destroy(pthread_attr_t *);
 
@@ -3945,7 +4047,11 @@ extern int pthread_rwlock_wrlock(pthread_rwlock_t *);
 
 extern pthread_t pthread_self(void);
 
+extern int pthread_set_qos_class_self_np(qos_class_t, int);
+
 extern int pthread_setcancelstate(int, int *);
+
+extern int pthread_setname_np(const char *);
 
 extern int pthread_setschedparam(pthread_t, int, const struct sched_param *);
 
@@ -4010,6 +4116,8 @@ extern float remquof(float, float, int *);
 extern long double remquol(long double, long double, int *);
 
 extern int rename(const char *, const char *);
+
+extern int renameatx_np(int, const char *, int, const char *, unsigned int);
 
 extern void rewind(FILE *);
 
@@ -4111,6 +4219,8 @@ extern int sigemptyset(sigset_t *);
 
 extern int sigfillset(sigset_t *);
 
+extern int sigismember(const sigset_t *, int);
+
 extern void siglongjmp(int *, int) __attribute__((noreturn));
 
 extern __typeof__(void (*(int, void (*)(int)))(int)) signal;
@@ -4119,11 +4229,15 @@ extern __typeof__(void (*(int, void (*)(int)))(int)) signal;
 extern double significand(double);
 #endif
 
+extern int sigpending(sigset_t *);
+
 extern int sigprocmask(int, const sigset_t *, sigset_t *);
 
 extern int sigsetjmp(int *, int);
 
 extern int sigsuspend(const sigset_t *);
+
+extern int sigwait(const sigset_t *, int *);
 
 extern double sin(double);
 
@@ -4541,6 +4655,16 @@ extern const struct dispatch_source_type_s _dispatch_source_type_timer;
 
 extern mach_port_t mach_task_self_;
 
+extern char *optarg;
+
+extern int opterr;
+
+extern int optind;
+
+extern int optopt;
+
+extern int optreset;
+
 extern vm_size_t vm_page_size;
 
 #define CLOCK_MONOTONIC ((clockid_t)6)
@@ -4574,6 +4698,10 @@ extern vm_size_t vm_page_size;
 #define stdout __stdoutp
 
 #define EV_SET(stxmac_p, stxmac_a0, stxmac_a1, stxmac_a2, stxmac_a3, stxmac_a4, stxmac_a5) do { struct kevent *stxmac_q = (stxmac_p); (*stxmac_q).ident = (stxmac_a0); (*stxmac_q).filter = (stxmac_a1); (*stxmac_q).flags = (stxmac_a2); (*stxmac_q).fflags = (stxmac_a3); (*stxmac_q).data = (stxmac_a4); (*stxmac_q).udata = (stxmac_a5); } while (0)
+
+#define FD_SET(stxmac_n, stxmac_p) do { unsigned int stxmac_i = (unsigned int)(stxmac_n); unsigned char *stxmac_b = (unsigned char *)(stxmac_p); if (stxmac_i < 8 * sizeof(struct fd_set)) { stxmac_b[stxmac_i >> 3] |= (unsigned char)(1u << (stxmac_i & 7)); } } while (0)
+
+#define FD_ZERO(stxmac_p) __builtin_memset((stxmac_p), 0, sizeof(struct fd_set))
 
 #define MB_CUR_MAX ((size_t)___mb_cur_max())
 
@@ -4621,7 +4749,27 @@ extern vm_size_t vm_page_size;
 #define __darwin_arm_thread_state64_get_sp(state) ((state).__sp)
 #endif
 
+#ifndef __cplusplus
+#define isfinite(stxmac_x) __builtin_isfinite(stxmac_x)
+#endif
+
+#ifndef __cplusplus
+#define isinf(stxmac_x) __builtin_isinf(stxmac_x)
+#endif
+
+#ifndef __cplusplus
+#define isnan(stxmac_x) __builtin_isnan(stxmac_x)
+#endif
+
+#ifndef __cplusplus
+#define isnormal(stxmac_x) __builtin_isnormal(stxmac_x)
+#endif
+
 #define mach_task_self() mach_task_self_
+
+#ifndef __cplusplus
+#define signbit(stxmac_x) __builtin_signbit(stxmac_x)
+#endif
 
 #if defined(__OBJC__)
 static inline dispatch_queue_main_t dispatch_get_main_queue(void) {

@@ -42,7 +42,8 @@
    "int": "typeof(int)",
    "int32_t": "typeof(int32_t)",
    "short": "typeof(short)",
-   "uint32_t": "typeof(uint32_t)"
+   "uint32_t": "typeof(uint32_t)",
+   "unsigned int": "typeof(unsigned int)"
   },
   "encodings": {
    "CADisplayLink class + displayLinkWithTarget:selector:": "@32@0:8@16:24",
@@ -86,6 +87,7 @@
    "CALayer class - transform": "{CATransform3D=dddddddddddddddd}16@0:8",
    "CALayer class - zPosition": "d16@0:8",
    "CAMediaTiming protocol - duration": "d16@0:8",
+   "CAMediaTiming protocol - speed": "f16@0:8",
    "CATransaction class + begin": "v16@0:8",
    "CATransaction class + commit": "v16@0:8",
    "CATransaction class + flush": "v16@0:8",
@@ -154,6 +156,7 @@
    "NSAccessibilityElement protocol - accessibilityIdentifier": "@16@0:8",
    "NSAccessibilityElement protocol - accessibilityParent": "@16@0:8",
    "NSAccessibilityElement protocol - isAccessibilityFocused": "B16@0:8",
+   "NSAccessibilityImage protocol - accessibilityLabel": "@16@0:8",
    "NSAccessibilityNavigableStaticText protocol - accessibilityFrameForRange:": "{CGRect={CGPoint=dd}{CGSize=dd}}32@0:8{_NSRange=QQ}16",
    "NSAccessibilityNavigableStaticText protocol - accessibilityLineForIndex:": "q24@0:8q16",
    "NSAccessibilityNavigableStaticText protocol - accessibilityRangeForLine:": "{_NSRange=QQ}24@0:8q16",
@@ -211,6 +214,7 @@
    "NSApplication class - isRunning": "B16@0:8",
    "NSApplication class - keyWindow": "@16@0:8",
    "NSApplication class - mainMenu": "@16@0:8",
+   "NSApplication class - mainWindow": "@16@0:8",
    "NSApplication class - modalWindow": "@16@0:8",
    "NSApplication class - nextEventMatchingMask:untilDate:inMode:dequeue:": "@44@0:8Q16@24@32B40",
    "NSApplication class - occlusionState": "Q16@0:8",
@@ -265,15 +269,18 @@
    "NSArray class - removeObserver:forKeyPath:context:": "v40@0:8@16@24^v32",
    "NSArray class - removeObserver:fromObjectsAtIndexes:forKeyPath:": "v40@0:8@16@24@32",
    "NSArray class - removeObserver:fromObjectsAtIndexes:forKeyPath:context:": "v48@0:8@16@24@32^v40",
+   "NSArray class - writeToFile:atomically:": "B28@0:8@16B24",
    "NSAttributedString class - attribute:atIndex:effectiveRange:": "@40@0:8@16Q24^{_NSRange=QQ}32",
    "NSAttributedString class - attribute:atIndex:longestEffectiveRange:inRange:": "@56@0:8@16Q24^{_NSRange=QQ}32{_NSRange=QQ}40",
    "NSAttributedString class - drawInRect:": "v48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16",
+   "NSAttributedString class - initWithData:options:documentAttributes:error:": "@48@0:8@16@24^@32^@40",
    "NSAttributedString class - initWithString:": "",
    "NSAttributedString class - initWithString:attributes:": "",
    "NSAttributedString class - length": "Q16@0:8",
    "NSAttributedString class - size": "{CGSize=dd}16@0:8",
    "NSAttributedString class - string": "@16@0:8",
    "NSBitmapImageRep class + imageRepWithData:": "@24@0:8@16",
+   "NSBitmapImageRep class - TIFFRepresentation": "@16@0:8",
    "NSBitmapImageRep class - bitmapData": "*16@0:8",
    "NSBitmapImageRep class - bitmapFormat": "Q16@0:8",
    "NSBitmapImageRep class - bitsPerPixel": "q16@0:8",
@@ -282,7 +289,9 @@
    "NSBitmapImageRep class - initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bitmapFormat:bytesPerRow:bitsPerPixel:": "@96@0:8^*16q24q32q40q48B56B60@64Q72q80q88",
    "NSBitmapImageRep class - initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bytesPerRow:bitsPerPixel:": "@88@0:8^*16q24q32q40q48B56B60@64q72q80",
    "NSBitmapImageRep class - initWithCGImage:": "@24@0:8^{CGImage=}16",
+   "NSBitmapImageRep class - initWithData:": "@24@0:8@16",
    "NSBitmapImageRep class - isPlanar": "B16@0:8",
+   "NSBitmapImageRep class - representationUsingType:properties:": "@32@0:8Q16@24",
    "NSBitmapImageRep class - samplesPerPixel": "q16@0:8",
    "NSBundle class + bundleWithPath:": "@24@0:8@16",
    "NSBundle class + mainBundle": "@16@0:8",
@@ -395,7 +404,10 @@
    "NSData class - bytes": "r^v16@0:8",
    "NSData class - description": "@16@0:8",
    "NSData class - initWithBytes:length:": "@32@0:8r^v16Q24",
+   "NSData class - initWithData:": "@24@0:8@16",
    "NSData class - length": "Q16@0:8",
+   "NSData class - writeToFile:atomically:": "B28@0:8@16B24",
+   "NSData class - writeToFile:options:error:": "B40@0:8@16Q24^@32",
    "NSDate class + date": "@16@0:8",
    "NSDate class + dateWithTimeIntervalSinceNow:": "@24@0:8d16",
    "NSDate class + distantFuture": "@16@0:8",
@@ -410,9 +422,11 @@
    "NSDictionary class - count": "Q16@0:8",
    "NSDictionary class - countByEnumeratingWithState:objects:count:": "Q40@0:8^{?=Q^@^Q[5Q]}16^@24Q32",
    "NSDictionary class - description": "@16@0:8",
+   "NSDictionary class - fileSize": "Q16@0:8",
    "NSDictionary class - init": "@16@0:8",
    "NSDictionary class - objectForKey:": "@24@0:8@16",
    "NSDictionary class - objectForKeyedSubscript:": "@24@0:8@16",
+   "NSDictionary class - writeToFile:atomically:": "B28@0:8@16B24",
    "NSDraggingDestination protocol - draggingEntered:": "Q24@0:8@16",
    "NSDraggingDestination protocol - draggingExited:": "v24@0:8@16",
    "NSDraggingDestination protocol - draggingUpdated:": "Q24@0:8@16",
@@ -436,6 +450,7 @@
    "NSDraggingSource protocol - draggingSession:sourceOperationMaskForDraggingContext:": "Q32@0:8@16q24",
    "NSDraggingSource protocol - draggingSession:willBeginAtPoint:": "v40@0:8@16{CGPoint=dd}24",
    "NSError class - code": "q16@0:8",
+   "NSError class - localizedDescription": "@16@0:8",
    "NSError class - userInfo": "@16@0:8",
    "NSEvent class + doubleClickInterval": "d16@0:8",
    "NSEvent class + isMouseCoalescingEnabled": "B16@0:8",
@@ -469,6 +484,7 @@
    "NSEvent class - timestamp": "d16@0:8",
    "NSEvent class - type": "Q16@0:8",
    "NSEvent class - uniqueID": "Q16@0:8",
+   "NSEvent class - userData": "^v16@0:8",
    "NSEvent class - window": "@16@0:8",
    "NSEvent class - windowNumber": "q16@0:8",
    "NSException class + raise:format:": "v32@0:8@16@24",
@@ -488,6 +504,7 @@
    "NSGraphicsContext class - CGContext": "^{CGContext=}16@0:8",
    "NSGraphicsContext class - attributes": "@16@0:8",
    "NSGraphicsContext class - isFlipped": "B16@0:8",
+   "NSImage class - TIFFRepresentation": "@16@0:8",
    "NSImage class - addRepresentation:": "v24@0:8@16",
    "NSImage class - backgroundColor": "@16@0:8",
    "NSImage class - delegate": "@16@0:8",
@@ -495,6 +512,8 @@
    "NSImage class - drawInRect:fromRect:operation:fraction:": "v96@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16{CGRect={CGPoint=dd}{CGSize=dd}}48Q80d88",
    "NSImage class - drawInRect:fromRect:operation:fraction:respectFlipped:hints:": "v108@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16{CGRect={CGPoint=dd}{CGSize=dd}}48Q80d88B96@100",
    "NSImage class - initWithCGImage:size:": "@40@0:8^{CGImage=}16{CGSize=dd}24",
+   "NSImage class - initWithData:": "@24@0:8@16",
+   "NSImage class - initWithPasteboard:": "@24@0:8@16",
    "NSImage class - initWithSize:": "@32@0:8{CGSize=dd}16",
    "NSImage class - isFlipped": "B16@0:8",
    "NSImage class - isValid": "B16@0:8",
@@ -513,6 +532,8 @@
    "NSImageRep class - pixelsHigh": "q16@0:8",
    "NSImageRep class - pixelsWide": "q16@0:8",
    "NSImageRep class - size": "{CGSize=dd}16@0:8",
+   "NSImageView class - image": "@16@0:8",
+   "NSImageView class - isEditable": "B16@0:8",
    "NSMenu class - addItem:": "v24@0:8@16",
    "NSMenu class - addItemWithTitle:action:keyEquivalent:": "@40@0:8@16:24@32",
    "NSMenu class - autoenablesItems": "B16@0:8",
@@ -537,6 +558,7 @@
    "NSMenuItem class - keyEquivalent": "@16@0:8",
    "NSMenuItem class - menu": "@16@0:8",
    "NSMenuItem class - mnemonic": "@16@0:8",
+   "NSMenuItem class - parentItem": "@16@0:8",
    "NSMenuItem class - state": "q16@0:8",
    "NSMenuItem class - submenu": "@16@0:8",
    "NSMenuItem class - tag": "q16@0:8",
@@ -613,6 +635,7 @@
    "NSObject class - bind:toObject:withKeyPath:options:": "v48@0:8@16@24@32@40",
    "NSObject class - copy": "@16@0:8",
    "NSObject class - dealloc": "v16@0:8",
+   "NSObject class - finalize": "v16@0:8",
    "NSObject class - init": "@16@0:8",
    "NSObject class - layer:shouldInheritContentsScale:fromWindow:": "",
    "NSObject class - methodSignatureForSelector:": "@24@0:8:16",
@@ -778,11 +801,14 @@
    "NSSet class - count": "Q16@0:8",
    "NSSet class - description": "@16@0:8",
    "NSSet class - init": "@16@0:8",
+   "NSSet class - member:": "@24@0:8@16",
    "NSSet class - removeObserver:forKeyPath:": "v32@0:8@16@24",
    "NSSet class - removeObserver:forKeyPath:context:": "v40@0:8@16@24^v32",
    "NSSound class + soundNamed:": "@24@0:8@16",
    "NSSound class - delegate": "@16@0:8",
    "NSSound class - duration": "d16@0:8",
+   "NSSound class - initWithData:": "@24@0:8@16",
+   "NSSound class - initWithPasteboard:": "@24@0:8@16",
    "NSSound class - name": "@16@0:8",
    "NSSound class - pause": "B16@0:8",
    "NSSound class - play": "B16@0:8",
@@ -792,13 +818,16 @@
    "NSStackView class + stackViewWithViews:": "@24@0:8@16",
    "NSStackView class - alignment": "q16@0:8",
    "NSStackView class - delegate": "@16@0:8",
+   "NSStackView class - distribution": "q16@0:8",
    "NSStackView class - edgeInsets": "{NSEdgeInsets=dddd}16@0:8",
    "NSStackView class - orientation": "q16@0:8",
    "NSStackView class - spacing": "d16@0:8",
    "NSStackView class - views": "@16@0:8",
    "NSStandardKeyBindingResponding protocol - complete:": "v24@0:8@16",
    "NSStandardKeyBindingResponding protocol - doCommandBySelector:": "v24@0:8:16",
+   "NSStandardKeyBindingResponding protocol - indent:": "v24@0:8@16",
    "NSStandardKeyBindingResponding protocol - insertText:": "v24@0:8@16",
+   "NSStandardKeyBindingResponding protocol - transpose:": "v24@0:8@16",
    "NSStatusBar class + systemStatusBar": "@16@0:8",
    "NSStatusBar class - isVertical": "B16@0:8",
    "NSStatusBar class - removeStatusItem:": "v24@0:8@16",
@@ -834,11 +863,15 @@
    "NSString class - hash": "Q16@0:8",
    "NSString class - init": "@16@0:8",
    "NSString class - initWithBytes:length:encoding:": "",
+   "NSString class - initWithData:encoding:": "@32@0:8@16Q24",
    "NSString class - initWithString:": "@24@0:8@16",
    "NSString class - isEqualToString:": "B24@0:8@16",
    "NSString class - lastPathComponent": "@16@0:8",
    "NSString class - length": "Q16@0:8",
    "NSString class - lengthOfBytesUsingEncoding:": "Q24@0:8Q16",
+   "NSString class - writeToFile:atomically:": "B28@0:8@16B24",
+   "NSString class - writeToFile:atomically:encoding:error:": "B44@0:8@16B24Q28^@36",
+   "NSTextContent protocol - contentType": "@16@0:8",
    "NSTextField class + labelWithString:": "@24@0:8@16",
    "NSTextField class - acceptsFirstResponder": "B16@0:8",
    "NSTextField class - backgroundColor": "@16@0:8",
@@ -902,6 +935,7 @@
    "NSURL class - path": "@16@0:8",
    "NSURL class - port": "@16@0:8",
    "NSURL class - query": "@16@0:8",
+   "NSURL class - scheme": "@16@0:8",
    "NSURL class - user": "@16@0:8",
    "NSUUID class + UUID": "@16@0:8",
    "NSUUID class - UUIDString": "@16@0:8",
@@ -924,7 +958,9 @@
    "NSView class - alphaValue": "d16@0:8",
    "NSView class - autoresizingMask": "Q16@0:8",
    "NSView class - beginDraggingSessionWithItems:event:source:": "@40@0:8@16@24@32",
+   "NSView class - bitmapImageRepForCachingDisplayInRect:": "@48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16",
    "NSView class - bounds": "{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8",
+   "NSView class - cacheDisplayInRect:toBitmapImageRep:": "v56@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48",
    "NSView class - convertPoint:fromView:": "{CGPoint=dd}40@0:8{CGPoint=dd}16@32",
    "NSView class - convertPoint:toView:": "{CGPoint=dd}40@0:8{CGPoint=dd}16@32",
    "NSView class - convertRect:fromView:": "{CGRect={CGPoint=dd}{CGSize=dd}}56@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48",
@@ -1018,6 +1054,7 @@
    "NSWindow class - invalidateShadow": "v16@0:8",
    "NSWindow class - isFloatingPanel": "B16@0:8",
    "NSWindow class - isKeyWindow": "B16@0:8",
+   "NSWindow class - isMainWindow": "B16@0:8",
    "NSWindow class - isMiniaturized": "B16@0:8",
    "NSWindow class - isMovable": "B16@0:8",
    "NSWindow class - isOpaque": "B16@0:8",
@@ -1089,9 +1126,11 @@
    "NSWindowDelegate protocol - windowWillMove:": "v24@0:8@16",
    "NSWindowDelegate protocol - windowWillStartLiveResize:": "v24@0:8@16",
    "NSWorkspace class + sharedWorkspace": "@16@0:8",
+   "NSWorkspace class - URLForApplicationWithBundleIdentifier:": "@24@0:8@16",
    "NSWorkspace class - accessibilityDisplayShouldIncreaseContrast": "B16@0:8",
    "NSWorkspace class - accessibilityDisplayShouldReduceMotion": "B16@0:8",
    "NSWorkspace class - accessibilityDisplayShouldReduceTransparency": "B16@0:8",
+   "NSWorkspace class - activateFileViewerSelectingURLs:": "v24@0:8@16",
    "NSWorkspace class - iconForContentType:": "@24@0:8@16",
    "NSWorkspace class - iconForFile:": "@24@0:8@16",
    "NSWorkspace class - isVoiceOverEnabled": "B16@0:8",
@@ -1102,6 +1141,7 @@
    "NSWorkspace class - openURLs:withAppBundleIdentifier:options:additionalEventParamDescriptor:launchIdentifiers:": "B56@0:8@16@24Q32@40^@48",
    "NSWorkspace class - openURLs:withApplicationAtURL:configuration:completionHandler:": "v48@0:8@16@24@32@?40",
    "NSWorkspace class - openURLs:withApplicationAtURL:options:configuration:error:": "@56@0:8@16@24Q32@40^@48",
+   "NSWorkspace class - setDesktopImageURL:forScreen:options:error:": "B48@0:8@16@24@32^@40",
    "NSWorkspace class - type:conformsToType:": "B32@0:8@16@24",
    "UNMutableNotificationContent class - body": "@16@0:8",
    "UNMutableNotificationContent class - categoryIdentifier": "@16@0:8",
@@ -1157,6 +1197,7 @@
    "UTType class - identifier": "@16@0:8",
    "UTType class - init": "@16@0:8",
    "UTType class - isDynamic": "B16@0:8",
+   "UTType class - localizedDescription": "@16@0:8",
    "UTType class - tags": "@16@0:8",
    "UTType class - version": "@16@0:8"
   },
@@ -1249,6 +1290,7 @@
    "CFDateFormatterCreate": "_CFDateFormatterCreate",
    "CFDateFormatterGetFormat": "_CFDateFormatterGetFormat",
    "CFDictionaryAddValue": "_CFDictionaryAddValue",
+   "CFDictionaryCreate": "_CFDictionaryCreate",
    "CFDictionaryCreateMutable": "_CFDictionaryCreateMutable",
    "CFEqual": "_CFEqual",
    "CFGetTypeID": "_CFGetTypeID",
@@ -1275,12 +1317,14 @@
    "CFStringGetMaximumSizeForEncoding": "_CFStringGetMaximumSizeForEncoding",
    "CFStringGetTypeID": "_CFStringGetTypeID",
    "CGAssociateMouseAndMouseCursorPosition": "_CGAssociateMouseAndMouseCursorPosition",
+   "CGBitmapContextCreate": "_CGBitmapContextCreate",
    "CGColorSpaceCreateWithName": "_CGColorSpaceCreateWithName",
    "CGColorSpaceRelease": "_CGColorSpaceRelease",
    "CGColorSpaceRetain": "_CGColorSpaceRetain",
    "CGContextClipToRects": "_CGContextClipToRects",
    "CGContextDrawImage": "_CGContextDrawImage",
    "CGContextGetClipBoundingBox": "_CGContextGetClipBoundingBox",
+   "CGContextRelease": "_CGContextRelease",
    "CGContextRestoreGState": "_CGContextRestoreGState",
    "CGContextSaveGState": "_CGContextSaveGState",
    "CGContextScaleCTM": "_CGContextScaleCTM",
@@ -1290,8 +1334,15 @@
    "CGDataProviderCreateWithData": "_CGDataProviderCreateWithData",
    "CGDataProviderRelease": "_CGDataProviderRelease",
    "CGImageCreate": "_CGImageCreate",
+   "CGImageGetHeight": "_CGImageGetHeight",
+   "CGImageGetWidth": "_CGImageGetWidth",
    "CGImageRelease": "_CGImageRelease",
    "CGImageRetain": "_CGImageRetain",
+   "CGImageSourceCreateThumbnailAtIndex": "_CGImageSourceCreateThumbnailAtIndex",
+   "CGImageSourceCreateWithData": "_CGImageSourceCreateWithData",
+   "CGImageSourceGetCount": "_CGImageSourceGetCount",
+   "CGImageSourceGetPrimaryImageIndex": "_CGImageSourceGetPrimaryImageIndex",
+   "CGImageSourceRemoveCacheAtIndex": "_CGImageSourceRemoveCacheAtIndex",
    "CGRectGetMaxX": "_CGRectGetMaxX",
    "CGRectGetMaxY": "_CGRectGetMaxY",
    "CGRectGetMinX": "_CGRectGetMinX",
@@ -1306,6 +1357,7 @@
    "CTFontDescriptorCreateMatchingFontDescriptor": "_CTFontDescriptorCreateMatchingFontDescriptor",
    "CTFontDescriptorCreateWithAttributes": "_CTFontDescriptorCreateWithAttributes",
    "GetCurrentProcess": "_GetCurrentProcess",
+   "GetCurrentThread": "_GetCurrentThread",
    "IOHIDDeviceGetProperty": "_IOHIDDeviceGetProperty",
    "IOHIDManagerClose": "_IOHIDManagerClose",
    "IOHIDManagerCreate": "_IOHIDManagerCreate",
@@ -1393,6 +1445,7 @@
    "NSSystemColorsDidChangeNotification": "_NSSystemColorsDidChangeNotification",
    "NSWindowWillCloseNotification": "_NSWindowWillCloseNotification",
    "NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification": "_NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification",
+   "NSWorkspaceDesktopImageScalingKey": "_NSWorkspaceDesktopImageScalingKey",
    "NSZeroPoint": "_NSZeroPoint",
    "NSZeroRect": "_NSZeroRect",
    "NSZeroSize": "_NSZeroSize",
@@ -1513,6 +1566,7 @@
    "ctime": "_ctime",
    "deflate": "_deflate",
    "deflateEnd": "_deflateEnd",
+   "deflateParams": "_deflateParams",
    "deflateReset": "_deflateReset",
    "difftime": "_difftime",
    "dirfd": "_dirfd",
@@ -1548,6 +1602,7 @@
    "erfcl": "_erfcl",
    "erff": "_erff",
    "erfl": "_erfl",
+   "execv": "_execv",
    "execve": "_execve",
    "exit": "_exit",
    "exp": "_exp",
@@ -1562,8 +1617,10 @@
    "fabs": "_fabs",
    "fabsf": "_fabsf",
    "fabsl": "_fabsl",
+   "faccessat": "_faccessat",
    "fchmod": "_fchmod",
    "fchmodat": "_fchmodat",
+   "fchown": "_fchown",
    "fclose": "_fclose",
    "fcntl": "_fcntl",
    "fcopyfile": "_fcopyfile",
@@ -1592,7 +1649,9 @@
    "fgets": "_fgets",
    "fgetwc": "_fgetwc",
    "fgetws": "_fgetws",
+   "fgetxattr": "_fgetxattr",
    "fileno": "_fileno",
+   "flistxattr": "_flistxattr",
    "flock": "_flock",
    "floor": "_floor",
    "floorf": "_floorf",
@@ -1629,6 +1688,7 @@
    "fseek": "_fseek",
    "fseeko": "_fseeko",
    "fsetpos": "_fsetpos",
+   "fsetxattr": "_fsetxattr",
    "fstat": "_fstat",
    "fstatat": "_fstatat",
    "fsync": "_fsync",
@@ -1653,8 +1713,10 @@
    "geteuid": "_geteuid",
    "getifaddrs": "_getifaddrs",
    "getline": "_getline",
+   "getopt": "_getopt",
    "getpeereid": "_getpeereid",
    "getpid": "_getpid",
+   "getpwuid": "_getpwuid",
    "getpwuid_r": "_getpwuid_r",
    "getrlimit": "_getrlimit",
    "gets": "_gets",
@@ -1682,6 +1744,7 @@
    "isatty": "_isatty",
    "kCAGravityResize": "_kCAGravityResize",
    "kCFAllocatorDefault": "_kCFAllocatorDefault",
+   "kCFBooleanTrue": "_kCFBooleanTrue",
    "kCFDateFormatterAMSymbol": "_kCFDateFormatterAMSymbol",
    "kCFDateFormatterMonthSymbols": "_kCFDateFormatterMonthSymbols",
    "kCFDateFormatterPMSymbol": "_kCFDateFormatterPMSymbol",
@@ -1696,6 +1759,9 @@
    "kCFTypeDictionaryValueCallBacks": "_kCFTypeDictionaryValueCallBacks",
    "kCFTypeSetCallBacks": "_kCFTypeSetCallBacks",
    "kCGColorSpaceSRGB": "_kCGColorSpaceSRGB",
+   "kCGImageSourceCreateThumbnailFromImageAlways": "_kCGImageSourceCreateThumbnailFromImageAlways",
+   "kCGImageSourceCreateThumbnailWithTransform": "_kCGImageSourceCreateThumbnailWithTransform",
+   "kCGImageSourceThumbnailMaxPixelSize": "_kCGImageSourceThumbnailMaxPixelSize",
    "kCTFontFamilyNameAttribute": "_kCTFontFamilyNameAttribute",
    "kCTFontSlantTrait": "_kCTFontSlantTrait",
    "kCTFontTraitsAttribute": "_kCTFontTraitsAttribute",
@@ -1714,6 +1780,7 @@
    "lgammaf": "_lgammaf",
    "lgammal": "_lgammal",
    "link": "_link",
+   "linkat": "_linkat",
    "listen": "_listen",
    "llabs": "_llabs",
    "lldiv": "_lldiv",
@@ -1807,6 +1874,11 @@
    "openat": "_openat",
    "opendir": "_opendir",
    "openlog": "_openlog",
+   "optarg": "_optarg",
+   "opterr": "_opterr",
+   "optind": "_optind",
+   "optopt": "_optopt",
+   "optreset": "_optreset",
    "os_sync_wait_on_address": "_os_sync_wait_on_address",
    "os_sync_wait_on_address_with_timeout": "_os_sync_wait_on_address_with_timeout",
    "os_sync_wake_by_address_all": "_os_sync_wake_by_address_all",
@@ -1820,6 +1892,7 @@
    "poll": "_poll",
    "posix_memalign": "_posix_memalign",
    "posix_spawn": "_posix_spawn",
+   "posix_spawn_file_actions_addclose": "_posix_spawn_file_actions_addclose",
    "posix_spawn_file_actions_adddup2": "_posix_spawn_file_actions_adddup2",
    "posix_spawn_file_actions_addinherit_np": "_posix_spawn_file_actions_addinherit_np",
    "posix_spawn_file_actions_addopen": "_posix_spawn_file_actions_addopen",
@@ -1836,6 +1909,7 @@
    "powl": "_powl",
    "pread": "_pread",
    "printf": "_printf",
+   "pselect": "_pselect",
    "pthread_attr_destroy": "_pthread_attr_destroy",
    "pthread_attr_getstack": "_pthread_attr_getstack",
    "pthread_attr_init": "_pthread_attr_init",
@@ -1877,7 +1951,9 @@
    "pthread_rwlock_unlock": "_pthread_rwlock_unlock",
    "pthread_rwlock_wrlock": "_pthread_rwlock_wrlock",
    "pthread_self": "_pthread_self",
+   "pthread_set_qos_class_self_np": "_pthread_set_qos_class_self_np",
    "pthread_setcancelstate": "_pthread_setcancelstate",
+   "pthread_setname_np": "_pthread_setname_np",
    "pthread_setschedparam": "_pthread_setschedparam",
    "pthread_setspecific": "_pthread_setspecific",
    "pthread_sigmask": "_pthread_sigmask",
@@ -1909,6 +1985,7 @@
    "remquof": "_remquof",
    "remquol": "_remquol",
    "rename": "_rename",
+   "renameatx_np": "_renameatx_np",
    "rewind": "_rewind",
    "rewinddir": "_rewinddir",
    "rint": "_rint",
@@ -1953,11 +2030,14 @@
    "sigaltstack": "_sigaltstack",
    "sigemptyset": "_sigemptyset",
    "sigfillset": "_sigfillset",
+   "sigismember": "_sigismember",
    "siglongjmp": "_siglongjmp",
    "signal": "_signal",
+   "sigpending": "_sigpending",
    "sigprocmask": "_sigprocmask",
    "sigsetjmp": "_sigsetjmp",
    "sigsuspend": "_sigsuspend",
+   "sigwait": "_sigwait",
    "sin": "_sin",
    "sinf": "_sinf",
    "sinh": "_sinh",
@@ -2284,6 +2364,10 @@
     "int",
     8
    ],
+   "align:CFBooleanRef": [
+    "int",
+    8
+   ],
    "align:CFCalendarRef": [
     "int",
     8
@@ -2512,6 +2596,10 @@
     "int",
     8
    ],
+   "align:CGImageSourceRef": [
+    "int",
+    8
+   ],
    "align:CGPoint": [
     "int",
     8
@@ -2720,6 +2808,14 @@
     "int",
     8
    ],
+   "align:NSAttributedStringDocumentAttributeKey": [
+    "int",
+    8
+   ],
+   "align:NSAttributedStringDocumentReadingOptionKey": [
+    "int",
+    8
+   ],
    "align:NSAttributedStringKey": [
     "int",
     8
@@ -2741,6 +2837,14 @@
     8
    ],
    "align:NSBitmapFormat": [
+    "int",
+    8
+   ],
+   "align:NSBitmapImageFileType": [
+    "int",
+    8
+   ],
+   "align:NSBitmapImageRepPropertyKey": [
     "int",
     8
    ],
@@ -2773,6 +2877,10 @@
     8
    ],
    "align:NSCursorFrameResizePosition": [
+    "int",
+    8
+   ],
+   "align:NSDataWritingOptions": [
     "int",
     8
    ],
@@ -2916,6 +3024,10 @@
     "int",
     8
    ],
+   "align:NSStackViewDistribution": [
+    "int",
+    8
+   ],
    "align:NSStringCompareOptions": [
     "int",
     8
@@ -2925,6 +3037,10 @@
     8
    ],
    "align:NSTextAlignment": [
+    "int",
+    8
+   ],
+   "align:NSTextContentType": [
     "int",
     8
    ],
@@ -2993,6 +3109,10 @@
     8
    ],
    "align:NSWindowTitleVisibility": [
+    "int",
+    8
+   ],
+   "align:NSWorkspaceDesktopImageOptionKey": [
     "int",
     8
    ],
@@ -3073,6 +3193,10 @@
     4
    ],
    "align:Size": [
+    "int",
+    8
+   ],
+   "align:ThreadID": [
     "int",
     8
    ],
@@ -3712,6 +3836,10 @@
     "int",
     8
    ],
+   "align:qos_class_t": [
+    "int",
+    4
+   ],
    "align:relop": [
     "int",
     2
@@ -4204,6 +4332,10 @@
     "int",
     4
    ],
+   "align:u_int32_t": [
+    "int",
+    4
+   ],
    "align:u_short": [
     "int",
     2
@@ -4224,9 +4356,17 @@
     "int",
     2
    ],
+   "align:uint32": [
+    "int",
+    4
+   ],
    "align:uint32_t": [
     "int",
     4
+   ],
+   "align:uint64": [
+    "int",
+    8
    ],
    "align:uint64_t": [
     "int",
@@ -4439,6 +4579,30 @@
    "enum:NSBitmapFormatThirtyTwoBitLittleEndian": [
     "int",
     512
+   ],
+   "enum:NSBitmapImageFileTypeBMP": [
+    "int",
+    1
+   ],
+   "enum:NSBitmapImageFileTypeGIF": [
+    "int",
+    2
+   ],
+   "enum:NSBitmapImageFileTypeJPEG": [
+    "int",
+    3
+   ],
+   "enum:NSBitmapImageFileTypeJPEG2000": [
+    "int",
+    5
+   ],
+   "enum:NSBitmapImageFileTypePNG": [
+    "int",
+    4
+   ],
+   "enum:NSBitmapImageFileTypeTIFF": [
+    "int",
+    0
    ],
    "enum:NSColorTypeCatalog": [
     "int",
@@ -5052,6 +5216,22 @@
     "int",
     2
    ],
+   "enum:NSImageScaleAxesIndependently": [
+    "int",
+    1
+   ],
+   "enum:NSImageScaleNone": [
+    "int",
+    2
+   ],
+   "enum:NSImageScaleProportionallyDown": [
+    "int",
+    0
+   ],
+   "enum:NSImageScaleProportionallyUpOrDown": [
+    "int",
+    3
+   ],
    "enum:NSJapaneseEUCStringEncoding": [
     "int",
     3
@@ -5176,9 +5356,45 @@
     "int",
     1
    ],
+   "enum:NSScaleNone": [
+    "int",
+    2
+   ],
+   "enum:NSScaleProportionally": [
+    "int",
+    0
+   ],
+   "enum:NSScaleToFit": [
+    "int",
+    1
+   ],
    "enum:NSShiftJISStringEncoding": [
     "int",
     8
+   ],
+   "enum:NSStackViewDistributionEqualCentering": [
+    "int",
+    4
+   ],
+   "enum:NSStackViewDistributionEqualSpacing": [
+    "int",
+    3
+   ],
+   "enum:NSStackViewDistributionFill": [
+    "int",
+    0
+   ],
+   "enum:NSStackViewDistributionFillEqually": [
+    "int",
+    1
+   ],
+   "enum:NSStackViewDistributionFillProportionally": [
+    "int",
+    2
+   ],
+   "enum:NSStackViewDistributionGravityAreas": [
+    "int",
+    -1
    ],
    "enum:NSSymbolStringEncoding": [
     "int",
@@ -5651,6 +5867,30 @@
    "enum:P_PID": [
     "int",
     1
+   ],
+   "enum:QOS_CLASS_BACKGROUND": [
+    "int",
+    9
+   ],
+   "enum:QOS_CLASS_DEFAULT": [
+    "int",
+    21
+   ],
+   "enum:QOS_CLASS_UNSPECIFIED": [
+    "int",
+    0
+   ],
+   "enum:QOS_CLASS_USER_INITIATED": [
+    "int",
+    25
+   ],
+   "enum:QOS_CLASS_USER_INTERACTIVE": [
+    "int",
+    33
+   ],
+   "enum:QOS_CLASS_UTILITY": [
+    "int",
+    17
    ],
    "enum:TRUE": [
     "int",
@@ -10308,6 +10548,14 @@
     "bytes",
     "0000000000000000000000000000000000000000000000005f00000000000000"
    ],
+   "form:FD_SET": [
+    "bytes",
+    "c4f0b81e5da6fe4c38bb5326ac7a8bf591c8a4fba28044d3e05d7aeab6b8e33c"
+   ],
+   "form:FD_ZERO": [
+    "bytes",
+    "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+   ],
    "form:MB_CUR_MAX": [
     "int",
     1
@@ -10388,10 +10636,30 @@
     "int",
     32
    ],
+   "form:isfinite": [
+    "bytes",
+    "0101010101010101000000000000"
+   ],
+   "form:isinf": [
+    "bytes",
+    "0000000000000000010100000000"
+   ],
+   "form:isnan": [
+    "bytes",
+    "0000000000000000000001010101"
+   ],
+   "form:isnormal": [
+    "bytes",
+    "0000010100000101000000000000"
+   ],
    "form:mach_task_self": [
     "pointer",
     "mach_task_self_",
     0
+   ],
+   "form:signbit": [
+    "bytes",
+    "0001000100010000000100010001"
    ],
    "helper:dispatch_get_main_queue": [
     "pointer",
@@ -10414,6 +10682,10 @@
     "int",
     0
    ],
+   "macro:AT_EACCESS": [
+    "int",
+    16
+   ],
    "macro:AT_FDCWD": [
     "int",
     -2
@@ -10425,6 +10697,10 @@
    "macro:AT_SYMLINK_NOFOLLOW": [
     "int",
     32
+   ],
+   "macro:B0": [
+    "int",
+    0
    ],
    "macro:BIG_ENDIAN": [
     "int",
@@ -10590,6 +10866,14 @@
     "int",
     8
    ],
+   "macro:COPYFILE_METADATA": [
+    "int",
+    7
+   ],
+   "macro:CSIZE": [
+    "int",
+    768
+   ],
    "macro:CTLFLAG_WR": [
     "int",
     1073741824
@@ -10609,6 +10893,10 @@
    "macro:CTL_KERN": [
     "int",
     1
+   ],
+   "macro:CTL_MACHDEP": [
+    "int",
+    7
    ],
    "macro:CTL_MAXNAME": [
     "int",
@@ -11175,9 +11463,21 @@
     "float",
     "7ff0000000000000"
    ],
+   "macro:INT16_MAX": [
+    "int",
+    32767
+   ],
+   "macro:INT16_MIN": [
+    "int",
+    -32768
+   ],
    "macro:INT32_MAX": [
     "int",
     2147483647
+   ],
+   "macro:INT32_MIN": [
+    "int",
+    -2147483648
    ],
    "macro:INT64_MAX": [
     "int",
@@ -11334,6 +11634,10 @@
    "macro:MAP_PRIVATE": [
     "int",
     2
+   ],
+   "macro:MAP_SHARED": [
+    "int",
+    1
    ],
    "macro:MATH_ERREXCEPT": [
     "int",
@@ -11912,6 +12216,14 @@
     "int",
     2
    ],
+   "macro:PTHREAD_STACK_MIN": [
+    "int",
+    16384
+   ],
+   "macro:PTRDIFF_MAX": [
+    "int",
+    9223372036854775807
+   ],
    "macro:RAND_MAX": [
     "int",
     2147483647
@@ -11921,6 +12233,14 @@
     0
    ],
    "macro:RB_HALT": [
+    "int",
+    8
+   ],
+   "macro:RENAME_SWAP": [
+    "int",
+    2
+   ],
+   "macro:RLIMIT_NOFILE": [
     "int",
     8
    ],
@@ -12484,6 +12804,10 @@
     "int",
     308915776
    ],
+   "macro:UINT16_MAX": [
+    "int",
+    65535
+   ],
    "macro:UINT32_MAX": [
     "int",
     4294967295
@@ -12492,13 +12816,29 @@
     "int",
     18446744073709551615
    ],
+   "macro:UINT8_MAX": [
+    "int",
+    255
+   ],
    "macro:UINTPTR_MAX": [
     "int",
     18446744073709551615
    ],
+   "macro:UTIME_NOW": [
+    "int",
+    -1
+   ],
    "macro:UTIME_OMIT": [
     "int",
     -2
+   ],
+   "macro:VMIN": [
+    "int",
+    16
+   ],
+   "macro:VTIME": [
+    "int",
+    17
    ],
    "macro:WEOF": [
     "int",
@@ -12516,6 +12856,10 @@
     "int",
     32
    ],
+   "macro:W_OK": [
+    "int",
+    2
+   ],
    "macro:XUCRED_VERSION": [
     "int",
     0
@@ -12524,9 +12868,25 @@
     "int",
     1
    ],
+   "macro:Z_BEST_COMPRESSION": [
+    "int",
+    9
+   ],
+   "macro:Z_BINARY": [
+    "int",
+    0
+   ],
    "macro:Z_BUF_ERROR": [
     "int",
     -5
+   ],
+   "macro:Z_DATA_ERROR": [
+    "int",
+    -3
+   ],
+   "macro:Z_DEFAULT_COMPRESSION": [
+    "int",
+    -1
    ],
    "macro:Z_DEFAULT_STRATEGY": [
     "int",
@@ -12548,9 +12908,21 @@
     "int",
     2
    ],
+   "macro:Z_NO_COMPRESSION": [
+    "int",
+    0
+   ],
+   "macro:Z_NO_FLUSH": [
+    "int",
+    0
+   ],
    "macro:Z_OK": [
     "int",
     0
+   ],
+   "macro:Z_PARTIAL_FLUSH": [
+    "int",
+    1
    ],
    "macro:Z_STREAM_END": [
     "int",
@@ -15291,6 +15663,10 @@
     "int",
     8
    ],
+   "size:CFBooleanRef": [
+    "int",
+    8
+   ],
    "size:CFCalendarRef": [
     "int",
     8
@@ -15519,6 +15895,10 @@
     "int",
     8
    ],
+   "size:CGImageSourceRef": [
+    "int",
+    8
+   ],
    "size:CGPoint": [
     "int",
     16
@@ -15727,6 +16107,14 @@
     "int",
     8
    ],
+   "size:NSAttributedStringDocumentAttributeKey": [
+    "int",
+    8
+   ],
+   "size:NSAttributedStringDocumentReadingOptionKey": [
+    "int",
+    8
+   ],
    "size:NSAttributedStringKey": [
     "int",
     8
@@ -15748,6 +16136,14 @@
     8
    ],
    "size:NSBitmapFormat": [
+    "int",
+    8
+   ],
+   "size:NSBitmapImageFileType": [
+    "int",
+    8
+   ],
+   "size:NSBitmapImageRepPropertyKey": [
     "int",
     8
    ],
@@ -15780,6 +16176,10 @@
     8
    ],
    "size:NSCursorFrameResizePosition": [
+    "int",
+    8
+   ],
+   "size:NSDataWritingOptions": [
     "int",
     8
    ],
@@ -15923,6 +16323,10 @@
     "int",
     8
    ],
+   "size:NSStackViewDistribution": [
+    "int",
+    8
+   ],
    "size:NSStringCompareOptions": [
     "int",
     8
@@ -15932,6 +16336,10 @@
     8
    ],
    "size:NSTextAlignment": [
+    "int",
+    8
+   ],
+   "size:NSTextContentType": [
     "int",
     8
    ],
@@ -16000,6 +16408,10 @@
     8
    ],
    "size:NSWindowTitleVisibility": [
+    "int",
+    8
+   ],
+   "size:NSWorkspaceDesktopImageOptionKey": [
     "int",
     8
    ],
@@ -16080,6 +16492,10 @@
     4
    ],
    "size:Size": [
+    "int",
+    8
+   ],
+   "size:ThreadID": [
     "int",
     8
    ],
@@ -16719,6 +17135,10 @@
     "int",
     8
    ],
+   "size:qos_class_t": [
+    "int",
+    4
+   ],
    "size:relop": [
     "int",
     2
@@ -17211,6 +17631,10 @@
     "int",
     4
    ],
+   "size:u_int32_t": [
+    "int",
+    4
+   ],
    "size:u_short": [
     "int",
     2
@@ -17231,9 +17655,17 @@
     "int",
     2
    ],
+   "size:uint32": [
+    "int",
+    4
+   ],
    "size:uint32_t": [
     "int",
     4
+   ],
+   "size:uint64": [
+    "int",
+    8
    ],
    "size:uint64_t": [
     "int",
@@ -17424,6 +17856,10 @@
    "domain": "system",
    "kind": "int"
   },
+  "AT_EACCESS": {
+   "domain": "system",
+   "kind": "int"
+  },
   "AT_FDCWD": {
    "domain": "system",
    "kind": "int"
@@ -17433,6 +17869,10 @@
    "kind": "int"
   },
   "AT_SYMLINK_NOFOLLOW": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "B0": {
    "domain": "system",
    "kind": "int"
   },
@@ -17600,6 +18040,14 @@
    "domain": "system",
    "kind": "int"
   },
+  "COPYFILE_METADATA": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "CSIZE": {
+   "domain": "system",
+   "kind": "int"
+  },
   "CTLFLAG_WR": {
    "domain": "system",
    "kind": "int"
@@ -17617,6 +18065,10 @@
    "kind": "int"
   },
   "CTL_KERN": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "CTL_MACHDEP": {
    "domain": "system",
    "kind": "int"
   },
@@ -18184,7 +18636,19 @@
    "domain": "system",
    "kind": "float"
   },
+  "INT16_MAX": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "INT16_MIN": {
+   "domain": "system",
+   "kind": "int"
+  },
   "INT32_MAX": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "INT32_MIN": {
    "domain": "system",
    "kind": "int"
   },
@@ -18341,6 +18805,10 @@
    "kind": "int"
   },
   "MAP_PRIVATE": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "MAP_SHARED": {
    "domain": "system",
    "kind": "int"
   },
@@ -18920,6 +19388,14 @@
    "domain": "system",
    "kind": "int"
   },
+  "PTHREAD_STACK_MIN": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "PTRDIFF_MAX": {
+   "domain": "system",
+   "kind": "int"
+  },
   "RAND_MAX": {
    "domain": "system",
    "kind": "int"
@@ -18929,6 +19405,14 @@
    "kind": "int"
   },
   "RB_HALT": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "RENAME_SWAP": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "RLIMIT_NOFILE": {
    "domain": "system",
    "kind": "int"
   },
@@ -19492,6 +19976,10 @@
    "domain": "system",
    "kind": "int"
   },
+  "UINT16_MAX": {
+   "domain": "system",
+   "kind": "int"
+  },
   "UINT32_MAX": {
    "domain": "system",
    "kind": "int"
@@ -19500,11 +19988,27 @@
    "domain": "system",
    "kind": "int"
   },
+  "UINT8_MAX": {
+   "domain": "system",
+   "kind": "int"
+  },
   "UINTPTR_MAX": {
    "domain": "system",
    "kind": "int"
   },
+  "UTIME_NOW": {
+   "domain": "system",
+   "kind": "int"
+  },
   "UTIME_OMIT": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "VMIN": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "VTIME": {
    "domain": "system",
    "kind": "int"
   },
@@ -19524,6 +20028,10 @@
    "domain": "system",
    "kind": "int"
   },
+  "W_OK": {
+   "domain": "system",
+   "kind": "int"
+  },
   "XUCRED_VERSION": {
    "domain": "system",
    "kind": "int"
@@ -19532,7 +20040,23 @@
    "domain": "system",
    "kind": "int"
   },
+  "Z_BEST_COMPRESSION": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "Z_BINARY": {
+   "domain": "system",
+   "kind": "int"
+  },
   "Z_BUF_ERROR": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "Z_DATA_ERROR": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "Z_DEFAULT_COMPRESSION": {
    "domain": "system",
    "kind": "int"
   },
@@ -19556,7 +20080,19 @@
    "domain": "system",
    "kind": "int"
   },
+  "Z_NO_COMPRESSION": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "Z_NO_FLUSH": {
+   "domain": "system",
+   "kind": "int"
+  },
   "Z_OK": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "Z_PARTIAL_FLUSH": {
    "domain": "system",
    "kind": "int"
   },
@@ -19761,7 +20297,8 @@
    "int": "typeof(int)",
    "int32_t": "typeof(int32_t)",
    "short": "typeof(short)",
-   "uint32_t": "typeof(uint32_t)"
+   "uint32_t": "typeof(uint32_t)",
+   "unsigned int": "typeof(unsigned int)"
   },
   "encodings": {
    "CADisplayLink class + displayLinkWithTarget:selector:": "@32@0:8@16:24",
@@ -19805,6 +20342,7 @@
    "CALayer class - transform": "{CATransform3D=dddddddddddddddd}16@0:8",
    "CALayer class - zPosition": "d16@0:8",
    "CAMediaTiming protocol - duration": "d16@0:8",
+   "CAMediaTiming protocol - speed": "f16@0:8",
    "CATransaction class + begin": "v16@0:8",
    "CATransaction class + commit": "v16@0:8",
    "CATransaction class + flush": "v16@0:8",
@@ -19873,6 +20411,7 @@
    "NSAccessibilityElement protocol - accessibilityIdentifier": "@16@0:8",
    "NSAccessibilityElement protocol - accessibilityParent": "@16@0:8",
    "NSAccessibilityElement protocol - isAccessibilityFocused": "c16@0:8",
+   "NSAccessibilityImage protocol - accessibilityLabel": "@16@0:8",
    "NSAccessibilityNavigableStaticText protocol - accessibilityFrameForRange:": "{CGRect={CGPoint=dd}{CGSize=dd}}32@0:8{_NSRange=QQ}16",
    "NSAccessibilityNavigableStaticText protocol - accessibilityLineForIndex:": "q24@0:8q16",
    "NSAccessibilityNavigableStaticText protocol - accessibilityRangeForLine:": "{_NSRange=QQ}24@0:8q16",
@@ -19930,6 +20469,7 @@
    "NSApplication class - isRunning": "c16@0:8",
    "NSApplication class - keyWindow": "@16@0:8",
    "NSApplication class - mainMenu": "@16@0:8",
+   "NSApplication class - mainWindow": "@16@0:8",
    "NSApplication class - modalWindow": "@16@0:8",
    "NSApplication class - nextEventMatchingMask:untilDate:inMode:dequeue:": "@44@0:8Q16@24@32c40",
    "NSApplication class - occlusionState": "Q16@0:8",
@@ -19984,15 +20524,18 @@
    "NSArray class - removeObserver:forKeyPath:context:": "v40@0:8@16@24^v32",
    "NSArray class - removeObserver:fromObjectsAtIndexes:forKeyPath:": "v40@0:8@16@24@32",
    "NSArray class - removeObserver:fromObjectsAtIndexes:forKeyPath:context:": "v48@0:8@16@24@32^v40",
+   "NSArray class - writeToFile:atomically:": "c28@0:8@16c24",
    "NSAttributedString class - attribute:atIndex:effectiveRange:": "@40@0:8@16Q24^{_NSRange=QQ}32",
    "NSAttributedString class - attribute:atIndex:longestEffectiveRange:inRange:": "@56@0:8@16Q24^{_NSRange=QQ}32{_NSRange=QQ}40",
    "NSAttributedString class - drawInRect:": "v48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16",
+   "NSAttributedString class - initWithData:options:documentAttributes:error:": "@48@0:8@16@24^@32^@40",
    "NSAttributedString class - initWithString:": "",
    "NSAttributedString class - initWithString:attributes:": "",
    "NSAttributedString class - length": "Q16@0:8",
    "NSAttributedString class - size": "{CGSize=dd}16@0:8",
    "NSAttributedString class - string": "@16@0:8",
    "NSBitmapImageRep class + imageRepWithData:": "@24@0:8@16",
+   "NSBitmapImageRep class - TIFFRepresentation": "@16@0:8",
    "NSBitmapImageRep class - bitmapData": "*16@0:8",
    "NSBitmapImageRep class - bitmapFormat": "Q16@0:8",
    "NSBitmapImageRep class - bitsPerPixel": "q16@0:8",
@@ -20001,7 +20544,9 @@
    "NSBitmapImageRep class - initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bitmapFormat:bytesPerRow:bitsPerPixel:": "@96@0:8^*16q24q32q40q48c56c60@64Q72q80q88",
    "NSBitmapImageRep class - initWithBitmapDataPlanes:pixelsWide:pixelsHigh:bitsPerSample:samplesPerPixel:hasAlpha:isPlanar:colorSpaceName:bytesPerRow:bitsPerPixel:": "@88@0:8^*16q24q32q40q48c56c60@64q72q80",
    "NSBitmapImageRep class - initWithCGImage:": "@24@0:8^{CGImage=}16",
+   "NSBitmapImageRep class - initWithData:": "@24@0:8@16",
    "NSBitmapImageRep class - isPlanar": "c16@0:8",
+   "NSBitmapImageRep class - representationUsingType:properties:": "@32@0:8Q16@24",
    "NSBitmapImageRep class - samplesPerPixel": "q16@0:8",
    "NSBundle class + bundleWithPath:": "@24@0:8@16",
    "NSBundle class + mainBundle": "@16@0:8",
@@ -20114,7 +20659,10 @@
    "NSData class - bytes": "r^v16@0:8",
    "NSData class - description": "@16@0:8",
    "NSData class - initWithBytes:length:": "@32@0:8r^v16Q24",
+   "NSData class - initWithData:": "@24@0:8@16",
    "NSData class - length": "Q16@0:8",
+   "NSData class - writeToFile:atomically:": "c28@0:8@16c24",
+   "NSData class - writeToFile:options:error:": "c40@0:8@16Q24^@32",
    "NSDate class + date": "@16@0:8",
    "NSDate class + dateWithTimeIntervalSinceNow:": "@24@0:8d16",
    "NSDate class + distantFuture": "@16@0:8",
@@ -20129,9 +20677,11 @@
    "NSDictionary class - count": "Q16@0:8",
    "NSDictionary class - countByEnumeratingWithState:objects:count:": "Q40@0:8^{?=Q^@^Q[5Q]}16^@24Q32",
    "NSDictionary class - description": "@16@0:8",
+   "NSDictionary class - fileSize": "Q16@0:8",
    "NSDictionary class - init": "@16@0:8",
    "NSDictionary class - objectForKey:": "@24@0:8@16",
    "NSDictionary class - objectForKeyedSubscript:": "@24@0:8@16",
+   "NSDictionary class - writeToFile:atomically:": "c28@0:8@16c24",
    "NSDraggingDestination protocol - draggingEntered:": "Q24@0:8@16",
    "NSDraggingDestination protocol - draggingExited:": "v24@0:8@16",
    "NSDraggingDestination protocol - draggingUpdated:": "Q24@0:8@16",
@@ -20155,6 +20705,7 @@
    "NSDraggingSource protocol - draggingSession:sourceOperationMaskForDraggingContext:": "Q32@0:8@16q24",
    "NSDraggingSource protocol - draggingSession:willBeginAtPoint:": "v40@0:8@16{CGPoint=dd}24",
    "NSError class - code": "q16@0:8",
+   "NSError class - localizedDescription": "@16@0:8",
    "NSError class - userInfo": "@16@0:8",
    "NSEvent class + doubleClickInterval": "d16@0:8",
    "NSEvent class + isMouseCoalescingEnabled": "c16@0:8",
@@ -20188,6 +20739,7 @@
    "NSEvent class - timestamp": "d16@0:8",
    "NSEvent class - type": "Q16@0:8",
    "NSEvent class - uniqueID": "Q16@0:8",
+   "NSEvent class - userData": "^v16@0:8",
    "NSEvent class - window": "@16@0:8",
    "NSEvent class - windowNumber": "q16@0:8",
    "NSException class + raise:format:": "v32@0:8@16@24",
@@ -20207,6 +20759,7 @@
    "NSGraphicsContext class - CGContext": "^{CGContext=}16@0:8",
    "NSGraphicsContext class - attributes": "@16@0:8",
    "NSGraphicsContext class - isFlipped": "c16@0:8",
+   "NSImage class - TIFFRepresentation": "@16@0:8",
    "NSImage class - addRepresentation:": "v24@0:8@16",
    "NSImage class - backgroundColor": "@16@0:8",
    "NSImage class - delegate": "@16@0:8",
@@ -20214,6 +20767,8 @@
    "NSImage class - drawInRect:fromRect:operation:fraction:": "v96@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16{CGRect={CGPoint=dd}{CGSize=dd}}48Q80d88",
    "NSImage class - drawInRect:fromRect:operation:fraction:respectFlipped:hints:": "v108@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16{CGRect={CGPoint=dd}{CGSize=dd}}48Q80d88c96@100",
    "NSImage class - initWithCGImage:size:": "@40@0:8^{CGImage=}16{CGSize=dd}24",
+   "NSImage class - initWithData:": "@24@0:8@16",
+   "NSImage class - initWithPasteboard:": "@24@0:8@16",
    "NSImage class - initWithSize:": "@32@0:8{CGSize=dd}16",
    "NSImage class - isFlipped": "c16@0:8",
    "NSImage class - isValid": "c16@0:8",
@@ -20232,6 +20787,8 @@
    "NSImageRep class - pixelsHigh": "q16@0:8",
    "NSImageRep class - pixelsWide": "q16@0:8",
    "NSImageRep class - size": "{CGSize=dd}16@0:8",
+   "NSImageView class - image": "@16@0:8",
+   "NSImageView class - isEditable": "c16@0:8",
    "NSMenu class - addItem:": "v24@0:8@16",
    "NSMenu class - addItemWithTitle:action:keyEquivalent:": "@40@0:8@16:24@32",
    "NSMenu class - autoenablesItems": "c16@0:8",
@@ -20256,6 +20813,7 @@
    "NSMenuItem class - keyEquivalent": "@16@0:8",
    "NSMenuItem class - menu": "@16@0:8",
    "NSMenuItem class - mnemonic": "@16@0:8",
+   "NSMenuItem class - parentItem": "@16@0:8",
    "NSMenuItem class - state": "q16@0:8",
    "NSMenuItem class - submenu": "@16@0:8",
    "NSMenuItem class - tag": "q16@0:8",
@@ -20332,6 +20890,7 @@
    "NSObject class - bind:toObject:withKeyPath:options:": "v48@0:8@16@24@32@40",
    "NSObject class - copy": "@16@0:8",
    "NSObject class - dealloc": "v16@0:8",
+   "NSObject class - finalize": "v16@0:8",
    "NSObject class - init": "@16@0:8",
    "NSObject class - layer:shouldInheritContentsScale:fromWindow:": "",
    "NSObject class - methodSignatureForSelector:": "@24@0:8:16",
@@ -20497,11 +21056,14 @@
    "NSSet class - count": "Q16@0:8",
    "NSSet class - description": "@16@0:8",
    "NSSet class - init": "@16@0:8",
+   "NSSet class - member:": "@24@0:8@16",
    "NSSet class - removeObserver:forKeyPath:": "v32@0:8@16@24",
    "NSSet class - removeObserver:forKeyPath:context:": "v40@0:8@16@24^v32",
    "NSSound class + soundNamed:": "@24@0:8@16",
    "NSSound class - delegate": "@16@0:8",
    "NSSound class - duration": "d16@0:8",
+   "NSSound class - initWithData:": "@24@0:8@16",
+   "NSSound class - initWithPasteboard:": "@24@0:8@16",
    "NSSound class - name": "@16@0:8",
    "NSSound class - pause": "c16@0:8",
    "NSSound class - play": "c16@0:8",
@@ -20511,13 +21073,16 @@
    "NSStackView class + stackViewWithViews:": "@24@0:8@16",
    "NSStackView class - alignment": "q16@0:8",
    "NSStackView class - delegate": "@16@0:8",
+   "NSStackView class - distribution": "q16@0:8",
    "NSStackView class - edgeInsets": "{NSEdgeInsets=dddd}16@0:8",
    "NSStackView class - orientation": "q16@0:8",
    "NSStackView class - spacing": "d16@0:8",
    "NSStackView class - views": "@16@0:8",
    "NSStandardKeyBindingResponding protocol - complete:": "v24@0:8@16",
    "NSStandardKeyBindingResponding protocol - doCommandBySelector:": "v24@0:8:16",
+   "NSStandardKeyBindingResponding protocol - indent:": "v24@0:8@16",
    "NSStandardKeyBindingResponding protocol - insertText:": "v24@0:8@16",
+   "NSStandardKeyBindingResponding protocol - transpose:": "v24@0:8@16",
    "NSStatusBar class + systemStatusBar": "@16@0:8",
    "NSStatusBar class - isVertical": "c16@0:8",
    "NSStatusBar class - removeStatusItem:": "v24@0:8@16",
@@ -20553,11 +21118,15 @@
    "NSString class - hash": "Q16@0:8",
    "NSString class - init": "@16@0:8",
    "NSString class - initWithBytes:length:encoding:": "",
+   "NSString class - initWithData:encoding:": "@32@0:8@16Q24",
    "NSString class - initWithString:": "@24@0:8@16",
    "NSString class - isEqualToString:": "c24@0:8@16",
    "NSString class - lastPathComponent": "@16@0:8",
    "NSString class - length": "Q16@0:8",
    "NSString class - lengthOfBytesUsingEncoding:": "Q24@0:8Q16",
+   "NSString class - writeToFile:atomically:": "c28@0:8@16c24",
+   "NSString class - writeToFile:atomically:encoding:error:": "c44@0:8@16c24Q28^@36",
+   "NSTextContent protocol - contentType": "@16@0:8",
    "NSTextField class + labelWithString:": "@24@0:8@16",
    "NSTextField class - acceptsFirstResponder": "c16@0:8",
    "NSTextField class - backgroundColor": "@16@0:8",
@@ -20621,6 +21190,7 @@
    "NSURL class - path": "@16@0:8",
    "NSURL class - port": "@16@0:8",
    "NSURL class - query": "@16@0:8",
+   "NSURL class - scheme": "@16@0:8",
    "NSURL class - user": "@16@0:8",
    "NSUUID class + UUID": "@16@0:8",
    "NSUUID class - UUIDString": "@16@0:8",
@@ -20643,7 +21213,9 @@
    "NSView class - alphaValue": "d16@0:8",
    "NSView class - autoresizingMask": "Q16@0:8",
    "NSView class - beginDraggingSessionWithItems:event:source:": "@40@0:8@16@24@32",
+   "NSView class - bitmapImageRepForCachingDisplayInRect:": "@48@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16",
    "NSView class - bounds": "{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8",
+   "NSView class - cacheDisplayInRect:toBitmapImageRep:": "v56@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48",
    "NSView class - convertPoint:fromView:": "{CGPoint=dd}40@0:8{CGPoint=dd}16@32",
    "NSView class - convertPoint:toView:": "{CGPoint=dd}40@0:8{CGPoint=dd}16@32",
    "NSView class - convertRect:fromView:": "{CGRect={CGPoint=dd}{CGSize=dd}}56@0:8{CGRect={CGPoint=dd}{CGSize=dd}}16@48",
@@ -20737,6 +21309,7 @@
    "NSWindow class - invalidateShadow": "v16@0:8",
    "NSWindow class - isFloatingPanel": "c16@0:8",
    "NSWindow class - isKeyWindow": "c16@0:8",
+   "NSWindow class - isMainWindow": "c16@0:8",
    "NSWindow class - isMiniaturized": "c16@0:8",
    "NSWindow class - isMovable": "c16@0:8",
    "NSWindow class - isOpaque": "c16@0:8",
@@ -20808,9 +21381,11 @@
    "NSWindowDelegate protocol - windowWillMove:": "v24@0:8@16",
    "NSWindowDelegate protocol - windowWillStartLiveResize:": "v24@0:8@16",
    "NSWorkspace class + sharedWorkspace": "@16@0:8",
+   "NSWorkspace class - URLForApplicationWithBundleIdentifier:": "@24@0:8@16",
    "NSWorkspace class - accessibilityDisplayShouldIncreaseContrast": "c16@0:8",
    "NSWorkspace class - accessibilityDisplayShouldReduceMotion": "c16@0:8",
    "NSWorkspace class - accessibilityDisplayShouldReduceTransparency": "c16@0:8",
+   "NSWorkspace class - activateFileViewerSelectingURLs:": "v24@0:8@16",
    "NSWorkspace class - iconForContentType:": "@24@0:8@16",
    "NSWorkspace class - iconForFile:": "@24@0:8@16",
    "NSWorkspace class - isVoiceOverEnabled": "c16@0:8",
@@ -20821,6 +21396,7 @@
    "NSWorkspace class - openURLs:withAppBundleIdentifier:options:additionalEventParamDescriptor:launchIdentifiers:": "c56@0:8@16@24Q32@40^@48",
    "NSWorkspace class - openURLs:withApplicationAtURL:configuration:completionHandler:": "v48@0:8@16@24@32@?40",
    "NSWorkspace class - openURLs:withApplicationAtURL:options:configuration:error:": "@56@0:8@16@24Q32@40^@48",
+   "NSWorkspace class - setDesktopImageURL:forScreen:options:error:": "c48@0:8@16@24@32^@40",
    "NSWorkspace class - type:conformsToType:": "c32@0:8@16@24",
    "UNMutableNotificationContent class - body": "@16@0:8",
    "UNMutableNotificationContent class - categoryIdentifier": "@16@0:8",
@@ -20876,6 +21452,7 @@
    "UTType class - identifier": "@16@0:8",
    "UTType class - init": "@16@0:8",
    "UTType class - isDynamic": "c16@0:8",
+   "UTType class - localizedDescription": "@16@0:8",
    "UTType class - tags": "@16@0:8",
    "UTType class - version": "@16@0:8"
   },
@@ -20968,6 +21545,7 @@
    "CFDateFormatterCreate": "_CFDateFormatterCreate",
    "CFDateFormatterGetFormat": "_CFDateFormatterGetFormat",
    "CFDictionaryAddValue": "_CFDictionaryAddValue",
+   "CFDictionaryCreate": "_CFDictionaryCreate",
    "CFDictionaryCreateMutable": "_CFDictionaryCreateMutable",
    "CFEqual": "_CFEqual",
    "CFGetTypeID": "_CFGetTypeID",
@@ -20994,12 +21572,14 @@
    "CFStringGetMaximumSizeForEncoding": "_CFStringGetMaximumSizeForEncoding",
    "CFStringGetTypeID": "_CFStringGetTypeID",
    "CGAssociateMouseAndMouseCursorPosition": "_CGAssociateMouseAndMouseCursorPosition",
+   "CGBitmapContextCreate": "_CGBitmapContextCreate",
    "CGColorSpaceCreateWithName": "_CGColorSpaceCreateWithName",
    "CGColorSpaceRelease": "_CGColorSpaceRelease",
    "CGColorSpaceRetain": "_CGColorSpaceRetain",
    "CGContextClipToRects": "_CGContextClipToRects",
    "CGContextDrawImage": "_CGContextDrawImage",
    "CGContextGetClipBoundingBox": "_CGContextGetClipBoundingBox",
+   "CGContextRelease": "_CGContextRelease",
    "CGContextRestoreGState": "_CGContextRestoreGState",
    "CGContextSaveGState": "_CGContextSaveGState",
    "CGContextScaleCTM": "_CGContextScaleCTM",
@@ -21009,8 +21589,15 @@
    "CGDataProviderCreateWithData": "_CGDataProviderCreateWithData",
    "CGDataProviderRelease": "_CGDataProviderRelease",
    "CGImageCreate": "_CGImageCreate",
+   "CGImageGetHeight": "_CGImageGetHeight",
+   "CGImageGetWidth": "_CGImageGetWidth",
    "CGImageRelease": "_CGImageRelease",
    "CGImageRetain": "_CGImageRetain",
+   "CGImageSourceCreateThumbnailAtIndex": "_CGImageSourceCreateThumbnailAtIndex",
+   "CGImageSourceCreateWithData": "_CGImageSourceCreateWithData",
+   "CGImageSourceGetCount": "_CGImageSourceGetCount",
+   "CGImageSourceGetPrimaryImageIndex": "_CGImageSourceGetPrimaryImageIndex",
+   "CGImageSourceRemoveCacheAtIndex": "_CGImageSourceRemoveCacheAtIndex",
    "CGRectGetMaxX": "_CGRectGetMaxX",
    "CGRectGetMaxY": "_CGRectGetMaxY",
    "CGRectGetMinX": "_CGRectGetMinX",
@@ -21025,6 +21612,7 @@
    "CTFontDescriptorCreateMatchingFontDescriptor": "_CTFontDescriptorCreateMatchingFontDescriptor",
    "CTFontDescriptorCreateWithAttributes": "_CTFontDescriptorCreateWithAttributes",
    "GetCurrentProcess": "_GetCurrentProcess",
+   "GetCurrentThread": "_GetCurrentThread",
    "IOHIDDeviceGetProperty": "_IOHIDDeviceGetProperty",
    "IOHIDManagerClose": "_IOHIDManagerClose",
    "IOHIDManagerCreate": "_IOHIDManagerCreate",
@@ -21112,6 +21700,7 @@
    "NSSystemColorsDidChangeNotification": "_NSSystemColorsDidChangeNotification",
    "NSWindowWillCloseNotification": "_NSWindowWillCloseNotification",
    "NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification": "_NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification",
+   "NSWorkspaceDesktopImageScalingKey": "_NSWorkspaceDesktopImageScalingKey",
    "NSZeroPoint": "_NSZeroPoint",
    "NSZeroRect": "_NSZeroRect",
    "NSZeroSize": "_NSZeroSize",
@@ -21233,6 +21822,7 @@
    "ctime": "_ctime",
    "deflate": "_deflate",
    "deflateEnd": "_deflateEnd",
+   "deflateParams": "_deflateParams",
    "deflateReset": "_deflateReset",
    "difftime": "_difftime",
    "dirfd": "_dirfd",
@@ -21268,6 +21858,7 @@
    "erfcl": "_erfcl",
    "erff": "_erff",
    "erfl": "_erfl",
+   "execv": "_execv",
    "execve": "_execve",
    "exit": "_exit",
    "exp": "_exp",
@@ -21282,8 +21873,10 @@
    "fabs": "_fabs",
    "fabsf": "_fabsf",
    "fabsl": "_fabsl",
+   "faccessat": "_faccessat",
    "fchmod": "_fchmod",
    "fchmodat": "_fchmodat",
+   "fchown": "_fchown",
    "fclose": "_fclose",
    "fcntl": "_fcntl",
    "fcopyfile": "_fcopyfile",
@@ -21312,8 +21905,10 @@
    "fgets": "_fgets",
    "fgetwc": "_fgetwc",
    "fgetws": "_fgetws",
+   "fgetxattr": "_fgetxattr",
    "fileno": "_fileno",
    "finite": "_finite",
+   "flistxattr": "_flistxattr",
    "flock": "_flock",
    "floor": "_floor",
    "floorf": "_floorf",
@@ -21350,6 +21945,7 @@
    "fseek": "_fseek",
    "fseeko": "_fseeko",
    "fsetpos": "_fsetpos",
+   "fsetxattr": "_fsetxattr",
    "fstat": "_fstat$INODE64",
    "fstatat": "_fstatat$INODE64",
    "fsync": "_fsync",
@@ -21375,8 +21971,10 @@
    "geteuid": "_geteuid",
    "getifaddrs": "_getifaddrs",
    "getline": "_getline",
+   "getopt": "_getopt",
    "getpeereid": "_getpeereid",
    "getpid": "_getpid",
+   "getpwuid": "_getpwuid",
    "getpwuid_r": "_getpwuid_r",
    "getrlimit": "_getrlimit",
    "gets": "_gets",
@@ -21404,6 +22002,7 @@
    "isatty": "_isatty",
    "kCAGravityResize": "_kCAGravityResize",
    "kCFAllocatorDefault": "_kCFAllocatorDefault",
+   "kCFBooleanTrue": "_kCFBooleanTrue",
    "kCFDateFormatterAMSymbol": "_kCFDateFormatterAMSymbol",
    "kCFDateFormatterMonthSymbols": "_kCFDateFormatterMonthSymbols",
    "kCFDateFormatterPMSymbol": "_kCFDateFormatterPMSymbol",
@@ -21418,6 +22017,9 @@
    "kCFTypeDictionaryValueCallBacks": "_kCFTypeDictionaryValueCallBacks",
    "kCFTypeSetCallBacks": "_kCFTypeSetCallBacks",
    "kCGColorSpaceSRGB": "_kCGColorSpaceSRGB",
+   "kCGImageSourceCreateThumbnailFromImageAlways": "_kCGImageSourceCreateThumbnailFromImageAlways",
+   "kCGImageSourceCreateThumbnailWithTransform": "_kCGImageSourceCreateThumbnailWithTransform",
+   "kCGImageSourceThumbnailMaxPixelSize": "_kCGImageSourceThumbnailMaxPixelSize",
    "kCTFontFamilyNameAttribute": "_kCTFontFamilyNameAttribute",
    "kCTFontSlantTrait": "_kCTFontSlantTrait",
    "kCTFontTraitsAttribute": "_kCTFontTraitsAttribute",
@@ -21436,6 +22038,7 @@
    "lgammaf": "_lgammaf",
    "lgammal": "_lgammal",
    "link": "_link",
+   "linkat": "_linkat",
    "listen": "_listen",
    "llabs": "_llabs",
    "lldiv": "_lldiv",
@@ -21529,6 +22132,11 @@
    "openat": "_openat",
    "opendir": "_opendir$INODE64",
    "openlog": "_openlog",
+   "optarg": "_optarg",
+   "opterr": "_opterr",
+   "optind": "_optind",
+   "optopt": "_optopt",
+   "optreset": "_optreset",
    "os_sync_wait_on_address": "_os_sync_wait_on_address",
    "os_sync_wait_on_address_with_timeout": "_os_sync_wait_on_address_with_timeout",
    "os_sync_wake_by_address_all": "_os_sync_wake_by_address_all",
@@ -21542,6 +22150,7 @@
    "poll": "_poll",
    "posix_memalign": "_posix_memalign",
    "posix_spawn": "_posix_spawn",
+   "posix_spawn_file_actions_addclose": "_posix_spawn_file_actions_addclose",
    "posix_spawn_file_actions_adddup2": "_posix_spawn_file_actions_adddup2",
    "posix_spawn_file_actions_addinherit_np": "_posix_spawn_file_actions_addinherit_np",
    "posix_spawn_file_actions_addopen": "_posix_spawn_file_actions_addopen",
@@ -21558,6 +22167,7 @@
    "powl": "_powl",
    "pread": "_pread",
    "printf": "_printf",
+   "pselect": "_pselect$1050",
    "pthread_attr_destroy": "_pthread_attr_destroy",
    "pthread_attr_getstack": "_pthread_attr_getstack",
    "pthread_attr_init": "_pthread_attr_init",
@@ -21599,7 +22209,9 @@
    "pthread_rwlock_unlock": "_pthread_rwlock_unlock",
    "pthread_rwlock_wrlock": "_pthread_rwlock_wrlock",
    "pthread_self": "_pthread_self",
+   "pthread_set_qos_class_self_np": "_pthread_set_qos_class_self_np",
    "pthread_setcancelstate": "_pthread_setcancelstate",
+   "pthread_setname_np": "_pthread_setname_np",
    "pthread_setschedparam": "_pthread_setschedparam",
    "pthread_setspecific": "_pthread_setspecific",
    "pthread_sigmask": "_pthread_sigmask",
@@ -21631,6 +22243,7 @@
    "remquof": "_remquof",
    "remquol": "_remquol",
    "rename": "_rename",
+   "renameatx_np": "_renameatx_np",
    "rewind": "_rewind",
    "rewinddir": "_rewinddir$INODE64",
    "rint": "_rint",
@@ -21675,12 +22288,15 @@
    "sigaltstack": "_sigaltstack",
    "sigemptyset": "_sigemptyset",
    "sigfillset": "_sigfillset",
+   "sigismember": "_sigismember",
    "siglongjmp": "_siglongjmp",
    "signal": "_signal",
    "significand": "_significand",
+   "sigpending": "_sigpending",
    "sigprocmask": "_sigprocmask",
    "sigsetjmp": "_sigsetjmp",
    "sigsuspend": "_sigsuspend",
+   "sigwait": "_sigwait",
    "sin": "_sin",
    "sinf": "_sinf",
    "sinh": "_sinh",
@@ -22007,6 +22623,10 @@
     "int",
     8
    ],
+   "align:CFBooleanRef": [
+    "int",
+    8
+   ],
    "align:CFCalendarRef": [
     "int",
     8
@@ -22235,6 +22855,10 @@
     "int",
     8
    ],
+   "align:CGImageSourceRef": [
+    "int",
+    8
+   ],
    "align:CGPoint": [
     "int",
     8
@@ -22455,6 +23079,14 @@
     "int",
     8
    ],
+   "align:NSAttributedStringDocumentAttributeKey": [
+    "int",
+    8
+   ],
+   "align:NSAttributedStringDocumentReadingOptionKey": [
+    "int",
+    8
+   ],
    "align:NSAttributedStringKey": [
     "int",
     8
@@ -22476,6 +23108,14 @@
     8
    ],
    "align:NSBitmapFormat": [
+    "int",
+    8
+   ],
+   "align:NSBitmapImageFileType": [
+    "int",
+    8
+   ],
+   "align:NSBitmapImageRepPropertyKey": [
     "int",
     8
    ],
@@ -22508,6 +23148,10 @@
     8
    ],
    "align:NSCursorFrameResizePosition": [
+    "int",
+    8
+   ],
+   "align:NSDataWritingOptions": [
     "int",
     8
    ],
@@ -22651,6 +23295,10 @@
     "int",
     8
    ],
+   "align:NSStackViewDistribution": [
+    "int",
+    8
+   ],
    "align:NSStringCompareOptions": [
     "int",
     8
@@ -22660,6 +23308,10 @@
     8
    ],
    "align:NSTextAlignment": [
+    "int",
+    8
+   ],
+   "align:NSTextContentType": [
     "int",
     8
    ],
@@ -22728,6 +23380,10 @@
     8
    ],
    "align:NSWindowTitleVisibility": [
+    "int",
+    8
+   ],
+   "align:NSWorkspaceDesktopImageOptionKey": [
     "int",
     8
    ],
@@ -22812,6 +23468,10 @@
     4
    ],
    "align:Size": [
+    "int",
+    8
+   ],
+   "align:ThreadID": [
     "int",
     8
    ],
@@ -23459,6 +24119,10 @@
     "int",
     8
    ],
+   "align:qos_class_t": [
+    "int",
+    4
+   ],
    "align:relop": [
     "int",
     2
@@ -23983,6 +24647,10 @@
     "int",
     4
    ],
+   "align:u_int32_t": [
+    "int",
+    4
+   ],
    "align:u_short": [
     "int",
     2
@@ -24003,9 +24671,17 @@
     "int",
     2
    ],
+   "align:uint32": [
+    "int",
+    4
+   ],
    "align:uint32_t": [
     "int",
     4
+   ],
+   "align:uint64": [
+    "int",
+    8
    ],
    "align:uint64_t": [
     "int",
@@ -24222,6 +24898,30 @@
    "enum:NSBitmapFormatThirtyTwoBitLittleEndian": [
     "int",
     512
+   ],
+   "enum:NSBitmapImageFileTypeBMP": [
+    "int",
+    1
+   ],
+   "enum:NSBitmapImageFileTypeGIF": [
+    "int",
+    2
+   ],
+   "enum:NSBitmapImageFileTypeJPEG": [
+    "int",
+    3
+   ],
+   "enum:NSBitmapImageFileTypeJPEG2000": [
+    "int",
+    5
+   ],
+   "enum:NSBitmapImageFileTypePNG": [
+    "int",
+    4
+   ],
+   "enum:NSBitmapImageFileTypeTIFF": [
+    "int",
+    0
    ],
    "enum:NSColorTypeCatalog": [
     "int",
@@ -24835,6 +25535,22 @@
     "int",
     2
    ],
+   "enum:NSImageScaleAxesIndependently": [
+    "int",
+    1
+   ],
+   "enum:NSImageScaleNone": [
+    "int",
+    2
+   ],
+   "enum:NSImageScaleProportionallyDown": [
+    "int",
+    0
+   ],
+   "enum:NSImageScaleProportionallyUpOrDown": [
+    "int",
+    3
+   ],
    "enum:NSJapaneseEUCStringEncoding": [
     "int",
     3
@@ -24959,9 +25675,45 @@
     "int",
     1
    ],
+   "enum:NSScaleNone": [
+    "int",
+    2
+   ],
+   "enum:NSScaleProportionally": [
+    "int",
+    0
+   ],
+   "enum:NSScaleToFit": [
+    "int",
+    1
+   ],
    "enum:NSShiftJISStringEncoding": [
     "int",
     8
+   ],
+   "enum:NSStackViewDistributionEqualCentering": [
+    "int",
+    4
+   ],
+   "enum:NSStackViewDistributionEqualSpacing": [
+    "int",
+    3
+   ],
+   "enum:NSStackViewDistributionFill": [
+    "int",
+    0
+   ],
+   "enum:NSStackViewDistributionFillEqually": [
+    "int",
+    1
+   ],
+   "enum:NSStackViewDistributionFillProportionally": [
+    "int",
+    2
+   ],
+   "enum:NSStackViewDistributionGravityAreas": [
+    "int",
+    -1
    ],
    "enum:NSSymbolStringEncoding": [
     "int",
@@ -25434,6 +26186,30 @@
    "enum:P_PID": [
     "int",
     1
+   ],
+   "enum:QOS_CLASS_BACKGROUND": [
+    "int",
+    9
+   ],
+   "enum:QOS_CLASS_DEFAULT": [
+    "int",
+    21
+   ],
+   "enum:QOS_CLASS_UNSPECIFIED": [
+    "int",
+    0
+   ],
+   "enum:QOS_CLASS_USER_INITIATED": [
+    "int",
+    25
+   ],
+   "enum:QOS_CLASS_USER_INTERACTIVE": [
+    "int",
+    33
+   ],
+   "enum:QOS_CLASS_UTILITY": [
+    "int",
+    17
    ],
    "enum:TRUE": [
     "int",
@@ -30915,6 +31691,14 @@
     "bytes",
     "0000000000000000000000000000000000000000000000005f00000000000000"
    ],
+   "form:FD_SET": [
+    "bytes",
+    "c4f0b81e5da6fe4c38bb5326ac7a8bf591c8a4fba28044d3e05d7aeab6b8e33c"
+   ],
+   "form:FD_ZERO": [
+    "bytes",
+    "0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+   ],
    "form:MB_CUR_MAX": [
     "int",
     1
@@ -30983,10 +31767,30 @@
     "bytes",
     "9067cc4cccad954f19a1573508c591d5abfdcee7aac6412cb7d9ead355838114"
    ],
+   "form:isfinite": [
+    "bytes",
+    "0101010101010101000000000000"
+   ],
+   "form:isinf": [
+    "bytes",
+    "0000000000000000010100000000"
+   ],
+   "form:isnan": [
+    "bytes",
+    "0000000000000000000001010101"
+   ],
+   "form:isnormal": [
+    "bytes",
+    "0000010100000101000000000000"
+   ],
    "form:mach_task_self": [
     "pointer",
     "mach_task_self_",
     0
+   ],
+   "form:signbit": [
+    "bytes",
+    "0001000100010000000100010001"
    ],
    "helper:dispatch_get_main_queue": [
     "pointer",
@@ -31009,6 +31813,10 @@
     "int",
     0
    ],
+   "macro:AT_EACCESS": [
+    "int",
+    16
+   ],
    "macro:AT_FDCWD": [
     "int",
     -2
@@ -31020,6 +31828,10 @@
    "macro:AT_SYMLINK_NOFOLLOW": [
     "int",
     32
+   ],
+   "macro:B0": [
+    "int",
+    0
    ],
    "macro:BIG_ENDIAN": [
     "int",
@@ -31185,6 +31997,14 @@
     "int",
     8
    ],
+   "macro:COPYFILE_METADATA": [
+    "int",
+    7
+   ],
+   "macro:CSIZE": [
+    "int",
+    768
+   ],
    "macro:CTLFLAG_WR": [
     "int",
     1073741824
@@ -31204,6 +32024,10 @@
    "macro:CTL_KERN": [
     "int",
     1
+   ],
+   "macro:CTL_MACHDEP": [
+    "int",
+    7
    ],
    "macro:CTL_MAXNAME": [
     "int",
@@ -31770,9 +32594,21 @@
     "float",
     "7ff0000000000000"
    ],
+   "macro:INT16_MAX": [
+    "int",
+    32767
+   ],
+   "macro:INT16_MIN": [
+    "int",
+    -32768
+   ],
    "macro:INT32_MAX": [
     "int",
     2147483647
+   ],
+   "macro:INT32_MIN": [
+    "int",
+    -2147483648
    ],
    "macro:INT64_MAX": [
     "int",
@@ -31929,6 +32765,10 @@
    "macro:MAP_PRIVATE": [
     "int",
     2
+   ],
+   "macro:MAP_SHARED": [
+    "int",
+    1
    ],
    "macro:MATH_ERREXCEPT": [
     "int",
@@ -32507,6 +33347,14 @@
     "int",
     2
    ],
+   "macro:PTHREAD_STACK_MIN": [
+    "int",
+    8192
+   ],
+   "macro:PTRDIFF_MAX": [
+    "int",
+    9223372036854775807
+   ],
    "macro:RAND_MAX": [
     "int",
     2147483647
@@ -32516,6 +33364,14 @@
     0
    ],
    "macro:RB_HALT": [
+    "int",
+    8
+   ],
+   "macro:RENAME_SWAP": [
+    "int",
+    2
+   ],
+   "macro:RLIMIT_NOFILE": [
     "int",
     8
    ],
@@ -33079,6 +33935,10 @@
     "int",
     308915776
    ],
+   "macro:UINT16_MAX": [
+    "int",
+    65535
+   ],
    "macro:UINT32_MAX": [
     "int",
     4294967295
@@ -33087,13 +33947,29 @@
     "int",
     18446744073709551615
    ],
+   "macro:UINT8_MAX": [
+    "int",
+    255
+   ],
    "macro:UINTPTR_MAX": [
     "int",
     18446744073709551615
    ],
+   "macro:UTIME_NOW": [
+    "int",
+    -1
+   ],
    "macro:UTIME_OMIT": [
     "int",
     -2
+   ],
+   "macro:VMIN": [
+    "int",
+    16
+   ],
+   "macro:VTIME": [
+    "int",
+    17
    ],
    "macro:WEOF": [
     "int",
@@ -33111,6 +33987,10 @@
     "int",
     32
    ],
+   "macro:W_OK": [
+    "int",
+    2
+   ],
    "macro:XUCRED_VERSION": [
     "int",
     0
@@ -33119,9 +33999,25 @@
     "int",
     1
    ],
+   "macro:Z_BEST_COMPRESSION": [
+    "int",
+    9
+   ],
+   "macro:Z_BINARY": [
+    "int",
+    0
+   ],
    "macro:Z_BUF_ERROR": [
     "int",
     -5
+   ],
+   "macro:Z_DATA_ERROR": [
+    "int",
+    -3
+   ],
+   "macro:Z_DEFAULT_COMPRESSION": [
+    "int",
+    -1
    ],
    "macro:Z_DEFAULT_STRATEGY": [
     "int",
@@ -33143,9 +34039,21 @@
     "int",
     2
    ],
+   "macro:Z_NO_COMPRESSION": [
+    "int",
+    0
+   ],
+   "macro:Z_NO_FLUSH": [
+    "int",
+    0
+   ],
    "macro:Z_OK": [
     "int",
     0
+   ],
+   "macro:Z_PARTIAL_FLUSH": [
+    "int",
+    1
    ],
    "macro:Z_STREAM_END": [
     "int",
@@ -36710,6 +37618,10 @@
     "int",
     8
    ],
+   "size:CFBooleanRef": [
+    "int",
+    8
+   ],
    "size:CFCalendarRef": [
     "int",
     8
@@ -36938,6 +37850,10 @@
     "int",
     8
    ],
+   "size:CGImageSourceRef": [
+    "int",
+    8
+   ],
    "size:CGPoint": [
     "int",
     16
@@ -37158,6 +38074,14 @@
     "int",
     8
    ],
+   "size:NSAttributedStringDocumentAttributeKey": [
+    "int",
+    8
+   ],
+   "size:NSAttributedStringDocumentReadingOptionKey": [
+    "int",
+    8
+   ],
    "size:NSAttributedStringKey": [
     "int",
     8
@@ -37179,6 +38103,14 @@
     8
    ],
    "size:NSBitmapFormat": [
+    "int",
+    8
+   ],
+   "size:NSBitmapImageFileType": [
+    "int",
+    8
+   ],
+   "size:NSBitmapImageRepPropertyKey": [
     "int",
     8
    ],
@@ -37211,6 +38143,10 @@
     8
    ],
    "size:NSCursorFrameResizePosition": [
+    "int",
+    8
+   ],
+   "size:NSDataWritingOptions": [
     "int",
     8
    ],
@@ -37354,6 +38290,10 @@
     "int",
     8
    ],
+   "size:NSStackViewDistribution": [
+    "int",
+    8
+   ],
    "size:NSStringCompareOptions": [
     "int",
     8
@@ -37363,6 +38303,10 @@
     8
    ],
    "size:NSTextAlignment": [
+    "int",
+    8
+   ],
+   "size:NSTextContentType": [
     "int",
     8
    ],
@@ -37431,6 +38375,10 @@
     8
    ],
    "size:NSWindowTitleVisibility": [
+    "int",
+    8
+   ],
+   "size:NSWorkspaceDesktopImageOptionKey": [
     "int",
     8
    ],
@@ -37515,6 +38463,10 @@
     4
    ],
    "size:Size": [
+    "int",
+    8
+   ],
+   "size:ThreadID": [
     "int",
     8
    ],
@@ -38162,6 +39114,10 @@
     "int",
     8
    ],
+   "size:qos_class_t": [
+    "int",
+    4
+   ],
    "size:relop": [
     "int",
     2
@@ -38686,6 +39642,10 @@
     "int",
     4
    ],
+   "size:u_int32_t": [
+    "int",
+    4
+   ],
    "size:u_short": [
     "int",
     2
@@ -38706,9 +39666,17 @@
     "int",
     2
    ],
+   "size:uint32": [
+    "int",
+    4
+   ],
    "size:uint32_t": [
     "int",
     4
+   ],
+   "size:uint64": [
+    "int",
+    8
    ],
    "size:uint64_t": [
     "int",

@@ -2,17 +2,23 @@
 enumerator UNAuthorizationOptionAnnouncement: no value observed
 enumerator UNNotificationCategoryOptionAllowAnnouncement: no value observed
 enumerator UNNotificationCategoryOptionAllowInCarPlay: no value observed
+facts probe on arm64: stxmac_u("align:token_t", alignof(token_t), 0); does not compile
 facts probe on arm64: stxmac_u("enum:UNAuthorizationOptionAnnouncement", (__UINT64_TYPE__)(UNAuthorizationOptionAnnouncement), (__INT64_TYPE__)(UNAuthorizationOptionAnnouncement) < 0); does not compile
 facts probe on arm64: stxmac_u("enum:UNNotificationCategoryOptionAllowAnnouncement", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement) < 0); does not compile
 facts probe on arm64: stxmac_u("enum:UNNotificationCategoryOptionAllowInCarPlay", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay) < 0); does not compile
+facts probe on arm64: stxmac_u("size:token_t", sizeof(token_t), 0); does not compile
+facts probe on x86_64: stxmac_u("align:token_t", alignof(token_t), 0); does not compile
 facts probe on x86_64: stxmac_u("enum:UNAuthorizationOptionAnnouncement", (__UINT64_TYPE__)(UNAuthorizationOptionAnnouncement), (__INT64_TYPE__)(UNAuthorizationOptionAnnouncement) < 0); does not compile
 facts probe on x86_64: stxmac_u("enum:UNNotificationCategoryOptionAllowAnnouncement", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement) < 0); does not compile
 facts probe on x86_64: stxmac_u("enum:UNNotificationCategoryOptionAllowInCarPlay", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay) < 0); does not compile
+facts probe on x86_64: stxmac_u("size:token_t", sizeof(token_t), 0); does not compile
 facts probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_fp", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_fp(k), 0); } does not compile
 facts probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_pc", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_pc(k), 0); } does not compile
 facts probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_sp", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_sp(k), 0); } does not compile
 header CrashReporterClient.h: not in the SDK (another platform's)
 header OS.h: not in the SDK (another platform's)
+header SDL3/SDL.h: not in the SDK (another platform's)
+header SDL3/SDL_main.h: not in the SDK (another platform's)
 header System/pthread_machdep.h: not in the SDK (another platform's)
 header __algorithm/adjacent_find.h: not in the SDK (another platform's)
 header __algorithm/all_of.h: not in the SDK (another platform's)
@@ -1460,18 +1466,24 @@ header __vector/swap.h: not in the SDK (another platform's)
 header __vector/vector.h: not in the SDK (another platform's)
 header __vector/vector_bool.h: not in the SDK (another platform's)
 header __vector/vector_bool_formatter.h: not in the SDK (another platform's)
+header altivec.h: not in the SDK (another platform's)
+header android/api-level.h: not in the SDK (another platform's)
 header android/ndk-version.h: not in the SDK (another platform's)
+header avif/avif.h: not in the SDK (another platform's)
 header bits/alltypes.h: not in the SDK (another platform's)
 header bits/mbstate_t.h: not in the SDK (another platform's)
 header bits/types/mbstate_t.h: not in the SDK (another platform's)
 header bmi2intrin.h: not in the SDK (another platform's)
 header cet.h: not in the SDK (another platform's)
+header cpu-features.h: not in the SDK (another platform's)
 header crtdbg.h: not in the SDK (another platform's)
+header crtdefs.h: not in the SDK (another platform's)
 header cxxabi.h: not in the SDK (another platform's)
 header dev/evdev/input.h: not in the SDK (another platform's)
 header eh.h: not in the SDK (another platform's)
 header ehdata.h: not in the SDK (another platform's)
 header emscripten/threading.h: not in the SDK (another platform's)
+header entity.h: not in the SDK (another platform's)
 header excpt.h: not in the SDK (another platform's)
 header experimental/__simd/aligned_tag.h: not in the SDK (another platform's)
 header experimental/__simd/declaration.h: not in the SDK (another platform's)
@@ -1486,19 +1498,26 @@ header f16cintrin.h: not in the SDK (another platform's)
 header features.h: not in the SDK (another platform's)
 header fmaintrin.h: not in the SDK (another platform's)
 header fs/devfs/devfs.h: not in the SDK (another platform's)
+header imgui.h: not in the SDK (another platform's)
 header io.h: not in the SDK (another platform's)
 header ivorbisfile.h: not in the SDK (another platform's)
 header kenv.h: not in the SDK (another platform's)
 header lasxintrin.h: not in the SDK (another platform's)
 header libufs.h: not in the SDK (another platform's)
+header libyuv.h: not in the SDK (another platform's)
 header link.h: not in the SDK (another platform's)
+header linux/fs.h: not in the SDK (another platform's)
 header linux/futex.h: not in the SDK (another platform's)
 header linux/random.h: not in the SDK (another platform's)
 header llvm-libc-types/mbstate_t.h: not in the SDK (another platform's)
 header lsxintrin.h: not in the SDK (another platform's)
+header machine/armreg.h: not in the SDK (another platform's)
 header machine/atomic.h: not in the SDK (another platform's)
+header machine/cpu.h: not in the SDK (another platform's)
 header machine/sysarch.h: not in the SDK (another platform's)
 header malloc.h: not in the SDK (another platform's)
+header md4c.h: not in the SDK (another platform's)
+header msa.h: not in the SDK (another platform's)
 header new.h: not in the SDK (another platform's)
 header ntstatus.h: not in the SDK (another platform's)
 header ntverp.h: not in the SDK (another platform's)
@@ -1506,11 +1525,17 @@ header openssl/err.h: not in the SDK (another platform's)
 header openssl/evp.h: not in the SDK (another platform's)
 header openssl/ssl.h: not in the SDK (another platform's)
 header openssl/x509v3.h: not in the SDK (another platform's)
+header os/kernel/OS.h: not in the SDK (another platform's)
 header png.h: not in the SDK (another platform's)
+header process.h: not in the SDK (another platform's)
 header processthreadsapi.h: not in the SDK (another platform's)
 header psapi.h: not in the SDK (another platform's)
 header pthread_np.h: not in the SDK (another platform's)
 header sanitizer/asan_interface.h: not in the SDK (another platform's)
+header sanitizer/msan_interface.h: not in the SDK (another platform's)
+header sharpyuv/sharpyuv.h: not in the SDK (another platform's)
+header sharpyuv/sharpyuv_csp.h: not in the SDK (another platform's)
+header shellapi.h: not in the SDK (another platform's)
 header sys/auxv.h: not in the SDK (another platform's)
 header sys/byteorder.h: not in the SDK (another platform's)
 header sys/cachectl.h: not in the SDK (another platform's)
@@ -1521,6 +1546,7 @@ header sys/futex.h: not in the SDK (another platform's)
 header sys/ifunc.h: not in the SDK (another platform's)
 header sys/limits.h: not in the SDK (another platform's)
 header sys/localedef.h: not in the SDK (another platform's)
+header sys/prctl.h: not in the SDK (another platform's)
 header sys/pseg.h: not in the SDK (another platform's)
 header sys/sendfile.h: not in the SDK (another platform's)
 header sys/stdint.h: not in the SDK (another platform's)
@@ -1528,6 +1554,7 @@ header sys/system_properties.h: not in the SDK (another platform's)
 header sys/umtx.h: not in the SDK (another platform's)
 header sys/watchdog.h: not in the SDK (another platform's)
 header threads.h: not in the SDK (another platform's)
+header tiffio.h: not in the SDK (another platform's)
 header uchar.h: not in the SDK (another platform's)
 header ufs/ffs/fs.h: not in the SDK (another platform's)
 header ufs/ufs/dinode.h: not in the SDK (another platform's)
@@ -1538,6 +1565,7 @@ header vcruntime_typeinfo.h: not in the SDK (another platform's)
 header vorbis/vorbisenc.h: not in the SDK (another platform's)
 header vorbis/vorbisfile.h: not in the SDK (another platform's)
 header wasm_simd128.h: not in the SDK (another platform's)
+header webp/decode.h: not in the SDK (another platform's)
 header winapifamily.h: not in the SDK (another platform's)
 header windef.h: not in the SDK (another platform's)
 header windows.h: not in the SDK (another platform's)
@@ -1548,6 +1576,7 @@ header zircon/features.h: not in the SDK (another platform's)
 header zircon/syscalls.h: not in the SDK (another platform's)
 inline function major: not exported and no helper
 inline function minor: not exported and no helper
+macro ALIGN: function-like, and FORMS has none of ours
 macro AVAILABLE_MAC_OS_X_VERSION_10_6_AND_LATER: no expression by itself (a member name, a keyword or an attribute)
 macro CFSTR: function-like, and FORMS has none of ours
 macro I: type _Complex float, not a value we spell
@@ -1560,6 +1589,7 @@ macro NS_VALID_UNTIL_END_OF_SCOPE: no expression by itself (a member name, a key
 macro UINT16_C: function-like, and FORMS has none of ours
 macro UINT32_C: function-like, and FORMS has none of ours
 macro UINT64_C: function-like, and FORMS has none of ours
+macro _SYS_PARAM_H_: no expression by itself (a member name, a keyword or an attribute)
 macro __OSX_AVAILABLE_STARTING: function-like, and FORMS has none of ours
 macro __alloc_size: function-like, and FORMS has none of ours
 macro __assert: function-like, and FORMS has none of ours
@@ -1568,24 +1598,20 @@ macro __restrict: no expression by itself (a member name, a keyword or an attrib
 macro __volatile: no expression by itself (a member name, a keyword or an attribute)
 macro complex: no expression by itself (a member name, a keyword or an attribute)
 macro deflateInit2: function-like, and FORMS has none of ours
+macro deflateInit: function-like, and FORMS has none of ours
 macro fpclassify: function-like, and FORMS has none of ours
 macro inflateInit2: function-like, and FORMS has none of ours
 macro inflateInit: function-like, and FORMS has none of ours
-macro isfinite: function-like, and FORMS has none of ours
 macro isgreater: function-like, and FORMS has none of ours
 macro isgreaterequal: function-like, and FORMS has none of ours
-macro isinf: function-like, and FORMS has none of ours
 macro isless: function-like, and FORMS has none of ours
 macro islessequal: function-like, and FORMS has none of ours
 macro islessgreater: function-like, and FORMS has none of ours
-macro isnan: function-like, and FORMS has none of ours
-macro isnormal: function-like, and FORMS has none of ours
 macro isunordered: function-like, and FORMS has none of ours
 macro roundup: function-like, and FORMS has none of ours
 macro sa_handler: no expression by itself (a member name, a keyword or an attribute)
 macro sa_sigaction: no expression by itself (a member name, a keyword or an attribute)
 macro setbit: function-like, and FORMS has none of ours
-macro signbit: function-like, and FORMS has none of ours
 macro st_atime: no expression by itself (a member name, a keyword or an attribute)
 macro st_mtime: no expression by itself (a member name, a keyword or an attribute)
 pre probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_fp", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_fp(k), 0); } does not compile

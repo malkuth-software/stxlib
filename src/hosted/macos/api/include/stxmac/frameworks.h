@@ -175,6 +175,10 @@ extern "C" {
 #endif
 
 #if defined(__OBJC__)
+@class NSImageView;
+#endif
+
+#if defined(__OBJC__)
 @class NSIndexSet;
 #endif
 
@@ -435,6 +439,10 @@ extern "C" {
 #endif
 
 #if defined(__OBJC__)
+@protocol CKRecordValue;
+#endif
+
+#if defined(__OBJC__)
 @protocol NSAccessibility;
 #endif
 
@@ -448,6 +456,10 @@ extern "C" {
 
 #if defined(__OBJC__)
 @protocol NSAccessibilityElement;
+#endif
+
+#if defined(__OBJC__)
+@protocol NSAccessibilityImage;
 #endif
 
 #if defined(__OBJC__)
@@ -496,6 +508,10 @@ extern "C" {
 
 #if defined(__OBJC__)
 @protocol NSFastEnumeration;
+#endif
+
+#if defined(__OBJC__)
+@protocol NSFetchRequestResult;
 #endif
 
 #if defined(__OBJC__)
@@ -636,6 +652,8 @@ struct CGDataProvider;
 
 struct CGImage;
 
+struct CGImageSource;
+
 struct CGPoint;
 
 struct CGRect;
@@ -697,6 +715,8 @@ struct _NSRange;
 struct __CFAllocator;
 
 struct __CFArray;
+
+struct __CFBoolean;
 
 struct __CFCalendar;
 
@@ -874,6 +894,9 @@ struct CGDataProvider {
 struct CGImage {
 };
 
+struct CGImageSource {
+};
+
 #pragma pack(push, 2)
 struct ComponentInstanceRecord {
     long data[1];
@@ -951,6 +974,9 @@ struct __CFAllocator {
 };
 
 struct __CFArray {
+};
+
+struct __CFBoolean {
 };
 
 struct __CFCalendar {
@@ -1050,6 +1076,8 @@ typedef struct CATransform3D CATransform3D;
 typedef const struct __CFAllocator *CFAllocatorRef;
 
 typedef const struct __CFArray *CFArrayRef;
+
+typedef const struct __CFBoolean *CFBooleanRef;
 
 typedef struct __CFCalendar *CFCalendarRef;
 
@@ -1277,6 +1305,8 @@ struct NSEdgeInsets {
 
 typedef struct CGImage *CGImageRef;
 
+typedef struct CGImageSource *CGImageSourceRef;
+
 typedef struct CGPoint CGPoint;
 
 typedef struct CGRect CGRect;
@@ -1403,6 +1433,14 @@ typedef NSString *NSAppearanceName;
 #endif
 
 #if defined(__OBJC__)
+typedef NSString *NSAttributedStringDocumentAttributeKey;
+#endif
+
+#if defined(__OBJC__)
+typedef NSString *NSAttributedStringDocumentReadingOptionKey;
+#endif
+
+#if defined(__OBJC__)
 typedef NSString *NSAttributedStringKey;
 #endif
 
@@ -1412,6 +1450,10 @@ typedef NSString *NSBindingName;
 
 #if defined(__OBJC__)
 typedef NSString *NSBindingOption;
+#endif
+
+#if defined(__OBJC__)
+typedef NSString *NSBitmapImageRepPropertyKey;
 #endif
 
 #if defined(__OBJC__)
@@ -1563,6 +1605,17 @@ enum NSLayoutAttribute : NSInteger {
 enum NSPaperOrientation : NSInteger {
     NSPaperOrientationPortrait = 0,
     NSPaperOrientationLandscape = 1,
+};
+#endif
+
+#if defined(__OBJC__)
+enum NSStackViewDistribution : NSInteger {
+    NSStackViewDistributionGravityAreas = (-1),
+    NSStackViewDistributionFill = 0,
+    NSStackViewDistributionFillEqually = 1,
+    NSStackViewDistributionFillProportionally = 2,
+    NSStackViewDistributionEqualSpacing = 3,
+    NSStackViewDistributionEqualCentering = 4,
 };
 #endif
 
@@ -1742,7 +1795,15 @@ typedef NSString *NSSoundName;
 #endif
 
 #if defined(__OBJC__)
+typedef enum NSStackViewDistribution NSStackViewDistribution;
+#endif
+
+#if defined(__OBJC__)
 typedef enum NSTextAlignment NSTextAlignment;
+#endif
+
+#if defined(__OBJC__)
+typedef NSString *NSTextContentType;
 #endif
 
 #if defined(__OBJC__)
@@ -1783,6 +1844,17 @@ enum NSBackingStoreType : NSUInteger {
     NSBackingStoreRetained = 0,
     NSBackingStoreNonretained = 1,
     NSBackingStoreBuffered = 2,
+};
+#endif
+
+#if defined(__OBJC__)
+enum NSBitmapImageFileType : NSUInteger {
+    NSBitmapImageFileTypeTIFF = 0,
+    NSBitmapImageFileTypeBMP = 1,
+    NSBitmapImageFileTypeGIF = 2,
+    NSBitmapImageFileTypeJPEG = 3,
+    NSBitmapImageFileTypePNG = 4,
+    NSBitmapImageFileTypeJPEG2000 = 5,
 };
 #endif
 
@@ -1881,6 +1953,18 @@ enum NSEventType : NSUInteger {
 #endif
 
 #if defined(__OBJC__)
+enum NSImageScaling : NSUInteger {
+    NSImageScaleProportionallyDown = 0,
+    NSImageScaleAxesIndependently = 1,
+    NSImageScaleNone = 2,
+    NSImageScaleProportionallyUpOrDown = 3,
+    NSScaleProportionally = 0,
+    NSScaleToFit = 1,
+    NSScaleNone = 2,
+};
+#endif
+
+#if defined(__OBJC__)
 enum NSPrintingPaginationMode : NSUInteger {
     NSPrintingPaginationModeAutomatic = 0,
     NSPrintingPaginationModeFit = 1,
@@ -1972,6 +2056,10 @@ enum : NSBitmapFormat {
 #endif
 
 #if defined(__OBJC__)
+typedef enum NSBitmapImageFileType NSBitmapImageFileType;
+#endif
+
+#if defined(__OBJC__)
 typedef enum NSCellType NSCellType;
 #endif
 
@@ -1993,6 +2081,10 @@ enum : NSCursorFrameResizeDirections {
 
 #if defined(__OBJC__)
 typedef enum NSCursorFrameResizePosition NSCursorFrameResizePosition;
+#endif
+
+#if defined(__OBJC__)
+typedef NSUInteger NSDataWritingOptions;
 #endif
 
 #if defined(__OBJC__)
@@ -2209,6 +2301,10 @@ typedef enum NSWindowTitleVisibility NSWindowTitleVisibility;
 #endif
 
 #if defined(__OBJC__)
+typedef NSString *NSWorkspaceDesktopImageOptionKey;
+#endif
+
+#if defined(__OBJC__)
 typedef NSString *NSWorkspaceLaunchConfigurationKey;
 #endif
 
@@ -2316,6 +2412,8 @@ struct MemoryExceptionInformation {
 typedef struct SMPTETime SMPTETime;
 
 typedef long Size;
+
+typedef unsigned long ThreadID;
 
 typedef unsigned short UInt16;
 
@@ -3068,6 +3166,10 @@ enum : CTFontTableOptions {
     kCTFontTableOptionExcludeSynthetic = 1,
 };
 
+typedef uint32_t uint32;
+
+typedef uint64_t uint64;
+
 typedef void (*IOHIDReportCallback)(void *, IOReturn, void *, IOHIDReportType, uint32_t, uint8_t *, CFIndex);
 
 typedef uint8_t uint8;
@@ -3151,6 +3253,8 @@ extern CFStringRef CFDateFormatterGetFormat(CFDateFormatterRef);
 
 extern void CFDictionaryAddValue(CFMutableDictionaryRef, const void *, const void *);
 
+extern CFDictionaryRef CFDictionaryCreate(CFAllocatorRef, const void **, const void **, CFIndex, const CFDictionaryKeyCallBacks *, const CFDictionaryValueCallBacks *);
+
 extern CFMutableDictionaryRef CFDictionaryCreateMutable(CFAllocatorRef, CFIndex, const CFDictionaryKeyCallBacks *, const CFDictionaryValueCallBacks *);
 
 extern Boolean CFEqual(CFTypeRef, CFTypeRef);
@@ -3203,6 +3307,8 @@ extern CFTypeID CFStringGetTypeID(void);
 
 extern CGError CGAssociateMouseAndMouseCursorPosition(boolean_t);
 
+extern CGContextRef CGBitmapContextCreate(void *, size_t, size_t, size_t, size_t, CGColorSpaceRef, uint32_t);
+
 extern CGColorSpaceRef CGColorSpaceCreateWithName(CFStringRef);
 
 extern void CGColorSpaceRelease(CGColorSpaceRef);
@@ -3214,6 +3320,8 @@ extern void CGContextClipToRects(CGContextRef, const CGRect *, size_t);
 extern void CGContextDrawImage(CGContextRef, CGRect, CGImageRef);
 
 extern CGRect CGContextGetClipBoundingBox(CGContextRef);
+
+extern void CGContextRelease(CGContextRef);
 
 extern void CGContextRestoreGState(CGContextRef);
 
@@ -3233,9 +3341,23 @@ extern void CGDataProviderRelease(CGDataProviderRef);
 
 extern CGImageRef CGImageCreate(size_t, size_t, size_t, size_t, size_t, CGColorSpaceRef, CGBitmapInfo, CGDataProviderRef, const CGFloat *, bool, CGColorRenderingIntent);
 
+extern size_t CGImageGetHeight(CGImageRef);
+
+extern size_t CGImageGetWidth(CGImageRef);
+
 extern void CGImageRelease(CGImageRef);
 
 extern CGImageRef CGImageRetain(CGImageRef);
+
+extern CGImageRef CGImageSourceCreateThumbnailAtIndex(CGImageSourceRef, size_t, CFDictionaryRef);
+
+extern CGImageSourceRef CGImageSourceCreateWithData(CFDataRef, CFDictionaryRef);
+
+extern size_t CGImageSourceGetCount(CGImageSourceRef);
+
+extern size_t CGImageSourceGetPrimaryImageIndex(CGImageSourceRef);
+
+extern void CGImageSourceRemoveCacheAtIndex(CGImageSourceRef, size_t);
 
 extern CGFloat CGRectGetMaxX(CGRect);
 
@@ -3264,6 +3386,8 @@ extern CTFontDescriptorRef CTFontDescriptorCreateMatchingFontDescriptor(CTFontDe
 extern CTFontDescriptorRef CTFontDescriptorCreateWithAttributes(CFDictionaryRef);
 
 extern OSErr GetCurrentProcess(ProcessSerialNumber *);
+
+extern OSErr GetCurrentThread(ThreadID *);
 
 extern CFTypeRef IOHIDDeviceGetProperty(IOHIDDeviceRef, CFStringRef);
 
@@ -3644,6 +3768,10 @@ extern const NSNotificationName __strong NSWorkspaceAccessibilityDisplayOptionsD
 #endif
 
 #if defined(__OBJC__)
+extern const NSWorkspaceDesktopImageOptionKey __strong NSWorkspaceDesktopImageScalingKey;
+#endif
+
+#if defined(__OBJC__)
 extern const NSPoint NSZeroPoint;
 #endif
 
@@ -3677,6 +3805,8 @@ extern const CALayerContentsGravity __strong kCAGravityResize;
 
 extern const CFAllocatorRef kCFAllocatorDefault;
 
+extern const CFBooleanRef kCFBooleanTrue;
+
 extern const CFDateFormatterKey kCFDateFormatterAMSymbol;
 
 extern const CFDateFormatterKey kCFDateFormatterMonthSymbols;
@@ -3707,6 +3837,12 @@ extern const CFSetCallBacks kCFTypeSetCallBacks;
 
 extern const CFStringRef kCGColorSpaceSRGB;
 
+extern const CFStringRef kCGImageSourceCreateThumbnailFromImageAlways;
+
+extern const CFStringRef kCGImageSourceCreateThumbnailWithTransform;
+
+extern const CFStringRef kCGImageSourceThumbnailMaxPixelSize;
+
 extern const CFStringRef kCTFontFamilyNameAttribute;
 
 extern const CFStringRef kCTFontSlantTrait;
@@ -3729,6 +3865,7 @@ extern const double_t pi;
 @protocol CAMediaTiming
 @optional
 @property (readwrite, assign, unsafe_unretained, atomic) CFTimeInterval duration;
+@property (readwrite, assign, unsafe_unretained, atomic) float speed;
 @end
 #endif
 
@@ -3790,6 +3927,12 @@ extern const double_t pi;
 - (BOOL)respondsToSelector:(SEL)arg0;
 - (instancetype)retain;
 - (instancetype)self;
+@end
+#endif
+
+#if defined(__OBJC__)
+@protocol CKRecordValue <NSObject>
+@optional
 @end
 #endif
 
@@ -3864,6 +4007,13 @@ extern const double_t pi;
 @optional
 - (NSString *)accessibilityLabel;
 - (BOOL)accessibilityPerformPress;
+@end
+#endif
+
+#if defined(__OBJC__)
+@protocol NSAccessibilityImage <NSAccessibilityElement>
+@optional
+- (NSString *)accessibilityLabel;
 @end
 #endif
 
@@ -3962,6 +4112,12 @@ extern const double_t pi;
 #endif
 
 #if defined(__OBJC__)
+@protocol NSFetchRequestResult <NSObject>
+@optional
+@end
+#endif
+
+#if defined(__OBJC__)
 @protocol NSItemProviderReading <NSObject>
 @optional
 @end
@@ -4002,13 +4158,16 @@ extern const double_t pi;
 @optional
 - (void)complete:(id __strong)arg0;
 - (void)doCommandBySelector:(SEL)arg0;
+- (void)indent:(id __strong)arg0;
 - (void)insertText:(id __strong)arg0;
+- (void)transpose:(id __strong)arg0;
 @end
 #endif
 
 #if defined(__OBJC__)
 @protocol NSTextContent
 @optional
+@property (readwrite, copy, atomic) NSTextContentType contentType;
 @end
 #endif
 
@@ -4160,6 +4319,7 @@ __attribute__((objc_root_class))
 - (id)copy __attribute__((ns_returns_retained));
 - (void)dealloc;
 + (NSString *)description;
+- (void)finalize;
 + (NSUInteger)hash;
 - (instancetype)init __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 + (void)initialize;
@@ -4455,6 +4615,7 @@ __attribute__((objc_root_class))
 #if defined(__OBJC__)
 @interface NSError : NSObject <NSCopying, NSSecureCoding>
 @property (readonly, atomic) NSInteger code;
+@property (readonly, copy, atomic) NSString *localizedDescription;
 @property (readonly, copy, atomic) NSDictionary<NSErrorUserInfoKey,id> *userInfo;
 @end
 #endif
@@ -4491,6 +4652,7 @@ __attribute__((objc_root_class))
 @property (readonly, atomic) NSTimeInterval timestamp;
 @property (readonly, atomic) NSEventType type;
 @property (readonly, atomic) unsigned long long uniqueID;
+@property (readonly, atomic) void *userData;
 @property (readonly, weak, atomic) NSWindow *window;
 @property (readonly, atomic) NSInteger windowNumber;
 + (NSEvent *)mouseEventWithType:(NSEventType)arg0 location:(NSPoint)arg1 modifierFlags:(NSEventModifierFlags)arg2 timestamp:(NSTimeInterval)arg3 windowNumber:(NSInteger)arg4 context:(NSGraphicsContext * __strong)arg5 eventNumber:(NSInteger)arg6 clickCount:(NSInteger)arg7 pressure:(float)arg8;
@@ -4529,6 +4691,7 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSImage : NSObject
+@property (readonly, strong, atomic) NSData *TIFFRepresentation;
 @property (readwrite, copy, atomic) NSColor *backgroundColor;
 @property (readwrite, weak, atomic) id<NSImageDelegate> delegate;
 @property (readonly, copy, atomic) NSLocale *locale;
@@ -4540,6 +4703,8 @@ __attribute__((objc_root_class))
 - (void)drawInRect:(NSRect)arg0 fromRect:(NSRect)arg1 operation:(NSCompositingOperation)arg2 fraction:(CGFloat)arg3;
 - (void)drawInRect:(NSRect)arg0 fromRect:(NSRect)arg1 operation:(NSCompositingOperation)arg2 fraction:(CGFloat)arg3 respectFlipped:(BOOL)arg4 hints:(NSDictionary<NSImageHintKey,id> * __strong)arg5;
 - (instancetype)initWithCGImage:(CGImageRef)arg0 size:(NSSize)arg1 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (instancetype)initWithData:(NSData * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (instancetype)initWithPasteboard:(NSPasteboard * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithSize:(NSSize)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (NSImageName)name;
 @end
@@ -4563,6 +4728,7 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSBitmapImageRep : NSImageRep <NSSecureCoding>
+@property (readonly, copy, atomic) NSData *TIFFRepresentation;
 @property (readonly, atomic) unsigned char *bitmapData;
 @property (readonly, atomic) NSBitmapFormat bitmapFormat;
 @property (readonly, atomic) NSInteger bitsPerPixel;
@@ -4574,6 +4740,7 @@ __attribute__((objc_root_class))
 - (instancetype)initWithBitmapDataPlanes:(unsigned char * *)arg0 pixelsWide:(NSInteger)arg1 pixelsHigh:(NSInteger)arg2 bitsPerSample:(NSInteger)arg3 samplesPerPixel:(NSInteger)arg4 hasAlpha:(BOOL)arg5 isPlanar:(BOOL)arg6 colorSpaceName:(NSColorSpaceName __strong)arg7 bitmapFormat:(NSBitmapFormat)arg8 bytesPerRow:(NSInteger)arg9 bitsPerPixel:(NSInteger)arg10 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithBitmapDataPlanes:(unsigned char * *)arg0 pixelsWide:(NSInteger)arg1 pixelsHigh:(NSInteger)arg2 bitsPerSample:(NSInteger)arg3 samplesPerPixel:(NSInteger)arg4 hasAlpha:(BOOL)arg5 isPlanar:(BOOL)arg6 colorSpaceName:(NSColorSpaceName __strong)arg7 bytesPerRow:(NSInteger)arg8 bitsPerPixel:(NSInteger)arg9 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithCGImage:(CGImageRef)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (instancetype)initWithData:(NSData * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 @end
 #endif
 
@@ -4603,6 +4770,7 @@ __attribute__((objc_root_class))
 @property (readwrite, strong, atomic) NSImage *image;
 @property (readwrite, copy, atomic) NSString *keyEquivalent;
 @property (readwrite, assign, unsafe_unretained, atomic) NSMenu *menu;
+@property (readonly, assign, unsafe_unretained, atomic) NSMenuItem *parentItem;
 @property (readonly, atomic, getter=isSectionHeader) BOOL sectionHeader;
 @property (readonly, atomic, getter=isSeparatorItem) BOOL separatorItem;
 @property (readwrite, assign, unsafe_unretained, atomic) NSControlStateValue state;
@@ -4791,6 +4959,7 @@ __attribute__((objc_root_class))
 @property (readonly, atomic, getter=isHidden) BOOL hidden;
 @property (readonly, weak, atomic) NSWindow *keyWindow;
 @property (readwrite, strong, atomic) NSMenu *mainMenu;
+@property (readonly, weak, atomic) NSWindow *mainWindow;
 @property (readonly, strong, atomic) NSWindow *modalWindow;
 @property (readonly, atomic) NSApplicationOcclusionState occlusionState;
 @property (readonly, atomic, getter=isRunning) BOOL running;
@@ -4838,6 +5007,7 @@ __attribute__((objc_root_class))
 @interface NSSet<__covariant ObjectType> : NSObject <NSCopying, NSMutableCopying, NSSecureCoding, NSFastEnumeration>
 @property (readonly, atomic) NSUInteger count;
 - (instancetype)init __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (ObjectType)member:(ObjectType __strong)arg0;
 @end
 #endif
 
@@ -4847,6 +5017,8 @@ __attribute__((objc_root_class))
 @property (readonly, atomic) NSTimeInterval duration;
 @property (readonly, copy, atomic) NSSoundName name;
 @property (readwrite, assign, unsafe_unretained, atomic) float volume;
+- (instancetype)initWithData:(NSData * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (instancetype)initWithPasteboard:(NSPasteboard * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (BOOL)pause;
 - (BOOL)play;
 - (BOOL)resume;
@@ -4948,6 +5120,7 @@ __attribute__((objc_root_class))
 @property (readonly, copy, atomic) NSString *path;
 @property (readonly, copy, atomic) NSNumber *port;
 @property (readonly, copy, atomic) NSString *query;
+@property (readonly, copy, atomic) NSString *scheme;
 @property (readonly, copy, atomic) NSString *user;
 + (instancetype)URLWithString:(NSString * __strong)arg0;
 + (instancetype)URLWithString:(NSString * __strong)arg0 encodingInvalidCharacters:(BOOL)arg1;
@@ -5019,6 +5192,8 @@ __attribute__((objc_root_class))
 - (BOOL)acceptsFirstMouse:(NSEvent * __strong)arg0;
 - (void)addSubview:(NSView * __strong)arg0;
 - (void)addSubview:(NSView * __strong)arg0 positioned:(NSWindowOrderingMode)arg1 relativeTo:(NSView * __strong)arg2;
+- (NSBitmapImageRep *)bitmapImageRepForCachingDisplayInRect:(NSRect)arg0;
+- (void)cacheDisplayInRect:(NSRect)arg0 toBitmapImageRep:(NSBitmapImageRep * __strong)arg1;
 - (NSPoint)convertPoint:(NSPoint)arg0 fromView:(NSView * __strong)arg1;
 - (NSPoint)convertPoint:(NSPoint)arg0 toView:(NSView * __strong)arg1;
 - (NSRect)convertRect:(NSRect)arg0 fromView:(NSView * __strong)arg1;
@@ -5080,6 +5255,13 @@ __attribute__((objc_root_class))
 #endif
 
 #if defined(__OBJC__)
+@interface NSImageView : NSControl <NSAccessibilityImage, NSMenuItemValidation>
+@property (readwrite, assign, unsafe_unretained, atomic, getter=isEditable) BOOL editable;
+@property (readwrite, strong, atomic) NSImage *image;
+@end
+#endif
+
+#if defined(__OBJC__)
 @interface NSPopUpButton : NSButton
 @property (readwrite, assign, unsafe_unretained, atomic) BOOL autoenablesItems;
 @property (readonly, atomic) NSInteger indexOfSelectedItem;
@@ -5096,6 +5278,7 @@ __attribute__((objc_root_class))
 @interface NSStackView : NSView
 @property (readwrite, assign, unsafe_unretained, atomic) NSLayoutAttribute alignment;
 @property (readwrite, weak, atomic) id<NSStackViewDelegate> delegate;
+@property (readwrite, assign, unsafe_unretained, atomic) NSStackViewDistribution distribution;
 @property (readwrite, assign, unsafe_unretained, atomic) NSEdgeInsets edgeInsets;
 @property (readwrite, assign, unsafe_unretained, atomic) NSUserInterfaceLayoutOrientation orientation;
 @property (readwrite, assign, unsafe_unretained, atomic) CGFloat spacing;
@@ -5148,6 +5331,7 @@ __attribute__((objc_root_class))
 @property (readonly, atomic) BOOL inLiveResize;
 @property (readonly, atomic, getter=isKeyWindow) BOOL keyWindow;
 @property (readwrite, assign, unsafe_unretained, atomic) NSWindowLevel level;
+@property (readonly, atomic, getter=isMainWindow) BOOL mainWindow;
 @property (readwrite, assign, unsafe_unretained, atomic) NSSize maxSize;
 @property (readonly, atomic, getter=isMiniaturized) BOOL miniaturized;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isMovable) BOOL movable;
@@ -5252,6 +5436,8 @@ __attribute__((objc_root_class))
 @interface NSWorkspace : NSObject
 @property (readonly, strong, atomic) NSNotificationCenter *notificationCenter;
 @property (class, readonly, strong, atomic) NSWorkspace *sharedWorkspace;
+- (NSURL *)URLForApplicationWithBundleIdentifier:(NSString * __strong)arg0;
+- (void)activateFileViewerSelectingURLs:(NSArray<NSURL *> * __strong)arg0;
 - (NSImage *)iconForContentType:(UTType * __strong)arg0;
 - (NSImage *)iconForFile:(NSString * __strong)arg0;
 - (BOOL)openURL:(NSURL * __strong)arg0;
@@ -5346,6 +5532,7 @@ __attribute__((objc_root_class))
 @interface UTType : NSObject <NSCopying, NSSecureCoding>
 @property (readonly, atomic, getter=isDynamic) BOOL dynamic;
 @property (readonly, atomic) NSString *identifier;
+@property (readonly, atomic) NSString *localizedDescription;
 @property (readonly, atomic) NSNumber *version;
 - (instancetype)init __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 + (instancetype)new __attribute__((ns_returns_retained));
@@ -5379,6 +5566,11 @@ __attribute__((objc_root_class))
 #endif
 
 #if defined(__OBJC__)
+@interface NSArray<ObjectType> (StxmacCloudKit) <CKRecordValue>
+@end
+#endif
+
+#if defined(__OBJC__)
 @interface NSArray<ObjectType> (StxmacFoundation)
 @property (readonly, copy, atomic) NSString *description;
 @property (readonly, nonatomic) ObjectType firstObject;
@@ -5395,12 +5587,14 @@ __attribute__((objc_root_class))
 - (void)removeObserver:(NSObject * __strong)arg0 forKeyPath:(NSString * __strong)arg1 context:(void *)arg2;
 - (void)removeObserver:(NSObject * __strong)arg0 fromObjectsAtIndexes:(NSIndexSet * __strong)arg1 forKeyPath:(NSString * __strong)arg2;
 - (void)removeObserver:(NSObject * __strong)arg0 fromObjectsAtIndexes:(NSIndexSet * __strong)arg1 forKeyPath:(NSString * __strong)arg2 context:(void *)arg3;
+- (BOOL)writeToFile:(NSString * __strong)arg0 atomically:(BOOL)arg1;
 @end
 #endif
 
 #if defined(__OBJC__)
 @interface NSAttributedString (StxmacAppKit) <NSPasteboardReading, NSPasteboardWriting>
 - (void)drawInRect:(CGRect)arg0;
+- (instancetype)initWithData:(NSData * __strong)arg0 options:(NSDictionary<NSAttributedStringDocumentReadingOptionKey,id> * __strong)arg1 documentAttributes:(NSDictionary<NSAttributedStringDocumentAttributeKey,id> * __autoreleasing *)arg2 error:(NSError *__autoreleasing *)arg3 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (CGSize)size;
 @end
 #endif
@@ -5412,6 +5606,12 @@ __attribute__((objc_root_class))
 - (id)attribute:(NSAttributedStringKey __strong)arg0 atIndex:(NSUInteger)arg1 longestEffectiveRange:(NSRangePointer)arg2 inRange:(NSRange)arg3;
 - (instancetype)initWithString:(NSString * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithString:(NSString * __strong)arg0 attributes:(NSDictionary<NSAttributedStringKey,id> * __strong)arg1 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+@end
+#endif
+
+#if defined(__OBJC__)
+@interface NSBitmapImageRep (StxmacAppKit)
+- (NSData *)representationUsingType:(NSBitmapImageFileType)arg0 properties:(NSDictionary<NSBitmapImageRepPropertyKey,id> * __strong)arg1;
 @end
 #endif
 
@@ -5447,11 +5647,24 @@ __attribute__((objc_root_class))
 #endif
 
 #if defined(__OBJC__)
+@interface NSData (StxmacCloudKit) <CKRecordValue>
+@end
+#endif
+
+#if defined(__OBJC__)
 @interface NSData (StxmacFoundation)
 @property (readonly, copy, atomic) NSString *description;
 + (instancetype)data;
 + (instancetype)dataWithBytes:(const void *)arg0 length:(NSUInteger)arg1;
 - (instancetype)initWithBytes:(const void *)arg0 length:(NSUInteger)arg1 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (instancetype)initWithData:(NSData * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (BOOL)writeToFile:(NSString * __strong)arg0 atomically:(BOOL)arg1;
+- (BOOL)writeToFile:(NSString * __strong)arg0 options:(NSDataWritingOptions)arg1 error:(NSError *__autoreleasing *)arg2;
+@end
+#endif
+
+#if defined(__OBJC__)
+@interface NSDate (StxmacCloudKit) <CKRecordValue>
 @end
 #endif
 
@@ -5468,13 +5681,20 @@ __attribute__((objc_root_class))
 #endif
 
 #if defined(__OBJC__)
+@interface NSDictionary<KeyType, ObjectType> (StxmacCoreData) <NSFetchRequestResult>
+@end
+#endif
+
+#if defined(__OBJC__)
 @interface NSDictionary<KeyType, ObjectType> (StxmacFoundation) <NSFastEnumeration>
 @property (readonly, copy, atomic) NSString *description;
 - (NSUInteger)countByEnumeratingWithState:(NSFastEnumerationState *)arg0 objects:(__unsafe_unretained KeyType *)arg1 count:(NSUInteger)arg2;
 + (instancetype)dictionary;
 + (instancetype)dictionaryWithObjects:(NSArray<ObjectType> * __strong)arg0 forKeys:(NSArray<KeyType<NSCopying>> * __strong)arg1;
 + (instancetype)dictionaryWithObjects:(ObjectType const __unsafe_unretained *)arg0 forKeys:(KeyType<NSCopying> const __unsafe_unretained *)arg1 count:(NSUInteger)arg2;
+- (unsigned long long)fileSize;
 - (ObjectType)objectForKeyedSubscript:(KeyType __strong)arg0;
+- (BOOL)writeToFile:(NSString * __strong)arg0 atomically:(BOOL)arg1;
 @end
 #endif
 
@@ -5532,6 +5752,16 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSNull (StxmacQuartzCore) <CAAction>
+@end
+#endif
+
+#if defined(__OBJC__)
+@interface NSNumber (StxmacCloudKit) <CKRecordValue>
+@end
+#endif
+
+#if defined(__OBJC__)
+@interface NSNumber (StxmacCoreData) <NSFetchRequestResult>
 @end
 #endif
 
@@ -5673,6 +5903,11 @@ __attribute__((objc_root_class))
 #endif
 
 #if defined(__OBJC__)
+@interface NSString (StxmacCloudKit) <CKRecordValue>
+@end
+#endif
+
+#if defined(__OBJC__)
 @interface NSString (StxmacFoundation) <NSItemProviderReading, NSItemProviderWriting>
 @property (readonly, atomic) const char *UTF8String;
 @property (readonly, copy, atomic) NSString *description;
@@ -5688,12 +5923,15 @@ __attribute__((objc_root_class))
 - (NSData *)dataUsingEncoding:(NSStringEncoding)arg0 allowLossyConversion:(BOOL)arg1;
 - (BOOL)hasSuffix:(NSString * __strong)arg0;
 - (instancetype)initWithBytes:(const void *)arg0 length:(NSUInteger)arg1 encoding:(NSStringEncoding)arg2 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
+- (instancetype)initWithData:(NSData * __strong)arg0 encoding:(NSStringEncoding)arg1 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (instancetype)initWithString:(NSString * __strong)arg0 __attribute__((ns_consumes_self)) __attribute__((ns_returns_retained));
 - (BOOL)isEqualToString:(NSString * __strong)arg0;
 - (NSUInteger)lengthOfBytesUsingEncoding:(NSStringEncoding)arg0;
 + (instancetype)string;
 + (instancetype)stringWithFormat:(NSString * __strong)arg0, ...;
 + (instancetype)stringWithUTF8String:(const char *)arg0;
+- (BOOL)writeToFile:(NSString * __strong)arg0 atomically:(BOOL)arg1;
+- (BOOL)writeToFile:(NSString * __strong)arg0 atomically:(BOOL)arg1 encoding:(NSStringEncoding)arg2 error:(NSError *__autoreleasing *)arg3;
 @end
 #endif
 
@@ -5766,6 +6004,7 @@ __attribute__((objc_root_class))
 - (NSRunningApplication *)openURL:(NSURL * __strong)arg0 options:(NSWorkspaceLaunchOptions)arg1 configuration:(NSDictionary<NSWorkspaceLaunchConfigurationKey,id> * __strong)arg2 error:(NSError *__autoreleasing *)arg3;
 - (BOOL)openURLs:(NSArray<NSURL *> * __strong)arg0 withAppBundleIdentifier:(NSString * __strong)arg1 options:(NSWorkspaceLaunchOptions)arg2 additionalEventParamDescriptor:(NSAppleEventDescriptor * __strong)arg3 launchIdentifiers:(NSArray<NSNumber *> * __autoreleasing *)arg4;
 - (NSRunningApplication *)openURLs:(NSArray<NSURL *> * __strong)arg0 withApplicationAtURL:(NSURL * __strong)arg1 options:(NSWorkspaceLaunchOptions)arg2 configuration:(NSDictionary<NSWorkspaceLaunchConfigurationKey,id> * __strong)arg3 error:(NSError *__autoreleasing *)arg4;
+- (BOOL)setDesktopImageURL:(NSURL * __strong)arg0 forScreen:(NSScreen * __strong)arg1 options:(NSDictionary<NSWorkspaceDesktopImageOptionKey,id> * __strong)arg2 error:(NSError *__autoreleasing *)arg3;
 - (BOOL)type:(NSString * __strong)arg0 conformsToType:(NSString * __strong)arg1;
 @end
 #endif
