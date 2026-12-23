@@ -163,8 +163,10 @@ void return_is_ended_and_slots_reuse() {
     }
 }
 
-// A thread-local object that owns a block and releases it as its thread
-// ends, which may be after the run left its slot.
+// A thread-local object that owns a block of the run's arena and releases
+// it as its thread ends: after the run's root, and before STXlib's
+// thread-exit hook says the thread is gone where the host orders it so
+// (managed_thread.hpp, await_end).
 class ThreadBlock final {
 public:
     ThreadBlock() noexcept : block_(stxlib::memory::allocate(4096, 16)) {}
@@ -213,8 +215,9 @@ void capacity_fills_then_refuses() {
 // run's end awaited before the next start, runs that ended with
 // thread-local blocks still out never refuse a start (the start frees a
 // finished slot itself); and once they are all let go, slot_count runs
-// started at once all succeed, since an awaited run's thread has left its
-// slot by the time its owner lets go.
+// started at once all succeed, since an awaited run holds nothing of its
+// slot (its thread gone, its thread-local block back and its arena
+// reclaimed) by the time its owner lets go.
 void starts_below_capacity_never_refused() {
     for (int round = 0; round < 128; ++round) {
         Spin spin;

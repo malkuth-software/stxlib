@@ -73,8 +73,9 @@ enum class PreemptStep : u8 {
 [[nodiscard]] Duration cpu_time(managed::Slot& slot) noexcept;
 // True once the run's operating-system thread has ended, so the slot's
 // stacks may be decommitted (Windows: the handle is signalled, and it is
-// closed here; POSIX and the web: the root's last act on the slot is
-// behind it, Slot::thread_gone). Never blocks. Called only by the holder of
+// closed here; POSIX and the web: Slot::thread_gone, stored as STXlib's
+// thread-exit hook releases the thread's GoneRecord, or by the root's last
+// act when the thread has none). Never blocks. Called only by the holder of
 // the slot's freeing_holds (core: take_last_steps).
 [[nodiscard]] bool reap(managed::Slot& slot) noexcept;
 // Waits until reap would find the thread gone: at most about `interval`

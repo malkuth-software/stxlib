@@ -61,6 +61,7 @@
 
 #include "core/managed_poll.hpp"
 #include "stxlib/managed_thread.hpp"
+#include "stxlib/thread_records.hpp"
 #include "stxlib/types.hpp"
 
 #include <atomic>
@@ -142,6 +143,16 @@ struct Arena final {
     std::atomic<u32> closing{0};
 };
 
+struct Slot;
+
+// A run's thread's record (thread_records.hpp), made at its start: its
+// release, run by STXlib's thread-exit hook as the thread ends, says the
+// thread is gone (managed_thread.cpp, gone_released). Null until the run
+// names its slot.
+struct GoneRecord final {
+    Slot* slot;
+};
+
 struct Slot final {
     u32 index{0};
     std::atomic<u32> generation{0};
@@ -156,11 +167,17 @@ struct Slot final {
     std::atomic<u32> root_entered{0};
     std::atomic<u32> signalling{0};
     std::atomic<u32> reclaimed_done{0};
-    // 1 once the root's last act on the slot is behind it (leave): POSIX's
-    // and the web's reap, and what their await_gone waits on with the
-    // host's atomic wait, so a plain word read with __atomic builtins, as
-    // end_word.
+    // 1 once the run's thread has no more use for the slot: stored by the
+    // release of the thread's GoneRecord, which STXlib's thread-exit hook
+    // runs after the C++ runtime's thread_local destructors (managed_thread.hpp,
+    // await_end, says on which hosts that order holds), or by the root's
+    // leave when the thread has no record. POSIX's and the web's reap, and
+    // what their await_gone waits on with the host's atomic wait, so a
+    // plain word read with __atomic builtins, as end_word.
     u32 thread_gone{0};
+    // 1 when the run's thread made its GoneRecord (run_slot), so its leave
+    // leaves thread_gone to the hook. The run's thread only.
+    u32 gone_by_record{0};
     // 1 once the run ended for good (its root's cleanup is done, or it
     // crashed and was abandoned): what ManagedThread::await_end waits on,
     // with the host's atomic wait (hosted/atomic_wait_backend.hpp), so a
@@ -284,6 +301,10 @@ struct Registry final {
     // The supervisor's own count of looks, for the diagnostics of a test
     // that every content thread being stuck does not stop it.
     std::atomic<u64> supervisor_looks{0};
+    // The GoneRecord type, registered at instantiation (written before the
+    // registry is published, then read only); not valid when the
+    // registration was refused, and then every run's leave says it is gone.
+    ThreadRecord<GoneRecord> gone_record{};
 };
 
 static_assert(sizeof(Registry) <= registry_bytes, "the registry fits its pages");

@@ -533,7 +533,7 @@ struct LastSteps final {
     bool freed;
 };
 
-// The last steps of a slot whose run is reclaimed: its thread's end, and
+// The last steps of a slot whose run is reclaimed: its thread's end, then
 // the arena's last blocks once they are back. Whoever takes them holds
 // freeing_holds while it works (managed_slot.hpp), so the slot is neither
 // freed nor taken again under it and no step runs twice at once: the
@@ -541,9 +541,7 @@ struct LastSteps final {
 // and an owner awaiting its run's thread (await_run_gone). A taker that
 // finds the bit held leaves the slot to its holder. Only the holder reaps,
 // so the Windows handle an owner waits on under the hold is never closed
-// under its wait. The owner takes the thread's step only: the arena's
-// blocks are the supervisor's and a start's to take, and may stay out for
-// as long as this owner (or anyone) holds them.
+// under its wait.
 LastSteps take_last_steps(Registry& known, Slot& slot, const GoneWait wait, const Duration slice) noexcept {
     LastSteps result{false, false};
     u32 holders = slot.holders.load(std::memory_order_acquire);
@@ -556,21 +554,27 @@ LastSteps take_last_steps(Registry& known, Slot& slot, const GoneWait wait, cons
     // and its root is done (a start still placing a run is not).
     const bool finished = slot.phase.load(std::memory_order_acquire) == static_cast<u32>(Phase::live) &&
                           slot.reclaimed_done.load(std::memory_order_acquire) != 0;
-    if (wait == GoneWait::none && finished && (holders & arena_holds) != 0) {
-        // A run that returned with blocks out: the run's own releases after
-        // its root go to the remote stack too, so the holder is the only
-        // taker; reclaimed once nothing is out. A release still in progress
-        // is the next taker's.
-        drain_remote(slot.arena);
-        if (slot.arena.in_use.load(std::memory_order_acquire) == 0 && reclaim_arena(known, slot, false)) {
-            static_cast<void>(drop_holder(slot, arena_holds));
-        }
-    }
     // A reclaimed run whose thread is gone gives up the run's hold; an
     // owner waits for the thread first (at most a slice when sliced).
     if (finished && (holders & run_holds) != 0) {
-        if (wait != GoneWait::none) static_cast<void>(managed_backend::await_gone(slot, wait == GoneWait::slice, slice));
+        if (wait != GoneWait::none) {
+            static_cast<void>(managed_backend::await_gone(slot, wait == GoneWait::slice, slice));
+        }
         if (managed_backend::reap(slot)) static_cast<void>(drop_holder(slot, run_holds));
+    }
+    // Then the arena, so the releases the thread made as it ended (its
+    // thread_local destructors') are in. A run that returned with blocks
+    // out: the run's own releases after its root go to the remote stack
+    // too, so the holder is the only taker; reclaimed once nothing is out.
+    // The supervisor and a start leave a release still in progress to the
+    // next taker; an owner waits for it (it is short: a release counts
+    // itself in only for its own steps).
+    if (finished && (holders & arena_holds) != 0) {
+        drain_remote(slot.arena);
+        if (slot.arena.in_use.load(std::memory_order_acquire) == 0 &&
+            reclaim_arena(known, slot, wait != GoneWait::none)) {
+            static_cast<void>(drop_holder(slot, arena_holds));
+        }
     }
     result.freed = drop_holder(slot, freeing_holds);
     return result;
@@ -593,13 +597,19 @@ void gone_step(Registry& known, Slot& slot, const GoneWait wait, const Duration 
 
 // ManagedThread::await_end's second half, once the run's root is done:
 // returns when the run's thread no longer holds the slot (run_holds is
-// clear, dropped by this wait or by any other taker of the last steps), so
-// the owner's let-go frees the slot itself unless arena blocks are out. On
-// a ManagedThread (sliced) each slice is a SafeRegion that takes the hold
-// and drops it inside, so the region's entry and exit, the safe points a
+// clear, dropped by this wait or by any other taker of the last steps) and
+// no other taker is still in its steps, so the thread's step and the
+// arena's after it are done: the owner's let-go frees the slot itself. A
+// block still out once the thread is gone (handed to another thread, or
+// leaked) keeps arena_holds: the wait does not wait for it, and the slot
+// counts until it comes back (the supervisor takes it then). On a
+// ManagedThread (sliced) each slice is a SafeRegion that takes the hold and
+// drops it inside, so the region's entry and exit, the safe points a
 // condemn of the waiter is taken at, never find it held.
 void await_run_gone(Registry& known, Slot& slot, const bool sliced, const Duration slice) noexcept {
-    while ((slot.holders.load(std::memory_order_acquire) & run_holds) != 0) {
+    for (;;) {
+        const u32 holders = slot.holders.load(std::memory_order_acquire);
+        if ((holders & (run_holds | freeing_holds)) == 0) return;
         if (sliced) {
             const SafeRegion region(SafeRegion::Kind::wait);
             gone_step(known, slot, GoneWait::slice, slice);
@@ -694,17 +704,36 @@ void finish(Slot& slot, const ManagedThreadState cause) noexcept {
     state::current_flags().managed = tombstone();
 }
 
+// Says the run's thread no longer needs the slot, and wakes an owner
+// waiting for that (POSIX and the web: managed_backend::await_gone). The
+// wake names only the word: the control pages stay committed for the
+// process's life, so a wake that comes after the slot was freed and taken
+// again is a spurious one.
+void mark_gone(Slot& slot) noexcept {
+    __atomic_store_n(&slot.thread_gone, 1U, __ATOMIC_SEQ_CST);
+    atomic_wait_backend::wake_all(&slot.thread_gone);
+}
+
 // The run's last act on its slot: wait until no preempt is being sent (the
-// Dekker pair with the supervisor's signalling), then say the thread no
-// longer needs the slot, and wake an owner waiting for that (POSIX and the
-// web: managed_backend::await_gone). The wake names only the word: the
-// control pages stay committed for the process's life, so a wake that
-// comes after the slot was freed and taken again is a spurious one.
+// Dekker pair with the supervisor's signalling). The thread is gone later,
+// when STXlib's thread-exit hook releases its GoneRecord, after the C++
+// runtime's thread_local destructors (which may still release arena
+// blocks); a thread without the record is gone here.
 void leave(Slot& slot) noexcept {
     await_signals(slot);
     managed_backend::leaving(slot);
-    __atomic_store_n(&slot.thread_gone, 1U, __ATOMIC_SEQ_CST);
-    atomic_wait_backend::wake_all(&slot.thread_gone);
+    if (slot.gone_by_record == 0) mark_gone(slot);
+}
+
+// The GoneRecord's callbacks (thread_records.hpp): zero-filled is the
+// record's start, and its release, on the ending thread inside STXlib's
+// thread-exit hook, says the thread is gone. The release reads the record
+// only: on macOS the thread's thread_local storage may be gone by then
+// (state.cpp, end_thread).
+void gone_made(GoneRecord* const record) noexcept { static_cast<void>(record); }
+
+void gone_released(GoneRecord* const record) noexcept {
+    if ((*record).slot != nullptr) mark_gone(*(*record).slot);
 }
 
 } // namespace
@@ -770,6 +799,19 @@ void managed_backend::run_slot(managed::Slot& slot) noexcept {
     slot.stack_low = flags.stack_low;
     slot.stack_high = flags.stack_high;
     slot.heartbeat_ns.store(managed::now_ns(), std::memory_order_relaxed);
+    // The thread's GoneRecord, made before the thread is the run's (so from
+    // the process heap): its release at the thread's end says the thread is
+    // gone. Without it the root's leave says so.
+    const managed::Registry& known = *managed::registry();
+    if (known.gone_record.slot().valid()) {
+        OperationResult<managed::GoneRecord*> made = known.gone_record.get();
+        if (made.succeeded()) {
+            using Made = OperationResult<managed::GoneRecord*>;
+            managed::GoneRecord* const taken = static_cast<Made&&>(made).take_value();
+            (*taken).slot = &slot;
+            slot.gone_by_record = 1;
+        }
+    }
     flags.managed = &slot;
     // The thread's poll words, registered for a condemner
     // (raise_poll_condemn); a new run starts uncondemned unless the condemn
@@ -984,6 +1026,11 @@ OperationStatus instantiate(const ManagedThreadConfiguration& configuration) noe
     (*made).slot_bytes = configuration.slot_bytes;
     (*made).slots_base = address_value(reserved) + static_cast<uptr>(registry_bytes);
     (*made).kill_limit = configuration.kill_limit;
+    // Refused, the runs' leave says each thread is gone instead (earlier,
+    // before its thread_local destructors).
+    using Registered = OperationResult<ThreadRecord<GoneRecord>>;
+    Registered gone = ThreadRecord<GoneRecord>::register_type<&gone_made, &gone_released>();
+    if (gone.succeeded()) (*made).gone_record = static_cast<Registered&&>(gone).take_value();
     // No slot's pages yet: each is built at its first take (take_free).
     process.managed_registry.store(made, std::memory_order_release);
     remember_range(*made);
@@ -1027,6 +1074,7 @@ void reset_slot(Slot& slot) noexcept {
     slot.heap_scope_depth = 0;
     slot.end_word = 0;
     slot.thread_gone = 0;
+    slot.gone_by_record = 0;
     slot.call_depth = 0;
     slot.wake.store(-1, std::memory_order_relaxed);
     ::new (&slot.stop) StopSignal();

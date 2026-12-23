@@ -114,7 +114,8 @@ bool reap(managed::Slot& slot) noexcept {
     return result;
 }
 
-// The root's leave stores thread_gone and wakes the word.
+// core's mark_gone stores thread_gone and wakes the word (the GoneRecord's
+// release in STXlib's thread-exit hook, or the root's leave).
 bool await_gone(managed::Slot& slot, const bool timed, const Duration interval) noexcept {
     while (__atomic_load_n(&slot.thread_gone, __ATOMIC_ACQUIRE) == 0) {
         const bool passed = atomic_wait_backend::wait(&slot.thread_gone, 0U, timed, interval);
