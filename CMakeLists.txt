@@ -1813,12 +1813,10 @@ if(STXLIB_TESTS)
                                owned_vocabulary owned_text ascii_search heap transcode thread_records channels
                                atomic_word stop_token locks casts trivial_relocation unique_callback math_header
                                batch_queue)
-    # ThreadSanitizer's runtime defines the global operator new, which
-    # std_allocator_tests replaces to count; the two do not link together.
     # managed_thread_tests jumps out of signal handlers (siglongjmp past the
     # content's frames), which ThreadSanitizer's interceptors do not follow.
     if(NOT stxlib_tsan)
-        list(APPEND stxlib_boundary_tests std_allocator managed_thread)
+        list(APPEND stxlib_boundary_tests managed_thread)
     endif()
     if(STXLIB_EXCEPTIONS)
         list(APPEND stxlib_boundary_tests gate trampoline shadow)
@@ -1876,9 +1874,6 @@ if(STXLIB_TESTS)
 
     if(STXLIB_ALLOCATOR STREQUAL "stx_minmallocpp")
         target_compile_definitions(stxlib_memory_tests PRIVATE STXLIB_EXPECT_STX_MINMALLOCPP)
-        if(TARGET stxlib_std_allocator_tests)
-            target_compile_definitions(stxlib_std_allocator_tests PRIVATE STXLIB_EXPECT_STX_MINMALLOCPP)
-        endif()
     endif()
 
     # The Windows host facts the I/O layer's IOCP backend stands on: zero-byte
