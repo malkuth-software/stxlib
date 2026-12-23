@@ -97,7 +97,7 @@ Descriptor* ensure_slot(const int descriptor) noexcept {
     if (blocks[index] == nullptr) {
         // Zeroed memory is a valid table: SRWLOCK_INIT is all zero bits and
         // every other member's zero is its closed state.
-        Descriptor* const block = static_cast<Descriptor*>(keep_zeroed(block_size, sizeof(Descriptor)));
+        Descriptor* const block = static_cast<Descriptor*>(own_zeroed(block_size, sizeof(Descriptor)));
         if (block == nullptr) return nullptr;
         __atomic_store_n(&blocks[index], block, __ATOMIC_RELEASE);
     }
@@ -321,7 +321,7 @@ enum class Fill { filled, ended, failed };
 // one shows whether an LF follows it.
 Fill fill_console_input(Descriptor& entry) noexcept {
     if (entry.input == nullptr) {
-        entry.input = static_cast<char*>(keep_zeroed(console_input_capacity, 1));
+        entry.input = static_cast<char*>(own_zeroed(console_input_capacity, 1));
         if (entry.input == nullptr) {
             set_errno(ENOMEM);
             return Fill::failed;
@@ -614,7 +614,7 @@ int __cdecl _close(const int descriptor) {
         handle = (*entry).handle;
         (*entry).flags = 0;
         (*entry).handle = nullptr;
-        free((*entry).input);
+        libc::own_release((*entry).input);
         (*entry).input = nullptr;
     }
     if (CloseHandle(handle) == FALSE) {
@@ -810,7 +810,7 @@ int __cdecl _dup2(const int descriptor, const int target) {
         const libc::Hold destination_hold((*destination).lock);
         const libc::Hold table(libc::table_lock);
         if (((*destination).flags & libc::open_flag) != 0) previous = (*destination).handle;
-        free((*destination).input);
+        libc::own_release((*destination).input);
         (*destination).input = nullptr;
         libc::install(destination, copy.handle, copy.flags, copy.mode);
     }

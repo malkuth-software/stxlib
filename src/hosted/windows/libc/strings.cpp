@@ -155,7 +155,7 @@ template <class Unit>
 Unit* duplicate(const Unit* const text) noexcept {
     if (text == nullptr) return nullptr;
     const size_t count = length_of(text) + 1;
-    Unit* const copied = static_cast<Unit*>(malloc(count * sizeof(Unit)));
+    Unit* const copied = static_cast<Unit*>(own_allocate(count * sizeof(Unit)));
     if (copied == nullptr) {
         set_errno(ENOMEM);
         return nullptr;

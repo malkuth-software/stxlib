@@ -78,17 +78,17 @@ public:
     Bytes(const Bytes&) = delete;
     Bytes& operator=(const Bytes&) = delete;
     ~Bytes() {
-        if (data_ != small_) free(data_);
+        if (data_ != small_) own_release(data_);
     }
 
     [[nodiscard]] bool append(const char* const bytes, const size_t count) noexcept {
         if (length_ + count + 1 > capacity_) {
             size_t grown = capacity_ * 2;
             while (grown < length_ + count + 1) grown = grown * 2;
-            char* const larger = static_cast<char*>(malloc(grown));
+            char* const larger = static_cast<char*>(own_allocate(grown));
             if (larger == nullptr) return false;
             memcpy(larger, data_, length_);
-            if (data_ != small_) free(data_);
+            if (data_ != small_) own_release(data_);
             data_ = larger;
             capacity_ = grown;
         }
@@ -325,14 +325,14 @@ bool format_whole(Bytes& out, const char* const text, va_list arguments) noexcep
         if (!appended) set_errno(ENOMEM);
         return appended;
     }
-    char* const whole = static_cast<char*>(malloc(static_cast<size_t>(length)));
+    char* const whole = static_cast<char*>(own_allocate(static_cast<size_t>(length)));
     if (whole == nullptr) {
         set_errno(ENOMEM);
         return false;
     }
     const int64_t again = format_to_memory(whole, static_cast<size_t>(length), text, arguments);
     const bool appended = again == length && out.append(whole, static_cast<size_t>(length));
-    free(whole);
+    own_release(whole);
     if (!appended && again == length) set_errno(ENOMEM);
     return appended;
 }
@@ -399,7 +399,7 @@ bool narrow_format(Bytes& out, const wchar_t* const wide) noexcept {
     char* const narrowed = narrow(wide);
     if (narrowed == nullptr) return false;
     const bool appended = out.append(narrowed, strlen(narrowed));
-    free(narrowed);
+    own_release(narrowed);
     if (!appended) set_errno(ENOMEM);
     return appended;
 }
@@ -421,14 +421,14 @@ int64_t widen_into(const char* const bytes, const size_t length, wchar_t* const 
         static_cast<void>(MultiByteToWideChar(CP_UTF8, 0, bytes, static_cast<int>(length), out, units));
         return units;
     }
-    wchar_t* const whole = static_cast<wchar_t*>(malloc(static_cast<size_t>(units) * sizeof(wchar_t)));
+    wchar_t* const whole = static_cast<wchar_t*>(own_allocate(static_cast<size_t>(units) * sizeof(wchar_t)));
     if (whole == nullptr) {
         set_errno(ENOMEM);
         return -1;
     }
     static_cast<void>(MultiByteToWideChar(CP_UTF8, 0, bytes, static_cast<int>(length), whole, units));
     memcpy(out, whole, capacity * sizeof(wchar_t));
-    free(whole);
+    own_release(whole);
     return units;
 }
 

@@ -35,7 +35,7 @@ constinit Entry<wchar_t>* wide_cache = nullptr;
 wchar_t* read_variable(const wchar_t* const name) noexcept {
     DWORD capacity = 256;
     for (;;) {
-        wchar_t* const value = static_cast<wchar_t*>(malloc(capacity * sizeof(wchar_t)));
+        wchar_t* const value = static_cast<wchar_t*>(own_allocate(capacity * sizeof(wchar_t)));
         if (value == nullptr) {
             set_errno(ENOMEM);
             return nullptr;
@@ -43,14 +43,14 @@ wchar_t* read_variable(const wchar_t* const name) noexcept {
         SetLastError(ERROR_SUCCESS);
         const DWORD length = GetEnvironmentVariableW(name, value, capacity);
         if (length == 0 && GetLastError() == ERROR_ENVVAR_NOT_FOUND) {
-            free(value);
+            own_release(value);
             return nullptr;
         }
         if (length < capacity) {
             value[length] = L'\0';
             return value;
         }
-        free(value);
+        own_release(value);
         capacity = length + 1;
     }
 }
@@ -79,12 +79,12 @@ int write_assignment(const wchar_t* const assignment) noexcept {
     const wchar_t* const equals = wcschr(assignment, L'=');
     if (equals == nullptr || equals == assignment) return EINVAL;
     const size_t name_length = static_cast<size_t>(equals - assignment);
-    wchar_t* const name = static_cast<wchar_t*>(malloc((name_length + 1) * sizeof(wchar_t)));
+    wchar_t* const name = static_cast<wchar_t*>(own_allocate((name_length + 1) * sizeof(wchar_t)));
     if (name == nullptr) return ENOMEM;
     memcpy(name, assignment, name_length * sizeof(wchar_t));
     name[name_length] = L'\0';
     const int status = write_variable(name, equals + 1);
-    free(name);
+    own_release(name);
     return status;
 }
 
@@ -109,7 +109,7 @@ bool same_text(const Unit* const left, const Unit* const right) noexcept {
 template <class Unit>
 Unit* kept_copy(const Unit* const text) noexcept {
     const size_t units = text_length(text) + 1;
-    Unit* const copy = static_cast<Unit*>(keep_zeroed(units, sizeof(Unit)));
+    Unit* const copy = static_cast<Unit*>(own_zeroed(units, sizeof(Unit)));
     if (copy != nullptr) memcpy(copy, text, units * sizeof(Unit));
     return copy;
 }
@@ -123,32 +123,32 @@ Unit* keep(Entry<Unit>*& cache, const Unit* const name, Unit* const value) noexc
     for (Entry<Unit>* entry = cache; entry != nullptr; entry = (*entry).next) {
         if (!same_text((*entry).name, name)) continue;
         if (same_text((*entry).value, value)) {
-            free(value);
+            own_release(value);
             return (*entry).value;
         }
         if ((*entry).previous != nullptr && same_text((*entry).previous, value)) {
-            free(value);
+            own_release(value);
             Unit* const swapped = (*entry).previous;
             (*entry).previous = (*entry).value;
             (*entry).value = swapped;
             return swapped;
         }
         Unit* const latest = kept_copy(value);
-        free(value);
+        own_release(value);
         if (latest == nullptr) return nullptr;
-        free((*entry).previous);
+        own_release((*entry).previous);
         (*entry).previous = (*entry).value;
         (*entry).value = latest;
         return latest;
     }
-    Entry<Unit>* const entry = static_cast<Entry<Unit>*>(keep_zeroed(1, sizeof(Entry<Unit>)));
+    Entry<Unit>* const entry = static_cast<Entry<Unit>*>(own_zeroed(1, sizeof(Entry<Unit>)));
     Unit* const name_copy = kept_copy(name);
     Unit* const value_copy = kept_copy(value);
-    free(value);
+    own_release(value);
     if (entry == nullptr || name_copy == nullptr || value_copy == nullptr) {
-        free(entry);
-        free(name_copy);
-        free(value_copy);
+        own_release(entry);
+        own_release(name_copy);
+        own_release(value_copy);
         set_errno(ENOMEM);
         return nullptr;
     }
@@ -167,7 +167,7 @@ char* cached_narrow(const char* const name) noexcept {
     wchar_t* const wide_value = read_variable(wide_name.get());
     if (wide_value == nullptr) return nullptr;
     char* const value = narrow(wide_value);
-    free(wide_value);
+    own_release(wide_value);
     if (value == nullptr) return nullptr;
     char* const kept = keep(narrow_cache, name, value);
     return kept;
@@ -201,7 +201,7 @@ wchar_t* environment_block_from(const char* const* const entries) noexcept {
         set_errno(EILSEQ);
         return nullptr;
     }
-    wchar_t* const block = static_cast<wchar_t*>(malloc((units + 1) * sizeof(wchar_t)));
+    wchar_t* const block = static_cast<wchar_t*>(own_allocate((units + 1) * sizeof(wchar_t)));
     if (block == nullptr) {
         set_errno(ENOMEM);
         return nullptr;
@@ -221,7 +221,7 @@ wchar_t* environment_block_from(const wchar_t* const* const entries) noexcept {
     if (entries == nullptr) return nullptr;
     size_t units = 1;
     for (size_t index = 0; entries[index] != nullptr; ++index) units = units + text_length(entries[index]) + 1;
-    wchar_t* const block = static_cast<wchar_t*>(malloc((units + 1) * sizeof(wchar_t)));
+    wchar_t* const block = static_cast<wchar_t*>(own_allocate((units + 1) * sizeof(wchar_t)));
     if (block == nullptr) {
         set_errno(ENOMEM);
         return nullptr;
@@ -297,7 +297,7 @@ errno_t __cdecl _dupenv_s(char** const buffer, size_t* const size, const char* c
     const char* const value = libc::cached_narrow(name);
     if (value == nullptr) return 0;
     const size_t needed = strlen(value) + 1;
-    char* const copy = static_cast<char*>(malloc(needed));
+    char* const copy = static_cast<char*>(libc::own_allocate(needed));
     if (copy == nullptr) {
         libc::set_errno(ENOMEM);
         return ENOMEM;

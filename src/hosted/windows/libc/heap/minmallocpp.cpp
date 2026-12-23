@@ -168,20 +168,20 @@ constinit std::atomic<const ArenaCalls*> arena_calls{nullptr};
 }  // namespace
 
 void* allocate(const size_t bytes, const size_t alignment) noexcept {
+    void* const block = stx_minmallocpp::allocate(bytes, alignment);
+    if (block != nullptr || !stx_minmallocpp::os::process_ending()) return block;
+    void* const late = exit_allocate(bytes, alignment);
+    return late;
+}
+
+void* allocate_for_caller(const size_t bytes, const size_t alignment) noexcept {
     const ArenaCalls* const arena = arena_calls.load(std::memory_order_acquire);
     if (arena != nullptr) {
         void* const run_block = (*arena).allocate(bytes, alignment);
         if (run_block != nullptr) return run_block;
     }
-    void* const block = allocate_kept(bytes, alignment);
+    void* const block = allocate(bytes, alignment);
     return block;
-}
-
-void* allocate_kept(const size_t bytes, const size_t alignment) noexcept {
-    void* const block = stx_minmallocpp::allocate(bytes, alignment);
-    if (block != nullptr || !stx_minmallocpp::os::process_ending()) return block;
-    void* const late = exit_allocate(bytes, alignment);
-    return late;
 }
 
 bool release(void* const block) noexcept {

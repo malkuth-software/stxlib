@@ -17,14 +17,16 @@ namespace stxlib::windows_libc::heap {
 
 // At least `bytes` bytes aligned to `alignment` (a power of two, at least
 // 16), or null on exhaustion or an alignment the backend cannot give.
-// Nothing else changes: no errno, no output. `bytes` may be zero.
+// Nothing else changes: no errno, no output. `bytes` may be zero. Always
+// the process heap's: the default, for everything the C library allocates
+// itself (libc_internal.hpp, own_allocate).
 [[nodiscard]] void* allocate(size_t bytes, size_t alignment) noexcept;
 
-// The same from the process heap always, never a ManagedThread's arena: for
-// what the C library itself keeps past the call (memory.cpp, keep_zeroed).
-[[nodiscard]] void* allocate_kept(size_t bytes, size_t alignment) noexcept;
+// The same for the public malloc family only (memory.cpp's entries): on a
+// ManagedThread, the run's arena first, which goes at the run's kill.
+[[nodiscard]] void* allocate_for_caller(size_t bytes, size_t alignment) noexcept;
 
-// Takes back a block from allocate or allocate_kept. False when `block` is not the start of
+// Takes back a block from allocate or allocate_for_caller. False when `block` is not the start of
 // one of this backend's live blocks; the backend then leaves it alone.
 [[nodiscard]] bool release(void* block) noexcept;
 

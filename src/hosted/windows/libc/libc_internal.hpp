@@ -135,12 +135,19 @@ int encode_utf8(char32_t point, char* out) noexcept;
 // UTF-16 units point needs (1 or 2) and the units themselves.
 int encode_utf16(char32_t point, wchar_t* out) noexcept;
 
-// Zeroed storage for what the C library itself keeps past the call (the
-// descriptor table, streams and their buffers, the getenv cache, a new
-// thread's start record), released with free. malloc on a ManagedThread is
-// its run's and goes at a kill; this is the process's always. Null with
-// ENOMEM.
-[[nodiscard]] void* keep_zeroed(size_t count, size_t size) noexcept;
+// The C library's own memory, for everything it allocates itself: what it
+// keeps past the call (the descriptor table, streams and their buffers, the
+// exit tables, the getenv cache), what it frees before it returns, and what
+// it hands to the caller (widen, getcwd, _strdup). Always the process
+// heap's (heap/heap.hpp, allocate): only the public malloc family
+// (memory.cpp) takes a ManagedThread's arena, which goes at the run's kill.
+// As malloc, calloc, realloc and free otherwise: null with ENOMEM; a block
+// of either kind is released by free or own_release; a pointer that is no
+// block ends the process.
+[[nodiscard]] void* own_allocate(size_t size) noexcept;
+[[nodiscard]] void* own_zeroed(size_t count, size_t size) noexcept;
+[[nodiscard]] void* own_resize(void* block, size_t size) noexcept;
+void own_release(void* block) noexcept;
 
 // A narrow (UTF-8) string as a new UTF-16 string from malloc, or null with
 // errno set (EILSEQ for invalid UTF-8, ENOMEM).
