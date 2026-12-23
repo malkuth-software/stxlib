@@ -239,7 +239,9 @@ wake. A harvest takes at most 64 events and only ORs bits.
 
 **POSIX.** Every handle is non-blocking and close-on-exec. `Loop::create`
 calls `ignore_broken_pipes` (events.hpp), so a write to a closed peer is
-`EPIPE`, never a signal. `listen_local` and `connect_local` are AF_UNIX
+`EPIPE`, never a signal. A guest module (`STXLIB_STATE_PRIVATE`) leaves the
+host program's dispositions alone: each write holds SIGPIPE on its thread
+and takes back the one it raised (`hosted/posix/broken_pipe.hpp`). `listen_local` and `connect_local` are AF_UNIX
 stream sockets; `open_pair` is `socketpair`. TCP sockets are adopted. A
 listener removes the socket path it made when it closes; an existing path
 is refused (`limit_exceeded`, `HostCode::busy`), never removed. An accept

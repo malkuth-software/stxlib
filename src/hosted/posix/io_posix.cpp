@@ -6,7 +6,7 @@
 //     when a non-blocking descriptor has nothing;
 //   - writev on a non-blocking descriptor takes what fits and returns the
 //     count, or -1 with EAGAIN when nothing fits; a closed peer is EPIPE
-//     (Loop::create ignores SIGPIPE, events.hpp) or ECONNRESET;
+//     (broken_pipe.hpp) or ECONNRESET;
 //   - accept4 and SOCK_NONBLOCK | SOCK_CLOEXEC on socket and socketpair set
 //     both flags atomically on Linux and FreeBSD; macOS has neither, so it
 //     takes fcntl after the call, and a child started by another thread in
@@ -31,6 +31,7 @@
 //     and it drains the pipe before it writes, so each signal is a new
 //     edge in every loop.
 
+#include "hosted/posix/broken_pipe.hpp"
 #include "hosted/posix/io_posix.hpp"
 
 #include "stxlib/capabilities.hpp"
@@ -437,6 +438,7 @@ WriteStep write(LoopState& loop, const u32 slot, const Segment* const segments, 
         vectors[index].iov_len = segments[index].count;
     }
     WriteStep result;
+    const stxlib::posix::BrokenPipeHold no_signal;
     for (;;) {
         const ssize_t wrote = ::writev(descriptor, vectors, static_cast<int>(used));
         if (wrote >= 0) {

@@ -4,16 +4,23 @@
 // allocates on several threads (a huge mapping among the blocks), keeps one
 // block for good, as a never-destroyed static of a real module would
 // (rule 1: termination releases nothing), checks that ManagedThread is
-// refused (owner ruling B), and permits the release at the module's end
+// refused (owner ruling B), writes to closed peers through a pipe and a
+// loop (each an answer, never a SIGPIPE, with the host program's own
+// disposition left as it was), and permits the release at the module's end
 // (stxlib/module_release.hpp). The program then unloads the module and
 // checks that nothing of it is left.
 
+#include "stxlib/io.hpp"
 #include "stxlib/managed_thread.hpp"
 #include "stxlib/memory.hpp"
 #include "stxlib/module_release.hpp"
+#include "stxlib/pipes.hpp"
 #include "stxlib/threads.hpp"
 
 #include <cstring>
+
+#include <sys/socket.h>
+#include <unistd.h>
 
 namespace {
 
@@ -50,6 +57,56 @@ void never_runs(const stxlib::StopSignal& stop, void* const context) noexcept {
     static_cast<void>(context);
 }
 
+// A pipe with no reader refuses the write.
+bool pipe_write_refused() noexcept {
+    stxlib::OperationResult<stxlib::PipePair> made = stxlib::create_pipe();
+    if (made.failed()) return false;
+    stxlib::PipePair pair = static_cast<stxlib::OperationResult<stxlib::PipePair>&&>(made).take_value();
+    pair.reader.close();
+    const stxlib::Byte bytes[4]{};
+    const stxlib::OperationStatus written = pair.writer.write_all(stxlib::View<stxlib::Byte>(bytes, 4));
+    return written.failed();
+}
+
+struct Ended final {
+    bool ended{false};
+    stxlib::io::StreamEnd::Reason reason{};
+};
+
+void note_ended(void* const context, const stxlib::io::StreamId stream, const stxlib::io::StreamEnd& end) noexcept {
+    static_cast<void>(stream);
+    Ended& seen = *static_cast<Ended*>(context);
+    seen.ended = true;
+    seen.reason = end.reason;
+}
+
+// A loop's stream whose peer is gone: the send is written to a closed
+// socket, and the stream ends.
+bool loop_write_refused() noexcept {
+    int ends[2]{-1, -1};
+    if (::socketpair(AF_UNIX, SOCK_STREAM, 0, ends) != 0) return false;
+    static_cast<void>(::close(ends[1]));
+    stxlib::OperationResult<stxlib::io::Loop> made = stxlib::io::Loop::create(stxlib::io::LoopLimits{});
+    if (made.failed()) {
+        static_cast<void>(::close(ends[0]));
+        return false;
+    }
+    stxlib::io::Loop loop = static_cast<stxlib::OperationResult<stxlib::io::Loop>&&>(made).take_value();
+    Ended seen{};
+    stxlib::io::StreamEvents events{};
+    events.context = &seen;
+    events.ended = &note_ended;
+    const stxlib::OperationResult<stxlib::io::StreamId> stream = loop.adopt(
+        static_cast<stxlib::i64>(ends[0]), stxlib::io::HandleKind::socket, stxlib::io::StreamOptions{}, events);
+    if (stream.failed()) return false;
+    const stxlib::Byte line[2]{static_cast<stxlib::Byte>('x'), static_cast<stxlib::Byte>('\n')};
+    static_cast<void>(loop.send(*stream.value(), stxlib::View<stxlib::Byte>(line, 2)));
+    for (int pass = 0; pass < 64 && !seen.ended; ++pass) {
+        if (loop.serve(stxlib::io::Wait::poll).failed()) return false;
+    }
+    return seen.ended;
+}
+
 } // namespace
 
 extern "C" __attribute__((visibility("default"))) int stxlib_private_module_round() noexcept {
@@ -75,6 +132,8 @@ extern "C" __attribute__((visibility("default"))) int stxlib_private_module_roun
     std::memset(huge, 0x33, 4096);
     kept_block = stxlib::memory::allocate(4096, 64);
     if (kept_block == nullptr) return 6;
+    if (!pipe_write_refused()) return 7;
+    if (!loop_write_refused()) return 8;
     // Nothing of the module runs past this call.
     stxlib::permit_module_release();
     return 0;

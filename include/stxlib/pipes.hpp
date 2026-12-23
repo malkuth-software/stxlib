@@ -16,7 +16,8 @@
 //   fails with io_failure, HostCode::stream_closed, and never raises a
 //   signal: create_pipe and claim_protocol_streams call ignore_broken_pipes
 //   (events.hpp) first, which ignores SIGPIPE for the process (POSIX; a
-//   program that wants SIGPIPE back restores it after the call).
+//   program that wants SIGPIPE back restores it after the call; a guest
+//   module holds the signal for each write instead, events.hpp).
 // - Every descriptor and handle made here is close-on-exec (POSIX:
 //   O_CLOEXEC and F_DUPFD_CLOEXEC; macOS: pipe then FD_CLOEXEC, with the
 //   window wake.hpp describes) or not inheritable (Windows), so no child

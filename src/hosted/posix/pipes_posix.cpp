@@ -5,7 +5,8 @@
 //     no process holds the write end open; EINTR is retried.
 //   - write(2) on a pipe with no reader fails with EPIPE (and raises
 //     SIGPIPE unless ignored: create_pipe and claim_protocol_streams
-//     ignore it first, ignore_broken_pipes in events_posix.cpp).
+//     ignore it first, ignore_broken_pipes in events_posix.cpp; a guest
+//     module's writes hold it, broken_pipe.hpp).
 //   - fcntl(F_DUPFD_CLOEXEC, 3) duplicates a descriptor at 3 or above with
 //     close-on-exec set atomically (POSIX.1-2008).
 //   - dup2(2, 1) makes descriptor 1 refer to standard error's file.
@@ -21,6 +22,7 @@
 #include "core/managed_runtime.hpp"
 #include "core/spin_lock.hpp"
 #include "hosted/host.hpp"
+#include "hosted/posix/broken_pipe.hpp"
 #include "state/state.hpp"
 
 #include <atomic>
@@ -138,6 +140,7 @@ OperationStatus PipeWriter::write_all(const View<Byte> bytes) noexcept {
     const Operation operation = "stxlib.pipes.write";
     if (handle_ == closed) return host_failure::failed(ErrorKind::disposed, operation, HostCode::closed_handle);
     usize written = 0;
+    const posix::BrokenPipeHold no_signal;
     while (written < bytes.count()) {
         const ssize_t result = ::write(descriptor(handle_), bytes.data() + written, bytes.count() - written);
         if (result > 0) {

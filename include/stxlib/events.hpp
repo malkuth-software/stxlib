@@ -130,6 +130,9 @@ private:
 
 // Makes writes to a closed pipe fail instead of ending the process (POSIX:
 // SIGPIPE is ignored). Windows has no such signal; there it does nothing.
+// Nor in a guest module (STXLIB_STATE_PRIVATE), which changes no signal
+// disposition of the program it runs in: its loops' and pipes' writes hold
+// the signal on their own thread and take it back.
 struct ignore_broken_pipes_t final {
     void operator()() const noexcept;
 };

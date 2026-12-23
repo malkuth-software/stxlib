@@ -21,6 +21,7 @@
 #include "core/host_failure.hpp"
 #include "core/managed_runtime.hpp"
 
+#include "hosted/posix/broken_pipe.hpp"
 #include "hosted/posix/io_posix.hpp"
 
 #include <cerrno>
@@ -139,6 +140,7 @@ Step write(Call& call, const View<Byte> bytes) noexcept {
             result.code = code;
             return result;
         }
+        const stxlib::posix::BrokenPipeHold no_signal;
         const ssize_t put = ::write(descriptor_of(call.handle), bytes.data(), count);
         if (put > 0) {
             result.kind = Step::Kind::bytes;

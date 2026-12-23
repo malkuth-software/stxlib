@@ -179,10 +179,14 @@ EventDeferral::~EventDeferral() {
 }
 
 void ignore_broken_pipes_t::operator()() const noexcept {
+#if !defined(STXLIB_STATE_PRIVATE)
     struct sigaction action{};
     action.sa_handler = SIG_IGN;
     static_cast<void>(sigemptyset(&action.sa_mask));
     static_cast<void>(::sigaction(SIGPIPE, &action, nullptr));
+#endif
+    // A private state leaves the host program's dispositions alone: its
+    // writes hold the signal themselves (hosted/posix/broken_pipe.hpp).
 }
 
 } // namespace stxlib
