@@ -373,8 +373,8 @@ OperationStatus WebAudioBackend::open(Engine& engine) noexcept {
     }
     // A ring of twice the buffering at the highest rate we accept.
     const u64 frames = static_cast<u64>(engine.buffering().count_milliseconds()) * maximum_rate / 1000U * 2U;
-    if ((output_channels_ != 0 && !allocate_ring(output_, static_cast<usize>(frames) * output_channels_)) ||
-        (input_channels_ != 0 && !allocate_ring(input_, static_cast<usize>(frames) * input_channels_))) {
+    if ((output_channels_ != 0 && !allocate_ring(rings_->output, static_cast<usize>(frames) * output_channels_)) ||
+        (input_channels_ != 0 && !allocate_ring(rings_->input, static_cast<usize>(frames) * input_channels_))) {
         return host_failure::failed(ErrorKind::out_of_memory, "stxlib.audio.web_audio.open", HostCode::none);
     }
     u32 granted = 0;
