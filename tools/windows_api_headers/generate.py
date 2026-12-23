@@ -30,7 +30,7 @@ COVERED_LIBRARIES, with every type, constant, callback and interface of the
 metadata files that declare them and of WHOLE_STEMS (the function-free files
 windows.h includes); every constant of the other metadata files the closure
 reaches whose type is already emitted; the import aliases of the covered
-DLLs; and the closure of `roots.txt`, which is now the check that nothing our
+DLLs; the functions of RUNTIME_LOADED, declared only; and the closure of `roots.txt`, which is now the check that nothing our
 sources use is missing rather than the limit of what is generated. Names
 that cannot be spelled (record-scoped constants, anonymous nested records)
 are listed under `[gaps]` in `generated_report.txt`.
@@ -1294,7 +1294,10 @@ class Emitter:
 
     def export_lists(self) -> dict[str, str]:
         grouped: dict[str, list[str]] = {}
+        run_time = runtime_loaded_names()
         for name in sorted(self.model.used):
+            if name in run_time:
+                continue
             declaration = self.model.declarations.get(name)
             if declaration is None or declaration.kind != 'function':
                 continue
@@ -1410,6 +1413,13 @@ COVERED_LIBRARIES = ['advapi32.dll', 'api-ms-win-core-realtime-l1-1-1.dll', 'api
                      'dwmapi.dll', 'gdi32.dll', 'icuin.dll', 'imm32.dll', 'kernel32.dll', 'ole32.dll',
                      'oleacc.dll', 'oleaut32.dll', 'shell32.dll', 'uiautomationcore.dll', 'user32.dll',
                      'uxtheme.dll', 'version.dll', 'winmm.dll', 'ws2_32.dll']
+# Functions a program loads at run time (LoadLibrary and GetProcAddress) and
+# only names in decltype, by DLL: declared in their header with the types
+# they need, with no export list, so nothing can link the DLL. A name the
+# metadata lacks, or gives to another DLL, fails the generator.
+RUNTIME_LOADED: dict[str, list[str]] = {
+    'comctl32.dll': ['DefSubclassProc', 'RemoveWindowSubclass', 'SetWindowSubclass'],
+}
 COMPLETE_KINDS = ('const', 'type', 'struct', 'union', 'enum', 'callback', 'interface')
 # windows.h's default include set, by metadata file: the headers windows.h
 # includes with no NO* or WIN32_LEAN_AND_MEAN macro set, and the headers that
@@ -1530,6 +1540,28 @@ def add_complete_libraries(model: Model) -> None:
              if declaration.source in reached - stems and declaration.kind == 'const'
              and set(model.dependencies(declaration)) <= model.used]
     complete_names(model, names)
+
+
+def runtime_loaded_names() -> set[str]:
+    """Every function of RUNTIME_LOADED."""
+    names: set[str] = set()
+    for functions in RUNTIME_LOADED.values():
+        names.update(functions)
+    return names
+
+
+def add_runtime_loaded(model: Model) -> None:
+    """Closes the functions of RUNTIME_LOADED. Raises GenerationError for a
+    DLL that is covered (its functions are linked) and for a name that is not
+    a function the metadata imports from its DLL."""
+    for dll in sorted(RUNTIME_LOADED):
+        if dll in COVERED_LIBRARIES:
+            raise GenerationError(f'RUNTIME_LOADED names {dll}, which COVERED_LIBRARIES covers')
+        for name in sorted(RUNTIME_LOADED[dll]):
+            declaration = model.declarations.get(name)
+            if declaration is None or declaration.kind != 'function' or function_library(declaration) != dll:
+                raise GenerationError(f'RUNTIME_LOADED names {name}, which the metadata does not import from {dll}')
+            model.close(name)
 
 
 def missing_declarations(model: Model, stem: str) -> list[rdl.Decl]:
@@ -1821,6 +1853,7 @@ def generate_arch(root: pathlib.Path, pin: dict, arch: str) -> tuple[dict[str, s
         if declaration is not None and declaration.kind in ('const', 'function'):
             root_stems.add(declaration.source)
     add_complete_libraries(model)
+    add_runtime_loaded(model)
     add_import_aliases(model)
     emitter = Emitter(model, roots, includes)
     stems = emitter.stems()

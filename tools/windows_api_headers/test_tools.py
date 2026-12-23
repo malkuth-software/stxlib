@@ -53,6 +53,13 @@ STEMS = {
         #[library("KERNEL32.dll")]
         extern fn K32GetModuleBaseNameA(cb: u32) -> u32;
     ''',
+    'commctrl': '''
+        extern fn SUBCLASSPROC(value: u32) -> i32;
+        #[library("COMCTL32.dll")]
+        extern fn SetWindowSubclass(pfnSubclass: SUBCLASSPROC) -> i32;
+        #[library("COMCTL32.dll")]
+        extern fn DefSubclassProc(value: u32) -> i32;
+    ''',
     'winnetwk': '''
         const WN_SUCCESS: u32 = 0;
         #[library("MPR.dll")]
@@ -95,15 +102,16 @@ class GeneratorTests(unittest.TestCase):
         self.directory = tempfile.TemporaryDirectory()
         self.model = load_model(pathlib.Path(self.directory.name))
         self.saved = (generate.COVERED_LIBRARIES, generate.WHOLE_STEMS, generate.SDK_WINDOWS_H,
-                      generate.WINDOWS_H_UNCOVERED)
+                      generate.WINDOWS_H_UNCOVERED, generate.RUNTIME_LOADED)
         generate.COVERED_LIBRARIES = ['kernel32.dll', 'user32.dll']
         generate.WHOLE_STEMS = ['verrsrc', 'winnt']
         generate.SDK_WINDOWS_H = ['winuser', 'verrsrc', 'winnetwk']
         generate.WINDOWS_H_UNCOVERED = {}
+        generate.RUNTIME_LOADED = {'comctl32.dll': ['SetWindowSubclass']}
 
     def tearDown(self) -> None:
         (generate.COVERED_LIBRARIES, generate.WHOLE_STEMS, generate.SDK_WINDOWS_H,
-         generate.WINDOWS_H_UNCOVERED) = self.saved
+         generate.WINDOWS_H_UNCOVERED, generate.RUNTIME_LOADED) = self.saved
         self.directory.cleanup()
 
     def complete(self) -> generate.Emitter:
@@ -118,6 +126,25 @@ class GeneratorTests(unittest.TestCase):
             lines = emitter.typedef_line(self.model.declarations[name])
             self.assertEqual(lines, ['#ifdef UNICODE', f'typedef {name}W {name};', '#else',
                                      f'typedef {name}A {name};', '#endif'])
+
+    def test_runtime_loaded_functions_are_declared_and_not_exported(self) -> None:
+        generate.add_complete_libraries(self.model)
+        generate.add_runtime_loaded(self.model)
+        emitter = generate.Emitter(self.model, [], [])
+        header = emitter.stem_header('commctrl', emitter.stems()['commctrl'], [])
+        self.assertIn('SetWindowSubclass(', header)
+        self.assertNotIn('DefSubclassProc', header)
+        self.assertIn('SUBCLASSPROC', self.model.used)
+        exports = emitter.export_lists()
+        self.assertNotIn('comctl32', exports)
+        self.assertNotIn('SetWindowSubclass', ''.join(exports.values()))
+
+    def test_runtime_loaded_names_must_be_their_dlls(self) -> None:
+        for listed in ({'comctl32.dll': ['NoSuchFunction']}, {'user32.dll': ['RegisterClassW']},
+                       {'other.dll': ['SetWindowSubclass']}, {'comctl32.dll': ['SUBCLASSPROC']}):
+            generate.RUNTIME_LOADED = listed
+            with self.assertRaises(generate.GenerationError):
+                generate.add_runtime_loaded(self.model)
 
     def test_whole_stems_are_emitted_without_functions(self) -> None:
         self.complete()

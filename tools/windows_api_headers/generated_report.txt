@@ -4,7 +4,7 @@
 #else
 # metadata: windows-rs d9b5a0692301c66509eb830e41cf38c997373f8d (metadata tree eccf781af24e1b98c0c227f9866f93e36cdb479b), arch X64
 #endif
-callback: 535
+callback: 536
 #if defined(_M_ARM64)
 const: 37132
 #else
@@ -12,9 +12,9 @@ const: 37120
 #endif
 enum: 744
 #if defined(_M_ARM64)
-function: 5310
+function: 5313
 #else
-function: 5311
+function: 5314
 #endif
 interface: 520
 #if defined(_M_ARM64)

@@ -18186,6 +18186,9 @@ typedef enum STPFLAG {
 } STPFLAG;
 STXWIN_ENUM_FLAG_OPERATORS(STPFLAG)
 
+/* commctrl.h */
+typedef LRESULT (__stdcall *SUBCLASSPROC)(HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam, UINT_PTR uIdSubclass, DWORD_PTR dwRefData);
+
 /* shobjidl_core.h */
 #pragma pack(push, 8)
 struct SV2CVW2_PARAMS {
