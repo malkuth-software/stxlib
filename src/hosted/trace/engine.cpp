@@ -12,15 +12,20 @@ constexpr u64 unrecorded = static_cast<u64>(1) << 63;
 constexpr u32 kind_shift = 56;
 
 // The place is reserved before it is written: a signal handler that traces
-// between the two takes the next place. Released, so that a reader who sees
-// the count sees every event before this one.
+// between the two takes the next place. The event's stamp is cleared
+// before its fields and set to place + 1 after them (released), so a reader
+// on another thread takes it only whole and only for this place
+// (modules.cpp, read_thread).
 void write_event(ThreadTrace& thread, const u64 ticks, const u64 subject, const EventKind kind) noexcept {
     const u64 place = thread.written;
-    __atomic_store_n(&thread.written, place + 1, __ATOMIC_RELEASE);
+    __atomic_store_n(&thread.written, place + 1, __ATOMIC_RELAXED);
     __atomic_signal_fence(__ATOMIC_SEQ_CST);
     Event& event = thread.events[place % event_capacity];
-    event.ticks = ticks;
-    event.subject_and_kind = subject | (static_cast<u64>(kind) << kind_shift);
+    __atomic_store_n(&event.stamp, static_cast<u64>(0), __ATOMIC_RELAXED);
+    __atomic_thread_fence(__ATOMIC_RELEASE);
+    __atomic_store_n(&event.ticks, ticks, __ATOMIC_RELAXED);
+    __atomic_store_n(&event.subject_and_kind, subject | (static_cast<u64>(kind) << kind_shift), __ATOMIC_RELAXED);
+    __atomic_store_n(&event.stamp, place + 1, __ATOMIC_RELEASE);
 }
 
 [[nodiscard]] ThreadTrace* claim() noexcept {

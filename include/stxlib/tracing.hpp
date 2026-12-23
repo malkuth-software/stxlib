@@ -75,8 +75,9 @@ struct TraceThreadReading final {
 
 // Copies the newest events of one thread's place (below
 // trace_thread_capacity) into `room`, oldest first: at most
-// trace_event_capacity, and one fewer than recorded while its thread may be
-// writing the last. A reading of nothing for a place no thread has.
+// trace_event_capacity, each whole, from the oldest its thread has not
+// written over to the newest it has finished writing. A reading of nothing
+// for a place no thread has.
 struct read_trace_thread_t final {
     [[nodiscard]] TraceThreadReading operator()(usize place, MutableView<TraceEvent> room) const noexcept;
 };

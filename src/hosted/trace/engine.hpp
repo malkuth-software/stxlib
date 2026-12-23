@@ -32,13 +32,18 @@ enum class EventKind : u8 {
     fact = 7, // a named fact: `subject` is the name's address
 };
 
-// 16 bytes. `subject` is the address of a function's body, which no image
-// places above 2^56, with the kind in its top byte.
+// 24 bytes. `subject` is the address of a function's body, which no image
+// places above 2^56, with the kind in its top byte. `stamp` is the event's
+// place plus one, written last (release) and cleared first (engine.cpp,
+// write_event), so a reader takes an event only when the stamp it reads
+// before and after the fields is the place it expected (modules.cpp,
+// read_thread): never one half written, never a later lap's.
 struct Event final {
     u64 ticks;
     u64 subject_and_kind;
+    u64 stamp;
 };
-static_assert(sizeof(Event) == 16);
+static_assert(sizeof(Event) == 24);
 
 struct OpenFunction final {
     uptr stack;   // the stack pointer at its entry
@@ -52,7 +57,7 @@ struct CallCount final {
     u64 total; // every call since the trace began, the muted ones too
 };
 
-inline constexpr usize event_capacity = 65536;  // a thread's newest events, 1 MiB
+inline constexpr usize event_capacity = 65536;  // a thread's newest events, 1.5 MiB
 inline constexpr usize open_capacity = 1024;    // deeper functions are counted, not kept
 inline constexpr usize count_capacity = 16384;
 inline constexpr usize count_probes = 8;

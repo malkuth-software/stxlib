@@ -15,9 +15,6 @@ namespace {
 
 static_assert(thread_capacity == trace_thread_capacity && event_capacity == trace_event_capacity);
 
-// More than any processor holds back in its store buffer.
-constexpr u64 writes_in_flight = 64;
-
 constinit Trace trace{};
 constinit std::atomic<bool> modules_lock{false};
 constinit ModuleEntry* first_module = nullptr;
@@ -140,37 +137,40 @@ TraceThreadReading read_thread(const usize place, const MutableView<TraceEvent> 
     if (__atomic_load_n(&source.claimed, __ATOMIC_ACQUIRE) == 0) return result;
     result.thread = __atomic_load_n(&source.thread, __ATOMIC_RELAXED);
     result.too_deep = __atomic_load_n(&source.too_deep, __ATOMIC_RELAXED);
-    const u64 before = __atomic_load_n(&source.written, __ATOMIC_ACQUIRE);
-    result.recorded = before;
-    // A place is counted before it is written, so the last may be half there.
-    const bool own = &source == thread_place();
-    const u64 end = own || before == 0 ? before : before - 1;
+    const u64 end = __atomic_load_n(&source.written, __ATOMIC_ACQUIRE);
+    result.recorded = end;
     const u64 kept = end < event_capacity ? end : static_cast<u64>(event_capacity);
     const u64 wanted = kept < room.count() ? kept : static_cast<u64>(room.count());
     const u64 first = end - wanted;
     // The room's extent bounds `wanted`; stxlib_state has no checked index.
+    // An event counts when its stamp, read before and after its fields, is
+    // its place plus one (engine.hpp, Event): those its thread wrote over
+    // since are skipped at the start, and the reading stops at the first
+    // not yet written (reserved, or a signal handler's place before it).
     TraceEvent* const events = room.data();
+    u64 skipped = 0;
+    usize given = 0;
     for (u64 index = 0; index < wanted; ++index) {
-        const Event& event = source.events[(first + index) % event_capacity];
+        const u64 place = first + index;
+        const Event& event = source.events[place % event_capacity];
+        const u64 stamp = __atomic_load_n(&event.stamp, __ATOMIC_ACQUIRE);
+        const u64 ticks = __atomic_load_n(&event.ticks, __ATOMIC_RELAXED);
         const u64 word = __atomic_load_n(&event.subject_and_kind, __ATOMIC_RELAXED);
-        TraceEvent& given = events[index];
-        given.ticks = __atomic_load_n(&event.ticks, __ATOMIC_RELAXED);
-        given.function = static_cast<uptr>(word & ((static_cast<u64>(1) << 56) - 1));
-        given.kind = static_cast<TraceEventKind>(word >> 56);
-    }
-    // What its thread wrote over meanwhile is not given, nor what it may
-    // have: a write can be seen a little before the count that precedes it.
-    __atomic_thread_fence(__ATOMIC_ACQUIRE);
-    const u64 after = __atomic_load_n(&source.written, __ATOMIC_RELAXED) + (own ? 0 : writes_in_flight);
-    const u64 intact = after <= event_capacity ? 0 : after - event_capacity;
-    const u64 lost = intact <= first ? 0 : (intact - first < wanted ? intact - first : wanted);
-    if (lost != 0) {
-        for (u64 index = lost; index < wanted; ++index) {
-            events[index - lost] = events[index];
+        __atomic_thread_fence(__ATOMIC_ACQUIRE);
+        const bool whole = stamp == place + 1 && __atomic_load_n(&event.stamp, __ATOMIC_RELAXED) == stamp;
+        if (!whole && given == 0) {
+            skipped = skipped + 1;
+            continue;
         }
+        if (!whole) break;
+        TraceEvent& taken = events[given];
+        taken.ticks = ticks;
+        taken.function = static_cast<uptr>(word & ((static_cast<u64>(1) << 56) - 1));
+        taken.kind = static_cast<TraceEventKind>(word >> 56);
+        given = given + 1;
     }
-    result.first = first + lost;
-    result.given = static_cast<usize>(wanted - lost);
+    result.first = first + skipped;
+    result.given = given;
     return result;
 }
 
