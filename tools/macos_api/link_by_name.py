@@ -17,6 +17,13 @@ Go's linker does for its programs; no Apple file takes part.
 
 A symbol the table lacks is left to the linker, which names it; add the API
 it belongs to to the generator's roots (tools/macos_api/README.md).
+
+  link_by_name.py --table <api>/install_names.json --arch arm64 --library libSystem.B.dylib --stub <file>
+
+writes one library's stub with every symbol the table gives it, for a build
+that does not link through the launcher and asks by linking which functions
+exist (Meson's has_function). cmake/macos-from-linux.cmake writes
+libSystem's and names it in STXMAC_SYSTEM_STUB.
 """
 
 import argparse
@@ -166,6 +173,17 @@ def requests(table: dict, arch: str, undefined: set) -> tuple[dict, list]:
     return result, unmapped
 
 
+def library_stub(table: dict, arch: str, library: str, minimum: str) -> str:
+    """The text stub of one library with every symbol the table gives it."""
+    install = table['symbols'].get(arch, {})
+    names = {symbol for symbol, path in install.items() if pathlib.PurePosixPath(path).name == library}
+    found, _ = requests(table, arch, names)
+    if len(found) != 1:
+        raise SystemExit('link_by_name: %d libraries named %s in the table' % (len(found), library))
+    path, request = next(iter(found.items()))
+    return tbd_text(path, table['libraries'].get(path, {}), arch, request, minimum)
+
+
 def yaml_list(items: list) -> str:
     return '[ %s ]' % ', '.join("'%s'" % item for item in items)
 
@@ -209,14 +227,25 @@ def main() -> int:
     parser.add_argument('--table', required=True)
     parser.add_argument('--arch', required=True)
     parser.add_argument('--minimum', default='14.0')
-    parser.add_argument('--nm', required=True)
-    parser.add_argument('--work', required=True)
+    parser.add_argument('--nm')
+    parser.add_argument('--work')
+    parser.add_argument('--library', default='libSystem.B.dylib')
+    parser.add_argument('--stub')
     parser.add_argument('command', nargs=argparse.REMAINDER)
     arguments = parser.parse_args()
+    table = json.loads(pathlib.Path(arguments.table).read_text(encoding='utf-8'))
+    if arguments.stub:
+        stub = pathlib.Path(arguments.stub)
+        text = library_stub(table, arguments.arch, arguments.library, arguments.minimum)
+        if not stub.is_file() or stub.read_text(encoding='utf-8') != text:
+            stub.parent.mkdir(parents=True, exist_ok=True)
+            stub.write_text(text, encoding='utf-8', newline='\n')
+        return 0
+    if not arguments.nm or not arguments.work:
+        parser.error('a link needs --nm and --work')
     command = arguments.command[1:] if arguments.command[:1] == ['--'] else arguments.command
     if not command:
         parser.error('no link command')
-    table = json.loads(pathlib.Path(arguments.table).read_text(encoding='utf-8'))
     output = command[command.index('-o') + 1] if '-o' in command else 'a.out'
     work = pathlib.Path(arguments.work) / (pathlib.PurePosixPath(output).name + '.request')
     undefined = undefined_symbols(arguments.nm, link_inputs(command), arguments.arch)

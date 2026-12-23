@@ -14,7 +14,7 @@ text, text stub, module map, library or SDK-built object leaves the Mac.
 | File | Role |
 | --- | --- |
 | `scan.py` | the roots: the system headers our sources include and the identifiers of every macOS-facing file (`roots.txt`) |
-| `sources.json` | what scan.py reads, at pinned revisions: STXlib, GUI.Forms, stx, the devkit, and LLVM 23.1.7's libc++, libc++abi, libunwind and compiler-rt builtins |
+| `sources.json` | what scan.py reads, at pinned revisions: STXlib, GUI.Forms, stx, the devkit, the applications that ship a macOS program (Plan Paint, SwiftEdit, PlaySuite, Pocket Library), the image codecs Plan Paint builds from source, and LLVM 23.1.7's libc++, libc++abi, libunwind and compiler-rt builtins |
 | `PIN.json` | the minimum macOS (14.0), the architectures, the compiler, the frameworks the probes link |
 | `generate.py` | the generator: reads the SDK through the probes and writes the tree below |
 | `probes.py` | the probes: AST dumps, trial compiles, the values, symbols and Objective-C runtime programs |
@@ -59,7 +59,9 @@ Outputs, `src/hosted/macos/api/`:
   (`WEXITSTATUS`, `WIFEXITED`, `S_ISDIR`), or a record filler found by
   sentinels (`EV_SET`), an initializer from the bytes it writes
   (`PTHREAD_MUTEX_INITIALIZER`), a field accessor from the word it reads, or
-  a call to the library function behind it (`MB_CUR_MAX`). `generate.py FORMS`
+  a call to the library function behind it (`MB_CUR_MAX`), a bit set from the bit
+  each index changes (`FD_SET`), or clang's builtin where the macro answers as it
+  does (`isnan`, in C; C++ has functions of the name). `generate.py FORMS`
   lists them, and the report names each one our sources use that has no form.
   `<assert.h>` follows `NDEBUG` at every inclusion.
 - **Never declared**: what clang predefines or declares itself (`__APPLE__`,
@@ -81,7 +83,7 @@ the generator cannot express is listed in `generated_report.txt`.
 
 The generator runs only on a Mac with the SDK (the newest installed macOS 15, `PIN.json` `sdk`)
 and LLVM 23.1.7 (Homebrew `llvm@23`, or `PIN.json` `clang`). From an STXlib
-checkout with GUI.Forms, stx and the devkit at the `sources.json` paths
+checkout with the other repositories at the `sources.json` paths, each holding its pinned revision
 (`STXMAC_SOURCE_<NAME>` overrides one) and LLVM's source unpacked:
 
     python3 -I tools/macos_api/test_tools.py

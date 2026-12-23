@@ -145,7 +145,8 @@ HELPERS = {
 # `bits` and `predicate` over every 16-bit input of the argument type, `filler` by sentinels per
 # argument, `lvalue0` by the address its expansion designates, `initializer` by the bytes of an
 # object it initializes, `field` by which word of a numbered record it reads; `call` names a library function of the SDK, and the facts program compares
-# what the two calls return.
+# what the two calls return; `bitset` by the bit each index sets, clears or reads; `classify` by the
+# answers on CLASSIFY_SAMPLES, which the compiler's own builtin must give too.
 FORMS = {
     'WIFEXITED': {'family': 'predicate', 'argument': 'int'},
     'WEXITSTATUS': {'family': 'bits', 'argument': 'int'},
@@ -173,7 +174,23 @@ FORMS = {
     '__darwin_arm_thread_state64_get_sp': {'family': 'field', 'record': 'struct __darwin_arm_thread_state64'},
     '__darwin_arm_thread_state64_get_fp': {'family': 'field', 'record': 'struct __darwin_arm_thread_state64'},
     'assert': {'family': 'assert', 'function': '__assert_rtn'},
+    'FD_ZERO': {'family': 'bitset', 'operation': 'zero', 'record': 'struct fd_set'},
+    'FD_SET': {'family': 'bitset', 'operation': 'set', 'record': 'struct fd_set'},
+    'FD_CLR': {'family': 'bitset', 'operation': 'clear', 'record': 'struct fd_set'},
+    'FD_ISSET': {'family': 'bitset', 'operation': 'test', 'record': 'struct fd_set'},
+    'isnan': {'family': 'classify', 'builtin': '__builtin_isnan'},
+    'isinf': {'family': 'classify', 'builtin': '__builtin_isinf'},
+    'isfinite': {'family': 'classify', 'builtin': '__builtin_isfinite'},
+    'isnormal': {'family': 'classify', 'builtin': '__builtin_isnormal'},
+    'signbit': {'family': 'classify', 'builtin': '__builtin_signbit'},
 }
+# The doubles the classification macros are asked about, as bit patterns: both zeros, one, the
+# smallest subnormal and normal, the largest finite, both infinities and four NaNs.
+CLASSIFY_SAMPLES = (
+    0x0000000000000000, 0x8000000000000000, 0x3ff0000000000000, 0xbff0000000000000, 0x0000000000000001,
+    0x8000000000000001, 0x0010000000000000, 0x7fefffffffffffff, 0x7ff0000000000000, 0xfff0000000000000,
+    0x7ff8000000000000, 0xfff8000000000000, 0x7ff0000000000001, 0xffffffffffffffff,
+)
 
 
 def sha256(data: bytes) -> str:
@@ -485,6 +502,14 @@ class Run:
                     '{ static unsigned short t[65536]; for (unsigned int x = 0; x < 65536; ++x) { %s v = (%s)x; '
                     't[x] = (unsigned short)(%s(v)); } stxmac_b("form:%s", t, sizeof t); }'
                     % (form['argument'], form['argument'], name, name))
+            elif form['family'] == 'bitset':
+                statements.append(bitset_statement(name, form))
+            elif form['family'] == 'classify':
+                statements.append(
+                    '{ static const __UINT64_TYPE__ s[] = { %s }; unsigned char t[sizeof s / sizeof s[0]]; '
+                    'for (unsigned int i = 0; i < sizeof t; ++i) { double v; memcpy(&v, &s[i], sizeof v); '
+                    't[i] = (%s(v)) ? 1 : 0; } stxmac_b("form:%s", t, sizeof t); }'
+                    % (', '.join('0x%xULL' % sample for sample in CLASSIFY_SAMPLES), name, name))
             elif form['family'] == 'filler':
                 count = len(form['arguments'])
                 for position in range(count):
@@ -588,6 +613,18 @@ class Run:
                     self.report.append('form %s on %s: no shift-and-mask form fits' % (name, arch))
                     continue
                 out[name] = {'text': field_form_text(name, form['argument'], solved), 'domain': 'system'}
+            elif form['family'] in ('bitset', 'classify'):
+                observed = values.get('form:' + name)
+                if observed is None:
+                    self.report.append('form %s on %s: not observed' % (name, arch))
+                    continue
+                bitset = form['family'] == 'bitset'
+                text = bitset_text(name, form, observed[1]) if bitset else classify_text(name, form, observed[1])
+                if not text:
+                    self.report.append('form %s on %s: the observed behaviour is not the family\'s' % (name, arch))
+                    continue
+                out[name] = {'text': text, 'domain': 'system',
+                             'deps': {('record', form['record'])} if bitset else set()}
             elif form['family'] == 'filler':
                 text = self.filler_text(name, form, arch)
                 if text:
@@ -998,6 +1035,63 @@ def field_form_text(name: str, argument: str, solved) -> str:
     else:
         expression = ' && '.join('%s != 0x%x' % (field, value) for value in values) or '1'
     return '#define %s(stxmac_x) (%s)' % (name, expression)
+
+
+def bitset_statement(name: str, form: dict) -> str:
+    """The probe of one bit-set macro: per index, the position of the one bit it changed (set, clear)
+    or reads (test), as 16-bit numbers in the bytes' own bit order; 0xffff where it did anything
+    else. `zero` prints the record after it, from all ones."""
+    record = form['record']
+    if form['operation'] == 'zero':
+        return '{ %s k; memset(&k, 0xff, sizeof k); %s(&k); stxmac_b("form:%s", &k, sizeof k); }' % (record, name, name)
+    body = {
+        'set': 'memset(&k, 0, sizeof k); %s((int)i, &k); memcpy(b, &k, sizeof k);' % name,
+        'clear': 'memset(&k, 0xff, sizeof k); %s((int)i, &k); memcpy(b, &k, sizeof k); '
+                 'for (unsigned int j = 0; j < sizeof b; ++j) { b[j] = (unsigned char)~b[j]; }' % name,
+        # Bit j alone in the set: the index the macro finds set.
+        'test': 'for (unsigned int j = 0; j < 8 * sizeof b; ++j) { memset(&k, 0, sizeof k); '
+                '((unsigned char *)&k)[j / 8] = (unsigned char)(1u << (j %% 8)); '
+                'b[j / 8] = (unsigned char)((b[j / 8] & ~(1u << (j %% 8))) | ((%s((int)i, &k) ? 1u : 0u) << (j %% 8))); }' % name,
+    }[form['operation']]
+    return ('{ static unsigned short t[8 * sizeof(%s)]; for (unsigned int i = 0; i < 8 * sizeof(%s); ++i) '
+            '{ %s k; unsigned char b[sizeof k]; memset(b, 0, sizeof b); %s t[i] = 0xffff; unsigned int n = 0; '
+            'for (unsigned int j = 0; j < 8 * sizeof b; ++j) { if (b[j / 8] >> (j %% 8) & 1) { ++n; t[i] = (unsigned short)j; } } '
+            'if (n != 1) { t[i] = 0xffff; } } stxmac_b("form:%s", t, sizeof t); }' % (record, record, record, body, name))
+
+
+def bitset_text(name: str, form: dict, observed: bytes) -> str:
+    """The macro over the record's bytes, when index n was seen to mean bit n of them; '' otherwise. An
+    index outside the record touches nothing and reads as clear."""
+    if form['operation'] == 'zero':
+        return '' if any(observed) else '#define %s(stxmac_p) __builtin_memset((stxmac_p), 0, sizeof(%s))' % (name, form['record'])
+    positions = [int.from_bytes(observed[index:index + 2], 'little') for index in range(0, len(observed), 2)]
+    if not positions or positions != list(range(len(positions))):
+        return ''
+    inside = 'stxmac_i < 8 * sizeof(%s)' % form['record']
+    bit = '(1u << (stxmac_i & 7))'
+    if form['operation'] == 'test':
+        return ('#define %s(stxmac_n, stxmac_p) __extension__ ({ unsigned int stxmac_i = (unsigned int)(stxmac_n); '
+                'const unsigned char *stxmac_b = (const unsigned char *)(stxmac_p); '
+                '%s && (stxmac_b[stxmac_i >> 3] & %s) != 0; })' % (name, inside, bit))
+    operation = '|= (unsigned char)%s' % bit if form['operation'] == 'set' else '&= (unsigned char)~%s' % bit
+    return ('#define %s(stxmac_n, stxmac_p) do { unsigned int stxmac_i = (unsigned int)(stxmac_n); '
+            'unsigned char *stxmac_b = (unsigned char *)(stxmac_p); '
+            'if (%s) { stxmac_b[stxmac_i >> 3] %s; } } while (0)' % (name, inside, operation))
+
+
+def classify(name: str, bits: int) -> bool:
+    """What a classification macro answers for the double of this bit pattern (IEEE 754)."""
+    exponent, fraction = bits >> 52 & 0x7ff, bits & ((1 << 52) - 1)
+    return {'isnan': exponent == 0x7ff and fraction != 0, 'isinf': exponent == 0x7ff and fraction == 0,
+            'isfinite': exponent != 0x7ff, 'isnormal': 0 < exponent < 0x7ff, 'signbit': bool(bits >> 63)}[name]
+
+
+def classify_text(name: str, form: dict, observed: bytes) -> str:
+    """The macro as clang's builtin, when the SDK's answered every sample as the standard says. C only:
+    C++ has functions of these names (libc++'s math.h)."""
+    if list(observed) != [int(classify(name, sample)) for sample in CLASSIFY_SAMPLES]:
+        return ''
+    return '#ifndef __cplusplus\n#define %s(stxmac_x) %s(stxmac_x)\n#endif' % (name, form['builtin'])
 
 
 def header_text(guard: str, domain: str, chunks: list, includes: list) -> str:

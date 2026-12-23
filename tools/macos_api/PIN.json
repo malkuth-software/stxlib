@@ -8,7 +8,7 @@
   "sdk": "15",
   "frameworks": ["AppKit", "Foundation", "CoreFoundation", "CoreGraphics", "CoreText", "CoreVideo",
                  "QuartzCore", "IOKit", "UniformTypeIdentifiers", "UserNotifications", "CoreServices",
-                 "ApplicationServices", "CoreAudio", "AudioToolbox", "Carbon"],
+                 "ApplicationServices", "CoreAudio", "AudioToolbox", "Carbon", "ImageIO"],
   "libraries": ["objc"],
   "output": "src/hosted/macos/api"
 }

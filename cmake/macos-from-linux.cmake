@@ -234,5 +234,16 @@ set(_stxmac_launcher "${_stxmac_python}" -I "${_stxmac_root}/tools/macos_api/lin
 foreach(_stxmac_lang C CXX OBJC OBJCXX)
     set(CMAKE_${_stxmac_lang}_LINKER_LAUNCHER "${_stxmac_launcher}")
 endforeach()
+# libSystem's stub with every function the generated declarations carry, for a nested build that links
+# without the launcher to ask which functions exist (Meson's has_function; a CMake project's own checks
+# go through the launcher). Nothing that ships is linked with it.
+set(STXMAC_SYSTEM_STUB "${STXMAC_WORK}/libSystem.tbd")
+get_property(_stxmac_in_try_compile GLOBAL PROPERTY IN_TRY_COMPILE)
+if(NOT _stxmac_in_try_compile)
+    execute_process(COMMAND "${_stxmac_python}" -I "${_stxmac_root}/tools/macos_api/link_by_name.py"
+                            --table "${STXMAC_API}/install_names.json" --arch "${STXMAC_ARCH}"
+                            --minimum "${STXMAC_MINIMUM}" --stub "${STXMAC_SYSTEM_STUB}"
+                    COMMAND_ERROR_IS_FATAL ANY)
+endif()
 # A static C++ runtime, as on GUI.Forms' other targets (cmake/llvm.cmake).
 set(GUI_FORMS_STATIC_CXX_RUNTIME ON CACHE BOOL "The C++ runtime is linked statically" FORCE)
