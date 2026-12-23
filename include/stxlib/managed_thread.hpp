@@ -206,6 +206,10 @@ enum class ManagedThreadFailure : u32 {
     // (owner ruling B, 2026-12-21: "no managedthread- we are ourselves the
     // interface for the shim").
     refused_in_guest = 6,
+    // Instantiation: the host refused the exit mark's key (POSIX and the
+    // web: pthread_key_create, its key table full; await_end), with the
+    // host's code. Nothing was installed or reserved.
+    exit_mark_refused = 7,
 };
 
 // The range's shape, fixed at instantiation.
@@ -399,14 +403,16 @@ public:
     // on POSIX and the web they join a thread only once its exit mark says
     // it is gone. The mark is the last destructor pass of a key of the run's
     // own, which re-arms itself on every pass up to the host's last
-    // (PTHREAD_DESTRUCTOR_ITERATIONS; one fewer in a glibc ThreadSanitizer
-    // build, whose own key ends the thread's sanitizer state in the last
-    // pass); POSIX has no portable test for "no other key still holds a
+    // (4 passes, POSIX's minimum PTHREAD_DESTRUCTOR_ITERATIONS, the value
+    // glibc, musl, macOS and FreeBSD use; one fewer in a glibc
+    // ThreadSanitizer build, whose own key ends the thread's sanitizer
+    // state in the last pass); POSIX has no portable test for "no other key still holds a
     // value", so it does not stop sooner. Its mark comes after every other
     // key destructor that finishes in an earlier pass, and leaves only that
     // last pass's other destructors and the host's own teardown to the join.
-    // Content whose key destructor blocks (or whose thread never ends) is
-    // never marked: its slot stays held, shown in diagnostics (thread_gone,
+    // A host that runs more passes leaves more of them after the mark,
+    // the same gap wider. Content whose key destructor blocks (or whose
+    // thread never ends) is never marked: its slot stays held, shown in diagnostics (thread_gone,
     // exit_passes), and only this owner's wait joins it. An owner on a plain
     // thread joins without the mark, since it waits on its own run anyway;
     // an owner on a ManagedThread waits for the mark in slices first, so it

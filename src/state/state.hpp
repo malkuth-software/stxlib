@@ -57,6 +57,9 @@
 // Layout 20 (2026-12-22) gives the anchor the thread's exceptions
 // (src/hosted/exceptions) and its place in the function trace
 // (src/hosted/trace).
+// Layout 21 (2026-12-23) gives the process state the ManagedThread exit
+// mark's key (managed_exit_key; hosted/posix/managed_thread_posix.cpp), so
+// a run started from any module arms the one key.
 //
 // Why (the GUI.Forms coordinator's constraint, 2026-11-13): on Windows each
 // module that links the static C++ runtime and STXlib statically has its
@@ -110,7 +113,7 @@
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 20;
+inline constexpr u32 layout_version = 21;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the
@@ -479,6 +482,13 @@ struct ProcessState final {
     std::atomic<void*> managed_registry{nullptr};
     // Serialises instantiate_managed_threads (0 free, 1 taken).
     std::atomic<u32> managed_instantiating{0};
+    // The ManagedThread exit mark's key (layout 21; POSIX and the web: a
+    // pthread key, as its integer value): made once, by the first
+    // instantiation (serialised by managed_instantiating), before anything
+    // else of the range, and published by managed_exit_key_made (release),
+    // so every module's runs arm the same key. Unused on Windows.
+    std::atomic<u64> managed_exit_key{0};
+    std::atomic<u32> managed_exit_key_made{0};
     // The tombstone a reclaimed run's anchor points at (managed_slot.hpp):
     // only its address is used, one for the process, outside the range.
     std::atomic<u8> managed_tombstone{0};

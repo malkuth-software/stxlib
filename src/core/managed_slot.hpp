@@ -48,10 +48,11 @@
 //     hook, and neither a preempt nor a write to the thread's record
 //     reaches a thread that has ended (the Dekker pair);
 //   - holders: one bit for the owner, one for the run, one for an arena
-//     still draining, one for a taker of the last steps (take_last_steps:
-//     the supervisor, a start that finds no slot free, or an owner in
-//     await_end waiting for its run's thread); the last to clear its bit
-//     frees the slot;
+//     still draining, and freeing_holds, the claim: held by a taker of the
+//     last steps (take_last_steps: the supervisor, a start that finds no
+//     slot free, or an owner in await_end waiting for its run's thread),
+//     and by the supervisor's read of a running run's CPU time
+//     (sample_cpu_time); the last to clear its bit frees the slot;
 //   - the arena, the ledger and the lock lists: the run's thread only, but
 //     for arena_release's remote stack (any thread pushes) and the root;
 //   - the arena's releasers and closing: a release counts itself in, then
@@ -88,9 +89,11 @@ inline constexpr u32 run_holds = 2;
 // thread): the slot stays until they come back (managed_thread.hpp,
 // "Memory").
 inline constexpr u32 arena_holds = 4;
-// Whoever takes a reclaimed run's last steps (managed_thread.cpp,
-// free_finished): set by one compare-exchange, so one taker at a time, and
-// while it is set the slot is neither freed nor taken again.
+// The claim (managed_thread.cpp): whoever takes a reclaimed run's last
+// steps (take_last_steps), or reads a running run's CPU time
+// (sample_cpu_time), sets it by one compare-exchange, so one holder at a
+// time, and while it is set the slot is neither freed nor taken again and
+// its thread is neither reaped nor read by anyone else.
 inline constexpr u32 freeing_holds = 8;
 
 // Slot phases (Slot::phase): whether the slot is taken at all.

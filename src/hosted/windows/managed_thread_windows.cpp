@@ -223,6 +223,13 @@ u64 page_bytes() noexcept {
     return result;
 }
 
+// Windows needs no exit mark: every reaper waits on the thread's handle
+// (reap and await_gone), the supervisor and a start without blocking.
+bool make_exit_mark(ForeignCode& failure) noexcept {
+    static_cast<void>(failure);
+    return true;
+}
+
 bool install_handlers(ForeignCode& failure) noexcept {
     if (AddVectoredExceptionHandler(1, &on_exception) == nullptr) {
         failure = last_error();

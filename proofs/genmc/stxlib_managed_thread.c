@@ -158,9 +158,9 @@
 // SCENARIO 14, an owner's wait for its run's thread against the
 //   supervisor's looks (managed_thread.cpp ManagedThread::await_end,
 //   await_run_gone, gone_step, take_last_steps, free_finished, drop_holder,
-//   look_at, mark_gone and ManagedThread::~ManagedThread; the backends'
-//   exit_pass,
-//   the backends' await_gone and reap): the run's root is done
+//   look_at, sample_cpu_time (another holder of the claim, as a look),
+//   mark_gone and ManagedThread::~ManagedThread; the backends' exit_pass,
+//   await_gone and reap): the run's root is done
 //   (reclaimed_done) with a block out (arena_holds). Its thread is then
 //   marked gone (thread_gone, from its exit key's last destructor pass),
 //   and only after that gives the block back (a destructor of that last
@@ -188,6 +188,8 @@
 // copies: src/core/managed_thread.cpp#ManagedThread::~ManagedThread
 // copies: src/hosted/windows/managed_thread_windows.cpp#await_gone, src/hosted/windows/managed_thread_windows.cpp#reap
 // copies: src/hosted/posix/managed_thread_posix.cpp#await_gone, src/hosted/posix/managed_thread_posix.cpp#reap
+// copies: src/hosted/emscripten/managed_thread_emscripten.cpp#exit_pass, src/hosted/emscripten/managed_thread_emscripten.cpp#await_gone
+// copies: src/hosted/emscripten/managed_thread_emscripten.cpp#reap, src/core/managed_thread.cpp#sample_cpu_time
 //
 // Run (GenMC 0.20; the compiler's arguments follow "--"):
 //   genmc -- -DSCENARIO=1 proofs/genmc/stxlib_managed_thread.c

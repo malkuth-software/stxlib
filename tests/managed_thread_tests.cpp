@@ -242,6 +242,88 @@ void starts_below_capacity_never_refused() {
     }
 }
 
+// A run's thread whose thread_local destructor blocks until the test lets
+// it go: the content holding its own thread's end. Only the thread that
+// made the object waits (an implementation may make a thread_local on every
+// thread, as the windows-msvc startup does; thread_records_tests.cpp).
+struct ExitGate final {
+    std::atomic<int> parked{0};
+    std::atomic<int> release{0};
+};
+ExitGate exit_gate;
+constinit thread_local bool blocks_on_this_thread = false;
+
+class BlocksAtExit final {
+public:
+    BlocksAtExit() noexcept = default;
+    ~BlocksAtExit() {
+        if (!blocks_on_this_thread) return;
+        exit_gate.parked.store(1, std::memory_order_release);
+        while (exit_gate.release.load(std::memory_order_acquire) == 0) stxlib::sleep_for(Duration::milliseconds(1));
+    }
+    BlocksAtExit(const BlocksAtExit&) = delete;
+    BlocksAtExit& operator=(const BlocksAtExit&) = delete;
+};
+
+void blocks_at_exit(const StopSignal& stop, void* const context) noexcept {
+    static_cast<void>(stop);
+    blocks_on_this_thread = true;
+    thread_local BlocksAtExit held{};
+    static_cast<void>(&held);
+    (*static_cast<Spin*>(context)).reached.store(1, std::memory_order_release);
+}
+
+// The class: content that holds its own thread's end (a thread_local or key
+// destructor that blocks) never stalls the supervisor or a start. While it
+// blocks, its slot stays held: a fill at capacity starts every other slot
+// and is refused at once for the last, and the supervisor still condemns
+// the fill's runs by their deadlines. Once it is let go, the owner's wait
+// returns and the slot frees.
+void blocked_thread_end_never_stalls_reapers() {
+    const stxlib::u32 count = stxlib::default_managed_thread_configuration().slot_count;
+    exit_gate.parked.store(0, std::memory_order_relaxed);
+    exit_gate.release.store(0, std::memory_order_relaxed);
+    Spin first;
+    ManagedThread blocked;
+    CHECK(blocked.start(&blocks_at_exit, &first, ManagedThreadBudget{}).succeeded());
+    CHECK(wait_flag(exit_gate.parked));
+    CHECK(wait_reclaimed(blocked));
+    Spin spins[stxlib::maximum_managed_thread_slots];
+    ManagedThread threads[stxlib::maximum_managed_thread_slots];
+    ManagedThreadBudget budget{};
+    budget.deadline = Duration::milliseconds(50);
+    bool started[stxlib::maximum_managed_thread_slots]{};
+    stxlib::u32 refused = 0;
+    const IntervalTime began = IntervalTime::now();
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        const stxlib::OperationStatus status = threads[index].start(&sleeps_forever, &spins[index], budget);
+        started[index] = status.succeeded();
+        if (status.failed()) {
+            refused = refused + 1;
+            CHECK((*status.error()).code() == static_cast<stxlib::u32>(stxlib::ManagedThreadFailure::no_free_slot));
+        }
+    }
+    CHECK(IntervalTime::now().since(began) < Duration::milliseconds(500));
+    CHECK(refused == 1);
+    // The supervisor goes on: each started run is condemned by its deadline.
+    for (stxlib::u32 index = 0; index < count; ++index) {
+        if (!started[index]) continue;
+        CHECK(wait_let_go(threads[index]));
+        CHECK(threads[index].diagnostics().reason == ManagedThreadReason::deadline);
+    }
+    exit_gate.release.store(1, std::memory_order_release);
+    blocked.await_end();
+    CHECK(blocked.diagnostics().thread_gone == 1);
+    // Let go: its slot frees, so one more start succeeds while the fill's
+    // runs are still held.
+    blocked = ManagedThread{};
+    Spin after;
+    ManagedThread again;
+    CHECK(again.start(&returns, &after, ManagedThreadBudget{}).succeeded());
+    again.await_end();
+    for (stxlib::u32 index = 0; index < count; ++index) threads[index].await_end();
+}
+
 // Every run stuck at once, half of them spinning and half parked: the
 // supervisor still condemns each by its deadline (it never waits on
 // content), kills the parked ones, abandons the spinning ones, and those
@@ -699,6 +781,7 @@ int main() {
     safe_points_kill();
     return_is_ended_and_slots_reuse();
     starts_below_capacity_never_refused();
+    blocked_thread_end_never_stalls_reapers();
     supervisor_outlives_stuck_runs();
     missed_heartbeat_is_killed();
 #if !defined(__EMSCRIPTEN__)

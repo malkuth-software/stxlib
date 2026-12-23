@@ -23,16 +23,15 @@
 
 #include "hosted/managed_thread_backend.hpp"
 
-#include "hosted/atomic_wait_backend.hpp"
-#include "stxlib/detail/cancellation.hpp"
-
 #include "core/managed_runtime.hpp"
 #include "core/managed_slot.hpp"
+#include "hosted/atomic_wait_backend.hpp"
+#include "state/state.hpp"
+#include "stxlib/detail/cancellation.hpp"
 
-#include <emscripten/threading.h>
 #include <atomic>
+#include <emscripten/threading.h>
 #include <errno.h>
-#include <limits.h>
 #include <pthread.h>
 #include <string.h>
 #include <time.h>
@@ -47,6 +46,8 @@ struct Words final {
     // 1 once reap has joined the thread (only the slot's freeing hold's
     // holder reads or writes it; start clears it).
     u32 joined;
+    // The exit mark's key (arm_exit_mark), for its destructor passes.
+    pthread_key_t exit_key;
 };
 
 static_assert(sizeof(Words) <= sizeof(managed::Slot::backend), "the web words fit the slot's backend words");
@@ -57,25 +58,23 @@ Words& words_of(managed::Slot& slot) noexcept {
 }
 
 // The run's exit mark (managed_thread.hpp, await_end; Slot::thread_gone):
-// a key of the run's own whose destructor re-arms it (sets it to the slot
-// again) on every destructor pass up to the host's last, and only then
-// marks the thread gone (core: mark_gone), so the mark comes after every
-// other key destructor of the thread that finishes in an earlier pass.
-// POSIX gives no portable test for "no other key of the thread still holds
-// a value", so the destructor does not stop sooner: it re-arms through
-// every pass but the last. A host that stops its passes sooner (none that
-// STXlib supports does: glibc, musl, macOS and FreeBSD loop while a value
-// is set, up to PTHREAD_DESTRUCTOR_ITERATIONS) leaves the thread unmarked,
-// so only its owner joins it. In a glibc ThreadSanitizer build the mark
-// comes one pass early: the sanitizer's own key, made before this one,
-// ends the thread's sanitizer state in the last pass, and an instrumented
-// destructor run after it faults (thread_exit_posix.cpp says the same of
-// STXlib's own hook).
-#if defined(PTHREAD_DESTRUCTOR_ITERATIONS)
-constexpr u32 host_passes = PTHREAD_DESTRUCTOR_ITERATIONS;
-#else
-constexpr u32 host_passes = _POSIX_THREAD_DESTRUCTOR_ITERATIONS;
-#endif
+// a key whose destructor re-arms it (sets it to the slot again) on every
+// destructor pass up to the last, and only then marks the thread gone
+// (core: mark_gone), so the mark comes after every other key destructor of
+// the thread that finishes in an earlier pass. POSIX gives no portable
+// test for "no other key of the thread still holds a value", so the
+// destructor does not stop sooner: it re-arms through every pass but the
+// last. The pass count is one STXlib constant on every host: 4, POSIX's
+// minimum for PTHREAD_DESTRUCTOR_ITERATIONS (_POSIX_THREAD_DESTRUCTOR_ITERATIONS
+// is 4 by the standard) and the value glibc, musl, macOS and FreeBSD use. A
+// host that runs more passes leaves more after the mark (the gap
+// managed_thread.hpp admits, wider); one that ran fewer would leave its
+// runs unmarked, so only their owners join them. In a glibc
+// ThreadSanitizer build the mark comes one pass early: the sanitizer's own
+// key, made before this one, ends the thread's sanitizer state in the last
+// pass, and an instrumented destructor run after it faults
+// (thread_exit_posix.cpp says the same of STXlib's own hook).
+constexpr u32 exit_passes = 4;
 #if defined(__has_feature)
 #if __has_feature(thread_sanitizer) && defined(__GLIBC__)
 #define STXLIB_MANAGED_EXIT_MARK_EARLY 1
@@ -85,30 +84,29 @@ constexpr u32 host_passes = _POSIX_THREAD_DESTRUCTOR_ITERATIONS;
 #define STXLIB_MANAGED_EXIT_MARK_EARLY 1
 #endif
 #if defined(STXLIB_MANAGED_EXIT_MARK_EARLY)
-constexpr u32 mark_pass = host_passes - 1;
+constexpr u32 mark_pass = exit_passes - 1;
 #else
-constexpr u32 mark_pass = host_passes;
+constexpr u32 mark_pass = exit_passes;
 #endif
-
-// The key, a write-once memo (AGENTS.md, "Hard boundaries"): made by
-// install_handlers in the one module that made the registry, before any
-// run starts, and published by exit_key_made (release); read by a run's
-// start and its destructor passes.
-constinit std::atomic<pthread_key_t> exit_key{};
-constinit std::atomic<bool> exit_key_made{false};
 
 extern "C" void exit_pass(void* const value) {
     managed::Slot& slot = *static_cast<managed::Slot*>(value);
     const u32 pass = slot.exit_passes.fetch_add(1, std::memory_order_relaxed) + 1;
-    if (pass < mark_pass && pthread_setspecific(exit_key.load(std::memory_order_relaxed), value) == 0) return;
+    if (pass < mark_pass && pthread_setspecific(words_of(slot).exit_key, value) == 0) return;
     managed::mark_gone(slot);
 }
 
-// On the run's thread at its start: armed, the mark is the key's; else
-// (the host refused) the root's leave marks the thread.
+// On the run's thread at its start: the process's one key (stxlib_state's
+// ProcessState, made at instantiation, so the same in every module),
+// copied into the slot's words for the destructor passes. Armed, the mark
+// is the key's; else (the host refused the set) the root's leave marks
+// the thread.
 void arm_exit_mark(managed::Slot& slot) noexcept {
-    if (!exit_key_made.load(std::memory_order_acquire)) return;
-    if (pthread_setspecific(exit_key.load(std::memory_order_relaxed), &slot) == 0) slot.gone_at_exit = 1;
+    const state::ProcessState& process = state::current_process();
+    if (process.managed_exit_key_made.load(std::memory_order_acquire) == 0) return;
+    const pthread_key_t key = static_cast<pthread_key_t>(process.managed_exit_key.load(std::memory_order_relaxed));
+    words_of(slot).exit_key = key;
+    if (pthread_setspecific(key, &slot) == 0) slot.gone_at_exit = 1;
 }
 
 void* start_routine(void* const argument) {
@@ -141,15 +139,25 @@ void decommit(void* const address, const u64 bytes) noexcept { memset(address, 0
 
 u64 page_bytes() noexcept { return 65536; }
 
-bool install_handlers(ForeignCode& failure) noexcept {
+// The key once for the process: instantiation is serialised
+// (managed_instantiating), and a key made by an earlier, refused
+// instantiation is kept.
+bool make_exit_mark(ForeignCode& failure) noexcept {
+    state::ProcessState& process = state::current_process();
+    if (process.managed_exit_key_made.load(std::memory_order_acquire) != 0) return true;
     pthread_key_t key{};
     const int made = pthread_key_create(&key, &exit_pass);
     if (made != 0) {
         failure = ForeignCode::of(ForeignFamily::posix_errno, made);
         return false;
     }
-    exit_key.store(key, std::memory_order_relaxed);
-    exit_key_made.store(true, std::memory_order_release);
+    process.managed_exit_key.store(static_cast<u64>(key), std::memory_order_relaxed);
+    process.managed_exit_key_made.store(1, std::memory_order_release);
+    return true;
+}
+
+bool install_handlers(ForeignCode& failure) noexcept {
+    static_cast<void>(failure);
     return true;
 }
 
@@ -157,8 +165,7 @@ bool start(managed::Slot& slot, const usize stack_bytes, ForeignCode& failure) n
     pthread_attr_t attributes;
     int error = pthread_attr_init(&attributes);
     if (error == 0) error = pthread_attr_setstacksize(&attributes, stack_bytes);
-    // Joinable: the join is the reap (reap, below).
-    if (error == 0) error = pthread_attr_setdetachstate(&attributes, PTHREAD_CREATE_JOINABLE);
+    // Joinable, the default: the join is the reap (reap, below).
     pthread_t thread{};
     if (error == 0) error = pthread_create(&thread, &attributes, &start_routine, &slot);
     static_cast<void>(pthread_attr_destroy(&attributes));

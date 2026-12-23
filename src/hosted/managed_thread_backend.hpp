@@ -36,6 +36,12 @@ void decommit(void* address, u64 bytes) noexcept;
 
 // ---- the process ------------------------------------------------------------
 
+// Makes the process's exit-mark key (POSIX and the web: a pthread key
+// whose destructor marks a run's thread gone, kept in stxlib_state's
+// ProcessState), once for the process; Windows and a key made before: true
+// at once. Called first at instantiation, before anything is installed.
+// False with the host's code when refused.
+[[nodiscard]] bool make_exit_mark(ForeignCode& failure) noexcept;
 // Installs the preempt signal and the crash handlers (POSIX), or the
 // vectored handler (Windows); once, at instantiation, before the supervisor
 // starts. False with the host's code when refused.

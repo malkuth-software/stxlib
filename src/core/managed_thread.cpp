@@ -1025,8 +1025,17 @@ OperationStatus instantiate(const ManagedThreadConfiguration& configuration) noe
         return refuse(ErrorKind::invalid_argument, instantiate_operation, ManagedThreadFailure::already_instantiated,
                       "the ManagedThread range is being or has been reserved");
     }
-    const u64 total = registry_bytes + static_cast<u64>(configuration.slot_count) * configuration.slot_bytes;
     ForeignCode failure{};
+    // The exit mark's key first, so a refusal leaves nothing installed.
+    if (!managed_backend::make_exit_mark(failure)) {
+        process.managed_instantiating.store(0, std::memory_order_release);
+        const ErrorRecord record = ErrorRecord::make(
+            ErrorKind::limit_exceeded, instantiate_operation,
+            ErrorDetail{.code = static_cast<u32>(ManagedThreadFailure::exit_mark_refused), .foreign = failure,
+                        .message = "the host refused the ManagedThread exit mark's key"});
+        return OperationStatus::failure(record);
+    }
+    const u64 total = registry_bytes + static_cast<u64>(configuration.slot_count) * configuration.slot_bytes;
     void* const reserved = managed_backend::reserve(total, static_cast<u64>(1) << 20, failure);
     if (reserved == nullptr) {
         process.managed_instantiating.store(0, std::memory_order_release);
