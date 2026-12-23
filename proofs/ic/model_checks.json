@@ -85,7 +85,7 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=1 proofs/genmc/stxlib_context_wake.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.05s"
+          "last_line": "Total wall-clock time: 0.04s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_context_wake.c",
@@ -97,7 +97,7 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_CHECK_BEFORE_REGISTER proofs/genmc/stxlib_context_wake.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.05s"
+          "last_line": "Total wall-clock time: 0.04s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=1 -DBROKEN_UNLOCKED_REGISTERED_CHECK proofs/genmc/stxlib_context_wake.c",
@@ -447,7 +447,7 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.04s"
+          "last_line": "Total wall-clock time: 0.02s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=3 proofs/genmc/stxlib_managed_thread.c",
@@ -495,7 +495,7 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=10 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.04s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=11 proofs/genmc/stxlib_managed_thread.c",
@@ -609,7 +609,7 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=14 -DBROKEN_WAIT_UNCLAIMED proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.08s"
+          "last_line": "Total wall-clock time: 0.07s"
         }
       ]
     },
@@ -619,14 +619,14 @@
       "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
       "sources": {
         "proofs/genmc/stx_minmallocpp_growth.c": "179c645cefb4a53ed8195eb02efffa5af1ae79924f2654514242fc67668a2d62",
-        "src/state/stx_minmallocpp/heap.cpp": "b0c4bf729dcf54022457d892509ec2475033470bed2da3f9f06fff6327969cd8",
-        "src/state/stx_minmallocpp/region.cpp": "cedde297eb0182c64af5edd9fa1176b972869489fec7a230b04513f3acd73709",
+        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0",
+        "src/state/stx_minmallocpp/region.cpp": "3d03c94070cf6aaf0214571381ecf76c63a266832e61e1c526bcb70f2479f59e",
         "src/state/stx_minmallocpp/allocator.cpp": "3ef178a7a52e17c87081018c9676cf6d74e13c94ead1ecfa97d4877ba480a5d4"
       },
       "model_code": {
         "proofs/genmc/stx_minmallocpp_growth.c": "d664a75a0a980dc93fc28a343031c0f707e0aff0fd24ecddd95a30bed3c719eb",
-        "src/state/stx_minmallocpp/heap.cpp": "9ac670e6ad4fb376d69ddd695271172f4b5aa196836cae419083f4e76f51b541",
-        "src/state/stx_minmallocpp/region.cpp": "cb18f4130ab57aacf34ce1005e415d5481d3fc041ad6a706dbbe0821c8ab7586",
+        "src/state/stx_minmallocpp/heap.cpp": "817673ff9974b988ebf56de4eb1a839cb574f8e4222b1e569e5c2d4a7e28b111",
+        "src/state/stx_minmallocpp/region.cpp": "f9651ed25100afecff790b024008bd18003e4364c905f338dc841582336c0dcc",
         "src/state/stx_minmallocpp/allocator.cpp": "05e3b0e2facb5c24c5efbfeaa8628fa095f915a87687f98eab7a121941107be1"
       },
       "level": "model-checked",
@@ -666,13 +666,13 @@
       "declaration_sha256": "163340cc763455a4f31010fdf678fb8764cc38d04605703e79ad1de21205cadf",
       "sources": {
         "proofs/genmc/stx_minmallocpp_ownership.c": "4ace14826c29b35a221afa9962aa482fd118b4ea83b54bfa890995178a1ed482",
-        "src/state/stx_minmallocpp/heap.cpp": "b0c4bf729dcf54022457d892509ec2475033470bed2da3f9f06fff6327969cd8",
-        "src/state/stx_minmallocpp/page.hpp": "59358f00e8c836b4ee4ef90a5f4029eae1b9f762d2aa6a48a08eca8ae500878f"
+        "src/state/stx_minmallocpp/heap.cpp": "893eeeed14c8cb6d15d10e7ed550c05d7f3e3f8cebccc0bb927bd97e686b98a0",
+        "src/state/stx_minmallocpp/page.hpp": "83003316e9506973a8d016044b4e42bb565769e0560f5f1de84240c9c29e0e25"
       },
       "model_code": {
         "proofs/genmc/stx_minmallocpp_ownership.c": "cdbae26188786bc6d84d079a65e5228cd315dcd4bb3b6e033554a4e9624309a7",
-        "src/state/stx_minmallocpp/heap.cpp": "9ac670e6ad4fb376d69ddd695271172f4b5aa196836cae419083f4e76f51b541",
-        "src/state/stx_minmallocpp/page.hpp": "3f734449198d55a0484523cbf79d305260728fc0183758406b0194cdb572fb64"
+        "src/state/stx_minmallocpp/heap.cpp": "817673ff9974b988ebf56de4eb1a839cb574f8e4222b1e569e5c2d4a7e28b111",
+        "src/state/stx_minmallocpp/page.hpp": "fcc5d9d3d0b74858be27db46425b4839381286e54668a4e6de7b543be4d1ac52"
       },
       "level": "model-checked",
       "tool": "GenMC",

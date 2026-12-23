@@ -88,7 +88,7 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=2 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.04s"
+          "last_line": "Total wall-clock time: 0.02s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=3 proofs/genmc/stxlib_managed_thread.c",
@@ -136,7 +136,7 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=10 proofs/genmc/stxlib_managed_thread.c",
           "expect": "pass",
           "ended": "pass",
-          "last_line": "Total wall-clock time: 0.04s"
+          "last_line": "Total wall-clock time: 0.03s"
         },
         {
           "command": "genmc --disable-estimation -- -DSCENARIO=11 proofs/genmc/stxlib_managed_thread.c",
@@ -250,7 +250,7 @@
           "command": "genmc --disable-estimation -- -DSCENARIO=14 -DBROKEN_WAIT_UNCLAIMED proofs/genmc/stxlib_managed_thread.c",
           "expect": "fail",
           "ended": "fail",
-          "last_line": "Total wall-clock time: 0.08s"
+          "last_line": "Total wall-clock time: 0.07s"
         }
       ]
     }
