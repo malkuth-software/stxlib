@@ -693,6 +693,18 @@ void run_growth(const GrowthPlan plan, GrowthTally& tally, Slot* const in, Slot*
             const SizedBlock made = allocate_at_least(size, alignment);
             unsigned char* const block = static_cast<unsigned char*>(made.address);
             if (block == nullptr || made.bytes < size || made.bytes != usable_size(block) || !aligned_to(block, alignment)) {
+                if (block == nullptr) {
+                    std::printf("growth step: allocate_at_least(%zu, %zu) gave null\n", size, alignment);
+                } else {
+                    static const char* const kinds[] = {"in_class", "single", "huge"};
+                    const char* const broke = made.bytes < size                   ? "short"
+                                              : made.bytes != usable_size(block) ? "usable size differs"
+                                                                                 : "misaligned";
+                    std::printf("growth step: allocate_at_least(%zu, %zu) %s: %zu bytes, usable %zu, kind %s, address mod 2^21 %zu\n",
+                                size, alignment, broke, made.bytes, usable_size(block),
+                                kinds[static_cast<unsigned>(kind_of(block))],
+                                static_cast<usize>(reinterpret_cast<std::uintptr_t>(block) & ((static_cast<usize>(1) << 21) - 1)));
+                }
                 fail(tally);
                 continue;
             }
