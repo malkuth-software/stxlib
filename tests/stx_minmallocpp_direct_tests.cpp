@@ -19,7 +19,9 @@
 //   - usable_size agrees with release: at least the request for every
 //     live block at every size and alignment, and 0 for every address
 //     release refuses, before and after the release;
-//   - exhaustion and bad arguments as null; trim;
+//   - exhaustion and bad arguments as null; trim; mappings reserved and
+//     released on several threads at once, never refused while the host
+//     has room;
 //   - capacity out and growth in place (allocate_at_least,
 //     resize_in_place): their fixed rules on each kind of block, their
 //     refusals, and long random sequences of allocations, resizes and
@@ -775,8 +777,11 @@ void run_growth(const GrowthPlan plan, GrowthTally& tally, Slot* const in, Slot*
 // first commits (region.cpp, huge_reservation), so it grows only back into
 // a tail it gave up, and a block reaches a mapping below singleton_limit
 // only through an alignment above a slice. The two growths below are sure
-// on every target, so the checks that growth happened do not hang on prior
-// state.
+// on every target once their block is made, so the checks that growth
+// happened do not hang on prior state; and the block is made whenever the
+// host has the address space and memory for it, whatever other threads
+// reserve and release at the same time (os.hpp, reserve;
+// mapping_traffic_never_refused below).
 
 // A mapping of its own grows back into the tail it gave up: its
 // reservation is its own, so no other thread can take that tail. 34 MiB
@@ -887,6 +892,53 @@ void growth_across_threads() {
     CHECK(tally.single_grown.load() != 0 && tally.huge_grown.load() != 0);
 }
 
+// Mappings reserved and released on several threads at once: every
+// request the host can meet is met. A reservation that another thread's
+// reservation can make fail (a reserve that loses the address it chose,
+// a bounded number of tries running out) shows here as a null. Each
+// thread holds at most two mappings, so the host's memory is never what
+// runs out; the sizes and alignments vary so that the reservations differ.
+struct MappingTraffic final {
+    std::atomic<usize> waiting{0};
+    std::atomic<usize> nulls{0};
+    std::atomic<usize> not_huge{0};
+};
+
+// One thread of mapping_traffic_never_refused: waits for the others, then
+// takes a mapping and gives back the one before, `rounds` times.
+void map_among_others(const usize seed, const usize rounds, MappingTraffic& traffic) {
+    using stxlib::stx_minmallocpp::huge_threshold;
+    using stxlib::stx_minmallocpp::slice_bytes;
+    static_cast<void>(traffic.waiting.fetch_sub(1));
+    while (traffic.waiting.load() != 0) std::this_thread::yield();
+    void* held = nullptr;
+    for (usize round = 0; round < rounds; ++round) {
+        const usize size = huge_threshold + 1 + ((seed * 7919 + round * 104729) % (4 * slice_bytes));
+        const usize alignment = (round % 2 == 0) ? 16 : 2 * slice_bytes;
+        const SizedBlock made = allocate_at_least(size, alignment);
+        if (made.address == nullptr) {
+            if (traffic.nulls.fetch_add(1) == 0) std::printf("mapping traffic: allocate_at_least(%zu, %zu) gave null\n", size, alignment);
+            continue;
+        }
+        if (kind_of(static_cast<unsigned char*>(made.address)) != BlockKind::huge) static_cast<void>(traffic.not_huge.fetch_add(1));
+        if (held != nullptr) static_cast<void>(release(held));
+        held = made.address;
+    }
+    if (held != nullptr) static_cast<void>(release(held));
+}
+
+void mapping_traffic_never_refused() {
+    constexpr usize members = 6;
+    constexpr usize rounds = 200;
+    MappingTraffic traffic{};
+    traffic.waiting.store(members);
+    std::vector<std::thread> threads{};
+    for (usize index = 0; index < members; ++index) threads.emplace_back(map_among_others, index, rounds, std::ref(traffic));
+    for (std::thread& thread : threads) thread.join();
+    CHECK(traffic.nulls.load() == 0);
+    CHECK(traffic.not_huge.load() == 0);
+}
+
 void trim_then_use() {
     stxlib::stx_minmallocpp::trim();
     fill_and_drain(96, 4000, 7);
@@ -914,6 +966,7 @@ int main() {
     growth_rules();
     growth_sequences();
     growth_across_threads();
+    mapping_traffic_never_refused();
     const int status = stxlib_tests::finish("stxlib stx_minmallocpp");
     return status;
 }

@@ -1,6 +1,6 @@
 // stx_minmallocpp's host layer on Windows (src/state/stx_minmallocpp/
 // os.hpp). The whole host surface of the allocator is here: VirtualAlloc,
-// VirtualFree, GetSystemInfo, SwitchToThread, abort, and a TLS callback for
+// VirtualFree, VirtualQuery, GetSystemInfo, SwitchToThread, abort, and a TLS callback for
 // the thread-exit hook, and the process-end query (ntdll's
 // RtlDllShutdownInProgress, found with GetModuleHandleW and GetProcAddress).
 // kernel32, that one ntdll export and the C runtime's abort only.
@@ -8,9 +8,18 @@
 // Reserving. VirtualAlloc with MEM_RESERVE and PAGE_NOACCESS. Windows
 // cannot trim a reservation, so an aligned one is made by reserving
 // alignment bytes more, noting the aligned address inside, releasing, and
-// reserving exactly there. Another thread can take the address in between;
-// then the steps repeat, at most reserve_attempts times, so the cost is
-// bounded.
+// reserving exactly there. Another thread can take the address in between
+// (VirtualAlloc places a reservation in the lowest hole that fits, so
+// threads reserving at once probe the same hole, and each one's probe can
+// sit on the address another is about to take, round after round). When
+// that happens the reservation is made once more, alignment bytes larger,
+// and kept: it holds an aligned run of `bytes` wherever it starts, and the
+// slack before and after that run stays reserved with it, address space
+// that costs nothing. So a reservation is refused only when the host has
+// no address space for it, never because of other threads' reservations,
+// and it takes at most four host calls. Releasing finds the reservation's
+// own start with VirtualQuery (AllocationBase), which is the block's
+// address unless the reservation was the larger one.
 //
 // Committing is VirtualAlloc with MEM_COMMIT and PAGE_READWRITE; committed
 // pages read as zero. Windows charges commit here, so exhaustion arrives as
@@ -67,10 +76,6 @@ namespace stxlib::stx_minmallocpp::os {
 
 namespace {
 
-#if !defined(STXLIB_MINMALLOCPP_FIXED_REGION)
-constexpr u32 reserve_attempts = 8;
-#endif
-
 // RtlDllShutdownInProgress: BOOLEAN NTAPI (void), declared here because no
 // SDK header does.
 using ShutdownQuery = BOOLEAN(NTAPI*)();
@@ -118,16 +123,19 @@ usize page_bytes() noexcept {
 #if !defined(STXLIB_MINMALLOCPP_FIXED_REGION)
 void* reserve(const usize bytes, const usize alignment) noexcept {
     if (bytes > usize_max - alignment) return nullptr;
-    for (u32 attempt = 0; attempt < reserve_attempts; ++attempt) {
-        void* const probe = ::VirtualAlloc(nullptr, bytes + alignment, MEM_RESERVE, PAGE_NOACCESS);
-        if (probe == nullptr) return nullptr;
-        const uptr start = reinterpret_cast<uptr>(probe);
-        const uptr aligned = (start + (alignment - 1)) & ~static_cast<uptr>(alignment - 1);
-        static_cast<void>(::VirtualFree(probe, 0, MEM_RELEASE));
-        void* const exact = ::VirtualAlloc(reinterpret_cast<void*>(aligned), bytes, MEM_RESERVE, PAGE_NOACCESS);
-        if (exact != nullptr) return exact;
-    }
-    return nullptr;
+    const usize span = bytes + alignment;
+    const uptr mask = ~static_cast<uptr>(alignment - 1);
+    void* const probe = ::VirtualAlloc(nullptr, span, MEM_RESERVE, PAGE_NOACCESS);
+    if (probe == nullptr) return nullptr;
+    const uptr aligned = (reinterpret_cast<uptr>(probe) + (alignment - 1)) & mask;
+    static_cast<void>(::VirtualFree(probe, 0, MEM_RELEASE));
+    void* const exact = ::VirtualAlloc(reinterpret_cast<void*>(aligned), bytes, MEM_RESERVE, PAGE_NOACCESS);
+    if (exact != nullptr) return exact;
+    // Another thread took the address: the larger reservation, kept.
+    void* const kept = ::VirtualAlloc(nullptr, span, MEM_RESERVE, PAGE_NOACCESS);
+    if (kept == nullptr) return nullptr;
+    void* const result = reinterpret_cast<void*>((reinterpret_cast<uptr>(kept) + (alignment - 1)) & mask);
+    return result;
 }
 
 bool commit(void* const address, const usize bytes) noexcept {
@@ -141,7 +149,11 @@ void decommit(void* const address, const usize bytes) noexcept {
 
 void release(void* const address, const usize bytes) noexcept {
     static_cast<void>(bytes);
-    static_cast<void>(::VirtualFree(address, 0, MEM_RELEASE));
+    // The reservation's own start: the address itself, or before it for a
+    // reservation kept larger (reserve above).
+    MEMORY_BASIC_INFORMATION information{};
+    if (::VirtualQuery(address, &information, sizeof(information)) == 0) return;
+    static_cast<void>(::VirtualFree(information.AllocationBase, 0, MEM_RELEASE));
 }
 #endif
 

@@ -168,30 +168,46 @@ void give_range(const uptr begin, const uptr end) noexcept {
     return 0;
 }
 
-// An aligned run of `bytes` past the break, the break moved past it; 0
-// when the memory cannot grow. Another thread's sbrk between reading the
-// break and moving it leaves what this one took misplaced: it goes to the
-// free list and the attempt is made again (at most four).
-[[nodiscard]] uptr take_from_break(const usize bytes, const usize alignment) noexcept {
-    for (usize attempt = 0; attempt < 4; ++attempt) {
-        const uptr top = reinterpret_cast<uptr>(::sbrk(0));
-        const uptr start = aligned_at_or_after(top, alignment);
-        if (start == 0 || bytes > usize_max - (start - top)) return 0;
-        const usize grow = static_cast<usize>(start - top) + bytes;
-        if (grow > static_cast<usize>(INTPTR_MAX)) return 0;
-        void* const taken = ::sbrk(static_cast<intptr_t>(grow));
-        if (taken == reinterpret_cast<void*>(-1)) return 0;
-        const uptr first = reinterpret_cast<uptr>(taken);
-        const uptr last = first + grow;
-        const uptr placed = aligned_at_or_after(first, alignment);
-        if (placed != 0 && placed <= last && last - placed >= bytes) {
-            give_range(first, placed);
-            give_range(placed + bytes, last);
-            return placed;
-        }
-        give_range(first, last);
+// Moves the break by `grow` and gives the aligned run of `bytes` in what it
+// took, the rest going to the free list; 0 when the memory cannot grow or
+// what it took holds no such run (then all of it goes to the free list).
+[[nodiscard]] uptr take_grown(const usize grow, const usize bytes, const usize alignment) noexcept {
+    if (grow > static_cast<usize>(INTPTR_MAX)) return 0;
+    void* const taken = ::sbrk(static_cast<intptr_t>(grow));
+    if (taken == reinterpret_cast<void*>(-1)) return 0;
+    const uptr first = reinterpret_cast<uptr>(taken);
+    const uptr last = first + grow;
+    const uptr placed = aligned_at_or_after(first, alignment);
+    if (placed != 0 && placed <= last && last - placed >= bytes) {
+        give_range(first, placed);
+        give_range(placed + bytes, last);
+        return placed;
     }
+    give_range(first, last);
     return 0;
+}
+
+// An aligned run of `bytes` past the break, the break moved past it; 0
+// when the memory cannot grow. The break moves first by the padding to
+// the next aligned address and `bytes`. Another sbrk (outside this
+// allocator, which holds the space lock) between reading the break and
+// moving it leaves what this took misplaced; it goes to the free list,
+// which is searched again, and then the break moves once more, by `bytes` and a whole alignment, which holds
+// an aligned run wherever it starts. So the run is refused only when the
+// memory cannot grow, never because of another sbrk; the slack goes to the
+// free list.
+[[nodiscard]] uptr take_from_break(const usize bytes, const usize alignment) noexcept {
+    const uptr top = reinterpret_cast<uptr>(::sbrk(0));
+    const uptr start = aligned_at_or_after(top, alignment);
+    if (start == 0 || bytes > usize_max - (start - top)) return 0;
+    const uptr placed = take_grown(static_cast<usize>(start - top) + bytes, bytes, alignment);
+    if (placed != 0) return placed;
+    // What was misplaced may join a listed range into one that holds the run.
+    const uptr listed = take_listed(bytes, alignment);
+    if (listed != 0) return listed;
+    // reserve has made sure that bytes + alignment does not overflow.
+    const uptr sure = take_grown(bytes + alignment, bytes, alignment);
+    return sure;
 }
 
 } // namespace

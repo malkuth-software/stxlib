@@ -42,8 +42,10 @@ namespace stxlib::stx_minmallocpp::os {
 
 // Reserves `bytes` of address space at a multiple of `alignment`, with no
 // access and no memory behind it. `bytes` and `alignment` are multiples of
-// the page size and `alignment` is a power of two. Null when the host
-// refuses. At most a fixed number of host calls.
+// the page size and `alignment` is a power of two. Null only when the host
+// has no address space (or, where reserving takes memory, no memory) for
+// it: never because other threads reserve or release at the same time. At
+// most a fixed number of host calls.
 [[nodiscard]] void* reserve(usize bytes, usize alignment) noexcept;
 
 // Makes [address, address + bytes), whole pages inside a reservation,
