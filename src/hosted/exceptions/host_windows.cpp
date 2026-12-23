@@ -24,13 +24,9 @@ namespace {
 
 constexpr DWORD no_slot = TLS_OUT_OF_INDEXES;
 
-struct Slots final {
-    std::atomic<DWORD> handled;
-    std::atomic<DWORD> landing;
-    std::atomic<DWORD> counts; // uncaught, and stopping 32 bits higher
-};
-
-constinit Slots slots{no_slot, no_slot, no_slot};
+constinit std::atomic<DWORD> handled_slot{no_slot};
+constinit std::atomic<DWORD> landing_slot{no_slot};
+constinit std::atomic<DWORD> counts_slot{no_slot}; // uncaught, and stopping 32 bits higher
 
 DWORD slot_of(std::atomic<DWORD>& kept) noexcept {
     const DWORD current = kept.load(std::memory_order_acquire);
@@ -47,9 +43,9 @@ ThreadExceptions own_thread() noexcept {
     // TlsGetValue clears the thread's last error, which a throw must not.
     const DWORD error = GetLastError();
     ThreadExceptions result{};
-    result.handled = static_cast<Flight*>(TlsGetValue(slot_of(slots.handled)));
-    result.landing = static_cast<Flight*>(TlsGetValue(slot_of(slots.landing)));
-    const u64 counts = reinterpret_cast<uptr>(TlsGetValue(slot_of(slots.counts)));
+    result.handled = static_cast<Flight*>(TlsGetValue(slot_of(handled_slot)));
+    result.landing = static_cast<Flight*>(TlsGetValue(slot_of(landing_slot)));
+    const u64 counts = reinterpret_cast<uptr>(TlsGetValue(slot_of(counts_slot)));
     result.uncaught = static_cast<u32>(counts & u32_max);
     result.stopping = static_cast<u32>(counts >> 32);
     SetLastError(error);
@@ -58,9 +54,9 @@ ThreadExceptions own_thread() noexcept {
 
 void set_own_thread(const ThreadExceptions& thread) noexcept {
     const u64 counts = static_cast<u64>(thread.stopping) << 32 | thread.uncaught;
-    TlsSetValue(slot_of(slots.handled), thread.handled);
-    TlsSetValue(slot_of(slots.landing), thread.landing);
-    TlsSetValue(slot_of(slots.counts), reinterpret_cast<void*>(static_cast<uptr>(counts)));
+    TlsSetValue(slot_of(handled_slot), thread.handled);
+    TlsSetValue(slot_of(landing_slot), thread.landing);
+    TlsSetValue(slot_of(counts_slot), reinterpret_cast<void*>(static_cast<uptr>(counts)));
 }
 
 constinit const ProcessRuntime own_runtime{&own_thread, &set_own_thread, &take_own_block, &drop_own_block};

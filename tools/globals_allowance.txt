@@ -98,9 +98,8 @@ src/hosted/windows/libc/time.cpp zone_once
 src/hosted/windows/libc/time.cpp shared_tm
 src/hosted/windows/libc/time.cpp clock_start
 src/hosted/windows/libc/time.cpp clock_once
-# The exception runtime (src/hosted/exceptions): atomics and one compare-exchange publication.
+# The exception runtime (src/hosted/exceptions): its reserve, blocks claimed by one atomic word.
 src/hosted/exceptions/core.cpp reserve
-src/hosted/exceptions/host_windows.cpp slots
 src/hosted/windows/msvc_runtime/exception_ptr.cpp bad_alloc_block
 src/hosted/windows/msvc_runtime/runtime_state.cpp slots
 src/hosted/windows_msvc_startup/exit_table.cpp module_exit_table
