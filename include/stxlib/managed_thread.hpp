@@ -463,7 +463,6 @@ private:
     u32 broken_{0};
     // The managed slot holding it plus one, 0 for none or an unmanaged holder.
     u32 holder_slot_{0};
-    u32 holder_index_{0};
 };
 
 // Holds a RobustMutex until destroyed or moved from.

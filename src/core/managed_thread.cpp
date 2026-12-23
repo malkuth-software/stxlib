@@ -190,7 +190,7 @@ void plain_lock_released(void* const mutex) noexcept {
     if (held == 1) take_pending(*slot);
 }
 
-
+#if defined(STXLIB_OWN_MSVC_RUNTIME)
 namespace {
 
 void* libc_allocate(const usize size, const usize alignment) noexcept {
@@ -219,6 +219,7 @@ const LibcArenaCalls libc_arena_calls{
     .release = &libc_release,
     .usable_size = &libc_usable_size,
 };
+#endif
 
 // ---- the ledger -------------------------------------------------------------
 
