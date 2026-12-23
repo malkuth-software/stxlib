@@ -46,8 +46,10 @@
 //     cleanup and again as its last act, so no preempt reaches the owner's
 //     hook, and neither a preempt nor a write to the thread's record
 //     reaches a thread that has ended (the Dekker pair);
-//   - holders: one bit for the owner, one for the run; the last to clear
-//     its bit frees the slot;
+//   - holders: one bit for the owner, one for the run, one for an arena
+//     still draining, one for a taker of the last steps (free_finished:
+//     the supervisor, or a start that finds no slot free); the last to
+//     clear its bit frees the slot;
 //   - the arena, the ledger and the lock lists: the run's thread only, but
 //     for arena_release's remote stack (any thread pushes) and the root;
 //   - the arena's releasers and closing: a release counts itself in, then
@@ -84,6 +86,10 @@ inline constexpr u32 run_holds = 2;
 // thread): the slot stays until they come back (managed_thread.hpp,
 // "Memory").
 inline constexpr u32 arena_holds = 4;
+// Whoever takes a reclaimed run's last steps (managed_thread.cpp,
+// free_finished): set by one compare-exchange, so one taker at a time, and
+// while it is set the slot is neither freed nor taken again.
+inline constexpr u32 freeing_holds = 8;
 
 // Slot phases (Slot::phase): whether the slot is taken at all.
 enum class Phase : u32 {

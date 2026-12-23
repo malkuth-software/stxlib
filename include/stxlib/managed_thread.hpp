@@ -329,8 +329,9 @@ public:
     // `reclaimed` (set_reclaimed), which runs once, on the run's own thread
     // (never the supervisor's), after the entry ends or is taken back. A
     // crashed_abandoned run never runs it: what it lent stays lent. A slot
-    // whose run was reclaimed and let go but whose thread is still ending
-    // is waited for (briefly) rather than refused.
+    // whose run was reclaimed and let go is freed by the start itself once
+    // its thread is gone and its blocks are back; one whose thread is still
+    // ending counts as in use, and the start never waits for it.
     // Refused: no entry (invalid_argument, no_entry), a second start
     // (invalid_argument, already_started), no free slot (limit_exceeded,
     // no_free_slot), the host refusing the thread or the commit

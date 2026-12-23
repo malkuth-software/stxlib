@@ -18,6 +18,7 @@
 #include "core/managed_slot.hpp"
 #include "hosted/managed_thread_backend.hpp"
 #include "hosted/atomic_wait_backend.hpp"
+#include "hosted/host.hpp"
 #include "state/state.hpp"
 #include "stxlib/casts.hpp"
 #include "stxlib/fail_fast.hpp"
@@ -494,13 +495,14 @@ void break_locks(Slot& slot) noexcept {
 // ---- the root ----------------------------------------------------------------
 
 // Clears one holder bit; the last clears the slot (managed_slot.hpp,
-// holders): its pages go back and its generation moves on.
-void drop_holder(Slot& slot, const u32 bit) noexcept {
+// holders): its pages go back and its generation moves on. True when this
+// call freed the slot.
+bool drop_holder(Slot& slot, const u32 bit) noexcept {
     const u32 previous = slot.holders.fetch_and(~bit, std::memory_order_acq_rel);
     // Only the holder that cleared the bit goes on: a second drop of the
     // same bit never clears a slot twice.
-    if ((previous & bit) == 0) return;
-    if ((previous & ~bit) != 0) return;
+    if ((previous & bit) == 0) return false;
+    if ((previous & ~bit) != 0) return false;
     Registry* const known = registry();
     const u32 index = slot.index;
     // The control pages stay committed for the process's life (the
@@ -509,6 +511,42 @@ void drop_holder(Slot& slot, const u32 bit) noexcept {
     slot.phase.store(static_cast<u32>(Phase::free), std::memory_order_release);
     managed_backend::decommit(slot_address(*known, index, control_bytes), stack_bytes);
     (*known).generations[index].fetch_add(1, std::memory_order_acq_rel);
+    return true;
+}
+
+// The last steps of a slot whose run is reclaimed: its thread's end, and
+// the arena's last blocks once they are back. Whoever takes them holds
+// freeing_holds while it works (managed_slot.hpp), so the slot is neither
+// freed nor taken again under it and no step runs twice at once: the
+// supervisor at each look, and a start that finds no slot free
+// (take_slot). A taker that finds the bit held leaves the slot to its
+// holder. True when this call freed the slot.
+bool free_finished(Registry& known, Slot& slot) noexcept {
+    u32 holders = slot.holders.load(std::memory_order_acquire);
+    do {
+        if ((holders & freeing_holds) != 0 || (holders & (run_holds | arena_holds)) == 0) return false;
+    } while (!slot.holders.compare_exchange_weak(holders, holders | freeing_holds, std::memory_order_acq_rel,
+                                                 std::memory_order_acquire));
+    // Held, the slot's run is fixed: it is this run's only if it is live
+    // and its root is done (a start still placing a run is not).
+    const bool finished = slot.phase.load(std::memory_order_acquire) == static_cast<u32>(Phase::live) &&
+                          slot.reclaimed_done.load(std::memory_order_acquire) != 0;
+    if (finished && (holders & arena_holds) != 0) {
+        // A run that returned with blocks out: the run's own releases after
+        // its root go to the remote stack too, so the holder is the only
+        // taker; reclaimed once nothing is out. A release still in progress
+        // is the next taker's.
+        drain_remote(slot.arena);
+        if (slot.arena.in_use.load(std::memory_order_acquire) == 0 && reclaim_arena(known, slot, false)) {
+            static_cast<void>(drop_holder(slot, arena_holds));
+        }
+    }
+    // A reclaimed run whose thread is gone gives up the run's hold.
+    if (finished && (holders & run_holds) != 0 && managed_backend::reap(slot)) {
+        static_cast<void>(drop_holder(slot, run_holds));
+    }
+    const bool result = drop_holder(slot, freeing_holds);
+    return result;
 }
 
 // The final state of a run that reached its root: the cause it was jumped
@@ -574,7 +612,7 @@ void finish(Slot& slot, const ManagedThreadState cause) noexcept {
     if (slot.reclaimed != nullptr) slot.reclaimed(slot.context, final_state);
     close_ledger(slot);
     // A run that returned keeps the blocks it handed out alive: its arena
-    // drains (the supervisor takes their releases, look_at) and is
+    // drains (free_finished takes their releases) and is
     // reclaimed when the last comes back. A kill or a crash reclaims it now.
     if (final_state == ManagedThreadState::ended && slot.arena.in_use.load(std::memory_order_acquire) != 0) {
         slot.holders.fetch_or(arena_holds, std::memory_order_acq_rel);
@@ -782,24 +820,9 @@ void look_at(Registry& known, Slot& slot, const i64 now, bool& busy) noexcept {
         send_preempt(slot);
         slot.next_retry_ns = now + unkillable_look.count_nanoseconds();
     }
-    // A draining arena (a run that returned with blocks out): the
-    // supervisor is its only taker now (the run's own releases after its
-    // root go to the remote stack too); reclaimed once nothing is out.
-    if (slot.reclaimed_done.load(std::memory_order_acquire) != 0 &&
-        (slot.holders.load(std::memory_order_acquire) & arena_holds) != 0) {
-        drain_remote(slot.arena);
-        // The supervisor never waits: a release still in progress is
-        // looked at again at the next look.
-        if (slot.arena.in_use.load(std::memory_order_acquire) == 0 && reclaim_arena(known, slot, false)) {
-            drop_holder(slot, arena_holds);
-            return;
-        }
-    }
-    // A reclaimed run whose thread is gone gives up the run's hold.
-    if (slot.reclaimed_done.load(std::memory_order_acquire) != 0 &&
-        (slot.holders.load(std::memory_order_acquire) & run_holds) != 0 && managed_backend::reap(slot)) {
-        drop_holder(slot, run_holds);
-    }
+    // A reclaimed run's last steps; the supervisor never waits, so a slot
+    // another taker holds is looked at again at the next look.
+    if (slot.reclaimed_done.load(std::memory_order_acquire) != 0) static_cast<void>(free_finished(known, slot));
 }
 
 void supervise(const StopSignal& stop, void* const context) noexcept {
@@ -974,8 +997,8 @@ void reset_slot(Slot& slot) noexcept {
 }
 
 // A free slot, taken (its registry generation odd) with its stack pages
-// committed; null when every slot is taken or the commit is refused.
-Slot* take_slot(Registry& known) noexcept {
+// committed; null when none is free or the commit is refused.
+Slot* take_free(Registry& known) noexcept {
     for (u32 index = 0; index < known.slot_count; ++index) {
         std::atomic<u32>& generation = known.generations[index];
         u32 seen = generation.load(std::memory_order_acquire);
@@ -995,47 +1018,40 @@ Slot* take_slot(Registry& known) noexcept {
     return nullptr;
 }
 
-// How long a start waits for a leaving slot (below) before it refuses.
-constexpr Duration leaving_wait = Duration::milliseconds(200);
-
-// Whether some slot its owner let go is about to be freed: its run is
-// reclaimed and its thread is ending, or its thread is gone and nothing of
-// its arena is out. A thread that is still ending may have blocks out and
-// give them back as it ends (its thread-local objects: on Windows after
-// the run left), so a held arena counts as leaving until the thread is
-// gone, and for leaving_wait after the run finished: the last blocks may be
-// back but not yet drained by the supervisor. Blocks out longer than that
-// are another thread's, with no end to wait for. A slot that is free counts
-// too: it was freed since take_slot looked, or its last holder is giving
-// its pages back (drop_holder).
-bool slot_leaving(const Registry& known) noexcept {
-    const i64 now = now_ns();
-    for (u32 index = 0; index < known.slot_count; ++index) {
-        const Slot& slot = slot_at(known, index);
-        const u32 phase = slot.phase.load(std::memory_order_acquire);
-        if (phase == static_cast<u32>(Phase::free)) return true;
-        if (phase != static_cast<u32>(Phase::live)) continue;
-        if (slot.reclaimed_done.load(std::memory_order_acquire) == 0) continue;
-        const u32 holders = slot.holders.load(std::memory_order_acquire);
-        if ((holders & owner_holds) != 0) continue;
-        const bool recent =
-            now - slot.finished_ns.load(std::memory_order_relaxed) < leaving_wait.count_nanoseconds();
-        if ((holders & run_holds) == 0 && !recent && slot.arena.in_use.load(std::memory_order_acquire) != 0) continue;
-        return true;
-    }
-    return false;
-}
-
-// A free slot; when none is free but one is leaving (its owner let go, its
-// run reclaimed, its thread ending), the start waits for the supervisor to
-// free it rather than refusing: a run reclaimed and let go is not a slot in
-// use.
-Slot* take_slot_waiting(Registry& known) noexcept {
-    Slot* result = take_slot(known);
-    const i64 limit = now_ns() + leaving_wait.count_nanoseconds();
-    while (result == nullptr && slot_leaving(known) && now_ns() < limit) {
-        managed_backend::sleep_for(busy_look);
-        result = take_slot(known);
+// A free slot, or else one this start frees itself: a slot whose run is
+// reclaimed and whose owner let go is freed here as the supervisor's look
+// would free it (free_finished), once its thread is gone and its arena's
+// blocks are back. A slot another taker is freeing is waited for, and so
+// is one whose last holder is still freeing it (its generation moves on
+// last, drop_holder) or a start still placing a run in it: each of those
+// runs only our own steps, none of which waits on anything. Null when
+// every slot is held by an owner, by a thread that has not ended, or by
+// blocks still out on another thread; the start is refused then, at once.
+// proofs/genmc/stxlib_managed_thread.c, scenario 12, checks this against
+// the supervisor's look.
+Slot* take_slot(Registry& known) noexcept {
+    Slot* result = take_free(known);
+    for (u32 index = 0; result == nullptr && index < known.slot_count; ++index) {
+        Slot& slot = slot_at(known, index);
+        const std::atomic<u32>& generation = known.generations[index];
+        for (;;) {
+            u32 holders = slot.holders.load(std::memory_order_acquire);
+            while ((holders & freeing_holds) != 0 ||
+                   (holders == 0 && (generation.load(std::memory_order_acquire) & 1U) != 0)) {
+                host::yield_thread();
+                holders = slot.holders.load(std::memory_order_acquire);
+            }
+            if ((holders & owner_holds) != 0) break;
+            if (holders == 0) {
+                result = take_free(known);
+                break;
+            }
+            if (free_finished(known, slot)) continue;
+            // Not freed: what is left is a thread still ending or blocks
+            // still out, unless another taker came in meanwhile.
+            const u32 left = slot.holders.load(std::memory_order_acquire);
+            if (left != 0 && (left & freeing_holds) == 0) break;
+        }
     }
     return result;
 }
@@ -1107,7 +1123,7 @@ ManagedThread::~ManagedThread() {
     managed::Slot& slot = managed::slot_at(*known, slot_);
     // Let go first (AGENTS.md, rule 1).
     slot_ = no_slot;
-    managed::drop_holder(slot, managed::owner_holds);
+    static_cast<void>(managed::drop_holder(slot, managed::owner_holds));
 }
 
 ManagedThread& ManagedThread::operator=(ManagedThread&& other) noexcept {
@@ -1136,7 +1152,7 @@ OperationStatus ManagedThread::start(const Entry entry, void* const context,
         if (made.failed() && managed::registry() == nullptr) return made;
     }
     managed::Registry& known = *managed::registry();
-    managed::Slot* const taken = managed::take_slot_waiting(known);
+    managed::Slot* const taken = managed::take_slot(known);
     if (taken == nullptr) {
         return managed::refuse(ErrorKind::limit_exceeded, managed::start_operation, ManagedThreadFailure::no_free_slot,
                                "every ManagedThread slot is in use");
@@ -1155,7 +1171,7 @@ OperationStatus ManagedThread::start(const Entry entry, void* const context,
     if (!wake || !managed_backend::start(slot, managed::run_stack_bytes, failure)) {
         if (wake) managed::release_wake(slot);
         slot.holders.store(managed::owner_holds, std::memory_order_relaxed);
-        managed::drop_holder(slot, managed::owner_holds);
+        static_cast<void>(managed::drop_holder(slot, managed::owner_holds));
         const ErrorRecord record =
             ErrorRecord::make(ErrorKind::limit_exceeded, managed::start_operation,
                               ErrorDetail{.foreign = failure, .message = "the host refused the ManagedThread's thread"});
