@@ -98,7 +98,8 @@ src/hosted/windows/libc/time.cpp zone_once
 src/hosted/windows/libc/time.cpp shared_tm
 src/hosted/windows/libc/time.cpp clock_start
 src/hosted/windows/libc/time.cpp clock_once
-# The exception runtime (src/hosted/exceptions): its reserve, blocks claimed by one atomic word.
+# The exception runtime (src/hosted/exceptions): its reserve, blocks claimed by one atomic word, which
+# no kind of the gate describes; approved for new code on 2026-12-23, as the coordinator recorded.
 src/hosted/exceptions/core.cpp reserve
 src/hosted/windows/msvc_runtime/exception_ptr.cpp bad_alloc_block
 src/hosted/windows/msvc_runtime/runtime_state.cpp slots
@@ -118,6 +119,9 @@ src/state/state.cpp process_state_instance
 src/state/state.cpp stxlib_debugger_anchor
 src/state/state.cpp types
 src/state/state.cpp registry_head
+# The program's trace: the engine writes its fields with the compiler's __atomic
+# builtins, since the C++ atomic header needs vector registers, so no kind of the
+# gate describes it; approved for new code on 2026-12-23, as the coordinator recorded.
 src/hosted/trace/modules.cpp trace
 src/state/stx_minmallocpp/heap.cpp unbound_heap
 src/state/stx_minmallocpp/heap.cpp ended_heap

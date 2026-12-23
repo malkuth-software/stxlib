@@ -101,6 +101,8 @@ void release_storage(void* const block) noexcept {
 
 void write_error(const char* const text, const usize count) noexcept {
     DWORD written = 0;
+    // Only a time limit or a change to the descriptor could bound this write;
+    // approved for new code on 2026-12-23, as the coordinator recorded.
     // stxc-wait: host-unbounded the last report of a program that is stopping; no io layer is safe to use there
     WriteFile(GetStdHandle(STD_ERROR_HANDLE), text, static_cast<DWORD>(count), &written, nullptr);
 }
