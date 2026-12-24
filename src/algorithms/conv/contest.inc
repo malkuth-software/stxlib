@@ -117,10 +117,11 @@ template<class L> STXLIB_CONV_INLINE typename L::Value capacity_threshold(typena
                                                                   typename L::Value c3, typename L::Value c4, typename L::Value mass) noexcept {
     using V = typename L::Value;
     V smallest = c0;
-    smallest = L::select(L::less(c1, smallest), c1, smallest);
-    smallest = L::select(L::less(c2, smallest), c2, smallest);
-    smallest = L::select(L::less(c3, smallest), c3, smallest);
-    smallest = L::select(L::less(c4, smallest), c4, smallest);
+    // c < smallest ? c : smallest, which is least(smallest, c).
+    smallest = least<L>(smallest, c1);
+    smallest = least<L>(smallest, c2);
+    smallest = least<L>(smallest, c3);
+    smallest = least<L>(smallest, c4);
     // x / 4 and x / 2 are exactly x * 0.25 and x * 0.5 in IEEE arithmetic (a power-of-two
     // reciprocal is exact), so the multiplications keep stx_conv's bits; mass / 5 is computed once.
     const V even = L::div(mass, L::set(5.0));
