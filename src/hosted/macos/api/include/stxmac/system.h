@@ -27,6 +27,18 @@ extern "C" {
 #endif
 
 #if defined(__OBJC__)
+@protocol OS_dispatch_data;
+#endif
+
+#if defined(__OBJC__)
+@protocol OS_dispatch_group;
+#endif
+
+#if defined(__OBJC__)
+@protocol OS_dispatch_io;
+#endif
+
+#if defined(__OBJC__)
 @protocol OS_dispatch_object;
 #endif
 
@@ -54,7 +66,17 @@ extern "C" {
 @protocol OS_dispatch_source;
 #endif
 
+#if defined(__OBJC__)
+@protocol OS_xpc_object;
+#endif
+
 struct FTW;
+
+#if defined(__OBJC__)
+struct _NSZone;
+#endif
+
+struct __asl_object_s;
 
 #if defined(__aarch64__)
 struct __darwin_arm_exception_state64;
@@ -74,6 +96,10 @@ struct __darwin_fp_control;
 
 #if defined(__x86_64__)
 struct __darwin_fp_status;
+#endif
+
+#if defined(__x86_64__)
+struct __darwin_i386_thread_state;
 #endif
 
 struct __darwin_mcontext64;
@@ -104,7 +130,11 @@ struct __darwin_x86_thread_state64;
 struct __darwin_xmm_reg;
 #endif
 
+struct __msqid_ds_new;
+
 struct __nl_cat_d;
+
+struct __rpc_xdr;
 
 struct __sFILE;
 
@@ -112,11 +142,15 @@ struct __sFILEX;
 
 struct __sbuf;
 
+struct __shmid_ds_new;
+
 struct __siginfo;
 
 struct _copyfile_state;
 
 struct _ftsent;
+
+struct _malloc_zone_t;
 
 struct _opaque_pthread_attr_t;
 
@@ -132,15 +166,41 @@ struct _opaque_pthread_once_t;
 
 struct _opaque_pthread_rwlock_t;
 
+struct _opaque_pthread_rwlockattr_t;
+
 struct _opaque_pthread_t;
+
+struct _pcred;
 
 struct _telldir;
 
+struct _ucred;
+
 struct _xlocale;
+
+#if !defined(__OBJC__)
+struct _xpc_connection_s;
+#endif
 
 struct addrinfo;
 
+struct arpreq;
+
+struct cmsghdr;
+
 struct dirent;
+
+#if !defined(__OBJC__)
+struct dispatch_data_s;
+#endif
+
+#if !defined(__OBJC__)
+struct dispatch_group_s;
+#endif
+
+#if !defined(__OBJC__)
+struct dispatch_io_s;
+#endif
 
 #if !defined(__OBJC__)
 struct dispatch_object_s;
@@ -176,19 +236,35 @@ struct dylib;
 
 struct dylib_command;
 
+struct ether_addr;
+
+struct extern_proc;
+
 struct fd_set;
 
 struct flock;
 
 struct fsid;
 
+struct fstab;
+
 struct group;
+
+struct hostent;
 
 struct ifaddrs;
 
-#if defined(__OBJC__)
+struct ifconf;
+
+struct ifdevmtu;
+
+struct ifkpi;
+
+struct ifreq;
+
+struct in6_addr;
+
 struct in_addr;
-#endif
 
 struct internal_state;
 
@@ -198,13 +274,21 @@ struct iovec;
 struct ip;
 #endif
 
+struct ipc_perm;
+
+struct itimerval;
+
 struct kevent;
+
+struct kinfo_proc;
 
 struct label;
 
 struct lconv;
 
 struct load_command;
+
+struct loadavg;
 
 struct mach_header;
 
@@ -214,7 +298,17 @@ struct mach_task_basic_info;
 
 struct mach_timebase_info;
 
+struct malloc_introspection_t;
+
+struct malloc_statistics_t;
+
 struct mount;
+
+struct msg;
+
+struct msghdr;
+
+struct netent;
 
 #if !defined(__OBJC__)
 struct objc_class;
@@ -228,23 +322,39 @@ struct objc_object;
 struct objc_selector;
 #endif
 
+struct os_unfair_lock_s;
+
 struct passwd;
+
+struct pgrp;
 
 struct pollfd;
 
 struct proc;
 
+struct protoent;
+
 struct rlimit;
+
+struct rusage;
 
 struct sched_param;
 
 struct section;
+
+struct section_64;
+
+struct segment_command;
+
+struct segment_command_64;
 
 struct session;
 
 struct sf_hdtr;
 
 struct sigaction;
+
+struct sigevent;
 
 struct sockaddr;
 
@@ -254,31 +364,77 @@ struct sockaddr_un;
 
 struct stat;
 
+#if defined(__x86_64__)
+struct stat64;
+#endif
+
 struct statfs;
 
+#if defined(__x86_64__)
+struct statfs64;
+#endif
+
 struct statvfs;
+
+struct task_basic_info;
 
 struct termios;
 
 struct thread_basic_info;
 
+struct thread_identifier_info;
+
 struct thread_time_constraint_policy;
 
 struct time_value;
+
+struct timeb;
 
 struct timespec;
 
 struct timeval;
 
+struct timex;
+
+struct timezone;
+
 struct tm;
 
+struct tms;
+
 struct ucred;
+
+struct user;
+
+struct utimbuf;
+
+struct utmp;
+
+struct utmpx;
+
+struct utsname;
+
+struct uuid_command;
+
+struct vm_region_extended_info;
+
+struct vm_region_submap_info_64;
+
+struct vm_region_submap_short_info_64;
+
+struct vm_statistics;
+
+struct vmspace;
+
+struct vnode;
 
 struct winsize;
 
 struct xucred;
 
 struct z_stream_s;
+
+struct zone_name;
 
 union __sigaction_u;
 
@@ -290,11 +446,19 @@ union wait;
 
 #define AF_INET 2
 
+#define AF_INET6 30
+
 #define AF_LINK 18
 
 #define AF_UNIX 1
 
 #define AF_UNSPEC 0
+
+#if defined(__aarch64__)
+#define ARM_THREAD_STATE64 6
+#endif
+
+#define ASL_LEVEL_ERR 3
 
 #define AT_EACCESS 16
 
@@ -378,6 +542,32 @@ union wait;
 
 #define COPYFILE_METADATA 7
 
+#define CPU_ARCH_ABI64 0x1000000
+
+#define CPU_SUBTYPE_ARM64E 2
+
+#define CPU_SUBTYPE_ARM_V6 6
+
+#define CPU_SUBTYPE_ARM_V7 9
+
+#define CPU_SUBTYPE_ARM_V7K 12
+
+#define CPU_SUBTYPE_ARM_V7S 11
+
+#define CPU_SUBTYPE_MASK 0xff000000u
+
+#define CPU_SUBTYPE_X86_64_ALL 3
+
+#define CPU_SUBTYPE_X86_64_H 8
+
+#define CPU_TYPE_ARM 12
+
+#define CPU_TYPE_ARM64 0x100000c
+
+#define CPU_TYPE_I386 7
+
+#define CPU_TYPE_X86_64 0x1000007
+
 #define CSIZE 768
 
 #define CTLFLAG_WR 0x40000000
@@ -388,13 +578,19 @@ union wait;
 
 #define CTLTYPE_STRING 3
 
+#define CTL_HW 6
+
 #define CTL_KERN 1
 
 #define CTL_MACHDEP 7
 
 #define CTL_MAXNAME 12
 
+#define CTL_VM 2
+
 #define DISPATCH_APPLY_AUTO ((dispatch_queue_t __strong)0l)
+
+#define DISPATCH_DATA_DESTRUCTOR_DEFAULT 0l
 
 #define DISPATCH_QUEUE_SERIAL 0l
 
@@ -608,6 +804,18 @@ union wait;
 
 #define FILENAME_MAX 1024
 
+#define FIOASYNC 0x8004667dul
+
+#define FIOCLEX 0x20006601u
+
+#define FIOGETOWN 0x4004667bul
+
+#define FIONBIO 0x8004667eul
+
+#define FIONCLEX 0x20006602u
+
+#define FIOSETOWN 0x8004667cul
+
 #define FOPEN_MAX 20
 
 #define FP_INFINITE 2
@@ -652,15 +860,29 @@ union wait;
 
 #define F_GETFL 3
 
+#define F_LOCK 1
+
 #define F_SETFD 2
 
 #define F_SETFL 4
 
 #define F_SETNOSIGPIPE 73
 
+#define F_TEST 3
+
+#define F_TLOCK 2
+
+#define F_ULOCK 0
+
+#define GLOB_ALTDIRFUNC 64
+
+#define GLOB_NOMATCH (-3)
+
 #define HUGE_VAL __builtin_inf()
 
 #define HUGE_VALF __builtin_inff()
+
+#define HW_NCPU 3
 
 #define IFF_LOOPBACK 8
 
@@ -684,11 +906,25 @@ union wait;
 
 #define INT64_MIN (-9223372036854775807ll - 1)
 
+#define IOC_DIRMASK 0xe0000000u
+
+#define IPC_STAT 2
+
 #define IPPROTO_TCP 6
 
 #define IPPROTO_UDP 17
 
+#define KERN_DENIED 53
+
+#define KERN_FAILURE 5
+
+#define KERN_INVALID_ADDRESS 1
+
+#define KERN_NO_SPACE 3
+
 #define KERN_PROC 14
+
+#define KERN_PROC_PID 1
 
 #define KERN_SUCCESS 0
 
@@ -722,9 +958,15 @@ union wait;
 
 #define LC_NUMERIC_MASK 16
 
+#define LC_SEGMENT 1
+
+#define LC_SEGMENT_64 25
+
 #define LC_TIME 5
 
 #define LC_TIME_MASK 32
+
+#define LC_UUID 27
 
 #define LOCAL_PEERCRED 1
 
@@ -738,6 +980,10 @@ union wait;
 
 #define LOG_ERR 3
 
+#define LOG_INFO 6
+
+#define LOG_USER 8
+
 #define L_tmpnam 1024
 
 #define MACH_TASK_BASIC_INFO 20
@@ -746,6 +992,10 @@ union wait;
 
 #define MAC_OS_X_VERSION_MAX_ALLOWED 0x222e0
 
+#define MADV_DONTNEED 4
+
+#define MADV_FREE 5
+
 #define MAP_ANON 4096
 
 #define MAP_ANONYMOUS 4096
@@ -753,6 +1003,8 @@ union wait;
 #define MAP_FAILED ((void *)(-1l))
 
 #define MAP_FIXED 16
+
+#define MAP_JIT 2048
 
 #define MAP_NORESERVE 64
 
@@ -768,7 +1020,13 @@ union wait;
 
 #define MB_LEN_MAX 6
 
+#define MH_DYLINKER 7
+
+#define MH_MAGIC 0xfeedfaceu
+
 #define MH_MAGIC_64 0xfeedfacfu
+
+#define MIG_ARRAY_TOO_LARGE (-307)
 
 #define MNT_RDONLY 1
 
@@ -1044,6 +1302,8 @@ union wait;
 
 #define PTHREAD_CREATE_DETACHED 2
 
+#define PTHREAD_DESTRUCTOR_ITERATIONS 4
+
 #define PTHREAD_MUTEX_RECURSIVE 2
 
 #if defined(__aarch64__)
@@ -1062,6 +1322,10 @@ union wait;
 
 #define RENAME_SWAP 2
 
+#define RLIMIT_AS 5
+
+#define RLIMIT_CORE 4
+
 #define RLIMIT_NOFILE 8
 
 #define RLIMIT_STACK 3
@@ -1069,6 +1333,8 @@ union wait;
 #define RLIM_INFINITY 0x7fffffffffffffffull
 
 #define RTLD_DEFAULT ((void *)(-2l))
+
+#define RTLD_FIRST 256
 
 #define RTLD_LAZY 1
 
@@ -1080,7 +1346,13 @@ union wait;
 
 #define RTLD_NOW 2
 
+#define RTLD_SELF ((void *)(-3l))
+
+#define RUSAGE_SELF 0
+
 #define SA_NOCLDSTOP 8
+
+#define SA_NODEFER 16
 
 #define SA_ONSTACK 1
 
@@ -1236,6 +1508,10 @@ union wait;
 
 #define SEEK_SET 0
 
+#define SEGV_ACCERR 2
+
+#define SEGV_MAPERR 1
+
 #define SEG_TEXT "__TEXT"
 
 #define SIGABRT 6
@@ -1260,6 +1536,12 @@ union wait;
 
 #define SIGSEGV 11
 
+#define SIGSTKSZ 0x20000
+
+#define SIGSTOP 17
+
+#define SIGSYS 12
+
 #define SIGTERM 15
 
 #define SIGTRAP 5
@@ -1274,6 +1556,10 @@ union wait;
 
 #define SIGWINCH 28
 
+#define SIGXCPU 24
+
+#define SIGXFSZ 25
+
 #define SIG_BLOCK 1
 
 #define SIG_DFL ((void (*)(int))0l)
@@ -1286,9 +1572,51 @@ union wait;
 
 #define SIG_UNBLOCK 2
 
+#define SIOCADDMULTI 0x80206931ul
+
+#define SIOCATMARK 0x40047307ul
+
+#define SIOCDELMULTI 0x80206932ul
+
+#define SIOCGIFADDR 0xc0206921ul
+
+#define SIOCGIFBRDADDR 0xc0206923ul
+
+#define SIOCGIFCONF 0xc00c6924ul
+
+#define SIOCGIFDSTADDR 0xc0206922ul
+
+#define SIOCGIFFLAGS 0xc0206911ul
+
+#define SIOCGIFMETRIC 0xc0206917ul
+
+#define SIOCGIFMTU 0xc0206933ul
+
+#define SIOCGIFNETMASK 0xc0206925ul
+
+#define SIOCGPGRP 0x40047309ul
+
+#define SIOCSIFADDR 0x8020690cul
+
+#define SIOCSIFBRDADDR 0x80206913ul
+
+#define SIOCSIFDSTADDR 0x8020690eul
+
+#define SIOCSIFFLAGS 0x80206910ul
+
+#define SIOCSIFMETRIC 0x80206918ul
+
+#define SIOCSIFMTU 0x80206934ul
+
+#define SIOCSIFNETMASK 0x80206916ul
+
+#define SIOCSPGRP 0x80047308ul
+
 #define SIZE_MAX 0xfffffffffffffffful
 
 #define SI_QUEUE 0x10002
+
+#define SI_TIMER 0x10003
 
 #define SI_USER 0x10001
 
@@ -1314,6 +1642,8 @@ union wait;
 
 #define SS_DISABLE 4
 
+#define SS_ONSTACK 1
+
 #define STDERR_FILENO 2
 
 #define STDIN_FILENO 0
@@ -1324,7 +1654,19 @@ union wait;
 
 #define S_IRUSR 256
 
+#define S_IRWXU 448
+
 #define S_IWUSR 128
+
+#if defined(__aarch64__)
+#define TASK_BASIC_INFO 18
+#elif defined(__x86_64__)
+#define TASK_BASIC_INFO 5
+#endif
+
+#define TASK_BASIC_INFO_COUNT 10ul
+
+#define TASK_VM_INFO 22
 
 #define TCSANOW 0
 
@@ -1332,15 +1674,51 @@ union wait;
 
 #define THREAD_BASIC_INFO_COUNT 10u
 
+#define THREAD_IDENTIFIER_INFO 4
+
+#define THREAD_IDENTIFIER_INFO_COUNT 6u
+
 #define THREAD_TIME_CONSTRAINT_POLICY 2
 
 #define THREAD_TIME_CONSTRAINT_POLICY_COUNT 4u
 
 #define TIME_UTC 1
 
+#define TIOCCONS 0x80047462ul
+
+#define TIOCEXCL 0x2000740du
+
+#define TIOCGETD 0x4004741aul
+
+#define TIOCGPGRP 0x40047477ul
+
 #define TIOCGWINSZ 0x40087468ul
 
+#define TIOCMBIC 0x8004746bul
+
+#define TIOCMBIS 0x8004746cul
+
+#define TIOCMGET 0x4004746aul
+
+#define TIOCMSET 0x8004746dul
+
+#define TIOCNOTTY 0x20007471u
+
+#define TIOCNXCL 0x2000740eu
+
 #define TIOCOUTQ 0x40047473ul
+
+#define TIOCPKT 0x80047470ul
+
+#define TIOCSCTTY 0x20007461u
+
+#define TIOCSETD 0x8004741bul
+
+#define TIOCSPGRP 0x80047476ul
+
+#define TIOCSTI 0x80017472ul
+
+#define TIOCSWINSZ 0x80087467ul
 
 #define TMP_MAX 0x1269ae40
 
@@ -1360,6 +1738,24 @@ union wait;
 
 #define VMIN 16
 
+#define VM_FLAGS_ANYWHERE 1
+
+#define VM_MEMORY_FOUNDATION 41
+
+#define VM_MEMORY_LIBDISPATCH 74
+
+#define VM_MEMORY_OS_ALLOC_ONCE 73
+
+#define VM_MEMORY_SANITIZER 99
+
+#define VM_REGION_EXTENDED_INFO 13
+
+#define VM_REGION_EXTENDED_INFO_COUNT 9u
+
+#define VM_REGION_SUBMAP_INFO_COUNT_64 19u
+
+#define VM_REGION_SUBMAP_SHORT_INFO_COUNT_64 12u
+
 #define VTIME 17
 
 #define WEOF (-1)
@@ -1369,6 +1765,8 @@ union wait;
 #define WNOHANG 1
 
 #define WNOWAIT 32
+
+#define WRDE_DOOFFS 2
 
 #define W_OK 2
 
@@ -1440,13 +1838,39 @@ union wait;
 
 #define _SC_NPROCESSORS_ONLN 58
 
+#define _SC_OPEN_MAX 5
+
 #define _SC_PAGESIZE 29
 
 #define _XOPEN_PATH_MAX 1024
 
+#if defined(__aarch64__)
+#define __DARWIN_ONLY_64_BIT_INO_T 1
+#elif defined(__x86_64__)
+#define __DARWIN_ONLY_64_BIT_INO_T 0
+#endif
+
+#define __DARWIN_UNIX03 1
+
+#define __IPHONE_18_0 0x2bf20
+
 #define __IPHONE_5_0 50000
 
+#define __MAC_10_14 0x18c18
+
+#define __MAC_10_15 0x18c7c
+
 #define __MAC_10_6 1060
+
+#define __MAC_15_0 0x249f0
+
+#define __MAC_OS_X_VERSION_MIN_REQUIRED 0x222e0
+
+#define __TVOS_18_0 0x2bf20
+
+#define __VISIONOS_2_0 20000
+
+#define __WATCHOS_11_0 0x1adb0
 
 #define math_errhandling 2
 
@@ -1455,9 +1879,35 @@ enum DYLD_BOOL {
     TRUE = 1,
 };
 
+enum {
+    OBJC_SYNC_SUCCESS = 0,
+    OBJC_SYNC_NOT_OWNING_THREAD_ERROR = (-1),
+};
+
+enum {
+    PTHREAD_INTROSPECTION_THREAD_CREATE = 1,
+    PTHREAD_INTROSPECTION_THREAD_START = 2,
+    PTHREAD_INTROSPECTION_THREAD_TERMINATE = 3,
+    PTHREAD_INTROSPECTION_THREAD_DESTROY = 4,
+};
+
+enum xdr_op {
+    XDR_ENCODE = 0,
+    XDR_DECODE = 1,
+    XDR_FREE = 2,
+};
+
 struct FTW {
     int base;
     int level;
+};
+
+#if defined(__OBJC__)
+struct _NSZone {
+};
+#endif
+
+struct __asl_object_s {
 };
 
 #if defined(__x86_64__)
@@ -1492,6 +1942,27 @@ struct __darwin_fp_status {
     unsigned short __tos : 3;
     unsigned short __c3 : 1;
     unsigned short __busy : 1;
+};
+#endif
+
+#if defined(__x86_64__)
+struct __darwin_i386_thread_state {
+    unsigned int __eax;
+    unsigned int __ebx;
+    unsigned int __ecx;
+    unsigned int __edx;
+    unsigned int __edi;
+    unsigned int __esi;
+    unsigned int __ebp;
+    unsigned int __esp;
+    unsigned int __ss;
+    unsigned int __eflags;
+    unsigned int __eip;
+    unsigned int __cs;
+    unsigned int __ds;
+    unsigned int __es;
+    unsigned int __fs;
+    unsigned int __gs;
 };
 #endif
 
@@ -1565,6 +2036,11 @@ struct _opaque_pthread_rwlock_t {
     char __opaque[192];
 };
 
+struct _opaque_pthread_rwlockattr_t {
+    long __sig;
+    char __opaque[16];
+};
+
 struct _opaque_pthread_t {
     long __sig;
     struct __darwin_pthread_handler_rec *__cleanup_stack;
@@ -1578,7 +2054,39 @@ struct _xlocale {
 };
 
 #if !defined(__OBJC__)
+struct _xpc_connection_s {
+};
+#endif
+
+#if !defined(__OBJC__)
 struct dispatch_object_s {
+};
+#endif
+
+#if !defined(__OBJC__)
+struct dispatch_data_s
+#ifdef __cplusplus
+    : public dispatch_object_s
+#endif
+    {
+};
+#endif
+
+#if !defined(__OBJC__)
+struct dispatch_group_s
+#ifdef __cplusplus
+    : public dispatch_object_s
+#endif
+    {
+};
+#endif
+
+#if !defined(__OBJC__)
+struct dispatch_io_s
+#ifdef __cplusplus
+    : public dispatch_object_s
+#endif
+    {
 };
 #endif
 
@@ -1649,6 +2157,24 @@ struct dl_info {
     void *dli_saddr;
 };
 
+struct fstab {
+    char *fs_spec;
+    char *fs_file;
+    char *fs_vfstype;
+    char *fs_mntops;
+    char *fs_type;
+    int fs_freq;
+    int fs_passno;
+};
+
+struct hostent {
+    char *h_name;
+    char **h_aliases;
+    int h_addrtype;
+    int h_length;
+    char **h_addr_list;
+};
+
 struct ifaddrs {
     struct ifaddrs *ifa_next;
     char *ifa_name;
@@ -1658,6 +2184,23 @@ struct ifaddrs {
     struct sockaddr *ifa_dstaddr;
     void *ifa_data;
 };
+
+struct ifdevmtu {
+    int ifdm_current;
+    int ifdm_min;
+    int ifdm_max;
+};
+
+#pragma pack(push, 4)
+struct ifkpi {
+    unsigned int ifk_module_id;
+    unsigned int ifk_type;
+    union {
+        void *ifk_ptr;
+        int ifk_value;
+    } ifk_data;
+};
+#pragma pack(pop)
 
 struct internal_state {
 };
@@ -1697,7 +2240,22 @@ struct lconv {
     char int_n_sign_posn;
 };
 
+struct malloc_statistics_t {
+    unsigned int blocks_in_use;
+    size_t size_in_use;
+    size_t max_size_in_use;
+    size_t size_allocated;
+};
+
 struct mount {
+};
+
+struct msg {
+    struct msg *msg_next;
+    long msg_type;
+    unsigned short msg_ts;
+    short msg_spot;
+    struct label *label;
 };
 
 #if !defined(__OBJC__)
@@ -1710,6 +2268,9 @@ struct objc_selector {
 };
 #endif
 
+struct pgrp {
+};
+
 struct pollfd {
     int fd;
     short events;
@@ -1717,6 +2278,12 @@ struct pollfd {
 };
 
 struct proc {
+};
+
+struct protoent {
+    char *p_name;
+    char **p_aliases;
+    int p_proto;
 };
 
 struct sched_param {
@@ -1732,6 +2299,31 @@ struct sf_hdtr {
     int hdr_cnt;
     struct iovec *trailers;
     int trl_cnt;
+};
+
+struct timex {
+    unsigned int modes;
+    long offset;
+    long freq;
+    long maxerror;
+    long esterror;
+    int status;
+    long constant;
+    long precision;
+    long tolerance;
+    long ppsfreq;
+    long jitter;
+    int shift;
+    long stabil;
+    long jitcnt;
+    long calcnt;
+    long errcnt;
+    long stbcnt;
+};
+
+struct timezone {
+    int tz_minuteswest;
+    int tz_dsttime;
 };
 
 struct tm {
@@ -1751,11 +2343,36 @@ struct tm {
 struct ucred {
 };
 
+struct user {
+};
+
+struct utmp {
+    char ut_line[8];
+    char ut_name[8];
+    char ut_host[16];
+    long ut_time;
+};
+
+struct utsname {
+    char sysname[256];
+    char nodename[256];
+    char release[256];
+    char version[256];
+    char machine[256];
+};
+
+struct vnode {
+};
+
 struct winsize {
     unsigned short ws_row;
     unsigned short ws_col;
     unsigned short ws_xpixel;
     unsigned short ws_ypixel;
+};
+
+struct zone_name {
+    char zn_name[80];
 };
 
 union __sigaction_u {
@@ -1815,6 +2432,17 @@ typedef long NSInteger;
 typedef unsigned long NSUInteger;
 #endif
 
+typedef struct {
+    void *opaque1;
+    void *opaque2;
+    int opaque3;
+} __attribute__((aligned(16))) OSFifoQueueHead;
+
+typedef struct {
+    void *opaque1;
+    long opaque2;
+} __attribute__((aligned(16))) OSQueueHead;
+
 #if !defined(__OBJC__)
 typedef struct objc_object Protocol;
 #endif
@@ -1823,7 +2451,11 @@ typedef struct objc_object Protocol;
 typedef struct objc_selector *SEL;
 #endif
 
+typedef int SInt;
+
 typedef unsigned int UInt;
+
+typedef struct __rpc_xdr XDR;
 
 typedef unsigned long __darwin_clock_t;
 
@@ -1872,6 +2504,8 @@ typedef struct _opaque_pthread_once_t __darwin_pthread_once_t;
 
 typedef struct _opaque_pthread_rwlock_t __darwin_pthread_rwlock_t;
 
+typedef struct _opaque_pthread_rwlockattr_t __darwin_pthread_rwlockattr_t;
+
 typedef struct _opaque_pthread_t *__darwin_pthread_t;
 
 typedef unsigned long __darwin_size_t;
@@ -1890,6 +2524,8 @@ struct timespec {
     __darwin_time_t tv_sec;
     long tv_nsec;
 };
+
+typedef unsigned char __darwin_uuid_t[16];
 
 typedef __builtin_va_list __darwin_va_list;
 
@@ -1918,6 +2554,30 @@ typedef __int32_t __darwin_suseconds_t;
 struct timeval {
     __darwin_time_t tv_sec;
     __darwin_suseconds_t tv_usec;
+};
+
+struct itimerval {
+    struct timeval it_interval;
+    struct timeval it_value;
+};
+
+struct rusage {
+    struct timeval ru_utime;
+    struct timeval ru_stime;
+    long ru_maxrss;
+    long ru_ixrss;
+    long ru_idrss;
+    long ru_isrss;
+    long ru_minflt;
+    long ru_majflt;
+    long ru_nswap;
+    long ru_inblock;
+    long ru_oublock;
+    long ru_msgsnd;
+    long ru_msgrcv;
+    long ru_nsignals;
+    long ru_nvcsw;
+    long ru_nivcsw;
 };
 
 typedef long long __int64_t;
@@ -2136,6 +2796,20 @@ struct dirent {
     char d_name[1024];
 };
 
+struct in6_addr {
+    union {
+        __uint8_t __u6_addr8[16];
+        __uint16_t __u6_addr16[8];
+        __uint32_t __u6_addr32[4];
+    } __u6_addr;
+};
+
+#if defined(__aarch64__)
+typedef struct __darwin_arm_thread_state64 arm_thread_state64_t;
+#endif
+
+typedef struct __asl_object_s *asl_object_t;
+
 typedef __darwin_blkcnt_t blkcnt_t;
 
 typedef __darwin_blksize_t blksize_t;
@@ -2146,9 +2820,28 @@ typedef int boolean_t;
 typedef unsigned int boolean_t;
 #endif
 
+typedef char *caddr_t;
+
+#pragma pack(push, 4)
+struct ifconf {
+    int ifc_len;
+    union {
+        caddr_t ifcu_buf;
+        struct ifreq *ifcu_req;
+    } ifc_ifcu;
+};
+#pragma pack(pop)
+
 typedef unsigned char cc_t;
 
 typedef __darwin_clock_t clock_t;
+
+struct tms {
+    clock_t tms_utime;
+    clock_t tms_stime;
+    clock_t tms_cutime;
+    clock_t tms_cstime;
+};
 
 typedef enum {
     _CLOCK_REALTIME = 0,
@@ -2199,7 +2892,39 @@ typedef struct {
 } FTS;
 #endif
 
+typedef void (^dispatch_block_t)();
+
+#if defined(__OBJC__)
+typedef NSObject<OS_dispatch_data> *dispatch_data_t;
+#elif !defined(__OBJC__)
+typedef struct dispatch_data_s *dispatch_data_t;
+#endif
+
+typedef int dispatch_fd_t;
+
 typedef void (*dispatch_function_t)(void *);
+
+#if defined(__OBJC__)
+typedef NSObject<OS_dispatch_group> *dispatch_group_t;
+#elif !defined(__OBJC__)
+typedef struct dispatch_group_s *dispatch_group_t;
+#endif
+
+typedef unsigned long dispatch_io_close_flags_t;
+
+#if defined(__OBJC__)
+typedef void (^dispatch_io_handler_t)(bool, dispatch_data_t __strong, int);
+#elif !defined(__OBJC__)
+typedef void (^dispatch_io_handler_t)(bool, dispatch_data_t, int);
+#endif
+
+#if defined(__OBJC__)
+typedef NSObject<OS_dispatch_io> *dispatch_io_t;
+#elif !defined(__OBJC__)
+typedef struct dispatch_io_s *dispatch_io_t;
+#endif
+
+typedef unsigned long dispatch_io_type_t;
 
 #if defined(__OBJC__)
 typedef NSObject<OS_dispatch_object> *dispatch_object_t;
@@ -2322,6 +3047,42 @@ struct group {
     char **gr_mem;
 };
 
+#if defined(__OBJC__)
+typedef struct {
+    size_t gl_pathc;
+    int gl_matchc;
+    size_t gl_offs;
+    int gl_flags;
+    char **gl_pathv;
+    union {
+        int (*gl_errfunc)(const char *, int);
+        __typeof__(int (^__strong)(const char *, int)) gl_errblk;
+    };
+    void (*gl_closedir)(void *);
+    struct dirent * (*gl_readdir)(void *);
+    void * (*gl_opendir)(const char *);
+    int (*gl_lstat)(const char *, struct stat *);
+    int (*gl_stat)(const char *, struct stat *);
+} glob_t;
+#elif !defined(__OBJC__)
+typedef struct {
+    size_t gl_pathc;
+    int gl_matchc;
+    size_t gl_offs;
+    int gl_flags;
+    char **gl_pathv;
+    union {
+        int (*gl_errfunc)(const char *, int);
+        int (^gl_errblk)(const char *, int);
+    };
+    void (*gl_closedir)(void *);
+    struct dirent * (*gl_readdir)(void *);
+    void * (*gl_opendir)(const char *);
+    int (*gl_lstat)(const char *, struct stat *);
+    int (*gl_stat)(const char *, struct stat *);
+} glob_t;
+#endif
+
 #if !defined(__OBJC__)
 typedef struct objc_object *id;
 #endif
@@ -2334,15 +3095,11 @@ typedef enum {
     P_PGID = 2,
 } idtype_t;
 
-#if defined(__OBJC__)
 typedef __uint32_t in_addr_t;
-#endif
 
-#if defined(__OBJC__)
 struct in_addr {
     in_addr_t s_addr;
 };
-#endif
 
 typedef __darwin_ino_t ino_t;
 
@@ -2350,13 +3107,31 @@ typedef short int16_t;
 
 typedef int int32_t;
 
+struct __rpc_xdr {
+    enum xdr_op x_op;
+    const struct xdr_ops *x_ops;
+    char *x_public;
+    void *x_private;
+    char *x_base;
+    unsigned int x_handy;
+};
+
 struct fsid {
     int32_t val[2];
+};
+
+struct vmspace {
+    int32_t dummy;
+    caddr_t dummy2;
+    int32_t dummy3[5];
+    caddr_t dummy4[3];
 };
 
 typedef int32_t OSSpinLock;
 
 typedef long long int64_t;
+
+typedef int64_t OSAtomic_int64_aligned64_t;
 
 typedef signed char int8_t;
 
@@ -2383,6 +3158,10 @@ struct time_value {
     integer_t microseconds;
 };
 
+typedef integer_t cpu_subtype_t;
+
+typedef integer_t cpu_type_t;
+
 typedef long intmax_t;
 
 typedef struct {
@@ -2402,6 +3181,8 @@ typedef int jmp_buf[37];
 
 typedef int kern_return_t;
 
+typedef __int32_t key_t;
+
 typedef struct {
     long quot;
     long rem;
@@ -2414,6 +3195,8 @@ typedef struct {
 
 typedef struct _xlocale *locale_t;
 
+typedef kern_return_t mach_error_t;
+
 typedef __darwin_mach_port_t mach_port_t;
 
 typedef mach_port_t ipc_space_t;
@@ -2424,11 +3207,43 @@ typedef struct mach_timebase_info mach_timebase_info_data_t;
 
 typedef struct mach_timebase_info *mach_timebase_info_t;
 
+typedef struct malloc_introspection_t malloc_introspection_t;
+
+typedef struct malloc_statistics_t malloc_statistics_t;
+
+typedef unsigned long long malloc_type_id_t;
+
+typedef struct _malloc_zone_t malloc_zone_t;
+
 typedef __darwin_mbstate_t mbstate_t;
+
+typedef unsigned long long memory_object_offset_t;
 
 typedef __darwin_mode_t mode_t;
 
+typedef unsigned long msglen_t;
+
+typedef unsigned long msgqnum_t;
+
 typedef __darwin_natural_t natural_t;
+
+struct vm_statistics {
+    natural_t free_count;
+    natural_t active_count;
+    natural_t inactive_count;
+    natural_t wire_count;
+    natural_t zero_fill_count;
+    natural_t reactivations;
+    natural_t pageins;
+    natural_t pageouts;
+    natural_t faults;
+    natural_t cow_faults;
+    natural_t lookups;
+    natural_t hits;
+    natural_t purgeable_count;
+    natural_t purges;
+    natural_t speculative_count;
+};
 
 typedef natural_t mach_msg_type_number_t;
 
@@ -2467,6 +3282,8 @@ struct _ftsent {
 
 typedef __darwin_off_t off_t;
 
+typedef struct os_unfair_lock_s *os_unfair_lock_t;
+
 typedef __darwin_pid_t pid_t;
 
 struct flock {
@@ -2477,6 +3294,17 @@ struct flock {
     short l_whence;
 };
 
+struct utmpx {
+    char ut_user[256];
+    char ut_id[4];
+    char ut_line[32];
+    pid_t ut_pid;
+    short ut_type;
+    struct timeval ut_tv;
+    char ut_host[256];
+    __uint32_t ut_pad[16];
+};
+
 typedef integer_t *policy_base_t;
 
 typedef int policy_t;
@@ -2485,7 +3313,17 @@ typedef void *posix_spawn_file_actions_t;
 
 typedef void *posix_spawnattr_t;
 
+typedef __typeof__(void (const char *, ...)) print_task_printer_t;
+
 typedef __darwin_pthread_attr_t pthread_attr_t;
+
+struct sigevent {
+    int sigev_notify;
+    int sigev_signo;
+    union sigval sigev_value;
+    void (*sigev_notify_function)(union sigval);
+    pthread_attr_t *sigev_notify_attributes;
+};
 
 typedef __darwin_pthread_cond_t pthread_cond_t;
 
@@ -2501,7 +3339,11 @@ typedef __darwin_pthread_once_t pthread_once_t;
 
 typedef __darwin_pthread_rwlock_t pthread_rwlock_t;
 
+typedef __darwin_pthread_rwlockattr_t pthread_rwlockattr_t;
+
 typedef __darwin_pthread_t pthread_t;
+
+typedef void (*pthread_introspection_hook_t)(unsigned int, pthread_t, void *, size_t);
 
 typedef enum : unsigned int {
     QOS_CLASS_USER_INTERACTIVE = 33,
@@ -2511,6 +3353,22 @@ typedef enum : unsigned int {
     QOS_CLASS_BACKGROUND = 9,
     QOS_CLASS_UNSPECIFIED = 0,
 } qos_class_t;
+
+typedef int64_t quad_t;
+
+typedef struct {
+    int re_magic;
+    size_t re_nsub;
+    const char *re_endp;
+    struct re_guts *re_g;
+} regex_t;
+
+typedef __darwin_off_t regoff_t;
+
+typedef struct {
+    regoff_t rm_so;
+    regoff_t rm_eo;
+} regmatch_t;
 
 typedef __uint64_t rlim_t;
 
@@ -2527,13 +3385,23 @@ struct sockaddr {
     char sa_data[14];
 };
 
+struct arpreq {
+    struct sockaddr arp_pa;
+    struct sockaddr arp_ha;
+    int arp_flags;
+};
+
 struct sockaddr_un {
     unsigned char sun_len;
     sa_family_t sun_family;
     char sun_path[104];
 };
 
+typedef int32_t segsz_t;
+
 typedef int sem_t;
+
+typedef unsigned short shmatt_t;
 
 typedef int sig_atomic_t;
 
@@ -2566,6 +3434,22 @@ struct addrinfo {
     struct addrinfo *ai_next;
 };
 
+struct cmsghdr {
+    socklen_t cmsg_len;
+    int cmsg_level;
+    int cmsg_type;
+};
+
+struct msghdr {
+    void *msg_name;
+    socklen_t msg_namelen;
+    struct iovec *msg_iov;
+    int msg_iovlen;
+    void *msg_control;
+    socklen_t msg_controllen;
+    int msg_flags;
+};
+
 typedef unsigned long speed_t;
 
 typedef __darwin_ssize_t ssize_t;
@@ -2576,7 +3460,11 @@ typedef natural_t task_flavor_t;
 
 typedef integer_t *task_info_t;
 
+typedef mach_port_t task_inspect_t;
+
 typedef mach_port_t task_name_t;
+
+typedef mach_port_t task_t;
 
 typedef unsigned long tcflag_t;
 
@@ -2592,9 +3480,13 @@ struct termios {
 
 typedef mach_port_t thread_act_t;
 
+typedef thread_act_t *thread_act_array_t;
+
 typedef struct thread_basic_info thread_basic_info_data_t;
 
 typedef natural_t thread_flavor_t;
+
+typedef struct thread_identifier_info thread_identifier_info_data_t;
 
 typedef integer_t *thread_info_t;
 
@@ -2604,13 +3496,33 @@ typedef natural_t thread_policy_flavor_t;
 
 typedef integer_t *thread_policy_t;
 
+typedef mach_port_t thread_read_t;
+
+typedef int thread_state_flavor_t;
+
+typedef natural_t *thread_state_t;
+
 typedef mach_port_t thread_t;
+
+typedef thread_t *thread_array_t;
 
 typedef thread_t thread_port_t;
 
 typedef struct thread_time_constraint_policy thread_time_constraint_policy_data_t;
 
 typedef __darwin_time_t time_t;
+
+struct timeb {
+    time_t time;
+    unsigned short millitm;
+    short timezone;
+    short dstflag;
+};
+
+struct utimbuf {
+    time_t actime;
+    time_t modtime;
+};
 
 typedef struct time_value time_value_t;
 
@@ -2633,11 +3545,103 @@ typedef uLong uLongf;
 
 typedef unsigned char u_char;
 
+struct ether_addr {
+    u_char octet[6];
+};
+
 typedef unsigned int u_int;
 
 typedef unsigned int u_int32_t;
 
+typedef u_int32_t fixpt_t;
+
+struct loadavg {
+    fixpt_t ldavg[3];
+    long fscale;
+};
+
+typedef unsigned long long u_int64_t;
+
+typedef unsigned char u_int8_t;
+
+struct ifreq {
+    char ifr_name[16];
+    union {
+        struct sockaddr ifru_addr;
+        struct sockaddr ifru_dstaddr;
+        struct sockaddr ifru_broadaddr;
+        short ifru_flags;
+        int ifru_metric;
+        int ifru_mtu;
+        int ifru_phys;
+        int ifru_media;
+        int ifru_intval;
+        caddr_t ifru_data;
+        struct ifdevmtu ifru_devmtu;
+        struct ifkpi ifru_kpi;
+        u_int32_t ifru_wake_flags;
+        u_int32_t ifru_route_refcnt;
+        int ifru_cap[2];
+        u_int32_t ifru_functional_type;
+        u_int32_t ifru_peer_egress_functional_type;
+        u_int8_t ifru_is_directlink;
+        u_int8_t ifru_is_vpn;
+    } ifr_ifru;
+};
+
+typedef u_int64_t u_quad_t;
+
 typedef unsigned short u_short;
+
+struct extern_proc {
+    union {
+        struct {
+            struct proc *__p_forw;
+            struct proc *__p_back;
+        } p_st1;
+        struct timeval __p_starttime;
+    } p_un;
+    struct vmspace *p_vmspace;
+    struct sigacts *p_sigacts;
+    int p_flag;
+    char p_stat;
+    pid_t p_pid;
+    pid_t p_oppid;
+    int p_dupfd;
+    caddr_t user_stack;
+    void *exit_thread;
+    int p_debugger;
+    boolean_t sigwait;
+    u_int p_estcpu;
+    int p_cpticks;
+    fixpt_t p_pctcpu;
+    void *p_wchan;
+    char *p_wmesg;
+    u_int p_swtime;
+    u_int p_slptime;
+    struct itimerval p_realtimer;
+    struct timeval p_rtime;
+    u_quad_t p_uticks;
+    u_quad_t p_sticks;
+    u_quad_t p_iticks;
+    int p_traceflag;
+    struct vnode *p_tracep;
+    int p_siglist;
+    struct vnode *p_textvp;
+    int p_holdcnt;
+    sigset_t p_sigmask;
+    sigset_t p_sigignore;
+    sigset_t p_sigcatch;
+    u_char p_priority;
+    u_char p_usrpri;
+    char p_nice;
+    char p_comm[17];
+    struct pgrp *p_pgrp;
+    struct user *p_addr;
+    u_short p_xstat;
+    u_short p_acflag;
+    struct rusage *p_ru;
+};
 
 #if defined(__OBJC__)
 struct ip {
@@ -2683,6 +3687,74 @@ struct __siginfo {
     unsigned long __pad[7];
 };
 
+struct _pcred {
+    char pc_lock[72];
+    struct ucred *pc_ucred;
+    uid_t p_ruid;
+    uid_t p_svuid;
+    gid_t p_rgid;
+    gid_t p_svgid;
+    int p_refcnt;
+};
+
+struct _ucred {
+    int32_t cr_ref;
+    uid_t cr_uid;
+    short cr_ngroups;
+    gid_t cr_groups[16];
+};
+
+#pragma pack(push, 4)
+struct ipc_perm {
+    uid_t uid;
+    gid_t gid;
+    uid_t cuid;
+    gid_t cgid;
+    mode_t mode;
+    unsigned short _seq;
+    key_t _key;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 4)
+struct __msqid_ds_new {
+    struct ipc_perm msg_perm;
+    __int32_t msg_first;
+    __int32_t msg_last;
+    msglen_t msg_cbytes;
+    msgqnum_t msg_qnum;
+    msglen_t msg_qbytes;
+    pid_t msg_lspid;
+    pid_t msg_lrpid;
+    time_t msg_stime;
+    __int32_t msg_pad1;
+    time_t msg_rtime;
+    __int32_t msg_pad2;
+    time_t msg_ctime;
+    __int32_t msg_pad3;
+    __int32_t msg_pad4[4];
+};
+#pragma pack(pop)
+
+#pragma pack(push, 4)
+struct __shmid_ds_new {
+    struct ipc_perm shm_perm;
+    size_t shm_segsz;
+    pid_t shm_lpid;
+    pid_t shm_cpid;
+    shmatt_t shm_nattch;
+    time_t shm_atime;
+    time_t shm_dtime;
+    time_t shm_ctime;
+    void *shm_internal;
+};
+#pragma pack(pop)
+
+struct kinfo_proc {
+    struct extern_proc kp_proc;
+    struct eproc kp_eproc;
+};
+
 struct passwd {
     char *pw_name;
     char *pw_passwd;
@@ -2716,6 +3788,29 @@ struct stat {
     __int32_t st_lspare;
     __int64_t st_qspare[2];
 };
+
+#if defined(__x86_64__)
+struct stat64 {
+    dev_t st_dev;
+    mode_t st_mode;
+    nlink_t st_nlink;
+    __darwin_ino64_t st_ino;
+    uid_t st_uid;
+    gid_t st_gid;
+    dev_t st_rdev;
+    struct timespec st_atimespec;
+    struct timespec st_mtimespec;
+    struct timespec st_ctimespec;
+    struct timespec st_birthtimespec;
+    off_t st_size;
+    blkcnt_t st_blocks;
+    blksize_t st_blksize;
+    __uint32_t st_flags;
+    __uint32_t st_gen;
+    __int32_t st_lspare;
+    __int64_t st_qspare[2];
+};
+#endif
 
 struct xucred {
     u_int cr_version;
@@ -2759,6 +3854,17 @@ struct mach_timebase_info {
     uint32_t denom;
 };
 
+struct netent {
+    char *n_name;
+    char **n_aliases;
+    int n_addrtype;
+    uint32_t n_net;
+};
+
+struct os_unfair_lock_s {
+    uint32_t _os_unfair_lock_opaque;
+};
+
 struct section {
     char sectname[16];
     char segname[16];
@@ -2771,6 +3877,20 @@ struct section {
     uint32_t flags;
     uint32_t reserved1;
     uint32_t reserved2;
+};
+
+struct segment_command {
+    uint32_t cmd;
+    uint32_t cmdsize;
+    char segname[16];
+    uint32_t vmaddr;
+    uint32_t vmsize;
+    uint32_t fileoff;
+    uint32_t filesize;
+    int32_t maxprot;
+    int32_t initprot;
+    uint32_t nsects;
+    uint32_t flags;
 };
 
 struct thread_time_constraint_policy {
@@ -2813,7 +3933,71 @@ typedef enum : uint32_t {
     OS_SYNC_WAKE_BY_ADDRESS_SHARED = 1,
 } os_sync_wake_by_address_flags_t;
 
+typedef enum : uint32_t {
+    OS_UNFAIR_LOCK_FLAG_NONE = 0,
+    OS_UNFAIR_LOCK_FLAG_ADAPTIVE_SPIN = 0x40000,
+} os_unfair_lock_flags_t;
+
+typedef uint32_t task_exc_guard_behavior_t;
+
 typedef unsigned long long uint64_t;
+
+struct _malloc_zone_t {
+    void *reserved1;
+    void *reserved2;
+    size_t (*size)(struct _malloc_zone_t *, const void *);
+    void * (*malloc)(struct _malloc_zone_t *, size_t);
+    void * (*calloc)(struct _malloc_zone_t *, size_t, size_t);
+    void * (*valloc)(struct _malloc_zone_t *, size_t);
+    void (*free)(struct _malloc_zone_t *, void *);
+    void * (*realloc)(struct _malloc_zone_t *, void *, size_t);
+    void (*destroy)(struct _malloc_zone_t *);
+    const char *zone_name;
+    unsigned int (*batch_malloc)(struct _malloc_zone_t *, size_t, void **, unsigned int);
+    void (*batch_free)(struct _malloc_zone_t *, void **, unsigned int);
+    struct malloc_introspection_t *introspect;
+    unsigned int version;
+    void * (*memalign)(struct _malloc_zone_t *, size_t, size_t);
+    void (*free_definite_size)(struct _malloc_zone_t *, void *, size_t);
+    size_t (*pressure_relief)(struct _malloc_zone_t *, size_t);
+    boolean_t (*claimed_address)(struct _malloc_zone_t *, void *);
+    void (*try_free_default)(struct _malloc_zone_t *, void *);
+    void * (*malloc_with_options)(struct _malloc_zone_t *, size_t, size_t, uint64_t);
+    void * (*malloc_type_malloc)(struct _malloc_zone_t *, size_t, malloc_type_id_t);
+    void * (*malloc_type_calloc)(struct _malloc_zone_t *, size_t, size_t, malloc_type_id_t);
+    void * (*malloc_type_realloc)(struct _malloc_zone_t *, void *, size_t, malloc_type_id_t);
+    void * (*malloc_type_memalign)(struct _malloc_zone_t *, size_t, size_t, malloc_type_id_t);
+    void * (*malloc_type_malloc_with_options)(struct _malloc_zone_t *, size_t, size_t, uint64_t, malloc_type_id_t);
+};
+
+struct section_64 {
+    char sectname[16];
+    char segname[16];
+    uint64_t addr;
+    uint64_t size;
+    uint32_t offset;
+    uint32_t align;
+    uint32_t reloff;
+    uint32_t nreloc;
+    uint32_t flags;
+    uint32_t reserved1;
+    uint32_t reserved2;
+    uint32_t reserved3;
+};
+
+struct segment_command_64 {
+    uint32_t cmd;
+    uint32_t cmdsize;
+    char segname[16];
+    uint64_t vmaddr;
+    uint64_t vmsize;
+    uint64_t fileoff;
+    uint64_t filesize;
+    int32_t maxprot;
+    int32_t initprot;
+    uint32_t nsects;
+    uint32_t flags;
+};
 
 struct statfs {
     uint32_t f_bsize;
@@ -2835,7 +4019,37 @@ struct statfs {
     uint32_t f_reserved[7];
 };
 
+#if defined(__x86_64__)
+struct statfs64 {
+    uint32_t f_bsize;
+    int32_t f_iosize;
+    uint64_t f_blocks;
+    uint64_t f_bfree;
+    uint64_t f_bavail;
+    uint64_t f_files;
+    uint64_t f_ffree;
+    fsid_t f_fsid;
+    uid_t f_owner;
+    uint32_t f_type;
+    uint32_t f_flags;
+    uint32_t f_fssubtype;
+    char f_fstypename[16];
+    char f_mntonname[1024];
+    char f_mntfromname[1024];
+    uint32_t f_flags_ext;
+    uint32_t f_reserved[7];
+};
+#endif
+
+struct thread_identifier_info {
+    uint64_t thread_id;
+    uint64_t thread_handle;
+    uint64_t dispatch_qaddr;
+};
+
 typedef uint64_t dispatch_time_t;
+
+typedef uint64_t mach_vm_address_t;
 
 typedef uint64_t mach_vm_size_t;
 
@@ -2852,6 +4066,12 @@ struct mach_task_basic_info {
 #pragma pack(pop)
 
 typedef unsigned char uint8_t;
+
+struct uuid_command {
+    uint32_t cmd;
+    uint32_t cmdsize;
+    uint8_t uuid[16];
+};
 
 typedef uint16_t uint_fast16_t;
 
@@ -2886,9 +4106,159 @@ struct kevent {
 
 typedef __darwin_useconds_t useconds_t;
 
+typedef __darwin_uuid_t uuid_t;
+
 typedef __darwin_va_list va_list;
 
+typedef uint32_t vm32_object_id_t;
+
+typedef int vm_behavior_t;
+
+typedef unsigned int vm_inherit_t;
+
+typedef mach_port_t vm_map_read_t;
+
+typedef mach_port_t vm_map_t;
+
+typedef unsigned long long vm_object_id_t;
+
+typedef uintptr_t vm_offset_t;
+
+typedef vm_offset_t vm_address_t;
+
+typedef int vm_prot_t;
+
+#pragma pack(push, 4)
+struct vm_region_extended_info {
+    vm_prot_t protection;
+    unsigned int user_tag;
+    unsigned int pages_resident;
+    unsigned int pages_shared_now_private;
+    unsigned int pages_swapped_out;
+    unsigned int pages_dirtied;
+    unsigned int ref_count;
+    unsigned short shadow_depth;
+    unsigned char external_pager;
+    unsigned char share_mode;
+    unsigned int pages_reusable;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 4)
+struct vm_region_submap_info_64 {
+    vm_prot_t protection;
+    vm_prot_t max_protection;
+    vm_inherit_t inheritance;
+    memory_object_offset_t offset;
+    unsigned int user_tag;
+    unsigned int pages_resident;
+    unsigned int pages_shared_now_private;
+    unsigned int pages_swapped_out;
+    unsigned int pages_dirtied;
+    unsigned int ref_count;
+    unsigned short shadow_depth;
+    unsigned char external_pager;
+    unsigned char share_mode;
+    boolean_t is_submap;
+    vm_behavior_t behavior;
+    vm32_object_id_t object_id;
+    unsigned short user_wired_count;
+    unsigned int pages_reusable;
+    vm_object_id_t object_id_full;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 4)
+struct vm_region_submap_short_info_64 {
+    vm_prot_t protection;
+    vm_prot_t max_protection;
+    vm_inherit_t inheritance;
+    memory_object_offset_t offset;
+    unsigned int user_tag;
+    unsigned int ref_count;
+    unsigned short shadow_depth;
+    unsigned char external_pager;
+    unsigned char share_mode;
+    boolean_t is_submap;
+    vm_behavior_t behavior;
+    vm32_object_id_t object_id;
+    unsigned short user_wired_count;
+};
+#pragma pack(pop)
+
+typedef struct vm_region_extended_info vm_region_extended_info_data_t;
+
+typedef int vm_region_flavor_t;
+
+typedef int *vm_region_info_t;
+
+typedef int *vm_region_recurse_info_t;
+
+typedef struct vm_region_submap_short_info_64 vm_region_submap_short_info_data_64_t;
+
 typedef uintptr_t vm_size_t;
+
+#pragma pack(push, 4)
+struct task_basic_info {
+    integer_t suspend_count;
+    vm_size_t virtual_size;
+    vm_size_t resident_size;
+    time_value_t user_time;
+    time_value_t system_time;
+    policy_t policy;
+};
+#pragma pack(pop)
+
+typedef __typeof__(kern_return_t (task_t, vm_address_t, vm_size_t, void **)) memory_reader_t;
+
+typedef struct {
+    vm_address_t address;
+    vm_size_t size;
+} vm_range_t;
+
+typedef __typeof__(void (task_t, void *, unsigned int, vm_range_t *, unsigned int)) vm_range_recorder_t;
+
+#if defined(__OBJC__)
+struct malloc_introspection_t {
+    kern_return_t (*enumerator)(task_t, void *, unsigned int, vm_address_t, memory_reader_t *, vm_range_recorder_t *);
+    size_t (*good_size)(malloc_zone_t *, size_t);
+    boolean_t (*check)(malloc_zone_t *);
+    void (*print)(malloc_zone_t *, boolean_t);
+    void (*log)(malloc_zone_t *, void *);
+    void (*force_lock)(malloc_zone_t *);
+    void (*force_unlock)(malloc_zone_t *);
+    void (*statistics)(malloc_zone_t *, malloc_statistics_t *);
+    boolean_t (*zone_locked)(malloc_zone_t *);
+    boolean_t (*enable_discharge_checking)(malloc_zone_t *);
+    void (*disable_discharge_checking)(malloc_zone_t *);
+    void (*discharge)(malloc_zone_t *, void *);
+    void (*enumerate_discharged_pointers)(malloc_zone_t *, void (^__strong)(void *, void *));
+    void (*reinit_lock)(malloc_zone_t *);
+    void (*print_task)(task_t, unsigned int, vm_address_t, memory_reader_t *, print_task_printer_t *);
+    void (*task_statistics)(task_t, vm_address_t, memory_reader_t *, malloc_statistics_t *);
+    unsigned int zone_type;
+};
+#elif !defined(__OBJC__)
+struct malloc_introspection_t {
+    kern_return_t (*enumerator)(task_t, void *, unsigned int, vm_address_t, memory_reader_t *, vm_range_recorder_t *);
+    size_t (*good_size)(malloc_zone_t *, size_t);
+    boolean_t (*check)(malloc_zone_t *);
+    void (*print)(malloc_zone_t *, boolean_t);
+    void (*log)(malloc_zone_t *, void *);
+    void (*force_lock)(malloc_zone_t *);
+    void (*force_unlock)(malloc_zone_t *);
+    void (*statistics)(malloc_zone_t *, malloc_statistics_t *);
+    boolean_t (*zone_locked)(malloc_zone_t *);
+    boolean_t (*enable_discharge_checking)(malloc_zone_t *);
+    void (*disable_discharge_checking)(malloc_zone_t *);
+    void (*discharge)(malloc_zone_t *, void *);
+    void (*enumerate_discharged_pointers)(malloc_zone_t *, void (^)(void *, void *));
+    void (*reinit_lock)(malloc_zone_t *);
+    void (*print_task)(task_t, unsigned int, vm_address_t, memory_reader_t *, print_task_printer_t *);
+    void (*task_statistics)(task_t, vm_address_t, memory_reader_t *, malloc_statistics_t *);
+    unsigned int zone_type;
+};
+#endif
 
 typedef void *voidpf;
 
@@ -2902,11 +4272,67 @@ typedef __darwin_wctype_t wctype_t;
 
 typedef __darwin_wint_t wint_t;
 
+typedef struct {
+    size_t we_wordc;
+    char **we_wordv;
+    size_t we_offs;
+} wordexp_t;
+
+#if defined(__x86_64__)
+typedef struct __darwin_i386_thread_state x86_thread_state32_t;
+#endif
+
+#if defined(__x86_64__)
+typedef struct __darwin_x86_thread_state64 x86_thread_state64_t;
+#endif
+
+#if defined(__OBJC__)
+typedef NSObject<OS_xpc_object> *xpc_object_t;
+#elif !defined(__OBJC__)
+typedef void *xpc_object_t;
+#endif
+
+#if defined(__OBJC__)
+typedef xpc_object_t xpc_connection_t;
+#elif !defined(__OBJC__)
+typedef struct _xpc_connection_s *xpc_connection_t;
+#endif
+
+#if defined(__OBJC__)
+typedef void (^xpc_handler_t)(xpc_object_t __strong);
+#elif !defined(__OBJC__)
+typedef void (^xpc_handler_t)(xpc_object_t);
+#endif
+
 typedef struct z_stream_s z_stream;
 
 typedef z_stream *z_streamp;
 
+extern bool OSAtomicCompareAndSwap32(int32_t, int32_t, volatile int32_t *);
+
+extern bool OSAtomicCompareAndSwap64(int64_t, int64_t, volatile OSAtomic_int64_aligned64_t *);
+
+extern bool OSAtomicCompareAndSwapInt(int, int, volatile int *);
+
+extern bool OSAtomicCompareAndSwapLong(long, long, volatile long *);
+
+extern bool OSAtomicCompareAndSwapPtr(void *, void *, void *volatile *);
+
+extern void *OSAtomicDequeue(OSQueueHead *, size_t);
+
+extern void OSAtomicEnqueue(OSQueueHead *, void *, size_t);
+
+extern void *OSAtomicFifoDequeue(OSFifoQueueHead *, size_t);
+
+extern void OSAtomicFifoEnqueue(OSFifoQueueHead *, void *, size_t);
+
+extern bool OSAtomicTestAndClear(uint32_t, volatile void *);
+
+extern bool OSAtomicTestAndSet(uint32_t, volatile void *);
+
 extern void OSSpinLockLock(volatile OSSpinLock *);
+
+extern bool OSSpinLockTry(volatile OSSpinLock *);
 
 extern void OSSpinLockUnlock(volatile OSSpinLock *);
 
@@ -2942,6 +4368,8 @@ extern __darwin_ct_rune_t __toupper(__darwin_ct_rune_t);
 
 extern const struct mach_header *_dyld_get_image_header(uint32_t);
 
+extern const char *_dyld_get_image_name(uint32_t);
+
 extern intptr_t _dyld_get_image_vmaddr_slide(uint32_t);
 
 extern uint32_t _dyld_image_count(void);
@@ -2950,6 +4378,10 @@ extern void _dyld_register_func_for_remove_image(void (*)(const struct mach_head
 
 extern void _exit(int) __attribute__((noreturn));
 
+extern void _longjmp(int *, int) __attribute__((noreturn));
+
+extern int _setjmp(int *);
+
 extern void abort(void) __attribute__((noreturn));
 
 extern int abs(int);
@@ -2957,6 +4389,8 @@ extern int abs(int);
 extern int accept(int, struct sockaddr *, socklen_t *);
 
 extern int access(const char *, int);
+
+extern int acct(const char *);
 
 extern double acos(double);
 
@@ -2970,6 +4404,8 @@ extern long double acoshl(long double);
 
 extern long double acosl(long double);
 
+extern int adjtime(const struct timeval *, struct timeval *);
+
 extern unsigned int alarm(unsigned int);
 
 extern void *aligned_alloc(size_t, size_t);
@@ -2978,9 +4414,13 @@ extern void *alloca(size_t);
 
 extern uint32_t arc4random(void);
 
+extern void arc4random_addrandom(unsigned char *, int);
+
 extern void arc4random_buf(void *, size_t);
 
 extern char *asctime(const struct tm *);
+
+extern char *asctime_r(const struct tm *, char *);
 
 extern double asin(double);
 
@@ -2993,6 +4433,8 @@ extern float asinhf(float);
 extern long double asinhl(long double);
 
 extern long double asinl(long double);
+
+extern int asl_log(asl_object_t, asl_object_t, int, const char *, ...);
 
 extern int asprintf(char **, const char *, ...);
 
@@ -3032,13 +4474,21 @@ extern int backtrace(void **, int);
 
 extern char **backtrace_symbols(void *const *, int);
 
+extern int bcmp(const void *, const void *, size_t);
+
 extern int bind(int, const struct sockaddr *, socklen_t);
+
+extern void *brk(const void *);
+
+extern __typeof__(void (* (int, void (*)(int)))(int)) bsd_signal;
 
 extern void *bsearch(const void *, const void *, size_t, size_t, int (*)(const void *, const void *));
 
 extern wint_t btowc(int);
 
 extern wint_t btowc_l(int, locale_t);
+
+extern void bzero(void *, size_t);
 
 extern void *calloc(size_t, size_t);
 
@@ -3066,9 +4516,15 @@ extern int chdir(const char *);
 
 extern int chmod(const char *, mode_t);
 
+extern int chown(const char *, uid_t, gid_t);
+
+extern int chroot(const char *);
+
 extern void clearerr(FILE *);
 
 extern clock_t clock(void);
+
+extern int clock_getres(clockid_t, struct timespec *);
 
 extern int clock_gettime(clockid_t, struct timespec *);
 
@@ -3081,6 +4537,8 @@ extern int close(int);
 extern int closedir(DIR *);
 
 extern void closelog(void);
+
+extern size_t confstr(int, char *, size_t);
 
 extern _Complex double conj(_Complex double);
 
@@ -3110,7 +4568,15 @@ extern long double coshl(long double);
 
 extern long double cosl(long double);
 
+extern int creat(const char *, mode_t);
+
+extern char *ctermid(char *);
+
+extern char *ctermid_r(char *);
+
 extern char *ctime(const time_t *);
+
+extern char *ctime_r(const time_t *, char *);
 
 extern int deflate(z_streamp, int);
 
@@ -3120,9 +4586,31 @@ extern int deflateParams(z_streamp, int, int);
 
 extern int deflateReset(z_streamp);
 
+extern char *devname(dev_t, mode_t);
+
+extern char *devname_r(dev_t, mode_t, char *, int);
+
 extern double difftime(time_t, time_t);
 
 extern int dirfd(DIR *);
+
+#if defined(__OBJC__)
+extern void dispatch_after(dispatch_time_t, dispatch_queue_t __strong, dispatch_block_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_after(dispatch_time_t, dispatch_queue_t, dispatch_block_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_after_f(dispatch_time_t, dispatch_queue_t __strong, void *, dispatch_function_t) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_after_f(dispatch_time_t, dispatch_queue_t, void *, dispatch_function_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_apply(size_t, dispatch_queue_t __strong, __attribute__((noescape)) void (^ __strong)(size_t)) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_apply(size_t, dispatch_queue_t, __attribute__((noescape)) void (^)(size_t)) __attribute__((nothrow));
+#endif
 
 #if defined(__OBJC__)
 extern void dispatch_apply_f(size_t, dispatch_queue_t __strong, void *, void (*)(void *, size_t)) __attribute__((nothrow));
@@ -3131,9 +4619,165 @@ extern void dispatch_apply_f(size_t, dispatch_queue_t, void *, void (*)(void *, 
 #endif
 
 #if defined(__OBJC__)
+extern void dispatch_async(dispatch_queue_t __strong, dispatch_block_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_async(dispatch_queue_t, dispatch_block_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_async_and_wait(dispatch_queue_t __strong, __attribute__((noescape)) dispatch_block_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_async_and_wait(dispatch_queue_t, __attribute__((noescape)) dispatch_block_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_async_and_wait_f(dispatch_queue_t __strong, void *, dispatch_function_t) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_async_and_wait_f(dispatch_queue_t, void *, dispatch_function_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
 extern void dispatch_async_f(dispatch_queue_t __strong, void *, dispatch_function_t) __attribute__((nothrow));
 #elif !defined(__OBJC__)
 extern void dispatch_async_f(dispatch_queue_t, void *, dispatch_function_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_barrier_async(dispatch_queue_t __strong, dispatch_block_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_barrier_async(dispatch_queue_t, dispatch_block_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_barrier_async_and_wait(dispatch_queue_t __strong, __attribute__((noescape)) dispatch_block_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_barrier_async_and_wait(dispatch_queue_t, __attribute__((noescape)) dispatch_block_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_barrier_async_and_wait_f(dispatch_queue_t __strong, void *, dispatch_function_t) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_barrier_async_and_wait_f(dispatch_queue_t, void *, dispatch_function_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_barrier_async_f(dispatch_queue_t __strong, void *, dispatch_function_t) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_barrier_async_f(dispatch_queue_t, void *, dispatch_function_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_barrier_sync(dispatch_queue_t __strong, __attribute__((noescape)) dispatch_block_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_barrier_sync(dispatch_queue_t, __attribute__((noescape)) dispatch_block_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_barrier_sync_f(dispatch_queue_t __strong, void *, dispatch_function_t) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_barrier_sync_f(dispatch_queue_t, void *, dispatch_function_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern dispatch_data_t dispatch_data_create(const void *, size_t, dispatch_queue_t __strong, dispatch_block_t __strong) __attribute__((ns_returns_retained)) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern dispatch_data_t dispatch_data_create(const void *, size_t, dispatch_queue_t, dispatch_block_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void *dispatch_get_context(dispatch_object_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void *dispatch_get_context(dispatch_object_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_group_async(dispatch_group_t __strong, dispatch_queue_t __strong, dispatch_block_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_group_async(dispatch_group_t, dispatch_queue_t, dispatch_block_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_group_async_f(dispatch_group_t __strong, dispatch_queue_t __strong, void *, dispatch_function_t) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_group_async_f(dispatch_group_t, dispatch_queue_t, void *, dispatch_function_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_group_enter(dispatch_group_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_group_enter(dispatch_group_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_group_leave(dispatch_group_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_group_leave(dispatch_group_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_group_notify(dispatch_group_t __strong, dispatch_queue_t __strong, dispatch_block_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_group_notify(dispatch_group_t, dispatch_queue_t, dispatch_block_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_group_notify_f(dispatch_group_t __strong, dispatch_queue_t __strong, void *, dispatch_function_t) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_group_notify_f(dispatch_group_t, dispatch_queue_t, void *, dispatch_function_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern intptr_t dispatch_group_wait(dispatch_group_t __strong, dispatch_time_t) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern intptr_t dispatch_group_wait(dispatch_group_t, dispatch_time_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_io_barrier(dispatch_io_t __strong, dispatch_block_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_io_barrier(dispatch_io_t, dispatch_block_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_io_close(dispatch_io_t __strong, dispatch_io_close_flags_t) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_io_close(dispatch_io_t, dispatch_io_close_flags_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern dispatch_io_t dispatch_io_create(dispatch_io_type_t, dispatch_fd_t, dispatch_queue_t __strong, void (^ __strong)(int)) __attribute__((ns_returns_retained)) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern dispatch_io_t dispatch_io_create(dispatch_io_type_t, dispatch_fd_t, dispatch_queue_t, void (^)(int)) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern dispatch_io_t dispatch_io_create_with_io(dispatch_io_type_t, dispatch_io_t __strong, dispatch_queue_t __strong, void (^ __strong)(int)) __attribute__((ns_returns_retained)) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern dispatch_io_t dispatch_io_create_with_io(dispatch_io_type_t, dispatch_io_t, dispatch_queue_t, void (^)(int)) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern dispatch_io_t dispatch_io_create_with_path(dispatch_io_type_t, const char *, int, mode_t, dispatch_queue_t __strong, void (^ __strong)(int)) __attribute__((ns_returns_retained)) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern dispatch_io_t dispatch_io_create_with_path(dispatch_io_type_t, const char *, int, mode_t, dispatch_queue_t, void (^)(int)) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_io_read(dispatch_io_t __strong, off_t, size_t, dispatch_queue_t __strong, dispatch_io_handler_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_io_read(dispatch_io_t, off_t, size_t, dispatch_queue_t, dispatch_io_handler_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_io_write(dispatch_io_t __strong, off_t, dispatch_data_t __strong, dispatch_queue_t __strong, dispatch_io_handler_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_io_write(dispatch_io_t, off_t, dispatch_data_t, dispatch_queue_t, dispatch_io_handler_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_once(dispatch_once_t *, __attribute__((noescape)) dispatch_block_t __strong) __attribute__((nothrow)) __asm__("__ZL14_dispatch_oncePlU13block_pointerFvvE");
+#elif !defined(__OBJC__)
+extern void dispatch_once(dispatch_once_t *, __attribute__((noescape)) dispatch_block_t) __attribute__((nothrow)) __asm__("__ZL14_dispatch_oncePlU13block_pointerFvvE");
 #endif
 
 extern void dispatch_once_f(dispatch_once_t *, void *, dispatch_function_t) __attribute__((nothrow)) __asm__("__ZL16_dispatch_once_fPlPvPFvS0_E");
@@ -3142,6 +4786,12 @@ extern void dispatch_once_f(dispatch_once_t *, void *, dispatch_function_t) __at
 extern dispatch_queue_t dispatch_queue_create(const char *, dispatch_queue_attr_t __strong) __attribute__((ns_returns_retained)) __attribute__((nothrow));
 #elif !defined(__OBJC__)
 extern dispatch_queue_t dispatch_queue_create(const char *, dispatch_queue_attr_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_read(dispatch_fd_t, size_t, dispatch_queue_t __strong, void (^ __strong)(dispatch_data_t __strong, int)) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_read(dispatch_fd_t, size_t, dispatch_queue_t, void (^)(dispatch_data_t, int)) __attribute__((nothrow));
 #endif
 
 #if defined(__OBJC__)
@@ -3154,6 +4804,12 @@ extern void dispatch_release(dispatch_object_t) __attribute__((nothrow));
 extern void dispatch_resume(dispatch_object_t __strong) __attribute__((nothrow));
 #elif !defined(__OBJC__)
 extern void dispatch_resume(dispatch_object_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_retain(dispatch_object_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_retain(dispatch_object_t) __attribute__((nothrow));
 #endif
 
 #if defined(__OBJC__)
@@ -3199,9 +4855,39 @@ extern dispatch_source_t dispatch_source_create(dispatch_source_type_t, uintptr_
 #endif
 
 #if defined(__OBJC__)
+extern void dispatch_source_set_cancel_handler(dispatch_source_t __strong, dispatch_block_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_source_set_cancel_handler(dispatch_source_t, dispatch_block_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_source_set_cancel_handler_f(dispatch_source_t __strong, dispatch_function_t) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_source_set_cancel_handler_f(dispatch_source_t, dispatch_function_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_source_set_event_handler(dispatch_source_t __strong, dispatch_block_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_source_set_event_handler(dispatch_source_t, dispatch_block_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
 extern void dispatch_source_set_event_handler_f(dispatch_source_t __strong, dispatch_function_t) __attribute__((nothrow));
 #elif !defined(__OBJC__)
 extern void dispatch_source_set_event_handler_f(dispatch_source_t, dispatch_function_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_source_set_registration_handler(dispatch_source_t __strong, dispatch_block_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_source_set_registration_handler(dispatch_source_t, dispatch_block_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void dispatch_source_set_registration_handler_f(dispatch_source_t __strong, dispatch_function_t) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_source_set_registration_handler_f(dispatch_source_t, dispatch_function_t) __attribute__((nothrow));
 #endif
 
 #if defined(__OBJC__)
@@ -3211,12 +4897,24 @@ extern void dispatch_source_set_timer(dispatch_source_t, dispatch_time_t, uint64
 #endif
 
 #if defined(__OBJC__)
+extern void dispatch_sync(dispatch_queue_t __strong, __attribute__((noescape)) dispatch_block_t __strong) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_sync(dispatch_queue_t, __attribute__((noescape)) dispatch_block_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
 extern void dispatch_sync_f(dispatch_queue_t __strong, void *, dispatch_function_t) __attribute__((nothrow));
 #elif !defined(__OBJC__)
 extern void dispatch_sync_f(dispatch_queue_t, void *, dispatch_function_t) __attribute__((nothrow));
 #endif
 
 extern dispatch_time_t dispatch_time(dispatch_time_t, int64_t) __attribute__((nothrow));
+
+#if defined(__OBJC__)
+extern void dispatch_write(dispatch_fd_t, dispatch_data_t __strong, dispatch_queue_t __strong, void (^ __strong)(dispatch_data_t __strong, int)) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void dispatch_write(dispatch_fd_t, dispatch_data_t, dispatch_queue_t, void (^)(dispatch_data_t, int)) __attribute__((nothrow));
+#endif
 
 extern div_t div(int, int);
 
@@ -3236,6 +4934,10 @@ extern int dup2(int, int);
 
 extern locale_t duplocale(locale_t);
 
+extern void endgrent(void);
+
+extern void endpwent(void);
+
 extern double erf(double);
 
 extern double erfc(double);
@@ -3247,6 +4949,16 @@ extern long double erfcl(long double);
 extern float erff(float);
 
 extern long double erfl(long double);
+
+extern struct ether_addr *ether_aton(const char *);
+
+extern int ether_hostton(const char *, struct ether_addr *);
+
+extern int ether_line(const char *, struct ether_addr *, char *);
+
+extern char *ether_ntoa(const struct ether_addr *);
+
+extern int ether_ntohost(char *, const struct ether_addr *);
 
 extern int execv(const char *, char *const *);
 
@@ -3280,11 +4992,15 @@ extern long double fabsl(long double);
 
 extern int faccessat(int, const char *, int, int);
 
+extern int fchdir(int);
+
 extern int fchmod(int, mode_t);
 
 extern int fchmodat(int, const char *, mode_t, int);
 
 extern int fchown(int, uid_t, gid_t);
+
+extern int fchownat(int, const char *, uid_t, gid_t, int);
 
 extern int fclose(FILE *);
 
@@ -3338,6 +5054,8 @@ extern int ffs(int);
 
 extern int fgetc(FILE *);
 
+extern char *fgetln(FILE *, size_t *);
+
 extern int fgetpos(FILE *, fpos_t *);
 
 extern char *fgets(char *, int, FILE *);
@@ -3376,6 +5094,8 @@ extern float fmaxf(float, float);
 
 extern long double fmaxl(long double, long double);
 
+extern FILE *fmemopen(void *, size_t, const char *);
+
 extern double fmin(double, double);
 
 extern float fminf(float, float);
@@ -3392,6 +5112,8 @@ extern FILE *fopen(const char *, const char *);
 
 extern pid_t fork(void);
 
+extern char *fparseln(FILE *, size_t *, size_t *, const char *, int);
+
 extern int fprintf(FILE *, const char *, ...);
 
 extern int fputc(int, FILE *);
@@ -3404,6 +5126,8 @@ extern int fputws(const wchar_t *, FILE *);
 
 extern size_t fread(void *, size_t, size_t, FILE *);
 
+extern ssize_t freadlink(int, char *, size_t);
+
 extern void free(void *);
 
 extern void freeaddrinfo(struct addrinfo *);
@@ -3411,6 +5135,8 @@ extern void freeaddrinfo(struct addrinfo *);
 extern void freeifaddrs(struct ifaddrs *);
 
 extern int freelocale(locale_t);
+
+extern int fremovexattr(int, const char *, int);
 
 extern FILE *freopen(const char *, const char *, FILE *);
 
@@ -3436,11 +5162,27 @@ extern int fstat(int, struct stat *);
 extern int fstat(int, struct stat *) __asm__("_fstat$INODE64");
 #endif
 
+#if defined(__x86_64__)
+extern int fstat64(int, struct stat64 *);
+#endif
+
 #if defined(__aarch64__)
 extern int fstatat(int, const char *, struct stat *, int);
 #elif defined(__x86_64__)
 extern int fstatat(int, const char *, struct stat *, int) __asm__("_fstatat$INODE64");
 #endif
+
+#if defined(__aarch64__)
+extern int fstatfs(int, struct statfs *);
+#elif defined(__x86_64__)
+extern int fstatfs(int, struct statfs *) __asm__("_fstatfs$INODE64");
+#endif
+
+#if defined(__x86_64__)
+extern int fstatfs64(int, struct statfs64 *);
+#endif
+
+extern int fstatvfs(int, struct statvfs *);
 
 extern int fsync(int);
 
@@ -3448,7 +5190,15 @@ extern long ftell(FILE *);
 
 extern off_t ftello(FILE *);
 
+extern int ftime(struct timeb *);
+
 extern int ftruncate(int, off_t);
+
+#if defined(__aarch64__)
+extern FTSENT *fts_children(FTS *, int);
+#elif defined(__x86_64__)
+extern FTSENT *fts_children(FTS *, int) __asm__("_fts_children$INODE64");
+#endif
 
 #if defined(__aarch64__)
 extern int fts_close(FTS *);
@@ -3469,12 +5219,22 @@ extern FTSENT *fts_read(FTS *) __asm__("_fts_read$INODE64");
 #endif
 
 #if defined(__aarch64__)
+extern int fts_set(FTS *, FTSENT *, int);
+#elif defined(__x86_64__)
+extern int fts_set(FTS *, FTSENT *, int) __asm__("_fts_set$INODE64");
+#endif
+
+#if defined(__aarch64__)
 extern int ftw(const char *, int (*)(const char *, const struct stat *, int), int);
 #elif defined(__x86_64__)
 extern int ftw(const char *, int (*)(const char *, const struct stat *, int), int) __asm__("_ftw$INODE64");
 #endif
 
+extern FILE *funopen(const void *, int (*)(void *, char *, int), int (*)(void *, const char *, int), fpos_t (*)(void *, fpos_t, int), int (*)(void *));
+
 extern int futimens(int, const struct timespec *);
+
+extern int futimes(int, const struct timeval *);
 
 extern int fwide(FILE *, int);
 
@@ -3496,21 +5256,99 @@ extern int getchar(void);
 
 extern char *getcwd(char *, size_t);
 
+extern ssize_t getdelim(char **, size_t *, int, FILE *);
+
+extern gid_t getegid(void);
+
 extern int getentropy(void *, size_t);
 
 extern char *getenv(const char *);
 
 extern uid_t geteuid(void);
 
+extern struct fstab *getfsent(void);
+
+extern struct fstab *getfsfile(const char *);
+
+extern struct fstab *getfsspec(const char *);
+
+extern gid_t getgid(void);
+
+extern struct group *getgrent(void);
+
+extern struct group *getgrgid(gid_t);
+
+extern int getgrgid_r(gid_t, struct group *, char *, size_t, struct group **);
+
+extern struct group *getgrnam(const char *);
+
+extern int getgrnam_r(const char *, struct group *, char *, size_t, struct group **);
+
+extern int getgrouplist(const char *, int, int *, int *);
+
+extern int getgroups(int, gid_t *);
+
+extern struct hostent *gethostbyaddr(const void *, socklen_t, int);
+
+extern struct hostent *gethostbyname(const char *);
+
+extern struct hostent *gethostbyname2(const char *, int);
+
+extern struct hostent *gethostent(void);
+
+extern int gethostname(char *, size_t);
+
 extern int getifaddrs(struct ifaddrs **);
+
+extern int getitimer(int, struct itimerval *);
 
 extern ssize_t getline(char **, size_t *, FILE *);
 
+extern int getloadavg(double *, int);
+
+#if defined(__aarch64__)
+extern int getmntinfo(struct statfs **, int);
+#elif defined(__x86_64__)
+extern int getmntinfo(struct statfs **, int) __asm__("_getmntinfo$INODE64");
+#endif
+
+extern int getnameinfo(const struct sockaddr *, socklen_t, char *, socklen_t, char *, socklen_t, int);
+
+extern struct netent *getnetbyaddr(uint32_t, int);
+
+extern struct netent *getnetbyname(const char *);
+
+extern struct netent *getnetent(void);
+
 extern int getopt(int, char *const *, const char *);
+
+extern char *getpass(const char *);
 
 extern int getpeereid(int, uid_t *, gid_t *);
 
+extern int getpeername(int, struct sockaddr *, socklen_t *);
+
+extern pid_t getpgid(pid_t);
+
+extern pid_t getpgrp(void);
+
 extern pid_t getpid(void);
+
+extern pid_t getppid(void);
+
+extern int getpriority(int, id_t);
+
+extern struct protoent *getprotobyname(const char *);
+
+extern struct protoent *getprotobynumber(int);
+
+extern struct protoent *getprotoent(void);
+
+extern struct passwd *getpwent(void);
+
+extern struct passwd *getpwnam(const char *);
+
+extern int getpwnam_r(const char *, struct passwd *, char *, size_t, struct passwd **);
 
 extern struct passwd *getpwuid(uid_t);
 
@@ -3518,11 +5356,17 @@ extern int getpwuid_r(uid_t, struct passwd *, char *, size_t, struct passwd **);
 
 extern int getrlimit(int, struct rlimit *);
 
+extern int getrusage(int, struct rusage *);
+
 extern char *gets(char *);
 
 extern uint8_t *getsectiondata(const struct mach_header_64 *, const char *, const char *, unsigned long *);
 
 extern uint8_t *getsegmentdata(const struct mach_header_64 *, const char *, unsigned long *);
+
+extern pid_t getsid(pid_t);
+
+extern int getsockname(int, struct sockaddr *, socklen_t *);
 
 extern int getsockopt(int, int, int, void *, socklen_t *);
 
@@ -3530,17 +5374,41 @@ extern int gettimeofday(struct timeval *, void *);
 
 extern uid_t getuid(void);
 
+extern char *getusershell(void);
+
+extern struct utmpx *getutxent(void);
+
+extern struct utmpx *getutxid(const struct utmpx *);
+
+extern struct utmpx *getutxline(const struct utmpx *);
+
 extern wint_t getwc(FILE *);
 
 extern wint_t getwchar(void);
 
+extern ssize_t getxattr(const char *, const char *, void *, size_t, u_int32_t, int);
+
+#if defined(__aarch64__)
+extern int glob(const char *, int, int (*)(const char *, int), glob_t *);
+#elif defined(__x86_64__)
+extern int glob(const char *, int, int (*)(const char *, int), glob_t *) __asm__("_glob$INODE64");
+#endif
+
 extern struct tm *gmtime(const time_t *);
+
+extern struct tm *gmtime_r(const time_t *, struct tm *);
+
+extern char *group_from_gid(gid_t, int);
 
 extern double hypot(double, double);
 
 extern float hypotf(float, float);
 
 extern long double hypotl(long double, long double);
+
+extern char *if_indextoname(unsigned int, char *);
+
+extern unsigned int if_nametoindex(const char *);
 
 extern int ilogb(double);
 
@@ -3554,11 +5422,19 @@ extern imaxdiv_t imaxdiv(intmax_t, intmax_t);
 
 extern char *index(const char *, int);
 
+extern int inet_aton(const char *, struct in_addr *);
+
+extern const char *inet_ntop(int, const void *, char *, socklen_t);
+
+extern int inet_pton(int, const char *, void *);
+
 extern int inflate(z_streamp, int);
 
 extern int inflateEnd(z_streamp);
 
 extern int inflateReset(z_streamp);
+
+extern int initgroups(const char *, int);
 
 extern int ioctl(int, unsigned long, ...);
 
@@ -3694,6 +5570,8 @@ extern int linkat(int, const char *, int, const char *, int);
 
 extern int listen(int, int);
 
+extern ssize_t listxattr(const char *, char *, size_t, int);
+
 extern long long llabs(long long);
 
 extern lldiv_t lldiv(long long, long long);
@@ -3770,15 +5648,49 @@ extern int lstat(const char *, struct stat *);
 extern int lstat(const char *, struct stat *) __asm__("_lstat$INODE64");
 #endif
 
+#if defined(__x86_64__)
+extern int lstat64(const char *, struct stat64 *);
+#endif
+
+extern int lutimes(const char *, const struct timeval *);
+
+extern uint64_t mach_absolute_time(void);
+
+extern void mach_error(const char *, mach_error_t);
+
+extern char *mach_error_string(mach_error_t);
+
 extern kern_return_t mach_port_deallocate(ipc_space_t, mach_port_name_t);
 
 extern mach_port_t mach_thread_self(void);
 
 extern kern_return_t mach_timebase_info(mach_timebase_info_t);
 
+extern int madvise(void *, size_t, int);
+
 extern void *malloc(size_t);
 
+extern malloc_zone_t *malloc_create_zone(vm_size_t, unsigned int);
+
+extern malloc_zone_t *malloc_default_purgeable_zone(void);
+
+extern malloc_zone_t *malloc_default_zone(void);
+
+extern void malloc_destroy_zone(malloc_zone_t *);
+
+extern size_t malloc_good_size(size_t);
+
+extern int malloc_make_nonpurgeable(void *);
+
+extern void malloc_make_purgeable(void *);
+
+extern void malloc_set_zone_name(malloc_zone_t *, const char *);
+
 extern size_t malloc_size(const void *);
+
+extern malloc_zone_t *malloc_zone_from_ptr(const void *);
+
+extern void malloc_zone_register(malloc_zone_t *);
 
 extern int mblen(const char *, size_t);
 
@@ -3812,17 +5724,31 @@ extern int memcmp(const void *, const void *, size_t);
 
 extern void *memcpy(void *, const void *, size_t);
 
+extern void *memmem(const void *, size_t, const void *, size_t);
+
 extern void *memmove(void *, const void *, size_t);
 
 extern void *memset(void *, int, size_t);
 
+extern int mincore(const void *, size_t, char *);
+
 extern int mkdir(const char *, mode_t);
+
+extern int mkdirat(int, const char *, mode_t);
 
 extern char *mkdtemp(char *);
 
 extern int mkfifo(const char *, mode_t);
 
+extern int mknod(const char *, mode_t, dev_t);
+
+extern int mknodat(int, const char *, mode_t, dev_t);
+
 extern time_t mktime(struct tm *);
+
+extern int mlock(const void *, size_t);
+
+extern int mlockall(int);
 
 extern void *mmap(void *, size_t, int, int, int, off_t);
 
@@ -3835,6 +5761,20 @@ extern long double modfl(long double, long double *);
 extern int mount(const char *, const char *, int, void *);
 
 extern int mprotect(void *, size_t, int);
+
+extern int msgctl(int, int, struct __msqid_ds_new *);
+
+extern int msgget(key_t, int);
+
+extern ssize_t msgrcv(int, void *, size_t, long, int);
+
+extern int msgsnd(int, const void *, size_t, int);
+
+extern int msync(void *, size_t, int);
+
+extern int munlock(const void *, size_t);
+
+extern int munlockall(void);
 
 extern int munmap(void *, size_t);
 
@@ -3872,6 +5812,10 @@ extern int nftw(const char *, int (*)(const char *, const struct stat *, int, st
 extern int nftw(const char *, int (*)(const char *, const struct stat *, int, struct FTW *), int, int) __asm__("_nftw$INODE64");
 #endif
 
+extern int nice(int);
+
+extern char *nl_langinfo(nl_item);
+
 extern char *nl_langinfo_l(nl_item, locale_t);
 
 #if defined(__OBJC__)
@@ -3882,7 +5826,23 @@ extern void objc_enumerationMutation(id);
 
 extern void objc_msgSend(void);
 
+#if defined(__OBJC__)
+extern int objc_sync_enter(id __strong);
+#elif !defined(__OBJC__)
+extern int objc_sync_enter(id);
+#endif
+
+#if defined(__OBJC__)
+extern int objc_sync_exit(id __strong);
+#elif !defined(__OBJC__)
+extern int objc_sync_exit(id);
+#endif
+
 extern int open(const char *, int, ...);
+
+extern FILE *open_memstream(char **, size_t *);
+
+extern FILE *open_wmemstream(wchar_t **, size_t *);
 
 extern int openat(int, const char *, int, ...);
 
@@ -3902,17 +5862,29 @@ extern int os_sync_wake_by_address_all(void *, size_t, os_sync_wake_by_address_f
 
 extern int os_sync_wake_by_address_any(void *, size_t, os_sync_wake_by_address_flags_t) __attribute__((nothrow)) __attribute__((weak_import));
 
+extern void os_unfair_lock_lock(os_unfair_lock_t) __attribute__((nothrow));
+
+extern void os_unfair_lock_lock_with_flags(os_unfair_lock_t, os_unfair_lock_flags_t) __attribute__((nothrow)) __attribute__((weak_import));
+
+extern bool os_unfair_lock_trylock(os_unfair_lock_t) __attribute__((nothrow));
+
+extern void os_unfair_lock_unlock(os_unfair_lock_t) __attribute__((nothrow));
+
 extern void panic(const char *, ...);
 
 extern long pathconf(const char *, int);
 
 extern int pause(void);
 
+extern int pclose(FILE *);
+
 extern void perror(const char *);
 
 extern int pipe(int *);
 
 extern int poll(struct pollfd *, nfds_t, int);
+
+extern FILE *popen(const char *, const char *);
 
 extern int posix_memalign(void **, size_t, size_t);
 
@@ -3950,6 +5922,8 @@ extern long double powl(long double, long double);
 
 extern ssize_t pread(int, void *, size_t, off_t);
 
+extern ssize_t preadv(int, const struct iovec *, int, off_t);
+
 extern int printf(const char *, ...);
 
 #if defined(__aarch64__)
@@ -3958,9 +5932,25 @@ extern int pselect(int, fd_set *, fd_set *, fd_set *, const struct timespec *, c
 extern int pselect(int, fd_set *, fd_set *, fd_set *, const struct timespec *, const sigset_t *) __asm__("_pselect$1050");
 #endif
 
+extern int pthread_atfork(void (*)(), void (*)(), void (*)());
+
 extern int pthread_attr_destroy(pthread_attr_t *);
 
+extern int pthread_attr_getdetachstate(const pthread_attr_t *, int *);
+
+extern int pthread_attr_getguardsize(const pthread_attr_t *, size_t *);
+
+extern int pthread_attr_getinheritsched(const pthread_attr_t *, int *);
+
+extern int pthread_attr_getschedparam(const pthread_attr_t *, struct sched_param *);
+
+extern int pthread_attr_getschedpolicy(const pthread_attr_t *, int *);
+
+extern int pthread_attr_getscope(const pthread_attr_t *, int *);
+
 extern int pthread_attr_getstack(const pthread_attr_t *, void * *, size_t *);
+
+extern int pthread_attr_getstacksize(const pthread_attr_t *, size_t *);
 
 extern int pthread_attr_init(pthread_attr_t *);
 
@@ -3986,6 +5976,8 @@ extern int pthread_cond_wait(pthread_cond_t *, pthread_mutex_t *);
 
 extern int pthread_condattr_destroy(pthread_condattr_t *);
 
+extern int pthread_condattr_getpshared(const pthread_condattr_t *, int *);
+
 extern int pthread_condattr_init(pthread_condattr_t *);
 
 extern int pthread_create(pthread_t *, const pthread_attr_t *, void * (*)(void *), void *);
@@ -4000,7 +5992,13 @@ extern void *pthread_get_stackaddr_np(pthread_t);
 
 extern size_t pthread_get_stacksize_np(pthread_t);
 
+extern int pthread_getname_np(pthread_t, char *, size_t);
+
+extern int pthread_getschedparam(pthread_t, int *, struct sched_param *);
+
 extern void *pthread_getspecific(pthread_key_t);
+
+extern pthread_introspection_hook_t pthread_introspection_hook_install(pthread_introspection_hook_t);
 
 extern int pthread_join(pthread_t, void * *);
 
@@ -4026,23 +6024,43 @@ extern int pthread_mutex_unlock(pthread_mutex_t *);
 
 extern int pthread_mutexattr_destroy(pthread_mutexattr_t *);
 
+extern int pthread_mutexattr_getprioceiling(const pthread_mutexattr_t *, int *);
+
+extern int pthread_mutexattr_getprotocol(const pthread_mutexattr_t *, int *);
+
+extern int pthread_mutexattr_getpshared(const pthread_mutexattr_t *, int *);
+
+extern int pthread_mutexattr_gettype(const pthread_mutexattr_t *, int *);
+
 extern int pthread_mutexattr_init(pthread_mutexattr_t *);
 
 extern int pthread_mutexattr_settype(pthread_mutexattr_t *, int);
 
 extern int pthread_once(pthread_once_t *, void (*)());
 
+extern int pthread_rwlock_destroy(pthread_rwlock_t *);
+
+extern int pthread_rwlock_init(pthread_rwlock_t *, const pthread_rwlockattr_t *);
+
 extern int pthread_rwlock_rdlock(pthread_rwlock_t *);
+
+extern int pthread_rwlock_tryrdlock(pthread_rwlock_t *);
+
+extern int pthread_rwlock_trywrlock(pthread_rwlock_t *);
 
 extern int pthread_rwlock_unlock(pthread_rwlock_t *);
 
 extern int pthread_rwlock_wrlock(pthread_rwlock_t *);
+
+extern int pthread_rwlockattr_getpshared(const pthread_rwlockattr_t *, int *);
 
 extern pthread_t pthread_self(void);
 
 extern int pthread_set_qos_class_self_np(qos_class_t, int);
 
 extern int pthread_setcancelstate(int, int *);
+
+extern int pthread_setcanceltype(int, int *);
 
 extern int pthread_setname_np(const char *);
 
@@ -4054,11 +6072,19 @@ extern int pthread_sigmask(int, const sigset_t *, sigset_t *);
 
 extern int pthread_threadid_np(pthread_t, __uint64_t *);
 
+extern int ptrace(int, pid_t, caddr_t, int);
+
+extern char *ptsname(int);
+
+extern int ptsname_r(int, char *, size_t);
+
 extern int putc(int, FILE *);
 
 extern int putchar(int);
 
 extern int puts(const char *);
+
+extern struct utmpx *pututxline(const struct utmpx *);
 
 extern wint_t putwc(wchar_t, FILE *);
 
@@ -4066,13 +6092,19 @@ extern wint_t putwchar(wchar_t);
 
 extern ssize_t pwrite(int, const void *, size_t, off_t);
 
+extern ssize_t pwritev(int, const struct iovec *, int, off_t);
+
 extern void qsort(void *, size_t, size_t, int (*)(const void *, const void *));
+
+extern void qsort_r(void *, size_t, size_t, void *, int (*)(void *, const void *, const void *));
 
 extern void quick_exit(int) __attribute__((noreturn));
 
 extern int raise(int);
 
 extern int rand(void);
+
+extern int rand_r(unsigned int *);
 
 extern long random(void);
 
@@ -4084,7 +6116,17 @@ extern struct dirent *readdir(DIR *);
 extern struct dirent *readdir(DIR *) __asm__("_readdir$INODE64");
 #endif
 
+#if defined(__aarch64__)
+extern int readdir_r(DIR *, struct dirent *, struct dirent **);
+#elif defined(__x86_64__)
+extern int readdir_r(DIR *, struct dirent *, struct dirent **) __asm__("_readdir_r$INODE64");
+#endif
+
 extern ssize_t readlink(const char *, char *, size_t);
+
+extern ssize_t readlinkat(int, const char *, char *, size_t);
+
+extern ssize_t readv(int, const struct iovec *, int);
 
 extern void *realloc(void *, size_t);
 
@@ -4094,6 +6136,18 @@ extern int reboot(int);
 
 extern ssize_t recv(int, void *, size_t, int);
 
+extern ssize_t recvfrom(int, void *, size_t, int, struct sockaddr *, socklen_t *);
+
+extern ssize_t recvmsg(int, struct msghdr *, int);
+
+extern int regcomp(regex_t *, const char *, int);
+
+extern size_t regerror(int, const regex_t *, char *, size_t);
+
+extern int regexec(const regex_t *, const char *, size_t, regmatch_t *, int);
+
+extern void regfree(regex_t *);
+
 extern double remainder(double, double);
 
 extern float remainderf(float, float);
@@ -4102,6 +6156,8 @@ extern long double remainderl(long double, long double);
 
 extern int remove(const char *);
 
+extern int removexattr(const char *, const char *, int);
+
 extern double remquo(double, double, int *);
 
 extern float remquof(float, float, int *);
@@ -4109,6 +6165,8 @@ extern float remquof(float, float, int *);
 extern long double remquol(long double, long double, int *);
 
 extern int rename(const char *, const char *);
+
+extern int renameat(int, const char *, int, const char *);
 
 extern int renameatx_np(int, const char *, int, const char *, unsigned int);
 
@@ -4146,7 +6204,15 @@ extern float scalbnf(float, int);
 
 extern long double scalbnl(long double, int);
 
+#if defined(__aarch64__)
+extern int scandir(const char *, struct dirent ***, int (*)(const struct dirent *), int (*)(const struct dirent **, const struct dirent **));
+#elif defined(__x86_64__)
+extern int scandir(const char *, struct dirent ***, int (*)(const struct dirent *), int (*)(const struct dirent **, const struct dirent **)) __asm__("_scandir$INODE64");
+#endif
+
 extern int scanf(const char *, ...);
+
+extern int sched_get_priority_max(int);
 
 extern int sched_get_priority_min(int);
 
@@ -4166,9 +6232,17 @@ extern int select(int, fd_set *, fd_set *, fd_set *, struct timeval *) __asm__("
 
 extern int sem_destroy(sem_t *);
 
+extern int sem_getvalue(sem_t *, int *);
+
 extern int sem_init(sem_t *, int, unsigned int);
 
+extern sem_t *sem_open(const char *, int, ...);
+
 extern int sem_post(sem_t *);
+
+extern int sem_trywait(sem_t *);
+
+extern int sem_unlink(const char *);
 
 extern int sem_wait(sem_t *);
 
@@ -4176,19 +6250,45 @@ extern ssize_t send(int, const void *, size_t, int);
 
 extern int sendfile(int, int, off_t, off_t *, struct sf_hdtr *, int);
 
+extern ssize_t sendmsg(int, const struct msghdr *, int);
+
+extern ssize_t sendto(int, const void *, size_t, int, const struct sockaddr *, socklen_t);
+
 extern void setbuf(FILE *, char *);
+
+extern void setbuffer(FILE *, char *, int);
+
+extern int setdomainname(const char *, int);
 
 extern int setenv(const char *, const char *, int);
 
 extern int setgid(gid_t);
 
+extern void setgrent(void);
+
 extern int setgroups(int, const gid_t *);
 
 extern int sethostname(const char *, int);
 
+extern int setitimer(int, const struct itimerval *, struct itimerval *);
+
 extern int setjmp(int *);
 
+extern int setlinebuf(FILE *);
+
 extern char *setlocale(int, const char *);
+
+extern int setpgid(pid_t, pid_t);
+
+extern int setpriority(int, id_t, int);
+
+extern void setpwent(void);
+
+extern int setregid(gid_t, gid_t);
+
+extern int setreuid(uid_t, uid_t);
+
+extern int setrlimit(int, const struct rlimit *);
 
 extern pid_t setsid(void);
 
@@ -4196,9 +6296,21 @@ extern int setsockopt(int, int, int, const void *, socklen_t);
 
 extern char *setstate(const char *);
 
+extern int settimeofday(const struct timeval *, const struct timezone *);
+
 extern int setuid(uid_t);
 
 extern int setvbuf(FILE *, char *, int, size_t);
+
+extern int setxattr(const char *, const char *, const void *, size_t, u_int32_t, int);
+
+extern void *shmat(int, const void *, int);
+
+extern int shmctl(int, int, struct __shmid_ds_new *);
+
+extern int shmdt(const void *);
+
+extern int shmget(key_t, size_t, int);
 
 extern int shutdown(int, int);
 
@@ -4207,6 +6319,8 @@ extern int sigaction(int, const struct sigaction *, struct sigaction *);
 extern int sigaddset(sigset_t *, int);
 
 extern int sigaltstack(const stack_t *, stack_t *);
+
+extern int sigblock(int);
 
 extern int sigemptyset(sigset_t *);
 
@@ -4226,7 +6340,11 @@ extern int sigpending(sigset_t *);
 
 extern int sigprocmask(int, const sigset_t *, sigset_t *);
 
+extern __typeof__(void (* (int, void (*)(int)))(int)) sigset;
+
 extern int sigsetjmp(int *, int);
+
+extern int sigsetmask(int);
 
 extern int sigsuspend(const sigset_t *);
 
@@ -4274,17 +6392,31 @@ extern int stat(const char *, struct stat *);
 extern int stat(const char *, struct stat *) __asm__("_stat$INODE64");
 #endif
 
+#if defined(__x86_64__)
+extern int stat64(const char *, struct stat64 *);
+#endif
+
 #if defined(__aarch64__)
 extern int statfs(const char *, struct statfs *);
 #elif defined(__x86_64__)
 extern int statfs(const char *, struct statfs *) __asm__("_statfs$INODE64");
 #endif
 
+#if defined(__x86_64__)
+extern int statfs64(const char *, struct statfs64 *);
+#endif
+
 extern int statvfs(const char *, struct statvfs *);
+
+extern int strcasecmp(const char *, const char *);
+
+extern char *strcasestr(const char *, const char *);
 
 extern char *strcat(char *, const char *);
 
 extern char *strchr(const char *, int);
+
+extern char *strchrnul(const char *, int) __attribute__((weak_import));
 
 extern int strcmp(const char *, const char *);
 
@@ -4296,6 +6428,8 @@ extern char *strcpy(char *, const char *);
 
 extern size_t strcspn(const char *, const char *);
 
+extern char *strdup(const char *);
+
 extern char *strerror(int);
 
 extern int strerror_r(int, char *, size_t);
@@ -4304,7 +6438,15 @@ extern size_t strftime(char *, size_t, const char *, const struct tm *);
 
 extern size_t strftime_l(char *, size_t, const char *, const struct tm *, locale_t);
 
+extern size_t strlcat(char *, const char *, size_t);
+
+extern size_t strlcpy(char *, const char *, size_t);
+
 extern size_t strlen(const char *);
+
+extern void strmode(int, char *);
+
+extern int strncasecmp(const char *, const char *, size_t);
 
 extern char *strncat(char *, const char *, size_t);
 
@@ -4312,9 +6454,13 @@ extern int strncmp(const char *, const char *, size_t);
 
 extern char *strncpy(char *, const char *, size_t);
 
+extern char *strndup(const char *, size_t);
+
 extern size_t strnlen(const char *, size_t);
 
 extern char *strpbrk(const char *, const char *);
+
+extern char *strptime(const char *, const char *, struct tm *);
 
 extern char *strrchr(const char *, int);
 
@@ -4358,11 +6504,15 @@ extern size_t strxfrm(char *, const char *, size_t);
 
 extern size_t strxfrm_l(char *, const char *, size_t, locale_t);
 
+extern int swapon(const char *);
+
 extern int swprintf(wchar_t *, size_t, const wchar_t *, ...);
 
 extern int swscanf(const wchar_t *, const wchar_t *, ...);
 
 extern int symlink(const char *, const char *);
+
+extern int symlinkat(const char *, int, const char *);
 
 extern void sync(void);
 
@@ -4396,11 +6546,15 @@ extern long double tanl(long double);
 
 extern kern_return_t task_info(task_name_t, task_flavor_t, task_info_t, mach_msg_type_number_t *);
 
+extern kern_return_t task_threads(task_inspect_t, thread_act_array_t *, mach_msg_type_number_t *);
+
 extern int tcdrain(int);
 
 extern int tcgetattr(int, struct termios *);
 
 extern int tcsetattr(int, int, const struct termios *);
+
+extern char *tempnam(const char *, const char *);
 
 extern double tgamma(double);
 
@@ -4408,13 +6562,23 @@ extern float tgammaf(float);
 
 extern long double tgammal(long double);
 
+extern kern_return_t thread_get_state(thread_read_t, thread_state_flavor_t, thread_state_t, mach_msg_type_number_t *);
+
 extern kern_return_t thread_info(thread_inspect_t, thread_flavor_t, thread_info_t, mach_msg_type_number_t *);
 
 extern kern_return_t thread_policy(thread_act_t, policy_t, policy_base_t, mach_msg_type_number_t, boolean_t);
 
 extern kern_return_t thread_policy_set(thread_act_t, thread_policy_flavor_t, thread_policy_t, mach_msg_type_number_t);
 
+extern kern_return_t thread_resume(thread_read_t);
+
+extern kern_return_t thread_suspend(thread_read_t);
+
 extern time_t time(time_t *);
+
+extern time_t timegm(struct tm *const);
+
+extern clock_t times(struct tms *);
 
 extern int timespec_get(struct timespec *, int);
 
@@ -4448,6 +6612,14 @@ extern float truncf(float);
 
 extern long double truncl(long double);
 
+extern char *ttyname(int);
+
+extern int ttyname_r(int, char *, size_t);
+
+extern mode_t umask(mode_t);
+
+extern int uname(struct utsname *);
+
 extern int ungetc(int, FILE *);
 
 extern wint_t ungetwc(wint_t, FILE *);
@@ -4462,15 +6634,23 @@ extern int unsetenv(const char *);
 
 extern locale_t uselocale(locale_t);
 
+extern char *user_from_uid(uid_t, int);
+
 extern int usleep(useconds_t);
+
+extern int utime(const char *, const struct utimbuf *);
 
 extern int utimensat(int, const char *, const struct timespec *, int);
 
 extern int utimes(const char *, const struct timeval *);
 
+extern void *valloc(size_t);
+
 extern int vasprintf(char **, const char *, va_list);
 
 extern int vasprintf_l(char **, locale_t, const char *, va_list);
+
+extern pid_t vfork(void);
 
 extern int vfprintf(FILE *, const char *, va_list);
 
@@ -4488,11 +6668,17 @@ extern int vfwscanf(FILE *, const wchar_t *, __darwin_va_list);
 extern int vfwscanf(FILE *, const wchar_t *, va_list);
 #endif
 
+extern kern_return_t vm_region_64(vm_map_read_t, vm_address_t *, vm_size_t *, vm_region_flavor_t, vm_region_info_t, mach_msg_type_number_t *, mach_port_t *);
+
+extern kern_return_t vm_region_recurse_64(vm_map_read_t, vm_address_t *, vm_size_t *, natural_t *, vm_region_recurse_info_t, mach_msg_type_number_t *);
+
 extern int vprintf(const char *, va_list);
 
 extern int vscanf(const char *, va_list);
 
 extern int vsnprintf(char *, size_t, const char *, va_list);
+
+extern int vsnprintf_l(char *, size_t, locale_t, const char *, va_list);
 
 extern int vsprintf(char *, const char *, va_list);
 
@@ -4524,6 +6710,10 @@ extern int vwscanf(const wchar_t *, va_list);
 
 extern pid_t wait(int *);
 
+extern pid_t wait3(int *, int, struct rusage *);
+
+extern pid_t wait4(pid_t, int *, int, struct rusage *);
+
 extern int waitid(idtype_t, id_t, siginfo_t *, int);
 
 extern pid_t waitpid(pid_t, int *, int);
@@ -4546,6 +6736,8 @@ extern wchar_t *wcscpy(wchar_t *, const wchar_t *);
 
 extern size_t wcscspn(const wchar_t *, const wchar_t *);
 
+extern wchar_t *wcsdup(const wchar_t *);
+
 extern size_t wcsftime(wchar_t *, size_t, const wchar_t *, const struct tm *);
 
 extern size_t wcslen(const wchar_t *);
@@ -4555,6 +6747,8 @@ extern wchar_t *wcsncat(wchar_t *, const wchar_t *, size_t);
 extern int wcsncmp(const wchar_t *, const wchar_t *, size_t);
 
 extern wchar_t *wcsncpy(wchar_t *, const wchar_t *, size_t);
+
+extern size_t wcsnlen(const wchar_t *, size_t);
 
 extern size_t wcsnrtombs(char *, const wchar_t **, size_t, size_t, mbstate_t *);
 
@@ -4616,6 +6810,8 @@ extern wchar_t *wmemmove(wchar_t *, const wchar_t *, size_t);
 
 extern wchar_t *wmemset(wchar_t *, wchar_t, size_t);
 
+extern int wordexp(const char *, wordexp_t *, int);
+
 extern int wprintf(const wchar_t *, ...);
 
 extern ssize_t write(int, const void *, size_t);
@@ -4623,6 +6819,78 @@ extern ssize_t write(int, const void *, size_t);
 extern ssize_t writev(int, const struct iovec *, int);
 
 extern int wscanf(const wchar_t *, ...);
+
+extern int xdr_bool(XDR *, int *);
+
+extern int xdr_bytes(XDR *, char **, unsigned int *, unsigned int);
+
+extern int xdr_char(XDR *, char *);
+
+extern int xdr_double(XDR *, double *);
+
+extern int xdr_enum(XDR *, int *);
+
+extern int xdr_float(XDR *, float *);
+
+extern int xdr_hyper(XDR *, quad_t *);
+
+extern int xdr_int(XDR *, int *);
+
+extern int xdr_int16_t(XDR *, int16_t *);
+
+extern int xdr_int32_t(XDR *, int32_t *);
+
+extern int xdr_int64_t(XDR *, int64_t *);
+
+extern int xdr_long(XDR *, int *);
+
+extern int xdr_longlong_t(XDR *, quad_t *);
+
+extern int xdr_short(XDR *, short *);
+
+extern int xdr_string(XDR *, char **, unsigned int);
+
+extern int xdr_u_char(XDR *, unsigned char *);
+
+extern int xdr_u_hyper(XDR *, u_quad_t *);
+
+extern int xdr_u_int(XDR *, unsigned int *);
+
+extern int xdr_u_long(XDR *, unsigned int *);
+
+extern int xdr_u_longlong_t(XDR *, u_quad_t *);
+
+extern int xdr_u_short(XDR *, unsigned short *);
+
+extern void xdrmem_create(XDR *, char *, unsigned int, enum xdr_op);
+
+extern void xdrrec_create(XDR *, unsigned int, unsigned int, void *, int (*)(void *, void *, int), int (*)(void *, void *, int));
+
+extern void xdrstdio_create(XDR *, FILE *, enum xdr_op);
+
+#if defined(__OBJC__)
+extern void xpc_connection_cancel(xpc_connection_t __strong);
+#elif !defined(__OBJC__)
+extern void xpc_connection_cancel(xpc_connection_t);
+#endif
+
+#if defined(__OBJC__)
+extern void xpc_connection_send_barrier(xpc_connection_t __strong, dispatch_block_t __strong);
+#elif !defined(__OBJC__)
+extern void xpc_connection_send_barrier(xpc_connection_t, dispatch_block_t);
+#endif
+
+#if defined(__OBJC__)
+extern void xpc_connection_send_message_with_reply(xpc_connection_t __strong, xpc_object_t __strong, dispatch_queue_t __strong, xpc_handler_t __strong);
+#elif !defined(__OBJC__)
+extern void xpc_connection_send_message_with_reply(xpc_connection_t, xpc_object_t, dispatch_queue_t, xpc_handler_t);
+#endif
+
+#if defined(__OBJC__)
+extern void xpc_connection_set_event_handler(xpc_connection_t __strong, xpc_handler_t __strong);
+#elif !defined(__OBJC__)
+extern void xpc_connection_set_event_handler(xpc_connection_t, xpc_handler_t);
+#endif
 
 extern double y0(double);
 
@@ -4634,6 +6902,8 @@ extern _RuneLocale _DefaultRuneLocale;
 
 extern void * _NSConcreteGlobalBlock[32];
 
+extern struct mach_header __dso_handle;
+
 extern int __mb_cur_max;
 
 extern FILE *__stderrp;
@@ -4641,6 +6911,18 @@ extern FILE *__stderrp;
 extern FILE *__stdinp;
 
 extern FILE *__stdoutp;
+
+#if defined(__OBJC__)
+extern const dispatch_block_t __strong _dispatch_data_destructor_free;
+#elif !defined(__OBJC__)
+extern const dispatch_block_t _dispatch_data_destructor_free;
+#endif
+
+#if defined(__OBJC__)
+extern const dispatch_block_t __strong _dispatch_data_destructor_munmap;
+#elif !defined(__OBJC__)
+extern const dispatch_block_t _dispatch_data_destructor_munmap;
+#endif
 
 extern struct dispatch_queue_s _dispatch_main_q;
 
@@ -4658,6 +6940,10 @@ extern int optopt;
 
 extern int optreset;
 
+extern int signgam;
+
+extern long timezone;
+
 extern vm_size_t vm_page_size;
 
 #define CLOCK_MONOTONIC ((clockid_t)6)
@@ -4669,6 +6955,10 @@ extern vm_size_t vm_page_size;
 #define CLOCK_THREAD_CPUTIME_ID ((clockid_t)16)
 
 #define CLOCK_UPTIME_RAW ((clockid_t)8)
+
+#define DISPATCH_DATA_DESTRUCTOR_FREE _dispatch_data_destructor_free
+
+#define DISPATCH_DATA_DESTRUCTOR_MUNMAP _dispatch_data_destructor_munmap
 
 #define DISPATCH_SOURCE_TYPE_TIMER ((const struct dispatch_source_type_s *)&_dispatch_source_type_timer)
 
@@ -4728,7 +7018,11 @@ extern vm_size_t vm_page_size;
 
 #define WIFSIGNALED(stxmac_x) ((((int)(stxmac_x)) & 0x7f) != 0x0 && (((int)(stxmac_x)) & 0x7f) != 0x7f)
 
+#define WSTOPSIG(stxmac_x) (((((int)(stxmac_x)) >> 8) & 0xff))
+
 #define WTERMSIG(stxmac_x) ((((int)(stxmac_x)) & 0x7f))
+
+#define __DARWIN_ALIAS_C(stxmac_symbol) __asm("_" #stxmac_symbol)
 
 #if defined(__aarch64__)
 #define __darwin_arm_thread_state64_get_fp(state) ((state).__fp)

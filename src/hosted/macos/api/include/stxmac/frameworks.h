@@ -259,6 +259,10 @@ extern "C" {
 #endif
 
 #if defined(__OBJC__)
+@class NSPrinter;
+#endif
+
+#if defined(__OBJC__)
 @class NSProcessInfo;
 #endif
 
@@ -660,6 +664,8 @@ struct CGRect;
 
 struct CGSize;
 
+struct ChunkHeader;
+
 struct ComponentInstanceRecord;
 
 struct ComponentRecord;
@@ -691,6 +697,10 @@ struct Pattern;
 struct Point;
 
 struct ProcessSerialNumber;
+
+struct QElem;
+
+struct QHdr;
 
 struct Rect;
 
@@ -932,6 +942,14 @@ struct OpaqueAudioComponent {
 struct Point {
     short v;
     short h;
+};
+#pragma pack(pop)
+
+#pragma pack(push, 2)
+struct QElem {
+    struct QElem *qLink;
+    short qType;
+    short qData[1];
 };
 #pragma pack(pop)
 
@@ -1322,6 +1340,8 @@ typedef const struct __CTFontDescriptor *CTFontDescriptorRef;
 
 typedef const struct __CTFont *CTFontRef;
 
+typedef struct ChunkHeader ChunkHeader;
+
 typedef struct ComponentRecord ComponentRecord;
 
 typedef ComponentRecord *Component;
@@ -1466,6 +1486,10 @@ typedef NSString *NSDeviceDescriptionKey;
 
 #if defined(__OBJC__)
 typedef struct NSEdgeInsets NSEdgeInsets;
+#endif
+
+#if defined(__OBJC__)
+typedef NSString *NSErrorDomain;
 #endif
 
 #if defined(__OBJC__)
@@ -2153,6 +2177,10 @@ typedef enum NSPrintingPaginationMode NSPrintingPaginationMode;
 #endif
 
 #if defined(__OBJC__)
+typedef NSUInteger NSStatusItemBehavior;
+#endif
+
+#if defined(__OBJC__)
 typedef NSUInteger NSStringCompareOptions;
 #endif
 
@@ -2322,6 +2350,24 @@ typedef struct ProcessSerialNumber ProcessSerialNumber;
 
 typedef char *Ptr;
 
+typedef Ptr *Handle;
+
+typedef struct QElem QElem;
+
+typedef QElem *QElemPtr;
+
+#pragma pack(push, 2)
+struct QHdr {
+    volatile short qFlags;
+    volatile QElemPtr qHead;
+    volatile QElemPtr qTail;
+};
+#pragma pack(pop)
+
+typedef struct QHdr QHdr;
+
+typedef QHdr *QHdrPtr;
+
 typedef struct Rect Rect;
 
 #pragma pack(push, 2)
@@ -2470,6 +2516,13 @@ struct AudioBufferList {
     UInt32 mNumberBuffers;
     AudioBuffer mBuffers[1];
 };
+
+#pragma pack(push, 2)
+struct ChunkHeader {
+    UInt32 ckID;
+    SInt32 ckSize;
+};
+#pragma pack(pop)
 
 #pragma pack(push, 2)
 struct ProcessSerialNumber {
@@ -3385,6 +3438,8 @@ extern CTFontDescriptorRef CTFontDescriptorCreateMatchingFontDescriptor(CTFontDe
 
 extern CTFontDescriptorRef CTFontDescriptorCreateWithAttributes(CFDictionaryRef);
 
+extern void Enqueue(QElemPtr, QHdrPtr);
+
 extern OSErr GetCurrentProcess(ProcessSerialNumber *);
 
 extern OSErr GetCurrentThread(ThreadID *);
@@ -3927,6 +3982,7 @@ extern const double_t pi;
 - (BOOL)respondsToSelector:(SEL)arg0;
 - (instancetype)retain;
 - (instancetype)self;
+- (struct _NSZone *)zone;
 @end
 #endif
 
@@ -4265,6 +4321,24 @@ extern const double_t pi;
 #endif
 
 #if defined(__OBJC__)
+@protocol OS_dispatch_data <OS_dispatch_object>
+@optional
+@end
+#endif
+
+#if defined(__OBJC__)
+@protocol OS_dispatch_group <OS_dispatch_object>
+@optional
+@end
+#endif
+
+#if defined(__OBJC__)
+@protocol OS_dispatch_io <OS_dispatch_object>
+@optional
+@end
+#endif
+
+#if defined(__OBJC__)
 @protocol OS_dispatch_queue <OS_dispatch_object>
 @optional
 @end
@@ -4296,6 +4370,12 @@ extern const double_t pi;
 
 #if defined(__OBJC__)
 @protocol OS_dispatch_source <OS_dispatch_object>
+@optional
+@end
+#endif
+
+#if defined(__OBJC__)
+@protocol OS_xpc_object <NSObject>
 @optional
 @end
 #endif
@@ -4615,6 +4695,7 @@ __attribute__((objc_root_class))
 #if defined(__OBJC__)
 @interface NSError : NSObject <NSCopying, NSSecureCoding>
 @property (readonly, atomic) NSInteger code;
+@property (readonly, copy, atomic) NSErrorDomain domain;
 @property (readonly, copy, atomic) NSString *localizedDescription;
 @property (readonly, copy, atomic) NSDictionary<NSErrorUserInfoKey,id> *userInfo;
 @end
@@ -4886,6 +4967,7 @@ __attribute__((objc_root_class))
 @property (readwrite, assign, unsafe_unretained, atomic) NSPrintingPaginationMode horizontalPagination;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isHorizontallyCentered) BOOL horizontallyCentered;
 @property (readwrite, assign, unsafe_unretained, atomic) NSPaperOrientation orientation;
+@property (readwrite, copy, atomic) NSPrinter *printer;
 @property (class, readwrite, strong, atomic) NSPrintInfo *sharedPrintInfo;
 @property (readwrite, assign, unsafe_unretained, atomic) NSPrintingPaginationMode verticalPagination;
 @property (readwrite, assign, unsafe_unretained, atomic, getter=isVerticallyCentered) BOOL verticallyCentered;
@@ -5038,6 +5120,7 @@ __attribute__((objc_root_class))
 
 #if defined(__OBJC__)
 @interface NSStatusItem : NSObject
+@property (readwrite, assign, unsafe_unretained, atomic) NSStatusItemBehavior behavior;
 @property (readonly, strong, atomic) NSStatusBarButton *button;
 @property (readwrite, assign, unsafe_unretained, atomic) CGFloat length;
 @property (readwrite, strong, atomic) NSMenu *menu;
@@ -5411,6 +5494,7 @@ __attribute__((objc_root_class))
 @property (readwrite, copy, atomic) NSUserInterfaceItemIdentifier identifier;
 @property (readwrite, copy, atomic) NSString *message;
 @property (readwrite, copy, atomic) NSString *nameFieldStringValue;
+@property (readwrite, copy, atomic) NSString *prompt;
 @property (readwrite, copy, atomic) NSString *title;
 - (void)beginSheetModalForWindow:(NSWindow * __strong)arg0 completionHandler:(void (^ __strong)(NSModalResponse))arg1;
 - (void)beginWithCompletionHandler:(void (^ __strong)(NSModalResponse))arg0;
