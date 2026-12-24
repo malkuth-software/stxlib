@@ -2,7 +2,6 @@
 enumerator UNAuthorizationOptionAnnouncement: no value observed
 enumerator UNNotificationCategoryOptionAllowAnnouncement: no value observed
 enumerator UNNotificationCategoryOptionAllowInCarPlay: no value observed
-facts probe on arm64: stxmac_p("macro:OS_LOG_DEFAULT", (const void *)(OS_LOG_DEFAULT)); does not compile
 facts probe on arm64: stxmac_u("align:memory_reader_t", alignof(memory_reader_t), 0); does not compile
 facts probe on arm64: stxmac_u("align:print_task_printer_t", alignof(print_task_printer_t), 0); does not compile
 facts probe on arm64: stxmac_u("align:vm_range_recorder_t", alignof(vm_range_recorder_t), 0); does not compile
@@ -18,7 +17,6 @@ facts probe on arm64: stxmac_u("offset:vm_range_recorder_t:size", __builtin_offs
 facts probe on arm64: stxmac_u("size:memory_reader_t", sizeof(memory_reader_t), 0); does not compile
 facts probe on arm64: stxmac_u("size:print_task_printer_t", sizeof(print_task_printer_t), 0); does not compile
 facts probe on arm64: stxmac_u("size:vm_range_recorder_t", sizeof(vm_range_recorder_t), 0); does not compile
-facts probe on x86_64: stxmac_p("macro:OS_LOG_DEFAULT", (const void *)(OS_LOG_DEFAULT)); does not compile
 facts probe on x86_64: stxmac_u("align:memory_reader_t", alignof(memory_reader_t), 0); does not compile
 facts probe on x86_64: stxmac_u("align:print_task_printer_t", alignof(print_task_printer_t), 0); does not compile
 facts probe on x86_64: stxmac_u("align:vm_range_recorder_t", alignof(vm_range_recorder_t), 0); does not compile
@@ -1670,7 +1668,6 @@ macro MIN: function-like, and FORMS has none of ours
 macro NS_ASSUME_NONNULL_BEGIN: no expression by itself (a member name, a keyword or an attribute)
 macro NS_ASSUME_NONNULL_END: no expression by itself (a member name, a keyword or an attribute)
 macro NS_VALID_UNTIL_END_OF_SCOPE: no expression by itself (a member name, a keyword or an attribute)
-macro OS_LOG_DEFAULT: pointer
 macro UINT16_C: function-like, and FORMS has none of ours
 macro UINT32_C: function-like, and FORMS has none of ours
 macro UINT64_C: function-like, and FORMS has none of ours
@@ -1711,10 +1708,8 @@ macro st_mtime: no expression by itself (a member name, a keyword or an attribut
 macro x86_THREAD_STATE32: int
 macro x86_THREAD_STATE64: int
 macro xdr_destroy: function-like, and FORMS has none of ours
-pre probe on arm64: stxmac_p("macro:OS_LOG_DEFAULT", (const void *)(OS_LOG_DEFAULT)); does not compile
 pre probe on arm64: stxmac_u("macro:x86_THREAD_STATE32", (__UINT64_TYPE__)(x86_THREAD_STATE32), (x86_THREAD_STATE32) < 0); does not compile
 pre probe on arm64: stxmac_u("macro:x86_THREAD_STATE64", (__UINT64_TYPE__)(x86_THREAD_STATE64), (x86_THREAD_STATE64) < 0); does not compile
-pre probe on x86_64: stxmac_p("macro:OS_LOG_DEFAULT", (const void *)(OS_LOG_DEFAULT)); does not compile
 pre probe on x86_64: stxmac_u("macro:ARM_THREAD_STATE64", (__UINT64_TYPE__)(ARM_THREAD_STATE64), (ARM_THREAD_STATE64) < 0); does not compile
 pre probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_fp", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_fp(k), 0); } does not compile
 pre probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_pc", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_pc(k), 0); } does not compile

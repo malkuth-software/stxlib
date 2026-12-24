@@ -1538,6 +1538,7 @@
    "_dyld_register_func_for_remove_image": "__dyld_register_func_for_remove_image",
    "_exit": "__exit",
    "_longjmp": "__longjmp",
+   "_os_log_default": "__os_log_default",
    "_os_log_error_impl": "__os_log_error_impl",
    "_os_log_impl": "__os_log_impl",
    "_setjmp": "__setjmp",
@@ -15039,6 +15040,11 @@
     "int",
     32
    ],
+   "macro:OS_LOG_DEFAULT": [
+    "pointer",
+    "_os_log_default",
+    0
+   ],
    "macro:O_APPEND": [
     "int",
     8
@@ -25380,7 +25386,7 @@
   },
   "OS_LOG_DEFAULT": {
    "domain": "system",
-   "kind": "pointer"
+   "kind": "object"
   },
   "O_APPEND": {
    "domain": "system",
@@ -28584,6 +28590,7 @@
    "_dyld_register_func_for_remove_image": "__dyld_register_func_for_remove_image",
    "_exit": "__exit",
    "_longjmp": "__longjmp",
+   "_os_log_default": "__os_log_default",
    "_os_log_error_impl": "__os_log_error_impl",
    "_os_log_impl": "__os_log_impl",
    "_setjmp": "__setjmp",
@@ -43212,6 +43219,11 @@
    "macro:NSIG": [
     "int",
     32
+   ],
+   "macro:OS_LOG_DEFAULT": [
+    "pointer",
+    "_os_log_default",
+    0
    ],
    "macro:O_APPEND": [
     "int",

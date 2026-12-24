@@ -1,7 +1,7 @@
 {
  "command": "python3 -I tools/macos_api/generate.py",
  "compiler": "Homebrew clang version 23.1.7",
- "generator_commit": "c70cb5e05b6d01bb034d56743d556f43cced39b7",
+ "generator_commit": "c9b6dc460d64d7316b15dd87d03059b810d4e86c",
  "generator_tree_dirty": false,
  "host": {
   "machine": "arm64",
@@ -10,8 +10,8 @@
  "inputs": {
   "tools/macos_api/PIN.json": "db9bae010add7210f30870fe711db4dad16ac51c7f5d9bcd279d99d97a6bca95",
   "tools/macos_api/ast_stream.py": "0c5fe5be89e03640e3f6928fbaf6ccb210955edf96beb6f0dfc56ff501723ba9",
-  "tools/macos_api/emit.py": "32feb5d4eaf5d9b55eb73105c9d6ae18f243b009746a0e453d032b71757db101",
-  "tools/macos_api/generate.py": "a07d535772b367fe92bc0a4e167b0a7a89052061ca691f1269276c16dcb2ad70",
+  "tools/macos_api/emit.py": "25fcef654c5dad81a8ba931a338de1da48b21115fb555c1bfe18bfbb5a0f0e27",
+  "tools/macos_api/generate.py": "7d71b02d5b1c67fa12b7b16236bb523e6aa6dfdf899fbea3c7c066496f386f11",
   "tools/macos_api/model.py": "646ba20bc1aa74bbdd523bd5b2be8ed2f10fb168185de43469821bfb6c1896f6",
   "tools/macos_api/probes.py": "6e8aac7d1149a007dbb80cc295a1fdfd230d10b00f92d2fc1822805064797272",
   "tools/macos_api/roots.txt": "b8f6b7c18eef2df8cc99afe80bb1a48adc4aa8638c33a5fb3c42da8f27d8604e",
@@ -21,9 +21,9 @@
  "method": "Go method: facts observed by our generator on our own Mac against the installed SDK (CrossCompileOSX provenance/policy.json, amendment_4)",
  "minimum_macos": "14.0",
  "outputs": {
-  "check/facts_check.mm": "44c1d6a3249414585d024f9dc46707aa76a135ee2fb5c4dc8fa137515fd6989c",
+  "check/facts_check.mm": "92f4ebf39b2a4ee6fdc62766c8a79feae1d8448b46256f0835c3770ae061eadb",
   "check/layout_check.mm": "e6afead31a40a528e7968c92a2afef16b9e3df49b3e29b2080f9a627948f0155",
-  "facts.json": "f31fc0acd7acdccf15e508406274de5b23f81cdb964e74f1a8c34d150037f78a",
+  "facts.json": "d1eadd335d8252955270737a6104412c5e161591827ef85ba058b65735490a4f",
   "frameworks/AppKit.framework/INSTALL_NAME": "4a1d7f82e3ef23946ae6c98c1aa3f0f0a4f7977bb9d4430c673487d20c145659",
   "frameworks/ApplicationServices.framework/INSTALL_NAME": "f80ce4ffcbb608dd9b78c9dfe4eab1145223a39b83cd7af2de0d99b7b64076bc",
   "frameworks/AudioToolbox.framework/INSTALL_NAME": "c064e24b1ccb7d1cae79525d018a8cada92e25f06f41d55fdf8b4ceda06453e9",
@@ -40,7 +40,7 @@
   "frameworks/QuartzCore.framework/INSTALL_NAME": "b4df44d3ea34c744d4968ccf9dfa8bd40c8139204768ceffa505308adcbe6b5c",
   "frameworks/UniformTypeIdentifiers.framework/INSTALL_NAME": "037382c0f0261143bf3f4bf239b6295b8c10b189dd393310cb3606ca5f40b3cb",
   "frameworks/UserNotifications.framework/INSTALL_NAME": "c37e15ed0761cf0c200449ef8827b2d93186011ca055c4957647048dd40ab508",
-  "generated_report.txt": "de61e1ae7c814c6bc4ed4fa7e4f0f4051ebe553fcb6991477b823802e99643a1",
+  "generated_report.txt": "57c196a74a3b6c07e67aa3541d31644a16e3347e0e247a2f6d18f98753646205",
   "include/AppKit/AppKit.h": "0861e78aed0bba2d0bd18d2ad8b32259cd5b20cb4335dc88e1071d2338c03d97",
   "include/AudioToolbox/AudioToolbox.h": "e40e128f2bee2fc05124e47e5fcdb1abd048a15246b82e033740b0b409f91ef5",
   "include/Availability.h": "075712d8be9a1b39215e243e49ba4310f51e51aa54852451b65e11f979ba292a",
@@ -138,7 +138,7 @@
   "include/string.h": "b1f9e8020c03fe47e0cca257b3efd4cb20d21fbf251401675359a027d9cd9272",
   "include/strings.h": "33ba2a2abf58c6ad8bbb01cfb5c7d9dbd9d76699c59bf7511e31adf817bb86b7",
   "include/stxmac/frameworks.h": "eb9684b6577f601ab3e88f60f92d0eb87ec451ae81da7a866fa83e352b3f833b",
-  "include/stxmac/system.h": "cfbc399ef1308142c9a99a52873277129bb1db9f54f1cd22d9941218a1963d09",
+  "include/stxmac/system.h": "54683df48b24622856eb6fb1aaa8863944bf9824ef8c01b41c69f091024b35ad",
   "include/sys/_types/_mbstate_t.h": "144a71b292993360111aca228315b87fa06eedf0488f732f07d9b56530a3a601",
   "include/sys/cdefs.h": "d4006f1458cd383d8a8f238ba276df9d14391f017bd73263f89d34900e4f71d4",
   "include/sys/disk.h": "835240c78b6cef7d82ec4cb147c5577ca96ab4dca29bc7bdc1f74f1b2d568074",
@@ -193,7 +193,7 @@
   "include/xlocale.h": "986f1e17ff644c7345d6cf7fd57610a64e394ba6b323cd25980679374f4254f2",
   "include/xpc/xpc.h": "6cb410234a3befabdb958def14b2a566aa7e4fd1bd170176f3c01bf9a56e5bf5",
   "include/zlib.h": "67f3e8bbe0bb911d3c3d9f13e65b89f77867766e418fc018e182eee705c75c2b",
-  "install_names.json": "8f57ad8f9e809963c362be0c195f7a775020d09dde5eeef17186b7cf8060886f"
+  "install_names.json": "e57db809c5b5e81b5f575663808daacd2c97d07beac4e30ebc6c01a51597e73e"
  },
  "sdk_build": "24E241",
  "sdk_version": "15.4",

@@ -326,9 +326,7 @@ struct objc_object;
 struct objc_selector;
 #endif
 
-#if !defined(__OBJC__)
 struct os_log_s;
-#endif
 
 struct os_unfair_lock_s;
 
@@ -2284,10 +2282,8 @@ struct objc_selector {
 };
 #endif
 
-#if !defined(__OBJC__)
 struct os_log_s {
 };
-#endif
 
 struct pgrp {
 };
@@ -6981,6 +6977,8 @@ extern struct dispatch_queue_s _dispatch_main_q;
 
 extern const struct dispatch_source_type_s _dispatch_source_type_timer;
 
+extern struct os_log_s _os_log_default;
+
 extern mach_port_t mach_task_self_;
 
 extern char *optarg;
@@ -7014,6 +7012,12 @@ extern vm_size_t vm_page_size;
 #define DISPATCH_DATA_DESTRUCTOR_MUNMAP _dispatch_data_destructor_munmap
 
 #define DISPATCH_SOURCE_TYPE_TIMER ((const struct dispatch_source_type_s *)&_dispatch_source_type_timer)
+
+#if defined(__OBJC__)
+#define OS_LOG_DEFAULT ((__bridge os_log_t)(void *)&_os_log_default)
+#elif !defined(__OBJC__)
+#define OS_LOG_DEFAULT ((os_log_t)&_os_log_default)
+#endif
 
 #define PAGE_SIZE vm_page_size
 

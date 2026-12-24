@@ -235,6 +235,7 @@ int main(void) {
     stxmac_ps("macro:DISPATCH_SOURCE_TYPE_TIMER", (const void *)(DISPATCH_SOURCE_TYPE_TIMER));
     stxmac_ps("macro:LC_C_LOCALE", (const void *)(LC_C_LOCALE));
     stxmac_ps("macro:MAP_FAILED", (const void *)(MAP_FAILED));
+    stxmac_ps("macro:OS_LOG_DEFAULT", (__bridge const void *)(OS_LOG_DEFAULT));
     stxmac_ps("macro:PAGE_SIZE", (const void *)&(PAGE_SIZE));
     stxmac_ps("macro:RTLD_DEFAULT", (const void *)(RTLD_DEFAULT));
     stxmac_ps("macro:RTLD_NEXT", (const void *)(RTLD_NEXT));
