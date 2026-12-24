@@ -521,6 +521,14 @@ class Run:
         typed, types, strings, aliases, lvalues = self.classify_candidates(candidates)
         work = self.work
         arch = self.pin['architectures'][0]
+        # Which pointer-typed macros are Objective-C objects is observed, not read from the type's
+        # spelling (ARC writes `__strong`, protocols write `<...>`): under ARC only a retainable
+        # object pointer takes a __bridge cast.
+        pointers = sorted(name for name in typed if name not in strings and name not in aliases and name not in lvalues
+                          and '*' in types.get(name, ('', ''))[1])
+        bridged = set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'ob',
+                                   {name: 'const void *stxmac_ob_%s = (__bridge const void *)(%s);' % (name, name)
+                                    for name in pointers})) if pointers else set()
         self.classes = {}
         for name in sorted(typed):
             qualified, canonical = types.get(name, ('', ''))
@@ -539,11 +547,16 @@ class Run:
                 entry['kind'] = 'enum'
             elif entry['canonical'] in ('double', 'float'):
                 entry['kind'] = 'float'
-            elif '*' in entry['canonical'] and '@' not in qualified and not is_objc_object(entry['canonical'], objc_model):
-                entry['kind'] = 'pointer'
-            elif '*' in entry['canonical'] and is_objc_object(entry['canonical'], objc_model):
-                # An Objective-C object a library exports (OS_LOG_DEFAULT): its address, bridged.
-                entry['kind'] = 'object'
+            elif pointer_kind(name, entry['canonical'], qualified, bridged, objc_model):
+                entry['kind'] = pointer_kind(name, entry['canonical'], qualified, bridged, objc_model)
+                if entry['kind'] == 'object':
+                    # An Objective-C object a library exports (OS_LOG_DEFAULT): its address, bridged,
+                    # as the typedef that names its type in C++ too.
+                    spelling = object_typedef(entry['type'], objc_model, self.tokens)
+                    if not spelling:
+                        self.report.append('macro %s: an object of type %s, which no typedef names' % (name, qualified))
+                        continue
+                    entry['type'] = spelling
             else:
                 self.report.append('macro %s: type %s, not a value we spell' % (name, qualified))
                 continue
@@ -1386,6 +1399,33 @@ def is_integral(canonical: str) -> bool:
     words = canonical.replace('const ', '').strip()
     return words in emit.SUFFIX or words in ('char', 'signed char', 'unsigned char', 'short', 'unsigned short',
                                              'bool', '_Bool') or words.startswith('enum ')
+
+
+OWNERSHIP = re.compile(r'\b__(?:strong|weak|unsafe_unretained|autoreleasing)\b')
+
+
+def pointer_kind(name: str, canonical: str, qualified: str, bridged: set, built: model_module.Model) -> str:
+    """'object' for a macro whose value took the bridged cast (an Objective-C object's address),
+    whatever the spelling; 'pointer' for another pointer; '' for no pointer."""
+    if '*' not in canonical:
+        return ''
+    if name in bridged or is_objc_object(OWNERSHIP.sub('', canonical), built):
+        return 'object'
+    return 'pointer' if '@' not in qualified else ''
+
+
+def object_typedef(spelling: str, built: model_module.Model, tokens: set) -> str:
+    """The typedef name an object macro's type is written with: the spelling itself without ARC's
+    ownership, when it is a typedef; else the typedef of that type our sources use (then any, by
+    name); '' when none names it."""
+    plain = re.sub(r'\s+', ' ', OWNERSHIP.sub('', spelling)).strip()
+    if plain in built.typedefs:
+        return plain
+    flat = plain.replace(' ', '')
+    names = sorted(name for name, entry in built.typedefs.items()
+                   if re.sub(r'\s+', '', OWNERSHIP.sub('', entry['type'])) == flat)
+    names.sort(key=lambda item: item not in tokens)
+    return names[0] if names else ''
 
 
 def is_objc_object(canonical: str, built: model_module.Model) -> bool:

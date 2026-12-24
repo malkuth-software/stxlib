@@ -477,6 +477,30 @@ class FormTests(unittest.TestCase):
         built.add(record('other', [('__also', handler + ' *')], record_id='0x22'), '/usr/include/x.h')
         self.assertEqual(generate.cleanup_names(built, form), {})
 
+    def test_a_pointer_macro_whose_value_is_an_object_goes_the_object_way(self):
+        built = model.Model()
+        built.classes['NSObject'] = {}
+        built.typedefs['os_log_t'] = {'name': 'os_log_t', 'type': 'NSObject<OS_os_log> *', 'file': '', 'tag_id': ''}
+        built.typedefs['other_t'] = {'name': 'other_t', 'type': 'NSObject<OS_os_log> *', 'file': '', 'tag_id': ''}
+        # The bridged cast compiled: an object, whatever ARC and protocols did to the spelling.
+        for canonical, qualified in (('NSObject<OS_os_log> *__strong', '__strong os_log_t'),
+                                     ('struct os_log_s *', 'os_log_t'), ('id *', 'id')):
+            self.assertEqual(generate.pointer_kind('OS_LOG_DEFAULT', canonical, qualified, {'OS_LOG_DEFAULT'}, built),
+                             'object', canonical)
+        # Not bridged: a C pointer stays a pointer; a spelling that is plainly an object is one still.
+        self.assertEqual(generate.pointer_kind('P', 'struct os_log_s *', 'os_log_t', set(), built), 'pointer')
+        self.assertEqual(generate.pointer_kind('P', 'NSObject<OS_os_log> *__strong', 'os_log_t', set(), built), 'object')
+        self.assertEqual(generate.pointer_kind('N', 'int', 'int', {'N'}, built), '')
+        # Its type is written as a typedef C++ can name too: the one our sources use first.
+        self.assertEqual(generate.object_typedef('__strong os_log_t', built, set()), 'os_log_t')
+        self.assertEqual(generate.object_typedef('NSObject<OS_os_log> *__strong', built, {'os_log_t'}), 'os_log_t')
+        self.assertEqual(generate.object_typedef('NSObject<OS_os_log> *', built, {'other_t'}), 'other_t')
+        self.assertEqual(generate.object_typedef('NSObject<OS_nothing> *', built, set()), '')
+        self.assertEqual(emit.object_macro_text('OS_LOG_DEFAULT', 'os_log_t', '_os_log_default', 'objc'),
+                         '#define OS_LOG_DEFAULT ((__bridge os_log_t)(void *)&_os_log_default)')
+        self.assertEqual(emit.object_macro_text('OS_LOG_DEFAULT', 'os_log_t', '_os_log_default', 'plain'),
+                         '#define OS_LOG_DEFAULT ((os_log_t)&_os_log_default)')
+
     def test_protocol_qualified_objects_are_objects(self):
         built = model.Model()
         built.classes['NSObject'] = {}

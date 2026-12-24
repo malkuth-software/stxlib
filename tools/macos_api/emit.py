@@ -572,11 +572,8 @@ class Emitter:
         elif kind == 'object' and value is not None and value[0] == 'pointer' and value[2] and not value[3] \
                 and '<' not in classification['type']:
             # A typedef name only: a protocol-qualified spelling names no type in C++.
-            # An exported Objective-C object: its address, bridged where the type is an object pointer.
-            bridge = '(__bridge %s)(void *)' % classification['type'] if self.language == 'objc' else \
-                '(%s)' % classification['type']
-            self.add(Block('macro-symbol', name, '#define %s (%s&%s)' % (name, bridge, value[2]),
-                           {('variable', value[2])}, domain))
+            self.add(Block('macro-symbol', name, object_macro_text(name, classification['type'], value[2], self.language),
+                           {('variable', value[2]), ('typedef', classification['type'])}, domain))
         elif kind == 'alias':
             symbol = classification['symbol']
             self.add(Block('macro-symbol', name, '#define %s %s' % (name, symbol), {('variable', symbol)}, domain))
@@ -589,6 +586,13 @@ class Emitter:
                            {('record', classification['record'])}, domain))
         else:
             self.gaps.append('macro %s: %s' % (name, kind))
+
+
+def object_macro_text(name: str, spelling: str, symbol: str, language: str) -> str:
+    """An exported Objective-C object's macro: its address as the object type, bridged in
+    Objective-C (where the type is an object pointer), a plain cast in C and C++."""
+    cast = '(__bridge %s)(void *)' % spelling if language == 'objc' else '(%s)' % spelling
+    return '#define %s (%s&%s)' % (name, cast, symbol)
 
 
 def member_sort_key(member: dict) -> tuple:
