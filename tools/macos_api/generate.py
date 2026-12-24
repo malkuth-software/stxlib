@@ -518,34 +518,8 @@ class Run:
         candidates = sorted(name for name, info in self.macro_info.items()
                             if name in self.tokens and name not in predefined and not info['function_like'] and name not in declared
                             and model_module.domain_of(info['file']) != 'resource' and name not in FORMS)
-        # Each architecture classifies what the ones before it could not: a macro of one
-        # architecture's headers only (x86_THREAD_STATE64) is classified where it is defined, and its
-        # value is taken per architecture with the rest (emit.merge conditions it).
+        typed, types, strings, aliases, lvalues = self.classify_candidates(candidates)
         work = self.work
-        typed, types, strings, aliases, lvalues = set(), {}, set(), set(), set()
-        for arch in self.pin['architectures']:
-            remaining = [name for name in candidates if name not in typed]
-            if not remaining:
-                break
-            found = set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'mt-' + arch,
-                                     {name: 'auto stxmac_mt_%s = (%s);' % (name, name) for name in remaining}))
-            if not found:
-                continue
-            types.update(probes.declared_types(self.toolchain, arch, 'objc', self.umbrella, work, 'mt-' + arch,
-                                               {name: 'auto stxmac_mt_%s = (%s);' % (name, name) for name in found}))
-            # A string literal is an lvalue too, so the literals are told apart first.
-            found_strings = set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'st-' + arch,
-                                             {name: 'constexpr const char stxmac_st_%s[] = %s;' % (name, name)
-                                              for name in found}))
-            found_aliases = set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'la-' + arch,
-                                             {name: 'constexpr const void *stxmac_la_%s = &(%s);' % (name, name)
-                                              for name in found - found_strings}))
-            lvalues |= set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'lf-' + arch,
-                                        {name: 'void *stxmac_lf_%s() { return (void *)&(%s); }' % (name, name)
-                                         for name in found - found_strings - found_aliases}))
-            typed |= found
-            strings |= found_strings
-            aliases |= found_aliases
         arch = self.pin['architectures'][0]
         self.classes = {}
         for name in sorted(typed):
@@ -610,6 +584,44 @@ class Run:
             self.classes[name] = {'domain': model_module.domain_of(self.macro_info[name]['file']),
                                   'kind': 'member', 'record': '%s %s' % (record.tag, record.name),
                                   'record_name': record.name, 'type': '', 'canonical': ''}
+
+    def classify_candidates(self, candidates: list) -> tuple:
+        """(typed, types, strings, aliases, lvalues) of the candidate macros, each classified on the
+        first architecture where it is an expression: a later one asks only what the earlier left,
+        and never replaces a type an earlier one found."""
+        # Each architecture classifies what the ones before it could not: a macro of one
+        # architecture's headers only (x86_THREAD_STATE64) is classified where it is defined, and its
+        # value is taken per architecture with the rest (emit.merge conditions it).
+        work = self.work
+        typed, types, strings, aliases, lvalues = set(), {}, set(), set(), set()
+        for arch in self.pin['architectures']:
+            remaining = [name for name in candidates if name not in typed]
+            if not remaining:
+                break
+            found = set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'mt-' + arch,
+                                     {name: 'auto stxmac_mt_%s = (%s);' % (name, name) for name in remaining}))
+            if not found:
+                continue
+            # declared_types reads the variables stxmac_<name>_*: the name is the lines' prefix, `mt`.
+            # Only this round's names are asked, so an earlier architecture's types stay.
+            observed = probes.declared_types(self.toolchain, arch, 'objc', self.umbrella, work, 'mt',
+                                             {name: 'auto stxmac_mt_%s = (%s);' % (name, name) for name in found})
+            for name, value in observed.items():
+                types.setdefault(name, value)
+            # A string literal is an lvalue too, so the literals are told apart first.
+            found_strings = set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'st-' + arch,
+                                             {name: 'constexpr const char stxmac_st_%s[] = %s;' % (name, name)
+                                              for name in found}))
+            found_aliases = set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'la-' + arch,
+                                             {name: 'constexpr const void *stxmac_la_%s = &(%s);' % (name, name)
+                                              for name in found - found_strings}))
+            lvalues |= set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'lf-' + arch,
+                                        {name: 'void *stxmac_lf_%s() { return (void *)&(%s); }' % (name, name)
+                                         for name in found - found_strings - found_aliases}))
+            typed |= found
+            strings |= found_strings
+            aliases |= found_aliases
+        return typed, types, strings, aliases, lvalues
 
     # --- 3. values that decide the selection ------------------------------------------------------------
     def macro_statements(self) -> list:
@@ -1602,6 +1614,31 @@ def generate(root: pathlib.Path, work: pathlib.Path, sdk: str) -> tuple['Run', d
     return run_, run_.emit(root / run_.pin['output'])
 
 
+MACRO_DEFINITION = re.compile(r'^#\s*define\s+([A-Za-z_][A-Za-z0-9_]*)', re.MULTILINE)
+# The two headers whose macros a run must keep (lost_macros).
+KEPT_HEADERS = ('include/stxmac/system.h', 'include/stxmac/frameworks.h')
+EMPTY_TYPE = re.compile(r'^macro ([A-Za-z_][A-Za-z0-9_]*): type , not a value we spell$')
+
+
+def lost_macros(previous: dict, files: dict, report: list, tokens: set) -> list:
+    """Macros the previous tree's system.h and frameworks.h define that the new ones do not, with no
+    reason: no report line names them (an empty type is no reason, a failed probe), and our sources
+    still use them. A run that loses one fails, naming them."""
+    before = set()
+    for path in KEPT_HEADERS:
+        before |= set(MACRO_DEFINITION.findall(previous.get(path, '')))
+    after = set()
+    for path in KEPT_HEADERS:
+        after |= set(MACRO_DEFINITION.findall(files.get(path, '')))
+    reasoned = set()
+    word = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
+    for line in report:
+        if EMPTY_TYPE.match(line):
+            continue
+        reasoned |= set(word.findall(line))
+    return sorted(name for name in before - after if name not in reasoned and name in tokens)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--root', default=str(HERE.parents[1]))
@@ -1622,6 +1659,12 @@ def main() -> int:
     pin = json.loads((HERE / 'PIN.json').read_text(encoding='utf-8'))
     run_, files = generate(root, work, arguments.sdk or pin['sdk'])
     out = root / pin['output']
+    previous = {path: (out / path).read_text(encoding='utf-8') for path in KEPT_HEADERS if (out / path).is_file()}
+    lost = lost_macros(previous, files, run_.report, run_.tokens)
+    if lost:
+        print('generate: %d macros the previous tree emitted are gone with no reason in the report: %s'
+              % (len(lost), ' '.join(lost)), file=sys.stderr)
+        return 1
     command = ['python3', '-I', 'tools/macos_api/generate.py'] + (['--check'] if arguments.check else [])
     if arguments.check:
         differences = []

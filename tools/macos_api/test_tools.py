@@ -484,6 +484,58 @@ class FormTests(unittest.TestCase):
         self.assertTrue(generate.is_objc_object('NSObject *', built))
         self.assertFalse(generate.is_objc_object('struct os_log_s *', built))
 
+    def test_a_later_architecture_never_replaces_a_classification(self):
+        calls = []
+
+        defined = {'arm64': {'AF_INET': ('int', 'int'), 'BUFSIZ': ('int', 'int')},
+                   'x86_64': {'AF_INET': ('int', 'int'), 'BUFSIZ': ('int', 'int'), 'x86_THREAD_STATE64': ('int', 'int')}}
+
+        def trial(toolchain, arch, language, umbrella, work, name, candidates, **_):
+            calls.append((arch, name, sorted(candidates)))
+            if name.startswith('mt-'):
+                return {key: text for key, text in candidates.items() if key in defined[arch]}
+            return {}
+
+        def declared_types(toolchain, arch, language, umbrella, work, name, lines):
+            self.assertEqual(name, 'mt')
+            # What the dump gives for names asked and not: only the asked ones, by the lines' prefix.
+            for key, text in lines.items():
+                self.assertIn('stxmac_%s_%s' % (name, key), text)
+            return {key: defined[arch][key] for key in lines}
+
+        run = generate.Run.__new__(generate.Run)
+        run.toolchain, run.umbrella, run.work = None, None, pathlib.Path('/w')
+        run.pin = {'architectures': ['arm64', 'x86_64']}
+        run.report = []
+        original = (probes.trial, probes.declared_types)
+        probes.trial, probes.declared_types = trial, declared_types
+        try:
+            typed, types = run.classify_candidates(['AF_INET', 'BUFSIZ', 'x86_THREAD_STATE64'])[:2]
+        finally:
+            probes.trial, probes.declared_types = original
+        self.assertEqual(typed, {'AF_INET', 'BUFSIZ', 'x86_THREAD_STATE64'})
+        self.assertEqual(types, {'AF_INET': ('int', 'int'), 'BUFSIZ': ('int', 'int'), 'x86_THREAD_STATE64': ('int', 'int')})
+        # The second architecture is asked only what the first left.
+        self.assertIn(('x86_64', 'mt-x86_64', ['x86_THREAD_STATE64']), calls)
+        # And when it classifies nothing new, the first one's stand.
+        defined['x86_64'] = {}
+        probes.trial, probes.declared_types = trial, declared_types
+        try:
+            typed, types = run.classify_candidates(['AF_INET', 'BUFSIZ'])[:2]
+        finally:
+            probes.trial, probes.declared_types = original
+        self.assertEqual(types, {'AF_INET': ('int', 'int'), 'BUFSIZ': ('int', 'int')})
+
+    def test_a_run_that_loses_macros_without_a_reason_fails(self):
+        previous = {'include/stxmac/system.h': '#define AF_INET 2\n#define BUFSIZ 1024\n#define GONE 1\n#define UNUSED 3\n',
+                    'include/stxmac/frameworks.h': '#define kIOReturnSuccess 0\n'}
+        files = {'include/stxmac/system.h': '#define AF_INET 2\n', 'include/stxmac/frameworks.h': ''}
+        report = ['macro BUFSIZ: type , not a value we spell', 'macro GONE: function-like, and FORMS has none of ours']
+        tokens = {'AF_INET', 'BUFSIZ', 'GONE', 'kIOReturnSuccess'}
+        self.assertEqual(generate.lost_macros(previous, files, report, tokens), ['BUFSIZ', 'kIOReturnSuccess'])
+        self.assertEqual(generate.lost_macros(previous, previous, [], tokens), [])
+        self.assertEqual(generate.lost_macros({}, files, [], tokens), [])
+
     def test_no_form_for_arithmetic(self):
         self.assertIsNone(generate.solve_field_function([(x * 3) & 0xffff for x in range(65536)]))
 
