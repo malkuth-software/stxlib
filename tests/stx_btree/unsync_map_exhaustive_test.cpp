@@ -754,6 +754,7 @@ void run_internal_boundary(const char* const label, const InternalScenario scena
     std::size_t trials = 0;
     std::size_t steps = 0;
     std::size_t boundary_state = 0;
+    std::size_t states_tried = 0;
     while (true) {
         const Picture before = picture_of(base);
         bool reached = events.internal_took_from_left > 0;
@@ -775,6 +776,7 @@ void run_internal_boundary(const char* const label, const InternalScenario scena
                 const std::vector<IntegerOperation> operations = operations_around(before, from, first + children + 1);
                 try_each(label, log, before, operations, events);
                 trials += operations.size();
+                states_tried += 1;
             }
             boundary_state += 1;
         }
@@ -796,10 +798,13 @@ void run_internal_boundary(const char* const label, const InternalScenario scena
     } else {
         TestFailure::expect(events.internal_took_from_left > 0, label, "an internal node took from its left sibling");
     }
-    std::printf("%-28s ok  part %zu/%zu, %zu single operations at the boundary from %zu states; internal merges %zu, "
-                "took %zu+%zu\n",
-                label, part, parts, trials, boundary_state, events.internal_merge, events.internal_took_from_left,
-                events.internal_took_from_right);
+    // The part's states and operations: summed over the parts, at least
+    // the whole run's before the merge was split (its line gave only the
+    // operations: 2646 natively, NUC round 12, 2026-12-23).
+    std::printf("%-28s ok  part %zu/%zu, %zu single operations at the boundary from %zu of %zu boundary states; "
+                "internal merges %zu, took %zu+%zu\n",
+                label, part, parts, trials, states_tried, boundary_state, events.internal_merge,
+                events.internal_took_from_left, events.internal_took_from_right);
 }
 
 // ---------------------------------------------------------------------------

@@ -59,7 +59,7 @@
 // relative L2 error and round-trip error at most (log2 N + 2) epsilons,
 // Parseval's relative defect at most 4 (log2 N + 2) epsilons.
 //
-// Run once per tier by ctest (STX_SIMD_LEVEL=scalar, vector128, avx2_fma),
+// Run once per tier by ctest (--simd-level scalar, vector128, avx2_fma),
 // as the math tests are; F6 also compares the tiers inside one process.
 
 #include "stxlib/fft.hpp"
@@ -1112,10 +1112,10 @@ void plan_bytes_match_make() {
 // loops of the transforms and each whole check below are the cases.
 int main(const int argc, char** const argv) {
     if (!stxlib_tests::take_case_shard(argc, argv)) {
-        std::fprintf(stderr, "usage: stxlib_fft_tests [--shard K/N]\n");
+        std::fprintf(stderr, "usage: stxlib_fft_tests [--simd-level LEVEL] [--shard K/N]\n");
         return 2;
     }
-    const int forced_level = stxlib_tests::forced_level_status();
+    const int forced_level = stxlib_tests::forced_level_status(argc, argv);
     if (forced_level != 0) return forced_level;
     const stxlib::TextView level = stxlib::simd::level_name(stxlib::simd::selected_level());
     std::printf("stx_fft tests: selected level %.*s, long double %d significand bits\n",

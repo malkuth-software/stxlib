@@ -965,10 +965,10 @@ void footprint() {
 // case: its hashes run over every size in order.
 int main(const int argc, char** const argv) {
     if (!stxlib_tests::take_case_shard(argc, argv)) {
-        std::fprintf(stderr, "usage: stxlib_fft_walk_tests [--shard K/N]\n");
+        std::fprintf(stderr, "usage: stxlib_fft_walk_tests [--simd-level LEVEL] [--shard K/N]\n");
         return 2;
     }
-    const int forced_level = stxlib_tests::forced_level_status();
+    const int forced_level = stxlib_tests::forced_level_status(argc, argv);
     if (forced_level != 0) return forced_level;
     const stxlib::TextView level = stxlib::simd::level_name(stxlib::simd::selected_level());
     WalkTier tiers[3]{};

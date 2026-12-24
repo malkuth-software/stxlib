@@ -1944,15 +1944,18 @@ int check_section_list(const int argc, char** const argv) {
 // named sections' parts share (tests/shard.hpp).
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "--sections") == 0) return check_section_list(argc, argv);
-    const int forced_level = stxlib_tests::forced_level_status();
+    const int forced_level = stxlib_tests::forced_level_status(argc, argv);
     if (forced_level != 0) return forced_level;
     if (!stxlib_tests::sharded_run_from_arguments(argc, argv, sharding)) {
-        std::fprintf(stderr, "usage: stxlib_conv_tests [--timing] [SECTION...] [--shard K/N --tally PREFIX | --collect N --tally PREFIX | --prepare --tally PREFIX]\n");
+        std::fprintf(stderr, "usage: stxlib_conv_tests [--simd-level LEVEL] [--timing] [SECTION...] [--shard K/N --tally PREFIX | --collect N --tally PREFIX | --prepare --tally PREFIX]\n");
         return 2;
     }
     if (sharding.prepare) {
         for (int index = 1; index < argc; ++index) {
-            if (stxlib_tests::is_sharding_argument(argc, argv, index) || std::strcmp(argv[index], "--prepare") == 0) continue;
+            if (stxlib_tests::is_sharding_argument(argc, argv, index) || stxlib_tests::is_level_argument(argc, argv, index) ||
+                std::strcmp(argv[index], "--prepare") == 0) {
+                continue;
+            }
             const Section* const section = section_named(argv[index]);
             if (section == nullptr) {
                 std::fprintf(stderr, "stxlib_conv_tests: no section %s\n", argv[index]);
@@ -1972,7 +1975,7 @@ int main(int argc, char** argv) {
     bool timed = false;
     usize named = 0;
     for (int index = 1; index < argc; ++index) {
-        if (stxlib_tests::is_sharding_argument(argc, argv, index)) continue;
+        if (stxlib_tests::is_sharding_argument(argc, argv, index) || stxlib_tests::is_level_argument(argc, argv, index)) continue;
         if (std::strcmp(argv[index], "--timing") == 0) {
             timed = true;
             continue;

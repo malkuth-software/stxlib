@@ -8,9 +8,10 @@ holds one line per item: the frozen `<item> <hash> <values hashed>`, or
 `<item> unfrozen` before the first freeze.
 
 Usage:
-  compare_bit_identity.py --expected FILE --run [EMULATOR...] PROGRAM
-      runs PROGRAM (with this process's environment, so STX_SIMD_LEVEL
-      reaches it) and compares its output; the ctest form.
+  compare_bit_identity.py --expected FILE --run [EMULATOR...] PROGRAM [--simd-level LEVEL]
+      runs PROGRAM (with the level argument, which forces a SIMD tier) and
+      compares its output; the ctest form. A run that exits with 77 (the
+      machine lacks the forced tier) exits 77 here too: ctest's skip.
   compare_bit_identity.py --expected FILE OUTPUT...
       compares saved outputs, which must also agree with each other.
   compare_bit_identity.py --freeze [--keep FILE] OUTPUT...
@@ -188,13 +189,17 @@ def main(arguments):
         expected = parse_expected(arguments[1])
         outputs = []
         if arguments[2] == "--run" and len(arguments) >= 4:
-            # The program is the last argument; any before it are the command
-            # that runs it (Emscripten: Node).
-            program = arguments[-1]
-            completed = subprocess.run(arguments[3:], stdout=subprocess.PIPE, universal_newlines=True)
+            # The program is the last argument, or the one before
+            # `--simd-level LEVEL`; any before it are the command that runs
+            # it (Emscripten: Node).
+            command = arguments[3:]
+            program = command[-3] if len(command) >= 3 and command[-2] == "--simd-level" else command[-1]
+            completed = subprocess.run(command, stdout=subprocess.PIPE, universal_newlines=True)
             for line in completed.stdout.splitlines():
                 if line.startswith("#"):
                     print(line)
+            if completed.returncode == 77:
+                return 77
             if completed.returncode != 0:
                 return fail("%s exited with %d" % (program, completed.returncode))
             outputs.append((program, parse_output(program, completed.stdout)))

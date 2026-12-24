@@ -2324,10 +2324,14 @@ if(STXLIB_TESTS)
         target_link_libraries(stxlib_${test_name}_tests PRIVATE stxlib::audio)
         target_include_directories(stxlib_${test_name}_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_${test_name}_tests PRIVATE ${stxlib_test_warnings})
-        if(NOT test_name STREQUAL "audio_resampler")
+        if(NOT test_name MATCHES "^audio_(resampler|layers)$")
             add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
         endif()
     endforeach()
+    # audio_layers in 3 parts (cases dealt, tests/shard.hpp; duplex_drift's
+    # two skews in two parts): 55 s whole on the web tree (NUC round 12,
+    # 2026-12-23).
+    stxlib_add_sanitizer_shards(stxlib_audio_layers_tests 3 3 COMMAND stxlib_audio_layers_tests)
     # The resampler's tests in parts (tests/audio_resampler_tests.cpp,
     # --part): the whole program took 170 s under TSan and 61 s under ASan
     # (STXlib CI, 2026-12-20). The parts run every check of the whole.
@@ -2344,7 +2348,9 @@ if(STXLIB_TESTS)
         stxlib_add_sanitizer_shards(stxlib_audio_resampler_${part} 3 3
             COMMAND stxlib_audio_resampler_tests --part ${part})
     endforeach()
-    set_tests_properties(stxlib_audio_layers_tests PROPERTIES TIMEOUT 120)
+    foreach(shard RANGE 2)
+        set_tests_properties(stxlib_audio_layers_tests_${shard} PROPERTIES TIMEOUT 120)
+    endforeach()
     # The resampler kernels' loads and stores against the proofs' extents
     # (tests/audio_resampler_extents_tests.cpp): the kernel tiers compiled
     # into the test with STXLIB_AUDIO_LANE_CHECK, not linked from
@@ -2554,7 +2560,7 @@ if(STXLIB_TESTS)
         else()
             foreach(level IN ITEMS scalar vector128 avx2_fma)
                 stxlib_add_sanitizer_shards(stxlib_conv_${section}_${level} ${plain} ${parts} TSAN ${tsan_parts} COLLECT ${prepare}
-                    ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_conv_tests ${section})
+                    COMMAND stxlib_conv_tests ${section} --simd-level ${level})
             endforeach()
         endif()
     endforeach()
@@ -2564,7 +2570,7 @@ if(STXLIB_TESTS)
     # scalar one itself, whatever level is selected.
     foreach(level IN ITEMS scalar vector128 avx2_fma)
         stxlib_add_sanitizer_shards(stxlib_drape_tests_${level} 1 1
-            ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_drape_tests)
+            COMMAND stxlib_drape_tests --simd-level ${level})
     endforeach()
     # stxlib::glyphs: the coverage mask against exact areas (tests/
     # glyph_mask_tests.cpp).
@@ -2958,7 +2964,13 @@ if(STXLIB_TESTS)
             # build dispatches, so not also unforced (tests/forced_level.hpp).
             if(NOT (math_test STREQUAL "stxlib_math_tests" AND STXLIB_MATH_DISPATCH))
                 foreach(section IN LISTS stxlib_math_sections)
-                    add_test(NAME ${math_test}_${section} COMMAND ${math_test} ${section})
+                    # flush in 2 parts (cases dealt, tests/shard.hpp): 47 and
+                    # 54 s whole on the web tree (NUC round 12, 2026-12-23).
+                    set(parts 1)
+                    if(section STREQUAL "flush")
+                        set(parts 2)
+                    endif()
+                    stxlib_add_sanitizer_shards(${math_test}_${section} ${parts} ${parts} COMMAND ${math_test} ${section})
                 endforeach()
             endif()
         endforeach()
@@ -3005,9 +3017,13 @@ if(STXLIB_TESTS)
         if(STXLIB_MATH_DISPATCH)
             foreach(level IN ITEMS scalar vector128 avx2_fma)
                 foreach(section IN LISTS stxlib_math_sections)
-                    add_test(NAME stxlib_math_tests_${level}_${section} COMMAND stxlib_math_tests ${section})
-                    set_tests_properties(stxlib_math_tests_${level}_${section} PROPERTIES
-                        ENVIRONMENT "STX_SIMD_LEVEL=${level}" SKIP_RETURN_CODE 77)
+                    # flush in 2 parts (cases dealt, tests/shard.hpp).
+                    set(parts 1)
+                    if(section STREQUAL "flush")
+                        set(parts 2)
+                    endif()
+                    stxlib_add_sanitizer_shards(stxlib_math_tests_${level}_${section} ${parts} ${parts}
+                        COMMAND stxlib_math_tests ${section} --simd-level ${level})
                 endforeach()
             endforeach()
         endif()
@@ -3101,8 +3117,12 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_unsync_map_tests PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_unsync_map_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_unsync_map_tests PRIVATE ${stxlib_test_warnings})
-    add_test(NAME stxlib_unsync_map_tests COMMAND stxlib_unsync_map_tests)
-    set_tests_properties(stxlib_unsync_map_tests PROPERTIES TIMEOUT 600)
+    # In 3 parts (cases dealt, tests/shard.hpp: each run a case): 59 s
+    # whole on the web tree (NUC round 12, 2026-12-23).
+    stxlib_add_sanitizer_shards(stxlib_unsync_map_tests 3 3 COMMAND stxlib_unsync_map_tests)
+    foreach(shard RANGE 2)
+        set_tests_properties(stxlib_unsync_map_tests_${shard} PROPERTIES TIMEOUT 600)
+    endforeach()
     # The two-level hash table (src/algorithms/stx_hash/linear_table.hpp):
     # every sequence of five operations on a table of two-entry cells, a
     # crowded start, and the production shape, against a model with the
@@ -3223,7 +3243,7 @@ if(STXLIB_TESTS)
     # on the web tree (NUC, 2026-12-23), 5 to 6 s natively.
     foreach(level IN ITEMS scalar vector128 avx2_fma)
         stxlib_add_sanitizer_shards(stxlib_fft_tests_${level} 5 5
-            ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_fft_tests)
+            COMMAND stxlib_fft_tests --simd-level ${level})
     endforeach()
     # The PSFT, the plain mode's kernel from N = 16 (tests/fft_walk_tests.cpp):
     # every size to 2^20 against a long-double DFT, round trip and magnitude,
@@ -3240,7 +3260,7 @@ if(STXLIB_TESTS)
     # (NUC, 2026-12-23), under 4 s natively.
     foreach(level IN ITEMS scalar vector128 avx2_fma)
         stxlib_add_sanitizer_shards(stxlib_fft_walk_tests_${level} 4 4
-            ENVIRONMENT "STX_SIMD_LEVEL=${level}" COMMAND stxlib_fft_walk_tests)
+            COMMAND stxlib_fft_walk_tests --simd-level ${level})
     endforeach()
     # The benchmark beside BFFT's (tests/fft_bench.cpp), for the integrator
     # to run by hand; not a ctest.
@@ -3870,8 +3890,8 @@ if(STXLIB_TESTS)
         if(STXLIB_MATH_DISPATCH)
             foreach(level IN ITEMS scalar vector128 avx2_fma)
                 add_test(NAME stxlib_bit_identity_${level}
-                    COMMAND ${stxlib_bit_identity_compare} $<TARGET_FILE:stxlib_bit_identity>)
-                set_tests_properties(stxlib_bit_identity_${level} PROPERTIES ENVIRONMENT "STX_SIMD_LEVEL=${level}")
+                    COMMAND ${stxlib_bit_identity_compare} $<TARGET_FILE:stxlib_bit_identity> --simd-level ${level})
+                set_tests_properties(stxlib_bit_identity_${level} PROPERTIES SKIP_RETURN_CODE 77)
             endforeach()
         endif()
         # The compiled zones (D12 a): the tables' reading agrees with the

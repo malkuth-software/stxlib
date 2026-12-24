@@ -11,6 +11,7 @@
 
 #include "algorithms/stx_btree/pooled_page_allocator.hpp"
 #include "algorithms/stx_btree/unsync_map.hpp"
+#include "../shard.hpp"
 #include "btree_test_support.hpp"
 #include "tree_invariants.hpp"
 
@@ -394,8 +395,14 @@ void run_refusals() {
     std::printf("%-18s ok\n", "refusal");
 }
 
-int main() {
-    run_random<std::uint64_t, std::uint64_t>("u64 random", 1, 200000, 50000);
+// `--shard K/N` (tests/shard.hpp, cases dealt): each run is a case, from
+// its own seed. Whole, 59 s on the web tree (NUC round 12, 2026-12-23).
+int main(const int argument_count, char** const arguments) {
+    if (!stxlib_tests::take_case_shard(argument_count, arguments)) {
+        std::fprintf(stderr, "usage: stxlib_unsync_map_tests [--shard K/N]\n");
+        return 2;
+    }
+    if (stxlib_tests::next_case()) run_random<std::uint64_t, std::uint64_t>("u64 random", 1, 200000, 50000);
     // The dense run expects internal levels (more than one internal node),
     // so it needs more leaves than one root's edges. For u64 keys and
     // values a leaf holds 55 entries at every pointer width, but an
@@ -408,30 +415,45 @@ int main() {
     // 9,000 keys, about 5,800 present, so at least 105 leaves even if
     // every leaf is full.
     constexpr std::size_t dense_keys = stx_btree::detail::edge_bytes == 8 ? 3000 : 9000;
-    run_random<std::uint64_t, std::uint64_t>("u64 dense", 2, 200000, dense_keys);
-    run_random<std::int64_t, std::string>("i64 to string", 3, 120000, 20000);
-    run_random<std::array<std::uint8_t, 16>, std::uint64_t>("uuid", 4, 150000, 40000);
-    run_random<std::array<std::uint8_t, 32>, std::uint64_t>("hash32", 5, 100000, 30000);
-    run_random<std::string, std::uint64_t>("string", 6, 150000, 30000);
-    run_random<std::string, std::string>("string to string", 7, 80000, 15000);
+    if (stxlib_tests::next_case()) run_random<std::uint64_t, std::uint64_t>("u64 dense", 2, 200000, dense_keys);
+    if (stxlib_tests::next_case()) run_random<std::int64_t, std::string>("i64 to string", 3, 120000, 20000);
+    if (stxlib_tests::next_case()) run_random<std::array<std::uint8_t, 16>, std::uint64_t>("uuid", 4, 150000, 40000);
+    if (stxlib_tests::next_case()) run_random<std::array<std::uint8_t, 32>, std::uint64_t>("hash32", 5, 100000, 30000);
+    if (stxlib_tests::next_case()) run_random<std::string, std::uint64_t>("string", 6, 150000, 30000);
+    if (stxlib_tests::next_case()) run_random<std::string, std::string>("string to string", 7, 80000, 15000);
     // Large values give 12-entry leaves: deep trees whose internal nodes
     // split, merge and lend entries across three or more levels.
-    run_random<std::uint64_t, std::array<std::uint8_t, 80>>("u64 to 80 bytes", 8, 400000, 150000);
-    run_random<std::string, std::array<std::uint8_t, 80>>("string to 80 bytes", 9, 300000, 100000);
-    run_ordered<std::uint64_t, std::uint64_t>("u64 ascending", 100000, true);
-    run_ordered<std::uint64_t, std::uint64_t>("u64 descending", 100000, false);
-    run_ordered<std::string, std::uint64_t>("string ascending", 60000, true);
-    run_ordered<std::array<std::uint8_t, 16>, std::uint64_t>("uuid ascending", 60000, true);
-    run_random<std::uint64_t, std::uint64_t, stx_btree::PooledPageAllocator>("pooled u64", 21, 200000, 50000);
-    run_random<std::string, std::string, stx_btree::PooledPageAllocator>("pooled str to str", 22, 80000, 15000);
-    run_random<std::uint64_t, std::array<std::uint8_t, 80>, stx_btree::PooledPageAllocator>("pooled u64 to 80B", 23, 200000, 80000);
-    run_ordered<std::uint64_t, std::uint64_t, stx_btree::PooledPageAllocator>("pooled ascending", 100000, true);
-    run_shared_pool();
-    run_refusals();
-    run_insert_many<std::uint64_t>("u64 batches", 21, false);
-    run_insert_many<std::string>("string batches", 22, false);
-    run_insert_many<std::uint64_t>("u64 prefix batches", 23, true);
-    run_insert_many<std::string>("string prefix batch", 24, true);
+    if (stxlib_tests::next_case()) {
+        run_random<std::uint64_t, std::array<std::uint8_t, 80>>("u64 to 80 bytes", 8, 400000, 150000);
+    }
+    if (stxlib_tests::next_case()) {
+        run_random<std::string, std::array<std::uint8_t, 80>>("string to 80 bytes", 9, 300000, 100000);
+    }
+    if (stxlib_tests::next_case()) run_ordered<std::uint64_t, std::uint64_t>("u64 ascending", 100000, true);
+    if (stxlib_tests::next_case()) run_ordered<std::uint64_t, std::uint64_t>("u64 descending", 100000, false);
+    if (stxlib_tests::next_case()) run_ordered<std::string, std::uint64_t>("string ascending", 60000, true);
+    if (stxlib_tests::next_case()) {
+        run_ordered<std::array<std::uint8_t, 16>, std::uint64_t>("uuid ascending", 60000, true);
+    }
+    if (stxlib_tests::next_case()) {
+        run_random<std::uint64_t, std::uint64_t, stx_btree::PooledPageAllocator>("pooled u64", 21, 200000, 50000);
+    }
+    if (stxlib_tests::next_case()) {
+        run_random<std::string, std::string, stx_btree::PooledPageAllocator>("pooled str to str", 22, 80000, 15000);
+    }
+    if (stxlib_tests::next_case()) {
+        run_random<std::uint64_t, std::array<std::uint8_t, 80>, stx_btree::PooledPageAllocator>("pooled u64 to 80B", 23, 200000, 80000);
+    }
+    if (stxlib_tests::next_case()) {
+        run_ordered<std::uint64_t, std::uint64_t, stx_btree::PooledPageAllocator>("pooled ascending", 100000, true);
+    }
+    if (stxlib_tests::next_case()) run_shared_pool();
+    if (stxlib_tests::next_case()) run_refusals();
+    if (stxlib_tests::next_case()) run_insert_many<std::uint64_t>("u64 batches", 21, false);
+    if (stxlib_tests::next_case()) run_insert_many<std::string>("string batches", 22, false);
+    if (stxlib_tests::next_case()) run_insert_many<std::uint64_t>("u64 prefix batches", 23, true);
+    if (stxlib_tests::next_case()) run_insert_many<std::string>("string prefix batch", 24, true);
+    stxlib_tests::case_report("stxlib_unsync_map_tests");
     std::printf("unsync map tests passed\n");
     return 0;
 }
