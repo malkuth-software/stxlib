@@ -396,7 +396,7 @@ class WorkflowTests(unittest.TestCase):
         leg: str
         for leg in matrix_values(job_text(self.workflow, 'linux-glibc'), 'leg'):
             expected.append('linux-glibc (' + leg + ')')
-        expected.extend(['census', 'windows-api-headers', 'linux-musl', 'linux-aarch64'])
+        expected.extend(['census', 'web', 'windows-api-headers', 'linux-musl', 'linux-aarch64'])
         tree: str
         for tree in matrix_values(job_text(self.workflow, 'windows'), 'tree'):
             expected.append('windows (' + tree + ')')
