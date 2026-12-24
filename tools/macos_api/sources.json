@@ -1,8 +1,6 @@
 {
   "comment": "Inputs of scan.py. Git sources are read at the revision, never from the working tree; `every_file` makes every file of one macOS-facing (a C library whose files reach the system headers through its own). A source without a revision is a plain directory whose every file is macOS-facing. The applications are the ones that ship a macOS program; libtiff, libwebp, libavif and dav1d are the codecs Plan Paint builds from source, at its cmake/ImportFormats.cmake's pins (dav1d at the tag libavif 1.4.2 names). STXMAC_SOURCE_<NAME> overrides a path (scan.py source_path).",
-  "first_party": ["stxlib/", "gui_forms/", "stx/", "stx_", "stxmac/", "devkit/", "pocket_reference/", "harness/",
-                  "sanitizer/"],
-  "first_party_note": "sanitizer/: compiler-rt's public interface headers (compiler-rt/include), which build_sanitizers.py puts on the include path.",
+  "first_party": ["stxlib/", "gui_forms/", "stx/", "stx_", "stxmac/", "devkit/", "pocket_reference/", "harness/"],
   "sources": [
     {"name": "stxlib", "path": "~/Developer/stxlib", "revision": "189f8fb413ef6eda0a996dbdbedb6d41922338a9",
      "roots": ["src", "include", "runtime"], "exclude": ["src/hosted/windows/", "src/hosted/macos/api/"]},

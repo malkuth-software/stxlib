@@ -44,6 +44,9 @@ _spec = importlib.util.spec_from_file_location('build_builtins', HERE / 'build_b
 build_builtins = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(build_builtins)
 
+# The include path of every compile, relative to the LLVM source (macos_api/scan.py reads it too:
+# what resolves there is compiler-rt's own, not a system header).
+INCLUDE_DIRECTORIES = ('compiler-rt/lib', 'compiler-rt/include')
 # (component directory under compiler-rt/lib, its CMakeLists.txt relative to it, the variables).
 COMMON = [
     ('interception', 'CMakeLists.txt', ['INTERCEPTION_SOURCES']),
@@ -132,8 +135,7 @@ def main() -> int:
     parser.add_argument('--llvm-bin', default='')
     parser.add_argument('--jobs', type=int, default=8)
     arguments = parser.parse_args()
-    lib = pathlib.Path(arguments.llvm_src) / 'compiler-rt/lib'
-    include = pathlib.Path(arguments.llvm_src) / 'compiler-rt/include'
+    lib, include = (pathlib.Path(arguments.llvm_src) / directory for directory in INCLUDE_DIRECTORIES)
     api = pathlib.Path(arguments.api)
     runtimes = pathlib.Path(arguments.runtimes)
     bin_dir = pathlib.Path(arguments.llvm_bin) if arguments.llvm_bin else pathlib.Path(shutil.which('clang')).parent

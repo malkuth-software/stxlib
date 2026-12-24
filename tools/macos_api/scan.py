@@ -13,7 +13,11 @@ the compiler-rt sources that script compiles for every architecture of
 PIN.json (its own lists, read from compiler-rt's CMakeLists.txt, so the scan
 and the build cannot drift) and every header of their component directories,
 less another system's files (the script's NOT_FOR_MACOS, and the other
-platforms below).
+platforms below). An include of those files that resolves in the script's
+include path (compiler-rt/lib, compiler-rt/include) or in a runtime's own
+directory is compiler-rt's, never a system header. One that resolves nowhere
+stays asked for: another system's header under an #if in a shared file, which
+the SDK lacks and generated_report.txt records as not emitted.
 Writes `roots.txt`: the system headers the sources include (`[headers]`)
 and every identifier of a macOS-facing file (`[names]`).
 
@@ -156,6 +160,23 @@ def load_sanitizer_lists(script: pathlib.Path):
     return module
 
 
+def sanitizer_include_path(root: pathlib.Path, script: pathlib.Path) -> list:
+    """The directories where an include of a sanitizer file finds compiler-rt's own header: the
+    build's include path, then each runtime's component directory."""
+    lists = load_sanitizer_lists(script)
+    directories = [root / directory for directory in lists.INCLUDE_DIRECTORIES]
+    for runtime in sorted(lists.RUNTIMES):
+        for directory, _, _ in lists.RUNTIMES[runtime]:
+            path = root / 'compiler-rt/lib' / directory
+            if path not in directories:
+                directories.append(path)
+    return directories
+
+
+def own_header(name: str, directories: list) -> bool:
+    return any((directory / name).is_file() for directory in directories)
+
+
 def sanitizer_files(root: pathlib.Path, script: pathlib.Path, architectures: list) -> dict:
     """{path relative to root: text} of what build_sanitizers.py compiles and the headers beside it."""
     lists = load_sanitizer_lists(script)
@@ -200,8 +221,12 @@ def scan(sources: dict, architectures: list | None = None) -> tuple[set, set]:
                 files.update(sanitizer_files(pathlib.Path(location), HERE.parents[1] / source['sanitizer_roots'],
                                              architectures or pin_architectures()))
             every_file_faces = True
+        own_path = sanitizer_include_path(pathlib.Path(location), HERE.parents[1] / source['sanitizer_roots']) \
+            if source.get('sanitizer_roots') and not source.get('revision') else []
         for path, text in sorted(files.items()):
             included = system_includes(text, first_party)
+            if own_path and path.startswith('compiler-rt/lib/'):
+                included = [name for name in included if not own_header(name, own_path)]
             facing = every_file_faces or facing_by_path(path) or (included and not other_platform(path))
             if not facing:
                 continue

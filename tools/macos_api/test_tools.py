@@ -399,14 +399,24 @@ class ScanTests(unittest.TestCase):
                 'asan/asan_flags.inc': '#include <stdio.h>\n',
                 'asan/asan_fuchsia.cpp': '#include <zircon/syscalls.h>\n',
                 'asan/nested/asan_x.h': '#include <pthread.h>\n',
+                # compiler-rt's own, found in the include path or the runtime's directory: never system headers.
+                'asan/asan_internal.h': '#include <sanitizer_common/sanitizer_atomic.h>\n#include <asan_flags.h>\n'
+                                        '#include <interception.h>\n#include <sanitizer/common_interface_defs.h>\n'
+                                        '#if defined(__linux__)\n#include <linux/futex.h>\n#endif\n',
+                'asan/asan_flags.h': '',
+                'sanitizer_common/sanitizer_atomic.h': '',
             }
             for name, text in files.items():
                 path = root / 'compiler-rt/lib' / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding='utf-8')
+            interface = root / 'compiler-rt/include/sanitizer/common_interface_defs.h'
+            interface.parent.mkdir(parents=True)
+            interface.write_text('', encoding='utf-8')
             script = pathlib.Path(folder, 'build_sanitizers.py')
             script.write_text(
                 'import pathlib, re\n'
+                "INCLUDE_DIRECTORIES = ('compiler-rt/lib', 'compiler-rt/include')\n"
                 "RUNTIMES = {'asan': [('interception', 'CMakeLists.txt', []), ('asan', 'CMakeLists.txt', [])]}\n"
                 "NOT_FOR_MACOS = re.compile(r'(_win|_fuchsia)[^/]*$')\n"
                 'def sources_of(lib, runtime, arch):\n'
@@ -416,14 +426,19 @@ class ScanTests(unittest.TestCase):
             chosen = scan.sanitizer_files(root, script, ['arm64'])
             self.assertEqual(sorted(chosen), sorted('compiler-rt/lib/' + name for name in (
                 'interception/interception.h', 'interception/interception_mac.cpp', 'asan/asan_mac.cpp',
-                'asan/asan_flags.inc', 'asan/nested/asan_x.h')))
+                'asan/asan_flags.inc', 'asan/nested/asan_x.h', 'asan/asan_internal.h', 'asan/asan_flags.h')))
             (root / 'libcxx/src').mkdir(parents=True)
             source = {'name': 'no_such_override', 'path': str(root), 'roots': ['libcxx/src'],
                       'sanitizer_roots': str(script)}
-            headers, names = scan.scan({'sources': [source], 'first_party': ['sanitizer/']}, ['arm64'])
-            self.assertTrue({'sys/cdefs.h', 'mach/mach.h', 'dlfcn.h', 'stdio.h', 'pthread.h'} <= headers, headers)
-            self.assertFalse({'link.h', 'windows.h', 'never.h', 'zircon/syscalls.h', 'sanitizer/asan_interface.h'}
-                             & headers, headers)
+            headers, names = scan.scan({'sources': [source], 'first_party': []}, ['arm64'])
+            # A guarded include of another system's header resolves nowhere: it stays asked for, and
+            # the generator reports it as not in the SDK.
+            self.assertTrue({'sys/cdefs.h', 'mach/mach.h', 'dlfcn.h', 'stdio.h', 'pthread.h', 'linux/futex.h'}
+                            <= headers, headers)
+            self.assertFalse({'link.h', 'windows.h', 'never.h', 'zircon/syscalls.h', 'sanitizer_common/sanitizer_atomic.h',
+                              'asan_flags.h', 'interception.h', 'sanitizer/common_interface_defs.h'} & headers, headers)
+            # sanitizer/asan_interface.h is absent from this tree's compiler-rt/include: it stays asked for.
+            self.assertIn('sanitizer/asan_interface.h', headers)
             self.assertIn('used_by_asan', names)
 
     def test_roots_round_trip(self):
