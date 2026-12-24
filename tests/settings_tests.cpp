@@ -33,6 +33,7 @@
 #include "stxlib/settings.hpp"
 #include "stxlib/text.hpp"
 
+#include "shard.hpp"
 #include "test_support.hpp"
 
 #include <cstdio>
@@ -762,16 +763,22 @@ void open_while_locked() {
 
 int main(const int argument_count, char** const arguments) {
     if (argument_count == 4 && std::strcmp(arguments[1], "race") == 0) return race_child(arguments[2], arguments[3]);
-    schema_refusals();
-    round_trip();
-    unknown_keys_and_hand_edits();
-    default_elision();
-    retired_keys();
-    damage_and_recovery();
-    migration_and_versions();
-    two_stores();
-    file_lock();
-    open_while_locked();
-    two_processes();
+    // `--shard K/N` (tests/shard.hpp, cases dealt): each check is a case.
+    if (!stxlib_tests::take_case_shard(argument_count, arguments)) {
+        std::fprintf(stderr, "usage: settings_tests [--shard K/N]\n");
+        return 2;
+    }
+    if (stxlib_tests::next_case()) schema_refusals();
+    if (stxlib_tests::next_case()) round_trip();
+    if (stxlib_tests::next_case()) unknown_keys_and_hand_edits();
+    if (stxlib_tests::next_case()) default_elision();
+    if (stxlib_tests::next_case()) retired_keys();
+    if (stxlib_tests::next_case()) damage_and_recovery();
+    if (stxlib_tests::next_case()) migration_and_versions();
+    if (stxlib_tests::next_case()) two_stores();
+    if (stxlib_tests::next_case()) file_lock();
+    if (stxlib_tests::next_case()) open_while_locked();
+    if (stxlib_tests::next_case()) two_processes();
+    stxlib_tests::case_report("settings_tests");
     return stxlib_tests::finish("settings_tests");
 }

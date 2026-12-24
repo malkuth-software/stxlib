@@ -23,7 +23,8 @@
 // - leaf take-one: a minimum leaf beside a full one, on each side;
 // - internal boundaries: three-level trees driven to an internal merge, and
 //   to an internal node taking one separator from each side, with every
-//   single operation near the boundary tried from the states around it;
+//   single operation near the boundary tried from the states around it
+//   (the merge three items, by boundary state, merge_parts);
 // - text keys over {0, 'a', 'b'} of length 0 .. 4 (121 keys, embedded zero
 //   bytes, keys that are prefixes of keys), bare and behind a short and a
 //   long shared prefix, in six orders, with every single removal from the
@@ -710,7 +711,18 @@ void fatten_parent(IntegerSession& session, std::vector<IntegerOperation>& log, 
     }
 }
 
-void run_internal_boundary(const char* const label, const InternalScenario scenario) {
+// The merge in merge_parts parts, as the drain families are: each part
+// walks the whole build and drain and tries the single operations only from
+// its own boundary states (every merge_parts-th from `part`), so the parts
+// together try every operation from every boundary state once. Whole, the
+// merge took 57 to over 60 s on the web tree (NUC, 2026-12-23). So that
+// every part walks the same states, the merge's drain ends on its own
+// events (the root lowered by a drain step, or fewer than three levels),
+// not on what a trial did; the takes still end on either, whole.
+constexpr std::size_t merge_parts = 3;
+
+void run_internal_boundary(const char* const label, const InternalScenario scenario, const std::size_t part = 0,
+                           const std::size_t parts = 1) {
     using Internal = stx_btree::detail::InternalNode<IntegerShape>;
     // From the node's capacity, which follows the pointer width (49 on 64-bit
     // targets, 83 on wasm32): 900 keys and a sibling of 46 on 64-bit targets.
@@ -719,6 +731,8 @@ void run_internal_boundary(const char* const label, const InternalScenario scena
     static_assert(fat < Internal::capacity && fat + 1 + Internal::minimum - 1 > Internal::capacity,
                   "a minimum node cannot merge with the fattened one");
     Events events;
+    // The drain steps' own events: the merge's drain ends on these alone.
+    Events walked;
     std::vector<IntegerOperation> log;
     IntegerSession base(label);
     std::size_t index = 0;
@@ -739,11 +753,12 @@ void run_internal_boundary(const char* const label, const InternalScenario scena
     }
     std::size_t trials = 0;
     std::size_t steps = 0;
+    std::size_t boundary_state = 0;
     while (true) {
         const Picture before = picture_of(base);
         bool reached = events.internal_took_from_left > 0;
         if (scenario == InternalScenario::merge) {
-            reached = events.root_lowered > 0;
+            reached = walked.root_lowered > 0;
         } else if (scenario == InternalScenario::take_from_right) {
             reached = events.internal_took_from_right > 0;
         }
@@ -755,16 +770,20 @@ void run_internal_boundary(const char* const label, const InternalScenario scena
         // At the boundary: every single operation under the drained parent
         // and in the two nearest leaves of each neighbour.
         if (before.parent_lengths[drained] <= Internal::minimum) {
-            const std::size_t from = first >= 2 ? first - 2 : 0;
-            const std::vector<IntegerOperation> operations = operations_around(before, from, first + children + 1);
-            try_each(label, log, before, operations, events);
-            trials += operations.size();
+            if (boundary_state % parts == part) {
+                const std::size_t from = first >= 2 ? first - 2 : 0;
+                const std::vector<IntegerOperation> operations = operations_around(before, from, first + children + 1);
+                try_each(label, log, before, operations, events);
+                trials += operations.size();
+            }
+            boundary_state += 1;
         }
         // Drains the parent's first leaf: its first key that is not a head.
         const std::vector<std::uint64_t>& entries = before.leaf_entries[first];
         const std::size_t victim = before.leaf_has_head[first] ? 1 : 0;
         const IntegerOperation removal{.insert = false, .key = entries[victim]};
         step(base, removal, events);
+        note_removal(before, picture_of(base), removal.key, walked);
         log.push_back(removal);
         steps += 1;
         TestFailure::expect(steps < 16 * count, label, "the drain ended");
@@ -777,8 +796,10 @@ void run_internal_boundary(const char* const label, const InternalScenario scena
     } else {
         TestFailure::expect(events.internal_took_from_left > 0, label, "an internal node took from its left sibling");
     }
-    std::printf("%-28s ok  %zu single operations at the boundary; internal merges %zu, took %zu+%zu\n", label, trials,
-                events.internal_merge, events.internal_took_from_left, events.internal_took_from_right);
+    std::printf("%-28s ok  part %zu/%zu, %zu single operations at the boundary from %zu states; internal merges %zu, "
+                "took %zu+%zu\n",
+                label, part, parts, trials, boundary_state, events.internal_merge, events.internal_took_from_left,
+                events.internal_took_from_right);
 }
 
 // ---------------------------------------------------------------------------
@@ -947,10 +968,13 @@ int main(const int argument_count, char** const arguments) {
             }
         }
     }
-    if (shard.owns(item)) {
-        run_internal_boundary("internal merge", InternalScenario::merge);
+    std::size_t merge_part = 0;
+    for (merge_part = 0; merge_part < merge_parts; merge_part += 1) {
+        if (shard.owns(item)) {
+            run_internal_boundary("internal merge", InternalScenario::merge, merge_part, merge_parts);
+        }
+        item += 1;
     }
-    item += 1;
     if (shard.owns(item)) {
         run_internal_boundary("internal takes from right", InternalScenario::take_from_right);
     }

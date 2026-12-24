@@ -1755,6 +1755,17 @@ if(STXLIB_TESTS)
         add_link_options("SHELL:-s EXIT_RUNTIME=1")
         string(JOIN "|" stxlib_emulator_text ${CMAKE_CROSSCOMPILING_EMULATOR})
     endif()
+    # A test whose parts write tallies into the build tree for its collect
+    # step (stxlib_add_sanitizer_shards COLLECT) sees the host's files on
+    # the web through NODERAWFS, as the case folding test reads its data
+    # (Node's file system in place of the in-memory one). WasmFS does not
+    # open the host's files with it (see the case folding test below), so
+    # there the parts' tallies are not shared and their collect fails.
+    function(stxlib_web_host_files target)
+        if(stxlib_web_tests AND NOT STXLIB_EMSCRIPTEN_FILESYSTEM STREQUAL "wasmfs")
+            target_link_options(${target} PRIVATE "SHELL:-s NODERAWFS=1")
+        endif()
+    endfunction()
 
     set(stxlib_boundary_tests vocabulary memory platform path files threads thread_pool local_time rounding
                                owned_vocabulary owned_text ascii_search heap transcode thread_records channels
@@ -2155,8 +2166,11 @@ if(STXLIB_TESTS)
         if(test_name STREQUAL "drape")
             target_link_libraries(stxlib_${test_name}_tests PRIVATE Threads::Threads)
         endif()
+        if(test_name STREQUAL "conv")
+            stxlib_web_host_files(stxlib_conv_tests)
+        endif()
         # conv runs as sections, drape once per SIMD level (below).
-        if(NOT test_name STREQUAL "conv" AND NOT test_name STREQUAL "drape" AND NOT test_name STREQUAL "precedence")
+        if(NOT test_name MATCHES "^(conv|drape|precedence|settings)$")
             add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
         endif()
     endforeach()
@@ -2165,6 +2179,12 @@ if(STXLIB_TESTS)
     # 2026-12-23), 2 s natively.
     target_include_directories(stxlib_precedence_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
     stxlib_add_sanitizer_shards(stxlib_precedence_tests 4 4 COMMAND stxlib_precedence_tests)
+    # settings in 3 parts (cases dealt, tests/shard.hpp: each check a case):
+    # 66.6 s natively on the NUC (round 12, 2026-12-23; 32 to 52 s before).
+    if(NOT stxlib_web_tests)
+        target_include_directories(stxlib_settings_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+        stxlib_add_sanitizer_shards(stxlib_settings_tests 3 3 COMMAND stxlib_settings_tests)
+    endif()
     if(NOT STXLIB_XML_BOUNDED_ONLY)
         set_tests_properties(stxlib_xml_tests PROPERTIES TIMEOUT 300)
     endif()
@@ -2315,8 +2335,14 @@ if(STXLIB_TESTS)
     # pair and channel count; 9 deals the 192 kHz inputs apart): 135 s on
     # the web tree (NUC, 2026-12-23), 32 s natively.
     stxlib_add_sanitizer_shards(stxlib_audio_resampler_tests 9 9 COMMAND stxlib_audio_resampler_tests --part tiers)
-    foreach(part IN ITEMS stereo tones-1 tones-2 tones-3 tones-4 snr chunking whole-1 whole-2 whole-3)
+    foreach(part IN ITEMS tones-1 tones-2 tones-3 tones-4 chunking whole-1 whole-2 whole-3)
         add_test(NAME stxlib_audio_resampler_${part} COMMAND stxlib_audio_resampler_tests --part ${part})
+    endforeach()
+    # stereo and snr in 3 parts each (cases dealt): 50 and 53 s on the web
+    # tree (NUC round 12, 2026-12-23).
+    foreach(part IN ITEMS stereo snr)
+        stxlib_add_sanitizer_shards(stxlib_audio_resampler_${part} 3 3
+            COMMAND stxlib_audio_resampler_tests --part ${part})
     endforeach()
     set_tests_properties(stxlib_audio_layers_tests PROPERTIES TIMEOUT 120)
     # The resampler kernels' loads and stores against the proofs' extents
@@ -2346,11 +2372,13 @@ if(STXLIB_TESTS)
     # Debug trees and over 60 s on Windows and under ASan and TSan; the
     # stream run 10 s in Release and 40 s under TSan before its abort
     # (STXlib CI, 2026-12-20); on the web tree the create run took 386 s
-    # and the stream run 232 s in all (NUC, 2026-12-23), so 16 and 10 parts
-    # everywhere. The parts run exactly the inputs of the whole.
+    # and the stream run 232 s in all (NUC, 2026-12-23), so 16 parts each
+    # everywhere. The stream run's parts are its 16 prototypes, one a part
+    # (fuzz/audio_resampler_stream_fuzz.cpp). The parts run exactly the
+    # inputs of the whole.
     stxlib_add_sanitizer_shards(stxlib_audio_resampler_create_fuzz_standalone 16 16
         COMMAND stxlib_audio_resampler_create_fuzz_standalone)
-    stxlib_add_sanitizer_shards(stxlib_audio_resampler_stream_fuzz_standalone 10 10
+    stxlib_add_sanitizer_shards(stxlib_audio_resampler_stream_fuzz_standalone 16 16
         COMMAND stxlib_audio_resampler_stream_fuzz_standalone)
     option(STXLIB_AUDIO_FUZZ "Build stxlib::audio's resampler libFuzzer drivers (Clang)" OFF)
     if(STXLIB_AUDIO_FUZZ)
@@ -2473,8 +2501,11 @@ if(STXLIB_TESTS)
     # projective_canon_mild 153 s) and 7 to 24 s natively. The counts aim
     # at about 25 s a part there, with a part's field compile on top. The
     # sanitized and TSan counts above stay as measured on their legs.
+    # affine_canon (63 to 65 s whole) and mesh_canon_fold (45 to 47 s) in
+    # parts too (NUC round 12). composited_affine deals the photograph's
+    # canon in bands of rows (tests/conv_tests.cpp).
     set(stxlib_conv_plain_parts projective_canon_strong=11 composited_affine=11 affine_canon_uncached=9
-        mesh_canon_uncached=9 regional_axis_canon=8 projective_canon_mild=7)
+        mesh_canon_uncached=9 regional_axis_canon=8 projective_canon_mild=7 affine_canon=3 mesh_canon_fold=2)
     # A Debug tree runs the slowest sections in parts too: whole, the strong
     # canon took over 60 s a level on the NUC runner (2026-12-16; mild 31 s,
     # composited_affine 34 to over 60 s), so the counts aim at about 20 s a part.
@@ -2547,9 +2578,13 @@ if(STXLIB_TESTS)
     add_executable(stxlib_font_file_tests tests/font_file_tests.cpp)
     target_link_libraries(stxlib_font_file_tests PRIVATE stxlib::algorithms)
     target_compile_options(stxlib_font_file_tests PRIVATE ${stxlib_test_warnings})
-    # In 8 parts everywhere: 213 s whole on the web tree (NUC, 2026-12-23;
-    # 11 s natively, 109 s on stxlib#16's asan leg).
-    stxlib_add_sanitizer_shards(stxlib_font_file_tests 8 8 COLLECT COMMAND stxlib_font_file_tests)
+    stxlib_web_host_files(stxlib_font_file_tests)
+    # In 9 parts everywhere: 213 s whole on the web tree (NUC, 2026-12-23;
+    # 11 s natively, 109 s on stxlib#16's asan leg). The count is odd: P8
+    # opens every fourth changed font through a face, the costly use, and
+    # an even count deals those rounds to half the parts (8 parts: 48 s
+    # and 8 s, alternately, on the web tree).
+    stxlib_add_sanitizer_shards(stxlib_font_file_tests 9 9 COLLECT COMMAND stxlib_font_file_tests)
     # stxlib::glyphs: the hinter against letters the test draws
     # (tests/glyph_hinter_tests.cpp).
     add_executable(stxlib_glyph_hinter_tests tests/glyph_hinter_tests.cpp)
@@ -2687,10 +2722,12 @@ if(STXLIB_TESTS)
         target_include_directories(stxlib_${test_name}_checked_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_${test_name}_checked_tests PRIVATE ${stxlib_test_warnings})
         target_compile_definitions(stxlib_${test_name}_checked_tests PRIVATE STXLIB_GLYPHS_CHECKS_EXPECTED)
+        stxlib_web_host_files(stxlib_${test_name}_checked_tests)
         if(test_name STREQUAL "font_file")
-            # In 10 parts everywhere: 273 s whole on the web tree (NUC,
-            # 2026-12-23; 16 s natively, 129 s on stxlib#16's asan leg).
-            stxlib_add_sanitizer_shards(stxlib_font_file_checked_tests 10 10 COLLECT
+            # In 11 parts everywhere, odd as for font_file: 273 s whole on
+            # the web tree (NUC, 2026-12-23; 16 s natively, 129 s on
+            # stxlib#16's asan leg).
+            stxlib_add_sanitizer_shards(stxlib_font_file_checked_tests 11 11 COLLECT
                 COMMAND stxlib_font_file_checked_tests)
         else()
             add_test(NAME stxlib_${test_name}_checked_tests COMMAND stxlib_${test_name}_checked_tests)
@@ -2957,7 +2994,9 @@ if(STXLIB_TESTS)
             target_include_directories(${math_test} PRIVATE
                 ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/src)
             target_compile_options(${math_test} PRIVATE ${stxlib_frame_pointers} ${stxlib_math_options})
-            add_test(NAME ${math_test} COMMAND ${math_test})
+            # In 3 parts (cases dealt, tests/shard.hpp: each check a case):
+            # 54 s each on the web tree (NUC round 12, 2026-12-23).
+            stxlib_add_sanitizer_shards(${math_test} 3 3 COMMAND ${math_test})
         endforeach()
         # Every variant on this machine: the forced levels run the same frozen
         # hashes through scalar, v128 and, where the CPU has it, avx2_fma. A
@@ -2994,18 +3033,19 @@ if(STXLIB_TESTS)
     # there, so its whole time is not known). Six parts of four or five
     # items keep a part within the 30 s the sanitizer counts aim at for a
     # whole run of up to three minutes there. ASan and the plain trees run
-    # it whole.
+    # it in two (48 s whole on the web tree, NUC round 12, 2026-12-23).
     set(stxlib_sequence_exhaustive_tsan_parts 6)
-    stxlib_add_sanitizer_shards(stxlib_sequence_tree_exhaustive_tests 1 1
-        TSAN ${stxlib_sequence_exhaustive_tsan_parts} COMMAND stxlib_sequence_tree_exhaustive_tests)
+    set(stxlib_sequence_exhaustive_parts 2)
+    stxlib_add_sanitizer_shards(stxlib_sequence_tree_exhaustive_tests ${stxlib_sequence_exhaustive_parts}
+        ${stxlib_sequence_exhaustive_parts} TSAN ${stxlib_sequence_exhaustive_tsan_parts}
+        COMMAND stxlib_sequence_tree_exhaustive_tests)
     if(stxlib_tsan)
-        math(EXPR stxlib_sequence_exhaustive_last "${stxlib_sequence_exhaustive_tsan_parts} - 1")
-        foreach(shard RANGE ${stxlib_sequence_exhaustive_last})
-            set_tests_properties(stxlib_sequence_tree_exhaustive_tests_${shard} PROPERTIES TIMEOUT 60)
-        endforeach()
-    else()
-        set_tests_properties(stxlib_sequence_tree_exhaustive_tests PROPERTIES TIMEOUT 60)
+        set(stxlib_sequence_exhaustive_parts ${stxlib_sequence_exhaustive_tsan_parts})
     endif()
+    math(EXPR stxlib_sequence_exhaustive_last "${stxlib_sequence_exhaustive_parts} - 1")
+    foreach(shard RANGE ${stxlib_sequence_exhaustive_last})
+        set_tests_properties(stxlib_sequence_tree_exhaustive_tests_${shard} PROPERTIES TIMEOUT 60)
+    endforeach()
     # The fixed-order reductions (src/core/float_reduce.hpp, F5 = 1): the
     # shape by hand and against a restatement, and the pool forms against
     # the serial chunked forms at 1, 2, 3 and 8 threads.
@@ -3106,9 +3146,10 @@ if(STXLIB_TESTS)
     target_link_libraries(stxlib_unsync_map_exhaustive_tests PRIVATE stxlib::algorithms)
     target_include_directories(stxlib_unsync_map_exhaustive_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_compile_options(stxlib_unsync_map_exhaustive_tests PRIVATE ${stxlib_test_warnings})
-    # 62 items: split places, 9 drain families of 6 parts each, 3 internal
-    # boundaries, 3 text runs and the zero runs.
-    set(STXLIB_UNSYNC_MAP_EXHAUSTIVE_SHARDS 62)
+    # 64 items: split places, 9 drain families of 6 parts each, the
+    # internal merge in 3 parts, the 2 internal takes, 3 text runs and the
+    # zero runs.
+    set(STXLIB_UNSYNC_MAP_EXHAUSTIVE_SHARDS 64)
     stxlib_add_shards(stxlib_unsync_map_exhaustive ${STXLIB_UNSYNC_MAP_EXHAUSTIVE_SHARDS}
                       stxlib_unsync_map_exhaustive_tests)
     math(EXPR stxlib_unsync_map_exhaustive_last "${STXLIB_UNSYNC_MAP_EXHAUSTIVE_SHARDS} - 1")
@@ -3613,7 +3654,9 @@ if(STXLIB_TESTS)
     # Four shards (tests/shard.hpp): one process took 62 to 78 s in the Debug
     # trees and 180 s under TSan (STXlib CI, 2026-11-29); ten with a
     # sanitizer, where the four took 63 to 74 s each under TSan (stxlib#16).
-    stxlib_add_sanitizer_shards(stxlib_path_names_exhaustive 4 10 COMMAND stxlib_path_names_exhaustive)
+    # Seven without one: the four took 41 to 49 s each on the web tree (NUC
+    # round 12, 2026-12-23).
+    stxlib_add_sanitizer_shards(stxlib_path_names_exhaustive 7 10 COMMAND stxlib_path_names_exhaustive)
 
     # The positive control of stxlib_no_exception_symbols (below): one
     # object compiled with exceptions on purpose, which must show references

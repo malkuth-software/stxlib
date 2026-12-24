@@ -55,22 +55,23 @@ struct Pair final {
     Resampler scalar;
 };
 
-Pair* pairs = nullptr;
-
-void prepare() {
+// The prototypes, each made on its first input: a process that runs only
+// some prototypes' inputs (the standalone's parts) designs only their
+// filters, which are most of a part's cost on the web.
+Pair& prototype(const usize index) {
+    static Pair pairs[prototypes];
+    static bool made[prototypes]{};
+    if (made[index]) return pairs[index];
     const double rates[8][2] = {{44100, 48000}, {48000, 44100}, {192000, 8000},  {8000, 384000},
                                 {96000, 44100}, {48000, 32000}, {44100, 44100}, {384000, 12000}};
-    static Pair storage[prototypes];
-    for (usize index = 0; index < prototypes; ++index) {
-        ResamplerConfig config{};
-        config.channels = 1U + static_cast<u32>(index & 1U);
-        config.input_rate = rates[index / 2][0];
-        config.output_rate = rates[index / 2][1];
-        require(Resampler::create(config, storage[index].selected) == ResamplerRefusal::none);
-        require(Resampler::create_at(config, stxlib::simd::Level::scalar, storage[index].scalar) ==
-                ResamplerRefusal::none);
-    }
-    pairs = storage;
+    ResamplerConfig config{};
+    config.channels = 1U + static_cast<u32>(index & 1U);
+    config.input_rate = rates[index / 2][0];
+    config.output_rate = rates[index / 2][1];
+    require(Resampler::create(config, pairs[index].selected) == ResamplerRefusal::none);
+    require(Resampler::create_at(config, stxlib::simd::Level::scalar, pairs[index].scalar) == ResamplerRefusal::none);
+    made[index] = true;
+    return pairs[index];
 }
 
 bool is_nan_bits(const u32 bits) {
@@ -104,10 +105,9 @@ constexpr usize call_bound = 8192;
 } // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* const data, const std::size_t size) {
-    if (pairs == nullptr) prepare();
     if (size < 2) return 0;
     const usize pick = data[0] % prototypes;
-    Pair& pair = pairs[pick];
+    Pair& pair = prototype(pick);
     Resampler& resampler = pair.selected;
     Resampler& reference = pair.scalar;
     const usize channels = resampler.channels();
@@ -181,9 +181,12 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* const data, const std:
 #if defined(STXLIB_AUDIO_FUZZ_STANDALONE)
 #include "shard.hpp"
 
-// `--shard K/N` runs the inputs whose round is K modulo N (tests/shard.hpp):
-// every part draws the whole stream, so the N parts run exactly the inputs
-// of the whole, sized per sanitizer in CMakeLists.txt.
+// `--shard K/N` runs the inputs whose prototype (the first byte modulo
+// prototypes, as LLVMFuzzerTestOneInput picks it) is K modulo N
+// (tests/shard.hpp): every part draws the whole stream, so the N parts run
+// exactly the inputs of the whole, and a part makes only its prototypes'
+// resamplers. Dealt by round, every part made all 32 (69 to 95 s a part on
+// the web tree, NUC 2026-12-23, most of it those filter designs).
 int main(const int argument_count, char** const arguments) {
     stxlib_tests::Shard shard{};
     if (!stxlib_tests::shard_from_arguments(argument_count, arguments, shard)) {
@@ -205,7 +208,7 @@ int main(const int argument_count, char** const arguments) {
             state ^= state << 17U;
             input[index] = static_cast<std::uint8_t>(state >> 24U);
         }
-        if (!shard.owns(static_cast<unsigned long long>(round))) continue;
+        if (!shard.owns(static_cast<unsigned long long>(input[0] % prototypes))) continue;
         ++ran;
         static_cast<void>(LLVMFuzzerTestOneInput(input.data(), input.size()));
     }
