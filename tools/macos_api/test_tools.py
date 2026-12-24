@@ -501,6 +501,18 @@ class FormTests(unittest.TestCase):
         self.assertEqual(emit.object_macro_text('OS_LOG_DEFAULT', 'os_log_t', '_os_log_default', 'plain'),
                          '#define OS_LOG_DEFAULT ((os_log_t)&_os_log_default)')
 
+    def test_a_null_object_pointer_keeps_its_pointer_form(self):
+        entry = {'kind': 'object', 'type': 'dispatch_queue_t __strong', 'object_type': 'dispatch_queue_t'}
+        exported = ('pointer', 4096, '_os_log_default', 0)
+        self.assertEqual(generate.settled_kind(entry, [exported, exported]), 'object')
+        for observed in ([('pointer', 0, '', 0)] * 2, [exported, ('pointer', 0, '', 0)], [exported, None],
+                         [('pointer', 4100, '_os_log_default', 4)] * 2, []):
+            self.assertEqual(generate.settled_kind(entry, observed), 'pointer', observed)
+        self.assertEqual(generate.settled_kind(dict(entry, object_type=''), [exported, exported]), 'pointer')
+        # And as a pointer it is written as before, its own spelling and value.
+        settled = dict(entry, kind=generate.settled_kind(entry, [('pointer', 0, '', 0)] * 2))
+        self.assertEqual(settled['type'], 'dispatch_queue_t __strong')
+
     def test_protocol_qualified_objects_are_objects(self):
         built = model.Model()
         built.classes['NSObject'] = {}
@@ -558,6 +570,11 @@ class FormTests(unittest.TestCase):
         tokens = {'AF_INET', 'BUFSIZ', 'GONE', 'kIOReturnSuccess'}
         self.assertEqual(generate.lost_macros(previous, files, report, tokens), ['BUFSIZ', 'kIOReturnSuccess'])
         self.assertEqual(generate.lost_macros(previous, previous, [], tokens), [])
+        for bare in ('object', 'pointer', 'int', 'call-lvalue'):
+            self.assertEqual(generate.lost_macros(previous, files, report + ['macro BUFSIZ: ' + bare], tokens),
+                             ['BUFSIZ', 'kIOReturnSuccess'], bare)
+        self.assertEqual(generate.lost_macros(previous, files, report + ['macro BUFSIZ: an lvalue reached through more than one call'],
+                                              tokens), ['kIOReturnSuccess'])
         self.assertEqual(generate.lost_macros({}, files, [], tokens), [])
 
     def test_no_form_for_arithmetic(self):

@@ -570,10 +570,11 @@ class Emitter:
                 self.add(Block('macro-value', name, '#define %s ((%s)%s)' % (name, spelling, int_literal(magnitude, 'long')),
                                (), domain))
         elif kind == 'object' and value is not None and value[0] == 'pointer' and value[2] and not value[3] \
-                and '<' not in classification['type']:
+                and '<' not in (classification.get('object_type') or classification['type']):
             # A typedef name only: a protocol-qualified spelling names no type in C++.
-            self.add(Block('macro-symbol', name, object_macro_text(name, classification['type'], value[2], self.language),
-                           {('variable', value[2]), ('typedef', classification['type'])}, domain))
+            spelling = classification.get('object_type') or classification['type']
+            self.add(Block('macro-symbol', name, object_macro_text(name, spelling, value[2], self.language),
+                           {('variable', value[2]), ('typedef', spelling)}, domain))
         elif kind == 'alias':
             symbol = classification['symbol']
             self.add(Block('macro-symbol', name, '#define %s %s' % (name, symbol), {('variable', symbol)}, domain))

@@ -550,13 +550,9 @@ class Run:
             elif pointer_kind(name, entry['canonical'], qualified, bridged, objc_model):
                 entry['kind'] = pointer_kind(name, entry['canonical'], qualified, bridged, objc_model)
                 if entry['kind'] == 'object':
-                    # An Objective-C object a library exports (OS_LOG_DEFAULT): its address, bridged,
-                    # as the typedef that names its type in C++ too.
-                    spelling = object_typedef(entry['type'], objc_model, self.tokens)
-                    if not spelling:
-                        self.report.append('macro %s: an object of type %s, which no typedef names' % (name, qualified))
-                        continue
-                    entry['type'] = spelling
+                    # A candidate only: settle_objects keeps it an object when its value is an exported
+                    # object's address, written with the typedef that names its type in C++ too.
+                    entry['object_type'] = object_typedef(entry['type'], objc_model, self.tokens)
             else:
                 self.report.append('macro %s: type %s, not a value we spell' % (name, qualified))
                 continue
@@ -739,7 +735,17 @@ class Run:
         return roots
 
     # --- 4. the selection ------------------------------------------------------------------------------------
+    def settle_objects(self) -> None:
+        """An object candidate stays one only when every architecture saw its value as the address
+        of an exported object and a typedef names its type; any other (a null or constant object
+        pointer, DISPATCH_APPLY_AUTO) is a pointer as before, probed and written as one."""
+        values = {arch: self.facts[arch]['values'] for arch in self.pin['architectures']}
+        for name, entry in self.classes.items():
+            if entry['kind'] == 'object':
+                entry['kind'] = settled_kind(entry, [values[arch].get('macro:' + name) for arch in values])
+
     def select(self) -> None:
+        self.settle_objects()
         roots = set(self.tokens) | self.extra_roots()
         for name, helper in HELPERS.items():
             roots |= set(helper.get('needs', ()))
@@ -1414,6 +1420,13 @@ def pointer_kind(name: str, canonical: str, qualified: str, bridged: set, built:
     return 'pointer' if '@' not in qualified else ''
 
 
+def settled_kind(entry: dict, observed: list) -> str:
+    """'object' when each observed value is an exported symbol's address (no offset) and the entry
+    has a typedef for its type; 'pointer' otherwise."""
+    exported = all(value is not None and value[0] == 'pointer' and value[2] and not value[3] for value in observed)
+    return 'object' if observed and exported and entry.get('object_type') else 'pointer'
+
+
 def object_typedef(spelling: str, built: model_module.Model, tokens: set) -> str:
     """The typedef name an object macro's type is written with: the spelling itself without ARC's
     ownership, when it is a typedef; else the typedef of that type our sources use (then any, by
@@ -1658,11 +1671,14 @@ MACRO_DEFINITION = re.compile(r'^#\s*define\s+([A-Za-z_][A-Za-z0-9_]*)', re.MULT
 # The two headers whose macros a run must keep (lost_macros).
 KEPT_HEADERS = ('include/stxmac/system.h', 'include/stxmac/frameworks.h')
 EMPTY_TYPE = re.compile(r'^macro ([A-Za-z_][A-Za-z0-9_]*): type , not a value we spell$')
+# A line that only names a class (the emitter's gap for a class it could not write): no reason.
+BARE_CLASS = re.compile(r'^macro ([A-Za-z_][A-Za-z0-9_]*): [a-z][a-z-]*$')
 
 
 def lost_macros(previous: dict, files: dict, report: list, tokens: set) -> list:
     """Macros the previous tree's system.h and frameworks.h define that the new ones do not, with no
-    reason: no report line names them (an empty type is no reason, a failed probe), and our sources
+    reason: no report line names them (an empty type, a failed probe, and a bare class such as
+    `macro M: object`, are no reason), and our sources
     still use them. A run that loses one fails, naming them."""
     before = set()
     for path in KEPT_HEADERS:
@@ -1673,7 +1689,7 @@ def lost_macros(previous: dict, files: dict, report: list, tokens: set) -> list:
     reasoned = set()
     word = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
     for line in report:
-        if EMPTY_TYPE.match(line):
+        if EMPTY_TYPE.match(line) or BARE_CLASS.match(line):
             continue
         reasoned |= set(word.findall(line))
     return sorted(name for name in before - after if name not in reasoned and name in tokens)
