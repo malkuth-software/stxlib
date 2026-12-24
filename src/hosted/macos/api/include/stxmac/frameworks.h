@@ -4375,6 +4375,12 @@ extern const double_t pi;
 #endif
 
 #if defined(__OBJC__)
+@protocol OS_os_log <NSObject>
+@optional
+@end
+#endif
+
+#if defined(__OBJC__)
 @protocol OS_xpc_object <NSObject>
 @optional
 @end

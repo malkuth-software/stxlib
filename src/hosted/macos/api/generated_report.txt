@@ -11,6 +11,8 @@ facts probe on arm64: stxmac_u("enum:UNNotificationCategoryOptionAllowAnnounceme
 facts probe on arm64: stxmac_u("enum:UNNotificationCategoryOptionAllowInCarPlay", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay) < 0); does not compile
 facts probe on arm64: stxmac_u("fieldsize:vm_range_recorder_t:address", sizeof(((vm_range_recorder_t *)0)->address), 0); does not compile
 facts probe on arm64: stxmac_u("fieldsize:vm_range_recorder_t:size", sizeof(((vm_range_recorder_t *)0)->size), 0); does not compile
+facts probe on arm64: stxmac_u("macro:x86_THREAD_STATE32", (__UINT64_TYPE__)(x86_THREAD_STATE32), (x86_THREAD_STATE32) < 0); does not compile
+facts probe on arm64: stxmac_u("macro:x86_THREAD_STATE64", (__UINT64_TYPE__)(x86_THREAD_STATE64), (x86_THREAD_STATE64) < 0); does not compile
 facts probe on arm64: stxmac_u("offset:vm_range_recorder_t:address", __builtin_offsetof(vm_range_recorder_t, address), 0); does not compile
 facts probe on arm64: stxmac_u("offset:vm_range_recorder_t:size", __builtin_offsetof(vm_range_recorder_t, size), 0); does not compile
 facts probe on arm64: stxmac_u("size:memory_reader_t", sizeof(memory_reader_t), 0); does not compile
@@ -1672,7 +1674,6 @@ macro OS_LOG_DEFAULT: pointer
 macro UINT16_C: function-like, and FORMS has none of ours
 macro UINT32_C: function-like, and FORMS has none of ours
 macro UINT64_C: function-like, and FORMS has none of ours
-macro VM_MAKE_TAG: function-like, and FORMS has none of ours
 macro WIFSTOPPED: function-like, and FORMS has none of ours
 macro _IOR: function-like, and FORMS has none of ours
 macro _IOW: function-like, and FORMS has none of ours
@@ -1699,10 +1700,6 @@ macro islessgreater: function-like, and FORMS has none of ours
 macro isunordered: function-like, and FORMS has none of ours
 macro mem_alloc: function-like, and FORMS has none of ours
 macro msqid_ds: no expression by itself (a member name, a keyword or an attribute)
-macro os_log: function-like, and FORMS has none of ours
-macro os_log_error: function-like, and FORMS has none of ours
-macro pthread_cleanup_pop: function-like, and FORMS has none of ours
-macro pthread_cleanup_push: function-like, and FORMS has none of ours
 macro roundup: function-like, and FORMS has none of ours
 macro sa_handler: no expression by itself (a member name, a keyword or an attribute)
 macro sa_sigaction: no expression by itself (a member name, a keyword or an attribute)
@@ -1711,10 +1708,12 @@ macro shmid_ds: no expression by itself (a member name, a keyword or an attribut
 macro sigmask: function-like, and FORMS has none of ours
 macro st_atime: no expression by itself (a member name, a keyword or an attribute)
 macro st_mtime: no expression by itself (a member name, a keyword or an attribute)
-macro x86_THREAD_STATE32: no expression by itself (a member name, a keyword or an attribute)
-macro x86_THREAD_STATE64: no expression by itself (a member name, a keyword or an attribute)
+macro x86_THREAD_STATE32: int
+macro x86_THREAD_STATE64: int
 macro xdr_destroy: function-like, and FORMS has none of ours
 pre probe on arm64: stxmac_p("macro:OS_LOG_DEFAULT", (const void *)(OS_LOG_DEFAULT)); does not compile
+pre probe on arm64: stxmac_u("macro:x86_THREAD_STATE32", (__UINT64_TYPE__)(x86_THREAD_STATE32), (x86_THREAD_STATE32) < 0); does not compile
+pre probe on arm64: stxmac_u("macro:x86_THREAD_STATE64", (__UINT64_TYPE__)(x86_THREAD_STATE64), (x86_THREAD_STATE64) < 0); does not compile
 pre probe on x86_64: stxmac_p("macro:OS_LOG_DEFAULT", (const void *)(OS_LOG_DEFAULT)); does not compile
 pre probe on x86_64: stxmac_u("macro:ARM_THREAD_STATE64", (__UINT64_TYPE__)(ARM_THREAD_STATE64), (ARM_THREAD_STATE64) < 0); does not compile
 pre probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_fp", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_fp(k), 0); } does not compile

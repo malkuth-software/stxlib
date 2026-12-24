@@ -43,6 +43,7 @@
    "int32_t": "typeof(int32_t)",
    "short": "typeof(short)",
    "uint32_t": "typeof(uint32_t)",
+   "uint8_t": "typeof(uint8_t)",
    "unsigned int": "typeof(unsigned int)"
   },
   "declared": {
@@ -1269,6 +1270,36 @@
    "_towupper",
    "_towupper_l"
   ],
+  "logging": {
+   "os_log": {
+    "function": "_os_log_impl",
+    "gate": "os_log_type_enabled",
+    "level": 0,
+    "roles": {
+     "buffer": 4,
+     "format": 3,
+     "handle": 0,
+     "log": 1,
+     "size": 5,
+     "type": 2
+    },
+    "section": "__TEXT,__oslogstring,cstring_literals"
+   },
+   "os_log_error": {
+    "function": "_os_log_error_impl",
+    "gate": "os_log_type_enabled",
+    "level": 16,
+    "roles": {
+     "buffer": 4,
+     "format": 3,
+     "handle": 0,
+     "log": 1,
+     "size": 5,
+     "type": 2
+    },
+    "section": "__TEXT,__oslogstring,cstring_literals"
+   }
+  },
   "spellings": {
    "AudioComponentFindNext": "_AudioComponentFindNext",
    "AudioComponentInstanceDispose": "_AudioComponentInstanceDispose",
@@ -1507,6 +1538,8 @@
    "_dyld_register_func_for_remove_image": "__dyld_register_func_for_remove_image",
    "_exit": "__exit",
    "_longjmp": "__longjmp",
+   "_os_log_error_impl": "__os_log_error_impl",
+   "_os_log_impl": "__os_log_impl",
    "_setjmp": "__setjmp",
    "abort": "_abort",
    "abs": "_abs",
@@ -2075,6 +2108,7 @@
    "optind": "_optind",
    "optopt": "_optopt",
    "optreset": "_optreset",
+   "os_log_type_enabled": "_os_log_type_enabled",
    "os_sync_wait_on_address": "_os_sync_wait_on_address",
    "os_sync_wait_on_address_with_timeout": "_os_sync_wait_on_address_with_timeout",
    "os_sync_wake_by_address_all": "_os_sync_wake_by_address_all",
@@ -4267,6 +4301,14 @@
    "align:os_clockid_t": [
     "int",
     4
+   ],
+   "align:os_log_t": [
+    "int",
+    8
+   ],
+   "align:os_log_type_t": [
+    "int",
+    1
    ],
    "align:os_sync_wait_on_address_flags_t": [
     "int",
@@ -6731,6 +6773,26 @@
    "enum:OS_CLOCK_MACH_ABSOLUTE_TIME": [
     "int",
     32
+   ],
+   "enum:OS_LOG_TYPE_DEBUG": [
+    "int",
+    2
+   ],
+   "enum:OS_LOG_TYPE_DEFAULT": [
+    "int",
+    0
+   ],
+   "enum:OS_LOG_TYPE_ERROR": [
+    "int",
+    16
+   ],
+   "enum:OS_LOG_TYPE_FAULT": [
+    "int",
+    17
+   ],
+   "enum:OS_LOG_TYPE_INFO": [
+    "int",
+    1
    ],
    "enum:OS_SYNC_WAIT_ON_ADDRESS_NONE": [
     "int",
@@ -13624,6 +13686,10 @@
     "bytes",
     "a525134f3a214d01f78d9616010d2884422caee494ff9495c3e401a5663eafe8"
    ],
+   "form:VM_MAKE_TAG": [
+    "bytes",
+    "0000000000000000000000010000000000000002000000000000000400000000000000080000000000000010000000000000002000000000000000400000000000000080000000000000005a00000000"
+   ],
    "form:WEXITSTATUS": [
     "bytes",
     "73a76db7b6fbc8fa7a97179303618bd30fc9a8867ea94ebcf91453d4a2206e4f"
@@ -13676,6 +13742,10 @@
     "pointer",
     "mach_task_self_",
     0
+   ],
+   "form:pthread_cleanup_push": [
+    "int",
+    127
    ],
    "form:signbit": [
     "bytes",
@@ -22861,6 +22931,14 @@
     "int",
     4
    ],
+   "size:os_log_t": [
+    "int",
+    8
+   ],
+   "size:os_log_type_t": [
+    "int",
+    1
+   ],
    "size:os_sync_wait_on_address_flags_t": [
     "int",
     4
@@ -26956,6 +27034,14 @@
   "stdout": {
    "domain": "system",
    "kind": "alias"
+  },
+  "x86_THREAD_STATE32": {
+   "domain": "system",
+   "kind": "int"
+  },
+  "x86_THREAD_STATE64": {
+   "domain": "system",
+   "kind": "int"
   }
  },
  "x86_64": {
@@ -27002,6 +27088,7 @@
    "int32_t": "typeof(int32_t)",
    "short": "typeof(short)",
    "uint32_t": "typeof(uint32_t)",
+   "uint8_t": "typeof(uint8_t)",
    "unsigned int": "typeof(unsigned int)"
   },
   "declared": {
@@ -28228,6 +28315,36 @@
    "_towupper",
    "_towupper_l"
   ],
+  "logging": {
+   "os_log": {
+    "function": "_os_log_impl",
+    "gate": "os_log_type_enabled",
+    "level": 0,
+    "roles": {
+     "buffer": 4,
+     "format": 3,
+     "handle": 0,
+     "log": 1,
+     "size": 5,
+     "type": 2
+    },
+    "section": "__TEXT,__oslogstring,cstring_literals"
+   },
+   "os_log_error": {
+    "function": "_os_log_error_impl",
+    "gate": "os_log_type_enabled",
+    "level": 16,
+    "roles": {
+     "buffer": 4,
+     "format": 3,
+     "handle": 0,
+     "log": 1,
+     "size": 5,
+     "type": 2
+    },
+    "section": "__TEXT,__oslogstring,cstring_literals"
+   }
+  },
   "spellings": {
    "AudioComponentFindNext": "_AudioComponentFindNext",
    "AudioComponentInstanceDispose": "_AudioComponentInstanceDispose",
@@ -28467,6 +28584,8 @@
    "_dyld_register_func_for_remove_image": "__dyld_register_func_for_remove_image",
    "_exit": "__exit",
    "_longjmp": "__longjmp",
+   "_os_log_error_impl": "__os_log_error_impl",
+   "_os_log_impl": "__os_log_impl",
    "_setjmp": "__setjmp",
    "abort": "_abort",
    "abs": "_abs",
@@ -29040,6 +29159,7 @@
    "optind": "_optind",
    "optopt": "_optopt",
    "optreset": "_optreset",
+   "os_log_type_enabled": "_os_log_type_enabled",
    "os_sync_wait_on_address": "_os_sync_wait_on_address",
    "os_sync_wait_on_address_with_timeout": "_os_sync_wait_on_address_with_timeout",
    "os_sync_wake_by_address_all": "_os_sync_wake_by_address_all",
@@ -31255,6 +31375,14 @@
    "align:os_clockid_t": [
     "int",
     4
+   ],
+   "align:os_log_t": [
+    "int",
+    8
+   ],
+   "align:os_log_type_t": [
+    "int",
+    1
    ],
    "align:os_sync_wait_on_address_flags_t": [
     "int",
@@ -33775,6 +33903,26 @@
    "enum:OS_CLOCK_MACH_ABSOLUTE_TIME": [
     "int",
     32
+   ],
+   "enum:OS_LOG_TYPE_DEBUG": [
+    "int",
+    2
+   ],
+   "enum:OS_LOG_TYPE_DEFAULT": [
+    "int",
+    0
+   ],
+   "enum:OS_LOG_TYPE_ERROR": [
+    "int",
+    16
+   ],
+   "enum:OS_LOG_TYPE_FAULT": [
+    "int",
+    17
+   ],
+   "enum:OS_LOG_TYPE_INFO": [
+    "int",
+    1
    ],
    "enum:OS_SYNC_WAIT_ON_ADDRESS_NONE": [
     "int",
@@ -41728,6 +41876,10 @@
     "bytes",
     "a525134f3a214d01f78d9616010d2884422caee494ff9495c3e401a5663eafe8"
    ],
+   "form:VM_MAKE_TAG": [
+    "bytes",
+    "0000000000000000000000010000000000000002000000000000000400000000000000080000000000000010000000000000002000000000000000400000000000000080000000000000005a00000000"
+   ],
    "form:WEXITSTATUS": [
     "bytes",
     "73a76db7b6fbc8fa7a97179303618bd30fc9a8867ea94ebcf91453d4a2206e4f"
@@ -41768,6 +41920,10 @@
     "pointer",
     "mach_task_self_",
     0
+   ],
+   "form:pthread_cleanup_push": [
+    "int",
+    127
    ],
    "form:signbit": [
     "bytes",
@@ -44688,6 +44844,14 @@
     "pointer",
     "__stdoutp",
     0
+   ],
+   "macro:x86_THREAD_STATE32": [
+    "int",
+    1
+   ],
+   "macro:x86_THREAD_STATE64": [
+    "int",
+    4
    ],
    "member:sa_handler": [
     "int",
@@ -52028,6 +52192,14 @@
    "size:os_clockid_t": [
     "int",
     4
+   ],
+   "size:os_log_t": [
+    "int",
+    8
+   ],
+   "size:os_log_type_t": [
+    "int",
+    1
    ],
    "size:os_sync_wait_on_address_flags_t": [
     "int",

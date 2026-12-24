@@ -834,6 +834,8 @@ int main(void) {
     stxmac_u("align:nlink_t", alignof(nlink_t), 0);
     stxmac_u("align:off_t", alignof(off_t), 0);
     stxmac_u("align:os_clockid_t", alignof(os_clockid_t), 0);
+    stxmac_u("align:os_log_t", alignof(os_log_t), 0);
+    stxmac_u("align:os_log_type_t", alignof(os_log_type_t), 0);
     stxmac_u("align:os_sync_wait_on_address_flags_t", alignof(os_sync_wait_on_address_flags_t), 0);
     stxmac_u("align:os_sync_wake_by_address_flags_t", alignof(os_sync_wake_by_address_flags_t), 0);
     stxmac_u("align:os_unfair_lock_flags_t", alignof(os_unfair_lock_flags_t), 0);
@@ -1447,6 +1449,11 @@ int main(void) {
     stxmac_u("enum:OBJC_SYNC_NOT_OWNING_THREAD_ERROR", (__UINT64_TYPE__)(OBJC_SYNC_NOT_OWNING_THREAD_ERROR), (__INT64_TYPE__)(OBJC_SYNC_NOT_OWNING_THREAD_ERROR) < 0);
     stxmac_u("enum:OBJC_SYNC_SUCCESS", (__UINT64_TYPE__)(OBJC_SYNC_SUCCESS), (__INT64_TYPE__)(OBJC_SYNC_SUCCESS) < 0);
     stxmac_u("enum:OS_CLOCK_MACH_ABSOLUTE_TIME", (__UINT64_TYPE__)(OS_CLOCK_MACH_ABSOLUTE_TIME), (__INT64_TYPE__)(OS_CLOCK_MACH_ABSOLUTE_TIME) < 0);
+    stxmac_u("enum:OS_LOG_TYPE_DEBUG", (__UINT64_TYPE__)(OS_LOG_TYPE_DEBUG), (__INT64_TYPE__)(OS_LOG_TYPE_DEBUG) < 0);
+    stxmac_u("enum:OS_LOG_TYPE_DEFAULT", (__UINT64_TYPE__)(OS_LOG_TYPE_DEFAULT), (__INT64_TYPE__)(OS_LOG_TYPE_DEFAULT) < 0);
+    stxmac_u("enum:OS_LOG_TYPE_ERROR", (__UINT64_TYPE__)(OS_LOG_TYPE_ERROR), (__INT64_TYPE__)(OS_LOG_TYPE_ERROR) < 0);
+    stxmac_u("enum:OS_LOG_TYPE_FAULT", (__UINT64_TYPE__)(OS_LOG_TYPE_FAULT), (__INT64_TYPE__)(OS_LOG_TYPE_FAULT) < 0);
+    stxmac_u("enum:OS_LOG_TYPE_INFO", (__UINT64_TYPE__)(OS_LOG_TYPE_INFO), (__INT64_TYPE__)(OS_LOG_TYPE_INFO) < 0);
     stxmac_u("enum:OS_SYNC_WAIT_ON_ADDRESS_NONE", (__UINT64_TYPE__)(OS_SYNC_WAIT_ON_ADDRESS_NONE), (__INT64_TYPE__)(OS_SYNC_WAIT_ON_ADDRESS_NONE) < 0);
     stxmac_u("enum:OS_SYNC_WAIT_ON_ADDRESS_SHARED", (__UINT64_TYPE__)(OS_SYNC_WAIT_ON_ADDRESS_SHARED), (__INT64_TYPE__)(OS_SYNC_WAIT_ON_ADDRESS_SHARED) < 0);
     stxmac_u("enum:OS_SYNC_WAKE_BY_ADDRESS_NONE", (__UINT64_TYPE__)(OS_SYNC_WAKE_BY_ADDRESS_NONE), (__INT64_TYPE__)(OS_SYNC_WAKE_BY_ADDRESS_NONE) < 0);
@@ -5180,6 +5187,8 @@ int main(void) {
     stxmac_u("size:nlink_t", sizeof(nlink_t), 0);
     stxmac_u("size:off_t", sizeof(off_t), 0);
     stxmac_u("size:os_clockid_t", sizeof(os_clockid_t), 0);
+    stxmac_u("size:os_log_t", sizeof(os_log_t), 0);
+    stxmac_u("size:os_log_type_t", sizeof(os_log_type_t), 0);
     stxmac_u("size:os_sync_wait_on_address_flags_t", sizeof(os_sync_wait_on_address_flags_t), 0);
     stxmac_u("size:os_sync_wake_by_address_flags_t", sizeof(os_sync_wake_by_address_flags_t), 0);
     stxmac_u("size:os_unfair_lock_flags_t", sizeof(os_unfair_lock_flags_t), 0);
@@ -5463,6 +5472,8 @@ int main(void) {
     stxmac_u("static:NSNotFound", (__UINT64_TYPE__)(NSNotFound), (NSNotFound) < 0);
     stxmac_u("static:NSStatusWindowLevel", (__UINT64_TYPE__)(NSStatusWindowLevel), (NSStatusWindowLevel) < 0);
     stxmac_u("static:kCFNotFound", (__UINT64_TYPE__)(kCFNotFound), (kCFNotFound) < 0);
+    { __UINT64_TYPE__ t[10]; t[0] = (__UINT64_TYPE__)(unsigned int)(VM_MAKE_TAG(0)); for (int i = 0; i < 8; ++i) { t[i + 1] = (__UINT64_TYPE__)(unsigned int)(VM_MAKE_TAG(1 << i)); } t[9] = (__UINT64_TYPE__)(unsigned int)(VM_MAKE_TAG(0x5a)); stxmac_b("form:VM_MAKE_TAG", t, sizeof t); }
+    { int stxmac_n = 0; void (*stxmac_f)(void *) = +[](void *stxmac_a) { ++*(int *)stxmac_a; }; __auto_type stxmac_t = pthread_self(); void *stxmac_before = (void *)stxmac_t->__cleanup_stack; __UINT64_TYPE__ stxmac_bits = 0; pthread_cleanup_push(stxmac_f, &stxmac_n) stxmac_bits |= ((void *)stxmac_t->__cleanup_stack != stxmac_before) ? 1 : 0; stxmac_bits |= ((void *)stxmac_t->__cleanup_stack->__routine == (void *)stxmac_f) ? 2 : 0; stxmac_bits |= (stxmac_t->__cleanup_stack->__arg == (void *)&stxmac_n) ? 4 : 0; stxmac_bits |= ((void *)stxmac_t->__cleanup_stack->__next == stxmac_before) ? 8 : 0; pthread_cleanup_pop(0) stxmac_bits |= ((void *)stxmac_t->__cleanup_stack == stxmac_before) ? 16 : 0; stxmac_bits |= (stxmac_n == 0) ? 32 : 0; pthread_cleanup_push(stxmac_f, &stxmac_n) pthread_cleanup_pop(1) stxmac_bits |= (stxmac_n == 1 && (void *)stxmac_t->__cleanup_stack == stxmac_before) ? 64 : 0; stxmac_u("form:pthread_cleanup_push", stxmac_bits, 0); }
     { static const __UINT64_TYPE__ s[] = { 0x0ULL, 0x8000000000000000ULL, 0x3ff0000000000000ULL, 0xbff0000000000000ULL, 0x1ULL, 0x8000000000000001ULL, 0x10000000000000ULL, 0x7fefffffffffffffULL, 0x7ff0000000000000ULL, 0xfff0000000000000ULL, 0x7ff8000000000000ULL, 0xfff8000000000000ULL, 0x7ff0000000000001ULL, 0xffffffffffffffffULL }; unsigned char t[sizeof s / sizeof s[0]]; for (unsigned int i = 0; i < sizeof t; ++i) { double v; memcpy(&v, &s[i], sizeof v); t[i] = (isfinite(v)) ? 1 : 0; } stxmac_b("form:isfinite", t, sizeof t); }
     { static const __UINT64_TYPE__ s[] = { 0x0ULL, 0x8000000000000000ULL, 0x3ff0000000000000ULL, 0xbff0000000000000ULL, 0x1ULL, 0x8000000000000001ULL, 0x10000000000000ULL, 0x7fefffffffffffffULL, 0x7ff0000000000000ULL, 0xfff0000000000000ULL, 0x7ff8000000000000ULL, 0xfff8000000000000ULL, 0x7ff0000000000001ULL, 0xffffffffffffffffULL }; unsigned char t[sizeof s / sizeof s[0]]; for (unsigned int i = 0; i < sizeof t; ++i) { double v; memcpy(&v, &s[i], sizeof v); t[i] = (isinf(v)) ? 1 : 0; } stxmac_b("form:isinf", t, sizeof t); }
     { static const __UINT64_TYPE__ s[] = { 0x0ULL, 0x8000000000000000ULL, 0x3ff0000000000000ULL, 0xbff0000000000000ULL, 0x1ULL, 0x8000000000000001ULL, 0x10000000000000ULL, 0x7fefffffffffffffULL, 0x7ff0000000000000ULL, 0xfff0000000000000ULL, 0x7ff8000000000000ULL, 0xfff8000000000000ULL, 0x7ff0000000000001ULL, 0xffffffffffffffffULL }; unsigned char t[sizeof s / sizeof s[0]]; for (unsigned int i = 0; i < sizeof t; ++i) { double v; memcpy(&v, &s[i], sizeof v); t[i] = (isnan(v)) ? 1 : 0; } stxmac_b("form:isnan", t, sizeof t); }
@@ -5894,6 +5905,8 @@ int main(void) {
     stxmac_u("fieldsize:union Vector128Intel:s", sizeof(((union Vector128Intel *)0)->s), 0);
     stxmac_u("fieldsize:union Vector128Intel:sd", sizeof(((union Vector128Intel *)0)->sd), 0);
     stxmac_u("fieldsize:union Vector128Intel:si", sizeof(((union Vector128Intel *)0)->si), 0);
+    stxmac_u("macro:x86_THREAD_STATE32", (__UINT64_TYPE__)(x86_THREAD_STATE32), (x86_THREAD_STATE32) < 0);
+    stxmac_u("macro:x86_THREAD_STATE64", (__UINT64_TYPE__)(x86_THREAD_STATE64), (x86_THREAD_STATE64) < 0);
     stxmac_u("offset:fenv_t:__control", __builtin_offsetof(fenv_t, __control), 0);
     stxmac_u("offset:fenv_t:__mxcsr", __builtin_offsetof(fenv_t, __mxcsr), 0);
     stxmac_u("offset:fenv_t:__reserved", __builtin_offsetof(fenv_t, __reserved), 0);

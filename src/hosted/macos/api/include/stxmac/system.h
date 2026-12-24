@@ -67,6 +67,10 @@ extern "C" {
 #endif
 
 #if defined(__OBJC__)
+@protocol OS_os_log;
+#endif
+
+#if defined(__OBJC__)
 @protocol OS_xpc_object;
 #endif
 
@@ -320,6 +324,10 @@ struct objc_object;
 
 #if !defined(__OBJC__)
 struct objc_selector;
+#endif
+
+#if !defined(__OBJC__)
+struct os_log_s;
 #endif
 
 struct os_unfair_lock_s;
@@ -1874,6 +1882,14 @@ union wait;
 
 #define math_errhandling 2
 
+#if defined(__x86_64__)
+#define x86_THREAD_STATE32 1
+#endif
+
+#if defined(__x86_64__)
+#define x86_THREAD_STATE64 4
+#endif
+
 enum DYLD_BOOL {
     FALSE = 0,
     TRUE = 1,
@@ -2265,6 +2281,11 @@ struct objc_class {
 
 #if !defined(__OBJC__)
 struct objc_selector {
+};
+#endif
+
+#if !defined(__OBJC__)
+struct os_log_s {
 };
 #endif
 
@@ -3282,6 +3303,12 @@ struct _ftsent {
 
 typedef __darwin_off_t off_t;
 
+#if defined(__OBJC__)
+typedef NSObject<OS_os_log> *os_log_t;
+#elif !defined(__OBJC__)
+typedef struct os_log_s *os_log_t;
+#endif
+
 typedef struct os_unfair_lock_s *os_unfair_lock_t;
 
 typedef __darwin_pid_t pid_t;
@@ -4073,6 +4100,14 @@ struct uuid_command {
     uint8_t uuid[16];
 };
 
+typedef enum : uint8_t {
+    OS_LOG_TYPE_DEFAULT = 0,
+    OS_LOG_TYPE_INFO = 1,
+    OS_LOG_TYPE_DEBUG = 2,
+    OS_LOG_TYPE_ERROR = 16,
+    OS_LOG_TYPE_FAULT = 17,
+} os_log_type_t;
+
 typedef uint16_t uint_fast16_t;
 
 typedef uint32_t uint_fast32_t;
@@ -4379,6 +4414,18 @@ extern void _dyld_register_func_for_remove_image(void (*)(const struct mach_head
 extern void _exit(int) __attribute__((noreturn));
 
 extern void _longjmp(int *, int) __attribute__((noreturn));
+
+#if defined(__OBJC__)
+extern void _os_log_error_impl(void *, __strong os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void _os_log_error_impl(void *, os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t) __attribute__((nothrow));
+#endif
+
+#if defined(__OBJC__)
+extern void _os_log_impl(void *, __strong os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern void _os_log_impl(void *, os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t) __attribute__((nothrow));
+#endif
 
 extern int _setjmp(int *);
 
@@ -5854,6 +5901,12 @@ extern DIR *opendir(const char *) __asm__("_opendir$INODE64");
 
 extern void openlog(const char *, int, int);
 
+#if defined(__OBJC__)
+extern bool os_log_type_enabled(__strong os_log_t, os_log_type_t) __attribute__((nothrow));
+#elif !defined(__OBJC__)
+extern bool os_log_type_enabled(os_log_t, os_log_type_t) __attribute__((nothrow));
+#endif
+
 extern int os_sync_wait_on_address(void *, uint64_t, size_t, os_sync_wait_on_address_flags_t) __attribute__((nothrow)) __attribute__((weak_import));
 
 extern int os_sync_wait_on_address_with_timeout(void *, uint64_t, size_t, os_sync_wait_on_address_flags_t, os_clockid_t, uint64_t) __attribute__((nothrow)) __attribute__((weak_import));
@@ -7012,6 +7065,8 @@ extern vm_size_t vm_page_size;
 
 #define S_ISSOCK(stxmac_x) (((((int)(stxmac_x)) >> 12) & 0xf) == 0xc)
 
+#define VM_MAKE_TAG(stxmac_x) ((stxmac_x) << 24)
+
 #define WEXITSTATUS(stxmac_x) (((((int)(stxmac_x)) >> 8) & 0xff))
 
 #define WIFEXITED(stxmac_x) ((((int)(stxmac_x)) & 0x7f) == 0x0)
@@ -7053,6 +7108,21 @@ extern vm_size_t vm_page_size;
 #endif
 
 #define mach_task_self() mach_task_self_
+
+#if defined(__OBJC__)
+#define os_log(stxmac_log, stxmac_format, ...) __extension__({ __strong os_log_t stxmac_l = (stxmac_log); if (os_log_type_enabled(stxmac_l, (os_log_type_t)0)) { __attribute__((section("__TEXT,__oslogstring,cstring_literals"))) static const char stxmac_s[] = stxmac_format; unsigned char stxmac_b[__builtin_os_log_format_buffer_size(stxmac_format, ##__VA_ARGS__)]; _os_log_impl((void *)&__dso_handle, stxmac_l, (os_log_type_t)0, stxmac_s, (uint8_t *)__builtin_os_log_format(stxmac_b, stxmac_format, ##__VA_ARGS__), (uint32_t)sizeof stxmac_b); } })
+#elif !defined(__OBJC__)
+#define os_log(stxmac_log, stxmac_format, ...) __extension__({ os_log_t stxmac_l = (stxmac_log); if (os_log_type_enabled(stxmac_l, (os_log_type_t)0)) { __attribute__((section("__TEXT,__oslogstring,cstring_literals"))) static const char stxmac_s[] = stxmac_format; unsigned char stxmac_b[__builtin_os_log_format_buffer_size(stxmac_format, ##__VA_ARGS__)]; _os_log_impl((void *)&__dso_handle, stxmac_l, (os_log_type_t)0, stxmac_s, (uint8_t *)__builtin_os_log_format(stxmac_b, stxmac_format, ##__VA_ARGS__), (uint32_t)sizeof stxmac_b); } })
+#endif
+
+#if defined(__OBJC__)
+#define os_log_error(stxmac_log, stxmac_format, ...) __extension__({ __strong os_log_t stxmac_l = (stxmac_log); if (os_log_type_enabled(stxmac_l, (os_log_type_t)16)) { __attribute__((section("__TEXT,__oslogstring,cstring_literals"))) static const char stxmac_s[] = stxmac_format; unsigned char stxmac_b[__builtin_os_log_format_buffer_size(stxmac_format, ##__VA_ARGS__)]; _os_log_error_impl((void *)&__dso_handle, stxmac_l, (os_log_type_t)16, stxmac_s, (uint8_t *)__builtin_os_log_format(stxmac_b, stxmac_format, ##__VA_ARGS__), (uint32_t)sizeof stxmac_b); } })
+#elif !defined(__OBJC__)
+#define os_log_error(stxmac_log, stxmac_format, ...) __extension__({ os_log_t stxmac_l = (stxmac_log); if (os_log_type_enabled(stxmac_l, (os_log_type_t)16)) { __attribute__((section("__TEXT,__oslogstring,cstring_literals"))) static const char stxmac_s[] = stxmac_format; unsigned char stxmac_b[__builtin_os_log_format_buffer_size(stxmac_format, ##__VA_ARGS__)]; _os_log_error_impl((void *)&__dso_handle, stxmac_l, (os_log_type_t)16, stxmac_s, (uint8_t *)__builtin_os_log_format(stxmac_b, stxmac_format, ##__VA_ARGS__), (uint32_t)sizeof stxmac_b); } })
+#endif
+
+#define pthread_cleanup_push(stxmac_routine, stxmac_arg) { struct __darwin_pthread_handler_rec stxmac_handler; pthread_t stxmac_self = pthread_self(); stxmac_handler.__routine = (stxmac_routine); stxmac_handler.__arg = (stxmac_arg); stxmac_handler.__next = stxmac_self->__cleanup_stack; stxmac_self->__cleanup_stack = &stxmac_handler;
+#define pthread_cleanup_pop(stxmac_execute) stxmac_self->__cleanup_stack = stxmac_handler.__next; if (stxmac_execute) (stxmac_handler.__routine)(stxmac_handler.__arg); }
 
 #ifndef __cplusplus
 #define signbit(stxmac_x) __builtin_signbit(stxmac_x)
