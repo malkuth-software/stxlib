@@ -407,7 +407,7 @@ class FormTests(unittest.TestCase):
 
     def test_log_text_passes_each_argument_in_its_observed_place(self):
         roles = generate.log_roles(self.GATE[1], self.IMPL[1])
-        form = generate.FORMS['os_log_error']
+        form = dict(generate.FORMS['os_log_error'], gate='os_log_type_enabled', function='_os_log_impl')
         text = generate.log_text('os_log_error', form, self.GATE, self.IMPL, roles, 0x10, '__TEXT,__oslogstring,cstring_literals')
         self.assertTrue(text.startswith('#define os_log_error(stxmac_log, stxmac_format, ...) __extension__({ os_log_t stxmac_l'))
         self.assertIn('if (os_log_type_enabled(stxmac_l, (os_log_type_t)16))', text)
@@ -417,6 +417,29 @@ class FormTests(unittest.TestCase):
         self.assertEqual(text.count('('), text.count(')'))
         self.assertEqual(text.count('{'), text.count('}'))
         self.assertNotIn('\n', text)
+
+    def test_each_log_macro_names_the_functions_its_own_listing_calls(self):
+        listing = '\n'.join(['_stxmac_cl_0:', '\tbl\t_os_log_type_enabled', '\tbl\t__os_log_impl',
+                              '\tbl\t___stack_chk_fail', '_stxmac_cl_1:', '\tbl\t_os_log_type_enabled',
+                              '\tbl\t__os_log_error_impl', '_stxmac_cl_2:', '\tcallq\t_os_log_type_enabled',
+                              '_stxmac_cl_3:', '\tbl\t_a', '\tbl\t_b', '\tbl\t_c'])
+        calls = probes.call_targets(listing)
+        found = [generate.log_functions(calls['_stxmac_cl_%d' % index]) for index in range(4)]
+        self.assertEqual(found[0], ('os_log_type_enabled', '_os_log_impl'))
+        self.assertEqual(found[1], ('os_log_type_enabled', '_os_log_error_impl'))
+        self.assertEqual(found[2:], [None, None])
+        self.assertNotIn('function', generate.FORMS['os_log'])
+        self.assertNotIn('function', generate.FORMS['os_log_error'])
+        roles = generate.log_roles(self.GATE[1], self.IMPL[1])
+        texts = [generate.log_text(name, dict(generate.FORMS[name], gate=gate, function=function), self.GATE, self.IMPL,
+                                   roles, 0x10, '__TEXT,__oslogstring,cstring_literals')
+                 for name, (gate, function) in (('os_log', found[0]), ('os_log_error', found[1]))]
+        self.assertIn(' _os_log_impl((void *)&__dso_handle', texts[0])
+        self.assertIn(' _os_log_error_impl((void *)&__dso_handle', texts[1])
+        recorders = [generate.recorder_definition(function, ' '.join(['void', '(%s)' % ', '.join(self.IMPL[1])]), 'impl')
+                     for _, function in found[:2]]
+        self.assertIn('extern "C" void _os_log_impl(', recorders[0])
+        self.assertIn('extern "C" void _os_log_error_impl(', recorders[1])
 
     def test_recorder_definitions_name_every_parameter(self):
         text = generate.recorder_definition('_os_log_impl', 'void (void *, os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t)', 'impl')

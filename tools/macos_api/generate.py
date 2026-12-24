@@ -203,10 +203,9 @@ FORMS = {
     '__BEGIN_DECLS': {'family': 'linkage', 'close': '__END_DECLS'},
     # compiler-rt's sanitizer_common (sanitizer_mac.cpp) and tsan (tsan_platform_mac.cpp).
     'VM_MAKE_TAG': {'family': 'shift', 'bits': 8},
-    'os_log': {'family': 'oslog', 'gate': 'os_log_type_enabled', 'function': '_os_log_impl',
-               'handle': '__dso_handle', 'log': 'OS_LOG_DEFAULT'},
-    'os_log_error': {'family': 'oslog', 'gate': 'os_log_type_enabled', 'function': '_os_log_impl',
-                     'handle': '__dso_handle', 'log': 'OS_LOG_DEFAULT'},
+    # The gate and the logging function are each macro's own, read from its listing (log_functions).
+    'os_log': {'family': 'oslog', 'handle': '__dso_handle', 'log': 'OS_LOG_DEFAULT'},
+    'os_log_error': {'family': 'oslog', 'handle': '__dso_handle', 'log': 'OS_LOG_DEFAULT'},
     'pthread_cleanup_push': {'family': 'cleanup', 'close': 'pthread_cleanup_pop', 'function': 'pthread_self',
                              'record': 'struct __darwin_pthread_handler_rec'},
     # Written with pthread_cleanup_push, whose block holds both.
@@ -275,6 +274,15 @@ def parameter_spellings(spelling: str) -> tuple:
     inner = text[open_index + 1:close_index].strip()
     parameters = [] if inner in ('', 'void') else [item.strip() for item in emit.split_top(inner)]
     return text[:open_index].strip(), parameters
+
+
+def log_functions(called: list):
+    """(gate, logging function) as C names, from the symbols an oslog expansion calls in order: the
+    two of them, less the stack protector's check; None for another sequence."""
+    symbols = [symbol for symbol in called if not symbol.startswith('___stack_chk')]
+    if len(symbols) != 2 or not all(symbol.startswith('_') for symbol in symbols):
+        return None
+    return symbols[0][1:], symbols[1][1:]
 
 
 def recorder_definition(name: str, spelling: str, slot: str) -> str:
@@ -647,6 +655,27 @@ class Run:
             statements = self.trial_statements(arch, 'pre', self.macro_statements())
             self.facts[arch] = {'values': probes.values(self.toolchain, arch, self.umbrella, self.work, statements,
                                                         self.link_flags, 'pre')}
+            self.facts[arch]['log_functions'] = self.log_listing(arch)
+
+    def log_listing(self, arch: str) -> dict:
+        """{oslog form: (gate, logging function)} from an -O1 listing of each SDK expansion: each
+        macro calls its own (os_log_error its error function), so the recorder and our text name what
+        the listing shows. Taken before the selection, which they join (extra_roots)."""
+        forms = self.logging_forms()
+        if not forms:
+            return {}
+        calls = probes.call_lists(self.toolchain, arch, self.umbrella, self.work,
+                                  {name: '%s(%s, %s, %s);' % (name, form['log'], LOG_SAMPLE[0], LOG_SAMPLE[1])
+                                   for name, form in forms}, 'log-calls')
+        result = {}
+        for name, _ in forms:
+            functions = log_functions(calls.get(name, []))
+            if functions is None:
+                self.report.append('form %s on %s: the expansion calls %s, not a gate and a logging function'
+                                   % (name, arch, calls.get(name, [])))
+                continue
+            result[name] = functions
+        return result
 
     def trial_statements(self, arch: str, name: str, statements: list) -> list:
         """The statements that compile, each tried in its own function after the values prelude."""
@@ -677,6 +706,8 @@ class Run:
                     roots.add(entry['record_name'])
                 elif entry['kind'] == 'enum':
                     roots.add(entry['type'])
+            for functions in self.facts[arch].get('log_functions', {}).values():
+                roots.update(functions)
             for key, value in values.items():
                 if (key.startswith('helper:') or key.startswith('form:')) and value[0] == 'pointer' and value[2]:
                     roots.add(value[2])
@@ -807,6 +838,7 @@ class Run:
             facts['encodings'] = probes.objc_methods(self.toolchain, arch, self.umbrella, self.work,
                                                      self.objc_queries(arch), self.link_flags)
             facts['declared'] = self.declared_symbols(arch)
+            facts['log_functions'] = self.facts[arch].get('log_functions', {})
             facts['logging'] = self.observe_logging(arch)
             self.facts[arch] = facts
 
@@ -817,22 +849,20 @@ class Run:
     def observe_logging(self, arch: str) -> dict:
         """Per oslog form: the symbols its expansion calls, what definitions of ours of the gate and the
         logging function record when it runs, and the section its format string is placed in."""
-        forms = self.logging_forms()
         built = self.models[(arch, 'objc')]
+        listed = self.facts[arch].get('log_functions', {})
         result = {}
         usable = []
-        for name, form in forms:
+        for name, form in self.logging_forms():
+            if name not in listed:
+                continue
+            form = dict(form, gate=listed[name][0], function=listed[name][1])
             if form['gate'] not in built.functions or form['function'] not in built.functions or \
                     form['handle'] not in built.variables:
                 self.report.append('form %s on %s: the SDK declares no %s, %s or %s'
                                    % (name, arch, form['gate'], form['function'], form['handle']))
                 continue
             usable.append((name, form))
-        if not usable:
-            return result
-        calls = probes.call_lists(self.toolchain, arch, self.umbrella, self.work,
-                                  {name: '%s(%s, %s, %s);' % (name, form['log'], LOG_SAMPLE[0], LOG_SAMPLE[1])
-                                   for name, form in usable}, 'log-calls')
         for name, form in usable:
             gate = parameter_spellings(built.functions[form['gate']]['type'])
             impl = parameter_spellings(built.functions[form['function']]['type'])
@@ -871,13 +901,6 @@ class Run:
                         'format': values.get('format', ('', b''))[1], 'buffer': values.get('buffer', ('', b''))[1],
                         'expected': values.get('expected', ('', b''))[1]}
             level = log_verdict(observed, roles)
-            expected_calls = ['_' + form['gate'], '_' + form['function']]
-            # The stack protector's check guards the buffer; it is the compiler's, not the macro's.
-            called = [symbol for symbol in calls.get(name, []) if not symbol.startswith('___stack_chk')]
-            if called != expected_calls:
-                self.report.append('form %s on %s: the expansion calls %s, not %s'
-                                   % (name, arch, called, expected_calls))
-                continue
             if level is None:
                 self.report.append('form %s on %s: the recorded arguments are not the family\'s' % (name, arch))
                 continue
@@ -887,7 +910,7 @@ class Run:
             if section is None:
                 self.report.append('form %s on %s: no section holds the format' % (name, arch))
                 continue
-            result[name] = {'level': level, 'roles': roles,
+            result[name] = {'level': level, 'roles': roles, 'gate': form['gate'], 'function': form['function'],
                             'section': '%s,%s%s' % (section[0], section[1],
                                                     ',cstring_literals' if section[2] == 'S_CSTRING_LITERALS' else '')}
         return result
@@ -1036,7 +1059,10 @@ class Run:
             elif form['family'] == 'oslog':
                 observed = self.facts[arch].get('logging', {}).get(name)
                 built = self.models[(arch, language)]
-                if observed is None or form['gate'] not in built.functions or form['function'] not in built.functions:
+                if observed is None:
+                    continue
+                form = dict(form, gate=observed['gate'], function=observed['function'])
+                if form['gate'] not in built.functions or form['function'] not in built.functions:
                     continue
                 text = log_text(name, form, parameter_spellings(built.functions[form['gate']]['type']),
                                 parameter_spellings(built.functions[form['function']]['type']), observed['roles'],
