@@ -38,6 +38,7 @@
 #include <cstdint>
 #include <cstdio>
 #include "frozen_hash.hpp"
+#include "shard.hpp"
 #include <cstring>
 #include <limits>
 #include <stdexcept>
@@ -1060,8 +1061,14 @@ int main(const int argument_count, char** const arguments) {
         bench();
         return 0;
     }
+    // `--shard K/N` (tests/shard.hpp, cases dealt): each check is a case.
+    if (!stxlib_tests::take_case_shard(argument_count, arguments)) {
+        std::fprintf(stderr, "usage: math region tests [--exhaustive | --bench | --shard K/N]\n");
+        return 2;
+    }
     int failed = 0;
     for (const Check& check : checks) {
+        if (!stxlib_tests::next_case()) continue;
         try {
             (*check.run)();
         } catch (const std::exception& failure) {
@@ -1073,6 +1080,7 @@ int main(const int argument_count, char** const arguments) {
         std::fprintf(stderr, "math region tests failed: %d check(s)\n", failed);
         return 1;
     }
+    stxlib_tests::case_report("math region tests");
     std::puts("math region tests passed");
     return 0;
 }

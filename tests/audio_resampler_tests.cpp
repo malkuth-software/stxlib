@@ -41,6 +41,7 @@
 #include "stxlib/audio.hpp"
 #include "stxlib/simd.hpp"
 
+#include "shard.hpp"
 #include "test_support.hpp"
 
 #include <cmath>
@@ -239,33 +240,41 @@ std::vector<float> mono_tone(const double rate, const double hz, const usize fra
     return result;
 }
 
-void snr_and_passband(const double input_rate, const double output_rate, const bool passband) {
+void snr_of(const double input_rate, const double output_rate) {
     const double ratio = input_rate / output_rate;
     const usize frames = static_cast<usize>(input_rate * 1.2) + 40000U;
-    {
-        Resampler resampler;
-        CHECK(make(input_rate, output_rate, 1, resampler));
-        if (!resampler.ready()) return;
-        const std::vector<float> output = convert(resampler, mono_tone(input_rate, 1000.0, frames, 0.9), 1, ratio, false);
-        const Fit fit = fit_tone(output, 1000.0 / output_rate, resampler.latency_in(), ratio, frames);
-        const double snr = decibels(fit.amplitude / std::sqrt(2.0) / fit.residual_rms);
-        const bool snr_ok = snr >= 132.0;
-        if (!snr_ok) std::fprintf(stderr, "  %g -> %g: SNR %.1f dB\n", input_rate, output_rate, snr);
-        CHECK(snr_ok);
-    }
-    if (!passband) return;
-    // 20 kHz and the band below it, in steps of 2 kHz.
+    Resampler resampler;
+    CHECK(make(input_rate, output_rate, 1, resampler));
+    if (!resampler.ready()) return;
+    const std::vector<float> output = convert(resampler, mono_tone(input_rate, 1000.0, frames, 0.9), 1, ratio, false);
+    const Fit fit = fit_tone(output, 1000.0 / output_rate, resampler.latency_in(), ratio, frames);
+    const double snr = decibels(fit.amplitude / std::sqrt(2.0) / fit.residual_rms);
+    const bool snr_ok = snr >= 132.0;
+    if (!snr_ok) std::fprintf(stderr, "  %g -> %g: SNR %.1f dB\n", input_rate, output_rate, snr);
+    CHECK(snr_ok);
+}
+
+void passband_at(const double input_rate, const double output_rate, const double hz) {
+    const double ratio = input_rate / output_rate;
     const usize short_frames = static_cast<usize>(input_rate * 0.5) + 40000U;
+    Resampler resampler;
+    CHECK(make(input_rate, output_rate, 1, resampler));
+    if (!resampler.ready()) return;
+    const std::vector<float> output = convert(resampler, mono_tone(input_rate, hz, short_frames, 0.9), 1, ratio, false);
+    const Fit fit = fit_tone(output, hz / output_rate, resampler.latency_in(), ratio, short_frames);
+    const double gain = decibels(fit.amplitude / 0.9);
+    const bool flat = gain > -0.1 && gain < 0.1;
+    if (!flat) std::fprintf(stderr, "  %g -> %g: %g Hz at %+.4f dB\n", input_rate, output_rate, hz, gain);
+    CHECK(flat);
+}
+
+// The SNR, then 20 kHz and the band below it in steps of 2 kHz, each a case
+// (`--shard K/N`, tests/shard.hpp).
+void snr_and_passband(const double input_rate, const double output_rate, const bool passband) {
+    if (stxlib_tests::next_case()) snr_of(input_rate, output_rate);
+    if (!passband) return;
     for (double hz = 2000.0; hz <= 20000.0; hz += 2000.0) {
-        Resampler resampler;
-        CHECK(make(input_rate, output_rate, 1, resampler));
-        if (!resampler.ready()) return;
-        const std::vector<float> output = convert(resampler, mono_tone(input_rate, hz, short_frames, 0.9), 1, ratio, false);
-        const Fit fit = fit_tone(output, hz / output_rate, resampler.latency_in(), ratio, short_frames);
-        const double gain = decibels(fit.amplitude / 0.9);
-        const bool flat = gain > -0.1 && gain < 0.1;
-        if (!flat) std::fprintf(stderr, "  %g -> %g: %g Hz at %+.4f dB\n", input_rate, output_rate, hz, gain);
-        CHECK(flat);
+        if (stxlib_tests::next_case()) passband_at(input_rate, output_rate, hz);
     }
 }
 
@@ -362,6 +371,8 @@ void tiers_bit_identical() {
                                           stxlib::simd::Level::avx2_fma};
     for (const Pair& pair : pairs) {
         for (u32 channels = 1; channels <= 2; ++channels) {
+            // Each rate pair and channel count is a case (`--shard K/N`).
+            if (!stxlib_tests::next_case()) continue;
             ResamplerConfig config{};
             config.channels = channels;
             config.input_rate = pair.input;
@@ -539,11 +550,12 @@ void whole_buffer_part(const usize part) {
     if (part == 0) whole_buffer_refusals();
 }
 
+// Each check a case (`--shard K/N`).
 void stereo_and_floor() {
-    stereo_is_two_monos(48000.0, 44100.0);
-    stereo_is_two_monos(44100.0, 48000.0);
-    stereo_is_two_monos(192000.0, 44100.0);
-    no_subnormal_output();
+    if (stxlib_tests::next_case()) stereo_is_two_monos(48000.0, 44100.0);
+    if (stxlib_tests::next_case()) stereo_is_two_monos(44100.0, 48000.0);
+    if (stxlib_tests::next_case()) stereo_is_two_monos(192000.0, 44100.0);
+    if (stxlib_tests::next_case()) no_subnormal_output();
 }
 
 void snr_part() {
@@ -587,13 +599,20 @@ int main(const int argument_count, char** const arguments) {
         for (const Part& part : parts) part.run();
         return stxlib_tests::finish("stxlib_audio_resampler_tests");
     }
-    if (argument_count == 3 && std::strcmp(arguments[1], "--part") == 0) {
+    // `--part NAME`, and `--shard K/N` too (tests/shard.hpp, cases dealt:
+    // tiers, stereo and snr deal theirs; a part with no cases would run
+    // whole in every part, so CMakeLists.txt shards only those three).
+    const bool sharded = argument_count == 5 && std::strcmp(arguments[3], "--shard") == 0;
+    if ((argument_count == 3 || sharded) && std::strcmp(arguments[1], "--part") == 0 &&
+        stxlib_tests::take_case_shard(argument_count, arguments)) {
         for (const Part& part : parts) {
             if (std::strcmp(arguments[2], part.name) != 0) continue;
             part.run();
+            if (sharded) stxlib_tests::case_report("stxlib_audio_resampler_tests");
             return stxlib_tests::finish("stxlib_audio_resampler_tests");
         }
     }
-    std::fprintf(stderr, "usage: stxlib_audio_resampler_tests [--part tiers|stereo|tones-1..4|snr|chunking|whole-1..3]\n");
+    std::fprintf(stderr, "usage: stxlib_audio_resampler_tests [--part tiers|stereo|tones-1..4|snr|chunking|whole-1..3 "
+                         "[--shard K/N]]\n");
     return 2;
 }

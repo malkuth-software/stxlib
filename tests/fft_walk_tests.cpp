@@ -58,6 +58,7 @@
 #include "algorithms/fft/plan_state.hpp"
 #include "core/checked.hpp"
 #include "forced_level.hpp"
+#include "shard.hpp"
 #include "test_support.hpp"
 
 #include <cfloat>
@@ -330,6 +331,7 @@ void layouts_agree(const WalkTier* const tiers, const usize tier_count) {
     const u32 granules[4] = {0, 64, 1024, 1U << 14};
     for (usize which = 0; which < tier_count; ++which) {
         for (const usize n : sizes) {
+            if (!stxlib_tests::next_case()) continue;
             const std::vector<double> x = prototype_input<double>(n);
             const std::vector<float> xf = prototype_input<float>(n);
             const WalkOptions base = tier_options(tiers[which]);
@@ -352,6 +354,7 @@ void layouts_agree(const WalkTier* const tiers, const usize tier_count) {
 void straight_line_agrees(const WalkTier* const tiers, const usize tier_count) {
     for (usize which = 0; which < tier_count; ++which) {
         for (usize n = 16; n <= 256; n <<= 1) {
+            if (!stxlib_tests::next_case()) continue;
             const WalkOptions small = tier_options(tiers[which]);
             WalkOptions passes = small;
             passes.straight_line = false;
@@ -451,6 +454,7 @@ void subnormal_rule_one(const Plan& plan, const usize n, const Real smallest, co
 void subnormal_rule(const WalkTier* const tiers, const usize tier_count) {
     for (usize which = 0; which < tier_count; ++which) {
         for (usize n = 16; n <= 4096; n <<= 1) {
+            if (!stxlib_tests::next_case()) continue;
             const WalkOptions small = tier_options(tiers[which]);
             WalkOptions passes = small;
             passes.straight_line = false;
@@ -711,6 +715,7 @@ void shifted_one(const usize n, const WalkTier tier, const Oracle* const oracle,
 
 void shifted_walk(const WalkTier* const tiers, const usize tier_count) {
     for (usize lg = 1; lg <= 16; ++lg) {
+        if (!stxlib_tests::next_case()) continue;
         const usize n = usize{1} << lg;
         Oracle oracle;
         const bool checked = n <= shifted_oracle_limit;
@@ -955,23 +960,31 @@ void footprint() {
 
 } // namespace
 
-int main() {
-    const int forced_level = stxlib_tests::forced_level_status();
+// `--shard K/N` (tests/shard.hpp, cases dealt in program order): the size
+// loops and each whole check below are the cases. sizes_and_hashes is one
+// case: its hashes run over every size in order.
+int main(const int argc, char** const argv) {
+    if (!stxlib_tests::take_case_shard(argc, argv)) {
+        std::fprintf(stderr, "usage: stxlib_fft_walk_tests [--simd-level LEVEL] [--shard K/N]\n");
+        return 2;
+    }
+    const int forced_level = stxlib_tests::forced_level_status(argc, argv);
     if (forced_level != 0) return forced_level;
     const stxlib::TextView level = stxlib::simd::level_name(stxlib::simd::selected_level());
     WalkTier tiers[3]{};
     const usize tier_count = runnable_tiers(tiers);
     std::printf("stx_fft walk tests: selected level %.*s, %zu walk tiers, long double %d significand bits\n",
                 static_cast<int>(level.count()), level.data(), tier_count, LDBL_MANT_DIG);
-    const_refusals();
-    make_runs_the_walk();
-    sizes_and_hashes(tiers, tier_count);
+    if (stxlib_tests::next_case()) const_refusals();
+    if (stxlib_tests::next_case()) make_runs_the_walk();
+    if (stxlib_tests::next_case()) sizes_and_hashes(tiers, tier_count);
     layouts_agree(tiers, tier_count);
     straight_line_agrees(tiers, tier_count);
     subnormal_rule(tiers, tier_count);
     shifted_walk(tiers, tier_count);
-    shifted_small_sizes(tiers, tier_count);
-    threads_share_one_plan();
-    footprint();
+    if (stxlib_tests::next_case()) shifted_small_sizes(tiers, tier_count);
+    if (stxlib_tests::next_case()) threads_share_one_plan();
+    if (stxlib_tests::next_case()) footprint();
+    stxlib_tests::case_report("stx_fft walk");
     return stxlib_tests::finish("stx_fft walk");
 }

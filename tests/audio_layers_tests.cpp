@@ -31,6 +31,7 @@
 
 #include "stxlib/audio.hpp"
 
+#include "shard.hpp"
 #include "test_support.hpp"
 
 #include <atomic>
@@ -424,6 +425,8 @@ void fixed_blocks() {
 void duplex_drift() {
     constexpr u32 period = 128;
     for (const i32 skew : {400, -400}) {
+        // Each skew is a case (`--shard K/N`).
+        if (!stxlib_tests::next_case()) continue;
         StreamConfig config{};
         config.rate = 48000;
         config.output_channels = 2;
@@ -584,15 +587,22 @@ void open_refusals() {
 
 } // namespace
 
-int main() {
-    samples_round_trip();
-    channels_mapped();
-    ring_two_threads();
-    inventory_policy();
-    inventory_on_null();
-    fixed_blocks();
+// `--shard K/N` (tests/shard.hpp, cases dealt): each check is a case, and
+// each of duplex_drift's skews.
+int main(const int argument_count, char** const arguments) {
+    if (!stxlib_tests::take_case_shard(argument_count, arguments)) {
+        std::fprintf(stderr, "usage: stxlib_audio_layers_tests [--shard K/N]\n");
+        return 2;
+    }
+    if (stxlib_tests::next_case()) samples_round_trip();
+    if (stxlib_tests::next_case()) channels_mapped();
+    if (stxlib_tests::next_case()) ring_two_threads();
+    if (stxlib_tests::next_case()) inventory_policy();
+    if (stxlib_tests::next_case()) inventory_on_null();
+    if (stxlib_tests::next_case()) fixed_blocks();
     duplex_drift();
-    blocking_streams();
-    open_refusals();
+    if (stxlib_tests::next_case()) blocking_streams();
+    if (stxlib_tests::next_case()) open_refusals();
+    stxlib_tests::case_report("stxlib_audio_layers_tests");
     return stxlib_tests::finish("stxlib_audio_layers_tests");
 }

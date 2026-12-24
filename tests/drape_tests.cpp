@@ -618,11 +618,14 @@ const Section sections[] = {
 } // namespace
 
 int main(int argc, char** argv) {
-    const int forced_level = stxlib_tests::forced_level_status();
+    const int forced_level = stxlib_tests::forced_level_status(argc, argv);
     if (forced_level != 0) return forced_level;
     for (const Section& section : sections) {
-        bool chosen = argc == 1;
-        for (int index = 1; index < argc; ++index) chosen = chosen || std::strcmp(argv[index], section.name) == 0;
+        bool chosen = stxlib_tests::arguments_besides_level(argc, argv) == 1;
+        for (int index = 1; index < argc; ++index) {
+            if (stxlib_tests::is_level_argument(argc, argv, index)) continue;
+            chosen = chosen || std::strcmp(argv[index], section.name) == 0;
+        }
         if (!chosen) continue;
         section.run();
         std::printf("drape %s done\n", section.name);

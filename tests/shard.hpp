@@ -226,4 +226,50 @@ inline std::string tally_path(const char* const prefix, const unsigned long long
     return read;
 }
 
+// ---- cases dealt in program order --------------------------------------
+//
+// For a test whose items are calls and loop steps in its own code rather
+// than one enumeration: main reads `--shard K/N` once (take_case_shard),
+// and each case asks next_case() first. The k-th call of the run answers
+// whether case k is this shard's (k modulo N == K). Every shard makes the
+// same calls in the same order, since a case that is not its own is
+// skipped whole and nothing that decides which calls come next is in a
+// case, so the N shards together run every case exactly once. The rule
+// for the call sites that keeps this true: next_case() is called only
+// where the run's path does not depend on what a case found, and never
+// inside another case. case_report() prints how many cases this shard ran
+// of how many the run reached; the reports of the N shards sum to the
+// whole's count, which is the check that the shards cover the whole.
+
+struct CaseDeal final {
+    Shard shard{};
+    unsigned long long reached = 0;
+    unsigned long long ran = 0;
+};
+
+inline CaseDeal& case_deal() {
+    static CaseDeal deal{};
+    return deal;
+}
+
+// Reads `--shard K/N` (absent: every case). False when it is malformed.
+inline bool take_case_shard(const int count, char** const arguments) {
+    const bool result = shard_from_arguments(count, arguments, case_deal().shard);
+    return result;
+}
+
+inline bool next_case() {
+    CaseDeal& deal = case_deal();
+    const bool mine = deal.shard.owns(deal.reached);
+    deal.reached = deal.reached + 1;
+    if (mine) deal.ran = deal.ran + 1;
+    return mine;
+}
+
+inline void case_report(const char* const suite) {
+    const CaseDeal& deal = case_deal();
+    std::printf("%s: shard %llu/%llu ran %llu of %llu cases\n", suite, deal.shard.index, deal.shard.count, deal.ran,
+                deal.reached);
+}
+
 } // namespace stxlib_tests

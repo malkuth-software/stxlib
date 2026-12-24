@@ -10,6 +10,7 @@
 #include "stxlib/hash.hpp"
 #include "stxlib/precedence.hpp"
 
+#include "shard.hpp"
 #include "test_support.hpp"
 
 #include <chrono>
@@ -262,11 +263,18 @@ void timing() {
 
 } // namespace
 
-int main() {
-    known_answers();
-    lifecycle();
-    tampering();
-    persistence();
-    timing();
+// `--shard K/N` (tests/shard.hpp, cases dealt in program order): each
+// check is a case; each runs a chain of its own from fixed seeds.
+int main(const int argc, char** const argv) {
+    if (!stxlib_tests::take_case_shard(argc, argv)) {
+        std::fprintf(stderr, "usage: stxlib_precedence_tests [--shard K/N]\n");
+        return 2;
+    }
+    if (stxlib_tests::next_case()) known_answers();
+    if (stxlib_tests::next_case()) lifecycle();
+    if (stxlib_tests::next_case()) tampering();
+    if (stxlib_tests::next_case()) persistence();
+    if (stxlib_tests::next_case()) timing();
+    stxlib_tests::case_report("stxlib precedence");
     return stxlib_tests::finish("stxlib precedence");
 }

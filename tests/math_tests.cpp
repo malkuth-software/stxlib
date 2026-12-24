@@ -54,6 +54,7 @@
 #include <cstdio>
 #include "frozen_hash.hpp"
 #include "forced_level.hpp"
+#include "shard.hpp"
 #include <cstring>
 #include <limits>
 #include <stdexcept>
@@ -2392,6 +2393,8 @@ double random_subnormal(Lcg& lcg) {
     return result;
 }
 
+// Each pattern, subnormal and round below is a case (`--shard K/N`,
+// tests/shard.hpp): a part runs its own and draws every round's values.
 void flush_rule(const bool exhaustive) {
     // Floats, one argument: every bit pattern (stride 1) or a stride, and
     // every subnormal pattern at a finer stride in the ctest run.
@@ -2399,6 +2402,7 @@ void flush_rule(const bool exhaustive) {
     const std::uint64_t subnormal_stride = exhaustive ? 1 : 61;
     std::uint64_t float_checked = 0;
     for (std::uint64_t pattern = 0; pattern <= 0xffffffffULL; pattern += float_stride) {
+        if (!stxlib_tests::next_case()) continue;
         const float x = std::bit_cast<float>(static_cast<std::uint32_t>(pattern));
         for (const FlushUnary& unary : flush_unary) check_unary_float(unary, x);
         check_sincos_float(x);
@@ -2406,6 +2410,7 @@ void flush_rule(const bool exhaustive) {
     }
     std::uint64_t subnormal_checked = 0;
     for (std::uint64_t significand = 1; significand < 0x800000ULL; significand += subnormal_stride) {
+        if (!stxlib_tests::next_case()) continue;
         const std::uint32_t signs[2] = {0U, 0x80000000U};
         for (const std::uint32_t sign : signs) {
             const float x = std::bit_cast<float>(sign | static_cast<std::uint32_t>(significand));
@@ -2425,6 +2430,7 @@ void flush_rule(const bool exhaustive) {
     // partners, both ways round.
     const std::uint64_t binary_stride = exhaustive ? 4099 : 65537;
     for (std::uint64_t pattern = 0; pattern <= 0xffffffffULL; pattern += binary_stride) {
+        if (!stxlib_tests::next_case()) continue;
         const float x = std::bit_cast<float>(static_cast<std::uint32_t>(pattern));
         for (const FlushBinary& binary : flush_binary) {
             for (const double partner : flush_partners) {
@@ -2439,12 +2445,22 @@ void flush_rule(const bool exhaustive) {
     // ln(2^-1022); pow with results there, both signs of x).
     const int count = exhaustive ? 20000000 : 100000;
     Lcg lcg{3008};
+    int rounds_checked = 0;
     for (int i = 0; i < count; ++i) {
+        // Every round's draws, in their order, in every part.
         const double any = std::bit_cast<double>(lcg.bits());
         const double tiny = random_subnormal(lcg);
         const std::size_t partner_count = sizeof(flush_partners) / sizeof(flush_partners[0]);
         const double partner = flush_partners[static_cast<std::size_t>(lcg.unit() * static_cast<double>(partner_count))];
         const double other = std::bit_cast<double>(lcg.bits());
+        const double underflowing = -746.0 + 37.7 * lcg.unit();
+        const double base = 1.0 + lcg.unit();
+        const double power_draw = lcg.unit();
+        // Draws named in order (call arguments have no evaluation order).
+        const double low = stxlib_tests::exact_scale(1.0 + lcg.unit(), -1000);
+        const double high = stxlib_tests::exact_scale(1.0 + lcg.unit(), 100);
+        if (!stxlib_tests::next_case()) continue;
+        rounds_checked += 1;
         for (const FlushUnary& unary : flush_unary) {
             check_unary_double(unary, any);
             check_unary_double(unary, tiny);
@@ -2458,20 +2474,15 @@ void flush_rule(const bool exhaustive) {
             check_binary_double(binary, any, partner);
             check_binary_double(binary, partner, any);
         }
-        const double underflowing = -746.0 + 37.7 * lcg.unit();
         check_unary_double(flush_unary[0], underflowing);
-        const double base = 1.0 + lcg.unit();
-        const double power = -1.0 * (708.0 + 37.5 * lcg.unit()) / unflushed::log(base);
+        const double power = -1.0 * (708.0 + 37.5 * power_draw) / unflushed::log(base);
         check_binary_double(flush_binary[0], base, power);
         check_binary_double(flush_binary[0], -base, std::floor(power));
-        // Draws named in order (call arguments have no evaluation order).
-        const double low = stxlib_tests::exact_scale(1.0 + lcg.unit(), -1000);
-        const double high = stxlib_tests::exact_scale(1.0 + lcg.unit(), 100);
         check_binary_double(flush_binary[2], low, high);
     }
     std::printf("subnormal rule  %llu float patterns, %llu subnormal floats, %d rounds of 51 double cases: exact\n",
                 static_cast<unsigned long long>(float_checked),
-                static_cast<unsigned long long>(subnormal_checked), count);
+                static_cast<unsigned long long>(subnormal_checked), rounds_checked);
 }
 
 // The subnormal outcomes math.hpp states, one by one.
@@ -2946,8 +2957,15 @@ int main(const int argument_count, char** const arguments) {
     if (argument_count > 1 && std::strcmp(arguments[1], "--sections") == 0) {
         return check_section_list(argument_count, arguments);
     }
-    const int forced_level = stxlib_tests::forced_level_status();
+    const int forced_level = stxlib_tests::forced_level_status(argument_count, arguments);
     if (forced_level != 0) return forced_level;
+    // `--shard K/N` (tests/shard.hpp, cases dealt): the flush section deals
+    // its cases; the other sections have none and run whole in every part,
+    // so CMakeLists.txt shards only flush.
+    if (!stxlib_tests::take_case_shard(argument_count, arguments)) {
+        std::fprintf(stderr, "usage: stxlib_math_tests [--simd-level LEVEL] [--shard K/N] [--exhaustive] [SECTION...]\n");
+        return 2;
+    }
     if (argument_count == 2 && std::strcmp(arguments[1], "--bench") == 0) {
         (void)bench();
         return 0;
@@ -2964,6 +2982,10 @@ int main(const int argument_count, char** const arguments) {
     bool exhaustive = false;
     std::vector<const Section*> chosen;
     for (int index = 1; index < argument_count; ++index) {
+        if (stxlib_tests::is_level_argument(argument_count, arguments, index) ||
+            stxlib_tests::is_sharding_argument(argument_count, arguments, index)) {
+            continue;
+        }
         if (std::strcmp(arguments[index], "--exhaustive") == 0) {
             exhaustive = true;
             continue;
@@ -2990,6 +3012,7 @@ int main(const int argument_count, char** const arguments) {
         std::fprintf(stderr, "math tests failed: %s\n", failure.what());
         return 1;
     }
+    stxlib_tests::case_report("stxlib_math_tests");
     std::puts("math tests passed");
     return 0;
 }

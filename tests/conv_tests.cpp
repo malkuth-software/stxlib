@@ -1703,8 +1703,10 @@ void composited_affine() {
     u64 hash = 0xcbf29ce484222325ull;
     const Kind kinds[] = {Kind::noise, Kind::smooth, Kind::icon};
     const usize sizes[][2] = {{97, 71}, {40, 131}, {7, 5}, {2, 2}};
-    // Items: each kind and size (0 to 11), the refusals (12), and each of the photograph's
-    // rotations in each mode (13 to 18). The digest printed covers the items this run owns.
+    // Items: each kind and size (0 to 11), the refusals (12), and the photograph's rotations
+    // (13 on): per angle its preview, then its canon in photo_bands bands of rows (the canon
+    // of the photograph is most of the section's cost; whole, one rotation took 64 to 87 s
+    // on the web tree). The digest printed covers the items this run owns.
     usize item = 0;
     for (const Kind kind : kinds) {
         for (const usize(&size)[2] : sizes) {
@@ -1779,8 +1781,10 @@ void composited_affine() {
     }
     item = item + 1;
     std::printf("composited digest %016llx on level %d\n", static_cast<unsigned long long>(hash), static_cast<int>(stxlib::simd::selected_level()));
+    constexpr usize photo_bands = 6;
+    constexpr usize photo_items = 3 * (1 + photo_bands);
     bool any_photo = false;
-    for (usize rotation = 0; rotation < 6; ++rotation) any_photo = any_photo || owned(item + rotation);
+    for (usize photo_item = 0; photo_item < photo_items; ++photo_item) any_photo = any_photo || owned(item + photo_item);
     if (!any_photo) return;
     // How far the composited transfer is from the 2D field on a photograph-like source.
     // Photograph-like: smooth waves at several scales and a hard-edged disc.
@@ -1811,49 +1815,58 @@ void composited_affine() {
     const double report_angles[] = {7.0, 30.0, 45.0};
     for (const double degrees : report_angles) {
         const conv::AffineMap map = rotation_about(degrees, 256.0, 192.0, 256.0, 192.0);
+        // The preview whole (band 0 of 1), the canon by bands of rows; a band writes the
+        // bytes the whole would (canon_rows_match_whole, and the sub-region check above).
         for (usize m = 0; m < 2; ++m) {
-            const bool mine = owned(item);
-            item = item + 1;
-            if (!mine) continue;
-            const conv::Mode mode = m == 0 ? conv::Mode::preview : conv::Mode::canon;
-            Destination reference(512, 384);
-            Destination composited(512, 384);
-            const conv::Region all{0, 0, 512, 384};
-            CHECK(line::affine_field(photo_field, map, mode, reference.view(), all, workspace).succeeded());
-            CHECK(line::affine_composited(photo_field, map, mode, composited.view(), all, workspace).succeeded());
-            // Pixels whose centre pulls back at least 4 nodes inside the source, and the rest.
-            usize worst[2]{0, 0};
-            usize differing[2]{0, 0};
-            usize bytes[2]{0, 0};
-            usize histogram[4]{0, 0, 0, 0};
-            double total[2]{0.0, 0.0};
-            for (usize y = 0; y < 384; ++y) {
-                for (usize x = 0; x < 512; ++x) {
-                    const double u = map.ou + map.a11 * static_cast<double>(x) + map.a12 * static_cast<double>(y);
-                    const double v = map.ov + map.a21 * static_cast<double>(x) + map.a22 * static_cast<double>(y);
-                    const usize side = u >= 4.0 && u <= 507.0 && v >= 4.0 && v <= 379.0 ? 0 : 1;
-                    for (usize k = 0; k < 4; ++k) {
-                        const usize a = reference.rgba[(y * 512 + x) * 4 + k];
-                        const usize b = composited.rgba[(y * 512 + x) * 4 + k];
-                        const usize d = a > b ? a - b : b - a;
-                        worst[side] = d > worst[side] ? d : worst[side];
-                        differing[side] = differing[side] + (d != 0 ? 1 : 0);
-                        bytes[side] = bytes[side] + 1;
-                        total[side] = total[side] + static_cast<double>(d);
-                        if (side == 0) histogram[d == 0 ? 0 : d == 1 ? 1 : d <= 4 ? 2 : 3] += 1;
+            const usize bands = m == 0 ? 1 : photo_bands;
+            for (usize band = 0; band < bands; ++band) {
+                const bool mine = owned(item);
+                item = item + 1;
+                if (!mine) continue;
+                const conv::Mode mode = m == 0 ? conv::Mode::preview : conv::Mode::canon;
+                Destination reference(512, 384);
+                Destination composited(512, 384);
+                const usize y_begin = 384 * band / bands;
+                const usize y_end = 384 * (band + 1) / bands;
+                const conv::Region all{0, y_begin, 512, y_end};
+                CHECK(line::affine_field(photo_field, map, mode, reference.view(), all, workspace).succeeded());
+                CHECK(line::affine_composited(photo_field, map, mode, composited.view(), all, workspace).succeeded());
+                // Pixels whose centre pulls back at least 4 nodes inside the source, and the rest.
+                usize worst[2]{0, 0};
+                usize differing[2]{0, 0};
+                usize bytes[2]{0, 0};
+                usize histogram[4]{0, 0, 0, 0};
+                double total[2]{0.0, 0.0};
+                for (usize y = y_begin; y < y_end; ++y) {
+                    for (usize x = 0; x < 512; ++x) {
+                        const double u = map.ou + map.a11 * static_cast<double>(x) + map.a12 * static_cast<double>(y);
+                        const double v = map.ov + map.a21 * static_cast<double>(x) + map.a22 * static_cast<double>(y);
+                        const usize side = u >= 4.0 && u <= 507.0 && v >= 4.0 && v <= 379.0 ? 0 : 1;
+                        for (usize k = 0; k < 4; ++k) {
+                            const usize a = reference.rgba[(y * 512 + x) * 4 + k];
+                            const usize b = composited.rgba[(y * 512 + x) * 4 + k];
+                            const usize d = a > b ? a - b : b - a;
+                            worst[side] = d > worst[side] ? d : worst[side];
+                            differing[side] = differing[side] + (d != 0 ? 1 : 0);
+                            bytes[side] = bytes[side] + 1;
+                            total[side] = total[side] + static_cast<double>(d);
+                            if (side == 0) histogram[d == 0 ? 0 : d == 1 ? 1 : d <= 4 ? 2 : 3] += 1;
+                        }
                     }
                 }
+                for (usize side = 0; side < 2; ++side) {
+                    const double n = bytes[side] == 0 ? 1.0 : static_cast<double>(bytes[side]);
+                    std::printf("composited vs field: rotate %.0f deg %s rows %zu-%zu %s: max %zu, mean %.3f, %.2f%% of bytes differ\n",
+                                degrees, m == 0 ? "preview" : "canon", y_begin, y_end, side == 0 ? "inside" : "outside/border",
+                                worst[side], total[side] / n, 100.0 * static_cast<double>(differing[side]) / n);
+                }
+                const double inside = bytes[0] == 0 ? 1.0 : static_cast<double>(bytes[0]);
+                std::printf("composited vs field: rotate %.0f deg %s rows %zu-%zu inside |d| = 0: %.2f%%, 1: %.2f%%, 2-4: %.2f%%, "
+                            ">4: %.3f%%\n",
+                            degrees, m == 0 ? "preview" : "canon", y_begin, y_end, 100.0 * static_cast<double>(histogram[0]) / inside,
+                            100.0 * static_cast<double>(histogram[1]) / inside, 100.0 * static_cast<double>(histogram[2]) / inside,
+                            100.0 * static_cast<double>(histogram[3]) / inside);
             }
-            for (usize side = 0; side < 2; ++side) {
-                const double n = bytes[side] == 0 ? 1.0 : static_cast<double>(bytes[side]);
-                std::printf("composited vs field: rotate %.0f deg %s %s: max %zu, mean %.3f, %.2f%% of bytes differ\n", degrees,
-                            m == 0 ? "preview" : "canon", side == 0 ? "inside" : "outside/border", worst[side], total[side] / n,
-                            100.0 * static_cast<double>(differing[side]) / n);
-            }
-            const double inside = static_cast<double>(bytes[0]);
-            std::printf("composited vs field: rotate %.0f deg %s inside |d| = 0: %.2f%%, 1: %.2f%%, 2-4: %.2f%%, >4: %.3f%%\n", degrees,
-                        m == 0 ? "preview" : "canon", 100.0 * static_cast<double>(histogram[0]) / inside, 100.0 * static_cast<double>(histogram[1]) / inside,
-                        100.0 * static_cast<double>(histogram[2]) / inside, 100.0 * static_cast<double>(histogram[3]) / inside);
         }
     }
 }
@@ -1931,15 +1944,18 @@ int check_section_list(const int argc, char** const argv) {
 // named sections' parts share (tests/shard.hpp).
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "--sections") == 0) return check_section_list(argc, argv);
-    const int forced_level = stxlib_tests::forced_level_status();
+    const int forced_level = stxlib_tests::forced_level_status(argc, argv);
     if (forced_level != 0) return forced_level;
     if (!stxlib_tests::sharded_run_from_arguments(argc, argv, sharding)) {
-        std::fprintf(stderr, "usage: stxlib_conv_tests [--timing] [SECTION...] [--shard K/N --tally PREFIX | --collect N --tally PREFIX | --prepare --tally PREFIX]\n");
+        std::fprintf(stderr, "usage: stxlib_conv_tests [--simd-level LEVEL] [--timing] [SECTION...] [--shard K/N --tally PREFIX | --collect N --tally PREFIX | --prepare --tally PREFIX]\n");
         return 2;
     }
     if (sharding.prepare) {
         for (int index = 1; index < argc; ++index) {
-            if (stxlib_tests::is_sharding_argument(argc, argv, index) || std::strcmp(argv[index], "--prepare") == 0) continue;
+            if (stxlib_tests::is_sharding_argument(argc, argv, index) || stxlib_tests::is_level_argument(argc, argv, index) ||
+                std::strcmp(argv[index], "--prepare") == 0) {
+                continue;
+            }
             const Section* const section = section_named(argv[index]);
             if (section == nullptr) {
                 std::fprintf(stderr, "stxlib_conv_tests: no section %s\n", argv[index]);
@@ -1959,7 +1975,7 @@ int main(int argc, char** argv) {
     bool timed = false;
     usize named = 0;
     for (int index = 1; index < argc; ++index) {
-        if (stxlib_tests::is_sharding_argument(argc, argv, index)) continue;
+        if (stxlib_tests::is_sharding_argument(argc, argv, index) || stxlib_tests::is_level_argument(argc, argv, index)) continue;
         if (std::strcmp(argv[index], "--timing") == 0) {
             timed = true;
             continue;

@@ -20,6 +20,7 @@
 // (a new input set is a new item).
 
 #include "exact_scale.hpp"
+#include "forced_level.hpp"
 #include "function_object_pointer.hpp"
 #include "core/float_exact.hpp"
 #include "core/float_reduce.hpp"
@@ -819,7 +820,11 @@ const char* level_text(const stxlib::simd::Level level) {
 
 } // namespace
 
-int main() {
+// `--simd-level LEVEL` forces a tier (tests/forced_level.hpp); a tier this
+// machine lacks is skipped, which tools/compare_bit_identity.py passes on.
+int main(const int argument_count, char** const arguments) {
+    const int forced_level = stxlib_tests::forced_level_status(argument_count, arguments);
+    if (forced_level != 0) return forced_level;
     std::printf("# stxlib bit identity\n");
     std::printf("# simd level: %s\n", level_text(stxlib::simd::selected_level()));
 #if defined(STXLIB_FLOAT_EXACT_FUSED)
