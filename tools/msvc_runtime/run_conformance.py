@@ -13,7 +13,9 @@ tests/msvc_runtime/cases/<name>.expected instead (exit code 0; a line
 (tests/exceptions) is compared the same way with conformance.expected. In
 trees built for <arch>-stx-windows-msvc (bin/target.txt), whose exceptions
 are STXlib's own, a case with a <name>.stx.expected is compared with that
-instead of the oracle, because there the two runtimes differ on purpose,
+instead of the oracle or its <name>.expected, because there the two
+runtimes differ on purpose (a captured exception is never copied, so an
+exception_ptr's rethrow hands the handler the one held object),
 and the exceptions program's stopping modes (modes.txt) run too. The import scan then checks that no program or
 DLL of the ours tree imports a C or C++ runtime DLL: vcruntime140*,
 msvcp140*, ucrtbase*, msvcrt or an api-ms-win-crt-* forwarder.
@@ -227,7 +229,9 @@ def main() -> int:
         if selected and case not in selected:
             continue
         total = total + 1
-        if matches_expected(case, arguments.ours_bin, arguments.log_dir):
+        own_expected = CASES_DIR / f"{case}.stx.expected"
+        expected_file = own_expected if own_exceptions and own_expected.exists() else None
+        if matches_expected(case, arguments.ours_bin, arguments.log_dir, expected_file):
             matched = matched + 1
     if not selected or "exceptions" in selected:
         modes = [text for text in (EXCEPTIONS_DIR / "modes.txt").read_text(encoding="utf-8").splitlines()
