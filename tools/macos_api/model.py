@@ -184,6 +184,19 @@ class Record:
                 pending = None
             self.fields.append(field)
 
+    def nested_definitions(self) -> list:
+        """The named records defined inside this one's member list, at any depth, anonymous members'
+        included. In C each such tag has file scope (struct eproc inside struct kinfo_proc), so the
+        model holds each as a record of its own and the emitter writes it at the top level."""
+        found = []
+        for field in self.fields:
+            if 'nested_named' in field:
+                found.append(field['nested_named'])
+                found.extend(field['nested_named'].nested_definitions())
+            elif 'record' in field:
+                found.extend(field['record'].nested_definitions())
+        return found
+
     def references(self) -> list[tuple[str, bool]]:
         """(type spelling, needs complete) for every field, nested records included."""
         result: list[tuple[str, bool]] = [(base, True) for base in self.bases]
@@ -305,11 +318,12 @@ class Model:
             self.typedefs.setdefault(name, entry)
         elif kind in ('RecordDecl', 'CXXRecordDecl'):
             record = Record(node, file)
-            self.records_by_id[record.id] = record
-            key = '%s %s' % (record.tag, record.name) if record.name else record.id
-            known = self.records.get(key)
-            if known is None or (record.complete and not known.complete):
-                self.records[key] = record
+            for each in [record] + record.nested_definitions():
+                self.records_by_id[each.id] = each
+                key = '%s %s' % (each.tag, each.name) if each.name else each.id
+                known = self.records.get(key)
+                if known is None or (each.complete and not known.complete):
+                    self.records[key] = each
         elif kind == 'EnumDecl':
             enumerators = [child.get('name', '') for child in node.get('inner', [])
                            if child.get('kind') == 'EnumConstantDecl']

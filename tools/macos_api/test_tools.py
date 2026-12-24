@@ -186,6 +186,49 @@ class SelectionTests(unittest.TestCase):
         self.assertTrue({'mode_t', '__darwin_mode_t', '__uint16_t', 'dev_t', '__int32_t'} <= selection.typedefs)
         self.assertNotIn('unused_t', selection.typedefs)
 
+    def nested(self) -> model.Model:
+        """struct kinfo_proc's shape: a tag defined inside the member list (eproc), one defined inside
+        an anonymous member (inner), and one nested two deep (deep)."""
+        def node(name, fields, record_id, inner=()):
+            result = record(name, fields, record_id=record_id)
+            result['inner'] = list(inner) + result['inner']
+            return result
+        deep = node('deep', [('d', 'int')], '0x33')
+        eproc = node('eproc', [('e_ppid', 'pid_t'), ('e_deep', 'struct deep')], '0x31', [deep])
+        inner = node('inner', [('i', 'int')], '0x32')
+        anonymous = {'id': '0x34', 'kind': 'RecordDecl', 'tagUsed': 'struct', 'completeDefinition': True,
+                     'inner': [inner, {'kind': 'FieldDecl', 'name': 'in', 'type': {'qualType': 'struct inner'}}]}
+        holder = node('kinfo_proc', [], '0x30', [eproc, {'kind': 'FieldDecl', 'name': 'kp_eproc',
+                                                         'type': {'qualType': 'struct eproc'}},
+                                                 anonymous, {'kind': 'FieldDecl', 'name': '',
+                                                             'type': {'qualType': 'struct (unnamed struct at x.h:1:1)'}}])
+        built = model.Model()
+        built.add(holder, '/sdk/usr/include/sys/sysctl.h')
+        built.add({'kind': 'TypedefDecl', 'name': 'pid_t', 'type': {'qualType': 'int'}}, '/sdk/usr/include/t.h')
+        return built
+
+    def test_tags_defined_inside_a_record_are_records_of_their_own(self):
+        built = self.nested()
+        for key in ('struct eproc', 'struct inner', 'struct deep'):
+            self.assertIn(key, built.records, key)
+            self.assertTrue(built.records[key].complete, key)
+        selection = model.select(built, {'kinfo_proc'})
+        self.assertTrue({'struct kinfo_proc', 'struct eproc', 'struct inner', 'struct deep'} <= selection.records)
+        self.assertIn('pid_t', selection.typedefs)
+
+    def test_a_field_whose_record_is_defined_nowhere_fails(self):
+        good = {'include/stxmac/system.h': 'struct eproc {\n    int e_ppid;\n};\nstruct STXMAC_BOXABLE kinfo_proc {\n'
+                                           '    struct eproc kp_eproc;\n    struct eproc *kp_link;\n};\n'}
+        self.assertEqual(generate.incomplete_fields(good), [])
+        # The negative control: the shape the generator wrote before nested tags were records.
+        bad = {'include/stxmac/system.h': 'struct eproc;\nstruct kinfo_proc {\n    struct extern_proc kp_proc;\n'
+                                          '    struct eproc kp_eproc;\n    struct eproc *kp_link;\n};\n'
+                                          'struct extern_proc {\n    int p;\n};\n',
+               'include/stxmac/frameworks.h': 'typedef struct ok ok_t;\nstruct uses {\n    struct ok o[2];\n};\n'}
+        self.assertEqual(generate.incomplete_fields(bad), ['struct eproc kp_eproc;: struct eproc',
+                                                           'struct extern_proc kp_proc;: struct extern_proc',
+                                                           'struct ok o[2];: struct ok'])
+
     def test_member_filter_keeps_only_used_selectors(self):
         member = {'selector': 'initWithFrame:', 'instance': True}
         self.assertTrue(model.member_wanted(member, {'initWithFrame'}))

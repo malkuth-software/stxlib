@@ -1695,6 +1695,30 @@ def lost_macros(previous: dict, files: dict, report: list, tokens: set) -> list:
     return sorted(name for name in before - after if name not in reasoned and name in tokens)
 
 
+# A definition at the top level: the head of a tagged record that is no declaration (no `;`).
+RECORD_HEAD = re.compile(r'^(?:typedef )?(struct|union) (?:STXMAC_BOXABLE )?([A-Za-z_][A-Za-z0-9_]*)\b(?!.*;\s*$)')
+BY_VALUE_FIELD = re.compile(r'^\s+(?:const |volatile )*(struct|union) ([A-Za-z_][A-Za-z0-9_]*) [A-Za-z_][A-Za-z0-9_]*'
+                            r'(?:\[[^\]]*\])*(?: : \d+)?;$')
+
+
+def incomplete_fields(files: dict) -> list:
+    """Fields of the emitted system.h and frameworks.h (read in that order, as frameworks.h
+    includes system.h) whose type is a tagged record by value that no earlier text defines:
+    `struct eproc kp_eproc;` with no `struct eproc {` before it. A run that writes one fails."""
+    defined, missing = set(), []
+    for path in KEPT_HEADERS:
+        for line in files.get(path, '').splitlines():
+            head = RECORD_HEAD.match(line)
+            if head:
+                defined.add('%s %s' % (head.group(1), head.group(2)))
+            field = BY_VALUE_FIELD.match(line)
+            if field:
+                tag = '%s %s' % (field.group(1), field.group(2))
+                if tag not in defined:
+                    missing.append('%s: %s' % (line.strip(), tag))
+    return sorted(set(missing))
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     parser.add_argument('--root', default=str(HERE.parents[1]))
@@ -1720,6 +1744,11 @@ def main() -> int:
     if lost:
         print('generate: %d macros the previous tree emitted are gone with no reason in the report: %s'
               % (len(lost), ' '.join(lost)), file=sys.stderr)
+        return 1
+    incomplete = incomplete_fields(files)
+    if incomplete:
+        print('generate: %d fields have a record type by value that is defined nowhere before them:\n  %s'
+              % (len(incomplete), '\n  '.join(incomplete)), file=sys.stderr)
         return 1
     command = ['python3', '-I', 'tools/macos_api/generate.py'] + (['--check'] if arguments.check else [])
     if arguments.check:
