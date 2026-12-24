@@ -489,6 +489,85 @@ def declared_symbols(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, wo
     return table_symbols(relocations, len(declarations))
 
 
+def call_lists(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: pathlib.Path, bodies: dict,
+               name: str) -> dict:
+    """{key: [called symbols, in order]} of each body, compiled at -O1 as a function of ours."""
+    keys = sorted(bodies)
+    source = work / ('%s-%s.mm' % (name, arch))
+    lines = ['#include "%s"' % umbrella]
+    for index, key in enumerate(keys):
+        lines.append('extern "C" __attribute__((used)) void stxmac_cl_%d(void) { %s }' % (index, bodies[key]))
+    source.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    listing = work / ('%s-%s.s' % (name, arch))
+    run([toolchain.clangxx] + toolchain.compile_flags(arch, 'objc') + ['-O1', '-S', str(source), '-o', str(listing)])
+    calls = call_targets(listing.read_text(encoding='utf-8'))
+    return {key: calls.get('_stxmac_cl_%d' % index, []) for index, key in enumerate(keys)}
+
+
+def recorder_values(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: pathlib.Path,
+                    definitions: list, statements: list, link_flags: Iterable[str], name: str) -> dict:
+    """values(), with definitions of ours at file scope before main (functions the SDK declares
+    and the statements' expansions call, which record their arguments)."""
+    source = work / ('%s-%s.mm' % (name, arch))
+    text = values_source(umbrella, statements)
+    marker = 'int main(void) {\n'
+    source.write_text(text.replace(marker, '\n'.join(definitions) + '\n' + marker, 1), encoding='utf-8')
+    output = build_and_run(toolchain, arch, 'objc', source, work / ('%s-%s' % (name, arch)), link_flags)
+    return parse_values(output)
+
+
+SECTION_CONTENTS = re.compile(r'^Contents of section ([^,\s]+),([^:\s]+):$')
+SECTION_LINE = re.compile(r'^\s*[0-9a-fA-F]+ ((?:[0-9a-fA-F]{2,8} ?){1,4})')
+
+
+def parse_section_contents(text: str) -> dict:
+    """{(segment, section): bytes} from `llvm-objdump -s`."""
+    sections, current = {}, None
+    for line in text.splitlines():
+        header = SECTION_CONTENTS.match(line.strip())
+        if header:
+            current = (header.group(1), header.group(2))
+            sections[current] = b''
+            continue
+        data = SECTION_LINE.match(line)
+        if current is not None and data:
+            sections[current] += bytes.fromhex(data.group(1).replace(' ', ''))
+    return sections
+
+
+def parse_section_types(text: str) -> dict:
+    """{(segment, section): type} from `llvm-objdump --macho --private-headers` (S_CSTRING_LITERALS)."""
+    types, name, segment = {}, None, None
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[0] == 'sectname':
+            name, segment = parts[1], None
+        elif len(parts) == 2 and parts[0] == 'segname' and name is not None:
+            segment = parts[1]
+        elif len(parts) == 2 and parts[0] == 'type' and name is not None and segment is not None:
+            types[(segment, name)] = parts[1]
+            name = segment = None
+    return types
+
+
+def literal_section(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: pathlib.Path, body: str,
+                    literal: bytes, name: str):
+    """(segment, section, type) of the one section of the body's object holding the literal; None
+    when none or several do."""
+    source = work / ('%s-%s.mm' % (name, arch))
+    source.write_text('#include "%s"\nextern "C" __attribute__((used)) void stxmac_ls(void) { %s }\n'
+                      % (umbrella, body), encoding='utf-8')
+    obj = work / ('%s-%s.o' % (name, arch))
+    run([toolchain.clangxx] + toolchain.compile_flags(arch, 'objc') + ['-c', str(source), '-o', str(obj)])
+    contents = parse_section_contents(run([toolchain.tool('llvm-objdump'), '-s', str(obj)]).stdout.decode('utf-8'))
+    types = parse_section_types(run([toolchain.tool('llvm-objdump'), '--macho', '--private-headers', str(obj)])
+                                .stdout.decode('utf-8'))
+    holding = [key for key, data in sorted(contents.items()) if literal in data]
+    if len(holding) != 1:
+        return None
+    return holding[0] + (types.get(holding[0], ''),)
+
+
 def call_targets(text: str) -> dict:
     """{function label: [called symbols]} from an assembly listing."""
     calls = {}

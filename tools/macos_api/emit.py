@@ -569,6 +569,14 @@ class Emitter:
                 magnitude = value[1] if value[1] < (1 << 63) else value[1] - (1 << 64)
                 self.add(Block('macro-value', name, '#define %s ((%s)%s)' % (name, spelling, int_literal(magnitude, 'long')),
                                (), domain))
+        elif kind == 'object' and value is not None and value[0] == 'pointer' and value[2] and not value[3] \
+                and '<' not in classification['type']:
+            # A typedef name only: a protocol-qualified spelling names no type in C++.
+            # An exported Objective-C object: its address, bridged where the type is an object pointer.
+            bridge = '(__bridge %s)(void *)' % classification['type'] if self.language == 'objc' else \
+                '(%s)' % classification['type']
+            self.add(Block('macro-symbol', name, '#define %s (%s&%s)' % (name, bridge, value[2]),
+                           {('variable', value[2])}, domain))
         elif kind == 'alias':
             symbol = classification['symbol']
             self.add(Block('macro-symbol', name, '#define %s %s' % (name, symbol), {('variable', symbol)}, domain))

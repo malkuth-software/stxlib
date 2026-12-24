@@ -267,6 +267,19 @@ class ProbeOutputTests(unittest.TestCase):
         self.assertEqual(probes.library_short_name('/System/Library/Frameworks/AppKit.framework/Versions/C/AppKit'),
                          'AppKit')
 
+    def test_sections_hold_their_bytes_and_types(self):
+        contents = ('\nobject.o:\tfile format mach-o arm64\n'
+                    'Contents of section __TEXT,__text:\n 0000 fd7bbfa9 fd030091  .{......\n'
+                    'Contents of section __TEXT,__oslogstring:\n 0010 73747863 20736563 74696f6e 00616263  stxc section.abc\n'
+                    ' 0020 6400                                 d.\n')
+        sections = probes.parse_section_contents(contents)
+        self.assertEqual(sections[('__TEXT', '__oslogstring')], b'stxc section\0abcd\0')
+        self.assertEqual(sections[('__TEXT', '__text')], bytes.fromhex('fd7bbfa9fd030091'))
+        headers = ('Section\n  sectname __text\n   segname __TEXT\n      type S_REGULAR\n'
+                   'Section\n  sectname __oslogstring\n   segname __TEXT\n      addr 0x10\n      type S_CSTRING_LITERALS\n')
+        self.assertEqual(probes.parse_section_types(headers),
+                         {('__TEXT', '__text'): 'S_REGULAR', ('__TEXT', '__oslogstring'): 'S_CSTRING_LITERALS'})
+
     def test_encodings_lose_offsets_keep_types(self):
         self.assertEqual(probes.strip_offsets('v24@0:8@16'), 'v@:@')
         self.assertEqual(probes.strip_offsets('{CGRect={CGPoint=dd}{CGSize=dd}}16@0:8'), '{CGRect={CGPoint=dd}{CGSize=dd}}@:')
@@ -355,6 +368,98 @@ class FormTests(unittest.TestCase):
         self.assertEqual(probes.table_symbols(relocations, 3), ['_a', '_b', '_c'])
         with self.assertRaises(probes.ProbeError):
             probes.table_symbols(relocations, 2)
+
+    def test_shift_family_holds_only_for_one_shift(self):
+        form = {'bits': 8}
+        def words(function):
+            values = [function(0)] + [function(1 << index) for index in range(8)] + [function(0x5a)]
+            return b''.join((value & 0xffffffff).to_bytes(8, 'little') for value in values)
+        for shift in (0, 3, 24):
+            self.assertEqual(generate.shift_text('M', form, words(lambda x, s=shift: x << s)),
+                             '#define M(stxmac_x) ((stxmac_x) << %d)' % shift)
+        for function in (lambda x: x + 1, lambda x: x * 3, lambda x: (x << 24) | 1, lambda x: x & 0x0f,
+                         lambda x: 0):
+            self.assertIsNone(generate.shift_text('M', form, words(function)))
+
+    GATE = ('bool', ['os_log_t', 'os_log_type_t'])
+    IMPL = ('void', ['void *', 'os_log_t', 'os_log_type_t', 'const char *', 'uint8_t *', 'uint32_t'])
+
+    def test_log_roles_come_from_the_parameter_types_in_any_order(self):
+        roles = generate.log_roles(self.GATE[1], self.IMPL[1])
+        self.assertEqual(roles, {'handle': 0, 'log': 1, 'type': 2, 'format': 3, 'buffer': 4, 'size': 5})
+        shuffled = ['uint32_t', 'const char *', 'os_log_type_t', 'uint8_t *', 'os_log_t', 'void *']
+        self.assertEqual(generate.log_roles(self.GATE[1], shuffled),
+                         {'size': 0, 'format': 1, 'type': 2, 'buffer': 3, 'log': 4, 'handle': 5})
+        self.assertEqual(generate.log_roles(self.GATE[1], self.IMPL[1][:5]), {})
+        self.assertEqual(generate.log_roles(self.GATE[1], ['int'] * 6), {})
+
+    def test_log_verdict_needs_every_recorded_argument(self):
+        roles = generate.log_roles(self.GATE[1], self.IMPL[1])
+        expected = bytes([2, 1, 0, 4, 7, 0, 0, 0])
+        good = {'gate_calls': 1, 'impl_calls': 1, 'gate': [0x1000, 0x10], 'impl': [0x2000, 0x1000, 0x10, 0x3000, 0x4000, 8],
+                'handle': 0x2000, 'log': 0x1000, 'format': b'stxmac %d\0', 'buffer': expected, 'expected': expected}
+        self.assertEqual(generate.log_verdict(good, roles), 0x10)
+        spoiled = [('gate_calls', 0), ('impl_calls', 2), ('handle', 0x2001), ('log', 0x1001),
+                   ('format', b'stxmac\0'), ('buffer', expected[:-1]),
+                   ('impl', [0x2000, 0x1000, 0x11, 0x3000, 0x4000, 8]), ('impl', [0x2000, 0x1000, 0x10, 0x3000, 0x4000, 9])]
+        for key, value in spoiled:
+            self.assertIsNone(generate.log_verdict(dict(good, **{key: value}), roles), key)
+
+    def test_log_text_passes_each_argument_in_its_observed_place(self):
+        roles = generate.log_roles(self.GATE[1], self.IMPL[1])
+        form = generate.FORMS['os_log_error']
+        text = generate.log_text('os_log_error', form, self.GATE, self.IMPL, roles, 0x10, '__TEXT,__oslogstring,cstring_literals')
+        self.assertTrue(text.startswith('#define os_log_error(stxmac_log, stxmac_format, ...) __extension__({ os_log_t stxmac_l'))
+        self.assertIn('if (os_log_type_enabled(stxmac_l, (os_log_type_t)16))', text)
+        self.assertIn('__attribute__((section("__TEXT,__oslogstring,cstring_literals"))) static const char stxmac_s[] = stxmac_format;', text)
+        self.assertIn('_os_log_impl((void *)&__dso_handle, stxmac_l, (os_log_type_t)16, stxmac_s, '
+                      '(uint8_t *)__builtin_os_log_format(stxmac_b, stxmac_format, ##__VA_ARGS__), (uint32_t)sizeof stxmac_b);', text)
+        self.assertEqual(text.count('('), text.count(')'))
+        self.assertEqual(text.count('{'), text.count('}'))
+        self.assertNotIn('\n', text)
+
+    def test_recorder_definitions_name_every_parameter(self):
+        text = generate.recorder_definition('_os_log_impl', 'void (void *, os_log_t, os_log_type_t, const char *, uint8_t *, uint32_t)', 'impl')
+        self.assertIn('extern "C" void _os_log_impl(void *stxmac_a0, os_log_t stxmac_a1, os_log_type_t stxmac_a2, '
+                      'const char *stxmac_a3, uint8_t *stxmac_a4, uint32_t stxmac_a5)', text)
+        self.assertEqual(text.count('memcpy(&stxmac_impl_words['), 6)
+        self.assertNotIn('return', text)
+        gate = generate.recorder_definition('os_log_type_enabled', 'bool (os_log_t, os_log_type_t)', 'gate')
+        self.assertIn('return (bool)1;', gate)
+        self.assertIn('static __UINT64_TYPE__ stxmac_gate_words[2];', gate)
+
+    def test_cleanup_names_come_from_the_records_by_type(self):
+        built = model.Model()
+        handler = 'struct __darwin_pthread_handler_rec'
+        built.add(record('__darwin_pthread_handler_rec', [('__routine', 'void (*)(void *)'), ('__arg', 'void *'),
+                                                          ('__next', handler + ' *')], record_id='0x20'), '/usr/include/x.h')
+        built.add(record('_opaque_pthread_t', [('__sig', 'long'), ('__cleanup_stack', handler + ' *'),
+                                               ('__opaque', 'char[8176]')], record_id='0x21'), '/usr/include/x.h')
+        form = generate.FORMS['pthread_cleanup_push']
+        names = generate.cleanup_names(built, form)
+        self.assertEqual(names, {'routine': '__routine', 'arg': '__arg', 'next': '__next',
+                                 'holder': 'struct _opaque_pthread_t', 'stack': '__cleanup_stack'})
+        text = generate.cleanup_text('pthread_cleanup_push', form, names, 'pthread_t')
+        push, pop = text.split('\n')
+        self.assertTrue(push.startswith('#define pthread_cleanup_push(stxmac_routine, stxmac_arg) { %s stxmac_handler;' % handler))
+        self.assertTrue(pop.startswith('#define pthread_cleanup_pop(stxmac_execute) '))
+        self.assertEqual(push.count('{') - push.count('}'), 1)
+        self.assertEqual(pop.count('}') - pop.count('{'), 1)
+        statement = generate.cleanup_statement('pthread_cleanup_push', form, names)
+        self.assertEqual(statement.count('pthread_cleanup_push('), 2)
+        self.assertEqual(statement.count('pthread_cleanup_pop('), 2)
+        bits = [int(item) for item in __import__('re').findall(r'\? (\d+) : 0', statement)]
+        self.assertEqual(sum(bits), generate.CLEANUP_ALL)
+        # A second holder of the stack, or a handler without a routine, is another shape.
+        built.add(record('other', [('__also', handler + ' *')], record_id='0x22'), '/usr/include/x.h')
+        self.assertEqual(generate.cleanup_names(built, form), {})
+
+    def test_protocol_qualified_objects_are_objects(self):
+        built = model.Model()
+        built.classes['NSObject'] = {}
+        self.assertTrue(generate.is_objc_object('NSObject<OS_os_log> *', built))
+        self.assertTrue(generate.is_objc_object('NSObject *', built))
+        self.assertFalse(generate.is_objc_object('struct os_log_s *', built))
 
     def test_no_form_for_arithmetic(self):
         self.assertIsNone(generate.solve_field_function([(x * 3) & 0xffff for x in range(65536)]))

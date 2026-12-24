@@ -151,7 +151,11 @@ HELPERS = {
 # answers on CLASSIFY_SAMPLES, which the compiler's own builtin must give too; `label` (a symbol
 # macro: `f(void) M(f)`) by the symbol a declaration it labels gets, which our definition spells as
 # an asm label of the same name and suffix; `linkage` (a pair that opens and closes C linkage) by
-# the unmangled symbol of a function declared between them in C++.
+# the unmangled symbol of a function declared between them in C++; `shift` (a tag packed into a
+# word) by the word each single-bit argument becomes; `oslog` (a unified-logging macro) by the
+# functions its expansion calls, the arguments definitions of ours of those two functions record
+# when the program runs, and the section its format string lands in; `cleanup` (a push/pop pair of
+# a thread's cleanup handlers) by what a push and a pop do to the record pthread_self() names.
 FORMS = {
     'WIFEXITED': {'family': 'predicate', 'argument': 'int'},
     'WEXITSTATUS': {'family': 'bits', 'argument': 'int'},
@@ -197,7 +201,22 @@ FORMS = {
     '__DARWIN_EXTSN': {'family': 'label'},
     '__DARWIN_EXTSN_C': {'family': 'label'},
     '__BEGIN_DECLS': {'family': 'linkage', 'close': '__END_DECLS'},
+    # compiler-rt's sanitizer_common (sanitizer_mac.cpp) and tsan (tsan_platform_mac.cpp).
+    'VM_MAKE_TAG': {'family': 'shift', 'bits': 8},
+    'os_log': {'family': 'oslog', 'gate': 'os_log_type_enabled', 'function': '_os_log_impl',
+               'handle': '__dso_handle', 'log': 'OS_LOG_DEFAULT'},
+    'os_log_error': {'family': 'oslog', 'gate': 'os_log_type_enabled', 'function': '_os_log_impl',
+                     'handle': '__dso_handle', 'log': 'OS_LOG_DEFAULT'},
+    'pthread_cleanup_push': {'family': 'cleanup', 'close': 'pthread_cleanup_pop', 'function': 'pthread_self',
+                             'record': 'struct __darwin_pthread_handler_rec'},
+    # Written with pthread_cleanup_push, whose block holds both.
+    'pthread_cleanup_pop': {'family': 'cleanup-close'},
 }
+# The format and argument every oslog probe logs with, and the format the section probe logs.
+LOG_SAMPLE = ('"stxmac %d"', '7')
+LOG_SECTION_SAMPLE = 'stxmac section probe'
+# What the cleanup probe sees when every step does what the family says (cleanup_statement).
+CLEANUP_ALL = 0x7f
 # The function each label or linkage probe declares; its C symbol is '_' + this name.
 PROBE_FUNCTION = 'stxmac_declared_%d'
 
@@ -221,6 +240,173 @@ def linkage_text(name: str, close: str) -> str:
     """Our definition of a C linkage pair: extern "C" in C++, nothing in C."""
     return '\n'.join(['#ifdef __cplusplus', '#define %s extern "C" {' % name, '#define %s }' % close,
                       '#else', '#define %s' % name, '#define %s' % close, '#endif'])
+
+
+def shift_statement(name: str, form: dict) -> str:
+    """The shift probe: the word of zero, of each single bit of the argument, and of a mixed sample."""
+    count = form['bits']
+    return ('{ __UINT64_TYPE__ t[%d]; t[0] = (__UINT64_TYPE__)(unsigned int)(%s(0)); '
+            'for (int i = 0; i < %d; ++i) { t[i + 1] = (__UINT64_TYPE__)(unsigned int)(%s(1 << i)); } '
+            't[%d] = (__UINT64_TYPE__)(unsigned int)(%s(0x5a)); stxmac_b("form:%s", t, sizeof t); }'
+            % (count + 2, name, count, name, count + 1, name, name))
+
+
+def shift_text(name: str, form: dict, observed: bytes):
+    """`((x) << s)` when every single bit came out s places up, zero stayed zero and the mixed sample
+    is the sum of its bits; None otherwise."""
+    count = form['bits']
+    words = [int.from_bytes(observed[index:index + 8], 'little') for index in range(0, len(observed), 8)]
+    if len(words) != count + 2 or words[0] != 0 or words[1] == 0 or words[1] & (words[1] - 1):
+        return None
+    shift = words[1].bit_length() - 1
+    if any(words[index + 1] != ((1 << (index + shift)) & 0xffffffff) for index in range(count)) or \
+            words[count + 1] != ((0x5a << shift) & 0xffffffff):
+        return None
+    return '#define %s(stxmac_x) ((stxmac_x) << %d)' % (name, shift)
+
+
+def parameter_spellings(spelling: str) -> tuple:
+    """(result, [parameter spellings]) of a function type `R (P1, P2)`; ('', []) for another shape."""
+    text = spelling.strip()
+    open_index = text.find('(')
+    if open_index <= 0:
+        return '', []
+    close_index = emit.matching_paren(text, open_index)
+    inner = text[open_index + 1:close_index].strip()
+    parameters = [] if inner in ('', 'void') else [item.strip() for item in emit.split_top(inner)]
+    return text[:open_index].strip(), parameters
+
+
+def recorder_definition(name: str, spelling: str, slot: str) -> str:
+    """A definition of ours of the function `name`, which copies each argument's first eight bytes
+    into stxmac_<slot>_words, counts its calls and returns one (the logging probe's program)."""
+    result, parameters = parameter_spellings(spelling)
+    arguments = ', '.join(emit.declarator(item, 'stxmac_a%d' % index) for index, item in enumerate(parameters))
+    copies = ''.join(' memcpy(&stxmac_%s_words[%d], &stxmac_a%d, sizeof stxmac_a%d < 8 ? sizeof stxmac_a%d : 8);'
+                     % (slot, index, index, index, index) for index in range(len(parameters)))
+    back = '' if result == 'void' else ' return (%s)1;' % result
+    return ('static __UINT64_TYPE__ stxmac_%s_words[%d]; static __UINT64_TYPE__ stxmac_%s_calls;\n'
+            'extern "C" %s %s(%s) { ++stxmac_%s_calls;%s%s }'
+            % (slot, max(1, len(parameters)), slot, result, name, arguments or 'void', slot, copies, back))
+
+
+def log_roles(gate: list, impl: list) -> dict:
+    """Which parameter of the logging function is which, by type: the log and the level are the
+    gate's two, the format a C string, the buffer the other pointer, the size the other integer,
+    the image handle the untyped pointer. {} when the shape is another."""
+    if len(gate) != 2 or len(impl) != 6:
+        return {}
+    roles = {}
+    for index, spelling in enumerate(impl):
+        if spelling == gate[0] and 'log' not in roles:
+            roles['log'] = index
+        elif spelling == gate[1] and 'type' not in roles:
+            roles['type'] = index
+        elif spelling.replace(' ', '') in ('constchar*', 'char*') and 'format' not in roles:
+            roles['format'] = index
+        elif spelling.replace(' ', '') == 'void*' and 'handle' not in roles:
+            roles['handle'] = index
+        elif spelling.endswith('*') and 'buffer' not in roles:
+            roles['buffer'] = index
+        elif '*' not in spelling and 'size' not in roles:
+            roles['size'] = index
+    return roles if len(roles) == 6 else {}
+
+
+def log_verdict(observed: dict, roles: dict):
+    """The level the logging function was called with, when the run shows the expansion called the
+    gate once and the function once with the gate's log and level, the image handle, the format and
+    the buffer and size the builtin makes; None otherwise."""
+    impl, gate = observed.get('impl', []), observed.get('gate', [])
+    if observed.get('impl_calls') != 1 or observed.get('gate_calls') != 1 or len(impl) != 6 or len(gate) < 2:
+        return None
+    if impl[roles['handle']] != observed.get('handle') or impl[roles['log']] != observed.get('log') or \
+            gate[0] != observed.get('log') or impl[roles['type']] != gate[1]:
+        return None
+    if observed.get('format') != eval(LOG_SAMPLE[0]).encode('ascii') + b'\0':
+        return None
+    if observed.get('buffer') != observed.get('expected') or impl[roles['size']] != len(observed.get('expected', b'')):
+        return None
+    return gate[1]
+
+
+def log_text(name: str, form: dict, gate: tuple, impl: tuple, roles: dict, level: int, section: str) -> str:
+    """Our logging macro: the gate on the log and level, then the logging function with the image
+    handle, the format placed in the observed section, and the builtin's buffer."""
+    _, gate_parameters = gate
+    _, parameters = impl
+    arguments = [''] * 6
+    arguments[roles['handle']] = '(%s)&%s' % (parameters[roles['handle']], form['handle'])
+    arguments[roles['log']] = 'stxmac_l'
+    arguments[roles['type']] = '(%s)%s' % (parameters[roles['type']], emit.int_literal(level))
+    arguments[roles['format']] = 'stxmac_s'
+    arguments[roles['buffer']] = '(%s)__builtin_os_log_format(stxmac_b, stxmac_format, ##__VA_ARGS__)' % \
+        parameters[roles['buffer']]
+    arguments[roles['size']] = '(%s)sizeof stxmac_b' % parameters[roles['size']]
+    return ('#define %s(stxmac_log, stxmac_format, ...) __extension__({ %s stxmac_l = (stxmac_log); '
+            'if (%s(stxmac_l, (%s)%s)) { __attribute__((section("%s"))) static const char stxmac_s[] = stxmac_format; '
+            'unsigned char stxmac_b[__builtin_os_log_format_buffer_size(stxmac_format, ##__VA_ARGS__)]; %s(%s); } })'
+            % (name, emit.declarator(gate_parameters[0], '').strip(), form['gate'], gate_parameters[1],
+               emit.int_literal(level), section, form['function'], ', '.join(arguments)))
+
+
+def cleanup_names(built: model_module.Model, form: dict) -> dict:
+    """The handler record's routine, argument and link fields (by type), and the field of the
+    thread's record that holds the stack (the one field of another record pointing to a handler).
+    {} when the model has another shape."""
+    record = built.records.get(form['record'])
+    if record is None or not record.complete:
+        return {}
+    pointer = form['record'] + ' *'
+    names = {}
+    for field in record.fields:
+        spelling = field.get('type', '').replace(' ', '')
+        if field.get('type') == pointer:
+            names['next'] = field['name']
+        elif spelling == 'void*':
+            names['arg'] = field['name']
+        elif '(*)' in spelling:
+            names['routine'] = field['name']
+    holders = [(key, field['name']) for key, other in sorted(built.records.items())
+               if other.complete and key != form['record']
+               for field in other.fields if field.get('type') == pointer]
+    if len(names) != 3 or len(holders) != 1:
+        return {}
+    names['holder'], names['stack'] = holders[0]
+    return names
+
+
+def cleanup_statement(name: str, form: dict, names: dict) -> str:
+    """The cleanup probe: bits of CLEANUP_ALL, one per step (pushed on top, routine, argument, link,
+    popped without running, popped and run once)."""
+    stack = 'stxmac_t->%s' % names['stack']
+    return ('{ int stxmac_n = 0; void (*stxmac_f)(void *) = +[](void *stxmac_a) { ++*(int *)stxmac_a; }; '
+            '__auto_type stxmac_t = %(self)s(); void *stxmac_before = (void *)%(stack)s; __UINT64_TYPE__ stxmac_bits = 0; '
+            '%(push)s(stxmac_f, &stxmac_n) '
+            'stxmac_bits |= ((void *)%(stack)s != stxmac_before) ? 1 : 0; '
+            'stxmac_bits |= ((void *)%(stack)s->%(routine)s == (void *)stxmac_f) ? 2 : 0; '
+            'stxmac_bits |= (%(stack)s->%(arg)s == (void *)&stxmac_n) ? 4 : 0; '
+            'stxmac_bits |= ((void *)%(stack)s->%(next)s == stxmac_before) ? 8 : 0; '
+            '%(pop)s(0) '
+            'stxmac_bits |= ((void *)%(stack)s == stxmac_before) ? 16 : 0; '
+            'stxmac_bits |= (stxmac_n == 0) ? 32 : 0; '
+            '%(push)s(stxmac_f, &stxmac_n) %(pop)s(1) '
+            'stxmac_bits |= (stxmac_n == 1 && (void *)%(stack)s == stxmac_before) ? 64 : 0; '
+            'stxmac_u("form:%(push)s", stxmac_bits, 0); }'
+            % {'self': form['function'], 'stack': stack, 'push': name, 'pop': form['close'],
+               'routine': names['routine'], 'arg': names['arg'], 'next': names['next']})
+
+
+def cleanup_text(name: str, form: dict, names: dict, thread: str) -> str:
+    """Our push/pop pair: a handler on the stack of pthread_self()'s record, popped in the same
+    block and run when asked."""
+    return ('#define %(push)s(stxmac_routine, stxmac_arg) { %(record)s stxmac_handler; %(thread)s stxmac_self = %(self)s(); '
+            'stxmac_handler.%(routine)s = (stxmac_routine); stxmac_handler.%(arg)s = (stxmac_arg); '
+            'stxmac_handler.%(next)s = stxmac_self->%(stack)s; stxmac_self->%(stack)s = &stxmac_handler;\n'
+            '#define %(pop)s(stxmac_execute) stxmac_self->%(stack)s = stxmac_handler.%(next)s; '
+            'if (stxmac_execute) (stxmac_handler.%(routine)s)(stxmac_handler.%(arg)s); }'
+            % {'push': name, 'pop': form['close'], 'record': form['record'], 'thread': thread, 'self': form['function'],
+               'routine': names['routine'], 'arg': names['arg'], 'next': names['next'], 'stack': names['stack']})
 # The doubles the classification macros are asked about, as bit patterns: both zeros, one, the
 # smallest subnormal and normal, the largest finite, both infinities and four NaNs.
 CLASSIFY_SAMPLES = (
@@ -324,20 +510,35 @@ class Run:
         candidates = sorted(name for name, info in self.macro_info.items()
                             if name in self.tokens and name not in predefined and not info['function_like'] and name not in declared
                             and model_module.domain_of(info['file']) != 'resource' and name not in FORMS)
-        work, arch = self.work, 'arm64'
-        typed = probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'mt',
-                             {name: 'auto stxmac_mt_%s = (%s);' % (name, name) for name in candidates})
-        types = probes.declared_types(self.toolchain, arch, 'objc', self.umbrella, work, 'mt',
-                                      {name: 'auto stxmac_mt_%s = (%s);' % (name, name) for name in typed})
-        # A string literal is an lvalue too, so the literals are told apart first.
-        strings = probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'st',
-                               {name: 'constexpr const char stxmac_st_%s[] = %s;' % (name, name) for name in typed})
-        aliases = probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'la',
-                               {name: 'constexpr const void *stxmac_la_%s = &(%s);' % (name, name)
-                                for name in typed if name not in strings})
-        lvalues = probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'lf',
-                               {name: 'void *stxmac_lf_%s() { return (void *)&(%s); }' % (name, name)
-                                for name in typed if name not in strings and name not in aliases})
+        # Each architecture classifies what the ones before it could not: a macro of one
+        # architecture's headers only (x86_THREAD_STATE64) is classified where it is defined, and its
+        # value is taken per architecture with the rest (emit.merge conditions it).
+        work = self.work
+        typed, types, strings, aliases, lvalues = set(), {}, set(), set(), set()
+        for arch in self.pin['architectures']:
+            remaining = [name for name in candidates if name not in typed]
+            if not remaining:
+                break
+            found = set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'mt-' + arch,
+                                     {name: 'auto stxmac_mt_%s = (%s);' % (name, name) for name in remaining}))
+            if not found:
+                continue
+            types.update(probes.declared_types(self.toolchain, arch, 'objc', self.umbrella, work, 'mt-' + arch,
+                                               {name: 'auto stxmac_mt_%s = (%s);' % (name, name) for name in found}))
+            # A string literal is an lvalue too, so the literals are told apart first.
+            found_strings = set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'st-' + arch,
+                                             {name: 'constexpr const char stxmac_st_%s[] = %s;' % (name, name)
+                                              for name in found}))
+            found_aliases = set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'la-' + arch,
+                                             {name: 'constexpr const void *stxmac_la_%s = &(%s);' % (name, name)
+                                              for name in found - found_strings}))
+            lvalues |= set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, work, 'lf-' + arch,
+                                        {name: 'void *stxmac_lf_%s() { return (void *)&(%s); }' % (name, name)
+                                         for name in found - found_strings - found_aliases}))
+            typed |= found
+            strings |= found_strings
+            aliases |= found_aliases
+        arch = self.pin['architectures'][0]
         self.classes = {}
         for name in sorted(typed):
             qualified, canonical = types.get(name, ('', ''))
@@ -358,6 +559,9 @@ class Run:
                 entry['kind'] = 'float'
             elif '*' in entry['canonical'] and '@' not in qualified and not is_objc_object(entry['canonical'], objc_model):
                 entry['kind'] = 'pointer'
+            elif '*' in entry['canonical'] and is_objc_object(entry['canonical'], objc_model):
+                # An Objective-C object a library exports (OS_LOG_DEFAULT): its address, bridged.
+                entry['kind'] = 'object'
             else:
                 self.report.append('macro %s: type %s, not a value we spell' % (name, qualified))
                 continue
@@ -413,6 +617,8 @@ class Run:
                 statements.append('stxmac_s("%s", %s, sizeof(%s));' % (key, name, name))
             elif kind == 'pointer':
                 statements.append('stxmac_p("%s", (const void *)(%s));' % (key, name))
+            elif kind == 'object':
+                statements.append('stxmac_p("%s", (__bridge const void *)(%s));' % (key, name))
             elif kind == 'alias':
                 statements.append('stxmac_p("%s", (const void *)&(%s));' % (key, name))
             elif kind == 'member':
@@ -455,14 +661,14 @@ class Run:
     def extra_roots(self) -> set:
         """Names the macro classes and helpers reach: the variables an alias or address names, the
         function an lvalue calls, the records a member name lives in."""
-        roots = {FORMS[name][key] for name in FORMS if name in self.tokens for key in ('type', 'function')
+        roots = {FORMS[name][key] for name in FORMS if name in self.tokens for key in ('type', 'function', 'gate', 'handle')
                  if key in FORMS[name]}
         roots |= {FORMS[name]['record'].split()[-1] for name in FORMS if name in self.tokens and 'record' in FORMS[name]}
         for arch in self.pin['architectures']:
             values = self.facts[arch]['values']
             for name, entry in self.classes.items():
                 value = values.get('macro:' + name)
-                if entry['kind'] in ('alias', 'pointer') and value and value[0] == 'pointer' and value[2]:
+                if entry['kind'] in ('alias', 'pointer', 'object') and value and value[0] == 'pointer' and value[2]:
                     entry.setdefault('symbols', {})[arch] = value[2]
                     roots.add(value[2])
                 elif entry['kind'] == 'call-lvalue':
@@ -541,6 +747,14 @@ class Run:
                     % (form['argument'], form['argument'], name, name))
             elif form['family'] == 'bitset':
                 statements.append(bitset_statement(name, form))
+            elif form['family'] == 'shift':
+                statements.append(shift_statement(name, form))
+            elif form['family'] == 'cleanup' and form['close'] in self.tokens:
+                names = cleanup_names(self.models[('arm64', 'objc')], form)
+                if names:
+                    statements.append(cleanup_statement(name, form, names))
+                else:
+                    self.report.append('form %s: the handler record has another shape' % name)
             elif form['family'] == 'classify':
                 statements.append(
                     '{ static const __UINT64_TYPE__ s[] = { %s }; unsigned char t[sizeof s / sizeof s[0]]; '
@@ -593,7 +807,90 @@ class Run:
             facts['encodings'] = probes.objc_methods(self.toolchain, arch, self.umbrella, self.work,
                                                      self.objc_queries(arch), self.link_flags)
             facts['declared'] = self.declared_symbols(arch)
+            facts['logging'] = self.observe_logging(arch)
             self.facts[arch] = facts
+
+    def logging_forms(self) -> list:
+        return [(name, form) for name, form in sorted(FORMS.items())
+                if name in self.tokens and form['family'] == 'oslog']
+
+    def observe_logging(self, arch: str) -> dict:
+        """Per oslog form: the symbols its expansion calls, what definitions of ours of the gate and the
+        logging function record when it runs, and the section its format string is placed in."""
+        forms = self.logging_forms()
+        built = self.models[(arch, 'objc')]
+        result = {}
+        usable = []
+        for name, form in forms:
+            if form['gate'] not in built.functions or form['function'] not in built.functions or \
+                    form['handle'] not in built.variables:
+                self.report.append('form %s on %s: the SDK declares no %s, %s or %s'
+                                   % (name, arch, form['gate'], form['function'], form['handle']))
+                continue
+            usable.append((name, form))
+        if not usable:
+            return result
+        calls = probes.call_lists(self.toolchain, arch, self.umbrella, self.work,
+                                  {name: '%s(%s, %s, %s);' % (name, form['log'], LOG_SAMPLE[0], LOG_SAMPLE[1])
+                                   for name, form in usable}, 'log-calls')
+        for name, form in usable:
+            gate = parameter_spellings(built.functions[form['gate']]['type'])
+            impl = parameter_spellings(built.functions[form['function']]['type'])
+            definitions = [recorder_definition(form['gate'], built.functions[form['gate']]['type'], 'gate'),
+                           recorder_definition(form['function'], built.functions[form['function']]['type'], 'impl')]
+            roles = log_roles(gate[1], impl[1])
+            if not roles:
+                self.report.append('form %s on %s: %s has another shape' % (name, arch, form['function']))
+                continue
+            sample = '%s, %s' % LOG_SAMPLE
+            statements = [
+                '%s(%s, %s);' % (name, form['log'], sample),
+                'stxmac_u("gate_calls", stxmac_gate_calls, 0); stxmac_u("impl_calls", stxmac_impl_calls, 0);',
+                'for (int i = 0; i < 2; ++i) { char k[16]; snprintf(k, sizeof k, "gate:%d", i); '
+                'stxmac_u(k, stxmac_gate_words[i], 0); }',
+                'for (int i = 0; i < 6; ++i) { char k[16]; snprintf(k, sizeof k, "impl:%d", i); '
+                'stxmac_u(k, stxmac_impl_words[i], 0); }',
+                '{ const void *h = (const void *)&%s; __UINT64_TYPE__ w = 0; memcpy(&w, &h, sizeof h); '
+                'stxmac_u("handle", w, 0); }' % form['handle'],
+                '{ __auto_type l = %s; __UINT64_TYPE__ w = 0; memcpy(&w, &l, sizeof l); stxmac_u("log", w, 0); }'
+                % form['log'],
+                '{ const char *f = (const char *)(__UINTPTR_TYPE__)stxmac_impl_words[%d]; '
+                'stxmac_s("format", f, strlen(f) + 1); }' % roles['format'],
+                'stxmac_b("buffer", (const void *)(__UINTPTR_TYPE__)stxmac_impl_words[%d], '
+                '(__SIZE_TYPE__)(unsigned int)stxmac_impl_words[%d]);' % (roles['buffer'], roles['size']),
+                '{ unsigned char b[__builtin_os_log_format_buffer_size(%s)]; __builtin_os_log_format(b, %s); '
+                'stxmac_b("expected", b, sizeof b); }' % (sample, sample),
+            ]
+            values = probes.recorder_values(self.toolchain, arch, self.umbrella, self.work, definitions, statements,
+                                            self.link_flags, 'log-' + name)
+            observed = {'gate_calls': values.get('gate_calls', ('', 0))[1],
+                        'impl_calls': values.get('impl_calls', ('', 0))[1],
+                        'gate': [values.get('gate:%d' % index, ('', None))[1] for index in range(2)],
+                        'impl': [values.get('impl:%d' % index, ('', None))[1] for index in range(6)],
+                        'handle': values.get('handle', ('', None))[1], 'log': values.get('log', ('', None))[1],
+                        'format': values.get('format', ('', b''))[1], 'buffer': values.get('buffer', ('', b''))[1],
+                        'expected': values.get('expected', ('', b''))[1]}
+            level = log_verdict(observed, roles)
+            expected_calls = ['_' + form['gate'], '_' + form['function']]
+            # The stack protector's check guards the buffer; it is the compiler's, not the macro's.
+            called = [symbol for symbol in calls.get(name, []) if not symbol.startswith('___stack_chk')]
+            if called != expected_calls:
+                self.report.append('form %s on %s: the expansion calls %s, not %s'
+                                   % (name, arch, called, expected_calls))
+                continue
+            if level is None:
+                self.report.append('form %s on %s: the recorded arguments are not the family\'s' % (name, arch))
+                continue
+            section = probes.literal_section(self.toolchain, arch, self.umbrella, self.work,
+                                             '%s(%s, "%s");' % (name, form['log'], LOG_SECTION_SAMPLE),
+                                             LOG_SECTION_SAMPLE.encode('ascii') + b'\0', 'log-section-' + name)
+            if section is None:
+                self.report.append('form %s on %s: no section holds the format' % (name, arch))
+                continue
+            result[name] = {'level': level, 'roles': roles,
+                            'section': '%s,%s%s' % (section[0], section[1],
+                                                    ',cstring_literals' if section[2] == 'S_CSTRING_LITERALS' else '')}
+        return result
 
     def declared_symbols(self, arch: str) -> dict:
         """{form name: the symbol its probe declaration got} for the label and linkage forms used."""
@@ -729,6 +1026,36 @@ class Run:
                     out[name] = {'text': linkage_text(name, form['close']), 'domain': 'system'}
                 else:
                     self.report.append('form %s on %s: symbol %s is not the family\'s' % (name, arch, symbol))
+            elif form['family'] == 'shift':
+                observed = values.get('form:' + name)
+                text = shift_text(name, form, observed[1]) if observed else None
+                if text is None:
+                    self.report.append('form %s on %s: the observed words are not one shift' % (name, arch))
+                    continue
+                out[name] = {'text': text, 'domain': 'system'}
+            elif form['family'] == 'oslog':
+                observed = self.facts[arch].get('logging', {}).get(name)
+                built = self.models[(arch, language)]
+                if observed is None or form['gate'] not in built.functions or form['function'] not in built.functions:
+                    continue
+                text = log_text(name, form, parameter_spellings(built.functions[form['gate']]['type']),
+                                parameter_spellings(built.functions[form['function']]['type']), observed['roles'],
+                                observed['level'], observed['section'])
+                out[name] = {'text': text, 'domain': 'system',
+                             'deps': {('function', form['gate']), ('function', form['function']),
+                                      ('variable', form['handle'])}}
+            elif form['family'] == 'cleanup':
+                observed = values.get('form:' + name)
+                built = self.models[(arch, language)]
+                names = cleanup_names(built, form)
+                if not observed or observed[1] != CLEANUP_ALL or not names or form['function'] not in built.functions:
+                    self.report.append('form %s on %s: the observed push and pop are not the family\'s (%s)'
+                                       % (name, arch, observed[1] if observed else 'not observed'))
+                    continue
+                thread = parameter_spellings(built.functions[form['function']]['type'])[0]
+                out[name] = {'text': cleanup_text(name, form, names, thread), 'domain': 'system',
+                             'deps': {('record', form['record']), ('record', names['holder']),
+                                      ('function', form['function'])}}
             elif form['family'] == 'lvalue0':
                 value = values.get('form:' + name)
                 if value and value[0] == 'pointer' and value[2]:
@@ -982,6 +1309,7 @@ class Run:
                 'weak': sorted(facts['weak']), 'exported_inline': sorted(facts['exported']),
                 'canonical': dict(sorted(facts['canonical'].items())),
                 'declared': dict(sorted(facts.get('declared', {}).items())),
+                'logging': dict(sorted(facts.get('logging', {}).items())),
                 'encodings': {'%s %s %s %s' % (owner, 'protocol' if protocol else 'class', '-' if instance else '+', selector): encoding
                               for (owner, protocol, instance, selector), encoding in sorted(facts['encodings'].items())},
             }
@@ -1023,7 +1351,7 @@ def is_integral(canonical: str) -> bool:
 
 
 def is_objc_object(canonical: str, built: model_module.Model) -> bool:
-    base = canonical.replace('*', '').replace('const', '').strip()
+    base = re.sub(r'<[^<>]*>', '', canonical).replace('*', '').replace('const', '').strip()
     return base in built.classes or base.startswith('id') or base.startswith('struct objc_object')
 
 
