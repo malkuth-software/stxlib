@@ -148,7 +148,10 @@ HELPERS = {
 # argument, `lvalue0` by the address its expansion designates, `initializer` by the bytes of an
 # object it initializes, `field` by which word of a numbered record it reads; `call` names a library function of the SDK, and the facts program compares
 # what the two calls return; `bitset` by the bit each index sets, clears or reads; `classify` by the
-# answers on CLASSIFY_SAMPLES, which the compiler's own builtin must give too.
+# answers on CLASSIFY_SAMPLES, which the compiler's own builtin must give too; `label` (a symbol
+# macro: `f(void) M(f)`) by the symbol a declaration it labels gets, which our definition spells as
+# an asm label of the same name and suffix; `linkage` (a pair that opens and closes C linkage) by
+# the unmangled symbol of a function declared between them in C++.
 FORMS = {
     'WIFEXITED': {'family': 'predicate', 'argument': 'int'},
     'WEXITSTATUS': {'family': 'bits', 'argument': 'int'},
@@ -185,7 +188,39 @@ FORMS = {
     'isfinite': {'family': 'classify', 'builtin': '__builtin_isfinite'},
     'isnormal': {'family': 'classify', 'builtin': '__builtin_isnormal'},
     'signbit': {'family': 'classify', 'builtin': '__builtin_signbit'},
+    # compiler-rt's interceptors name the libc symbol a declaration binds to (interception.h).
+    '__DARWIN_ALIAS': {'family': 'label'},
+    '__DARWIN_ALIAS_C': {'family': 'label'},
+    '__DARWIN_ALIAS_I': {'family': 'label'},
+    '__DARWIN_NOCANCEL': {'family': 'label'},
+    '__DARWIN_INODE64': {'family': 'label'},
+    '__DARWIN_EXTSN': {'family': 'label'},
+    '__DARWIN_EXTSN_C': {'family': 'label'},
+    '__BEGIN_DECLS': {'family': 'linkage', 'close': '__END_DECLS'},
 }
+# The function each label or linkage probe declares; its C symbol is '_' + this name.
+PROBE_FUNCTION = 'stxmac_declared_%d'
+
+
+def label_suffix(symbol: str, function: str) -> str | None:
+    """What a label macro adds after the C symbol of function ('' for none), or None when the
+    symbol is not the function's name with a suffix (the macro is not a label of the family)."""
+    plain = '_' + function
+    if not symbol.startswith(plain):
+        return None
+    return symbol[len(plain):]
+
+
+def label_text(name: str, suffix: str) -> str:
+    """Our definition of a label macro: an asm label of the argument's C symbol and the suffix."""
+    tail = (' ' + emit.string_literal(suffix.encode('ascii'))) if suffix else ''
+    return '#define %s(stxmac_symbol) __asm("_" #stxmac_symbol%s)' % (name, tail)
+
+
+def linkage_text(name: str, close: str) -> str:
+    """Our definition of a C linkage pair: extern "C" in C++, nothing in C."""
+    return '\n'.join(['#ifdef __cplusplus', '#define %s extern "C" {' % name, '#define %s }' % close,
+                      '#else', '#define %s' % name, '#define %s' % close, '#endif'])
 # The doubles the classification macros are asked about, as bit patterns: both zeros, one, the
 # smallest subnormal and normal, the largest finite, both infinities and four NaNs.
 CLASSIFY_SAMPLES = (
@@ -557,7 +592,31 @@ class Run:
             facts['canonical'] = self.canonical_types(arch)
             facts['encodings'] = probes.objc_methods(self.toolchain, arch, self.umbrella, self.work,
                                                      self.objc_queries(arch), self.link_flags)
+            facts['declared'] = self.declared_symbols(arch)
             self.facts[arch] = facts
+
+    def declared_symbols(self, arch: str) -> dict:
+        """{form name: the symbol its probe declaration got} for the label and linkage forms used."""
+        asked = [(name, form) for name, form in sorted(FORMS.items())
+                 if name in self.tokens and form['family'] in ('label', 'linkage')]
+        candidates = {}
+        for index, (name, form) in enumerate(asked):
+            function = PROBE_FUNCTION % index
+            if form['family'] == 'label':
+                candidates[name] = 'extern "C" void %s(void) %s(%s);' % (function, name, function)
+            else:
+                # C++ linkage, unless the pair opens C linkage; the table's reference names the symbol.
+                candidates[name] = '%s void %s(void); %s' % (name, function, form['close'])
+        kept = probes.trial(self.toolchain, arch, 'objc', self.umbrella, self.work, 'declared-' + arch, candidates) \
+            if candidates else {}
+        for name in sorted(set(candidates) - set(kept)):
+            self.report.append('form %s on %s: its probe declaration does not compile' % (name, arch))
+        chosen = [(candidates[name], PROBE_FUNCTION % index) for index, (name, _) in enumerate(asked) if name in kept]
+        names = [name for name, _ in asked if name in kept]
+        if not chosen:
+            return {}
+        observed = probes.declared_symbols(self.toolchain, arch, self.umbrella, self.work, chosen, 'declared')
+        return dict(zip(names, observed))
 
     def canonical_types(self, arch: str) -> dict:
         built = self.models[(arch, 'objc')]
@@ -656,6 +715,20 @@ class Run:
                 out[name] = {'text': '#define %s ((%s)%s(%s))' % (
                     head, form['result'], form['function'], ', '.join('(%s)' % item for item in form['parameters'])),
                     'domain': 'system', 'deps': {('function', form['function'])}}
+            elif form['family'] in ('label', 'linkage'):
+                index = [item for item in sorted(FORMS) if item in self.tokens and
+                         FORMS[item]['family'] in ('label', 'linkage')].index(name)
+                symbol = self.facts[arch].get('declared', {}).get(name)
+                if symbol is None:
+                    self.report.append('form %s on %s: not observed' % (name, arch))
+                    continue
+                suffix = label_suffix(symbol, PROBE_FUNCTION % index)
+                if form['family'] == 'label' and suffix is not None:
+                    out[name] = {'text': label_text(name, suffix), 'domain': 'system'}
+                elif form['family'] == 'linkage' and suffix == '':
+                    out[name] = {'text': linkage_text(name, form['close']), 'domain': 'system'}
+                else:
+                    self.report.append('form %s on %s: symbol %s is not the family\'s' % (name, arch, symbol))
             elif form['family'] == 'lvalue0':
                 value = values.get('form:' + name)
                 if value and value[0] == 'pointer' and value[2]:
@@ -908,6 +981,7 @@ class Run:
                 'values': values, 'spellings': dict(sorted(facts['spellings'].items())),
                 'weak': sorted(facts['weak']), 'exported_inline': sorted(facts['exported']),
                 'canonical': dict(sorted(facts['canonical'].items())),
+                'declared': dict(sorted(facts.get('declared', {}).items())),
                 'encodings': {'%s %s %s %s' % (owner, 'protocol' if protocol else 'class', '-' if instance else '+', selector): encoding
                               for (owner, protocol, instance, selector), encoding in sorted(facts['encodings'].items())},
             }

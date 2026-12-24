@@ -326,6 +326,36 @@ class FormTests(unittest.TestCase):
                 wrong[index] ^= 1
                 self.assertEqual(generate.classify_text(name, form, bytes(wrong)), '')
 
+    def test_label_forms_spell_the_observed_symbol_and_nothing_else(self):
+        function = generate.PROBE_FUNCTION % 3
+        for suffix in ('', '$UNIX2003', '$NOCANCEL$UNIX2003', '$INODE64'):
+            observed = generate.label_suffix('_' + function + suffix, function)
+            self.assertEqual(observed, suffix)
+            text = generate.label_text('__DARWIN_ALIAS_C', observed)
+            self.assertTrue(text.startswith('#define __DARWIN_ALIAS_C(stxmac_symbol) __asm("_" #stxmac_symbol'), text)
+            literal = text.split('#stxmac_symbol', 1)[1].rstrip(')')
+            self.assertEqual(eval(literal) if literal.strip() else '', suffix, text)
+        for symbol in ('__Z18stxmac_declared_3v', '_other', '_' + function[:-1]):
+            self.assertIsNone(generate.label_suffix(symbol, function), symbol)
+
+    def test_linkage_pair_opens_c_linkage_only_in_cxx(self):
+        lines = generate.linkage_text('__BEGIN_DECLS', '__END_DECLS').split('\n')
+        cxx, c = lines[1:3], lines[4:6]
+        self.assertEqual(cxx, ['#define __BEGIN_DECLS extern "C" {', '#define __END_DECLS }'])
+        self.assertEqual(c, ['#define __BEGIN_DECLS', '#define __END_DECLS'])
+        self.assertEqual((lines[0], lines[3], lines[6]), ('#ifdef __cplusplus', '#else', '#endif'))
+
+    def test_declared_symbols_table_keeps_the_declaration_order(self):
+        declarations = [('extern "C" void stxmac_declared_%d(void) M(stxmac_declared_%d);' % (i, i),
+                         'stxmac_declared_%d' % i) for i in range(3)]
+        text = probes.declared_symbols_source(pathlib.Path('/w/umbrella.h'), declarations)
+        references = [line.strip() for line in text.splitlines() if line.strip().startswith('(const void *)&')]
+        self.assertEqual(references, ['(const void *)&stxmac_declared_%d,' % i for i in range(3)])
+        relocations = {'__DATA,__const': [(16, '_c'), (0, '_a'), (8, '_b')], '__TEXT,__text': [(0, '_x')]}
+        self.assertEqual(probes.table_symbols(relocations, 3), ['_a', '_b', '_c'])
+        with self.assertRaises(probes.ProbeError):
+            probes.table_symbols(relocations, 2)
+
     def test_no_form_for_arithmetic(self):
         self.assertIsNone(generate.solve_field_function([(x * 3) & 0xffff for x in range(65536)]))
 
@@ -355,6 +385,46 @@ class ScanTests(unittest.TestCase):
             source = {'name': 'no_such_override', 'path': folder, 'revision': 'HEAD', 'roots': []}
             self.assertNotIn('reached_indirectly', scan.scan({'sources': [source]})[1])
             self.assertIn('reached_indirectly', scan.scan({'sources': [dict(source, every_file=True)]})[1])
+
+    def test_sanitizer_roots_are_what_the_build_compiles_less_other_systems(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder, 'llvm')
+            files = {
+                'interception/interception.h': '#include <sys/cdefs.h>\n',
+                'interception/interception_mac.cpp': '#include <mach/mach.h>\n',
+                'interception/interception_linux.h': '#include <link.h>\n',
+                'interception/interception_win.cpp': '#include <windows.h>\n',
+                'interception/unlisted.cpp': '#include <never.h>\n',
+                'asan/asan_mac.cpp': '#include <sanitizer/asan_interface.h>\n#include <dlfcn.h>\nint used_by_asan;\n',
+                'asan/asan_flags.inc': '#include <stdio.h>\n',
+                'asan/asan_fuchsia.cpp': '#include <zircon/syscalls.h>\n',
+                'asan/nested/asan_x.h': '#include <pthread.h>\n',
+            }
+            for name, text in files.items():
+                path = root / 'compiler-rt/lib' / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text, encoding='utf-8')
+            script = pathlib.Path(folder, 'build_sanitizers.py')
+            script.write_text(
+                'import pathlib, re\n'
+                "RUNTIMES = {'asan': [('interception', 'CMakeLists.txt', []), ('asan', 'CMakeLists.txt', [])]}\n"
+                "NOT_FOR_MACOS = re.compile(r'(_win|_fuchsia)[^/]*$')\n"
+                'def sources_of(lib, runtime, arch):\n'
+                "    names = ['interception/interception_mac.cpp', 'interception/interception_win.cpp', 'asan/asan_mac.cpp',\n"
+                "             'asan/asan_fuchsia.cpp']\n"
+                '    return [(str(lib / name), False) for name in names]\n', encoding='utf-8')
+            chosen = scan.sanitizer_files(root, script, ['arm64'])
+            self.assertEqual(sorted(chosen), sorted('compiler-rt/lib/' + name for name in (
+                'interception/interception.h', 'interception/interception_mac.cpp', 'asan/asan_mac.cpp',
+                'asan/asan_flags.inc', 'asan/nested/asan_x.h')))
+            (root / 'libcxx/src').mkdir(parents=True)
+            source = {'name': 'no_such_override', 'path': str(root), 'roots': ['libcxx/src'],
+                      'sanitizer_roots': str(script)}
+            headers, names = scan.scan({'sources': [source], 'first_party': ['sanitizer/']}, ['arm64'])
+            self.assertTrue({'sys/cdefs.h', 'mach/mach.h', 'dlfcn.h', 'stdio.h', 'pthread.h'} <= headers, headers)
+            self.assertFalse({'link.h', 'windows.h', 'never.h', 'zircon/syscalls.h', 'sanitizer/asan_interface.h'}
+                             & headers, headers)
+            self.assertIn('used_by_asan', names)
 
     def test_roots_round_trip(self):
         with tempfile.TemporaryDirectory() as folder:

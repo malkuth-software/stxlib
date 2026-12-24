@@ -7,7 +7,13 @@ Usage (on the M4, or any host with the checkouts; it reads only our sources and 
 Reads the repositories in `sources.json` at their pinned revisions (through
 `git ls-tree` and `git cat-file`, never the working tree) and the plain
 directories it names (the LLVM 23.1.7 source's libc++, libc++abi, libunwind
-and compiler-rt builtins, whose demands on the C library are roots too).
+and compiler-rt builtins, whose demands on the C library are roots too). A
+plain source's `sanitizer_roots` names tools/macos_runtimes/build_sanitizers.py:
+the compiler-rt sources that script compiles for every architecture of
+PIN.json (its own lists, read from compiler-rt's CMakeLists.txt, so the scan
+and the build cannot drift) and every header of their component directories,
+less another system's files (the script's NOT_FOR_MACOS, and the other
+platforms below).
 Writes `roots.txt`: the system headers the sources include (`[headers]`)
 and every identifier of a macOS-facing file (`[names]`).
 
@@ -27,6 +33,7 @@ Output is deterministic: sorted, no timestamps.
 """
 
 import argparse
+import importlib.util
 import json
 import os
 import pathlib
@@ -141,12 +148,44 @@ def directory_files(root: pathlib.Path, roots: list, exclusions: list) -> dict:
     return files
 
 
+def load_sanitizer_lists(script: pathlib.Path):
+    """tools/macos_runtimes/build_sanitizers.py as a module: RUNTIMES, NOT_FOR_MACOS and sources_of."""
+    spec = importlib.util.spec_from_file_location('build_sanitizers', script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def sanitizer_files(root: pathlib.Path, script: pathlib.Path, architectures: list) -> dict:
+    """{path relative to root: text} of what build_sanitizers.py compiles and the headers beside it."""
+    lists = load_sanitizer_lists(script)
+    lib = root / 'compiler-rt/lib'
+    if not lib.is_dir():
+        raise SystemExit('scan: missing %s' % lib)
+    chosen = set()
+    for runtime in sorted(lists.RUNTIMES):
+        for arch in architectures:
+            for path, _ in lists.sources_of(lib, runtime, arch):
+                chosen.add(pathlib.Path(path))
+        for directory, _, _ in lists.RUNTIMES[runtime]:
+            for path in sorted((lib / directory).rglob('*')):
+                if path.is_file() and path.suffix in ('.h', '.inc'):
+                    chosen.add(path)
+    files = {}
+    for path in sorted(chosen):
+        relative = path.relative_to(root).as_posix()
+        if lists.NOT_FOR_MACOS.search(relative) or other_platform(relative):
+            continue
+        files[relative] = path.read_text(encoding='utf-8', errors='replace')
+    return files
+
+
 def source_path(source: dict) -> str:
     variable = 'STXMAC_SOURCE_' + re.sub('[^A-Z0-9]', '_', source['name'].upper())
     return os.environ.get(variable, source['path'])
 
 
-def scan(sources: dict) -> tuple[set, set]:
+def scan(sources: dict, architectures: list | None = None) -> tuple[set, set]:
     first_party = sources.get('first_party', [])
     excluded_tokens = set(sources.get('excluded_tokens', []))
     headers, names = set(), set()
@@ -157,6 +196,9 @@ def scan(sources: dict) -> tuple[set, set]:
             every_file_faces = bool(source.get('every_file'))
         else:
             files = directory_files(pathlib.Path(location), source.get('roots', []), source.get('exclude', []))
+            if source.get('sanitizer_roots'):
+                files.update(sanitizer_files(pathlib.Path(location), HERE.parents[1] / source['sanitizer_roots'],
+                                             architectures or pin_architectures()))
             every_file_faces = True
         for path, text in sorted(files.items()):
             included = system_includes(text, first_party)
@@ -169,6 +211,10 @@ def scan(sources: dict) -> tuple[set, set]:
     names.update(sources.get('extra_roots', []))
     headers.update(sources.get('extra_headers', []))
     return headers, names - excluded_tokens
+
+
+def pin_architectures() -> list:
+    return json.loads((HERE / 'PIN.json').read_text(encoding='utf-8'))['architectures']
 
 
 def roots_text(headers: set, names: set) -> str:

@@ -457,6 +457,38 @@ def symbols(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: pathl
             'libraries': libraries}
 
 
+def declared_symbols_source(umbrella: pathlib.Path, declarations: list) -> str:
+    """Each (declaration, referenced C name) at file scope, then a table of the referenced names'
+    addresses in order (declared_symbols)."""
+    lines = ['#include "%s"' % umbrella]
+    lines += [declaration for declaration, _ in declarations]
+    lines.append('extern "C" __attribute__((used)) const void *const stxmac_declared_refs[] = {')
+    lines += ['    (const void *)&%s,' % name for _, name in declarations]
+    lines.append('    0};')
+    return '\n'.join(lines) + '\n'
+
+
+def table_symbols(relocations: dict, count: int) -> list:
+    """The symbols of the one relocation section of count entries, by address (the table's order)."""
+    found = [sorted(items) for items in relocations.values() if len(items) == count]
+    if len(found) != 1:
+        raise ProbeError('%d relocation sections of %d entries' % (len(found), count))
+    return [symbol for _, symbol in found[0]]
+
+
+def declared_symbols(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: pathlib.Path,
+                     declarations: list, name: str) -> list:
+    """The symbol each (declaration, referenced name) gives its name, in order: an asm label a macro
+    writes, a C linkage a macro opens, as the object file records them."""
+    source = work / ('%s-%s.mm' % (name, arch))
+    source.write_text(declared_symbols_source(umbrella, declarations), encoding='utf-8')
+    obj = work / ('%s-%s.o' % (name, arch))
+    run([toolchain.clangxx] + toolchain.compile_flags(arch, 'objc') + ['-c', str(source), '-o', str(obj)])
+    relocations = parse_relocations(run([toolchain.tool('llvm-objdump'), '--macho', '-r', str(obj)]).stdout
+                                    .decode('utf-8'))
+    return table_symbols(relocations, len(declarations))
+
+
 def call_targets(text: str) -> dict:
     """{function label: [called symbols]} from an assembly listing."""
     calls = {}
