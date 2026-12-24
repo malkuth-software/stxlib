@@ -679,8 +679,9 @@ message(STATUS "STXlib's own exception runtime: ${stxlib_own_exceptions}")
 # pass that branches to it. The engine is in stxlib_state, one for the
 # program; the entries and the word each function tests are in
 # stxlib_boundary, a private copy in every module. A target whose functions
-# are to be traced adds -fstx-trace itself. stxlib_state is never traced: the
-# engine stands on it.
+# are to be traced adds -fstx-trace itself and links stxlib_boundary, whose
+# STXLIB_FUNCTION_TRACE says whether it holds the runtime. stxlib_state is
+# never traced: the engine stands on it.
 include(CheckCXXCompilerFlag)
 check_cxx_compiler_flag(-fstx-trace STXLIB_COMPILER_TRACES)
 set(stxlib_trace_arch "")
@@ -1135,6 +1136,14 @@ if(stxlib_outline_atomics)
     target_sources(stxlib_boundary PRIVATE $<TARGET_OBJECTS:stxlib_outline_atomics>)
 endif()
 add_library(stxlib::boundary ALIAS stxlib_boundary)
+# Whether this boundary holds the trace runtime (the entries and the module's
+# word, above): ON exactly when STXlib's own functions are traced. A
+# consumer traces its functions only when it is ON, and every target it
+# compiles with -fstx-trace links stxlib::boundary (GUI.Forms
+# cmake/FunctionTrace.cmake). Exported with the target, so an installed
+# STXlib (stx cmake/Stxlib.cmake) answers the same.
+set_target_properties(stxlib_boundary PROPERTIES STXLIB_FUNCTION_TRACE ${stxlib_function_trace})
+set_property(TARGET stxlib_boundary APPEND PROPERTY EXPORT_PROPERTIES STXLIB_FUNCTION_TRACE)
 target_include_directories(stxlib_boundary
     PUBLIC
         $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

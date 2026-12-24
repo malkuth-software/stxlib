@@ -205,6 +205,10 @@ add_ours_case(case_c_heap_guard "${suite_dir}/cases/c_heap_guard.cpp" stxlib_msv
 # exception_pointer_header: an exception class thrown only from a
 # precompiled header, whose catchable type clang may emit without its copy
 # constructor (cases/exception_pointer_header.hpp says when). Checked
-# against its .expected file: vcruntime would copy the same bits.
+# against its .expected file: vcruntime would copy the same bits. With
+# STXlib's own exceptions, against exception_pointer_header.stx.expected:
+# a rethrow there hands over the one captured object rather than a copy,
+# so fewer objects are alive in each handler, and none at the end on
+# either runtime.
 add_ours_case(case_exception_pointer_header "${suite_dir}/cases/exception_pointer_header.cpp" stxlib_msvc_runtime_static)
 target_precompile_headers(case_exception_pointer_header PRIVATE "${suite_dir}/cases/exception_pointer_header.hpp")

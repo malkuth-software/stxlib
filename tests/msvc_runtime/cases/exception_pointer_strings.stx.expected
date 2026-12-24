@@ -1,0 +1,28 @@
+out_of_range round 0 by reference: a message live 0
+out_of_range round 1 by reference: a message live 0
+out_of_range round 2 by reference: a message live 0
+out_of_range by value: a message live 0
+out_of_range nested inner: a message
+out_of_range nested outer: a message live 0
+out_of_range recaptured after the first went: a message
+out_of_range last copy: a message
+out_of_range inline: caught live 0
+runtime_error round 0 by reference: a message live 0
+runtime_error round 1 by reference: a message live 0
+runtime_error round 2 by reference: a message live 0
+runtime_error by value: a message live 0
+runtime_error nested inner: a message
+runtime_error nested outer: a message live 0
+runtime_error recaptured after the first went: a message
+runtime_error last copy: a message
+runtime_error inline: caught live 0
+note round 0 by reference: a message live 1
+note round 1 by reference: a message live 1
+note round 2 by reference: a message live 1
+note by value: a message live 2
+note nested inner: a message
+note nested outer: a message live 1
+note recaptured after the first went: a message
+note last copy: a message
+note inline: caught live 0
+live at end 0
