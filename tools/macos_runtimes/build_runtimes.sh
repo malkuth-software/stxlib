@@ -1,6 +1,7 @@
 #!/bin/sh
 # Builds LLVM 23.1.7's libc++, libc++abi, libunwind and compiler-rt's
-# builtins, static, for macOS 14.0 (arm64 or x86_64) on Linux or Windows,
+# builtins, static, and compiler-rt's asan, ubsan and tsan runtimes (the
+# dylibs macOS sanitizer runs load; build_sanitizers.py), for macOS 14.0 (arm64 or x86_64) on Linux or Windows,
 # against STXlib's generated macOS declarations only
 # (src/hosted/macos/api, cmake/macos-from-linux.cmake in its bootstrap
 # mode): no Apple header or library is read. The same configuration as
@@ -23,7 +24,8 @@
 #   JOBS           parallel jobs; default 8
 #
 # Result: $PREFIX/include/c++/v1 (with __config_site), $PREFIX/lib/libc++.a,
-# libc++abi.a, libunwind.a and libclang_rt.osx.a, and
+# libc++abi.a, libunwind.a and libclang_rt.osx.a,
+# $PREFIX/lib/darwin/libclang_rt.{asan,ubsan,tsan}_osx_dynamic.dylib, and
 # $PREFIX/share/licenses/llvm-runtimes. Logs beside the tree. Exit status is
 # the first failing step's.
 set -u
@@ -91,12 +93,21 @@ status=$?
 echo "builtins rc=$status (log $LOGS/builtins.log)"
 if [ $status -ne 0 ]; then tail -30 "$LOGS/builtins.log"; exit $status; fi
 
+python3 -I "$here/build_sanitizers.py" --llvm-src "$LLVM_SRC" --arch "$STXMAC_ARCH" \
+    --api "$root/src/hosted/macos/api" --runtimes "$PREFIX" --work "$BUILD_DIR/sanitizers" --out "$PREFIX/lib/darwin" \
+    ${STXMAC_LLVM_BIN:+--llvm-bin "$STXMAC_LLVM_BIN"} --jobs "$JOBS" > "$LOGS/sanitizers.log" 2>&1
+status=$?
+echo "sanitizers rc=$status (log $LOGS/sanitizers.log)"
+if [ $status -ne 0 ]; then tail -60 "$LOGS/sanitizers.log"; exit $status; fi
+
 licenses=$PREFIX/share/licenses/llvm-runtimes
 mkdir -p "$licenses"
 for component in libcxx libcxxabi libunwind compiler-rt; do
     cp "$LLVM_SRC/$component/LICENSE.TXT" "$licenses/$component-LICENSE.TXT"
 done
-for required in include/c++/v1/__config_site lib/libc++.a lib/libc++abi.a lib/libunwind.a lib/libclang_rt.osx.a; do
+for required in include/c++/v1/__config_site lib/libc++.a lib/libc++abi.a lib/libunwind.a lib/libclang_rt.osx.a \
+        lib/darwin/libclang_rt.asan_osx_dynamic.dylib lib/darwin/libclang_rt.ubsan_osx_dynamic.dylib \
+        lib/darwin/libclang_rt.tsan_osx_dynamic.dylib; do
     if [ ! -f "$PREFIX/$required" ]; then
         echo "build_runtimes: $PREFIX lacks $required" >&2
         exit 3

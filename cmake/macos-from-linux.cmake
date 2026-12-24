@@ -33,7 +33,14 @@
 #   STXMAC_WORK             where the link requests and the build's sysroot
 #                           directory go (default <top build>/stxmac);
 #   STXMAC_FIND_ROOTS       more prefixes find_library and find_path search
-#                           (installed packages: STXlib's, stx's), a list.
+#                           (installed packages: STXlib's, stx's), a list;
+#   STXMAC_SANITIZE         the sanitizers a sanitized build links, a list of
+#                           address, undefined and thread (default none): the
+#                           runtimes' dylibs (lib/darwin, build_sanitizers.py)
+#                           are copied into STXMAC_WORK/sanitizers, linked by
+#                           path and found through an rpath to that copy. The
+#                           build still passes -fsanitize itself; -nostdlib
+#                           keeps clang from adding a runtime of its own.
 #
 # Include order: libc++'s headers (C++ and Objective-C++), clang's resource
 # headers, then the generated declarations. -nostdinc drops every directory
@@ -73,6 +80,7 @@ _stxmac_setting(STXMAC_RUNTIMES_PREFIX "")
 _stxmac_setting(STXMAC_LLVM_BIN "")
 _stxmac_setting(STXMAC_WORK "${CMAKE_BINARY_DIR}/stxmac")
 _stxmac_setting(STXMAC_FIND_ROOTS "")
+_stxmac_setting(STXMAC_SANITIZE "")
 file(TO_CMAKE_PATH "${STXMAC_API}" STXMAC_API)
 file(TO_CMAKE_PATH "${STXMAC_WORK}" STXMAC_WORK)
 
@@ -234,6 +242,35 @@ set(_stxmac_launcher "${_stxmac_python}" -I "${_stxmac_root}/tools/macos_api/lin
 foreach(_stxmac_lang C CXX OBJC OBJCXX)
     set(CMAKE_${_stxmac_lang}_LINKER_LAUNCHER "${_stxmac_launcher}")
 endforeach()
+# The sanitizer runtimes STXMAC_SANITIZE names, from a copy inside the build: a
+# tree configured under the same path on the Mac that runs it finds them there.
+set(_stxmac_sanitizer_dylibs "")
+foreach(_stxmac_sanitizer IN LISTS STXMAC_SANITIZE)
+    if(_stxmac_sanitizer STREQUAL "address")
+        set(_stxmac_short asan)
+    elseif(_stxmac_sanitizer STREQUAL "undefined")
+        set(_stxmac_short ubsan)
+    elseif(_stxmac_sanitizer STREQUAL "thread")
+        set(_stxmac_short tsan)
+    else()
+        message(FATAL_ERROR "STXMAC_SANITIZE takes address, undefined and thread, not ${_stxmac_sanitizer}")
+    endif()
+    set(_stxmac_dylib "libclang_rt.${_stxmac_short}_osx_dynamic.dylib")
+    if(NOT EXISTS "${STXMAC_RUNTIMES_PREFIX}/lib/darwin/${_stxmac_dylib}")
+        message(FATAL_ERROR "STXMAC_RUNTIMES_PREFIX (${STXMAC_RUNTIMES_PREFIX}) lacks lib/darwin/${_stxmac_dylib}: "
+                            "build it with tools/macos_runtimes/build_runtimes.sh")
+    endif()
+    file(COPY "${STXMAC_RUNTIMES_PREFIX}/lib/darwin/${_stxmac_dylib}" DESTINATION "${STXMAC_WORK}/sanitizers")
+    string(APPEND _stxmac_sanitizer_dylibs " \"${STXMAC_WORK}/sanitizers/${_stxmac_dylib}\"")
+endforeach()
+if(_stxmac_sanitizer_dylibs)
+    foreach(_stxmac_kind EXE SHARED MODULE)
+        string(APPEND CMAKE_${_stxmac_kind}_LINKER_FLAGS_INIT " -Wl,-rpath,\"${STXMAC_WORK}/sanitizers\"")
+    endforeach()
+    foreach(_stxmac_lang C CXX OBJC OBJCXX)
+        string(APPEND CMAKE_${_stxmac_lang}_STANDARD_LIBRARIES_INIT "${_stxmac_sanitizer_dylibs}")
+    endforeach()
+endif()
 # libSystem's stub with every function the generated declarations carry, for a nested build that links
 # without the launcher to ask which functions exist (Meson's has_function; a CMake project's own checks
 # go through the launcher). Nothing that ships is linked with it.
