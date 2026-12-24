@@ -463,7 +463,7 @@ jobs:
         run: |
           . "$STXLIB_EMSDK/emsdk_env.sh" > /dev/null
           em++ --version | head -1
-          cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/emscripten.cmake -DSTXLIB_TESTS=ON
+          cmake -S . -B build-web -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/emscripten.cmake -DSTXLIB_TESTS=ON
           cmake --build build-web
   windows-api-headers:
     needs: coverage
