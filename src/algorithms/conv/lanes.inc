@@ -72,6 +72,12 @@ struct Lanes final {
     static STXLIB_CONV_INLINE Mask invert(Mask a) noexcept { return wasm_v128_not(a); }
     // bitselect(a, b, m) takes a's bits where m is set: the same as NEON's vbslq.
     static STXLIB_CONV_INLINE Value select(Mask m, Value a, Value b) noexcept { return wasm_v128_bitselect(a, b, m); }
+    // The pseudo-minimum and pseudo-maximum, which the WebAssembly specification defines as
+    // pmin(a, b) = b < a ? b : a and pmax(a, b) = a < b ? b : a: least and greatest exactly,
+    // NaNs and signed zeros included, in one instruction (f64x2.pmin, f64x2.pmax) where the
+    // compare and the bitselect are a compare and three bitwise operations on x86 under V8.
+    static STXLIB_CONV_INLINE Value pseudo_min(Value a, Value b) noexcept { return wasm_f64x2_pmin(a, b); }
+    static STXLIB_CONV_INLINE Value pseudo_max(Value a, Value b) noexcept { return wasm_f64x2_pmax(a, b); }
     static STXLIB_CONV_INLINE std::size_t flag(Mask m, std::size_t k) noexcept {
         const std::int64_t bits = k == 0U ? wasm_i64x2_extract_lane(m, 0) : wasm_i64x2_extract_lane(m, 1);
         return static_cast<std::size_t>(bits & 1);
@@ -125,19 +131,44 @@ struct Lanes final {
 };
 #endif
 
-// The derived primitives, written once over the vocabulary (any lane type L).
+// The derived primitives, written once over the vocabulary (any lane type L). A lane type
+// with an instruction of exactly these semantics names it pseudo_min / pseudo_max (wasm's
+// f64x2.pmin and pmax); the others compare and select.
+template<class L>
+concept PseudoMinMax = requires(typename L::Value a) {
+    L::pseudo_min(a, a);
+    L::pseudo_max(a, a);
+};
+// b < a ? b : a.
 template<class L> STXLIB_CONV_INLINE typename L::Value least(typename L::Value a, typename L::Value b) noexcept {
-    return L::select(L::less(b, a), b, a);
+    if constexpr (PseudoMinMax<L>) {
+        return L::pseudo_min(a, b);
+    } else {
+        return L::select(L::less(b, a), b, a);
+    }
 }
+// a < b ? b : a.
 template<class L> STXLIB_CONV_INLINE typename L::Value greatest(typename L::Value a, typename L::Value b) noexcept {
-    return L::select(L::less(a, b), b, a);
+    if constexpr (PseudoMinMax<L>) {
+        return L::pseudo_max(a, b);
+    } else {
+        return L::select(L::less(a, b), b, a);
+    }
 }
+// 0 < x ? x : 0, which is greatest(0, x).
 template<class L> STXLIB_CONV_INLINE typename L::Value positive_part(typename L::Value x) noexcept {
     const typename L::Value zero = L::set(0.0);
-    return L::select(L::less(zero, x), x, zero);
+    return greatest<L>(zero, x);
 }
+// x < 0 ? 0 - x : 0. The same value as greatest(0, 0 - x) for every x: for x < 0, 0 - x is
+// above zero; for x = +0 or -0, 0 - x is +0 and the answer +0; for x > 0, 0 - x is below zero;
+// for a NaN, 0 - x is a NaN, which no comparison passes, so the answer is 0.
 template<class L> STXLIB_CONV_INLINE typename L::Value negative_part(typename L::Value x) noexcept {
     const typename L::Value zero = L::set(0.0);
-    return L::select(L::less(x, zero), L::sub(zero, x), zero);
+    if constexpr (PseudoMinMax<L>) {
+        return L::pseudo_max(zero, L::sub(zero, x));
+    } else {
+        return L::select(L::less(x, zero), L::sub(zero, x), zero);
+    }
 }
 
