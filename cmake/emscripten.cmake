@@ -3,7 +3,7 @@
 # host uses (its cmake/emscripten.cmake on claude/cp34-web-host). Pass it at
 # configure time:
 #
-#   cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/emscripten.cmake
+#   cmake -S . -B build-web -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/emscripten.cmake
 #   cmake --build build-web
 #   ctest --test-dir build-web --output-on-failure
 #

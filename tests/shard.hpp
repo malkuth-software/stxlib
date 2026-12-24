@@ -266,10 +266,19 @@ inline bool next_case() {
     return mine;
 }
 
+// An unsplit run says so: it runs every case, and a program that deals no
+// cases in this section (math_tests' other sections) runs all its checks
+// with nothing counted.
 inline void case_report(const char* const suite) {
     const CaseDeal& deal = case_deal();
-    std::printf("%s: shard %llu/%llu ran %llu of %llu cases\n", suite, deal.shard.index, deal.shard.count, deal.ran,
-                deal.reached);
+    if (deal.shard.count > 1) {
+        std::printf("%s: shard %llu/%llu ran %llu of %llu cases\n", suite, deal.shard.index, deal.shard.count, deal.ran,
+                    deal.reached);
+    } else if (deal.reached > 0) {
+        std::printf("%s: not split, ran all %llu cases\n", suite, deal.reached);
+    } else {
+        std::printf("%s: not split, every check ran\n", suite);
+    }
 }
 
 } // namespace stxlib_tests

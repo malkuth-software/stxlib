@@ -51,7 +51,7 @@ and test (Node runs each test; the toolchain's platform file names it as
 the emulator):
 
 ```sh
-cmake -S . -B build-web -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/emscripten.cmake \
+cmake -S . -B build-web -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=cmake/emscripten.cmake \
       -DSTXLIB_EMSDK=/path/to/emsdk
 cmake --build build-web
 ctest --test-dir build-web --output-on-failure

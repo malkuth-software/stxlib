@@ -11,6 +11,19 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
     set(CMAKE_CXX_STANDARD_REQUIRED ON)
     set(CMAKE_CXX_EXTENSIONS OFF)
     set(STXLIB_TESTS_DEFAULT ON)
+    # A single-configuration tree configured with no build type compiles
+    # with no optimisation at all: the web tree on the NUC (configured as
+    # cmake/emscripten.cmake documented, without CMAKE_BUILD_TYPE) built
+    # every unit with no -O flag, so its tests ran at -O0 (conv's canon
+    # render 40.7 s against 6.5 s natively, 2026-12-23). Such a tree is a
+    # Release tree, as every configure in .github/workflows names one. The
+    # results do not depend on it (contraction off, no fast math: Release
+    # and Debug give the same bytes).
+    get_property(stxlib_multi_config GLOBAL PROPERTY GENERATOR_IS_MULTI_CONFIG)
+    if(NOT stxlib_multi_config AND NOT CMAKE_BUILD_TYPE)
+        set(CMAKE_BUILD_TYPE Release CACHE STRING "The build type (STXlib: Release when none is named)" FORCE)
+        message(STATUS "STXlib: no CMAKE_BUILD_TYPE named; building Release")
+    endif()
     # Executables and DLLs side by side, so Windows finds stxlib_state and
     # the test library at run time.
     if(NOT CMAKE_RUNTIME_OUTPUT_DIRECTORY)
