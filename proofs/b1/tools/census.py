@@ -119,7 +119,9 @@ Usage:
   source takes its own entry's flags (and an Emscripten entry its em++), a
   header the flags of the first entry whose preprocessing reaches it (the
   entry of its own .cpp first), and a unit no configured build compiles is
-  an error saying so. The macOS API tree takes the flags its toolchain file
+  an error saying so, unless its build is one this host cannot configure
+  (--builds, census_builds.py): then it is listed as not configurable here,
+  with the reason, and does not fail. The macOS API tree takes the flags its toolchain file
   gives every consumer. Without --compile-commands every unit is compiled
   with -I include -I src.
 Writes OUT/census/<row>.json (one per row, the census-tree artifact) and
@@ -141,6 +143,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 B1 = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
+import census_builds  # noqa: E402
 import lift  # noqa: E402
 
 # The sources key whose lifted lines are counted: stx_auxlib for B1's rows,
@@ -1427,8 +1430,17 @@ def census_tree(sources, arguments):
                               check=True).stdout.strip()
     macos = macos_consumer(root, resource)
     plan = None
-    if getattr(arguments, 'compile_commands', None):
-        plan = BuildPlan(load_databases(arguments.compile_commands), arguments.clang)
+    classifier = None
+    specifications = list(getattr(arguments, 'compile_commands', None) or [])
+    if getattr(arguments, 'builds', None):
+        # The configure results: the builds that configured are read as compile databases; those
+        # that did not decide which files are not configurable here (census_builds.Classifier).
+        builds = census_builds.load_builds(arguments.builds)
+        specifications = [f'{build["label"]}={build["database"]}' for build in builds if build.get('configured')] + \
+            specifications
+        classifier = census_builds.Classifier(root, builds, tree_files(root, exclude))
+    if specifications or classifier is not None:
+        plan = BuildPlan(load_databases(specifications), arguments.clang)
     for relative in tree_files(root, exclude):
         with open(os.path.join(root, relative), 'r', encoding='utf-8', errors='surrogateescape') as handle:
             body = handle.read()
@@ -1452,6 +1464,15 @@ def census_tree(sources, arguments):
             # As the configured build that compiles it.
             entry, why = plan.entry_for(os.path.join(root, relative))
             if entry is None:
+                reasons = classifier.reasons(os.path.join(root, relative),
+                                             lambda path: plan.entry_for(path)[0] is None) if classifier else None
+                if reasons:
+                    # Its build is one this host cannot configure: reported, not failed (owner,
+                    # 2026-12-25: "Report, don't fail").
+                    results.append({'row': identifier, 'file': relative, 'first_error': '',
+                                    'not_configurable': census_builds.reason_text(reasons),
+                                    'builds': [build['label'] for build in reasons]})
+                    continue
                 results.append({'row': identifier, 'error': why, 'file': relative, 'first_error': ''})
                 continue
             includes = []
@@ -1466,6 +1487,8 @@ def census_tree(sources, arguments):
 
 
 def summary_line(result):
+    if 'not_configurable' in result:
+        return f'{result["row"]}  not configurable here: {result["not_configurable"]}'
     if 'error' in result:
         first = f' ({result["first_error"]})' if result.get('first_error') else ''
         return f'{result["row"]}  error: {result["error"]}{first}'
@@ -1486,8 +1509,9 @@ def summary_line(result):
 def censused(result):
     """True when the result is a complete census: clang produced an AST and
     reported no error on a counted (lifted, or in --tree every) line.
-    Errors on a harness's own lines do not count (census_unit)."""
-    if 'error' in result:
+    Errors on a harness's own lines do not count (census_unit). A row not
+    configurable here is not censused (and does not fail: finish)."""
+    if 'error' in result or 'not_configurable' in result:
         return False
     return not result['clang_errors']['lifted_lines'] and not result['clang_errors'].get('fatal')
 
@@ -1500,9 +1524,15 @@ def failure_line(result):
     return f'not censused: {result.get("file", result["row"])}: {why}'
 
 
-def finish(failed, arguments):
-    """failed: the results not censused. Prints each with its first error,
-    then the count and the rows."""
+def finish(failed, arguments, unconfigurable=()):
+    """failed: the results not censused, which fail; unconfigurable: those
+    whose build this host cannot configure, which are listed with the reason
+    and do not. Prints each with its first error or reason, then the counts."""
+    for result in unconfigurable:
+        print(f'not configurable here: {result.get("file", result["row"])}: {result["not_configurable"]}', flush=True)
+    if unconfigurable:
+        print(f'not configurable here ({len(unconfigurable)}): ' + ', '.join(result['row'] for result in unconfigurable),
+              flush=True)
     if not failed:
         return 0
     for result in failed:
@@ -1530,6 +1560,10 @@ def main():
                         help='with --tree: LABEL=PATH of a configured build\'s compile_commands.json (repeatable, in '
                              'order of preference); each unit is compiled as the build that compiles it, and a unit '
                              'no configured build compiles is an error')
+    parser.add_argument('--builds',
+                        help='with --tree: the configure results (census_builds.py configure: builds.json); the '
+                             'builds that configured are read as compile databases, and a file only builds that did '
+                             'not configure compile is reported as not configurable here, without failing')
     parser.add_argument('--fail-on-error', action='store_true',
                         help='exit 1 when a file or row could not be censused (no AST), or when clang reports '
                              'an error on a counted line, so a CI step fails (house style addendum: a check that '
@@ -1547,17 +1581,20 @@ def main():
     selected = set(arguments.rows.split(',')) if arguments.rows else None
     lines = []
     failed = []
+    unconfigurable = []
     if arguments.tree:
         for result in census_tree(sources, arguments):
             with open(os.path.join(arguments.out, 'census', f'{result["row"]}.json'), 'w', encoding='utf-8') as handle:
                 json.dump(result, handle, indent=1)
             lines.append(summary_line(result))
             print(lines[-1], flush=True)
-            if not censused(result):
+            if 'not_configurable' in result:
+                unconfigurable.append(result)
+            elif not censused(result):
                 failed.append(result)
         with open(os.path.join(arguments.out, 'census', 'summary.txt'), 'w', encoding='utf-8') as handle:
             handle.write('\n'.join(lines) + '\n')
-        return finish(failed, arguments)
+        return finish(failed, arguments, unconfigurable)
     rows_directory = os.path.abspath(arguments.rows_directory) if arguments.rows_directory else os.path.join(B1, 'rows')
     for row_name in sorted(os.listdir(rows_directory)):
         row_file = os.path.join(rows_directory, row_name, 'row.json')

@@ -1,0 +1,26 @@
+{
+ "about": "The builds the tree census reads (census_builds.py configure). Each is configured only; selects: the words CMake's conditions select that build by (CMAKE_SYSTEM_NAME, STXLIB_HOST_FAMILY, WIN32, APPLE); requires: the inputs it needs from the environment.",
+ "builds": [
+  {"label": "linux-x64", "selects": ["linux", "glibc", "musl"],
+   "cmake": ["-DCMAKE_BUILD_TYPE=Debug", "-DSTXLIB_TESTS=ON", "-DCMAKE_CXX_FLAGS=-stdlib=libc++",
+             "-DCMAKE_EXE_LINKER_FLAGS=-stdlib=libc++", "-DCMAKE_SHARED_LINKER_FLAGS=-stdlib=libc++"]},
+  {"label": "web", "selects": ["emscripten"], "toolchain": "cmake/emscripten.cmake",
+   "requires": ["STXLIB_EMSDK"], "requires_why": {"STXLIB_EMSDK": "the pinned emsdk"},
+   "environment_script": "$STXLIB_EMSDK/emsdk_env.sh",
+   "cmake": ["-DCMAKE_BUILD_TYPE=Release", "-DSTXLIB_TESTS=ON"]},
+  {"label": "macos-arm64", "selects": ["macos", "APPLE"], "toolchain": "cmake/macos-from-linux.cmake",
+   "requires": ["STXMAC_RUNTIMES_PREFIX"],
+   "requires_why": {"STXMAC_RUNTIMES_PREFIX": "the macOS runtimes, libc++ and its kin, built by tools/macos_runtimes; without them the toolchain file is the headers-only bootstrap"},
+   "cmake": ["-DCMAKE_BUILD_TYPE=Debug", "-DSTXMAC_ARCH=arm64", "-DSTXMAC_RUNTIMES_PREFIX=$STXMAC_RUNTIMES_PREFIX"]},
+  {"label": "windows-x64-msvc-own", "selects": ["windows", "WIN32", "MSVC"], "toolchain": "cmake/windows-msvc-own.cmake",
+   "requires": ["GUI_FORMS_OWN_RUNTIME_SOURCE", "GUI_FORMS_OWN_RUNTIME_PREFIX", "GUI_FORMS_LIBCXX_PREFIX"],
+   "requires_why": {"GUI_FORMS_OWN_RUNTIME_SOURCE": "the own runtime's source, cmake/windows-msvc-own.cmake",
+                    "GUI_FORMS_OWN_RUNTIME_PREFIX": "the own_runtime build tree",
+                    "GUI_FORMS_LIBCXX_PREFIX": "libc++ for the MSVC target"},
+   "cmake": ["-DCMAKE_BUILD_TYPE=Debug", "-DSTXLIB_MSVC_RUNTIME=ON"]},
+  {"label": "freebsd-x64", "selects": ["freebsd"], "toolchain": "template_harness/harness/cmake/llvm-freebsd-x64.cmake",
+   "cmake": ["-DCMAKE_BUILD_TYPE=Debug"]},
+  {"label": "haiku-x64", "selects": ["haiku"], "toolchain": "template_harness/harness/cmake/llvm-haiku-x64.cmake",
+   "cmake": ["-DCMAKE_BUILD_TYPE=Debug"]}
+ ]
+}

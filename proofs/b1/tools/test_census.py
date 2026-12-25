@@ -8,6 +8,7 @@ import os
 import pathlib
 import shutil
 import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -312,6 +313,148 @@ class BuildFlagsTests(unittest.TestCase):
             self.assertEqual(plan.entry_for(root / 'src/shared.hpp')[0].file, os.path.realpath(root / 'src/x.cpp'))
             # The control: a header behind a false condition is not reached.
             self.assertIsNone(plan.entry_for(root / 'src/b.hpp')[0])
+
+
+# A stand-in for clang that fails one unit: answers -print-resource-dir, prints a minimal AST, and
+# reports a fatal error for a unit whose name holds 'broken'.
+FAILING_STUB = """#!/usr/bin/env python3
+import sys
+if '-print-resource-dir' in sys.argv:
+    print('/resource')
+    sys.exit(0)
+sys.stdout.write('{"kind": "TranslationUnitDecl", "inner": []}')
+if 'broken' in sys.argv[-1]:
+    sys.stderr.write(sys.argv[-1] + ':2:10: fatal error: \\'missing.h\\' file not found\\n')
+    sys.exit(1)
+"""
+
+
+class NotConfigurableTests(unittest.TestCase):
+    """A file only builds this host cannot configure compile is listed as not configurable here,
+    with the missing input, and does not fail; decided from the configure results and CMake's text.
+    A file of a configured build that fails, one no build compiles though its target is configured,
+    and one CMake names nowhere still fail."""
+
+    CMAKE = """set(FREEBSD_SOURCES src/hosted/freebsd/x.cpp)
+if(CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")  # FreeBSD's own
+    list(APPEND sources ${FREEBSD_SOURCES})
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    list(APPEND sources src/a.cpp src/broken_linux.cpp src/missing_linux.cpp)
+endif()
+if(STXLIB_ODD)
+    if(NOT WIN32 OR NOT CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
+        message(FATAL_ERROR "for the MSVC target only")
+    endif()
+    add_subdirectory(src/win)
+endif()
+"""
+
+    def tree(self, folder: str) -> pathlib.Path:
+        root = pathlib.Path(folder, 'tree')
+        files = {'CMakeLists.txt': self.CMAKE, 'src/win/CMakeLists.txt': 'add_library(w STATIC w.cpp)\n',
+                 'src/win/w.cpp': 'int w;\n', 'src/hosted/freebsd/x.cpp': '#include "x.hpp"\nint x;\n',
+                 'src/hosted/freebsd/x.hpp': 'int y;\n', 'src/a.cpp': 'int a;\n', 'src/broken_linux.cpp': 'int b;\n',
+                 'src/missing_linux.cpp': 'int m;\n', 'src/dead.cpp': 'int d;\n'}
+        for relative, text in files.items():
+            (root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (root / relative).write_text(text, encoding='utf-8')
+        database = pathlib.Path(folder, 'linux', 'compile_commands.json')
+        database.parent.mkdir()
+        database.write_text(json.dumps([{'directory': str(root), 'file': f'src/{name}',
+                                         'arguments': ['clang++', '-c', f'src/{name}']}
+                                        for name in ('a.cpp', 'broken_linux.cpp')]), encoding='utf-8')
+        builds = [{'label': 'linux-x64', 'selects': ['linux'], 'configured': True, 'database': str(database)},
+                  {'label': 'freebsd-x64', 'selects': ['freebsd'], 'configured': False, 'database': None,
+                   'reason': 'toolchain file template_harness/harness/cmake/llvm-freebsd-x64.cmake does not exist'},
+                  {'label': 'windows-x64-msvc-own', 'selects': ['windows', 'WIN32', 'MSVC'], 'configured': False,
+                   'database': None, 'reason': 'GUI_FORMS_OWN_RUNTIME_SOURCE is not set (the own runtime)'}]
+        pathlib.Path(folder, 'builds.json').write_text(json.dumps(builds), encoding='utf-8')
+        return root
+
+    def census(self, folder: str, root: pathlib.Path) -> dict:
+        census.SOURCE_KEY[0] = 'stxlib'
+        clang = os.path.join(folder, 'clang-failing')
+        with open(clang, 'w', encoding='utf-8') as handle:
+            handle.write(FAILING_STUB)
+        os.chmod(clang, os.stat(clang).st_mode | stat.S_IEXEC)
+        arguments = argparse.Namespace(out=os.path.join(folder, 'out'), clang=clang, exclude='', define=[],
+                                       compile_commands=None, builds=os.path.join(folder, 'builds.json'),
+                                       fail_on_error=True)
+        sources = argparse.Namespace(root=lambda key: str(root))
+        saved = census.dependencies
+        census.dependencies = lambda entry, clang: set()
+        try:
+            results = {result['file']: result for result in census.census_tree(sources, arguments)}
+        finally:
+            census.dependencies = saved
+        return results, arguments
+
+    def test_unconfigurable_files_are_reported_and_configurable_failures_fail(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = self.tree(folder)
+            results, arguments = self.census(folder, root)
+            for name, build, words in (('src/hosted/freebsd/x.cpp', 'freebsd-x64', 'llvm-freebsd-x64.cmake'),
+                                       ('src/hosted/freebsd/x.hpp', 'freebsd-x64', 'llvm-freebsd-x64.cmake'),
+                                       ('src/win/w.cpp', 'windows-x64-msvc-own', 'GUI_FORMS_OWN_RUNTIME_SOURCE')):
+                self.assertEqual(results[name].get('builds'), [build], results[name])
+                self.assertIn(words, results[name]['not_configurable'])
+                self.assertIn('not configurable here: ', census.summary_line(results[name]))
+            self.assertTrue(census.censused(results['src/a.cpp']))
+            # The negative controls: a configured build's file that fails, one its configured target
+            # names but no database compiles, and one CMake names nowhere all fail.
+            self.assertFalse(census.censused(results['src/broken_linux.cpp']))
+            self.assertNotIn('not_configurable', results['src/broken_linux.cpp'])
+            self.assertIn('no configured build compiles it', results['src/missing_linux.cpp']['error'])
+            self.assertIn('no configured build compiles it', results['src/dead.cpp']['error'])
+            unconfigurable = [result for result in results.values() if 'not_configurable' in result]
+            failed = [result for result in results.values()
+                      if not census.censused(result) and 'not_configurable' not in result]
+            self.assertEqual(sorted(result['file'] for result in failed),
+                             ['src/broken_linux.cpp', 'src/dead.cpp', 'src/missing_linux.cpp'])
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                self.assertEqual(census.finish(failed, arguments, unconfigurable), 1)
+                # Only unconfigurable rows: reported, and the job passes.
+                self.assertEqual(census.finish([], arguments, unconfigurable), 0)
+            self.assertIn('not configurable here: src/win/w.cpp: windows-x64-msvc-own: GUI_FORMS_OWN_RUNTIME_SOURCE '
+                          'is not set', printed.getvalue())
+            self.assertIn('not configurable here (3): ', printed.getvalue())
+            # The class comes from the configure results: with the FreeBSD build configured (its
+            # database compiles nothing), its file is an error again.
+            builds = json.loads(pathlib.Path(folder, 'builds.json').read_text(encoding='utf-8'))
+            builds[1].update(configured=True, database=builds[0]['database'])
+            pathlib.Path(folder, 'builds.json').write_text(json.dumps(builds), encoding='utf-8')
+            results, _ = self.census(folder, root)
+            self.assertIn('no configured build compiles it', results['src/hosted/freebsd/x.cpp']['error'])
+
+    def test_configure_records_why_a_build_did_not_configure(self):
+        import census_builds
+        spec = {'builds': [
+            {'label': 'needs-input', 'selects': ['macos'], 'requires': ['STXMAC_RUNTIMES_PREFIX'],
+             'requires_why': {'STXMAC_RUNTIMES_PREFIX': 'the macOS runtimes'}},
+            {'label': 'needs-toolchain', 'selects': ['haiku'], 'toolchain': 'harness/llvm-haiku-x64.cmake'},
+            {'label': 'fails', 'selects': ['web']},
+            {'label': 'works', 'selects': ['linux']}]}
+        with tempfile.TemporaryDirectory() as folder:
+            def run(command, **_):
+                directory = command[command.index('-B') + 1]
+                if directory.endswith('fails'):
+                    return subprocess.CompletedProcess(command, 1, 'CMake Error at CMakeLists.txt:3 (message):\n'
+                                                       '  no emsdk here\n', '')
+                os.makedirs(directory, exist_ok=True)
+                pathlib.Path(directory, 'compile_commands.json').write_text('[]', encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                results = census_builds.configure(spec, os.path.join(folder, 'out'), folder, {}, run)
+            by = {result['label']: result for result in results}
+            self.assertEqual(by['needs-input']['reason'], 'STXMAC_RUNTIMES_PREFIX is not set (the macOS runtimes)')
+            self.assertEqual(by['needs-toolchain']['reason'], 'toolchain file harness/llvm-haiku-x64.cmake does not exist')
+            self.assertIn('CMake Error at CMakeLists.txt:3 (message): no emsdk here', by['fails']['reason'])
+            self.assertTrue(by['works']['configured'])
+            self.assertFalse(any(by[label]['configured'] for label in ('needs-input', 'needs-toolchain', 'fails')))
+            written = json.loads(pathlib.Path(folder, 'out', 'builds.json').read_text(encoding='utf-8'))
+            self.assertEqual(written, results)
 
 
 if __name__ == '__main__':
