@@ -1491,6 +1491,77 @@ class FragmentTests(unittest.TestCase):
         self.assertEqual(fragments.repeat_failures({record.key: record}, {}, graph),
                          ['record struct ats: a definition in include/ATSTypes.h, include/CTFont.h'])
 
+    def test_a_header_under_its_include_guard_keeps_its_content_reachable(self):
+        # MacTypes.h: `#ifndef __MACTYPES__`, `#define __MACTYPES__`, its typedefs, `#endif`. zconf.h
+        # tests __MACTYPES__ (`#if !defined(__MACTYPES__)` around Byte), so MacTypes.h holds the
+        # macro, inside its own include guard: that guard is the fragment's guard, never a condition
+        # on MacTypes.h's content (nor a once-block).
+        import fragments
+        sources = {SDK + 'MacTypes.h': '#ifndef __MACTYPES__\n#define __MACTYPES__\ntypedef unsigned char UInt8;\n#endif\n',
+                   SDK + 'zconf.h': '#ifndef ZCONF_H\n#define ZCONF_H\n#if !defined(__MACTYPES__)\n'
+                                    'typedef unsigned char Byte;\n#endif\ntypedef Byte Bytef;\n#endif\n',
+                   SDK + 'Audio.h': '#include <MacTypes.h>\nextern void audio(UInt8);\n'}
+        mactypes = (SDK + 'MacTypes.h', [('blank',), ('define', '__MACTYPES__', ''), ('code',), ('blank',)])
+        zconf = lambda byte: (SDK + 'zconf.h', [('blank',), ('define', 'ZCONF_H', ''), ('blank',),  # noqa: E731
+                                                ('code',) if byte else ('blank',), ('blank',), ('code',), ('blank',)])
+        zlib = lambda byte: (SDK + 'zlib.h', [('include', 'zconf.h', zconf(byte))])  # noqa: E731
+        audio = (SDK + 'Audio.h', [('include', 'MacTypes.h', mactypes), ('code',)])
+        graph = self.order_case({'MacTypes.h': mactypes, 'zlib.h': zlib(True), 'Audio.h': audio},
+                                ('/w/umbrella.h', [('include', 'MacTypes.h', mactypes), ('include', 'zlib.h', zlib(False))]),
+                                self.no_probe, sources=sources)
+        self.assertEqual(graph.cases, [])
+        self.assertEqual(graph.conditions, {(SDK + 'zconf.h', 'line', 4): ('ifndef', '__MACTYPES__')})
+        self.assertEqual(graph.once, set())
+        built = model.Model()
+        built.add({'kind': 'TypedefDecl', 'name': 'UInt8', 'type': {'qualType': 'unsigned char'}}, mactypes[0], 3)
+        built.add_extra({'kind': 'TypedefDecl', 'name': 'Byte', 'type': {'qualType': 'unsigned char'}}, zconf(True)[0], 4)
+        built.add({'kind': 'TypedefDecl', 'name': 'Bytef', 'type': {'qualType': 'Byte'}}, zconf(True)[0], 6)
+        built.add({'kind': 'FunctionDecl', 'name': 'audio', 'type': {'qualType': 'void (UInt8)'}}, audio[0], 2)
+        graphs = {variant: graph for variant in emit.VARIANTS}
+        blocks = emitted(built, {'audio', 'Bytef'})
+        files, placed, keep = fragments.render(graphs, blocks)
+        variant = emit.VARIANTS[0]
+        self.assertEqual(fragments.reach_failures(graph, placed[variant], blocks[variant],
+                                                  ['MacTypes.h', 'zlib.h', 'Audio.h']), [])
+        for header in ('MacTypes.h', 'zlib.h', 'Audio.h'):
+            files['include/' + header] = fragments.wrapper_text(header, graphs, keep)
+        self.assertIn('typedef unsigned char UInt8;', preprocessed(files, 'include/Audio.h'))
+        files['include/both.h'] = '#include <Audio.h>\n#include <zlib.h>\n'
+        self.assertNotIn('typedef unsigned char Byte;', preprocessed(files, 'include/both.h'))
+        self.assertIn('typedef unsigned char Byte;', preprocessed(files, 'include/zlib.h'))
+        # The guard is told from a once-block by what stands outside it.
+        self.assertEqual(fragments.include_guard(sources[SDK + 'MacTypes.h'].split('\n')), (1, 4, '__MACTYPES__'))
+        self.assertIsNone(fragments.include_guard(('int a;\n' + sources[SDK + 'MacTypes.h']).split('\n')))
+
+    def size_t_case(self, outer: str):
+        # sys/_types/_size_t.h:50, `typedef __darwin_size_t size_t;` inside `#ifndef _SIZE_T` (a
+        # once-block), inside the #else of `#if USE_CLANG_STDDEF`, which the header itself defines
+        # from __has_feature(modules). The umbrella reads clang's <__stddef_size_t.h> first, which
+        # defines _SIZE_T too.
+        text = ('#if defined(__has_feature) && __has_feature(modules)\n#define USE_CLANG_STDDEF 1\n#else\n'
+                '#define USE_CLANG_STDDEF 0\n#endif\n#if %s\nint clang_branch;\n#else\n#ifndef _SIZE_T\n'
+                '#define _SIZE_T\ntypedef unsigned long size_t;\n#endif\n#endif\n' % outer)
+        sizes = lambda present: (SDK + 'sys/_types/_size_t.h',  # noqa: E731
+                                 [('blank',)] * 3 + [('define', 'USE_CLANG_STDDEF', '0')] + [('blank',)] * 5 +
+                                 ([('define', '_SIZE_T', ''), ('code',)] if present else [('blank',), ('blank',)]) +
+                                 [('blank',)] * 2)
+        clang = ('/toolchain/lib/clang/23/include/__stddef_size_t.h', [('define', '_SIZE_T', ''), ('code',)])
+        appkit = (SDK + 'AppKit.h', [('include', 'sys/_types/_size_t.h', sizes(True))])
+        umbrella = ('/w/umbrella.h', [('include', '__stddef_size_t.h', clang), ('include', 'AppKit.h',
+                                      (SDK + 'AppKit.h', [('include', 'sys/_types/_size_t.h', sizes(False))]))])
+        return self.order_case({'AppKit.h': appkit}, umbrella, self.no_probe,
+                               sources={SDK + 'sys/_types/_size_t.h': text})
+
+    def test_an_outer_block_fixed_by_the_header_itself_does_not_decide(self):
+        graph = self.size_t_case('USE_CLANG_STDDEF')
+        self.assertEqual(graph.cases, [])
+        self.assertEqual(graph.conditions[(SDK + 'sys/_types/_size_t.h', 'line', 11)], ('ifndef', '_SIZE_T'))
+        self.assertIn((SDK + 'sys/_types/_size_t.h', '_SIZE_T'), graph.once)
+        # The negative control: an outer block on a macro the header does not define stays a case.
+        graph = self.size_t_case('OTHER_CONDITION')
+        self.assertEqual(graph.conditions, {})
+        self.assertTrue(graph.cases and all('nested conditions decide it together' in case for case in graph.cases))
+
     def test_a_compound_directive_stays_a_case(self):
         sources = {SDK + 'a.h': 'int a;\n#if defined(_B_H_) && defined(_C_H_)\nint b;\n#endif\n'}
         early = (SDK + 'b.h', [('define', '_B_H_', '')])

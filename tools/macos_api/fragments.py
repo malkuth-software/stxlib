@@ -376,11 +376,10 @@ CONDITIONAL = re.compile(r'^\s*#\s*(ifdef|ifndef|if|elifdef|elifndef|elif|else|e
 DEFINED = re.compile(r'^\s*(!\s*)?defined\s*(?:\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)|\s+([A-Za-z_][A-Za-z0-9_]*))\s*$')
 
 
-def conditional_blocks(lines: list) -> list:
-    """The conditional blocks of a header's text: [start line, end line, kind, expression, the
-    line of its #else or None, whether it has an #elif]. Comments and continued lines are read
-    as the preprocessor reads them."""
-    blocks, stack = [], []
+def directive_lines(lines: list, code: Optional[list] = None) -> list:
+    """[(line, text)] of a header's directives, comments and continued lines read as the
+    preprocessor reads them; `code` collects the lines that hold anything else."""
+    found = []
     in_comment = False
     index = 0
     while index < len(lines):
@@ -399,6 +398,42 @@ def conditional_blocks(lines: list) -> list:
         if '/*' in text:
             text, in_comment = text.split('/*', 1)[0], True
         text = text.split('//', 1)[0]
+        if re.match(r'^\s*#', text):
+            found.append((number, text.strip()))
+        elif text.strip() and code is not None:
+            code.append(number)
+    return found
+
+
+def include_guard(lines: list) -> Optional[tuple]:
+    """(start line, end line, macro) of a header's own include guard: its first directive is
+    `#ifndef G` (or `#if !defined(G)`), its second `#define G`, and the block's #endif is its last
+    directive. The fragment's own guard stands for it: never a condition on content."""
+    code: list = []
+    found = directive_lines(lines, code)
+    if len(found) < 3:
+        return None
+    opening = re.match(r'^#\s*(?:ifndef\s+([A-Za-z_][A-Za-z0-9_]*)|if\s+!\s*defined\s*\(?\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)?)\s*$',
+                       found[0][1])
+    if not opening:
+        return None
+    macro = opening.group(1) or opening.group(2)
+    if not re.match(r'^#\s*define\s+%s(\s|$)' % re.escape(macro), found[1][1]):
+        return None
+    blocks = conditional_blocks(lines)
+    guard = next((block for block in blocks if block[0] == found[0][0]), None)
+    if guard is None or guard[1] != found[-1][0] or guard[4] is not None or guard[5]:
+        return None
+    if any(at < guard[0] or at > guard[1] for at in code):
+        return None  # content outside it: a block of the header's, not its guard
+    return guard[0], guard[1], macro
+
+
+def conditional_blocks(lines: list) -> list:
+    """The conditional blocks of a header's text: [start line, end line, kind, expression, the
+    line of its #else or None, whether it has an #elif]."""
+    blocks, stack = [], []
+    for number, text in directive_lines(lines):
         match = CONDITIONAL.match(text)
         if not match:
             continue
@@ -438,12 +473,32 @@ def single_condition(block: list, line: int) -> Optional[tuple]:
     return condition
 
 
-def sdk_directive(blocks: list, line: int, common: set) -> tuple:
+def fixed_block(block: list, file: str, readings: list) -> bool:
+    """Whether a conditional block reads the same in every reading because what it tests is fixed:
+    each macro its expression names is defined by this header before the block, alike in every
+    reading (sys/_types/_size_t.h's `#if USE_CLANG_STDDEF`, which it defines from
+    `__has_feature(modules)` at lines 28-32), and the compiler's own tests (`__has_feature(x)`) are
+    our configuration's (ruling 1)."""
+    expression = re.sub(r'\b(__has_feature|__has_extension|__has_include|__has_include_next|__has_attribute|'
+                        r'__has_builtin|__building_module)\s*\([^)]*\)', ' ', block[3])
+    names = set(model_module.IDENTIFIER.findall(expression)) - {'defined'}
+    for name in names:
+        seen = [sorted(item for item in reading.defines.get(file, []) if item[1] == name and item[0] < block[0])
+                for reading in readings]
+        if not seen[0] or any(each != seen[0] for each in seen[1:]):
+            return False
+    return True
+
+
+def sdk_directive(blocks: list, line: int, common: set, guard: Optional[tuple] = None,
+                  fixed: Callable = lambda block: False) -> tuple:
     """(condition, block) of the SDK's own directive that decides an item at `line`, read from
     its text: the innermost block around it, when every block outside it is read the same in
     both orders (it holds a line both orders read, outside the inner one) and the inner one is
     not (no line both read in the item's branch). (None, reason) otherwise."""
-    around = sorted((block for block in blocks if block[0] < line < block[1]), key=lambda block: block[0])
+    # The header's own include guard (include_guard) is the fragment's guard: never the condition.
+    around = sorted((block for block in blocks if block[0] < line < block[1]
+                     and not (guard and (block[0], block[1]) == guard[:2])), key=lambda block: block[0])
     if not around:
         return None, 'and no directive of the SDK\'s stands around it'
     inner = around[-1]
@@ -451,7 +506,7 @@ def sdk_directive(blocks: list, line: int, common: set) -> tuple:
     if any(low < at < high for at in common):
         return None, 'and the directive around it reads the same in both orders (another condition decides it)'
     for outer in around[:-1]:
-        if not any(outer[0] < at < outer[1] and not inner[0] <= at <= inner[1] for at in common):
+        if not fixed(outer) and not any(outer[0] < at < outer[1] and not inner[0] <= at <= inner[1] for at in common):
             return None, 'and nested conditions decide it together'
     condition = single_condition(inner, line)
     if condition is None:
@@ -467,12 +522,14 @@ def sdk_conditions(graph: Graph, umbrella: Listing, alone: Listing, file: str, h
     fragment defines M at its SDK line (under the SDK's own `#ifndef M` too, where the SDK has one:
     a shared once-macro). Anything compound is a case."""
     blocks = conditional_blocks(source(file))
+    guard = include_guard(source(file))
     common = {key if kind == 'line' else key[0] for kind, key in graph.items(umbrella, file) & graph.items(alone, file)
               if kind in ('line', 'include')}
     for item, wanted in sorted(items.items()):
         where = 'present %s' % ('only after other headers' if wanted else 'only when read alone')
         line = item[1] if item[0] == 'line' else item[1][0]
-        condition, found = sdk_directive(blocks, line, common)
+        condition, found = sdk_directive(blocks, line, common, guard,
+                                         lambda block: fixed_block(block, file, [umbrella, alone]))
         if condition is None:
             graph.cases.append('%s in %s (read through <%s>): %s, %s' % (describe(item), label(file), header, where, found))
             continue
@@ -500,7 +557,10 @@ def sdk_conditions(graph: Graph, umbrella: Listing, alone: Listing, file: str, h
                 graph.defines[other] = sorted(graph.defines[other] + [(at, macro, digest)])
             # The holder's own block around its definition, when it is `#ifndef M`: the once-macro.
             other_blocks = conditional_blocks(source(other)) if other != file else blocks
-            around = [block for block in other_blocks if block[0] < at < block[1]]
+            other_guard = include_guard(source(other))
+            # The holder's own include guard defines its macro for the whole header: no once-block.
+            around = sorted((block for block in other_blocks if block[0] < at < block[1]
+                             and not (other_guard and (block[0], block[1]) == other_guard[:2])), key=lambda block: block[0])
             if around and single_condition(around[-1], at) == ('ifndef', macro):
                 start, end = around[-1][0], around[-1][1]
                 graph.once.add((other, macro))

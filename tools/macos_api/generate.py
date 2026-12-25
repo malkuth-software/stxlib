@@ -569,6 +569,7 @@ class Run:
                                               fragments.label(file), header))
             del text
             dump.unlink()
+        self.resource_declarations(arch, language, built)
         site_lines = built.site_lines()
 
         def relevant(file: str, item: tuple, in_umbrella: bool) -> bool:
@@ -610,6 +611,31 @@ class Run:
             return cache[file]
 
         fragments.order_conditions(graph, umbrella, probe, verify, relevant, source, self.tokens)
+
+    def resource_declarations(self, arch: str, language: str, built: model_module.Model) -> None:
+        """What each of clang's headers in the graph declares when read by itself (Model.resource).
+        The umbrella's dump sees a clang header's names only where it read them first: in the
+        Objective-C umbrella the SDK's size_t comes before clang's <__stddef_size_t.h>, which its
+        `#if !defined(_SIZE_T)` then skips, while <libkern/OSAtomic.h> alone reads clang's first."""
+        graph = self.graphs[(arch, language)]
+        for file in sorted(graph.includes):
+            name = fragments.resource_name(file)
+            if not name or built.resource.get(file):
+                continue
+            unit = self.work / ('resource-%s-%s.h' % (arch, language))
+            unit.write_text('#include <%s>\n' % name, encoding='utf-8')
+            try:
+                dump = probes.ast_dump(self.toolchain, arch, language, unit, self.work / 'ast-resource.json')
+            except probes.ProbeError:
+                self.report.append('clang header %s on %s %s: not readable by itself' % (name, arch, language))
+                continue
+            text = dump.read_text(encoding='utf-8', errors='replace')
+            for node, located, line in ast_stream.iter_located(text, model_module.Model.wants):
+                located = self.canonical(located)
+                if model_module.domain_of(located) == 'resource':
+                    built.add_resource(node, located)
+            del text
+            dump.unlink()
 
     def locate(self, spelled: str, angled: bool, includer: str, directive: str):
         """The SDK file a skipped directive names, by the SDK's search order: the includer's folder
