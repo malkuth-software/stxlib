@@ -332,13 +332,15 @@ FALSE_WORDS = {'', '0', 'OFF', 'NO', 'N', 'FALSE', 'IGNORE', 'NOTFOUND'}
 
 
 class Setting:
-    """An option() or a cache entry: a BOOL, or a STRING with the values its STRINGS lists."""
+    """An option() or a cache entry: a BOOL, or a STRING with the values its STRINGS lists; or a
+    header check's result (check_include_file*), which a variant may only force false: the
+    fallback a host without the header builds."""
 
     def __init__(self, name, kind, choices=()):
         self.name, self.kind, self.choices = name, kind, list(choices)
 
     def values(self):
-        return ['ON', 'OFF'] if self.kind == 'bool' else self.choices
+        return ['ON', 'OFF'] if self.kind in ('bool', 'check') else self.choices
 
 
 def read_settings(paths):
@@ -461,14 +463,16 @@ def variant_groups(chosen, settings, values, compiled):
         seen = set()
         for value in sorted(chosen[name]):
             current = values.get(name)
-            if current is not None and (current == value or (settings[name].kind == 'bool' and
+            if settings[name].kind == 'check' and value != 'OFF':
+                continue  # a header the host lacks is no setting to force: only its absence is
+            if current is not None and (current == value or (settings[name].kind in ('bool', 'check') and
                                                              (current.upper() not in FALSE_WORDS) == (value == 'ON'))):
                 continue
             new = frozenset(path for path in chosen[name][value] if path not in compiled and os.path.isfile(path))
             if not new or new in seen:
                 continue
             seen.add(new)
-            if settings[name].kind == 'bool':
+            if settings[name].kind in ('bool', 'check'):
                 bools.append((name, value))
             else:
                 strings.setdefault(name, []).append(value)
@@ -648,6 +652,10 @@ def configure(spec, out, root, environment=None, run=subprocess.run):
     results = []
     cmake = CMakeText(root, cmake_files(root))
     settings = read_settings(setting_files(root))
+    # A header check's result is a cache entry too: forced false, the build takes its fallback.
+    for variable, check in cmake.checks.items():
+        if check.startswith('check_include_file') and variable not in settings:
+            settings[variable] = Setting(variable, 'check')
     chosen = selections(cmake, settings)
     for build in spec['builds']:
         label = build['label']
@@ -664,6 +672,15 @@ def configure(spec, out, root, environment=None, run=subprocess.run):
                 result['reason'] += f'; it needs {build["needs"]}'
         else:
             configured, database, reason = configure_one(build, label, os.path.join(out, label), root, environment, run)
+            if configured and build.get('requires_cache'):
+                # What the configure itself must find (a compiler check), never a compiler by name.
+                values = cache_values(os.path.join(out, label))
+                lacking = [name for name in build['requires_cache']
+                           if values.get(name, '').upper() in FALSE_WORDS]
+                if lacking:
+                    configured, database = False, None
+                    reason = '; '.join(f'{name} is false in this configure ({build["requires_cache"][name]})'
+                                       for name in lacking)
             result.update(configured=configured, database=database, reason=reason)
         results.append(result)
         state = 'configured' if result['configured'] else f'not configured: {result["reason"]}'

@@ -1,7 +1,11 @@
 {
- "about": "The builds the tree census reads (census_builds.py configure). Each is configured only; selects: the words CMake's conditions select that build by (CMAKE_SYSTEM_NAME, STXLIB_HOST_FAMILY, WIN32, APPLE); requires: the inputs it needs from the environment. Each build that configures is configured again with the settings that select sources it does not compile (census_builds.py, settings variants; variants: false turns that off).",
+ "about": "The builds the tree census reads (census_builds.py configure). Each is configured only; selects: the words CMake's conditions select that build by (CMAKE_SYSTEM_NAME, STXLIB_HOST_FAMILY, WIN32, APPLE); requires: the inputs it needs from the environment. Each build that configures is configured again with the settings that select sources it does not compile (census_builds.py, settings variants; variants: false turns that off); requires_cache: cache entries the configure must set true (a compiler check), else the build counts as not configured with the reason given.",
  "builds": [
   {"label": "linux-x64", "selects": ["linux", "glibc", "musl"],
+   "cmake": ["-DCMAKE_BUILD_TYPE=Debug", "-DSTXLIB_TESTS=ON", "-DCMAKE_CXX_FLAGS=-stdlib=libc++",
+             "-DCMAKE_EXE_LINKER_FLAGS=-stdlib=libc++", "-DCMAKE_SHARED_LINKER_FLAGS=-stdlib=libc++"]},
+  {"label": "linux-x64-traced", "selects": ["STXLIB_COMPILER_TRACES", "stxlib_function_trace"], "variants": false,
+   "requires_cache": {"STXLIB_COMPILER_TRACES": "check_cxx_compiler_flag(-fstx-trace): the compiler has the function-trace pass, which our patched LLVM 23.1.7 (the gf2 toolchain packages) has and the stock release the census compiles with does not"},
    "cmake": ["-DCMAKE_BUILD_TYPE=Debug", "-DSTXLIB_TESTS=ON", "-DCMAKE_CXX_FLAGS=-stdlib=libc++",
              "-DCMAKE_EXE_LINKER_FLAGS=-stdlib=libc++", "-DCMAKE_SHARED_LINKER_FLAGS=-stdlib=libc++"]},
   {"label": "linux-arm64", "selects": ["linux", "glibc", "musl", "aarch64", "arm64"],

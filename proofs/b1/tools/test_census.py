@@ -6,6 +6,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import shutil
 import stat
 import subprocess
@@ -542,6 +543,16 @@ elseif(BACKEND STREQUAL "other")
 else()
     list(APPEND sources src/native.cpp)
 endif()
+check_include_file_cxx("linux/fb.h" HAVE_FB)
+check_include_file_cxx("sound/x.h" HAVE_SND)
+if(HAVE_FB)
+    list(APPEND sources src/fb.cpp)
+else()
+    list(APPEND sources src/fallback.cpp)
+endif()
+if(HAVE_SND)
+    list(APPEND sources src/snd.cpp)
+endif()
 add_library(a ${sources})
 """
 
@@ -552,7 +563,7 @@ add_library(a ${sources})
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder, 'tree')
             for relative in ('src/a.cpp', 'src/feature.cpp', 'src/broken.cpp', 'src/host.cpp', 'src/other.cpp',
-                             'src/native.cpp'):
+                             'src/native.cpp', 'src/fb.cpp', 'src/fallback.cpp', 'src/snd.cpp'):
                 (root / relative).parent.mkdir(parents=True, exist_ok=True)
                 (root / relative).write_text('int x;\n', encoding='utf-8')
             (root / 'CMakeLists.txt').write_text(self.SETTINGS, encoding='utf-8')
@@ -569,6 +580,10 @@ add_library(a ${sources})
                                                                                                          'native.cpp')]
                 if given.get('WITH_FEATURE') == 'ON':
                     names.append('feature.cpp')
+                # This host has linux/fb.h and not sound/x.h; a -D of the check's variable stands.
+                names.append('fb.cpp' if given.get('HAVE_FB', '1') == '1' else 'fallback.cpp')
+                if given.get('HAVE_SND', '') not in ('', 'OFF'):
+                    names.append('snd.cpp')
                 directory = command[command.index('-B') + 1]
                 os.makedirs(directory, exist_ok=True)
                 pathlib.Path(directory, 'compile_commands.json').write_text(json.dumps(
@@ -576,7 +591,8 @@ add_library(a ${sources})
                      for name in names]), encoding='utf-8')
                 pathlib.Path(directory, 'CMakeCache.txt').write_text(
                     f'BACKEND:STRING={backend}\nWITH_FEATURE:BOOL={given.get("WITH_FEATURE", "OFF")}\n'
-                    f'WITH_BROKEN:BOOL=OFF\nWITH_FLAGS:BOOL=OFF\n', encoding='utf-8')
+                    f'WITH_BROKEN:BOOL=OFF\nWITH_FLAGS:BOOL=OFF\nHAVE_FB:INTERNAL={given.get("HAVE_FB", "1")}\n'
+                    f'HAVE_SND:INTERNAL=\n', encoding='utf-8')
                 return subprocess.CompletedProcess(command, 0, '', '')
             printed = io.StringIO()
             with contextlib.redirect_stdout(printed):
@@ -588,7 +604,9 @@ add_library(a ${sources})
                     compiled |= {os.path.basename(path) for path in census_builds.database_files(result['database'])}
             # Every source a setting selects is in some configured database but the refused one, whose
             # variant was split until the refusing setting stood alone.
-            self.assertEqual(compiled, {'a.cpp', 'native.cpp', 'feature.cpp', 'host.cpp', 'other.cpp'})
+            # The header check forced false compiles the fallback a host without the header builds.
+            self.assertEqual(compiled, {'a.cpp', 'native.cpp', 'feature.cpp', 'host.cpp', 'other.cpp', 'fb.cpp',
+                                        'fallback.cpp'})
             failed = [result for result in results if not result['configured']]
             self.assertTrue(failed and all(result['variant_of'] == 'linux-x64' for result in failed))
             self.assertIn({'WITH_BROKEN': 'ON'}, [result['settings'] for result in failed])
@@ -597,6 +615,9 @@ add_library(a ${sources})
             # The controls: a setting that selects no source (WITH_FLAGS), the build's own value
             # (native), and a second value selecting the same files (also_host) get no configure.
             self.assertFalse(any('WITH_FLAGS' in item for item in given))
+            self.assertIn('OFF', [item.get('HAVE_FB') for item in given])
+            # A check is never forced true: the host lacks sound/x.h, so snd.cpp is not compiled.
+            self.assertFalse(any('HAVE_SND' in item for item in given))
             backends = sorted({item['BACKEND'] for item in given if 'BACKEND' in item})
             self.assertNotIn('native', backends)
             self.assertEqual(len(backends), 2, backends)  # host or also_host (one of the two), and other
@@ -678,6 +699,76 @@ add_library(a ${sources})
         cmake = census_builds.CMakeText(root, census_builds.cmake_files(root))
         helpers = os.path.join(root, 'src/hosted/elf/outline_atomics_aarch64.cpp')
         self.assertTrue(any(census_builds.Classifier.selects(arm64[0], words) for words in cmake.contexts(helpers)))
+
+    def test_the_trace_runtime_needs_a_compiler_its_configure_finds_with_the_pass(self):
+        # The trace runtime is compiled where check_cxx_compiler_flag(-fstx-trace) passes: a build
+        # that counts as configured only when its own configure found that, never by compiler name.
+        import census_builds
+        spec = json.loads(pathlib.Path(os.path.dirname(os.path.abspath(__file__)), 'census_builds.json').read_text(
+            encoding='utf-8'))
+        traced = [build for build in spec['builds'] if build.get('requires_cache')]
+        self.assertEqual([build['label'] for build in traced], ['linux-x64-traced'])
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        results = {}
+        with tempfile.TemporaryDirectory() as folder:
+            for found in ('', '1'):
+                def run(command, found=found, **_):
+                    directory = command[command.index('-B') + 1]
+                    os.makedirs(directory, exist_ok=True)
+                    pathlib.Path(directory, 'compile_commands.json').write_text('[]', encoding='utf-8')
+                    pathlib.Path(directory, 'CMakeCache.txt').write_text(
+                        f'STXLIB_COMPILER_TRACES:INTERNAL={found}\n', encoding='utf-8')
+                    return subprocess.CompletedProcess(command, 0, '', '')
+                with contextlib.redirect_stdout(io.StringIO()):
+                    results[found] = census_builds.configure({'builds': traced}, os.path.join(folder, found or 'no'),
+                                                             root, {}, run)
+        # The stock compiler: not configured, and the reason names the patched one.
+        self.assertFalse(results[''][0]['configured'])
+        self.assertIn('STXLIB_COMPILER_TRACES is false in this configure', results[''][0]['reason'])
+        self.assertIn('gf2', results[''][0]['reason'])
+        self.assertEqual(len(results['']), 1)  # no settings variants
+        # The control: a compiler with the pass configures it.
+        self.assertTrue(results['1'][0]['configured'])
+        # CMake's conditions around the engine select this build and not linux-x64.
+        cmake = census_builds.CMakeText(root, census_builds.cmake_files(root))
+        linux = next(build for build in spec['builds'] if build['label'] == 'linux-x64')
+        for name in ('src/hosted/trace/engine.cpp', 'src/hosted/trace/modules.cpp', 'src/hosted/trace/module.cpp'):
+            contexts = cmake.contexts(os.path.join(root, name))
+            self.assertTrue(any(census_builds.Classifier.selects(traced[0], words) for words in contexts), name)
+            self.assertFalse(any(census_builds.Classifier.selects(linux, words) for words in contexts), name)
+
+    def test_every_backend_the_audio_stream_names_is_in_its_familys_build(self):
+        # src/audio/stream.cpp makes each host's backend under its host macro; the file defining it
+        # must be in that family's sources (audio_haiku.cpp was in none, so a Haiku link lacked it).
+        import census_builds
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        families = {'__HAIKU__': 'haiku', '__FreeBSD__': 'freebsd', '__APPLE__': 'macos', '__linux__': 'glibc',
+                    '_WIN32': 'windows', '__EMSCRIPTEN__': 'emscripten'}
+        stream = pathlib.Path(root, 'src/audio/stream.cpp').read_text(encoding='utf-8')
+        made = {}
+        for macro, body in re.findall(r'#if defined\((\w+)\)[^\n]*\n(.*?)#endif', stream, re.DOTALL):
+            for function in re.findall(r'return (make_\w+_backend)\(\)', body):
+                made[function] = families[macro]
+        self.assertIn('make_haiku_backend', made)
+        cmake = census_builds.CMakeText(root, census_builds.cmake_files(root))
+
+        def named_for(function, family, text):
+            definers = [path for path in pathlib.Path(root, 'src').rglob('*.cpp')
+                        if re.search(r'\b%s\(\) noexcept \{' % function, path.read_text(encoding='utf-8',
+                                                                                         errors='replace'))]
+            return bool(definers) and all(any(family in {word.lower() for word in words}
+                                              for words in text.contexts(str(path))) for path in definers)
+        for function, family in sorted(made.items()):
+            self.assertTrue(named_for(function, family, cmake), function)
+        # The control: with the Haiku branch gone from the CMake text, its backend is named for no family.
+        top = pathlib.Path(root, 'CMakeLists.txt').read_text(encoding='utf-8')
+        cut = top.replace('    list(APPEND STXLIB_AUDIO_SOURCES src/hosted/haiku/audio_haiku.cpp)\n', '')
+        self.assertNotEqual(cut, top)
+        with tempfile.TemporaryDirectory() as folder:
+            pathlib.Path(folder, 'CMakeLists.txt').write_text(cut, encoding='utf-8')
+            without = census_builds.CMakeText(root, [os.path.join(folder, 'CMakeLists.txt')])
+            without.root = os.path.realpath(root)
+            self.assertFalse(named_for('make_haiku_backend', 'haiku', without))
 
     def test_freebsd_and_haiku_say_what_their_toolchains_need(self):
         # Their toolchain files are template_harness's (at the commit harness.lock pins); what a
