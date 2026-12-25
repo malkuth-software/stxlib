@@ -4719,6 +4719,10 @@
     "int",
     4
    ],
+   "align:struct eproc": [
+    "int",
+    8
+   ],
    "align:struct ether_addr": [
     "int",
     1
@@ -5034,6 +5038,10 @@
    "align:struct winsize": [
     "int",
     2
+   ],
+   "align:struct xdr_ops": [
+    "int",
+    8
    ],
    "align:struct xucred": [
     "int",
@@ -10967,6 +10975,142 @@
     "int",
     4
    ],
+   "fieldsize:struct eproc:e_flag": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_jobc": [
+    "int",
+    2
+   ],
+   "fieldsize:struct eproc:e_login": [
+    "int",
+    12
+   ],
+   "fieldsize:struct eproc:e_paddr": [
+    "int",
+    8
+   ],
+   "fieldsize:struct eproc:e_pcred": [
+    "int",
+    104
+   ],
+   "fieldsize:struct eproc:e_pcred.p_refcnt": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_pcred.p_rgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_pcred.p_ruid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_pcred.p_svgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_pcred.p_svuid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_pcred.pc_lock": [
+    "int",
+    72
+   ],
+   "fieldsize:struct eproc:e_pcred.pc_ucred": [
+    "int",
+    8
+   ],
+   "fieldsize:struct eproc:e_pgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_ppid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_sess": [
+    "int",
+    8
+   ],
+   "fieldsize:struct eproc:e_spare": [
+    "int",
+    16
+   ],
+   "fieldsize:struct eproc:e_tdev": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_tpgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_tsess": [
+    "int",
+    8
+   ],
+   "fieldsize:struct eproc:e_ucred": [
+    "int",
+    76
+   ],
+   "fieldsize:struct eproc:e_ucred.cr_groups": [
+    "int",
+    64
+   ],
+   "fieldsize:struct eproc:e_ucred.cr_ngroups": [
+    "int",
+    2
+   ],
+   "fieldsize:struct eproc:e_ucred.cr_ref": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_ucred.cr_uid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_vm": [
+    "int",
+    64
+   ],
+   "fieldsize:struct eproc:e_vm.dummy": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_vm.dummy2": [
+    "int",
+    8
+   ],
+   "fieldsize:struct eproc:e_vm.dummy3": [
+    "int",
+    20
+   ],
+   "fieldsize:struct eproc:e_vm.dummy4": [
+    "int",
+    24
+   ],
+   "fieldsize:struct eproc:e_wmesg": [
+    "int",
+    8
+   ],
+   "fieldsize:struct eproc:e_xccount": [
+    "int",
+    2
+   ],
+   "fieldsize:struct eproc:e_xrssize": [
+    "int",
+    2
+   ],
+   "fieldsize:struct eproc:e_xsize": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_xswrss": [
+    "int",
+    2
+   ],
    "fieldsize:struct ether_addr:octet": [
     "int",
     6
@@ -13615,6 +13759,42 @@
     "int",
     2
    ],
+   "fieldsize:struct xdr_ops:x_control": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_destroy": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_getbytes": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_getlong": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_getpostn": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_inline": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_putbytes": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_putlong": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_setpostn": [
+    "int",
+    8
+   ],
    "fieldsize:struct xucred:cr_groups": [
     "int",
     64
@@ -13726,6 +13906,14 @@
    "fieldsize:union wait:w_status": [
     "int",
     4
+   ],
+   "fieldsize:vm_range_t:address": [
+    "int",
+    8
+   ],
+   "fieldsize:vm_range_t:size": [
+    "int",
+    8
    ],
    "fieldsize:wordexp_t:we_offs": [
     "int",
@@ -18721,6 +18909,142 @@
     "int",
     12
    ],
+   "offset:struct eproc:e_flag": [
+    "int",
+    316
+   ],
+   "offset:struct eproc:e_jobc": [
+    "int",
+    272
+   ],
+   "offset:struct eproc:e_login": [
+    "int",
+    320
+   ],
+   "offset:struct eproc:e_paddr": [
+    "int",
+    0
+   ],
+   "offset:struct eproc:e_pcred": [
+    "int",
+    16
+   ],
+   "offset:struct eproc:e_pcred.p_refcnt": [
+    "int",
+    112
+   ],
+   "offset:struct eproc:e_pcred.p_rgid": [
+    "int",
+    104
+   ],
+   "offset:struct eproc:e_pcred.p_ruid": [
+    "int",
+    96
+   ],
+   "offset:struct eproc:e_pcred.p_svgid": [
+    "int",
+    108
+   ],
+   "offset:struct eproc:e_pcred.p_svuid": [
+    "int",
+    100
+   ],
+   "offset:struct eproc:e_pcred.pc_lock": [
+    "int",
+    16
+   ],
+   "offset:struct eproc:e_pcred.pc_ucred": [
+    "int",
+    88
+   ],
+   "offset:struct eproc:e_pgid": [
+    "int",
+    268
+   ],
+   "offset:struct eproc:e_ppid": [
+    "int",
+    264
+   ],
+   "offset:struct eproc:e_sess": [
+    "int",
+    8
+   ],
+   "offset:struct eproc:e_spare": [
+    "int",
+    332
+   ],
+   "offset:struct eproc:e_tdev": [
+    "int",
+    276
+   ],
+   "offset:struct eproc:e_tpgid": [
+    "int",
+    280
+   ],
+   "offset:struct eproc:e_tsess": [
+    "int",
+    288
+   ],
+   "offset:struct eproc:e_ucred": [
+    "int",
+    120
+   ],
+   "offset:struct eproc:e_ucred.cr_groups": [
+    "int",
+    132
+   ],
+   "offset:struct eproc:e_ucred.cr_ngroups": [
+    "int",
+    128
+   ],
+   "offset:struct eproc:e_ucred.cr_ref": [
+    "int",
+    120
+   ],
+   "offset:struct eproc:e_ucred.cr_uid": [
+    "int",
+    124
+   ],
+   "offset:struct eproc:e_vm": [
+    "int",
+    200
+   ],
+   "offset:struct eproc:e_vm.dummy": [
+    "int",
+    200
+   ],
+   "offset:struct eproc:e_vm.dummy2": [
+    "int",
+    208
+   ],
+   "offset:struct eproc:e_vm.dummy3": [
+    "int",
+    216
+   ],
+   "offset:struct eproc:e_vm.dummy4": [
+    "int",
+    240
+   ],
+   "offset:struct eproc:e_wmesg": [
+    "int",
+    296
+   ],
+   "offset:struct eproc:e_xccount": [
+    "int",
+    310
+   ],
+   "offset:struct eproc:e_xrssize": [
+    "int",
+    308
+   ],
+   "offset:struct eproc:e_xsize": [
+    "int",
+    304
+   ],
+   "offset:struct eproc:e_xswrss": [
+    "int",
+    312
+   ],
    "offset:struct ether_addr:octet": [
     "int",
     0
@@ -21369,6 +21693,42 @@
     "int",
     6
    ],
+   "offset:struct xdr_ops:x_control": [
+    "int",
+    64
+   ],
+   "offset:struct xdr_ops:x_destroy": [
+    "int",
+    56
+   ],
+   "offset:struct xdr_ops:x_getbytes": [
+    "int",
+    16
+   ],
+   "offset:struct xdr_ops:x_getlong": [
+    "int",
+    0
+   ],
+   "offset:struct xdr_ops:x_getpostn": [
+    "int",
+    32
+   ],
+   "offset:struct xdr_ops:x_inline": [
+    "int",
+    48
+   ],
+   "offset:struct xdr_ops:x_putbytes": [
+    "int",
+    24
+   ],
+   "offset:struct xdr_ops:x_putlong": [
+    "int",
+    8
+   ],
+   "offset:struct xdr_ops:x_setpostn": [
+    "int",
+    40
+   ],
    "offset:struct xucred:cr_groups": [
     "int",
     12
@@ -21480,6 +21840,14 @@
    "offset:union wait:w_status": [
     "int",
     0
+   ],
+   "offset:vm_range_t:address": [
+    "int",
+    0
+   ],
+   "offset:vm_range_t:size": [
+    "int",
+    8
    ],
    "offset:wordexp_t:we_offs": [
     "int",
@@ -23625,6 +23993,10 @@
     "int",
     24
    ],
+   "size:struct eproc": [
+    "int",
+    352
+   ],
    "size:struct ether_addr": [
     "int",
     6
@@ -23940,6 +24312,10 @@
    "size:struct winsize": [
     "int",
     8
+   ],
+   "size:struct xdr_ops": [
+    "int",
+    72
    ],
    "size:struct xucred": [
     "int",
@@ -32107,6 +32483,10 @@
     "int",
     4
    ],
+   "align:struct eproc": [
+    "int",
+    8
+   ],
    "align:struct ether_addr": [
     "int",
     1
@@ -32430,6 +32810,10 @@
    "align:struct winsize": [
     "int",
     2
+   ],
+   "align:struct xdr_ops": [
+    "int",
+    8
    ],
    "align:struct xucred": [
     "int",
@@ -39247,6 +39631,142 @@
     "int",
     4
    ],
+   "fieldsize:struct eproc:e_flag": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_jobc": [
+    "int",
+    2
+   ],
+   "fieldsize:struct eproc:e_login": [
+    "int",
+    12
+   ],
+   "fieldsize:struct eproc:e_paddr": [
+    "int",
+    8
+   ],
+   "fieldsize:struct eproc:e_pcred": [
+    "int",
+    104
+   ],
+   "fieldsize:struct eproc:e_pcred.p_refcnt": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_pcred.p_rgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_pcred.p_ruid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_pcred.p_svgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_pcred.p_svuid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_pcred.pc_lock": [
+    "int",
+    72
+   ],
+   "fieldsize:struct eproc:e_pcred.pc_ucred": [
+    "int",
+    8
+   ],
+   "fieldsize:struct eproc:e_pgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_ppid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_sess": [
+    "int",
+    8
+   ],
+   "fieldsize:struct eproc:e_spare": [
+    "int",
+    16
+   ],
+   "fieldsize:struct eproc:e_tdev": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_tpgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_tsess": [
+    "int",
+    8
+   ],
+   "fieldsize:struct eproc:e_ucred": [
+    "int",
+    76
+   ],
+   "fieldsize:struct eproc:e_ucred.cr_groups": [
+    "int",
+    64
+   ],
+   "fieldsize:struct eproc:e_ucred.cr_ngroups": [
+    "int",
+    2
+   ],
+   "fieldsize:struct eproc:e_ucred.cr_ref": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_ucred.cr_uid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_vm": [
+    "int",
+    64
+   ],
+   "fieldsize:struct eproc:e_vm.dummy": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_vm.dummy2": [
+    "int",
+    8
+   ],
+   "fieldsize:struct eproc:e_vm.dummy3": [
+    "int",
+    20
+   ],
+   "fieldsize:struct eproc:e_vm.dummy4": [
+    "int",
+    24
+   ],
+   "fieldsize:struct eproc:e_wmesg": [
+    "int",
+    8
+   ],
+   "fieldsize:struct eproc:e_xccount": [
+    "int",
+    2
+   ],
+   "fieldsize:struct eproc:e_xrssize": [
+    "int",
+    2
+   ],
+   "fieldsize:struct eproc:e_xsize": [
+    "int",
+    4
+   ],
+   "fieldsize:struct eproc:e_xswrss": [
+    "int",
+    2
+   ],
    "fieldsize:struct ether_addr:octet": [
     "int",
     6
@@ -42067,6 +42587,42 @@
     "int",
     2
    ],
+   "fieldsize:struct xdr_ops:x_control": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_destroy": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_getbytes": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_getlong": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_getpostn": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_inline": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_putbytes": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_putlong": [
+    "int",
+    8
+   ],
+   "fieldsize:struct xdr_ops:x_setpostn": [
+    "int",
+    8
+   ],
    "fieldsize:struct xucred:cr_groups": [
     "int",
     64
@@ -42194,6 +42750,14 @@
    "fieldsize:union wait:w_status": [
     "int",
     4
+   ],
+   "fieldsize:vm_range_t:address": [
+    "int",
+    8
+   ],
+   "fieldsize:vm_range_t:size": [
+    "int",
+    8
    ],
    "fieldsize:wordexp_t:we_offs": [
     "int",
@@ -48053,6 +48617,142 @@
     "int",
     12
    ],
+   "offset:struct eproc:e_flag": [
+    "int",
+    316
+   ],
+   "offset:struct eproc:e_jobc": [
+    "int",
+    272
+   ],
+   "offset:struct eproc:e_login": [
+    "int",
+    320
+   ],
+   "offset:struct eproc:e_paddr": [
+    "int",
+    0
+   ],
+   "offset:struct eproc:e_pcred": [
+    "int",
+    16
+   ],
+   "offset:struct eproc:e_pcred.p_refcnt": [
+    "int",
+    112
+   ],
+   "offset:struct eproc:e_pcred.p_rgid": [
+    "int",
+    104
+   ],
+   "offset:struct eproc:e_pcred.p_ruid": [
+    "int",
+    96
+   ],
+   "offset:struct eproc:e_pcred.p_svgid": [
+    "int",
+    108
+   ],
+   "offset:struct eproc:e_pcred.p_svuid": [
+    "int",
+    100
+   ],
+   "offset:struct eproc:e_pcred.pc_lock": [
+    "int",
+    16
+   ],
+   "offset:struct eproc:e_pcred.pc_ucred": [
+    "int",
+    88
+   ],
+   "offset:struct eproc:e_pgid": [
+    "int",
+    268
+   ],
+   "offset:struct eproc:e_ppid": [
+    "int",
+    264
+   ],
+   "offset:struct eproc:e_sess": [
+    "int",
+    8
+   ],
+   "offset:struct eproc:e_spare": [
+    "int",
+    332
+   ],
+   "offset:struct eproc:e_tdev": [
+    "int",
+    276
+   ],
+   "offset:struct eproc:e_tpgid": [
+    "int",
+    280
+   ],
+   "offset:struct eproc:e_tsess": [
+    "int",
+    288
+   ],
+   "offset:struct eproc:e_ucred": [
+    "int",
+    120
+   ],
+   "offset:struct eproc:e_ucred.cr_groups": [
+    "int",
+    132
+   ],
+   "offset:struct eproc:e_ucred.cr_ngroups": [
+    "int",
+    128
+   ],
+   "offset:struct eproc:e_ucred.cr_ref": [
+    "int",
+    120
+   ],
+   "offset:struct eproc:e_ucred.cr_uid": [
+    "int",
+    124
+   ],
+   "offset:struct eproc:e_vm": [
+    "int",
+    200
+   ],
+   "offset:struct eproc:e_vm.dummy": [
+    "int",
+    200
+   ],
+   "offset:struct eproc:e_vm.dummy2": [
+    "int",
+    208
+   ],
+   "offset:struct eproc:e_vm.dummy3": [
+    "int",
+    216
+   ],
+   "offset:struct eproc:e_vm.dummy4": [
+    "int",
+    240
+   ],
+   "offset:struct eproc:e_wmesg": [
+    "int",
+    296
+   ],
+   "offset:struct eproc:e_xccount": [
+    "int",
+    310
+   ],
+   "offset:struct eproc:e_xrssize": [
+    "int",
+    308
+   ],
+   "offset:struct eproc:e_xsize": [
+    "int",
+    304
+   ],
+   "offset:struct eproc:e_xswrss": [
+    "int",
+    312
+   ],
    "offset:struct ether_addr:octet": [
     "int",
     0
@@ -50873,6 +51573,42 @@
     "int",
     6
    ],
+   "offset:struct xdr_ops:x_control": [
+    "int",
+    64
+   ],
+   "offset:struct xdr_ops:x_destroy": [
+    "int",
+    56
+   ],
+   "offset:struct xdr_ops:x_getbytes": [
+    "int",
+    16
+   ],
+   "offset:struct xdr_ops:x_getlong": [
+    "int",
+    0
+   ],
+   "offset:struct xdr_ops:x_getpostn": [
+    "int",
+    32
+   ],
+   "offset:struct xdr_ops:x_inline": [
+    "int",
+    48
+   ],
+   "offset:struct xdr_ops:x_putbytes": [
+    "int",
+    24
+   ],
+   "offset:struct xdr_ops:x_putlong": [
+    "int",
+    8
+   ],
+   "offset:struct xdr_ops:x_setpostn": [
+    "int",
+    40
+   ],
    "offset:struct xucred:cr_groups": [
     "int",
     12
@@ -51000,6 +51736,14 @@
    "offset:union wait:w_status": [
     "int",
     0
+   ],
+   "offset:vm_range_t:address": [
+    "int",
+    0
+   ],
+   "offset:vm_range_t:size": [
+    "int",
+    8
    ],
    "offset:wordexp_t:we_offs": [
     "int",
@@ -53201,6 +53945,10 @@
     "int",
     24
    ],
+   "size:struct eproc": [
+    "int",
+    352
+   ],
    "size:struct ether_addr": [
     "int",
     6
@@ -53524,6 +54272,10 @@
    "size:struct winsize": [
     "int",
     8
+   ],
+   "size:struct xdr_ops": [
+    "int",
+    72
    ],
    "size:struct xucred": [
     "int",

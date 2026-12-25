@@ -342,8 +342,6 @@ struct proc;
 
 struct protoent;
 
-struct re_guts;
-
 struct rlimit;
 
 struct rusage;
@@ -363,8 +361,6 @@ struct session;
 struct sf_hdtr;
 
 struct sigaction;
-
-struct sigacts;
 
 struct sigevent;
 
@@ -2311,9 +2307,6 @@ struct protoent {
     int p_proto;
 };
 
-struct re_guts {
-};
-
 struct sched_param {
     int sched_priority;
     char __opaque[4];
@@ -2327,9 +2320,6 @@ struct sf_hdtr {
     int hdr_cnt;
     struct iovec *trailers;
     int trl_cnt;
-};
-
-struct sigacts {
 };
 
 struct timex {
@@ -3139,6 +3129,9 @@ typedef short int16_t;
 typedef int int32_t;
 
 struct __rpc_xdr {
+#ifdef __cplusplus
+    typedef ::xdr_ops xdr_ops;
+#endif
     enum xdr_op x_op;
     const struct xdr_ops *x_ops;
     char *x_public;
@@ -3822,6 +3815,9 @@ struct __shmid_ds_new {
 #pragma pack(pop)
 
 struct kinfo_proc {
+#ifdef __cplusplus
+    typedef ::eproc eproc;
+#endif
     struct extern_proc kp_proc;
     struct eproc kp_eproc;
 };

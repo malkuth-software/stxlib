@@ -4,212 +4,24 @@ enumerator UNNotificationCategoryOptionAllowAnnouncement: no value observed
 enumerator UNNotificationCategoryOptionAllowInCarPlay: no value observed
 facts probe on arm64: stxmac_u("align:memory_reader_t", alignof(memory_reader_t), 0); does not compile
 facts probe on arm64: stxmac_u("align:print_task_printer_t", alignof(print_task_printer_t), 0); does not compile
-facts probe on arm64: stxmac_u("align:struct eproc", alignof(struct eproc), 0); does not compile
-facts probe on arm64: stxmac_u("align:struct xdr_ops", alignof(struct xdr_ops), 0); does not compile
 facts probe on arm64: stxmac_u("align:vm_range_recorder_t", alignof(vm_range_recorder_t), 0); does not compile
 facts probe on arm64: stxmac_u("enum:UNAuthorizationOptionAnnouncement", (__UINT64_TYPE__)(UNAuthorizationOptionAnnouncement), (__INT64_TYPE__)(UNAuthorizationOptionAnnouncement) < 0); does not compile
 facts probe on arm64: stxmac_u("enum:UNNotificationCategoryOptionAllowAnnouncement", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement) < 0); does not compile
 facts probe on arm64: stxmac_u("enum:UNNotificationCategoryOptionAllowInCarPlay", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay) < 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_flag", sizeof(((struct eproc *)0)->e_flag), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_jobc", sizeof(((struct eproc *)0)->e_jobc), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_login", sizeof(((struct eproc *)0)->e_login), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_paddr", sizeof(((struct eproc *)0)->e_paddr), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_pcred", sizeof(((struct eproc *)0)->e_pcred), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_pcred.p_refcnt", sizeof(((struct eproc *)0)->e_pcred.p_refcnt), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_pcred.p_rgid", sizeof(((struct eproc *)0)->e_pcred.p_rgid), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_pcred.p_ruid", sizeof(((struct eproc *)0)->e_pcred.p_ruid), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_pcred.p_svgid", sizeof(((struct eproc *)0)->e_pcred.p_svgid), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_pcred.p_svuid", sizeof(((struct eproc *)0)->e_pcred.p_svuid), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_pcred.pc_lock", sizeof(((struct eproc *)0)->e_pcred.pc_lock), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_pcred.pc_ucred", sizeof(((struct eproc *)0)->e_pcred.pc_ucred), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_pgid", sizeof(((struct eproc *)0)->e_pgid), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_ppid", sizeof(((struct eproc *)0)->e_ppid), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_sess", sizeof(((struct eproc *)0)->e_sess), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_spare", sizeof(((struct eproc *)0)->e_spare), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_tdev", sizeof(((struct eproc *)0)->e_tdev), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_tpgid", sizeof(((struct eproc *)0)->e_tpgid), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_tsess", sizeof(((struct eproc *)0)->e_tsess), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_ucred", sizeof(((struct eproc *)0)->e_ucred), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_ucred.cr_groups", sizeof(((struct eproc *)0)->e_ucred.cr_groups), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_ucred.cr_ngroups", sizeof(((struct eproc *)0)->e_ucred.cr_ngroups), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_ucred.cr_ref", sizeof(((struct eproc *)0)->e_ucred.cr_ref), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_ucred.cr_uid", sizeof(((struct eproc *)0)->e_ucred.cr_uid), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_vm", sizeof(((struct eproc *)0)->e_vm), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_vm.dummy", sizeof(((struct eproc *)0)->e_vm.dummy), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_vm.dummy2", sizeof(((struct eproc *)0)->e_vm.dummy2), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_vm.dummy3", sizeof(((struct eproc *)0)->e_vm.dummy3), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_vm.dummy4", sizeof(((struct eproc *)0)->e_vm.dummy4), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_wmesg", sizeof(((struct eproc *)0)->e_wmesg), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_xccount", sizeof(((struct eproc *)0)->e_xccount), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_xrssize", sizeof(((struct eproc *)0)->e_xrssize), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_xsize", sizeof(((struct eproc *)0)->e_xsize), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct eproc:e_xswrss", sizeof(((struct eproc *)0)->e_xswrss), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct xdr_ops:x_control", sizeof(((struct xdr_ops *)0)->x_control), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct xdr_ops:x_destroy", sizeof(((struct xdr_ops *)0)->x_destroy), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct xdr_ops:x_getbytes", sizeof(((struct xdr_ops *)0)->x_getbytes), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct xdr_ops:x_getlong", sizeof(((struct xdr_ops *)0)->x_getlong), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct xdr_ops:x_getpostn", sizeof(((struct xdr_ops *)0)->x_getpostn), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct xdr_ops:x_inline", sizeof(((struct xdr_ops *)0)->x_inline), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct xdr_ops:x_putbytes", sizeof(((struct xdr_ops *)0)->x_putbytes), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct xdr_ops:x_putlong", sizeof(((struct xdr_ops *)0)->x_putlong), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:struct xdr_ops:x_setpostn", sizeof(((struct xdr_ops *)0)->x_setpostn), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:vm_range_recorder_t:address", sizeof(((vm_range_recorder_t *)0)->address), 0); does not compile
-facts probe on arm64: stxmac_u("fieldsize:vm_range_recorder_t:size", sizeof(((vm_range_recorder_t *)0)->size), 0); does not compile
 facts probe on arm64: stxmac_u("macro:x86_THREAD_STATE32", (__UINT64_TYPE__)(x86_THREAD_STATE32), (x86_THREAD_STATE32) < 0); does not compile
 facts probe on arm64: stxmac_u("macro:x86_THREAD_STATE64", (__UINT64_TYPE__)(x86_THREAD_STATE64), (x86_THREAD_STATE64) < 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_flag", __builtin_offsetof(struct eproc, e_flag), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_jobc", __builtin_offsetof(struct eproc, e_jobc), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_login", __builtin_offsetof(struct eproc, e_login), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_paddr", __builtin_offsetof(struct eproc, e_paddr), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_pcred", __builtin_offsetof(struct eproc, e_pcred), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_pcred.p_refcnt", __builtin_offsetof(struct eproc, e_pcred.p_refcnt), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_pcred.p_rgid", __builtin_offsetof(struct eproc, e_pcred.p_rgid), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_pcred.p_ruid", __builtin_offsetof(struct eproc, e_pcred.p_ruid), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_pcred.p_svgid", __builtin_offsetof(struct eproc, e_pcred.p_svgid), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_pcred.p_svuid", __builtin_offsetof(struct eproc, e_pcred.p_svuid), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_pcred.pc_lock", __builtin_offsetof(struct eproc, e_pcred.pc_lock), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_pcred.pc_ucred", __builtin_offsetof(struct eproc, e_pcred.pc_ucred), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_pgid", __builtin_offsetof(struct eproc, e_pgid), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_ppid", __builtin_offsetof(struct eproc, e_ppid), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_sess", __builtin_offsetof(struct eproc, e_sess), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_spare", __builtin_offsetof(struct eproc, e_spare), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_tdev", __builtin_offsetof(struct eproc, e_tdev), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_tpgid", __builtin_offsetof(struct eproc, e_tpgid), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_tsess", __builtin_offsetof(struct eproc, e_tsess), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_ucred", __builtin_offsetof(struct eproc, e_ucred), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_ucred.cr_groups", __builtin_offsetof(struct eproc, e_ucred.cr_groups), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_ucred.cr_ngroups", __builtin_offsetof(struct eproc, e_ucred.cr_ngroups), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_ucred.cr_ref", __builtin_offsetof(struct eproc, e_ucred.cr_ref), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_ucred.cr_uid", __builtin_offsetof(struct eproc, e_ucred.cr_uid), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_vm", __builtin_offsetof(struct eproc, e_vm), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_vm.dummy", __builtin_offsetof(struct eproc, e_vm.dummy), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_vm.dummy2", __builtin_offsetof(struct eproc, e_vm.dummy2), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_vm.dummy3", __builtin_offsetof(struct eproc, e_vm.dummy3), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_vm.dummy4", __builtin_offsetof(struct eproc, e_vm.dummy4), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_wmesg", __builtin_offsetof(struct eproc, e_wmesg), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_xccount", __builtin_offsetof(struct eproc, e_xccount), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_xrssize", __builtin_offsetof(struct eproc, e_xrssize), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_xsize", __builtin_offsetof(struct eproc, e_xsize), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct eproc:e_xswrss", __builtin_offsetof(struct eproc, e_xswrss), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct xdr_ops:x_control", __builtin_offsetof(struct xdr_ops, x_control), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct xdr_ops:x_destroy", __builtin_offsetof(struct xdr_ops, x_destroy), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct xdr_ops:x_getbytes", __builtin_offsetof(struct xdr_ops, x_getbytes), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct xdr_ops:x_getlong", __builtin_offsetof(struct xdr_ops, x_getlong), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct xdr_ops:x_getpostn", __builtin_offsetof(struct xdr_ops, x_getpostn), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct xdr_ops:x_inline", __builtin_offsetof(struct xdr_ops, x_inline), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct xdr_ops:x_putbytes", __builtin_offsetof(struct xdr_ops, x_putbytes), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct xdr_ops:x_putlong", __builtin_offsetof(struct xdr_ops, x_putlong), 0); does not compile
-facts probe on arm64: stxmac_u("offset:struct xdr_ops:x_setpostn", __builtin_offsetof(struct xdr_ops, x_setpostn), 0); does not compile
-facts probe on arm64: stxmac_u("offset:vm_range_recorder_t:address", __builtin_offsetof(vm_range_recorder_t, address), 0); does not compile
-facts probe on arm64: stxmac_u("offset:vm_range_recorder_t:size", __builtin_offsetof(vm_range_recorder_t, size), 0); does not compile
 facts probe on arm64: stxmac_u("size:memory_reader_t", sizeof(memory_reader_t), 0); does not compile
 facts probe on arm64: stxmac_u("size:print_task_printer_t", sizeof(print_task_printer_t), 0); does not compile
-facts probe on arm64: stxmac_u("size:struct eproc", sizeof(struct eproc), 0); does not compile
-facts probe on arm64: stxmac_u("size:struct xdr_ops", sizeof(struct xdr_ops), 0); does not compile
 facts probe on arm64: stxmac_u("size:vm_range_recorder_t", sizeof(vm_range_recorder_t), 0); does not compile
 facts probe on x86_64: stxmac_u("align:memory_reader_t", alignof(memory_reader_t), 0); does not compile
 facts probe on x86_64: stxmac_u("align:print_task_printer_t", alignof(print_task_printer_t), 0); does not compile
-facts probe on x86_64: stxmac_u("align:struct eproc", alignof(struct eproc), 0); does not compile
-facts probe on x86_64: stxmac_u("align:struct xdr_ops", alignof(struct xdr_ops), 0); does not compile
 facts probe on x86_64: stxmac_u("align:vm_range_recorder_t", alignof(vm_range_recorder_t), 0); does not compile
 facts probe on x86_64: stxmac_u("enum:UNAuthorizationOptionAnnouncement", (__UINT64_TYPE__)(UNAuthorizationOptionAnnouncement), (__INT64_TYPE__)(UNAuthorizationOptionAnnouncement) < 0); does not compile
 facts probe on x86_64: stxmac_u("enum:UNNotificationCategoryOptionAllowAnnouncement", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowAnnouncement) < 0); does not compile
 facts probe on x86_64: stxmac_u("enum:UNNotificationCategoryOptionAllowInCarPlay", (__UINT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay), (__INT64_TYPE__)(UNNotificationCategoryOptionAllowInCarPlay) < 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_flag", sizeof(((struct eproc *)0)->e_flag), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_jobc", sizeof(((struct eproc *)0)->e_jobc), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_login", sizeof(((struct eproc *)0)->e_login), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_paddr", sizeof(((struct eproc *)0)->e_paddr), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_pcred", sizeof(((struct eproc *)0)->e_pcred), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_pcred.p_refcnt", sizeof(((struct eproc *)0)->e_pcred.p_refcnt), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_pcred.p_rgid", sizeof(((struct eproc *)0)->e_pcred.p_rgid), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_pcred.p_ruid", sizeof(((struct eproc *)0)->e_pcred.p_ruid), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_pcred.p_svgid", sizeof(((struct eproc *)0)->e_pcred.p_svgid), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_pcred.p_svuid", sizeof(((struct eproc *)0)->e_pcred.p_svuid), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_pcred.pc_lock", sizeof(((struct eproc *)0)->e_pcred.pc_lock), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_pcred.pc_ucred", sizeof(((struct eproc *)0)->e_pcred.pc_ucred), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_pgid", sizeof(((struct eproc *)0)->e_pgid), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_ppid", sizeof(((struct eproc *)0)->e_ppid), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_sess", sizeof(((struct eproc *)0)->e_sess), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_spare", sizeof(((struct eproc *)0)->e_spare), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_tdev", sizeof(((struct eproc *)0)->e_tdev), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_tpgid", sizeof(((struct eproc *)0)->e_tpgid), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_tsess", sizeof(((struct eproc *)0)->e_tsess), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_ucred", sizeof(((struct eproc *)0)->e_ucred), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_ucred.cr_groups", sizeof(((struct eproc *)0)->e_ucred.cr_groups), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_ucred.cr_ngroups", sizeof(((struct eproc *)0)->e_ucred.cr_ngroups), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_ucred.cr_ref", sizeof(((struct eproc *)0)->e_ucred.cr_ref), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_ucred.cr_uid", sizeof(((struct eproc *)0)->e_ucred.cr_uid), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_vm", sizeof(((struct eproc *)0)->e_vm), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_vm.dummy", sizeof(((struct eproc *)0)->e_vm.dummy), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_vm.dummy2", sizeof(((struct eproc *)0)->e_vm.dummy2), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_vm.dummy3", sizeof(((struct eproc *)0)->e_vm.dummy3), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_vm.dummy4", sizeof(((struct eproc *)0)->e_vm.dummy4), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_wmesg", sizeof(((struct eproc *)0)->e_wmesg), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_xccount", sizeof(((struct eproc *)0)->e_xccount), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_xrssize", sizeof(((struct eproc *)0)->e_xrssize), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_xsize", sizeof(((struct eproc *)0)->e_xsize), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct eproc:e_xswrss", sizeof(((struct eproc *)0)->e_xswrss), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct xdr_ops:x_control", sizeof(((struct xdr_ops *)0)->x_control), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct xdr_ops:x_destroy", sizeof(((struct xdr_ops *)0)->x_destroy), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct xdr_ops:x_getbytes", sizeof(((struct xdr_ops *)0)->x_getbytes), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct xdr_ops:x_getlong", sizeof(((struct xdr_ops *)0)->x_getlong), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct xdr_ops:x_getpostn", sizeof(((struct xdr_ops *)0)->x_getpostn), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct xdr_ops:x_inline", sizeof(((struct xdr_ops *)0)->x_inline), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct xdr_ops:x_putbytes", sizeof(((struct xdr_ops *)0)->x_putbytes), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct xdr_ops:x_putlong", sizeof(((struct xdr_ops *)0)->x_putlong), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:struct xdr_ops:x_setpostn", sizeof(((struct xdr_ops *)0)->x_setpostn), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:vm_range_recorder_t:address", sizeof(((vm_range_recorder_t *)0)->address), 0); does not compile
-facts probe on x86_64: stxmac_u("fieldsize:vm_range_recorder_t:size", sizeof(((vm_range_recorder_t *)0)->size), 0); does not compile
 facts probe on x86_64: stxmac_u("macro:ARM_THREAD_STATE64", (__UINT64_TYPE__)(ARM_THREAD_STATE64), (ARM_THREAD_STATE64) < 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_flag", __builtin_offsetof(struct eproc, e_flag), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_jobc", __builtin_offsetof(struct eproc, e_jobc), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_login", __builtin_offsetof(struct eproc, e_login), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_paddr", __builtin_offsetof(struct eproc, e_paddr), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_pcred", __builtin_offsetof(struct eproc, e_pcred), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_pcred.p_refcnt", __builtin_offsetof(struct eproc, e_pcred.p_refcnt), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_pcred.p_rgid", __builtin_offsetof(struct eproc, e_pcred.p_rgid), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_pcred.p_ruid", __builtin_offsetof(struct eproc, e_pcred.p_ruid), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_pcred.p_svgid", __builtin_offsetof(struct eproc, e_pcred.p_svgid), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_pcred.p_svuid", __builtin_offsetof(struct eproc, e_pcred.p_svuid), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_pcred.pc_lock", __builtin_offsetof(struct eproc, e_pcred.pc_lock), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_pcred.pc_ucred", __builtin_offsetof(struct eproc, e_pcred.pc_ucred), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_pgid", __builtin_offsetof(struct eproc, e_pgid), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_ppid", __builtin_offsetof(struct eproc, e_ppid), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_sess", __builtin_offsetof(struct eproc, e_sess), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_spare", __builtin_offsetof(struct eproc, e_spare), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_tdev", __builtin_offsetof(struct eproc, e_tdev), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_tpgid", __builtin_offsetof(struct eproc, e_tpgid), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_tsess", __builtin_offsetof(struct eproc, e_tsess), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_ucred", __builtin_offsetof(struct eproc, e_ucred), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_ucred.cr_groups", __builtin_offsetof(struct eproc, e_ucred.cr_groups), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_ucred.cr_ngroups", __builtin_offsetof(struct eproc, e_ucred.cr_ngroups), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_ucred.cr_ref", __builtin_offsetof(struct eproc, e_ucred.cr_ref), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_ucred.cr_uid", __builtin_offsetof(struct eproc, e_ucred.cr_uid), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_vm", __builtin_offsetof(struct eproc, e_vm), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_vm.dummy", __builtin_offsetof(struct eproc, e_vm.dummy), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_vm.dummy2", __builtin_offsetof(struct eproc, e_vm.dummy2), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_vm.dummy3", __builtin_offsetof(struct eproc, e_vm.dummy3), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_vm.dummy4", __builtin_offsetof(struct eproc, e_vm.dummy4), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_wmesg", __builtin_offsetof(struct eproc, e_wmesg), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_xccount", __builtin_offsetof(struct eproc, e_xccount), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_xrssize", __builtin_offsetof(struct eproc, e_xrssize), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_xsize", __builtin_offsetof(struct eproc, e_xsize), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct eproc:e_xswrss", __builtin_offsetof(struct eproc, e_xswrss), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct xdr_ops:x_control", __builtin_offsetof(struct xdr_ops, x_control), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct xdr_ops:x_destroy", __builtin_offsetof(struct xdr_ops, x_destroy), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct xdr_ops:x_getbytes", __builtin_offsetof(struct xdr_ops, x_getbytes), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct xdr_ops:x_getlong", __builtin_offsetof(struct xdr_ops, x_getlong), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct xdr_ops:x_getpostn", __builtin_offsetof(struct xdr_ops, x_getpostn), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct xdr_ops:x_inline", __builtin_offsetof(struct xdr_ops, x_inline), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct xdr_ops:x_putbytes", __builtin_offsetof(struct xdr_ops, x_putbytes), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct xdr_ops:x_putlong", __builtin_offsetof(struct xdr_ops, x_putlong), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:struct xdr_ops:x_setpostn", __builtin_offsetof(struct xdr_ops, x_setpostn), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:vm_range_recorder_t:address", __builtin_offsetof(vm_range_recorder_t, address), 0); does not compile
-facts probe on x86_64: stxmac_u("offset:vm_range_recorder_t:size", __builtin_offsetof(vm_range_recorder_t, size), 0); does not compile
 facts probe on x86_64: stxmac_u("size:memory_reader_t", sizeof(memory_reader_t), 0); does not compile
 facts probe on x86_64: stxmac_u("size:print_task_printer_t", sizeof(print_task_printer_t), 0); does not compile
-facts probe on x86_64: stxmac_u("size:struct eproc", sizeof(struct eproc), 0); does not compile
-facts probe on x86_64: stxmac_u("size:struct xdr_ops", sizeof(struct xdr_ops), 0); does not compile
 facts probe on x86_64: stxmac_u("size:vm_range_recorder_t", sizeof(vm_range_recorder_t), 0); does not compile
 facts probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_fp", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_fp(k), 0); } does not compile
 facts probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_pc", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_pc(k), 0); } does not compile
