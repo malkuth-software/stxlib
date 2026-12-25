@@ -635,6 +635,42 @@ add_library(a ${sources})
             self.assertFalse(missing[0]['configured'])
             self.assertIn('GUI_FORMS_LIBCXX_PREFIX is not set (libc++ for the MSVC target', missing[0]['reason'])
 
+    def test_the_aarch64_only_files_have_a_linux_arm64_cross_configure(self):
+        # The outline-atomics helpers are compiled only where CMAKE_SYSTEM_PROCESSOR is aarch64: a
+        # cross configure against the aarch64-linux-gnu C library the environment names. The
+        # control: without it the build says what it needs and configures nothing.
+        import census_builds
+        spec = json.loads(pathlib.Path(os.path.dirname(os.path.abspath(__file__)), 'census_builds.json').read_text(
+            encoding='utf-8'))
+        arm64 = [dict(build, variants=False) for build in spec['builds'] if 'aarch64' in build['selects']]
+        self.assertEqual([build['label'] for build in arm64], ['linux-arm64'])
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        with tempfile.TemporaryDirectory() as folder:
+            commands = []
+
+            def run(command, **_):
+                commands.append(command)
+                directory = command[command.index('-B') + 1]
+                os.makedirs(directory, exist_ok=True)
+                pathlib.Path(directory, 'compile_commands.json').write_text('[]', encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+            with contextlib.redirect_stdout(io.StringIO()):
+                given = census_builds.configure({'builds': arm64}, os.path.join(folder, 'a'), root,
+                                                {'STXLIB_LINUX_ARM64_CROSS': '/usr/aarch64-linux-gnu'}, run)
+                missing = census_builds.configure({'builds': arm64}, os.path.join(folder, 'b'), root, {}, run)
+        self.assertTrue(given[0]['configured'])
+        for argument in ('-DCMAKE_SYSTEM_PROCESSOR=aarch64', '-DCMAKE_CXX_COMPILER_TARGET=aarch64-linux-gnu',
+                         '-DCMAKE_FIND_ROOT_PATH=/usr/aarch64-linux-gnu', '-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY'):
+            self.assertIn(argument, commands[0])
+        self.assertEqual(len(commands), 1)
+        self.assertFalse(missing[0]['configured'])
+        self.assertIn('STXLIB_LINUX_ARM64_CROSS is not set', missing[0]['reason'])
+        self.assertIn('libc6-dev-arm64-cross', missing[0]['reason'])
+        # The condition CMake writes around the helpers selects this build by its words.
+        cmake = census_builds.CMakeText(root, census_builds.cmake_files(root))
+        helpers = os.path.join(root, 'src/hosted/elf/outline_atomics_aarch64.cpp')
+        self.assertTrue(any(census_builds.Classifier.selects(arm64[0], words) for words in cmake.contexts(helpers)))
+
     def test_freebsd_and_haiku_say_what_their_toolchains_need(self):
         # Their toolchain files are template_harness's (at the commit harness.lock pins); what a
         # host may lack is the sysroot, which the reason names with the triple. The control: with the

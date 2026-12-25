@@ -504,6 +504,18 @@ jobs:
       # Haiku toolchain files) or whose configure fails is recorded with the
       # reason; its files are reported as not configurable here and do not
       # fail the census (owner, 2026-12-25: "Report, don't fail").
+      # The linux-arm64 build the census reads (its aarch64-only files: the outline-atomics helpers):
+      # a cross configure against Ubuntu's aarch64-linux-gnu C library and libstdc++, as the NUC
+      # host has them. The gf2 toolchain packages carry aarch64's compiler-rt, not a C library.
+      - name: The aarch64 cross C library
+        run: |
+          if [ ! -f /usr/aarch64-linux-gnu/include/stdio.h ]; then
+            { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends g++-aarch64-linux-gnu; } \
+              || echo "::warning::the census's linux-arm64 build: g++-aarch64-linux-gnu did not install"
+          fi
+          if [ -f /usr/aarch64-linux-gnu/include/stdio.h ]; then
+            echo "STXLIB_LINUX_ARM64_CROSS=/usr/aarch64-linux-gnu" >> "$GITHUB_ENV"
+          fi
       - name: Configure the builds the census reads
         env:
           STXLIB_EMSDK: ${{ runner.temp }}/emsdk

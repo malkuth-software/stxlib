@@ -1,9 +1,16 @@
 {
- "about": "The builds the tree census reads (census_builds.py configure). Each is configured only; selects: the words CMake's conditions select that build by (CMAKE_SYSTEM_NAME, STXLIB_HOST_FAMILY, WIN32, APPLE); requires: the inputs it needs from the environment.",
+ "about": "The builds the tree census reads (census_builds.py configure). Each is configured only; selects: the words CMake's conditions select that build by (CMAKE_SYSTEM_NAME, STXLIB_HOST_FAMILY, WIN32, APPLE); requires: the inputs it needs from the environment. Each build that configures is configured again with the settings that select sources it does not compile (census_builds.py, settings variants; variants: false turns that off).",
  "builds": [
   {"label": "linux-x64", "selects": ["linux", "glibc", "musl"],
    "cmake": ["-DCMAKE_BUILD_TYPE=Debug", "-DSTXLIB_TESTS=ON", "-DCMAKE_CXX_FLAGS=-stdlib=libc++",
              "-DCMAKE_EXE_LINKER_FLAGS=-stdlib=libc++", "-DCMAKE_SHARED_LINKER_FLAGS=-stdlib=libc++"]},
+  {"label": "linux-arm64", "selects": ["linux", "glibc", "musl", "aarch64", "arm64"],
+   "requires": ["STXLIB_LINUX_ARM64_CROSS"],
+   "requires_why": {"STXLIB_LINUX_ARM64_CROSS": "the aarch64-linux-gnu C library and libstdc++ a cross compile reads (Ubuntu's libc6-dev-arm64-cross and libstdc++-dev-arm64-cross, as the NUC has them; the census job installs g++-aarch64-linux-gnu and names /usr/aarch64-linux-gnu)"},
+   "cmake": ["-DCMAKE_BUILD_TYPE=Debug", "-DSTXLIB_TESTS=ON", "-DCMAKE_SYSTEM_NAME=Linux", "-DCMAKE_SYSTEM_PROCESSOR=aarch64",
+             "-DCMAKE_C_COMPILER_TARGET=aarch64-linux-gnu", "-DCMAKE_CXX_COMPILER_TARGET=aarch64-linux-gnu",
+             "-DCMAKE_ASM_COMPILER_TARGET=aarch64-linux-gnu", "-DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY",
+             "-DCMAKE_FIND_ROOT_PATH=$STXLIB_LINUX_ARM64_CROSS"]},
   {"label": "web", "selects": ["emscripten"], "toolchain": "cmake/emscripten.cmake",
    "requires": ["STXLIB_EMSDK"], "requires_why": {"STXLIB_EMSDK": "the pinned emsdk"},
    "environment_script": "$STXLIB_EMSDK/emsdk_env.sh",
