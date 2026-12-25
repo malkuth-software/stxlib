@@ -3,17 +3,17 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_CARBONCORE_ALIASES_H
 #define STXMAC_SDK_FRAMEWORKS_CARBONCORE_ALIASES_H
+#define __ALIASES__
 
 #include <stxmac/supplement.h>
 
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
+#ifndef __FILES__
+#include <stxmac/sdk/frameworks/CarbonCore/Files.h>
+#endif
 #include <Availability.h>
 #include <stxmac/sdk/include/os/availability.h>
-#ifdef __cplusplus
-extern "C" {
-#endif
-#define __AL_USE_OPAQUE_RECORD__ 1
-#ifdef __cplusplus
-}
-#endif
 
 #endif

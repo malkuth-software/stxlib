@@ -3,6 +3,7 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_CFNETWORK_CFHOST_H
 #define STXMAC_SDK_FRAMEWORKS_CFNETWORK_CFHOST_H
+#define __CFHOST__
 
 #include <stxmac/supplement.h>
 

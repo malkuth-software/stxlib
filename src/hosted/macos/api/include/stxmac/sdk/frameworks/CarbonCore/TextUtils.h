@@ -6,6 +6,18 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
+#ifndef __NUMBERFORMATTING__
+#include <stxmac/sdk/frameworks/CarbonCore/NumberFormatting.h>
+#endif
+#ifndef __STRINGCOMPARE__
+#include <stxmac/sdk/frameworks/CarbonCore/StringCompare.h>
+#endif
+#ifndef __DATETIMEUTILS__
+#include <stxmac/sdk/frameworks/CarbonCore/DateTimeUtils.h>
+#endif
 #include <Availability.h>
 
 #endif

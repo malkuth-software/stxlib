@@ -3,15 +3,28 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_OSSERVICES_OSSERVICES_H
 #define STXMAC_SDK_FRAMEWORKS_OSSERVICES_OSSERVICES_H
+#define __OSSERVICES__
 
 #include <stxmac/supplement.h>
 
+#ifndef __CARBONCORE__
+#include <stxmac/sdk/frameworks/CarbonCore/CarbonCore.h>
+#endif
 #include <stxmac/sdk/frameworks/OSServices/CSIdentity.h>
+#ifndef __CSIDENTITYAUTHORITY__
+#include <stxmac/sdk/frameworks/OSServices/CSIdentityAuthority.h>
+#endif
+#ifndef __CSIDENTITYBASE__
+#include <stxmac/sdk/frameworks/OSServices/CSIdentityBase.h>
+#endif
 #include <stxmac/sdk/frameworks/OSServices/CSIdentityQuery.h>
 #include <stxmac/sdk/frameworks/OSServices/IconStorage.h>
 #include <stxmac/sdk/frameworks/OSServices/Power.h>
 #include <stxmac/sdk/frameworks/OSServices/SecurityCore.h>
 #include <stxmac/sdk/frameworks/OSServices/WSMethodInvocation.h>
 #include <stxmac/sdk/frameworks/OSServices/WSProtocolHandler.h>
+#ifndef __WSTYPES__
+#include <stxmac/sdk/frameworks/OSServices/WSTypes.h>
+#endif
 
 #endif

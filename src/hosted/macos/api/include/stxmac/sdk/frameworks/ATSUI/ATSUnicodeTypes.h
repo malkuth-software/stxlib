@@ -3,9 +3,19 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_ATSUI_ATSUNICODETYPES_H
 #define STXMAC_SDK_FRAMEWORKS_ATSUI_ATSUNICODETYPES_H
+#define __ATSUNICODETYPES__
 
 #include <stxmac/supplement.h>
 
+#ifndef __ATSLAYOUTTYPES__
+#include <stxmac/sdk/frameworks/ATS/ATSLayoutTypes.h>
+#endif
+#ifndef __QUICKDRAW__
+#include <stxmac/sdk/frameworks/QD/Quickdraw.h>
+#endif
+#ifndef __ATSTYPES__
+#include <stxmac/sdk/frameworks/ATS/ATSTypes.h>
+#endif
 #include <AvailabilityMacros.h>
 
 #endif

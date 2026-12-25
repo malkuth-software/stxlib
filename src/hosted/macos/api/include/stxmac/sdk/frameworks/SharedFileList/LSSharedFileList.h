@@ -6,6 +6,12 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CARBONCORE__
+#include <stxmac/sdk/frameworks/CarbonCore/CarbonCore.h>
+#endif
+#ifndef __ICONSCORE__
+#include <stxmac/sdk/frameworks/LaunchServices/IconsCore.h>
+#endif
 #include <stxmac/sdk/frameworks/Security/Authorization.h>
 #include <stxmac/sdk/include/os/availability.h>
 

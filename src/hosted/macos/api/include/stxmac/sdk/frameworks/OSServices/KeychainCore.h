@@ -6,6 +6,21 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
+#ifndef __FILES__
+#include <stxmac/sdk/frameworks/CarbonCore/Files.h>
+#endif
+#ifndef __ALIASES__
+#include <stxmac/sdk/frameworks/CarbonCore/Aliases.h>
+#endif
+#ifndef __CODEFRAGMENTS__
+#include <stxmac/sdk/frameworks/CarbonCore/CodeFragments.h>
+#endif
+#ifndef __MACERRORS__
+#include <stxmac/sdk/frameworks/CarbonCore/MacErrors.h>
+#endif
 #include <stxmac/sdk/frameworks/Security/SecBase.h>
 #include <Availability.h>
 

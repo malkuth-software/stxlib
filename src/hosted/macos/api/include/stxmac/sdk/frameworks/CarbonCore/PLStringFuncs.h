@@ -6,6 +6,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
 #include <Availability.h>
 
 #endif

@@ -6,6 +6,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CORESERVICES__
+#include <CoreServices/CoreServices.h>
+#endif
 #include <stxmac/sdk/frameworks/HIServices/HIShape.h>
 #include <stxmac/sdk/frameworks/HIServices/Icons.h>
 #include <stxmac/sdk/frameworks/HIServices/InternetConfig.h>

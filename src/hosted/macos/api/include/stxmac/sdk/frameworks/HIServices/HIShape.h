@@ -3,6 +3,7 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_HISERVICES_HISHAPE_H
 #define STXMAC_SDK_FRAMEWORKS_HISERVICES_HISHAPE_H
+#define __HISHAPE__
 
 #include <stxmac/supplement.h>
 

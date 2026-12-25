@@ -3,6 +3,7 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_ATS_ATSDEFINES_H
 #define STXMAC_SDK_FRAMEWORKS_ATS_ATSDEFINES_H
+#define __ATSDEFINES__
 
 #include <stxmac/supplement.h>
 

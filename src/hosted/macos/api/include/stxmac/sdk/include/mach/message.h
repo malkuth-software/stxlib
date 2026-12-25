@@ -3,6 +3,7 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_INCLUDE_MACH_MESSAGE_H
 #define STXMAC_SDK_INCLUDE_MACH_MESSAGE_H
+#define _MACH_MESSAGE_H_
 
 #include <stxmac/supplement.h>
 

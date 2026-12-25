@@ -3,9 +3,19 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_CARBONCORE_DATETIMEUTILS_H
 #define STXMAC_SDK_FRAMEWORKS_CARBONCORE_DATETIMEUTILS_H
+#define __DATETIMEUTILS__
 
 #include <stxmac/supplement.h>
 
+#ifndef __CONDITIONALMACROS__
+#include <stxmac/sdk/include/ConditionalMacros.h>
+#endif
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
+#ifndef __UTCUTILS__
+#include <stxmac/sdk/frameworks/CarbonCore/UTCUtils.h>
+#endif
 #include <stxmac/sdk/frameworks/CoreFoundation/CFDate.h>
 #include <Availability.h>
 

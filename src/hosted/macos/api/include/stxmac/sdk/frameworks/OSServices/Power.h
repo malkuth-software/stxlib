@@ -6,6 +6,18 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
+#ifndef __MIXEDMODE__
+#include <stxmac/sdk/frameworks/CarbonCore/MixedMode.h>
+#endif
+#ifndef __MULTIPROCESSING__
+#include <stxmac/sdk/frameworks/CarbonCore/Multiprocessing.h>
+#endif
+#ifndef __MACERRORS__
+#include <stxmac/sdk/frameworks/CarbonCore/MacErrors.h>
+#endif
 #include <Availability.h>
 
 #endif

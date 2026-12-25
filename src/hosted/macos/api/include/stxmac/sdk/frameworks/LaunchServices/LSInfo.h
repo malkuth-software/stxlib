@@ -3,10 +3,14 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_LAUNCHSERVICES_LSINFO_H
 #define STXMAC_SDK_FRAMEWORKS_LAUNCHSERVICES_LSINFO_H
+#define __LSINFO__
 
 #include <stxmac/supplement.h>
 
 #include <stxmac/sdk/frameworks/LaunchServices/LSConstants.h>
+#ifndef __CARBONCORE__
+#include <stxmac/sdk/frameworks/CarbonCore/CarbonCore.h>
+#endif
 #include <Availability.h>
 #include <stxmac/sdk/frameworks/LaunchServices/LSInfoDeprecated.h>
 

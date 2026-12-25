@@ -6,6 +6,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CORESERVICES__
+#include <CoreServices/CoreServices.h>
+#endif
 #include <stdint.h>
 #include <stxmac/sdk/include/stdint.h>
 #include <AvailabilityMacros.h>

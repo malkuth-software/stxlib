@@ -3,9 +3,13 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_CARBONCORE_UTCUTILS_H
 #define STXMAC_SDK_FRAMEWORKS_CARBONCORE_UTCUTILS_H
+#define __UTCUTILS__
 
 #include <stxmac/supplement.h>
 
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
 #include <stxmac/sdk/frameworks/CarbonCore/MacErrors.h>
 #include <Availability.h>
 #include <stxmac/sdk/include/os/availability.h>

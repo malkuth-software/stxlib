@@ -3,9 +3,16 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_AE_APPLEEVENTS_H
 #define STXMAC_SDK_FRAMEWORKS_AE_APPLEEVENTS_H
+#define __APPLEEVENTS__
 
 #include <stxmac/supplement.h>
 
+#ifndef __CARBONCORE__
+#include <stxmac/sdk/frameworks/CarbonCore/CarbonCore.h>
+#endif
+#ifndef __AEDATAMODEL__
+#include <stxmac/sdk/frameworks/AE/AEDataModel.h>
+#endif
 #include <stxmac/sdk/include/os/availability.h>
 
 #endif

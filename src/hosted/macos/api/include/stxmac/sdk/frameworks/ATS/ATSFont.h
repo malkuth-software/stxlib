@@ -6,6 +6,15 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CORESERVICES__
+#include <CoreServices/CoreServices.h>
+#endif
+#ifndef __ATSDEFINES__
+#include <stxmac/sdk/frameworks/ATS/ATSDefines.h>
+#endif
+#ifndef __ATSTYPES__
+#include <stxmac/sdk/frameworks/ATS/ATSTypes.h>
+#endif
 #ifndef __SFNTTYPES__
 #include <stxmac/sdk/frameworks/ATS/SFNTTypes.h>
 #endif

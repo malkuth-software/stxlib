@@ -6,6 +6,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CARBONCORE__
+#include <stxmac/sdk/frameworks/CarbonCore/CarbonCore.h>
+#endif
 #include <stxmac/sdk/frameworks/OSServices/KeychainCore.h>
 
 #endif

@@ -3,6 +3,7 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_OSSERVICES_CSIDENTITYAUTHORITY_H
 #define STXMAC_SDK_FRAMEWORKS_OSSERVICES_CSIDENTITYAUTHORITY_H
+#define __CSIDENTITYAUTHORITY__
 
 #include <stxmac/supplement.h>
 

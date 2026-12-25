@@ -3,9 +3,13 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_CARBONCORE_TEXTCOMMON_H
 #define STXMAC_SDK_FRAMEWORKS_CARBONCORE_TEXTCOMMON_H
+#define __TEXTCOMMON__
 
 #include <stxmac/supplement.h>
 
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
 #include <Availability.h>
 
 #endif

@@ -6,10 +6,18 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CORESERVICES__
+#include <CoreServices/CoreServices.h>
+#endif
 #include <stxmac/sdk/frameworks/ColorSync/ColorSync.h>
 #include <stxmac/sdk/frameworks/PrintCore/PDEPluginInterface.h>
 #if !defined(__OBJC__)
 #include <stxmac/sdk/frameworks/PrintCore/PMDefinitions.h>
+#endif
+#ifndef __PMDEFINITIONS__
+#if defined(__OBJC__)
+#include <stxmac/sdk/frameworks/PrintCore/PMDefinitions.h>
+#endif
 #endif
 #include <stxmac/sdk/frameworks/PrintCore/PMCore.h>
 #include <stxmac/sdk/frameworks/PrintCore/PMPrintAETypes.h>

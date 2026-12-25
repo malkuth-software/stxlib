@@ -8,5 +8,8 @@
 
 #include <stxmac/sdk/frameworks/CFNetwork/CFNetworkDefs.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFStream.h>
+#ifndef __CFHTTPMESSAGE__
+#include <stxmac/sdk/frameworks/CFNetwork/CFHTTPMessage.h>
+#endif
 
 #endif

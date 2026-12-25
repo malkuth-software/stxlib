@@ -6,6 +6,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __MIXEDMODE__
+#include <stxmac/sdk/frameworks/CarbonCore/MixedMode.h>
+#endif
 #include <stxmac/sdk/frameworks/OSServices/WSTypes.h>
 #include <Availability.h>
 #include <Availability.h>

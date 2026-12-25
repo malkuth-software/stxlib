@@ -8,6 +8,9 @@
 
 #include <stddef.h>
 #include <sys/types.h>
+#ifndef __CORESERVICES__
+#include <CoreServices/CoreServices.h>
+#endif
 #include <AvailabilityMacros.h>
 
 #endif

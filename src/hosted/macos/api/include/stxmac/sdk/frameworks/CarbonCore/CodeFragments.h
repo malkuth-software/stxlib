@@ -3,10 +3,17 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_CARBONCORE_CODEFRAGMENTS_H
 #define STXMAC_SDK_FRAMEWORKS_CARBONCORE_CODEFRAGMENTS_H
+#define __CODEFRAGMENTS__
 
 #include <stxmac/supplement.h>
 
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
 #include <stxmac/sdk/frameworks/CoreFoundation/CFBundle.h>
+#ifndef __FILES__
+#include <stxmac/sdk/frameworks/CarbonCore/Files.h>
+#endif
 #include <stxmac/sdk/frameworks/CarbonCore/Multiprocessing.h>
 #include <Availability.h>
 

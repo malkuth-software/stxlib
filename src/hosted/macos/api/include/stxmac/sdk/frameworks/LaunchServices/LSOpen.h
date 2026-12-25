@@ -6,6 +6,15 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CARBONCORE__
+#include <stxmac/sdk/frameworks/CarbonCore/CarbonCore.h>
+#endif
+#ifndef __LSINFO__
+#include <stxmac/sdk/frameworks/LaunchServices/LSInfo.h>
+#endif
+#ifndef __AE__
+#include <stxmac/sdk/frameworks/AE/AE.h>
+#endif
 #include <Availability.h>
 #include <stxmac/sdk/frameworks/LaunchServices/LSOpenDeprecated.h>
 

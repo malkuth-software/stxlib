@@ -6,6 +6,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __APPLEEVENTS__
+#include <stxmac/sdk/frameworks/AE/AppleEvents.h>
+#endif
 #include <stxmac/sdk/include/os/availability.h>
 
 #endif

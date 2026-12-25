@@ -6,6 +6,18 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
+#ifndef __MACLOCALES__
+#include <stxmac/sdk/frameworks/CarbonCore/MacLocales.h>
+#endif
+#ifndef __TEXTCOMMON__
+#include <stxmac/sdk/frameworks/CarbonCore/TextCommon.h>
+#endif
+#ifndef __MIXEDMODE__
+#include <stxmac/sdk/frameworks/CarbonCore/MixedMode.h>
+#endif
 #include <stxmac/sdk/frameworks/CoreFoundation/CFCharacterSet.h>
 #include <Availability.h>
 #include <stxmac/sdk/include/os/availability.h>

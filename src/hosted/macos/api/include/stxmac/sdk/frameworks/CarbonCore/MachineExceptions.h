@@ -3,12 +3,19 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_CARBONCORE_MACHINEEXCEPTIONS_H
 #define STXMAC_SDK_FRAMEWORKS_CARBONCORE_MACHINEEXCEPTIONS_H
+#define __MACHINEEXCEPTIONS__
 
 #include <stxmac/supplement.h>
 #if defined(__x86_64__)
 #include <emmintrin.h>
 #endif
 
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
+#ifndef __MIXEDMODE__
+#include <stxmac/sdk/frameworks/CarbonCore/MixedMode.h>
+#endif
 #if defined(__x86_64__)
 #include <emmintrin.h>
 #include <stxmac/sdk/include/stdlib.h>

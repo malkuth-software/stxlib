@@ -6,7 +6,16 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CORESERVICES__
+#include <CoreServices/CoreServices.h>
+#endif
+#ifndef __QUICKDRAW__
+#include <stxmac/sdk/frameworks/QD/Quickdraw.h>
+#endif
 #include <stxmac/sdk/frameworks/CoreGraphics/CGContext.h>
+#ifndef __HISHAPE__
+#include <stxmac/sdk/frameworks/HIServices/HIShape.h>
+#endif
 #include <AvailabilityMacros.h>
 
 #endif

@@ -6,7 +6,19 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CORESERVICES__
+#include <CoreServices/CoreServices.h>
+#endif
 #include <CoreGraphics/CoreGraphics.h>
+#ifndef __ATS__
+#include <stxmac/sdk/frameworks/ATS/ATS.h>
+#endif
+#ifndef __AE__
+#include <stxmac/sdk/frameworks/AE/AE.h>
+#endif
+#ifndef __QUICKDRAW__
+#include <stxmac/sdk/frameworks/QD/Quickdraw.h>
+#endif
 #include <stxmac/sdk/frameworks/QD/Fonts.h>
 #include <stxmac/sdk/frameworks/ATSUI/ATSUnicode.h>
 

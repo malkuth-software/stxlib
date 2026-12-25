@@ -3,9 +3,13 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_CARBONCORE_MACERRORS_H
 #define STXMAC_SDK_FRAMEWORKS_CARBONCORE_MACERRORS_H
+#define __MACERRORS__
 
 #include <stxmac/supplement.h>
 
+#ifndef __CONDITIONALMACROS__
+#include <stxmac/sdk/include/ConditionalMacros.h>
+#endif
 #include <Availability.h>
 
 #endif
