@@ -210,6 +210,8 @@ class Graph:
         self.indirect: dict[str, str] = {}
         self.selections: dict[tuple, frozenset] = {}
         self.pending: list[tuple] = []
+        # {(file, line): (spelled, angled, directive)}: how the SDK writes each include (any reading).
+        self.spellings: dict[tuple, tuple] = {}
 
     def resolve(self, spelled: str, angled: bool, file: str, directive: str, target: Optional[str]) -> Optional[str]:
         target = target or self.learned.get(include_key(spelled, angled, file, directive))
@@ -322,6 +324,7 @@ def build_graph(listings: dict, locate: Optional[Callable] = None, canonical: Op
                     continue
                 if (line, target) not in edges:
                     edges.append((line, target))
+                graph.spellings.setdefault((file, line), (spelled, angled, directive))
             defines = list(listing.defines.get(file, []))
             graph.bodies.update(listing.bodies)
             if resource_name(file) and file in graph.includes:
@@ -1149,12 +1152,28 @@ def emitted_fragments(graphs: dict, placed: dict) -> set:
     return keep
 
 
-def include_lines(target: str, graph: Graph, keep: set, seen: Optional[set] = None) -> list:
+def public_name(graph: Graph, file: str, line: int, target: str) -> str:
+    """The public header an SDK include names, when we write a wrapper of it: the SDK's angled
+    `#include <math.h>` (or #import) whose target is the file that header resolves to. Our fragment
+    includes that name as the SDK writes it, so the include path resolves it as it resolves the
+    SDK's: libc++'s wrapper first in C++ (math.h, which then #include_next's ours), our wrapper
+    otherwise. '' for an include of an internal header (sys/_types/_size_t.h) and #include_next."""
+    spelled = graph.spellings.get((file, line))
+    if not spelled or not spelled[1] or spelled[2] not in ('include', 'import'):
+        return ''
+    return spelled[0] if graph.roots.get(spelled[0]) == target else ''
+
+
+def include_lines(target: str, graph: Graph, keep: set, seen: Optional[set] = None, file: str = '',
+                  line: int = 0) -> list:
     """The directives an include of `target` becomes: its fragment; for one of clang's headers, the
     header itself and the fragments of the SDK headers it reaches with #include_next (which our
     tree, holding no SDK, does not reach)."""
     if fragment_path(target):
-        return ['#include <%s>' % fragment_path(target)] if target in keep else []
+        if target not in keep:
+            return []
+        name = public_name(graph, file, line, target) if file else ''
+        return ['#include <%s>' % (name or fragment_path(target))]
     name = resource_name(target)
     if not name:
         return []
@@ -1280,7 +1299,7 @@ def fragment_text(file: str, graphs: dict, placed: dict, variant_blocks: dict, k
             continue
         for index, item in enumerate(items):
             if item[1] == 'include':
-                text = '\n'.join(include_lines(item[2], graphs[variant], keep))
+                text = '\n'.join(include_lines(item[2], graphs[variant], keep, file=file, line=item[0]))
                 if not text:
                     continue
             elif item[1] == 'define':

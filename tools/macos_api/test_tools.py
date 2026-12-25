@@ -1765,6 +1765,61 @@ class TreeAgreementTests(unittest.TestCase):
                 self.assertLess(command.index('/llvm/include/c++/v1'), command.index('/w/tree/include'))
 
 
+class PublicIncludeTests(unittest.TestCase):
+    """An SDK include of a header we write a wrapper of is written as the SDK writes it (<math.h>),
+    so the include path resolves it as it resolves the SDK's: libc++'s math.h first in C++."""
+
+    def tree(self, extra_math: str = '') -> dict:
+        import fragments
+        math = (SDK + 'math.h', [('code',)])
+        size_t = (SDK + 'sys/_types/_size_t.h', [('code',)])
+        cf = (SDK + 'cf.h', [('include', 'math.h', math), ('include', 'sys/_types/_size_t.h', size_t), ('code',)])
+        listings = {header: fragments.parse_listing(listing_text(tree))
+                    for header, tree in (('cf.h', cf), ('math.h', math))}
+        graph = fragments.build_graph(listings)
+        graphs = {variant: graph for variant in emit.VARIANTS}
+        built = model.Model()
+        for name, file in (('stxmac_math_t', 'math.h'), ('stxmac_size_t', 'sys/_types/_size_t.h'), ('stxmac_cf_t', 'cf.h')):
+            built.add({'kind': 'TypedefDecl', 'name': name, 'type': {'qualType': 'double'}}, SDK + file, 1)
+        blocks = emitted(built, {'stxmac_math_t', 'stxmac_size_t', 'stxmac_cf_t'})
+        files, placed, keep = fragments.render(graphs, blocks)
+        for header in ('cf.h', 'math.h'):
+            files['include/' + header] = fragments.wrapper_text(header, graphs, keep)
+        if extra_math:
+            path = 'include/stxmac/sdk/include/math.h'
+            files[path] = files[path].replace('\n#endif\n', '\n%s\n#endif\n' % extra_math)
+        return files
+
+    def test_a_public_target_is_included_by_its_public_name(self):
+        files = self.tree()
+        cf = files['include/stxmac/sdk/include/cf.h']
+        self.assertIn('#include <math.h>', cf)
+        # The negative control: an internal header has no wrapper; its fragment is included.
+        self.assertIn('#include <stxmac/sdk/include/sys/_types/_size_t.h>', cf)
+        self.assertNotIn('#include <stxmac/sdk/include/math.h>', cf)
+        self.assertIn('#include <stxmac/sdk/include/math.h>', files['include/math.h'])
+
+    @unittest.skipUnless(os.environ.get('STXMAC_LLVM_BIN'), 'set STXMAC_LLVM_BIN to LLVM 23.1.7 bin (the M4)')
+    def test_libcxx_math_after_a_fragment_that_includes_math(self):
+        # gen30's facts_check.mm: CoreFoundation's fragment included the math.h fragment directly,
+        # so libc++'s math.h never undefined isgreater; <complex.h> -> <cmath> then failed in
+        # __math/traits.h. Through <math.h> it compiles; a C unit reads the same headers alike.
+        llvm = os.environ['STXMAC_LLVM_BIN']
+        toolchain = probes.Toolchain(llvm + '/clang', '', '14.0', llvm)
+        # The SDK math.h's names libc++'s math.h reads (FP_NAN ...), and the macro it must undefine.
+        files = self.tree('#define FP_NAN 1\n#define FP_INFINITE 2\n#define FP_ZERO 3\n#define FP_NORMAL 4\n'
+                          '#define FP_SUBNORMAL 5\n#define isgreater(x, y) __builtin_isgreater((x), (y))')
+        # <cmath>, the part of complex.h's chain that failed (<complex> itself reads the whole C
+        # library, wide characters included, which this tree does not hold).
+        files['check/layout_check.cpp'] = '#include <cf.h>\n#include <cmath>\nstxmac_cf_t stxmac_v;\n'
+        files['check/layout_check.c'] = ('#include <cf.h>\n#include <math.h>\n'
+                                         'int stxmac_g(void) { return isgreater(1.0, 2.0); }\nstxmac_cf_t stxmac_v;\n')
+        with tempfile.TemporaryDirectory() as folder:
+            failures = generate.compile_tree(toolchain, ['arm64'], '15.4', files, pathlib.Path(folder) / 'tree',
+                                             b'#pragma once\n')
+        self.assertEqual(failures, [])
+
+
 class CheckOutputTests(unittest.TestCase):
     def test_a_failed_check_prints_the_first_differences(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1892,7 +1947,8 @@ class FragmentTests(unittest.TestCase):
         positions = [text.index(item) for item in ('typedef int before_t;', '#include <stxmac/sdk/include/b.h>',
                                                    'typedef b_t after_t;')]
         self.assertEqual(positions, sorted(positions))
-        self.assertIn('#include <stxmac/sdk/include/a.h>', files['include/stxmac/sdk/include/b.h'])
+        # b.h's `#include <a.h>` names a public header of ours: written as the SDK writes it.
+        self.assertIn('#include <a.h>', files['include/stxmac/sdk/include/b.h'])
         variant = emit.VARIANTS[0]
         self.assertEqual(fragments.reach_failures(graphs[variant], placed[variant], blocks[variant], ['a.h']), [])
         # The negative control: b_t's header placed before a.h's include of it (at the top) leaves
