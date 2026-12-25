@@ -6,10 +6,12 @@ the facts the probes observed (probes.py) and our own rules below. Apple's
 header text, macro bodies and inline function bodies are never read.
 
 Each variant (architecture x language) yields a set of blocks keyed by the
-declaration; `merge` orders the union of all variants' blocks by their
-dependencies and writes each block once, under a condition on the
-architecture (`__aarch64__`, `__x86_64__`) and the language (`__OBJC__`)
-where the variants' texts differ.
+declaration. Each block carries its sites: every SDK header and line that
+declares it (model.Model.sites, and the macro listings for macros), so that
+fragments.py writes it in the fragment of each header that declares it, in
+the header's order, under a condition on the architecture (`__aarch64__`,
+`__x86_64__`) and the language (`__OBJC__`) where the variants' texts
+differ. `merge` orders blocks by their dependencies alone.
 """
 
 import re
@@ -33,15 +35,26 @@ FORBIDDEN_TEXT = ('/Applications/', '.sdk/', 'unnamed struct', 'unnamed union', 
                   '(anonymous', 'Xcode', 'Copyright')
 
 
+# Kinds a header may repeat: a forward declaration, an extern function or variable, a typedef that
+# defines no tag. A macro repeats only under an #ifndef guard (fragments.repeat_failures).
+REPEATABLE = {'fwd-tag', 'fwd-class', 'fwd-protocol', 'function', 'variable', 'typedef'}
+
+
 class Block:
     def __init__(self, kind: str, name: str, text: str, deps: Iterable[tuple] = (), domain: str = 'system',
-                 framework: str = '') -> None:
+                 framework: str = '', sites: Iterable[tuple] = (), definition: bool = False) -> None:
         self.kind = kind
         self.name = name
         self.text = text
         self.deps = set(deps)
         self.domain = domain
         self.framework = framework
+        # [(SDK file, line, signature)]: where the SDK declares it; the signature is what every
+        # repeat must agree on.
+        self.sites = list(sites)
+        # A definition (a record, enum, class, protocol or category body, a typedef that defines its
+        # tag, an inline or static definition) is written once.
+        self.definition = definition
 
     @property
     def key(self) -> tuple:
@@ -245,7 +258,7 @@ class Resolver:
 # --- blocks of one variant --------------------------------------------------------------------------
 class Emitter:
     def __init__(self, model: model_module.Model, selection: model_module.Selection, facts: dict,
-                 arch: str, language: str, helpers: dict, forms: dict) -> None:
+                 arch: str, language: str, helpers: dict, forms: dict, macro_sites: Optional[dict] = None) -> None:
         self.model = model
         self.selection = selection
         self.facts = facts
@@ -253,13 +266,23 @@ class Emitter:
         self.language = language
         self.helpers = helpers
         self.forms = forms
+        # {macro name: [(file, line, body hash)]} from the macro listings (fragments.Graph).
+        self.macro_sites = macro_sites or {}
+        # With listings, a macro no header of this variant defines is not this variant's.
+        self.sited_macros = macro_sites is not None
         self.resolver = Resolver(model, selection)
         self.blocks: dict[tuple, Block] = {}
         self.gaps: list[str] = []
 
-    def add(self, block: Block) -> None:
+    def add(self, block: Block, sites: Optional[list] = None, definition: bool = False) -> None:
         block.deps.discard(block.key)
+        if sites is not None:
+            block.sites = list(sites)
+        block.definition = block.definition or definition
         self.blocks[block.key] = block
+
+    def sites(self, kind: str, key: str) -> list:
+        return list(self.model.sites.get((kind, key), []))
 
     def value(self, key: str):
         return self.facts['values'].get(key)
@@ -350,14 +373,16 @@ class Emitter:
         framework = lambda path: model_module.framework_of(path)  # noqa: E731
         for key in sorted(selection.records):
             record = model.records[key]
-            if record.name:
+            # Where the SDK names the tag before (or without) its definition: `struct stat;`.
+            if record.name and self.sites('fwd-tag', key):
                 self.add(Block('fwd-tag', key, '%s %s;' % (record.tag, record.name), (), domain(record.file),
-                               framework(record.file)))
+                               framework(record.file)), self.sites('fwd-tag', key))
         for name in sorted(selection.typedefs):
             if self.language == 'objc' and name in OBJC_BUILTIN_TYPES:
                 continue
             typedef = model.typedefs[name]
             tag_id = typedef['tag_id']
+            definition = True
             if ('record', tag_id) in self.resolver.inline_typedefs and self.resolver.inline_typedefs[('record', tag_id)] == name:
                 record = model.records_by_id[tag_id]
                 text = self.record_text(record, name)
@@ -368,25 +393,27 @@ class Emitter:
                 text = self.enum_text(enum, name)
                 deps = self.resolver.declared(enum['fixed'] or '')
             else:
+                definition = False
                 text = 'typedef %s;' % declarator(typedef['type'], name)
                 deps = self.resolver.declared(typedef['type'])
                 tags, _ = model_module.type_references(typedef['type'])
                 for tag, tag_name in tags:
                     if tag == 'enum' and tag_name in selection.enums:
                         deps.add(self.resolver.key_of(('enum', tag_name)))
-            self.add(Block('typedef', name, text, deps, domain(typedef['file']), framework(typedef['file'])))
+            self.add(Block('typedef', name, text, deps, domain(typedef['file']), framework(typedef['file'])),
+                     self.sites('typedef', name), definition)
         for key in sorted(selection.records):
             record = model.records[key]
             if not record.name:
                 continue
-            self.add(Block('record', key, self.record_text(record), self.record_deps(record) | {('fwd-tag', key)},
-                           domain(record.file), framework(record.file)))
+            self.add(Block('record', key, self.record_text(record), self.record_deps(record),
+                           domain(record.file), framework(record.file)), self.sites('record', key), True)
         for key in sorted(selection.enums):
             if ('enum', key) in self.resolver.inline_typedefs:
                 continue
             enum = model.enums[key]
             self.add(Block('enum', key, self.enum_text(enum), self.resolver.declared(enum['fixed'] or ''),
-                           domain(enum['file']), framework(enum['file'])))
+                           domain(enum['file']), framework(enum['file'])), self.sites('enum', key), True)
         for name in sorted(selection.functions):
             self.function_block(name)
         for name in sorted(selection.variables):
@@ -396,7 +423,10 @@ class Emitter:
         for name, classification in sorted(self.facts['macros'].items()):
             self.macro_block(name, classification)
         for name, form in sorted(self.forms.items()):
-            self.add(Block('form', name, form['text'], form.get('deps', ()), form.get('domain', 'system')))
+            if self.sited_macros and name not in self.macro_sites:
+                continue
+            self.add(Block('form', name, form['text'], form.get('deps', ()), form.get('domain', 'system')),
+                     self.macro_sites.get(name, []), True)
 
     def symbol_suffix(self, name: str) -> tuple[str, str]:
         """(asm label, weak attribute) of a C name on this architecture."""
@@ -424,14 +454,16 @@ class Emitter:
             else:
                 self.gaps.append('inline function %s: not exported and no helper' % name)
                 return
-            self.add(Block('function' if spelling in self.facts['exported'] else 'helper', name, text, deps,
-                           model_module.domain_of(function['file']), model_module.framework_of(function['file'])))
+            helper = spelling not in self.facts['exported']
+            self.add(Block('helper' if helper else 'function', name, text, deps,
+                           model_module.domain_of(function['file']), model_module.framework_of(function['file'])),
+                     self.sites('function', name), helper)
             return
         label, weak = self.symbol_suffix(name)
         attributes = ''.join(' __attribute__((%s))' % item for item in function['attributes'])
         text = 'extern %s%s%s%s;' % (function_declarator(function['type'], name), attributes, label, weak)
         self.add(Block('function', name, text, deps, model_module.domain_of(function['file']),
-                       model_module.framework_of(function['file'])))
+                       model_module.framework_of(function['file'])), self.sites('function', name))
 
     def variable_block(self, name: str) -> None:
         variable = self.model.variables[name]
@@ -455,7 +487,8 @@ class Emitter:
             label, weak = self.symbol_suffix(name)
             text = 'extern %s%s%s;' % (declarator(variable['type'], name), label, weak)
         self.add(Block('variable', name, text, deps, model_module.domain_of(variable['file']),
-                       model_module.framework_of(variable['file'])))
+                       model_module.framework_of(variable['file'])), self.sites('variable', name),
+                 variable['storage'] == 'static')
 
     # Objective-C ----------------------------------------------------------------------------------
     def member_lines(self, members: list, type_parameters: Iterable[str]) -> tuple[list, set]:
@@ -484,13 +517,18 @@ class Emitter:
             deps = set()
             for item in entry['type_parameters']:
                 deps |= self.resolver.declared(item['bound'])
-            self.add(Block('fwd-class', name, '@class %s%s;' % (name, type_parameter_text(entry['type_parameters'])),
-                           deps, model_module.domain_of(entry['file']),
-                           model_module.framework_of(entry['file'])))
+            # At each `@class` of the SDK's; a class only named, not written, at its definition's too.
+            sites = self.sites('fwd-class', name) + ([] if name in selection.classes else self.sites('class', name))
+            if sites:
+                self.add(Block('fwd-class', name, '@class %s%s;' % (name, type_parameter_text(entry['type_parameters'])),
+                               deps, model_module.domain_of(entry['file']),
+                               model_module.framework_of(entry['file'])), sites)
         for name in sorted(selection.forward_protocols | selection.protocols):
             entry = model.protocols.get(name, {'file': ''})
-            self.add(Block('fwd-protocol', name, '@protocol %s;' % name, (), model_module.domain_of(entry['file']),
-                           model_module.framework_of(entry['file'])))
+            sites = self.sites('fwd-protocol', name) + ([] if name in selection.protocols else self.sites('protocol', name))
+            if sites:
+                self.add(Block('fwd-protocol', name, '@protocol %s;' % name, (), model_module.domain_of(entry['file']),
+                               model_module.framework_of(entry['file'])), sites)
         for name in sorted(selection.protocols):
             entry = model.protocols[name]
             adopted = [item for item in entry['protocols'] if item in selection.protocols]
@@ -499,7 +537,7 @@ class Emitter:
             text = '\n'.join([head, '@optional'] + members + ['@end'])
             deps |= {('protocol', item) for item in adopted}
             self.add(Block('protocol', name, text, deps, model_module.domain_of(entry['file']),
-                           model_module.framework_of(entry['file'])))
+                           model_module.framework_of(entry['file'])), self.sites('protocol', name), True)
         for name in sorted(selection.classes - {'Protocol'}):
             entry = model.classes[name]
             parameters = [item['name'] for item in entry['type_parameters']]
@@ -521,34 +559,40 @@ class Emitter:
                 prefix.append('__attribute__((weak_import))')
             text = '\n'.join(prefix + [head] + members + ['@end'])
             self.add(Block('class', name, text, deps, model_module.domain_of(entry['file']),
-                           model_module.framework_of(entry['file'])))
-        grouped: dict[tuple, dict] = {}
+                           model_module.framework_of(entry['file'])), self.sites('class', name), True)
+        # One category of ours per category of the SDK's, in its header at its line: a later category of
+        # a header may use what the header declares between the two.
         for index in sorted(selection.categories):
             category = model.categories[index]
             if category['class'] not in selection.classes:
                 continue
-            group_key = (category['class'], model_module.framework_of(category['file']) or 'System')
-            group = grouped.setdefault(group_key, {'members': [], 'protocols': [], 'file': category['file']})
-            group['members'].extend(selection.members.get(('category', index), []))
-            for item in category['protocols']:
-                if item in selection.protocols and item not in group['protocols']:
-                    group['protocols'].append(item)
-        for (class_name, framework_name), group in sorted(grouped.items()):
-            if not group['members'] and not group['protocols']:
+            chosen = dedupe_members(selection.members.get(('category', index), []))
+            protocols = [item for item in category['protocols'] if item in selection.protocols]
+            if not chosen and not protocols:
                 continue
-            owner = model.classes[class_name]
-            members, deps = self.member_lines(dedupe_members(group['members']),
-                                              [item['name'] for item in owner['type_parameters']])
+            owner = model.classes[category['class']]
+            members, deps = self.member_lines(chosen, [item['name'] for item in owner['type_parameters']])
             parameters = ', '.join(item['name'] for item in owner['type_parameters'])
-            head = '@interface %s%s (Stxmac%s)' % (class_name, '<%s>' % parameters if parameters else '', framework_name)
-            if group['protocols']:
-                head += ' <%s>' % ', '.join(group['protocols'])
-            deps |= {('protocol', item) for item in group['protocols']} | {('class', class_name)}
-            self.add(Block('category', '%s@%s' % (class_name, framework_name), '\n'.join([head] + members + ['@end']),
-                           deps, model_module.domain_of(group['file']), framework_name))
+            label = category['name'] or 'Extension%d' % category.get('line', 0)
+            head = '@interface %s%s (Stxmac%s)' % (category['class'], '<%s>' % parameters if parameters else '', label)
+            if protocols:
+                head += ' <%s>' % ', '.join(protocols)
+            deps |= {('protocol', item) for item in protocols} | {('class', category['class'])}
+            key = '%s@%s:%d' % (category['class'], model_module.header_name(category['file']), category.get('line', 0))
+            self.add(Block('category', key, '\n'.join([head] + members + ['@end']), deps,
+                           model_module.domain_of(category['file']), model_module.framework_of(category['file'])),
+                     [(category['file'], category.get('line', 0), '')], True)
 
     # Macros -----------------------------------------------------------------------------------------
     def macro_block(self, name: str, classification: dict) -> None:
+        if self.sited_macros and name not in self.macro_sites:
+            return
+        before = set(self.blocks)
+        self.macro_block_text(name, classification)
+        for key in set(self.blocks) - before:
+            self.blocks[key].sites = list(self.macro_sites.get(name, []))
+
+    def macro_block_text(self, name: str, classification: dict) -> None:
         kind = classification['kind']
         domain = classification.get('domain', 'system')
         value = self.value('macro:' + name)

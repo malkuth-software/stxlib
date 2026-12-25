@@ -6,6 +6,10 @@ writes leaves the Mac; the generator keeps only the facts parsed here:
 
 - `ast_dump`: clang's JSON AST of the umbrella unit, per architecture and
   language (Objective-C++ and C++), streamed through ast_stream.py.
+- `include_listings`: per public header, its include directives (with the
+  lines they stand at and the files they enter) and its macro definitions
+  (names and a hash of each body), from `-E -dD -dI` of a unit that includes
+  that header alone (fragments.parse_listing).
 - `macro_names`: the names of the macros the SDK headers define, with the
   header each comes from and whether it takes arguments (`-E -dD`; only the
   name, the argument flag and the line marker are read).
@@ -177,6 +181,30 @@ def macro_names(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: p
     run([toolchain.clangxx] + toolchain.compile_flags(arch, 'objc') + ['-E', '-dD', str(umbrella)],
         stdout_path=out)
     return parse_macro_definitions(out.read_text(encoding='utf-8', errors='replace'))
+
+
+def include_listings(toolchain: Toolchain, arch: str, language: str, headers: Iterable[str], work: pathlib.Path,
+                     parse, prelude: str = '') -> dict:
+    """{header: parse(listing)} of a unit that includes only that header (after `prelude`, our own
+    lines), preprocessed with its include directives and macro definitions shown (`-E -dD -dI`).
+    The parser keeps line markers, directive names and lines, and macro names with a hash of each
+    body; the listing itself is deleted."""
+    def one(entry: tuple):
+        index, header = entry
+        stem = 'listing-%s-%s-%d' % (arch, language, index)
+        source = work / (stem + '.mm')
+        out = work / (stem + '.txt')
+        source.write_text(prelude + '#include <%s>\n' % header, encoding='utf-8')
+        run([toolchain.clangxx] + toolchain.compile_flags(arch, language) + ['-E', '-dD', '-dI', str(source)],
+            stdout_path=out)
+        parsed = parse(out.read_text(encoding='utf-8', errors='replace'))
+        source.unlink()
+        out.unlink()
+        return parsed
+    listed = sorted(headers)
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        parsed = list(pool.map(one, enumerate(listed)))
+    return dict(zip(listed, parsed))
 
 
 def failing_lines(stderr: str, source_name: str) -> set:

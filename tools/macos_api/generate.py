@@ -10,14 +10,19 @@ the probes link), `roots.txt` (scan.py: the headers our sources include and
 the identifiers they use), and the SDK on this Mac, which only the probes
 read (probes.py). Outputs, under `src/hosted/macos/api/`:
 
-- `include/stxmac/system.h`: the C library, POSIX, Mach, dyld, libdispatch,
-  Blocks and Objective-C runtime declarations our sources use;
-- `include/stxmac/frameworks.h`: CoreFoundation, CoreGraphics, CoreText,
-  CoreVideo, QuartzCore, IOKit, Foundation, AppKit and the other frameworks'
-  declarations our sources use (includes system.h);
+- `include/stxmac/sdk/<header>`: one fragment per SDK header that declares
+  something our sources use (fragments.py): that header's declarations, in
+  its order, and the fragments of the headers it includes, at the lines it
+  includes them. `include/` for usr/include, `frameworks/<Name>/` for a
+  framework's Headers;
 - `include/<header>`: one header per SDK header name our sources include
-  (`unistd.h`, `AppKit/AppKit.h`, ...), each including system.h or
-  frameworks.h, so the sources compile unchanged;
+  (`unistd.h`, `AppKit/AppKit.h`, ...), each including the fragment of the
+  SDK file it names, so a unit sees exactly the names the SDK's header
+  declares and the sources compile unchanged;
+- `include/stxmac/system.h`, `include/stxmac/frameworks.h`: umbrellas that
+  include every public header's fragment (the C library, POSIX, Mach, dyld,
+  libdispatch, Blocks and the Objective-C runtime; the frameworks), for the
+  checks and for code of ours that wants them all;
 - `install_names.json`: each symbol's library install name per architecture,
   and each library's versions (link by name: tools/macos_api/link_by_name.py);
 - `frameworks/<Name>.framework/INSTALL_NAME`: the framework's install name, a
@@ -51,11 +56,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from typing import Iterable
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import ast_stream  # noqa: E402
 import emit  # noqa: E402
+import fragments  # noqa: E402
 import model as model_module  # noqa: E402
 import probes  # noqa: E402
 import scan  # noqa: E402
@@ -466,6 +473,8 @@ class Run:
         self.selections: dict[tuple, model_module.Selection] = {}
         self.facts: dict[str, dict] = {}
         self.fact_lines: dict[str, list] = {}
+        self.graphs: dict[tuple, fragments.Graph] = {}
+        self.fragment_failures: list[str] = []
 
     @property
     def link_flags(self) -> list:
@@ -487,18 +496,51 @@ class Run:
         for header in sorted(set(existing) - set(self.headers)):
             self.report.append('header %s: a part of another header, not included by itself' % header)
         self.umbrella = self.work / 'umbrella.h'
-        self.umbrella.write_text(probes.umbrella_text(
-            self.headers, probes.self_contained(self.toolchain, self.headers, self.work, 'plain')), encoding='utf-8')
+        self.plain_headers = probes.self_contained(self.toolchain, self.headers, self.work, 'plain')
+        self.umbrella.write_text(probes.umbrella_text(self.headers, self.plain_headers), encoding='utf-8')
         for arch, language in emit.VARIANTS:
             dump = probes.ast_dump(self.toolchain, arch, 'objc' if language == 'objc' else 'plain',
                                    self.umbrella, self.work / 'ast.json')
             text = dump.read_text(encoding='utf-8', errors='replace')
             built = model_module.Model()
-            for node, file in ast_stream.iter_nodes(text, model_module.Model.wants):
-                built.add(node, file)
+            for node, file, line in ast_stream.iter_located(text, model_module.Model.wants):
+                built.add(node, file, line)
             del text
             dump.unlink()
             self.models[(arch, language)] = built
+            self.graphs[(arch, language)] = self.include_graph(arch, language)
+
+    def variant_headers(self, language: str) -> list:
+        """The public headers a unit of this language includes (the umbrella's)."""
+        return sorted(self.headers if language == 'objc' else self.plain_headers)
+
+    def include_graph(self, arch: str, language: str) -> fragments.Graph:
+        """The SDK's include graph and macro definitions for one variant, from each public header's
+        own listing."""
+        listings = probes.include_listings(self.toolchain, arch, language, self.variant_headers(language), self.work,
+                                           fragments.parse_listing)
+        graph = fragments.build_graph(listings, self.locate)
+        self.report.extend('%s on %s %s' % (note, arch, language) for note in graph.notes)
+        return graph
+
+    def locate(self, spelled: str, angled: bool, includer: str, directive: str):
+        """The SDK file a skipped directive names, by the SDK's search order: the includer's folder
+        for a quoted name, usr/include, then a framework's Headers. An #include_next is left
+        unresolved (reported)."""
+        if directive == 'include_next':
+            return None
+        root = pathlib.Path(self.sdk)
+        candidates = [] if angled else [includer.rsplit('/', 1)[0] + '/' + spelled]
+        candidates.append(str(root / 'usr/include' / spelled))
+        if '/' in spelled:
+            framework, rest = spelled.split('/', 1)
+            candidates.append(str(root / 'System/Library/Frameworks' / (framework + '.framework') / 'Headers' / rest))
+            candidates += sorted(str(path) for path in (root / 'System/Library/Frameworks').glob(
+                '*.framework/Frameworks/%s.framework/Headers/%s' % (framework, rest)))
+        for candidate in candidates:
+            if pathlib.Path(candidate).is_file():
+                return candidate
+        return None
 
     # --- 2. the macros ------------------------------------------------------------------------------
     def classify_macros(self) -> None:
@@ -1247,20 +1289,24 @@ class Run:
                         continue
                     item['path'] = path
                 facts['macros'][name] = item
+            graph = self.graphs[(arch, language)]
             emitter = emit.Emitter(self.models[(arch, language)], self.selections[(arch, language)], facts, arch,
-                                   language, self.helper_table(arch, language), self.forms(arch, language))
+                                   language, self.helper_table(arch, language), self.forms(arch, language),
+                                   fragments.macro_sites(graph))
             emitter.build()
             variant_blocks[(arch, language)] = emitter.blocks
             gaps.update(emitter.gaps)
         self.report.extend(sorted(gaps))
-        merged = emit.merge(variant_blocks)
-        files = {}
-        files['include/stxmac/system.h'] = header_text('STXMAC_SYSTEM_H', 'system', merged['system'], [])
-        files['include/stxmac/frameworks.h'] = header_text('STXMAC_FRAMEWORKS_H', 'frameworks', merged['frameworks'],
-                                                           ['stxmac/system.h'])
+        files, placed, keep = fragments.render(self.graphs, variant_blocks)
+        self.fragment_failures = self.fragment_guards(variant_blocks, placed)
+        files['include/stxmac/system.h'] = umbrella_header('STXMAC_SYSTEM_H', 'system', self.domain_headers('system'),
+                                                           self.plain_headers, [])
+        files['include/stxmac/frameworks.h'] = umbrella_header('STXMAC_FRAMEWORKS_H', 'frameworks',
+                                                               self.domain_headers('frameworks'), self.plain_headers,
+                                                               ['stxmac/system.h'])
         for header in self.headers:
-            domain = 'frameworks' if self.header_domain(header) == 'frameworks' else 'system'
-            files['include/' + header] = assert_text() if header == 'assert.h' else wrapper_text(header, domain)
+            wrapper = fragments.wrapper_text(header, self.graphs, keep)
+            files['include/' + header] = assert_text(wrapper) if header == 'assert.h' else wrapper
         files['install_names.json'] = json.dumps(self.install_table(), indent=1, sort_keys=True) + '\n'
         for framework, path in sorted(self.install_table()['frameworks'].items()):
             files['frameworks/%s.framework/INSTALL_NAME' % framework] = path + '\n'
@@ -1273,6 +1319,55 @@ class Run:
             if path.startswith('include/') or path.startswith('check/'):
                 emit.check_text(text)
         return files
+
+    def domain_headers(self, domain: str) -> list:
+        return sorted(header for header in self.headers if self.header_domain(header) == domain)
+
+    def fragment_guards(self, variant_blocks: dict, placed: dict) -> list:
+        """The fragments' guards over every variant (fragments.py): repeats the SDK does not make or
+        that differ, dependencies a public header does not reach first, blocks no header declares."""
+        failures = set()
+        for variant in emit.VARIANTS:
+            blocks = variant_blocks[variant]
+            graph = self.graphs[variant]
+            arch, language = variant
+            guarded = self.macro_guards(variant, blocks)
+            for line in fragments.repeat_failures(blocks, guarded):
+                failures.add('%s (%s %s)' % (line, arch, language))
+            for line in fragments.reach_failures(graph, placed[variant], blocks, self.variant_headers(language)):
+                failures.add('%s (%s %s)' % (line, arch, language))
+            for line in fragments.unsited(graph, blocks):
+                failures.add('%s: no SDK header %s reaches declares it (%s %s)'
+                             % (line, 'a public header' if language == 'objc' else 'a C++ unit', arch, language))
+        return sorted(failures)
+
+    def macro_guards(self, variant: tuple, blocks: dict) -> dict:
+        """{(macro, file): whether the file's definition stands under an #ifndef of the macro}, for the
+        macros we write that more than one header defines: each header's own listing again, after
+        our definition of the macro. A guarded definition is then skipped; an unguarded one is
+        read (and redefines it)."""
+        arch, language = variant
+        graph = self.graphs[variant]
+        asked: dict[str, set] = {}
+        repeated = {block.name: block for block in blocks.values()
+                    if block.kind in fragments.MACRO_KINDS and len(fragments.first_sites(block)) > 1}
+        for block in repeated.values():
+            for file in fragments.first_sites(block):
+                supplier = graph.supplier.get(file)
+                if supplier:
+                    asked.setdefault(supplier, set()).add(block.name)
+        guarded = {}
+        for header, names in sorted(asked.items()):
+            prelude = ''.join('#define %s stxmac_defined_first\n' % name for name in sorted(names))
+            listing = probes.include_listings(self.toolchain, arch, language, [header], self.work,
+                                              fragments.parse_listing, prelude)[header]
+            for name in names:
+                for file in fragments.first_sites(repeated[name]):
+                    if graph.supplier.get(file) != header:
+                        continue
+                    defined = any(item[1] == name for item in listing.defines.get(file, []))
+                    guarded[(name, file)] = file in listing.entered and not defined
+        return guarded
 
     def header_domain(self, header: str) -> str:
         if (pathlib.Path(self.sdk) / 'usr/include' / header).is_file():
@@ -1647,39 +1742,35 @@ def classify_text(name: str, form: dict, observed: bytes) -> str:
     return '#ifndef __cplusplus\n#define %s(stxmac_x) %s(stxmac_x)\n#endif' % (name, form['builtin'])
 
 
-def header_text(guard: str, domain: str, chunks: list, includes: list) -> str:
+def umbrella_header(guard: str, domain: str, headers: list, plain: Iterable[str], includes: list) -> str:
+    """system.h or frameworks.h: every public header of the domain, those that hold Objective-C
+    in Objective-C only (the probes' umbrella order)."""
     what = {'system': 'the C library, POSIX, Mach, dyld, libdispatch, Blocks and the Objective-C runtime',
             'frameworks': 'the macOS frameworks'}[domain]
-    lines = ['/* STXlib\'s declarations of %s, as GUI.Forms and STXlib use them on macOS.' % what,
-             '   Generated by tools/macos_api/generate.py from facts observed on a Mac (GENERATION.json);',
-             '   regenerate, do not edit. */',
-             '#ifndef %s' % guard, '#define %s' % guard, '',
-             '#include <stddef.h>', '#include <stdint.h>', '#include <stdarg.h>', '#include <stdbool.h>',
-             '#include <stxmac/supplement.h>']
-    lines.extend('#include <%s>' % item for item in includes)
-    if any('__m128' in chunk for chunk in chunks):
-        lines += ['#if defined(__x86_64__)', '#include <emmintrin.h>', '#endif']
-    lines += ['', '#ifdef __cplusplus', 'extern "C" {', '#endif', '']
-    for chunk in chunks:
-        lines.append(chunk)
-        lines.append('')
-    lines += ['#ifdef __cplusplus', '}', '#endif', '', '#endif']
+    plain = set(plain)
+    lines = ['/* STXlib\'s declarations of %s,' % what,
+             '   as GUI.Forms and STXlib use them on macOS: every public header of ours. Generated by',
+             '   tools/macos_api/generate.py from facts observed on a Mac (GENERATION.json); regenerate, do not edit. */',
+             '#ifndef %s' % guard, '#define %s' % guard, '']
+    lines += ['#include <%s>' % item for item in includes]
+    lines += ['#include <%s>' % header for header in headers if header in plain and header != 'assert.h']
+    objc = [header for header in headers if header not in plain and header != 'assert.h']
+    if objc:
+        lines += ['#ifdef __OBJC__'] + ['#include <%s>' % header for header in objc] + ['#endif']
+    lines += ['', '#endif']
     return '\n'.join(lines) + '\n'
 
 
-def wrapper_text(header: str, domain: str) -> str:
-    return ('/* <%s>: STXlib\'s macOS declarations. Generated by tools/macos_api/generate.py; do not edit. */\n'
-            '#pragma once\n#include <stxmac/%s.h>\n' % (header, domain))
-
-
-def assert_text() -> str:
-    """<assert.h>, which C defines to follow NDEBUG at each inclusion; before C23 it is where C finds static_assert."""
+def assert_text(wrapper: str) -> str:
+    """<assert.h>, which C defines to follow NDEBUG at each inclusion; before C23 it is where C finds
+    static_assert. Its declarations are its fragment's (the wrapper's include)."""
+    includes = '\n'.join(line for line in wrapper.split('\n') if line.startswith('#') and line != '#pragma once')
     return ('/* <assert.h>: STXlib\'s macOS declarations. Generated by tools/macos_api/generate.py; do not edit. */\n'
-            '#include <stxmac/system.h>\n#undef assert\n#ifdef NDEBUG\n#define assert(condition) ((void)0)\n#else\n'
+            '%s\n#undef assert\n#ifdef NDEBUG\n#define assert(condition) ((void)0)\n#else\n'
             '#define assert(condition) \\\n'
             '    ((condition) ? (void)0 : __assert_rtn(__func__, __FILE__, __LINE__, #condition))\n#endif\n'
             '#if !defined(__cplusplus) && (!defined(__STDC_VERSION__) || __STDC_VERSION__ < 202311L)\n'
-            '#define static_assert _Static_assert\n#endif\n')
+            '#define static_assert _Static_assert\n#endif\n' % includes)
 
 
 def write_tree(out: pathlib.Path, files: dict) -> None:
@@ -1694,8 +1785,8 @@ def generation_record(run_: 'Run', files: dict, command: list) -> dict:
     commit = capture(['git', '-C', str(root), 'rev-parse', 'HEAD'])
     dirty = bool(capture(['git', '-C', str(root), 'status', '--porcelain', '--', 'tools/macos_api']))
     inputs = {}
-    for name in sorted(['PIN.json', 'roots.txt', 'sources.json', 'ast_stream.py', 'emit.py', 'generate.py',
-                        'model.py', 'probes.py', 'scan.py']):
+    for name in sorted(['PIN.json', 'roots.txt', 'sources.json', 'ast_stream.py', 'emit.py', 'fragments.py',
+                        'generate.py', 'model.py', 'probes.py', 'scan.py']):
         inputs['tools/macos_api/' + name] = sha256((HERE / name).read_bytes())
     outputs = {path: sha256(text.encode('utf-8')) for path, text in sorted(files.items())}
     # The SDK's own record of the system it describes; xcrun knows only the selected Xcode's SDKs.
@@ -1726,24 +1817,30 @@ def generate(root: pathlib.Path, work: pathlib.Path, sdk: str) -> tuple['Run', d
 
 
 MACRO_DEFINITION = re.compile(r'^#\s*define\s+([A-Za-z_][A-Za-z0-9_]*)', re.MULTILINE)
-# The two headers whose macros a run must keep (lost_macros).
+# The umbrellas: every fragment, read through them in the order a unit reads them.
 KEPT_HEADERS = ('include/stxmac/system.h', 'include/stxmac/frameworks.h')
+
+
+def kept_paths(files: dict) -> list:
+    """The generated headers of ours whose macros a run must keep (lost_macros): the umbrellas and
+    every fragment."""
+    return sorted(path for path in files if path.startswith('include/stxmac/') and not path.endswith('/supplement.h'))
 EMPTY_TYPE = re.compile(r'^macro ([A-Za-z_][A-Za-z0-9_]*): type , not a value we spell$')
 # A line that only names a class (the emitter's gap for a class it could not write): no reason.
 BARE_CLASS = re.compile(r'^macro ([A-Za-z_][A-Za-z0-9_]*): [a-z][a-z-]*$')
 
 
 def lost_macros(previous: dict, files: dict, report: list, tokens: set) -> list:
-    """Macros the previous tree's system.h and frameworks.h define that the new ones do not, with no
+    """Macros the previous tree's headers of ours (stxmac/, fragments included) define that the new ones do not, with no
     reason: no report line names them (an empty type, a failed probe, and a bare class such as
     `macro M: object`, are no reason), and our sources
     still use them. A run that loses one fails, naming them."""
     before = set()
-    for path in KEPT_HEADERS:
-        before |= set(MACRO_DEFINITION.findall(previous.get(path, '')))
+    for path in kept_paths(previous):
+        before |= set(MACRO_DEFINITION.findall(previous[path]))
     after = set()
-    for path in KEPT_HEADERS:
-        after |= set(MACRO_DEFINITION.findall(files.get(path, '')))
+    for path in kept_paths(files):
+        after |= set(MACRO_DEFINITION.findall(files[path]))
     reasoned = set()
     word = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
     for line in report:
@@ -1760,12 +1857,14 @@ BY_VALUE_FIELD = re.compile(r'^\s+(?:const |volatile )*(struct|union) ([A-Za-z_]
 
 
 def incomplete_fields(files: dict) -> list:
-    """Fields of the emitted system.h and frameworks.h (read in that order, as frameworks.h
-    includes system.h) whose type is a tagged record by value that no earlier text defines:
-    `struct eproc kp_eproc;` with no `struct eproc {` before it. A run that writes one fails."""
+    """Fields of the emitted headers, read through system.h and frameworks.h as a unit reads them
+    (each fragment once, where it is first included), whose type is a tagged record by value that
+    no earlier text defines: `struct eproc kp_eproc;` with no `struct eproc {` before it. A run that
+    writes one fails."""
     defined, missing = set(), []
+    seen: set = set()
     for path in KEPT_HEADERS:
-        for line in files.get(path, '').splitlines():
+        for line in fragments.flatten(files, path, seen).splitlines():
             head = RECORD_HEAD.match(line)
             if head:
                 defined.add('%s %s' % (head.group(1), head.group(2)))
@@ -1797,7 +1896,10 @@ def main() -> int:
     pin = json.loads((HERE / 'PIN.json').read_text(encoding='utf-8'))
     run_, files = generate(root, work, arguments.sdk or pin['sdk'])
     out = root / pin['output']
-    previous = {path: (out / path).read_text(encoding='utf-8') for path in KEPT_HEADERS if (out / path).is_file()}
+    previous = {}
+    if (out / 'include/stxmac').is_dir():
+        for path in sorted((out / 'include/stxmac').rglob('*.h')):
+            previous[str(path.relative_to(out))] = path.read_text(encoding='utf-8')
     lost = lost_macros(previous, files, run_.report, run_.tokens)
     if lost:
         print('generate: %d macros the previous tree emitted are gone with no reason in the report: %s'
@@ -1807,6 +1909,10 @@ def main() -> int:
     if unmeasured:
         print('generate: %d emitted records have no layout facts (their probes did not compile):\n  %s'
               % (len(unmeasured), '\n  '.join(unmeasured)), file=sys.stderr)
+        return 1
+    if run_.fragment_failures:
+        print('generate: %d fragment guards failed (a name where the SDK does not declare it, or out of order):\n  %s'
+              % (len(run_.fragment_failures), '\n  '.join(run_.fragment_failures)), file=sys.stderr)
         return 1
     incomplete = incomplete_fields(files)
     if incomplete:

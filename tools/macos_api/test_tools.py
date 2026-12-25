@@ -15,6 +15,7 @@ import json
 import math
 import pathlib
 import os
+import re
 import struct
 import subprocess
 import sys
@@ -697,6 +698,206 @@ class FormTests(unittest.TestCase):
 
     def test_no_form_for_arithmetic(self):
         self.assertIsNone(generate.solve_field_function([(x * 3) & 0xffff for x in range(65536)]))
+
+
+SDK = '/sdk/usr/include/'
+
+
+def listing_text(tree: tuple) -> str:
+    """A `-E -dD -dI` listing of a unit that includes one header. `tree` is (path, items); an item is
+    ('include', spelled, subtree or None for a skipped file), ('define', name, body) or ('code',):
+    each item stands on its own line, numbered from 1 in its file."""
+    lines = ['# 1 "/w/listing.mm"', '# 1 "<built-in>" 1', '# 1 "<built-in>" 3', '# 1 "<command line>" 1',
+             '# 1 "<built-in>" 2', '# 1 "/w/listing.mm" 2']
+
+    def write(path: str, items: list) -> None:
+        for index, item in enumerate(items):
+            if item[0] == 'include':
+                lines.append('#include <%s> /* clang -E -dI */' % item[1])
+                if item[2] is not None:
+                    lines.append('# 1 "%s" 1 3 4' % item[2][0])
+                    write(*item[2])
+                    lines.append('# %d "%s" 2 3 4' % (index + 2, path))
+            elif item[0] == 'define':
+                lines.append('#define %s %s' % (item[1], item[2]))
+            else:
+                lines.append('int stxmac_code;')
+
+    lines.append('#include <%s> /* clang -E -dI */' % tree[0].rsplit('/include/', 1)[-1])
+    lines.append('# 1 "%s" 1 3 4' % tree[0])
+    write(*tree)
+    lines.append('# 2 "/w/listing.mm" 2')
+    return '\n'.join(lines) + '\n'
+
+
+FACTS = {'values': {}, 'macros': {}, 'canonical': {}, 'spellings': {}, 'weak': set(), 'exported': set()}
+
+
+def emitted(built: model.Model, tokens: set, macro_sites: dict = None) -> dict:
+    """{variant: blocks} of one model, the same in every variant."""
+    selection = model.select(built, tokens)
+    blocks = {}
+    for variant in emit.VARIANTS:
+        emitter = emit.Emitter(built, selection, FACTS, variant[0], variant[1], {}, {}, macro_sites)
+        emitter.build()
+        blocks[variant] = emitter.blocks
+    return blocks
+
+
+def visible(files: dict, path: str) -> set:
+    """The typedef, tag and function names a unit that includes `path` reads."""
+    import fragments
+    text = fragments.flatten(files, path)
+    names = set(re.findall(r'typedef [^;]*?\b([A-Za-z_][A-Za-z0-9_]*);', text))
+    names |= set(re.findall(r'^struct ([A-Za-z_][A-Za-z0-9_]*)', text, re.MULTILINE))
+    names |= set(re.findall(r'^extern [^;(]*?\b([A-Za-z_][A-Za-z0-9_]*)\(', text, re.MULTILINE))
+    return names
+
+
+class FragmentTests(unittest.TestCase):
+    def graphs(self, trees: dict) -> dict:
+        import fragments
+        listings = {header: fragments.parse_listing(listing_text(tree)) for header, tree in trees.items()}
+        graph = fragments.build_graph(listings)
+        return {variant: graph for variant in emit.VARIANTS}
+
+    def test_a_wrapper_exposes_a_name_only_when_its_sdk_header_reaches_it(self):
+        # Headers h0..h7: h<i> declares t<i> at line 2 and includes h<i+1> at line 1 when i is even, so
+        # each even header reaches the next one and nothing else. Every name and header is in one
+        # family: a wrapper that declares the family (system.h) exposes them all.
+        import fragments
+        count = 8
+
+        def tree(index: int, expanded: set) -> tuple:
+            path = SDK + 'h%d.h' % index
+            items = []
+            if index % 2 == 0 and index + 1 < count:
+                child = index + 1
+                items.append(('include', 'h%d.h' % child, None if child in expanded else tree(child, expanded | {child})))
+            else:
+                items.append(('code',))
+            items.append(('code',))
+            return path, items
+
+        built = model.Model()
+        for index in range(count):
+            built.add({'kind': 'TypedefDecl', 'name': 't%d' % index, 'type': {'qualType': 'int'}},
+                      SDK + 'h%d.h' % index, 2)
+            built.add({'kind': 'FunctionDecl', 'name': 'f%d' % index, 'type': {'qualType': 't%d (void)' % index}},
+                      SDK + 'h%d.h' % index, 2)
+        graphs = self.graphs({'h%d.h' % index: tree(index, {index}) for index in range(count)})
+        blocks = emitted(built, {'f%d' % index for index in range(count)})
+        files, placed, keep = fragments.render(graphs, blocks)
+        for index in range(count):
+            files['include/h%d.h' % index] = fragments.wrapper_text('h%d.h' % index, graphs, keep)
+        for index in range(count):
+            reach = {index, index + 1} if index % 2 == 0 and index + 1 < count else {index}
+            self.assertEqual(visible(files, 'include/h%d.h' % index),
+                             {'%s%d' % (kind, item) for item in reach for kind in ('t', 'f')}, index)
+        self.assertEqual(fragments.reach_failures(graphs[emit.VARIANTS[0]], placed[emit.VARIANTS[0]],
+                                                  blocks[emit.VARIANTS[0]], ['h%d.h' % index for index in range(count)]), [])
+        # The negative control: the shape before fragments, every wrapper including the one header that
+        # declares the whole family, exposes every name through every wrapper.
+        family = {'include/stxmac/system.h': '\n'.join(fragments.flatten(files, path) for path in sorted(files)
+                                                       if path.startswith('include/stxmac/sdk/'))}
+        family.update({'include/h%d.h' % index: '#pragma once\n#include <stxmac/system.h>\n' for index in range(count)})
+        self.assertNotEqual(visible(family, 'include/h0.h'), {'t0', 'f0', 't1', 'f1'})
+        self.assertEqual(len(visible(family, 'include/h7.h')), 2 * count)
+
+    def test_a_skipped_include_resolves_to_the_file_its_spelling_entered(self):
+        import fragments
+        common = (SDK + 'common.h', [('code',)])
+        second = (SDK + 'second.h', [('include', 'common.h', None), ('code',)])
+        graphs = self.graphs({'first.h': (SDK + 'first.h', [('include', 'common.h', common),
+                                                             ('include', 'second.h', second)])})
+        graph = graphs[emit.VARIANTS[0]]
+        self.assertEqual(graph.includes[SDK + 'second.h'], [(1, SDK + 'common.h')])
+        self.assertEqual(graph.includes[SDK + 'first.h'], [(1, SDK + 'common.h'), (2, SDK + 'second.h')])
+        self.assertEqual(graph.roots, {'first.h': SDK + 'first.h'})
+
+    def test_an_include_in_the_middle_of_a_header_keeps_the_header_order(self):
+        # a.h: before_t at line 1, #include <b.h> at line 2, after_t (an alias of b_t) at line 3; b.h
+        # includes a.h back (skipped: the cycle the guard breaks).
+        import fragments
+        b = (SDK + 'b.h', [('include', 'a.h', None), ('code',)])
+        graphs = self.graphs({'a.h': (SDK + 'a.h', [('code',), ('include', 'b.h', b), ('code',)])})
+        built = model.Model()
+        for name, spelling, file, line in (('before_t', 'int', 'a.h', 1), ('b_t', 'before_t', 'b.h', 2),
+                                           ('after_t', 'b_t', 'a.h', 3)):
+            built.add({'kind': 'TypedefDecl', 'name': name, 'type': {'qualType': spelling}}, SDK + file, line)
+        blocks = emitted(built, {'after_t'})
+        files, placed, keep = fragments.render(graphs, blocks)
+        text = files['include/stxmac/sdk/include/a.h']
+        positions = [text.index(item) for item in ('typedef int before_t;', '#include <stxmac/sdk/include/b.h>',
+                                                   'typedef b_t after_t;')]
+        self.assertEqual(positions, sorted(positions))
+        self.assertIn('#include <stxmac/sdk/include/a.h>', files['include/stxmac/sdk/include/b.h'])
+        variant = emit.VARIANTS[0]
+        self.assertEqual(fragments.reach_failures(graphs[variant], placed[variant], blocks[variant], ['a.h']), [])
+        # The negative control: b_t's header placed before a.h's include of it (at the top) leaves
+        # before_t undeclared when b.h's b_t is read.
+        moved = {key: [(0, 'include', SDK + 'b.h')] + [item for item in items if item[1] != 'include']
+                 for key, items in placed[variant].items() if key == SDK + 'a.h'}
+        moved[SDK + 'b.h'] = placed[variant][SDK + 'b.h']
+        self.assertEqual(fragments.reach_failures(graphs[variant], moved, blocks[variant], ['a.h']),
+                         ['typedef b_t in include/b.h needs typedef before_t, which <a.h> does not declare before it'])
+
+    def test_a_forward_declaration_stands_in_every_header_that_makes_it(self):
+        import fragments
+        built = model.Model()
+        users = ['glob.h', 'fts.h', 'ftw.h']
+        for index, header in enumerate(users):
+            built.add({'kind': 'RecordDecl', 'name': 'stat', 'tagUsed': 'struct', 'id': '0x%x' % (index + 1)},
+                      SDK + header, 1)
+            built.add({'kind': 'FunctionDecl', 'name': 'use_%d' % index,
+                       'type': {'qualType': 'int (struct stat *)'}}, SDK + header, 2)
+        built.add(record('stat', [('st_mode', 'int')], record_id='0x10'), SDK + 'sys/stat.h', 1)
+        graphs = self.graphs({header: (SDK + header, [('code',), ('code',)]) for header in users} |
+                             {'sys/stat.h': (SDK + 'sys/stat.h', [('code',)])})
+        blocks = emitted(built, {'use_0', 'use_1', 'use_2'})
+        files, placed, keep = fragments.render(graphs, blocks)
+        for header in users:
+            self.assertIn('struct stat;', files['include/stxmac/sdk/include/' + header], header)
+        self.assertIn('struct stat {', files['include/stxmac/sdk/include/sys/stat.h'])
+        self.assertEqual(fragments.repeat_failures(blocks[emit.VARIANTS[0]], {}), [])
+
+    def test_repeats_hold_only_where_the_sdk_may_repeat_and_agree(self):
+        import fragments
+        one, two = SDK + 'one.h', SDK + 'two.h'
+
+        def block(kind, name, signatures, definition=False):
+            return emit.Block(kind, name, 'x', sites=[(one, 3, signatures[0]), (two, 5, signatures[1])],
+                              definition=definition)
+        allowed = [block('macro-value', 'MAXPATHLEN', ('h1', 'h1')), block('fwd-class', 'NSString', ('', '')),
+                   block('function', 'getopt', ('int (int)', 'int (int)')),
+                   block('typedef', 'size_t', ('__darwin_size_t', '__darwin_size_t'))]
+        guarded = {('MAXPATHLEN', one): True, ('MAXPATHLEN', two): True}
+        self.assertEqual(fragments.repeat_failures({item.key: item for item in allowed}, guarded), [])
+        refused = {
+            'macro-value DIFFERS': block('macro-value', 'DIFFERS', ('h1', 'h2')),
+            'macro-value UNGUARDED': block('macro-value', 'UNGUARDED', ('h1', 'h1')),
+            'record struct stat': block('record', 'struct stat', ('', '')),
+            'typedef point_t': block('typedef', 'point_t', ('struct point_t', 'struct point_t'), True),
+            'function f': block('function', 'f', ('int (int)', 'long (int)')),
+            'helper g': block('helper', 'g', ('int (int) {}', 'int (int) {}'), True),
+            'enum color': block('enum', 'color', ('', '')),
+        }
+        guarded.update({('DIFFERS', one): True, ('DIFFERS', two): True, ('UNGUARDED', one): True})
+        for label, item in refused.items():
+            failures = fragments.repeat_failures({item.key: item}, guarded)
+            self.assertEqual(len(failures), 1, (label, failures))
+            self.assertIn(item.name, failures[0])
+
+    def test_lines_follow_elided_locations(self):
+        nodes = [{'id': '0x2', 'kind': 'TypedefDecl', 'name': 'a_t', 'type': {'qualType': 'int'},
+                  'loc': {'file': SDK + 'a.h', 'line': 7}},
+                 {'id': '0x3', 'kind': 'TypedefDecl', 'name': 'b_t', 'type': {'qualType': 'int'}, 'loc': {'col': 3}},
+                 {'id': '0x4', 'kind': 'TypedefDecl', 'name': 'c_t', 'type': {'qualType': 'int'}, 'loc': {'line': 9}},
+                 {'id': '0x5', 'kind': 'TypedefDecl', 'name': 'd_t', 'type': {'qualType': 'int'},
+                  'loc': {'spellingLoc': {'file': SDK + 'm.h', 'line': 40}, 'expansionLoc': {'file': SDK + 'b.h', 'line': 2}}}]
+        found = [(node['name'], file, line) for node, file, line in ast_stream.iter_located(dump(nodes), model.Model.wants)]
+        self.assertEqual(found, [('a_t', SDK + 'a.h', 7), ('b_t', SDK + 'a.h', 7), ('c_t', SDK + 'a.h', 9),
+                                 ('d_t', SDK + 'b.h', 2)])
 
 
 class ScanTests(unittest.TestCase):

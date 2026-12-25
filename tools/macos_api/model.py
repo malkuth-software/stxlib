@@ -142,6 +142,20 @@ def domain_of(path: str) -> str:
     return 'system'
 
 
+def header_name(path: str) -> str:
+    """A header's name relative to the SDK, as our fragments are named: `include/<path>` for
+    usr/include, `frameworks/<innermost framework>/<path>` under that framework's Headers; '' for
+    any other file (clang's own headers, the probes' units)."""
+    if domain_of(path) == 'resource':
+        return ''
+    if '/usr/include/' in path:
+        return 'include/' + path.split('/usr/include/', 1)[1]
+    found = list(re.finditer(r'/([A-Za-z0-9_+-]+)\.framework/(?:Versions/[^/]+/)?(?:Headers|PrivateHeaders)/', path))
+    if found:
+        return 'frameworks/%s/%s' % (found[-1].group(1), path[found[-1].end():])
+    return ''
+
+
 def framework_of(path: str) -> str:
     """The outermost framework a header belongs to ('' outside frameworks)."""
     match = re.search(r'/([A-Za-z0-9_]+)\.framework/', path)
@@ -325,9 +339,20 @@ class Model:
         self.classes: dict[str, dict] = {}
         self.categories: list[dict] = []
         self.protocols: dict[str, dict] = {}
+        # Every place the SDK declares a name, in the dump's order: {(kind, key): [(file, line,
+        # signature)]}. Kinds: typedef, record (a definition), fwd-tag (`struct X;`), enum, function,
+        # variable, class (a definition), fwd-class (`@class X;`), protocol, fwd-protocol. The
+        # signature is what each repeat must agree on (the type spelling; '' for a forward
+        # declaration). fragments.py writes a name in each header that declares it.
+        self.sites: dict[tuple, list] = {}
+
+    def site(self, kind: str, key: str, file: str, line: int, signature: str = '') -> None:
+        entries = self.sites.setdefault((kind, key), [])
+        if (file, line, signature) not in entries:
+            entries.append((file, line, signature))
 
     # --- building -------------------------------------------------------------------------
-    def add(self, node: dict, file: str) -> None:
+    def add(self, node: dict, file: str, line: int = 0) -> None:
         if domain_of(file) == 'resource' or node.get('isImplicit'):
             return
         kind = node.get('kind', '')
@@ -336,8 +361,15 @@ class Model:
             entry = {'name': name, 'type': clean_type(node.get('type', {}).get('qualType', '')), 'file': file,
                      'tag_id': record_id_of(node)}
             self.typedefs.setdefault(name, entry)
+            self.site('typedef', name, file, line, entry['type'])
         elif kind in ('RecordDecl', 'CXXRecordDecl'):
             record = Record(node, file)
+            if record.name:
+                # A nested definition sits at its enclosing record's line: it is written before it.
+                for each in [record] + record.nested_definitions():
+                    if each.name:
+                        key = '%s %s' % (each.tag, each.name)
+                        self.site('record' if each.complete else 'fwd-tag', key, file, line)
             for each in [record] + record.nested_definitions():
                 self.records_by_id[each.id] = each
                 key = '%s %s' % (each.tag, each.name) if each.name else each.id
@@ -353,6 +385,8 @@ class Model:
             if not name and not enumerators:
                 return
             key = name or 'enum@' + enumerators[0]
+            if enumerators:
+                self.site('enum', key, file, line)
             known = self.enums.get(key)
             if known is None or (enumerators and not known['enumerators']):
                 self.enums[key] = entry
@@ -366,6 +400,7 @@ class Model:
                      'attributes': sorted(FUNCTION_ATTRIBUTES[kind] for kind in attribute_kinds(node)
                                           if kind in FUNCTION_ATTRIBUTES)}
             self.functions.setdefault(name, entry)
+            self.site('function', name, file, line, entry['type'] + (' {}' if has_body else ''))
         elif kind == 'VarDecl':
             # `extern "C" T name;` carries no storage class of its own; a header's constant with a value
             # and none is C++'s internal linkage.
@@ -374,10 +409,12 @@ class Model:
                      'storage': node.get('storageClass', '') or ('static' if initialized else 'extern'),
                      'initialized': initialized}
             self.variables.setdefault(name, entry)
+            self.site('variable', name, file, line, '%s %s' % (entry['storage'], entry['type']))
         elif kind == 'ObjCInterfaceDecl':
             methods, properties, type_parameters = members_of(node)
             entry = self.classes.get(name)
             defining = bool(node.get('inner')) or 'super' in node
+            self.site('class' if defining else 'fwd-class', name, file, line)
             if entry is None or (defining and not entry['defined']) or fuller(entry, methods, properties, type_parameters):
                 self.classes[name] = {
                     'name': name, 'super': (node.get('super') or {}).get('name', ''),
@@ -396,10 +433,11 @@ class Model:
             rename_type_parameters(methods, properties, {mine['name']: item['name'] for mine, item in zip(own, of_class)})
             self.categories.append({'class': class_name, 'name': name,
                                     'protocols': reference_names(node.get('protocols')), 'methods': methods,
-                                    'properties': properties, 'file': file})
+                                    'properties': properties, 'file': file, 'line': line})
         elif kind == 'ObjCProtocolDecl':
             methods, properties, _ = members_of(node)
             defining = bool(node.get('inner')) or bool(node.get('protocols'))
+            self.site('protocol' if defining else 'fwd-protocol', name, file, line)
             entry = self.protocols.get(name)
             if entry is None or (defining and not entry['defined']) or fuller(entry, methods, properties, []):
                 self.protocols[name] = {'name': name, 'protocols': reference_names(node.get('protocols')),

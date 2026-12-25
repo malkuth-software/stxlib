@@ -19,17 +19,23 @@ text, text stub, module map, library or SDK-built object leaves the Mac.
 | `generate.py` | the generator: reads the SDK through the probes and writes the tree below |
 | `probes.py` | the probes: AST dumps, trial compiles, the values, symbols and Objective-C runtime programs |
 | `ast_stream.py`, `model.py`, `emit.py` | the dump reader, the declaration model and selection, the writer and the per-variant merge |
+| `fragments.py` | one fragment per SDK header: the include graph from each header's listing, the declarations in each header's order, the repeat and reach guards |
 | `link_by_name.py` | the link launcher: the consumer request (one text stub per library, our imports only) |
 | `facts_check.sh` | builds `check/` on both sides and compares |
 | `test_tools.py` | unit tests of the rules on synthetic data (any host) |
 
 Outputs, `src/hosted/macos/api/`:
 
-- `include/stxmac/system.h`, `include/stxmac/frameworks.h`: the declarations,
-  one text for arm64 and x86_64, Objective-C++ and C++, with `#if` where they
-  differ;
+- `include/stxmac/sdk/include/<path>`, `include/stxmac/sdk/frameworks/<Name>/<path>`:
+  one fragment per SDK header, holding the declarations that header holds,
+  in its order, and including the fragments of the headers it includes, at
+  the lines it includes them; one text for arm64 and x86_64, Objective-C++
+  and C++, with `#if` where they differ;
 - `include/<header>`: one header per SDK header name our sources include,
-  each including one of the two;
+  each including the fragment of the SDK file it names, so a unit sees the
+  names the SDK's header declares and no others;
+- `include/stxmac/system.h`, `include/stxmac/frameworks.h`: umbrellas over
+  every public header;
 - `include/stxmac/supplement.h`: hand-written compiler glue (nil, YES/NO
   through clang's keywords, the nullability pragmas, CFSTR, Block_copy); no fact;
 - `install_names.json`, `frameworks/<Name>.framework/INSTALL_NAME`;
@@ -46,8 +52,22 @@ Outputs, `src/hosted/macos/api/`:
   typedef, record, enum, function, variable, class or protocol, and each
   selected declaration brings the types it spells. Objective-C classes keep
   only the methods and properties whose name is a root, and protocols
-  declare every method `@optional`; categories are merged per class and
-  framework. Nullability is not emitted.
+  declare every method `@optional`; each SDK category of a selected class
+  becomes one of ours, in its header. Nullability is not emitted.
+- **Where each name stands** follows the SDK: each public header's own
+  listing (`-E -dD -dI`, per architecture and language) gives the include
+  graph, the line of every include, and every macro definition with a hash
+  of its body; the AST gives every declaration's header and line, repeats
+  and forward declarations included. A fragment writes what its header
+  declares at the header's lines and includes at the header's include lines,
+  so declarations before an `#include`, and include cycles, read as the
+  SDK's do. A name stands in more than one fragment only where the SDK
+  repeats it, and only as a forward declaration, an extern function or
+  variable, a typedef that defines no tag, or a macro under an `#ifndef`
+  guard (a second listing after our own definition of the macro tells
+  guarded from not), and the repeats must agree. Any other repeat, a
+  dependency a public header does not declare before its use, or a
+  declaration no reached header holds fails the run.
 - **Object-like macros** our sources name are classified by trial compiles
   and their values printed by a program run on the Mac: integers, floats and
   strings become our `#define`s of the values; an address (`stdout`,
