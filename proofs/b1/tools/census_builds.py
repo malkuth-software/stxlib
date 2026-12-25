@@ -672,6 +672,15 @@ def configure(spec, out, root, environment=None, run=subprocess.run):
                 result['reason'] += f'; it needs {build["needs"]}'
         else:
             configured, database, reason = configure_one(build, label, os.path.join(out, label), root, environment, run)
+            if configured and build.get('requires_cache'):
+                # What the configure itself must find (a compiler check), never a compiler by name.
+                values = cache_values(os.path.join(out, label))
+                lacking = [name for name in build['requires_cache']
+                           if values.get(name, '').upper() in FALSE_WORDS]
+                if lacking:
+                    configured, database = False, None
+                    reason = '; '.join(f'{name} is false in this configure ({build["requires_cache"][name]})'
+                                       for name in lacking)
             result.update(configured=configured, database=database, reason=reason)
         results.append(result)
         state = 'configured' if result['configured'] else f'not configured: {result["reason"]}'

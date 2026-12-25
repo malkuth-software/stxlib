@@ -699,6 +699,43 @@ add_library(a ${sources})
         helpers = os.path.join(root, 'src/hosted/elf/outline_atomics_aarch64.cpp')
         self.assertTrue(any(census_builds.Classifier.selects(arm64[0], words) for words in cmake.contexts(helpers)))
 
+    def test_the_trace_runtime_needs_a_compiler_its_configure_finds_with_the_pass(self):
+        # The trace runtime is compiled where check_cxx_compiler_flag(-fstx-trace) passes: a build
+        # that counts as configured only when its own configure found that, never by compiler name.
+        import census_builds
+        spec = json.loads(pathlib.Path(os.path.dirname(os.path.abspath(__file__)), 'census_builds.json').read_text(
+            encoding='utf-8'))
+        traced = [build for build in spec['builds'] if build.get('requires_cache')]
+        self.assertEqual([build['label'] for build in traced], ['linux-x64-traced'])
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        results = {}
+        with tempfile.TemporaryDirectory() as folder:
+            for found in ('', '1'):
+                def run(command, found=found, **_):
+                    directory = command[command.index('-B') + 1]
+                    os.makedirs(directory, exist_ok=True)
+                    pathlib.Path(directory, 'compile_commands.json').write_text('[]', encoding='utf-8')
+                    pathlib.Path(directory, 'CMakeCache.txt').write_text(
+                        f'STXLIB_COMPILER_TRACES:INTERNAL={found}\n', encoding='utf-8')
+                    return subprocess.CompletedProcess(command, 0, '', '')
+                with contextlib.redirect_stdout(io.StringIO()):
+                    results[found] = census_builds.configure({'builds': traced}, os.path.join(folder, found or 'no'),
+                                                             root, {}, run)
+        # The stock compiler: not configured, and the reason names the patched one.
+        self.assertFalse(results[''][0]['configured'])
+        self.assertIn('STXLIB_COMPILER_TRACES is false in this configure', results[''][0]['reason'])
+        self.assertIn('gf2', results[''][0]['reason'])
+        self.assertEqual(len(results['']), 1)  # no settings variants
+        # The control: a compiler with the pass configures it.
+        self.assertTrue(results['1'][0]['configured'])
+        # CMake's conditions around the engine select this build and not linux-x64.
+        cmake = census_builds.CMakeText(root, census_builds.cmake_files(root))
+        linux = next(build for build in spec['builds'] if build['label'] == 'linux-x64')
+        for name in ('src/hosted/trace/engine.cpp', 'src/hosted/trace/modules.cpp', 'src/hosted/trace/module.cpp'):
+            contexts = cmake.contexts(os.path.join(root, name))
+            self.assertTrue(any(census_builds.Classifier.selects(traced[0], words) for words in contexts), name)
+            self.assertFalse(any(census_builds.Classifier.selects(linux, words) for words in contexts), name)
+
     def test_freebsd_and_haiku_say_what_their_toolchains_need(self):
         # Their toolchain files are template_harness's (at the commit harness.lock pins); what a
         # host may lack is the sysroot, which the reason names with the triple. The control: with the
