@@ -619,6 +619,18 @@ def select(model: Model, tokens: set, extra_variables: Iterable[str] = (), exclu
         if fixed:
             take_type(fixed)
 
+    # NS_OPTIONS in C++ (and CF_OPTIONS): one expansion, `typedef T X; enum : X { ... };`. The
+    # anonymous enum is the typedef's companion: selected with it, so its constants are written in
+    # every language that names the type, as Objective-C's named enum writes them.
+    companions: dict[str, list] = {}
+    for key, enum in model.enums.items():
+        if enum['name'] or not enum['enumerators'] or not enum['fixed'] or enum['fixed'] not in model.typedefs:
+            continue
+        enum_sites = {entry[:2] for entry in model.sites.get(('enum', key), [])}
+        typedef_sites = {entry[:2] for entry in model.sites.get(('typedef', enum['fixed']), [])}
+        if enum_sites & typedef_sites:
+            companions.setdefault(enum['fixed'], []).append(key)
+
     # Plain names first: typedefs, enumerators, functions, variables, tags.
     for name in sorted(roots | set(extra_variables)):
         if name in model.typedefs:
@@ -698,6 +710,8 @@ def select(model: Model, tokens: set, extra_variables: Iterable[str] = (), exclu
                 if name in selection.typedefs:
                     continue
                 selection.typedefs.add(name)
+                for key in companions.get(name, ()):
+                    add_enum(key)
                 typedef = model.typedefs[name]
                 if defines_tag(model, name) and typedef['tag_id'] in model.records_by_id:
                     record = model.records_by_id[typedef['tag_id']]

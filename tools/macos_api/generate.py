@@ -2957,8 +2957,15 @@ def main() -> int:
                                         work / 'compile-tree',
                                         supplement_path.read_bytes() if supplement_path.is_file() else None)
     if compile_failures:
-        print('generate: %d errors compiling the generated tree (kept under %s):\n  %s'
-              % (len(compile_failures), work / 'compile-tree', '\n  '.join(compile_failures[:300])), file=sys.stderr)
+        # The count per architecture and unit first: the lines below stop at 300.
+        counts: dict = {}
+        for line in compile_failures:
+            unit = line.split(': ', 1)[0]
+            counts[unit] = counts.get(unit, 0) + 1
+        print('generate: %d errors compiling the generated tree (kept under %s): %s\n  %s'
+              % (len(compile_failures), work / 'compile-tree',
+                 ', '.join('%s %d' % item for item in sorted(counts.items())),
+                 '\n  '.join(compile_failures[:300])), file=sys.stderr)
         return 1
     command = ['python3', '-I', 'tools/macos_api/generate.py'] + (['--check'] if arguments.check else [])
     if arguments.check:

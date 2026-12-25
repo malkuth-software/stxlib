@@ -1736,6 +1736,29 @@ class TreeAgreementTests(unittest.TestCase):
                          statements)
         self.assertEqual(generate.written_statements(statements, None), statements)
 
+    def test_ns_options_in_objcxx_selects_its_enumerators(self):
+        # gen31: in Objective-C++ NS_OPTIONS is `typedef NSUInteger X; enum : X { ... };`, one
+        # expansion at the macro's line. Naming X selected the typedef and not the enum, so the tree
+        # wrote no NSKeyValueObservingOptionNew in a .mm. Negative control: an anonymous enum of the
+        # type from another line (NSStringEncoding's `enum : NSStringEncoding` after its typedef) is
+        # no companion.
+        built = model.Model()
+        built.add({'kind': 'TypedefDecl', 'name': 'NSUInteger', 'type': {'qualType': 'unsigned long'}}, SDK + 'o.h', 1)
+        built.add({'kind': 'TypedefDecl', 'name': 'NSStringCompareOptions', 'type': {'qualType': 'NSUInteger'}},
+                  SDK + 'NSString.h', 49)
+        built.add({'kind': 'EnumDecl', 'id': '0x1', 'fixedUnderlyingType': {'qualType': 'NSStringCompareOptions'},
+                   'inner': [{'kind': 'EnumConstantDecl', 'name': 'NSCaseInsensitiveSearch'},
+                             {'kind': 'EnumConstantDecl', 'name': 'NSLiteralSearch'}]}, SDK + 'NSString.h', 49)
+        built.add({'kind': 'TypedefDecl', 'name': 'NSStringEncoding', 'type': {'qualType': 'NSUInteger'}},
+                  SDK + 'NSString.h', 69)
+        built.add({'kind': 'EnumDecl', 'id': '0x2', 'fixedUnderlyingType': {'qualType': 'NSStringEncoding'},
+                   'inner': [{'kind': 'EnumConstantDecl', 'name': 'NSASCIIStringEncoding'}]}, SDK + 'NSString.h', 70)
+        selection = model.select(built, {'NSStringCompareOptions', 'NSStringEncoding'})
+        self.assertIn('enum@NSCaseInsensitiveSearch', selection.enums)
+        self.assertNotIn('enum@NSASCIIStringEncoding', selection.enums)
+        blocks = emitted(built, {'NSStringCompareOptions'})[('arm64', 'objc')]
+        self.assertIn(('enum', 'enum@NSCaseInsensitiveSearch'), blocks)
+
     def test_enumerators_of_every_variants_enums_are_observed(self):
         # NS_OPTIONS: Objective-C names its enumerators in `enum NSStringCompareOptions : NSUInteger`,
         # Objective-C++ in an anonymous enum the selection may not hold; objc-c wrote `{ }`.
