@@ -358,8 +358,11 @@ jobs:
     # tools/census.py --tree; B1.md section 5.3, census-3 rules): the
     # house-style distance of the code itself, recorded at every change
     # (roadmap M5). It compiles nothing: clang dumps each file's AST. The
-    # step fails when a file cannot be censused (no AST, or a clang error on
-    # one of its lines), and writes the per-file summary to the job summary.
+    # step fails when a file cannot be censused (no AST, a clang error on one
+    # of its lines, or a fatal error or crash anywhere, which ends the unit
+    # early), and writes the per-file summary to the job summary. The macOS
+    # API tree is censused with the flags cmake/macos-from-linux.cmake gives
+    # its consumers.
     # Excluded: src/hosted/windows (Windows headers); the math sources are
     # censused as the native variant, as CMakeLists.txt builds them on arm64.
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}

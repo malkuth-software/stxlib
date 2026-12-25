@@ -1061,7 +1061,13 @@ def census_row(row_directory, row, sources, arguments):
     return result
 
 
-def census_unit(identifier, text, includes, defines, root, arguments):
+# A diagnostic that ends compilation early: clang parses nothing after it, so
+# a unit that shows one is not censused, wherever it falls (a header the
+# unit cannot find stops it at that line).
+FATAL = re.compile(r'(?:^|: )fatal error: ([^\n]*)', re.MULTILINE)
+
+
+def census_unit(identifier, text, includes, defines, root, arguments, flags=()):
     """The census of one unit: a lifted harness (rows) or one whole source
     file of the tree (--tree), whose lines carry #line labels under the
     sources key."""
@@ -1077,6 +1083,7 @@ def census_unit(identifier, text, includes, defines, root, arguments):
         command.append(f'-D{key}={value}')
     for path in includes:
         command.extend(['-I', path])
+    command.extend(flags)
     command.append(unit_path)
     result = subprocess.run(command, capture_output=True, text=True, check=False)
     with open(os.path.join(directory, f'{identifier}.clang.txt'), 'w', encoding='utf-8') as handle:
@@ -1109,13 +1116,18 @@ def census_unit(identifier, text, includes, defines, root, arguments):
     # the harness's substitutions, so harness code written against a model
     # may not type-check; the lifted code's AST is complete) or a lifted one.
     error_lines = [int(line) for line in re.findall(
-        r'^(?:.*/)?' + re.escape(os.path.basename(unit_path)) + r':(\d+):\d+: error', result.stderr, re.MULTILINE)]
+        r'^(?:.*/)?' + re.escape(os.path.basename(unit_path)) + r':(\d+):\d+: (?:fatal )?error', result.stderr,
+        re.MULTILINE)]
     in_lifted = sorted({f'{strip_source(place[0])}:{place[1]}' for place in
                         (unit.original(line) for line in error_lines) if place is not None})
+    # A fatal error anywhere, or clang ending by a signal, ended the unit early.
+    fatal = [match.group(1).strip() for match in FATAL.finditer(result.stderr)]
+    if result.returncode not in (0, 1):
+        fatal.append(f'clang exited {result.returncode}')
     return {'row': identifier, 'clang': arguments.clang,
             'clang_exit': result.returncode,
             'clang_errors': {'harness_lines': sum(1 for line in error_lines if unit.original(line) is None),
-                             'lifted_lines': in_lifted},
+                             'lifted_lines': in_lifted, 'fatal': fatal},
             'functions': functions}
 
 
@@ -1179,10 +1191,62 @@ def tree_unit_text(root, relative, body):
     return text, None
 
 
+# The macOS API tree's consumers compile it with the flags the macOS
+# toolchain file gives every compile (cmake/macos-from-linux.cmake): the
+# census reads them there, so the two never differ.
+MACOS_TOOLCHAIN = 'cmake/macos-from-linux.cmake'
+
+
+def macos_consumer(root, resource):
+    """(tree directory relative to root, flags) for the macOS API tree, read
+    from MACOS_TOOLCHAIN: its STXMAC_API default, its target (STXMAC_ARCH's
+    default, STXMAC_MINIMUM) and the C++ flags it gives every compile
+    (_stxmac_cxx as its unconditional lines build it: -nostdinc, clang's
+    resource headers, the tree's include/; a build without the runtimes
+    prefix). None when the repository has no such file."""
+    path = os.path.join(root, MACOS_TOOLCHAIN)
+    if not os.path.isfile(path):
+        return None
+    with open(path, 'r', encoding='utf-8') as handle:
+        text = handle.read()
+
+    def setting(pattern):
+        match = re.search(pattern, text, re.MULTILINE)
+        if match is None:
+            raise ValueError(f'{MACOS_TOOLCHAIN}: no match for {pattern}')
+        return match.group(1)
+    api = setting(r'_stxmac_setting\(STXMAC_API "\$\{_stxmac_root\}/([^"]+)"\)')
+    values = {'${STXMAC_ARCH}': setting(r'_stxmac_setting\(STXMAC_ARCH "([^"]+)"\)'),
+              '${STXMAC_MINIMUM}': setting(r'^set\(STXMAC_MINIMUM "([^"]+)"\)'),
+              '${_stxmac_resource}': resource, '${STXMAC_API}': os.path.join(root, api)}
+
+    def expand(value):
+        for name, replacement in values.items():
+            value = value.replace(name, replacement)
+        if '${' in value:
+            raise ValueError(f'{MACOS_TOOLCHAIN}: a setting the census does not know in {value}')
+        return value
+    target = expand(setting(r'^set\(STXMAC_TARGET "([^"]+)"\)'))
+    values['${_stxmac_driver}'] = expand(setting(r'^set\(_stxmac_driver "([^"]+)"\)'))
+    flags = ''
+    # Lines at the start of a line are unconditional; the indented ones sit
+    # under if(STXMAC_RUNTIMES_PREFIX).
+    for match in re.finditer(r'^set\(_stxmac_cxx "((?:[^"\\]|\\.)*)"\)', text, re.MULTILINE):
+        values['${_stxmac_cxx}'] = flags
+        flags = expand(match.group(1).replace('\\"', '"'))
+    if not flags:
+        raise ValueError(f'{MACOS_TOOLCHAIN}: no _stxmac_cxx')
+    import shlex
+    return api, ['-target', target] + shlex.split(flags)
+
+
 def census_tree(sources, arguments):
     root = sources.root(SOURCE_KEY[0])
     exclude = [item for item in (arguments.exclude or '').split(',') if item]
     results = []
+    resource = subprocess.run([arguments.clang, '-print-resource-dir'], capture_output=True, text=True,
+                              check=True).stdout.strip()
+    macos = macos_consumer(root, resource)
     for relative in tree_files(root, exclude):
         with open(os.path.join(root, relative), 'r', encoding='utf-8', errors='surrogateescape') as handle:
             body = handle.read()
@@ -1198,7 +1262,11 @@ def census_tree(sources, arguments):
             key, _, value = item.partition('=')
             defines[key] = value or '1'
         includes = [os.path.join(root, 'include'), os.path.join(root, 'src')]
-        result = census_unit(identifier, text, includes, defines, root, arguments)
+        flags = []
+        if macos is not None and (relative == macos[0] or relative.startswith(macos[0].rstrip('/') + '/')):
+            # A file of the macOS API tree: as its consumers compile it.
+            includes, flags = [], macos[1]
+        result = census_unit(identifier, text, includes, defines, root, arguments, flags)
         result['file'] = relative
         results.append(result)
     return results
@@ -1224,7 +1292,7 @@ def censused(result):
     Errors on a harness's own lines do not count (census_unit)."""
     if 'error' in result:
         return False
-    return not result['clang_errors']['lifted_lines']
+    return not result['clang_errors']['lifted_lines'] and not result['clang_errors'].get('fatal')
 
 
 def finish(failed, arguments):
