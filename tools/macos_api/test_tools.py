@@ -1408,6 +1408,87 @@ class ExpansionTests(unittest.TestCase):
         self.assertNotIn('include/stxmac/sdk/include/sys/other.h', files)
 
 
+class ConstantProofTests(unittest.TestCase):
+    """71298dc8's --check: CFPlugInCOM.h's IUnknownUUID (a CFUUIDGetConstantUUIDWithBytes call) and
+    CGSession.h's kCGSessionUserIDKey (CFSTR) were written as the run's pointer addresses. A value
+    form stands only on a compile-time proof; the rest take the expression form."""
+
+    def run_with(self, classes: dict, constant: set):
+        run_ = generate.Run.__new__(generate.Run)
+        run_.classes = {name: dict(entry) for name, entry in classes.items()}
+        run_.report, run_.work, run_.toolchain, run_.umbrella = [], pathlib.Path('/w'), None, None
+        run_.pin = {'architectures': ['arm64', 'x86_64']}
+        asked = []
+
+        def trial(toolchain, arch, language, umbrella, work, name, candidates, prefix=''):
+            # The compiler, as far as this test needs it: a constexpr initializer compiles when the
+            # macro is a constant.
+            asked.append(candidates)
+            return [key for key, text in candidates.items() if 'constexpr' in text and key in constant]
+        original = probes.trial
+        probes.trial = trial
+        try:
+            run_.prove_constants()
+        finally:
+            probes.trial = original
+        return run_, asked
+
+    def test_runtime_values_take_the_expression_form_and_constants_keep_their_value(self):
+        classes = {'kCGSessionUserIDKey': {'kind': 'pointer', 'type': 'CFStringRef'},
+                   'IUnknownUUID': {'kind': 'pointer', 'type': 'CFUUIDRef'},
+                   'PAGE_SIZE_NOW': {'kind': 'int', 'type': 'int'},
+                   'MAXPATHLEN': {'kind': 'int', 'type': 'int'}}
+        run_, asked = self.run_with(classes, {'MAXPATHLEN'})
+        self.assertEqual(set(run_.classes), {'MAXPATHLEN'})
+        self.assertEqual(run_.proven, {'MAXPATHLEN'})
+        # The proof is asked of every architecture, never of a pointer.
+        self.assertEqual(len(asked), 2)
+        self.assertEqual(set(asked[0]), {'PAGE_SIZE_NOW', 'MAXPATHLEN'})
+        self.assertIn('constexpr __UINT64_TYPE__', asked[0]['MAXPATHLEN'])
+        # The ones that left the classes are expression-form targets.
+        run_.tokens = set(classes)
+        run_.macro_info = {name: {'file': SDK + 'CGSession.h', 'function_like': False} for name in classes}
+        run_.predefined, run_.macro_declared, run_.graphs = set(), set(), {}
+        self.assertEqual(run_.expansion_targets(), {'kCGSessionUserIDKey', 'IUnknownUUID', 'PAGE_SIZE_NOW'})
+        # The audit, and its negative control: a value form with no proof, or pointer-typed, fails.
+        blocks = {('macro-value', 'MAXPATHLEN'): emit.Block('macro-value', 'MAXPATHLEN', '#define MAXPATHLEN 1024')}
+        self.assertEqual(run_.value_form_failures({emit.VARIANTS[0]: blocks}), [])
+        run_.classes['PAGE_SIZE_NOW'] = {'kind': 'int'}
+        run_.classes['kCGSessionUserIDKey'] = {'kind': 'pointer'}
+        blocks[('macro-value', 'PAGE_SIZE_NOW')] = emit.Block('macro-value', 'PAGE_SIZE_NOW', '#define PAGE_SIZE_NOW 16384')
+        blocks[('macro-value', 'kCGSessionUserIDKey')] = emit.Block('macro-value', 'kCGSessionUserIDKey', 'x')
+        self.assertEqual(run_.value_form_failures({emit.VARIANTS[0]: blocks}),
+                         ['macro PAGE_SIZE_NOW: a value form no compile-time proof stands behind',
+                          'macro kCGSessionUserIDKey: a pointer-typed value form'])
+
+    def test_a_proof_on_one_architecture_only_is_none(self):
+        # The negative control of the per-architecture proof: proven on arm64 alone is not proven.
+        run_, _ = self.run_with({'HALF': {'kind': 'int'}}, set())
+        self.assertEqual(run_.classes, {})
+
+    def test_cfstr_takes_the_expression_form(self):
+        import expansion
+        definitions = {'kCGSessionUserIDKey': ('', 'CFSTR("kCGSSessionUserIDKey")'),
+                       'CFSTR': ('(cStr)', '((CFStringRef) __builtin___CFStringMakeConstantString ("" cStr ""))'),
+                       'IUnknownUUID': ('', 'CFUUIDGetConstantUUIDWithBytes(kCFAllocatorSystemDefault, 0x00, 0xC0)')}
+        expander = expansion.Expander(lambda name: definitions.get(name), lambda name: False, lambda p, s: [])
+        self.assertEqual(expander.form('kCGSessionUserIDKey'),
+                         ('#define kCGSessionUserIDKey ( ( CFStringRef ) __builtin___CFStringMakeConstantString '
+                          '( "" "kCGSSessionUserIDKey" "" ) )', ['CFStringRef']))
+        self.assertEqual(expander.form('IUnknownUUID')[1], ['CFUUIDGetConstantUUIDWithBytes', 'kCFAllocatorSystemDefault'])
+
+
+class CheckOutputTests(unittest.TestCase):
+    def test_a_failed_check_prints_the_first_differences(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out = pathlib.Path(folder)
+            (out / 'a.h').write_text('#define X ((CFUUIDRef)0x10331b4d0l)\n', encoding='utf-8')
+            text = generate.check_diffs(out, {'a.h': '#define X ((CFUUIDRef)0x1051aa490l)\n', 'b.h': ''}, ['a.h', 'b.h'])
+            self.assertIn('-#define X ((CFUUIDRef)0x10331b4d0l)', text)
+            self.assertIn('+#define X ((CFUUIDRef)0x1051aa490l)', text)
+            self.assertIn('--- committed/a.h', text)
+
+
 class LayoutPragmaTests(unittest.TestCase):
     def test_a_mac68k_record_is_written_under_the_pragma(self):
         # F12: `#pragma options align=mac68k` reaches us as AlignMac68kAttr; the negative control: a

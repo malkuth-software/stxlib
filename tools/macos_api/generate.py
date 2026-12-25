@@ -939,6 +939,42 @@ class Run:
             self.classes[name] = {'domain': model_module.domain_of(self.macro_info[name]['file']),
                                   'kind': 'member', 'record': '%s %s' % (record.tag, record.name),
                                   'record_name': record.name, 'type': '', 'canonical': ''}
+        self.prove_constants()
+
+    def prove_constants(self) -> None:
+        """A value form only for a constant the compiler proves at compile time (ruled 2026-12-25):
+        each int, enum, float and string class is a C++ constexpr initializer on every architecture
+        (constant_proofs); a pointer-typed macro never has one (CFSTR, CFUUIDGetConstantUUIDWithBytes:
+        a run's addresses). The others leave the classes for the expression form (expansion.py),
+        which fails the run where it has none."""
+        self.proven: set = set()
+        candidates = {name: entry for name, entry in self.classes.items() if entry['kind'] in VALUE_KINDS}
+        proven = None
+        for arch in self.pin['architectures']:
+            kept = set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, self.work, 'constant',
+                                    constant_proofs(candidates))) if candidates else set()
+            proven = kept if proven is None else proven & kept
+        self.proven = proven or set()
+        for name, entry in sorted(self.classes.items()):
+            if entry['kind'] == 'pointer' or (entry['kind'] in VALUE_KINDS and name not in self.proven):
+                self.report.append('macro %s: %s, no constant the compiler proves; the expression form'
+                                   % (name, 'pointer-typed' if entry['kind'] == 'pointer' else 'its value'))
+                del self.classes[name]
+
+    def value_form_failures(self, variant_blocks: dict) -> list:
+        """Every value form written is a constant the compiler proved (prove_constants), and none
+        is pointer-typed: a value a probe read at run time is never written."""
+        failures = set()
+        for variant, blocks in variant_blocks.items():
+            for block in blocks.values():
+                if block.kind not in ('macro-value', 'macro-symbol'):
+                    continue
+                entry = self.classes.get(block.name, {})
+                if entry.get('kind') == 'pointer':
+                    failures.add('macro %s: a pointer-typed value form' % block.name)
+                elif entry.get('kind') in VALUE_KINDS and block.name not in self.__dict__.get('proven', set()):
+                    failures.add('macro %s: a value form no compile-time proof stands behind' % block.name)
+        return sorted(failures)
 
     def expansion_targets(self) -> set:
         """The SDK macros our sources name that no class, FORMS entry or include guard writes: each
@@ -1789,6 +1825,7 @@ class Run:
             gaps.update(emitter.gaps)
         self.report.extend(sorted(gaps))
         self.form_failures += self.unformed_macros(variant_blocks)
+        self.form_failures += self.value_form_failures(variant_blocks)
         self.guarded = {}
         site_failures = set()
         for variant, blocks in variant_blocks.items():
@@ -2465,6 +2502,20 @@ def generation_record(run_: 'Run', files: dict, command: list) -> dict:
     }
 
 
+def check_diffs(out: pathlib.Path, files: dict, differences: list, count: int = 5, lines: int = 80) -> str:
+    """Unified diffs of the first `count` differing files, committed against generated, each cut
+    at `lines` lines."""
+    import difflib
+    text = []
+    for path in differences[:count]:
+        target = out / path
+        committed = target.read_text(encoding='utf-8').splitlines(keepends=True) if target.is_file() else []
+        diff = list(difflib.unified_diff(committed, files[path].splitlines(keepends=True),
+                                         'committed/' + path, 'generated/' + path, n=2))
+        text += diff[:lines] + (['... (%d more lines)\n' % (len(diff) - lines)] if len(diff) > lines else [])
+    return ''.join(text)
+
+
 def generate(root: pathlib.Path, work: pathlib.Path, sdk: str, census_path: str = '') -> tuple['Run', dict]:
     run_ = Run(root, work, sdk)
     with run_.stage('census (%s)' % ('read from ' + census_path if census_path else 'run')):
@@ -2484,6 +2535,24 @@ def generate(root: pathlib.Path, work: pathlib.Path, sdk: str, census_path: str 
     with run_.stage('emit and render'):
         files = run_.emit(root / run_.pin['output'])
     return run_, files
+
+
+# The classes written as a value the probe reads: each must be proved constant (Run.prove_constants).
+VALUE_KINDS = ('int', 'enum', 'float', 'string')
+
+
+def constant_proofs(candidates: dict) -> dict:
+    """{name: a file-scope C++ constexpr initializer that compiles only when the macro is a
+    compile-time constant of its class}."""
+    proofs = {}
+    for name, entry in sorted(candidates.items()):
+        if entry['kind'] in ('int', 'enum'):
+            proofs[name] = 'constexpr __UINT64_TYPE__ stxmac_k_%s = (__UINT64_TYPE__)(%s);' % (name, name)
+        elif entry['kind'] == 'float':
+            proofs[name] = 'constexpr double stxmac_k_%s = (double)(%s);' % (name, name)
+        elif entry['kind'] == 'string':
+            proofs[name] = 'constexpr char stxmac_k_%s = (%s)[0];' % (name, name)
+    return proofs
 
 
 # The configuration macros the SDK's headers test (feature_macros): recorded per variant.
@@ -2666,6 +2735,15 @@ def main() -> int:
             print('differs: %s' % path)
         for path in extra:
             print('not generated: %s' % path)
+        if differences or extra:
+            # The generated tree stays under --work, and the first differences print as diffs, so
+            # a failed check needs no second run to be read.
+            kept = work / 'check-output'
+            if kept.exists():
+                shutil.rmtree(kept)
+            write_tree(kept, files)
+            print('generate: the generated tree is kept under %s' % kept)
+            sys.stdout.write(check_diffs(out, files, differences))
         return 1 if differences or extra else 0
     generated_dirs = [out / 'include', out / 'check', out / 'frameworks']
     supplement = (out / 'include/stxmac/supplement.h').read_bytes() if (out / 'include/stxmac/supplement.h').is_file() else None

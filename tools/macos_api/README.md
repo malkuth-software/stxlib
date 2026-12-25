@@ -104,6 +104,11 @@ Outputs, `src/hosted/macos/api/`:
   our sources test counts as written: the fragment's guard defines it under
   the SDK's name. The scan reads no names from include directives and none
   from another platform's files.
+- **Value forms only for proved constants**: an int, enum, float or string
+  macro is written as its value only when a C++ `constexpr` initializer of
+  it compiles on every architecture. A pointer-typed macro (CFSTR, a call)
+  never is. The others take the expression form. A written value form without
+  a proof fails the run.
 - **Conditions read as values**: a term that reads a macro whose definition
   differs between orders is written as the SDK writes it. Every definition of
   every macro it reads is written at its SDK line, under its own folded
