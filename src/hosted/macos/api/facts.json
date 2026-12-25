@@ -11587,6 +11587,142 @@
     "int",
     352
    ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_flag": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_jobc": [
+    "int",
+    2
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_login": [
+    "int",
+    12
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_paddr": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred": [
+    "int",
+    104
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred.p_refcnt": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred.p_rgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred.p_ruid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred.p_svgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred.p_svuid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred.pc_lock": [
+    "int",
+    72
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred.pc_ucred": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_ppid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_sess": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_spare": [
+    "int",
+    16
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_tdev": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_tpgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_tsess": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_ucred": [
+    "int",
+    76
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_ucred.cr_groups": [
+    "int",
+    64
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_ucred.cr_ngroups": [
+    "int",
+    2
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_ucred.cr_ref": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_ucred.cr_uid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_vm": [
+    "int",
+    64
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_vm.dummy": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_vm.dummy2": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_vm.dummy3": [
+    "int",
+    20
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_vm.dummy4": [
+    "int",
+    24
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_wmesg": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_xccount": [
+    "int",
+    2
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_xrssize": [
+    "int",
+    2
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_xsize": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_xswrss": [
+    "int",
+    2
+   ],
    "fieldsize:struct kinfo_proc:kp_proc": [
     "int",
     296
@@ -19204,6 +19340,142 @@
    "offset:struct kinfo_proc:kp_eproc": [
     "int",
     296
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_flag": [
+    "int",
+    612
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_jobc": [
+    "int",
+    568
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_login": [
+    "int",
+    616
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_paddr": [
+    "int",
+    296
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred": [
+    "int",
+    312
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred.p_refcnt": [
+    "int",
+    408
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred.p_rgid": [
+    "int",
+    400
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred.p_ruid": [
+    "int",
+    392
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred.p_svgid": [
+    "int",
+    404
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred.p_svuid": [
+    "int",
+    396
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred.pc_lock": [
+    "int",
+    312
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred.pc_ucred": [
+    "int",
+    384
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pgid": [
+    "int",
+    564
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_ppid": [
+    "int",
+    560
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_sess": [
+    "int",
+    304
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_spare": [
+    "int",
+    628
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_tdev": [
+    "int",
+    572
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_tpgid": [
+    "int",
+    576
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_tsess": [
+    "int",
+    584
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_ucred": [
+    "int",
+    416
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_ucred.cr_groups": [
+    "int",
+    428
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_ucred.cr_ngroups": [
+    "int",
+    424
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_ucred.cr_ref": [
+    "int",
+    416
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_ucred.cr_uid": [
+    "int",
+    420
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_vm": [
+    "int",
+    496
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_vm.dummy": [
+    "int",
+    496
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_vm.dummy2": [
+    "int",
+    504
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_vm.dummy3": [
+    "int",
+    512
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_vm.dummy4": [
+    "int",
+    536
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_wmesg": [
+    "int",
+    592
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_xccount": [
+    "int",
+    606
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_xrssize": [
+    "int",
+    604
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_xsize": [
+    "int",
+    600
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_xswrss": [
+    "int",
+    608
    ],
    "offset:struct kinfo_proc:kp_proc": [
     "int",
@@ -39595,6 +39867,142 @@
     "int",
     352
    ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_flag": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_jobc": [
+    "int",
+    2
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_login": [
+    "int",
+    12
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_paddr": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred": [
+    "int",
+    104
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred.p_refcnt": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred.p_rgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred.p_ruid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred.p_svgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred.p_svuid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred.pc_lock": [
+    "int",
+    72
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pcred.pc_ucred": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_pgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_ppid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_sess": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_spare": [
+    "int",
+    16
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_tdev": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_tpgid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_tsess": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_ucred": [
+    "int",
+    76
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_ucred.cr_groups": [
+    "int",
+    64
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_ucred.cr_ngroups": [
+    "int",
+    2
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_ucred.cr_ref": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_ucred.cr_uid": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_vm": [
+    "int",
+    64
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_vm.dummy": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_vm.dummy2": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_vm.dummy3": [
+    "int",
+    20
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_vm.dummy4": [
+    "int",
+    24
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_wmesg": [
+    "int",
+    8
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_xccount": [
+    "int",
+    2
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_xrssize": [
+    "int",
+    2
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_xsize": [
+    "int",
+    4
+   ],
+   "fieldsize:struct kinfo_proc:kp_eproc.e_xswrss": [
+    "int",
+    2
+   ],
    "fieldsize:struct kinfo_proc:kp_proc": [
     "int",
     296
@@ -48264,6 +48672,142 @@
    "offset:struct kinfo_proc:kp_eproc": [
     "int",
     296
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_flag": [
+    "int",
+    612
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_jobc": [
+    "int",
+    568
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_login": [
+    "int",
+    616
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_paddr": [
+    "int",
+    296
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred": [
+    "int",
+    312
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred.p_refcnt": [
+    "int",
+    408
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred.p_rgid": [
+    "int",
+    400
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred.p_ruid": [
+    "int",
+    392
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred.p_svgid": [
+    "int",
+    404
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred.p_svuid": [
+    "int",
+    396
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred.pc_lock": [
+    "int",
+    312
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pcred.pc_ucred": [
+    "int",
+    384
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_pgid": [
+    "int",
+    564
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_ppid": [
+    "int",
+    560
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_sess": [
+    "int",
+    304
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_spare": [
+    "int",
+    628
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_tdev": [
+    "int",
+    572
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_tpgid": [
+    "int",
+    576
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_tsess": [
+    "int",
+    584
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_ucred": [
+    "int",
+    416
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_ucred.cr_groups": [
+    "int",
+    428
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_ucred.cr_ngroups": [
+    "int",
+    424
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_ucred.cr_ref": [
+    "int",
+    416
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_ucred.cr_uid": [
+    "int",
+    420
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_vm": [
+    "int",
+    496
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_vm.dummy": [
+    "int",
+    496
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_vm.dummy2": [
+    "int",
+    504
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_vm.dummy3": [
+    "int",
+    512
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_vm.dummy4": [
+    "int",
+    536
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_wmesg": [
+    "int",
+    592
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_xccount": [
+    "int",
+    606
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_xrssize": [
+    "int",
+    604
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_xsize": [
+    "int",
+    600
+   ],
+   "offset:struct kinfo_proc:kp_eproc.e_xswrss": [
+    "int",
+    608
    ],
    "offset:struct kinfo_proc:kp_proc": [
     "int",

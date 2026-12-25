@@ -240,6 +240,8 @@ struct dylib;
 
 struct dylib_command;
 
+struct eproc;
+
 struct ether_addr;
 
 struct extern_proc;
@@ -340,6 +342,8 @@ struct proc;
 
 struct protoent;
 
+struct re_guts;
+
 struct rlimit;
 
 struct rusage;
@@ -359,6 +363,8 @@ struct session;
 struct sf_hdtr;
 
 struct sigaction;
+
+struct sigacts;
 
 struct sigevent;
 
@@ -435,6 +441,8 @@ struct vmspace;
 struct vnode;
 
 struct winsize;
+
+struct xdr_ops;
 
 struct xucred;
 
@@ -2303,6 +2311,9 @@ struct protoent {
     int p_proto;
 };
 
+struct re_guts {
+};
+
 struct sched_param {
     int sched_priority;
     char __opaque[4];
@@ -2316,6 +2327,9 @@ struct sf_hdtr {
     int hdr_cnt;
     struct iovec *trailers;
     int trl_cnt;
+};
+
+struct sigacts {
 };
 
 struct timex {
@@ -3144,6 +3158,18 @@ struct vmspace {
     caddr_t dummy4[3];
 };
 
+struct xdr_ops {
+    int (*x_getlong)(struct __rpc_xdr *, int *);
+    int (*x_putlong)(struct __rpc_xdr *, const int *);
+    int (*x_getbytes)(struct __rpc_xdr *, char *, unsigned int);
+    int (*x_putbytes)(struct __rpc_xdr *, const char *, unsigned int);
+    unsigned int (*x_getpostn)(struct __rpc_xdr *);
+    int (*x_setpostn)(struct __rpc_xdr *, unsigned int);
+    int32_t * (*x_inline)(struct __rpc_xdr *, unsigned int);
+    void (*x_destroy)(struct __rpc_xdr *);
+    int (*x_control)(struct __rpc_xdr *, int, void *);
+};
+
 typedef int32_t OSSpinLock;
 
 typedef long long int64_t;
@@ -3725,6 +3751,28 @@ struct _ucred {
     uid_t cr_uid;
     short cr_ngroups;
     gid_t cr_groups[16];
+};
+
+struct eproc {
+    struct proc *e_paddr;
+    struct session *e_sess;
+    struct _pcred e_pcred;
+    struct _ucred e_ucred;
+    struct vmspace e_vm;
+    pid_t e_ppid;
+    pid_t e_pgid;
+    short e_jobc;
+    dev_t e_tdev;
+    pid_t e_tpgid;
+    struct session *e_tsess;
+    char e_wmesg[8];
+    segsz_t e_xsize;
+    short e_xrssize;
+    short e_xccount;
+    short e_xswrss;
+    int32_t e_flag;
+    char e_login[12];
+    int32_t e_spare[4];
 };
 
 #pragma pack(push, 4)
