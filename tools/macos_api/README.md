@@ -109,6 +109,13 @@ Outputs, `src/hosted/macos/api/`:
   it compiles on every architecture. A pointer-typed macro (CFSTR, a call)
   never is. The others take the expression form. A written value form without
   a proof fails the run.
+- **The language's words**: the names an expression form needs no
+  declaration for are the pinned clang's keywords and builtins per language
+  (`language_words.json`, written by `language_words.py --llvm <source>` from
+  clang's TokenKinds.def and Builtins.td), the preprocessor's own, and what
+  clang declares implicitly. A null pointer constant (proved equal to
+  `nullptr` at compile time) is written as the cast of 0; in C its expansion
+  must be that cast.
 - **Conditions read as values**: a term that reads a macro whose definition
   differs between orders is written as the SDK writes it. Every definition of
   every macro it reads is written at its SDK line, under its own folded

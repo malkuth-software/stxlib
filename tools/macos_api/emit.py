@@ -671,6 +671,17 @@ class Emitter:
             self.add(Block('macro-value', name, text, (), domain))
         elif kind == 'string' and value is not None and value[0] == 'string':
             self.add(Block('macro-value', name, '#define %s %s' % (name, string_literal(value[1])), (), domain))
+        elif kind == 'null':
+            # A null pointer constant (Run.prove_constants): the cast of 0, with the type's ARC and
+            # nullability qualifiers in Objective-C, without them elsewhere.
+            spelling = classification['type']
+            if self.language in OBJC_LANGUAGES:
+                text = '#define %s ((%s)0l)' % (name, spelling)
+            else:
+                text = '#define %s ((%s)0)' % (name, ' '.join(re.sub(
+                    r'\b(__strong|__weak|__autoreleasing|__unsafe_unretained|_Nonnull|_Nullable|_Null_unspecified|'
+                    r'__kindof)\b', ' ', spelling).split()))
+            self.add(Block('macro-value', name, text, self.resolver.declared(spelling), domain))
         elif kind == 'pointer' and value is not None and value[0] == 'pointer':
             spelling = classification['type']
             if value[2]:

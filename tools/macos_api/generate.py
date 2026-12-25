@@ -948,7 +948,7 @@ class Run:
         a run's addresses). The others leave the classes for the expression form (expansion.py),
         which fails the run where it has none."""
         self.proven: set = set()
-        candidates = {name: entry for name, entry in self.classes.items() if entry['kind'] in VALUE_KINDS}
+        candidates = {name: entry for name, entry in self.classes.items() if entry['kind'] in VALUE_KINDS + ('pointer',)}
         proven = None
         for arch in self.pin['architectures']:
             kept = set(probes.trial(self.toolchain, arch, 'objc', self.umbrella, self.work, 'constant',
@@ -956,6 +956,11 @@ class Run:
             proven = kept if proven is None else proven & kept
         self.proven = proven or set()
         for name, entry in sorted(self.classes.items()):
+            if entry['kind'] == 'pointer' and name in self.proven:
+                # A null pointer constant (DISPATCH_APPLY_AUTO, `((dispatch_queue_t)0)`): a compile-time
+                # constant, written as the cast of 0 (emit), its C reading checked per variant.
+                entry['kind'] = 'null'
+                continue
             if entry['kind'] == 'pointer' or (entry['kind'] in VALUE_KINDS and name not in self.proven):
                 self.report.append('macro %s: %s, no constant the compiler proves; the expression form'
                                    % (name, 'pointer-typed' if entry['kind'] == 'pointer' else 'its value'))
@@ -964,12 +969,30 @@ class Run:
     def value_form_failures(self, variant_blocks: dict) -> list:
         """Every value form written is a constant the compiler proved (prove_constants), and none
         is pointer-typed: a value a probe read at run time is never written."""
+        import expansion
         failures = set()
         for variant, blocks in variant_blocks.items():
             for block in blocks.values():
                 if block.kind not in ('macro-value', 'macro-symbol'):
                     continue
                 entry = self.classes.get(block.name, {})
+                if entry.get('kind') == 'null' and variant[1] not in emit.CXX_LANGUAGES:
+                    # C has no constexpr: the variant's own definition must expand to an integer
+                    # constant 0 cast to the pointer type.
+                    listing = self.umbrella_listing(variant)
+                    digest = listing.final.get(block.name)
+                    definition = listing.bodies.get(digest) if digest else None
+                    try:
+                        text = expansion.Expander(lambda name: (listing.bodies.get(listing.final[name])
+                                                                if name in listing.final else None),
+                                                  lambda name: False, lambda prefix, suffix: [],
+                                                  expansion.language_words(variant[1])).form(block.name)[0] \
+                            if definition else ''
+                    except expansion.Failure:
+                        text = ''
+                    if not null_cast(text, block.name):
+                        failures.add('macro %s on %s %s: no null pointer constant in C' % (block.name, *variant))
+                    continue
                 if entry.get('kind') == 'pointer':
                     failures.add('macro %s: a pointer-typed value form' % block.name)
                 elif entry.get('kind') in VALUE_KINDS and block.name not in self.__dict__.get('proven', set()):
@@ -1010,7 +1033,8 @@ class Run:
                     return sorted(name for name in final if name.startswith(prefix) and name[len(prefix):] in final)
                 return sorted(name for name in final if name.endswith(suffix) and name[:-len(suffix)] in final)
 
-            expander = expansion.Expander(definition, lambda name: name in ours, families)
+            expander = expansion.Expander(definition, lambda name: name in ours, families,
+                                          expansion.language_words(variant[1]))
             forms = {}
             for name in sorted(targets):
                 if definition(name) is None:
@@ -1263,6 +1287,9 @@ class Run:
                     roots.add(entry['record_name'])
                 elif entry['kind'] == 'enum':
                     roots.add(entry['type'])
+                elif entry['kind'] == 'null':
+                    # The cast of 0 names its pointer type (dispatch_queue_t).
+                    roots |= set(model_module.IDENTIFIER.findall(entry['type'])) - expansion_words()
             for functions in self.facts[arch].get('log_functions', {}).values():
                 roots.update(functions)
             for key, value in values.items():
@@ -1876,7 +1903,8 @@ class Run:
         def definition(name: str):
             digest = listing.final.get(name)
             return None if digest is None else listing.bodies.get(digest)
-        expander = expansion.Expander(definition, lambda name: name in keys, lambda prefix, suffix: [])
+        expander = expansion.Expander(definition, lambda name: name in keys, lambda prefix, suffix: [],
+                                      expansion.language_words(variant[1]))
         added: dict = {}
         for name, (_, names) in sorted(self.__dict__.get('expansions', {}).get(variant, {}).items()):
             block = blocks.get(('form', name))
@@ -2541,6 +2569,18 @@ def generate(root: pathlib.Path, work: pathlib.Path, sdk: str, census_path: str 
 VALUE_KINDS = ('int', 'enum', 'float', 'string')
 
 
+def expansion_words() -> set:
+    import expansion
+    return expansion.language_words('objc')
+
+
+def null_cast(text: str, name: str) -> bool:
+    """Whether an expansion form is an integer constant 0 cast to a pointer type."""
+    match = re.fullmatch(r'#define %s (?:\( )*\( ([A-Za-z_][A-Za-z0-9_ ]*(?: \*)*) \) (?:\( )*0[uUlL]*(?: \))*'
+                         % re.escape(name), text)
+    return bool(match) and text.count('(') == text.count(')')
+
+
 def constant_proofs(candidates: dict) -> dict:
     """{name: a file-scope C++ constexpr initializer that compiles only when the macro is a
     compile-time constant of its class}."""
@@ -2552,6 +2592,9 @@ def constant_proofs(candidates: dict) -> dict:
             proofs[name] = 'constexpr double stxmac_k_%s = (double)(%s);' % (name, name)
         elif entry['kind'] == 'string':
             proofs[name] = 'constexpr char stxmac_k_%s = (%s)[0];' % (name, name)
+        elif entry['kind'] == 'pointer':
+            # Only a null pointer constant: proved equal to nullptr at compile time.
+            proofs[name] = 'static_assert((%s) == nullptr, "stxmac_k_%s");' % (name, name)
     return proofs
 
 

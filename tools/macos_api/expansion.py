@@ -17,6 +17,8 @@ From the definition in force at the end of the variant's umbrella we write:
 Nothing here copies the header's text: the tokens are the compiler's, the expansion ours.
 """
 
+import json
+import pathlib
 import re
 from typing import Callable, Iterable, Optional
 
@@ -27,26 +29,35 @@ TOKEN = re.compile(r'\s*(?:'
                    r'(?P<punct>\.\.\.|<<=|>>=|->|\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\||\+=|-=|\*=|/=|%=|&=|\|=|\^=|##|::|'
                    r'[-+*/%<>=!~&|^?:;,.()\[\]{}#@]))')
 
-# The language's own words: never a name of the SDK's.
-LANGUAGE = {
-    'auto', 'break', 'case', 'char', 'const', 'continue', 'default', 'do', 'double', 'else', 'enum', 'extern',
-    'float', 'for', 'goto', 'if', 'inline', 'int', 'long', 'register', 'restrict', 'return', 'short', 'signed',
-    'sizeof', 'static', 'struct', 'switch', 'typedef', 'union', 'unsigned', 'void', 'volatile', 'while', 'bool',
-    'true', 'false', 'nullptr', 'class', 'template', 'typename', 'namespace', 'using', 'operator', 'new', 'delete',
-    'this', 'decltype', 'constexpr', 'noexcept', 'static_cast', 'reinterpret_cast', 'const_cast', 'dynamic_cast',
-    'alignof', 'alignas', 'static_assert', 'thread_local', 'explicit', 'virtual', 'friend', 'public', 'private',
-    'protected', 'mutable', '_Bool', '_Complex', '_Imaginary', '_Atomic', '_Alignof', '_Alignas', '_Noreturn',
-    '_Static_assert', '_Thread_local', '_Generic', '_Pragma', '__attribute__', '__attribute', '__declspec',
-    '__typeof__', '__typeof', 'typeof', '__extension__', '__inline', '__inline__', '__restrict', '__restrict__',
-    '__volatile', '__volatile__', '__const', '__signed', '__signed__', '__asm', '__asm__', 'asm', '__alignof__',
-    '__label__', '__real__', '__imag__', '__func__', '__FUNCTION__', '__PRETTY_FUNCTION__', '__FILE__', '__LINE__',
-    '__VA_ARGS__', '__VA_OPT__', '_Nonnull', '_Nullable', '_Null_unspecified', '__nonnull', '__nullable',
-    '__kindof', '__strong', '__weak', '__unsafe_unretained', '__autoreleasing', '__bridge', '__bridge_transfer',
-    '__bridge_retained', '__block', 'instancetype', 'id', 'SEL', 'Class', 'IMP', 'BOOL', 'YES', 'NO', 'nil', 'Nil',
-    'self', 'super', '__unaligned', '__int128', '__uint128_t', '__int128_t', '__fp16', '_Float16', '__bf16',
-}
-# The compiler's builtins (`__builtin_isgreater`, `__builtin___CFStringMakeConstantString`).
-BUILTIN = re.compile(r'^(__builtin_|__sync_|__atomic_|__c11_atomic_|__has_|__is_)')
+# The language's own words, never a name of the SDK's: the pinned clang's keywords and builtins per
+# source language (language_words.json, written by language_words.py from clang's TokenKinds.def
+# and Builtins.td), the preprocessor's own (clang's Preprocessor: its builtin macros and operators),
+# and what clang declares implicitly (Sema, ASTContext: the va_list and int128 types; in
+# Objective-C id, Class, SEL, Protocol, instancetype, and a method's self, _cmd and super).
+WORDS = json.loads((pathlib.Path(__file__).resolve().parent / 'language_words.json').read_text(encoding='utf-8'))
+PREPROCESSOR = {'_Pragma', '__VA_ARGS__', '__VA_OPT__', 'defined', '__FILE__', '__LINE__', '__COUNTER__',
+                '__INCLUDE_LEVEL__', '__BASE_FILE__', '__FILE_NAME__', '__DATE__', '__TIME__', '__TIMESTAMP__',
+                '__MODULE__', '__has_feature', '__has_extension', '__has_builtin', '__has_constexpr_builtin',
+                '__has_attribute', '__has_c_attribute', '__has_cpp_attribute', '__has_declspec_attribute',
+                '__has_include', '__has_include_next', '__has_warning', '__has_embed', '__is_identifier',
+                '__building_module', '__is_target_arch', '__is_target_vendor', '__is_target_os',
+                '__is_target_environment', '__is_target_variant_os', '__is_target_variant_environment'}
+PREDECLARED = {'__builtin_va_list', '__int128_t', '__uint128_t'}
+OBJC_PREDECLARED = {'id', 'Class', 'SEL', 'Protocol', 'instancetype', 'self', '_cmd', 'super'}
+# Our variants' languages (emit.LANGUAGES) in the table's names.
+TABLE_LANGUAGE = {'objc': 'objc++', 'plain': 'c++', 'c': 'c', 'objc-c': 'objc'}
+
+
+def language_words(language: str = 'objc') -> set:
+    """The words of one variant's language (emit's 'objc', 'plain', 'c', 'objc-c')."""
+    table = TABLE_LANGUAGE.get(language, language)
+    return set(WORDS['keywords'][table]) | set(WORDS['builtins']) | PREPROCESSOR | PREDECLARED | \
+        (OBJC_PREDECLARED if table.startswith('objc') else set())
+
+
+LANGUAGE = language_words('objc')
+# The target builtins (BuiltinsAArch64.td, BuiltinsX86.td) all share clang's prefix.
+BUILTIN = re.compile(r'^__builtin_')
 # Operands the compiler reads that name nothing of ours: `__attribute__((availability(macosx, ...)))`.
 OPAQUE = {'__attribute__', '__attribute', '__declspec', '_Pragma', '__asm', '__asm__', 'asm', '__has_feature',
           '__has_attribute', '__has_extension', '__has_builtin', '__has_include'}
@@ -106,8 +117,10 @@ class Expander:
     at the end of the umbrella (None when it is not one); `written(name)` whether a block of ours
     writes it (then it stays a name)."""
 
-    def __init__(self, definition: Callable, written: Callable, families: Callable) -> None:
+    def __init__(self, definition: Callable, written: Callable, families: Callable,
+                 words: Optional[set] = None) -> None:
         self.definition = definition
+        self.words = LANGUAGE if words is None else words
         self.written = written
         # `families(prefix, suffix)`: the macro names a paste of a parameter can form.
         self.families = families
@@ -124,7 +137,7 @@ class Expander:
         head = '%s(%s)' % (name, ', '.join('...' if item == '__VA_ARGS__' else item for item in parameters)) \
             if spelled.strip() else name
         text = ('#define %s %s' % (head, ' '.join(expanded))).rstrip()
-        return text, names_used(expanded, set(parameters))
+        return text, names_used(expanded, set(parameters), self.words)
 
     def expand(self, items: list, parameters: set, hidden: frozenset, depth: int) -> list:
         if depth > 32:
@@ -226,9 +239,10 @@ def substitute(body: list, names: list, arguments: list) -> list:
     return out
 
 
-def names_used(items: list, parameters: set) -> list:
+def names_used(items: list, parameters: set, words: Optional[set] = None) -> list:
     """The names a rebuilt form uses that must be ours: not the language's, a builtin, a parameter,
     a member (after `.` or `->`), a pasted operand, or inside an attribute's or pragma's operands."""
+    words = LANGUAGE if words is None else words
     found = []
     index = 0
     while index < len(items):
@@ -236,7 +250,7 @@ def names_used(items: list, parameters: set) -> list:
         if item in OPAQUE and index + 1 < len(items) and items[index + 1] == '(':
             index = closing(items, index + 1) + 1
             continue
-        if re.match(r'^[A-Za-z_]', item) and item not in parameters and item not in LANGUAGE and \
+        if re.match(r'^[A-Za-z_]', item) and item not in parameters and item not in words and \
                 not BUILTIN.match(item) and not (index and items[index - 1] in ('.', '->', '@', '##')) and \
                 not (index + 1 < len(items) and items[index + 1] == '##') and item not in found:
             found.append(item)

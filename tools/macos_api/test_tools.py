@@ -1424,7 +1424,8 @@ class ConstantProofTests(unittest.TestCase):
             # The compiler, as far as this test needs it: a constexpr initializer compiles when the
             # macro is a constant.
             asked.append(candidates)
-            return [key for key, text in candidates.items() if 'constexpr' in text and key in constant]
+            return [key for key, text in candidates.items() if ('constexpr' in text or 'static_assert' in text)
+                    and key in constant]
         original = probes.trial
         probes.trial = trial
         try:
@@ -1441,10 +1442,11 @@ class ConstantProofTests(unittest.TestCase):
         run_, asked = self.run_with(classes, {'MAXPATHLEN'})
         self.assertEqual(set(run_.classes), {'MAXPATHLEN'})
         self.assertEqual(run_.proven, {'MAXPATHLEN'})
-        # The proof is asked of every architecture, never of a pointer.
+        # The proof is asked of every architecture; of a pointer only that it is null.
         self.assertEqual(len(asked), 2)
-        self.assertEqual(set(asked[0]), {'PAGE_SIZE_NOW', 'MAXPATHLEN'})
+        self.assertEqual(set(asked[0]), set(classes))
         self.assertIn('constexpr __UINT64_TYPE__', asked[0]['MAXPATHLEN'])
+        self.assertEqual(asked[0]['IUnknownUUID'], 'static_assert((IUnknownUUID) == nullptr, "stxmac_k_IUnknownUUID");')
         # The ones that left the classes are expression-form targets.
         run_.tokens = set(classes)
         run_.macro_info = {name: {'file': SDK + 'CGSession.h', 'function_like': False} for name in classes}
@@ -1460,6 +1462,51 @@ class ConstantProofTests(unittest.TestCase):
         self.assertEqual(run_.value_form_failures({emit.VARIANTS[0]: blocks}),
                          ['macro PAGE_SIZE_NOW: a value form no compile-time proof stands behind',
                           'macro kCGSessionUserIDKey: a pointer-typed value form'])
+
+    def test_a_null_pointer_constant_is_the_cast_of_zero(self):
+        # gen26: DISPATCH_APPLY_AUTO, `((dispatch_queue_t)0)`, failed as "a pointer-typed value form".
+        # Proved null at compile time it is the cast of 0: with its ARC qualifier in Objective-C
+        # (as the generator wrote it before), without it elsewhere. The negative control: a non-null
+        # pointer constant (MAP_FAILED) is no null and takes the expression form.
+        classes = {'DISPATCH_APPLY_AUTO': {'kind': 'pointer', 'type': 'dispatch_queue_t __strong', 'domain': 'system'},
+                   'MAP_FAILED': {'kind': 'pointer', 'type': 'void *', 'domain': 'system'}}
+        run_, _ = self.run_with(classes, {'DISPATCH_APPLY_AUTO'})
+        self.assertEqual(run_.classes, {'DISPATCH_APPLY_AUTO': dict(classes['DISPATCH_APPLY_AUTO'], kind='null')})
+        texts = {}
+        for language in ('objc', 'objc-c', 'plain', 'c'):
+            facts = dict(FACTS, macros={'DISPATCH_APPLY_AUTO': run_.classes['DISPATCH_APPLY_AUTO']})
+            emitter = emit.Emitter(model.Model(), model.select(model.Model(), set()), facts, 'arm64', language, {}, {})
+            emitter.macro_block('DISPATCH_APPLY_AUTO', run_.classes['DISPATCH_APPLY_AUTO'])
+            texts[language] = emitter.blocks[('macro-value', 'DISPATCH_APPLY_AUTO')].text
+        self.assertEqual(texts, {'objc': '#define DISPATCH_APPLY_AUTO ((dispatch_queue_t __strong)0l)',
+                                 'objc-c': '#define DISPATCH_APPLY_AUTO ((dispatch_queue_t __strong)0l)',
+                                 'plain': '#define DISPATCH_APPLY_AUTO ((dispatch_queue_t)0)',
+                                 'c': '#define DISPATCH_APPLY_AUTO ((dispatch_queue_t)0)'})
+        # In C, no constexpr: the variant's expansion must be 0 cast to the pointer type.
+        self.assertTrue(generate.null_cast('#define DISPATCH_APPLY_AUTO ( ( dispatch_queue_t ) 0 )', 'DISPATCH_APPLY_AUTO'))
+        self.assertTrue(generate.null_cast('#define N ( ( void * ) 0 )', 'N'))
+        self.assertFalse(generate.null_cast('#define MAP_FAILED ( ( void * ) - 1 )', 'MAP_FAILED'))
+        self.assertFalse(generate.null_cast('#define K ( ( CFStringRef ) __builtin___CFStringMakeConstantString ( "" ) )', 'K'))
+        blocks = {('macro-value', 'DISPATCH_APPLY_AUTO'): emit.Block('macro-value', 'DISPATCH_APPLY_AUTO', texts['objc'])}
+        self.assertEqual(run_.value_form_failures({('arm64', 'objc'): blocks}), [])
+
+    def test_language_words_are_clangs_per_language(self):
+        # gen26: LC_C_LOCALE's form named __null, clang's C++ null keyword. The words come from the
+        # pinned clang's tables per language (language_words.json); the negative control: __null
+        # is no word of C, and an SDK name is none of any language.
+        import expansion
+        self.assertIn('__null', expansion.language_words('plain'))
+        self.assertIn('__null', expansion.language_words('objc'))
+        self.assertNotIn('__null', expansion.language_words('c'))
+        self.assertIn('__bridge', expansion.language_words('objc-c'))
+        self.assertNotIn('__bridge', expansion.language_words('c'))
+        self.assertIn('__builtin_isgreater', expansion.language_words('c'))
+        for language in ('objc', 'plain', 'c', 'objc-c'):
+            self.assertNotIn('calloc', expansion.language_words(language))
+            self.assertNotIn('dispatch_queue_t', expansion.language_words(language))
+        expander = expansion.Expander(lambda name: {'LC_C_LOCALE': ('', '((locale_t)__null)')}.get(name),
+                                      lambda name: False, lambda p, s: [], expansion.language_words('plain'))
+        self.assertEqual(expander.form('LC_C_LOCALE')[1], ['locale_t'])
 
     def test_a_proof_on_one_architecture_only_is_none(self):
         # The negative control of the per-architecture proof: proven on arm64 alone is not proven.
