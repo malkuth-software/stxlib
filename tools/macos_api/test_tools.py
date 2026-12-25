@@ -207,6 +207,35 @@ class SelectionTests(unittest.TestCase):
         built.add({'kind': 'TypedefDecl', 'name': 'pid_t', 'type': {'qualType': 'int'}}, '/sdk/usr/include/t.h')
         return built
 
+    def test_a_typedef_names_a_record_only_when_it_is_that_record(self):
+        def record_type(record_id, name='vm_range'):
+            return {'kind': 'RecordType', 'decl': {'id': record_id, 'kind': 'RecordDecl', 'name': name}}
+        def wrap(kind, inner):
+            return {'kind': kind, 'inner': [inner]}
+        def typedef(name, type_node):
+            return {'kind': 'TypedefDecl', 'name': name, 'type': {'qualType': name}, 'inner': [type_node]}
+        # The same type: the record's name.
+        same = {'plain': record_type('0x50'), 'elaborated': wrap('ElaboratedType', record_type('0x50')),
+                'qualified': wrap('QualType', wrap('ElaboratedType', record_type('0x50'))),
+                'chain': {'kind': 'TypedefType', 'decl': {'id': '0x60', 'kind': 'TypedefDecl', 'name': 'vm_range_t'},
+                          'inner': [wrap('ElaboratedType', record_type('0x50'))]}}
+        for label, node in same.items():
+            self.assertEqual(model.record_id_of(typedef('t', node)), '0x50', label)
+        # Another type that only mentions the record: never its name.
+        function = {'kind': 'FunctionProtoType', 'inner': [
+            {'kind': 'BuiltinType'}, {'kind': 'TypedefType', 'decl': {'id': '0x61', 'kind': 'TypedefDecl', 'name': 'task_t'}},
+            wrap('PointerType', {'kind': 'TypedefType', 'decl': {'id': '0x60', 'kind': 'TypedefDecl', 'name': 'vm_range_t'},
+                                 'inner': [wrap('ElaboratedType', record_type('0x50'))]})]}
+        other = {'function': wrap('ParenType', function), 'pointer': wrap('PointerType', wrap('ElaboratedType', record_type('0x50'))),
+                 'array': wrap('ConstantArrayType', record_type('0x50')), 'bare_function': function}
+        for label, node in other.items():
+            self.assertEqual(model.record_id_of(typedef('t', node)), '', label)
+        # In the model, the function typedef stays a typedef and no record is named by it.
+        built = model.Model()
+        built.add(record('vm_range', [('address', 'vm_address_t'), ('size', 'vm_size_t')], record_id='0x50'), '/sdk/x.h')
+        built.add(typedef('vm_range_recorder_t', wrap('ParenType', function)), '/sdk/x.h')
+        self.assertEqual(built.typedefs['vm_range_recorder_t']['tag_id'], '')
+
     def test_tags_defined_inside_a_record_are_records_of_their_own(self):
         built = self.nested()
         for key in ('struct eproc', 'struct inner', 'struct deep'):

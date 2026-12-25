@@ -229,15 +229,26 @@ def bitfield_width(field: dict) -> Optional[int]:
     raise ValueError('bit-field %s without a width' % field.get('name'))
 
 
+# Type nodes that name the same type as their one inner node: sugar, qualifiers, parentheses,
+# attributes and typedef chains. A pointer, array, function or any other type is a new type.
+SAME_TYPE_NODES = {'ElaboratedType', 'QualType', 'TypedefType', 'ParenType', 'AttributedType',
+                   'MacroQualifiedType', 'BTFTagAttributedType', 'UsingType', 'TypeOfType', 'TypeOfExprType'}
+
+
 def record_id_of(node: dict) -> str:
-    """The id of the record or enum a typedef's type node names (for typedefs of unnamed tags)."""
-    stack = list(node.get('inner', []))
-    while stack:
-        child = stack.pop(0)
+    """The id of the record or enum a typedef's type is, once sugar, qualifiers and typedef
+    chains are stripped (for typedefs of unnamed tags); '' when the type is another: a pointer to
+    the record, an array of it, or a function whose parameters name it (vm_range_recorder_t)."""
+    children = [child for child in node.get('inner', []) if isinstance(child, dict) and child.get('kind', '').endswith('Type')]
+    while children:
+        child = children[0]
         declaration = child.get('decl')
-        if isinstance(declaration, dict) and declaration.get('kind') in ('RecordDecl', 'CXXRecordDecl', 'EnumDecl'):
+        if child.get('kind') in ('RecordType', 'EnumType') and isinstance(declaration, dict) and \
+                declaration.get('kind') in ('RecordDecl', 'CXXRecordDecl', 'EnumDecl'):
             return declaration.get('id', '')
-        stack.extend(child.get('inner', []))
+        if child.get('kind') not in SAME_TYPE_NODES:
+            return ''
+        children = [item for item in child.get('inner', []) if isinstance(item, dict)]
     return ''
 
 
