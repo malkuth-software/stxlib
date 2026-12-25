@@ -510,6 +510,11 @@ class Run:
             self.__dict__.setdefault('timings', []).append((name, elapsed))
             print('generate: %7.1f s  %s' % (elapsed, name), file=sys.stderr, flush=True)
 
+    def written_macros(self) -> set:
+        """The macros whose definitions are blocks of ours: roots.txt's, and the FORMS beyond it
+        (nil, Nil, MIN, MAX), whose own blocks hold them at their sites."""
+        return set(self.tokens) | {name for name in FORMS if self.wants_form(name)}
+
     def wants_form(self, name: str) -> bool:
         """Whether a FORMS entry is written: our sources name it, or it goes beyond roots.txt (Q9)."""
         return name in FORMS and (name in self.tokens or bool(FORMS[name].get('beyond_roots')))
@@ -693,7 +698,8 @@ class Run:
         self.condition_values[(arch, language)] = values
         timer.__exit__(None, None, None)
         with self.stage('%s %s: conditions by construction' % (arch, language)):
-            for note in conditions.construct(graph, source, set(predefined), values, self.tokens, site_lines, [umbrella]):
+            for note in conditions.construct(graph, source, set(predefined), values, self.written_macros(), site_lines,
+                                               [umbrella]):
                 self.report.append('%s (%s %s)' % (note, arch, language))
         with self.stage('%s %s: __need_ selections' % (arch, language)):
             self.resource_selections(arch, language, built)

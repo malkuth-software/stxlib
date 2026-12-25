@@ -104,6 +104,13 @@ Outputs, `src/hosted/macos/api/`:
   our sources test counts as written: the fragment's guard defines it under
   the SDK's name. The scan reads no names from include directives and none
   from another platform's files.
+- **Conditions read as values**: a term that reads a macro whose definition
+  differs between orders is written as the SDK writes it. Every definition of
+  every macro it reads is written at its SDK line, under its own folded
+  condition, as its normalized tokens. A macro one of clang's headers defines
+  is held by that header. A macro's form binds at use: what it names must be
+  emitted somewhere in the variant. Repeated macro definitions follow F7 by
+  the census's own rule code (`census.f7_verdicts`).
 - **Never declared**: what clang predefines or declares itself (`__APPLE__`,
   and `id`, `SEL`, `Class` in Objective-C), and libunwind's headers, which the
   runtimes install (`tools/macos_runtimes`).

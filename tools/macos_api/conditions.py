@@ -8,12 +8,16 @@ the SDK's own directives around it, folded for its variant:
   at fixed places, and every macro all the readings (the umbrella's and each public header's own
   listing) have in the same state by the line (undefined in all, as Q6 has it, or defined to its
   one body in all, which is expanded and evaluated, function-like macros and `##` included);
-- only a macro whose state differs between the readings remains, and only under `defined`: a
-  single `#ifdef M` / `#ifndef M` as is (F2, F3, F4b), anything else as one `#if` (F4c). One read
-  as a value, or a term the folding cannot read, is a folding fault: a case, which fails the run;
+- only a macro whose state differs between the readings remains: under `defined`, a single
+  `#ifdef M` / `#ifndef M` as is (F2, F3, F4b), anything else as one `#if` (F4c); read as a value
+  (ruled 2026-12-25), the term as the SDK writes it, a call with its arguments as they stand;
 - every macro a written condition names is defined by its holders' fragments at their SDK lines,
-  in our form (fragments.macro_text): a header's guard by its fragment's guard, any other at its
-  SDK line under its own conditions.
+  under their own folded conditions: a header's guard by its fragment's guard, one of clang's
+  headers by itself, any other in our form (fragments.macro_text). For a macro read as a value
+  that form is its definition's normalized tokens, and every macro its body reads is held the same
+  way, so the preprocessor reads our tree as it reads the SDK, in every order. A definition with
+  no form of ours, or a term the folding cannot read, is a folding fault: a case, which fails the
+  run. A definition in the text that no reading takes is no event (zconf.h's MAXSEG_64K).
 
 Also from the text: the SDK's indirect-only headers (`#ifndef __DISPATCH_INDIRECT__` / `#error`,
 F4) and the `#define __need_X` selections before an include of clang's headers (F11d).
@@ -76,6 +80,13 @@ class Folder:
                 self.digests.setdefault(name, set()).add(digest)
         self.cache: dict[tuple, object] = {}
         self.points: dict[tuple, tuple] = {}
+        # The macros a condition reads as a value whose state differs between orders.
+        self.value_read: set = set()
+
+    def compiler_test(self, name: str) -> bool:
+        """A name of the compiler's tests that no SDK header defines in any reading (`__has_ptrcheck`
+        is cdefs.h's own `#define __has_ptrcheck 0` where the compiler has none)."""
+        return bool(census.ALWAYS_DEFINED.match(name)) and name not in self.digests
 
     # --- a macro's state -------------------------------------------------------------------------
     def state(self, name: str, file: str, line: int):
@@ -94,9 +105,8 @@ class Folder:
         # The header's own definitions and undefinitions before the line.
         events = [(at, 'define', digest) for at, macro, digest in self.graph.defines.get(file, []) if macro == name]
         events += [(at, 'undef', None) for at, macro in self.graph.undefs.get(file, []) if macro == name]
-        if text is not None:
-            events += [(at, 'define', None) for at, macro, _ in text.defines if macro == name and
-                       not any(event[0] == at for event in events)]
+        # A definition in the text that no reading of the variant takes (zconf.h's `#define
+        # MAXSEG_64K` under SYS16BIT) is taken in no order the readings cover: it is no event.
         events = sorted(event for event in events if event[0] < line)
         if events:
             if text is None or not all(self.index.path_fixed(text, at) for at, _, _ in events):
@@ -104,8 +114,6 @@ class Folder:
             at, kind, digest = events[-1]
             if kind == 'undef':
                 return None
-            if digest is None:
-                return DEPENDENT  # a definition this variant's readings do not show
             return self.graph.bodies.get(digest, ('', ''))
         # As every reading has it by the line: defined before the last point of the run known to
         # precede the line (the header's entry, its earlier lines, the ends of its earlier includes).
@@ -188,22 +196,36 @@ class Folder:
                     name, index = tokens[index + 2], index + 4
                 else:
                     name, index = tokens[index + 1], index + 2
-                if census.ALWAYS_DEFINED.match(name):
+                if self.compiler_test(name):
                     out.append(1)
                     continue
                 found = self.state(name, file, line)
                 out.append(('defined', name) if found is DEPENDENT else int(found is not None))
                 continue
             if re.match(r'^[A-Za-z_]', token):
-                if census.ALWAYS_DEFINED.match(token):
-                    raise Fault('%s: a compiler test this generator does not read' % token)
+                if self.compiler_test(token):
+                    value = self.values.get(token)
+                    if value is None or not re.fullmatch(r'\d+', value):
+                        raise Fault('%s: a compiler test this generator does not read' % token)
+                    out.append(int(value))
+                    index += 1
+                    continue
                 if token in hidden:
                     out.append(0)
                     index += 1
                     continue
                 found = self.state(token, file, line)
                 if found is DEPENDENT:
-                    raise Fault('%s is read as a value, and its definition differs between orders' % token)
+                    # Read as a value where its definition differs between orders: the term is
+                    # written as the SDK writes it (a call with its arguments as they stand), and
+                    # every definition of the macro is written in our form (construct).
+                    end = index + 1
+                    if end < len(tokens) and tokens[end] == '(' and self.function_like(token):
+                        end = self.closing(tokens, end) + 1
+                    out.append(('value', token, ' '.join(str(item) for item in tokens[index:end])))
+                    self.value_read.add(token)
+                    index = end
+                    continue
                 if found is None:
                     out.append(0)
                     index += 1
@@ -240,6 +262,15 @@ class Folder:
             out.append(token)
             index += 1
         return out
+
+    def function_like(self, name: str) -> bool:
+        return any(self.bodies_of(digest)[0].strip() for digest in self.digests.get(name, ()))
+
+    def bodies_of(self, digest: str) -> tuple:
+        for listing in self.listings:
+            if digest in listing.bodies:
+                return listing.bodies[digest]
+        return self.graph.bodies.get(digest, ('', ''))
 
     @staticmethod
     def closing(tokens: list, start: int) -> int:
@@ -298,6 +329,11 @@ class Folder:
             if kind in ('ifndef', 'elifndef'):
                 expression = '!' + expression
         tokens = self.expand(self.tokens(expression), file, line, 0, frozenset())
+        if any(isinstance(token, tuple) and token[0] == 'value' for token in tokens):
+            # A term read as a value stays as the SDK writes it: the compiler decides it.
+            text = ' '.join(token[2] if isinstance(token, tuple) and token[0] == 'value' else
+                            'defined(%s)' % token[1] if isinstance(token, tuple) else str(token) for token in tokens)
+            return False, text, {token[1] for token in tokens if isinstance(token, tuple)}
         names = sorted({token[1] for token in tokens if isinstance(token, tuple)})
         if len(names) > 6:
             raise Fault('more than six order-dependent macros in one condition')
@@ -353,6 +389,21 @@ class Folder:
             if single:
                 return ('ifndef' if single.group(1) else 'ifdef', single.group(2)), names, True, ''
         return ('if', ' && '.join(clause if len(clauses) == 1 else '(%s)' % clause for clause in clauses)), names, True, ''
+
+
+def value_names(definition: tuple, folder: Folder) -> set:
+    """The SDK macros a definition's body reads (not its parameters, the compiler's tests, nor our
+    configuration): each is read as a value where the definition is."""
+    import expansion
+    parameters = set(expansion.parameters_of(definition[0])) if definition[0].strip() else set()
+    try:
+        items = expansion.tokens(definition[1])
+    except expansion.Failure as failure:
+        raise Fault(str(failure))
+    if '#' in items:
+        raise Fault('stringizing')
+    return {item for item in items if re.match(r'^[A-Za-z_]', item) and item not in parameters and
+            item in folder.digests and not folder.compiler_test(item) and item not in folder.predefined}
 
 
 class Fault(Exception):
@@ -469,6 +520,7 @@ def construct(graph: fragments.Graph, source: Callable, predefined: set, values:
     # The holders of every macro a written condition names, to a fixpoint (a holder's own definition
     # may stand under conditions on more macros).
     done: set = set()
+    resources = [file for file in files if fragments.resource_name(file)]
     while needed - done:
         macro = sorted(needed - done)[0]
         done.add(macro)
@@ -478,13 +530,17 @@ def construct(graph: fragments.Graph, source: Callable, predefined: set, values:
             graph.own.add(macro)
             continue
         holders = 0
+        # A definition in one of clang's headers is its holder (NULL in stddef.h).
+        if any(name == macro for file in resources for _, name, _ in graph.defines.get(file, [])):
+            graph.resource_held.add(macro)
+            holders += 1
         for file in sdk:
             text = texts[file]
             if text.guard and text.guard[2] == macro:
                 graph.guards[file] = macro
                 holders += 1
                 continue
-            for at, name, _ in graph.defines.get(file, []):
+            for at, name, digest in graph.defines.get(file, []):
                 if name != macro:
                     continue
                 holders += 1
@@ -493,8 +549,23 @@ def construct(graph: fragments.Graph, source: Callable, predefined: set, values:
                     entries.append((at, macro))
                     entries.sort()
                 needed |= settle(file, ('define', (at, macro)))
+                if macro in folder.value_read:
+                    # Its definition is written in our form, so the macros its body reads are
+                    # read as values too, and written at their sites in turn.
+                    body = folder.bodies_of(digest)
+                    try:
+                        read = value_names(body, folder)
+                    except Fault as fault:
+                        case = 'folding fault: %s at line %d of %s has no form of ours (%s)' % (
+                            macro, at, fragments.label(file), fault)
+                        if case not in graph.cases:
+                            graph.cases.append(case)
+                        continue
+                    folder.value_read |= read
+                    needed |= read
         if not holders:
             notes.append('condition on %s: no SDK header this variant reads defines it' % macro)
+    graph.value_read |= folder.value_read
     # The cases an observed difference raised that a written condition now decides are settled.
     graph.cases = [case for file, item, case in graph.pending if graph.conditions.get((file,) + item) is None] + \
         [case for case in graph.cases]

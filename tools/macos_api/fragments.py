@@ -189,6 +189,13 @@ class Graph:
         # Macros a condition tests that are no header's guard: the macro's own #ifndef around what
         # its definition comes with (_stdlib.h's `extern int __mb_cur_max;` under `#ifndef MB_CUR_MAX`).
         self.own: set = set()
+        # Macros a written condition reads as a value whose definition differs between orders
+        # (conditions.Folder): the term is written as the SDK writes it, and every definition of
+        # theirs is written at its SDK line in our form (macro_text), as the preprocessor reads it.
+        self.value_read: set = set()
+        # Macros a condition tests that one of clang's headers defines (NULL in stddef.h): that
+        # header is their holder, as our fragment includes it as the SDK's does.
+        self.resource_held: set = set()
         # The SDK's directives read from its text (sdk_conditions): {file: [(line, macro)]}, the
         # definitions a condition's macro has in the SDK, written at their lines; {(file, macro)}: a
         # file whose `#ifndef macro` block defines the macro (a shared once-macro: ATSFONTREF_DEFINED).
@@ -846,7 +853,11 @@ def guard_failures(files: dict, graphs: dict) -> list:
             tested |= condition_names(condition)
         tested |= set(graph.indirect.values())
         tested &= written
-        tested -= graph.own
+        tested -= graph.own | graph.resource_held
+        # A name no file of the variant defines (an attribute's name in `__CG_HAS_COMPILER_ATTRIBUTE(
+        # deprecated)`) reads alike in every order: it needs no holder.
+        defined_anywhere = {name for entries in graph.defines.values() for _, name, _ in entries}
+        tested &= defined_anywhere | set(graph.guards.values()) | set(graph.indirect.values())
         for macro in sorted(tested):
             holders = [file for file, guard in graph.guards.items() if guard == macro]
             holders += [file for file, entries in graph.defined_at.items() if any(name == macro for _, name in entries)]
@@ -945,17 +956,26 @@ def repeat_failures(blocks: dict, guarded: dict, graph: Optional[Graph] = None) 
         if block.kind in MACRO_KINDS:
             if apart:
                 continue
-            # A definition after the SDK's own #undef replaces the one before it; one under its own
-            # #ifndef is skipped. Different definitions hold when one replaces and every one is
-            # either: then whatever the order, none redefines another.
+            # F7, by the census's own rule code (census.f7_verdicts): the same body at every site,
+            # exclusive sites, a site under its own #ifndef or after the SDK's #undef, or the one
+            # unprotected site among protected ones. Only two unprotected sites with different
+            # bodies that one reading reads both fail.
+            import census
             undone = {file for file in files if undef_site(graph, block.name, file, first_sites(block)[file][0])}
-            safe = all(file in undone or guarded.get((block.name, file)) for file in files)
-            if len(signatures) > 1 and not (undone and safe):
-                failures.append('macro %s: defined differently in %s' % (block.name, where))
-            unguarded = [label(file) for file in files if not guarded.get((block.name, file)) and file not in undone]
-            if unguarded:
-                failures.append('macro %s: defined in %s, without an #ifndef guard in %s'
-                                % (block.name, where, ', '.join(unguarded)))
+            by_file = {}
+            for site in block.sites:
+                if site[0] in files and (site[1], site[3] if len(site) > 3 else 0) == first_sites(block)[site[0]]:
+                    by_file.setdefault(site[0], site[2])
+            live = [(file, line, by_file.get(file, ''), condition) for file, line, condition in conditioned_sites]
+            verdicts, conflicts = census.f7_verdicts(
+                live, lambda first, second: not exclusive((first[0], first[1], first[3]),
+                                                          (second[0], second[1], second[3]), graph),
+                lambda entry: 'own-ifndef' if guarded.get((block.name, entry[0])) else
+                'after-undef' if entry[0] in undone else '')
+            open_ = [label(entry[0]) for entry in live if verdicts[entry] == 'differ-open']
+            if open_:
+                failures.append('macro %s: defined differently in %s, without an #ifndef guard or an #undef before '
+                                'it in %s' % (block.name, where, ', '.join(open_)))
         elif (block.definition or block.kind not in emit.REPEATABLE) and not apart:
             failures.append('%s %s: a definition in %s' % (block.kind, block.name, where))
         elif len(signatures) > 1 and not apart:
@@ -977,6 +997,7 @@ def reach_failures(graph: Graph, items: dict, blocks: dict, headers: Iterable[st
         return dep in declared or (dep[0] in MET_BY and (MET_BY[dep[0]], dep[1]) in declared)
 
     failures = set()
+    emitted = {value for entries in items.values() for _, kind, value, _ in entries if kind not in ('include', 'define')}
     for header in sorted(headers):
         root = graph.roots.get(header)
         if root is None:
@@ -996,6 +1017,10 @@ def reach_failures(graph: Graph, items: dict, blocks: dict, headers: Iterable[st
             try:
                 return holds(condition, defined)
             except census.Unknown:
+                # A term read as a value, written as the SDK writes it (graph.value_read): the
+                # compiler evaluates it; the walk takes the branch.
+                if condition_names(condition) & graph.value_read:
+                    return True
                 failures.add('#if %s: a value <%s> cannot evaluate' % (condition[1], header))
                 return True
 
@@ -1060,11 +1085,13 @@ def reach_failures(graph: Graph, items: dict, blocks: dict, headers: Iterable[st
                 declared.add(value)
 
         visit(root)
+        # A macro binds where it is used: what its form names must be declared somewhere in the
+        # variant's emitted set, not by its own header or before it (mem_alloc's calloc).
         for value, file, line in deferred:
             for dep in sorted(blocks[value].site_deps.get((file, line), blocks[value].deps)):
-                if known(dep) and not met(dep, declared):
-                    failures.add('%s %s needs %s %s, which <%s> does not declare'
-                                 % (blocks[value].kind, blocks[value].name, dep[0], dep[1], header))
+                if known(dep) and not met(dep, emitted) and not any(met(dep, set(found)) for found in resource.values()):
+                    failures.add('%s %s needs %s %s, which the variant does not emit'
+                                 % (blocks[value].kind, blocks[value].name, dep[0], dep[1]))
     return sorted(failures)
 
 
@@ -1195,6 +1222,14 @@ def macro_text(graph: Graph, file: str, line: int, macro: str) -> str:
     Never the SDK's body."""
     digest = next((digest for at, name, digest in graph.defines.get(file, []) if (at, name) == (line, macro)), None)
     parameters, body = graph.bodies.get(digest, ('', ''))
+    if macro in graph.value_read:
+        # Read as a value where its definitions differ between orders: the definition's meaning,
+        # its preprocessing tokens normalized (no comments, no formatting), as expansion.py writes it.
+        import expansion
+        names = expansion.parameters_of(parameters) if parameters.strip() else []
+        head = '%s(%s)' % (macro, ', '.join('...' if name == '__VA_ARGS__' else name for name in names)) \
+            if parameters.strip() else macro
+        return ('#define %s %s' % (head, ' '.join(expansion.tokens(body)))).rstrip()
     number = re.fullmatch(r'\(?\s*(0[xX][0-9a-fA-F]+|\d+)[uUlL]*\s*\)?', body.strip())
     if number and not parameters:
         digits = number.group(1)

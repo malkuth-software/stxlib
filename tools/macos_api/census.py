@@ -33,7 +33,7 @@ import pathlib
 import re
 import sys
 import tempfile
-from typing import Iterable, Optional
+from typing import Callable, Iterable, Optional
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -646,6 +646,33 @@ class Unknown(Exception):
 
 # A macro defined to something that is no integer: `defined` holds, its value is unknown.
 DEFINED = 'defined'
+def f7_verdicts(live: list, meet: Callable, protected: Callable) -> tuple:
+    """F7, the one rule the census and the generator (fragments.repeat_failures) both apply to a
+    macro's sites: ({site: verdict}, [conflicting pairs]). A site is (file, line, body, ...);
+    `meet(a, b)` whether one reading reads both, `protected(site)` 'own-ifndef', 'after-undef' or
+    ''. Verdicts: 'same' (one body at every site), 'exclusive' (no two sites with different bodies
+    meet), 'differ-own-ifndef', 'differ-after-undef', 'differ-single-open' (unprotected, but every
+    site with another body it meets is protected): covered; 'differ-open' (two unprotected sites
+    with different bodies meet): not covered."""
+    differing = [(first, second) for position, first in enumerate(live) for second in live[position + 1:]
+                 if first[2] != second[2] and meet(first, second)]
+    open_ = {entry for pair in differing for entry in pair if not protected(entry)}
+    conflicts = [pair for pair in differing if pair[0] in open_ and pair[1] in open_]
+    verdicts = {}
+    for entry in live:
+        if len({each[2] for each in live}) == 1:
+            verdicts[entry] = 'same'
+        elif not differing:
+            verdicts[entry] = 'exclusive'
+        elif protected(entry):
+            verdicts[entry] = 'differ-' + protected(entry)
+        elif any(entry in pair for pair in conflicts):
+            verdicts[entry] = 'differ-open'
+        else:
+            verdicts[entry] = 'differ-single-open'
+    return verdicts, conflicts
+
+
 ALWAYS_DEFINED = re.compile(r'^(__has_|__is_target_|__building_module$|__is_identifier$)')
 
 
@@ -1042,10 +1069,7 @@ def macro_site_rows(texts: dict, index: Index, seen: Optional[dict], entered: Op
                 return 'after-undef'
             return ''
 
-        differing = [(first, second) for position, first in enumerate(live) for second in live[position + 1:]
-                     if first[2] != second[2] and meet(first, second)]
-        open_ = {entry for pair in differing for entry in pair if not protected(entry)}
-        conflicts = [pair for pair in differing if pair[0] in open_ and pair[1] in open_]
+        verdicts, conflicts = f7_verdicts(live, meet, protected)
         observed = {frozenset((first, second)) for _, _, first, second in met.get(name, ())}
         for entry in entries:
             path, line, body = entry
@@ -1055,17 +1079,11 @@ def macro_site_rows(texts: dict, index: Index, seen: Optional[dict], entered: Op
             elif any(site in pair for pair in observed):
                 kinds = {bool(fragments.resource_name(each[0])) for pair in observed if site in pair for each in pair}
                 kind = 'macro-multi-site-compiler-meets-sdk' if kinds == {True, False} else 'macro-multi-site-differ-met'
-            elif len({each[2] for each in live}) == 1:
-                kind = 'macro-multi-site-same'
-            elif not differing:
-                kind = 'macro-multi-site-exclusive'
-            elif protected(entry):
-                kind = 'macro-multi-site-differ-' + protected(entry)
-            elif any(entry in pair for pair in conflicts):
+            elif verdicts[entry] == 'differ-open':
                 internal = all(fragments.resource_name(each[0]) for pair in conflicts if entry in pair for each in pair)
                 kind = 'macro-multi-site-compiler-internal' if internal else 'macro-multi-site-differ-open'
             else:
-                kind = 'macro-multi-site-differ-single-open'
+                kind = 'macro-multi-site-' + verdicts[entry]
             detail = ''
             if kind == 'macro-multi-site-differ-open':
                 others = sorted({'%s:%d' % (fragments.label(other[0]), other[1]) for pair in conflicts if entry in pair

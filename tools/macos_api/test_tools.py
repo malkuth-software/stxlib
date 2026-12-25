@@ -1540,21 +1540,25 @@ class FragmentTests(unittest.TestCase):
         def block(kind, name, signatures, definition=False):
             return emit.Block(kind, name, 'x', sites=[(one, 3, signatures[0]), (two, 5, signatures[1])],
                               definition=definition)
+        # gen22: NSEC_PER_SEC in mach/clock_types.h and dispatch/time.h, one body, one site without
+        # an #ifndef. F7 by the census's rule (census.f7_verdicts): the same body holds; so does a
+        # different body under the macro's own #ifndef at every site. The negative control: two
+        # unprotected different bodies (OPEN).
         allowed = [block('macro-value', 'MAXPATHLEN', ('h1', 'h1')), block('fwd-class', 'NSString', ('', '')),
+                   block('macro-value', 'UNGUARDED', ('h1', 'h1')), block('macro-value', 'DIFFERS', ('h1', 'h2')),
                    block('function', 'getopt', ('int (int)', 'int (int)')),
                    block('typedef', 'size_t', ('__darwin_size_t', '__darwin_size_t'))]
-        guarded = {('MAXPATHLEN', one): True, ('MAXPATHLEN', two): True}
+        guarded = {('MAXPATHLEN', one): True, ('MAXPATHLEN', two): True, ('DIFFERS', one): True, ('DIFFERS', two): True,
+                   ('UNGUARDED', one): True}
         self.assertEqual(fragments.repeat_failures({item.key: item for item in allowed}, guarded), [])
         refused = {
-            'macro-value DIFFERS': block('macro-value', 'DIFFERS', ('h1', 'h2')),
-            'macro-value UNGUARDED': block('macro-value', 'UNGUARDED', ('h1', 'h1')),
+            'macro-value OPEN': block('macro-value', 'OPEN', ('h1', 'h2')),
             'record struct stat': block('record', 'struct stat', ('', '')),
             'typedef point_t': block('typedef', 'point_t', ('struct point_t', 'struct point_t'), True),
             'function f': block('function', 'f', ('int (int)', 'long (int)')),
             'helper g': block('helper', 'g', ('int (int) {}', 'int (int) {}'), True),
             'enum color': block('enum', 'color', ('', '')),
         }
-        guarded.update({('DIFFERS', one): True, ('DIFFERS', two): True, ('UNGUARDED', one): True})
         for label, item in refused.items():
             failures = fragments.repeat_failures({item.key: item}, guarded)
             self.assertEqual(len(failures), 1, (label, failures))
@@ -1693,6 +1697,29 @@ class FragmentTests(unittest.TestCase):
         self.assertEqual(fragments.reach_failures(graphs[variant], placed[variant], blocks[variant], ['NSObjCRuntime.h']),
                          ['typedef NSComparisonResult in include/NSObjCRuntime.h needs enum NSComparisonResult, '
                           'which <NSObjCRuntime.h> does not declare before it'])
+
+    def test_a_macro_binds_at_use_so_its_names_need_only_be_emitted(self):
+        # gen22: mem_alloc's form names calloc, which <rpc/xdr.h> does not declare: a macro binds
+        # where it is used, so what it names must be in the variant's emitted set, nowhere in
+        # particular. The negative control: a name the variant does not emit fails.
+        import fragments
+        xdr = (SDK + 'rpc/xdr.h', [('define', 'mem_alloc', 'calloc(1, n)')])
+        stdlib = (SDK + 'stdlib.h', [('code',)])
+        graphs = self.graphs({'rpc/xdr.h': xdr, 'stdlib.h': stdlib})
+        variant = emit.VARIANTS[0]
+        built = model.Model()
+        built.add({'kind': 'FunctionDecl', 'name': 'calloc', 'type': {'qualType': 'void *(unsigned long, unsigned long)'}},
+                  stdlib[0], 1)
+        blocks = emitted(built, {'calloc'})[variant]
+        form = emit.Block('form', 'mem_alloc', '#define mem_alloc(n) calloc ( 1 , n )', {('function', 'calloc')},
+                          sites=fragments.macro_sites(graphs[variant])['mem_alloc'])
+        blocks[form.key] = form
+        placed = fragments.place(graphs[variant], blocks)
+        self.assertEqual(fragments.reach_failures(graphs[variant], placed, blocks, ['rpc/xdr.h', 'stdlib.h']), [])
+        unplaced = {key: items for key, items in placed.items()}
+        unplaced[stdlib[0]] = [item for item in placed[stdlib[0]] if item[2] != ('function', 'calloc')]
+        self.assertEqual(fragments.reach_failures(graphs[variant], unplaced, blocks, ['rpc/xdr.h']),
+                         ['form mem_alloc needs function calloc, which the variant does not emit'])
 
     def test_a_container_follows_its_body_and_names_itself(self):
         # NSCursor.h: @interface at line 22, a typedef its methods use at line 111 inside the body,
@@ -1871,9 +1898,11 @@ class FragmentTests(unittest.TestCase):
         graph.guards = {one: '_MB_CUR_MAX_H_'}
         graph.conditions = {(two, 'define', (9, 'MB_CUR_MAX')): ('ifndef', '_MB_CUR_MAX_H_')}
         self.assertEqual(fragments.repeat_failures({block.key: block}, {}, graph), [])
-        # The negative controls: the macro's own #ifndef is no exclusion, and neither is a condition
-        # on a third header's guard.
+        # The negative controls: two unprotected bodies that are not exclusive fail, and a condition
+        # on a third header's guard is no exclusion. (Under their own #ifndef both hold: F7.)
         guarded = {('MB_CUR_MAX', one): True, ('MB_CUR_MAX', two): True}
+        self.assertEqual(fragments.repeat_failures({block.key: block}, guarded, fragments.Graph()), [])
+        guarded = {}
         self.assertEqual(len(fragments.repeat_failures({block.key: block}, guarded, fragments.Graph())), 1)
         graph.conditions = {(two, 'define', (9, 'MB_CUR_MAX')): ('ifndef', '_XLOCALE_H_')}
         self.assertEqual(len(fragments.repeat_failures({block.key: block}, guarded, graph)), 1)
@@ -1928,13 +1957,15 @@ class FragmentTests(unittest.TestCase):
         self.assertIn('= MB_CUR_MAX __mb_cur_max', preprocessed(files, 'include/stdlib.h'))
         for unit in ('include/forward.h', 'include/backward.h'):
             self.assertIn('= MB_CUR_MAX ((size_t)___mb_cur_max())', preprocessed(files, unit))
-        # The negative control: the same redefinition without the #undef fails the guard, and the
-        # text it would write redefines the macro.
+        # The negative control: the same redefinition with neither the #undef nor the own #ifndef
+        # fails F7 (census.f7_verdicts: differ-open), and the text it would write redefines the macro.
+        # (With _stdlib.h's own #ifndef kept, the census classes it differ-single-open, covered.)
         graph, blocks, guarded, placed, files = self.mb_cur_max(undef=False)
+        self.assertEqual(fragments.repeat_failures(blocks, guarded, graph), [])
+        guarded[('MB_CUR_MAX', SDK + '_stdlib.h')] = False
         self.assertEqual(fragments.repeat_failures(blocks, guarded, graph),
-                         ['macro MB_CUR_MAX: defined differently in include/_mb_cur_max.h, include/_stdlib.h',
-                          'macro MB_CUR_MAX: defined in include/_mb_cur_max.h, include/_stdlib.h, without an #ifndef '
-                          'guard in include/_mb_cur_max.h'])
+                         ['macro MB_CUR_MAX: defined differently in include/_mb_cur_max.h, include/_stdlib.h, without '
+                          'an #ifndef guard or an #undef before it in include/_mb_cur_max.h, include/_stdlib.h'])
         with self.assertRaises(AssertionError):
             preprocessed(files, 'include/forward.h')
 
@@ -2349,19 +2380,70 @@ class FragmentTests(unittest.TestCase):
         graph = self.folded(sources, {'a.h': tree}, ('/w/umbrella.h', [('include', 'a.h', tree)]), lines)
         self.assertEqual(graph.cases, [])
         self.assertEqual({key: value for key, value in graph.conditions.items() if key[0] == SDK + 'a.h'}, {})
-        # The negative controls: a value macro another header defines in one order only is a folding
-        # fault, never written; under `defined` it stays, as the order decides it.
-        sources[SDK + 'a.h'] = '#if LATE_VALUE > 1\nint a;\n#endif\n#ifdef LATE_VALUE\nint b;\n#endif\n'
-        sources[SDK + 'l.h'] = '#define LATE_VALUE 2\n'
-        late = (SDK + 'l.h', [('define', 'LATE_VALUE', '2')])
+        # The negative controls: a value macro another header defines in one order only is written
+        # as the SDK writes it (gen22, ruled 2026-12-25), and its definition at its SDK line in our
+        # form; under `defined` it stays, as the order decides it.
+        graph = self.late_value('2')
+        self.assertEqual(graph.conditions.get((SDK + 'a.h', 'line', 5)), ('ifdef', 'LATE_VALUE'))
+        self.assertEqual(graph.conditions.get((SDK + 'a.h', 'line', 2)), ('if', 'LATE_VALUE > 1'))
+        self.assertEqual(graph.cases, [])
+
+    def late_value(self, body: str, condition: str = 'LATE_VALUE > 1', more: str = ''):
+        sources = {SDK + 'a.h': '#if %s\nint a;\n#endif\n#ifdef LATE_VALUE\nint b;\n#endif\n' % condition,
+                   SDK + 'l.h': '#define LATE_VALUE %s\n%s' % (body, more)}
+        defines = [('define', 'LATE_VALUE', body)] + [('define',) + tuple(line[len('#define '):].split(' ', 1))
+                                                       for line in more.split('\n') if line]
+        late = (SDK + 'l.h', defines)
         alone = (SDK + 'a.h', [('blank',), ('blank',), ('blank',), ('blank',), ('blank',)])
         both = (SDK + 'a.h', [('blank',), ('code',), ('blank',), ('blank',), ('code',)])
-        graph = self.folded(sources, {'a.h': alone, 'l.h': late},
-                            ('/w/umbrella.h', [('include', 'l.h', late), ('include', 'a.h', both)]),
-                            {(SDK + 'a.h', 2), (SDK + 'a.h', 5)})
-        self.assertEqual(graph.conditions.get((SDK + 'a.h', 'line', 5)), ('ifdef', 'LATE_VALUE'))
-        self.assertNotIn((SDK + 'a.h', 'line', 2), graph.conditions)
-        self.assertTrue(any('folding fault' in case and 'LATE_VALUE is read as a value' in case for case in graph.cases))
+        return self.folded(sources, {'a.h': alone, 'l.h': late},
+                           ('/w/umbrella.h', [('include', 'l.h', late), ('include', 'a.h', both)]),
+                           {(SDK + 'a.h', 2), (SDK + 'a.h', 5)})
+
+    def test_a_value_read_differing_between_orders_is_written_with_every_definition_it_reads(self):
+        # gen22: 516 folding faults (DEBUG_ASSERT_PRODUCTION_CODE, __WORDSIZE, CA_GNUC, ...). The
+        # term stays as the SDK writes it; every definition of every macro it reads (LATE_VALUE's
+        # body reads INNER) is written at its SDK line, in our form. The negative control: a
+        # definition with no form of ours (a token the form cannot read) stays a folding fault.
+        import fragments
+        graph = self.late_value('(INNER + 1)', more='#define INNER 4\n')
+        self.assertEqual(graph.cases, [])
+        self.assertEqual(graph.conditions.get((SDK + 'a.h', 'line', 2)), ('if', 'LATE_VALUE > 1'))
+        self.assertEqual(graph.value_read, {'LATE_VALUE', 'INNER'})
+        self.assertEqual(sorted(graph.defined_at.get(SDK + 'l.h', [])), [(1, 'LATE_VALUE'), (2, 'INNER')])
+        self.assertEqual(fragments.macro_text(graph, SDK + 'l.h', 1, 'LATE_VALUE'), '#define LATE_VALUE ( INNER + 1 )')
+        self.assertEqual(fragments.macro_text(graph, SDK + 'l.h', 2, 'INNER'), '#define INNER 4')
+        # A function-like term keeps its call as written, its argument included.
+        graph = self.late_value('', condition='HAS(deprecated) && 1', more='#define HAS(x) __has_attribute(x)\n')
+        self.assertEqual(graph.cases, [])
+        self.assertNotIn('LATE_VALUE', graph.value_read)
+        self.assertEqual(graph.conditions.get((SDK + 'a.h', 'line', 2)), ('if', 'HAS ( deprecated ) && 1'))
+        self.assertEqual(fragments.macro_text(graph, SDK + 'l.h', 2, 'HAS'), '#define HAS(x) __has_attribute ( x )')
+        # __has_ptrcheck: a compiler test's name that the SDK defines itself (cdefs.h's fallback) is
+        # read as the SDK reads it (here our configuration's value), never "a compiler test this
+        # generator does not read".
+        graph = self.late_value('', condition='defined(__has_ptrcheck) && __has_ptrcheck',
+                                more='#define __has_ptrcheck 0\n')
+        self.assertFalse([case for case in graph.cases if 'folding fault' in case], graph.cases)
+        graph = self.late_value('2', condition='LATE_VALUE')
+        self.assertEqual(graph.conditions.get((SDK + 'a.h', 'line', 2)), ('if', 'LATE_VALUE'))
+        graph = self.late_value('2 `')
+        self.assertTrue(any('no form of ours' in case for case in graph.cases), graph.cases)
+
+    def test_a_definition_no_reading_takes_is_no_event(self):
+        # gen22's holders: zconf.h's `#define MAXSEG_64K` under SYS16BIT and CFBase.h's
+        # _CF_TYPED_ALLOC under CF_BUILDING_CF: no reading takes them, so `#ifdef MAXSEG_64K`
+        # reads alike in every order and folds away. The negative control: a definition a reading
+        # takes still decides the line.
+        sources = {SDK + 'z.h': '#ifdef SYS16BIT\n#define MAXSEG_64K\n#endif\n#ifdef MAXSEG_64K\nint a;\n#endif\n'
+                                '#define TAKEN 1\n#ifdef TAKEN\nint b;\n#endif\n'}
+        tree = (SDK + 'z.h', [('blank',), ('blank',), ('blank',), ('blank',), ('blank',), ('blank',),
+                              ('define', 'TAKEN', '1'), ('blank',), ('code',)])
+        graph = self.folded(sources, {'z.h': tree}, ('/w/umbrella.h', [('include', 'z.h', tree)]),
+                            {(SDK + 'z.h', 5), (SDK + 'z.h', 9)})
+        self.assertEqual(graph.cases, [])
+        self.assertNotIn((SDK + 'z.h', 'line', 5), graph.conditions)
+        self.assertNotIn((SDK + 'z.h', 'line', 9), graph.conditions)
 
     def test_one_item_under_two_conditions_in_two_variants_merges_in_a_total_order(self):
         # Eight variants: C writes a line bare where C++ writes it under `#ifdef M` (their readings
@@ -2395,6 +2477,36 @@ class FragmentTests(unittest.TestCase):
         self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 1, 'DONE'), '#define DONE 16')
         self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 2, 'CF_CONSUMED'), '#define CF_CONSUMED')
         self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 3, 'F'), '#define F')
+        # Read as a value where its definitions differ between orders (graph.value_read): the
+        # definition's meaning, its tokens normalized.
+        graph.value_read = {'CF_CONSUMED', 'F'}
+        self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 2, 'CF_CONSUMED'),
+                         '#define CF_CONSUMED __attribute__ ( ( cf_consumed ) )')
+        self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 3, 'F'), '#define F(x) 1')
+
+    def test_a_tested_macro_is_held_by_clangs_header_or_by_our_own_block(self):
+        # gen22: `condition on NULL` (clang's stddef.h defines it) and `condition on nil` (a FORMS
+        # null form beyond roots.txt, written by its own block): neither has a fragment of ours as
+        # holder. The negative control: a tested macro an SDK header defines with no holder fails.
+        import fragments
+        graph = fragments.Graph()
+        graph.defines = {SDK + 'MacTypes.h': [(5, 'LATER', 'd1')], '/clang/include/stddef.h': [(3, 'NULL', 'd2')]}
+        graph.conditions = {(SDK + 'MacTypes.h', 'line', 9): ('ifndef', 'NULL'),
+                            (SDK + 'MacTypes.h', 'line', 10): ('ifndef', 'nil'),
+                            (SDK + 'MacTypes.h', 'line', 11): ('if', 'HAS ( deprecated ) && LATER')}
+        graph.resource_held = {'NULL'}
+        graph.own = {'nil'}
+        files = {'include/stxmac/sdk/include/MacTypes.h': '#ifndef NULL\n#ifndef nil\n#if HAS ( deprecated ) && LATER\n'}
+        graphs = {emit.VARIANTS[0]: graph}
+        # `deprecated` and HAS: no file defines them, so they read alike in every order.
+        self.assertEqual(fragments.guard_failures(files, graphs),
+                         ['condition on LATER: no fragment of ours defines it at its SDK site'])
+        graph.resource_held = set()
+        self.assertEqual(len(fragments.guard_failures(files, graphs)), 2)
+        run_ = generate.Run.__new__(generate.Run)
+        run_.tokens = {'NULL'}
+        self.assertIn('nil', run_.written_macros())
+        self.assertNotIn('nil', run_.tokens)
 
     def test_lines_follow_elided_locations(self):
         nodes = [{'id': '0x2', 'kind': 'TypedefDecl', 'name': 'a_t', 'type': {'qualType': 'int'},
