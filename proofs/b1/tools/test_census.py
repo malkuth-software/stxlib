@@ -456,6 +456,42 @@ endif()
             written = json.loads(pathlib.Path(folder, 'out', 'builds.json').read_text(encoding='utf-8'))
             self.assertEqual(written, results)
 
+    def test_the_windows_startup_is_configured_as_its_own_project(self):
+        # windows_msvc_startup is built by src/hosted/windows/own_runtime in the toolchain's
+        # bootstrap: configured from that directory with the inputs it names; the control, without
+        # libc++ for the target, is not configured and says so.
+        import census_builds
+        spec = json.loads(pathlib.Path(os.path.dirname(os.path.abspath(__file__)), 'census_builds.json').read_text(
+            encoding='utf-8'))
+        windows = [build for build in spec['builds'] if 'MSVC' in build['selects']]
+        self.assertEqual(len(windows), 1)
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        with tempfile.TemporaryDirectory() as folder:
+            commands = []
+
+            def run(command, **_):
+                commands.append(command)
+                directory = command[command.index('-B') + 1]
+                os.makedirs(directory, exist_ok=True)
+                pathlib.Path(directory, 'compile_commands.json').write_text('[]', encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+            given = {'GUI_FORMS_OWN_RUNTIME_SOURCE': root, 'STXLIB_LLVM_LIBC_SOURCE': '/llvm/libc',
+                     'GUI_FORMS_LIBCXX_PREFIX': '/libcxx/windows'}
+            with contextlib.redirect_stdout(io.StringIO()):
+                configured = census_builds.configure({'builds': windows}, os.path.join(folder, 'a'), root, given, run)
+                without = dict(given)
+                del without['GUI_FORMS_LIBCXX_PREFIX']
+                missing = census_builds.configure({'builds': windows}, os.path.join(folder, 'b'), root, without, run)
+            self.assertTrue(configured[0]['configured'])
+            command = commands[0]
+            self.assertEqual(command[command.index('-S') + 1], os.path.join(root, 'src/hosted/windows/own_runtime'))
+            self.assertIn('-DGUI_FORMS_OWN_RUNTIME_SOURCE=' + root, command)
+            self.assertIn('-DGUI_FORMS_LIBCXX_PREFIX=/libcxx/windows', command)
+            self.assertTrue(os.path.isfile(os.path.join(root, 'src/hosted/windows/own_runtime/CMakeLists.txt')))
+            self.assertEqual(len(commands), 1)
+            self.assertFalse(missing[0]['configured'])
+            self.assertIn('GUI_FORMS_LIBCXX_PREFIX is not set (libc++ for the MSVC target', missing[0]['reason'])
+
     def test_a_builds_inputs_reach_its_configure(self):
         # The macOS build names STXMAC_RUNTIMES_PREFIX in its arguments: the value is the one the
         # configure is given, not this process's (the control: unset, the build is not configured).

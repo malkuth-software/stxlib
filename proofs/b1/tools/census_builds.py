@@ -307,7 +307,10 @@ def configure(spec, out, root, environment=None, run=subprocess.run):
             result['reason'] = f'toolchain file {toolchain} does not exist'
         else:
             directory = os.path.join(out, label)
-            command = ['cmake', '-S', root, '-B', directory, '-G', 'Ninja', '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON']
+            # A project of its own (the Windows own runtime, which builds the startup objects in the
+            # toolchain's bootstrap) is configured from its own directory.
+            source = os.path.join(root, build['source']) if build.get('source') else root
+            command = ['cmake', '-S', source, '-B', directory, '-G', 'Ninja', '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON']
             if toolchain_path:
                 command.append(f'-DCMAKE_TOOLCHAIN_FILE={toolchain_path}')
             command += [expand(argument, environment) for argument in build.get('cmake', [])]

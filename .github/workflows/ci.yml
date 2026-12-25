@@ -490,6 +490,14 @@ jobs:
           if [ -f "$prefix/include/c++/v1/__config_site" ]; then
             echo "STXMAC_RUNTIMES_PREFIX=$prefix" >> "$GITHUB_ENV"
           fi
+          # The Windows own runtime's build (the startup objects): this checkout is its source, and
+          # LLVM's libc folder, when this run fetched LLVM's source, its C library's core. Its
+          # libc++ for the MSVC target (GUI_FORMS_LIBCXX_PREFIX) is built by no STXlib job yet.
+          echo "GUI_FORMS_OWN_RUNTIME_SOURCE=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+          libc="$RUNNER_TEMP/macos-runtimes/llvm-project-23.1.7.src/libc"
+          if [ -f "$libc/shared/libc_common.h" ]; then
+            echo "STXLIB_LLVM_LIBC_SOURCE=$libc" >> "$GITHUB_ENV"
+          fi
       # Configured, not built: only their compile_commands.json is read
       # (proofs/b1/tools/census_builds.json). A build whose input this host
       # lacks (the macOS runtimes, the Windows own runtime, the FreeBSD and
