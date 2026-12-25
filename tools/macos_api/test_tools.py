@@ -1014,6 +1014,43 @@ class CensusTests(unittest.TestCase):
         self.assertIn(('include/d.h', 'macro-site-inactive'), rows)
         self.assertIn(('include/e.h', 'macro-multi-site-differ-open'), rows)
 
+    def test_indirect_only_and_scoped_and_compiler_sites(self):
+        import census
+        sources = {
+            # dispatch/queue.h's shape, and its umbrella; the negative controls: an #error with code
+            # beside it, and one whose macro no other header defines.
+            SDK + 'u.h': '#define __U_INDIRECT__\n#include <q.h>\n',
+            SDK + 'q.h': '#ifndef __U_INDIRECT__\n#error "u.h" \\\n  "more"\n#include <b.h> // for HeaderDoc\n#endif\nint q;\n',
+            SDK + 'r.h': '#ifndef __U_INDIRECT__\n#error "u.h"\nint r;\n#endif\n',
+            SDK + 's.h': '#ifndef __S_ALONE__\n#error "s"\n#endif\nint s;\n'}
+        texts = {path: census.HeaderText(path, text.split('\n')) for path, text in sources.items()}
+        index = census.Index(texts, set())
+        self.assertEqual(census.indirect_only(texts[SDK + 'q.h'], 2, index), '__U_INDIRECT__')
+        self.assertEqual(census.indirect_only(texts[SDK + 'r.h'], 2, index), '')
+        self.assertEqual(census.indirect_only(texts[SDK + 's.h'], 2, index), '')
+        # clang's intrinsics: each header undefines its __DEFAULT_FN_ATTRS at its end, with no include
+        # between: they never meet. The negative control: an include inside the scope.
+        clang = '/toolchain/lib/clang/23/include/'
+        sources = {clang + 'x.h': '#define A 1\nint x;\n#undef A\n', clang + 'y.h': '#define A 2\nint y;\n#undef A\n',
+                   clang + 'z.h': '#define A 3\n#include <w.h>\n#undef A\n'}
+        texts = {path: census.HeaderText(path, text.split('\n')) for path, text in sources.items()}
+        index = census.Index(texts, set())
+        rows = {(row[1], row[0]) for row in census.macro_site_rows(texts, index, None, None, {})}
+        self.assertIn(('z.h', 'macro-multi-site-compiler-internal'), rows)
+        alone = {path: text for path, text in texts.items() if not path.endswith('z.h')}
+        rows = {(row[1], row[0]) for row in census.macro_site_rows(alone, census.Index(alone, set()), None, None, {})}
+        self.assertEqual(rows, {('x.h', 'macro-multi-site-exclusive'), ('y.h', 'macro-multi-site-exclusive')})
+        self.assertEqual(census.scope_end(texts[clang + 'x.h'], 1, 'A'), 3)
+        self.assertIsNone(census.scope_end(texts[clang + 'z.h'], 1, 'A'))
+        # An SDK site a listing read against clang's: reproduced as is.
+        sources = {SDK + 'math.h': '#define NAN 1\nint m;\n', clang + 'n.h': '#undef NAN\n#define NAN 2\nint n;\n'}
+        texts = {path: census.HeaderText(path, text.split('\n')) for path, text in sources.items()}
+        index = census.Index(texts, set())
+        met = {'NAN': [('v', 'math.h', (SDK + 'math.h', 1), (clang + 'n.h', 2))]}
+        rows = {(row[1], row[0]) for row in census.macro_site_rows(texts, index, {'v': {(SDK + 'math.h', 1), (clang + 'n.h', 2)}},
+                                                                   None, met)}
+        self.assertIn(('include/math.h', 'macro-multi-site-compiler-meets-sdk'), rows)
+
     def test_listing_meetings(self):
         import census
         listing = fragments_listing = __import__('fragments').Listing()

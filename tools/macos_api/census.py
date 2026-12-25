@@ -166,6 +166,10 @@ RULES = {
     'macro-multi-site-same': ('F7', 'the same body at every site'),
     'macro-multi-site-differ-own-ifndef': ('F7', 'under its own #ifndef'),
     'macro-multi-site-differ-after-undef': ('F7', 'after an #undef'),
+    'macro-multi-site-compiler-meets-sdk': ('F7', "reproduced as is: our fragment the SDK's, clang's header our compiler's"),
+    'macro-multi-site-compiler-internal': ('F7', "both clang's headers, never emitted"),
+    'indirect-only': ('F4', "the SDK's #ifndef, our own #error naming the header to include; reach only through "
+                            "includers that define the macro first"),
     'macro-multi-site-differ-single-open': ('F7', 'the one unprotected definition; the others are protected'),
     'import': ('F11', 'an include; our guard reads it once'),
     'include-conditional': ('F11', 'its condition by F1, F4 or F5'),
@@ -831,6 +835,8 @@ def text_rows(texts: dict, index: Index, active: Optional[dict] = None, entered:
                     rows.append(('pragma-%s-%s' % (head.replace(' ', '-').replace('_', '-'), reach), label, number, head, ''))
                 else:
                     rows.append(('unclassified', label, number, 'pragma ' + head, directive))
+            elif word == 'error' and indirect_only(text, number, index):
+                rows.append(('indirect-only', label, number, indirect_only(text, number, index), ''))
             elif word in ('error', 'warning'):
                 reach = 'possible' if index.reaches(text, number, entered.get(path) if entered else None,
                                                     word == 'error') else 'inactive'
@@ -910,6 +916,55 @@ def text_rows(texts: dict, index: Index, active: Optional[dict] = None, entered:
     return rows
 
 
+def indirect_only(text: 'HeaderText', line: int, index: 'Index') -> str:
+    """M when an #error stands alone in `#ifndef M` (no #else) and another header defines M: the
+    SDK's indirect-only header, to be included only through the header that defines M first
+    (dispatch/queue.h's `#ifndef __DISPATCH_INDIRECT__`, which dispatch/dispatch.h defines)."""
+    around = text.around(line)
+    if not around:
+        return ''
+    block = around[-1]
+    condition = fragments.single_condition(block, line)
+    if block[4] is not None or block[5] or condition is None or condition[0] != 'ifndef':
+        return ''
+    # Beside the #error only includes (dispatch's `#include <dispatch/base.h> // for HeaderDoc`),
+    # comments and the message's continuation lines.
+    directives = dict(text.directives)
+    continued, comment = False, False
+    for number in range(block[0] + 1, block[1]):
+        stripped = text.lines[number - 1].strip()
+        if continued:
+            continued = stripped.endswith('\\')
+            continue
+        if comment:
+            comment = '*/' not in stripped
+            continue
+        continued = stripped.endswith('\\')
+        if not stripped or stripped.startswith('//'):
+            continue
+        if stripped.startswith('/*'):
+            comment = '*/' not in stripped
+            continue
+        if number == line or (number in directives and INCLUDE_DIRECTIVE.match(directives[number])):
+            continue
+        return ''
+    macro = condition[1]
+    return macro if index.defined_in.get(macro, set()) - {text.path} else ''
+
+
+def scope_end(text: 'HeaderText', line: int, name: str) -> Optional[int]:
+    """The line of the #undef that ends a definition's life inside its own header, when no
+    directive between them includes anything (clang's intrinsics headers undefine their
+    __DEFAULT_FN_ATTRS at their end): None when the definition outlives the header."""
+    after = [number for number, undone in text.undefs if undone == name and number > line]
+    if not after:
+        return None
+    end = after[0]
+    if any(line < number < end and INCLUDE_DIRECTIVE.match(directive) for number, directive in text.directives):
+        return None
+    return end
+
+
 def macro_site_rows(texts: dict, index: Index, seen: Optional[dict], entered: Optional[dict],
                     met: Optional[dict] = None) -> list:
     """Every macro defined at more than one site (the guard's own definition left out), each site
@@ -961,7 +1016,13 @@ def macro_site_rows(texts: dict, index: Index, seen: Optional[dict], entered: Op
         def meet(first: tuple, second: tuple) -> bool:
             if not where[(first[0], first[1])] & where[(second[0], second[1])]:
                 return False
-            return not (first[0] == second[0] and texts[first[0]].exclusive(first[1], second[1]))
+            if first[0] == second[0] and texts[first[0]].exclusive(first[1], second[1]):
+                return False
+            # Each lives only inside its own header and reads no other header meanwhile.
+            if first[0] != second[0] and scope_end(texts[first[0]], first[1], name) and \
+                    scope_end(texts[second[0]], second[1], name):
+                return False
+            return True
 
         def protected(entry: tuple) -> str:
             path, line, _ = entry
@@ -986,7 +1047,8 @@ def macro_site_rows(texts: dict, index: Index, seen: Optional[dict], entered: Op
             if entry not in live:
                 kind = 'macro-site-inactive'
             elif any(site in pair for pair in observed):
-                kind = 'macro-multi-site-differ-met'
+                kinds = {bool(fragments.resource_name(each[0])) for pair in observed if site in pair for each in pair}
+                kind = 'macro-multi-site-compiler-meets-sdk' if kinds == {True, False} else 'macro-multi-site-differ-met'
             elif len({each[2] for each in live}) == 1:
                 kind = 'macro-multi-site-same'
             elif not differing:
@@ -994,7 +1056,8 @@ def macro_site_rows(texts: dict, index: Index, seen: Optional[dict], entered: Op
             elif protected(entry):
                 kind = 'macro-multi-site-differ-' + protected(entry)
             elif any(entry in pair for pair in conflicts):
-                kind = 'macro-multi-site-differ-open'
+                internal = all(fragments.resource_name(each[0]) for pair in conflicts if entry in pair for each in pair)
+                kind = 'macro-multi-site-compiler-internal' if internal else 'macro-multi-site-differ-open'
             else:
                 kind = 'macro-multi-site-differ-single-open'
             detail = ''
@@ -1004,7 +1067,7 @@ def macro_site_rows(texts: dict, index: Index, seen: Optional[dict], entered: Op
                 variants_here = sorted(set.union(*[where[(other[0], other[1])] & where[site] for pair in conflicts
                                                    if entry in pair for other in pair if other is not entry]))
                 detail = 'meets %s in %s' % (' '.join(others), ','.join(variants_here))
-            elif kind == 'macro-multi-site-differ-met':
+            elif kind in ('macro-multi-site-differ-met', 'macro-multi-site-compiler-meets-sdk'):
                 detail = 'read with %s' % '; '.join(sorted(
                     '%s:%d in %s (%s)' % (fragments.label(other[0]), other[1], listing, variant)
                     for variant, listing, first, second in met.get(name, ()) if site in (first, second)
@@ -1286,6 +1349,9 @@ def sections(result: Census, texts: dict, path_of: dict, index: Index) -> list:
             for kind in ('graph-include-unresolved', 'graph-include-set-differs') for _, _, name, row in by_class.get(kind, [])]
     found.append(('QF: include graph notes', body))
     # Q8: every #warning, to check against the variants it is active in.
+    found.append(('F7: SDK definitions a listing read against clang\'s (report lines, per macro and variant)',
+                  sorted({'%s %s' % (name, variant) for _, _, name, row in by_class.get('macro-multi-site-compiler-meets-sdk', [])
+                          for variant in re.findall(r'\(([^()]*)\)', row['detail'])})))
     found.append(('Q8: #warning and #pragma GCC warning sites a variant can reach (report lines)',
                   ['%s:%d %s' % (file, line, ','.join(sorted(row['variants']))) for kind in
                    ('diagnostic-warning-possible', 'pragma-GCC-warning-possible') for file, line, _, row in by_class.get(kind, [])]))
