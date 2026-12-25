@@ -930,9 +930,9 @@ class CensusTests(unittest.TestCase):
             SDK + 'y.h': '#if __x86_64__\n#define X 2\n#endif\n#define Z 1\n',
             SDK + 'z.h': '#if __x86_64__\n#define Z 1\n#endif\n'},
             active={'arm64': {(SDK + 'x.h', 2), (SDK + 'r.h', 1), (SDK + 's.h', 1), (SDK + 'q.h', 1),
-                              (SDK + 'y.h', 4)},
+                              (SDK + 'y.h', 4), (SDK + 'n.h', 2), (SDK + 'n.h', 4), (SDK + 'n.h', 6)},
                     'x86_64': {(SDK + 'y.h', 2), (SDK + 'r.h', 1), (SDK + 's.h', 1), (SDK + 'q.h', 1),
-                               (SDK + 'y.h', 4), (SDK + 'z.h', 2)}})
+                               (SDK + 'y.h', 4), (SDK + 'z.h', 2), (SDK + 'n.h', 2), (SDK + 'n.h', 4), (SDK + 'n.h', 6)}})
         self.assertEqual({item for item in found['macro-multi-site-exclusive'] if item[2] in ('N', 'X')},
                          {('include/n.h', 2, 'N'), ('include/n.h', 4, 'N'), ('include/n.h', 6, 'N'),
                           ('include/x.h', 2, 'X'), ('include/y.h', 2, 'X')})
@@ -940,6 +940,119 @@ class CensusTests(unittest.TestCase):
         self.assertEqual(found['macro-multi-site-differ-single-open'], {('include/q.h', 1, 'P')})
         self.assertEqual(found['macro-multi-site-differ-open'], {('include/r.h', 1, 'R'), ('include/s.h', 1, 'R')})
         self.assertEqual(found['macro-multi-site-same'], {('include/y.h', 4, 'Z'), ('include/z.h', 2, 'Z')})
+
+    def index_with(self, sources: dict, values: dict):
+        import census
+        texts = {path: census.HeaderText(path, text.split('\n')) for path, text in sources.items()}
+        index = census.Index(texts, set(values['v']))
+        index.set_values(values, values)
+        return texts, index
+
+    def test_a_line_no_variant_can_reach(self):
+        # The SDK's `#pragma GCC poison` under -fshort-wchar only (_stdlib.h:392), the version-hash
+        # #error (Availability.h:621: every SDK copy defines the hash alike), z/OS's `#pragma map`.
+        # The negative controls: a condition a variant meets, and one on an unknown body.
+        sources = {
+            SDK + 'p.h': ('#if !defined(__cplusplus) && defined(__WCHAR_MAX__) && __WCHAR_MAX__ <= 0xffffU\n'
+                          '#pragma GCC poison mbtowc\n#endif\n'
+                          '#ifndef HASH\n#define HASH 93585900U\n#elif HASH != 93585900U\n#pragma GCC error "x"\n#endif\n'
+                          '#if defined(__MVS__)\n#pragma map(f, "F")\n#endif\n'
+                          '#if __LP64__ && __has_feature(modules)\n#warning modules\n#endif\n'
+                          '#if __LP64__ ? 1 : 0\n#pragma GCC warning "lp64"\n#endif\n'
+                          '#if ODD > 2\n#pragma GCC error "odd"\n#endif\n'),
+            SDK + 'q.h': '#ifndef HASH\n#define HASH 93585900U\n#endif\n#define ODD foo()\nint q;\n'}
+        import census
+        texts, index = self.index_with(sources, {'v': {'__WCHAR_MAX__': '2147483647', '__LP64__': '1',
+                                                      '__has_feature(modules)': '0'}})
+        text = texts[SDK + 'p.h']
+        self.assertFalse(index.reachable(text, 2, None))
+        self.assertFalse(index.reachable(text, 7, None))
+        self.assertFalse(index.reachable(text, 10, None))
+        self.assertFalse(index.reachable(text, 13, None))
+        self.assertTrue(index.reachable(text, 16, None))
+        self.assertTrue(index.reachable(text, 19, None))
+        found = {}
+        for kind, file, line, name, detail in census.text_rows(texts, index):
+            found.setdefault(kind, set()).add(line)
+        self.assertEqual(found['pragma-GCC-poison-inactive'], {2})
+        self.assertEqual(found['pragma-GCC-error-inactive'], {7})
+        self.assertEqual(found['pragma-map-inactive'], {10})
+        self.assertEqual(found['diagnostic-warning-inactive'], {13})
+        self.assertEqual(found['pragma-GCC-warning-possible'], {16})
+        self.assertEqual(found['pragma-GCC-error-possible'], {19})
+        self.assertIsNone(census.rule_of('pragma-GCC-error-possible'))
+        self.assertEqual(census.rule_of('pragma-GCC-poison-inactive')[0], 'F12')
+
+    def test_sites_a_reading_reads_together_meet(self):
+        import census
+        sources = {SDK + 'a.h': '#define A 1\nint a;\n', SDK + 'b.h': '#define A 2\nint b;\n',
+                   SDK + 'c.h': '#define A 3\nint c;\n'}
+        texts = {path: census.HeaderText(path, text.split('\n')) for path, text in sources.items()}
+        index = census.Index(texts, set())
+        seen = {'v': {(SDK + 'a.h', 1), (SDK + 'b.h', 1)}}
+        entered = {SDK + 'a.h': {'v'}, SDK + 'b.h': {'v'}, SDK + 'c.h': set()}
+        met = {'A': [('v', 'b.h', (SDK + 'a.h', 1), (SDK + 'b.h', 1))]}
+        rows = {(row[1], row[0]) for row in census.macro_site_rows(texts, index, seen, entered, met)}
+        self.assertEqual(rows, {('include/a.h', 'macro-multi-site-differ-met'), ('include/b.h', 'macro-multi-site-differ-met'),
+                                ('include/c.h', 'macro-site-inactive')})
+        # The negative control: the same sites, not read together, are open (order-dependent).
+        rows = {(row[1], row[0]) for row in census.macro_site_rows(texts, index, seen, entered, {})}
+        self.assertIn(('include/a.h', 'macro-multi-site-differ-open'), rows)
+
+    def test_a_site_under_fixed_conditions_no_listing_read_is_never_reached(self):
+        # d.h's B is under `#ifdef NOWHERE` (no header defines it: Q6) and no listing read it;
+        # the negative control: e.h's B is under `#ifdef CROSS`, which f.h defines: order decides.
+        import census
+        sources = {SDK + 'd.h': '#ifdef NOWHERE\n#define B 1\n#endif\nint d;\n',
+                   SDK + 'e.h': '#ifdef CROSS\n#define B 2\n#endif\nint e;\n',
+                   SDK + 'f.h': '#define CROSS 1\n#define B 3\nint f;\n'}
+        texts = {path: census.HeaderText(path, text.split('\n')) for path, text in sources.items()}
+        index = census.Index(texts, set())
+        seen = {'v': {(SDK + 'f.h', 1), (SDK + 'f.h', 2)}}
+        entered = {path: {'v'} for path in sources}
+        rows = {(row[1], row[0]) for row in census.macro_site_rows(texts, index, seen, entered, {})}
+        self.assertIn(('include/d.h', 'macro-site-inactive'), rows)
+        self.assertIn(('include/e.h', 'macro-multi-site-differ-open'), rows)
+
+    def test_listing_meetings(self):
+        import census
+        listing = fragments_listing = __import__('fragments').Listing()
+        listing.defines = {SDK + 'a.h': [(1, 'A', 'h1')], SDK + 'b.h': [(1, 'A', 'h2'), (3, 'A', 'h3')],
+                           SDK + 'c.h': [(1, 'A', 'h3')]}
+        listing.undefs = {SDK + 'b.h': [(2, 'A')]}
+        listing.line_seq = {SDK + 'a.h': {1: 10}, SDK + 'b.h': {1: 20, 2: 21, 3: 22}, SDK + 'c.h': {1: 30}}
+        found = census.meetings(listing)
+        self.assertEqual(found, {'A': [((SDK + 'a.h', 1), (SDK + 'b.h', 1))]})
+
+    def test_a_skipped_include_resolves_in_clangs_search_order(self):
+        # clang's own headers first, then the SDK's usr/include; an #include_next continues after
+        # the directory its includer was found in. The negative controls: a name no directory holds,
+        # and an #include_next from the last directory.
+        import generate
+        import os
+        import tempfile
+        with tempfile.TemporaryDirectory() as root:
+            resource = os.path.join(root, 'clang/23/include')
+            sdk = os.path.join(root, 'sdk')
+            include = os.path.join(sdk, 'usr/include')
+            for path in (resource + '/stdint.h', resource + '/__stddef_null.h', include + '/stdint.h', include + '/sys/x.h'):
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                open(path, 'w').close()
+
+            class Stub:
+                pass
+            run_ = Stub()
+            run_.sdk = sdk
+            run_.canonical = os.path.realpath
+            run_.search_path = lambda: [os.path.realpath(resource), os.path.realpath(include)]
+            locate = lambda *arguments: generate.Run.locate(run_, *arguments)
+            self.assertEqual(locate('__stddef_null.h', True, resource + '/stddef.h', 'include'),
+                             os.path.realpath(resource + '/__stddef_null.h'))
+            self.assertEqual(locate('stdint.h', True, include + '/sys/x.h', 'include'), os.path.realpath(resource + '/stdint.h'))
+            self.assertEqual(locate('stdint.h', True, os.path.realpath(resource + '/stdint.h'), 'include_next'),
+                             os.path.realpath(include + '/stdint.h'))
+            self.assertIsNone(locate('nowhere.h', True, include + '/sys/x.h', 'include'))
+            self.assertIsNone(locate('stdint.h', True, os.path.realpath(include + '/stdint.h'), 'include_next'))
 
     def test_include_cycles(self):
         import census

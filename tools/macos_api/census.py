@@ -27,6 +27,7 @@ nothing about the generated text.
 import argparse
 import collections
 import concurrent.futures
+import itertools
 import json
 import pathlib
 import re
@@ -70,11 +71,16 @@ OTHER_DIRECTIVE = re.compile(r'^#\s*([A-Za-z_]*)\b\s*(.*)$')
 # labels): the AST carries it. The rest change no declaration (mark, diagnostics, and pragmas of
 # other compilers that clang ignores: CodeWarrior's enumsalwaysint, MSVC's warning).
 PRAGMAS_THROUGH_AST = {'pack', 'options', 'clang assume_nonnull', 'clang attribute', 'redefine_extname', 'weak',
-                       'clang arc_cf_code_audited', 'clang section'}
+                       'clang arc_cf_code_audited', 'clang section', 'GCC visibility'}
 PRAGMAS_INERT = {'mark', 'clang diagnostic', 'GCC diagnostic', 'clang system_header', 'GCC system_header',
                  'clang optimize', 'clang final', 'clang deprecated', 'clang restrict_expansion',
-                 'clang max_tokens_here', 'clang module', 'clang __debug'}
-PRAGMAS_NO_EFFECT = {'enumsalwaysint', 'warning'}
+                 'clang max_tokens_here', 'clang module', 'clang __debug', 'GCC push_options', 'GCC pop_options'}
+# `#pragma unused(x)` names a parameter inside a function body (os/trace.h's inline function).
+PRAGMAS_NO_EFFECT = {'enumsalwaysint', 'warning', 'unused'}
+# Pragmas that change what a reading sees when one reaches them: by what reaches them, `-inactive`
+# (no variant can reach it) or `-possible`. GCC poison makes names unusable, GCC error and
+# warning are diagnostics, map renames a symbol (z/OS).
+PRAGMAS_BY_REACH = {'GCC poison', 'GCC error', 'GCC warning', 'GCC dependency', 'map'}
 EXPLICIT_TAG = re.compile(r'^\s*(?:typedef\s+)?(struct|union|enum|class)\s+([A-Za-z_][A-Za-z0-9_]*)\s*;')
 # Top-level declaration kinds outside the model's (model.C_KINDS, model.OBJC_KINDS) that we know.
 OTHER_DECL_KINDS = {'EmptyDecl', 'StaticAssertDecl', 'FileScopeAsmDecl', 'PragmaCommentDecl', 'PragmaDetectMismatchDecl',
@@ -155,7 +161,7 @@ RULES = {
     'setting-default': ('F5', 'a setting: fixed at its default'),
     'undef': ('F6', 'written at its line'),
     'undef-redefine': ('F6', 'written at its line, then the redefinition'),
-    'macro-site-inactive': ('F1', 'its configuration excludes it in every variant'),
+    'macro-site-inactive': ('F1', 'no reading of any variant reaches it'),
     'macro-multi-site-exclusive': ('F7', 'no two sites with different bodies in one reading'),
     'macro-multi-site-same': ('F7', 'the same body at every site'),
     'macro-multi-site-differ-own-ifndef': ('F7', 'under its own #ifndef'),
@@ -169,8 +175,9 @@ RULES = {
     'include-need-selection': ('F11', "the SDK's __need_ defines written before the include"),
     'include-computed-undefined': ('F11', 'its macro is undefined (Q6): inert'),
     'pragma-no-effect': ('F12', 'changes no declaration'),
-    'diagnostic-error': ('F12', 'inert; active in a variant fails the run (Q8)'),
-    'diagnostic-warning': ('F12', 'not reproduced; active in a variant is a report line (Q8)'),
+    'diagnostic-error-inactive': ('F12', 'no variant reaches it (Q8)'),
+    'diagnostic-warning-inactive': ('F12', 'no variant reaches it (Q8)'),
+    'diagnostic-warning-possible': ('F12', 'not reproduced; a report line (Q8)'),
     'ident': ('F12', 'changes no declaration'),
     'decl-from-macro': ('F9', "written at the expansion's line"),
     'one-expansion-several-decls': ('F9', "written at the expansion's line, in the dump's order"),
@@ -200,6 +207,8 @@ def rule_of(kind: str) -> Optional[tuple]:
         head = kind[len('pragma-'):]
         through = {item.replace(' ', '-').replace('_', '-') for item in PRAGMAS_THROUGH_AST}
         inert = {item.replace(' ', '-').replace('_', '-') for item in PRAGMAS_INERT}
+        if head.endswith('-inactive'):
+            return ('F12', 'no variant reaches it')
         if head in through:
             return ('F12', 'reaches us through the AST; the layout check proves it')
         if head in inert:
@@ -375,6 +384,192 @@ class Index:
             self.edges[path] = sorted((line, target) for line, target in found if self.firm_include(text, line, target))
         self.closure = closures({path: {target for _, target in edges} for path, edges in self.edges.items()})
         self.cache: dict[tuple, str] = {}
+        # {variant: {macro or normalized compiler test: value, None when undefined}} (set_values),
+        # and the variants in which no listing failed.
+        self.values: dict[str, dict] = {}
+        self.readable: set = set()
+        self.fixed_cache: dict[tuple, bool] = {}
+
+    def set_values(self, values: dict, readable: Iterable[str]) -> None:
+        self.values = values
+        self.readable = set(readable)
+
+    def path(self, text: 'HeaderText', line: int) -> list:
+        """The conditions that hold at a line: (expression, kind, must hold) for each branch taken
+        to reach it, outermost first (the include guard left out)."""
+        found = []
+        for block in text.around(line):
+            branches = text.branches.get((block[0], block[1]), [(block[0], block[2], block[3])])
+            taken = max(index for index, branch in enumerate(branches) if branch[0] < line)
+            for index, (_, kind, expression) in enumerate(branches[:taken + 1]):
+                if kind != 'else':
+                    found.append((expression, kind, index == taken))
+        return found
+
+    def path_fixed(self, text: 'HeaderText', line: int, depth: int = 0) -> bool:
+        """Whether every macro the conditions around a line name reads alike in every order: our
+        configuration, compiler tests, a macro no header defines (Q6), one the header's own
+        includes reach (`self`), or one this header alone defines, each of whose definitions before
+        the line is itself at a fixed place."""
+        key = (text.path, line)
+        if key in self.fixed_cache:
+            return self.fixed_cache[key]
+        self.fixed_cache[key] = False  # a cycle through the same line is not fixed
+        result = True
+        for expression, kind, _ in self.path(text, line):
+            names = expression_macros(expression)[0] if kind in ('if', 'elif') else {expression}
+            for name in names:
+                category = self.category(name, text.path, line)
+                if category in ('config', 'self', 'undefined'):
+                    continue
+                if category == 'same' and depth < 6 and all(
+                        self.path_fixed(text, at, depth + 1) for at, defined, _ in text.defines if defined == name and at < line):
+                    continue
+                result = False
+                break
+            if not result:
+                break
+        self.fixed_cache[key] = result
+        return result
+
+    def value_options(self, name: str, text: 'HeaderText', line: int) -> list:
+        """What a macro that is not our configuration can be at a line: None (undefined), one of the
+        integers the SDK defines it to, or DEFINED (defined to anything else: its value unknown)."""
+        category = self.category(name, text.path, line)
+        if category == 'undefined':
+            return [None]
+        bodies = {body.strip() for path in self.defined_in.get(name, ()) for at, defined, body in self.texts[path].defines
+                  if defined == name}
+        options = [] if category == 'self' else [None]
+        for body in sorted(bodies):
+            number = re.fullmatch(r'\(?\s*(0[xX][0-9a-fA-F]+|\d+)[uUlL]*\s*\)?', body)
+            if not number:
+                value = DEFINED
+            else:
+                digits = number.group(1)
+                value = int(digits, 16) if digits[1:2] in ('x', 'X') else \
+                    int(digits, 8) if digits.startswith('0') and len(digits) > 1 else int(digits)
+            if value not in options:
+                options.append(value)
+        return options
+
+    def config_value(self, name: str, variant: str, depth: int = 0) -> Optional[int]:
+        value = self.values.get(variant, {}).get(name)
+        if value is None:
+            return None
+        tokens = self.tokens(value, None, None, variant, {}, depth + 1)
+        return evaluate(tokens) if tokens else 0
+
+    def tokens(self, expression: str, text: Optional['HeaderText'], line: Optional[int], variant: str,
+               assignment: dict, depth: int = 0) -> list:
+        """The expression's tokens with every identifier, `defined` and compiler test replaced by its value."""
+        if depth > 8:
+            raise Unknown('depth')
+        expression = re.sub(r'/\*.*?\*/|//.*$', ' ', expression)
+
+        def defined(match) -> str:
+            name = match.group(1) or match.group(2)
+            if ALWAYS_DEFINED.match(name):
+                return ' 1 '
+            return ' %d ' % int(self.lookup(name, text, line, variant, assignment, defined=True) is not None)
+
+        expression = re.sub(r'\bdefined\s*(?:\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)|([A-Za-z_][A-Za-z0-9_]*))', defined, expression)
+
+        def test(match) -> str:
+            key = re.sub(r'\s+', '', match.group(0))
+            value = self.values.get(variant, {}).get(key)
+            if value is None or not re.fullmatch(r'\d+', value):
+                raise Unknown(key)
+            return ' %s ' % value
+
+        expression = HAS_INCLUDE.sub(test, COMPILER_TESTS.sub(test, expression))
+        found = []
+        position = 0
+        while position < len(expression):
+            if expression[position:].strip() == '':
+                break
+            match = TOKEN.match(expression, position)
+            if not match:
+                raise Unknown(expression[position:position + 8])
+            position = match.end()
+            if match.group(1):
+                digits = match.group(1)
+                found.append(int(digits, 16) if digits[1:2] in ('x', 'X') else int(digits, 8) if digits.startswith('0') and
+                             len(digits) > 1 else int(digits))
+            elif match.group(2):
+                value = self.lookup(match.group(2), text, line, variant, assignment, depth=depth)
+                if value == DEFINED:
+                    raise Unknown(match.group(2))
+                found.append(0 if value is None else value)
+            else:
+                found.append(match.group(3))
+        return found
+
+    def lookup(self, name: str, text, line, variant: str, assignment: dict, defined: bool = False, depth: int = 0):
+        if name in self.predefined or CONFIG_PATTERN.match(name) or text is None:
+            if self.values.get(variant, {}).get(name) is None:
+                return None
+            return 1 if defined else self.config_value(name, variant, depth)
+        if name not in assignment:
+            raise Unknown(name)
+        return assignment[name]
+
+    def reaches(self, text: 'HeaderText', line: int, variants: Optional[Iterable[str]], error: bool) -> bool:
+        """reachable, and for an error (#error, `#pragma GCC error`) also: not where its conditions
+        are fixed and every variant that reads the header read it with no listing failing (an
+        error reached fails the listing; fixed conditions are reached alike in every order)."""
+        if error and variants is not None and set(variants) <= self.readable and self.path_fixed(text, line):
+            return False
+        return self.reachable(text, line, variants)
+
+    def reachable(self, text: 'HeaderText', line: int, variants: Optional[Iterable[str]]) -> bool:
+        """Whether any reading of a variant can reach a line. Unreachable: in no variant can the
+        conditions around it all hold, whatever the macros that are not our configuration are
+        (undefined, or any integer the SDK defines them to); or the conditions are fixed and the
+        variant read the header with no listing failing (an #error reached there fails it)."""
+        variants = sorted(self.values) if variants is None else sorted(variants)
+        if not variants:
+            return True
+        conditions = self.path(text, line)
+        if not conditions:
+            return True
+        names = set()
+        for expression, kind, _ in conditions:
+            names |= (expression_macros(expression)[0] if kind in ('if', 'elif') else {expression})
+        free = sorted(name for name in names if not (name in self.predefined or CONFIG_PATTERN.match(name)))
+        for variant in variants:
+            if variant not in self.values:
+                return True
+            try:
+                choices = [self.value_options(name, text, line) for name in free]
+            except Unknown:
+                return True
+            count = 1
+            for options in choices:
+                count *= len(options)
+            if count > 256:
+                return True
+            for combination in itertools.product(*choices):
+                assignment = dict(zip(free, combination))
+                try:
+                    holds = True
+                    for expression, kind, must in conditions:
+                        if kind in ('ifdef', 'elifdef', 'ifndef', 'elifndef'):
+                            truth = assignment.get(expression) is not None if expression in assignment else \
+                                bool(ALWAYS_DEFINED.match(expression)) or \
+                                self.lookup(expression, None, None, variant, {}, defined=True) is not None
+                            if kind in ('ifndef', 'elifndef'):
+                                truth = not truth
+                        else:
+                            truth = bool(evaluate(self.tokens(expression, text, line, variant, assignment)))
+                        if truth != must:
+                            holds = False
+                            break
+                except Unknown:
+                    return True
+                if holds:
+                    return True
+        return False
 
     def configured_only(self, text: 'HeaderText', line: int, once: str = '') -> bool:
         """Whether every block around a line tests configuration only (the include guard left out,
@@ -432,6 +627,84 @@ class Index:
         if path in self.defined_in.get(macro, set()):
             return 'same'
         return 'undefined'
+
+
+# --- reaching a line: the #if conditions around it, evaluated ------------------------------------------
+class Unknown(Exception):
+    """An #if expression this evaluator cannot decide (then the line counts as reachable)."""
+
+
+# A macro defined to something that is no integer: `defined` holds, its value is unknown.
+DEFINED = 'defined'
+ALWAYS_DEFINED = re.compile(r'^(__has_|__is_target_|__building_module$|__is_identifier$)')
+
+
+TOKEN = re.compile(r'\s*(?:(0[xX][0-9a-fA-F]+|\d+)[uUlL]*|([A-Za-z_][A-Za-z0-9_]*)|(&&|\|\||==|!=|<=|>=|<<|>>|[-+*/%<>!~&|^()?:]))')
+BINARY = [('||',), ('&&',), ('|',), ('^',), ('&',), ('==', '!='), ('<', '>', '<=', '>='), ('<<', '>>'), ('+', '-'),
+          ('*', '/', '%')]
+
+
+def evaluate(tokens: list) -> int:
+    """The value of an #if expression whose identifiers are all replaced by numbers: C's operators
+    and precedence, `?:` included."""
+    position = [0]
+
+    def peek():
+        return tokens[position[0]] if position[0] < len(tokens) else None
+
+    def take():
+        position[0] += 1
+        return tokens[position[0] - 1]
+
+    def primary() -> int:
+        token = take() if peek() is not None else None
+        if token is None:
+            raise Unknown('end')
+        if isinstance(token, int):
+            return token
+        if token == '(':
+            value = conditional()
+            if take() != ')':
+                raise Unknown(')')
+            return value
+        if token in ('!', '~', '-', '+'):
+            value = primary()
+            return {'!': int(not value), '~': ~value, '-': -value, '+': value}[token]
+        raise Unknown(str(token))
+
+    def binary(level: int) -> int:
+        if level == len(BINARY):
+            return primary()
+        value = binary(level + 1)
+        while peek() in BINARY[level]:
+            operator = take()
+            right = binary(level + 1)
+            if operator in ('/', '%') and right == 0:
+                raise Unknown('division by zero')
+            value = {'||': lambda a, b: int(bool(a) or bool(b)), '&&': lambda a, b: int(bool(a) and bool(b)),
+                     '|': lambda a, b: a | b, '^': lambda a, b: a ^ b, '&': lambda a, b: a & b,
+                     '==': lambda a, b: int(a == b), '!=': lambda a, b: int(a != b), '<': lambda a, b: int(a < b),
+                     '>': lambda a, b: int(a > b), '<=': lambda a, b: int(a <= b), '>=': lambda a, b: int(a >= b),
+                     '<<': lambda a, b: a << b if 0 <= b < 128 else 0, '>>': lambda a, b: a >> b if 0 <= b < 128 else 0,
+                     '+': lambda a, b: a + b, '-': lambda a, b: a - b, '*': lambda a, b: a * b,
+                     '/': lambda a, b: int(a / b), '%': lambda a, b: a - b * int(a / b)}[operator](value, right)
+        return value
+
+    def conditional() -> int:
+        value = binary(0)
+        if peek() == '?':
+            take()
+            first = conditional()
+            if take() != ':':
+                raise Unknown(':')
+            second = conditional()
+            return first if value else second
+        return value
+
+    result = conditional()
+    if peek() is not None:
+        raise Unknown('trailing')
+    return result
 
 
 def closures(edges: dict) -> dict:
@@ -500,11 +773,12 @@ def once_macro(text: HeaderText, block: list) -> Optional[str]:
     return None
 
 
-def text_rows(texts: dict, index: Index, active: Optional[dict] = None, entered: Optional[dict] = None) -> list:
+def text_rows(texts: dict, index: Index, active: Optional[dict] = None, entered: Optional[dict] = None,
+              met: Optional[dict] = None) -> list:
     """(class, file, line, name, detail) of every construct in the headers' text. `active`
-    ({variant: {(file, line)}}: the definitions each variant's readings show) and `entered`
-    ({file: {variant}}) place the multi-site macros' sites in readings; without them (tests) every
-    site is in one reading."""
+    ({variant: {(file, line)}}: the definitions any listing of the variant read), `entered`
+    ({file: {variant}}) and `met` (meetings) place the multi-site macros' sites in readings
+    (macro_site_rows); without them (tests) every site is in one reading."""
     rows = []
     for path, text in sorted(texts.items()):
         label = fragments.label(path)
@@ -539,7 +813,7 @@ def text_rows(texts: dict, index: Index, active: Optional[dict] = None, entered:
                 rows.append(('undef-redefine' if redefined else 'undef', label, number, name, ''))
             elif word == 'pragma':
                 words = other.group(2).split()
-                head = ' '.join(words[:2]) if words[:1] == ['clang'] else (words[0] if words else '')
+                head = ' '.join(words[:2]) if words[:1] in (['clang'], ['GCC']) else (words[0] if words else '')
                 head = head.split('(')[0]
                 if head in ('once',):
                     rows.append(('pragma-once', label, number, '', ''))
@@ -551,10 +825,16 @@ def text_rows(texts: dict, index: Index, active: Optional[dict] = None, entered:
                     rows.append(('pragma-' + head.replace(' ', '-').replace('_', '-'), label, number, '', ''))
                 elif head in PRAGMAS_NO_EFFECT:
                     rows.append(('pragma-no-effect', label, number, head, ''))
+                elif head in PRAGMAS_BY_REACH:
+                    reach = 'possible' if index.reaches(text, number, entered.get(path) if entered else None,
+                                                        head == 'GCC error') else 'inactive'
+                    rows.append(('pragma-%s-%s' % (head.replace(' ', '-').replace('_', '-'), reach), label, number, head, ''))
                 else:
                     rows.append(('unclassified', label, number, 'pragma ' + head, directive))
             elif word in ('error', 'warning'):
-                rows.append(('diagnostic-' + word, label, number, '', directive))
+                reach = 'possible' if index.reaches(text, number, entered.get(path) if entered else None,
+                                                    word == 'error') else 'inactive'
+                rows.append(('diagnostic-%s-%s' % (word, reach), label, number, '', directive))
             elif word in ('ident', 'sccs'):
                 rows.append(('ident', label, number, '', ''))
             elif word == 'line' or re.match(r'^#\s*\d', directive):
@@ -626,22 +906,31 @@ def text_rows(texts: dict, index: Index, active: Optional[dict] = None, entered:
         holder = index.guards[name]
         rows.append(('guard-tested-elsewhere', fragments.label(holder), texts[holder].guard[0], name,
                      ', '.join(sorted(fragments.label(path) for path in paths))))
-    rows += macro_site_rows(texts, index, active, entered)
+    rows += macro_site_rows(texts, index, active, entered, met)
     return rows
 
 
-def macro_site_rows(texts: dict, index: Index, active: Optional[dict], entered: Optional[dict]) -> list:
+def macro_site_rows(texts: dict, index: Index, seen: Optional[dict], entered: Optional[dict],
+                    met: Optional[dict] = None) -> list:
     """Every macro defined at more than one site (the guard's own definition left out), each site
     classed by what decides it:
-    - inactive: under configuration only, and no variant's reading shows it;
-    - exclusive: no reading can see two of its sites with different bodies (different branches of
-      one #if chain, or different variants);
+    - inactive: no reading of any variant reaches it (reachable, below);
+    - exclusive: no reading can reach two of its sites with different bodies (different branches
+      of one #if chain, or different variants);
     - same: one body at every site;
-    - differ-own-ifndef / differ-after-undef: the site is under its own `#ifndef M`, or follows an
-      `#undef M` in its header;
-    - differ-single-open: unprotected, but every other site it can meet is protected or alike;
-    - differ-open: two unprotected sites with different bodies can meet in one reading."""
-    variants = sorted(active) if active is not None else ['']
+    - differ-own-ifndef / differ-after-undef: under its own `#ifndef M`, or after an `#undef M`
+      in its header that no definition between undoes;
+    - differ-single-open: unprotected, but every site with another body it can meet is protected;
+    - differ-met: a listing read it and another body with no #undef between (`met`: {macro:
+      [(variant, listing, site, site)]});
+    - differ-open: two unprotected sites with different bodies can both be reached in one variant,
+      by an order no listing read.
+    A site is reached in a variant when a listing of it read it (`seen`: {variant: {(file, line)}}),
+    or when its header is read there, the conditions around it are not fixed (Index.path_fixed:
+    fixed and never read means never reached) and they can hold (Index.reachable). Without
+    `seen` (tests from text alone) every site is reached in one variant."""
+    met = met or {}
+    variants = sorted(seen) if seen is not None else ['']
     sites: dict[str, list] = collections.defaultdict(list)
     for path, text in texts.items():
         for line, name, body in text.defines:
@@ -652,17 +941,21 @@ def macro_site_rows(texts: dict, index: Index, active: Optional[dict], entered: 
     for name, entries in sorted(sites.items()):
         if len({(path, line) for path, line, _ in entries}) < 2:
             continue
-        # The variants in which each site can be read: shown by the variant's readings, or not
-        # decided by configuration alone (then in every variant that enters its header).
         where = {}
         for path, line, body in entries:
             text = texts[path]
-            if active is None:
+            if seen is None:
                 where[(path, line)] = {''}
-            elif index.configured_only(text, line):
-                where[(path, line)] = {variant for variant in variants if (path, line) in active[variant]}
-            else:
-                where[(path, line)] = set(entered.get(path, variants)) if entered else set(variants)
+                continue
+            reached = set()
+            for variant in variants:
+                if (path, line) in seen[variant]:
+                    reached.add(variant)
+                elif entered is not None and variant not in entered.get(path, ()):
+                    continue
+                elif not index.path_fixed(text, line) and index.reachable(text, line, [variant]):
+                    reached.add(variant)
+            where[(path, line)] = reached
         live = [entry for entry in entries if where[(entry[0], entry[1])]]
 
         def meet(first: tuple, second: tuple) -> bool:
@@ -677,31 +970,76 @@ def macro_site_rows(texts: dict, index: Index, active: Optional[dict], entered: 
                 if fragments.single_condition(block, line) == ('ifndef', name):
                     return 'own-ifndef'
             before = [number for number, undone in text.undefs if undone == name and number < line]
-            if before and not any(name == defined and before[-1] < number < line for number, defined, _ in text.defines):
+            if before and not any(name == defined and before[-1] < number < line and not text.exclusive(number, line)
+                                  for number, defined, _ in text.defines):
                 return 'after-undef'
             return ''
 
-        differing = [(first, second) for index_, first in enumerate(live) for second in live[index_ + 1:]
+        differing = [(first, second) for position, first in enumerate(live) for second in live[position + 1:]
                      if first[2] != second[2] and meet(first, second)]
         open_ = {entry for pair in differing for entry in pair if not protected(entry)}
-        conflict = any(first in open_ and second in open_ for first, second in differing)
+        conflicts = [pair for pair in differing if pair[0] in open_ and pair[1] in open_]
+        observed = {frozenset((first, second)) for _, _, first, second in met.get(name, ())}
         for entry in entries:
             path, line, body = entry
+            site = (path, line)
             if entry not in live:
                 kind = 'macro-site-inactive'
+            elif any(site in pair for pair in observed):
+                kind = 'macro-multi-site-differ-met'
             elif len({each[2] for each in live}) == 1:
                 kind = 'macro-multi-site-same'
             elif not differing:
                 kind = 'macro-multi-site-exclusive'
             elif protected(entry):
                 kind = 'macro-multi-site-differ-' + protected(entry)
-            elif entry in open_ and conflict and any(entry in pair and pair[0] in open_ and pair[1] in open_
-                                                     for pair in differing):
+            elif any(entry in pair for pair in conflicts):
                 kind = 'macro-multi-site-differ-open'
             else:
                 kind = 'macro-multi-site-differ-single-open'
-            rows.append((kind, fragments.label(path), line, name, ''))
+            detail = ''
+            if kind == 'macro-multi-site-differ-open':
+                others = sorted({'%s:%d' % (fragments.label(other[0]), other[1]) for pair in conflicts if entry in pair
+                                 for other in pair if other is not entry})
+                variants_here = sorted(set.union(*[where[(other[0], other[1])] & where[site] for pair in conflicts
+                                                   if entry in pair for other in pair if other is not entry]))
+                detail = 'meets %s in %s' % (' '.join(others), ','.join(variants_here))
+            elif kind == 'macro-multi-site-differ-met':
+                detail = 'read with %s' % '; '.join(sorted(
+                    '%s:%d in %s (%s)' % (fragments.label(other[0]), other[1], listing, variant)
+                    for variant, listing, first, second in met.get(name, ()) if site in (first, second)
+                    for other in (first, second) if other != site))
+            rows.append((kind, fragments.label(path), line, name, detail))
     return rows
+
+
+def meetings(listing: fragments.Listing) -> dict:
+    """{macro: [(site, site)]}: definitions with different bodies one listing read one after the
+    other with no #undef between (a redefinition), in the order it read them (line_seq)."""
+    events: dict[str, list] = collections.defaultdict(list)
+    for file, found in listing.defines.items():
+        if file.startswith('<'):
+            continue
+        order = listing.line_seq.get(file, {})
+        for line, macro, digest in found:
+            events[macro].append((order.get(line, 0), 1, digest, (file, line)))
+    several = {macro for macro, found in events.items() if len(found) > 1}
+    for file, found in listing.undefs.items():
+        order = listing.line_seq.get(file, {})
+        for line, macro in found:
+            if macro in several:
+                events[macro].append((order.get(line, 0), 0, '', (file, line)))
+    result = {}
+    for macro in sorted(several):
+        previous = None
+        for _, kind, digest, site in sorted(events[macro]):
+            if kind == 0:
+                previous = None
+                continue
+            if previous is not None and previous[0] != digest:
+                result.setdefault(macro, []).append((previous[1], site))
+            previous = (digest, site)
+    return result
 
 
 # --- include structure -------------------------------------------------------------------------------------
@@ -894,14 +1232,15 @@ def sections(result: Census, texts: dict, path_of: dict, index: Index) -> list:
     names: dict[str, list] = collections.defaultdict(list)
     for kind in by_class:
         if kind.startswith('macro-multi-site-differ') or kind in ('undef', 'undef-redefine'):
-            for file, line, name, _ in by_class[kind]:
-                names[name].append((kind, file, line))
+            for file, line, name, row in by_class[kind]:
+                names[name].append((kind, file, line, row['detail'] if kind.endswith(('-open', '-met')) else ''))
     for name, entries in sorted(names.items()):
-        kinds = collections.Counter(kind.replace('macro-multi-site-', '') for kind, _, _ in entries)
+        kinds = collections.Counter(kind.replace('macro-multi-site-', '') for kind, _, _, _ in entries)
         body.append('%s: %d sites (%s)' % (name, len(entries), ', '.join('%s %d' % item for item in sorted(kinds.items()))))
-        if any(kind == 'macro-multi-site-differ-open' for kind, _, _ in entries):
-            body += ['    %s %s:%d' % (kind.replace('macro-multi-site-', ''), file, line) for kind, file, line in sorted(entries)]
-    found.append(('QA: macros with different bodies, and #undef, by name (sites listed where two can conflict)', body))
+        if any(kind.endswith(('-open', '-met')) for kind, _, _, _ in entries):
+            body += ['    %s %s:%d%s' % (kind.replace('macro-multi-site-', ''), file, line, ' ' + detail if detail else '')
+                     for kind, file, line, detail in sorted(entries)]
+    found.append(('QA: macros with different bodies, and #undef, by name (sites, and where two meet, listed)', body))
     # QB: the macros declarations come from.
     body = []
     for kind in ('decl-from-macro', 'one-expansion-several-decls'):
@@ -947,7 +1286,12 @@ def sections(result: Census, texts: dict, path_of: dict, index: Index) -> list:
             for kind in ('graph-include-unresolved', 'graph-include-set-differs') for _, _, name, row in by_class.get(kind, [])]
     found.append(('QF: include graph notes', body))
     # Q8: every #warning, to check against the variants it is active in.
-    found.append(('Q8: #warning sites', ['%s:%d' % (file, line) for file, line, _, _ in by_class.get('diagnostic-warning', [])]))
+    found.append(('Q8: #warning and #pragma GCC warning sites a variant can reach (report lines)',
+                  ['%s:%d %s' % (file, line, ','.join(sorted(row['variants']))) for kind in
+                   ('diagnostic-warning-possible', 'pragma-GCC-warning-possible') for file, line, _, row in by_class.get(kind, [])]))
+    found.append(('Q8: #error and #pragma GCC error sites a variant can reach (each fails the run)',
+                  ['%s:%d %s' % (file, line, ','.join(sorted(row['variants']))) for kind in
+                   ('diagnostic-error-possible', 'pragma-GCC-error-possible') for file, line, _, row in by_class.get(kind, [])]))
     return found
 
 
@@ -1005,7 +1349,9 @@ def census(root: pathlib.Path, work: pathlib.Path, sdk: str, log=print) -> Censu
     # What every variant's reading of a file shows (Index), and each variant's definitions (macro_site_rows).
     includes_all: dict[str, set] = {}
     defines_all: dict[str, set] = {}
-    active: dict[str, set] = {}
+    seen: dict[str, set] = {}
+    met: dict[str, list] = collections.defaultdict(list)
+    unreadable: set = set()
     for variant in VARIANTS:
         arch, language = variant
         name = variant_name(variant)
@@ -1017,17 +1363,28 @@ def census(root: pathlib.Path, work: pathlib.Path, sdk: str, log=print) -> Censu
         for header, listing in found:
             if listing is None:
                 result.add('header-unreadable', header, 0, header, '', [name])
+                unreadable.add(name)
             else:
                 listings[header] = listing
         umbrella = listing_of(run_, arch, language, str(umbrellas[language]), len(headers[language]))
+        if umbrella is None:
+            unreadable.add(name)
+        # What every reading of this variant read, and the redefinitions it read.
+        seen[name] = set()
+        for header, listing in list(listings.items()) + [('(umbrella)', umbrella)]:
+            if listing is None:
+                continue
+            for file, defined in listing.defines.items():
+                seen[name] |= {(file, line) for line, _, _ in defined}
+            for macro, pairs in meetings(listing).items():
+                for first, second in pairs:
+                    met[macro].append((name, header, first, second))
         graph = fragments.build_graph(listings, run_.locate, run_.canonical)
         for note in graph.notes:
             kind = 'graph-include-unresolved' if 'resolves to no file' in note else 'graph-include-set-differs'
             result.add(kind, '', 0, note.split(':')[0], note, [name])
-        active[name] = set()
         for file, found in graph.defines.items():
             lines = {line for line, _, _ in found}
-            active[name] |= {(file, line) for line in lines}
             defines_all[file] = defines_all[file] & lines if file in defines_all else lines
         for file, found in graph.includes.items():
             includes_all[file] = includes_all[file] & set(found) if file in includes_all else set(found)
@@ -1063,8 +1420,38 @@ def census(root: pathlib.Path, work: pathlib.Path, sdk: str, log=print) -> Censu
     # Only the headers the graphs enter (declaration_rows read others' lines for their text).
     texts = {path: text for path, text in texts.items() if path in entered_in}
     index = Index(texts, predefined_names, includes_all, defines_all)
+    # The values the evaluator reads (Index.reachable): our configuration per variant, and every
+    # compiler test and __has_include the headers' conditions make, as the variant compiles them.
+    tests = set()
+    for text in texts.values():
+        for block in text.blocks:
+            for _, kind, expression in text.branches.get((block[0], block[1]), []):
+                if kind in ('if', 'elif'):
+                    tests |= {match.group(0) for match in COMPILER_TESTS.finditer(expression)}
+                    tests |= {match.group(0) for match in HAS_INCLUDE.finditer(expression)}
+    tests = sorted({re.sub(r'\s+', '', test): test for test in tests}.items())
+    values = {}
+    for variant in VARIANTS:
+        name = variant_name(variant)
+        values[name] = {macro: found.get(name) for macro, found in defined_values.items()
+                        if macro in predefined_names or CONFIG_PATTERN.match(macro)}
+        answers = {}
+        for start in range(0, len(tests), 64):
+            chunk = [test for _, test in tests[start:start + 64]]
+            try:
+                answers.update(probes.feature_values(run_.toolchain, variant[0], variant[1], work, chunk))
+            except probes.ProbeError:
+                for test in chunk:  # one the compiler refuses leaves the others answered
+                    try:
+                        answers.update(probes.feature_values(run_.toolchain, variant[0], variant[1], work, [test]))
+                    except probes.ProbeError:
+                        pass
+        for key, test in tests:
+            if answers.get(test) is not None:
+                values[name][key] = answers[test]
+    index.set_values(values, [variant_name(variant) for variant in VARIANTS if variant_name(variant) not in unreadable])
     path_of = {fragments.label(path): path for path in texts}
-    for kind, file, line, name, detail in text_rows(texts, index, active, entered_in) + cycle_rows(edges):
+    for kind, file, line, name, detail in text_rows(texts, index, seen, entered_in, met) + cycle_rows(edges):
         result.add(kind, file, line, name, detail, entered_in.get(path_of.get(file, ''), ()))
     for variant, (graph, umbrella) in per_variant.items():
         if umbrella is not None:

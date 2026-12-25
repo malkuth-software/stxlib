@@ -637,23 +637,47 @@ class Run:
             del text
             dump.unlink()
 
+    def search_path(self) -> list:
+        """The directories an angled include searches, in clang's order for the Darwin target:
+        clang's own headers (its resource directory), then the SDK's usr/include. Frameworks are
+        searched after them by `Framework/name` (locate)."""
+        cache = self.__dict__.setdefault('search_dirs', [])
+        if not cache:
+            output = probes.run([self.toolchain.clangxx, '-print-resource-dir']).stdout
+            resource = output.decode('utf-8', 'replace').strip()
+            cache += [self.canonical(str(pathlib.Path(resource) / 'include')),
+                      self.canonical(str(pathlib.Path(self.sdk) / 'usr/include'))]
+        return cache
+
     def locate(self, spelled: str, angled: bool, includer: str, directive: str):
-        """The SDK file a skipped directive names, by the SDK's search order: the includer's folder
-        for a quoted name, usr/include, then a framework's Headers. An #include_next is left
-        unresolved (reported)."""
-        if directive == 'include_next':
-            return None
+        """The file a skipped directive names, by clang's search order: the includer's folder for a
+        quoted name, clang's resource directory, usr/include, then a framework's Headers. An
+        #include_next searches the directories after the one its includer was found in (clang's
+        <limits.h> to the SDK's)."""
         root = pathlib.Path(self.sdk)
-        candidates = [] if angled else [includer.rsplit('/', 1)[0] + '/' + spelled]
-        candidates.append(str(root / 'usr/include' / spelled))
-        if '/' in spelled:
-            framework, rest = spelled.split('/', 1)
-            candidates.append(str(root / 'System/Library/Frameworks' / (framework + '.framework') / 'Headers' / rest))
-            candidates += sorted(str(path) for path in (root / 'System/Library/Frameworks').glob(
-                '*.framework/Frameworks/%s.framework/Headers/%s' % (framework, rest)))
+        directories = self.search_path()
+        candidates = []
+        if directive == 'include_next':
+            folder = includer.rsplit('/', 1)[0]
+            after = [index for index, directory in enumerate(directories)
+                     if folder == directory or folder.startswith(directory + '/')]
+            if not after:
+                return None
+            # The directory the includer was found in: the longest that holds it.
+            found = max(after, key=lambda index: len(directories[index]))
+            candidates += [directory + '/' + spelled for directory in directories[found + 1:]]
+        else:
+            if not angled:
+                candidates.append(includer.rsplit('/', 1)[0] + '/' + spelled)
+            candidates += [directory + '/' + spelled for directory in directories]
+            if '/' in spelled:
+                framework, rest = spelled.split('/', 1)
+                candidates.append(str(root / 'System/Library/Frameworks' / (framework + '.framework') / 'Headers' / rest))
+                candidates += sorted(str(path) for path in (root / 'System/Library/Frameworks').glob(
+                    '*.framework/Frameworks/%s.framework/Headers/%s' % (framework, rest)))
         for candidate in candidates:
             if pathlib.Path(candidate).is_file():
-                return candidate
+                return self.canonical(candidate)
         return None
 
     # --- 2. the macros ------------------------------------------------------------------------------
