@@ -11,9 +11,16 @@
 #include <CoreFoundation/CoreFoundation.h>
 #endif
 #include <stxmac/sdk/frameworks/AE/AE.h>
+#ifndef __CARBONCORE__
+#include <stxmac/sdk/frameworks/CarbonCore/CarbonCore.h>
+#endif
 #include <stxmac/sdk/frameworks/CFNetwork/CFNetwork.h>
+#include <stxmac/sdk/frameworks/DictionaryServices/DictionaryServices.h>
 #include <stxmac/sdk/frameworks/LaunchServices/LaunchServices.h>
 #include <stxmac/sdk/frameworks/Metadata/Metadata.h>
+#ifndef __OSSERVICES__
+#include <stxmac/sdk/frameworks/OSServices/OSServices.h>
+#endif
 #include <stxmac/sdk/frameworks/SearchKit/SearchKit.h>
 #include <stxmac/sdk/frameworks/FSEvents/FSEvents.h>
 #include <stxmac/sdk/frameworks/SharedFileList/SharedFileList.h>

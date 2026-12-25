@@ -3,9 +3,13 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_ATS_ATSLAYOUTTYPES_H
 #define STXMAC_SDK_FRAMEWORKS_ATS_ATSLAYOUTTYPES_H
+#define __ATSLAYOUTTYPES__
 
 #include <stxmac/supplement.h>
 
+#ifndef __CORESERVICES__
+#include <CoreServices/CoreServices.h>
+#endif
 #ifndef __SFNTLAYOUTTYPES__
 #include <stxmac/sdk/frameworks/ATS/SFNTLayoutTypes.h>
 #endif

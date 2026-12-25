@@ -6,6 +6,12 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CORESERVICES__
+#include <CoreServices/CoreServices.h>
+#endif
+#ifndef __AE__
+#include <stxmac/sdk/frameworks/AE/AE.h>
+#endif
 #include <AvailabilityMacros.h>
 
 #endif

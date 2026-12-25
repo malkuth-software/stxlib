@@ -6,7 +6,13 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CORESERVICES__
+#include <CoreServices/CoreServices.h>
+#endif
 #include <CoreGraphics/CoreGraphics.h>
+#ifndef __PMDEFINITIONS__
+#include <stxmac/sdk/frameworks/PrintCore/PMDefinitions.h>
+#endif
 #include <AvailabilityMacros.h>
 
 #endif

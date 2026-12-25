@@ -6,6 +6,12 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
+#ifndef __MULTIPROCESSING__
+#include <stxmac/sdk/frameworks/CarbonCore/Multiprocessing.h>
+#endif
 #include <Availability.h>
 #include <stxmac/sdk/include/os/availability.h>
 

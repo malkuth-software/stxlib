@@ -7,6 +7,12 @@
 #include <stxmac/supplement.h>
 
 #include <stdarg.h>
+#ifndef __APPLEEVENTS__
+#include <stxmac/sdk/frameworks/AE/AppleEvents.h>
+#endif
+#ifndef __AEDATAMODEL__
+#include <stxmac/sdk/frameworks/AE/AEDataModel.h>
+#endif
 #include <stxmac/sdk/frameworks/CoreFoundation/CFString.h>
 #include <Availability.h>
 

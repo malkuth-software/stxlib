@@ -6,6 +6,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef _REGEX_H_
+#include <stxmac/sdk/include/_regex.h>
+#endif
 #include <stxmac/sdk/include/_bounds.h>
 
 #endif

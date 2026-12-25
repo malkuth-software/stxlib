@@ -3,6 +3,7 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_INCLUDE_CONDITIONALMACROS_H
 #define STXMAC_SDK_INCLUDE_CONDITIONALMACROS_H
+#define __CONDITIONALMACROS__
 
 #include <stxmac/supplement.h>
 

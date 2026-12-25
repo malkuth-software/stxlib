@@ -360,13 +360,23 @@ jobs:
     # (roadmap M5). It compiles nothing: clang dumps each file's AST. The
     # step fails when a file cannot be censused (no AST, a clang error on one
     # of its lines, or a fatal error or crash anywhere, which ends the unit
-    # early), and writes the per-file summary to the job summary. The macOS
-    # API tree is censused with the flags cmake/macos-from-linux.cmake gives
-    # its consumers.
-    # Excluded: src/hosted/windows (Windows headers); the math sources are
-    # censused as the native variant, as CMakeLists.txt builds them on arm64.
+    # early), and writes the per-file summary to the job summary. Each file
+    # is compiled as the build that compiles it: the builds this job can
+    # configure (Linux x64 with the tests, and the web) export their
+    # compile_commands.json, a source takes its own entry's flags (the SIMD
+    # kernels their -m flags, the web its em++), a header those of a source
+    # whose preprocessing reaches it, and a file no configured build compiles
+    # is a census error saying so. The macOS API tree is censused with the
+    # flags cmake/macos-from-linux.cmake gives its consumers. Every failing
+    # file prints its first error (file:line: message) in the log; the
+    # per-file JSON is in the census-tree artifact.
+    # Excluded: src/hosted/windows (Windows headers) and the FreeBSD OSS
+    # backend (below).
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 20
+    timeout-minutes: 40
+    env:
+      CC: clang-23
+      CXX: clang++-23
     steps:
       - uses: actions/checkout@v7
       # template_harness at the commit harness.lock pins, at ./template_harness:
@@ -403,8 +413,50 @@ jobs:
           clang++-23 --version | head -1 | grep -q ' 23\.1\.7' || echo "::warning::LLVM is not 23.1.7 for the census: $(clang++-23 --version | head -1)"
       - name: Census tests
         run: python3 -B -I proofs/b1/tools/test_census.py
-      - name: Census (tree)
+      - name: Read the pinned emsdk release
+        id: emsdk
         run: |
+          version=$(sed -n 's/^set(STXLIB_EMSDK_VERSION "\([0-9.]*\)".*$/\1/p' cmake/emscripten.cmake)
+          test -n "$version" || { echo "::error::cmake/emscripten.cmake names no STXLIB_EMSDK_VERSION"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/emsdk
+          key: emsdk-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.emsdk.outputs.version }}
+      - name: Install Ninja and emsdk
+        env:
+          EMSDK_DIR: ${{ runner.temp }}/emsdk
+          VERSION: ${{ steps.emsdk.outputs.version }}
+        run: |
+          command -v ninja > /dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends ninja-build; }
+          if ! grep -qs "\"$VERSION" "$EMSDK_DIR/upstream/emscripten/emscripten-version.txt"; then
+            test -d "$EMSDK_DIR/.git" || git clone --quiet https://github.com/emscripten-core/emsdk.git "$EMSDK_DIR"
+            git -C "$EMSDK_DIR" fetch --quiet --tags origin
+            git -C "$EMSDK_DIR" checkout --quiet "$VERSION"
+            (cd "$EMSDK_DIR" && ./emsdk install "$VERSION" && ./emsdk activate "$VERSION")
+          fi
+      # Configured, not built: only their compile_commands.json is read. A
+      # build that does not configure is a warning here, and every file only
+      # it compiles becomes a census error naming the builds that did.
+      - name: Configure the builds the census reads
+        env:
+          STXLIB_EMSDK: ${{ runner.temp }}/emsdk
+        run: |
+          libcxx=-stdlib=libc++
+          cmake -S . -B "$RUNNER_TEMP/census-linux-x64" -G Ninja -DCMAKE_BUILD_TYPE=Debug -DSTXLIB_TESTS=ON \
+            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_CXX_FLAGS=$libcxx -DCMAKE_EXE_LINKER_FLAGS=$libcxx \
+            -DCMAKE_SHARED_LINKER_FLAGS=$libcxx > "$RUNNER_TEMP/census-configure-linux-x64.log" 2>&1 \
+            || { echo "::warning::the census's Linux x64 build did not configure"; tail -20 "$RUNNER_TEMP/census-configure-linux-x64.log"; }
+          ( . "$STXLIB_EMSDK/emsdk_env.sh" > /dev/null &&
+            cmake -S . -B "$RUNNER_TEMP/census-web" -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTXLIB_TESTS=ON \
+              -DCMAKE_TOOLCHAIN_FILE=cmake/emscripten.cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
+              > "$RUNNER_TEMP/census-configure-web.log" 2>&1 ) \
+            || { echo "::warning::the census's web build did not configure"; tail -20 "$RUNNER_TEMP/census-configure-web.log"; }
+      - name: Census (tree)
+        env:
+          STXLIB_EMSDK: ${{ runner.temp }}/emsdk
+        run: |
+          . "$STXLIB_EMSDK/emsdk_env.sh" > /dev/null || true
           printf '{"stxlib": {"root": "%s"}}\n' "$GITHUB_WORKSPACE" > "$RUNNER_TEMP/sources.json"
           status=0
           # The FreeBSD OSS backend is left out: it is written against OSS 4's
@@ -412,9 +464,12 @@ jobs:
           # oss_audioinfo), and this Linux host's header of that name is OSS 3,
           # so its calls do not compile here. No FreeBSD census host exists yet.
           python3 proofs/b1/tools/census.py --sources "$RUNNER_TEMP/sources.json" --out "$RUNNER_TEMP/census" \
-            --source stxlib --tree --exclude src/hosted/windows,src/hosted/freebsd/audio_oss_freebsd.cpp --define STXLIB_MATH_VARIANT=native \
+            --source stxlib --tree --exclude src/hosted/windows,src/hosted/freebsd/audio_oss_freebsd.cpp \
+            --compile-commands "linux-x64=$RUNNER_TEMP/census-linux-x64/compile_commands.json" \
+            --compile-commands "web=$RUNNER_TEMP/census-web/compile_commands.json" \
             --clang clang++-23 --fail-on-error > "$RUNNER_TEMP/census.log" 2>&1 || status=$?
-          tail -3 "$RUNNER_TEMP/census.log"
+          grep '^not censused: \|^census: ' "$RUNNER_TEMP/census.log" || true
+          tail -1 "$RUNNER_TEMP/census.log"
           # The summary holds counts and failures; the full table (one line
           # per file, over the summary's 1024k once the macOS declarations
           # joined the tree) is the census-tree artifact.
@@ -423,8 +478,8 @@ jobs:
             echo '```'
             echo "files: $(wc -l < "$RUNNER_TEMP/census/census/summary.txt")"
             echo "errors: $(grep -c '  error: ' "$RUNNER_TEMP/census/census/summary.txt" || true)"
-            grep '  error: ' "$RUNNER_TEMP/census/census/summary.txt" | head -50 || true
-            grep '^not censused' "$RUNNER_TEMP/census.log" | cut -c1-4000 || true
+            grep '^not censused: ' "$RUNNER_TEMP/census.log" | head -100 | cut -c1-400 || true
+            grep '^not censused (' "$RUNNER_TEMP/census.log" | cut -c1-4000 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
@@ -435,7 +490,9 @@ jobs:
           name: census-tree
           path: |
             ${{ runner.temp }}/census/census/summary.txt
+            ${{ runner.temp }}/census/census/*.json
             ${{ runner.temp }}/census.log
+            ${{ runner.temp }}/census-configure-*.log
           retention-days: 7
   web:
     needs: coverage

@@ -7,6 +7,12 @@
 #include <stxmac/supplement.h>
 
 #include <sys/cdefs.h>
+#ifndef __CONDITIONALMACROS__
+#include <stxmac/sdk/include/ConditionalMacros.h>
+#endif
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
 #include <Availability.h>
 #include <stxmac/sdk/include/libkern/OSByteOrder.h>
 

@@ -6,6 +6,15 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
+#ifndef __FILES__
+#include <stxmac/sdk/frameworks/CarbonCore/Files.h>
+#endif
+#ifndef __FINDER__
+#include <stxmac/sdk/frameworks/CarbonCore/Finder.h>
+#endif
 #include <stxmac/sdk/include/hfs/hfs_format.h>
 #include <Availability.h>
 

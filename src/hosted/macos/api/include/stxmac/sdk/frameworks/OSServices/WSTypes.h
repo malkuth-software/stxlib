@@ -3,9 +3,13 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_OSSERVICES_WSTYPES_H
 #define STXMAC_SDK_FRAMEWORKS_OSSERVICES_WSTYPES_H
+#define __WSTYPES__
 
 #include <stxmac/supplement.h>
 
+#ifndef __MIXEDMODE__
+#include <stxmac/sdk/frameworks/CarbonCore/MixedMode.h>
+#endif
 #include <Availability.h>
 
 #endif

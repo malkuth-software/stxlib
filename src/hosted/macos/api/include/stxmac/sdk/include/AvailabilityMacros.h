@@ -3,6 +3,7 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_INCLUDE_AVAILABILITYMACROS_H
 #define STXMAC_SDK_INCLUDE_AVAILABILITYMACROS_H
+#define __AVAILABILITYMACROS__
 
 #include <stxmac/supplement.h>
 

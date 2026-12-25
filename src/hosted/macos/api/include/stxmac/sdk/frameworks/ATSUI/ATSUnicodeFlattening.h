@@ -6,6 +6,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __ATSUNICODETYPES__
+#include <stxmac/sdk/frameworks/ATSUI/ATSUnicodeTypes.h>
+#endif
 #include <AvailabilityMacros.h>
 
 #endif

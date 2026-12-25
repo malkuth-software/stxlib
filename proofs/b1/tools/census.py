@@ -107,20 +107,34 @@ Usage:
   census.py --sources sources.json --out OUT [--rows 03,07] [--clang clang++]
             [--rows-directory D] [--source KEY]
   census.py --sources sources.json --out OUT --source stxlib --tree [--exclude P,Q]
+  census.py ... --tree --compile-commands LABEL=build/compile_commands.json [...]
   The second form is the distance of STXlib's own code, run at every fold
   (coordinator's amendment of 2026-11-13): every file under include/ and
-  src/ is one unit (#line-labelled as the sources key), compiled with
-  -I include -I src, and every function it defines is counted. Paths under
-  --exclude (for example src/hosted/windows on macOS) are left out and
-  listed by the caller with the reason.
-Writes OUT/census/<row>.json and OUT/census/summary.txt; keeps each AST
-dump's stderr in OUT/census/<row>.clang.txt. The dump itself is not kept.
+  src/ is one unit (#line-labelled as the sources key), and every function
+  it defines is counted. Paths under --exclude (for example
+  src/hosted/windows on macOS) are left out and listed by the caller with
+  the reason.
+  A unit is compiled as the build that compiles it does. With
+  --compile-commands (one per configured build, in order of preference), a
+  source takes its own entry's flags (and an Emscripten entry its em++), a
+  header the flags of the first entry whose preprocessing reaches it (the
+  entry of its own .cpp first), and a unit no configured build compiles is
+  an error saying so. The macOS API tree takes the flags its toolchain file
+  gives every consumer. Without --compile-commands every unit is compiled
+  with -I include -I src.
+Writes OUT/census/<row>.json (one per row, the census-tree artifact) and
+OUT/census/summary.txt; keeps each AST dump's command and stderr in
+OUT/census/<row>.clang.txt. The dump itself is not kept. A row that is not
+censused prints its first error (file:line: message) on its summary line and
+in the log.
 """
 
 import argparse
+import concurrent.futures
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 
@@ -1067,32 +1081,63 @@ def census_row(row_directory, row, sources, arguments):
 FATAL = re.compile(r'(?:^|: )fatal error: ([^\n]*)', re.MULTILINE)
 
 
-def census_unit(identifier, text, includes, defines, root, arguments, flags=()):
+# The first diagnostic that stopped or failed a unit: file:line:column:
+# (fatal) error: message.
+DIAGNOSTIC = re.compile(r'^(.+?):(\d+):\d+: (fatal error|error): (.*)$', re.MULTILINE)
+
+
+def first_error(stderr, unit, unit_path, root):
+    """The first fatal error in clang's output, else the first error, as
+    'file:line: kind: message', the file named as the tree names it (a line
+    of the unit by the source line it labels); '' when there is none."""
+    found = [match for match in DIAGNOSTIC.finditer(stderr) if match.group(3) == 'fatal error'] or \
+        list(DIAGNOSTIC.finditer(stderr))
+    if not found:
+        return ''
+    match = found[0]
+    path, line = match.group(1), int(match.group(2))
+    if os.path.basename(path) == os.path.basename(unit_path):
+        original = unit.original(line)
+        if original is not None:
+            path, line = strip_source(original[0]), original[1]
+    elif os.path.isabs(path) and root and os.path.commonpath([os.path.realpath(path), os.path.realpath(root)]) == \
+            os.path.realpath(root):
+        path = os.path.relpath(os.path.realpath(path), os.path.realpath(root))
+    return f'{path}:{line}: {match.group(3)}: {match.group(4).strip()}'
+
+
+def census_unit(identifier, text, includes, defines, root, arguments, flags=(), compiler=None, cwd=None):
     """The census of one unit: a lifted harness (rows) or one whole source
     file of the tree (--tree), whose lines carry #line labels under the
-    sources key."""
+    sources key. `flags` are the unit's build's (a compile database entry's,
+    or a toolchain file's), compiled by `compiler` (the --clang by default)
+    in `cwd`; C++20 unless they name a standard or a language."""
     unit = Unit(text)
     directory = os.path.join(arguments.out, 'census')
     unit_path = os.path.join(directory, f'{identifier}.unit.cpp')
     os.makedirs(os.path.dirname(unit_path), exist_ok=True)
     with open(unit_path, 'w', encoding='utf-8', newline='\n') as handle:
         handle.write(unit.text)
-    command = [arguments.clang, '-std=c++20', '-fsyntax-only', '-Wdangling', '-Wreturn-stack-address',
-               '-Wdangling-gsl', '-Xclang', '-ast-dump=json']
+    command = [compiler or arguments.clang]
+    if not any(flag.startswith('-std=') or flag == '-x' for flag in flags):
+        command.append('-std=c++20')
+    command += ['-fsyntax-only', '-Wdangling', '-Wreturn-stack-address', '-Wdangling-gsl', '-Xclang', '-ast-dump=json']
     for key, value in defines.items():
         command.append(f'-D{key}={value}')
     for path in includes:
         command.extend(['-I', path])
     command.extend(flags)
     command.append(unit_path)
-    result = subprocess.run(command, capture_output=True, text=True, check=False)
+    result = subprocess.run(command, capture_output=True, text=True, check=False, cwd=cwd)
     with open(os.path.join(directory, f'{identifier}.clang.txt'), 'w', encoding='utf-8') as handle:
-        handle.write(' '.join(command) + '\n' + result.stderr)
+        handle.write(shlex.join(command) + '\n' + result.stderr)
+    first = first_error(result.stderr, unit, unit_path, root)
     # Without its edits a harness may not type-check (row 24 calls the
     # lifted acquire with its model lock); clang still dumps the AST, and
     # the lifted code's own diagnostics are in <row>.clang.txt.
     if not result.stdout.strip():
-        return {'row': identifier, 'error': f'clang exited {result.returncode}; see {identifier}.clang.txt'}
+        return {'row': identifier, 'error': f'clang exited {result.returncode}; see {identifier}.clang.txt',
+                'first_error': first}
     tree = json.loads(result.stdout)
     census = Census(unit, unit_path, root)
     census.walk(tree, {'skip': False, 'scope': [], 'function': None, 'depth': 0, 'template_rank': 0,
@@ -1124,7 +1169,7 @@ def census_unit(identifier, text, includes, defines, root, arguments, flags=()):
     fatal = [match.group(1).strip() for match in FATAL.finditer(result.stderr)]
     if result.returncode not in (0, 1):
         fatal.append(f'clang exited {result.returncode}')
-    return {'row': identifier, 'clang': arguments.clang,
+    return {'row': identifier, 'clang': command[0], 'first_error': first,
             'clang_exit': result.returncode,
             'clang_errors': {'harness_lines': sum(1 for line in error_lines if unit.original(line) is None),
                              'lifted_lines': in_lifted, 'fatal': fatal},
@@ -1240,6 +1285,140 @@ def macos_consumer(root, resource):
     return api, ['-target', target] + shlex.split(flags)
 
 
+# ---- the builds that compile each unit (--compile-commands) -------------------
+
+# Arguments that make an object or a dependency file, or that turn a warning
+# into a failure: the census compiles syntax only and counts errors itself.
+DROPPED_WITH_VALUE = {'-o', '-MF', '-MT', '-MQ', '--serialize-diagnostics'}
+DROPPED = {'-c', '-MD', '-MMD', '-MP', '-S', '-E', '--', '-fcolor-diagnostics', '-fno-color-diagnostics',
+           '-Wfatal-errors', '-pedantic-errors'}
+HEADER_SUFFIXES = ('.h', '.hpp', '.hh', '.hxx', '.inc', '.ipp')
+LANGUAGE_OF = {'.c': 'c', '.m': 'objective-c', '.mm': 'objective-c++'}
+EMSCRIPTEN_DRIVER = re.compile(r'^(?:em\+\+|emcc)(?:\.py|\.bat)?$')
+
+
+class Entry:
+    """One compile database entry: the file it compiles, the directory it
+    runs in, its arguments, and the database it came from."""
+
+    def __init__(self, label, raw):
+        self.label = label
+        self.directory = raw['directory']
+        self.arguments = list(raw['arguments']) if 'arguments' in raw else shlex.split(raw['command'])
+        self.file = os.path.realpath(os.path.join(self.directory, raw['file']))
+
+    def compiler(self, census_clang):
+        """em++ for an Emscripten entry (its sysroot and target come from the
+        driver, not the arguments); the census's clang otherwise."""
+        return self.arguments[0] if EMSCRIPTEN_DRIVER.match(os.path.basename(self.arguments[0])) else census_clang
+
+    def flags(self, unit_source):
+        """The entry's arguments for a syntax-only compile of unit_source (its
+        own file, or a header it reaches): no compiler, output, dependency
+        file, -Werror or source; the unit's own directory first for quoted
+        includes, since the census compiles a copy elsewhere; the entry's
+        language when its file is not C++."""
+        out = ['-iquote', os.path.dirname(unit_source)]
+        index = 1
+        arguments = self.arguments
+        while index < len(arguments):
+            argument = arguments[index]
+            if argument in DROPPED_WITH_VALUE:
+                index += 2
+                continue
+            if argument in DROPPED or argument.startswith(('-Werror', '-fdiagnostics-color', '-MF', '-MT', '-MQ')):
+                index += 1
+                continue
+            if argument.startswith('-o') and len(argument) > 2 and not argument.startswith('-objc'):
+                index += 1
+                continue
+            if argument == '-Xclang' and index + 1 < len(arguments) and arguments[index + 1] == '-include-pch':
+                index += 4  # a precompiled header the configure step has not built
+                continue
+            if not argument.startswith('-') and os.path.realpath(os.path.join(self.directory, argument)) == self.file:
+                index += 1
+                continue
+            out.append(argument)
+            index += 1
+        language = LANGUAGE_OF.get(os.path.splitext(self.file)[1])
+        if language:
+            out += ['-x', language]
+        return out
+
+
+def load_databases(specifications):
+    """[(label, [Entry])] from LABEL=PATH (a configured build's
+    compile_commands.json). A database that is absent is reported and
+    left out: its build was not configured."""
+    databases = []
+    for specification in specifications:
+        label, _, path = specification.partition('=')
+        if not path:
+            label, path = os.path.basename(os.path.dirname(specification)) or specification, specification
+        if not os.path.isfile(path):
+            print(f'census: no compile database {path} ({label}): that build was not configured', flush=True)
+            continue
+        with open(path, 'r', encoding='utf-8') as handle:
+            databases.append((label, [Entry(label, raw) for raw in json.load(handle)]))
+    return databases
+
+
+def dependencies(entry, census_clang):
+    """The files the entry's preprocessing reaches (clang -MM -MG), as real
+    paths; empty when its preprocessor cannot run."""
+    command = [entry.compiler(census_clang), *entry.flags(entry.file), '-MM', '-MG', entry.file]
+    try:
+        result = subprocess.run(command, capture_output=True, text=True, check=False, cwd=entry.directory,
+                                timeout=300)
+    except (OSError, subprocess.TimeoutExpired):
+        return set()
+    text = result.stdout.replace('\\\n', ' ')
+    _, _, listed = text.partition(':')
+    found = set()
+    for name in re.findall(r'(?:\\ |\S)+', listed):
+        path = os.path.realpath(os.path.join(entry.directory, name.replace('\\ ', ' ')))
+        if os.path.isfile(path):
+            found.add(path)
+    return found
+
+
+class BuildPlan:
+    """Which entry compiles each file of the tree: a source its own (the first
+    database's that has one), a header the first entry whose preprocessing
+    reaches it, the entry of the header's own .cpp before any other."""
+
+    def __init__(self, databases, census_clang, reach=None):
+        reach = reach or dependencies
+        self.labels = [label for label, _ in databases]
+        self.sources = {}
+        for _, entries in databases:
+            for entry in entries:
+                self.sources.setdefault(entry.file, entry)
+        ordered = [entry for _, entries in databases for entry in sorted(entries, key=lambda e: e.file)]
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, os.cpu_count() or 1)) as pool:
+            reached = list(pool.map(lambda entry: reach(entry, census_clang), ordered))
+        self.headers = {}
+        for entry, files in zip(ordered, reached):
+            for path in files:
+                if path.endswith(HEADER_SUFFIXES):
+                    self.headers.setdefault(path, []).append(entry)
+
+    def entry_for(self, path):
+        """(entry, None), or (None, why no configured build compiles it)."""
+        path = os.path.realpath(path)
+        if path in self.sources:
+            return self.sources[path], None
+        configured = ', '.join(self.labels) or 'none'
+        if not path.endswith(HEADER_SUFFIXES):
+            return None, f'no configured build compiles it (configured: {configured})'
+        reaching = self.headers.get(path, [])
+        if not reaching:
+            return None, f'no configured build compiles a source that includes it (configured: {configured})'
+        stem = os.path.splitext(path)[0]
+        own = [entry for entry in reaching if os.path.splitext(entry.file)[0] == stem]
+        return (own or reaching)[0], None
+
+
 def census_tree(sources, arguments):
     root = sources.root(SOURCE_KEY[0])
     exclude = [item for item in (arguments.exclude or '').split(',') if item]
@@ -1247,6 +1426,9 @@ def census_tree(sources, arguments):
     resource = subprocess.run([arguments.clang, '-print-resource-dir'], capture_output=True, text=True,
                               check=True).stdout.strip()
     macos = macos_consumer(root, resource)
+    plan = None
+    if getattr(arguments, 'compile_commands', None):
+        plan = BuildPlan(load_databases(arguments.compile_commands), arguments.clang)
     for relative in tree_files(root, exclude):
         with open(os.path.join(root, relative), 'r', encoding='utf-8', errors='surrogateescape') as handle:
             body = handle.read()
@@ -1262,11 +1444,22 @@ def census_tree(sources, arguments):
             key, _, value = item.partition('=')
             defines[key] = value or '1'
         includes = [os.path.join(root, 'include'), os.path.join(root, 'src')]
-        flags = []
+        flags, compiler, cwd, build = [], None, None, ''
         if macos is not None and (relative == macos[0] or relative.startswith(macos[0].rstrip('/') + '/')):
             # A file of the macOS API tree: as its consumers compile it.
-            includes, flags = [], macos[1]
-        result = census_unit(identifier, text, includes, defines, root, arguments, flags)
+            includes, flags, build = [], macos[1], MACOS_TOOLCHAIN
+        elif plan is not None:
+            # As the configured build that compiles it.
+            entry, why = plan.entry_for(os.path.join(root, relative))
+            if entry is None:
+                results.append({'row': identifier, 'error': why, 'file': relative, 'first_error': ''})
+                continue
+            includes = []
+            flags = entry.flags(os.path.realpath(os.path.join(root, relative)))
+            compiler, cwd, build = entry.compiler(arguments.clang), entry.directory, entry.label
+        result = census_unit(identifier, text, includes, defines, root, arguments, flags, compiler, cwd)
+        if build:
+            result['build'] = build
         result['file'] = relative
         results.append(result)
     return results
@@ -1274,7 +1467,8 @@ def census_tree(sources, arguments):
 
 def summary_line(result):
     if 'error' in result:
-        return f'{result["row"]}  error: {result["error"]}'
+        first = f' ({result["first_error"]})' if result.get('first_error') else ''
+        return f'{result["row"]}  error: {result["error"]}{first}'
     parts = []
     for name, entry in result['functions'].items():
         if name == '<namespace scope>':
@@ -1283,7 +1477,10 @@ def summary_line(result):
         counts = ', '.join(f'{column} {sum(1 for gap in gaps if gap["status"] == DISTANCE)}'
                            for column, gaps in outside.items() if column != 'cpp-verify')
         parts.append(f'{name} [distance: {counts}; cpp-verify tool gaps {len(outside["cpp-verify"])}]')
-    return f'{result["row"]}  ' + '; '.join(parts)
+    line = f'{result["row"]}  ' + ('; '.join(parts) or '[empty]')
+    if not censused(result):
+        line += f'  error: {result.get("first_error") or "clang errors on its lines"}'
+    return line
 
 
 def censused(result):
@@ -1295,10 +1492,22 @@ def censused(result):
     return not result['clang_errors']['lifted_lines'] and not result['clang_errors'].get('fatal')
 
 
+def failure_line(result):
+    """A row that is not censused, and why: its file and its first error."""
+    why = result.get('first_error') or result.get('error') or 'clang errors on its lines'
+    if result.get('first_error') and result.get('error'):
+        why = f'{result["error"]}: {result["first_error"]}'
+    return f'not censused: {result.get("file", result["row"])}: {why}'
+
+
 def finish(failed, arguments):
+    """failed: the results not censused. Prints each with its first error,
+    then the count and the rows."""
     if not failed:
         return 0
-    print(f'not censused ({len(failed)}): ' + ', '.join(failed), flush=True)
+    for result in failed:
+        print(failure_line(result), flush=True)
+    print(f'not censused ({len(failed)}): ' + ', '.join(result['row'] for result in failed), flush=True)
     return 1 if arguments.fail_on_error else 0
 
 
@@ -1317,6 +1526,10 @@ def main():
     parser.add_argument('--define', action='append',
                         help='with --tree: KEY=VALUE defined for every file (repeatable), as the build would, '
                              'for example STXLIB_MATH_VARIANT=native')
+    parser.add_argument('--compile-commands', action='append',
+                        help='with --tree: LABEL=PATH of a configured build\'s compile_commands.json (repeatable, in '
+                             'order of preference); each unit is compiled as the build that compiles it, and a unit '
+                             'no configured build compiles is an error')
     parser.add_argument('--fail-on-error', action='store_true',
                         help='exit 1 when a file or row could not be censused (no AST), or when clang reports '
                              'an error on a counted line, so a CI step fails (house style addendum: a check that '
@@ -1341,7 +1554,7 @@ def main():
             lines.append(summary_line(result))
             print(lines[-1], flush=True)
             if not censused(result):
-                failed.append(result['row'])
+                failed.append(result)
         with open(os.path.join(arguments.out, 'census', 'summary.txt'), 'w', encoding='utf-8') as handle:
             handle.write('\n'.join(lines) + '\n')
         return finish(failed, arguments)
@@ -1360,7 +1573,7 @@ def main():
         lines.append(summary_line(result))
         print(lines[-1], flush=True)
         if not censused(result):
-            failed.append(row['row'])
+            failed.append(result)
     with open(os.path.join(arguments.out, 'census', 'summary.txt'), 'w', encoding='utf-8') as handle:
         handle.write('\n'.join(lines) + '\n')
     return finish(failed, arguments)

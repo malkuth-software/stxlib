@@ -3,6 +3,7 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_AE_AE_H
 #define STXMAC_SDK_FRAMEWORKS_AE_AE_H
+#define __AE__
 
 #include <stxmac/supplement.h>
 

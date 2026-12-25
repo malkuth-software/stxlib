@@ -6,6 +6,15 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CARBONCORE__
+#include <stxmac/sdk/frameworks/CarbonCore/CarbonCore.h>
+#endif
+#ifndef __AEDATAMODEL__
+#include <stxmac/sdk/frameworks/AE/AEDataModel.h>
+#endif
+#ifndef _MACH_MESSAGE_H_
+#include <stxmac/sdk/include/mach/message.h>
+#endif
 #include <stxmac/sdk/include/os/availability.h>
 
 #endif

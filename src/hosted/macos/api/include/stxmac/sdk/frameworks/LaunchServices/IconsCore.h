@@ -3,9 +3,13 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_LAUNCHSERVICES_ICONSCORE_H
 #define STXMAC_SDK_FRAMEWORKS_LAUNCHSERVICES_ICONSCORE_H
+#define __ICONSCORE__
 
 #include <stxmac/supplement.h>
 
+#ifndef __CARBONCORE__
+#include <stxmac/sdk/frameworks/CarbonCore/CarbonCore.h>
+#endif
 #include <stxmac/sdk/frameworks/OSServices/OSServices.h>
 #include <Availability.h>
 

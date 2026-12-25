@@ -10,10 +10,16 @@
 #include <stxmac/sdk/frameworks/CFNetwork/CFNetworkErrors.h>
 #include <stxmac/sdk/frameworks/CFNetwork/CFSocketStream.h>
 #include <stxmac/sdk/frameworks/CFNetwork/CFFTPStream.h>
+#ifndef __CFHOST__
+#include <stxmac/sdk/frameworks/CFNetwork/CFHost.h>
+#endif
 #include <stxmac/sdk/frameworks/CFNetwork/CFHTTPMessage.h>
 #include <stxmac/sdk/frameworks/CFNetwork/CFHTTPStream.h>
 #include <stxmac/sdk/frameworks/CFNetwork/CFHTTPAuthentication.h>
 #include <stxmac/sdk/frameworks/CFNetwork/CFNetDiagnostics.h>
+#ifndef __CFNETSERVICES__
+#include <stxmac/sdk/frameworks/CFNetwork/CFNetServices.h>
+#endif
 #include <stxmac/sdk/frameworks/CFNetwork/CFProxySupport.h>
 
 #endif

@@ -6,7 +6,19 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CONDITIONALMACROS__
+#include <stxmac/sdk/include/ConditionalMacros.h>
+#endif
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
+#ifndef __MACERRORS__
+#include <stxmac/sdk/frameworks/CarbonCore/MacErrors.h>
+#endif
 #include <stxmac/sdk/frameworks/CarbonCore/MachineExceptions.h>
+#ifndef __DRIVERSYNCHRONIZATION__
+#include <stxmac/sdk/frameworks/CarbonCore/DriverSynchronization.h>
+#endif
 #include <Availability.h>
 #include <stxmac/sdk/include/os/availability.h>
 

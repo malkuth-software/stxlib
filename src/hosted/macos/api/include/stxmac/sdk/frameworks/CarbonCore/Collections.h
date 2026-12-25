@@ -6,6 +6,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
 #include <stxmac/sdk/frameworks/CarbonCore/MixedMode.h>
 #include <Availability.h>
 

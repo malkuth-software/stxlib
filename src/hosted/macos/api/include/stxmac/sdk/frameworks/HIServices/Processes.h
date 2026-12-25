@@ -6,6 +6,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CORESERVICES__
+#include <CoreServices/CoreServices.h>
+#endif
 #include <sys/types.h>
 #include <AvailabilityMacros.h>
 #ifdef __cplusplus

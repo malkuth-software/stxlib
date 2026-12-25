@@ -3,9 +3,13 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_CARBONCORE_FINDER_H
 #define STXMAC_SDK_FRAMEWORKS_CARBONCORE_FINDER_H
+#define __FINDER__
 
 #include <stxmac/supplement.h>
 
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
 #include <Availability.h>
 
 #endif

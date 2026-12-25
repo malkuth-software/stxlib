@@ -10,6 +10,9 @@
 #include <stxmac/sdk/frameworks/CoreFoundation/CFURL.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFDictionary.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFDate.h>
+#ifndef __SKINDEX__
+#include <stxmac/sdk/frameworks/SearchKit/SKIndex.h>
+#endif
 #include <AvailabilityMacros.h>
 
 #endif

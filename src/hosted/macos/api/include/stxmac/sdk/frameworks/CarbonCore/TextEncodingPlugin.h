@@ -6,6 +6,15 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
+#ifndef __TEXTCOMMON__
+#include <stxmac/sdk/frameworks/CarbonCore/TextCommon.h>
+#endif
+#ifndef __TEXTENCODINGCONVERTER__
+#include <stxmac/sdk/frameworks/CarbonCore/TextEncodingConverter.h>
+#endif
 #include <Availability.h>
 
 #endif

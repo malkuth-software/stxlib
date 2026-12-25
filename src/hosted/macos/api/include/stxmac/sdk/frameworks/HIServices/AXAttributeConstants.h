@@ -7,6 +7,9 @@
 #include <stxmac/supplement.h>
 
 #include <CoreFoundation/CoreFoundation.h>
+#ifndef __MACTYPES__
+#include <stxmac/sdk/include/MacTypes.h>
+#endif
 #include <stxmac/sdk/frameworks/CoreFoundation/CFAvailability.h>
 
 #endif

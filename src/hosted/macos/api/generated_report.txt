@@ -2944,7 +2944,6 @@ macro _MACH_MACHINE_H_: no expression by itself (a member name, a keyword or an 
 macro _MACH_MACH_TIME_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _MACH_MACH_TYPES_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _MACH_MEMORY_OBJECT_TYPES_H_: no expression by itself (a member name, a keyword or an attribute)
-macro _MACH_MESSAGE_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _MACH_O_DYLD_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _MACH_O_GETSECT_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _MACH_POLICY_H_: no expression by itself (a member name, a keyword or an attribute)
@@ -3179,7 +3178,6 @@ macro _XLOCALE__WCHAR_H_: no expression by itself (a member name, a keyword or a
 macro _XLOCALE__WCTYPE_H_: no expression by itself (a member name, a keyword or an attribute)
 macro _XLOCALE____WCTYPE_H_: no expression by itself (a member name, a keyword or an attribute)
 macro __ABORT_H_: no expression by itself (a member name, a keyword or an attribute)
-macro __AEDATAMODEL__: no expression by itself (a member name, a keyword or an attribute)
 macro __AEREGISTRY__: no expression by itself (a member name, a keyword or an attribute)
 macro __AIFF__: no expression by itself (a member name, a keyword or an attribute)
 macro __ARM_MCONTEXT_H_: no expression by itself (a member name, a keyword or an attribute)
@@ -3227,7 +3225,6 @@ macro __DYLDDL_UNAVAILABLE: no expression by itself (a member name, a keyword or
 macro __FENV_H__: no expression by itself (a member name, a keyword or an attribute)
 macro __FP__: no expression by itself (a member name, a keyword or an attribute)
 macro __I386_MCONTEXT_H_: no expression by itself (a member name, a keyword or an attribute)
-macro __INTLRESOURCES__: no expression by itself (a member name, a keyword or an attribute)
 macro __IOKIT_IORETURN_H: no expression by itself (a member name, a keyword or an attribute)
 macro __IOKIT_IOTYPES_H: no expression by itself (a member name, a keyword or an attribute)
 macro __IOKIT_PORTS_DEFINED__: no expression by itself (a member name, a keyword or an attribute)
@@ -3237,7 +3234,6 @@ macro __KAME__: no expression by itself (a member name, a keyword or an attribut
 macro __LASTBRANCH_MAX: its value, no constant the compiler proves; the expression form
 macro __LOCALE_H_: no expression by itself (a member name, a keyword or an attribute)
 macro __MACH30__: no expression by itself (a member name, a keyword or an attribute)
-macro __MACHINEEXCEPTIONS__: no expression by itself (a member name, a keyword or an attribute)
 macro __MATH_H__: no expression by itself (a member name, a keyword or an attribute)
 macro __MATH__: no expression by itself (a member name, a keyword or an attribute)
 macro __MIG_STRNCPY_ZEROFILL_FORWARD_TYPE_DECLS_CSTRING_COUNTEDBY_ATTR: function-like, and FORMS has none of ours
@@ -3261,7 +3257,6 @@ macro __NS_HEADER_AUDIT_END_sendability: no expression by itself (a member name,
 macro __NS_HEADER_AUDIT_GET_MACRO: function-like, and FORMS has none of ours
 macro __NS_NAMED_ERROR_ENUM: function-like, and FORMS has none of ours
 macro __OBJC_SNYC_H_: no expression by itself (a member name, a keyword or an attribute)
-macro __OSUTILS__: no expression by itself (a member name, a keyword or an attribute)
 macro __OSX_AVAILABLE_STARTING: function-like, and FORMS has none of ours
 macro __OS_CLOCK__: no expression by itself (a member name, a keyword or an attribute)
 macro __OS_LOCK__: no expression by itself (a member name, a keyword or an attribute)
@@ -3279,7 +3274,6 @@ macro __PTHREAD_INTROSPECTION__: no expression by itself (a member name, a keywo
 macro __PTHREAD_SWIFT_UNAVAILABLE_FROM_ASYNC: function-like, and FORMS has none of ours
 macro __QOS_CLASS_AVAILABLE: no expression by itself (a member name, a keyword or an attribute)
 macro __QOS_ENUM: function-like, and FORMS has none of ours
-macro __QUICKDRAW__: no expression by itself (a member name, a keyword or an attribute)
 macro __REGEX_H_: no expression by itself (a member name, a keyword or an attribute)
 macro __RPC_FAR: no expression by itself (a member name, a keyword or an attribute)
 macro __ReplyUnion__mach_port_subsystem__defined: no expression by itself (a member name, a keyword or an attribute)
@@ -3298,7 +3292,6 @@ macro __Request__mach_port_subsystem__defined: no expression by itself (a member
 macro __Request__task_subsystem__defined: no expression by itself (a member name, a keyword or an attribute)
 macro __Request__thread_act_subsystem__defined: no expression by itself (a member name, a keyword or an attribute)
 macro __Request__vm_map_subsystem__defined: no expression by itself (a member name, a keyword or an attribute)
-macro __SCRIPT__: no expression by itself (a member name, a keyword or an attribute)
 macro __SMPTETime__: no expression by itself (a member name, a keyword or an attribute)
 macro __STDIO_H_: no expression by itself (a member name, a keyword or an attribute)
 macro __STRINGS_H_: no expression by itself (a member name, a keyword or an attribute)
@@ -3583,4 +3576,5 @@ pre probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeo
 pre probe on x86_64: { struct __darwin_arm_thread_state64 k; memset(&k, 0, sizeof k); for (__SIZE_TYPE__ i = 0; i < sizeof k / 8; ++i) { __UINT64_TYPE__ n = i + 1; memcpy((char *)&k + 8 * i, &n, 8); } stxmac_u("form:__darwin_arm_thread_state64_get_sp", (__UINT64_TYPE__)__darwin_arm_thread_state64_get_sp(k), 0); } does not compile
 written once per condition: block ('function', 'objc_msgSend') at line 59 of include/objc/message.h: #if ! OBJC_OLD_DISPATCH_PROTOTYPES in arm64 c, arm64 objc, arm64 objc-c, arm64 plain; bare in x86_64 c, x86_64 objc, x86_64 objc-c, x86_64 plain
 written once per condition: block ('typedef', 'IMP') at line 61 of include/objc/objc.h: #if ! OBJC_OLD_DISPATCH_PROTOTYPES in arm64 c, arm64 objc, arm64 objc-c, arm64 plain; bare in x86_64 c, x86_64 objc, x86_64 objc-c, x86_64 plain
+written once per condition: include /Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/PrintCore.framework/Versions/A/Headers/PMDefinitions.h at line 30 of frameworks/PrintCore/PrintCore.h: #ifndef __PMDEFINITIONS__ in arm64 objc, arm64 objc-c, x86_64 objc, x86_64 objc-c; bare in arm64 c, arm64 plain, x86_64 c, x86_64 plain
 written once per condition: include /Library/Developer/CommandLineTools/SDKs/MacOSX15.4.sdk/usr/include/sys/types.h at line 90 of include/rpc/types.h: #ifndef makedev in arm64 c, arm64 objc-c, x86_64 c, x86_64 objc-c; bare in arm64 objc, arm64 plain, x86_64 objc, x86_64 plain

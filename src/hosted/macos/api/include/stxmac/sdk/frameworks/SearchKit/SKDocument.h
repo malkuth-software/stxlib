@@ -3,6 +3,7 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_SEARCHKIT_SKDOCUMENT_H
 #define STXMAC_SDK_FRAMEWORKS_SEARCHKIT_SKDOCUMENT_H
+#define __SKDOCUMENT__
 
 #include <stxmac/supplement.h>
 

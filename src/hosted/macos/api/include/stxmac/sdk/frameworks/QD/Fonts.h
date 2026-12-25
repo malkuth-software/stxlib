@@ -6,6 +6,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __ATSTYPES__
+#include <stxmac/sdk/frameworks/ATS/ATSTypes.h>
+#endif
 #include <AvailabilityMacros.h>
 
 #endif

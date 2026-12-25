@@ -30,7 +30,8 @@ read (probes.py). Outputs, under `src/hosted/macos/api/`:
 - `check/layout_check.{c,m,cpp,mm}`: static assertions of every observed size,
   alignment and offset, per architecture, as C, Objective-C, C++ and
   Objective-C++; generate compiles each, and facts_check.mm, syntax-only
-  against the tree for every architecture, and fails on any error
+  against the tree for every architecture, and every public header by
+  itself in each language that reads it alone, and fails on any error
   (compile_tree);
 - `check/facts_check.mm`: a program that prints every fact; built on a Mac
   against the SDK and on Linux against these headers, its two outputs match;
@@ -2617,6 +2618,26 @@ COMPILE_UNITS = (('check/layout_check.c', 'c', 'gnu17', ()),
                  ('check/layout_check.mm', 'objective-c++', 'gnu++20', ('-nostdinc++', '-fobjc-arc')),
                  ('check/facts_check.mm', 'objective-c++', 'gnu++20', ('-nostdinc++', '-fobjc-arc')))
 ERROR_LINE = re.compile(r'^\S.*?:\d+:\d+: (?:fatal )?error: ')
+# Each public wrapper is also compiled by itself, in every language that reads it alone (the
+# SDK's header stands alone, so ours must): a unit of one `#include <header>` (compile_tree). An
+# umbrella unit hides a fragment that leaves out an include, since an earlier header supplies the
+# names. (-x language, extension, standard, flags) by emit's language.
+ALONE_UNITS = {'c': ('c', 'c', 'gnu17', ()),
+               'objc-c': ('objective-c', 'm', 'gnu17', ('-fobjc-arc',)),
+               'plain': ('c++', 'cpp', 'gnu++20', ('-nostdinc++',)),
+               'objc': ('objective-c++', 'mm', 'gnu++20', ('-nostdinc++', '-fobjc-arc'))}
+
+
+def alone_units(wrappers: dict) -> dict:
+    """{unit path: (COMPILE_UNITS entry, unit text)} of every public wrapper compiled by itself:
+    `wrappers` is {header: the languages that read it alone} (Run.header_languages)."""
+    units = {}
+    for index, (header, languages) in enumerate(sorted(wrappers.items())):
+        for language in sorted(languages):
+            kind, extension, standard, flags = ALONE_UNITS[language]
+            path = 'alone/%s/%05d.%s' % (language, index, extension)
+            units[path] = ((path, kind, standard, flags), '/* <%s> by itself */\n#include <%s>\n' % (header, header))
+    return units
 
 
 def compile_command(toolchain: probes.Toolchain, arch: str, unit: tuple, tree: pathlib.Path,
@@ -2635,11 +2656,13 @@ def compile_command(toolchain: probes.Toolchain, arch: str, unit: tuple, tree: p
 
 
 def compile_tree(toolchain: probes.Toolchain, architectures: Iterable[str], sdk_version: str, files: dict,
-                 tree: pathlib.Path, supplement: Optional[bytes], runner=None) -> list:
+                 tree: pathlib.Path, supplement: Optional[bytes], runner=None, wrappers: Optional[dict] = None) -> list:
     """Writes the tree (files, and the committed supplement.h, which is ours by hand) under `tree`
-    and compiles every unit of COMPILE_UNITS for every architecture syntax-only against it. Returns
-    one line per error (`arm64 check/layout_check.c: <clang's error line>`); empty when all
-    compile. `runner(command)` gives (returncode, output); clang by default."""
+    and compiles every unit of COMPILE_UNITS for every architecture syntax-only against it, and
+    each public wrapper of `wrappers` ({header: languages}) by itself (alone_units). Returns one
+    line per error (`arm64 check/layout_check.c: <clang's error line>`, `arm64 <stdio.h> alone
+    (c): ...`); empty when all compile. `runner(command)` gives (returncode, output); clang by
+    default."""
     import concurrent.futures
     if tree.exists():
         shutil.rmtree(tree)
@@ -2659,6 +2682,14 @@ def compile_tree(toolchain: probes.Toolchain, architectures: Iterable[str], sdk_
     else:
         resource = '/resource'
     jobs = [(arch, unit) for arch in architectures for unit in COMPILE_UNITS if unit[0] in files]
+    alone = alone_units(wrappers or {})
+    names = {}
+    for path, (unit, text) in alone.items():
+        target = tree / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding='utf-8', newline='\n')
+        names[path] = '%s alone (%s)' % (text.split('\n')[1][len('#include '):], path.split('/')[1])
+    jobs += [(arch, unit) for arch in architectures for unit, _ in alone.values()]
     failures = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(jobs), os.cpu_count() or 1))) as pool:
         results = list(pool.map(lambda job: runner(compile_command(toolchain, job[0], job[1], tree, sysroot, resource)),
@@ -2667,7 +2698,7 @@ def compile_tree(toolchain: probes.Toolchain, architectures: Iterable[str], sdk_
         errors = [line.replace(str(tree) + '/', '') for line in output.splitlines() if ERROR_LINE.match(line)]
         if returncode != 0 and not errors:
             errors = ['exit %d: %s' % (returncode, output.strip().splitlines()[-1] if output.strip() else 'no output')]
-        failures.extend('%s %s: %s' % (arch, unit[0], error) for error in errors)
+        failures.extend('%s %s: %s' % (arch, names.get(unit[0], unit[0]), error) for error in errors)
     return failures
 
 
@@ -2952,15 +2983,20 @@ def main() -> int:
         return 1
     supplement_path = out / 'include/stxmac/supplement.h'
     system = plistlib.loads((pathlib.Path(run_.sdk) / 'System/Library/CoreServices/SystemVersion.plist').read_bytes())
-    with run_.stage('the tree compiled (%s)' % ', '.join(unit[0] for unit in COMPILE_UNITS)):
+    wrappers = run_.header_languages()
+    with run_.stage('the tree compiled (%s, and %d public headers each by itself)'
+                    % (', '.join(unit[0] for unit in COMPILE_UNITS), len(wrappers))):
         compile_failures = compile_tree(run_.toolchain, run_.pin['architectures'], system['ProductVersion'], files,
                                         work / 'compile-tree',
-                                        supplement_path.read_bytes() if supplement_path.is_file() else None)
+                                        supplement_path.read_bytes() if supplement_path.is_file() else None,
+                                        wrappers=wrappers)
     if compile_failures:
         # The count per architecture and unit first: the lines below stop at 300.
         counts: dict = {}
         for line in compile_failures:
             unit = line.split(': ', 1)[0]
+            # The headers compiled by themselves count by architecture and language.
+            unit = re.sub(r' <[^>]*> alone ', ' alone ', unit)
             counts[unit] = counts.get(unit, 0) + 1
         print('generate: %d errors compiling the generated tree (kept under %s): %s\n  %s'
               % (len(compile_failures), work / 'compile-tree',

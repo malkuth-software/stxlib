@@ -3,12 +3,16 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_SEARCHKIT_SKINDEX_H
 #define STXMAC_SDK_FRAMEWORKS_SEARCHKIT_SKINDEX_H
+#define __SKINDEX__
 
 #include <stxmac/supplement.h>
 
 #include <CoreFoundation/CFBase.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFURL.h>
 #include <stxmac/sdk/frameworks/CoreFoundation/CFDictionary.h>
+#ifndef __SKDOCUMENT__
+#include <stxmac/sdk/frameworks/SearchKit/SKDocument.h>
+#endif
 #include <AvailabilityMacros.h>
 
 #endif

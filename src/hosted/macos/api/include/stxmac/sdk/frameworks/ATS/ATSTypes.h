@@ -3,11 +3,18 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_ATS_ATSTYPES_H
 #define STXMAC_SDK_FRAMEWORKS_ATS_ATSTYPES_H
+#define __ATSTYPES__
 
 #include <stxmac/supplement.h>
 
+#ifndef __CORESERVICES__
+#include <CoreServices/CoreServices.h>
+#endif
 #include <stxmac/sdk/frameworks/CoreGraphics/CGGeometry.h>
 #include <AvailabilityMacros.h>
+#ifndef __ATSDEFINES__
+#include <stxmac/sdk/frameworks/ATS/ATSDefines.h>
+#endif
 #ifndef ATSFONTREF_DEFINED
 #ifdef __cplusplus
 extern "C" {

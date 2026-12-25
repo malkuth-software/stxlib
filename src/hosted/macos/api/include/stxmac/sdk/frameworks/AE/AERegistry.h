@@ -6,6 +6,12 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CARBONCORE__
+#include <stxmac/sdk/frameworks/CarbonCore/CarbonCore.h>
+#endif
+#ifndef __APPLEEVENTS__
+#include <stxmac/sdk/frameworks/AE/AppleEvents.h>
+#endif
 #include <stxmac/sdk/include/os/availability.h>
 #ifdef __cplusplus
 extern "C" {

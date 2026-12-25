@@ -6,6 +6,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __CORESERVICES__
+#include <CoreServices/CoreServices.h>
+#endif
 #include <stxmac/sdk/frameworks/PrintCore/PMDefinitions.h>
 
 #endif

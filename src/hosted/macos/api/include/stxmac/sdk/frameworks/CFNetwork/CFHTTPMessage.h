@@ -3,6 +3,7 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_CFNETWORK_CFHTTPMESSAGE_H
 #define STXMAC_SDK_FRAMEWORKS_CFNETWORK_CFHTTPMESSAGE_H
+#define __CFHTTPMESSAGE__
 
 #include <stxmac/supplement.h>
 

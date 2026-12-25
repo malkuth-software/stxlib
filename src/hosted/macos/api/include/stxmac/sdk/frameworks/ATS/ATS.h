@@ -3,11 +3,18 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_ATS_ATS_H
 #define STXMAC_SDK_FRAMEWORKS_ATS_ATS_H
+#define __ATS__
 
 #include <stxmac/supplement.h>
 
+#ifndef __CORESERVICES__
+#include <CoreServices/CoreServices.h>
+#endif
 #include <stxmac/sdk/frameworks/ATS/ATSDefines.h>
 #include <stxmac/sdk/frameworks/ATS/ATSLayoutTypes.h>
 #include <stxmac/sdk/frameworks/ATS/ATSFont.h>
+#ifndef __ATSTYPES__
+#include <stxmac/sdk/frameworks/ATS/ATSTypes.h>
+#endif
 
 #endif

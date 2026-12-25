@@ -1,6 +1,9 @@
 """Tests of census.py's tree units (python3 -B -I proofs/b1/tools/test_census.py)."""
 
 import argparse
+import contextlib
+import io
+import json
 import os
 import pathlib
 import shutil
@@ -149,6 +152,166 @@ class MacosConsumerTests(unittest.TestCase):
         self.assertNotIn('${', ' '.join(flags))
         with tempfile.TemporaryDirectory() as folder:
             self.assertIsNone(census.macos_consumer(folder, '/resource'))
+
+
+# A stand-in for clang that records how it was called: answers
+# -print-resource-dir, and otherwise prints a minimal AST and the given stderr.
+RECORDING_STUB = """#!/usr/bin/env python3
+import json, sys
+with open(%r, 'a', encoding='utf-8') as log:
+    log.write(json.dumps(sys.argv) + '\\n')
+if '-print-resource-dir' in sys.argv:
+    print('/resource')
+    sys.exit(0)
+sys.stdout.write('{"kind": "TranslationUnitDecl", "inner": []}')
+sys.stderr.write(%r)
+sys.exit(%d)
+"""
+
+
+def recording_stub(folder: str, stderr: str = '', status: int = 0) -> tuple:
+    path = os.path.join(folder, 'clang-recording')
+    log = os.path.join(folder, 'calls.jsonl')
+    with open(path, 'w', encoding='utf-8') as handle:
+        handle.write(RECORDING_STUB % (log, stderr, status))
+    os.chmod(path, os.stat(path).st_mode | stat.S_IEXEC)
+    return path, log
+
+
+class FirstErrorTests(unittest.TestCase):
+    """A row that is not censused says why: its first fatal error (else its first error), as
+    file:line: message, on its summary line and in the log; a censused row prints nothing."""
+
+    def test_a_failing_row_names_its_first_fatal_error(self):
+        census.SOURCE_KEY[0] = 'stxlib'
+        text = '#line 1 "stxlib/src/a.hpp"\n#include <c.h>\nint a;\n'
+        stderr = ('x/row.unit.cpp:3:1: warning: unused\n'
+                  '/elsewhere/include/b.h:3:10: error: unknown type name\n'
+                  "x/row.unit.cpp:2:10: fatal error: 'c.h' file not found\n1 error generated.\n")
+        with tempfile.TemporaryDirectory() as folder:
+            clang, _ = recording_stub(folder, stderr, 1)
+            arguments = argparse.Namespace(out=folder, clang=clang, fail_on_error=True)
+            result = census.census_unit('row', text, [], {}, folder, arguments)
+            result['file'] = 'src/a.hpp'
+            self.assertEqual(result['first_error'], "src/a.hpp:1: fatal error: 'c.h' file not found")
+            self.assertIn("  error: src/a.hpp:1: fatal error: 'c.h' file not found", census.summary_line(result))
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                self.assertEqual(census.finish([result], arguments), 1)
+            self.assertIn("not censused: src/a.hpp: src/a.hpp:1: fatal error: 'c.h' file not found",
+                          printed.getvalue())
+            # Without a fatal error the first plain error is named.
+            clang, _ = recording_stub(folder, '/elsewhere/include/b.h:3:10: error: unknown type name\n', 1)
+            plain = census.census_unit('row', text, [], {}, folder, argparse.Namespace(out=folder, clang=clang))
+            self.assertEqual(plain['first_error'], '/elsewhere/include/b.h:3: error: unknown type name')
+            # The control: a censused row has no first error and finish prints nothing.
+            clang, _ = recording_stub(folder, 'x/row.unit.cpp:3:1: warning: unused\n', 0)
+            clean = census.census_unit('row', text, [], {}, folder, argparse.Namespace(out=folder, clang=clang))
+            self.assertEqual(clean['first_error'], '')
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                self.assertEqual(census.finish([], arguments), 0)
+            self.assertEqual(printed.getvalue(), '')
+
+
+class BuildFlagsTests(unittest.TestCase):
+    """Each unit is compiled as the configured build that compiles it: a source with its compile
+    database entry's flags, a header with the flags of an entry that reaches it (its own .cpp's
+    first), an Emscripten entry with its em++; a unit no configured build compiles is an error."""
+
+    def tree(self, folder: str) -> tuple:
+        root = pathlib.Path(folder, 'tree')
+        files = {'src/a.cpp': '#include "a.hpp"\nint a() { return A; }\n', 'src/a.hpp': '#define A 1\n',
+                 'src/x.cpp': '#include "a.hpp"\n#include "shared.hpp"\n', 'src/shared.hpp': 'int shared;\n',
+                 'src/b.hpp': 'int b;\n', 'src/c.cpp': 'int c() { return 0; }\n'}
+        for relative, text in files.items():
+            (root / relative).parent.mkdir(parents=True, exist_ok=True)
+            (root / relative).write_text(text, encoding='utf-8')
+
+        def entry(name: str, compiler: str = '/usr/bin/clang++-23') -> dict:
+            return {'directory': str(root), 'file': f'src/{name}',
+                    'arguments': [compiler, '-DFROM_BUILD=1', '-I', str(root / 'generated'), '-Werror', '-MD', '-MF',
+                                  f'{name}.d', '-o', f'{name}.o', '-c', f'src/{name}']}
+        database = pathlib.Path(folder, 'compile_commands.json')
+        database.write_text(json.dumps([entry('x.cpp'), entry('a.cpp')]), encoding='utf-8')
+        reached = {str(root / 'src/a.cpp'): {str(root / 'src/a.hpp')},
+                   str(root / 'src/x.cpp'): {str(root / 'src/a.hpp'), str(root / 'src/shared.hpp')}}
+        reached = {os.path.realpath(key): {os.path.realpath(path) for path in paths} for key, paths in reached.items()}
+        return root, database, lambda entry, clang: reached.get(entry.file, set())
+
+    def test_the_plan_and_the_flags(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root, database, reach = self.tree(folder)
+            databases = census.load_databases([f'linux-x64={database}', f'missing={folder}/absent.json'])
+            self.assertEqual([label for label, _ in databases], ['linux-x64'])
+            plan = census.BuildPlan(databases, 'clang++-23', reach)
+            real = lambda name: os.path.realpath(root / name)  # noqa: E731
+            source, why = plan.entry_for(root / 'src/a.cpp')
+            self.assertIsNone(why)
+            flags = source.flags(real('src/a.cpp'))
+            self.assertEqual(flags[:2], ['-iquote', os.path.dirname(real('src/a.cpp'))])
+            self.assertIn('-DFROM_BUILD=1', flags)
+            self.assertIn(str(root / 'generated'), flags)
+            for gone in ('-Werror', '-MD', '-MF', 'a.cpp.d', '-o', 'a.cpp.o', '-c', 'src/a.cpp', '/usr/bin/clang++-23'):
+                self.assertNotIn(gone, flags)
+            self.assertEqual(plan.entry_for(root / 'src/a.hpp')[0].file, real('src/a.cpp'))  # its own .cpp first
+            self.assertEqual(plan.entry_for(root / 'src/shared.hpp')[0].file, real('src/x.cpp'))
+            self.assertEqual(plan.entry_for(root / 'src/c.cpp'),
+                             (None, 'no configured build compiles it (configured: linux-x64)'))
+            self.assertEqual(plan.entry_for(root / 'src/b.hpp'),
+                             (None, 'no configured build compiles a source that includes it (configured: linux-x64)'))
+            web = census.Entry('web', {'directory': str(root), 'file': 'src/c.cpp',
+                                       'arguments': ['/emsdk/upstream/emscripten/em++', '-c', 'src/c.cpp']})
+            self.assertEqual(web.compiler('clang++-23'), '/emsdk/upstream/emscripten/em++')
+            self.assertEqual(source.compiler('clang++-23'), 'clang++-23')
+
+    def census(self, folder: str, root: pathlib.Path, commands) -> tuple:
+        clang, log = recording_stub(folder)
+        if os.path.exists(log):
+            os.remove(log)
+        arguments = argparse.Namespace(out=os.path.join(folder, 'out'), clang=clang, exclude='', define=[],
+                                       compile_commands=commands)
+        sources = argparse.Namespace(root=lambda key: str(root))
+        results = {result['file']: result for result in census.census_tree(sources, arguments)}
+        with open(log, encoding='utf-8') as handle:
+            calls = [json.loads(line) for line in handle]
+        return results, calls
+
+    def test_the_tree_census_compiles_each_unit_as_its_build(self):
+        census.SOURCE_KEY[0] = 'stxlib'
+        with tempfile.TemporaryDirectory() as folder:
+            root, database, reach = self.tree(folder)
+            saved = census.dependencies
+            census.dependencies = reach
+            try:
+                results, calls = self.census(folder, root, [f'linux-x64={database}'])
+            finally:
+                census.dependencies = saved
+            unit_calls = {call[-1]: call for call in calls if call[-1].endswith('.unit.cpp')}
+            a_call = unit_calls[os.path.join(folder, 'out', 'census', 'src__a.cpp.unit.cpp')]
+            self.assertIn('-DFROM_BUILD=1', a_call)
+            self.assertNotIn('-Werror', a_call)
+            self.assertEqual(results['src/a.cpp']['build'], 'linux-x64')
+            self.assertTrue(census.censused(results['src/a.hpp']))
+            self.assertEqual(results['src/c.cpp']['error'], 'no configured build compiles it (configured: linux-x64)')
+            self.assertFalse(census.censused(results['src/b.hpp']))
+            # The control: with no compile database every unit is compiled with -I include -I src.
+            results, calls = self.census(folder, root, None)
+            self.assertTrue(census.censused(results['src/c.cpp']), results['src/c.cpp'])
+            self.assertTrue(all('-DFROM_BUILD=1' not in call for call in calls))
+
+    @unittest.skipUnless(os.environ.get('STXLIB_CENSUS_CLANG') or shutil.which('clang++-23'),
+                         'needs the census clang (clang++-23, or STXLIB_CENSUS_CLANG)')
+    def test_the_preprocessor_names_what_an_entry_reaches(self):
+        clang = os.environ.get('STXLIB_CENSUS_CLANG') or shutil.which('clang++-23')
+        with tempfile.TemporaryDirectory() as folder:
+            root, database, _ = self.tree(folder)
+            (root / 'src/x.cpp').write_text('#if defined(NEVER)\n#include "b.hpp"\n#endif\n#include "shared.hpp"\n',
+                                            encoding='utf-8')
+            plan = census.BuildPlan(census.load_databases([f'linux-x64={database}']), clang)
+            self.assertEqual(plan.entry_for(root / 'src/shared.hpp')[0].file, os.path.realpath(root / 'src/x.cpp'))
+            # The control: a header behind a false condition is not reached.
+            self.assertIsNone(plan.entry_for(root / 'src/b.hpp')[0])
 
 
 if __name__ == '__main__':
