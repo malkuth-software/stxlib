@@ -2766,6 +2766,12 @@ class FragmentTests(unittest.TestCase):
                       '__D_INDIRECT__ first"\n#endif', text)
         self.assertNotIn('SDK text', text)
         self.assertIn('#define __D_INDIRECT__', files['include/stxmac/sdk/include/d.h'])
+        # stxlib#47: the marker the tree census reads, naming the fragment that includes this one and
+        # the name it includes it by (proofs/b1/tools/census.py reads it through d.h).
+        self.assertIn('\n// stxmac indirect-only: read through <stxmac/sdk/include/d.h>, which includes it as '
+                      '<stxmac/sdk/include/d/i.h>\n', text)
+        self.assertIn('#include <stxmac/sdk/include/d/i.h>', files['include/stxmac/sdk/include/d.h'])
+        self.assertNotIn('indirect-only', files['include/stxmac/sdk/include/d.h'])
         variant = emit.VARIANTS[0]
         self.assertEqual(fragments.reach_failures(graph, placed[variant], blocks[variant], ['d.h']), [])
         graph.defined_at[SDK + 'd.h'] = []

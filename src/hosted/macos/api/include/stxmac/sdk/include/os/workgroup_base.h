@@ -6,6 +6,7 @@
 #ifndef __OS_WORKGROUP_INDIRECT__
 #error "<include/os/workgroup_base.h> is read only through <include/os/workgroup.h>, which defines __OS_WORKGROUP_INDIRECT__ first"
 #endif
+// stxmac indirect-only: read through <stxmac/sdk/include/os/workgroup.h>, which includes it as <stxmac/sdk/include/os/workgroup_base.h>
 
 #include <stxmac/supplement.h>
 

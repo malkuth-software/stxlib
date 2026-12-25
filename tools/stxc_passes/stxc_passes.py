@@ -1101,8 +1101,58 @@ def exempt_patterns(scope: Scope, chosen_passes: list[Pass]) -> list[str]:
                 patterns.add(root + '/' + re.escape(entry.rstrip('/')) + '(/|$)')
         common = patterns if common is None else common & patterns
     patterns_list: list[str] = sorted(common or set())
-    patterns_list.extend(root + '/' + re.escape(relative) + '$' for relative in exempt_files(scope, chosen_passes))
+    # A directory every scanned source of which is exempt is one pattern (src/hosted/macos/api's
+    # generated tree, 1634 headers, once made this one argument longer than Linux's 128 KiB for one
+    # argument); a file elsewhere is named alone.
+    directories, singles = collapsed_paths(exempt_files(scope, chosen_passes), scanned_sources(scope))
+    patterns_list.extend(root + '/' + re.escape(directory) + '/' for directory in directories)
+    patterns_list.extend(root + '/' + re.escape(relative) + '$' for relative in singles)
     return patterns_list
+
+
+def scanned_sources(scope: Scope) -> list[str]:
+    """Every scanned source file of the repository, relative to its root."""
+    found: list[str] = []
+    directory: str
+    for directory in scope.config.scanned:
+        base: Path = scope.config.root / directory
+        if not base.is_dir():
+            continue
+        candidate: Path
+        for candidate in base.rglob('*'):
+            if candidate.suffix in SOURCE_SUFFIXES and candidate.is_file():
+                relative: str | None = scope.relative(candidate)
+                if relative is not None and scope.scanned(relative):
+                    found.append(relative)
+    return sorted(found)
+
+
+def collapsed_paths(files: list[str], sources: list[str]) -> tuple[list[str], list[str]]:
+    """(directories, files): `files` as the topmost directories all of whose `sources` are among
+    them, and each other file by itself. The two match the same sources as `files` one by one."""
+    chosen: set[str] = set(files)
+    total: dict[str, int] = {}
+    taken: dict[str, int] = {}
+    relative: str
+    for relative in set(sources) | chosen:
+        parts: list[str] = relative.split('/')[:-1]
+        index: int
+        for index in range(1, len(parts) + 1):
+            directory: str = '/'.join(parts[:index])
+            total[directory] = total.get(directory, 0) + 1
+            if relative in chosen:
+                taken[directory] = taken.get(directory, 0) + 1
+    directories: set[str] = set()
+    singles: list[str] = []
+    for relative in sorted(chosen):
+        parts = relative.split('/')[:-1]
+        whole: str | None = next(('/'.join(parts[:index]) for index in range(1, len(parts) + 1)
+                                  if taken.get('/'.join(parts[:index])) == total['/'.join(parts[:index])]), None)
+        if whole is None:
+            singles.append(relative)
+        else:
+            directories.add(whole)
+    return sorted(directories), singles
 
 
 def exempt_files(scope: Scope, chosen_passes: list[Pass]) -> list[str]:

@@ -6,6 +6,7 @@
 #ifndef __DISPATCH_INDIRECT__
 #error "<include/dispatch/base.h> is read only through <include/dispatch/dispatch.h>, which defines __DISPATCH_INDIRECT__ first"
 #endif
+// stxmac indirect-only: read through <stxmac/sdk/include/dispatch/dispatch.h>, which includes it as <stxmac/sdk/include/dispatch/base.h>
 
 #include <stxmac/supplement.h>
 
