@@ -216,6 +216,35 @@ class SelectionTests(unittest.TestCase):
         self.assertTrue({'struct kinfo_proc', 'struct eproc', 'struct inner', 'struct deep'} <= selection.records)
         self.assertIn('pid_t', selection.typedefs)
 
+    def test_nested_tags_are_probed_and_named_as_cxx_names_them(self):
+        built = self.nested()
+        run = generate.Run.__new__(generate.Run)
+        run.pin = {'architectures': ['arm64']}
+        run.report = []
+        run.models = {('arm64', 'objc'): built}
+        run.selections = {('arm64', 'objc'): model.select(built, {'kinfo_proc'})}
+        layout = {key: (spelled, expression) for key, spelled, expression in run.layout_records('arm64')}
+        self.assertEqual(layout['struct kinfo_proc'], ('struct kinfo_proc', 'struct kinfo_proc'))
+        self.assertEqual(layout['struct eproc'], ('struct eproc', 'kinfo_proc::eproc'))
+        self.assertEqual(layout['struct deep'], ('struct deep', 'kinfo_proc::eproc::deep'))
+        # A tag in an anonymous member is named at the record that holds the member.
+        self.assertEqual(layout['struct inner'], ('struct inner', 'kinfo_proc::inner'))
+        statements = run.fact_statements('arm64')
+        self.assertIn('stxmac_u("size:struct eproc", sizeof(kinfo_proc::eproc), 0);', statements)
+        self.assertIn('stxmac_u("align:struct deep", alignof(kinfo_proc::eproc::deep), 0);', statements)
+        self.assertFalse([item for item in statements if 'sizeof(struct eproc)' in item or 'alignof(struct deep)' in item])
+        # Our headers give C++ the same names: a member typedef at each named level.
+        holder = built.records['struct kinfo_proc']
+        self.assertEqual([item.name for item in emit.scoped_tags(holder)], ['eproc', 'inner'])
+        self.assertEqual([item.name for item in emit.scoped_tags(built.records['struct eproc'])], ['deep'])
+        self.assertEqual(emit.nested_alias_lines(built.records['struct eproc'], '    '),
+                         ['#ifdef __cplusplus', '    typedef ::eproc eproc;', '#endif'])
+
+    def test_an_emitted_record_without_layout_facts_fails(self):
+        values = {'size:struct kinfo_proc': ('int', 648), 'align:struct eproc': ('int', 8)}
+        self.assertEqual(generate.layout_missing(['struct kinfo_proc', 'struct eproc'], values), ['struct eproc'])
+        self.assertEqual(generate.layout_missing(['struct kinfo_proc'], values), [])
+
     def test_a_field_whose_record_is_defined_nowhere_fails(self):
         good = {'include/stxmac/system.h': 'struct eproc {\n    int e_ppid;\n};\nstruct STXMAC_BOXABLE kinfo_proc {\n'
                                            '    struct eproc kp_eproc;\n    struct eproc *kp_link;\n};\n'}

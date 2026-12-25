@@ -758,12 +758,15 @@ class Run:
             self.selections[variant] = model_module.select(built, roots)
 
     # --- 5. the facts ----------------------------------------------------------------------------------------
-    def fact_statements(self, arch: str) -> list:
-        """Sizes, alignments, offsets, enumerator values and static constants of the Objective-C++
-        selection (a superset of the C++ one's types)."""
+    def layout_records(self, arch: str) -> list:
+        """(model key, fact key, probe expression) of every complete record the Objective-C++
+        selection emits. The fact key is the C spelling our headers use (struct eproc); the
+        expression is the name the probes' Objective-C++ gives it: a nested tag's enclosing
+        records' names through each level (kinfo_proc::eproc), which our headers declare too
+        (emit's member typedef)."""
         built = self.models[(arch, 'objc')]
         selection = self.selections[(arch, 'objc')]
-        statements = []
+        result = []
         for key in sorted(selection.records):
             record = built.records[key]
             if not record.complete:
@@ -771,13 +774,43 @@ class Run:
             spelled = '%s %s' % (record.tag, record.name) if record.name else typedef_for(built, selection, record)
             if not spelled:
                 continue
-            statements.append('stxmac_u("size:%s", sizeof(%s), 0);' % (spelled, spelled))
-            statements.append('stxmac_u("align:%s", alignof(%s), 0);' % (spelled, spelled))
+            expression = spelled if record.enclosing is None else cxx_record_name(record, built, selection)
+            if not expression:
+                self.report.append('record %s on %s: nested in a record that no name reaches' % (spelled, arch))
+                continue
+            result.append((key, spelled, expression))
+        return result
+
+    def records_without_layout(self) -> list:
+        """Every record the selection emits whose size an architecture did not observe."""
+        missing = []
+        for arch in self.pin['architectures']:
+            built = self.models[(arch, 'objc')]
+            selection = self.selections[(arch, 'objc')]
+            values = self.facts[arch]['values']
+            keys = []
+            for key in sorted(selection.records):
+                record = built.records[key]
+                if record.complete:
+                    keys.append('%s %s' % (record.tag, record.name) if record.name else typedef_for(built, selection, record))
+            missing.extend('%s on %s' % (key, arch) for key in layout_missing([key for key in keys if key], values))
+        return sorted(missing)
+
+    def fact_statements(self, arch: str) -> list:
+        """Sizes, alignments, offsets, enumerator values and static constants of the Objective-C++
+        selection (a superset of the C++ one's types)."""
+        built = self.models[(arch, 'objc')]
+        selection = self.selections[(arch, 'objc')]
+        statements = []
+        for key, spelled, expression in self.layout_records(arch):
+            record = built.records[key]
+            statements.append('stxmac_u("size:%s", sizeof(%s), 0);' % (spelled, expression))
+            statements.append('stxmac_u("align:%s", alignof(%s), 0);' % (spelled, expression))
             for path in deep_paths(record, '', built):
                 statements.append('stxmac_u("offset:%s:%s", __builtin_offsetof(%s, %s), 0);'
-                                  % (spelled, path, spelled, path))
+                                  % (spelled, path, expression, path))
                 statements.append('stxmac_u("fieldsize:%s:%s", sizeof(((%s *)0)->%s), 0);'
-                                  % (spelled, path, spelled, path))
+                                  % (spelled, path, expression, path))
         for name in sorted(selection.typedefs):
             statements.append('stxmac_u("size:%s", sizeof(%s), 0);' % (name, name))
             statements.append('stxmac_u("align:%s", alignof(%s), 0);' % (name, name))
@@ -1446,6 +1479,31 @@ def is_objc_object(canonical: str, built: model_module.Model) -> bool:
     return base in built.classes or base.startswith('id') or base.startswith('struct objc_object')
 
 
+def layout_missing(keys: list, values: dict) -> list:
+    """The record fact keys with no observed size."""
+    return sorted(key for key in keys if 'size:' + key not in values)
+
+
+def cxx_record_name(record: model_module.Record, built: model_module.Model, selection: model_module.Selection) -> str:
+    """The name C++ gives a record a member list defines: the named records it sits in, outermost
+    first, `::`-joined (an anonymous member's level adds no name; an anonymous outermost record is
+    named by its typedef). '' when no name reaches it."""
+    if not record.name:
+        return ''
+    parts = []
+    current = record
+    while current is not None:
+        if current.name:
+            parts.append(current.name)
+        elif current.enclosing is None:
+            name = typedef_for(built, selection, current)
+            if not name:
+                return ''
+            parts.append(name)
+        current = current.enclosing
+    return '::'.join(reversed(parts))
+
+
 def typedef_for(built: model_module.Model, selection: model_module.Selection, record: model_module.Record) -> str:
     for name in sorted(selection.typedefs):
         if built.typedefs[name]['tag_id'] == record.id:
@@ -1744,6 +1802,11 @@ def main() -> int:
     if lost:
         print('generate: %d macros the previous tree emitted are gone with no reason in the report: %s'
               % (len(lost), ' '.join(lost)), file=sys.stderr)
+        return 1
+    unmeasured = run_.records_without_layout()
+    if unmeasured:
+        print('generate: %d emitted records have no layout facts (their probes did not compile):\n  %s'
+              % (len(unmeasured), '\n  '.join(unmeasured)), file=sys.stderr)
         return 1
     incomplete = incomplete_fields(files)
     if incomplete:

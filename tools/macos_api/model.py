@@ -156,6 +156,9 @@ class Record:
             self.tag = 'struct'
         self.name = node.get('name', '')
         self.file = file
+        # The record whose member list defines this one (None at file scope): C++ names a
+        # nested tag through it (kinfo_proc::eproc), C at file scope (struct eproc).
+        self.enclosing: Optional['Record'] = None
         self.complete = bool(node.get('completeDefinition'))
         self.attributes = attribute_kinds(node) & RECORD_ATTRIBUTES
         # A C++ unit's libdispatch types derive from dispatch_object_s, which is what converts them.
@@ -167,6 +170,7 @@ class Record:
             kind = child.get('kind', '')
             if kind in ('RecordDecl', 'CXXRecordDecl') and not child.get('isImplicit'):
                 nested = Record(child, file)
+                nested.enclosing = self
                 if nested.name:
                     # A named record declared inside another is a file-scope tag in C.
                     self.fields.append({'nested_named': nested})

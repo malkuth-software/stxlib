@@ -267,6 +267,12 @@ class Emitter:
     # Records ------------------------------------------------------------------------------------
     def record_body(self, record: model_module.Record, indent: str) -> list:
         lines = []
+        # Tags this record's member list defines are written at file scope (C's rule); C++ names
+        # them through the record too, as the SDK's C++ does (kinfo_proc::eproc). An anonymous
+        # member holds no type in C++, so its tags are named at the record that holds it.
+        if record.name or record.enclosing is None:
+            for nested in scoped_tags(record):
+                lines.extend(nested_alias_lines(nested, indent))
         for field in record.fields:
             if 'nested_named' in field:
                 continue
@@ -587,6 +593,24 @@ class Emitter:
                            {('record', classification['record'])}, domain))
         else:
             self.gaps.append('macro %s: %s' % (name, kind))
+
+
+def scoped_tags(record: model_module.Record) -> list:
+    """The named tags C++ scopes to `record`: those its member list defines, and those its
+    anonymous members' lists define (cxx_record_name in generate.py names them the same way)."""
+    found = []
+    for field in record.fields:
+        if 'nested_named' in field:
+            found.append(field['nested_named'])
+        elif 'record' in field and not field['record'].name:
+            found.extend(scoped_tags(field['record']))
+    return found
+
+
+def nested_alias_lines(nested: model_module.Record, indent: str) -> list:
+    """C++'s member name of a tag defined in a record's member list, which our headers define at
+    file scope: `typedef ::eproc eproc;`, for C++ only."""
+    return ['#ifdef __cplusplus', '%stypedef ::%s %s;' % (indent, nested.name, nested.name), '#endif']
 
 
 def object_macro_text(name: str, spelling: str, symbol: str, language: str) -> str:
