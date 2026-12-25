@@ -765,6 +765,11 @@ def visible(files: dict, path: str) -> set:
     return names
 
 
+def without_linkage(text: str) -> str:
+    """A fragment's text without its `extern "C"` lines, for checks of what stands in which block."""
+    return text.replace('#ifdef __cplusplus\nextern "C" {\n#endif\n', '').replace('#ifdef __cplusplus\n}\n#endif\n', '')
+
+
 def preprocessed(files: dict, path: str, defined: Optional[set] = None) -> str:
     """The text a unit that includes `path` reads, with the #ifdef/#ifndef conditions on macros
     evaluated in reading order as the preprocessor does (a variant's `#if`/`#elif` takes its first
@@ -1220,7 +1225,8 @@ class FragmentTests(unittest.TestCase):
         blocks = emitted(built, {'Bytef', 'Byte'})
         variant = emit.VARIANTS[0]
         files, placed, keep = fragments.render(graphs, blocks)
-        self.assertIn('#ifndef __MACTYPES__\ntypedef unsigned char Byte;\n#endif', files['include/stxmac/sdk/include/zconf.h'])
+        self.assertIn('#ifndef __MACTYPES__\ntypedef unsigned char Byte;\n#endif',
+                      without_linkage(files['include/stxmac/sdk/include/zconf.h']))
         self.assertEqual(fragments.repeat_failures(blocks[variant], {}, graph), [])
         self.assertEqual(fragments.reach_failures(graph, placed[variant], blocks[variant], ['zlib.h', 'MacTypes.h']), [])
         # The negative control: the same two spellings with no condition between them.
@@ -1474,7 +1480,7 @@ class FragmentTests(unittest.TestCase):
         for name in ('CTFont.h', 'ATSTypes.h'):
             self.assertIn('#ifndef ATSFONTREF_DEFINED\ntypedef unsigned int ATSFontRef;\n#define ATSFONTREF_DEFINED 1\n'
                           '#endif',
-                          files['include/stxmac/sdk/include/' + name])
+                          without_linkage(files['include/stxmac/sdk/include/' + name]))
             files['include/' + name] = '#include <stxmac/sdk/include/%s>\n' % name
         files['include/forward.h'] = '#include <CTFont.h>\n#include <ATSTypes.h>\n'
         files['include/backward.h'] = '#include <ATSTypes.h>\n#include <CTFont.h>\n'
@@ -1561,6 +1567,56 @@ class FragmentTests(unittest.TestCase):
         graph = self.size_t_case('OTHER_CONDITION')
         self.assertEqual(graph.conditions, {})
         self.assertTrue(graph.cases and all('nested conditions decide it together' in case for case in graph.cases))
+
+    def test_one_name_under_two_once_blocks_one_of_them_clangs_is_reached_in_both_orders(self):
+        # sys/_types/_size_t.h: `#ifndef _SIZE_T`, `#define _SIZE_T`, `#include <machine/_types.h>`,
+        # `typedef __darwin_size_t size_t;`, `#endif`; clang's <__stddef_size_t.h>: `#if
+        # !defined(_SIZE_T)`, `#define _SIZE_T`, `typedef __SIZE_TYPE__ size_t;`. Whichever comes first
+        # defines _SIZE_T and declares size_t; the block is tested once, at its directive.
+        import fragments
+        text = ('#if defined(__has_feature) && __has_feature(modules)\n#define USE_CLANG_STDDEF 1\n#else\n'
+                '#define USE_CLANG_STDDEF 0\n#endif\n#if USE_CLANG_STDDEF\nint clang_branch;\n#else\n#ifndef _SIZE_T\n'
+                '#define _SIZE_T\n#include <machine/_types.h>\ntypedef __darwin_size_t size_t;\n#endif\n#endif\n')
+        machine = (SDK + 'machine/_types.h', [('code',)])
+        sizes = lambda present: (SDK + 'sys/_types/_size_t.h',  # noqa: E731
+                                 [('blank',)] * 3 + [('define', 'USE_CLANG_STDDEF', '0')] + [('blank',)] * 5 +
+                                 ([('define', '_SIZE_T', ''), ('include', 'machine/_types.h', machine), ('code',)]
+                                  if present else [('blank',)] * 3) + [('blank',)] * 2)
+        clang = lambda present: ('/toolchain/lib/clang/23/include/__stddef_size_t.h',  # noqa: E731
+                                 [('define', '_SIZE_T', ''), ('code',)] if present else [('blank',), ('blank',)])
+        sdk_first = lambda: (SDK + 'a_sdk.h', [('include', 'sys/_types/_size_t.h', sizes(True)),  # noqa: E731
+                                               ('include', '__stddef_size_t.h', clang(False)), ('code',)])
+        clang_first = lambda: (SDK + 'b_clang.h', [('include', '__stddef_size_t.h', clang(True)),  # noqa: E731
+                                                   ('include', 'sys/_types/_size_t.h', sizes(False)), ('code',)])
+        umbrella = ('/w/umbrella.h', [('include', 'b_clang.h', clang_first()),
+                                      ('include', 'a_sdk.h', (SDK + 'a_sdk.h', [('include', 'sys/_types/_size_t.h', sizes(False)),
+                                                                                ('include', '__stddef_size_t.h', clang(False)),
+                                                                                ('code',)]))])
+        graph = self.order_case({'a_sdk.h': sdk_first(), 'b_clang.h': clang_first()}, umbrella, self.no_probe,
+                                sources={SDK + 'sys/_types/_size_t.h': text})
+        self.assertEqual(graph.cases, [])
+        built = model.Model()
+        built.add({'kind': 'TypedefDecl', 'name': '__darwin_size_t', 'type': {'qualType': 'unsigned long'}}, machine[0], 1)
+        built.add({'kind': 'TypedefDecl', 'name': 'size_t', 'type': {'qualType': '__darwin_size_t'}}, sizes(True)[0], 12)
+        built.add({'kind': 'TypedefDecl', 'name': 'size_t', 'type': {'qualType': 'unsigned long'}}, clang(True)[0], 2)
+        built.add({'kind': 'FunctionDecl', 'name': 'use_a', 'type': {'qualType': 'void (size_t)'}}, SDK + 'a_sdk.h', 3)
+        built.add({'kind': 'FunctionDecl', 'name': 'use_b', 'type': {'qualType': 'void (size_t)'}}, SDK + 'b_clang.h', 3)
+        graphs = {variant: graph for variant in emit.VARIANTS}
+        blocks = emitted(built, {'use_a', 'use_b'})
+        files, placed, keep = fragments.render(graphs, blocks)
+        self.assertIn('#ifndef _SIZE_T\n#define _SIZE_T\n#include <stxmac/sdk/include/machine/_types.h>\n'
+                      'typedef __darwin_size_t size_t;\n#endif',
+                      without_linkage(files['include/stxmac/sdk/include/sys/_types/_size_t.h']))
+        variant = emit.VARIANTS[0]
+        self.assertEqual(fragments.reach_failures(graph, placed[variant], blocks[variant], ['a_sdk.h', 'b_clang.h'],
+                                                  built.resource), [])
+        files['include/a_sdk.h'] = fragments.wrapper_text('a_sdk.h', graphs, keep)
+        self.assertIn('typedef __darwin_size_t size_t;', preprocessed(files, 'include/a_sdk.h'))
+        # The negative control: without what clang's header declares, the clang-first order reaches
+        # no size_t (the SDK's block is skipped there, as the compiler skips it).
+        self.assertEqual(fragments.reach_failures(graph, placed[variant], blocks[variant], ['a_sdk.h', 'b_clang.h']),
+                         ['function use_b in include/b_clang.h needs typedef size_t, which <b_clang.h> does not '
+                          'declare before it'])
 
     def test_a_compound_directive_stays_a_case(self):
         sources = {SDK + 'a.h': 'int a;\n#if defined(_B_H_) && defined(_C_H_)\nint b;\n#endif\n'}

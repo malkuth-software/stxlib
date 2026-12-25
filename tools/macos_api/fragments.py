@@ -298,6 +298,13 @@ def build_graph(listings: dict, locate: Optional[Callable] = None, canonical: Op
                     edges.append((line, target))
             defines = list(listing.defines.get(file, []))
             graph.bodies.update(listing.bodies)
+            if resource_name(file) and file in graph.includes:
+                # clang's header: what any reading of it shows (our fragments include it whole, with
+                # none of the SDK's `__need_` selections, and its once-macros pair with what they guard).
+                graph.includes[file] = sorted(set(graph.includes[file]) | set(edges))
+                graph.defines[file] = sorted(set(graph.defines[file]) | set(defines))
+                graph.undefs[file] = sorted(set(graph.undefs[file]) | set(listing.undefs.get(file, [])))
+                continue
             if file not in graph.includes:
                 graph.includes[file] = edges
                 graph.defines[file] = defines
@@ -910,10 +917,21 @@ def reach_failures(graph: Graph, items: dict, blocks: dict, headers: Iterable[st
                 return
             entered.add(file)
             declared.update(resource.get(file, ()))
+            if resource_name(file):
+                # clang's header: its once-macros with what they guard (`_SIZE_T` with size_t), as
+                # the compiler reads it; whichever of it and the SDK's block comes first is the one.
+                undone = {name for _, name in graph.undefs.get(file, [])}
+                defined.update(name for _, name, _ in graph.defines.get(file, []) if name not in undone)
             if file in graph.guards:
                 defined.add(graph.guards[file])
+            # One SDK block is tested once, at its directive: the items of a run under one condition
+            # share its value (its own #define inside it does not turn off what follows it).
+            previous, taken = None, True
             for line, kind, value, condition in items.get(file, []):
-                if not active(condition):
+                if condition is None or condition != previous:
+                    taken = active(condition)
+                previous = condition
+                if not taken:
                     continue
                 if kind == 'include':
                     visit(value)
@@ -1078,20 +1096,28 @@ def fragment_text(file: str, graphs: dict, placed: dict, variant_blocks: dict, k
     for item in order:
         chunk = conditioned(texts[item])
         wants_c = item[1] != 'include'
-        if open_condition is not None and (item[3] != open_condition or wants_c != open_c):
+        # A run under one condition is one block, tested once (its own #define inside does not
+        # turn off what follows); extern "C" opens and closes inside it.
+        if open_condition is not None and item[3] != open_condition:
+            if open_c:
+                body += ['#ifdef __cplusplus', '}', '#endif']
+                open_c = False
             body.append('#endif')
             open_condition = None
+        if item[3] is not None and open_condition is None:
+            if open_c:
+                body += ['#ifdef __cplusplus', '}', '#endif']
+                open_c = False
+            body.append('%s %s' % ('#ifdef' if item[3][0] == 'ifdef' else '#ifndef', item[3][1]))
+            open_condition = item[3]
         if wants_c != open_c:
             body += ['#ifdef __cplusplus', 'extern "C" {' if wants_c else '}', '#endif']
             open_c = wants_c
-        if item[3] is not None and open_condition is None:
-            body.append('%s %s' % ('#ifdef' if item[3][0] == 'ifdef' else '#ifndef', item[3][1]))
-            open_condition = item[3]
         body.append(chunk)
-    if open_condition is not None:
-        body.append('#endif')
     if open_c:
         body += ['#ifdef __cplusplus', '}', '#endif']
+    if open_condition is not None:
+        body.append('#endif')
     text = '\n'.join(body)
     head = ['/* <%s>: STXlib\'s declarations of what this SDK header declares, in its order, with its includes.'
             % path[len('stxmac/sdk/'):],
