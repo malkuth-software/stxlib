@@ -151,8 +151,12 @@ def self_contained(toolchain: 'Toolchain', headers: Iterable[str], work: pathlib
 
 def ast_dump(toolchain: Toolchain, arch: str, language: str, umbrella: pathlib.Path,
              out: pathlib.Path) -> pathlib.Path:
+    # -fno-builtin: a library function the SDK declares keeps the type the SDK writes. With builtins
+    # on, clang gives its declaration the builtin's signature, spelled with clang's own sugar
+    # (`__size_t (void *, __size_t, __size_t, FILE *)` for fread, restrict dropped), which no SDK
+    # header declares (language_words.json's sugar; generate.sugar_spellings).
     run([toolchain.clangxx] + toolchain.compile_flags(arch, language) +
-        ['-fsyntax-only', '-Xclang', '-ast-dump=json', str(umbrella)], stdout_path=out)
+        ['-fno-builtin', '-fsyntax-only', '-Xclang', '-ast-dump=json', str(umbrella)], stdout_path=out)
     return out
 
 

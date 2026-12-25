@@ -1647,5 +1647,10 @@
    "xor_eq"
   ]
  },
- "llvm": "23.1.7"
+ "llvm": "23.1.7",
+ "sugar": [
+  "__ptrdiff_t",
+  "__signed_size_t",
+  "__size_t"
+ ]
 }

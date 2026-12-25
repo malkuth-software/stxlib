@@ -2,7 +2,9 @@
 pinned clang's own tables: its keywords, type traits and aliases (clang/Basic/TokenKinds.def,
 TransformTypeTraits.def) and its builtins (clang/Basic/Builtins.td, library builtins left out:
 those are functions the SDK declares). Writes language_words.json, which expansion.py reads:
-a name there needs no declaration of ours.
+a name there needs no declaration of ours. Also clang's predefined sugar (lib/AST/Type.cpp's
+PredefinedSugarType::getName: `__size_t`): names clang prints for a type and no source declares,
+which generate.py's sugar_spellings refuses in what we write.
 
     python3 -B -I tools/macos_api/language_words.py --llvm <llvm-project source> [--out FILE]
 
@@ -91,6 +93,12 @@ def builtins(text: str) -> set:
     return found
 
 
+def sugar(text: str) -> set:
+    """The names PredefinedSugarType::getName returns (lib/AST/Type.cpp's text)."""
+    body = re.search(r'PredefinedSugarType::getName\([^)]*\)\s*\{(.*?)^\}', text, re.MULTILINE | re.DOTALL)
+    return set(re.findall(r'return\s+"([A-Za-z_][A-Za-z0-9_]*)"', body.group(1))) if body else set()
+
+
 def generate(llvm: pathlib.Path) -> dict:
     basic = llvm / 'clang/include/clang/Basic'
     token_kinds = (basic / 'TokenKinds.def').read_text(encoding='utf-8')
@@ -103,7 +111,8 @@ def generate(llvm: pathlib.Path) -> dict:
         if (llvm / 'cmake/Modules/LLVMVersion.cmake').is_file() else None
     return {'llvm': '.'.join(version.groups()) if version else '',
             'keywords': {language: sorted(found) for language, found in sorted(words.items())},
-            'builtins': sorted(builtins((basic / 'Builtins.td').read_text(encoding='utf-8')))}
+            'builtins': sorted(builtins((basic / 'Builtins.td').read_text(encoding='utf-8'))),
+            'sugar': sorted(sugar((llvm / 'clang/lib/AST/Type.cpp').read_text(encoding='utf-8')))}
 
 
 def main() -> int:
@@ -114,7 +123,7 @@ def main() -> int:
     result = generate(pathlib.Path(arguments.llvm))
     pathlib.Path(arguments.out).write_text(json.dumps(result, indent=1, sort_keys=True) + '\n', encoding='utf-8')
     print('language_words: %s' % ', '.join('%s %d' % (language, len(found)) for language, found in result['keywords'].items())
-          + ', builtins %d' % len(result['builtins']))
+          + ', builtins %d, sugar %s' % (len(result['builtins']), ' '.join(result['sugar'])))
     return 0
 
 

@@ -289,6 +289,29 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(emit.nested_alias_lines(built.records['struct eproc'], '    '),
                          ['#ifdef __cplusplus', '    typedef ::eproc eproc;', '#endif'])
 
+    def test_a_member_typedef_follows_every_member_that_names_its_tag(self):
+        # C++ reads `struct eproc kp_eproc;` after `typedef ::eproc eproc;` as a typedef named with
+        # `struct` (sys/sysctl.h), and `typedef ::xdr_ops xdr_ops;` before the SDK's own
+        # `const struct xdr_ops *x_ops;` names a tag not yet declared (rpc/xdr.h). Every member
+        # typedef stands after the last member: each record, each nested tag.
+        built = self.nested()
+        blocks = emitted(built, {'kinfo_proc'})[emit.VARIANTS[0]]
+        checked = 0
+        for key, block in blocks.items():
+            if key[0] != 'record':
+                continue
+            lines = block.text.split('\n')
+            for index, line in enumerate(lines):
+                alias = re.match(r'\s*typedef ::(\w+) \1;$', line)
+                if not alias:
+                    continue
+                checked += 1
+                later = [other for other in lines[index + 1:] if re.search(r'\b(struct|union|enum) %s\b' % alias.group(1), other)]
+                self.assertEqual(later, [], '%s: %s' % (key[1], line))
+                self.assertFalse([other for other in lines[index + 1:-1] if other.strip().endswith(';')
+                                  and not other.strip().startswith('typedef ::')], key[1])
+        self.assertEqual(checked, 3)
+
     def test_an_emitted_record_without_layout_facts_fails(self):
         values = {'size:struct kinfo_proc': ('int', 648), 'align:struct eproc': ('int', 8)}
         self.assertEqual(generate.layout_missing(['struct kinfo_proc', 'struct eproc'], values), ['struct eproc'])
@@ -1549,6 +1572,99 @@ class ConstantProofTests(unittest.TestCase):
         self.assertEqual(expander.form('IUnknownUUID')[1], ['CFUUIDGetConstantUUIDWithBytes', 'kCFAllocatorSystemDefault'])
 
 
+class SpellingTests(unittest.TestCase):
+    def test_clang_sugar_in_what_we_write_is_found(self):
+        # With builtins on, clang types fread as `__size_t (void *, __size_t, __size_t, FILE *)`;
+        # no SDK header declares __size_t. Negative controls: the SDK's own spellings.
+        files = {'include/stxmac/sdk/include/_stdio.h': 'extern __size_t fread(void *, __size_t, __size_t, FILE *);\n'
+                                                         'extern size_t fwrite(const void *restrict, size_t, size_t, FILE *restrict);\n',
+                 'include/stxmac/sdk/include/_types.h': 'typedef __darwin_size_t size_t;\ntypedef long __ptrdiff_t_x;\n',
+                 'check/layout_check.c': '_Static_assert(sizeof(__ptrdiff_t) == 8, "size");\n',
+                 'README.md': '__signed_size_t\n'}
+        self.assertEqual(generate.sugar_spellings(files),
+                         ['check/layout_check.c:1: _Static_assert(sizeof(__ptrdiff_t) == 8, "size");',
+                          'include/stxmac/sdk/include/_stdio.h:1: extern __size_t fread(void *, __size_t, __size_t, FILE *);'])
+
+    def test_the_sugar_names_are_clangs(self):
+        import expansion
+        import language_words
+        self.assertEqual(expansion.WORDS['sugar'], ['__ptrdiff_t', '__signed_size_t', '__size_t'])
+        text = ('StringRef PredefinedSugarType::getName(Kind KD) {\n  switch (KD) {\n  case Kind::SizeT:\n'
+                '    return "__size_t";\n  case Kind::PtrdiffT:\n    return "__ptrdiff_t";\n  }\n}\n'
+                'StringRef Other::getName() {\n  return "other";\n}\n')
+        self.assertEqual(language_words.sugar(text), {'__size_t', '__ptrdiff_t'})
+
+    def test_declarations_are_read_with_the_types_the_sdk_writes(self):
+        # The AST dump the model reads asks for no builtin signatures (-fno-builtin), so a library
+        # function's type is its declaration's.
+        seen = []
+        real = probes.run
+        probes.run = lambda command, **keywords: seen.append(command)
+        try:
+            toolchain = probes.Toolchain('/llvm/bin/clang', '/sdk', '14.0', '/llvm/bin')
+            probes.ast_dump(toolchain, 'arm64', 'c', pathlib.Path('/w/u.h'), pathlib.Path('/w/ast.json'))
+        finally:
+            probes.run = real
+        self.assertIn('-fno-builtin', seen[0])
+        self.assertIn('-ast-dump=json', seen[0])
+
+
+class TreeCompileTests(unittest.TestCase):
+    def files(self, declared: bool) -> dict:
+        header = ('typedef int stxmac_test_t;\n' if declared else '') + 'extern stxmac_test_t stxmac_test_value;\n'
+        files = {'include/stxmac/test.h': header}
+        for unit in generate.COMPILE_UNITS:
+            files[unit[0]] = '#include <stxmac/test.h>\n'
+        return files
+
+    def test_every_unit_compiles_for_every_architecture_and_an_error_fails(self):
+        toolchain = probes.Toolchain('/llvm/bin/clang', '/sdk', '14.0', '/llvm/bin')
+        commands = []
+
+        def runner(command):
+            commands.append(command)
+            if command[-1].endswith('layout_check.c') and '-target' in command and 'x86_64' in command[command.index('-target') + 1]:
+                return 1, command[-1] + ':1:8: error: unknown type name \'stxmac_test_t\'\n1 error generated.\n'
+            return 0, ''
+        with tempfile.TemporaryDirectory() as folder:
+            tree = pathlib.Path(folder) / 'tree'
+            failures = generate.compile_tree(toolchain, ['arm64', 'x86_64'], '15.4', self.files(False), tree,
+                                             b'/* supplement */\n', runner)
+            self.assertTrue((tree / 'include/stxmac/supplement.h').is_file())
+            self.assertTrue((tree / 'include/stxmac/test.h').is_file())
+            settings = json.loads((pathlib.Path(folder) / 'tree-sysroot/SDKSettings.json').read_text(encoding='utf-8'))
+            self.assertEqual(settings['Version'], '15.4')
+        self.assertEqual(failures, ["x86_64 check/layout_check.c: check/layout_check.c:1:8: error: unknown type name 'stxmac_test_t'"])
+        self.assertEqual(len(commands), 2 * len(generate.COMPILE_UNITS))
+        languages = {(command[command.index('-target') + 1].split('-')[0], command[command.index('-x') + 1]) for command in commands}
+        self.assertEqual(languages, {(arch, language) for arch in ('arm64', 'x86_64')
+                                     for language in ('c', 'objective-c', 'c++', 'objective-c++')})
+        for command in commands:
+            self.assertIn('-fsyntax-only', command)
+            self.assertIn('-nostdinc', command)
+            self.assertIn(str(tree / 'include'), command)
+        # A unit that exits nonzero with no error line still fails.
+        with tempfile.TemporaryDirectory() as folder:
+            failures = generate.compile_tree(toolchain, ['arm64'], '15.4', {'check/layout_check.c': ''},
+                                             pathlib.Path(folder) / 'tree', None, lambda command: (134, 'crashed\n'))
+        self.assertEqual(failures, ['arm64 check/layout_check.c: exit 134: crashed'])
+
+    @unittest.skipUnless(os.environ.get('STXMAC_LLVM_BIN'), 'set STXMAC_LLVM_BIN to LLVM 23.1.7 bin (the M4)')
+    def test_a_fragment_with_an_undeclared_type_fails_the_compile(self):
+        # Real clang: on the M4 only (never on the laptop). The negative control declares the type.
+        llvm = os.environ['STXMAC_LLVM_BIN']
+        toolchain = probes.Toolchain(llvm + '/clang', '', '14.0', llvm)
+        for declared in (False, True):
+            with tempfile.TemporaryDirectory() as folder:
+                failures = generate.compile_tree(toolchain, ['arm64', 'x86_64'], '15.4', self.files(declared),
+                                                 pathlib.Path(folder) / 'tree', None)
+            if declared:
+                self.assertEqual(failures, [])
+            else:
+                self.assertEqual(len(failures), 2 * len(generate.COMPILE_UNITS), failures)
+                self.assertTrue(all("unknown type name 'stxmac_test_t'" in failure for failure in failures), failures)
+
+
 class CheckOutputTests(unittest.TestCase):
     def test_a_failed_check_prints_the_first_differences(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1584,6 +1700,27 @@ class FragmentTests(unittest.TestCase):
         listings = {header: fragments.parse_listing(listing_text(tree)) for header, tree in trees.items()}
         graph = fragments.build_graph(listings)
         return {variant: graph for variant in emit.VARIANTS}
+
+    def test_a_file_is_supplied_by_the_reading_that_reads_most_of_it(self):
+        # sys/_types/_size_t.h: `#ifndef _SIZE_T` skips its body after clang's stddef.h, so the
+        # first header in order (a.h) reads none of it; b.h reads it whole, and the graph holds
+        # the whole (its define, its include, its typedef's line). Negative control: readings of
+        # equal reach keep the first header.
+        import fragments
+        size_t = SDK + 'sys/_types/_size_t.h'
+        types = (SDK + 'machine/_types.h', [('code',)])
+        skipped = (SDK + 'a.h', [('include', 'sys/_types/_size_t.h', (size_t, [('blank',)]))])
+        whole = (SDK + 'b.h', [('include', 'sys/_types/_size_t.h',
+                                (size_t, [('define', '_SIZE_T', ''), ('include', 'machine/_types.h', types), ('code',)]))])
+        listings = {'a.h': fragments.parse_listing(listing_text(skipped)),
+                    'b.h': fragments.parse_listing(listing_text(whole))}
+        graph = fragments.build_graph(listings)
+        self.assertEqual(graph.supplier[size_t], 'b.h')
+        self.assertEqual([name for _, name, _ in graph.defines[size_t]], ['_SIZE_T'])
+        self.assertEqual([target for _, target in graph.includes[size_t]], [types[0]])
+        equal = {'a.h': fragments.parse_listing(listing_text(whole)),
+                 'b.h': fragments.parse_listing(listing_text((SDK + 'b.h', whole[1])))}
+        self.assertEqual(fragments.build_graph(equal).supplier[size_t], 'a.h')
 
     def test_a_wrapper_exposes_a_name_only_when_its_sdk_header_reaches_it(self):
         # Headers h0..h7: h<i> declares t<i> at line 2 and includes h<i+1> at line 1 when i is even, so

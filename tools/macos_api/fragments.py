@@ -273,8 +273,11 @@ def canonical_listing(listing: Listing, canonical: Callable) -> Listing:
 
 def build_graph(listings: dict, locate: Optional[Callable] = None, canonical: Optional[Callable] = None) -> Graph:
     """The graph of one variant from its listings ({public header: Listing}). A file's includes and
-    macros are those of the first listing (in header order) that entered it; a later listing that
-    reads it otherwise (a header whose includes depend on what came before) is noted. A skipped
+    macros are those of its supplier: the listing that reads the most of it (its lines, includes
+    and definitions together), the first in header order among equals. A file whose own #ifndef
+    skips its body in one reading is read whole in another (sys/_types/_size_t.h's `#ifndef
+    _SIZE_T`, after clang's stddef.h has defined it), and the whole is what our fragment writes
+    under that #ifndef. Another listing that includes other headers in it is noted. A skipped
     directive resolves to the file the same spelling entered from the same place in any listing,
     else to `locate(spelled, angled, includer, directive)`. Paths go through `canonical` (the
     file a path is) first."""
@@ -293,6 +296,15 @@ def build_graph(listings: dict, locate: Optional[Callable] = None, canonical: Op
     graph.listings = listings
     graph.learned = learned
     graph.locate = locate
+    reach: dict[str, tuple] = {}
+    for header in sorted(listings):
+        listing = listings[header]
+        for file in listing.entered:
+            count = len(listing.lines.get(file, ())) + len(listing.includes.get(file, [])) + \
+                len(listing.defines.get(file, []))
+            if file not in reach or count > reach[file][0]:
+                reach[file] = (count, header)
+    others: list[tuple] = []
     for header in sorted(listings):
         listing = listings[header]
         if listing.root:
@@ -319,14 +331,18 @@ def build_graph(listings: dict, locate: Optional[Callable] = None, canonical: Op
                 graph.defines[file] = sorted(set(graph.defines[file]) | set(defines))
                 graph.undefs[file] = sorted(set(graph.undefs[file]) | set(listing.undefs.get(file, [])))
                 continue
-            if file not in graph.includes:
+            if (reach[file][1] == header or resource_name(file)) and file not in graph.includes:
                 graph.includes[file] = edges
                 graph.defines[file] = defines
                 graph.undefs[file] = list(listing.undefs.get(file, []))
                 graph.supplier[file] = header
-            elif [target for _, target in graph.includes[file]] != [target for _, target in edges]:
-                graph.notes.append('header %s: includes other headers under %s than under %s'
-                                   % (label(file), header, graph.supplier[file]))
+            else:
+                others.append((file, header, edges))
+    for file, header, edges in others:
+        if file in graph.supplier and \
+                [target for _, target in graph.includes[file]] != [target for _, target in edges]:
+            graph.notes.append('header %s: includes other headers under %s than under %s'
+                               % (label(file), header, graph.supplier[file]))
     return graph
 
 

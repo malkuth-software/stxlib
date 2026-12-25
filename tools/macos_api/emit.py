@@ -336,12 +336,6 @@ class Emitter:
     # Records ------------------------------------------------------------------------------------
     def record_body(self, record: model_module.Record, indent: str) -> list:
         lines = []
-        # Tags this record's member list defines are written at file scope (C's rule); C++ names
-        # them through the record too, as the SDK's C++ does (kinfo_proc::eproc). An anonymous
-        # member holds no type in C++, so its tags are named at the record that holds it.
-        if record.name or record.enclosing is None:
-            for nested in scoped_tags(record):
-                lines.extend(nested_alias_lines(nested, indent))
         for field in record.fields:
             if 'nested_named' in field:
                 continue
@@ -360,6 +354,15 @@ class Emitter:
                     lines.append('%s%s : %d;' % (indent, field['type'], field['bits']))
                 continue
             lines.append('%s%s;' % (indent, declarator(field['type'], field['name'])))
+        # Tags this record's member list defines are written at file scope (C's rule); C++ names
+        # them through the record too, as the SDK's C++ does (kinfo_proc::eproc). The member typedef
+        # stands after every member: before it, the SDK's own `struct eproc kp_eproc;` finds the
+        # file-scope tag (or declares it there: `const struct xdr_ops *x_ops;`), where a typedef
+        # would be named with `struct`. An anonymous member holds no type in C++, so its tags are
+        # named at the record that holds it.
+        if record.name or record.enclosing is None:
+            for nested in scoped_tags(record):
+                lines.extend(nested_alias_lines(nested, indent))
         return lines
 
     def record_text(self, record: model_module.Record, typedef_name: str = '') -> str:
