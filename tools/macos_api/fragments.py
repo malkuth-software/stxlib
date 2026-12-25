@@ -196,6 +196,13 @@ class Graph:
         self.once: set = set()
         self.undefs: dict[str, list] = {}
         self.bodies: dict[str, tuple] = {}
+        # Written by construction (conditions.construct): {file: M} of the SDK's indirect-only
+        # headers; {(file, include line): {__need_ macro}} of the selections before an include of
+        # clang's headers; [(file, item, case)] of the observed differences a written condition may
+        # decide (cases otherwise).
+        self.indirect: dict[str, str] = {}
+        self.selections: dict[tuple, frozenset] = {}
+        self.pending: list[tuple] = []
 
     def resolve(self, spelled: str, angled: bool, file: str, directive: str, target: Optional[str]) -> Optional[str]:
         target = target or self.learned.get(include_key(spelled, angled, file, directive))
@@ -538,7 +545,19 @@ def sdk_conditions(graph: Graph, umbrella: Listing, alone: Listing, file: str, h
         condition, found = sdk_directive(blocks, line, common, guard,
                                          lambda block: fixed_block(block, file, [umbrella, alone]))
         if condition is None:
-            graph.cases.append('%s in %s (read through <%s>): %s, %s' % (describe(item), label(file), header, where, found))
+            case = '%s in %s (read through <%s>): %s, %s' % (describe(item), label(file), header, where, found)
+            if 'no directive' in found:
+                graph.cases.append(case)
+                continue
+            # Compound or nested: the directives written by construction (conditions.construct)
+            # decide it, or it is a case. The item joins the graph either way.
+            graph.pending.append((file, item, case))
+            if wanted and item[0] == 'include' and item[1] not in graph.includes[file]:
+                graph.includes[file] = sorted(graph.includes[file] + [item[1]])
+            if wanted and item[0] == 'define':
+                for entry in umbrella.defines.get(file, []):
+                    if entry[:2] == item[1] and entry not in graph.defines.get(file, []):
+                        graph.defines[file] = sorted(graph.defines.get(file, []) + [entry])
             continue
         macro = condition[1]
         holders = sorted({(other, at, digest) for listing in [umbrella] + list(graph.listings.values())
@@ -758,6 +777,52 @@ def undef_site(graph: Graph, name: str, file: str, line: int) -> bool:
     return not any(macro == name and max(undone) < at < line for at, macro, _ in graph.defines.get(file, []))
 
 
+def condition_names(condition: tuple) -> set:
+    """The macros a condition tests: ('ifdef' | 'ifndef', M) or ('if', expression)."""
+    if condition[0] != 'if':
+        return {condition[1]}
+    import census
+    text = census.HAS_INCLUDE.sub(' ', condition[1])
+    text = census.COMPILER_TESTS.sub(' ', text)
+    return set(model_module.IDENTIFIER.findall(text)) - {'defined'}
+
+
+def holds(condition: Optional[tuple], defined: dict) -> bool:
+    """Whether a condition holds where `defined` ({macro: its body, '' when we wrote it}) is what a
+    reading has defined: `defined(M)` by presence, a name by its integer body (0 when undefined)."""
+    if condition is None:
+        return True
+    if condition[0] != 'if':
+        return (condition[1] in defined) == (condition[0] == 'ifdef')
+    import census
+    text = re.sub(r'\bdefined\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)',
+                  lambda match: ' %d ' % int(match.group(1) in defined), condition[1])
+
+    def value(match) -> str:
+        body = defined.get(match.group(0))
+        if body is None:
+            return '0'
+        number = re.fullmatch(r'\(?\s*(0[xX][0-9a-fA-F]+|\d+)[uUlL]*\s*\)?', body.strip())
+        if not number:
+            raise census.Unknown(match.group(0))
+        return str(int(number.group(1), 16) if number.group(1)[1:2] in ('x', 'X') else int(number.group(1)))
+
+    text = re.sub(r'(?<![0-9A-Za-z_])[A-Za-z_][A-Za-z0-9_]*', value, text)
+    tokens, position = [], 0
+    while text[position:].strip():
+        match = census.TOKEN.match(text, position)
+        if not match or match.group(2):
+            raise census.Unknown(text[position:position + 8])
+        position = match.end()
+        if match.group(1):
+            digits = match.group(1)
+            tokens.append(int(digits, 16) if digits[1:2] in ('x', 'X') else
+                          int(digits, 8) if digits.startswith('0') and len(digits) > 1 else int(digits))
+        else:
+            tokens.append(match.group(3))
+    return bool(census.evaluate(tokens))
+
+
 def site_condition(graph: Graph, block: emit.Block, file: str, line: int) -> Optional[tuple]:
     if block.kind in MACRO_KINDS:
         return graph.condition(file, 'define', (line, block.name))
@@ -769,7 +834,11 @@ def guard_failures(files: dict, graphs: dict) -> list:
     written: the condition then holds whatever the order a unit includes them in."""
     failures = set()
     for variant, graph in graphs.items():
-        tested = {condition[1] for condition in graph.conditions.values()} - graph.own
+        tested = set()
+        for condition in graph.conditions.values():
+            tested |= condition_names(condition)
+        tested |= set(graph.indirect.values())
+        tested -= graph.own
         for macro in sorted(tested):
             holders = [file for file, guard in graph.guards.items() if guard == macro]
             holders += [file for file, entries in graph.defined_at.items() if any(name == macro for _, name in entries)]
@@ -906,24 +975,54 @@ def reach_failures(graph: Graph, items: dict, blocks: dict, headers: Iterable[st
             continue
         declared: set = set()
         entered: set = set()
-        defined: set = set()
+        # {macro: its body ('' for ours and for guards)}: what the walk has defined.
+        defined: dict = {}
         deferred = []
 
+        def body_of(file: str, line: int, name: str) -> str:
+            digest = next((digest for at, macro, digest in graph.defines.get(file, []) if (at, macro) == (line, name)), None)
+            return graph.bodies.get(digest, ('', ''))[1]
+
         def active(condition: Optional[tuple]) -> bool:
-            return condition is None or (condition[1] in defined) == (condition[0] == 'ifdef')
+            import census
+            try:
+                return holds(condition, defined)
+            except census.Unknown:
+                failures.add('#if %s: a value <%s> cannot evaluate' % (condition[1], header))
+                return True
 
         def visit(file: str) -> None:
+            if resource_name(file):
+                # The __need_ selection the includer made: what clang's header declares under it.
+                # A selection reads the header again, as the compiler does (no guard stops it).
+                needs = frozenset(name for name in defined if name.startswith('__need_'))
+                selected = resource.get((file, needs)) if needs else None
+                for name in needs:
+                    defined.pop(name, None)
+                if selected is not None:
+                    # What the selection declares and leaves defined, across the clang headers it reads.
+                    declared.update(selected)
+                    for name in resource.get((file, needs, 'defines'), ()):
+                        defined[name] = ''
+                    return
             if file in entered:
                 return
             entered.add(file)
-            declared.update(resource.get(file, ()))
+            if file in graph.indirect and graph.indirect[file] not in defined:
+                failures.add('%s: <%s> reaches it without %s, which its includer must define first'
+                             % (label(file), header, graph.indirect[file]))
             if resource_name(file):
+                declared.update(resource.get(file, ()))
                 # clang's header: its once-macros with what they guard (`_SIZE_T` with size_t), as
                 # the compiler reads it; whichever of it and the SDK's block comes first is the one.
                 undone = {name for _, name in graph.undefs.get(file, [])}
-                defined.update(name for _, name, _ in graph.defines.get(file, []) if name not in undone)
+                for line, name, _ in graph.defines.get(file, []):
+                    if name not in undone and not name.startswith('__need_'):
+                        defined[name] = body_of(file, line, name)
+            else:
+                declared.update(resource.get(file, ()))
             if file in graph.guards:
-                defined.add(graph.guards[file])
+                defined[graph.guards[file]] = ''
             # One SDK block is tested once, at its directive: the items of a run under one condition
             # share its value (its own #define inside it does not turn off what follows it).
             previous, taken = None, True
@@ -937,13 +1036,13 @@ def reach_failures(graph: Graph, items: dict, blocks: dict, headers: Iterable[st
                     visit(value)
                     continue
                 if kind == 'define':
-                    defined.add(value)
+                    defined[value] = body_of(file, line, value)
                     continue
                 block = blocks[value]
                 if block.kind in MACRO_KINDS:
                     if (file, line) in block.site_guarded and block.name in defined:
                         continue  # under its own #ifndef, after another definition
-                    defined.add(block.name)
+                    defined[block.name] = ''
                     deferred.append((value, file, line))
                 else:
                     for dep in sorted(block.site_deps.get((file, line), block.deps)):
@@ -1108,7 +1207,7 @@ def fragment_text(file: str, graphs: dict, placed: dict, variant_blocks: dict, k
             if open_c:
                 body += ['#ifdef __cplusplus', '}', '#endif']
                 open_c = False
-            body.append('%s %s' % ('#ifdef' if item[3][0] == 'ifdef' else '#ifndef', item[3][1]))
+            body.append('%s %s' % ({'ifdef': '#ifdef', 'ifndef': '#ifndef', 'if': '#if'}[item[3][0]], item[3][1]))
             open_condition = item[3]
         if wants_c != open_c:
             body += ['#ifdef __cplusplus', 'extern "C" {' if wants_c else '}', '#endif']
@@ -1127,6 +1226,14 @@ def fragment_text(file: str, graphs: dict, placed: dict, variant_blocks: dict, k
     # The SDK's own guard of this header, where a condition of the SDK's tests it.
     for macro in sorted({graph.guards[file] for graph in graphs.values() if file in graph.guards}):
         head.append('#define %s' % macro)
+    # The SDK's indirect-only header: the same directive, with our own message (F4).
+    for macro in sorted({graph.indirect[file] for graph in graphs.values() if file in graph.indirect}):
+        through = sorted({label(holder) for graph in graphs.values() for holder, entries in graph.defined_at.items()
+                          if any(name == macro for _, name in entries)})
+        head += ['#ifndef %s' % macro,
+                 '#error "<%s> is read only through %s, which defines %s first"'
+                 % (path[len('stxmac/sdk/'):], ' or '.join('<%s>' % name for name in through) or 'its includer', macro),
+                 '#endif']
     head += ['', '#include <stxmac/supplement.h>']
     if re.search(r'\bbool\b', text):
         head += ['#if !defined(__cplusplus)', '#include <stdbool.h>', '#endif']

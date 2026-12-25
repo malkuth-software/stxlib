@@ -99,6 +99,11 @@ class Census:
     def __init__(self) -> None:
         self.rows: dict[tuple, dict] = {}
         self.config: dict[str, dict] = {}
+        # The macros conditions test that no header defines (Q6: fixed at undefined), the compiler
+        # tests and __has_include per variant (Q2), and the SDK read.
+        self.undefined: set = set()
+        self.tests: dict[str, dict] = {}
+        self.sdk = ''
         # (title, lines) for the summary: QA-QF.
         self.sections: list[tuple] = []
 
@@ -118,7 +123,8 @@ class Census:
             family, rule = rule_of(kind) or ('uncovered', '')
             rows.append({'class': kind, 'file': file, 'line': line, 'name': name, 'detail': row['detail'],
                          'variants': sorted(row['variants']), 'family': family, 'rule': rule})
-        return {'rows': rows, 'config': self.config, 'counts': self.counts()}
+        return {'rows': rows, 'config': self.config, 'counts': self.counts(), 'undefined': sorted(self.undefined),
+                'tests': self.tests, 'sdk': self.sdk}
 
     def summary(self) -> str:
         by_class: dict[str, list] = collections.defaultdict(list)
@@ -1362,6 +1368,32 @@ def sections(result: Census, texts: dict, path_of: dict, index: Index) -> list:
 
 
 # --- the run -----------------------------------------------------------------------------------------------
+def test_values(run_, variant: tuple, texts: dict, work: pathlib.Path) -> dict:
+    """{compiler test or __has_include, whitespace removed: its value}: every one the headers'
+    conditions make, as the variant compiles it (probes.feature_values, 64 at a time; one the
+    compiler refuses leaves the others answered)."""
+    tests = set()
+    for text in texts.values():
+        for block in text.blocks:
+            for _, kind, expression in text.branches.get((block[0], block[1]), []):
+                if kind in ('if', 'elif'):
+                    tests |= {match.group(0) for match in COMPILER_TESTS.finditer(expression)}
+                    tests |= {match.group(0) for match in HAS_INCLUDE.finditer(expression)}
+    tests = sorted({re.sub(r'\s+', '', test): test for test in tests}.items())
+    answers = {}
+    for start in range(0, len(tests), 64):
+        chunk = [test for _, test in tests[start:start + 64]]
+        try:
+            answers.update(probes.feature_values(run_.toolchain, variant[0], variant[1], work, chunk))
+        except probes.ProbeError:
+            for test in chunk:
+                try:
+                    answers.update(probes.feature_values(run_.toolchain, variant[0], variant[1], work, [test]))
+                except probes.ProbeError:
+                    pass
+    return {key: answers[test] for key, test in tests if answers.get(test) is not None}
+
+
 def listing_of(run_, arch: str, language: str, header: str, number: int):
     """One canonical listing of a header alone (`-E -dD -dI`), or None where it does not
     preprocess. `number` names the unit (the listings run four at a time)."""
@@ -1488,33 +1520,12 @@ def census(root: pathlib.Path, work: pathlib.Path, sdk: str, log=print) -> Censu
     index = Index(texts, predefined_names, includes_all, defines_all)
     # The values the evaluator reads (Index.reachable): our configuration per variant, and every
     # compiler test and __has_include the headers' conditions make, as the variant compiles them.
-    tests = set()
-    for text in texts.values():
-        for block in text.blocks:
-            for _, kind, expression in text.branches.get((block[0], block[1]), []):
-                if kind in ('if', 'elif'):
-                    tests |= {match.group(0) for match in COMPILER_TESTS.finditer(expression)}
-                    tests |= {match.group(0) for match in HAS_INCLUDE.finditer(expression)}
-    tests = sorted({re.sub(r'\s+', '', test): test for test in tests}.items())
     values = {}
     for variant in VARIANTS:
         name = variant_name(variant)
         values[name] = {macro: found.get(name) for macro, found in defined_values.items()
                         if macro in predefined_names or CONFIG_PATTERN.match(macro)}
-        answers = {}
-        for start in range(0, len(tests), 64):
-            chunk = [test for _, test in tests[start:start + 64]]
-            try:
-                answers.update(probes.feature_values(run_.toolchain, variant[0], variant[1], work, chunk))
-            except probes.ProbeError:
-                for test in chunk:  # one the compiler refuses leaves the others answered
-                    try:
-                        answers.update(probes.feature_values(run_.toolchain, variant[0], variant[1], work, [test]))
-                    except probes.ProbeError:
-                        pass
-        for key, test in tests:
-            if answers.get(test) is not None:
-                values[name][key] = answers[test]
+        values[name].update(test_values(run_, variant, texts, work))
     index.set_values(values, [variant_name(variant) for variant in VARIANTS if variant_name(variant) not in unreadable])
     path_of = {fragments.label(path): path for path in texts}
     for kind, file, line, name, detail in text_rows(texts, index, seen, entered_in, met) + cycle_rows(edges):
@@ -1534,11 +1545,40 @@ def census(root: pathlib.Path, work: pathlib.Path, sdk: str, log=print) -> Censu
             result.config[macro] = {variant_name(variant): defined_values.get(macro, {}).get(variant_name(variant))
                                     for variant in VARIANTS}
     result.sections = sections(result, texts, path_of, index)
+    result.sdk = run_.sdk
+    for name, found in values.items():
+        result.tests[name] = {key: value for key, value in sorted(found.items()) if '(' in key}
+    for path, text in texts.items():
+        for block in text.blocks:
+            for at, kind, expression in text.branches.get((block[0], block[1]), []):
+                if kind == 'else':
+                    continue
+                names = expression_macros(expression)[0] if kind in ('if', 'elif') else {expression}
+                result.undefined |= {name for name in names if index.category(name, path, at) == 'undefined'}
     for variant in VARIANTS:
         for macro, value in probes.feature_values(run_.toolchain, variant[0], variant[1], work,
                                                   [item for item in generate.FEATURE_MACROS if '(' in item]).items():
             result.config.setdefault(macro, {})[variant_name(variant)] = value
     return result
+
+
+def coverage(document: dict) -> tuple[list, list]:
+    """(failures, report lines) of a census for generate.py: a row whose class no rule covers fails
+    the run (macos-census-rules.md, step 3), as does an #error a variant can reach (Q8); a #warning
+    a variant can reach (Q8) and an SDK definition a reading reads against clang's (F7) are report
+    lines."""
+    failures, report = [], []
+    for row in document['rows']:
+        where = '%s:%d' % (row['file'], row['line'])
+        if rule_of(row['class']) is None:
+            failures.append('census: %s %s %s has no rule (%s)' % (row['class'], row['name'] or '-', where,
+                                                                 ','.join(row['variants'])))
+        elif row['class'] in ('diagnostic-warning-possible',):
+            report.append('#warning at %s: a variant can reach it (%s)' % (where, ','.join(row['variants'])))
+        elif row['class'] == 'macro-multi-site-compiler-meets-sdk':
+            for variant in sorted(set(re.findall(r'\(([^()]*)\)', row['detail']))):
+                report.append('macro %s at %s: read against clang\'s definition (%s)' % (row['name'], where, variant))
+    return failures, sorted(set(report))
 
 
 def main() -> int:

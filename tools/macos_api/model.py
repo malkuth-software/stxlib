@@ -48,7 +48,8 @@ PARAMETER_ATTRIBUTES = {'NSConsumedAttr': 'ns_consumed', 'CFConsumedAttr': 'cf_c
 FUNCTION_ATTRIBUTES = {'CFReturnsRetainedAttr': 'cf_returns_retained',
                        'CFReturnsNotRetainedAttr': 'cf_returns_not_retained',
                        'NSReturnsRetainedAttr': 'ns_returns_retained'}
-RECORD_ATTRIBUTES = {'PackedAttr', 'MaxFieldAlignmentAttr', 'AlignedAttr', 'ObjCBoxableAttr'}
+# AlignMac68kAttr: `#pragma options align=mac68k` (CarbonCore's MachineExceptions.h, F12).
+RECORD_ATTRIBUTES = {'PackedAttr', 'MaxFieldAlignmentAttr', 'AlignedAttr', 'ObjCBoxableAttr', 'AlignMac68kAttr'}
 PROPERTY_FLAGS = ('class', 'readonly', 'readwrite', 'assign', 'retain', 'copy', 'strong', 'weak',
                   'unsafe_unretained', 'nonatomic', 'atomic')
 OBJC_KINDS = {'ObjCInterfaceDecl', 'ObjCCategoryDecl', 'ObjCProtocolDecl'}

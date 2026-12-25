@@ -362,7 +362,9 @@ class Emitter:
         if record.bases:
             head += '\n#ifdef __cplusplus\n    : %s\n#endif\n   ' % ', '.join('public ' + base.split()[-1] for base in record.bases)
         lines = [head + ' {'] + self.record_body(record, '    ') + ['}%s%s;' % (tail, ' ' + typedef_name if typedef_name else '')]
-        if 'MaxFieldAlignmentAttr' in record.attributes and align is not None:
+        if 'AlignMac68kAttr' in record.attributes:
+            lines = ['#pragma options align=mac68k'] + lines + ['#pragma options align=reset']
+        elif 'MaxFieldAlignmentAttr' in record.attributes and align is not None:
             lines = ['#pragma pack(push, %d)' % align[1]] + lines + ['#pragma pack(pop)']
         return '\n'.join(lines)
 

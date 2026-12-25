@@ -59,7 +59,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
-from typing import Iterable
+from typing import Iterable, Optional
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -478,6 +478,10 @@ class Run:
         self.fact_lines: dict[str, list] = {}
         self.graphs: dict[tuple, fragments.Graph] = {}
         self.fragment_failures: list[str] = []
+        # {variant: {macro or compiler test: value}}: what the conditions were folded with (GENERATION.json).
+        self.condition_values: dict[tuple, dict] = {}
+        self.census_document: dict = {}
+        self.coverage_failures: list[str] = []
 
     @property
     def link_flags(self) -> list:
@@ -611,6 +615,26 @@ class Run:
             return cache[file]
 
         fragments.order_conditions(graph, umbrella, probe, verify, relevant, source, self.tokens)
+        # Every item under the SDK's directives, folded for this variant (conditions.py).
+        import census
+        import conditions
+        texts = {}
+        for file in graph.includes:
+            if model_module.header_name(file) or fragments.resource_name(file):
+                try:
+                    texts[file] = census.HeaderText(file, source(file))
+                except OSError:
+                    continue
+        predefined = census.predefined(self, (arch, language))
+        values = dict(predefined)
+        for macro, digest in umbrella.final.items():
+            if macro not in values and census.CONFIG_PATTERN.match(macro):
+                values[macro] = ' '.join(umbrella.bodies.get(digest, ('', ''))).strip()
+        values.update(census.test_values(self, (arch, language), texts, self.work))
+        self.condition_values[(arch, language)] = values
+        for note in conditions.construct(graph, source, set(predefined), values, self.tokens, site_lines):
+            self.report.append('%s (%s %s)' % (note, arch, language))
+        self.resource_selections(arch, language, built)
 
     def resource_declarations(self, arch: str, language: str, built: model_module.Model) -> None:
         """What each of clang's headers in the graph declares when read by itself (Model.resource).
@@ -636,6 +660,68 @@ class Run:
                     built.add_resource(node, located)
             del text
             dump.unlink()
+
+    def read_census(self, path: str) -> None:
+        """The census of the pinned SDK (census.py): from `path` (a census.json the census wrote for
+        this SDK), or run now. Every row must have a rule (census.coverage): a row without one is
+        a failure of this run; the census's report lines join ours."""
+        import census
+        if path:
+            document = json.loads(pathlib.Path(path).read_text(encoding='utf-8'))
+            if document.get('sdk') != self.sdk:
+                raise SystemExit('generate: %s is a census of %s, not of %s' % (path, document.get('sdk'), self.sdk))
+        else:
+            (self.work / 'census').mkdir(parents=True, exist_ok=True)
+            document = census.census(self.root, self.work / 'census', self.sdk, log=lambda line: None).document()
+        self.census_document = document
+        self.coverage_failures, lines = census.coverage(document)
+        self.report.extend(lines)
+
+    def resource_selections(self, arch: str, language: str, built: model_module.Model) -> None:
+        """What each of clang's headers declares under each __need_ selection the SDK makes before
+        including it (Model.resource[(file, needs)]; F11d): `#define __need_size_t` then <stddef.h>
+        declares size_t alone."""
+        graph = self.graphs[(arch, language)]
+        targets = {}
+        for (file, line), needs in graph.selections.items():
+            for at, target in graph.includes.get(file, []):
+                if at == line and fragments.resource_name(target):
+                    targets.setdefault((target, needs), None)
+        for target, needs in sorted(targets, key=lambda item: (item[0], sorted(item[1]))):
+            if (target, needs) in built.resource:
+                continue
+            unit = self.work / ('resource-need-%s-%s.h' % (arch, language))
+            unit.write_text(''.join('#define %s\n' % name for name in sorted(needs)) +
+                            '#include <%s>\n' % fragments.resource_name(target), encoding='utf-8')
+            try:
+                dump = probes.ast_dump(self.toolchain, arch, language, unit, self.work / 'ast-resource-need.json')
+            except probes.ProbeError:
+                self.report.append('clang header %s with %s on %s %s: not readable'
+                                   % (fragments.resource_name(target), ' '.join(sorted(needs)), arch, language))
+                continue
+            text = dump.read_text(encoding='utf-8', errors='replace')
+            selected = model_module.Model()
+            for node, located, line in ast_stream.iter_located(text, model_module.Model.wants):
+                located = self.canonical(located)
+                if model_module.domain_of(located) == 'resource':
+                    selected.add_resource(node, located)
+            del text
+            dump.unlink()
+            built.resource[(target, needs)] = set().union(*selected.resource.values()) if selected.resource else set()
+            # And what the selection leaves defined (clang's once-macros: `_SIZE_T` alone).
+            prelude = ''.join('#define %s\n' % name for name in sorted(needs))
+            try:
+                listing = self.listing(arch, language, fragments.resource_name(target), prelude)
+            except probes.ProbeError:
+                continue
+            names = set()
+            for file, found in listing.defines.items():
+                if fragments.resource_name(file):
+                    names |= {name for _, name, _ in found}
+            for file, found in listing.undefs.items():
+                if fragments.resource_name(file):
+                    names -= {name for _, name in found}
+            built.resource[(target, needs, 'defines')] = names
 
     def search_path(self) -> list:
         """The directories an angled include searches, in clang's order for the Darwin target:
@@ -1522,7 +1608,7 @@ class Run:
             wrapper = fragments.wrapper_text(header, self.graphs, keep)
             files['include/' + header] = assert_text(wrapper) if header == 'assert.h' else wrapper
         self.features = self.feature_macros()
-        files['README.md'] = readme_text(self.features, self.pin)
+        files['README.md'] = readme_text(self.features, self.pin, self.census_document)
         files['install_names.json'] = json.dumps(self.install_table(), indent=1, sort_keys=True) + '\n'
         for framework, path in sorted(self.install_table()['frameworks'].items()):
             files['frameworks/%s.framework/INSTALL_NAME' % framework] = path + '\n'
@@ -2005,7 +2091,7 @@ def generation_record(run_: 'Run', files: dict, command: list) -> dict:
     dirty = bool(capture(['git', '-C', str(root), 'status', '--porcelain', '--', 'tools/macos_api']))
     inputs = {}
     for name in sorted(['PIN.json', 'roots.txt', 'sources.json', 'ast_stream.py', 'emit.py', 'fragments.py',
-                        'generate.py', 'model.py', 'probes.py', 'scan.py']):
+                        'generate.py', 'model.py', 'probes.py', 'scan.py', 'census.py', 'conditions.py']):
         inputs['tools/macos_api/' + name] = sha256((HERE / name).read_bytes())
     outputs = {path: sha256(text.encode('utf-8')) for path, text in sorted(files.items())}
     # The SDK's own record of the system it describes; xcrun knows only the selected Xcode's SDKs.
@@ -2022,12 +2108,17 @@ def generation_record(run_: 'Run', files: dict, command: list) -> dict:
         'minimum_macos': run_.pin['minimum_macos'],
         'inputs': inputs, 'outputs': outputs,
         'feature_macros': run_.features,
+        # What the SDK's conditions were folded with (conditions.py): the compiler tests and
+        # __has_include answers per variant (Q2), and the macros taken as undefined (Q6).
+        'condition_tests': run_.census_document.get('tests', {}),
+        'undefined_macros': run_.census_document.get('undefined', []),
         'x86_64_runtime_observations': 'Rosetta on %s' % platform.machine() if platform.machine() == 'arm64' else 'native',
     }
 
 
-def generate(root: pathlib.Path, work: pathlib.Path, sdk: str) -> tuple['Run', dict]:
+def generate(root: pathlib.Path, work: pathlib.Path, sdk: str, census_path: str = '') -> tuple['Run', dict]:
     run_ = Run(root, work, sdk)
+    run_.read_census(census_path)
     run_.build_models()
     run_.classify_macros()
     run_.observe_macros()
@@ -2049,8 +2140,10 @@ C_WORDS = {'sizeof', 'void', 'char', 'short', 'int', 'long', 'float', 'double', 
            '__extension__', '__builtin_expect', '_Bool', 'bool'}
 
 
-def readme_text(features: dict, pin: dict) -> str:
-    """The generated tree's README: what it is, and the configuration it holds for."""
+def readme_text(features: dict, pin: dict, document: Optional[dict] = None) -> str:
+    """The generated tree's README: what it is, and the configuration it holds for: the feature
+    macros, the macros its conditions take as undefined (Q6) and the compiler tests and
+    __has_include answers they were folded with (Q2)."""
     lines = ['# STXlib\'s macOS declarations (generated)', '',
              'Generated by tools/macos_api/generate.py from facts observed on a Mac against the pinned SDK '
              '(GENERATION.json); regenerate, do not edit.', '',
@@ -2072,6 +2165,19 @@ def readme_text(features: dict, pin: dict) -> str:
             value = features[variant].get(name)
             cells.append('undefined' if value is None else ('`%s`' % value if value else 'defined'))
         lines.append('| `%s` | %s |' % (name, ' | '.join(cells)))
+    if document:
+        lines += ['', '## Macros taken as undefined', '',
+                  'The SDK\'s conditions test these macros, which no SDK header defines. The text holds for them '
+                  'undefined; a build that defines one is outside what this tree describes.', '']
+        lines += ['`%s`' % name for name in document.get('undefined', [])]
+        tests = document.get('tests', {})
+        keys = sorted({key for found in tests.values() for key in found})
+        lines += ['', '## Compiler tests and `__has_include`', '',
+                  'The SDK\'s conditions were read with these answers of the pinned compiler and SDK. A build whose '
+                  'compiler or include path answers otherwise is outside what this tree describes.', '',
+                  '| Test | ' + ' | '.join(sorted(tests)) + ' |', '|---|' + '---|' * len(tests)]
+        for key in keys:
+            lines.append('| `%s` | %s |' % (key, ' | '.join(tests[variant].get(key, '-') for variant in sorted(tests))))
     return '\n'.join(lines) + '\n'
 
 
@@ -2141,6 +2247,7 @@ def main() -> int:
     parser.add_argument('--work', default='')
     parser.add_argument('--sdk', default='')
     parser.add_argument('--check', action='store_true')
+    parser.add_argument('--census', default='', help='a census.json of the pinned SDK (census.py); run when not given')
     parser.add_argument('--sdk-path', action='store_true', help='print the SDK PIN.json chooses and stop')
     arguments = parser.parse_args()
     if platform.system() != 'Darwin':
@@ -2153,7 +2260,7 @@ def main() -> int:
     work = pathlib.Path(arguments.work) if arguments.work else pathlib.Path(tempfile.mkdtemp(prefix='stxmac-'))
     work.mkdir(parents=True, exist_ok=True)
     pin = json.loads((HERE / 'PIN.json').read_text(encoding='utf-8'))
-    run_, files = generate(root, work, arguments.sdk or pin['sdk'])
+    run_, files = generate(root, work, arguments.sdk or pin['sdk'], arguments.census)
     out = root / pin['output']
     previous = {}
     if (out / 'include/stxmac').is_dir():
@@ -2168,6 +2275,10 @@ def main() -> int:
     if unmeasured:
         print('generate: %d emitted records have no layout facts (their probes did not compile):\n  %s'
               % (len(unmeasured), '\n  '.join(unmeasured)), file=sys.stderr)
+        return 1
+    if run_.coverage_failures:
+        print('generate: %d census rows have no rule (macos-census-rules.md):\n  %s'
+              % (len(run_.coverage_failures), '\n  '.join(run_.coverage_failures)), file=sys.stderr)
         return 1
     if run_.fragment_failures:
         print('generate: %d fragment guards failed (a name where the SDK does not declare it, or out of order):\n  %s'

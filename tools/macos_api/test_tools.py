@@ -1091,11 +1091,43 @@ class CensusTests(unittest.TestCase):
             self.assertIsNone(locate('nowhere.h', True, include + '/sys/x.h', 'include'))
             self.assertIsNone(locate('stdint.h', True, os.path.realpath(include + '/stdint.h'), 'include_next'))
 
+    def test_coverage_fails_a_row_no_rule_covers(self):
+        import census
+        row = lambda kind, detail='': {'class': kind, 'file': 'include/a.h', 'line': 3, 'name': 'M', 'detail': detail,  # noqa: E731
+                                       'variants': ['arm64 c']}
+        failures, report = census.coverage({'rows': [row('once-block'), row('cond-defined-guard'), row('diagnostic-warning-possible'),
+                                                     row('macro-multi-site-compiler-meets-sdk', 'read with x.h:1 in math.h (arm64 c)')]})
+        self.assertEqual(failures, [])
+        self.assertEqual(report, ['#warning at include/a.h:3: a variant can reach it (arm64 c)',
+                                  "macro M at include/a.h:3: read against clang's definition (arm64 c)"])
+        # The negative controls: an uncovered class, a reachable #error, a class no rule knows.
+        failures, _ = census.coverage({'rows': [row('macro-multi-site-differ-open'), row('diagnostic-error-possible'),
+                                                row('stxmac-new-class')]})
+        self.assertEqual(len(failures), 3)
+
     def test_include_cycles(self):
         import census
         rows = census.cycle_rows({SDK + 'a.h': {SDK + 'b.h'}, SDK + 'b.h': {SDK + 'a.h'}, SDK + 'c.h': {SDK + 'a.h'}})
         self.assertEqual(sorted((row[0], row[1]) for row in rows), [('include-cycle', 'include/a.h'),
                                                                     ('include-cycle', 'include/b.h')])
+
+
+class LayoutPragmaTests(unittest.TestCase):
+    def test_a_mac68k_record_is_written_under_the_pragma(self):
+        # F12: `#pragma options align=mac68k` reaches us as AlignMac68kAttr; the negative control: a
+        # record without it is written bare.
+        built = model.Model()
+        for name, attributes in (('Mac68k', [{'kind': 'AlignMac68kAttr', 'implicit': True}]), ('Plain', [])):
+            built.add({'kind': 'RecordDecl', 'name': name, 'tagUsed': 'struct', 'completeDefinition': True,
+                       'inner': attributes + [{'kind': 'FieldDecl', 'name': 'a', 'type': {'qualType': 'short'}},
+                                              {'kind': 'FieldDecl', 'name': 'b', 'type': {'qualType': 'long'}}]},
+                      SDK + 'm.h', 1 if name == 'Mac68k' else 5)
+            built.add({'kind': 'FunctionDecl', 'name': 'use_' + name, 'type': {'qualType': 'void (struct %s *)' % name}},
+                      SDK + 'm.h', 9)
+        blocks = emitted(built, {'use_Mac68k', 'use_Plain'})[emit.VARIANTS[0]]
+        text = blocks[('record', 'struct Mac68k')].text
+        self.assertTrue(text.startswith('#pragma options align=mac68k\n') and text.endswith('\n#pragma options align=reset'))
+        self.assertNotIn('#pragma', blocks[('record', 'struct Plain')].text)
 
 
 class FragmentTests(unittest.TestCase):
@@ -1414,7 +1446,9 @@ class FragmentTests(unittest.TestCase):
 
     # --- the SDK's order-dependent content ----------------------------------------------------------
     def order_case(self, alone: dict, umbrella_tree: tuple, probe_trees: Callable, files_verified=lambda *a: True,
-                   sources: Optional[dict] = None):
+                   sources: Optional[dict] = None, construct: Optional[set] = None, written=()):
+        """The graph after order_conditions; with `construct` (the declaration lines), after
+        conditions.construct too (every file's text from `sources`, '' when not given)."""
         import fragments
         listings = {header: fragments.parse_listing(listing_text(tree)) for header, tree in alone.items()}
         graph = fragments.build_graph(listings)
@@ -1423,7 +1457,11 @@ class FragmentTests(unittest.TestCase):
         def probe(header, macros):
             return fragments.parse_listing(listing_text(probe_trees(header, set(macros))))
         source = (lambda file: sources[file].split('\n')) if sources is not None else None
-        fragments.order_conditions(graph, umbrella, probe, files_verified, lambda file, item, here: True, source)
+        fragments.order_conditions(graph, umbrella, probe, files_verified, lambda file, item, here: True, source, written)
+        if construct is not None:
+            import conditions
+            self.notes = conditions.construct(graph, lambda file: sources.get(file, '').split('\n'), set(), {},
+                                              written, construct)
         return graph
 
     def test_an_include_decided_by_an_earlier_headers_guard_is_written_under_it(self):
@@ -1839,10 +1877,11 @@ class FragmentTests(unittest.TestCase):
         self.assertEqual(graph.cases, [])
         self.assertEqual(graph.conditions[(SDK + 'sys/_types/_size_t.h', 'line', 11)], ('ifndef', '_SIZE_T'))
         self.assertIn((SDK + 'sys/_types/_size_t.h', '_SIZE_T'), graph.once)
-        # The negative control: an outer block on a macro the header does not define stays a case.
+        # The negative control: an outer block on a macro the header does not define is pending (a
+        # case unless the directives written by construction decide it: test_conditions_by_construction).
         graph = self.size_t_case('OTHER_CONDITION')
         self.assertEqual(graph.conditions, {})
-        self.assertTrue(graph.cases and all('nested conditions decide it together' in case for case in graph.cases))
+        self.assertTrue(graph.pending and all('nested conditions decide it together' in case for _, _, case in graph.pending))
 
     def test_one_name_under_two_once_blocks_one_of_them_clangs_is_reached_in_both_orders(self):
         # sys/_types/_size_t.h: `#ifndef _SIZE_T`, `#define _SIZE_T`, `#include <machine/_types.h>`,
@@ -1894,16 +1933,92 @@ class FragmentTests(unittest.TestCase):
                          ['function use_b in include/b_clang.h needs typedef size_t, which <b_clang.h> does not '
                           'declare before it'])
 
-    def test_a_compound_directive_stays_a_case(self):
-        sources = {SDK + 'a.h': 'int a;\n#if defined(_B_H_) && defined(_C_H_)\nint b;\n#endif\n'}
+    def test_an_indirect_only_header_is_written_with_our_error_and_reached_through_its_includer(self):
+        # F4: d/i.h stands in `#ifndef __D_INDIRECT__` / `#error`, d.h defines the macro first. Our
+        # fragment writes the directive with our own message; d.h's fragment defines the macro at its
+        # SDK line. The negative control: without that definition the reach fails.
+        import fragments
+        sources = {SDK + 'd.h': '#define __D_INDIRECT__\n#include <d/i.h>\nint d;\n',
+                   SDK + 'd/i.h': '#ifndef __D_INDIRECT__\n#error "SDK text"\n#endif\nint i;\n'}
+        inner = (SDK + 'd/i.h', [('blank',), ('blank',), ('blank',), ('code',)])
+        outer = (SDK + 'd.h', [('define', '__D_INDIRECT__', ''), ('include', 'd/i.h', inner), ('code',)])
+        graph = self.order_case({'d.h': outer}, ('/w/umbrella.h', [('include', 'd.h', outer)]), self.no_probe,
+                                sources=sources, construct={(SDK + 'd.h', 3), (SDK + 'd/i.h', 4)})
+        self.assertEqual(graph.indirect, {SDK + 'd/i.h': '__D_INDIRECT__'})
+        self.assertIn((1, '__D_INDIRECT__'), graph.defined_at[SDK + 'd.h'])
+        built = model.Model()
+        built.add({'kind': 'FunctionDecl', 'name': 'use_i', 'type': {'qualType': 'void (void)'}}, SDK + 'd/i.h', 4)
+        built.add({'kind': 'FunctionDecl', 'name': 'use_d', 'type': {'qualType': 'void (void)'}}, SDK + 'd.h', 3)
+        graphs = {variant: graph for variant in emit.VARIANTS}
+        blocks = emitted(built, {'use_i', 'use_d'})
+        files, placed, keep = fragments.render(graphs, blocks)
+        text = files['include/stxmac/sdk/include/d/i.h']
+        self.assertIn('#ifndef __D_INDIRECT__\n#error "<include/d/i.h> is read only through <include/d.h>, which defines '
+                      '__D_INDIRECT__ first"\n#endif', text)
+        self.assertNotIn('SDK text', text)
+        self.assertIn('#define __D_INDIRECT__', files['include/stxmac/sdk/include/d.h'])
+        variant = emit.VARIANTS[0]
+        self.assertEqual(fragments.reach_failures(graph, placed[variant], blocks[variant], ['d.h']), [])
+        graph.defined_at[SDK + 'd.h'] = []
+        files, placed, keep = fragments.render(graphs, blocks)
+        self.assertTrue(any('reaches it without __D_INDIRECT__' in failure for failure in
+                            fragments.reach_failures(graph, placed[variant], blocks[variant], ['d.h'])))
+
+    def test_a_need_selection_reads_what_clangs_header_declares_under_it(self):
+        # F11d: `#define __need_size_t` then `#include <stddef.h>`: clang's header declares size_t
+        # alone. The reach reads the selection's declarations; the negative control: a selection
+        # whose declarations lack size_t leaves the use unreached.
+        import fragments
+        clang = '/toolchain/lib/clang/23/include/stddef.h'
+        sources = {SDK + 'n.h': '#define __need_size_t\n#include <stddef.h>\nvoid use_n(size_t);\n', clang: ''}
+        stddef = (clang, [('code',)])
+        tree = (SDK + 'n.h', [('define', '__need_size_t', ''), ('include', 'stddef.h', stddef), ('code',)])
+        graph = self.order_case({'n.h': tree}, ('/w/umbrella.h', [('include', 'n.h', tree)]), self.no_probe,
+                                sources=sources, construct={(SDK + 'n.h', 3)})
+        self.assertEqual(graph.selections, {(SDK + 'n.h', 2): frozenset({'__need_size_t'})})
+        self.assertIn((1, '__need_size_t'), graph.defined_at[SDK + 'n.h'])
+        built = model.Model()
+        built.add({'kind': 'TypedefDecl', 'name': 'size_t', 'type': {'qualType': 'unsigned long'}}, clang, 1)
+        # The SDK's own size_t elsewhere (sys/_types/_size_t.h), which n.h does not reach.
+        built.add({'kind': 'TypedefDecl', 'name': 'size_t', 'type': {'qualType': 'unsigned long'}}, SDK + 'z.h', 1)
+        built.add({'kind': 'FunctionDecl', 'name': 'use_n', 'type': {'qualType': 'void (size_t)'}}, SDK + 'n.h', 3)
+        graphs = {variant: graph for variant in emit.VARIANTS}
+        blocks = emitted(built, {'use_n'})
+        files, placed, keep = fragments.render(graphs, blocks)
+        self.assertIn('#define __need_size_t\n#include <stddef.h>', without_linkage(files['include/stxmac/sdk/include/n.h']))
+        variant = emit.VARIANTS[0]
+        need = frozenset({'__need_size_t'})
+        self.assertEqual(fragments.reach_failures(graph, placed[variant], blocks[variant], ['n.h'],
+                                                  {(clang, need): {('typedef', 'size_t')}}), [])
+        self.assertTrue(fragments.reach_failures(graph, placed[variant], blocks[variant], ['n.h'],
+                                                 {(clang, need): {('typedef', 'ptrdiff_t')}, clang: {('typedef', 'size_t')}}))
+
+    def test_a_compound_directive_is_written_folded(self):
+        # F4c: `#if defined(_B_H_) && defined(_C_H_) && __LP64__`: the configuration term folds to its
+        # value, the two guards stay, and their holders define them. The negative control: a
+        # directive on configuration and an undefined macro (Q6) only is fixed: no condition.
+        sources = {SDK + 'a.h': ('int a;\n#if defined(_B_H_) && defined(_C_H_) && __LP64__\nint b;\n#endif\n'
+                                 '#if __LP64__ || defined(NOWHERE)\nint c;\n#endif\n'),
+                   SDK + 'b.h': '#ifndef _B_H_\n#define _B_H_\n#endif\n', SDK + 'c.h': '#ifndef _C_H_\n#define _C_H_\n#endif\n'}
         early = (SDK + 'b.h', [('define', '_B_H_', '')])
-        tree = lambda present: (SDK + 'a.h', [('code',), ('blank',), ('code',) if present else ('blank',)])  # noqa: E731
-        graph = self.order_case({'a.h': tree(False), 'b.h': early},
-                                ('/w/umbrella.h', [('include', 'b.h', early), ('include', 'a.h', tree(True))]),
+        late = (SDK + 'c.h', [('define', '_C_H_', '')])
+        tree = lambda present: (SDK + 'a.h', [('code',), ('blank',), ('code',) if present else ('blank',),  # noqa: E731
+                                              ('blank',), ('blank',), ('code',)])
+        import conditions
+        graph = self.order_case({'a.h': tree(False), 'b.h': early, 'c.h': late},
+                                ('/w/umbrella.h', [('include', 'b.h', early), ('include', 'c.h', late),
+                                                   ('include', 'a.h', tree(True))]),
                                 self.no_probe, sources=sources)
-        self.assertEqual(graph.conditions, {})
-        self.assertEqual(len(graph.cases), 1)
-        self.assertIn('compound (`#if defined(_B_H_) && defined(_C_H_)`)', graph.cases[0])
+        self.assertEqual(len(graph.pending), 1)
+        conditions.construct(graph, lambda file: sources.get(file, '').split('\n'), {'__LP64__'}, {'__LP64__': '1'}, (),
+                             {(SDK + 'a.h', 3), (SDK + 'a.h', 6), (SDK + 'a.h', 1)})
+        condition = graph.conditions[(SDK + 'a.h', 'line', 3)]
+        self.assertEqual(condition[0], 'if')
+        self.assertEqual(condition[1], 'defined(_B_H_) && defined(_C_H_) && 1')
+        self.assertNotIn((SDK + 'a.h', 'line', 6), graph.conditions)
+        self.assertNotIn((SDK + 'a.h', 'line', 1), graph.conditions)
+        self.assertEqual(graph.guards, {SDK + 'b.h': '_B_H_', SDK + 'c.h': '_C_H_'})
+        self.assertEqual(graph.cases, [])
 
     def test_lines_follow_elided_locations(self):
         nodes = [{'id': '0x2', 'kind': 'TypedefDecl', 'name': 'a_t', 'type': {'qualType': 'int'},
