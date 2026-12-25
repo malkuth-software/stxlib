@@ -5,7 +5,7 @@ Usage (on the M4, with the pinned SDK; never elsewhere):
   python3 -I tools/macos_api/census.py --out <dir> [--root <stxlib checkout>] [--sdk <path>]
 
 It walks every header in the include graph of every public root (roots.txt, as generate.py
-chooses them), for each variant: arm64 and x86_64; C, C++ and Objective-C++; the pinned SDK and
+chooses them), for each variant: arm64 and x86_64; C, C++, Objective-C and Objective-C++; the pinned SDK and
 clang's own headers. It records one row per instance of every preprocessor construct and
 declaration pattern that can make content depend on context, keyed by file:line, with the
 variants it occurs in, and gives each row a class. A row that fits no class is "unclassified".
@@ -42,7 +42,9 @@ import model as model_module  # noqa: E402
 import probes  # noqa: E402
 
 ARCHITECTURES = ('arm64', 'x86_64')
-LANGUAGES = ('c', 'plain', 'objc')
+# C (.c), C++ (plain: -x c++), Objective-C (objc-c: -x objective-c, a .m unit), Objective-C++ (objc:
+# -x objective-c++, a .mm unit), as probes.compile_flags compiles them.
+LANGUAGES = ('c', 'plain', 'objc-c', 'objc')
 VARIANTS = tuple((arch, language) for arch in ARCHITECTURES for language in LANGUAGES)
 
 # Macros that are our configuration (ruling 1): the compiler's, the SDK's configuration and
@@ -554,10 +556,11 @@ def census(root: pathlib.Path, work: pathlib.Path, sdk: str, log=print) -> Censu
     headers = {'objc': probes.self_contained(run_.toolchain, existing, work, 'objc')}
     headers['plain'] = probes.self_contained(run_.toolchain, headers['objc'], work, 'plain')
     headers['c'] = probes.self_contained(run_.toolchain, headers['plain'], work, 'c')
+    headers['objc-c'] = probes.self_contained(run_.toolchain, headers['objc'], work, 'objc-c')
     umbrellas = {}
     for language in LANGUAGES:
         path = work / ('census-umbrella-%s.h' % language)
-        plain = headers['plain'] if language == 'objc' else headers[language]
+        plain = {'objc': headers['plain'], 'objc-c': headers['c']}.get(language, headers[language])
         path.write_text(probes.umbrella_text(headers[language], plain), encoding='utf-8')
         umbrellas[language] = path
     result = Census()
