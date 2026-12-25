@@ -542,6 +542,16 @@ elseif(BACKEND STREQUAL "other")
 else()
     list(APPEND sources src/native.cpp)
 endif()
+check_include_file_cxx("linux/fb.h" HAVE_FB)
+check_include_file_cxx("sound/x.h" HAVE_SND)
+if(HAVE_FB)
+    list(APPEND sources src/fb.cpp)
+else()
+    list(APPEND sources src/fallback.cpp)
+endif()
+if(HAVE_SND)
+    list(APPEND sources src/snd.cpp)
+endif()
 add_library(a ${sources})
 """
 
@@ -552,7 +562,7 @@ add_library(a ${sources})
         with tempfile.TemporaryDirectory() as folder:
             root = pathlib.Path(folder, 'tree')
             for relative in ('src/a.cpp', 'src/feature.cpp', 'src/broken.cpp', 'src/host.cpp', 'src/other.cpp',
-                             'src/native.cpp'):
+                             'src/native.cpp', 'src/fb.cpp', 'src/fallback.cpp', 'src/snd.cpp'):
                 (root / relative).parent.mkdir(parents=True, exist_ok=True)
                 (root / relative).write_text('int x;\n', encoding='utf-8')
             (root / 'CMakeLists.txt').write_text(self.SETTINGS, encoding='utf-8')
@@ -569,6 +579,10 @@ add_library(a ${sources})
                                                                                                          'native.cpp')]
                 if given.get('WITH_FEATURE') == 'ON':
                     names.append('feature.cpp')
+                # This host has linux/fb.h and not sound/x.h; a -D of the check's variable stands.
+                names.append('fb.cpp' if given.get('HAVE_FB', '1') == '1' else 'fallback.cpp')
+                if given.get('HAVE_SND', '') not in ('', 'OFF'):
+                    names.append('snd.cpp')
                 directory = command[command.index('-B') + 1]
                 os.makedirs(directory, exist_ok=True)
                 pathlib.Path(directory, 'compile_commands.json').write_text(json.dumps(
@@ -576,7 +590,8 @@ add_library(a ${sources})
                      for name in names]), encoding='utf-8')
                 pathlib.Path(directory, 'CMakeCache.txt').write_text(
                     f'BACKEND:STRING={backend}\nWITH_FEATURE:BOOL={given.get("WITH_FEATURE", "OFF")}\n'
-                    f'WITH_BROKEN:BOOL=OFF\nWITH_FLAGS:BOOL=OFF\n', encoding='utf-8')
+                    f'WITH_BROKEN:BOOL=OFF\nWITH_FLAGS:BOOL=OFF\nHAVE_FB:INTERNAL={given.get("HAVE_FB", "1")}\n'
+                    f'HAVE_SND:INTERNAL=\n', encoding='utf-8')
                 return subprocess.CompletedProcess(command, 0, '', '')
             printed = io.StringIO()
             with contextlib.redirect_stdout(printed):
@@ -588,7 +603,9 @@ add_library(a ${sources})
                     compiled |= {os.path.basename(path) for path in census_builds.database_files(result['database'])}
             # Every source a setting selects is in some configured database but the refused one, whose
             # variant was split until the refusing setting stood alone.
-            self.assertEqual(compiled, {'a.cpp', 'native.cpp', 'feature.cpp', 'host.cpp', 'other.cpp'})
+            # The header check forced false compiles the fallback a host without the header builds.
+            self.assertEqual(compiled, {'a.cpp', 'native.cpp', 'feature.cpp', 'host.cpp', 'other.cpp', 'fb.cpp',
+                                        'fallback.cpp'})
             failed = [result for result in results if not result['configured']]
             self.assertTrue(failed and all(result['variant_of'] == 'linux-x64' for result in failed))
             self.assertIn({'WITH_BROKEN': 'ON'}, [result['settings'] for result in failed])
@@ -597,6 +614,9 @@ add_library(a ${sources})
             # The controls: a setting that selects no source (WITH_FLAGS), the build's own value
             # (native), and a second value selecting the same files (also_host) get no configure.
             self.assertFalse(any('WITH_FLAGS' in item for item in given))
+            self.assertIn('OFF', [item.get('HAVE_FB') for item in given])
+            # A check is never forced true: the host lacks sound/x.h, so snd.cpp is not compiled.
+            self.assertFalse(any('HAVE_SND' in item for item in given))
             backends = sorted({item['BACKEND'] for item in given if 'BACKEND' in item})
             self.assertNotIn('native', backends)
             self.assertEqual(len(backends), 2, backends)  # host or also_host (one of the two), and other
