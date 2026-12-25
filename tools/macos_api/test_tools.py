@@ -1442,11 +1442,10 @@ class ConstantProofTests(unittest.TestCase):
         run_, asked = self.run_with(classes, {'MAXPATHLEN'})
         self.assertEqual(set(run_.classes), {'MAXPATHLEN'})
         self.assertEqual(run_.proven, {'MAXPATHLEN'})
-        # The proof is asked of every architecture; of a pointer only that it is null.
+        # The proof is asked of every architecture, never of a pointer.
         self.assertEqual(len(asked), 2)
-        self.assertEqual(set(asked[0]), set(classes))
+        self.assertEqual(set(asked[0]), {'PAGE_SIZE_NOW', 'MAXPATHLEN'})
         self.assertIn('constexpr __UINT64_TYPE__', asked[0]['MAXPATHLEN'])
-        self.assertEqual(asked[0]['IUnknownUUID'], 'static_assert((IUnknownUUID) == nullptr, "stxmac_k_IUnknownUUID");')
         # The ones that left the classes are expression-form targets.
         run_.tokens = set(classes)
         run_.macro_info = {name: {'file': SDK + 'CGSession.h', 'function_like': False} for name in classes}
@@ -1463,32 +1462,57 @@ class ConstantProofTests(unittest.TestCase):
                          ['macro PAGE_SIZE_NOW: a value form no compile-time proof stands behind',
                           'macro kCGSessionUserIDKey: a pointer-typed value form'])
 
-    def test_a_null_pointer_constant_is_the_cast_of_zero(self):
-        # gen26: DISPATCH_APPLY_AUTO, `((dispatch_queue_t)0)`, failed as "a pointer-typed value form".
-        # Proved null at compile time it is the cast of 0: with its ARC qualifier in Objective-C
-        # (as the generator wrote it before), without it elsewhere. The negative control: a non-null
-        # pointer constant (MAP_FAILED) is no null and takes the expression form.
-        classes = {'DISPATCH_APPLY_AUTO': {'kind': 'pointer', 'type': 'dispatch_queue_t __strong', 'domain': 'system'},
-                   'MAP_FAILED': {'kind': 'pointer', 'type': 'void *', 'domain': 'system'}}
-        run_, _ = self.run_with(classes, {'DISPATCH_APPLY_AUTO'})
-        self.assertEqual(run_.classes, {'DISPATCH_APPLY_AUTO': dict(classes['DISPATCH_APPLY_AUTO'], kind='null')})
-        texts = {}
+    def test_a_null_pointer_macro_takes_the_expression_form_in_every_variant(self):
+        # gen27: DISPATCH_APPLY_AUTO fell back to a pointer value form (an object candidate settled
+        # as a pointer), SIG_DFL and LC_C_LOCALE failed afb53e7b's C null check. Ruled 2026-12-25: a
+        # pointer-typed macro, null or not, takes the expression form, its tokens as each variant's
+        # SDK has them. The negative control: an exported object stays its address form, with no
+        # expression form written.
+        objc = ('', '((dispatch_queue_t _Nullable)0)')
+        definitions = {'objc': {'DISPATCH_APPLY_AUTO': objc}, 'objc-c': {'DISPATCH_APPLY_AUTO': objc, 'NULL': ('', '((void*)0)')},
+                       'plain': {'DISPATCH_APPLY_AUTO': ('', '((dispatch_queue_t)0)'), 'NULL': ('', '__null')},
+                       'c': {'DISPATCH_APPLY_AUTO': ('', '((dispatch_queue_t)0)'), 'NULL': ('', '((void*)0)')}}
         for language in ('objc', 'objc-c', 'plain', 'c'):
-            facts = dict(FACTS, macros={'DISPATCH_APPLY_AUTO': run_.classes['DISPATCH_APPLY_AUTO']})
-            emitter = emit.Emitter(model.Model(), model.select(model.Model(), set()), facts, 'arm64', language, {}, {})
-            emitter.macro_block('DISPATCH_APPLY_AUTO', run_.classes['DISPATCH_APPLY_AUTO'])
-            texts[language] = emitter.blocks[('macro-value', 'DISPATCH_APPLY_AUTO')].text
-        self.assertEqual(texts, {'objc': '#define DISPATCH_APPLY_AUTO ((dispatch_queue_t __strong)0l)',
-                                 'objc-c': '#define DISPATCH_APPLY_AUTO ((dispatch_queue_t __strong)0l)',
-                                 'plain': '#define DISPATCH_APPLY_AUTO ((dispatch_queue_t)0)',
-                                 'c': '#define DISPATCH_APPLY_AUTO ((dispatch_queue_t)0)'})
-        # In C, no constexpr: the variant's expansion must be 0 cast to the pointer type.
-        self.assertTrue(generate.null_cast('#define DISPATCH_APPLY_AUTO ( ( dispatch_queue_t ) 0 )', 'DISPATCH_APPLY_AUTO'))
-        self.assertTrue(generate.null_cast('#define N ( ( void * ) 0 )', 'N'))
-        self.assertFalse(generate.null_cast('#define MAP_FAILED ( ( void * ) - 1 )', 'MAP_FAILED'))
-        self.assertFalse(generate.null_cast('#define K ( ( CFStringRef ) __builtin___CFStringMakeConstantString ( "" ) )', 'K'))
-        blocks = {('macro-value', 'DISPATCH_APPLY_AUTO'): emit.Block('macro-value', 'DISPATCH_APPLY_AUTO', texts['objc'])}
-        self.assertEqual(run_.value_form_failures({('arm64', 'objc'): blocks}), [])
+            definitions[language].update({'SIG_DFL': ('', '(void (*)(int))0'), 'LC_C_LOCALE': ('', '((locale_t)NULL)'),
+                                          'NSApp': ('', 'NSAppObject')})
+            definitions[language].setdefault('NULL', ('', '__null'))
+        listings = {}
+        for variant in emit.VARIANTS:
+            listing = fragments.Listing()
+            for name, definition in definitions[variant[1]].items():
+                listing.final[name] = name + variant[1]
+                listing.bodies[name + variant[1]] = definition
+            listings[variant] = listing
+        classes = {'DISPATCH_APPLY_AUTO': {'kind': 'object', 'type': 'dispatch_queue_t', 'object_type': 'dispatch_queue_t'},
+                   'NSApp': {'kind': 'object', 'type': 'NSApplication *', 'object_type': 'NSApplication'},
+                   'SIG_DFL': {'kind': 'pointer', 'type': 'void (*)(int)'},
+                   'LC_C_LOCALE': {'kind': 'pointer', 'type': 'locale_t'}}
+        run_, _ = self.run_with(classes, set(classes))
+        self.assertEqual(set(run_.classes), {'DISPATCH_APPLY_AUTO', 'NSApp'})  # pointers left, objects wait
+        run_.umbrella_listing = lambda variant: listings[variant]
+        run_.tokens = set(classes) | {'NULL'}
+        run_.macro_info = {name: {'file': SDK + 'dispatch/queue.h', 'function_like': False} for name in run_.tokens}
+        run_.macro_info['NULL']['file'] = '/toolchain/lib/clang/23/include/__stddef_null.h'
+        run_.predefined, run_.macro_declared, run_.graphs, run_.extra_macros = set(), set(), {}, set()
+        run_.form_failures = []
+        run_.expansion_forms()
+        # The probes: NSApp is an exported object's address, DISPATCH_APPLY_AUTO is null.
+        run_.facts = {arch: {'values': {'macro:NSApp': ('pointer', 4096, 'NSAppObject', 0),
+                                        'macro:DISPATCH_APPLY_AUTO': ('pointer', 0, '', 0)}} for arch in ('arm64', 'x86_64')}
+        run_.settle_objects()
+        self.assertEqual(set(run_.classes), {'NSApp'})
+        for variant in emit.VARIANTS:
+            forms = run_.forms(*variant)
+            self.assertNotIn('NSApp', forms)
+            texts = {name: forms[name]['text'] for name in ('DISPATCH_APPLY_AUTO', 'SIG_DFL', 'LC_C_LOCALE')}
+            if variant[1] in ('objc', 'objc-c'):
+                self.assertEqual(texts['DISPATCH_APPLY_AUTO'], '#define DISPATCH_APPLY_AUTO ( ( dispatch_queue_t _Nullable ) 0 )')
+            else:
+                self.assertEqual(texts['DISPATCH_APPLY_AUTO'], '#define DISPATCH_APPLY_AUTO ( ( dispatch_queue_t ) 0 )')
+            self.assertEqual(texts['SIG_DFL'], '#define SIG_DFL ( void ( * ) ( int ) ) 0')
+            expected = '( ( void * ) 0 )' if variant[1] in ('c', 'objc-c') else '__null'
+            self.assertEqual(texts['LC_C_LOCALE'], '#define LC_C_LOCALE ( ( locale_t ) %s )' % expected)
+        self.assertEqual(run_.form_failures, [])
 
     def test_language_words_are_clangs_per_language(self):
         # gen26: LC_C_LOCALE's form named __null, clang's C++ null keyword. The words come from the
