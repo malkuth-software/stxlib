@@ -368,10 +368,13 @@ class Folder:
         text = ' '.join('defined(%s)' % token[1] if isinstance(token, tuple) else str(token) for token in tokens)
         return False, text, set(names)
 
-    def condition(self, file: str, line: int, skip: str = '') -> tuple:
+    def condition(self, file: str, line: int, skip: str = '', kept: str = '') -> tuple:
         """(condition or None, names it tests, whether the reading can hold the line at all, fault).
         `skip`: a macro of ours whose own `#ifndef` around its definition is left out (our macro's
-        block writes it, where the definitions differ: Run.macro_site_texts)."""
+        block writes it, where the definitions differ: Run.macro_site_texts). `kept`: the include
+        guard of an include's target (Graph.text_guarded): its `#ifndef` around the include is
+        written as the SDK writes it, never folded (every reading has read the target first, and a
+        unit that includes the fragment alone has not)."""
         text = self.texts.get(file)
         if text is None:
             return None, set(), True, ''
@@ -388,6 +391,11 @@ class Folder:
             single = SINGLE.match(' '.join(expression.split()))
             if skip and must and ((kind in ('ifndef', 'elifndef') and expression.strip() == skip) or
                                   (kind in ('if', 'elif') and single and single.group(2) == skip and single.group(1))):
+                continue
+            if kept and must and ((kind in ('ifndef', 'elifndef') and expression.strip() == kept) or
+                                  (kind in ('if', 'elif') and single and single.group(2) == kept and single.group(1))):
+                names.add(kept)
+                clauses.append('!defined(%s)' % kept)
                 continue
             try:
                 fixed, value, found = self.fold(expression, kind, file, at)
@@ -450,6 +458,50 @@ def need_selections(text: census.HeaderText) -> dict:
     return found
 
 
+def guarded_includes(graph: fragments.Graph, texts: dict, source: Callable) -> list:
+    """Adds to the graph each include an SDK header writes under `#ifndef M` (or `#if
+    !defined(M)`), M its target's include guard, that no reading shows: AEDataModel.h's `#ifndef
+    __CARBONCORE__` / `#include <CarbonCore/CarbonCore.h>`, which every reading reaches through
+    CarbonCore.h. The listings never show it (the directive is inactive), yet it is part of the
+    header, and a unit that includes the header's fragment alone needs it. Read from the header's
+    own text; the target is the file the same spelling resolves to (Graph.resolve). Recorded in
+    graph.text_guarded, whose condition construct writes unfolded. Returns notes for the report."""
+    notes = []
+    for file, text in texts.items():
+        if not model_module.header_name(file):
+            continue
+        present = {line for line, _ in graph.includes.get(file, [])}
+        for number, directive in text.directives:
+            match = census.INCLUDE_DIRECTIVE.match(directive)
+            if not match or match.group(1) == '__include_macros' or number in present:
+                continue
+            spelled = re.match(r'([<"])([^>"]+)[>"]', match.group(2).strip())
+            around = text.around(number)
+            if not spelled or not around:
+                continue
+            condition = fragments.single_condition(around[-1], number)
+            if condition is None or condition[0] != 'ifndef':
+                continue
+            angled = spelled.group(1) == '<'
+            target = graph.resolve(spelled.group(2), angled, file, match.group(1), None)
+            if not target or not model_module.header_name(target):
+                continue
+            try:
+                guard = texts[target].guard if target in texts else fragments.include_guard(source(target))
+            except OSError:
+                continue
+            if not guard or guard[2] != condition[1]:
+                continue
+            if target not in graph.includes:
+                notes.append('include of %s at line %d of %s under `#ifndef %s`: its target is in no reading of '
+                             'this variant' % (fragments.label(target), number, fragments.label(file), condition[1]))
+                continue
+            graph.includes[file] = sorted(graph.includes.get(file, []) + [(number, target)])
+            graph.spellings.setdefault((file, number), (spelled.group(2), angled, match.group(1)))
+            graph.text_guarded[(file, 'include', (number, target))] = condition[1]
+    return notes
+
+
 def construct(graph: fragments.Graph, source: Callable, predefined: set, values: dict, written: Iterable[str],
               site_lines: set, listings: Iterable = ()) -> list:
     """Writes every item's condition by construction into graph.conditions; the definitions its
@@ -465,6 +517,7 @@ def construct(graph: fragments.Graph, source: Callable, predefined: set, values:
             texts[file] = census.HeaderText(file, source(file))
         except OSError:
             unreadable.append('header %s: its text is unreadable' % fragments.label(file))
+    unreadable += guarded_includes(graph, texts, source)
     folder = Folder(graph, texts, predefined, values, listings)
     notes = folder.notes + unreadable
     sdk = [file for file in files if model_module.header_name(file) and file in texts]
@@ -485,14 +538,15 @@ def construct(graph: fragments.Graph, source: Callable, predefined: set, values:
     def settle(file: str, item: tuple) -> set:
         line = item[1] if item[0] == 'line' else item[1][0]
         skip = item[1][1] if item[0] == 'define' and item[1][1] in written else ''
-        if (file, line, skip) not in by_line:
-            by_line[(file, line, skip)] = folder.condition(file, line, skip)
-            fault = by_line[(file, line, skip)][3]
+        kept = graph.text_guarded.get((file,) + item, '')
+        if (file, line, skip, kept) not in by_line:
+            by_line[(file, line, skip, kept)] = folder.condition(file, line, skip, kept)
+            fault = by_line[(file, line, skip, kept)][3]
             if fault and fault not in faults:
                 # A folding fault: never a condition to write; the run fails on it (a case).
                 faults.add(fault)
                 graph.cases.append('folding fault: %s' % fault)
-        condition, names, _, _ = by_line[(file, line, skip)]
+        condition, names, _, _ = by_line[(file, line, skip, kept)]
         if condition is None:
             graph.conditions.pop((file,) + item, None)
         else:

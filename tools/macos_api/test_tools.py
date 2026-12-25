@@ -1649,6 +1649,49 @@ class TreeCompileTests(unittest.TestCase):
                                              pathlib.Path(folder) / 'tree', None, lambda command: (134, 'crashed\n'))
         self.assertEqual(failures, ['arm64 check/layout_check.c: exit 134: crashed'])
 
+    def test_every_public_header_is_compiled_by_itself_in_each_of_its_languages(self):
+        toolchain = probes.Toolchain('/llvm/bin/clang', '/sdk', '14.0', '/llvm/bin')
+        commands = []
+
+        def runner(command):
+            commands.append(command)
+            unit = pathlib.Path(command[-1])
+            if '<a.h>' in unit.read_text(encoding='utf-8') and command[command.index('-x') + 1] == 'c':
+                return 1, '%s:2:10: error: unknown type name \'UInt32\'\n' % command[-1]
+            return 0, ''
+        with tempfile.TemporaryDirectory() as folder:
+            tree = pathlib.Path(folder) / 'tree'
+            failures = generate.compile_tree(toolchain, ['arm64'], '15.4', {'include/a.h': '', 'include/b.h': ''},
+                                             tree, None, runner, wrappers={'a.h': {'c', 'objc'}, 'b.h': {'plain'}})
+        self.assertEqual(failures, ["arm64 <a.h> alone (c): alone/c/00000.c:2:10: error: unknown type name 'UInt32'"])
+        languages = sorted(command[command.index('-x') + 1] for command in commands)
+        self.assertEqual(languages, ['c', 'c++', 'objective-c++'])
+        # The control: without wrappers only the check units compile (here none).
+        commands.clear()
+        with tempfile.TemporaryDirectory() as folder:
+            self.assertEqual(generate.compile_tree(toolchain, ['arm64'], '15.4', {'include/a.h': ''},
+                                                   pathlib.Path(folder) / 'tree', None, runner), [])
+        self.assertEqual(commands, [])
+
+    @unittest.skipUnless(os.environ.get('STXMAC_LLVM_BIN'), 'set STXMAC_LLVM_BIN to LLVM 23.1.7 bin (the M4)')
+    def test_a_fragment_that_leaves_out_its_include_fails_compiled_alone(self):
+        # Real clang (the M4): AIFF.h's fragment through its wrapper, by itself, in C. The control
+        # is the same fragment without the include: the umbrella unit compiles, the wrapper alone not.
+        llvm = os.environ['STXMAC_LLVM_BIN']
+        toolchain = probes.Toolchain(llvm + '/clang', '', '14.0', llvm)
+        _, files, _ = FragmentTests().guarded_include_case()
+        files['include/AIFF.h'] = '#pragma once\n#include <stxmac/sdk/include/AIFF.h>\n'
+        broken = dict(files)
+        broken['include/stxmac/sdk/include/AIFF.h'] = re.sub(
+            r'#ifndef __MACTYPES__\n#include <MacTypes.h>\n#endif\n', '',
+            files['include/stxmac/sdk/include/AIFF.h'])
+        for tree_files, expected in ((files, 0), (broken, 1)):
+            with tempfile.TemporaryDirectory() as folder:
+                failures = generate.compile_tree(toolchain, ['arm64'], '15.4', tree_files, pathlib.Path(folder) / 'tree',
+                                                 b'/* supplement */\n', wrappers={'AIFF.h': {'c'}, 'Umb.h': {'c'}})
+            self.assertEqual(len(failures), expected, failures)
+            self.assertTrue(all(failure.startswith('arm64 <AIFF.h> alone (c)') for failure in failures), failures)
+
     @unittest.skipUnless(os.environ.get('STXMAC_LLVM_BIN'), 'set STXMAC_LLVM_BIN to LLVM 23.1.7 bin (the M4)')
     def test_a_fragment_with_an_undeclared_type_fails_the_compile(self):
         # Real clang: on the M4 only (never on the laptop). The negative control declares the type.
@@ -2528,6 +2571,53 @@ class FragmentTests(unittest.TestCase):
             graph = self.order_case({'CoreServices.h': alone, 'CoreFoundation.h': core}, umbrella, never)
             self.assertEqual(len(graph.cases), 1)
             self.assertIn('the include of include/CoreFoundation.h at line 2', graph.cases[0])
+
+    def guarded_include_case(self, condition: str = '__MACTYPES__'):
+        """AIFF.h writes `#ifndef __MACTYPES__` / `#include <MacTypes.h>` (line 4), and every reading
+        reaches AIFF.h through Umb.h, which includes MacTypes.h first: no listing shows the include.
+        (graph, files, keep)."""
+        import fragments
+        mactypes = (SDK + 'MacTypes.h', [('blank',), ('define', '__MACTYPES__', ''), ('code',), ('blank',)])
+        aiff = (SDK + 'AIFF.h', [('blank',), ('define', '__AIFF__', ''), ('blank',), ('blank',), ('blank',),
+                                 ('code',), ('blank',)])
+        umb = (SDK + 'Umb.h', [('include', 'MacTypes.h', mactypes), ('include', 'AIFF.h', aiff)])
+        sources = {SDK + 'MacTypes.h': '#ifndef __MACTYPES__\n#define __MACTYPES__\ntypedef unsigned int UInt32;\n'
+                                       '#endif\n',
+                   SDK + 'AIFF.h': '#ifndef __AIFF__\n#define __AIFF__\n#ifndef %s\n#include <MacTypes.h>\n#endif\n'
+                                   'extern UInt32 aiff_size;\n#endif\n' % condition,
+                   SDK + 'Umb.h': '#include <MacTypes.h>\n#include <AIFF.h>\n'}
+        graph = self.order_case({'Umb.h': umb, 'MacTypes.h': mactypes}, ('/w/umbrella.h', [('include', 'Umb.h', umb)]),
+                                self.no_probe, sources=sources,
+                                construct={(SDK + 'MacTypes.h', 3), (SDK + 'AIFF.h', 6)})
+        built = model.Model()
+        built.add({'kind': 'TypedefDecl', 'name': 'UInt32', 'type': {'qualType': 'unsigned int'}}, SDK + 'MacTypes.h', 3)
+        built.add({'kind': 'VarDecl', 'name': 'aiff_size', 'storageClass': 'extern', 'type': {'qualType': 'UInt32'}},
+                  SDK + 'AIFF.h', 6)
+        graphs = {variant: graph for variant in emit.VARIANTS}
+        files, placed, keep = fragments.render(graphs, emitted(built, {'aiff_size', 'UInt32'}))
+        for header in ('Umb.h', 'MacTypes.h'):
+            files['include/' + header] = fragments.wrapper_text(header, graphs, keep)
+        return graph, files, graphs
+
+    def test_an_include_under_its_targets_guard_that_no_reading_shows_is_written_under_it(self):
+        import fragments
+        graph, files, graphs = self.guarded_include_case()
+        self.assertEqual(graph.cases, [])
+        aiff = files['include/stxmac/sdk/include/AIFF.h']
+        self.assertIn('#ifndef __MACTYPES__\n#include <MacTypes.h>\n#endif', aiff)
+        self.assertIn('#define __MACTYPES__\n', files['include/stxmac/sdk/include/MacTypes.h'])
+        self.assertEqual(fragments.guard_failures(files, graphs), [])
+        # The fragment by itself reads UInt32 before aiff_size, as the SDK header by itself does...
+        alone = preprocessed(files, 'include/stxmac/sdk/include/AIFF.h')
+        self.assertIn('UInt32;', alone)
+        self.assertLess(alone.index('UInt32;'), alone.index('aiff_size'))
+        # ...and the umbrella reads MacTypes.h once (the guard holds after it).
+        umbrella = preprocessed(files, 'include/Umb.h')
+        self.assertEqual(umbrella.count('UInt32;'), 1)
+        # The negative control: an #ifndef of a macro that is not the target's guard is no such include.
+        graph, files, _ = self.guarded_include_case('SOME_SETTING')
+        self.assertNotIn('MacTypes.h', files['include/stxmac/sdk/include/AIFF.h'])
+        self.assertEqual(graph.text_guarded, {})
 
     # --- the SDK's own directive, read from its text --------------------------------------------------
     def no_probe(self, header, macros):
