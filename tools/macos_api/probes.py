@@ -6,6 +6,10 @@ writes leaves the Mac; the generator keeps only the facts parsed here:
 
 - `ast_dump`: clang's JSON AST of the umbrella unit, per architecture and
   language (Objective-C++ and C++), streamed through ast_stream.py.
+- `include_listings`: per public header, its include directives (with the
+  lines they stand at and the files they enter) and its macro definitions
+  (names and a hash of each body), from `-E -dD -dI` of a unit that includes
+  that header alone (fragments.parse_listing).
 - `macro_names`: the names of the macros the SDK headers define, with the
   header each comes from and whether it takes arguments (`-E -dD`; only the
   name, the argument flag and the line marker are read).
@@ -84,6 +88,12 @@ class Toolchain:
                  '-Wno-everything', '-ferror-limit=0']
         if language == 'objc':
             flags = ['-x', 'objective-c++', '-std=gnu++20', '-fobjc-arc'] + flags
+        elif language == 'c':
+            # C, for the census (census.py) only: the SDK read as a C unit reads it.
+            flags = ['-x', 'c', '-std=gnu17'] + [flag for flag in flags if flag != '-nostdinc++']
+        elif language == 'objc-c':
+            # Objective-C (a .m unit), for the census only.
+            flags = ['-x', 'objective-c', '-std=gnu17', '-fobjc-arc'] + [flag for flag in flags if flag != '-nostdinc++']
         else:
             flags = ['-x', 'c++', '-std=gnu++20'] + flags
         return flags
@@ -141,8 +151,12 @@ def self_contained(toolchain: 'Toolchain', headers: Iterable[str], work: pathlib
 
 def ast_dump(toolchain: Toolchain, arch: str, language: str, umbrella: pathlib.Path,
              out: pathlib.Path) -> pathlib.Path:
+    # -fno-builtin: a library function the SDK declares keeps the type the SDK writes. With builtins
+    # on, clang gives its declaration the builtin's signature, spelled with clang's own sugar
+    # (`__size_t (void *, __size_t, __size_t, FILE *)` for fread, restrict dropped), which no SDK
+    # header declares (language_words.json's sugar; generate.sugar_spellings).
     run([toolchain.clangxx] + toolchain.compile_flags(arch, language) +
-        ['-fsyntax-only', '-Xclang', '-ast-dump=json', str(umbrella)], stdout_path=out)
+        ['-fno-builtin', '-fsyntax-only', '-Xclang', '-ast-dump=json', str(umbrella)], stdout_path=out)
     return out
 
 
@@ -163,10 +177,10 @@ def parse_macro_definitions(text: str) -> dict:
 
 
 def predefined_macros(toolchain: Toolchain, architectures: Iterable[str]) -> set:
-    """What the compiler defines before any header, in either language: never ours to define."""
+    """What the compiler defines before any header, in any of our four languages: never ours to define."""
     names = set()
     for arch in architectures:
-        for language in ('objc', 'plain'):
+        for language in ('objc', 'plain', 'c', 'objc-c'):
             output = run([toolchain.clangxx] + toolchain.compile_flags(arch, language) + ['-E', '-dM', '/dev/null']).stdout
             names |= {line.split()[1].split('(')[0] for line in output.decode('utf-8').splitlines() if line.startswith('#define ')}
     return names
@@ -177,6 +191,53 @@ def macro_names(toolchain: Toolchain, arch: str, umbrella: pathlib.Path, work: p
     run([toolchain.clangxx] + toolchain.compile_flags(arch, 'objc') + ['-E', '-dD', str(umbrella)],
         stdout_path=out)
     return parse_macro_definitions(out.read_text(encoding='utf-8', errors='replace'))
+
+
+def include_listings(toolchain: Toolchain, arch: str, language: str, headers: Iterable[str], work: pathlib.Path,
+                     parse, prelude: str = '') -> dict:
+    """{header: parse(listing)} of a unit that includes only that header (after `prelude`, our own
+    lines), preprocessed with its include directives and macro definitions shown (`-E -dD -dI`).
+    The parser keeps line markers, directive names and lines, and macro names with a hash of each
+    body; the listing itself is deleted."""
+    def one(entry: tuple):
+        index, header = entry
+        stem = 'listing-%s-%s-%d' % (arch, language, index)
+        source = work / (stem + '.mm')
+        out = work / (stem + '.txt')
+        source.write_text(prelude + '#include <%s>\n' % header, encoding='utf-8')
+        run([toolchain.clangxx] + toolchain.compile_flags(arch, language) + ['-E', '-dD', '-dI', str(source)],
+            stdout_path=out)
+        parsed = parse(out.read_text(encoding='utf-8', errors='replace'))
+        source.unlink()
+        out.unlink()
+        return parsed
+    listed = sorted(headers)
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        parsed = list(pool.map(one, enumerate(listed)))
+    return dict(zip(listed, parsed))
+
+
+def feature_values(toolchain: Toolchain, arch: str, language: str, work: pathlib.Path, names: Iterable[str]) -> dict:
+    """{name: its value, '' when defined empty, None when undefined} after <sys/cdefs.h> and
+    <Availability.h>, as the variant compiles: a name is a macro, or a `__has_feature(...)` test
+    (its value 0 or 1)."""
+    names = list(names)
+    lines = ['#include <sys/cdefs.h>', '#include <Availability.h>']
+    for index, name in enumerate(names):
+        if '(' in name or name == '__has_ptrcheck':
+            lines += ['#if %s' % name, 'stxmac_feature %d 1' % index, '#else', 'stxmac_feature %d 0' % index, '#endif']
+        else:
+            lines += ['#ifdef %s' % name, 'stxmac_feature %d = %s' % (index, name), '#endif']
+    source = work / ('features-%s-%s.mm' % (arch, language))
+    source.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    result = run([toolchain.clangxx] + toolchain.compile_flags(arch, language) + ['-E', '-P', str(source)])
+    source.unlink()
+    found = {name: None for name in names}
+    for line in result.stdout.decode('utf-8', 'replace').splitlines():
+        match = re.match(r'^stxmac_feature (\d+) (=\s*)?(.*)$', line.strip())
+        if match:
+            found[names[int(match.group(1))]] = ' '.join(match.group(3).split())
+    return found
 
 
 def failing_lines(stderr: str, source_name: str) -> set:
