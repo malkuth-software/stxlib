@@ -284,6 +284,12 @@ def first_cmake_error(log):
     return tail[0][:400]
 
 
+def expand(text, environment):
+    """$NAME and ${NAME} from the environment the builds are configured in (not this process's)."""
+    return re.sub(r'\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))',
+                  lambda match: environment.get(match.group(1) or match.group(2), ''), text)
+
+
 def configure(spec, out, root, environment=None, run=subprocess.run):
     """Configures each build of the spec under out/<label>; returns the results (builds.json)."""
     environment = dict(os.environ if environment is None else environment)
@@ -304,10 +310,10 @@ def configure(spec, out, root, environment=None, run=subprocess.run):
             command = ['cmake', '-S', root, '-B', directory, '-G', 'Ninja', '-DCMAKE_EXPORT_COMPILE_COMMANDS=ON']
             if toolchain_path:
                 command.append(f'-DCMAKE_TOOLCHAIN_FILE={toolchain_path}')
-            command += [os.path.expandvars(argument) for argument in build.get('cmake', [])]
+            command += [expand(argument, environment) for argument in build.get('cmake', [])]
             shell = build.get('environment_script')
             if shell:
-                script = os.path.expandvars(shell)
+                script = expand(shell, environment)
                 command = ['bash', '-c', '. "$0" > /dev/null && exec "$@"', script] + command
             completed = run(command, capture_output=True, text=True, check=False, env=environment)
             log = (completed.stdout or '') + (completed.stderr or '')

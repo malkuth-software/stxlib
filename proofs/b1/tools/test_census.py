@@ -456,6 +456,35 @@ endif()
             written = json.loads(pathlib.Path(folder, 'out', 'builds.json').read_text(encoding='utf-8'))
             self.assertEqual(written, results)
 
+    def test_a_builds_inputs_reach_its_configure(self):
+        # The macOS build names STXMAC_RUNTIMES_PREFIX in its arguments: the value is the one the
+        # configure is given, not this process's (the control: unset, the build is not configured).
+        import census_builds
+        spec = json.loads(pathlib.Path(os.path.dirname(os.path.abspath(__file__)), 'census_builds.json').read_text(
+            encoding='utf-8'))
+        macos = [build for build in spec['builds'] if build['label'] == 'macos-arm64']
+        self.assertEqual(len(macos), 1)
+        with tempfile.TemporaryDirectory() as folder:
+            commands = []
+
+            def run(command, **_):
+                commands.append(command)
+                directory = command[command.index('-B') + 1]
+                os.makedirs(directory, exist_ok=True)
+                pathlib.Path(directory, 'compile_commands.json').write_text('[]', encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+            root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+            with contextlib.redirect_stdout(io.StringIO()):
+                given = census_builds.configure({'builds': macos}, os.path.join(folder, 'out'), root,
+                                                {'STXMAC_RUNTIMES_PREFIX': '/runtimes/macos'}, run)
+                missing = census_builds.configure({'builds': macos}, os.path.join(folder, 'out2'), root, {}, run)
+            self.assertTrue(given[0]['configured'], given)
+            self.assertIn('-DSTXMAC_RUNTIMES_PREFIX=/runtimes/macos', commands[0])
+            self.assertTrue(any(argument.endswith('cmake/macos-from-linux.cmake') for argument in commands[0]))
+            self.assertEqual(len(commands), 1)
+            self.assertFalse(missing[0]['configured'])
+            self.assertIn('STXMAC_RUNTIMES_PREFIX is not set', missing[0]['reason'])
+
 
 if __name__ == '__main__':
     unittest.main()
