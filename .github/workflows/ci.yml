@@ -365,8 +365,10 @@ jobs:
     # configure (Linux x64 with the tests, and the web) export their
     # compile_commands.json, a source takes its own entry's flags (the SIMD
     # kernels their -m flags, the web its em++), a header those of a source
-    # whose preprocessing reaches it, and a file no configured build compiles
-    # is a census error saying so. The macOS API tree is censused with the
+    # whose preprocessing reaches it. A file no configured build compiles is
+    # reported as not configurable here when CMake's text selects it only for
+    # builds that could not be configured (census_builds.py), and is a census
+    # error otherwise. The macOS API tree is censused with the
     # flags cmake/macos-from-linux.cmake gives its consumers. Every failing
     # file prints its first error (file:line: message) in the log; the
     # per-file JSON is in the census-tree artifact.
@@ -435,23 +437,18 @@ jobs:
             git -C "$EMSDK_DIR" checkout --quiet "$VERSION"
             (cd "$EMSDK_DIR" && ./emsdk install "$VERSION" && ./emsdk activate "$VERSION")
           fi
-      # Configured, not built: only their compile_commands.json is read. A
-      # build that does not configure is a warning here, and every file only
-      # it compiles becomes a census error naming the builds that did.
+      # Configured, not built: only their compile_commands.json is read
+      # (proofs/b1/tools/census_builds.json). A build whose input this host
+      # lacks (the macOS runtimes, the Windows own runtime, the FreeBSD and
+      # Haiku toolchain files) or whose configure fails is recorded with the
+      # reason; its files are reported as not configurable here and do not
+      # fail the census (owner, 2026-12-25: "Report, don't fail").
       - name: Configure the builds the census reads
         env:
           STXLIB_EMSDK: ${{ runner.temp }}/emsdk
         run: |
-          libcxx=-stdlib=libc++
-          cmake -S . -B "$RUNNER_TEMP/census-linux-x64" -G Ninja -DCMAKE_BUILD_TYPE=Debug -DSTXLIB_TESTS=ON \
-            -DCMAKE_EXPORT_COMPILE_COMMANDS=ON -DCMAKE_CXX_FLAGS=$libcxx -DCMAKE_EXE_LINKER_FLAGS=$libcxx \
-            -DCMAKE_SHARED_LINKER_FLAGS=$libcxx > "$RUNNER_TEMP/census-configure-linux-x64.log" 2>&1 \
-            || { echo "::warning::the census's Linux x64 build did not configure"; tail -20 "$RUNNER_TEMP/census-configure-linux-x64.log"; }
-          ( . "$STXLIB_EMSDK/emsdk_env.sh" > /dev/null &&
-            cmake -S . -B "$RUNNER_TEMP/census-web" -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTXLIB_TESTS=ON \
-              -DCMAKE_TOOLCHAIN_FILE=cmake/emscripten.cmake -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
-              > "$RUNNER_TEMP/census-configure-web.log" 2>&1 ) \
-            || { echo "::warning::the census's web build did not configure"; tail -20 "$RUNNER_TEMP/census-configure-web.log"; }
+          python3 -B proofs/b1/tools/census_builds.py configure --spec proofs/b1/tools/census_builds.json \
+            --out "$RUNNER_TEMP/census-builds" --root "$GITHUB_WORKSPACE"
       - name: Census (tree)
         env:
           STXLIB_EMSDK: ${{ runner.temp }}/emsdk
@@ -465,10 +462,9 @@ jobs:
           # so its calls do not compile here. No FreeBSD census host exists yet.
           python3 proofs/b1/tools/census.py --sources "$RUNNER_TEMP/sources.json" --out "$RUNNER_TEMP/census" \
             --source stxlib --tree --exclude src/hosted/windows,src/hosted/freebsd/audio_oss_freebsd.cpp \
-            --compile-commands "linux-x64=$RUNNER_TEMP/census-linux-x64/compile_commands.json" \
-            --compile-commands "web=$RUNNER_TEMP/census-web/compile_commands.json" \
+            --builds "$RUNNER_TEMP/census-builds/builds.json" \
             --clang clang++-23 --fail-on-error > "$RUNNER_TEMP/census.log" 2>&1 || status=$?
-          grep '^not censused: \|^census: ' "$RUNNER_TEMP/census.log" || true
+          grep '^not censused: \|^not configurable here\|^census: ' "$RUNNER_TEMP/census.log" || true
           tail -1 "$RUNNER_TEMP/census.log"
           # The summary holds counts and failures; the full table (one line
           # per file, over the summary's 1024k once the macOS declarations
@@ -480,6 +476,8 @@ jobs:
             echo "errors: $(grep -c '  error: ' "$RUNNER_TEMP/census/census/summary.txt" || true)"
             grep '^not censused: ' "$RUNNER_TEMP/census.log" | head -100 | cut -c1-400 || true
             grep '^not censused (' "$RUNNER_TEMP/census.log" | cut -c1-4000 || true
+            echo "not configurable here (reported, not failed): $(grep -c '^not configurable here: ' "$RUNNER_TEMP/census.log" || true)"
+            grep '^not configurable here: ' "$RUNNER_TEMP/census.log" | head -100 | cut -c1-400 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
@@ -492,7 +490,8 @@ jobs:
             ${{ runner.temp }}/census/census/summary.txt
             ${{ runner.temp }}/census/census/*.json
             ${{ runner.temp }}/census.log
-            ${{ runner.temp }}/census-configure-*.log
+            ${{ runner.temp }}/census-builds/builds.json
+            ${{ runner.temp }}/census-builds/*.configure.log
           retention-days: 7
   web:
     needs: coverage
