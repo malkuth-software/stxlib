@@ -1772,7 +1772,7 @@ class Run:
             emitter.build()
             gaps.update('%s (%s %s)' % (line, arch, language)
                         for line in drop_unready_macros(emitter.blocks, self.extra_macros))
-            self.resolve_expansions((arch, language), emitter.blocks)
+            self.resolve_expansions((arch, language), emitter.blocks, sites)
             variant_blocks[(arch, language)] = emitter.blocks
             gaps.update(emitter.gaps)
         self.report.extend(sorted(gaps))
@@ -1814,17 +1814,27 @@ class Run:
                 emit.check_text(text)
         return files
 
-    def resolve_expansions(self, variant: tuple, blocks: dict) -> None:
-        """Each expansion form's names, reached: the block of each becomes a dependency. A target
-        that names what we do not declare fails the run; such a support macro is left out."""
+    def resolve_expansions(self, variant: tuple, blocks: dict, sites: Optional[dict] = None) -> None:
+        """Each expansion form's names, reached: the block of each becomes a dependency. An SDK
+        macro a form leaves that no block writes is written as a support macro in the same form
+        (expansion.resolve_with_support). A target that names a non-macro we do not declare fails
+        the run; such a support macro is left out."""
         import expansion
         keys = expansion.block_keys(blocks)
         words = expansion.declared_words(blocks)
+        listing = self.umbrella_listing(variant)
+
+        def definition(name: str):
+            digest = listing.final.get(name)
+            return None if digest is None else listing.bodies.get(digest)
+        expander = expansion.Expander(definition, lambda name: name in keys, lambda prefix, suffix: [])
+        added: dict = {}
         for name, (_, names) in sorted(self.__dict__.get('expansions', {}).get(variant, {}).items()):
             block = blocks.get(('form', name))
             if block is None:
                 continue
-            deps, missing = expansion.resolve([item for item in names if item != name], keys, words)
+            deps, missing = expansion.resolve_with_support([item for item in names if item != name], keys, words,
+                                                           expander, added)
             if missing and name in self.expansion_support:
                 self.report.append('macro %s on %s %s: a support macro naming %s, which we do not declare; left out'
                                    % (name, variant[0], variant[1], ', '.join(missing)))
@@ -1834,6 +1844,11 @@ class Run:
                 self.form_failures.append('macro %s on %s %s: its expansion form names %s, which we do not declare'
                                           % (name, variant[0], variant[1], ', '.join(missing)))
             block.deps |= deps
+        for name, (text, deps) in sorted(added.items()):
+            domain = model_module.domain_of(self.macro_info[name]['file']) if name in self.macro_info else 'system'
+            block = emit.Block('form', name, text, deps, domain, sites=(sites or {}).get(name, []), definition=True)
+            block.deps.discard(block.key)
+            blocks[block.key] = block
 
     def unformed_macros(self, variant_blocks: dict) -> list:
         """The SDK macros our sources name (roots.txt) that no variant writes in a form of ours (Q9):

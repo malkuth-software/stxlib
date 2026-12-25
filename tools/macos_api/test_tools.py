@@ -1335,6 +1335,29 @@ class ExpansionTests(unittest.TestCase):
         with self.assertRaises(expansion.Failure):
             self.expander(definitions).form('USE')
 
+    def test_an_sdk_macro_left_in_a_form_is_written_as_support(self):
+        # gen20: AVAILABLE_MAC_OS_X_VERSION_10_6_AND_LATER left __IPHONE_NA (an integer macro, the
+        # argument of a macro we write) as a name, and failed for want of a declaration. Every SDK
+        # macro left is written in our form; the negative control: a non-macro we do not declare
+        # still fails, also through a support macro.
+        import expansion
+        definitions = {'AVAILABLE': ('', 'STARTING(__MAC_10_6, COMPAT)'), 'STARTING': ('(_osx,_ios)', 'X##_osx'),
+                       'COMPAT': ('', 'NA'), 'NA': ('', '99999'), '__MAC_10_6': ('', '1060'),
+                       'HOLDS': ('', '(NA + undeclared_thing)'), 'USES': ('', 'HOLDS')}
+        written = {'STARTING'}
+        expander = self.expander(definitions, written=written)
+        text, names = expander.form('AVAILABLE')
+        self.assertEqual(text, '#define AVAILABLE STARTING ( 1060 , 99999 )')
+        keys = {'STARTING': {('form', 'STARTING')}}
+        late = expansion.Expander(lambda name: definitions.get(name), lambda name: name in keys, lambda p, s: [])
+        added = {}
+        deps, missing = expansion.resolve_with_support(['NA', 'STARTING'], keys, lambda name: set(), late, added)
+        self.assertEqual((deps, missing), ({('form', 'NA'), ('form', 'STARTING')}, []))
+        self.assertEqual(added, {'NA': ('#define NA 99999', set())})
+        deps, missing = expansion.resolve_with_support(['USES_NAME', 'HOLDS'], keys, lambda name: set(), late, added)
+        self.assertEqual(missing, ['USES_NAME', 'undeclared_thing'])
+        self.assertIn(('form', 'HOLDS'), deps)
+
     def test_h_a_guard_our_sources_name_is_the_fragments_guard(self):
         # _SYS_PARAM_H_: our sources test it; the fragment of sys/param.h defines it under that name.
         # The negative control: a guard no source names is not written.

@@ -258,3 +258,36 @@ def declared_words(blocks: dict, kinds: Optional[set] = None) -> Callable:
             for word in set(re.findall(r'[A-Za-z_][A-Za-z0-9_]*', block.text)):
                 index.setdefault(word, set()).add(key)
     return lambda name: index.get(name, set())
+
+
+def resolve_with_support(names: Iterable[str], keys: dict, words: Callable, expander: 'Expander',
+                         added: dict) -> tuple:
+    """`resolve`, where an SDK macro left in a form (one no block of ours writes: a name a paste or
+    an unexpanded argument leaves, or a macro whose block a variant does not write) is never a
+    failure by itself: it is written as a support macro in this same form (an integer macro as
+    its value), and its own names resolved the same way. `added` collects {name: (text, deps)};
+    the names returned missing are non-macros we do not declare, through any support macro."""
+    deps, missing = resolve(names, keys, words)
+    still = []
+    for name in missing:
+        if name in added:
+            deps.add(('form', name))
+            continue
+        if expander.definition(name) is None:
+            still.append(name)
+            continue
+        before = set(expander.support)
+        try:
+            text, used = expander.form(name)
+        except Failure:
+            still.append(name)
+            continue
+        added[name] = (text, set())
+        keys[name] = {('form', name)}
+        formed = sorted(set(expander.support) - before)
+        sub_deps, sub_missing = resolve_with_support([item for item in used + formed if item != name], keys, words,
+                                                     expander, added)
+        added[name] = (text, sub_deps)
+        still += [item for item in sub_missing if item not in still]
+        deps.add(('form', name))
+    return deps, still
