@@ -707,7 +707,7 @@ SDK = '/sdk/usr/include/'
 def listing_text(tree: tuple) -> str:
     """A `-E -dD -dI` listing of a unit that includes one header. `tree` is (path, items); an item is
     ('include', spelled, subtree or None for a skipped file), ('define', name, body), ('code',) or
-    ('blank',), a line that produces nothing:
+    ('blank',), a line that produces nothing, or ('undef', name):
     each item stands on its own line, numbered from 1 in its file."""
     lines = ['# 1 "/w/listing.mm"', '# 1 "<built-in>" 1', '# 1 "<built-in>" 3', '# 1 "<command line>" 1',
              '# 1 "<built-in>" 2', '# 1 "/w/listing.mm" 2']
@@ -724,6 +724,8 @@ def listing_text(tree: tuple) -> str:
                 lines.append('#define %s %s' % (item[1], item[2]))
             elif item[0] == 'blank':
                 lines.append('')
+            elif item[0] == 'undef':
+                lines.append('#undef %s' % item[1])
             else:
                 lines.append('int stxmac_code;')
 
@@ -766,8 +768,10 @@ def visible(files: dict, path: str) -> set:
 def preprocessed(files: dict, path: str, defined: Optional[set] = None) -> str:
     """The text a unit that includes `path` reads, with the #ifdef/#ifndef conditions on macros
     evaluated in reading order as the preprocessor does (a variant's `#if`/`#elif` takes its first
-    branch; __cplusplus is undefined)."""
+    branch; __cplusplus is undefined). A macro defined again otherwise, with no #undef between,
+    fails as the compiler's redefinition does. The macros in force end the text as `= name text`."""
     defined = set(defined or ())
+    values: dict = {}
     seen: set = set()
     out: list = []
     stack: list = []  # [active, a branch taken]
@@ -796,13 +800,21 @@ def preprocessed(files: dict, path: str, defined: Optional[set] = None) -> str:
             elif not active():
                 continue
             elif head == '#define':
-                defined.add(word[1])
+                name = word[1].split('(')[0]
+                text = ' '.join(word[1:])
+                if name in values and values[name] != text:
+                    raise AssertionError('%s redefined: %s, then %s' % (name, values[name], text))
+                defined.add(name)
+                values[name] = text
+            elif head == '#undef':
+                defined.discard(word[1])
+                values.pop(word[1], None)
             elif head == '#include':
                 read('include/' + word[1].strip('<>'))
             else:
                 out.append(line)
     read(path)
-    return '\n'.join(out)
+    return '\n'.join(out + ['= %s' % text for name, text in sorted(values.items())])
 
 
 class FragmentTests(unittest.TestCase):
@@ -1247,6 +1259,97 @@ class FragmentTests(unittest.TestCase):
         self.assertEqual(len(fragments.repeat_failures({block.key: block}, guarded, fragments.Graph())), 1)
         graph.conditions = {(two, 'define', (9, 'MB_CUR_MAX')): ('ifndef', '_XLOCALE_H_')}
         self.assertEqual(len(fragments.repeat_failures({block.key: block}, guarded, graph)), 1)
+
+    # --- a macro the SDK defines in two ways -------------------------------------------------------
+    def mb_cur_max(self, undef: bool = True):
+        """_stdlib.h: `extern int __mb_cur_max;` and `#define MB_CUR_MAX __mb_cur_max` under its own
+        #ifndef; _mb_cur_max.h (which xlocale.h reaches): ___mb_cur_max, then `#undef MB_CUR_MAX`
+        and `#define MB_CUR_MAX (___mb_cur_max())`."""
+        import fragments
+        stdlib = (SDK + '_stdlib.h', [('define', '_STDLIB_H_', ''), ('code',), ('define', 'MB_CUR_MAX', '__mb_cur_max')])
+        maximum = (SDK + '_mb_cur_max.h', [('define', '__MB_CUR_MAX_H_', ''), ('code',)] +
+                   ([('undef', 'MB_CUR_MAX')] if undef else [('blank',)]) +
+                   [('define', 'MB_CUR_MAX', '(___mb_cur_max())')])
+        graph = fragments.build_graph({'stdlib.h': fragments.parse_listing(listing_text(stdlib)),
+                                       'xlocale.h': fragments.parse_listing(listing_text(maximum))})
+        built = model.Model()
+        built.add({'kind': 'VarDecl', 'name': '__mb_cur_max', 'type': {'qualType': 'int'}, 'storageClass': 'extern'},
+                  stdlib[0], 2)
+        built.add({'kind': 'FunctionDecl', 'name': '___mb_cur_max', 'type': {'qualType': 'int (void)'}}, maximum[0], 2)
+        variant = emit.VARIANTS[0]
+        blocks = emitted(built, {'__mb_cur_max', '___mb_cur_max'})[variant]
+        form = emit.Block('form', 'MB_CUR_MAX', '#define MB_CUR_MAX ((size_t)___mb_cur_max())',
+                          {('function', '___mb_cur_max')}, sites=fragments.macro_sites(graph)['MB_CUR_MAX'])
+        blocks[form.key] = form
+        run = generate.Run.__new__(generate.Run)
+        run.graphs = {variant: graph}
+        run.models = {variant: built}
+        final = fragments.Listing()
+        final.final = {'MB_CUR_MAX': mock_hash('(___mb_cur_max())')}
+        run.umbrella_listing = lambda wanted: final
+        guarded = {('MB_CUR_MAX', stdlib[0]): True, ('MB_CUR_MAX', maximum[0]): False}
+        self.assertEqual(run.macro_site_texts(variant, blocks, guarded), [])
+        graphs = {each: graph for each in emit.VARIANTS}
+        files, placed, keep = fragments.render(graphs, {each: blocks for each in emit.VARIANTS})
+        for header in ('stdlib.h', 'xlocale.h'):
+            files['include/' + header] = fragments.wrapper_text(header, graphs, keep)
+        files['include/forward.h'] = '#include <stdlib.h>\n#include <xlocale.h>\n'
+        files['include/backward.h'] = '#include <xlocale.h>\n#include <stdlib.h>\n'
+        return graph, blocks, guarded, placed, files
+
+    def test_a_definition_after_the_sdks_undef_replaces_another_in_every_order(self):
+        import fragments
+        graph, blocks, guarded, placed, files = self.mb_cur_max()
+        self.assertIn('#ifndef MB_CUR_MAX\n#define MB_CUR_MAX __mb_cur_max\n#endif',
+                      files['include/stxmac/sdk/include/_stdlib.h'])
+        self.assertIn('#undef MB_CUR_MAX\n#define MB_CUR_MAX ((size_t)___mb_cur_max())',
+                      files['include/stxmac/sdk/include/_mb_cur_max.h'])
+        self.assertEqual(fragments.repeat_failures(blocks, guarded, graph), [])
+        self.assertEqual(fragments.reach_failures(graph, placed[emit.VARIANTS[0]], blocks, ['stdlib.h', 'xlocale.h']), [])
+        # As the SDK: the variable alone, the function after xlocale.h in either order.
+        self.assertIn('= MB_CUR_MAX __mb_cur_max', preprocessed(files, 'include/stdlib.h'))
+        for unit in ('include/forward.h', 'include/backward.h'):
+            self.assertIn('= MB_CUR_MAX ((size_t)___mb_cur_max())', preprocessed(files, unit))
+        # The negative control: the same redefinition without the #undef fails the guard, and the
+        # text it would write redefines the macro.
+        graph, blocks, guarded, placed, files = self.mb_cur_max(undef=False)
+        self.assertEqual(fragments.repeat_failures(blocks, guarded, graph),
+                         ['macro MB_CUR_MAX: defined differently in include/_mb_cur_max.h, include/_stdlib.h',
+                          'macro MB_CUR_MAX: defined in include/_mb_cur_max.h, include/_stdlib.h, without an #ifndef '
+                          'guard in include/_mb_cur_max.h'])
+        with self.assertRaises(AssertionError):
+            preprocessed(files, 'include/forward.h')
+
+    def test_what_a_macros_own_ifndef_holds_is_written_under_it(self):
+        # _stdlib.h line 2, `extern int __mb_cur_max;`, stands under `#ifndef MB_CUR_MAX`: it is read
+        # alone and not after _mb_cur_max.h. The macro's own #ifndef decides it; no header's guard does.
+        import fragments
+        maximum = (SDK + '_mb_cur_max.h', [('define', '__MB_CUR_MAX_H_', ''), ('define', 'MB_CUR_MAX', '(m())')])
+
+        def stdlib(macros):
+            body = [('blank',), ('blank',)] if 'MB_CUR_MAX' in macros else \
+                [('code',), ('define', 'MB_CUR_MAX', '__mb_cur_max')]
+            return (SDK + '_stdlib.h', [('define', '_STDLIB_H_', '')] + body)
+        umbrella = ('/w/umbrella.h', [('include', 'xlocale.h', maximum), ('include', 'stdlib.h', stdlib({'MB_CUR_MAX'}))])
+        graph = self.order_case({'stdlib.h': stdlib(set()), 'xlocale.h': maximum}, umbrella,
+                                lambda header, macros: stdlib(macros))
+        self.assertEqual(graph.cases, [])
+        self.assertEqual(graph.conditions, {(SDK + '_stdlib.h', 'line', 2): ('ifndef', 'MB_CUR_MAX')})
+        self.assertEqual((graph.own, graph.guards), ({'MB_CUR_MAX'}, {}))
+        self.assertEqual(fragments.guard_failures({}, {emit.VARIANTS[0]: graph}), [])
+        # The negative control: a header guard tested in the same way needs its holder's definition.
+        graph.own = set()
+        self.assertEqual(fragments.guard_failures({}, {emit.VARIANTS[0]: graph}),
+                         ['condition on MB_CUR_MAX: no header of ours holds it as its guard'])
+
+    def test_the_readme_names_the_configuration_it_holds_for(self):
+        features = {'arm64 objc': {'_USE_EXTENDED_LOCALES_': None, '__DARWIN_C_LEVEL': '900000L'},
+                    'arm64 plain': {'_USE_EXTENDED_LOCALES_': None, '__DARWIN_C_LEVEL': '900000L'}}
+        text = generate.readme_text(features, {'sdk': '15', 'architectures': ['arm64', 'x86_64'],
+                                               'minimum_macos': '14.0'})
+        self.assertIn('| `_USE_EXTENDED_LOCALES_` | undefined | undefined |', text)
+        self.assertIn('| `__DARWIN_C_LEVEL` | `900000L` | `900000L` |', text)
+        self.assertIn('is outside what this tree describes', text)
 
     def test_lines_follow_elided_locations(self):
         nodes = [{'id': '0x2', 'kind': 'TypedefDecl', 'name': 'a_t', 'type': {'qualType': 'int'},

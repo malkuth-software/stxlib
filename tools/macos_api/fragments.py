@@ -38,6 +38,7 @@ import emit
 import model as model_module
 
 LINE_MARKER = re.compile(r'^# (\d+) "((?:[^"\\]|\\.)*)"((?: \d+)*)\s*$')
+UNDEF = re.compile(r'^#undef ([A-Za-z_][A-Za-z0-9_]*)\s*$')
 DEFINE = re.compile(r'^#define ([A-Za-z_][A-Za-z0-9_]*)(\([^)]*\))?(?:\s(.*))?$')
 DIRECTIVE = re.compile(r'^#(include|import|include_next|__include_macros) ([<"])(.*)[>"] /\* clang -E -dI \*/\s*$')
 RESOURCE = re.compile(r'/lib/clang/[^/]+/include/(.*)$')
@@ -69,6 +70,11 @@ class Listing:
         # Where in the run each file was first entered and each macro first defined (output lines).
         self.enter_seq: dict[str, int] = {}
         self.define_seq: dict[str, int] = {}
+        # {file: [(line, macro)]}: the #undef lines; {body hash: (parameters, body)}: each
+        # definition's text; {macro: body hash}: the definition in force at the end of the run.
+        self.undefs: dict[str, list] = {}
+        self.bodies: dict[str, tuple] = {}
+        self.final: dict[str, str] = {}
 
 
 def parse_listing(text: str) -> Listing:
@@ -119,6 +125,14 @@ def parse_listing(text: str) -> Listing:
                 if item not in defines:
                     defines.append(item)
                 listing.define_seq.setdefault(define.group(1), sequence)
+                listing.bodies.setdefault(item[2], (define.group(2) or '', ' '.join((define.group(3) or '').split())))
+                listing.final[item[1]] = item[2]
+            elif UNDEF.match(raw):
+                name = UNDEF.match(raw).group(1)
+                undefs = listing.undefs.setdefault(file, [])
+                if (line, name) not in undefs:
+                    undefs.append((line, name))
+                listing.final.pop(name, None)
             elif not raw.startswith('#'):
                 listing.lines.setdefault(file, set()).add(line)
         line += 1
@@ -151,6 +165,11 @@ class Graph:
         self.conditions: dict[tuple, tuple] = {}
         self.guards: dict[str, str] = {}
         self.cases: list[str] = []
+        # Macros a condition tests that are no header's guard: the macro's own #ifndef around what
+        # its definition comes with (_stdlib.h's `extern int __mb_cur_max;` under `#ifndef MB_CUR_MAX`).
+        self.own: set = set()
+        self.undefs: dict[str, list] = {}
+        self.bodies: dict[str, tuple] = {}
 
     def resolve(self, spelled: str, angled: bool, file: str, directive: str, target: Optional[str]) -> Optional[str]:
         target = target or self.learned.get(include_key(spelled, angled, file, directive))
@@ -187,6 +206,11 @@ def canonical_listing(listing: Listing, canonical: Callable) -> Listing:
             result.entered.append(canonical(file))
             result.enter_seq[canonical(file)] = listing.enter_seq.get(file, 0)
     result.define_seq = dict(listing.define_seq)
+    result.bodies = dict(listing.bodies)
+    result.final = dict(listing.final)
+    for file, undefs in listing.undefs.items():
+        merged = result.undefs.setdefault(canonical(file), [])
+        merged.extend(item for item in undefs if item not in merged)
     for file, lines in listing.lines.items():
         result.lines.setdefault(canonical(file), set()).update(lines)
     for file, entries in listing.includes.items():
@@ -241,9 +265,11 @@ def build_graph(listings: dict, locate: Optional[Callable] = None, canonical: Op
                 if (line, target) not in edges:
                     edges.append((line, target))
             defines = list(listing.defines.get(file, []))
+            graph.bodies.update(listing.bodies)
             if file not in graph.includes:
                 graph.includes[file] = edges
                 graph.defines[file] = defines
+                graph.undefs[file] = list(listing.undefs.get(file, []))
                 graph.supplier[file] = header
             elif [target for _, target in graph.includes[file]] != [target for _, target in edges]:
                 graph.notes.append('header %s: includes other headers under %s than under %s'
@@ -345,6 +371,8 @@ def order_conditions(graph: Graph, umbrella: Listing, probe: Callable, verify: C
         if file not in graph.includes and (model_module.header_name(file) or resource_name(file)):
             graph.includes[file] = sorted(key for kind, key in graph.items(umbrella, file) if kind == 'include')
             graph.defines[file] = list(umbrella.defines.get(file, []))
+            graph.undefs[file] = list(umbrella.undefs.get(file, []))
+    graph.bodies.update(umbrella.bodies)
     for file in list(umbrella.entered):
         header = graph.supplier.get(file)
         if header is None or not model_module.header_name(file):
@@ -360,8 +388,12 @@ def order_conditions(graph: Graph, umbrella: Listing, probe: Callable, verify: C
         candidates = sorted({candidates_of[other] for other in umbrella.entered
                              if umbrella.enter_seq.get(other, 0) < before and other not in alone.enter_seq
                              and other in candidates_of and other != file})
+        # The macros this file defines in one order and not the other: a macro's own #ifndef may
+        # hold more than its definition.
         for macro in candidates:
             holders.setdefault(macro, next(other for other in umbrella.entered if candidates_of.get(other) == macro))
+        own = sorted({key[1] for kind, key in (in_umbrella ^ in_alone) if kind == 'define'} - set(candidates))
+        candidates = sorted(set(candidates) | set(own))
         for items, wanted in ((positive, True), (negative, False)):
             if not items:
                 continue
@@ -375,6 +407,12 @@ def order_conditions(graph: Graph, umbrella: Listing, probe: Callable, verify: C
                                    % (describe(item), label(file), header,
                                       'only after other headers' if wanted else 'only when read alone', reason))
             for item, macro in sorted(decided.items()):
+                if macro in own:
+                    if item[0] == 'define' and item[1][1] == macro:
+                        continue  # the macro's own #ifndef: a repeat, which the macro guards judge
+                    graph.conditions[(file,) + item] = ('ifdef' if wanted else 'ifndef', macro)
+                    graph.own.add(macro)
+                    continue
                 holder = holders[macro]
                 if (holder, macro) not in verified:
                     verified[(holder, macro)] = verify(holder, macro)
@@ -443,6 +481,15 @@ def exclusive(first: tuple, second: tuple, graph: Graph) -> bool:
     return bool(cond_a and cond_b and cond_a[1] == cond_b[1] and {cond_a[0], cond_b[0]} == {'ifdef', 'ifndef'})
 
 
+def undef_site(graph: Graph, name: str, file: str, line: int) -> bool:
+    """Whether a definition of `name` at `line` of `file` follows the SDK's `#undef name` in that
+    file, with no definition of it between (_mb_cur_max.h: `#undef MB_CUR_MAX` then its own)."""
+    undone = [at for at, macro in graph.undefs.get(file, []) if macro == name and at < line]
+    if not undone:
+        return False
+    return not any(macro == name and max(undone) < at < line for at, macro, _ in graph.defines.get(file, []))
+
+
 def site_condition(graph: Graph, block: emit.Block, file: str, line: int) -> Optional[tuple]:
     if block.kind in MACRO_KINDS:
         return graph.condition(file, 'define', (line, block.name))
@@ -454,7 +501,7 @@ def guard_failures(files: dict, graphs: dict) -> list:
     written: the condition then holds whatever the order a unit includes them in."""
     failures = set()
     for variant, graph in graphs.items():
-        tested = {condition[1] for condition in graph.conditions.values()}
+        tested = {condition[1] for condition in graph.conditions.values()} - graph.own
         for macro in sorted(tested):
             holders = [file for file, guard in graph.guards.items() if guard == macro]
             if not holders:
@@ -548,9 +595,14 @@ def repeat_failures(blocks: dict, guarded: dict, graph: Optional[Graph] = None) 
         if block.kind in MACRO_KINDS:
             if apart:
                 continue
-            if len(signatures) > 1:
+            # A definition after the SDK's own #undef replaces the one before it; one under its own
+            # #ifndef is skipped. Different definitions hold when one replaces and every one is
+            # either: then whatever the order, none redefines another.
+            undone = {file for file in files if undef_site(graph, block.name, file, first_sites(block)[file][0])}
+            safe = all(file in undone or guarded.get((block.name, file)) for file in files)
+            if len(signatures) > 1 and not (undone and safe):
                 failures.append('macro %s: defined differently in %s' % (block.name, where))
-            unguarded = [label(file) for file in files if not guarded.get((block.name, file))]
+            unguarded = [label(file) for file in files if not guarded.get((block.name, file)) and file not in undone]
             if unguarded:
                 failures.append('macro %s: defined in %s, without an #ifndef guard in %s'
                                 % (block.name, where, ', '.join(unguarded)))
@@ -597,7 +649,10 @@ def reach_failures(graph: Graph, items: dict, blocks: dict, headers: Iterable[st
                     continue
                 block = blocks[value]
                 if block.kind in MACRO_KINDS:
-                    deferred.append(value)
+                    if (file, line) in block.site_guarded and block.name in defined:
+                        continue  # under its own #ifndef, after another definition
+                    defined.add(block.name)
+                    deferred.append((value, file, line))
                 else:
                     for dep in sorted(block.site_deps.get((file, line), block.deps)):
                         if known(dep) and not met(dep, declared):
@@ -606,8 +661,8 @@ def reach_failures(graph: Graph, items: dict, blocks: dict, headers: Iterable[st
                 declared.add(value)
 
         visit(root)
-        for value in deferred:
-            for dep in sorted(blocks[value].deps):
+        for value, file, line in deferred:
+            for dep in sorted(blocks[value].site_deps.get((file, line), blocks[value].deps)):
                 if known(dep) and not met(dep, declared):
                     failures.add('%s %s needs %s %s, which <%s> does not declare'
                                  % (blocks[value].kind, blocks[value].name, dep[0], dep[1], header))

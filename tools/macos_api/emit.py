@@ -60,6 +60,8 @@ class Block:
         # `typedef unsigned char Byte;` beside MacTypes.h's UInt8), under an exclusive condition.
         self.site_texts: dict = {}
         self.site_deps: dict = {}
+        # {(file, line)}: a macro's sites that stand under its own #ifndef in our text too.
+        self.site_guarded: set = set()
 
     @property
     def key(self) -> tuple:

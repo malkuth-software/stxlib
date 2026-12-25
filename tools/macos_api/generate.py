@@ -34,7 +34,10 @@ read (probes.py). Outputs, under `src/hosted/macos/api/`:
 - `facts.json`: the observations themselves (values, spellings, install
   names, method encodings);
 - `GENERATION.json`: the generation record (SDK version, generator commit,
-  command, triples, minimum macOS, input and output hashes);
+  command, triples, minimum macOS, the feature macros per variant, input and
+  output hashes);
+- `README.md`: the configuration the tree holds for (the feature macros at
+  our pinned values) and that any other is outside it;
 - `generated_report.txt`: what was asked for and not emitted.
 
 `include/stxmac/supplement.h` is hand-written: compiler glue (nil, YES and NO
@@ -591,10 +594,15 @@ class Run:
                 return False
             return holder in listing.enter_seq and not listing.lines.get(holder) and not listing.defines.get(holder)
 
-        fragments.order_conditions(graph, umbrella,
-                                   lambda header, macros: self.listing(arch, language, header,
-                                                                       ''.join('#define %s\n' % m for m in macros)),
-                                   verify, relevant)
+        def probe(header: str, macros: list):
+            # A body that names nothing: `#if FOO > 1` still reads (as 0 > 1).
+            try:
+                return self.listing(arch, language, header,
+                                    ''.join('#define %s stxmac_defined_first\n' % macro for macro in macros))
+            except probes.ProbeError:
+                return fragments.Listing()
+
+        fragments.order_conditions(graph, umbrella, probe, verify, relevant)
 
     def locate(self, spelled: str, angled: bool, includer: str, directive: str):
         """The SDK file a skipped directive names, by the SDK's search order: the includer's folder
@@ -823,6 +831,75 @@ class Run:
             self.report.append('%s probe on %s: %s does not compile' % (name, arch, statements[int(key)]))
         return [statements[int(key)] for key in sorted(kept)]
 
+    def umbrella_listing(self, variant: tuple):
+        return self.listing(variant[0], variant[1], str(self.umbrella))
+
+    def site_body_names(self, variant: tuple) -> set:
+        """The names the SDK's other definitions of our macros use (_stdlib.h's `#define MB_CUR_MAX
+        __mb_cur_max`, beside the one in force): written at their sites, they need what they name."""
+        graph = self.graphs[variant]
+        final = self.umbrella_listing(variant).final
+        names = set()
+        for name, sites in fragments.macro_sites(graph).items():
+            if name not in self.tokens:
+                continue
+            for _, _, digest in sites:
+                if digest != final.get(name) and digest in graph.bodies:
+                    parameters, body = graph.bodies[digest]
+                    names |= set(model_module.IDENTIFIER.findall(body)) - set(model_module.IDENTIFIER.findall(parameters))
+        return names
+
+    def macro_site_texts(self, variant: tuple, blocks: dict, guarded: dict) -> list:
+        """Each macro's text at each of its sites, as the SDK has it there: our text where the SDK's
+        definition is the one in force at the end of the umbrella (the one the probes observed),
+        the SDK's own definition elsewhere; `#undef` first where the SDK undefines it first, and
+        under its own `#ifndef` where the SDK has one and the definitions differ. Failures: a
+        definition that names what we do not declare."""
+        graph = self.graphs[variant]
+        model = self.models[variant]
+        final = self.umbrella_listing(variant).final
+        failures = []
+        for key, block in blocks.items():
+            if block.kind not in fragments.MACRO_KINDS:
+                continue
+            differ = len({site[2] for site in block.sites}) > 1
+            for file, line, digest in [site[:3] for site in block.sites]:
+                text, deps = block.text, None
+                if differ and digest != final.get(block.name):
+                    parameters, body = graph.bodies.get(digest, ('', ''))
+                    text = ('#define %s%s %s' % (block.name, parameters, body)).rstrip()
+                    deps = set()
+                    for word in sorted(set(model_module.IDENTIFIER.findall(body)) -
+                                       set(model_module.IDENTIFIER.findall(parameters)) - C_WORDS):
+                        found = [(kind, word) for kind, table in (('function', model.functions),
+                                                                   ('variable', model.variables),
+                                                                   ('typedef', model.typedefs)) if word in table]
+                        if found:
+                            deps |= set(found)
+                        elif ('macro-value', word) not in blocks and ('macro-symbol', word) not in blocks \
+                                and ('form', word) not in blocks:
+                            failures.append('macro %s at line %d of %s: the SDK\'s definition there names %s, '
+                                            'which we do not declare' % (block.name, line, fragments.label(file), word))
+                if fragments.undef_site(graph, block.name, file, line):
+                    text = '#undef %s\n%s' % (block.name, text)
+                elif differ and guarded.get((block.name, file)):
+                    text = '#ifndef %s\n%s\n#endif' % (block.name, text)
+                    block.site_guarded.add((file, line))
+                if text != block.text:
+                    block.site_texts[(file, line)] = text
+                if deps is not None:
+                    block.site_deps[(file, line)] = deps
+        return failures
+
+    def feature_macros(self) -> dict:
+        """{variant: {macro: value or None}}: the configuration macros the SDK's headers test, as our
+        pinned configuration sets them (no -D of ours): what the generated text holds for."""
+        found = {}
+        for arch, language in emit.VARIANTS:
+            found['%s %s' % (arch, language)] = probes.feature_values(self.toolchain, arch, language, self.work,
+                                                                       FEATURE_MACROS)
+        return found
+
     def extra_roots(self) -> set:
         """Names the macro classes and helpers reach: the variables an alias or address names, the
         function an lvalue calls, the records a member name lives in."""
@@ -870,7 +947,7 @@ class Run:
             if name in self.tokens and form.get('argument'):
                 roots.add(form['argument'])
         for variant, built in self.models.items():
-            self.selections[variant] = model_module.select(built, roots)
+            self.selections[variant] = model_module.select(built, roots | self.site_body_names(variant))
 
     # --- 5. the facts ----------------------------------------------------------------------------------------
     def layout_records(self, arch: str) -> list:
@@ -1370,8 +1447,14 @@ class Run:
             variant_blocks[(arch, language)] = emitter.blocks
             gaps.update(emitter.gaps)
         self.report.extend(sorted(gaps))
+        self.guarded = {}
+        site_failures = set()
+        for variant, blocks in variant_blocks.items():
+            self.guarded[variant] = self.macro_guards(variant, blocks)
+            site_failures |= {'%s (%s %s)' % (line, variant[0], variant[1])
+                              for line in self.macro_site_texts(variant, blocks, self.guarded[variant])}
         files, placed, keep = fragments.render(self.graphs, variant_blocks)
-        self.fragment_failures = self.fragment_guards(variant_blocks, placed)
+        self.fragment_failures = sorted(site_failures) + self.fragment_guards(variant_blocks, placed)
         self.fragment_failures += fragments.guard_failures(files, self.graphs)
         files['include/stxmac/system.h'] = umbrella_header('STXMAC_SYSTEM_H', 'system', self.domain_headers('system'),
                                                            self.plain_headers, [])
@@ -1381,6 +1464,8 @@ class Run:
         for header in self.headers:
             wrapper = fragments.wrapper_text(header, self.graphs, keep)
             files['include/' + header] = assert_text(wrapper) if header == 'assert.h' else wrapper
+        self.features = self.feature_macros()
+        files['README.md'] = readme_text(self.features, self.pin)
         files['install_names.json'] = json.dumps(self.install_table(), indent=1, sort_keys=True) + '\n'
         for framework, path in sorted(self.install_table()['frameworks'].items()):
             files['frameworks/%s.framework/INSTALL_NAME' % framework] = path + '\n'
@@ -1405,7 +1490,7 @@ class Run:
             blocks = variant_blocks[variant]
             graph = self.graphs[variant]
             arch, language = variant
-            guarded = self.macro_guards(variant, blocks)
+            guarded = self.guarded[variant]
             for line in graph.cases:
                 failures.add('order-dependent: %s (%s %s)' % (line, arch, language))
             for line in fragments.repeat_failures(blocks, guarded, graph):
@@ -1878,6 +1963,7 @@ def generation_record(run_: 'Run', files: dict, command: list) -> dict:
         'triples': [run_.toolchain.target(arch) for arch in run_.pin['architectures']],
         'minimum_macos': run_.pin['minimum_macos'],
         'inputs': inputs, 'outputs': outputs,
+        'feature_macros': run_.features,
         'x86_64_runtime_observations': 'Rosetta on %s' % platform.machine() if platform.machine() == 'arm64' else 'native',
     }
 
@@ -1890,6 +1976,45 @@ def generate(root: pathlib.Path, work: pathlib.Path, sdk: str) -> tuple['Run', d
     run_.select()
     run_.observe()
     return run_, run_.emit(root / run_.pin['output'])
+
+
+# The configuration macros the SDK's headers test (feature_macros): recorded per variant.
+FEATURE_MACROS = ('_ANSI_SOURCE', '_POSIX_C_SOURCE', '_XOPEN_SOURCE', '_DARWIN_C_SOURCE', '_NONSTD_SOURCE',
+                  '_USE_EXTENDED_LOCALES_', '_FORTIFY_SOURCE', '__DARWIN_C_LEVEL', '__DARWIN_UNIX03',
+                  '__DARWIN_64_BIT_INO_T', '__DARWIN_NON_CANCELABLE', '__DARWIN_ONLY_UNIX_CONFORMANCE',
+                  '__MAC_OS_X_VERSION_MIN_REQUIRED', '__MAC_OS_X_VERSION_MAX_ALLOWED', '__STDC_VERSION__',
+                  '__cplusplus', '__OBJC__', '__has_feature(modules)', '__has_feature(objc_arc)',
+                  '__has_feature(bounds_safety)', '__has_ptrcheck')
+# Identifiers a macro's body may name that are the language's, not the SDK's.
+C_WORDS = {'sizeof', 'void', 'char', 'short', 'int', 'long', 'float', 'double', 'signed', 'unsigned', 'const',
+           'volatile', 'struct', 'union', 'enum', 'do', 'while', 'if', 'else', 'return', '__typeof__',
+           '__extension__', '__builtin_expect', '_Bool', 'bool'}
+
+
+def readme_text(features: dict, pin: dict) -> str:
+    """The generated tree's README: what it is, and the configuration it holds for."""
+    lines = ['# STXlib\'s macOS declarations (generated)', '',
+             'Generated by tools/macos_api/generate.py from facts observed on a Mac against the pinned SDK '
+             '(GENERATION.json); regenerate, do not edit.', '',
+             '## The configuration it holds for', '',
+             'The SDK\'s headers decide some of what they declare by configuration macros. The text here holds '
+             'for our pinned configuration only: SDK %s, %s, minimum macOS %s, C, C++ and Objective-C++ as '
+             'tools/macos_api compiles them, with no -D of the build\'s own. A macro whose value differs between '
+             'those variants is a condition in the text; every other one is fixed at its value below.'
+             % (pin['sdk'], ' and '.join(pin['architectures']),
+                pin['minimum_macos']), '',
+             'A build that sets these macros otherwise (`-D_POSIX_C_SOURCE`, `-D_ANSI_SOURCE`, `-fmodules`, '
+             'another deployment target) is outside what this tree describes.', '',
+             '| Macro | ' + ' | '.join(sorted(features)) + ' |',
+             '|---|' + '---|' * len(features)]
+    names = sorted({name for values in features.values() for name in values})
+    for name in names:
+        cells = []
+        for variant in sorted(features):
+            value = features[variant].get(name)
+            cells.append('undefined' if value is None else ('`%s`' % value if value else 'defined'))
+        lines.append('| `%s` | %s |' % (name, ' | '.join(cells)))
+    return '\n'.join(lines) + '\n'
 
 
 MACRO_DEFINITION = re.compile(r'^#\s*define\s+([A-Za-z_][A-Za-z0-9_]*)', re.MULTILINE)

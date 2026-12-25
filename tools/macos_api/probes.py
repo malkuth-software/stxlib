@@ -207,6 +207,29 @@ def include_listings(toolchain: Toolchain, arch: str, language: str, headers: It
     return dict(zip(listed, parsed))
 
 
+def feature_values(toolchain: Toolchain, arch: str, language: str, work: pathlib.Path, names: Iterable[str]) -> dict:
+    """{name: its value, '' when defined empty, None when undefined} after <sys/cdefs.h> and
+    <Availability.h>, as the variant compiles: a name is a macro, or a `__has_feature(...)` test
+    (its value 0 or 1)."""
+    names = list(names)
+    lines = ['#include <sys/cdefs.h>', '#include <Availability.h>']
+    for index, name in enumerate(names):
+        if '(' in name or name == '__has_ptrcheck':
+            lines += ['#if %s' % name, 'stxmac_feature %d 1' % index, '#else', 'stxmac_feature %d 0' % index, '#endif']
+        else:
+            lines += ['#ifdef %s' % name, 'stxmac_feature %d = %s' % (index, name), '#endif']
+    source = work / ('features-%s-%s.mm' % (arch, language))
+    source.write_text('\n'.join(lines) + '\n', encoding='utf-8')
+    result = run([toolchain.clangxx] + toolchain.compile_flags(arch, language) + ['-E', '-P', str(source)])
+    source.unlink()
+    found = {name: None for name in names}
+    for line in result.stdout.decode('utf-8', 'replace').splitlines():
+        match = re.match(r'^stxmac_feature (\d+) (=\s*)?(.*)$', line.strip())
+        if match:
+            found[names[int(match.group(1))]] = ' '.join(match.group(3).split())
+    return found
+
+
 def failing_lines(stderr: str, source_name: str) -> set:
     lines = set()
     for line in stderr.splitlines():
