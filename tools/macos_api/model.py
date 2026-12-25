@@ -60,6 +60,12 @@ def fuller(entry: dict, methods: list, properties: list, type_parameters: list) 
     return len(methods) + len(properties) + len(type_parameters) > len(kept)
 
 
+def holds_members(node: dict) -> bool:
+    """Whether an Objective-C container node is the definition: it holds members (a forward
+    declaration holds at most its type parameters)."""
+    return any(child.get('kind') != 'ObjCTypeParamDecl' for child in node.get('inner', []))
+
+
 def clean_type(spelling: str) -> str:
     """A type spelling without nullability qualifiers (they change no code; dropping them keeps the
     headers free of nullability-completeness rules)."""
@@ -339,22 +345,43 @@ class Model:
         self.classes: dict[str, dict] = {}
         self.categories: list[dict] = []
         self.protocols: dict[str, dict] = {}
-        # Every place the SDK declares a name, in the dump's order: {(kind, key): [(file, line,
-        # signature)]}. Kinds: typedef, record (a definition), fwd-tag (`struct X;`), enum, function,
-        # variable, class (a definition), fwd-class (`@class X;`), protocol, fwd-protocol. The
-        # signature is what each repeat must agree on (the type spelling; '' for a forward
-        # declaration). fragments.py writes a name in each header that declares it.
+        # Every place the SDK declares a name: {(kind, key): [(file, line, signature, order)]}.
+        # Kinds: typedef, record (a definition), fwd-tag (`struct X;`, or a tag a declaration names
+        # first), enum, function, variable. The signature is what each repeat must agree on (the
+        # type spelling; '' for a forward declaration); the order is the node's in the dump, which
+        # orders one line's declarations (a macro's expansion). fragments.py writes a name in each
+        # header that declares it. Objective-C containers: objc_nodes and sites_of.
         self.sites: dict[tuple, list] = {}
+        # {('class' | 'protocol', name): [(file, line, order)]}: every node of the container.
+        self.objc_nodes: dict[tuple, list] = {}
+        self.order = 0
 
     def site(self, kind: str, key: str, file: str, line: int, signature: str = '') -> None:
         entries = self.sites.setdefault((kind, key), [])
-        if (file, line, signature) not in entries:
-            entries.append((file, line, signature))
+        if not any(entry[:3] == (file, line, signature) for entry in entries):
+            entries.append((file, line, signature, self.order))
+
+    def sites_of(self, kind: str, key: str) -> list:
+        """The sites of a block kind. A class's (a protocol's) definition is the node the model keeps,
+        the one with the members; every other node of it is a forward declaration, whatever clang
+        writes on it (it writes the definition's superclass and protocols on each `@class`)."""
+        container = {'class': 'class', 'fwd-class': 'class', 'protocol': 'protocol', 'fwd-protocol': 'protocol'}.get(kind)
+        if container is None:
+            return list(self.sites.get((kind, key), []))
+        entry = (self.classes if container == 'class' else self.protocols).get(key)
+        definition = None
+        if entry is not None and (entry['defined'] or entry.get('body')):
+            definition = (entry['file'], entry.get('line', 0), entry.get('order', 0))
+        if kind == container:
+            return [(definition[0], definition[1], '', definition[2])] if definition else []
+        return [(file, line, '', order) for file, line, order in self.objc_nodes.get((container, key), [])
+                if (file, line, order) != definition]
 
     # --- building -------------------------------------------------------------------------
     def add(self, node: dict, file: str, line: int = 0) -> None:
         if domain_of(file) == 'resource' or node.get('isImplicit'):
             return
+        self.order += 1
         kind = node.get('kind', '')
         name = node.get('name', '')
         if kind == 'TypedefDecl':
@@ -414,8 +441,10 @@ class Model:
             methods, properties, type_parameters = members_of(node)
             entry = self.classes.get(name)
             defining = bool(node.get('inner')) or 'super' in node
-            self.site('class' if defining else 'fwd-class', name, file, line)
-            if entry is None or (defining and not entry['defined']) or fuller(entry, methods, properties, type_parameters):
+            body = holds_members(node)
+            self.objc_nodes.setdefault(('class', name), []).append((file, line, self.order))
+            if entry is None or (defining and not entry['defined']) or (body and not entry.get('body')) or \
+                    fuller(entry, methods, properties, type_parameters):
                 self.classes[name] = {
                     'name': name, 'super': (node.get('super') or {}).get('name', ''),
                     'protocols': reference_names(node.get('protocols')), 'methods': methods,
@@ -425,7 +454,8 @@ class Model:
                     'ivars': [(child.get('name', ''), clean_type(child.get('type', {}).get('qualType', '')))
                               for child in node.get('inner', []) if child.get('kind') == 'ObjCIvarDecl'
                               and not (node.get('super') or {}).get('name')],
-                    'defined': defining, 'root': 'ObjCRootClassAttr' in attribute_kinds(node)}
+                    'defined': defining, 'root': 'ObjCRootClassAttr' in attribute_kinds(node),
+                    'line': line, 'order': self.order, 'body': body}
         elif kind == 'ObjCCategoryDecl':
             methods, properties, own = members_of(node)
             class_name = (node.get('interface') or {}).get('name', '')
@@ -433,16 +463,18 @@ class Model:
             rename_type_parameters(methods, properties, {mine['name']: item['name'] for mine, item in zip(own, of_class)})
             self.categories.append({'class': class_name, 'name': name,
                                     'protocols': reference_names(node.get('protocols')), 'methods': methods,
-                                    'properties': properties, 'file': file, 'line': line})
+                                    'properties': properties, 'file': file, 'line': line, 'order': self.order})
         elif kind == 'ObjCProtocolDecl':
             methods, properties, _ = members_of(node)
             defining = bool(node.get('inner')) or bool(node.get('protocols'))
-            self.site('protocol' if defining else 'fwd-protocol', name, file, line)
+            body = holds_members(node)
+            self.objc_nodes.setdefault(('protocol', name), []).append((file, line, self.order))
             entry = self.protocols.get(name)
-            if entry is None or (defining and not entry['defined']) or fuller(entry, methods, properties, []):
+            if entry is None or (defining and not entry['defined']) or (body and not entry.get('body')) or \
+                    fuller(entry, methods, properties, []):
                 self.protocols[name] = {'name': name, 'protocols': reference_names(node.get('protocols')),
                                         'methods': methods, 'properties': properties, 'file': file,
-                                        'defined': defining}
+                                        'defined': defining, 'line': line, 'order': self.order, 'body': body}
 
     @staticmethod
     def wants(kind: str, name: str) -> bool:

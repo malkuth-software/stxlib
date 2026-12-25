@@ -504,7 +504,7 @@ class Run:
             text = dump.read_text(encoding='utf-8', errors='replace')
             built = model_module.Model()
             for node, file, line in ast_stream.iter_located(text, model_module.Model.wants):
-                built.add(node, file, line)
+                built.add(node, self.canonical(file), line)
             del text
             dump.unlink()
             self.models[(arch, language)] = built
@@ -519,9 +519,19 @@ class Run:
         own listing."""
         listings = probes.include_listings(self.toolchain, arch, language, self.variant_headers(language), self.work,
                                            fragments.parse_listing)
-        graph = fragments.build_graph(listings, self.locate)
+        graph = fragments.build_graph(listings, self.locate, self.canonical)
         self.report.extend('%s on %s %s' % (note, arch, language) for note in graph.notes)
         return graph
+
+    def canonical(self, path: str) -> str:
+        """The file a path names: SDK symlinks (usr/include/pthread.h is pthread/pthread.h, a
+        framework's Headers its Versions' Headers) resolved, so each file is one fragment."""
+        if not path or path.startswith('<'):
+            return path
+        cache = self.__dict__.setdefault('canonical_paths', {})
+        if path not in cache:
+            cache[path] = os.path.realpath(path)
+        return cache[path]
 
     def locate(self, spelled: str, angled: bool, includer: str, directive: str):
         """The SDK file a skipped directive names, by the SDK's search order: the includer's folder

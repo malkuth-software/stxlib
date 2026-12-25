@@ -243,7 +243,8 @@ class Resolver:
         tags, names = model_module.base_names(spelling)
         for tag, name in tags:
             record_key = '%s %s' % (tag, name)
-            if record_key in self.selection.records:
+            # Only a definition completes a type; a tag no header defines is named, never completed.
+            if record_key in self.selection.records and self.model.records[record_key].complete:
                 keys.add(('record', record_key))
         for name in names:
             if name in self.selection.typedefs and name not in seen:
@@ -282,7 +283,7 @@ class Emitter:
         self.blocks[block.key] = block
 
     def sites(self, kind: str, key: str) -> list:
-        return list(self.model.sites.get((kind, key), []))
+        return self.model.sites_of(kind, key)
 
     def value(self, key: str):
         return self.facts['values'].get(key)
@@ -404,7 +405,9 @@ class Emitter:
                      self.sites('typedef', name), definition)
         for key in sorted(selection.records):
             record = model.records[key]
-            if not record.name:
+            if not record.name or not record.complete:
+                # A tag no header defines (struct os_log_s): C and C++ declare it where a declaration
+                # names it, so only the SDK's own `struct X;` lines are written (fwd-tag).
                 continue
             self.add(Block('record', key, self.record_text(record), self.record_deps(record),
                            domain(record.file), framework(record.file)), self.sites('record', key), True)
@@ -467,7 +470,10 @@ class Emitter:
 
     def variable_block(self, name: str) -> None:
         variable = self.model.variables[name]
-        deps = self.resolver.complete(variable['type'])
+        # An extern variable may be of an incomplete type (extern struct os_log_s _os_log_default); a
+        # constant with a value needs its type complete.
+        deps = self.resolver.complete(variable['type']) if variable['storage'] == 'static' else \
+            self.resolver.declared(variable['type'])
         if variable['storage'] == 'static':
             value = self.value('static:' + name)
             if value is None:
@@ -581,7 +587,7 @@ class Emitter:
             key = '%s@%s:%d' % (category['class'], model_module.header_name(category['file']), category.get('line', 0))
             self.add(Block('category', key, '\n'.join([head] + members + ['@end']), deps,
                            model_module.domain_of(category['file']), model_module.framework_of(category['file'])),
-                     [(category['file'], category.get('line', 0), '')], True)
+                     [(category['file'], category.get('line', 0), '', category.get('order', 0))], True)
 
     # Macros -----------------------------------------------------------------------------------------
     def macro_block(self, name: str, classification: dict) -> None:

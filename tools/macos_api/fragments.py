@@ -135,12 +135,39 @@ class Graph:
         self.notes: list[str] = []
 
 
-def build_graph(listings: dict, locate: Optional[Callable] = None) -> Graph:
+def canonical_listing(listing: Listing, canonical: Callable) -> Listing:
+    """The listing with each path the file it is (an SDK symlink, usr/include/pthread.h to
+    pthread/pthread.h, names one file, which the preprocessor reads once)."""
+    result = Listing()
+    result.main = canonical(listing.main) if listing.main else ''
+    result.root = canonical(listing.root) if listing.root else ''
+    for file in listing.entered:
+        if canonical(file) not in result.entered:
+            result.entered.append(canonical(file))
+    for file, entries in listing.includes.items():
+        merged = result.includes.setdefault(canonical(file), [])
+        for line, spelled, angled, target, directive in entries:
+            entry = [line, spelled, angled, canonical(target) if target else None, directive]
+            if entry not in merged:
+                merged.append(entry)
+    for file, defines in listing.defines.items():
+        merged = result.defines.setdefault(canonical(file), [])
+        merged.extend(item for item in defines if item not in merged)
+    return result
+
+
+def build_graph(listings: dict, locate: Optional[Callable] = None, canonical: Optional[Callable] = None) -> Graph:
     """The graph of one variant from its listings ({public header: Listing}). A file's includes and
     macros are those of the first listing (in header order) that entered it; a later listing that
     reads it otherwise (a header whose includes depend on what came before) is noted. A skipped
     directive resolves to the file the same spelling entered from the same place in any listing,
-    else to `locate(spelled, angled, includer, directive)`."""
+    else to `locate(spelled, angled, includer, directive)`. Paths go through `canonical` (the
+    file a path is) first."""
+    if canonical is not None:
+        listings = {header: canonical_listing(listing, canonical) for header, listing in listings.items()}
+        if locate is not None:
+            raw_locate = locate
+            locate = lambda *arguments: (lambda found: canonical(found) if found else None)(raw_locate(*arguments))  # noqa: E731
     learned: dict[tuple, str] = {}
     for header in sorted(listings):
         for file, entries in listings[header].includes.items():
@@ -196,6 +223,9 @@ def macro_sites(graph: Graph) -> dict:
     """{macro: [(file, line, body hash)]}: every header that defines it, in file and line order."""
     result: dict[str, list] = {}
     for file in sorted(graph.defines):
+        # clang's own headers (__float_infinity_nan.h) are the compiler's: never a site of ours.
+        if not model_module.header_name(file):
+            continue
         for line, name, digest in graph.defines[file]:
             result.setdefault(name, []).append((file, line, digest))
     return result
@@ -203,39 +233,50 @@ def macro_sites(graph: Graph) -> dict:
 
 # --- placing the blocks -------------------------------------------------------------------------------
 def first_sites(block: emit.Block) -> dict:
-    """{file: line} of the block's first site in each file."""
-    found: dict[str, int] = {}
-    for file, line, _ in block.sites:
-        if file not in found or line < found[file]:
-            found[file] = line
+    """{file: (line, order)} of the block's first site in each file. A site is (file, line,
+    signature[, order]); the order is the declaration's in the dump."""
+    found: dict[str, tuple] = {}
+    for site in block.sites:
+        position = (site[1], site[3] if len(site) > 3 else 0)
+        if site[0] not in found or position < found[site[0]]:
+            found[site[0]] = position
     return found
 
 
 def line_order(keys: list, blocks: dict) -> list:
-    """Blocks of one line (one macro expansion's declarations) in dependency order."""
+    """Blocks of one declaration (a record and the tags its member list defines) in dependency
+    order; a forward declaration's dependency is met by the definition."""
     if len(keys) < 2:
         return list(keys)
-    subset = {key: emit.Block(key[0], key[1], '', blocks[key].deps) for key in keys}
+    subset = {}
+    for key in keys:
+        deps = set()
+        for dep in blocks[key].deps:
+            if dep not in keys and dep[0] in MET_BY and (MET_BY[dep[0]], dep[1]) in keys:
+                dep = (MET_BY[dep[0]], dep[1])
+            deps.add(dep)
+        subset[key] = emit.Block(key[0], key[1], '', deps)
     return emit.topological(subset)
 
 
 def place(graph: Graph, blocks: dict) -> dict:
     """{file: [item]} of one variant, each file's items in its order: (line, 'include', file) at
-    the include's line, (line, 'block', key) at the block's first line in that file. Same-line
-    blocks go by their dependencies, after that line's include."""
+    the include's line, (line, 'block', key) at the block's first line in that file. One line's
+    blocks (a macro's expansion) go in the dump's order, after that line's include; the blocks of
+    one node (a record and its nested tags) by their dependencies."""
     per_file: dict[str, dict] = {}
     for key, block in blocks.items():
-        for file, line in first_sites(block).items():
+        for file, position in first_sites(block).items():
             if file in graph.includes:
-                per_file.setdefault(file, {}).setdefault(line, []).append(key)
+                per_file.setdefault(file, {}).setdefault(position, []).append(key)
     result = {}
     for file in set(graph.includes) | set(per_file):
-        lines: dict[int, list] = {}
+        lines: dict[tuple, list] = {}
         for line, target in graph.includes.get(file, []):
-            lines.setdefault(line, []).append((line, 'include', target))
-        for line, keys in per_file.get(file, {}).items():
-            lines.setdefault(line, []).extend((line, 'block', key) for key in line_order(sorted(keys), blocks))
-        result[file] = [item for line in sorted(lines) for item in lines[line]]
+            lines.setdefault((line, -1), []).append((line, 'include', target))
+        for (line, order), keys in per_file.get(file, {}).items():
+            lines.setdefault((line, order), []).extend((line, 'block', key) for key in line_order(sorted(keys), blocks))
+        result[file] = [item for position in sorted(lines) for item in lines[position]]
     return result
 
 
@@ -257,7 +298,7 @@ def repeat_failures(blocks: dict, guarded: dict) -> list:
         if len(files) < 2:
             continue
         where = ', '.join(label(file) for file in files)
-        signatures = {signature for _, _, signature in block.sites}
+        signatures = {site[2] for site in block.sites}
         if block.kind in MACRO_KINDS:
             if len(signatures) > 1:
                 failures.append('macro %s: defined differently in %s' % (block.name, where))
@@ -375,6 +416,39 @@ def conditioned(texts: dict) -> str:
     return '\n'.join(chunk)
 
 
+def merged_order(items: Iterable[tuple], rank: dict, sequences: list) -> list:
+    """One order of the union of the variants' items that keeps each variant's order (an item one
+    variant lacks, such as Objective-C's protocol before a typedef both have, stays where its
+    variant has it); ready items go by line, then by their place in the variants."""
+    import heapq
+    wanted = set(items)
+    after: dict[tuple, set] = {item: set() for item in wanted}
+    before_count = {item: 0 for item in wanted}
+    for sequence in sequences:
+        kept = [item for item in sequence if item in wanted]
+        for first, second in zip(kept, kept[1:]):
+            if second not in after[first]:
+                after[first].add(second)
+                before_count[second] += 1
+    ready = [(item[0], rank[item], item) for item in wanted if before_count[item] == 0]
+    heapq.heapify(ready)
+    order, done = [], set()
+    while len(order) < len(wanted):
+        if not ready:
+            # The variants disagree on an order; the earliest item not yet written goes next.
+            ready = [min((item[0], rank[item], item) for item in wanted if item not in done)]
+        _, _, item = heapq.heappop(ready)
+        if item in done:
+            continue
+        done.add(item)
+        order.append(item)
+        for user in sorted(after[item]):
+            before_count[user] -= 1
+            if before_count[user] == 0:
+                heapq.heappush(ready, (user[0], rank[user], user))
+    return order
+
+
 def guard_name(path: str) -> str:
     return 'STXMAC_' + re.sub(r'[^A-Za-z0-9]', '_', path[len('stxmac/'):]).upper()
 
@@ -397,8 +471,7 @@ def fragment_text(file: str, graphs: dict, placed: dict, variant_blocks: dict, k
                 text = variant_blocks[variant][item[2]].text
             texts.setdefault(item, {}).setdefault(text, set()).add(variant)
             rank[item] = min(rank.get(item, index), index)
-    # The header's order: by line; within a line, as the variants place them.
-    order = sorted(texts, key=lambda item: (item[0], rank[item]))
+    order = merged_order(texts, rank, [placed.get(variant, {}).get(file) or [] for variant in emit.VARIANTS])
     path = fragment_path(file)
     body = []
     open_c = False

@@ -744,6 +744,11 @@ def emitted(built: model.Model, tokens: set, macro_sites: dict = None) -> dict:
     return blocks
 
 
+def mock_hash(body: str) -> str:
+    import fragments
+    return fragments.body_hash(None, body)
+
+
 def visible(files: dict, path: str) -> set:
     """The typedef, tag and function names a unit that includes `path` reads."""
     import fragments
@@ -887,6 +892,95 @@ class FragmentTests(unittest.TestCase):
             failures = fragments.repeat_failures({item.key: item}, guarded)
             self.assertEqual(len(failures), 1, (label, failures))
             self.assertIn(item.name, failures[0])
+
+    def test_a_container_is_defined_only_where_its_members_are(self):
+        # clang writes the definition's superclass (a protocol's adopted protocols) on every forward
+        # declaration, before the definition or after it.
+        built = model.Model()
+        appkit = '/sdk/System/Library/Frameworks/AppKit.framework/Headers/'
+        quartz = '/sdk/System/Library/Frameworks/QuartzCore.framework/Headers/'
+        method = {'kind': 'ObjCMethodDecl', 'name': 'invalidate', 'returnType': {'qualType': 'void'}}
+        for file, line, inner in ((appkit + 'NSView.h', 5, []), (quartz + 'CADisplayLink.h', 10, [method]),
+                                  (appkit + 'NSWindow.h', 7, [])):
+            built.add({'kind': 'ObjCInterfaceDecl', 'name': 'CADisplayLink', 'super': {'name': 'NSObject'},
+                       'inner': inner}, file, line)
+        for file, line, inner in ((appkit + 'NSApplication.h', 20, []), (appkit + 'NSApplication.h', 90, [method]),
+                                  (appkit + 'NSAlert.h', 3, [])):
+            built.add({'kind': 'ObjCProtocolDecl', 'name': 'NSApplicationDelegate', 'protocols': [{'name': 'NSObject'}],
+                       'inner': inner}, file, line)
+        self.assertEqual([site[:2] for site in built.sites_of('class', 'CADisplayLink')], [(quartz + 'CADisplayLink.h', 10)])
+        self.assertEqual([site[:2] for site in built.sites_of('fwd-class', 'CADisplayLink')],
+                         [(appkit + 'NSView.h', 5), (appkit + 'NSWindow.h', 7)])
+        self.assertEqual([site[:2] for site in built.sites_of('protocol', 'NSApplicationDelegate')],
+                         [(appkit + 'NSApplication.h', 90)])
+        self.assertEqual([site[:2] for site in built.sites_of('fwd-protocol', 'NSApplicationDelegate')],
+                         [(appkit + 'NSApplication.h', 20), (appkit + 'NSAlert.h', 3)])
+
+    def test_a_tag_no_header_defines_is_declared_by_its_mentions(self):
+        # `typedef struct os_log_s *os_log_t;` and `extern struct os_log_s _os_log_default;`: C and C++
+        # declare the tag where a declaration names it; nothing defines it.
+        import fragments
+        log = SDK + 'os/log.h'
+        built = model.Model()
+        built.add({'kind': 'RecordDecl', 'name': 'os_log_s', 'tagUsed': 'struct', 'id': '0x20'}, log, 2)
+        built.add({'kind': 'TypedefDecl', 'name': 'os_log_t', 'type': {'qualType': 'struct os_log_s *'}}, log, 2)
+        built.add({'kind': 'VarDecl', 'name': '_os_log_default', 'type': {'qualType': 'struct os_log_s'},
+                   'storageClass': 'extern'}, log, 3)
+        built.add({'kind': 'FunctionDecl', 'name': 'os_log_create', 'type': {'qualType': 'os_log_t (const char *)'}},
+                  log, 4)
+        graphs = self.graphs({'os/log.h': (log, [('code',)] * 4)})
+        blocks = emitted(built, {'os_log_create', '_os_log_default'})
+        variant = emit.VARIANTS[0]
+        self.assertNotIn(('record', 'struct os_log_s'), blocks[variant])
+        files, placed, keep = fragments.render(graphs, blocks)
+        text = files['include/stxmac/sdk/include/os/log.h']
+        self.assertNotIn('struct os_log_s {', text)
+        self.assertLess(text.index('struct os_log_s;'), text.index('typedef struct os_log_s *os_log_t;'))
+        self.assertEqual(fragments.reach_failures(graphs[variant], placed[variant], blocks[variant], ['os/log.h']), [])
+        self.assertEqual(fragments.unsited(graphs[variant], blocks[variant]), [])
+
+    def test_one_lines_declarations_keep_the_expansions_order(self):
+        # DISPATCH_DECL(dispatch_data) on one line: the protocol, then the typedef that names it.
+        import fragments
+        data = SDK + 'dispatch/data.h'
+        built = model.Model()
+        built.add({'kind': 'ObjCProtocolDecl', 'name': 'OS_dispatch_object'}, data, 3)
+        built.add({'kind': 'ObjCProtocolDecl', 'name': 'OS_dispatch_data', 'protocols': [{'name': 'OS_dispatch_object'}]},
+                  data, 4)
+        built.add({'kind': 'TypedefDecl', 'name': 'dispatch_data_t', 'type': {'qualType': 'NSObject<OS_dispatch_data> *'}},
+                  data, 4)
+        graphs = self.graphs({'dispatch/data.h': (data, [('code',)] * 4)})
+        blocks = emitted(built, {'dispatch_data_t'})
+        files, placed, keep = fragments.render(graphs, blocks)
+        variant = ('arm64', 'objc')
+        text = files['include/stxmac/sdk/include/dispatch/data.h']
+        self.assertLess(text.index('@protocol OS_dispatch_data\n'),
+                        text.index('typedef NSObject<OS_dispatch_data> *dispatch_data_t;'))
+        self.assertEqual(fragments.reach_failures(graphs[variant], placed[variant], blocks[variant],
+                                                  ['dispatch/data.h']), [])
+
+    def test_two_paths_of_one_file_are_one_fragment(self):
+        # usr/include/pthread.h is a link to pthread/pthread.h: the preprocessor reads the file once,
+        # under whichever name it meets first.
+        import fragments
+        real = SDK + 'pthread/pthread.h'
+        link = SDK + 'pthread.h'
+        canonical = lambda path: real if path == link else path  # noqa: E731
+        inner = (link, [('define', 'PTHREAD_ONCE_INIT', '{0x30B1BCBA, {0}}'), ('code',)])
+        listings = {'pthread.h': fragments.parse_listing(listing_text(inner)),
+                    'pthread/introspection.h': fragments.parse_listing(listing_text(
+                        (SDK + 'pthread/introspection.h', [('include', 'pthread/pthread.h', (real, inner[1]))])))}
+        graph = fragments.build_graph(listings, canonical=canonical)
+        self.assertEqual(graph.roots['pthread.h'], real)
+        self.assertNotIn(link, graph.includes)
+        self.assertEqual(fragments.macro_sites(graph)['PTHREAD_ONCE_INIT'], [(real, 1, mock_hash('{0x30B1BCBA, {0}}'))])
+
+    def test_clangs_own_headers_are_no_macro_site(self):
+        import fragments
+        graph = fragments.Graph()
+        graph.defines = {'/x/lib/clang/21/include/__float_infinity_nan.h': [(5, 'NAN', 'a')],
+                         SDK + 'math.h': [(70, 'NAN', 'b')]}
+        self.assertEqual(fragments.macro_sites(graph), {'NAN': [(SDK + 'math.h', 70, 'b')]})
 
     def test_lines_follow_elided_locations(self):
         nodes = [{'id': '0x2', 'kind': 'TypedefDecl', 'name': 'a_t', 'type': {'qualType': 'int'},
