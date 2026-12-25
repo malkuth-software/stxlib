@@ -1386,17 +1386,68 @@ def sections(result: Census, texts: dict, path_of: dict, index: Index) -> list:
 
 
 # --- the run -----------------------------------------------------------------------------------------------
-def test_values(run_, variant: tuple, texts: dict, work: pathlib.Path) -> dict:
+def wrapped_tests(expressions: Iterable[str], bodies: dict) -> set:
+    """The compiler tests the conditions make through function-like wrappers (`#define
+    __CG_HAS_COMPILER_ATTRIBUTE(attribute) __has_attribute(attribute)`, called as
+    `__CG_HAS_COMPILER_ATTRIBUTE(visibility)`): each wrapper's body with the call's arguments in
+    place, read again for more calls. `bodies`: {macro: {(parameters, body)}} of the function-like
+    definitions."""
+    wrappers = {name: found for name, found in bodies.items()
+                if any(COMPILER_TESTS.search(body) or set(re.findall(r'[A-Za-z_][A-Za-z0-9_]*', body)) & bodies.keys()
+                       for _, body in found)}
+    tests, queue, seen = set(), list(expressions), set()
+    while queue and len(seen) < 20000:
+        expression = queue.pop()
+        if expression in seen:
+            continue
+        seen.add(expression)
+        tests |= {match.group(0) for match in COMPILER_TESTS.finditer(expression)}
+        for name, found in wrappers.items():
+            for call in re.finditer(r'(?<![A-Za-z0-9_])%s\s*\(' % re.escape(name), expression):
+                depth, end = 0, None
+                for position in range(call.end() - 1, len(expression)):
+                    depth += expression[position] == '('
+                    depth -= expression[position] == ')'
+                    if depth == 0:
+                        end = position
+                        break
+                if end is None:
+                    continue
+                arguments, current, level = [], '', 0
+                for character in expression[call.end():end]:
+                    if character == ',' and level == 0:
+                        arguments.append(current.strip())
+                        current = ''
+                        continue
+                    level += character == '('
+                    level -= character == ')'
+                    current += character
+                arguments.append(current.strip())
+                for parameters, body in found:
+                    names = [item.strip() for item in parameters.strip()[1:-1].split(',') if item.strip()]
+                    if '#' in body or len(names) != len(arguments) and not (not names and arguments == ['']):
+                        continue
+                    table = dict(zip(names, arguments))
+                    queue.append(re.sub(r'(?<![A-Za-z0-9_])[A-Za-z_][A-Za-z0-9_]*',
+                                        lambda match: table.get(match.group(0), match.group(0)), body))
+    return tests
+
+
+def test_values(run_, variant: tuple, texts: dict, work: pathlib.Path, bodies: Optional[dict] = None) -> dict:
     """{compiler test or __has_include, whitespace removed: its value}: every one the headers'
-    conditions make, as the variant compiles it (probes.feature_values, 64 at a time; one the
-    compiler refuses leaves the others answered)."""
+    conditions make, directly or through a function-like wrapper (wrapped_tests), as the variant
+    compiles it (probes.feature_values, 64 at a time; one the compiler refuses leaves the others
+    answered)."""
     tests = set()
+    expressions = []
     for text in texts.values():
         for block in text.blocks:
             for _, kind, expression in text.branches.get((block[0], block[1]), []):
                 if kind in ('if', 'elif'):
+                    expressions.append(expression)
                     tests |= {match.group(0) for match in COMPILER_TESTS.finditer(expression)}
                     tests |= {match.group(0) for match in HAS_INCLUDE.finditer(expression)}
+    tests |= wrapped_tests(expressions, bodies or {})
     tests = sorted({re.sub(r'\s+', '', test): test for test in tests}.items())
     answers = {}
     for start in range(0, len(tests), 64):

@@ -170,7 +170,14 @@ class Folder:
                 raise Fault('%s: the compiler gave no answer' % key)
             return ' %s ' % value
 
-        expression = census.HAS_INCLUDE.sub(test, census.COMPILER_TESTS.sub(test, expression))
+        def later(match) -> str:
+            # A compiler test whose operand may be a parameter (`__has_attribute(attribute)` in
+            # CGBase.h's wrapper) is read in expand, after its macro's arguments are in place.
+            key = re.sub(r'\s+', '', match.group(0))
+            value = self.values.get(key)
+            return ' %s ' % value if value is not None and re.fullmatch(r'\d+', value) else match.group(0)
+
+        expression = census.HAS_INCLUDE.sub(test, census.COMPILER_TESTS.sub(later, expression))
         while expression[position:].strip():
             match = PP_TOKEN.match(expression, position)
             if not match:
@@ -201,6 +208,17 @@ class Folder:
                     continue
                 found = self.state(name, file, line)
                 out.append(('defined', name) if found is DEPENDENT else int(found is not None))
+                continue
+            if re.match(r'^[A-Za-z_]', token) and index + 1 < len(tokens) and tokens[index + 1] == '(' and \
+                    census.COMPILER_TESTS.match(token + '(x)'):
+                # A compiler test, its operand as the arguments put it: the pinned compiler's answer.
+                close = self.closing(tokens, index + 1)
+                key = token + '(' + ''.join(str(item) for item in tokens[index + 2:close]) + ')'
+                value = self.values.get(key)
+                if value is None or not re.fullmatch(r'\d+', value):
+                    raise Fault('%s: the compiler gave no answer' % key)
+                out.append(int(value))
+                index = close + 1
                 continue
             if re.match(r'^[A-Za-z_]', token):
                 if self.compiler_test(token):
@@ -520,7 +538,9 @@ def construct(graph: fragments.Graph, source: Callable, predefined: set, values:
     # The holders of every macro a written condition names, to a fixpoint (a holder's own definition
     # may stand under conditions on more macros).
     done: set = set()
-    resources = [file for file in files if fragments.resource_name(file)]
+    # Every one of clang's headers that defines anything: a leaf such as __stddef_null.h includes
+    # nothing, so it is no key of graph.includes.
+    resources = sorted({file for file in list(graph.defines) + files if fragments.resource_name(file)})
     while needed - done:
         macro = sorted(needed - done)[0]
         done.add(macro)

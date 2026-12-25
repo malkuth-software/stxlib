@@ -694,7 +694,13 @@ class Run:
         for macro, digest in umbrella.final.items():
             if macro not in values and census.CONFIG_PATTERN.match(macro):
                 values[macro] = ' '.join(umbrella.bodies.get(digest, ('', ''))).strip()
-        values.update(census.test_values(self, (arch, language), texts, self.work))
+        bodies: dict = {}
+        for entries in graph.defines.values():
+            for _, name, digest in entries:
+                found = graph.bodies.get(digest) or umbrella.bodies.get(digest)
+                if found and found[0].strip():
+                    bodies.setdefault(name, set()).add(found)
+        values.update(census.test_values(self, (arch, language), texts, self.work, bodies))
         self.condition_values[(arch, language)] = values
         timer.__exit__(None, None, None)
         with self.stage('%s %s: conditions by construction' % (arch, language)):

@@ -853,7 +853,10 @@ def guard_failures(files: dict, graphs: dict) -> list:
             tested |= condition_names(condition)
         tested |= set(graph.indirect.values())
         tested &= written
-        tested -= graph.own | graph.resource_held
+        # One of clang's headers holds what it defines (NULL in __stddef_null.h), whichever path
+        # wrote the condition.
+        held = {name for file, entries in graph.defines.items() if resource_name(file) for _, name, _ in entries}
+        tested -= graph.own | graph.resource_held | held
         # A name no file of the variant defines (an attribute's name in `__CG_HAS_COMPILER_ATTRIBUTE(
         # deprecated)`) reads alike in every order: it needs no holder.
         defined_anywhere = {name for entries in graph.defines.values() for _, name, _ in entries}
@@ -862,7 +865,8 @@ def guard_failures(files: dict, graphs: dict) -> list:
             holders = [file for file, guard in graph.guards.items() if guard == macro]
             holders += [file for file, entries in graph.defined_at.items() if any(name == macro for _, name in entries)]
             if not holders:
-                failures.add('condition on %s: no fragment of ours defines it at its SDK site' % macro)
+                failures.add('condition on %s: no fragment of ours defines it at its SDK site (%s %s)'
+                             % (macro, variant[0], variant[1]))
                 continue
             for holder in holders:
                 text = files.get('include/' + fragment_path(holder), '')

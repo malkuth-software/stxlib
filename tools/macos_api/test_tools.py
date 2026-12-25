@@ -2003,7 +2003,7 @@ class FragmentTests(unittest.TestCase):
         self.assertEqual(fragments.guard_failures({'include/x.h': 'int x;\n'}, {emit.VARIANTS[0]: graph}), [])
         self.assertEqual(fragments.guard_failures({'include/x.h': '#ifndef MB_CUR_MAX\nint x;\n#endif\n'},
                                                   {emit.VARIANTS[0]: graph}),
-                         ['condition on MB_CUR_MAX: no fragment of ours defines it at its SDK site'])
+                         ['condition on MB_CUR_MAX: no fragment of ours defines it at its SDK site (arm64 objc)'])
 
     def test_the_readme_names_the_configuration_it_holds_for(self):
         features = {'arm64 objc': {'_USE_EXTENDED_LOCALES_': None, '__DARWIN_C_LEVEL': '900000L'},
@@ -2441,6 +2441,42 @@ class FragmentTests(unittest.TestCase):
         graph = self.late_value('2 `')
         self.assertTrue(any('no form of ours' in case for case in graph.cases), graph.cases)
 
+    def test_a_compiler_test_inside_a_wrapper_reads_the_callers_argument(self):
+        # gen23: 88 faults "__has_attribute(attribute): the compiler gave no answer" from CGBase.h's
+        # `#define __CG_HAS_COMPILER_ATTRIBUTE(attribute) __has_attribute(attribute)`, called as
+        # `__CG_HAS_COMPILER_ATTRIBUTE(visibility)`: the test was read with the parameter's name.
+        # The argument goes in first, through a wrapper of a wrapper too; the census probes the
+        # tests so formed. The negative control: an unknown attribute folds to 0.
+        import census
+        source = ('#define HAS_ATTRIBUTE(attribute) __has_attribute(attribute)\n'
+                  '#define HAS_EXTENSION(x) __has_extension(x)\n#define BOTH(a, e) (HAS_ATTRIBUTE(a) && HAS_EXTENSION(e))\n'
+                  '#if BOTH(visibility, cxx_static_assert)\nint a;\n#endif\n'
+                  '#if HAS_ATTRIBUTE(not_an_attribute)\nint b;\n#endif\n')
+        sources = {SDK + 'w.h': source}
+        bodies = {'HAS_ATTRIBUTE': {('(attribute)', '__has_attribute(attribute)')},
+                  'HAS_EXTENSION': {('(x)', '__has_extension(x)')},
+                  'BOTH': {('(a, e)', '(HAS_ATTRIBUTE(a) && HAS_EXTENSION(e))')}}
+        self.assertEqual(census.wrapped_tests(['BOTH(visibility, cxx_static_assert)', 'HAS_ATTRIBUTE(not_an_attribute)'],
+                                              bodies),
+                         {'__has_attribute(visibility)', '__has_extension(cxx_static_assert)',
+                          '__has_attribute(not_an_attribute)'})
+        tree = (SDK + 'w.h', [('define', 'HAS_ATTRIBUTE(attribute)', '__has_attribute(attribute)'),
+                              ('define', 'HAS_EXTENSION(x)', '__has_extension(x)'),
+                              ('define', 'BOTH(a, e)', '(HAS_ATTRIBUTE(a) && HAS_EXTENSION(e))'),
+                              ('blank',), ('code',), ('blank',), ('blank',), ('blank',)])
+        values = {'__has_attribute(visibility)': '1', '__has_extension(cxx_static_assert)': '1',
+                  '__has_attribute(not_an_attribute)': '0'}
+        graph = self.folded(sources, {'w.h': tree}, ('/w/umbrella.h', [('include', 'w.h', tree)]),
+                            {(SDK + 'w.h', 5), (SDK + 'w.h', 8)}, values)
+        self.assertEqual(graph.cases, [])
+        self.assertNotIn((SDK + 'w.h', 'line', 5), graph.conditions)
+        self.assertNotIn((SDK + 'w.h', 'line', 8), graph.conditions)
+        import conditions
+        folder = conditions.Folder(graph, {SDK + 'w.h': census.HeaderText(SDK + 'w.h', source.split('\n'))},
+                                   set(values), values)
+        self.assertEqual(folder.fold('BOTH(visibility, cxx_static_assert)', 'if', SDK + 'w.h', 4), (True, True, set()))
+        self.assertEqual(folder.fold('HAS_ATTRIBUTE(not_an_attribute)', 'if', SDK + 'w.h', 7), (True, False, set()))
+
     def test_a_definition_no_reading_takes_is_no_event(self):
         # gen22's holders: zconf.h's `#define MAXSEG_64K` under SYS16BIT and CFBase.h's
         # _CF_TYPED_ALLOC under CF_BUILDING_CF: no reading takes them, so `#ifdef MAXSEG_64K`
@@ -2501,7 +2537,8 @@ class FragmentTests(unittest.TestCase):
         # holder. The negative control: a tested macro an SDK header defines with no holder fails.
         import fragments
         graph = fragments.Graph()
-        graph.defines = {SDK + 'MacTypes.h': [(5, 'LATER', 'd1')], '/clang/include/stddef.h': [(3, 'NULL', 'd2')]}
+        leaf = '/toolchain/lib/clang/23/include/__stddef_null.h'
+        graph.defines = {SDK + 'MacTypes.h': [(5, 'LATER', 'd1')], leaf: [(3, 'NULL', 'd2')]}
         graph.conditions = {(SDK + 'MacTypes.h', 'line', 9): ('ifndef', 'NULL'),
                             (SDK + 'MacTypes.h', 'line', 10): ('ifndef', 'nil'),
                             (SDK + 'MacTypes.h', 'line', 11): ('if', 'HAS ( deprecated ) && LATER')}
@@ -2510,9 +2547,14 @@ class FragmentTests(unittest.TestCase):
         files = {'include/stxmac/sdk/include/MacTypes.h': '#ifndef NULL\n#ifndef nil\n#if HAS ( deprecated ) && LATER\n'}
         graphs = {emit.VARIANTS[0]: graph}
         # `deprecated` and HAS: no file defines them, so they read alike in every order.
-        self.assertEqual(fragments.guard_failures(files, graphs),
-                         ['condition on LATER: no fragment of ours defines it at its SDK site'])
+        later = ['condition on LATER: no fragment of ours defines it at its SDK site (arm64 objc)']
+        self.assertEqual(fragments.guard_failures(files, graphs), later)
+        # gen23, one variant: NULL's definition is in __stddef_null.h, a leaf of clang's headers (no
+        # key of graph.includes), and no holder was recorded for it. Its definition there holds it.
         graph.resource_held = set()
+        self.assertEqual(fragments.guard_failures(files, graphs), later)
+        # The negative control: NULL defined by an SDK header with no holder of ours fails.
+        graph.defines[SDK + 'sys/_types/_null.h'] = graph.defines.pop(leaf)
         self.assertEqual(len(fragments.guard_failures(files, graphs)), 2)
         run_ = generate.Run.__new__(generate.Run)
         run_.tokens = {'NULL'}
