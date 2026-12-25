@@ -669,7 +669,7 @@ class Run:
                 values[macro] = ' '.join(umbrella.bodies.get(digest, ('', ''))).strip()
         values.update(census.test_values(self, (arch, language), texts, self.work))
         self.condition_values[(arch, language)] = values
-        for note in conditions.construct(graph, source, set(predefined), values, self.tokens, site_lines):
+        for note in conditions.construct(graph, source, set(predefined), values, self.tokens, site_lines, [umbrella]):
             self.report.append('%s (%s %s)' % (note, arch, language))
         self.resource_selections(arch, language, built)
 

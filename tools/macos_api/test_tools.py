@@ -1758,10 +1758,13 @@ class FragmentTests(unittest.TestCase):
         self.assertEqual(graph.conditions, {(SDK + '_stdlib.h', 'line', 2): ('ifndef', 'MB_CUR_MAX')})
         self.assertEqual((graph.own, graph.guards), ({'MB_CUR_MAX'}, {}))
         self.assertEqual(fragments.guard_failures({}, {emit.VARIANTS[0]: graph}), [])
-        # The negative control: a header guard tested in the same way needs its holder's definition.
+        # Only a condition the text writes needs a holder: on 5124e3f1 every condition did, written
+        # or not (AF_INET6, CF_CONSUMED). The negative control: written, it needs its holder.
         graph.own = set()
-        self.assertEqual(fragments.guard_failures({}, {emit.VARIANTS[0]: graph}),
-                         ['condition on MB_CUR_MAX: no header of ours holds it as its guard'])
+        self.assertEqual(fragments.guard_failures({'include/x.h': 'int x;\n'}, {emit.VARIANTS[0]: graph}), [])
+        self.assertEqual(fragments.guard_failures({'include/x.h': '#ifndef MB_CUR_MAX\nint x;\n#endif\n'},
+                                                  {emit.VARIANTS[0]: graph}),
+                         ['condition on MB_CUR_MAX: no fragment of ours defines it at its SDK site'])
 
     def test_the_readme_names_the_configuration_it_holds_for(self):
         features = {'arm64 objc': {'_USE_EXTENDED_LOCALES_': None, '__DARWIN_C_LEVEL': '900000L'},
@@ -2104,13 +2107,13 @@ class FragmentTests(unittest.TestCase):
         tree = lambda present: (SDK + 'a.h', [('code',), ('blank',), ('code',) if present else ('blank',),  # noqa: E731
                                               ('blank',), ('blank',), ('code',)])
         import conditions
-        graph = self.order_case({'a.h': tree(False), 'b.h': early, 'c.h': late},
-                                ('/w/umbrella.h', [('include', 'b.h', early), ('include', 'c.h', late),
-                                                   ('include', 'a.h', tree(True))]),
-                                self.no_probe, sources=sources)
+        import fragments
+        umbrella = ('/w/umbrella.h', [('include', 'b.h', early), ('include', 'c.h', late), ('include', 'a.h', tree(True))])
+        graph = self.order_case({'a.h': tree(False), 'b.h': early, 'c.h': late}, umbrella, self.no_probe, sources=sources)
         self.assertEqual(len(graph.pending), 1)
         conditions.construct(graph, lambda file: sources.get(file, '').split('\n'), {'__LP64__'}, {'__LP64__': '1'}, (),
-                             {(SDK + 'a.h', 3), (SDK + 'a.h', 6), (SDK + 'a.h', 1)})
+                             {(SDK + 'a.h', 3), (SDK + 'a.h', 6), (SDK + 'a.h', 1)},
+                             [fragments.parse_listing(listing_text(umbrella))])
         condition = graph.conditions[(SDK + 'a.h', 'line', 3)]
         self.assertEqual(condition[0], 'if')
         self.assertEqual(condition[1], 'defined(_B_H_) && defined(_C_H_) && 1')
@@ -2118,6 +2121,61 @@ class FragmentTests(unittest.TestCase):
         self.assertNotIn((SDK + 'a.h', 'line', 1), graph.conditions)
         self.assertEqual(graph.guards, {SDK + 'b.h': '_B_H_', SDK + 'c.h': '_C_H_'})
         self.assertEqual(graph.cases, [])
+
+    def folded(self, sources: dict, trees: dict, umbrella: tuple, lines: set, values: Optional[dict] = None):
+        """The graph of `trees` (each public header alone) after conditions.construct, with the
+        umbrella's listing among the readings."""
+        import conditions
+        import fragments
+        graph = self.order_case(trees, umbrella, self.no_probe, sources=sources)
+        values = values or {}
+        conditions.construct(graph, lambda file: sources.get(file, '').split('\n'), set(values), values, (), lines,
+                             [fragments.parse_listing(listing_text(umbrella))])
+        return graph
+
+    def test_a_configuration_condition_on_sdk_values_folds_away(self):
+        # F1: AvailabilityMacros.h's `MAC_OS_X_VERSION_MAX_ALLOWED >= MAC_OS_X_VERSION_10_7` and
+        # os/log.h's `__OS_LOG_OS_FEATURES_AT_LEAST(10_13, ...)`: every term is defined, to one body,
+        # before every reading enters the header. Evaluated per variant, never written. Written on
+        # 5124e3f1 (which then failed the reach with "a value ... cannot evaluate").
+        sources = {
+            SDK + 'v.h': '#define VERSION_10_7 1070\n#define VERSION_MAX VERSION_ALLOWED\n#define VERSION_ALLOWED 150000\n'
+                         '#define __MAC_10_13 101300\n#define AT_LEAST(m, i) (VERSION_MAX >= __MAC_##m)\n',
+            SDK + 'a.h': '#include <v.h>\n#if VERSION_MAX >= VERSION_10_7\nint a;\n#endif\n#if AT_LEAST(10_13, 11_0)\n'
+                         'int b;\n#endif\n#if !(VERSION_MAX > VERSION_ALLOWED)\nint c;\n#endif\n'}
+        versions = (SDK + 'v.h', [('define', 'VERSION_10_7', '1070'), ('define', 'VERSION_MAX', 'VERSION_ALLOWED'),
+                                  ('define', 'VERSION_ALLOWED', '150000'), ('define', '__MAC_10_13', '101300'),
+                                  ('define', 'AT_LEAST(m, i)', '(VERSION_MAX >= __MAC_##m)')])
+        tree = (SDK + 'a.h', [('include', 'v.h', versions), ('blank',), ('code',), ('blank',), ('blank',), ('code',),
+                              ('blank',), ('blank',), ('code',)])
+        lines = {(SDK + 'a.h', 3), (SDK + 'a.h', 6), (SDK + 'a.h', 9)}
+        graph = self.folded(sources, {'a.h': tree}, ('/w/umbrella.h', [('include', 'a.h', tree)]), lines)
+        self.assertEqual(graph.cases, [])
+        self.assertEqual({key: value for key, value in graph.conditions.items() if key[0] == SDK + 'a.h'}, {})
+        # The negative controls: a value macro another header defines in one order only is a folding
+        # fault, never written; under `defined` it stays, as the order decides it.
+        sources[SDK + 'a.h'] = '#if LATE_VALUE > 1\nint a;\n#endif\n#ifdef LATE_VALUE\nint b;\n#endif\n'
+        sources[SDK + 'l.h'] = '#define LATE_VALUE 2\n'
+        late = (SDK + 'l.h', [('define', 'LATE_VALUE', '2')])
+        alone = (SDK + 'a.h', [('blank',), ('blank',), ('blank',), ('blank',), ('blank',)])
+        both = (SDK + 'a.h', [('blank',), ('code',), ('blank',), ('blank',), ('code',)])
+        graph = self.folded(sources, {'a.h': alone, 'l.h': late},
+                            ('/w/umbrella.h', [('include', 'l.h', late), ('include', 'a.h', both)]),
+                            {(SDK + 'a.h', 2), (SDK + 'a.h', 5)})
+        self.assertEqual(graph.conditions.get((SDK + 'a.h', 'line', 5)), ('ifdef', 'LATE_VALUE'))
+        self.assertNotIn((SDK + 'a.h', 'line', 2), graph.conditions)
+        self.assertTrue(any('folding fault' in case and 'LATE_VALUE is read as a value' in case for case in graph.cases))
+
+    def test_a_holder_defines_a_tested_macro_in_our_form(self):
+        # A holder's definition at its SDK line: an integer value, or the bare definition a `defined`
+        # test reads; never the SDK's body (the negative control: an attribute body is not copied).
+        import fragments
+        graph = fragments.Graph()
+        graph.defines = {SDK + 'a.h': [(1, 'DONE', 'd1'), (2, 'CF_CONSUMED', 'd2'), (3, 'F', 'd3')]}
+        graph.bodies = {'d1': ('', '(0x10)'), 'd2': ('', '__attribute__((cf_consumed))'), 'd3': ('(x)', '1')}
+        self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 1, 'DONE'), '#define DONE 16')
+        self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 2, 'CF_CONSUMED'), '#define CF_CONSUMED')
+        self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 3, 'F'), '#define F')
 
     def test_lines_follow_elided_locations(self):
         nodes = [{'id': '0x2', 'kind': 'TypedefDecl', 'name': 'a_t', 'type': {'qualType': 'int'},

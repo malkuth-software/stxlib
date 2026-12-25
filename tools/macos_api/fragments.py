@@ -833,17 +833,25 @@ def guard_failures(files: dict, graphs: dict) -> list:
     """Each guard macro a condition tests must be defined by its header's fragment, which must be
     written: the condition then holds whatever the order a unit includes them in."""
     failures = set()
+    # Only the conditions the text writes need holders (one on an item the text leaves out, such as
+    # a definition of a macro not ours, needs none).
+    written = set()
+    for path, text in files.items():
+        for line in text.split('\n'):
+            if re.match(r'^#\s*(if|ifdef|ifndef|elif)\b', line):
+                written |= set(model_module.IDENTIFIER.findall(line))
     for variant, graph in graphs.items():
         tested = set()
         for condition in graph.conditions.values():
             tested |= condition_names(condition)
         tested |= set(graph.indirect.values())
+        tested &= written
         tested -= graph.own
         for macro in sorted(tested):
             holders = [file for file, guard in graph.guards.items() if guard == macro]
             holders += [file for file, entries in graph.defined_at.items() if any(name == macro for _, name in entries)]
             if not holders:
-                failures.add('condition on %s: no header of ours holds it as its guard' % macro)
+                failures.add('condition on %s: no fragment of ours defines it at its SDK site' % macro)
                 continue
             for holder in holders:
                 text = files.get('include/' + fragment_path(holder), '')
@@ -1155,10 +1163,19 @@ def merged_order(items: Iterable[tuple], rank: dict, sequences: list) -> list:
 
 
 def macro_text(graph: Graph, file: str, line: int, macro: str) -> str:
-    """The SDK's definition of a macro at its line, as it stands (`#define ATSFONTREF_DEFINED 1`)."""
+    """A holder's definition of a macro a condition tests, at its SDK line, in our form: its integer
+    value where the SDK's body is one (`#define ATSFONTREF_DEFINED 1`), else the bare definition a
+    `defined` test reads (a folded condition reads no other macro as a value: conditions.Fault).
+    Never the SDK's body."""
     digest = next((digest for at, name, digest in graph.defines.get(file, []) if (at, name) == (line, macro)), None)
     parameters, body = graph.bodies.get(digest, ('', ''))
-    return ('#define %s%s %s' % (macro, parameters, body)).rstrip()
+    number = re.fullmatch(r'\(?\s*(0[xX][0-9a-fA-F]+|\d+)[uUlL]*\s*\)?', body.strip())
+    if number and not parameters:
+        digits = number.group(1)
+        value = int(digits, 16) if digits[1:2] in ('x', 'X') else int(digits, 8) if digits.startswith('0') and \
+            len(digits) > 1 else int(digits)
+        return '#define %s %d' % (macro, value)
+    return '#define %s' % macro
 
 
 def guard_name(path: str) -> str:
