@@ -4,8 +4,9 @@
 #ifndef STXMAC_SDK_INCLUDE_SECURE__STRINGS_H
 #define STXMAC_SDK_INCLUDE_SECURE__STRINGS_H
 #ifndef __STRINGS_H_
-#error "<include/secure/_strings.h> is read only through its includer, which defines __STRINGS_H_ first"
+#error "<include/secure/_strings.h> is read only through <include/_strings.h>, which defines __STRINGS_H_ first"
 #endif
+// stxmac indirect-only: read through <stxmac/sdk/include/_strings.h>, which includes it as <stxmac/sdk/include/secure/_strings.h>
 
 #include <stxmac/supplement.h>
 

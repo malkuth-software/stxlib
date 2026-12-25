@@ -6,6 +6,7 @@
 #ifndef _STDIO_H_
 #error "<include/secure/_stdio.h> is read only through <include/_stdio.h>, which defines _STDIO_H_ first"
 #endif
+// stxmac indirect-only: read through <stxmac/sdk/include/_stdio.h>, which includes it as <stxmac/sdk/include/secure/_stdio.h>
 
 #include <stxmac/supplement.h>
 

@@ -6,6 +6,7 @@
 #ifndef __XPC_INDIRECT__
 #error "<include/xpc/base.h> is read only through <include/xpc/xpc.h>, which defines __XPC_INDIRECT__ first"
 #endif
+// stxmac indirect-only: read through <stxmac/sdk/include/xpc/xpc.h>, which includes it as <stxmac/sdk/include/xpc/base.h>
 
 #include <stxmac/supplement.h>
 

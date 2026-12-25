@@ -6,6 +6,7 @@
 #ifndef __KAME_NETINET_IN_H_INCLUDED_
 #error "<include/netinet6/in6.h> is read only through <include/netinet/in.h>, which defines __KAME_NETINET_IN_H_INCLUDED_ first"
 #endif
+// stxmac indirect-only: read through <stxmac/sdk/include/netinet/in.h>, which includes it as <stxmac/sdk/include/netinet6/in6.h>
 
 #include <stxmac/supplement.h>
 

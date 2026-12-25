@@ -6,6 +6,7 @@
 #ifndef _STRING_H_
 #error "<include/secure/_string.h> is read only through <include/_string.h>, which defines _STRING_H_ first"
 #endif
+// stxmac indirect-only: read through <stxmac/sdk/include/_string.h>, which includes it as <stxmac/sdk/include/secure/_string.h>
 
 #include <stxmac/supplement.h>
 
