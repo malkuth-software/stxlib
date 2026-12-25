@@ -398,6 +398,8 @@ jobs:
         run: |
           clang++-23 --version | head -1
           clang++-23 --version | head -1 | grep -q ' 23\.1\.7' || echo "::warning::LLVM is not 23.1.7 for the census: $(clang++-23 --version | head -1)"
+      - name: Census tests
+        run: python3 -B -I proofs/b1/tools/test_census.py
       - name: Census (tree)
         run: |
           printf '{"stxlib": {"root": "%s"}}\n' "$GITHUB_WORKSPACE" > "$RUNNER_TEMP/sources.json"
@@ -410,14 +412,28 @@ jobs:
             --source stxlib --tree --exclude src/hosted/windows,src/hosted/freebsd/audio_oss_freebsd.cpp --define STXLIB_MATH_VARIANT=native \
             --clang clang++-23 --fail-on-error > "$RUNNER_TEMP/census.log" 2>&1 || status=$?
           tail -3 "$RUNNER_TEMP/census.log"
+          # The summary holds counts and failures; the full table (one line
+          # per file, over the summary's 1024k once the macOS declarations
+          # joined the tree) is the census-tree artifact.
           {
             echo '### Census (tree)'
             echo '```'
-            cat "$RUNNER_TEMP/census/census/summary.txt"
-            tail -1 "$RUNNER_TEMP/census.log"
+            echo "files: $(wc -l < "$RUNNER_TEMP/census/census/summary.txt")"
+            echo "errors: $(grep -c '  error: ' "$RUNNER_TEMP/census/census/summary.txt" || true)"
+            grep '  error: ' "$RUNNER_TEMP/census/census/summary.txt" | head -50 || true
+            grep '^not censused' "$RUNNER_TEMP/census.log" | cut -c1-4000 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
           exit "$status"
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        with:
+          name: census-tree
+          path: |
+            ${{ runner.temp }}/census/census/summary.txt
+            ${{ runner.temp }}/census.log
+          retention-days: 7
   web:
     needs: coverage
     if: ${{ !cancelled() && needs.coverage.outputs.covered != 'true' }}

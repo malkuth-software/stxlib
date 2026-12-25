@@ -1352,11 +1352,20 @@ def fragment_text(file: str, graphs: dict, placed: dict, variant_blocks: dict, k
     # The SDK's indirect-only header: the same directive, with our own message (F4).
     for macro in sorted({graph.indirect[file] for graph in graphs.values() if file in graph.indirect}):
         through = sorted({label(holder) for graph in graphs.values() for holder, entries in graph.defined_at.items()
-                          if any(name == macro for _, name in entries)})
+                          if any(name == macro for _, name in entries)} |
+                         {label(holder) for graph in graphs.values() for holder, guard in graph.guards.items()
+                          if guard == macro})
         head += ['#ifndef %s' % macro,
                  '#error "<%s> is read only through %s, which defines %s first"'
                  % (path[len('stxmac/sdk/'):], ' or '.join('<%s>' % name for name in through) or 'its includer', macro),
                  '#endif']
+        # The marker tools read (proofs/b1/tools/census.py's tree census): the fragment that
+        # includes this one, which a unit reads it through.
+        includers = sorted({fragment_path(includer) for graph in graphs.values()
+                            for includer, edges in graph.includes.items()
+                            if fragment_path(includer) and includer in keep and any(target == file for _, target in edges)})
+        if includers:
+            head.append('// stxmac indirect-only: read through <%s>, which includes it as <%s>' % (includers[0], path))
     head += ['', '#include <stxmac/supplement.h>']
     if re.search(r'\bbool\b', text):
         head += ['#if !defined(__cplusplus)', '#include <stdbool.h>', '#endif']

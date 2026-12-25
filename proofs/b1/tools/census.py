@@ -1141,6 +1141,44 @@ def tree_files(root, exclude):
     return found
 
 
+# A generated header that is read only through another one (the SDK's
+# indirect-only headers, which #error when read alone: dispatch/queue.h
+# through dispatch/dispatch.h) carries this marker, written by its generator
+# (tools/macos_api/fragments.py): the header that includes it, and the name
+# that header includes it by.
+INDIRECT_MARKER = re.compile(r'^// stxmac indirect-only: read through <([^>]+)>, which includes it as <([^>]+)>$',
+                             re.MULTILINE)
+
+
+def tree_unit_text(root, relative, body):
+    """The unit a tree file is censused as: the file by itself, or, for a
+    file marked as read only through another header (INDIRECT_MARKER), that
+    header with the file's text in place of its include of it. Every line
+    keeps its own file's label and number. A marker whose header or include
+    is not found is an error the result reports."""
+    alone = f'#line 1 "{SOURCE_KEY[0]}/{relative}"\n' + body
+    marker = INDIRECT_MARKER.search(body)
+    if marker is None:
+        return alone, None
+    through, spelled = marker.groups()
+    if not relative.endswith('/' + spelled):
+        return alone, f'indirect-only marker: {relative} is not <{spelled}>'
+    includer = relative[:-len(spelled)] + through
+    try:
+        with open(os.path.join(root, includer), 'r', encoding='utf-8', errors='surrogateescape') as handle:
+            lines = handle.read().split('\n')
+    except OSError:
+        return alone, f'indirect-only marker: {includer} is not in the tree'
+    at = next((index for index, line in enumerate(lines)
+               if re.fullmatch(r'\s*#\s*(include|import)\s*<' + re.escape(spelled) + r'>\s*', line)), None)
+    if at is None:
+        return alone, f'indirect-only marker: {includer} does not include <{spelled}>'
+    text = '\n'.join([f'#line 1 "{SOURCE_KEY[0]}/{includer}"'] + lines[:at] +
+                     [f'#line 1 "{SOURCE_KEY[0]}/{relative}"', body.rstrip('\n'),
+                      f'#line {at + 2} "{SOURCE_KEY[0]}/{includer}"'] + lines[at + 1:])
+    return text, None
+
+
 def census_tree(sources, arguments):
     root = sources.root(SOURCE_KEY[0])
     exclude = [item for item in (arguments.exclude or '').split(',') if item]
@@ -1150,8 +1188,11 @@ def census_tree(sources, arguments):
             body = handle.read()
         # A header compiled as a main file warns about #pragma once; the
         # line stays so every line keeps its number.
-        text = f'#line 1 "{SOURCE_KEY[0]}/{relative}"\n' + body
+        text, fault = tree_unit_text(root, relative, body)
         identifier = relative.replace('/', '__')
+        if fault is not None:
+            results.append({'row': identifier, 'error': fault, 'file': relative})
+            continue
         defines = {'STXLIB_CENSUS': '1'}
         for item in arguments.define or []:
             key, _, value = item.partition('=')
