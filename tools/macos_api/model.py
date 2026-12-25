@@ -365,6 +365,8 @@ class Model:
         # {('class' | 'protocol', name): [(file, line, order)]}: every node of the container.
         self.objc_nodes: dict[tuple, list] = {}
         self.order = 0
+        # {file of clang's: {block key}}: what clang's own headers declare (add_resource).
+        self.resource: dict[str, set] = {}
 
     def site(self, kind: str, key: str, file: str, line: int, signature: str = '') -> None:
         entries = self.sites.setdefault((kind, key), [])
@@ -392,6 +394,22 @@ class Model:
             # The @interface line declares the name; what its body declares may name it.
             sites.append((definition[0], definition[1], '', definition[2]))
         return sites
+
+    def add_resource(self, node: dict, file: str) -> None:
+        """What one of clang's headers declares: never written by us (our compiler supplies the
+        header), but declared wherever the SDK includes it (`size_t` through <stddef.h>)."""
+        kind, name = node.get('kind', ''), node.get('name', '')
+        keys = self.resource.setdefault(file, set())
+        if kind == 'TypedefDecl' and name:
+            keys.add(('typedef', name))
+        elif kind in ('RecordDecl', 'CXXRecordDecl') and name:
+            keys.add(('record' if node.get('completeDefinition') else 'fwd-tag', '%s %s' % (node.get('tagUsed', 'struct'), name)))
+        elif kind == 'EnumDecl' and name:
+            keys.add(('enum', name))
+        elif kind == 'FunctionDecl' and name:
+            keys.add(('function', name))
+        elif kind == 'VarDecl' and name:
+            keys.add(('variable', name))
 
     def site_lines(self) -> set:
         """Every (file, line) a declaration of the model stands at."""
@@ -421,7 +439,10 @@ class Model:
 
     # --- building -------------------------------------------------------------------------
     def add(self, node: dict, file: str, line: int = 0) -> None:
-        if domain_of(file) == 'resource' or node.get('isImplicit'):
+        if node.get('isImplicit'):
+            return
+        if domain_of(file) == 'resource':
+            self.add_resource(node, file)
             return
         self.order += 1
         kind = node.get('kind', '')

@@ -1495,7 +1495,8 @@ class Run:
                 failures.add('order-dependent: %s (%s %s)' % (line, arch, language))
             for line in fragments.repeat_failures(blocks, guarded, graph):
                 failures.add('%s (%s %s)' % (line, arch, language))
-            for line in fragments.reach_failures(graph, placed[variant], blocks, self.variant_headers(language)):
+            for line in fragments.reach_failures(graph, placed[variant], blocks, self.variant_headers(language),
+                                                 self.models[variant].resource):
                 failures.add('%s (%s %s)' % (line, arch, language))
             for line in fragments.unsited(graph, blocks):
                 failures.add('%s: no SDK header %s reaches declares it (%s %s)'

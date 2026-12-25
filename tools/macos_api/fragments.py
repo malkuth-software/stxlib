@@ -75,6 +75,21 @@ class Listing:
         self.undefs: dict[str, list] = {}
         self.bodies: dict[str, tuple] = {}
         self.final: dict[str, str] = {}
+        # {file: {line: output line}}: where each line of a file was first read; {file: output line}:
+        # where the run first left it (reached_before).
+        self.line_seq: dict[str, dict] = {}
+        self.leave_seq: dict[str, int] = {}
+
+
+def reached_before(listing: Listing, file: str, line: int, target: str) -> bool:
+    """Whether a run entered `target` before it read past `line` of `file`: an include there that
+    the run does not show was skipped because its target was already included (its guard, or an
+    #ifndef of that guard around the include: CoreServices.h's `#ifndef __COREFOUNDATION__`)."""
+    if target not in listing.enter_seq or file not in listing.enter_seq:
+        return False
+    later = [sequence for at, sequence in listing.line_seq.get(file, {}).items() if at > line]
+    point = min(later) if later else listing.leave_seq.get(file, 1 << 60)
+    return listing.enter_seq[target] < point
 
 
 def parse_listing(text: str) -> Listing:
@@ -93,6 +108,10 @@ def parse_listing(text: str) -> Listing:
             flags = marker.group(3).split()
             if not listing.main:
                 listing.main = path
+            if '2' in flags and file and file != path:
+                listing.leave_seq.setdefault(file, sequence)
+            if not path.startswith('<'):
+                listing.line_seq.setdefault(path, {}).setdefault(number, sequence)
             if '1' in flags and not path.startswith('<'):
                 if pending is not None and pending[3] is None:
                     pending[3] = path
@@ -105,6 +124,8 @@ def parse_listing(text: str) -> Listing:
             pending = None
             file, line = path, number
             continue
+        if raw.strip() and file:
+            listing.line_seq.setdefault(file, {}).setdefault(line, sequence)
         directive = DIRECTIVE.match(raw)
         if directive:
             entry = [line, directive.group(3), directive.group(2) == '<', None, directive.group(1)]
@@ -207,6 +228,12 @@ def canonical_listing(listing: Listing, canonical: Callable) -> Listing:
             result.enter_seq[canonical(file)] = listing.enter_seq.get(file, 0)
     result.define_seq = dict(listing.define_seq)
     result.bodies = dict(listing.bodies)
+    for file, lines in listing.line_seq.items():
+        merged = result.line_seq.setdefault(canonical(file), {})
+        for at, sequence in lines.items():
+            merged[at] = min(merged.get(at, sequence), sequence)
+    for file, sequence in listing.leave_seq.items():
+        result.leave_seq[canonical(file)] = min(result.leave_seq.get(canonical(file), sequence), sequence)
     result.final = dict(listing.final)
     for file, undefs in listing.undefs.items():
         merged = result.undefs.setdefault(canonical(file), [])
@@ -382,6 +409,15 @@ def order_conditions(graph: Graph, umbrella: Listing, probe: Callable, verify: C
         in_alone = graph.items(alone, file)
         positive = {item for item in in_umbrella - in_alone if relevant(file, item, True)}
         negative = {item for item in in_alone - in_umbrella if relevant(file, item, False)}
+        # An include one reading does not show because its target was already included there is
+        # the same include: written always (our fragments have guards). Any other is decided below.
+        for item in sorted(positive):
+            if item[0] == 'include' and reached_before(alone, file, item[1][0], item[1][1]):
+                positive.discard(item)
+                if item[1] not in graph.includes[file]:
+                    graph.includes[file] = sorted(graph.includes[file] + [item[1]])
+        negative = {item for item in negative
+                    if not (item[0] == 'include' and reached_before(umbrella, file, item[1][0], item[1][1]))}
         if not positive and not negative:
             continue
         before = umbrella.enter_seq.get(file, 0)
@@ -613,9 +649,13 @@ def repeat_failures(blocks: dict, guarded: dict, graph: Optional[Graph] = None) 
     return failures
 
 
-def reach_failures(graph: Graph, items: dict, blocks: dict, headers: Iterable[str]) -> list:
+def reach_failures(graph: Graph, items: dict, blocks: dict, headers: Iterable[str],
+                   resource: Optional[dict] = None) -> list:
     """For each public header: the declarations whose dependencies its fragments do not declare
-    first, walking the includes as the preprocessor does (each fragment once)."""
+    first, walking the includes as the preprocessor does (each fragment once). One of clang's
+    headers is walked as any other: what it declares (`resource`, {file: {block key}}) is
+    declared there, though we never write it; our fragment includes the same header."""
+    resource = resource or {}
     def known(dep: tuple) -> bool:
         return dep in blocks or (dep[0] in MET_BY and (MET_BY[dep[0]], dep[1]) in blocks)
 
@@ -639,6 +679,7 @@ def reach_failures(graph: Graph, items: dict, blocks: dict, headers: Iterable[st
             if file in entered:
                 return
             entered.add(file)
+            declared.update(resource.get(file, ()))
             if file in graph.guards:
                 defined.add(graph.guards[file])
             for line, kind, value, condition in items.get(file, []):

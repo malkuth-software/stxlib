@@ -1351,6 +1351,53 @@ class FragmentTests(unittest.TestCase):
         self.assertIn('| `__DARWIN_C_LEVEL` | `900000L` | `900000L` |', text)
         self.assertIn('is outside what this tree describes', text)
 
+    def test_what_clangs_headers_declare_is_declared_where_the_sdk_includes_them(self):
+        # sys/random.h: `#include <stddef.h>` (clang's), then getentropy(void *, size_t). size_t's own
+        # SDK site is elsewhere (sys/_types/_size_t.h), which this header does not reach.
+        import fragments
+        clang = '/toolchain/lib/clang/23/include/'
+        stddef = (clang + 'stddef.h', [('code',)])
+        random = (SDK + 'sys/random.h', [('include', 'stddef.h', stddef), ('code',)])
+        own = (SDK + 'sys/_types/_size_t.h', [('code',)])
+        other = (SDK + 'sys/types.h', [('include', 'sys/_types/_size_t.h', own)])
+        graphs = self.graphs({'sys/random.h': random, 'sys/types.h': other})
+        built = model.Model()
+        built.add({'kind': 'TypedefDecl', 'name': 'size_t', 'type': {'qualType': 'unsigned long'}}, clang + 'stddef.h', 1)
+        built.add({'kind': 'TypedefDecl', 'name': 'size_t', 'type': {'qualType': 'unsigned long'}}, own[0], 1)
+        built.add({'kind': 'FunctionDecl', 'name': 'getentropy', 'type': {'qualType': 'int (void *, size_t)'}},
+                  random[0], 2)
+        self.assertEqual(built.resource, {clang + 'stddef.h': {('typedef', 'size_t')}})
+        variant = emit.VARIANTS[0]
+        blocks = emitted(built, {'getentropy', 'size_t'})
+        files, placed, keep = fragments.render(graphs, blocks)
+        text = files['include/stxmac/sdk/include/sys/random.h']
+        self.assertLess(text.index('#include <stddef.h>'), text.index('getentropy'))
+        self.assertNotIn('size_t;', text)
+        self.assertEqual(fragments.reach_failures(graphs[variant], placed[variant], blocks[variant], ['sys/random.h'],
+                                                  built.resource), [])
+        # The negative control: without what clang's header declares, size_t is not declared first.
+        self.assertEqual(fragments.reach_failures(graphs[variant], placed[variant], blocks[variant], ['sys/random.h']),
+                         ['function getentropy in include/sys/random.h needs typedef size_t, which <sys/random.h> '
+                          'does not declare before it'])
+
+    def test_an_include_absent_because_its_target_is_already_included_is_written_always(self):
+        # CoreServices.h line 2: `#ifndef __COREFOUNDATION__ #include <CoreFoundation/CoreFoundation.h>`.
+        core = (SDK + 'CoreFoundation.h', [('define', '__COREFOUNDATION__', ''), ('code',)])
+        alone = (SDK + 'CoreServices.h', [('define', '__CORESERVICES__', ''), ('include', 'CoreFoundation.h', core)])
+        skipped = (SDK + 'CoreServices.h', [('define', '__CORESERVICES__', ''), ('blank',)])
+        never = lambda header, macros: skipped  # noqa: E731
+        graph = self.order_case({'CoreServices.h': alone, 'CoreFoundation.h': core},
+                                ('/w/umbrella.h', [('include', 'CoreFoundation.h', core), ('include', 'CoreServices.h', skipped)]),
+                                never)
+        self.assertEqual((graph.cases, graph.conditions), ([], {}))
+        self.assertIn((2, SDK + 'CoreFoundation.h'), graph.includes[SDK + 'CoreServices.h'])
+        # The negative controls: the target read only after, or never, is no such include.
+        for umbrella in (('/w/umbrella.h', [('include', 'CoreServices.h', skipped), ('include', 'CoreFoundation.h', core)]),
+                         ('/w/umbrella.h', [('include', 'CoreServices.h', skipped)])):
+            graph = self.order_case({'CoreServices.h': alone, 'CoreFoundation.h': core}, umbrella, never)
+            self.assertEqual(len(graph.cases), 1)
+            self.assertIn('the include of include/CoreFoundation.h at line 2', graph.cases[0])
+
     def test_lines_follow_elided_locations(self):
         nodes = [{'id': '0x2', 'kind': 'TypedefDecl', 'name': 'a_t', 'type': {'qualType': 'int'},
                   'loc': {'file': SDK + 'a.h', 'line': 7}},
