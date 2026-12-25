@@ -27,6 +27,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import ast_stream  # noqa: E402
 import emit  # noqa: E402
+import fragments  # noqa: E402
 import generate  # noqa: E402
 import link_by_name  # noqa: E402
 import model  # noqa: E402
@@ -1335,19 +1336,49 @@ class ExpansionTests(unittest.TestCase):
         with self.assertRaises(expansion.Failure):
             self.expander(definitions).form('USE')
 
+    def run_with_listing(self, definitions: dict, tokens: set):
+        run_ = generate.Run.__new__(generate.Run)
+        listing = fragments.Listing()
+        for name, definition in definitions.items():
+            listing.final[name] = name
+            listing.bodies[name] = definition
+        run_.umbrella_listing = lambda variant: listing
+        run_.report, run_.form_failures, run_.classes, run_.extra_macros = [], [], {}, set()
+        run_.tokens, run_.predefined, run_.macro_declared, run_.graphs = set(tokens), set(), set(), {}
+        run_.macro_info = {name: {'file': SDK + 'AvailabilityMacros.h', 'function_like': bool(definition[0])}
+                           for name, definition in definitions.items()}
+        return run_
+
+    def test_a_call_to_a_written_macro_that_pastes_is_expanded_with_its_arguments_as_written(self):
+        # gen20/gen21, through Run.expansion_forms and Run.resolve_expansions as the M4 runs them:
+        # AVAILABLE_MAC_OS_X_VERSION_10_6_AND_LATER calls __OSX_AVAILABLE_STARTING, a target we
+        # write, which pastes its first parameter and drops its second, __IPHONE_COMPAT_VERSION
+        # (whose body names __IPHONE_NA, not defined at the umbrella's end). Kept as a call with
+        # expanded arguments the form named __IPHONE_NA and pasted 1060. The negative control: a
+        # written macro that pastes nothing stays a call.
+        definitions = {'AVAILABLE_10_6': ('', '__OSX_AVAILABLE_STARTING(__MAC_10_6, __IPHONE_COMPAT_VERSION)'),
+                       '__OSX_AVAILABLE_STARTING': ('(_osx,_ios)', '__AVAILABILITY_INTERNAL##_osx'),
+                       '__IPHONE_COMPAT_VERSION': ('', '__IPHONE_NA'), '__MAC_10_6': ('', '1060'),
+                       '__AVAILABILITY_INTERNAL__MAC_10_6': ('', '__attribute__((availability(macosx,introduced=10.6)))'),
+                       'PLAIN': ('', 'CALLED(__MAC_10_6)'), 'CALLED': ('(v)', '((v) + 1)')}
+        run_ = self.run_with_listing(definitions, {'AVAILABLE_10_6', '__OSX_AVAILABLE_STARTING', 'PLAIN', 'CALLED'})
+        run_.expansion_forms()
+        variant = emit.VARIANTS[0]
+        forms = run_.expansions[variant]
+        self.assertEqual(forms['AVAILABLE_10_6'][0], '#define AVAILABLE_10_6 __attribute__ ( ( availability ( macosx , '
+                                                    'introduced = 10.6 ) ) )')
+        self.assertEqual(forms['PLAIN'][0], '#define PLAIN CALLED ( 1060 )')
+        blocks = {('form', name): emit.Block('form', name, text) for name, (text, _) in forms.items()}
+        run_.resolve_expansions(variant, blocks, {})
+        self.assertEqual(run_.form_failures, [])
+        self.assertEqual(blocks[('form', 'PLAIN')].deps, {('form', 'CALLED')})
+
     def test_an_sdk_macro_left_in_a_form_is_written_as_support(self):
-        # gen20: AVAILABLE_MAC_OS_X_VERSION_10_6_AND_LATER left __IPHONE_NA (an integer macro, the
-        # argument of a macro we write) as a name, and failed for want of a declaration. Every SDK
-        # macro left is written in our form; the negative control: a non-macro we do not declare
+        # A macro a form keeps as a name (one we write) whose block a variant does not write is
+        # written in our form at resolution. The negative control: a non-macro we do not declare
         # still fails, also through a support macro.
         import expansion
-        definitions = {'AVAILABLE': ('', 'STARTING(__MAC_10_6, COMPAT)'), 'STARTING': ('(_osx,_ios)', 'X##_osx'),
-                       'COMPAT': ('', 'NA'), 'NA': ('', '99999'), '__MAC_10_6': ('', '1060'),
-                       'HOLDS': ('', '(NA + undeclared_thing)'), 'USES': ('', 'HOLDS')}
-        written = {'STARTING'}
-        expander = self.expander(definitions, written=written)
-        text, names = expander.form('AVAILABLE')
-        self.assertEqual(text, '#define AVAILABLE STARTING ( 1060 , 99999 )')
+        definitions = {'NA': ('', '99999'), 'HOLDS': ('', '(NA + undeclared_thing)'), 'STARTING': ('(a)', '(a)')}
         keys = {'STARTING': {('form', 'STARTING')}}
         late = expansion.Expander(lambda name: definitions.get(name), lambda name: name in keys, lambda p, s: [])
         added = {}

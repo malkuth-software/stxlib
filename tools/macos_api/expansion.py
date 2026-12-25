@@ -152,12 +152,20 @@ class Expander:
                 joined = tokens(str(left) + str(right))
                 rest = self.expand(joined + items[index + 2:], parameters, hidden, depth + 1)
                 return out + rest
-            if not re.match(r'^[A-Za-z_]', item) or item in parameters or pasted or item in hidden or \
-                    self.written(item):
+            if not re.match(r'^[A-Za-z_]', item) or item in parameters or pasted or item in hidden:
                 out.append(item)
                 index += 1
                 continue
             found = self.definition(item)
+            calls = found is not None and found[0].strip() and index + 1 < len(items) and items[index + 1] == '('
+            # A macro we write stays a name, except a call to one that pastes or stringifies a
+            # parameter: its arguments there are not expanded first, so the call is expanded here,
+            # with the arguments as written (`__OSX_AVAILABLE_STARTING(__MAC_10_6, ...)` pastes
+            # __MAC_10_6, not 1060; the argument it drops is gone).
+            if self.written(item) and not (calls and raw_parameters(found)):
+                out.append(item)
+                index += 1
+                continue
             if found is None:
                 out.append(item)
                 index += 1
@@ -178,6 +186,18 @@ class Expander:
             out += self.expand(body_items, parameters, hidden | {item}, depth + 1)
             index = close + 1
         return out
+
+
+def raw_parameters(definition: tuple) -> set:
+    """The parameters a function-like body pastes (`##`) or stringifies (`#`)."""
+    names = set(parameters_of(definition[0]))
+    body = tokens(definition[1])
+    found = set()
+    for index, item in enumerate(body):
+        if item in names and ((index and body[index - 1] in ('#', '##')) or
+                              (index + 1 < len(body) and body[index + 1] == '##')):
+            found.add(item)
+    return found
 
 
 def substitute(body: list, names: list, arguments: list) -> list:
