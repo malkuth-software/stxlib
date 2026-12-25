@@ -161,6 +161,27 @@ class CMakeText:
                 return path
         return None
 
+    def resolve_all(self, cmake_file, argument):
+        """The files an argument names: resolve's one, or, where only its file name holds a variable
+        no file sets to one value (step_windows_${STXLIB_WINDOWS_ASM_SUFFIX}.cpp), every file of that
+        folder the name matches with the variable as any word."""
+        path = self.resolve(cmake_file, argument)
+        if path:
+            return [path]
+        argument = argument.strip('"')
+        folder, _, name = argument.rpartition('/')
+        if '$' not in name or not folder:
+            return []
+        directory = self.resolve(cmake_file, folder + '/.')
+        if not directory or not os.path.isdir(directory):
+            return []
+        pattern = re.escape(name)
+        pattern = re.sub(r'\\\$\\\{[A-Za-z_][A-Za-z0-9_]*\\\}', '[A-Za-z0-9_]+', pattern)
+        if '$' in pattern:
+            return []
+        return [os.path.realpath(os.path.join(directory, entry)) for entry in sorted(os.listdir(directory))
+                if re.fullmatch(pattern, entry)]
+
     def value_of(self, cmake_file, variable):
         """A variable's one literal value in this CMake file, else in the files whose
         add_subdirectory reads its directory (by the same name)."""
@@ -241,8 +262,7 @@ class CMakeText:
             for token in tokens:
                 if not token.strip('"').endswith(SOURCE_SUFFIXES):
                     continue
-                path = self.resolve(cmake_file, token)
-                if path:
+                for path in self.resolve_all(cmake_file, token):
                     self.occurrences.setdefault(path, []).append((frame, variable, cmake_file, line))
         self.directories.setdefault('file:' + cmake_file, []).append(top)
 

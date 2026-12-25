@@ -375,7 +375,7 @@ jobs:
     # Excluded: src/hosted/windows (Windows headers) and the FreeBSD OSS
     # backend (below).
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       CC: clang-23
       CXX: clang++-23

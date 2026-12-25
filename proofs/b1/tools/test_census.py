@@ -392,7 +392,11 @@ list(APPEND sources "${odd_dir}/twice.cpp")
         files = {'CMakeLists.txt': self.CMAKE,
                  'src/win/CMakeLists.txt': ('add_library(w STATIC w.cpp)\nget_filename_component(shared_dir '
                                             '"${CMAKE_CURRENT_SOURCE_DIR}/../shared" ABSOLUTE)\n'
-                                            'target_sources(w PRIVATE "${shared_dir}/w_shared.cpp")\n'),
+                                            'target_sources(w PRIVATE "${shared_dir}/w_shared.cpp")\n'
+                                            'target_sources(w PRIVATE "${shared_dir}/w_${W_ARCH}.cpp")\n'
+                                            'target_sources(w PRIVATE "${nowhere_dir}/z_${W_ARCH}.cpp")\n'),
+                 'src/shared/w_x64.cpp': 'int wx;\n', 'src/shared/w_arm64.cpp': 'int wa;\n',
+                 'src/win/z_x64.cpp': 'int z;\n',
                  'src/shared/w_shared.cpp': 'int ws;\n', 'src/traced.cpp': 'int tr;\n', 'src/one/twice.cpp': 'int o;\n',
                  'src/two/twice.cpp': 'int t;\n',
                  'src/win/w.cpp': 'int w;\n', 'src/hosted/freebsd/x.cpp': '#include "x.hpp"\nint x;\n',
@@ -441,6 +445,10 @@ list(APPEND sources "${odd_dir}/twice.cpp")
                                        ('src/win/w.cpp', 'windows-x64-msvc-own', 'GUI_FORMS_OWN_RUNTIME_SOURCE'),
                                        # Named through a variable its file sets to one path.
                                        ('src/shared/w_shared.cpp', 'windows-x64-msvc-own',
+                                        'GUI_FORMS_OWN_RUNTIME_SOURCE'),
+                                       # A file name with a variable no file sets: each file it matches.
+                                       ('src/shared/w_x64.cpp', 'windows-x64-msvc-own', 'GUI_FORMS_OWN_RUNTIME_SOURCE'),
+                                       ('src/shared/w_arm64.cpp', 'windows-x64-msvc-own',
                                         'GUI_FORMS_OWN_RUNTIME_SOURCE')):
                 self.assertEqual(results[name].get('builds'), [build], results[name])
                 self.assertIn(words, results[name]['not_configurable'])
@@ -458,14 +466,14 @@ list(APPEND sources "${odd_dir}/twice.cpp")
                           results['src/missing_linux.cpp']['error'])
             self.assertIn('HAVE_TRACE: check_cxx_compiler_flag(-fstx-trace)', results['src/traced.cpp']['error'])
             # The control: a variable set to two paths names no file, and both stay unexplained.
-            for name in ('src/one/twice.cpp', 'src/two/twice.cpp'):
+            for name in ('src/one/twice.cpp', 'src/two/twice.cpp', 'src/win/z_x64.cpp'):
                 self.assertIn('no CMake file names it', results[name]['error'])
             unconfigurable = [result for result in results.values() if 'not_configurable' in result]
             failed = [result for result in results.values()
                       if not census.censused(result) and 'not_configurable' not in result]
             self.assertEqual(sorted(result['file'] for result in failed),
                              ['src/broken_linux.cpp', 'src/dead.cpp', 'src/missing_linux.cpp', 'src/one/twice.cpp',
-                              'src/traced.cpp', 'src/two/twice.cpp'])
+                              'src/traced.cpp', 'src/two/twice.cpp', 'src/win/z_x64.cpp'])
             printed = io.StringIO()
             with contextlib.redirect_stdout(printed):
                 self.assertEqual(census.finish(failed, arguments, unconfigurable), 1)
@@ -473,7 +481,7 @@ list(APPEND sources "${odd_dir}/twice.cpp")
                 self.assertEqual(census.finish([], arguments, unconfigurable), 0)
             self.assertIn('not configurable here: src/win/w.cpp: windows-x64-msvc-own: GUI_FORMS_OWN_RUNTIME_SOURCE '
                           'is not set', printed.getvalue())
-            self.assertIn('not configurable here (4): ', printed.getvalue())
+            self.assertIn('not configurable here (6): ', printed.getvalue())
             # The class comes from the configure results: with the FreeBSD build configured (its
             # database compiles nothing), its file is an error again.
             builds = json.loads(pathlib.Path(folder, 'builds.json').read_text(encoding='utf-8'))
