@@ -94,6 +94,16 @@ Outputs, `src/hosted/macos/api/`:
   `nil` and `Nil` have forms of their own: `MIN` and `MAX` by the order they
   keep and how often they evaluate the argument they yield; `nil` and `Nil`
   by the null pointer they are.
+- **The expansion form** (`expansion.py`): a macro our sources name that no
+  class or form above writes is written as its definition's meaning. That is
+  the preprocessor's token list for the definition in force at the end of the
+  variant's umbrella, normalized, with every macro we do not write expanded in
+  place. A paste with a parameter stays, and the macros it can form are
+  written too, in the same form. Every name left must be one we declare, a
+  macro we write, or the language's own, or the run fails. An include guard
+  our sources test counts as written: the fragment's guard defines it under
+  the SDK's name. The scan reads no names from include directives and none
+  from another platform's files.
 - **Never declared**: what clang predefines or declares itself (`__APPLE__`,
   and `id`, `SEL`, `Class` in Objective-C), and libunwind's headers, which the
   runtimes install (`tools/macos_runtimes`).

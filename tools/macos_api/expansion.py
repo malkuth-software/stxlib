@@ -1,0 +1,260 @@
+"""Our form of an SDK macro our sources name that no other family covers (Q9, ruled 2026-12-25):
+the definition's meaning, rebuilt from the preprocessor's token list for it.
+
+The preprocessor's listing (`-E -dD`) gives each definition as tokens: no comments, no formatting.
+From the definition in force at the end of the variant's umbrella we write:
+- its parameters, as they are;
+- every macro its body names that we do not write ourselves, expanded in place: an object-like
+  one by its own (expanded) body, a function-like one by its body with the arguments the
+  definition passes (`##` and `#` as the preprocessor applies them); a paste with one of our own
+  parameters stays, and the macros the paste can form (`__AVAILABILITY_INTERNAL##_osx`) are written
+  too, each in this same form (support);
+- every other name must be one we declare (a function, variable, type, tag, enumerator, class or
+  protocol), a macro we write, a parameter, or the language's own (keywords, builtins, attribute
+  and pragma operands, members after `.` and `->`): `names` lists them for the reach, and one we do
+  not declare fails the run.
+
+Nothing here copies the header's text: the tokens are the compiler's, the expansion ours.
+"""
+
+import re
+from typing import Callable, Iterable, Optional
+
+TOKEN = re.compile(r'\s*(?:'
+                   r'(?P<string>[LuU]?8?"(?:\\.|[^"\\])*"|[LuU]?\'(?:\\.|[^\'\\])*\')|'
+                   r'(?P<number>\.?\d(?:[A-Za-z0-9_.]|[eEpP][+-])*)|'
+                   r'(?P<name>[A-Za-z_][A-Za-z0-9_]*)|'
+                   r'(?P<punct>\.\.\.|<<=|>>=|->|\+\+|--|<<|>>|<=|>=|==|!=|&&|\|\||\+=|-=|\*=|/=|%=|&=|\|=|\^=|##|::|'
+                   r'[-+*/%<>=!~&|^?:;,.()\[\]{}#@]))')
+
+# The language's own words: never a name of the SDK's.
+LANGUAGE = {
+    'auto', 'break', 'case', 'char', 'const', 'continue', 'default', 'do', 'double', 'else', 'enum', 'extern',
+    'float', 'for', 'goto', 'if', 'inline', 'int', 'long', 'register', 'restrict', 'return', 'short', 'signed',
+    'sizeof', 'static', 'struct', 'switch', 'typedef', 'union', 'unsigned', 'void', 'volatile', 'while', 'bool',
+    'true', 'false', 'nullptr', 'class', 'template', 'typename', 'namespace', 'using', 'operator', 'new', 'delete',
+    'this', 'decltype', 'constexpr', 'noexcept', 'static_cast', 'reinterpret_cast', 'const_cast', 'dynamic_cast',
+    'alignof', 'alignas', 'static_assert', 'thread_local', 'explicit', 'virtual', 'friend', 'public', 'private',
+    'protected', 'mutable', '_Bool', '_Complex', '_Imaginary', '_Atomic', '_Alignof', '_Alignas', '_Noreturn',
+    '_Static_assert', '_Thread_local', '_Generic', '_Pragma', '__attribute__', '__attribute', '__declspec',
+    '__typeof__', '__typeof', 'typeof', '__extension__', '__inline', '__inline__', '__restrict', '__restrict__',
+    '__volatile', '__volatile__', '__const', '__signed', '__signed__', '__asm', '__asm__', 'asm', '__alignof__',
+    '__label__', '__real__', '__imag__', '__func__', '__FUNCTION__', '__PRETTY_FUNCTION__', '__FILE__', '__LINE__',
+    '__VA_ARGS__', '__VA_OPT__', '_Nonnull', '_Nullable', '_Null_unspecified', '__nonnull', '__nullable',
+    '__kindof', '__strong', '__weak', '__unsafe_unretained', '__autoreleasing', '__bridge', '__bridge_transfer',
+    '__bridge_retained', '__block', 'instancetype', 'id', 'SEL', 'Class', 'IMP', 'BOOL', 'YES', 'NO', 'nil', 'Nil',
+    'self', 'super', '__unaligned', '__int128', '__uint128_t', '__int128_t', '__fp16', '_Float16', '__bf16',
+}
+# The compiler's builtins (`__builtin_isgreater`, `__builtin___CFStringMakeConstantString`).
+BUILTIN = re.compile(r'^(__builtin_|__sync_|__atomic_|__c11_atomic_|__has_|__is_)')
+# Operands the compiler reads that name nothing of ours: `__attribute__((availability(macosx, ...)))`.
+OPAQUE = {'__attribute__', '__attribute', '__declspec', '_Pragma', '__asm', '__asm__', 'asm', '__has_feature',
+          '__has_attribute', '__has_extension', '__has_builtin', '__has_include'}
+SUFFIX = re.compile(r'^[uUlL]+$|^[0-9]')
+
+
+class Failure(Exception):
+    """A definition this form cannot rebuild."""
+
+
+def tokens(text: str) -> list:
+    found, position = [], 0
+    while text[position:].strip():
+        match = TOKEN.match(text, position)
+        if not match:
+            raise Failure('a token this form does not read: %r' % text[position:position + 12])
+        position = match.end()
+        found.append(match.group(match.lastgroup))
+    return found
+
+
+def parameters_of(spelled: str) -> list:
+    """`(x, y)` → ['x', 'y']; `(...)` → ['__VA_ARGS__']; `` → [] (object-like)."""
+    inner = spelled.strip()[1:-1] if spelled.strip() else ''
+    names = [item.strip() for item in inner.split(',') if item.strip()]
+    return ['__VA_ARGS__' if name == '...' else name for name in names]
+
+
+def closing(items: list, start: int) -> int:
+    depth = 0
+    for index in range(start, len(items)):
+        if items[index] == '(':
+            depth += 1
+        elif items[index] == ')':
+            depth -= 1
+            if depth == 0:
+                return index
+    raise Failure('unbalanced parentheses')
+
+
+def split_arguments(items: list) -> list:
+    found, current, depth = [], [], 0
+    for item in items:
+        if item == ',' and depth == 0:
+            found.append(current)
+            current = []
+            continue
+        depth += item == '('
+        depth -= item == ')'
+        current.append(item)
+    found.append(current)
+    return found
+
+
+class Expander:
+    """One variant's expansion: `definition(name)` gives (parameters, body) of the macro in force
+    at the end of the umbrella (None when it is not one); `written(name)` whether a block of ours
+    writes it (then it stays a name)."""
+
+    def __init__(self, definition: Callable, written: Callable, families: Callable) -> None:
+        self.definition = definition
+        self.written = written
+        # `families(prefix, suffix)`: the macro names a paste of a parameter can form.
+        self.families = families
+        self.support: set = set()
+
+    def form(self, name: str) -> tuple:
+        """(the `#define` text, the names it uses) of a macro in our form."""
+        found = self.definition(name)
+        if found is None:
+            raise Failure('no definition')
+        spelled, body = found
+        parameters = parameters_of(spelled)
+        expanded = self.expand(tokens(body), set(parameters), frozenset({name}), 0)
+        head = '%s(%s)' % (name, ', '.join('...' if item == '__VA_ARGS__' else item for item in parameters)) \
+            if spelled.strip() else name
+        text = ('#define %s %s' % (head, ' '.join(expanded))).rstrip()
+        return text, names_used(expanded, set(parameters))
+
+    def expand(self, items: list, parameters: set, hidden: frozenset, depth: int) -> list:
+        if depth > 32:
+            raise Failure('macros nested more than 32 deep')
+        out: list = []
+        index = 0
+        while index < len(items):
+            item = items[index]
+            pasted = (index + 1 < len(items) and items[index + 1] == '##') or (index and items[index - 1] == '##')
+            if item == '##':
+                left, right = out[-1] if out else '', items[index + 1] if index + 1 < len(items) else ''
+                if left in parameters or right in parameters:
+                    # A paste with our parameter: it stays; what it can form is written too.
+                    other = right if left in parameters else left
+                    if re.match(r'^[A-Za-z_]', other) and not SUFFIX.match(other):
+                        for formed in self.families(other if right in parameters else '', other if left in parameters
+                                                    else ''):
+                            if formed not in hidden and not self.written(formed):
+                                self.support.add(formed)
+                    out.append('##')
+                    index += 1
+                    continue
+                # Both sides known: paste now and read the result again.
+                out.pop()
+                joined = tokens(str(left) + str(right))
+                rest = self.expand(joined + items[index + 2:], parameters, hidden, depth + 1)
+                return out + rest
+            if not re.match(r'^[A-Za-z_]', item) or item in parameters or pasted or item in hidden or \
+                    self.written(item):
+                out.append(item)
+                index += 1
+                continue
+            found = self.definition(item)
+            if found is None:
+                out.append(item)
+                index += 1
+                continue
+            spelled, body = found
+            if not spelled.strip():
+                out += self.expand(tokens(body), parameters, hidden | {item}, depth + 1)
+                index += 1
+                continue
+            if index + 1 >= len(items) or items[index + 1] != '(':
+                out.append(item)  # a function-like macro's name alone is no call
+                index += 1
+                continue
+            close = closing(items, index + 1)
+            arguments = split_arguments(items[index + 2:close])
+            names = parameters_of(spelled)
+            body_items = substitute(tokens(body), names, arguments)
+            out += self.expand(body_items, parameters, hidden | {item}, depth + 1)
+            index = close + 1
+        return out
+
+
+def substitute(body: list, names: list, arguments: list) -> list:
+    """A function-like macro's body with the arguments in place: `#x` makes a string of one,
+    `__VA_ARGS__` takes the rest."""
+    if names and names[-1] == '__VA_ARGS__' and len(arguments) >= len(names):
+        rest = arguments[len(names) - 1:]
+        joined = []
+        for position, argument in enumerate(rest):
+            joined += ([','] if position else []) + argument
+        arguments = arguments[:len(names) - 1] + [joined]
+    if names and len(arguments) != len(names) and not (arguments == [[]] and not names):
+        raise Failure('%d arguments where %d parameters' % (len(arguments), len(names)))
+    table = dict(zip(names, arguments))
+    out: list = []
+    index = 0
+    while index < len(body):
+        item = body[index]
+        if item == '#' and index + 1 < len(body) and body[index + 1] in table:
+            text = ' '.join(table[body[index + 1]])
+            out.append('"%s"' % text.replace('\\', '\\\\').replace('"', '\\"'))
+            index += 2
+            continue
+        out += table.get(item, [item])
+        index += 1
+    return out
+
+
+def names_used(items: list, parameters: set) -> list:
+    """The names a rebuilt form uses that must be ours: not the language's, a builtin, a parameter,
+    a member (after `.` or `->`), a pasted operand, or inside an attribute's or pragma's operands."""
+    found = []
+    index = 0
+    while index < len(items):
+        item = items[index]
+        if item in OPAQUE and index + 1 < len(items) and items[index + 1] == '(':
+            index = closing(items, index + 1) + 1
+            continue
+        if re.match(r'^[A-Za-z_]', item) and item not in parameters and item not in LANGUAGE and \
+                not BUILTIN.match(item) and not (index and items[index - 1] in ('.', '->', '@', '##')) and \
+                not (index + 1 < len(items) and items[index + 1] == '##') and item not in found:
+            found.append(item)
+        index += 1
+    return found
+
+
+def resolve(names: Iterable[str], keys: dict, words: Callable) -> tuple:
+    """({block key}, [name we do not declare]): each name's block in one variant. `keys` maps a
+    name to the keys of blocks of that name (`struct stat` under `stat` too); `words(name)` the
+    keys of blocks whose text declares it (an enumerator)."""
+    deps, missing = set(), []
+    for name in names:
+        found = keys.get(name) or words(name)
+        if found:
+            deps.add(sorted(found)[0])
+        else:
+            missing.append(name)
+    return deps, missing
+
+
+def block_keys(blocks: dict) -> dict:
+    """{name: {key}} of one variant's blocks: by the key's name and, for a tag, its name alone."""
+    table: dict = {}
+    for key in blocks:
+        name = str(key[1])
+        table.setdefault(name, set()).add(key)
+        if ' ' in name:
+            table.setdefault(name.split()[-1], set()).add(key)
+    return table
+
+
+def declared_words(blocks: dict, kinds: Optional[set] = None) -> Callable:
+    """`words(name)`: the keys of the enum and typedef blocks whose text names it (an enumerator)."""
+    kinds = kinds or {'enum', 'typedef'}
+    index: dict = {}
+    for key, block in blocks.items():
+        if key[0] in kinds:
+            for word in set(re.findall(r'[A-Za-z_][A-Za-z0-9_]*', block.text)):
+                index.setdefault(word, set()).add(key)
+    return lambda name: index.get(name, set())

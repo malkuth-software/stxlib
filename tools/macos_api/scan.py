@@ -51,7 +51,11 @@ INCLUDE = re.compile(r'^\s*#\s*(?:include|import|include_next)\s*<([A-Za-z0-9_./
 IDENTIFIER = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 MACOS_DIRECTORIES = ('macos', 'darwin', 'apple', 'posix', 'kqueue', 'cocoa')
 OTHER_PLATFORMS = ('windows', 'win32', 'linux', 'web', 'emscripten', 'freebsd', 'haiku', 'elf', 'wasm',
-                   'windows_msvc_startup', 'msvc_runtime', 'x11')
+                   'windows_msvc_startup', 'msvc_runtime', 'x11', 'netbsd', 'openbsd', 'solaris', 'fuchsia',
+                   'android', 'aix', 'hurd', 'hexagon', 'ppc', 'riscv', 'loongarch', 've', 'avr', 'mips',
+                   'sparc', 's390x', 'csky', 'm68k')
+# An include directive names a file, not an identifier (`#include <__fwd/complex.h>` names no `complex`).
+INCLUDE_LINE = re.compile(r'^[ \t]*#[ \t]*(?:include|import|include_next)\b[^\n]*$', re.MULTILINE)
 
 
 def strip_comments_and_strings(text: str) -> str:
@@ -104,7 +108,14 @@ def other_platform(path: str) -> bool:
     for directory in directories:
         if directory in OTHER_PLATFORMS:
             return True
-    return any(stem.endswith('_' + name) for name in OTHER_PLATFORMS)
+    # A platform word anywhere in the stem's parts: sanitizer_stoptheworld_linux_libcdep.
+    parts = stem.split('_')
+    return any(stem.endswith('_' + name) or name in parts[1:] for name in OTHER_PLATFORMS)
+
+
+def identifiers(text: str) -> set:
+    """The identifiers a file uses: comments, literals and include directives removed."""
+    return set(IDENTIFIER.findall(INCLUDE_LINE.sub(' ', strip_comments_and_strings(text))))
 
 
 def system_includes(text: str, first_party: list) -> list:
@@ -227,12 +238,15 @@ def scan(sources: dict, architectures: list | None = None) -> tuple[set, set]:
             included = system_includes(text, first_party)
             if own_path and path.startswith('compiler-rt/lib/'):
                 included = [name for name in included if not own_header(name, own_path)]
-            facing = every_file_faces or facing_by_path(path) or (included and not other_platform(path))
+            # Another platform's file is not macOS-facing unless its path says it is, in every source
+            # (a plain directory's hexagon/ or *_linux_libcdep.cpp too).
+            if other_platform(path) and not facing_by_path(path):
+                continue
+            facing = every_file_faces or facing_by_path(path) or included
             if not facing:
                 continue
             headers.update(included)
-            for match in IDENTIFIER.finditer(strip_comments_and_strings(text)):
-                names.add(match.group(0))
+            names |= identifiers(text)
     names.update(sources.get('extra_roots', []))
     headers.update(sources.get('extra_headers', []))
     return headers, names - excluded_tokens

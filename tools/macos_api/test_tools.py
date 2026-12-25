@@ -1207,8 +1207,151 @@ class BeyondRootsTests(unittest.TestCase):
         run_.macro_declared = {'declared_too'}
         blocks = {emit.VARIANTS[0]: {('macro-value', 'WRITTEN'): emit.Block('macro-value', 'WRITTEN', '#define WRITTEN 1'),
                                      ('form', '__BEGIN_DECLS'): emit.Block('form', '__BEGIN_DECLS', '')}}
+        run_.graphs = {}
         self.assertEqual(run_.unformed_macros(blocks), ['macro NO_FORM: roots.txt names it and no form of ours writes it '
                                                         '(function-like)'])
+        # Q9 class h: an include guard our sources name is written by the fragment's guard, under the
+        # SDK's name. The negative control: a guard no fragment defines fails.
+        run_.tokens.add('_SYS_PARAM_H_')
+        run_.macro_info['_SYS_PARAM_H_'] = {'file': SDK + 'sys/param.h', 'function_like': False}
+        self.assertEqual(len(run_.unformed_macros(blocks)), 2)
+        graph = __import__('fragments').Graph()
+        graph.guards = {SDK + 'sys/param.h': '_SYS_PARAM_H_'}
+        run_.graphs = {emit.VARIANTS[0]: graph}
+        self.assertEqual(len(run_.unformed_macros(blocks)), 1)
+
+
+class ExpansionTests(unittest.TestCase):
+    """Q9's 46 macros of roots.txt with no form (gen19.log), by class: the expansion form."""
+
+    def expander(self, definitions: dict, written=()):
+        import expansion
+        final = set(definitions)
+
+        def families(prefix, suffix):
+            if prefix:
+                return sorted(name for name in final if name.startswith(prefix) and name[len(prefix):] in final)
+            return sorted(name for name in final if name.endswith(suffix) and name[:-len(suffix)] in final)
+        return expansion.Expander(lambda name: definitions.get(name), lambda name: name in set(written), families)
+
+    def test_a_keyword_and_alias_objects(self):
+        import expansion
+        expander = self.expander({'__inline': ('', 'inline'), '__restrict': ('', ''), 'msqid_ds': ('', '__msqid_ds_new'),
+                                  'NOESCAPE': ('', '__attribute__((__noescape__))'), 'complex': ('', '_Complex'),
+                                  'I': ('', '_Complex_I'), '_Complex_I': ('', '(__extension__ 1.0iF)')})
+        self.assertEqual(expander.form('__inline'), ('#define __inline inline', []))
+        self.assertEqual(expander.form('__restrict'), ('#define __restrict', []))
+        self.assertEqual(expander.form('msqid_ds'), ('#define msqid_ds __msqid_ds_new', ['__msqid_ds_new']))
+        self.assertEqual(expander.form('NOESCAPE'), ('#define NOESCAPE __attribute__ ( ( __noescape__ ) )', []))
+        self.assertEqual(expander.form('I'), ('#define I ( __extension__ 1.0iF )', []))
+        # The negative control: an alias to a tag nothing declares is a name the reach cannot meet.
+        deps, missing = expansion.resolve(['__msqid_ds_new'], {'__shmid_ds_new': {('record', 'struct __shmid_ds_new')}},
+                                          lambda name: set())
+        self.assertEqual((deps, missing), (set(), ['__msqid_ds_new']))
+        deps, _ = expansion.resolve(['__msqid_ds_new'], expansion.block_keys(
+            {('record', 'struct __msqid_ds_new'): emit.Block('record', 'struct __msqid_ds_new', '')}), lambda name: set())
+        self.assertEqual(deps, {('record', 'struct __msqid_ds_new')})
+
+    def test_b_integer_constant_macros_keep_their_paste(self):
+        expander = self.expander({'INT64_C': ('(v)', '(v ## LL)'), 'UINT16_C': ('(v)', '(v)'), 'LL': ('', 'oops')})
+        self.assertEqual(expander.form('INT64_C'), ('#define INT64_C(v) ( v ## LL )', []))
+        self.assertEqual(expander.form('UINT16_C'), ('#define UINT16_C(v) ( v )', []))
+        # The negative control: a suffix paste forms no support macro, even beside one named LL.
+        self.assertEqual(expander.support, set())
+
+    def test_c_builtin_wrappers_name_what_they_call(self):
+        import expansion
+        expander = self.expander({'isgreater': ('(x,y)', '__builtin_isgreater((x),(y))'),
+                                  'CFSTR': ('(cStr)', '((CFStringRef) __builtin___CFStringMakeConstantString ("" cStr ""))'),
+                                  'fpclassify': ('(x)', '(sizeof(x) == sizeof(float) ? __fpclassifyf((float)(x)) : '
+                                                        '__fpclassifyd((double)(x)))'),
+                                  'Block_copy': ('(...)', '((__typeof(__VA_ARGS__))_Block_copy(FORGE(const void *, '
+                                                          '(const void *)(__VA_ARGS__))))'),
+                                  'FORGE': ('(T, P)', '((T)(P))')})
+        self.assertEqual(expander.form('isgreater'), ('#define isgreater(x, y) __builtin_isgreater ( ( x ) , ( y ) )', []))
+        self.assertEqual(expander.form('CFSTR')[1], ['CFStringRef'])
+        self.assertEqual(expander.form('fpclassify')[1], ['__fpclassifyf', '__fpclassifyd'])
+        text, names = expander.form('Block_copy')
+        self.assertEqual(names, ['_Block_copy'])
+        self.assertNotIn('FORGE', text)
+        self.assertTrue(text.startswith('#define Block_copy(...) '))
+        # The negative control: a call to a function we do not declare is missing.
+        self.assertEqual(expansion.resolve(['__fpclassifyf'], {}, lambda name: set())[1], ['__fpclassifyf'])
+
+    def test_d_pragma_macros_name_nothing_in_their_pragma(self):
+        expander = self.expander({'BEGIN': ('', '_Pragma("clang assume_nonnull begin")'),
+                                  'PUSH': ('', '_Pragma("clang diagnostic push") unknown_name')})
+        self.assertEqual(expander.form('BEGIN'), ('#define BEGIN _Pragma ( "clang assume_nonnull begin" )', []))
+        # The negative control: a name outside the pragma is still a name.
+        self.assertEqual(expander.form('PUSH')[1], ['unknown_name'])
+
+    def test_e_availability_at_our_configuration(self):
+        definitions = {'AVAILABLE_10_6': ('', 'STARTING(__MAC_10_6, __IPHONE_COMPAT)'),
+                       'STARTING': ('(_osx,_ios)', '__AV_INTERNAL##_osx'), '__MAC_10_6': ('', '1060'),
+                       '__AV_INTERNAL__MAC_10_6': ('', '__attribute__((availability(macosx,introduced=10.6)))'),
+                       '__AV_INTERNAL_OTHER': ('', 'x'), 'SIZE': ('(...)', '__attribute__((alloc_size(__VA_ARGS__)))')}
+        expander = self.expander(definitions)
+        self.assertEqual(expander.form('AVAILABLE_10_6'),
+                         ('#define AVAILABLE_10_6 __attribute__ ( ( availability ( macosx , introduced = 10.6 ) ) )', []))
+        self.assertEqual(expander.form('STARTING'), ('#define STARTING(_osx, _ios) __AV_INTERNAL ## _osx', []))
+        self.assertEqual(expander.form('SIZE'), ('#define SIZE(...) __attribute__ ( ( alloc_size ( __VA_ARGS__ ) ) )', []))
+        # What the paste of a parameter can form is written too: only names whose other part is a
+        # macro an argument can be (the negative control: __AV_INTERNAL_OTHER is not).
+        self.assertEqual(expander.support, {'__AV_INTERNAL__MAC_10_6'})
+
+    def test_f_declaration_macros_expand_to_their_declarations(self):
+        definitions = {'DECL': ('(name)', 'SUBCLASS(name, dispatch_object)'),
+                       'SUBCLASS': ('(name, super)', '@protocol OS_##name <OS_##super> @end '
+                                                    'typedef NSObject<OS_##name> * name##_t'),
+                       'OS_OBJECT_EXPORT': ('', 'extern'), 'object': ('', 'x')}
+        expander = self.expander(definitions)
+        text, names = expander.form('DECL')
+        self.assertEqual(text, '#define DECL(name) @ protocol OS_ ## name < OS_dispatch_object > @ end '
+                               'typedef NSObject < OS_ ## name > * name ## _t')
+        self.assertEqual(names, ['OS_dispatch_object', 'NSObject'])
+        # The negative control: a paste forming a new name (OS_##name) writes no OS_ macro.
+        self.assertEqual(expander.support, set())
+
+    def test_g_expression_macros_of_their_parameters(self):
+        import expansion
+        definitions = {'WIFSTOPPED': ('(x)', '(_WSTATUS(x) == _WSTOPPED && WSTOPSIG(x) != 0x13)'),
+                       '_WSTATUS': ('(x)', '(_W_INT(x) & 0177)'), '_W_INT': ('(w)', '(*(int *)&(w))'),
+                       '_WSTOPPED': ('', '0177'), 'WSTOPSIG': ('(x)', '(_W_INT(x) >> 8)'),
+                       'xdr_destroy': ('(xdrs)', 'if ((xdrs)->x_ops->x_destroy) (*(xdrs)->x_ops->x_destroy)(xdrs)'),
+                       '_IOR': ('(g,n,t)', '_IOC(IOC_OUT, (g), (n), sizeof(t))'),
+                       '_IOC': ('(inout,group,num,len)', '(inout | ((len & IOCPARM_MASK) << 16) | ((group) << 8) | (num))'),
+                       'IOC_OUT': ('', '(__uint32_t)0x40000000'), 'IOCPARM_MASK': ('', '0x1fff'),
+                       'BAD': ('(a, b)', '(a)')}
+        expander = self.expander(definitions, written={'WSTOPSIG'})
+        self.assertEqual(expander.form('WIFSTOPPED'), ('#define WIFSTOPPED(x) ( ( ( * ( int * ) & ( x ) ) & 0177 ) == 0177 '
+                                                       '&& WSTOPSIG ( x ) != 0x13 )', ['WSTOPSIG']))
+        self.assertEqual(expander.form('xdr_destroy')[1], [])
+        text, names = expander.form('_IOR')
+        self.assertEqual(names, ['__uint32_t'])
+        self.assertNotIn('IOC_OUT', text)
+        self.assertIn('sizeof ( t )', text)
+        # The negative control: a definition the form cannot rebuild (arguments that do not fit).
+        definitions['USE'] = ('(z)', 'BAD(z)')
+        with self.assertRaises(expansion.Failure):
+            self.expander(definitions).form('USE')
+
+    def test_h_a_guard_our_sources_name_is_the_fragments_guard(self):
+        # _SYS_PARAM_H_: our sources test it; the fragment of sys/param.h defines it under that name.
+        # The negative control: a guard no source names is not written.
+        import fragments
+        sources = {SDK + 'sys/param.h': '#ifndef _SYS_PARAM_H_\n#define _SYS_PARAM_H_\nint p;\n#endif\n',
+                   SDK + 'sys/other.h': '#ifndef _SYS_OTHER_H_\n#define _SYS_OTHER_H_\nint o;\n#endif\n'}
+        param = (SDK + 'sys/param.h', [('define', '_SYS_PARAM_H_', ''), ('blank',), ('code',)])
+        other = (SDK + 'sys/other.h', [('define', '_SYS_OTHER_H_', ''), ('blank',), ('code',)])
+        case = FragmentTests('test_lines_follow_elided_locations')
+        graph = case.order_case({'sys/param.h': param, 'sys/other.h': other},
+                                ('/w/umbrella.h', [('include', 'sys/param.h', param), ('include', 'sys/other.h', other)]),
+                                case.no_probe, sources=sources, construct=set(), written={'_SYS_PARAM_H_'})
+        self.assertEqual(graph.guards, {SDK + 'sys/param.h': '_SYS_PARAM_H_'})
+        files, _, _ = fragments.render({variant: graph for variant in emit.VARIANTS},
+                                       {variant: {} for variant in emit.VARIANTS})
+        self.assertIn('#define _SYS_PARAM_H_\n', files['include/stxmac/sdk/include/sys/param.h'])
+        self.assertNotIn('include/stxmac/sdk/include/sys/other.h', files)
 
 
 class LayoutPragmaTests(unittest.TestCase):
@@ -2217,6 +2360,23 @@ class ScanTests(unittest.TestCase):
         names = set(scan.IDENTIFIER.findall(scan.strip_comments_and_strings(text)))
         self.assertTrue({'a', 'NSApp', 's', 't', 'c'} <= names)
         self.assertFalse({'NSView', 'NSWindow', 'NSButton', 'NSMenu'} & names)
+
+    def test_an_include_directive_names_no_identifier(self):
+        # `#include <__fwd/complex.h>` and `#include <__assert>` (libc++) put complex and __assert in
+        # roots.txt, which Q9 then failed for want of a form. The negative control: a use stays.
+        names = scan.identifiers('#include <__fwd/complex.h>\n#  include <__assert>\n#import <AppKit/AppKit.h>\n'
+                                 'double _Complex z = I;\n')
+        self.assertFalse({'complex', '__assert', '__fwd', 'AppKit', 'h'} & names)
+        self.assertTrue({'double', '_Complex', 'z', 'I'} <= names)
+
+    def test_another_platforms_file_is_not_facing_in_any_source(self):
+        # compiler-rt's builtins/hexagon/*.S (setbit) and sanitizer_stoptheworld_linux_libcdep.cpp
+        # (WIFSTOPPED), in a source whose every file faces. The negative control: a posix file faces.
+        for path in ('compiler-rt/lib/builtins/hexagon/dfdiv.S', 'lib/sanitizer_stoptheworld_linux_libcdep.cpp',
+                     'lib/sanitizer_platform_limits_netbsd.cpp'):
+            self.assertTrue(scan.other_platform(path), path)
+        for path in ('lib/sanitizer_platform_limits_posix.cpp', 'lib/sanitizer_mac.cpp', 'src/elfin.cpp'):
+            self.assertFalse(scan.other_platform(path), path)
 
     def test_facing_files(self):
         for path in ('src/host/macos/window.mm', 'src/platform/darwin/x.cpp', 'src/io/file_posix.cpp',

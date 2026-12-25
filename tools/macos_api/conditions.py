@@ -460,12 +460,20 @@ def construct(graph: fragments.Graph, source: Callable, predefined: set, values:
                 (line, item[1][1]) in graph.defined_at.get(file, [])
             if placed:
                 needed |= names
+    # An include guard our sources name (`#ifdef _SYS_PARAM_H_`): the fragment's guard defines it
+    # under the SDK's name (Q9 class h).
+    for file in sdk:
+        guard = texts[file].guard
+        if guard and guard[2] in written:
+            graph.guards[file] = guard[2]
     # The holders of every macro a written condition names, to a fixpoint (a holder's own definition
     # may stand under conditions on more macros).
     done: set = set()
     while needed - done:
         macro = sorted(needed - done)[0]
         done.add(macro)
+        if macro in graph.guards.values():
+            continue
         if macro in written:
             graph.own.add(macro)
             continue

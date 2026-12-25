@@ -928,6 +928,62 @@ class Run:
                                   'kind': 'member', 'record': '%s %s' % (record.tag, record.name),
                                   'record_name': record.name, 'type': '', 'canonical': ''}
 
+    def expansion_targets(self) -> set:
+        """The SDK macros our sources name that no class, FORMS entry or include guard writes: each
+        is written in the expansion form (expansion.py, Q9 class g and its kin)."""
+        guards = {guard for graph in self.graphs.values() for guard in graph.guards.values()}
+        return {name for name in self.tokens & set(self.macro_info) - self.predefined - self.macro_declared - set(FORMS)
+                - set(self.classes) - guards if model_module.domain_of(self.macro_info[name]['file']) != 'resource'}
+
+    def expansion_forms(self) -> None:
+        """Per variant, {macro: (text, names)} of the expansion form of every target, and of the
+        support macros a paste of a parameter can form (expansion.Expander.support). A target whose
+        definition this form cannot rebuild fails the run; a support macro that cannot is left out,
+        with a report line."""
+        import expansion
+        targets = self.expansion_targets()
+        ours = {name for name in self.classes if name not in self.extra_macros} | \
+            {name for name in FORMS if self.wants_form(name)} | targets
+        self.expansions: dict[tuple, dict] = {}
+        self.expansion_support: set = set()
+        for variant in emit.VARIANTS:
+            listing = self.umbrella_listing(variant)
+            final = listing.final
+
+            def definition(name: str, listing=listing, final=final):
+                digest = final.get(name)
+                return None if digest is None else listing.bodies.get(digest)
+
+            def families(prefix: str, suffix: str, final=final) -> list:
+                # The macros a paste can form whose other part is itself a macro (__AVAILABILITY_INTERNAL
+                # with __MAC_10_6): an argument the caller passes; a paste forming a new name
+                # (OS_##name) forms no macro.
+                if prefix:
+                    return sorted(name for name in final if name.startswith(prefix) and name[len(prefix):] in final)
+                return sorted(name for name in final if name.endswith(suffix) and name[:-len(suffix)] in final)
+
+            expander = expansion.Expander(definition, lambda name: name in ours, families)
+            forms = {}
+            for name in sorted(targets):
+                if definition(name) is None:
+                    continue
+                try:
+                    forms[name] = expander.form(name)
+                except expansion.Failure as failure:
+                    self.form_failures.append('macro %s on %s %s: its expansion form fails (%s)'
+                                              % (name, variant[0], variant[1], failure))
+            done = set(forms)
+            while expander.support - done:
+                name = sorted(expander.support - done)[0]
+                done.add(name)
+                try:
+                    forms[name] = expander.form(name)
+                    self.expansion_support.add(name)
+                except expansion.Failure as failure:
+                    self.report.append('macro %s on %s %s: a support macro\'s expansion form fails (%s)'
+                                       % (name, variant[0], variant[1], failure))
+            self.expansions[variant] = forms
+
     def emitted_header_macros(self) -> set:
         """The macros the SDK headers we emit define (Q9): the headers that hold a site of what the
         roots select, read in any variant; less the macros their structure writes (include guards,
@@ -1099,7 +1155,8 @@ class Run:
             differ = len({site[2] for site in block.sites}) > 1
             for file, line, digest in [site[:3] for site in block.sites]:
                 text, deps = block.text, None
-                if differ and digest != final.get(block.name) and not FORMS.get(block.name, {}).get('beyond_roots'):
+                if differ and digest != final.get(block.name) and not FORMS.get(block.name, {}).get('beyond_roots') \
+                        and block.name not in self.__dict__.get('expansions', {}).get(variant, {}):
                     # (A form beyond roots.txt (Q9) is ours at every site: never the SDK's body.)
                     parameters, body = graph.bodies.get(digest, ('', ''))
                     text = ('#define %s%s %s' % (block.name, parameters, body)).rstrip()
@@ -1185,6 +1242,10 @@ class Run:
                 roots.add(form['record'].split()[-1])
             if name in self.tokens and form.get('argument'):
                 roots.add(form['argument'])
+        # The names the expansion forms use (each must be declared: Run.resolve_expansions).
+        for forms in self.__dict__.get('expansions', {}).values():
+            for _, names in forms.values():
+                roots |= set(names)
         for variant, built in self.models.items():
             self.selections[variant] = model_module.select(built, roots | self.site_body_names(variant))
 
@@ -1485,6 +1546,9 @@ class Run:
     def forms(self, arch: str, language: str) -> dict:
         values = self.facts[arch]['values']
         out = {}
+        for name, (text, _) in sorted(self.__dict__.get('expansions', {}).get((arch, language), {}).items()):
+            out[name] = {'text': text, 'domain': model_module.domain_of(self.macro_info[name]['file'])
+                         if name in self.macro_info else 'system'}
         for name, form in sorted(FORMS.items()):
             if not self.wants_form(name):
                 continue
@@ -1708,10 +1772,11 @@ class Run:
             emitter.build()
             gaps.update('%s (%s %s)' % (line, arch, language)
                         for line in drop_unready_macros(emitter.blocks, self.extra_macros))
+            self.resolve_expansions((arch, language), emitter.blocks)
             variant_blocks[(arch, language)] = emitter.blocks
             gaps.update(emitter.gaps)
         self.report.extend(sorted(gaps))
-        self.form_failures = self.unformed_macros(variant_blocks)
+        self.form_failures += self.unformed_macros(variant_blocks)
         self.guarded = {}
         site_failures = set()
         for variant, blocks in variant_blocks.items():
@@ -1749,6 +1814,27 @@ class Run:
                 emit.check_text(text)
         return files
 
+    def resolve_expansions(self, variant: tuple, blocks: dict) -> None:
+        """Each expansion form's names, reached: the block of each becomes a dependency. A target
+        that names what we do not declare fails the run; such a support macro is left out."""
+        import expansion
+        keys = expansion.block_keys(blocks)
+        words = expansion.declared_words(blocks)
+        for name, (_, names) in sorted(self.__dict__.get('expansions', {}).get(variant, {}).items()):
+            block = blocks.get(('form', name))
+            if block is None:
+                continue
+            deps, missing = expansion.resolve([item for item in names if item != name], keys, words)
+            if missing and name in self.expansion_support:
+                self.report.append('macro %s on %s %s: a support macro naming %s, which we do not declare; left out'
+                                   % (name, variant[0], variant[1], ', '.join(missing)))
+                del blocks[('form', name)]
+                continue
+            if missing:
+                self.form_failures.append('macro %s on %s %s: its expansion form names %s, which we do not declare'
+                                          % (name, variant[0], variant[1], ', '.join(missing)))
+            block.deps |= deps
+
     def unformed_macros(self, variant_blocks: dict) -> list:
         """The SDK macros our sources name (roots.txt) that no variant writes in a form of ours (Q9):
         each fails the run. The compiler's own macros, clang's headers' and the names the SDK also
@@ -1758,6 +1844,8 @@ class Run:
         # assert is written by <assert.h> itself; a pair's closing macro by its opening one's block.
         written |= {name for name in FORMS if self.wants_form(name) and FORMS[name]['family'] in ('assert', 'cleanup-close')}
         written |= {FORMS[name]['close'] for name in written if name in FORMS and FORMS[name].get('close')}
+        # An include guard our sources test: the fragment's guard defines it under the SDK's name.
+        written |= {guard for graph in self.graphs.values() for guard in graph.guards.values()}
         failures = []
         for name in sorted(self.tokens & set(self.macro_info) - self.predefined - self.macro_declared - written):
             if model_module.domain_of(self.macro_info[name]['file']) == 'resource':
@@ -2356,6 +2444,8 @@ def generate(root: pathlib.Path, work: pathlib.Path, sdk: str, census_path: str 
         run_.build_models()
     with run_.stage('macro classes'):
         run_.classify_macros()
+    with run_.stage('macro expansions'):
+        run_.expansion_forms()
     with run_.stage('macro values'):
         run_.observe_macros()
     with run_.stage('selection'):
