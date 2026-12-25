@@ -10,6 +10,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __XPC_INDIRECT__
+#include <stxmac/sdk/include/xpc/base.h>
+#endif
 #ifdef __cplusplus
 extern "C" {
 #endif

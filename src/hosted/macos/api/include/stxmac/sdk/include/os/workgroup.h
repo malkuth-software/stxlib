@@ -14,5 +14,8 @@ extern "C" {
 }
 #endif
 #include <stxmac/sdk/include/os/workgroup_base.h>
+#include <stxmac/sdk/include/os/workgroup_object.h>
+#include <stxmac/sdk/include/os/workgroup_interval.h>
+#include <stxmac/sdk/include/os/workgroup_parallel.h>
 
 #endif

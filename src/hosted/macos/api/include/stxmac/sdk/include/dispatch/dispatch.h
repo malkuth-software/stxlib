@@ -31,11 +31,14 @@ extern "C" {
 #include <stxmac/sdk/include/dispatch/time.h>
 #include <stxmac/sdk/include/dispatch/object.h>
 #include <stxmac/sdk/include/dispatch/queue.h>
+#include <stxmac/sdk/include/dispatch/block.h>
 #include <stxmac/sdk/include/dispatch/source.h>
 #include <stxmac/sdk/include/dispatch/group.h>
 #include <stxmac/sdk/include/dispatch/semaphore.h>
 #include <stxmac/sdk/include/dispatch/once.h>
 #include <stxmac/sdk/include/dispatch/data.h>
 #include <stxmac/sdk/include/dispatch/io.h>
+#include <stxmac/sdk/include/dispatch/workloop.h>
+#include <stxmac/sdk/include/dispatch/dispatch_swift_shims.h>
 
 #endif

@@ -10,6 +10,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __DISPATCH_INDIRECT__
+#include <stxmac/sdk/include/dispatch/base.h>
+#endif
 #include <stdint.h>
 #include <stxmac/sdk/include/stdint.h>
 #include <stxmac/sdk/include/mach/clock_types.h>
