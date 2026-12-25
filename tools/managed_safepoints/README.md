@@ -58,10 +58,14 @@ BoundariesPass tags each definition of a profiled unit
 `"stxlib-managed-pending"`; SafepointsPass instruments exactly the tagged
 functions and drops every tag, so each function is instrumented once in
 any pipeline. The pass is registered at the end of every unit's pipeline
-(pre-link ones included), of ThinLTO's backend and of full LTO.
+(pre-link ones included), of ThinLTO's backend and of full LTO; built in,
+it joins those pipelines only under `-managed-safepoints-enable`, so
+without the switch every pipeline is LLVM's own.
 `-managed-safepoints-lto=prelink` (the default) instruments in the
 compiler; `=backend` leaves the tags for the LTO backend, which then must
-run the pass (the built-in form; `STXLIB_MANAGED_PROFILE_LTO_BACKEND`). In
+run the pass (the built-in form; `STXLIB_MANAGED_PROFILE_LTO_BACKEND`, which
+also hands the linker `-managed-safepoints-enable`: `/mllvm:` for lld-link,
+`-mllvm` for ld.lld and ld64). In
 a backend, an untagged definition is code from an unprofiled unit, and a
 call to it is foreign.
 

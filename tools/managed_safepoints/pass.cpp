@@ -76,8 +76,11 @@
 // Two forms. Loaded as a plugin (-fpass-plugin) the profile is on for every
 // unit the plugin compiles. Built into a toolchain (LLVM's static extension,
 // LLVM_STXLIBMANAGEDSAFEPOINTS_LINK_INTO_TOOLS) it is on only in units given
-// -mllvm -managed-safepoints-enable; the instrumenting half needs no switch,
-// since it acts only on tagged functions.
+// -mllvm -managed-safepoints-enable, and only then do its passes join a
+// pipeline: without the switch every pipeline is LLVM's own. Under
+// --managed-safepoints-lto=backend the linker's LTO backend must be given the
+// switch too (-Wl,-mllvm,-managed-safepoints-enable; lld-link
+// /mllvm:-managed-safepoints-enable).
 
 #include "pass.hpp"
 
@@ -103,6 +106,7 @@
 #include "llvm/IR/IntrinsicInst.h"
 #include "llvm/IR/MDBuilder.h"
 #include "llvm/IR/Module.h"
+#include "llvm/IR/PassInstrumentation.h"
 #include "llvm/Passes/PassBuilder.h"
 #include "llvm/Support/CommandLine.h"
 #include "llvm/TargetParser/Triple.h"
@@ -1150,6 +1154,22 @@ void add_safepoints_after_lto(llvm::ModulePassManager& passes, const llvm::Optim
     passes.addPass(SafepointsPass());
 }
 
+// The built-in form joins a pipeline only under -managed-safepoints-enable,
+// so a toolchain with the pass built in runs LLVM's stock pipelines when it
+// is off.
+void add_safepoints_when_enabled(llvm::ModulePassManager& passes, const llvm::OptimizationLevel level,
+                                 const llvm::ThinOrFullLTOPhase phase) {
+    if (enable_option) {
+        add_safepoints(passes, level, phase);
+    }
+}
+
+void add_safepoints_after_lto_when_enabled(llvm::ModulePassManager& passes, const llvm::OptimizationLevel level) {
+    if (enable_option) {
+        add_safepoints_after_lto(passes, level);
+    }
+}
+
 bool parse_pipeline(llvm::StringRef name, llvm::ModulePassManager& passes,
                     llvm::ArrayRef<llvm::PassBuilder::PipelineElement> elements) {
     static_cast<void>(elements);
@@ -1261,12 +1281,21 @@ llvm::PreservedAnalyses SafepointsPass::run(llvm::Module& module, llvm::ModuleAn
 void register_passes(llvm::PassBuilder& builder, const Form form) {
     if (form == Form::plugin) {
         builder.registerPipelineStartEPCallback(&add_boundaries);
+        builder.registerOptimizerLastEPCallback(&add_safepoints);
+        builder.registerFullLinkTimeOptimizationLastEPCallback(&add_safepoints_after_lto);
     } else {
         builder.registerPipelineStartEPCallback(&add_boundaries_when_enabled);
+        builder.registerOptimizerLastEPCallback(&add_safepoints_when_enabled);
+        builder.registerFullLinkTimeOptimizationLastEPCallback(&add_safepoints_after_lto_when_enabled);
     }
-    builder.registerOptimizerLastEPCallback(&add_safepoints);
-    builder.registerFullLinkTimeOptimizationLastEPCallback(&add_safepoints_after_lto);
     builder.registerPipelineParsingCallback(&parse_pipeline);
+    // A printed pipeline (-print-pipeline-passes) names the passes as
+    // -passes= parses them.
+    llvm::PassInstrumentationCallbacks* callbacks = builder.getPassInstrumentationCallbacks();
+    if (callbacks != nullptr) {
+        (*callbacks).addClassToPassName(BoundariesPass::name(), "stxlib-managed-boundaries");
+        (*callbacks).addClassToPassName(SafepointsPass::name(), "stxlib-managed-safepoints");
+    }
 }
 
 } // namespace stxlib_managed
