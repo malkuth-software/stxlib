@@ -15,6 +15,8 @@ that relation.
 import re
 from typing import Iterable, Optional
 
+import ast_stream
+
 IDENTIFIER = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 NULLABILITY = re.compile(r'\s*\b(_Nonnull|_Nullable_result|_Nullable|_Null_unspecified)\b')
 # An SDK attribute macro clang leaves in a spelling (API_AVAILABLE(macos(10.10)), NS_RETURNS_INNER_POINTER):
@@ -58,6 +60,13 @@ def fuller(entry: dict, methods: list, properties: list, type_parameters: list) 
     of a defined class on every `@class` of it too, so only the members tell the definition."""
     kept = entry['methods'] + entry['properties'] + entry.get('type_parameters', [])
     return len(methods) + len(properties) + len(type_parameters) > len(kept)
+
+
+def end_line(node: dict, file: str, line: int) -> int:
+    """The line a container's range ends at in its own file (its start line when the end is
+    elsewhere)."""
+    end_file, end = ast_stream.range_end(node, (file, line))
+    return end if end_file == file and end >= line else line
 
 
 def holds_members(node: dict) -> bool:
@@ -347,7 +356,8 @@ class Model:
         self.protocols: dict[str, dict] = {}
         # Every place the SDK declares a name: {(kind, key): [(file, line, signature, order)]}.
         # Kinds: typedef, record (a definition), fwd-tag (`struct X;`, or a tag a declaration names
-        # first), enum, function, variable. The signature is what each repeat must agree on (the
+        # first), enum, fwd-enum (`enum X : T;`, complete with its type fixed), function, variable.
+        # The signature is what each repeat must agree on (the
         # type spelling; '' for a forward declaration); the order is the node's in the dump, which
         # orders one line's declarations (a macro's expansion). fragments.py writes a name in each
         # header that declares it. Objective-C containers: objc_nodes and sites_of.
@@ -373,9 +383,41 @@ class Model:
         if entry is not None and (entry['defined'] or entry.get('body')):
             definition = (entry['file'], entry.get('line', 0), entry.get('order', 0))
         if kind == container:
-            return [(definition[0], definition[1], '', definition[2])] if definition else []
-        return [(file, line, '', order) for file, line, order in self.objc_nodes.get((container, key), [])
-                if (file, line, order) != definition]
+            # At its @end: its members may use what its body declares (a typedef between the
+            # @interface and the @end is a file-scope declaration).
+            return [(definition[0], entry.get('end_line', definition[1]), '', definition[2])] if definition else []
+        sites = [(file, line, '', order) for file, line, order in self.objc_nodes.get((container, key), [])
+                 if (file, line, order) != definition]
+        if definition and entry.get('end_line', definition[1]) != definition[1]:
+            # The @interface line declares the name; what its body declares may name it.
+            sites.append((definition[0], definition[1], '', definition[2]))
+        return sites
+
+    def site_lines(self) -> set:
+        """Every (file, line) a declaration of the model stands at."""
+        found = {(site[0], site[1]) for entries in self.sites.values() for site in entries}
+        found |= {(file, line) for entries in self.objc_nodes.values() for file, line, _ in entries}
+        found |= {(item['file'], item.get('line', 0)) for item in self.categories}
+        return found
+
+    def add_extra(self, node: dict, file: str, line: int) -> bool:
+        """A declaration from another dump (a header read alone): a typedef, function or variable
+        joins as a site of its name, or as a new name when it defines no tag (ids of another dump
+        name nothing here). False for any other kind, which the caller reports."""
+        kind = node.get('kind', '')
+        name = node.get('name', '')
+        if kind not in ('TypedefDecl', 'FunctionDecl', 'VarDecl') or node.get('isImplicit'):
+            return False
+        table = {'TypedefDecl': self.typedefs, 'FunctionDecl': self.functions, 'VarDecl': self.variables}[kind]
+        if kind == 'TypedefDecl' and name not in table and record_id_of(node):
+            return False
+        known = name in table
+        before = dict(table)
+        self.add(node, file, line)
+        if known:
+            table.clear()
+            table.update(before)
+        return True
 
     # --- building -------------------------------------------------------------------------
     def add(self, node: dict, file: str, line: int = 0) -> None:
@@ -414,6 +456,9 @@ class Model:
             key = name or 'enum@' + enumerators[0]
             if enumerators:
                 self.site('enum', key, file, line)
+            elif node.get('fixedUnderlyingType'):
+                # `enum X : T;`, NS_ENUM's opaque declaration: with its type fixed, the enum is complete.
+                self.site('fwd-enum', key, file, line)
             known = self.enums.get(key)
             if known is None or (enumerators and not known['enumerators']):
                 self.enums[key] = entry
@@ -455,7 +500,7 @@ class Model:
                               for child in node.get('inner', []) if child.get('kind') == 'ObjCIvarDecl'
                               and not (node.get('super') or {}).get('name')],
                     'defined': defining, 'root': 'ObjCRootClassAttr' in attribute_kinds(node),
-                    'line': line, 'order': self.order, 'body': body}
+                    'line': line, 'order': self.order, 'body': body, 'end_line': end_line(node, file, line)}
         elif kind == 'ObjCCategoryDecl':
             methods, properties, own = members_of(node)
             class_name = (node.get('interface') or {}).get('name', '')
@@ -474,7 +519,8 @@ class Model:
                     fuller(entry, methods, properties, []):
                 self.protocols[name] = {'name': name, 'protocols': reference_names(node.get('protocols')),
                                         'methods': methods, 'properties': properties, 'file': file,
-                                        'defined': defining, 'line': line, 'order': self.order, 'body': body}
+                                        'defined': defining, 'line': line, 'order': self.order, 'body': body,
+                                        'end_line': end_line(node, file, line)}
 
     @staticmethod
     def wants(kind: str, name: str) -> bool:

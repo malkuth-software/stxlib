@@ -509,6 +509,7 @@ class Run:
             dump.unlink()
             self.models[(arch, language)] = built
             self.graphs[(arch, language)] = self.include_graph(arch, language)
+            self.order_dependent(arch, language, built)
 
     def variant_headers(self, language: str) -> list:
         """The public headers a unit of this language includes (the umbrella's)."""
@@ -532,6 +533,68 @@ class Run:
         if path not in cache:
             cache[path] = os.path.realpath(path)
         return cache[path]
+
+    def listing(self, arch: str, language: str, header: str, prelude: str = ''):
+        """One canonical listing of `header` (a name, or an absolute path) after `prelude`."""
+        cache = self.__dict__.setdefault('listing_cache', {})
+        key = (arch, language, header, prelude)
+        if key not in cache:
+            raw = probes.include_listings(self.toolchain, arch, language, [header], self.work, fragments.parse_listing,
+                                          prelude)[header]
+            cache[key] = fragments.canonical_listing(raw, self.canonical)
+        return cache[key]
+
+    def order_dependent(self, arch: str, language: str, built: model_module.Model) -> None:
+        """The SDK's order-dependent content for one variant (fragments.order_conditions): the
+        umbrella's listing against each header's own; declarations only a header read alone holds
+        come from that header's own dump; each difference gets the guard condition that decides
+        it, or is a case for the owner."""
+        graph = self.graphs[(arch, language)]
+        umbrella = self.listing(arch, language, str(self.umbrella))
+        for header, files in sorted(fragments.standalone_lines(graph, umbrella).items()):
+            unit = self.work / ('alone-%s-%s.h' % (arch, language))
+            unit.write_text('#include <%s>\n' % header, encoding='utf-8')
+            dump = probes.ast_dump(self.toolchain, arch, language, unit, self.work / 'ast-alone.json')
+            text = dump.read_text(encoding='utf-8', errors='replace')
+            for node, file, line in ast_stream.iter_located(text, model_module.Model.wants):
+                file = self.canonical(file)
+                if line in files.get(file, ()):
+                    if not built.add_extra(node, file, line):
+                        graph.cases.append('%s %s at line %d of %s (read through <%s>): declared only when read '
+                                           'alone, and not a typedef, function or variable'
+                                           % (node.get('kind', ''), node.get('name', ''), line,
+                                              fragments.label(file), header))
+            del text
+            dump.unlink()
+        site_lines = built.site_lines()
+
+        def relevant(file: str, item: tuple, in_umbrella: bool) -> bool:
+            kind, key = item
+            if kind == 'include':
+                return True
+            if kind == 'line':
+                return (file, key) in site_lines
+            # A macro's definition that its own #ifndef skips (defined before this header in the
+            # other order) is a repeat, which the macro guards judge; only our sources' macros matter.
+            other = umbrella if not in_umbrella else graph.listings[graph.supplier[file]]
+            here = graph.listings[graph.supplier[file]] if not in_umbrella else umbrella
+            name = key[1]
+            if name not in self.tokens:
+                return False
+            return not (other.define_seq.get(name, 1 << 60) < other.enter_seq.get(file, 0)
+                        or here.define_seq.get(name, 1 << 60) < here.enter_seq.get(file, 0))
+
+        def verify(holder: str, macro: str) -> bool:
+            try:
+                listing = self.listing(arch, language, holder, '#define %s\n' % macro)
+            except probes.ProbeError:
+                return False
+            return holder in listing.enter_seq and not listing.lines.get(holder) and not listing.defines.get(holder)
+
+        fragments.order_conditions(graph, umbrella,
+                                   lambda header, macros: self.listing(arch, language, header,
+                                                                       ''.join('#define %s\n' % m for m in macros)),
+                                   verify, relevant)
 
     def locate(self, spelled: str, angled: bool, includer: str, directive: str):
         """The SDK file a skipped directive names, by the SDK's search order: the includer's folder
@@ -1309,6 +1372,7 @@ class Run:
         self.report.extend(sorted(gaps))
         files, placed, keep = fragments.render(self.graphs, variant_blocks)
         self.fragment_failures = self.fragment_guards(variant_blocks, placed)
+        self.fragment_failures += fragments.guard_failures(files, self.graphs)
         files['include/stxmac/system.h'] = umbrella_header('STXMAC_SYSTEM_H', 'system', self.domain_headers('system'),
                                                            self.plain_headers, [])
         files['include/stxmac/frameworks.h'] = umbrella_header('STXMAC_FRAMEWORKS_H', 'frameworks',
@@ -1342,7 +1406,9 @@ class Run:
             graph = self.graphs[variant]
             arch, language = variant
             guarded = self.macro_guards(variant, blocks)
-            for line in fragments.repeat_failures(blocks, guarded):
+            for line in graph.cases:
+                failures.add('order-dependent: %s (%s %s)' % (line, arch, language))
+            for line in fragments.repeat_failures(blocks, guarded, graph):
                 failures.add('%s (%s %s)' % (line, arch, language))
             for line in fragments.reach_failures(graph, placed[variant], blocks, self.variant_headers(language)):
                 failures.add('%s (%s %s)' % (line, arch, language))

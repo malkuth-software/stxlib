@@ -43,7 +43,7 @@ DIRECTIVE = re.compile(r'^#(include|import|include_next|__include_macros) ([<"])
 RESOURCE = re.compile(r'/lib/clang/[^/]+/include/(.*)$')
 MACRO_KINDS = {'macro-value', 'macro-symbol', 'form'}
 # A forward declaration's dependency is met by the definition too.
-MET_BY = {'fwd-tag': 'record', 'fwd-class': 'class', 'fwd-protocol': 'protocol'}
+MET_BY = {'fwd-tag': 'record', 'fwd-enum': 'enum', 'fwd-class': 'class', 'fwd-protocol': 'protocol'}
 
 
 def body_hash(parameters: Optional[str], body: Optional[str]) -> str:
@@ -64,6 +64,11 @@ class Listing:
         self.entered: list[str] = []
         self.includes: dict[str, list] = {}
         self.defines: dict[str, list] = {}
+        # {file: {line}}: the lines of each file that produced tokens (not the tokens).
+        self.lines: dict[str, set] = {}
+        # Where in the run each file was first entered and each macro first defined (output lines).
+        self.enter_seq: dict[str, int] = {}
+        self.define_seq: dict[str, int] = {}
 
 
 def parse_listing(text: str) -> Listing:
@@ -75,7 +80,7 @@ def parse_listing(text: str) -> Listing:
     seen = set()
     file, line = '', 0
     pending = None
-    for raw in text.split('\n'):
+    for sequence, raw in enumerate(text.split('\n')):
         marker = LINE_MARKER.match(raw)
         if marker:
             number, path = int(marker.group(1)), json.loads('"' + marker.group(2) + '"')
@@ -90,6 +95,7 @@ def parse_listing(text: str) -> Listing:
                 if path not in seen:
                     seen.add(path)
                     listing.entered.append(path)
+                    listing.enter_seq[path] = sequence
             pending = None
             file, line = path, number
             continue
@@ -112,6 +118,9 @@ def parse_listing(text: str) -> Listing:
                 defines = listing.defines.setdefault(file, [])
                 if item not in defines:
                     defines.append(item)
+                listing.define_seq.setdefault(define.group(1), sequence)
+            elif not raw.startswith('#'):
+                listing.lines.setdefault(file, set()).add(line)
         line += 1
     return listing
 
@@ -133,6 +142,38 @@ class Graph:
         self.roots: dict[str, str] = {}
         self.supplier: dict[str, str] = {}
         self.notes: list[str] = []
+        self.listings: dict[str, Listing] = {}
+        self.learned: dict[tuple, str] = {}
+        self.locate: Optional[Callable] = None
+        # Order-dependent content (order_conditions): {(file, kind, key): ('ifdef' | 'ifndef', macro)}
+        # with kind 'include' (key (line, file)), 'define' (key (line, macro)) or 'line' (key line);
+        # {header file: the guard macro of its that a condition tests}; what no single guard decides.
+        self.conditions: dict[tuple, tuple] = {}
+        self.guards: dict[str, str] = {}
+        self.cases: list[str] = []
+
+    def resolve(self, spelled: str, angled: bool, file: str, directive: str, target: Optional[str]) -> Optional[str]:
+        target = target or self.learned.get(include_key(spelled, angled, file, directive))
+        if target is None and self.locate is not None:
+            target = self.locate(spelled, angled, file, directive)
+        return target
+
+    def items(self, listing: Listing, file: str) -> set:
+        """A file's items in one listing: ('include', (line, file)), ('define', (line, macro)),
+        ('line', line) for each line that produced tokens."""
+        found = set()
+        for line, spelled, angled, target, directive in listing.includes.get(file, []):
+            if directive == '__include_macros':
+                continue
+            target = self.resolve(spelled, angled, file, directive, target)
+            if target:
+                found.add(('include', (line, target)))
+        found |= {('define', (line, name)) for line, name, _ in listing.defines.get(file, [])}
+        found |= {('line', line) for line in listing.lines.get(file, ())}
+        return found
+
+    def condition(self, file: str, kind: str, key) -> Optional[tuple]:
+        return self.conditions.get((file, kind, key))
 
 
 def canonical_listing(listing: Listing, canonical: Callable) -> Listing:
@@ -144,6 +185,10 @@ def canonical_listing(listing: Listing, canonical: Callable) -> Listing:
     for file in listing.entered:
         if canonical(file) not in result.entered:
             result.entered.append(canonical(file))
+            result.enter_seq[canonical(file)] = listing.enter_seq.get(file, 0)
+    result.define_seq = dict(listing.define_seq)
+    for file, lines in listing.lines.items():
+        result.lines.setdefault(canonical(file), set()).update(lines)
     for file, entries in listing.includes.items():
         merged = result.includes.setdefault(canonical(file), [])
         for line, spelled, angled, target, directive in entries:
@@ -175,6 +220,9 @@ def build_graph(listings: dict, locate: Optional[Callable] = None, canonical: Op
                 if target:
                     learned.setdefault(include_key(spelled, angled, file, directive), target)
     graph = Graph()
+    graph.listings = listings
+    graph.learned = learned
+    graph.locate = locate
     for header in sorted(listings):
         listing = listings[header]
         if listing.root:
@@ -231,6 +279,194 @@ def macro_sites(graph: Graph) -> dict:
     return result
 
 
+# --- order-dependent content -----------------------------------------------------------------------
+def describe(item: tuple) -> str:
+    kind, key = item
+    if kind == 'include':
+        return 'the include of %s at line %d' % (label(key[1]), key[0])
+    if kind == 'define':
+        return 'the definition of %s at line %d' % (key[1], key[0])
+    return 'line %d' % key
+
+
+def guard_candidates(listing: Listing) -> dict:
+    """{file: the first macro it defines}: its include guard, if it has one (verified for each
+    guard a condition is found to test)."""
+    found = {}
+    for file, defines in listing.defines.items():
+        if defines:
+            found[file] = min(defines)[1]
+    return found
+
+
+def standalone_lines(graph: Graph, umbrella: Listing) -> dict:
+    """{public header: {file: {line}}}: lines a file produces when its public header is read alone
+    and not in the umbrella (zconf.h's `typedef unsigned char Byte;`, under `#if
+    !defined(__MACTYPES__)`). The declarations there are in no dump of the umbrella; the caller
+    dumps those headers alone."""
+    found: dict[str, dict] = {}
+    for file, header in sorted(graph.supplier.items()):
+        if file not in umbrella.enter_seq or not model_module.header_name(file):
+            continue
+        lines = graph.listings[header].lines.get(file, set()) - umbrella.lines.get(file, set())
+        if lines:
+            found.setdefault(header, {})[file] = lines
+    return found
+
+
+def order_conditions(graph: Graph, umbrella: Listing, probe: Callable, verify: Callable, relevant: Callable) -> None:
+    """Finds, for each item a header holds in one order of inclusion and not in another, the
+    guard macro of an earlier header whose definition decides it, as the SDK writes it: `#ifdef
+    _STDIO_H_` around rpc/xdr.h's xdrstdio_create, `#if !defined(__MACTYPES__)` around zconf.h's
+    Byte, `#ifdef _CTYPE_H_` around xlocale.h's include of xlocale/_ctype.h.
+
+    - The orders are the umbrella's (every public header) and the file's public header alone.
+      An item in the umbrella only is decided by an earlier header's guard being defined
+      (`ifdef`); one in the header alone only, by it not being defined (`ifndef`).
+    - `probe(header, macros)` reads the header alone after our definitions of `macros`: the
+      candidates are the guards of the headers the umbrella reads before the file and the header
+      alone does not. All of them decide the item, then halves of them do, down to one. An item
+      no candidate decides, or only a combination or either of two, is a case for the owner
+      (graph.cases), never approximated.
+    - `verify(file, macro)` checks the macro is that header's guard (the header reads as empty
+      after it); `relevant(file, item, in_umbrella)` keeps the items that matter (each include,
+      the definitions of macros we write, the lines that hold a declaration).
+    Items decided are recorded in graph.conditions, and those the umbrella alone reaches join
+    the graph; a file the umbrella alone reaches joins it whole (its content is unconditional
+    once its include is reached)."""
+    for file, entries in umbrella.includes.items():
+        for line, spelled, angled, target, directive in entries:
+            if target:
+                graph.learned.setdefault(include_key(spelled, angled, file, directive), target)
+    candidates_of = guard_candidates(umbrella)
+    holders: dict[str, str] = {}
+    verified: dict[tuple, bool] = {}
+    for file in umbrella.entered:
+        if file not in graph.includes and (model_module.header_name(file) or resource_name(file)):
+            graph.includes[file] = sorted(key for kind, key in graph.items(umbrella, file) if kind == 'include')
+            graph.defines[file] = list(umbrella.defines.get(file, []))
+    for file in list(umbrella.entered):
+        header = graph.supplier.get(file)
+        if header is None or not model_module.header_name(file):
+            continue
+        alone = graph.listings[header]
+        in_umbrella = graph.items(umbrella, file)
+        in_alone = graph.items(alone, file)
+        positive = {item for item in in_umbrella - in_alone if relevant(file, item, True)}
+        negative = {item for item in in_alone - in_umbrella if relevant(file, item, False)}
+        if not positive and not negative:
+            continue
+        before = umbrella.enter_seq.get(file, 0)
+        candidates = sorted({candidates_of[other] for other in umbrella.entered
+                             if umbrella.enter_seq.get(other, 0) < before and other not in alone.enter_seq
+                             and other in candidates_of and other != file})
+        for macro in candidates:
+            holders.setdefault(macro, next(other for other in umbrella.entered if candidates_of.get(other) == macro))
+        for items, wanted in ((positive, True), (negative, False)):
+            if not items:
+                continue
+            def holds(item: tuple, listing: Listing) -> bool:
+                if file not in listing.enter_seq:
+                    return False
+                return (item in graph.items(listing, file)) == wanted
+            decided, undecided = decide(items, candidates, lambda macros: probe(header, macros), holds)
+            for item, reason in sorted(undecided.items()):
+                graph.cases.append('%s in %s (read through <%s>): present %s, %s'
+                                   % (describe(item), label(file), header,
+                                      'only after other headers' if wanted else 'only when read alone', reason))
+            for item, macro in sorted(decided.items()):
+                holder = holders[macro]
+                if (holder, macro) not in verified:
+                    verified[(holder, macro)] = verify(holder, macro)
+                if not verified[(holder, macro)]:
+                    graph.cases.append('%s in %s (read through <%s>): decided by %s, which is not %s\'s guard'
+                                       % (describe(item), label(file), header, macro, label(holder)))
+                    continue
+                graph.conditions[(file,) + item] = ('ifdef' if wanted else 'ifndef', macro)
+                graph.guards[holder] = macro
+                if wanted and item[0] == 'include' and item[1] not in graph.includes[file]:
+                    graph.includes[file] = sorted(graph.includes[file] + [item[1]])
+                if wanted and item[0] == 'define':
+                    line, name = item[1]
+                    for entry in umbrella.defines.get(file, []):
+                        if entry[:2] == (line, name) and entry not in graph.defines[file]:
+                            graph.defines[file] = sorted(graph.defines[file] + [entry])
+
+
+def decide(items: set, candidates: list, test: Callable, holds: Callable) -> tuple:
+    """({item: the one candidate macro that decides it}, {item: why none does}) by halving: an
+    item that all the candidates decide is decided by one half, by the other, by both (either of
+    two: undecided) or by neither (a combination: undecided)."""
+    decided: dict = {}
+    undecided: dict = {}
+    if not candidates:
+        return decided, {item: 'and no earlier header\'s guard can decide it' for item in items}
+    listing = test(candidates)
+    reached = {item for item in items if holds(item, listing)}
+    for item in items - reached:
+        undecided[item] = 'and no header guard decides it (a feature macro or another condition)'
+
+    def split(group: set, macros: list) -> None:
+        if len(macros) == 1:
+            for item in group:
+                decided[item] = macros[0]
+            return
+        half = len(macros) // 2
+        first, second = macros[:half], macros[half:]
+        first_listing, second_listing = test(first), test(second)
+        by_first = {item for item in group if holds(item, first_listing)}
+        by_second = {item for item in group if holds(item, second_listing)}
+        for item in by_first & by_second:
+            undecided[item] = 'and either of two headers\' guards decides it'
+        for item in group - by_first - by_second:
+            undecided[item] = 'and only a combination of headers\' guards decides it'
+        if by_first - by_second:
+            split(by_first - by_second, first)
+        if by_second - by_first:
+            split(by_second - by_first, second)
+
+    if reached:
+        split(reached, candidates)
+    return decided, undecided
+
+
+def exclusive(first: tuple, second: tuple, graph: Graph) -> bool:
+    """Whether two sites (file, condition) can never both be read: one stands under `#ifndef` of
+    the other's header guard (which that header's fragment defines before anything in it), or
+    they stand under `#ifdef` and `#ifndef` of one macro. A macro's own `#ifndef` does not count."""
+    (file_a, cond_a), (file_b, cond_b) = first, second
+    guard_a, guard_b = graph.guards.get(file_a), graph.guards.get(file_b)
+    if guard_a and cond_b == ('ifndef', guard_a):
+        return True
+    if guard_b and cond_a == ('ifndef', guard_b):
+        return True
+    return bool(cond_a and cond_b and cond_a[1] == cond_b[1] and {cond_a[0], cond_b[0]} == {'ifdef', 'ifndef'})
+
+
+def site_condition(graph: Graph, block: emit.Block, file: str, line: int) -> Optional[tuple]:
+    if block.kind in MACRO_KINDS:
+        return graph.condition(file, 'define', (line, block.name))
+    return graph.condition(file, 'line', line)
+
+
+def guard_failures(files: dict, graphs: dict) -> list:
+    """Each guard macro a condition tests must be defined by its header's fragment, which must be
+    written: the condition then holds whatever the order a unit includes them in."""
+    failures = set()
+    for variant, graph in graphs.items():
+        tested = {condition[1] for condition in graph.conditions.values()}
+        for macro in sorted(tested):
+            holders = [file for file, guard in graph.guards.items() if guard == macro]
+            if not holders:
+                failures.add('condition on %s: no header of ours holds it as its guard' % macro)
+                continue
+            for holder in holders:
+                text = files.get('include/' + fragment_path(holder), '')
+                if '#define %s\n' % macro not in text:
+                    failures.add('condition on %s: the fragment of %s does not define it' % (macro, label(holder)))
+    return sorted(failures)
+
+
 # --- placing the blocks -------------------------------------------------------------------------------
 def first_sites(block: emit.Block) -> dict:
     """{file: (line, order)} of the block's first site in each file. A site is (file, line,
@@ -260,8 +496,9 @@ def line_order(keys: list, blocks: dict) -> list:
 
 
 def place(graph: Graph, blocks: dict) -> dict:
-    """{file: [item]} of one variant, each file's items in its order: (line, 'include', file) at
-    the include's line, (line, 'block', key) at the block's first line in that file. One line's
+    """{file: [item]} of one variant, each file's items in its order: (line, 'include', file,
+    condition) at the include's line, (line, 'block', key, condition) at the block's first line in
+    that file; the condition is the order-dependent one the SDK writes there, or None. One line's
     blocks (a macro's expansion) go in the dump's order, after that line's include; the blocks of
     one node (a record and its nested tags) by their dependencies."""
     per_file: dict[str, dict] = {}
@@ -273,9 +510,12 @@ def place(graph: Graph, blocks: dict) -> dict:
     for file in set(graph.includes) | set(per_file):
         lines: dict[tuple, list] = {}
         for line, target in graph.includes.get(file, []):
-            lines.setdefault((line, -1), []).append((line, 'include', target))
+            lines.setdefault((line, -1), []).append(
+                (line, 'include', target, graph.condition(file, 'include', (line, target))))
         for (line, order), keys in per_file.get(file, {}).items():
-            lines.setdefault((line, order), []).extend((line, 'block', key) for key in line_order(sorted(keys), blocks))
+            lines.setdefault((line, order), []).extend(
+                (line, 'block', key, site_condition(graph, blocks[key], file, line))
+                for key in line_order(sorted(keys), blocks))
         result[file] = [item for position in sorted(lines) for item in lines[position]]
     return result
 
@@ -288,18 +528,26 @@ def unsited(graph: Graph, blocks: dict) -> list:
 
 
 # --- guards ---------------------------------------------------------------------------------------------
-def repeat_failures(blocks: dict, guarded: dict) -> list:
+def repeat_failures(blocks: dict, guarded: dict, graph: Optional[Graph] = None) -> list:
     """Names in more than one fragment where the SDK may not repeat them, or whose repeats
     differ. `guarded` is {(macro, file): whether that file's definition stands under an #ifndef
-    of the macro}."""
+    of the macro}. Repeats that differ, or a macro defined without its own #ifndef, hold only
+    where every two of its sites are exclusive (exclusive: the SDK's order conditions keep them
+    from both being read)."""
     failures = []
+    graph = graph if graph is not None else Graph()
     for key, block in sorted(blocks.items()):
         files = sorted(first_sites(block))
         if len(files) < 2:
             continue
         where = ', '.join(label(file) for file in files)
         signatures = {site[2] for site in block.sites}
+        conditioned_sites = [(file, site_condition(graph, block, file, first_sites(block)[file][0])) for file in files]
+        apart = all(exclusive(first, second, graph) for index, first in enumerate(conditioned_sites)
+                    for second in conditioned_sites[index + 1:])
         if block.kind in MACRO_KINDS:
+            if apart:
+                continue
             if len(signatures) > 1:
                 failures.append('macro %s: defined differently in %s' % (block.name, where))
             unguarded = [label(file) for file in files if not guarded.get((block.name, file))]
@@ -308,7 +556,7 @@ def repeat_failures(blocks: dict, guarded: dict) -> list:
                                 % (block.name, where, ', '.join(unguarded)))
         elif block.definition or block.kind not in emit.REPEATABLE:
             failures.append('%s %s: a definition in %s' % (block.kind, block.name, where))
-        elif len(signatures) > 1:
+        elif len(signatures) > 1 and not apart:
             failures.append('%s %s: declared differently in %s' % (block.kind, block.name, where))
     return failures
 
@@ -329,13 +577,21 @@ def reach_failures(graph: Graph, items: dict, blocks: dict, headers: Iterable[st
             continue
         declared: set = set()
         entered: set = set()
+        defined: set = set()
         deferred = []
+
+        def active(condition: Optional[tuple]) -> bool:
+            return condition is None or (condition[1] in defined) == (condition[0] == 'ifdef')
 
         def visit(file: str) -> None:
             if file in entered:
                 return
             entered.add(file)
-            for _, kind, value in items.get(file, []):
+            if file in graph.guards:
+                defined.add(graph.guards[file])
+            for line, kind, value, condition in items.get(file, []):
+                if not active(condition):
+                    continue
                 if kind == 'include':
                     visit(value)
                     continue
@@ -343,7 +599,7 @@ def reach_failures(graph: Graph, items: dict, blocks: dict, headers: Iterable[st
                 if block.kind in MACRO_KINDS:
                     deferred.append(value)
                 else:
-                    for dep in sorted(block.deps):
+                    for dep in sorted(block.site_deps.get((file, line), block.deps)):
                         if known(dep) and not met(dep, declared):
                             failures.add('%s %s in %s needs %s %s, which <%s> does not declare before it'
                                          % (block.kind, block.name, label(file), dep[0], dep[1], header))
@@ -367,9 +623,12 @@ def emitted_fragments(graphs: dict, placed: dict) -> set:
         for file, entries in items.items():
             if not fragment_path(file):
                 continue
-            if any(kind == 'block' for _, kind, _ in entries) or \
-                    any(kind == 'include' and resource_name(value) for _, kind, value in entries):
+            if any(item[1] == 'block' for item in entries) or \
+                    any(item[1] == 'include' and resource_name(item[2]) for item in entries):
                 keep.add(file)
+    # A header whose guard a condition tests is written, so that it defines the guard.
+    for graph in graphs.values():
+        keep |= {file for file in graph.guards if fragment_path(file)}
     changed = True
     while changed:
         changed = False
@@ -377,7 +636,7 @@ def emitted_fragments(graphs: dict, placed: dict) -> set:
             for file, entries in items.items():
                 if file in keep or not fragment_path(file):
                     continue
-                if any(kind == 'include' and value in keep for _, kind, value in entries):
+                if any(item[1] == 'include' and item[2] in keep for item in entries):
                     keep.add(file)
                     changed = True
     return keep
@@ -468,7 +727,10 @@ def fragment_text(file: str, graphs: dict, placed: dict, variant_blocks: dict, k
                 if not text:
                     continue
             else:
-                text = variant_blocks[variant][item[2]].text
+                block = variant_blocks[variant][item[2]]
+                text = block.site_texts.get((file, item[0]), block.text)
+            if item[3] is not None:
+                text = '%s %s\n%s\n#endif' % ('#ifdef' if item[3][0] == 'ifdef' else '#ifndef', item[3][1], text)
             texts.setdefault(item, {}).setdefault(text, set()).add(variant)
             rank[item] = min(rank.get(item, index), index)
     order = merged_order(texts, rank, [placed.get(variant, {}).get(file) or [] for variant in emit.VARIANTS])
@@ -492,7 +754,11 @@ def fragment_text(file: str, graphs: dict, placed: dict, variant_blocks: dict, k
             % path[len('stxmac/sdk/'):],
             '   Generated by tools/macos_api/generate.py from facts observed on a Mac (GENERATION.json);',
             '   regenerate, do not edit. */',
-            '#ifndef %s' % guard_name(path), '#define %s' % guard_name(path), '', '#include <stxmac/supplement.h>']
+            '#ifndef %s' % guard_name(path), '#define %s' % guard_name(path)]
+    # The SDK's own guard of this header, where a condition of the SDK's tests it.
+    for macro in sorted({graph.guards[file] for graph in graphs.values() if file in graph.guards}):
+        head.append('#define %s' % macro)
+    head += ['', '#include <stxmac/supplement.h>']
     if re.search(r'\bbool\b', text):
         head += ['#if !defined(__cplusplus)', '#include <stdbool.h>', '#endif']
     if '__m128' in text:

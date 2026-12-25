@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from typing import Callable, Optional
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -705,7 +706,8 @@ SDK = '/sdk/usr/include/'
 
 def listing_text(tree: tuple) -> str:
     """A `-E -dD -dI` listing of a unit that includes one header. `tree` is (path, items); an item is
-    ('include', spelled, subtree or None for a skipped file), ('define', name, body) or ('code',):
+    ('include', spelled, subtree or None for a skipped file), ('define', name, body), ('code',) or
+    ('blank',), a line that produces nothing:
     each item stands on its own line, numbered from 1 in its file."""
     lines = ['# 1 "/w/listing.mm"', '# 1 "<built-in>" 1', '# 1 "<built-in>" 3', '# 1 "<command line>" 1',
              '# 1 "<built-in>" 2', '# 1 "/w/listing.mm" 2']
@@ -720,6 +722,8 @@ def listing_text(tree: tuple) -> str:
                     lines.append('# %d "%s" 2 3 4' % (index + 2, path))
             elif item[0] == 'define':
                 lines.append('#define %s %s' % (item[1], item[2]))
+            elif item[0] == 'blank':
+                lines.append('')
             else:
                 lines.append('int stxmac_code;')
 
@@ -757,6 +761,48 @@ def visible(files: dict, path: str) -> set:
     names |= set(re.findall(r'^struct ([A-Za-z_][A-Za-z0-9_]*)', text, re.MULTILINE))
     names |= set(re.findall(r'^extern [^;(]*?\b([A-Za-z_][A-Za-z0-9_]*)\(', text, re.MULTILINE))
     return names
+
+
+def preprocessed(files: dict, path: str, defined: Optional[set] = None) -> str:
+    """The text a unit that includes `path` reads, with the #ifdef/#ifndef conditions on macros
+    evaluated in reading order as the preprocessor does (a variant's `#if`/`#elif` takes its first
+    branch; __cplusplus is undefined)."""
+    defined = set(defined or ())
+    seen: set = set()
+    out: list = []
+    stack: list = []  # [active, a branch taken]
+
+    def active() -> bool:
+        return all(entry[0] for entry in stack)
+
+    def read(name: str) -> None:
+        if name in seen or name not in files:
+            return
+        seen.add(name)
+        for line in files[name].split('\n'):
+            word = line.split()
+            head = word[0] if word else ''
+            if head in ('#ifdef', '#ifndef'):
+                taken = (word[1] in defined) == (head == '#ifdef')
+                stack.append([taken, taken])
+            elif head == '#if':
+                stack.append([True, True])
+            elif head == '#elif':
+                stack[-1] = [not stack[-1][1], True]
+            elif head == '#else':
+                stack[-1] = [not stack[-1][1], True]
+            elif head == '#endif':
+                stack.pop()
+            elif not active():
+                continue
+            elif head == '#define':
+                defined.add(word[1])
+            elif head == '#include':
+                read('include/' + word[1].strip('<>'))
+            else:
+                out.append(line)
+    read(path)
+    return '\n'.join(out)
 
 
 class FragmentTests(unittest.TestCase):
@@ -841,7 +887,7 @@ class FragmentTests(unittest.TestCase):
         self.assertEqual(fragments.reach_failures(graphs[variant], placed[variant], blocks[variant], ['a.h']), [])
         # The negative control: b_t's header placed before a.h's include of it (at the top) leaves
         # before_t undeclared when b.h's b_t is read.
-        moved = {key: [(0, 'include', SDK + 'b.h')] + [item for item in items if item[1] != 'include']
+        moved = {key: [(0, 'include', SDK + 'b.h', None)] + [item for item in items if item[1] != 'include']
                  for key, items in placed[variant].items() if key == SDK + 'a.h'}
         moved[SDK + 'b.h'] = placed[variant][SDK + 'b.h']
         self.assertEqual(fragments.reach_failures(graphs[variant], moved, blocks[variant], ['a.h']),
@@ -981,6 +1027,226 @@ class FragmentTests(unittest.TestCase):
         graph.defines = {'/x/lib/clang/21/include/__float_infinity_nan.h': [(5, 'NAN', 'a')],
                          SDK + 'math.h': [(70, 'NAN', 'b')]}
         self.assertEqual(fragments.macro_sites(graph), {'NAN': [(SDK + 'math.h', 70, 'b')]})
+
+    # --- the model's own faults on the first SDK runs ---------------------------------------------
+    def objc_blocks(self, built: model.Model, tokens: set) -> dict:
+        selection = model.select(built, tokens)
+        emitter = emit.Emitter(built, selection, FACTS, 'arm64', 'objc', {}, {}, None)
+        emitter.build()
+        return emitter.blocks
+
+    def test_an_enum_with_a_fixed_type_is_complete_at_its_opaque_declaration(self):
+        # NS_ENUM: `typedef enum X : NSInteger X; enum X : NSInteger { ... };` on one line.
+        import fragments
+        header = SDK + 'NSObjCRuntime.h'
+        built = model.Model()
+        built.add({'kind': 'TypedefDecl', 'name': 'NSInteger', 'type': {'qualType': 'long'}}, header, 1)
+        opaque = {'kind': 'EnumDecl', 'name': 'NSComparisonResult', 'id': '0x30',
+                  'fixedUnderlyingType': {'qualType': 'NSInteger'}}
+        built.add(opaque, header, 3)
+        built.add({'kind': 'TypedefDecl', 'name': 'NSComparisonResult', 'type': {'qualType': 'enum NSComparisonResult'}},
+                  header, 3)
+        built.add(dict(opaque, id='0x31', inner=[{'kind': 'EnumConstantDecl', 'name': 'NSOrderedSame'}]), header, 3)
+        built.add({'kind': 'FunctionDecl', 'name': 'compare', 'type': {'qualType': 'NSComparisonResult (void)'}},
+                  header, 4)
+        graphs = self.graphs({'NSObjCRuntime.h': (header, [('code',)] * 4)})
+        blocks = emitted(built, {'compare'})
+        files, placed, keep = fragments.render(graphs, blocks)
+        variant = emit.VARIANTS[0]
+        text = files['include/stxmac/sdk/include/NSObjCRuntime.h']
+        positions = [text.index(item) for item in ('enum NSComparisonResult : NSInteger;',
+                                                   'typedef enum NSComparisonResult NSComparisonResult;',
+                                                   'enum NSComparisonResult : NSInteger {')]
+        self.assertEqual(positions, sorted(positions))
+        self.assertEqual(fragments.reach_failures(graphs[variant], placed[variant], blocks[variant], ['NSObjCRuntime.h']), [])
+        # The negative control: with no opaque declaration the typedef needs the body, which comes after it.
+        bare = model.Model()
+        bare.add({'kind': 'TypedefDecl', 'name': 'NSInteger', 'type': {'qualType': 'long'}}, header, 1)
+        bare.add({'kind': 'TypedefDecl', 'name': 'NSComparisonResult', 'type': {'qualType': 'enum NSComparisonResult'}},
+                 header, 3)
+        bare.add(dict(opaque, id='0x31', inner=[{'kind': 'EnumConstantDecl', 'name': 'NSOrderedSame'}]), header, 3)
+        bare.add({'kind': 'FunctionDecl', 'name': 'compare', 'type': {'qualType': 'NSComparisonResult (void)'}},
+                 header, 4)
+        blocks = emitted(bare, {'compare'})
+        files, placed, keep = fragments.render(graphs, blocks)
+        self.assertEqual(fragments.reach_failures(graphs[variant], placed[variant], blocks[variant], ['NSObjCRuntime.h']),
+                         ['typedef NSComparisonResult in include/NSObjCRuntime.h needs enum NSComparisonResult, '
+                          'which <NSObjCRuntime.h> does not declare before it'])
+
+    def test_a_container_follows_its_body_and_names_itself(self):
+        # NSCursor.h: @interface at line 22, a typedef its methods use at line 111 inside the body,
+        # @end at line 146; its methods return NSCursor *.
+        import fragments
+        header = SDK + 'NSCursor.h'
+        built = model.Model()
+        method = {'kind': 'ObjCMethodDecl', 'name': 'cursorForPosition:', 'returnType': {'qualType': 'NSCursor *'},
+                  'inner': [{'kind': 'ParmVarDecl', 'type': {'qualType': 'NSCursorPosition'}}]}
+        cursor = {'kind': 'ObjCInterfaceDecl', 'name': 'NSCursor', 'inner': [method],
+                  'range': {'begin': {'col': 1}, 'end': {'line': 146}}}
+        built.add(cursor, header, 22)
+        built.add({'kind': 'TypedefDecl', 'name': 'NSCursorPosition', 'type': {'qualType': 'unsigned long'}}, header, 111)
+        graphs = {variant: graph for variant, graph in self.graphs({'NSCursor.h': (header, [('code',)] * 146)}).items()}
+        variant = ('arm64', 'objc')
+        blocks = {variant: self.objc_blocks(built, {'NSCursor', 'cursorForPosition'})}
+        self.assertNotIn(('fwd-class', 'NSCursor'), blocks[variant][('class', 'NSCursor')].deps)
+        placed = {variant: fragments.place(graphs[variant], blocks[variant])}
+        self.assertEqual(fragments.reach_failures(graphs[variant], placed[variant], blocks[variant], ['NSCursor.h']), [])
+        order = [item[2] for item in placed[variant][header]]
+        self.assertEqual(order, [('fwd-class', 'NSCursor'), ('typedef', 'NSCursorPosition'), ('class', 'NSCursor')])
+        # The negative control: a container without its range sits at its @interface line, before the typedef.
+        built = model.Model()
+        built.add(dict(cursor, range={}), header, 22)
+        built.add({'kind': 'TypedefDecl', 'name': 'NSCursorPosition', 'type': {'qualType': 'unsigned long'}}, header, 111)
+        blocks = {variant: self.objc_blocks(built, {'NSCursor', 'cursorForPosition'})}
+        placed = {variant: fragments.place(graphs[variant], blocks[variant])}
+        self.assertEqual(fragments.reach_failures(graphs[variant], placed[variant], blocks[variant], ['NSCursor.h']),
+                         ['class NSCursor in include/NSCursor.h needs typedef NSCursorPosition, which <NSCursor.h> '
+                          'does not declare before it'])
+
+    def test_a_protocol_list_names_protocols_where_a_class_has_the_name_too(self):
+        built = model.Model()
+        header = SDK + 'NSAccessibility.h'
+        method = lambda returns: {'kind': 'ObjCMethodDecl', 'name': 'accessibilityParent',  # noqa: E731
+                                  'returnType': {'qualType': returns}}
+        built.add({'kind': 'ObjCProtocolDecl', 'name': 'NSAccessibilityElement', 'inner': [method('id')]}, header, 1)
+        built.add({'kind': 'ObjCInterfaceDecl', 'name': 'NSAccessibilityElement', 'inner': [method('id')]}, header, 2)
+        for returns, protocol, klass in (('id<NSAccessibilityElement>', True, False),
+                                         ('NSAccessibilityElement<NSAccessibilityElement> *', True, True),
+                                         ('NSArray<NSAccessibilityElement *> *', False, True),
+                                         ('NSAccessibilityElement *', False, True)):
+            selection = model.select(built, {'NSAccessibilityElement', 'accessibilityParent'})
+            keys = emit.Resolver(built, selection).declared(returns)
+            self.assertEqual((('fwd-protocol', 'NSAccessibilityElement') in keys,
+                              ('fwd-class', 'NSAccessibilityElement') in keys), (protocol, klass), returns)
+
+    # --- the SDK's order-dependent content ----------------------------------------------------------
+    def order_case(self, alone: dict, umbrella_tree: tuple, probe_trees: Callable, files_verified=lambda *a: True):
+        import fragments
+        listings = {header: fragments.parse_listing(listing_text(tree)) for header, tree in alone.items()}
+        graph = fragments.build_graph(listings)
+        umbrella = fragments.parse_listing(listing_text(umbrella_tree))
+
+        def probe(header, macros):
+            return fragments.parse_listing(listing_text(probe_trees(header, set(macros))))
+        fragments.order_conditions(graph, umbrella, probe, files_verified, lambda file, item, here: True)
+        return graph
+
+    def test_an_include_decided_by_an_earlier_headers_guard_is_written_under_it(self):
+        # xlocale.h includes xlocale/_ctype.h at line 2 only after ctype.h (`#ifdef _CTYPE_H_`).
+        import fragments
+        ctype = (SDK + 'ctype.h', [('define', '_CTYPE_H_', ''), ('code',)])
+        inner = (SDK + 'xlocale/_ctype.h', [('code',)])
+
+        def xlocale(guards):
+            return (SDK + 'xlocale.h', [('define', '_XLOCALE_H_', '')] +
+                    ([('include', 'xlocale/_ctype.h', inner)] if '_CTYPE_H_' in guards else [('blank',)]))
+        umbrella = ('/w/umbrella.h', [('include', 'ctype.h', ctype), ('include', 'xlocale.h', xlocale({'_CTYPE_H_'}))])
+        graph = self.order_case({'ctype.h': ctype, 'xlocale.h': xlocale(set())}, umbrella,
+                                lambda header, macros: xlocale(macros))
+        self.assertEqual(graph.cases, [])
+        self.assertEqual(graph.conditions, {(SDK + 'xlocale.h', 'include', (2, SDK + 'xlocale/_ctype.h')): ('ifdef', '_CTYPE_H_')})
+        self.assertEqual(graph.guards, {SDK + 'ctype.h': '_CTYPE_H_'})
+        built = model.Model()
+        built.add({'kind': 'FunctionDecl', 'name': 'isalnum_l', 'type': {'qualType': 'int (int)'}}, SDK + 'xlocale/_ctype.h', 1)
+        built.add({'kind': 'FunctionDecl', 'name': 'isalnum', 'type': {'qualType': 'int (int)'}}, SDK + 'ctype.h', 2)
+        graphs = {variant: graph for variant in emit.VARIANTS}
+        blocks = emitted(built, {'isalnum_l', 'isalnum'})
+        files, placed, keep = fragments.render(graphs, blocks)
+        self.assertIn('#ifdef _CTYPE_H_\n#include <stxmac/sdk/include/xlocale/_ctype.h>\n#endif',
+                      files['include/stxmac/sdk/include/xlocale.h'])
+        self.assertIn('#define _CTYPE_H_\n', files['include/stxmac/sdk/include/ctype.h'])
+        self.assertEqual(fragments.guard_failures(files, graphs), [])
+        for header in ('xlocale.h', 'ctype.h'):
+            files['include/' + header] = fragments.wrapper_text(header, graphs, keep)
+        files['include/both.h'] = '#include <ctype.h>\n#include <xlocale.h>\n'
+        files['include/reversed.h'] = '#include <xlocale.h>\n#include <ctype.h>\n'
+        self.assertNotIn('isalnum_l', preprocessed(files, 'include/xlocale.h'))
+        self.assertIn('isalnum_l', preprocessed(files, 'include/both.h'))
+        self.assertNotIn('isalnum_l', preprocessed(files, 'include/reversed.h'))
+        # The negative control: a fragment that does not define the guard the condition tests.
+        broken = dict(files)
+        broken['include/stxmac/sdk/include/ctype.h'] = broken['include/stxmac/sdk/include/ctype.h'].replace(
+            '#define _CTYPE_H_\n', '')
+        self.assertEqual(fragments.guard_failures(broken, graphs),
+                         ['condition on _CTYPE_H_: the fragment of include/ctype.h does not define it'])
+
+    def test_a_declaration_present_only_after_an_earlier_header_is_written_under_its_guard(self):
+        # rpc/xdr.h line 3: xdrstdio_create, under `#ifdef _STDIO_H_`.
+        stdio = (SDK + 'stdio.h', [('define', '_STDIO_H_', ''), ('code',)])
+
+        def xdr(guards):
+            return (SDK + 'rpc/xdr.h', [('define', '_RPC_XDR_H', ''), ('code',)] +
+                    ([('code',)] if '_STDIO_H_' in guards else [('blank',)]))
+        umbrella = ('/w/umbrella.h', [('include', 'stdio.h', stdio), ('include', 'rpc/xdr.h', xdr({'_STDIO_H_'}))])
+        graph = self.order_case({'stdio.h': stdio, 'rpc/xdr.h': xdr(set())}, umbrella, lambda header, macros: xdr(macros))
+        self.assertEqual(graph.conditions[(SDK + 'rpc/xdr.h', 'line', 3)], ('ifdef', '_STDIO_H_'))
+
+    def test_a_declaration_present_only_alone_is_written_under_ifndef_and_may_differ_from_its_twin(self):
+        # zconf.h line 2: `typedef unsigned char Byte;` under `#if !defined(__MACTYPES__)`; MacTypes.h
+        # says `typedef UInt8 Byte;`. The two never stand together.
+        import fragments
+        mactypes = (SDK + 'MacTypes.h', [('define', '__MACTYPES__', ''), ('code',)])
+
+        def zconf(guards):
+            return (SDK + 'zconf.h', [('define', 'ZCONF_H', '')] +
+                    ([('blank',)] if '__MACTYPES__' in guards else [('code',)]) + [('code',)])
+        zlib = lambda guards: (SDK + 'zlib.h', [('include', 'zconf.h', zconf(guards))])  # noqa: E731
+        umbrella = ('/w/umbrella.h', [('include', 'MacTypes.h', mactypes), ('include', 'zlib.h', zlib({'__MACTYPES__'}))])
+        graph = self.order_case({'MacTypes.h': mactypes, 'zlib.h': zlib(set())}, umbrella,
+                                lambda header, macros: zlib(macros))
+        self.assertEqual(graph.cases, [])
+        self.assertEqual(graph.conditions[(SDK + 'zconf.h', 'line', 2)], ('ifndef', '__MACTYPES__'))
+        built = model.Model()
+        built.add({'kind': 'TypedefDecl', 'name': 'UInt8', 'type': {'qualType': 'unsigned char'}}, SDK + 'MacTypes.h', 2)
+        built.add({'kind': 'TypedefDecl', 'name': 'Byte', 'type': {'qualType': 'UInt8'}}, SDK + 'MacTypes.h', 2)
+        self.assertTrue(built.add_extra({'kind': 'TypedefDecl', 'name': 'Byte', 'type': {'qualType': 'unsigned char'}},
+                                        SDK + 'zconf.h', 2))
+        built.add({'kind': 'TypedefDecl', 'name': 'Bytef', 'type': {'qualType': 'Byte'}}, SDK + 'zconf.h', 3)
+        graphs = {variant: graph for variant in emit.VARIANTS}
+        blocks = emitted(built, {'Bytef', 'Byte'})
+        variant = emit.VARIANTS[0]
+        files, placed, keep = fragments.render(graphs, blocks)
+        self.assertIn('#ifndef __MACTYPES__\ntypedef unsigned char Byte;\n#endif', files['include/stxmac/sdk/include/zconf.h'])
+        self.assertEqual(fragments.repeat_failures(blocks[variant], {}, graph), [])
+        self.assertEqual(fragments.reach_failures(graph, placed[variant], blocks[variant], ['zlib.h', 'MacTypes.h']), [])
+        # The negative control: the same two spellings with no condition between them.
+        self.assertEqual(fragments.repeat_failures(blocks[variant], {}, fragments.Graph()),
+                         ['typedef Byte: declared differently in include/MacTypes.h, include/zconf.h'])
+
+    def test_what_no_single_guard_decides_is_a_case_never_a_condition(self):
+        # A feature macro (_USE_EXTENDED_LOCALES_), two guards together, either of two guards.
+        def header(rule):
+            def tree(guards):
+                return (SDK + 'stdlib.h', [('define', '_STDLIB_H_', '')] + ([('code',)] if rule(guards) else
+                                                                             [('blank',)]))
+            return tree
+        early = [(SDK + 'a.h', [('define', '_A_H_', '')]), (SDK + 'b.h', [('define', '_B_H_', '')])]
+        rules = {'no header guard decides it': lambda guards: False,
+                 'only a combination': lambda guards: {'_A_H_', '_B_H_'} <= guards,
+                 'either of two': lambda guards: bool({'_A_H_', '_B_H_'} & guards)}
+        for reason, rule in rules.items():
+            tree = header(rule)
+            umbrella = ('/w/umbrella.h', [('include', 'a.h', early[0]), ('include', 'b.h', early[1]),
+                                          ('include', 'stdlib.h', (SDK + 'stdlib.h', [('define', '_STDLIB_H_', ''), ('code',)]))])
+            graph = self.order_case({'stdlib.h': tree(set())}, umbrella, lambda name, macros: tree(macros))
+            self.assertEqual(graph.conditions, {}, reason)
+            self.assertEqual(len(graph.cases), 1, reason)
+            self.assertIn(reason, graph.cases[0])
+
+    def test_different_definitions_of_one_macro_stand_apart_only_under_exclusive_conditions(self):
+        import fragments
+        one, two = SDK + '_mb_cur_max.h', SDK + '_stdlib.h'
+        block = emit.Block('macro-value', 'MB_CUR_MAX', 'x', sites=[(one, 3, 'h1'), (two, 9, 'h2')])
+        graph = fragments.Graph()
+        graph.guards = {one: '_MB_CUR_MAX_H_'}
+        graph.conditions = {(two, 'define', (9, 'MB_CUR_MAX')): ('ifndef', '_MB_CUR_MAX_H_')}
+        self.assertEqual(fragments.repeat_failures({block.key: block}, {}, graph), [])
+        # The negative controls: the macro's own #ifndef is no exclusion, and neither is a condition
+        # on a third header's guard.
+        guarded = {('MB_CUR_MAX', one): True, ('MB_CUR_MAX', two): True}
+        self.assertEqual(len(fragments.repeat_failures({block.key: block}, guarded, fragments.Graph())), 1)
+        graph.conditions = {(two, 'define', (9, 'MB_CUR_MAX')): ('ifndef', '_XLOCALE_H_')}
+        self.assertEqual(len(fragments.repeat_failures({block.key: block}, guarded, graph)), 1)
 
     def test_lines_follow_elided_locations(self):
         nodes = [{'id': '0x2', 'kind': 'TypedefDecl', 'name': 'a_t', 'type': {'qualType': 'int'},

@@ -105,6 +105,21 @@ def own_location(node: dict, current: tuple) -> tuple:
     return location.get('file', file), location.get('line', line)
 
 
+def range_end(node: dict, location: tuple) -> tuple:
+    """(file, line) where a node's range ends (an @interface's @end), replaying the elision from
+    its own location (the last one written before the range)."""
+    file, line = location
+    span = node.get('range') or {}
+    for part in ('begin', 'end'):
+        item = span.get(part) or {}
+        pieces = [item.get('spellingLoc') or {}, item.get('expansionLoc') or {}] \
+            if ('spellingLoc' in item or 'expansionLoc' in item) else [item]
+        for piece in pieces:
+            file = piece.get('file', file)
+            line = piece.get('line', line)
+    return file, line
+
+
 def own_file(node: dict, current: str) -> str:
     """The file of own_location."""
     return own_location(node, (current, 0))[0]

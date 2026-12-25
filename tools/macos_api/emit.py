@@ -22,7 +22,7 @@ import model as model_module
 VARIANTS = (('arm64', 'objc'), ('arm64', 'plain'), ('x86_64', 'objc'), ('x86_64', 'plain'))
 ARCH_CONDITION = {'arm64': 'defined(__aarch64__)', 'x86_64': 'defined(__x86_64__)'}
 LANGUAGE_CONDITION = {'objc': 'defined(__OBJC__)', 'plain': '!defined(__OBJC__)'}
-RANK = {'fwd-tag': 0, 'fwd-class': 0, 'fwd-protocol': 0, 'macro-value': 1, 'typedef': 2, 'enum': 2,
+RANK = {'fwd-tag': 0, 'fwd-enum': 0, 'fwd-class': 0, 'fwd-protocol': 0, 'macro-value': 1, 'typedef': 2, 'enum': 2,
         'record': 2, 'function': 3, 'variable': 3, 'protocol': 4, 'class': 5, 'category': 6,
         'macro-symbol': 7, 'helper': 8, 'form': 8}
 SUFFIX = {'int': '', 'unsigned int': 'u', 'long': 'l', 'unsigned long': 'ul', 'long long': 'll',
@@ -31,13 +31,14 @@ UNSIGNED_TYPES = {'unsigned int', 'unsigned long', 'unsigned long long', 'unsign
                   'bool', '_Bool'}
 # Declared by clang itself in Objective-C; a plain C or C++ unit takes the typedefs the SDK gives them.
 OBJC_BUILTIN_TYPES = {'id', 'SEL', 'Class', 'instancetype'}
+PROTOCOL_LIST = re.compile(r'<([^<>*]*)>')
 FORBIDDEN_TEXT = ('/Applications/', '.sdk/', 'unnamed struct', 'unnamed union', 'unnamed enum',
                   '(anonymous', 'Xcode', 'Copyright')
 
 
 # Kinds a header may repeat: a forward declaration, an extern function or variable, a typedef that
 # defines no tag. A macro repeats only under an #ifndef guard (fragments.repeat_failures).
-REPEATABLE = {'fwd-tag', 'fwd-class', 'fwd-protocol', 'function', 'variable', 'typedef'}
+REPEATABLE = {'fwd-tag', 'fwd-enum', 'fwd-class', 'fwd-protocol', 'function', 'variable', 'typedef'}
 
 
 class Block:
@@ -55,6 +56,10 @@ class Block:
         # A definition (a record, enum, class, protocol or category body, a typedef that defines its
         # tag, an inline or static definition) is written once.
         self.definition = definition
+        # {(file, line): text}, {(file, line): deps}: a repeat the SDK spells otherwise there (zconf.h's
+        # `typedef unsigned char Byte;` beside MacTypes.h's UInt8), under an exclusive condition.
+        self.site_texts: dict = {}
+        self.site_deps: dict = {}
 
     @property
     def key(self) -> tuple:
@@ -207,6 +212,15 @@ class Resolver:
         name = self.inline_typedefs.get(key)
         return ('typedef', name) if name else key
 
+    def enum_key(self, name: str) -> tuple:
+        """What a use of an enum needs: its opaque declaration where the SDK makes one (a fixed
+        underlying type completes it: NS_ENUM's `typedef enum X : T X;`), else its definition."""
+        key = self.key_of(('enum', name))
+        enum = self.model.enums.get(name)
+        if key[0] == 'enum' and enum and enum['fixed'] and self.model.sites_of('fwd-enum', name):
+            return ('fwd-enum', name)
+        return key
+
     def objc_builtins(self, spelling: str) -> set:
         """The typedefs a plain C or C++ unit needs for id, SEL and Class."""
         words = set(model_module.IDENTIFIER.findall(spelling)) & OBJC_BUILTIN_TYPES
@@ -220,16 +234,27 @@ class Resolver:
             if name in self.selection.typedefs:
                 keys.add(('typedef', name))
             elif name in self.selection.enums:
-                keys.add(self.key_of(('enum', name)))
+                keys.add(self.enum_key(name))
         for tag, name in tags:
             if tag == 'enum' and name in self.selection.enums:
-                keys.add(self.key_of(('enum', name)))
+                keys.add(self.enum_key(name))
         # Classes and protocols are forward-declared; the dependency puts the forward declaration
-        # first and in the same header.
+        # first and in the same header. A name in a protocol list (`id<NSAccessibilityElement>`,
+        # `NSObject<NSCopying> *`: angle brackets that hold no pointer, unlike a generic's type
+        # arguments) names a protocol, even where a class has the same name.
+        qualified = set()
+        for match in PROTOCOL_LIST.finditer(spelling):
+            qualified |= set(model_module.IDENTIFIER.findall(match.group(1)))
+        outside = model_module.type_references(PROTOCOL_LIST.sub(' ', spelling))[1]
         for name in names:
+            protocol = name in self.selection.protocols or name in self.selection.forward_protocols
+            if name in qualified and protocol:
+                keys.add(('fwd-protocol', name))
+            if name in qualified and protocol and name not in outside:
+                continue
             if name in self.selection.classes or name in self.selection.forward_classes:
                 keys.add(('fwd-class', name))
-            elif name in self.selection.protocols or name in self.selection.forward_protocols:
+            elif protocol:
                 keys.add(('fwd-protocol', name))
         return keys
 
@@ -400,9 +425,14 @@ class Emitter:
                 tags, _ = model_module.type_references(typedef['type'])
                 for tag, tag_name in tags:
                     if tag == 'enum' and tag_name in selection.enums:
-                        deps.add(self.resolver.key_of(('enum', tag_name)))
-            self.add(Block('typedef', name, text, deps, domain(typedef['file']), framework(typedef['file'])),
-                     self.sites('typedef', name), definition)
+                        deps.add(self.resolver.enum_key(tag_name))
+            block = Block('typedef', name, text, deps, domain(typedef['file']), framework(typedef['file']))
+            self.add(block, self.sites('typedef', name), definition)
+            if not definition:
+                for site in block.sites:
+                    if site[2] and site[2] != typedef['type']:
+                        block.site_texts[(site[0], site[1])] = 'typedef %s;' % declarator(site[2], name)
+                        block.site_deps[(site[0], site[1])] = self.resolver.declared(site[2])
         for key in sorted(selection.records):
             record = model.records[key]
             if not record.name or not record.complete:
@@ -415,6 +445,10 @@ class Emitter:
             if ('enum', key) in self.resolver.inline_typedefs:
                 continue
             enum = model.enums[key]
+            if enum['fixed'] and enum['name'] and self.sites('fwd-enum', key):
+                self.add(Block('fwd-enum', key, 'enum %s : %s;' % (enum['name'], enum['fixed']),
+                               self.resolver.declared(enum['fixed']), domain(enum['file']), framework(enum['file'])),
+                         self.sites('fwd-enum', key))
             self.add(Block('enum', key, self.enum_text(enum), self.resolver.declared(enum['fixed'] or ''),
                            domain(enum['file']), framework(enum['file'])), self.sites('enum', key), True)
         for name in sorted(selection.functions):
@@ -542,6 +576,7 @@ class Emitter:
             head = '@protocol %s' % name + (' <%s>' % ', '.join(adopted) if adopted else '')
             text = '\n'.join([head, '@optional'] + members + ['@end'])
             deps |= {('protocol', item) for item in adopted}
+            deps.discard(('fwd-protocol', name))  # its members may name it: it is declared by now
             self.add(Block('protocol', name, text, deps, model_module.domain_of(entry['file']),
                            model_module.framework_of(entry['file'])), self.sites('protocol', name), True)
         for name in sorted(selection.classes - {'Protocol'}):
@@ -564,6 +599,7 @@ class Emitter:
             if ('_OBJC_CLASS_$_' + name) in self.facts['weak']:
                 prefix.append('__attribute__((weak_import))')
             text = '\n'.join(prefix + [head] + members + ['@end'])
+            deps.discard(('fwd-class', name))  # its methods may name it: it is declared by now
             self.add(Block('class', name, text, deps, model_module.domain_of(entry['file']),
                            model_module.framework_of(entry['file'])), self.sites('class', name), True)
         # One category of ours per category of the SDK's, in its header at its line: a later category of
