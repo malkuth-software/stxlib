@@ -10,6 +10,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __DISPATCH_INDIRECT__
+#include <stxmac/sdk/include/dispatch/base.h>
+#endif
 #include <stxmac/sdk/include/mach/port.h>
 #include <stxmac/sdk/include/mach/message.h>
 #include <stxmac/sdk/include/sys/signal.h>

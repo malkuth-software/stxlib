@@ -583,6 +583,19 @@ class Run:
                 found.setdefault(header, set()).add(language)
         return found
 
+    def fragment_languages(self) -> dict:
+        """{fragment include name: (its SDK file, the languages that read it)} of every fragment
+        written, but the indirect-only ones (whose #error refuses a unit that includes them by
+        themselves, as the SDK's does): each is compiled by itself, as its SDK header stands alone."""
+        found: dict[str, tuple] = {}
+        for variant, items in getattr(self, 'placed', {}).items():
+            graph = self.graphs[variant]
+            for file in items:
+                if file not in self.keep or file in graph.indirect or not fragments.fragment_path(file):
+                    continue
+                found.setdefault(fragments.fragment_path(file), (file, set()))[1].add(variant[1])
+        return found
+
     def include_graph(self, arch: str, language: str) -> fragments.Graph:
         """The SDK's include graph and macro definitions for one variant, from each public header's
         own listing."""
@@ -1883,6 +1896,7 @@ class Run:
                               for line in self.macro_site_texts(variant, blocks, self.guarded[variant])}
         self.variant_blocks = variant_blocks
         files, placed, keep = fragments.render(self.graphs, variant_blocks)
+        self.placed, self.keep = placed, keep
         self.report.extend('written once per condition: %s' % line for line in fragments.condition_splits(placed))
         self.fragment_failures = sorted(site_failures) + self.fragment_guards(variant_blocks, placed)
         self.fragment_failures += fragments.guard_failures(files, self.graphs)
@@ -2628,16 +2642,28 @@ ALONE_UNITS = {'c': ('c', 'c', 'gnu17', ()),
                'objc': ('objective-c++', 'mm', 'gnu++20', ('-nostdinc++', '-fobjc-arc'))}
 
 
-def alone_units(wrappers: dict) -> dict:
-    """{unit path: (COMPILE_UNITS entry, unit text)} of every public wrapper compiled by itself:
-    `wrappers` is {header: the languages that read it alone} (Run.header_languages)."""
+def alone_units(wrappers: dict, folder: str = 'alone') -> dict:
+    """{unit path: (COMPILE_UNITS entry, unit text)} of every header compiled by itself: `wrappers`
+    is {header: the languages that read it alone} (Run.header_languages; for the fragments,
+    Run.fragment_languages' languages)."""
     units = {}
     for index, (header, languages) in enumerate(sorted(wrappers.items())):
         for language in sorted(languages):
             kind, extension, standard, flags = ALONE_UNITS[language]
-            path = 'alone/%s/%05d.%s' % (language, index, extension)
+            path = '%s/%s/%05d.%s' % (folder, language, index, extension)
             units[path] = ((path, kind, standard, flags), '/* <%s> by itself */\n#include <%s>\n' % (header, header))
     return units
+
+
+def sdk_alone_command(toolchain: probes.Toolchain, arch: str, unit: tuple, path: pathlib.Path,
+                      sdk: str) -> list:
+    """The SDK's own header by itself (`path`, a unit of one include of its file), as a fragment
+    unit compiles ours: whether the SDK header stands alone, which ours then must."""
+    _, language, standard, flags = unit
+    cxx = ['-isystem', str(pathlib.Path(toolchain.llvm_bin).parent / 'include/c++/v1')] if language.endswith('++') else []
+    return [toolchain.clangxx if language.endswith('++') else toolchain.clang, '--no-default-config',
+            '-target', toolchain.target(arch), '-isysroot', sdk, *cxx, '-x', language, '-std=' + standard, *flags,
+            '-Wno-everything', '-ferror-limit=0', '-fsyntax-only', str(path)]
 
 
 def compile_command(toolchain: probes.Toolchain, arch: str, unit: tuple, tree: pathlib.Path,
@@ -2656,7 +2682,8 @@ def compile_command(toolchain: probes.Toolchain, arch: str, unit: tuple, tree: p
 
 
 def compile_tree(toolchain: probes.Toolchain, architectures: Iterable[str], sdk_version: str, files: dict,
-                 tree: pathlib.Path, supplement: Optional[bytes], runner=None, wrappers: Optional[dict] = None) -> list:
+                 tree: pathlib.Path, supplement: Optional[bytes], runner=None, wrappers: Optional[dict] = None,
+                 fragments_alone: Optional[dict] = None, sdk: Optional[str] = None) -> list:
     """Writes the tree (files, and the committed supplement.h, which is ours by hand) under `tree`
     and compiles every unit of COMPILE_UNITS for every architecture syntax-only against it, and
     each public wrapper of `wrappers` ({header: languages}) by itself (alone_units). Returns one
@@ -2690,14 +2717,40 @@ def compile_tree(toolchain: probes.Toolchain, architectures: Iterable[str], sdk_
         target.write_text(text, encoding='utf-8', newline='\n')
         names[path] = '%s alone (%s)' % (text.split('\n')[1][len('#include '):], path.split('/')[1])
     jobs += [(arch, unit) for arch in architectures for unit, _ in alone.values()]
+    # Every fragment by itself too, but the indirect-only ones (Run.fragment_languages): a fragment
+    # that leaves out an include its SDK header has fails here, whatever reaches it in the umbrella.
+    sdk_files = {}
+    fragment_units = alone_units({name: languages for name, (_, languages) in (fragments_alone or {}).items()},
+                                 'alone-fragments')
+    for path, (unit, text) in fragment_units.items():
+        target = tree / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding='utf-8', newline='\n')
+        name = text.split('\n')[1][len('#include <'):-1]
+        names[path] = '<%s> alone (%s)' % (name, path.split('/')[1])
+        sdk_files[path] = fragments_alone[name][0]
+    jobs += [(arch, unit) for arch in architectures for unit, _ in fragment_units.values()]
     failures = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(jobs), os.cpu_count() or 1))) as pool:
         results = list(pool.map(lambda job: runner(compile_command(toolchain, job[0], job[1], tree, sysroot, resource)),
                                 jobs))
+
+    def sdk_stands_alone(arch: str, unit: tuple) -> bool:
+        """Whether the fragment's SDK header compiles by itself: one that does not (it is read only
+        after another header) is no fragment's fault, so its fragment is not held to it."""
+        if sdk is None:
+            return True
+        probe = tree.parent / (tree.name + '-sdk-alone') / unit[0]
+        probe.parent.mkdir(parents=True, exist_ok=True)
+        probe.write_text('#include "%s"\n' % sdk_files[unit[0]], encoding='utf-8', newline='\n')
+        return runner(sdk_alone_command(toolchain, arch, unit, probe, sdk))[0] == 0
+
     for (arch, unit), (returncode, output) in zip(jobs, results):
         errors = [line.replace(str(tree) + '/', '') for line in output.splitlines() if ERROR_LINE.match(line)]
         if returncode != 0 and not errors:
             errors = ['exit %d: %s' % (returncode, output.strip().splitlines()[-1] if output.strip() else 'no output')]
+        if errors and unit[0] in sdk_files and not sdk_stands_alone(arch, unit):
+            continue
         failures.extend('%s %s: %s' % (arch, names.get(unit[0], unit[0]), error) for error in errors)
     return failures
 
@@ -2984,12 +3037,13 @@ def main() -> int:
     supplement_path = out / 'include/stxmac/supplement.h'
     system = plistlib.loads((pathlib.Path(run_.sdk) / 'System/Library/CoreServices/SystemVersion.plist').read_bytes())
     wrappers = run_.header_languages()
-    with run_.stage('the tree compiled (%s, and %d public headers each by itself)'
-                    % (', '.join(unit[0] for unit in COMPILE_UNITS), len(wrappers))):
+    fragments_alone = run_.fragment_languages()
+    with run_.stage('the tree compiled (%s, %d public headers and %d fragments each by itself)'
+                    % (', '.join(unit[0] for unit in COMPILE_UNITS), len(wrappers), len(fragments_alone))):
         compile_failures = compile_tree(run_.toolchain, run_.pin['architectures'], system['ProductVersion'], files,
                                         work / 'compile-tree',
                                         supplement_path.read_bytes() if supplement_path.is_file() else None,
-                                        wrappers=wrappers)
+                                        wrappers=wrappers, fragments_alone=fragments_alone, sdk=str(run_.sdk))
     if compile_failures:
         # The count per architecture and unit first: the lines below stop at 300.
         counts: dict = {}

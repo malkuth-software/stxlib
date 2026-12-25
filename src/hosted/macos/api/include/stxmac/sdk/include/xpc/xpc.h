@@ -59,7 +59,11 @@ typedef struct _xpc_connection_s *xpc_connection_t;
 #ifdef __cplusplus
 }
 #endif
+#include <stxmac/sdk/include/xpc/activity.h>
 #include <stxmac/sdk/include/xpc/connection.h>
+#include <stxmac/sdk/include/xpc/rich_error.h>
+#include <stxmac/sdk/include/xpc/session.h>
+#include <stxmac/sdk/include/xpc/listener.h>
 #include <stxmac/sdk/include/launch.h>
 #ifdef __cplusplus
 extern "C" {

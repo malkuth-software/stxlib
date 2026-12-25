@@ -375,7 +375,7 @@ jobs:
     # Excluded: src/hosted/windows (Windows headers) and the FreeBSD OSS
     # backend (below).
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.LINUX_X64_RUNNER || 'ubuntu-24.04' }}
-    timeout-minutes: 40
+    timeout-minutes: 80
     env:
       CC: clang-23
       CXX: clang++-23
@@ -437,12 +437,85 @@ jobs:
             git -C "$EMSDK_DIR" checkout --quiet "$VERSION"
             (cd "$EMSDK_DIR" && ./emsdk install "$VERSION" && ./emsdk activate "$VERSION")
           fi
+      # The macOS build the census reads needs the macOS runtimes (libc++ and
+      # its kin for macOS 14, static): tools/macos_runtimes/build_runtimes.sh
+      # builds them here, on the Linux build host, from LLVM 23.1.7's source
+      # (sha256-pinned, the release tarball that script names) against
+      # src/hosted/macos/api, the recipe template_harness's declared macOS
+      # runtime follows. Kept in actions/cache by everything that goes into
+      # them; a build that fails is a warning, and the macOS build is then
+      # reported as not configured, with the reason.
+      - name: Key the macOS runtimes
+        id: macos-runtimes-key
+        run: |
+          echo "key=census-macos-runtimes-v1-arm64-${{ hashFiles('src/hosted/macos/api/**', 'tools/macos_runtimes/**', 'cmake/macos-from-linux.cmake', 'cmake/macos-from-linux-rules.cmake') }}-${{ steps.linux-llvm-key.outputs.key }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v6
+        id: macos-runtimes
+        with:
+          path: ${{ runner.temp }}/macos-runtimes/prefix
+          key: ${{ steps.macos-runtimes-key.outputs.key }}
+      - name: Build the macOS runtimes
+        id: macos-runtimes-build
+        if: steps.macos-runtimes.outputs.cache-hit != 'true'
+        run: |
+          set -u
+          base="$RUNNER_TEMP/macos-runtimes"
+          mkdir -p "$base"
+          url=https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/llvm-project-23.1.7.src.tar.xz
+          sha=dad1251bcc0b96000c6dc68097b571b7de9794cb77c30c0adbd35d297de6923c
+          if ! curl -fsSL --retry 3 -o "$base/llvm.tar.xz" "$url" || ! echo "$sha  $base/llvm.tar.xz" | sha256sum -c --quiet; then
+            echo "::warning::the census's macOS runtimes: LLVM's source did not download or verify"; exit 0
+          fi
+          tar -xJf "$base/llvm.tar.xz" -C "$base" --wildcards 'llvm-project-23.1.7.src/cmake/*' \
+            'llvm-project-23.1.7.src/runtimes/*' 'llvm-project-23.1.7.src/libcxx/*' 'llvm-project-23.1.7.src/libcxxabi/*' \
+            'llvm-project-23.1.7.src/libunwind/*' 'llvm-project-23.1.7.src/compiler-rt/*' 'llvm-project-23.1.7.src/libc/*' \
+            'llvm-project-23.1.7.src/llvm/cmake/*' 'llvm-project-23.1.7.src/llvm/utils/*' \
+            'llvm-project-23.1.7.src/third-party/*' && rm "$base/llvm.tar.xz"
+          if LLVM_SRC="$base/llvm-project-23.1.7.src" STXMAC_ARCH=arm64 BUILD_DIR="$base/tree" PREFIX="$base/prefix" \
+              JOBS="$(nproc)" sh tools/macos_runtimes/build_runtimes.sh > "$base/build.log" 2>&1; then
+            echo "built=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::the census's macOS runtimes did not build (tools/macos_runtimes/build_runtimes.sh)"
+            tail -30 "$base/build.log"
+            rm -rf "$base/prefix"
+          fi
+      - uses: actions/cache/save@v6
+        if: steps.macos-runtimes-build.outputs.built == 'true' && github.event_name != 'pull_request'
+        with:
+          path: ${{ runner.temp }}/macos-runtimes/prefix
+          key: ${{ steps.macos-runtimes-key.outputs.key }}
+      - name: Name the macOS runtimes
+        run: |
+          prefix="$RUNNER_TEMP/macos-runtimes/prefix"
+          if [ -f "$prefix/include/c++/v1/__config_site" ]; then
+            echo "STXMAC_RUNTIMES_PREFIX=$prefix" >> "$GITHUB_ENV"
+          fi
+          # The Windows own runtime's build (the startup objects): this checkout is its source, and
+          # LLVM's libc folder, when this run fetched LLVM's source, its C library's core. Its
+          # libc++ for the MSVC target (GUI_FORMS_LIBCXX_PREFIX) is built by no STXlib job yet.
+          echo "GUI_FORMS_OWN_RUNTIME_SOURCE=$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+          libc="$RUNNER_TEMP/macos-runtimes/llvm-project-23.1.7.src/libc"
+          if [ -f "$libc/shared/libc_common.h" ]; then
+            echo "STXLIB_LLVM_LIBC_SOURCE=$libc" >> "$GITHUB_ENV"
+          fi
       # Configured, not built: only their compile_commands.json is read
       # (proofs/b1/tools/census_builds.json). A build whose input this host
       # lacks (the macOS runtimes, the Windows own runtime, the FreeBSD and
       # Haiku toolchain files) or whose configure fails is recorded with the
       # reason; its files are reported as not configurable here and do not
       # fail the census (owner, 2026-12-25: "Report, don't fail").
+      # The linux-arm64 build the census reads (its aarch64-only files: the outline-atomics helpers):
+      # a cross configure against Ubuntu's aarch64-linux-gnu C library and libstdc++, as the NUC
+      # host has them. The gf2 toolchain packages carry aarch64's compiler-rt, not a C library.
+      - name: The aarch64 cross C library
+        run: |
+          if [ ! -f /usr/aarch64-linux-gnu/include/stdio.h ]; then
+            { sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends g++-aarch64-linux-gnu; } \
+              || echo "::warning::the census's linux-arm64 build: g++-aarch64-linux-gnu did not install"
+          fi
+          if [ -f /usr/aarch64-linux-gnu/include/stdio.h ]; then
+            echo "STXLIB_LINUX_ARM64_CROSS=/usr/aarch64-linux-gnu" >> "$GITHUB_ENV"
+          fi
       - name: Configure the builds the census reads
         env:
           STXLIB_EMSDK: ${{ runner.temp }}/emsdk

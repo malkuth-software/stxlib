@@ -10,6 +10,9 @@
 
 #include <stxmac/supplement.h>
 
+#ifndef __DISPATCH_INDIRECT__
+#include <stxmac/sdk/include/dispatch/base.h>
+#endif
 #include <sys/qos.h>
 #ifdef __cplusplus
 extern "C" {

@@ -458,48 +458,60 @@ def need_selections(text: census.HeaderText) -> dict:
     return found
 
 
-def guarded_includes(graph: fragments.Graph, texts: dict, source: Callable) -> list:
-    """Adds to the graph each include an SDK header writes under `#ifndef M` (or `#if
-    !defined(M)`), M its target's include guard, that no reading shows: AEDataModel.h's `#ifndef
-    __CARBONCORE__` / `#include <CarbonCore/CarbonCore.h>`, which every reading reaches through
-    CarbonCore.h. The listings never show it (the directive is inactive), yet it is part of the
-    header, and a unit that includes the header's fragment alone needs it. Read from the header's
-    own text; the target is the file the same spelling resolves to (Graph.resolve). Recorded in
-    graph.text_guarded, whose condition construct writes unfolded. Returns notes for the report."""
-    notes = []
+def unread_includes(graph: fragments.Graph, texts: dict, source: Callable) -> tuple:
+    """The includes an SDK header writes that no reading shows, because every reading had read
+    their target before it: the directive does nothing then (the target's include guard, or the
+    `#ifndef` of that guard around the include, skips it), and no -E listing records it. It is
+    part of the header all the same, and a unit that includes the header's fragment alone needs
+    it: IOHIDBase.h's plain include of CoreFoundation.h, which every reading reaches after
+    CoreFoundation; AEDataModel.h's `#ifndef __CARBONCORE__` / `#include <CarbonCore/CarbonCore.h>`.
+    Read from the header's own text; the target is the file the same spelling resolves to
+    (Graph.resolve), and it must be read in this variant. An include under the `#ifndef` of its
+    target's guard is recorded in graph.text_guarded, whose condition construct writes unfolded.
+    Returns (notes for the report, [(file, line, target, spelling, kept guard, conditioned)])."""
+    notes, found = [], []
     for file, text in texts.items():
         if not model_module.header_name(file):
             continue
         present = {line for line, _ in graph.includes.get(file, [])}
         for number, directive in text.directives:
             match = census.INCLUDE_DIRECTIVE.match(directive)
-            if not match or match.group(1) == '__include_macros' or number in present:
+            if not match or match.group(1) in ('__include_macros', 'include_next') or number in present:
                 continue
             spelled = re.match(r'([<"])([^>"]+)[>"]', match.group(2).strip())
-            around = text.around(number)
-            if not spelled or not around:
-                continue
-            condition = fragments.single_condition(around[-1], number)
-            if condition is None or condition[0] != 'ifndef':
+            if not spelled:
                 continue
             angled = spelled.group(1) == '<'
             target = graph.resolve(spelled.group(2), angled, file, match.group(1), None)
-            if not target or not model_module.header_name(target):
+            if not target or target == file or not model_module.header_name(target):
                 continue
-            try:
-                guard = texts[target].guard if target in texts else fragments.include_guard(source(target))
-            except OSError:
-                continue
-            if not guard or guard[2] != condition[1]:
-                continue
+            around = text.around(number)
+            kept = ''
+            if around:
+                condition = fragments.single_condition(around[-1], number)
+                if condition is not None and condition[0] == 'ifndef':
+                    try:
+                        guard = texts[target].guard if target in texts else fragments.include_guard(source(target))
+                    except OSError:
+                        guard = None
+                    if guard and guard[2] == condition[1]:
+                        kept = condition[1]
             if target not in graph.includes:
-                notes.append('include of %s at line %d of %s under `#ifndef %s`: its target is in no reading of '
-                             'this variant' % (fragments.label(target), number, fragments.label(file), condition[1]))
+                if kept:
+                    notes.append('include of %s at line %d of %s under `#ifndef %s`: its target is in no reading of '
+                                 'this variant' % (fragments.label(target), number, fragments.label(file), kept))
                 continue
-            graph.includes[file] = sorted(graph.includes.get(file, []) + [(number, target)])
-            graph.spellings.setdefault((file, number), (spelled.group(2), angled, match.group(1)))
-            graph.text_guarded[(file, 'include', (number, target))] = condition[1]
-    return notes
+            # Under conditions other than that guard: written only where a reading can hold the line.
+            conditioned = len(around) > (1 if kept else 0)
+            found.append((file, number, target, (spelled.group(2), angled, match.group(1)), kept, conditioned))
+    return notes, found
+
+
+def add_include(graph: fragments.Graph, file: str, number: int, target: str, spelling: tuple, kept: str) -> None:
+    graph.includes[file] = sorted(graph.includes.get(file, []) + [(number, target)])
+    graph.spellings.setdefault((file, number), spelling)
+    if kept:
+        graph.text_guarded[(file, 'include', (number, target))] = kept
 
 
 def construct(graph: fragments.Graph, source: Callable, predefined: set, values: dict, written: Iterable[str],
@@ -517,7 +529,16 @@ def construct(graph: fragments.Graph, source: Callable, predefined: set, values:
             texts[file] = census.HeaderText(file, source(file))
         except OSError:
             unreadable.append('header %s: its text is unreadable' % fragments.label(file))
-    unreadable += guarded_includes(graph, texts, source)
+    notes, unread = unread_includes(graph, texts, source)
+    unreadable += notes
+    trial = Folder(graph, texts, predefined, values, listings) if any(entry[5] for entry in unread) else None
+    for file, number, target, spelling, kept, conditioned in unread:
+        if conditioned:
+            # Its other conditions: never where they fold false (or cannot be read) in this variant.
+            _, _, holdable, fault = trial.condition(file, number, '', kept)
+            if not holdable or fault:
+                continue
+        add_include(graph, file, number, target, spelling, kept)
     folder = Folder(graph, texts, predefined, values, listings)
     notes = folder.notes + unreadable
     sdk = [file for file in files if model_module.header_name(file) and file in texts]
