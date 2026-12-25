@@ -1889,8 +1889,10 @@ class Run:
             guarded = self.guarded[variant]
             for line in graph.cases:
                 failures.add('order-dependent: %s (%s %s)' % (line, arch, language))
-            for line in fragments.repeat_failures(blocks, guarded, graph):
+            notes: list = []
+            for line in fragments.repeat_failures(blocks, guarded, graph, notes):
                 failures.add('%s (%s %s)' % (line, arch, language))
+            self.report.extend('%s (%s %s)' % (line, arch, language) for line in notes)
             for line in fragments.reach_failures(graph, placed[variant], blocks, self.variant_headers(language),
                                                  self.models[variant].resource):
                 failures.add('%s (%s %s)' % (line, arch, language))

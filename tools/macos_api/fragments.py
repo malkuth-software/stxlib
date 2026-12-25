@@ -935,7 +935,7 @@ def unsited(graph: Graph, blocks: dict) -> list:
 
 
 # --- guards ---------------------------------------------------------------------------------------------
-def repeat_failures(blocks: dict, guarded: dict, graph: Optional[Graph] = None) -> list:
+def repeat_failures(blocks: dict, guarded: dict, graph: Optional[Graph] = None, notes: Optional[list] = None) -> list:
     """Names in more than one fragment where the SDK may not repeat them, or whose repeats
     differ. `guarded` is {(macro, file): whether that file's definition stands under an #ifndef
     of the macro}. Repeats that differ, or a macro defined without its own #ifndef, hold only
@@ -973,6 +973,12 @@ def repeat_failures(blocks: dict, guarded: dict, graph: Optional[Graph] = None) 
                 lambda entry: 'own-ifndef' if guarded.get((block.name, entry[0])) else
                 'after-undef' if entry[0] in undone else '')
             open_ = [label(entry[0]) for entry in live if verdicts[entry] == 'differ-open']
+            # Covered (F7, ruled 2026-12-25): every site is written as the SDK has it, with its own
+            # #ifndef and #undef, so a redefinition in some order is the SDK's own. Reported, to be seen.
+            single = [label(entry[0]) for entry in live if verdicts[entry] == 'differ-single-open']
+            if single and notes is not None:
+                notes.append('macro %s: differ-single-open, unprotected in %s among %s; every site as the SDK '
+                             'writes it' % (block.name, ', '.join(single), where))
             if open_:
                 failures.append('macro %s: defined differently in %s, without an #ifndef guard or an #undef before '
                                 'it in %s' % (block.name, where, ', '.join(open_)))

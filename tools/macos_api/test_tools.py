@@ -1951,7 +1951,9 @@ class FragmentTests(unittest.TestCase):
                       files['include/stxmac/sdk/include/_stdlib.h'])
         self.assertIn('#undef MB_CUR_MAX\n#define MB_CUR_MAX ((size_t)___mb_cur_max())',
                       files['include/stxmac/sdk/include/_mb_cur_max.h'])
-        self.assertEqual(fragments.repeat_failures(blocks, guarded, graph), [])
+        notes = []
+        self.assertEqual(fragments.repeat_failures(blocks, guarded, graph, notes), [])
+        self.assertEqual(notes, [])  # the negative control: protected at every site, no report line
         self.assertEqual(fragments.reach_failures(graph, placed[emit.VARIANTS[0]], blocks, ['stdlib.h', 'xlocale.h']), [])
         # As the SDK: the variable alone, the function after xlocale.h in either order.
         self.assertIn('= MB_CUR_MAX __mb_cur_max', preprocessed(files, 'include/stdlib.h'))
@@ -1961,7 +1963,16 @@ class FragmentTests(unittest.TestCase):
         # fails F7 (census.f7_verdicts: differ-open), and the text it would write redefines the macro.
         # (With _stdlib.h's own #ifndef kept, the census classes it differ-single-open, covered.)
         graph, blocks, guarded, placed, files = self.mb_cur_max(undef=False)
-        self.assertEqual(fragments.repeat_failures(blocks, guarded, graph), [])
+        notes = []
+        self.assertEqual(fragments.repeat_failures(blocks, guarded, graph, notes), [])
+        # Covered as the SDK's own behaviour (ruled 2026-12-25): one report line, and every site as
+        # the SDK has it: _stdlib.h keeps its own #ifndef, _mb_cur_max.h has no #undef to keep.
+        self.assertEqual(notes, ['macro MB_CUR_MAX: differ-single-open, unprotected in include/_mb_cur_max.h among '
+                                 'include/_mb_cur_max.h, include/_stdlib.h; every site as the SDK writes it'])
+        self.assertIn('#ifndef MB_CUR_MAX\n#define MB_CUR_MAX __mb_cur_max\n#endif',
+                      files['include/stxmac/sdk/include/_stdlib.h'])
+        self.assertNotIn('#undef MB_CUR_MAX', files['include/stxmac/sdk/include/_mb_cur_max.h'])
+        self.assertIn('\n#define MB_CUR_MAX ((size_t)___mb_cur_max())', files['include/stxmac/sdk/include/_mb_cur_max.h'])
         guarded[('MB_CUR_MAX', SDK + '_stdlib.h')] = False
         self.assertEqual(fragments.repeat_failures(blocks, guarded, graph),
                          ['macro MB_CUR_MAX: defined differently in include/_mb_cur_max.h, include/_stdlib.h, without '
