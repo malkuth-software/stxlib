@@ -1665,6 +1665,106 @@ class TreeCompileTests(unittest.TestCase):
                 self.assertTrue(all("unknown type name 'stxmac_test_t'" in failure for failure in failures), failures)
 
 
+class TreeAgreementTests(unittest.TestCase):
+    """gen30: the checks and the facts program compiled against the tree name only what it writes."""
+
+    def models(self):
+        built = model.Model()
+        built.add(record('user', []), SDK + 'sys/user.h', 1)
+        built.add(record('holder', [('u', 'struct user'), ('n', 'int')], record_id='0x11'), SDK + 'h.h', 1)
+        built.add(record('plain', [('n', 'int'), ('p', 'struct user *')], record_id='0x12'), SDK + 'h.h', 5)
+        built.add({'kind': 'TypedefDecl', 'name': 'user_t', 'type': {'qualType': 'struct user'}}, SDK + 'h.h', 9)
+        built.add({'kind': 'TypedefDecl', 'name': 'CGColorRef', 'type': {'qualType': 'struct CGColor *'}}, SDK + 'c.h', 1)
+        built.add(record('xucred', [('cr_version', 'u_int'), ('cr_groups', 'gid_t[16]')], record_id='0x13'), SDK + 'u.h', 1)
+        return built
+
+    def test_an_empty_record_is_not_asserted_in_c(self):
+        built = self.models()
+        for spelled in ('struct user', 'struct holder', 'user_t', 'struct user [4]', 'const struct user'):
+            self.assertTrue(generate.c_layout_differs(spelled, built), spelled)
+        # Negative controls: records with members, and pointers to the empty one.
+        for spelled in ('struct plain', 'struct user *', 'CGColorRef', 'int', 'struct xucred'):
+            self.assertFalse(generate.c_layout_differs(spelled, built), spelled)
+
+    def run_with_blocks(self, built, blocks):
+        run = generate.Run.__new__(generate.Run)
+        run.pin = {'architectures': ['arm64']}
+        run.models = {('arm64', 'objc'): built, ('arm64', 'c'): built}
+        run.facts = {'arm64': {'values': {'size:CGColorRef': ('int', 8), 'size:struct plain': ('int', 16),
+                                          'size:struct user': ('int', 1), 'align:user_t': ('int', 1),
+                                          'offset:struct holder:n': ('int', 4)}}}
+        run.variant_blocks = {('arm64', 'c'): blocks}
+        return run
+
+    def test_each_layout_check_asserts_only_what_its_tree_declares(self):
+        # CGColorRef is in C's model and in no C fragment; struct user's 1 byte is C++'s.
+        built = self.models()
+        blocks = {('record', 'struct plain'): None, ('record', 'struct user'): None, ('record', 'struct holder'): None,
+                  ('typedef', 'user_t'): None}
+        text = self.run_with_blocks(built, blocks).layout_check('c')
+        self.assertIn('_Static_assert(sizeof(struct plain) == 16, "size");', text)
+        for absent in ('CGColorRef', 'struct user', 'user_t', 'struct holder'):
+            self.assertNotIn(absent, text, absent)
+        # The negative control: declared by the C tree, CGColorRef is asserted.
+        blocks[('typedef', 'CGColorRef')] = None
+        self.assertIn('sizeof(CGColorRef) == 8', self.run_with_blocks(built, blocks).layout_check('c'))
+
+    def test_a_field_alias_is_the_sdks_designator(self):
+        built = self.models()
+        xucred = built.records['struct xucred']
+        self.assertEqual(generate.field_alias(('', 'cr_groups[0]'), xucred, built), 'cr_groups[0]')
+        self.assertEqual(generate.field_alias(('', ' cr_version '), xucred, built), 'cr_version')
+        holder = built.records['struct holder']
+        self.assertEqual(generate.field_alias(('', 'u . x'), holder, built), 'u.x')
+        # Negative controls: a function-like macro, an expression, a member of another record.
+        self.assertEqual(generate.field_alias(('(x)', 'cr_groups[x]'), xucred, built), '')
+        self.assertEqual(generate.field_alias(('', '(cr_groups[0] + 1)'), xucred, built), '')
+        self.assertEqual(generate.field_alias(('', 'ifr_ifru.ifru_addr'), xucred, built), '')
+        self.assertEqual(generate.field_alias(None, xucred, built), '')
+
+    def test_the_facts_program_names_only_written_macros(self):
+        statements = ['stxmac_u("macro:FILESEC_GUID", (__UINT64_TYPE__)(FILESEC_GUID), (FILESEC_GUID) < 0);',
+                      'stxmac_u("member:cr_gid", __builtin_offsetof(struct xucred, cr_gid), 0);',
+                      'stxmac_u("membersize:cr_gid", sizeof(((struct xucred *)0)->cr_gid), 0);',
+                      'stxmac_p("macro:XPC_BOOL_TRUE", (__bridge const void *)(XPC_BOOL_TRUE));',
+                      '{ %s k; stxmac_b("form:EV_SET:0", &k, sizeof k); }',
+                      'stxmac_u("size:struct xucred", sizeof(struct xucred), 0);',
+                      'stxmac_u("enum:NSCaseInsensitiveSearch", (__UINT64_TYPE__)(NSCaseInsensitiveSearch), 0);']
+        kept = generate.written_statements(statements, {'cr_gid'})
+        self.assertEqual(kept, statements[1:3] + statements[5:])
+        self.assertEqual(generate.written_statements(statements, {'cr_gid', 'FILESEC_GUID', 'XPC_BOOL_TRUE', 'EV_SET'}),
+                         statements)
+        self.assertEqual(generate.written_statements(statements, None), statements)
+
+    def test_enumerators_of_every_variants_enums_are_observed(self):
+        # NS_OPTIONS: Objective-C names its enumerators in `enum NSStringCompareOptions : NSUInteger`,
+        # Objective-C++ in an anonymous enum the selection may not hold; objc-c wrote `{ }`.
+        objc, objc_c = model.Model(), model.Model()
+        constants = [{'kind': 'EnumConstantDecl', 'name': name} for name in ('NSCaseInsensitiveSearch', 'NSLiteralSearch')]
+        objc.add({'kind': 'EnumDecl', 'id': '0x1', 'fixedUnderlyingType': {'qualType': 'NSUInteger'}, 'inner': constants},
+                 SDK + 'NSString.h', 2)
+        objc_c.add({'kind': 'EnumDecl', 'id': '0x2', 'name': 'NSStringCompareOptions',
+                    'fixedUnderlyingType': {'qualType': 'NSUInteger'},
+                    'inner': constants + [{'kind': 'EnumConstantDecl', 'name': 'COnly'}]}, SDK + 'NSString.h', 2)
+        run = generate.Run.__new__(generate.Run)
+        run.models = {('arm64', 'objc'): objc, ('arm64', 'objc-c'): objc_c}
+        run.selections = {('arm64', 'objc'): model.select(objc, set()),
+                          ('arm64', 'objc-c'): model.select(objc_c, {'NSStringCompareOptions'})}
+        # COnly is declared in no Objective-C++ reading: the facts program cannot read it.
+        self.assertEqual(run.fact_enumerators('arm64'), ['NSCaseInsensitiveSearch', 'NSLiteralSearch'])
+        run.selections[('arm64', 'objc-c')] = model.select(objc_c, set())
+        self.assertEqual(run.fact_enumerators('arm64'), [])
+
+    def test_cxx_units_read_the_c_library_through_libcxx(self):
+        toolchain = probes.Toolchain('/llvm/bin/clang', '/sdk', '14.0', '/llvm/bin')
+        for unit in generate.COMPILE_UNITS:
+            command = generate.compile_command(toolchain, 'arm64', unit, pathlib.Path('/w/tree'), pathlib.Path('/w/s'), '/r')
+            libcxx = '/llvm/include/c++/v1' in command
+            self.assertEqual(libcxx, unit[1].endswith('++'), unit[0])
+            if libcxx:
+                self.assertLess(command.index('/llvm/include/c++/v1'), command.index('/w/tree/include'))
+
+
 class CheckOutputTests(unittest.TestCase):
     def test_a_failed_check_prints_the_first_differences(self):
         with tempfile.TemporaryDirectory() as folder:

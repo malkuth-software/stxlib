@@ -1181,6 +1181,13 @@ class Run:
             self.report.append('%s probe on %s: %s does not compile' % (name, arch, statements[int(key)]))
         return [statements[int(key)] for key in sorted(kept)]
 
+    def sdk_macro_body(self, name: str):
+        """(parameters, body) of the SDK's definition of a macro in force after the Objective-C++
+        umbrella, or None."""
+        listing = self.umbrella_listing(('arm64', 'objc'))
+        digest = listing.final.get(name)
+        return None if digest is None else listing.bodies.get(digest)
+
     def umbrella_listing(self, variant: tuple):
         return self.listing(variant[0], variant[1], str(self.umbrellas[variant[1]]))
 
@@ -1370,13 +1377,9 @@ class Run:
         for name in sorted(selection.typedefs):
             statements.append('stxmac_u("size:%s", sizeof(%s), 0);' % (name, name))
             statements.append('stxmac_u("align:%s", alignof(%s), 0);' % (name, name))
-        for key in sorted(selection.enums):
-            enum = built.enums[key]
-            if enum['scoped']:
-                continue
-            for enumerator in enum['enumerators']:
-                statements.append('stxmac_u("enum:%s", (__UINT64_TYPE__)(%s), (__INT64_TYPE__)(%s) < 0);'
-                                  % (enumerator, enumerator, enumerator))
+        for enumerator in self.fact_enumerators(arch):
+            statements.append('stxmac_u("enum:%s", (__UINT64_TYPE__)(%s), (__INT64_TYPE__)(%s) < 0);'
+                              % (enumerator, enumerator, enumerator))
         for name in sorted(selection.variables):
             variable = built.variables[name]
             if variable['storage'] == 'static':
@@ -1385,6 +1388,26 @@ class Run:
                 else:
                     statements.append('stxmac_u("static:%s", (__UINT64_TYPE__)(%s), (%s) < 0);' % (name, name, name))
         return statements
+
+    def fact_enumerators(self, arch: str) -> list:
+        """The enumerators whose values the facts program reads: those of every enum any variant of
+        the architecture selects. Objective-C's NS_OPTIONS names its enumerators in the named enum,
+        Objective-C++'s in an anonymous one beside a typedef; a variant whose selection holds only
+        the first still writes them, so their values are observed (in Objective-C++, where every
+        one of them is declared)."""
+        built = self.models[(arch, 'objc')]
+        found = set()
+        for language in emit.LANGUAGES:
+            variant = (arch, language)
+            if variant not in self.selections:
+                continue
+            model_ = self.models[variant]
+            for key in self.selections[variant].enums:
+                enum = model_.enums.get(key)
+                if enum is None or enum['scoped']:
+                    continue
+                found.update(name for name in enum['enumerators'] if name in built.enumerators)
+        return sorted(found)
 
     def form_statements(self) -> list:
         statements = []
@@ -1787,6 +1810,13 @@ class Run:
             record = built.records.get(entry['record'])
             if offset is None or size is None or record is None:
                 continue
+            # A field alias (`#define cr_gid cr_groups[0]`, `#define ifr_addr ifr_ifru.ifru_addr`):
+            # its path is the SDK's own designator, when it designates a member of the record.
+            parameters_body = self.sdk_macro_body(name)
+            alias = field_alias(parameters_body, record, built)
+            if alias:
+                entry.setdefault('paths', {})[arch] = alias
+                continue
             matches = []
             for path in deep_paths(record, '', built):
                 if '.' not in path:
@@ -1850,6 +1880,7 @@ class Run:
             self.guarded[variant] = self.macro_guards(variant, blocks)
             site_failures |= {'%s (%s %s)' % (line, variant[0], variant[1])
                               for line in self.macro_site_texts(variant, blocks, self.guarded[variant])}
+        self.variant_blocks = variant_blocks
         files, placed, keep = fragments.render(self.graphs, variant_blocks)
         self.report.extend('written once per condition: %s' % line for line in fragments.condition_splits(placed))
         self.fragment_failures = sorted(site_failures) + self.fragment_guards(variant_blocks, placed)
@@ -2044,6 +2075,9 @@ class Run:
                 spelled = key.split(':', 1)[1].rsplit(':', 1)[0] if key.startswith('offset:') else key.split(':', 1)[1]
                 if known is not None and not layout_spelled_in(spelled, known):
                     continue
+                if not cxx and c_layout_differs(spelled, self.models[(arch, 'objc')]):
+                    # Measured in Objective-C++: an empty record is 1 byte there and 0 in C (GNU C).
+                    continue
                 if key.startswith('size:'):
                     lines.append('%s(sizeof(%s) == %d, "size");' % (assertion, key[5:], value[1]))
                 elif key.startswith('align:'):
@@ -2057,21 +2091,35 @@ class Run:
     def layout_names(self, arch: str, language: str) -> set:
         """The type names a language's model of one architecture declares: typedefs, and tags as
         `struct X` (layout_spelled_in)."""
-        built = self.models[(arch, language)]
-        names = set(built.typedefs)
-        names |= {'%s %s' % (record.tag, record.name) for record in built.records.values() if record.name and record.complete}
-        names |= {'enum %s' % enum['name'] for enum in built.enums.values() if enum.get('name')}
+        blocks = self.__dict__.get('variant_blocks', {}).get((arch, language))
+        if blocks is None:
+            built = self.models[(arch, language)]
+            names = set(built.typedefs)
+            names |= {'%s %s' % (record.tag, record.name) for record in built.records.values() if record.name and record.complete}
+            names |= {'enum %s' % enum['name'] for enum in built.enums.values() if enum.get('name')}
+            return names
+        # What the variant's tree declares: its blocks (CGColorRef is in C's model, and no C fragment
+        # writes it).
+        names = set()
+        for kind, key in blocks:
+            if kind == 'typedef':
+                names.add(key)
+            elif kind == 'record':
+                names.add(key)
+            elif kind in ('enum', 'fwd-enum') and not key.startswith('enum@'):
+                names.add('enum ' + key)
         return names
 
     def facts_check(self) -> str:
         """The facts program: the probe's statements (pointers by symbol only), our helpers on sample
         inputs and each method's compile-time encoding. Built against the SDK on a Mac and against
         include/ on Linux, its two outputs are compared (tools/macos_api/compare_facts.sh)."""
-        statements = sorted(set(self.fact_lines[self.pin['architectures'][0]]) &
-                            set(self.fact_lines[self.pin['architectures'][-1]]))
+        lines = {arch: written_statements(self.fact_lines[arch], self.written_macro_names(arch))
+                 for arch in self.pin['architectures']}
+        statements = sorted(set(lines[self.pin['architectures'][0]]) & set(lines[self.pin['architectures'][-1]]))
         architecture_only = {}
         for arch in self.pin['architectures']:
-            architecture_only[arch] = sorted(set(self.fact_lines[arch]) - set(statements))
+            architecture_only[arch] = sorted(set(lines[arch]) - set(statements))
         body = ['    %s' % item.replace('stxmac_p(', 'stxmac_ps(') for item in statements]
         for arch, items in architecture_only.items():
             if items:
@@ -2099,6 +2147,14 @@ class Run:
                  '}',
                  'int main(void) {'] + body + ['    %s' % item for item in encodings] + ['    return 0;', '}']
         return '\n'.join(line for line in lines if line) + '\n'
+
+    def written_macro_names(self, arch: str):
+        """The macros the Objective-C++ tree of an architecture writes (its macro blocks), or None
+        before the blocks exist."""
+        blocks = self.__dict__.get('variant_blocks', {}).get((arch, 'objc'))
+        if blocks is None:
+            return None
+        return {block.name for block in blocks.values() if block.kind in fragments.MACRO_KINDS | {'helper'}}
 
     def method_encodings(self) -> list:
         built = self.models[('arm64', 'objc')]
@@ -2268,6 +2324,23 @@ def field_paths(record: model_module.Record, prefix: str) -> list:
     return paths
 
 
+DESIGNATOR = re.compile(r'[A-Za-z_][A-Za-z0-9_]*(?:\s*\.\s*[A-Za-z_][A-Za-z0-9_]*|\s*\[\s*[0-9]+\s*\])*')
+
+
+def field_alias(definition, record: model_module.Record, built: model_module.Model) -> str:
+    """The member designator an SDK field alias stands for (`cr_groups[0]`, `ifr_ifru.ifru_addr`,
+    `d_ino`), spaces removed: an object-like definition that is a designator (members by `.`,
+    constant subscripts) whose first member is one of the record's. '' for any other."""
+    if not definition or definition[0]:
+        return ''
+    body = definition[1].strip()
+    if not DESIGNATOR.fullmatch(body):
+        return ''
+    first = re.match(r'[A-Za-z_][A-Za-z0-9_]*', body).group(0)
+    members = {path.split('.', 1)[0] for path in deep_paths(record, '', built)}
+    return re.sub(r'\s+', '', body) if first in members else ''
+
+
 def deep_paths(record: model_module.Record, prefix: str, built: model_module.Model, depth: int = 0) -> list:
     """field_paths, plus the members of fields whose type is a record of the model by value (a
     union declared at file scope, as struct sigaction's), to two levels."""
@@ -2386,8 +2459,58 @@ def classify_text(name: str, form: dict, observed: bytes) -> str:
     return '#ifndef __cplusplus\n#define %s(stxmac_x) %s(stxmac_x)\n#endif' % (name, form['builtin'])
 
 
+def c_layout_differs(spelled: str, built: model_module.Model, seen: Optional[set] = None) -> bool:
+    """Whether a type's layout in C can differ from the one measured in Objective-C++: it is, or
+    holds by value, a record with no members (`struct user {}`: C++ gives it one byte, GNU C none)."""
+    seen = set() if seen is None else seen
+    spelled = re.sub(r'\b(const|volatile)\b', '', spelled).strip()
+    if '*' in spelled or '(' in spelled or spelled in seen:
+        return False
+    seen.add(spelled)
+    array = re.fullmatch(r'(.*?)\s*\[[^\]]*\]', spelled)
+    if array:
+        return c_layout_differs(array.group(1), built, seen)
+    if spelled in built.typedefs:
+        return c_layout_differs(built.typedefs[spelled]['type'], built, seen)
+    record = built.records.get(spelled)
+    if record is None or not record.complete:
+        return False
+    return record_empty_in_c(record, built, seen)
+
+
+def record_empty_in_c(record: model_module.Record, built: model_module.Model, seen: set) -> bool:
+    members = [field for field in record.fields if 'nested_named' not in field]
+    if not members:
+        return True
+    for field in members:
+        if 'record' in field:
+            if record_empty_in_c(field['record'], built, seen):
+                return True
+        elif field.get('name') and field['bits'] is None and c_layout_differs(field['type'], built, seen):
+            return True
+    return False
+
+
 LAYOUT_WORDS = {'struct', 'union', 'enum', 'unsigned', 'signed', 'char', 'short', 'int', 'long', 'float', 'double',
                 'void', 'const', 'volatile', '_Bool', 'bool'}
+
+
+FACT_MACRO_KEY = re.compile(r'"(?:macro|member|membersize|form):([A-Za-z_][A-Za-z0-9_]*)[":]')
+
+
+def written_statements(statements: list, written) -> list:
+    """The facts program's statements that name only macros the tree writes: one reading a macro
+    our headers leave out (a Q9 macro whose form needs a declaration nothing selects) does not
+    compile against them. `written` None keeps all."""
+    if written is None:
+        return list(statements)
+    kept = []
+    for statement in statements:
+        match = FACT_MACRO_KEY.search(statement)
+        if match and match.group(1) not in written:
+            continue
+        kept.append(statement)
+    return kept
 
 
 def layout_spelled_in(spelled: str, known: set) -> bool:
@@ -2501,8 +2624,11 @@ def compile_command(toolchain: probes.Toolchain, arch: str, unit: tuple, tree: p
     """One unit of COMPILE_UNITS for one architecture, against the tree alone: no SDK (a sysroot
     holding only SDKSettings.json), clang's own headers and the tree's include/."""
     path, language, standard, flags = unit
+    # C++ reads the C library through libc++ (its math.h declares isfinite and the like, which our
+    # headers leave to it): the pinned LLVM's own headers, before ours, as a consumer's build has them.
+    cxx = ['-isystem', str(pathlib.Path(toolchain.llvm_bin).parent / 'include/c++/v1')] if language.endswith('++') else []
     return [toolchain.clangxx if language.endswith('++') else toolchain.clang, '--no-default-config',
-            '-target', toolchain.target(arch), '-isysroot', str(sysroot), '-nostdinc',
+            '-target', toolchain.target(arch), '-isysroot', str(sysroot), '-nostdinc', *cxx,
             '-isystem', resource + '/include', '-isystem', str(tree / 'include'),
             '-x', language, '-std=' + standard, *flags, '-Wno-everything', '-ferror-limit=0', '-fsyntax-only',
             str(tree / path)]
