@@ -169,6 +169,11 @@ class Record:
         for child in node.get('inner', []):
             kind = child.get('kind', '')
             if kind in ('RecordDecl', 'CXXRecordDecl') and not child.get('isImplicit'):
+                if not child.get('completeDefinition'):
+                    # A first mention (`struct stat *fts_statp;`): lexically here, but a reference.
+                    # C gives the tag file scope and so does C++ (the enclosing namespace), so it is
+                    # no nested tag; only a definition in the member list is one.
+                    continue
                 nested = Record(child, file)
                 nested.enclosing = self
                 if nested.name:

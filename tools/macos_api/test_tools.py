@@ -236,6 +236,23 @@ class SelectionTests(unittest.TestCase):
         built.add(typedef('vm_range_recorder_t', wrap('ParenType', function)), '/sdk/x.h')
         self.assertEqual(built.typedefs['vm_range_recorder_t']['tag_id'], '')
 
+    def test_only_a_definition_in_the_member_list_is_a_nested_tag(self):
+        # struct _ftsent's `struct stat *fts_statp;` and FTS's `struct _ftsent *fts_cur;`: clang
+        # writes the first mention as a RecordDecl inside the record, without a body.
+        mention = {'id': '0x71', 'kind': 'RecordDecl', 'name': 'stat', 'tagUsed': 'struct'}
+        defined = {'id': '0x72', 'kind': 'RecordDecl', 'name': 'eproc', 'tagUsed': 'struct', 'completeDefinition': True,
+                   'inner': [{'kind': 'FieldDecl', 'name': 'e_ppid', 'type': {'qualType': 'int'}}]}
+        holder = record('_ftsent', [], record_id='0x70')
+        holder['inner'] = [mention, {'kind': 'FieldDecl', 'name': 'fts_statp', 'type': {'qualType': 'struct stat *'}},
+                           defined, {'kind': 'FieldDecl', 'name': 'kp_eproc', 'type': {'qualType': 'struct eproc'}}]
+        built = model.Model()
+        built.add(holder, '/sdk/usr/include/fts.h')
+        record_ = built.records['struct _ftsent']
+        self.assertEqual([item.name for item in record_.nested_definitions()], ['eproc'])
+        self.assertEqual([item.name for item in emit.scoped_tags(record_)], ['eproc'])
+        self.assertNotIn('struct stat', built.records)
+        self.assertEqual([field['name'] for field in record_.fields if 'name' in field], ['fts_statp', 'kp_eproc'])
+
     def test_tags_defined_inside_a_record_are_records_of_their_own(self):
         built = self.nested()
         for key in ('struct eproc', 'struct inner', 'struct deep'):
