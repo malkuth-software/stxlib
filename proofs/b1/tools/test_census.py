@@ -65,7 +65,7 @@ class IndirectOnlyTests(unittest.TestCase):
             marked = '// stxmac indirect-only: read through <stxmac/a.h>, which includes it as <stxmac/b.h>\n'
             self.write(root, {TREE + 'stxmac/a.h': 'int a;\n'})
             _, fault = census.tree_unit_text(str(root), TREE + 'stxmac/b.h', marked)
-            self.assertEqual(fault, 'indirect-only marker: %sstxmac/a.h does not include <stxmac/b.h>' % TREE)
+            self.assertEqual(fault, 'read-through marker: %sstxmac/a.h does not include <stxmac/b.h>' % TREE)
             _, fault = census.tree_unit_text(str(root), TREE + 'stxmac/c.h', marked)
             self.assertIn('is not <stxmac/b.h>', fault)
 

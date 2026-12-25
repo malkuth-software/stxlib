@@ -30,6 +30,7 @@ import emit  # noqa: E402
 import fragments  # noqa: E402
 import generate  # noqa: E402
 import link_by_name  # noqa: E402
+import marker  # noqa: E402
 import model  # noqa: E402
 import probes  # noqa: E402
 import scan  # noqa: E402
@@ -1678,9 +1679,11 @@ class TreeCompileTests(unittest.TestCase):
                                                    pathlib.Path(folder) / 'tree', None, runner), [])
         self.assertEqual(commands, [])
 
-    def test_every_fragment_but_the_indirect_only_is_compiled_by_itself(self):
-        # The class: a fragment that does not stand alone as its SDK header does, reached only through
-        # an umbrella or a wrapper that includes what it lacks (IOHIDBase.h without CoreFoundation).
+    def test_a_fragment_that_does_not_stand_alone_is_compiled_through_its_includer(self):
+        # The class: a fragment that does not stand alone as its SDK header does not (IOHIDBase.h
+        # uses CFIndex and leaves CoreFoundation to its includer). The generator marks it, and
+        # compiles it through an includer as the tree census does (marker.unit_text), so a
+        # fragment the generator passes the census passes too.
         import types
         graph = fragments_module().Graph()
         graph.indirect = {SDK + 'Inner.h': '__OUTER_INCLUDED__'}
@@ -1689,30 +1692,73 @@ class TreeCompileTests(unittest.TestCase):
                                     keep={SDK + 'X.h', SDK + 'Inner.h'}, graphs={('arm64', 'c'): graph,
                                                                                ('arm64', 'plain'): graph})
         found = generate.Run.fragment_languages(run)
-        # Inner.h is indirect-only (its #error refuses it alone) and Y.h is not written: neither is compiled.
-        self.assertEqual(found, {'stxmac/sdk/include/X.h': (SDK + 'X.h', {'c', 'plain'})})
+        # Y.h is not written; Inner.h is, and is compiled (alone where it has no marker).
+        self.assertEqual(found, {'stxmac/sdk/include/X.h': (SDK + 'X.h', {'c', 'plain'}),
+                                 'stxmac/sdk/include/Inner.h': (SDK + 'Inner.h', {'c'})})
+        fragment = ('#ifndef X_H\n#define X_H\n\n#include <stxmac/supplement.h>\n\n'
+                    'typedef void (*callback)(CFIndex);\n\n#endif\n')
+        includer = '#ifndef U_H\n#define U_H\ntypedef long CFIndex;\n#include <stxmac/sdk/include/X.h>\n#endif\n'
         toolchain = probes.Toolchain('/llvm/bin/clang', '/sdk', '14.0', '/llvm/bin')
-        for sdk_alone, expected in ((0, 1), (1, 0)):
-            commands = []
+        # (the SDK's header stands alone, an includer is written, failures)
+        for sdk_alone, with_includer, expected in ((0, True, 1), (1, True, 0), (1, False, 1)):
+            files = {'include/stxmac/sdk/include/X.h': fragment, 'include/stxmac/sdk/include/Inner.h': ''}
+            if with_includer:
+                files['include/stxmac/sdk/include/U.h'] = includer
 
             def runner(command):
-                commands.append(command)
                 unit = pathlib.Path(command[-1]).read_text(encoding='utf-8')
                 if '-isysroot' in command and command[command.index('-isysroot') + 1] == '/the-sdk':
                     return sdk_alone, ''  # the SDK's own header by itself
-                if 'stxmac/sdk/include/X.h' in unit and command[command.index('-x') + 1] == 'c':
+                if ('X.h' in unit and 'typedef long CFIndex' not in unit and
+                        command[command.index('-x') + 1] == 'c'):
                     return 1, "%s:2:10: error: unknown type name 'CFIndex'\n" % command[-1]
                 return 0, ''
             with tempfile.TemporaryDirectory() as folder:
-                failures = generate.compile_tree(toolchain, ['arm64'], '15.4', {}, pathlib.Path(folder) / 'tree',
+                failures = generate.compile_tree(toolchain, ['arm64'], '15.4', files, pathlib.Path(folder) / 'tree',
                                                  None, runner, fragments_alone=found, sdk='/the-sdk')
-            # Reported only where the SDK's header stands alone; the control: one that does not is not
-            # held against its fragment.
             self.assertEqual(len(failures), expected, failures)
-            if expected:
+            marked = marker.MARKER.search(files['include/stxmac/sdk/include/X.h'])
+            if sdk_alone == 0:
+                # Held to standing alone, as its SDK header does: reported, never marked.
                 self.assertTrue(failures[0].startswith('arm64 <stxmac/sdk/include/X.h> alone (c): '), failures)
-            self.assertEqual(sorted(c[c.index('-x') + 1] for c in commands if '/the-sdk' not in c),
-                             ['c', 'c++'])
+                self.assertIsNone(marked)
+            elif with_includer:
+                self.assertEqual(marked.groups(), ('not alone', 'stxmac/sdk/include/U.h', 'stxmac/sdk/include/X.h'))
+                # The census reads the same unit: the includer with the fragment in place of its include.
+                text, fault = marker.unit_text(files.get, 'include/stxmac/sdk/include/X.h',
+                                               files['include/stxmac/sdk/include/X.h'])
+                self.assertIsNone(fault)
+                self.assertLess(text.index('typedef long CFIndex'), text.index('typedef void (*callback)'))
+            else:
+                # The control: no fragment includes it, so nothing it can be read through.
+                self.assertIn('no fragment includes it', failures[0])
+
+    def test_a_read_through_chain_ends_at_a_fragment_with_no_marker(self):
+        # The class: a marker naming an includer that is itself marked (dispatch/base.h named
+        # dispatch/block.h, read only through dispatch/dispatch.h). The unit follows each marker
+        # to the first fragment with none; the includers with no marker are offered first.
+        base = 'B\n' + marker.marker_line('indirect-only', 'd/block.h', 'd/base.h') + '\nint base;\n'
+        block = ('K\n' + marker.marker_line('indirect-only', 'd/dispatch.h', 'd/block.h') +
+                 '\n#include <d/base.h>\nint block;\n')
+        dispatch = '#define INDIRECT\n#include <d/block.h>\nint dispatch;\n'
+        files = {'include/d/base.h': base, 'include/d/block.h': block, 'include/d/dispatch.h': dispatch}
+        text, fault = marker.unit_text(files.get, 'include/d/base.h', base)
+        self.assertIsNone(fault)
+        self.assertTrue(text.startswith('#line 1 "include/d/dispatch.h"\n#define INDIRECT'), text)
+        self.assertLess(text.index('int base;'), text.index('int block;'))
+        self.assertLess(text.index('int block;'), text.index('int dispatch;'))
+        self.assertNotIn('#include <d/block.h>', text)
+        # The control: a cycle of markers is a fault, with the file read alone.
+        files['include/d/dispatch.h'] = marker.marker_line('indirect-only', 'd/base.h', 'd/dispatch.h') + '\n' + \
+            '#include <d/block.h>\n'
+        files['include/d/base.h'] = base + '#include <d/dispatch.h>\n'
+        text, fault = marker.unit_text(files.get, 'include/d/base.h', files['include/d/base.h'])
+        self.assertIn('is read through itself', fault)
+        self.assertTrue(text.startswith('#line 1 "include/d/base.h"\n'))
+        # Offered first: the includer with no marker.
+        files = {'include/d/base.h': base, 'include/d/block.h': block,
+                 'include/d/dispatch.h': '#include <d/base.h>\n#include <d/block.h>\n'}
+        self.assertEqual(marker.includers(files, 'd/base.h'), ['d/dispatch.h', 'd/block.h'])
 
     @unittest.skipUnless(os.environ.get('STXMAC_LLVM_BIN'), 'set STXMAC_LLVM_BIN to LLVM 23.1.7 bin (the M4)')
     def test_a_fragment_that_leaves_out_its_include_fails_compiled_alone(self):

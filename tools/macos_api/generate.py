@@ -72,6 +72,7 @@ sys.path.insert(0, str(HERE))
 import ast_stream  # noqa: E402
 import emit  # noqa: E402
 import fragments  # noqa: E402
+import marker  # noqa: E402
 import model as model_module  # noqa: E402
 import probes  # noqa: E402
 import scan  # noqa: E402
@@ -585,13 +586,13 @@ class Run:
 
     def fragment_languages(self) -> dict:
         """{fragment include name: (its SDK file, the languages that read it)} of every fragment
-        written, but the indirect-only ones (whose #error refuses a unit that includes them by
-        themselves, as the SDK's does): each is compiled by itself, as its SDK header stands alone."""
+        written: each is compiled by itself, as its SDK header stands alone, or, marked as read
+        through another (marker.py: the indirect-only ones, whose #error refuses a unit that
+        includes them by themselves, as the SDK's does), through that one."""
         found: dict[str, tuple] = {}
         for variant, items in getattr(self, 'placed', {}).items():
-            graph = self.graphs[variant]
             for file in items:
-                if file not in self.keep or file in graph.indirect or not fragments.fragment_path(file):
+                if file not in self.keep or not fragments.fragment_path(file):
                     continue
                 found.setdefault(fragments.fragment_path(file), (file, set()))[1].add(variant[1])
         return found
@@ -2686,10 +2687,13 @@ def compile_tree(toolchain: probes.Toolchain, architectures: Iterable[str], sdk_
                  fragments_alone: Optional[dict] = None, sdk: Optional[str] = None) -> list:
     """Writes the tree (files, and the committed supplement.h, which is ours by hand) under `tree`
     and compiles every unit of COMPILE_UNITS for every architecture syntax-only against it, and
-    each public wrapper of `wrappers` ({header: languages}) by itself (alone_units). Returns one
-    line per error (`arm64 check/layout_check.c: <clang's error line>`, `arm64 <stdio.h> alone
-    (c): ...`); empty when all compile. `runner(command)` gives (returncode, output); clang by
-    default."""
+    each public wrapper of `wrappers` ({header: languages}) by itself (alone_units), and each
+    fragment of `fragments_alone` by itself or, marked, through its includer (marker.unit_text,
+    the unit the tree census compiles). A fragment whose SDK header does not compile by itself
+    (`sdk`'s, sdk_alone_command) and whose own fails alone too is marked `not alone` in `files`,
+    read through an includer, and compiled there. Returns one line per error (`arm64
+    check/layout_check.c: <clang's error line>`, `arm64 <stdio.h> alone (c): ...`); empty when
+    all compile. `runner(command)` gives (returncode, output); clang by default."""
     import concurrent.futures
     if tree.exists():
         shutil.rmtree(tree)
@@ -2717,40 +2721,78 @@ def compile_tree(toolchain: probes.Toolchain, architectures: Iterable[str], sdk_
         target.write_text(text, encoding='utf-8', newline='\n')
         names[path] = '%s alone (%s)' % (text.split('\n')[1][len('#include '):], path.split('/')[1])
     jobs += [(arch, unit) for arch in architectures for unit, _ in alone.values()]
-    # Every fragment by itself too, but the indirect-only ones (Run.fragment_languages): a fragment
-    # that leaves out an include its SDK header has fails here, whatever reaches it in the umbrella.
+    # Every fragment by itself too (a fragment that leaves out an include its SDK header has fails
+    # here, whatever reaches it in the umbrella), or through its includer where it is marked.
     sdk_files = {}
-    fragment_units = alone_units({name: languages for name, (_, languages) in (fragments_alone or {}).items()},
-                                 'alone-fragments')
-    for path, (unit, text) in fragment_units.items():
-        target = tree / path
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(text, encoding='utf-8', newline='\n')
-        name = text.split('\n')[1][len('#include <'):-1]
-        names[path] = '<%s> alone (%s)' % (name, path.split('/')[1])
-        sdk_files[path] = fragments_alone[name][0]
-    jobs += [(arch, unit) for arch in architectures for unit, _ in fragment_units.values()]
     failures = []
-    with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(jobs), os.cpu_count() or 1))) as pool:
-        results = list(pool.map(lambda job: runner(compile_command(toolchain, job[0], job[1], tree, sysroot, resource)),
-                                jobs))
+    fragments_alone = fragments_alone or {}
+
+    def fragment_jobs(chosen: dict, folder: str) -> list:
+        """The jobs of the fragments of `chosen` ({include name: (SDK file, languages)}), each unit
+        written under `folder`: the fragment by itself, or the unit it is read through."""
+        units = alone_units({name: languages for name, (_, languages) in chosen.items()}, folder)
+        made = []
+        for path, (unit, text) in units.items():
+            name = text.split('\n')[1][len('#include <'):-1]
+            key = 'include/' + name
+            through = marker.MARKER.search(files.get(key, ''))
+            if through is not None:
+                text, fault = marker.unit_text(files.get, key, files[key], lambda item: str(tree / item))
+                if fault is not None:
+                    failures.append('%s: %s' % (name, fault))
+                    continue
+            target = tree / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding='utf-8', newline='\n')
+            names[path] = '<%s> %s (%s)' % (name, 'through <%s>' % through.group(2) if through else 'alone',
+                                             path.split('/')[1])
+            sdk_files[path] = (name, chosen[name][0], through is not None)
+            made += [(arch, unit) for arch in architectures]
+        return made
+
+    jobs += fragment_jobs(fragments_alone, 'alone-fragments')
 
     def sdk_stands_alone(arch: str, unit: tuple) -> bool:
         """Whether the fragment's SDK header compiles by itself: one that does not (it is read only
-        after another header) is no fragment's fault, so its fragment is not held to it."""
+        after another header) is no fragment's fault, so its fragment is not held to it alone."""
         if sdk is None:
             return True
         probe = tree.parent / (tree.name + '-sdk-alone') / unit[0]
         probe.parent.mkdir(parents=True, exist_ok=True)
-        probe.write_text('#include "%s"\n' % sdk_files[unit[0]], encoding='utf-8', newline='\n')
+        probe.write_text('#include "%s"\n' % sdk_files[unit[0]][1], encoding='utf-8', newline='\n')
         return runner(sdk_alone_command(toolchain, arch, unit, probe, sdk))[0] == 0
 
-    for (arch, unit), (returncode, output) in zip(jobs, results):
+    def compile_jobs(batch: list) -> list:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=max(1, min(len(batch), os.cpu_count() or 1))) as pool:
+            return list(pool.map(lambda job: runner(compile_command(toolchain, job[0], job[1], tree, sysroot,
+                                                                    resource)), batch))
+
+    not_alone = {}
+    for (arch, unit), (returncode, output) in zip(jobs, compile_jobs(jobs) if jobs else []):
         errors = [line.replace(str(tree) + '/', '') for line in output.splitlines() if ERROR_LINE.match(line)]
         if returncode != 0 and not errors:
             errors = ['exit %d: %s' % (returncode, output.strip().splitlines()[-1] if output.strip() else 'no output')]
-        if errors and unit[0] in sdk_files and not sdk_stands_alone(arch, unit):
+        if errors and unit[0] in sdk_files and not sdk_files[unit[0]][2] and not sdk_stands_alone(arch, unit):
+            not_alone[sdk_files[unit[0]][0]] = fragments_alone[sdk_files[unit[0]][0]]
             continue
+        failures.extend('%s %s: %s' % (arch, names.get(unit[0], unit[0]), error) for error in errors)
+    # Each fragment that stands alone no more than its SDK header does is marked, read through a
+    # fragment that includes it (one that is itself marked last), and compiled there: the unit
+    # the tree census compiles it as.
+    for name in sorted(not_alone):
+        holders = [holder for holder in marker.includers(files, name) if holder != name and holder not in not_alone]
+        if not holders:
+            failures.append('<%s>: its SDK header does not compile by itself and no fragment includes it' % name)
+            del not_alone[name]
+            continue
+        key = 'include/' + name
+        files[key] = marker.with_marker(files[key], marker.marker_line('not alone', holders[0], name))
+        (tree / key).write_text(files[key], encoding='utf-8', newline='\n')
+    marked = fragment_jobs(not_alone, 'through-fragments')
+    for (arch, unit), (returncode, output) in zip(marked, compile_jobs(marked) if marked else []):
+        errors = [line.replace(str(tree) + '/', '') for line in output.splitlines() if ERROR_LINE.match(line)]
+        if returncode != 0 and not errors:
+            errors = ['exit %d: %s' % (returncode, output.strip().splitlines()[-1] if output.strip() else 'no output')]
         failures.extend('%s %s: %s' % (arch, names.get(unit[0], unit[0]), error) for error in errors)
     return failures
 
@@ -2785,7 +2827,7 @@ def generation_record(run_: 'Run', files: dict, command: list) -> dict:
     dirty = bool(capture(['git', '-C', str(root), 'status', '--porcelain', '--', 'tools/macos_api']))
     inputs = {}
     for name in sorted(['PIN.json', 'roots.txt', 'sources.json', 'ast_stream.py', 'emit.py', 'fragments.py',
-                        'generate.py', 'model.py', 'probes.py', 'scan.py', 'census.py', 'conditions.py']):
+                        'generate.py', 'marker.py', 'model.py', 'probes.py', 'scan.py', 'census.py', 'conditions.py']):
         inputs['tools/macos_api/' + name] = sha256((HERE / name).read_bytes())
     outputs = {path: sha256(text.encode('utf-8')) for path, text in sorted(files.items())}
     # The SDK's own record of the system it describes; xcrun knows only the selected Xcode's SDKs.

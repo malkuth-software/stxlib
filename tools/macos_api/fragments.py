@@ -35,6 +35,7 @@ import re
 from typing import Callable, Iterable, Optional
 
 import emit
+import marker
 import model as model_module
 
 LINE_MARKER = re.compile(r'^# (\d+) "((?:[^"\\]|\\.)*)"((?: \d+)*)\s*$')
@@ -1364,13 +1365,15 @@ def fragment_text(file: str, graphs: dict, placed: dict, variant_blocks: dict, k
                  '#error "<%s> is read only through %s, which defines %s first"'
                  % (path[len('stxmac/sdk/'):], ' or '.join('<%s>' % name for name in through) or 'its includer', macro),
                  '#endif']
-        # The marker tools read (proofs/b1/tools/census.py's tree census): the fragment that
-        # includes this one, which a unit reads it through.
-        includers = sorted({fragment_path(includer) for graph in graphs.values()
-                            for includer, edges in graph.includes.items()
-                            if fragment_path(includer) and includer in keep and any(target == file for _, target in edges)})
+        # The marker the tree's compiles read (marker.py): the fragment that includes this one,
+        # which a unit reads it through; one that is not itself indirect-only first, so the chain
+        # ends there (dispatch/base.h is read through dispatch/dispatch.h, not dispatch/block.h).
+        holders = {includer for graph in graphs.values() for includer, edges in graph.includes.items()
+                   if fragment_path(includer) and includer in keep and any(target == file for _, target in edges)}
+        includers = sorted(holders, key=lambda includer: (any(includer in graph.indirect for graph in graphs.values()),
+                                                          fragment_path(includer)))
         if includers:
-            head.append('// stxmac indirect-only: read through <%s>, which includes it as <%s>' % (includers[0], path))
+            head.append(marker.marker_line('indirect-only', fragment_path(includers[0]), path))
     head += ['', '#include <stxmac/supplement.h>']
     if re.search(r'\bbool\b', text):
         head += ['#if !defined(__cplusplus)', '#include <stdbool.h>', '#endif']

@@ -145,6 +145,8 @@ B1 = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import census_builds  # noqa: E402
 import lift  # noqa: E402
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(HERE))), 'tools', 'macos_api'))
+import marker  # noqa: E402  (tools/macos_api/marker.py)
 
 # The sources key whose lifted lines are counted: stx_auxlib for B1's rows,
 # stxlib for phase D's rows and the tree census (--source, --tree).
@@ -1201,42 +1203,28 @@ def tree_files(root, exclude):
     return found
 
 
-# A generated header that is read only through another one (the SDK's
-# indirect-only headers, which #error when read alone: dispatch/queue.h
-# through dispatch/dispatch.h) carries this marker, written by its generator
-# (tools/macos_api/fragments.py): the header that includes it, and the name
-# that header includes it by.
-INDIRECT_MARKER = re.compile(r'^// stxmac indirect-only: read through <([^>]+)>, which includes it as <([^>]+)>$',
-                             re.MULTILINE)
+# A generated header that is not compiled by itself carries a read-through
+# marker (tools/macos_api/marker.py, written by the generator): the SDK's
+# indirect-only headers, which #error when read alone (dispatch/queue.h
+# through dispatch/dispatch.h), and those whose SDK header does not compile
+# alone (IOKit/hid/IOHIDBase.h, which leaves CoreFoundation to its includer).
+# The unit is the one the generator's compile of the tree reads: the
+# includer with the file in place of its include, following markers to a
+# header with none.
 
 
 def tree_unit_text(root, relative, body):
     """The unit a tree file is censused as: the file by itself, or, for a
-    file marked as read only through another header (INDIRECT_MARKER), that
-    header with the file's text in place of its include of it. Every line
-    keeps its own file's label and number. A marker whose header or include
-    is not found is an error the result reports."""
-    alone = f'#line 1 "{SOURCE_KEY[0]}/{relative}"\n' + body
-    marker = INDIRECT_MARKER.search(body)
-    if marker is None:
-        return alone, None
-    through, spelled = marker.groups()
-    if not relative.endswith('/' + spelled):
-        return alone, f'indirect-only marker: {relative} is not <{spelled}>'
-    includer = relative[:-len(spelled)] + through
-    try:
-        with open(os.path.join(root, includer), 'r', encoding='utf-8', errors='surrogateescape') as handle:
-            lines = handle.read().split('\n')
-    except OSError:
-        return alone, f'indirect-only marker: {includer} is not in the tree'
-    at = next((index for index, line in enumerate(lines)
-               if re.fullmatch(r'\s*#\s*(include|import)\s*<' + re.escape(spelled) + r'>\s*', line)), None)
-    if at is None:
-        return alone, f'indirect-only marker: {includer} does not include <{spelled}>'
-    text = '\n'.join([f'#line 1 "{SOURCE_KEY[0]}/{includer}"'] + lines[:at] +
-                     [f'#line 1 "{SOURCE_KEY[0]}/{relative}"', body.rstrip('\n'),
-                      f'#line {at + 2} "{SOURCE_KEY[0]}/{includer}"'] + lines[at + 1:])
-    return text, None
+    marked file, the header it is read through (marker.unit_text). Every
+    line keeps its own file's label and number. A marker whose header or
+    include is not found is an error the result reports."""
+    def read(path):
+        try:
+            with open(os.path.join(root, path), 'r', encoding='utf-8', errors='surrogateescape') as handle:
+                return handle.read()
+        except OSError:
+            return None
+    return marker.unit_text(read, relative, body, lambda path: f'{SOURCE_KEY[0]}/{path}')
 
 
 # The macOS API tree's consumers compile it with the flags the macOS
