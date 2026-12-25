@@ -529,6 +529,12 @@ def construct(graph: fragments.Graph, source: Callable, predefined: set, values:
                 (line, item[1][1]) in graph.defined_at.get(file, [])
             if placed:
                 needed |= names
+            else:
+                # A written macro (roots.txt's, or a FORMS form such as MIN) is ours at every SDK
+                # site, whatever item its condition stands on: Foundation's `#if !defined(MIN)`
+                # around `#define __NSMIN_IMPL__`, a definition not ours, names MIN, and our MIN
+                # block holds it (graph.own).
+                needed |= names & written
     # An include guard our sources name (`#ifdef _SYS_PARAM_H_`): the fragment's guard defines it
     # under the SDK's name (Q9 class h).
     for file in sdk:

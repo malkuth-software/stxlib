@@ -2803,6 +2803,37 @@ class FragmentTests(unittest.TestCase):
         placed[('arm64', 'plain')][SDK + 'a.h'] = [first, bare]
         self.assertEqual(fragments.condition_splits(placed), [])
 
+    def test_a_written_macro_holds_every_condition_that_names_it(self):
+        # gen29: Foundation's `#if !defined(MIN)` stands over `#define __NSMIN_IMPL__`, a definition
+        # not ours, and MIN (a FORMS form, written by its own block at its SDK sites) is defined
+        # first in the umbrella (sys/param.h) and not when NSObjCRuntime.h is read alone. Its
+        # condition names MIN, and our MIN block holds it. Negative control: a macro not written
+        # by us that a condition names still needs a holder.
+        import conditions
+        import fragments
+        param = (SDK + 'sys/param.h', [('blank',), ('define', '_SYS_PARAM_H_', ''), ('blank',), ('define', 'MIN', 'p'),
+                                       ('blank',), ('blank',)])
+
+        def runtime(macros):
+            body = [('blank',)] * 3 if 'MIN' in macros else \
+                [('blank',), ('define', '__NSMIN_IMPL__', 'q'), ('define', 'MIN', '__NSMIN_IMPL__')]
+            return (SDK + 'NSObjCRuntime.h', body + [('blank',)])
+        sources = {SDK + 'sys/param.h': '#ifndef _SYS_PARAM_H_\n#define _SYS_PARAM_H_\n#ifndef MIN\n#define MIN p\n'
+                                        '#endif\n#endif',
+                   SDK + 'NSObjCRuntime.h': '#if !defined(MIN)\n#define __NSMIN_IMPL__ q\n#define MIN __NSMIN_IMPL__\n#endif'}
+        umbrella = fragments.parse_listing(listing_text(('/w/umbrella.h', [('include', 'sys/param.h', param),
+                                                                           ('include', 'NSObjCRuntime.h', runtime({'MIN'}))])))
+        files = {'include/stxmac/sdk/include/NSObjCRuntime.h': '#if !defined(MIN)\n#endif\n'}
+        for written, failures in (({'MIN'}, []),
+                                  (set(), ['condition on MIN: no fragment of ours defines it at its SDK site (arm64 objc)'])):
+            graph = fragments.build_graph({'NSObjCRuntime.h': fragments.parse_listing(listing_text(runtime(set()))),
+                                           'sys/param.h': fragments.parse_listing(listing_text(param))})
+            conditions.construct(graph, lambda file: sources.get(file, '').split('\n'), set(), {}, written, set(),
+                                 [umbrella])
+            self.assertEqual(graph.conditions[(SDK + 'NSObjCRuntime.h', 'define', (2, '__NSMIN_IMPL__'))], ('ifndef', 'MIN'))
+            self.assertEqual(graph.own, written)
+            self.assertEqual(fragments.guard_failures(files, {emit.VARIANTS[0]: graph}), failures)
+
     def test_a_holder_defines_a_tested_macro_in_our_form(self):
         # A holder's definition at its SDK line: an integer value, or the bare definition a `defined`
         # test reads; never the SDK's body (the negative control: an attribute body is not copied).
