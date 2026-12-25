@@ -602,7 +602,14 @@ class Run:
             except probes.ProbeError:
                 return fragments.Listing()
 
-        fragments.order_conditions(graph, umbrella, probe, verify, relevant)
+        def source(file: str) -> list:
+            # The SDK header's own text, for its directives (the pinned SDK this run reads).
+            cache = self.__dict__.setdefault('source_cache', {})
+            if file not in cache:
+                cache[file] = pathlib.Path(file).read_text(encoding='utf-8', errors='replace').split('\n')
+            return cache[file]
+
+        fragments.order_conditions(graph, umbrella, probe, verify, relevant, source, self.tokens)
 
     def locate(self, spelled: str, angled: bool, includer: str, directive: str):
         """The SDK file a skipped directive names, by the SDK's search order: the includer's folder

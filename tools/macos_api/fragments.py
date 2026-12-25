@@ -189,6 +189,11 @@ class Graph:
         # Macros a condition tests that are no header's guard: the macro's own #ifndef around what
         # its definition comes with (_stdlib.h's `extern int __mb_cur_max;` under `#ifndef MB_CUR_MAX`).
         self.own: set = set()
+        # The SDK's directives read from its text (sdk_conditions): {file: [(line, macro)]}, the
+        # definitions a condition's macro has in the SDK, written at their lines; {(file, macro)}: a
+        # file whose `#ifndef macro` block defines the macro (a shared once-macro: ATSFONTREF_DEFINED).
+        self.defined_at: dict[str, list] = {}
+        self.once: set = set()
         self.undefs: dict[str, list] = {}
         self.bodies: dict[str, tuple] = {}
 
@@ -367,7 +372,148 @@ def standalone_lines(graph: Graph, umbrella: Listing) -> dict:
     return found
 
 
-def order_conditions(graph: Graph, umbrella: Listing, probe: Callable, verify: Callable, relevant: Callable) -> None:
+CONDITIONAL = re.compile(r'^\s*#\s*(ifdef|ifndef|if|elifdef|elifndef|elif|else|endif)\b(.*)$')
+DEFINED = re.compile(r'^\s*(!\s*)?defined\s*(?:\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)|\s+([A-Za-z_][A-Za-z0-9_]*))\s*$')
+
+
+def conditional_blocks(lines: list) -> list:
+    """The conditional blocks of a header's text: [start line, end line, kind, expression, the
+    line of its #else or None, whether it has an #elif]. Comments and continued lines are read
+    as the preprocessor reads them."""
+    blocks, stack = [], []
+    in_comment = False
+    index = 0
+    while index < len(lines):
+        number = index + 1
+        text = lines[index]
+        while text.endswith('\\') and index + 1 < len(lines):
+            index += 1
+            text = text[:-1] + lines[index]
+        index += 1
+        if in_comment:
+            if '*/' not in text:
+                continue
+            text = text.split('*/', 1)[1]
+            in_comment = False
+        text = re.sub(r'/\*.*?\*/', ' ', text)
+        if '/*' in text:
+            text, in_comment = text.split('/*', 1)[0], True
+        text = text.split('//', 1)[0]
+        match = CONDITIONAL.match(text)
+        if not match:
+            continue
+        kind, expression = match.group(1), match.group(2).strip()
+        if kind in ('if', 'ifdef', 'ifndef'):
+            stack.append([number, None, kind, expression, None, False])
+        elif not stack:
+            continue
+        elif kind in ('elif', 'elifdef', 'elifndef'):
+            stack[-1][5] = True
+        elif kind == 'else':
+            stack[-1][4] = number
+        else:
+            entry = stack.pop()
+            entry[1] = number
+            blocks.append(entry)
+    return blocks
+
+
+def single_condition(block: list, line: int) -> Optional[tuple]:
+    """('ifdef' | 'ifndef', macro) that holds at `line` inside one conditional block, when the
+    block tests one macro's definition alone; None for anything compound."""
+    start, end, kind, expression, other, elif_ = block
+    if elif_:
+        return None
+    if kind in ('ifdef', 'ifndef'):
+        if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', expression):
+            return None
+        condition = (kind, expression)
+    else:
+        match = DEFINED.match(expression)
+        if not match:
+            return None
+        condition = ('ifndef' if match.group(1) else 'ifdef', match.group(2) or match.group(3))
+    if other is not None and line > other:
+        condition = ('ifndef' if condition[0] == 'ifdef' else 'ifdef', condition[1])
+    return condition
+
+
+def sdk_directive(blocks: list, line: int, common: set) -> tuple:
+    """(condition, block) of the SDK's own directive that decides an item at `line`, read from
+    its text: the innermost block around it, when every block outside it is read the same in
+    both orders (it holds a line both orders read, outside the inner one) and the inner one is
+    not (no line both read in the item's branch). (None, reason) otherwise."""
+    around = sorted((block for block in blocks if block[0] < line < block[1]), key=lambda block: block[0])
+    if not around:
+        return None, 'and no directive of the SDK\'s stands around it'
+    inner = around[-1]
+    low, high = (inner[4], inner[1]) if inner[4] is not None and line > inner[4] else (inner[0], inner[4] or inner[1])
+    if any(low < at < high for at in common):
+        return None, 'and the directive around it reads the same in both orders (another condition decides it)'
+    for outer in around[:-1]:
+        if not any(outer[0] < at < outer[1] and not inner[0] <= at <= inner[1] for at in common):
+            return None, 'and nested conditions decide it together'
+    condition = single_condition(inner, line)
+    if condition is None:
+        return None, 'and its directive is compound (`#%s %s`)' % (inner[2], inner[3])
+    return condition, inner
+
+
+def sdk_conditions(graph: Graph, umbrella: Listing, alone: Listing, file: str, header: str, items: dict,
+                   source: Callable, written: set) -> None:
+    """Writes, for each item one order holds and the other does not ({item: present in the
+    umbrella only}), the SDK's own directive around it, read from the header's text: a single
+    `#ifdef M`, `#ifndef M` or `#if [!]defined(M)`, where an SDK header defines M. That header's
+    fragment defines M at its SDK line (under the SDK's own `#ifndef M` too, where the SDK has one:
+    a shared once-macro). Anything compound is a case."""
+    blocks = conditional_blocks(source(file))
+    common = {key if kind == 'line' else key[0] for kind, key in graph.items(umbrella, file) & graph.items(alone, file)
+              if kind in ('line', 'include')}
+    for item, wanted in sorted(items.items()):
+        where = 'present %s' % ('only after other headers' if wanted else 'only when read alone')
+        line = item[1] if item[0] == 'line' else item[1][0]
+        condition, found = sdk_directive(blocks, line, common)
+        if condition is None:
+            graph.cases.append('%s in %s (read through <%s>): %s, %s' % (describe(item), label(file), header, where, found))
+            continue
+        macro = condition[1]
+        holders = sorted({(other, at, digest) for listing in [umbrella] + list(graph.listings.values())
+                          for other, defines in listing.defines.items() for at, name, digest in defines
+                          if name == macro and model_module.header_name(other)})
+        if not holders and macro not in written:
+            graph.cases.append('%s in %s (read through <%s>): %s, under `#%s %s`, which no SDK header defines'
+                               % (describe(item), label(file), header, where, condition[0], macro))
+            continue
+        graph.conditions[(file,) + item] = condition
+        if wanted and item[0] == 'include' and item[1] not in graph.includes[file]:
+            graph.includes[file] = sorted(graph.includes[file] + [item[1]])
+        if macro in written:
+            graph.own.add(macro)  # a macro we write: its definitions are blocks of ours
+            continue
+        for other, at, digest in holders:
+            entries = graph.defined_at.setdefault(other, [])
+            if (at, macro) in entries:
+                continue
+            entries.append((at, macro))
+            entries.sort()
+            if (at, macro, digest) not in graph.defines.setdefault(other, []):
+                graph.defines[other] = sorted(graph.defines[other] + [(at, macro, digest)])
+            # The holder's own block around its definition, when it is `#ifndef M`: the once-macro.
+            other_blocks = conditional_blocks(source(other)) if other != file else blocks
+            around = [block for block in other_blocks if block[0] < at < block[1]]
+            if around and single_condition(around[-1], at) == ('ifndef', macro):
+                start, end = around[-1][0], around[-1][1]
+                graph.once.add((other, macro))
+                graph.conditions[(other, 'define', (at, macro))] = ('ifndef', macro)
+                for inside in range(start + 1, end):
+                    graph.conditions.setdefault((other, 'line', inside), ('ifndef', macro))
+                for include in graph.includes.get(other, []):
+                    if start < include[0] < end:
+                        graph.conditions.setdefault((other, 'include', include), ('ifndef', macro))
+
+
+def order_conditions(graph: Graph, umbrella: Listing, probe: Callable, verify: Callable, relevant: Callable,
+                     source: Optional[Callable] = None, written: Iterable[str] = ()) -> None:
     """Finds, for each item a header holds in one order of inclusion and not in another, the
     guard macro of an earlier header whose definition decides it, as the SDK writes it: `#ifdef
     _STDIO_H_` around rpc/xdr.h's xdrstdio_create, `#if !defined(__MACTYPES__)` around zconf.h's
@@ -386,7 +532,10 @@ def order_conditions(graph: Graph, umbrella: Listing, probe: Callable, verify: C
       the definitions of macros we write, the lines that hold a declaration).
     Items decided are recorded in graph.conditions, and those the umbrella alone reaches join
     the graph; a file the umbrella alone reaches joins it whole (its content is unconditional
-    once its include is reached)."""
+    once its include is reached). With `source(file)` (the SDK header's text), the directives are
+    read from the text instead (sdk_conditions), never searched for; `written` names the macros
+    we write ourselves."""
+    written = set(written)
     for file, entries in umbrella.includes.items():
         for line, spelled, angled, target, directive in entries:
             if target:
@@ -419,6 +568,10 @@ def order_conditions(graph: Graph, umbrella: Listing, probe: Callable, verify: C
         negative = {item for item in negative
                     if not (item[0] == 'include' and reached_before(umbrella, file, item[1][0], item[1][1]))}
         if not positive and not negative:
+            continue
+        if source is not None:
+            sdk_conditions(graph, umbrella, alone, file, header,
+                           {**{item: True for item in positive}, **{item: False for item in negative}}, source, written)
             continue
         before = umbrella.enter_seq.get(file, 0)
         candidates = sorted({candidates_of[other] for other in umbrella.entered
@@ -504,15 +657,27 @@ def decide(items: set, candidates: list, test: Callable, holds: Callable) -> tup
     return decided, undecided
 
 
+def defines_before(graph: Graph, file: str, macro: str, line: int) -> bool:
+    """Whether a file's fragment defines a macro before a line: its guard (defined first), or a
+    definition written at its SDK line."""
+    return graph.guards.get(file) == macro or any(name == macro and at < line for at, name in graph.defined_at.get(file, []))
+
+
 def exclusive(first: tuple, second: tuple, graph: Graph) -> bool:
-    """Whether two sites (file, condition) can never both be read: one stands under `#ifndef` of
-    the other's header guard (which that header's fragment defines before anything in it), or
-    they stand under `#ifdef` and `#ifndef` of one macro. A macro's own `#ifndef` does not count."""
-    (file_a, cond_a), (file_b, cond_b) = first, second
-    guard_a, guard_b = graph.guards.get(file_a), graph.guards.get(file_b)
-    if guard_a and cond_b == ('ifndef', guard_a):
+    """Whether two sites (file, line, condition) can never both be read:
+    - one stands under `#ifndef M` where the other's fragment defines M before the other site (its
+      header guard, or a definition at its SDK line);
+    - they stand under `#ifdef M` and `#ifndef M`;
+    - a shared once-macro: both stand under `#ifndef M` and each one's block defines M
+      (ATSFONTREF_DEFINED in CTFont.h and ATSTypes.h), so whichever is read first is the one.
+    A macro's own `#ifndef` around its definition does not count (repeat_failures judges it)."""
+    (file_a, line_a, cond_a), (file_b, line_b, cond_b) = first, second
+    if cond_b and cond_b[0] == 'ifndef' and defines_before(graph, file_a, cond_b[1], line_a + 1):
         return True
-    if guard_b and cond_a == ('ifndef', guard_b):
+    if cond_a and cond_a[0] == 'ifndef' and defines_before(graph, file_b, cond_a[1], line_b + 1):
+        return True
+    if cond_a and cond_a == cond_b and cond_a[0] == 'ifndef' and \
+            (file_a, cond_a[1]) in graph.once and (file_b, cond_a[1]) in graph.once:
         return True
     return bool(cond_a and cond_b and cond_a[1] == cond_b[1] and {cond_a[0], cond_b[0]} == {'ifdef', 'ifndef'})
 
@@ -540,12 +705,13 @@ def guard_failures(files: dict, graphs: dict) -> list:
         tested = {condition[1] for condition in graph.conditions.values()} - graph.own
         for macro in sorted(tested):
             holders = [file for file, guard in graph.guards.items() if guard == macro]
+            holders += [file for file, entries in graph.defined_at.items() if any(name == macro for _, name in entries)]
             if not holders:
                 failures.add('condition on %s: no header of ours holds it as its guard' % macro)
                 continue
             for holder in holders:
                 text = files.get('include/' + fragment_path(holder), '')
-                if '#define %s\n' % macro not in text:
+                if not re.search(r'^#define %s(\s|$)' % re.escape(macro), text, re.MULTILINE):
                     failures.add('condition on %s: the fragment of %s does not define it' % (macro, label(holder)))
     return sorted(failures)
 
@@ -590,11 +756,14 @@ def place(graph: Graph, blocks: dict) -> dict:
             if file in graph.includes:
                 per_file.setdefault(file, {}).setdefault(position, []).append(key)
     result = {}
-    for file in set(graph.includes) | set(per_file):
+    for file in set(graph.includes) | set(per_file) | set(graph.defined_at):
         lines: dict[tuple, list] = {}
         for line, target in graph.includes.get(file, []):
             lines.setdefault((line, -1), []).append(
                 (line, 'include', target, graph.condition(file, 'include', (line, target))))
+        for line, macro in graph.defined_at.get(file, []):
+            lines.setdefault((line, -0.5), []).append(
+                (line, 'define', macro, graph.condition(file, 'define', (line, macro))))
         for (line, order), keys in per_file.get(file, {}).items():
             lines.setdefault((line, order), []).extend(
                 (line, 'block', key, site_condition(graph, blocks[key], file, line))
@@ -625,7 +794,8 @@ def repeat_failures(blocks: dict, guarded: dict, graph: Optional[Graph] = None) 
             continue
         where = ', '.join(label(file) for file in files)
         signatures = {site[2] for site in block.sites}
-        conditioned_sites = [(file, site_condition(graph, block, file, first_sites(block)[file][0])) for file in files]
+        conditioned_sites = [(file, first_sites(block)[file][0], site_condition(graph, block, file, first_sites(block)[file][0]))
+                             for file in files]
         apart = all(exclusive(first, second, graph) for index, first in enumerate(conditioned_sites)
                     for second in conditioned_sites[index + 1:])
         if block.kind in MACRO_KINDS:
@@ -642,7 +812,7 @@ def repeat_failures(blocks: dict, guarded: dict, graph: Optional[Graph] = None) 
             if unguarded:
                 failures.append('macro %s: defined in %s, without an #ifndef guard in %s'
                                 % (block.name, where, ', '.join(unguarded)))
-        elif block.definition or block.kind not in emit.REPEATABLE:
+        elif (block.definition or block.kind not in emit.REPEATABLE) and not apart:
             failures.append('%s %s: a definition in %s' % (block.kind, block.name, where))
         elif len(signatures) > 1 and not apart:
             failures.append('%s %s: declared differently in %s' % (block.kind, block.name, where))
@@ -688,6 +858,9 @@ def reach_failures(graph: Graph, items: dict, blocks: dict, headers: Iterable[st
                 if kind == 'include':
                     visit(value)
                     continue
+                if kind == 'define':
+                    defined.add(value)
+                    continue
                 block = blocks[value]
                 if block.kind in MACRO_KINDS:
                     if (file, line) in block.site_guarded and block.name in defined:
@@ -722,9 +895,9 @@ def emitted_fragments(graphs: dict, placed: dict) -> set:
             if any(item[1] == 'block' for item in entries) or \
                     any(item[1] == 'include' and resource_name(item[2]) for item in entries):
                 keep.add(file)
-    # A header whose guard a condition tests is written, so that it defines the guard.
+    # A header whose guard (or another macro) a condition tests is written, so that it defines it.
     for graph in graphs.values():
-        keep |= {file for file in graph.guards if fragment_path(file)}
+        keep |= {file for file in list(graph.guards) + list(graph.defined_at) if fragment_path(file)}
     changed = True
     while changed:
         changed = False
@@ -804,6 +977,13 @@ def merged_order(items: Iterable[tuple], rank: dict, sequences: list) -> list:
     return order
 
 
+def macro_text(graph: Graph, file: str, line: int, macro: str) -> str:
+    """The SDK's definition of a macro at its line, as it stands (`#define ATSFONTREF_DEFINED 1`)."""
+    digest = next((digest for at, name, digest in graph.defines.get(file, []) if (at, name) == (line, macro)), None)
+    parameters, body = graph.bodies.get(digest, ('', ''))
+    return ('#define %s%s %s' % (macro, parameters, body)).rstrip()
+
+
 def guard_name(path: str) -> str:
     return 'STXMAC_' + re.sub(r'[^A-Za-z0-9]', '_', path[len('stxmac/'):]).upper()
 
@@ -822,27 +1002,34 @@ def fragment_text(file: str, graphs: dict, placed: dict, variant_blocks: dict, k
                 text = '\n'.join(include_lines(item[2], graphs[variant], keep))
                 if not text:
                     continue
+            elif item[1] == 'define':
+                text = macro_text(graphs[variant], file, item[0], item[2])
             else:
                 block = variant_blocks[variant][item[2]]
                 text = block.site_texts.get((file, item[0]), block.text)
-            if item[3] is not None:
-                text = '%s %s\n%s\n#endif' % ('#ifdef' if item[3][0] == 'ifdef' else '#ifndef', item[3][1], text)
             texts.setdefault(item, {}).setdefault(text, set()).add(variant)
             rank[item] = min(rank.get(item, index), index)
     order = merged_order(texts, rank, [placed.get(variant, {}).get(file) or [] for variant in emit.VARIANTS])
     path = fragment_path(file)
     body = []
     open_c = False
+    open_condition = None
+    # Items under one SDK directive in a row stand in one block, as the SDK writes them.
     for item in order:
         chunk = conditioned(texts[item])
-        include = item[1] == 'include'
-        if include and open_c:
-            body += ['#ifdef __cplusplus', '}', '#endif']
-            open_c = False
-        if not include and not open_c:
-            body += ['#ifdef __cplusplus', 'extern "C" {', '#endif']
-            open_c = True
+        wants_c = item[1] != 'include'
+        if open_condition is not None and (item[3] != open_condition or wants_c != open_c):
+            body.append('#endif')
+            open_condition = None
+        if wants_c != open_c:
+            body += ['#ifdef __cplusplus', 'extern "C" {' if wants_c else '}', '#endif']
+            open_c = wants_c
+        if item[3] is not None and open_condition is None:
+            body.append('%s %s' % ('#ifdef' if item[3][0] == 'ifdef' else '#ifndef', item[3][1]))
+            open_condition = item[3]
         body.append(chunk)
+    if open_condition is not None:
+        body.append('#endif')
     if open_c:
         body += ['#ifdef __cplusplus', '}', '#endif']
     text = '\n'.join(body)

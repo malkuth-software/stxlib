@@ -1132,7 +1132,8 @@ class FragmentTests(unittest.TestCase):
                               ('fwd-class', 'NSAccessibilityElement') in keys), (protocol, klass), returns)
 
     # --- the SDK's order-dependent content ----------------------------------------------------------
-    def order_case(self, alone: dict, umbrella_tree: tuple, probe_trees: Callable, files_verified=lambda *a: True):
+    def order_case(self, alone: dict, umbrella_tree: tuple, probe_trees: Callable, files_verified=lambda *a: True,
+                   sources: Optional[dict] = None):
         import fragments
         listings = {header: fragments.parse_listing(listing_text(tree)) for header, tree in alone.items()}
         graph = fragments.build_graph(listings)
@@ -1140,7 +1141,8 @@ class FragmentTests(unittest.TestCase):
 
         def probe(header, macros):
             return fragments.parse_listing(listing_text(probe_trees(header, set(macros))))
-        fragments.order_conditions(graph, umbrella, probe, files_verified, lambda file, item, here: True)
+        source = (lambda file: sources[file].split('\n')) if sources is not None else None
+        fragments.order_conditions(graph, umbrella, probe, files_verified, lambda file, item, here: True, source)
         return graph
 
     def test_an_include_decided_by_an_earlier_headers_guard_is_written_under_it(self):
@@ -1397,6 +1399,108 @@ class FragmentTests(unittest.TestCase):
             graph = self.order_case({'CoreServices.h': alone, 'CoreFoundation.h': core}, umbrella, never)
             self.assertEqual(len(graph.cases), 1)
             self.assertIn('the include of include/CoreFoundation.h at line 2', graph.cases[0])
+
+    # --- the SDK's own directive, read from its text --------------------------------------------------
+    def no_probe(self, header, macros):
+        raise AssertionError('a directive read from the text needs no probe')
+
+    def test_the_sdks_single_directive_is_written_and_its_macro_defined_at_its_line(self):
+        # xlocale.h: `#ifdef ___WCTYPE_H_` around its include of xlocale/___wctype.h. ___wctype.h
+        # defines ___WCTYPE_H_ at line 3, its second macro inside its guard `#ifndef __WCTYPE_H_`.
+        import fragments
+        inner = (SDK + 'xlocale/___wctype.h', [('code',)])
+        wctype = (SDK + '___wctype.h', [('blank',), ('define', '__WCTYPE_H_', ''), ('define', '___WCTYPE_H_', ''),
+                                         ('code',), ('blank',)])
+        xlocale = lambda present: (SDK + 'xlocale.h', [('code',), ('blank',),  # noqa: E731
+                                                       ('include', 'xlocale/___wctype.h', inner) if present else ('blank',),
+                                                       ('blank',)])
+        sources = {SDK + 'xlocale.h': 'int a;\n#ifdef ___WCTYPE_H_\n#include <xlocale/___wctype.h>\n#endif\n',
+                   SDK + '___wctype.h': '#ifndef __WCTYPE_H_\n#define __WCTYPE_H_\n#define ___WCTYPE_H_\nint b;\n#endif\n'}
+        graph = self.order_case({'xlocale.h': xlocale(False), '___wctype.h': wctype},
+                                ('/w/umbrella.h', [('include', '___wctype.h', wctype), ('include', 'xlocale.h', xlocale(True))]),
+                                self.no_probe, sources=sources)
+        self.assertEqual(graph.cases, [])
+        self.assertEqual(graph.conditions, {(SDK + 'xlocale.h', 'include', (3, inner[0])): ('ifdef', '___WCTYPE_H_')})
+        self.assertEqual(graph.defined_at, {SDK + '___wctype.h': [(3, '___WCTYPE_H_')]})
+        built = model.Model()
+        built.add({'kind': 'FunctionDecl', 'name': 'iswalnum_l', 'type': {'qualType': 'int (int)'}}, inner[0], 1)
+        built.add({'kind': 'FunctionDecl', 'name': 'iswalnum', 'type': {'qualType': 'int (int)'}}, wctype[0], 4)
+        graphs = {variant: graph for variant in emit.VARIANTS}
+        blocks = emitted(built, {'iswalnum_l', 'iswalnum'})
+        files, placed, keep = fragments.render(graphs, blocks)
+        self.assertIn('#define ___WCTYPE_H_\n', files['include/stxmac/sdk/include/___wctype.h'])
+        self.assertEqual(fragments.guard_failures(files, graphs), [])
+        for header in ('xlocale.h', '___wctype.h'):
+            files['include/' + header] = fragments.wrapper_text(header, graphs, keep)
+        files['include/both.h'] = '#include <___wctype.h>\n#include <xlocale.h>\n'
+        self.assertIn('iswalnum_l', preprocessed(files, 'include/both.h'))
+        self.assertNotIn('iswalnum_l', preprocessed(files, 'include/xlocale.h'))
+        # The negative control: the holder's fragment without the definition fails the holder check.
+        broken = dict(files)
+        broken['include/stxmac/sdk/include/___wctype.h'] = files['include/stxmac/sdk/include/___wctype.h'].replace(
+            '#define ___WCTYPE_H_\n', '')
+        self.assertEqual(fragments.guard_failures(broken, graphs),
+                         ['condition on ___WCTYPE_H_: the fragment of include/___wctype.h does not define it'])
+
+    def once_case(self, define_in_types: bool = True):
+        # CTFont.h and ATSTypes.h: `#ifndef ATSFONTREF_DEFINED`, a declaration, `#define
+        # ATSFONTREF_DEFINED 1`, `#endif`. Read alone (through AppKit.h) ATSTypes.h comes first; the
+        # umbrella reads CTFont.h first.
+        def header(name: str, present: bool, defines: bool = True):
+            body = [('code',), ('define', 'ATSFONTREF_DEFINED', '1') if defines else ('blank',)] if present \
+                else [('blank',), ('blank',)]
+            return (SDK + name, [('code',), ('blank',)] + body + [('blank',)])
+        text = 'int a;\n#ifndef ATSFONTREF_DEFINED\ntypedef unsigned int ATSFontRef;\n%s\n#endif\n'
+        sources = {SDK + 'CTFont.h': text % '#define ATSFONTREF_DEFINED 1',
+                   SDK + 'ATSTypes.h': text % ('#define ATSFONTREF_DEFINED 1' if define_in_types else '')}
+        types = header('ATSTypes.h', True, define_in_types)
+        appkit = (SDK + 'AppKit.h', [('include', 'ATSTypes.h', types),
+                                     ('include', 'CTFont.h', header('CTFont.h', not define_in_types))])
+        umbrella = ('/w/umbrella.h', [('include', 'CTFont.h', header('CTFont.h', True)),
+                                      ('include', 'ATSTypes.h', header('ATSTypes.h', not define_in_types, define_in_types))])
+        return self.order_case({'AppKit.h': appkit, 'ATSTypes.h': types}, umbrella, self.no_probe, sources=sources)
+
+    def test_a_shared_once_macro_makes_two_definitions_exclusive(self):
+        import fragments
+        graph = self.once_case()
+        self.assertEqual(graph.cases, [])
+        self.assertEqual(graph.once, {(SDK + 'CTFont.h', 'ATSFONTREF_DEFINED'), (SDK + 'ATSTypes.h', 'ATSFONTREF_DEFINED')})
+        built = model.Model()
+        for name in ('CTFont.h', 'ATSTypes.h'):
+            built.add({'kind': 'TypedefDecl', 'name': 'ATSFontRef', 'type': {'qualType': 'unsigned int'}}, SDK + name, 3)
+        graphs = {variant: graph for variant in emit.VARIANTS}
+        blocks = emitted(built, {'ATSFontRef'})
+        files, placed, keep = fragments.render(graphs, blocks)
+        for name in ('CTFont.h', 'ATSTypes.h'):
+            self.assertIn('#ifndef ATSFONTREF_DEFINED\ntypedef unsigned int ATSFontRef;\n#define ATSFONTREF_DEFINED 1\n'
+                          '#endif',
+                          files['include/stxmac/sdk/include/' + name])
+            files['include/' + name] = '#include <stxmac/sdk/include/%s>\n' % name
+        files['include/forward.h'] = '#include <CTFont.h>\n#include <ATSTypes.h>\n'
+        files['include/backward.h'] = '#include <ATSTypes.h>\n#include <CTFont.h>\n'
+        for unit in ('include/forward.h', 'include/backward.h'):
+            self.assertEqual(preprocessed(files, unit).count('typedef unsigned int ATSFontRef;'), 1)
+        record = emit.Block('record', 'struct ats', 'struct ats { int a; };', sites=[(SDK + 'CTFont.h', 3, ''),
+                                                                                   (SDK + 'ATSTypes.h', 3, '')])
+        record.definition = True
+        self.assertEqual(fragments.repeat_failures({record.key: record}, {}, graph), [])
+        # The negative control: ATSTypes.h's block without its #define is no once-block; the two
+        # definitions may then both be read.
+        graph = self.once_case(define_in_types=False)
+        self.assertNotIn((SDK + 'ATSTypes.h', 'ATSFONTREF_DEFINED'), graph.once)
+        self.assertEqual(fragments.repeat_failures({record.key: record}, {}, graph),
+                         ['record struct ats: a definition in include/ATSTypes.h, include/CTFont.h'])
+
+    def test_a_compound_directive_stays_a_case(self):
+        sources = {SDK + 'a.h': 'int a;\n#if defined(_B_H_) && defined(_C_H_)\nint b;\n#endif\n'}
+        early = (SDK + 'b.h', [('define', '_B_H_', '')])
+        tree = lambda present: (SDK + 'a.h', [('code',), ('blank',), ('code',) if present else ('blank',)])  # noqa: E731
+        graph = self.order_case({'a.h': tree(False), 'b.h': early},
+                                ('/w/umbrella.h', [('include', 'b.h', early), ('include', 'a.h', tree(True))]),
+                                self.no_probe, sources=sources)
+        self.assertEqual(graph.conditions, {})
+        self.assertEqual(len(graph.cases), 1)
+        self.assertIn('compound (`#if defined(_B_H_) && defined(_C_H_)`)', graph.cases[0])
 
     def test_lines_follow_elided_locations(self):
         nodes = [{'id': '0x2', 'kind': 'TypedefDecl', 'name': 'a_t', 'type': {'qualType': 'int'},
