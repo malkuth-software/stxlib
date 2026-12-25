@@ -2166,6 +2166,28 @@ class FragmentTests(unittest.TestCase):
         self.assertNotIn((SDK + 'a.h', 'line', 2), graph.conditions)
         self.assertTrue(any('folding fault' in case and 'LATE_VALUE is read as a value' in case for case in graph.cases))
 
+    def test_one_item_under_two_conditions_in_two_variants_merges_in_a_total_order(self):
+        # Eight variants: C writes a line bare where C++ writes it under `#ifdef M` (their readings
+        # fold it differently). The two items tie on line and rank and differ only in the condition,
+        # None against a tuple: 47d38d2c's heap compared them and crashed. The order is total and the
+        # same whatever order the items come in; condition_splits names the item.
+        import fragments
+        bare = (5, 'block', ('typedef', 't'), None)
+        guarded = (5, 'block', ('typedef', 't'), ('ifdef', 'M'))
+        first = (2, 'include', SDK + 'x.h', None)
+        orders = set()
+        for items in ([bare, guarded, first], [guarded, first, bare]):
+            rank = {item: 0 for item in items}
+            rank[first] = 0
+            orders.add(tuple(fragments.merged_order(items, rank, [[first, bare], [first, guarded]])))
+        self.assertEqual(orders, {(first, bare, guarded)})
+        placed = {('arm64', 'c'): {SDK + 'a.h': [first, bare]}, ('arm64', 'plain'): {SDK + 'a.h': [first, guarded]}}
+        self.assertEqual(fragments.condition_splits(placed),
+                         ["block ('typedef', 't') at line 5 of include/a.h: #ifdef M in arm64 plain; bare in arm64 c"])
+        # The negative control: one condition in every variant is no split.
+        placed[('arm64', 'plain')][SDK + 'a.h'] = [first, bare]
+        self.assertEqual(fragments.condition_splits(placed), [])
+
     def test_a_holder_defines_a_tested_macro_in_our_form(self):
         # A holder's definition at its SDK line: an integer value, or the bare definition a `defined`
         # test reads; never the SDK's body (the negative control: an attribute body is not copied).

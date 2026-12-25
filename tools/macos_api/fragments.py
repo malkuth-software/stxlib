@@ -1143,23 +1143,49 @@ def merged_order(items: Iterable[tuple], rank: dict, sequences: list) -> list:
             if second not in after[first]:
                 after[first].add(second)
                 before_count[second] += 1
-    ready = [(item[0], rank[item], item) for item in wanted if before_count[item] == 0]
+    def key(item: tuple) -> tuple:
+        # Total and deterministic: line, place in the variants, then the item's own fields as text.
+        # An item's condition is None in a variant that writes it bare and a tuple in one that writes
+        # it under a directive (condition_splits): never compared as they are.
+        return (item[0], rank[item], item[1], str(item[2]), '' if item[3] is None else ' '.join(item[3]))
+
+    ready = [(key(item), item) for item in wanted if before_count[item] == 0]
     heapq.heapify(ready)
     order, done = [], set()
     while len(order) < len(wanted):
         if not ready:
             # The variants disagree on an order; the earliest item not yet written goes next.
-            ready = [min((item[0], rank[item], item) for item in wanted if item not in done)]
-        _, _, item = heapq.heappop(ready)
+            ready = [min((key(item), item) for item in wanted if item not in done)]
+        _, item = heapq.heappop(ready)
         if item in done:
             continue
         done.add(item)
         order.append(item)
-        for user in sorted(after[item]):
+        for user in sorted(after[item], key=key):
             before_count[user] -= 1
             if before_count[user] == 0:
-                heapq.heappush(ready, (user[0], rank[user], user))
+                heapq.heappush(ready, (key(user), user))
     return order
+
+
+def condition_splits(placed: dict) -> list:
+    """The items one SDK file holds at one line under different conditions in different variants
+    (bare in one, under `#ifdef M` in another): the folding read them differently, as the
+    variants' readings differ (C reads fewer headers than C++). Each is written once per condition,
+    under the variants' test; a report line names it."""
+    found: dict[tuple, dict] = {}
+    for variant, items in placed.items():
+        for file, entries in items.items():
+            for line, kind, value, condition in entries:
+                found.setdefault((file, line, kind, str(value)), {}).setdefault(condition, set()).add(variant)
+    lines = []
+    for (file, line, kind, value), conditions in sorted(found.items()):
+        if len(conditions) > 1:
+            parts = ['%s in %s' % ('bare' if condition is None else '#%s %s' % condition,
+                                   ', '.join('%s %s' % variant for variant in sorted(variants)))
+                     for condition, variants in sorted(conditions.items(), key=lambda entry: str(entry[0]))]
+            lines.append('%s %s at line %d of %s: %s' % (kind, value, line, label(file), '; '.join(parts)))
+    return lines
 
 
 def macro_text(graph: Graph, file: str, line: int, macro: str) -> str:

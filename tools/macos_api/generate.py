@@ -59,6 +59,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+from contextlib import contextmanager
 from typing import Iterable, Optional
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -497,6 +499,17 @@ class Run:
         self.predefined: set = set()
         self.macro_declared: set = set()
 
+    @contextmanager
+    def stage(self, name: str):
+        """Times one stage of the run, printed to stderr as it ends (`generate: 12.3 s  census`)."""
+        start = time.monotonic()
+        try:
+            yield
+        finally:
+            elapsed = time.monotonic() - start
+            self.__dict__.setdefault('timings', []).append((name, elapsed))
+            print('generate: %7.1f s  %s' % (elapsed, name), file=sys.stderr, flush=True)
+
     def wants_form(self, name: str) -> bool:
         """Whether a FORMS entry is written: our sources name it, or it goes beyond roots.txt (Q9)."""
         return name in FORMS and (name in self.tokens or bool(FORMS[name].get('beyond_roots')))
@@ -535,15 +548,17 @@ class Run:
         for header in sorted(set(self.headers) - set(self.objc_c_headers)):
             self.report.append('header %s: read in Objective-C++ only (not by itself in Objective-C)' % header)
         for arch, language in emit.VARIANTS:
-            dump = probes.ast_dump(self.toolchain, arch, language, self.umbrellas[language], self.work / 'ast.json')
-            text = dump.read_text(encoding='utf-8', errors='replace')
-            built = model_module.Model()
-            for node, file, line in ast_stream.iter_located(text, model_module.Model.wants):
-                built.add(node, self.canonical(file), line)
-            del text
-            dump.unlink()
-            self.models[(arch, language)] = built
-            self.graphs[(arch, language)] = self.include_graph(arch, language)
+            with self.stage('%s %s: dump and model' % (arch, language)):
+                dump = probes.ast_dump(self.toolchain, arch, language, self.umbrellas[language], self.work / 'ast.json')
+                text = dump.read_text(encoding='utf-8', errors='replace')
+                built = model_module.Model()
+                for node, file, line in ast_stream.iter_located(text, model_module.Model.wants):
+                    built.add(node, self.canonical(file), line)
+                del text
+                dump.unlink()
+                self.models[(arch, language)] = built
+            with self.stage('%s %s: include graph (listings)' % (arch, language)):
+                self.graphs[(arch, language)] = self.include_graph(arch, language)
             self.order_dependent(arch, language, built)
 
     def variant_headers(self, language: str) -> list:
@@ -594,6 +609,8 @@ class Run:
         come from that header's own dump; each difference gets the guard condition that decides
         it, or is a case for the owner."""
         graph = self.graphs[(arch, language)]
+        timer = self.stage('%s %s: umbrella listing and declarations read alone' % (arch, language))
+        timer.__enter__()
         umbrella = self.listing(arch, language, str(self.umbrellas[language]))
         for header, files in sorted(fragments.standalone_lines(graph, umbrella).items()):
             unit = self.work / ('alone-%s-%s.h' % (arch, language))
@@ -610,7 +627,9 @@ class Run:
                                               fragments.label(file), header))
             del text
             dump.unlink()
-        self.resource_declarations(arch, language, built)
+        timer.__exit__(None, None, None)
+        with self.stage('%s %s: clang headers alone' % (arch, language)):
+            self.resource_declarations(arch, language, built)
         site_lines = built.site_lines()
 
         def relevant(file: str, item: tuple, in_umbrella: bool) -> bool:
@@ -651,10 +670,13 @@ class Run:
                 cache[file] = pathlib.Path(file).read_text(encoding='utf-8', errors='replace').split('\n')
             return cache[file]
 
-        fragments.order_conditions(graph, umbrella, probe, verify, relevant, source, self.tokens)
+        with self.stage('%s %s: order conditions (probes)' % (arch, language)):
+            fragments.order_conditions(graph, umbrella, probe, verify, relevant, source, self.tokens)
         # Every item under the SDK's directives, folded for this variant (conditions.py).
         import census
         import conditions
+        timer = self.stage('%s %s: compiler tests and __has_include' % (arch, language))
+        timer.__enter__()
         texts = {}
         for file in graph.includes:
             if model_module.header_name(file) or fragments.resource_name(file):
@@ -669,9 +691,12 @@ class Run:
                 values[macro] = ' '.join(umbrella.bodies.get(digest, ('', ''))).strip()
         values.update(census.test_values(self, (arch, language), texts, self.work))
         self.condition_values[(arch, language)] = values
-        for note in conditions.construct(graph, source, set(predefined), values, self.tokens, site_lines, [umbrella]):
-            self.report.append('%s (%s %s)' % (note, arch, language))
-        self.resource_selections(arch, language, built)
+        timer.__exit__(None, None, None)
+        with self.stage('%s %s: conditions by construction' % (arch, language)):
+            for note in conditions.construct(graph, source, set(predefined), values, self.tokens, site_lines, [umbrella]):
+                self.report.append('%s (%s %s)' % (note, arch, language))
+        with self.stage('%s %s: __need_ selections' % (arch, language)):
+            self.resource_selections(arch, language, built)
 
     def resource_declarations(self, arch: str, language: str, built: model_module.Model) -> None:
         """What each of clang's headers in the graph declares when read by itself (Model.resource).
@@ -1694,6 +1719,7 @@ class Run:
             site_failures |= {'%s (%s %s)' % (line, variant[0], variant[1])
                               for line in self.macro_site_texts(variant, blocks, self.guarded[variant])}
         files, placed, keep = fragments.render(self.graphs, variant_blocks)
+        self.report.extend('written once per condition: %s' % line for line in fragments.condition_splits(placed))
         self.fragment_failures = sorted(site_failures) + self.fragment_guards(variant_blocks, placed)
         self.fragment_failures += fragments.guard_failures(files, self.graphs)
         languages = self.header_languages()
@@ -2324,13 +2350,21 @@ def generation_record(run_: 'Run', files: dict, command: list) -> dict:
 
 def generate(root: pathlib.Path, work: pathlib.Path, sdk: str, census_path: str = '') -> tuple['Run', dict]:
     run_ = Run(root, work, sdk)
-    run_.read_census(census_path)
-    run_.build_models()
-    run_.classify_macros()
-    run_.observe_macros()
-    run_.select()
-    run_.observe()
-    return run_, run_.emit(root / run_.pin['output'])
+    with run_.stage('census (%s)' % ('read from ' + census_path if census_path else 'run')):
+        run_.read_census(census_path)
+    with run_.stage('models, graphs and conditions, all variants'):
+        run_.build_models()
+    with run_.stage('macro classes'):
+        run_.classify_macros()
+    with run_.stage('macro values'):
+        run_.observe_macros()
+    with run_.stage('selection'):
+        run_.select()
+    with run_.stage('facts'):
+        run_.observe()
+    with run_.stage('emit and render'):
+        files = run_.emit(root / run_.pin['output'])
+    return run_, files
 
 
 # The configuration macros the SDK's headers test (feature_macros): recorded per variant.
