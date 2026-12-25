@@ -305,6 +305,8 @@ def configure(spec, out, root, environment=None, run=subprocess.run):
                                          for name in missing)
         elif toolchain_path and not os.path.isfile(toolchain_path):
             result['reason'] = f'toolchain file {toolchain} does not exist'
+            if build.get('needs'):
+                result['reason'] += f'; it needs {build["needs"]}'
         else:
             directory = os.path.join(out, label)
             # A project of its own (the Windows own runtime, which builds the startup objects in the
@@ -328,6 +330,9 @@ def configure(spec, out, root, environment=None, run=subprocess.run):
                 result.update(configured=True, database=database)
             else:
                 result['reason'] = f'configure failed: {first_cmake_error(log)}'
+                if build.get('needs'):
+                    # What the target needs that this host may lack (its sysroot), as the spec says.
+                    result['reason'] += f'; it needs {build["needs"]}'
         results.append(result)
         state = 'configured' if result['configured'] else f'not configured: {result["reason"]}'
         print(f'census build {label}: {state}', flush=True)

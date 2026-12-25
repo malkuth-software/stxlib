@@ -492,6 +492,48 @@ endif()
             self.assertFalse(missing[0]['configured'])
             self.assertIn('GUI_FORMS_LIBCXX_PREFIX is not set (libc++ for the MSVC target', missing[0]['reason'])
 
+    def test_freebsd_and_haiku_say_what_their_toolchains_need(self):
+        # Their toolchain files are template_harness's (at the commit harness.lock pins); what a
+        # host may lack is the sysroot, which the reason names with the triple. The control: with the
+        # configure succeeding (a sysroot present) there is no reason.
+        import census_builds
+        spec = json.loads(pathlib.Path(os.path.dirname(os.path.abspath(__file__)), 'census_builds.json').read_text(
+            encoding='utf-8'))
+        builds = {build['label']: build for build in spec['builds']}
+        expected = {'freebsd-x64': ('llvm-freebsd-x64.cmake', 'x86_64-unknown-freebsd15.2', 'HARNESS_FREEBSD_SYSROOT'),
+                    'haiku-x64': ('llvm-haiku-x64.cmake', 'x86_64-unknown-haiku', 'HARNESS_HAIKU_SYSROOT')}
+        for label, (toolchain, triple, sysroot) in expected.items():
+            build = builds[label]
+            self.assertEqual(build['toolchain'], 'template_harness/harness/cmake/' + toolchain)
+            with tempfile.TemporaryDirectory() as folder:
+                root = pathlib.Path(folder, 'root')
+                (root / 'template_harness/harness/cmake').mkdir(parents=True)
+                (root / build['toolchain']).write_text('# stand-in\n', encoding='utf-8')
+
+                def failing(command, **_):
+                    return subprocess.CompletedProcess(command, 1, 'CMake Error at llvm-target.cmake:70 (message):\n'
+                                                       '  No sysroot\n', '')
+
+                def working(command, **_):
+                    directory = command[command.index('-B') + 1]
+                    os.makedirs(directory, exist_ok=True)
+                    pathlib.Path(directory, 'compile_commands.json').write_text('[]', encoding='utf-8')
+                    return subprocess.CompletedProcess(command, 0, '', '')
+                with contextlib.redirect_stdout(io.StringIO()):
+                    failed = census_builds.configure({'builds': [build]}, os.path.join(folder, 'a'), str(root), {},
+                                                     failing)[0]
+                    absent = census_builds.configure({'builds': [build]}, os.path.join(folder, 'b'), folder, {},
+                                                     working)[0]
+                    configured = census_builds.configure({'builds': [build]}, os.path.join(folder, 'c'), str(root),
+                                                         {}, working)[0]
+                for reason in (failed['reason'], absent['reason']):
+                    self.assertIn(triple, reason)
+                    self.assertIn(sysroot, reason)
+                self.assertIn('No sysroot', failed['reason'])
+                self.assertIn('does not exist', absent['reason'])
+                self.assertTrue(configured['configured'])
+                self.assertEqual(configured['reason'], '')
+
     def test_a_builds_inputs_reach_its_configure(self):
         # The macOS build names STXMAC_RUNTIMES_PREFIX in its arguments: the value is the one the
         # configure is given, not this process's (the control: unset, the build is not configured).

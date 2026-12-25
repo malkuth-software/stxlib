@@ -22,8 +22,10 @@
              "-DGUI_FORMS_OWN_RUNTIME_SOURCE=$GUI_FORMS_OWN_RUNTIME_SOURCE",
              "-DSTXLIB_LLVM_LIBC_SOURCE=$STXLIB_LLVM_LIBC_SOURCE", "-DGUI_FORMS_LIBCXX_PREFIX=$GUI_FORMS_LIBCXX_PREFIX"]},
   {"label": "freebsd-x64", "selects": ["freebsd"], "toolchain": "template_harness/harness/cmake/llvm-freebsd-x64.cmake",
-   "cmake": ["-DCMAKE_BUILD_TYPE=Debug"]},
+   "needs": "the triple x86_64-unknown-freebsd15.2 (the toolchain file sets it) and a sysroot of FreeBSD 15.2's base (lib, usr/include, usr/lib), pinned in template_harness harness/toolchain.lock [freebsd_sysroot.\"x64\"] and unpacked by harness/freebsd_sysroot.py, named by HARNESS_FREEBSD_SYSROOT or found at $GF_TOOLCHAIN/targets/freebsd-x64/sysroot",
+   "cmake": ["-DCMAKE_BUILD_TYPE=Debug", "-DHARNESS_FREEBSD_TARGET=x64"]},
   {"label": "haiku-x64", "selects": ["haiku"], "toolchain": "template_harness/harness/cmake/llvm-haiku-x64.cmake",
+   "needs": "the triple x86_64-unknown-haiku (the toolchain file sets it) and a sysroot copied from a Haiku R1/beta6 installation (/boot/system/develop/{headers,lib,tools/lib} and /boot/system/lib at the same paths), named by HARNESS_HAIKU_SYSROOT or found at $GF_TOOLCHAIN/targets/haiku-x64/sysroot; no lock pins one yet",
    "cmake": ["-DCMAKE_BUILD_TYPE=Debug"]}
  ]
 }
