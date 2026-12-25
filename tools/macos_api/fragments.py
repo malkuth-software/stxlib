@@ -214,7 +214,7 @@ class Graph:
         self.spellings: dict[tuple, tuple] = {}
         # {(file, 'include', (line, target)): M}: an include the SDK writes under `#ifndef M`, M its
         # target's include guard, that no reading shows because every one has read the target first
-        # (conditions.guarded_includes). It is part of the header all the same: written under the
+        # (conditions.unread_includes). It is part of the header all the same: written under the
         # same directive, never folded away.
         self.text_guarded: dict[tuple, str] = {}
 

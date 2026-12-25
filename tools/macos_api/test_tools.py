@@ -819,6 +819,11 @@ def without_linkage(text: str) -> str:
     return text.replace('#ifdef __cplusplus\nextern "C" {\n#endif\n', '').replace('#ifdef __cplusplus\n}\n#endif\n', '')
 
 
+def fragments_module():
+    import fragments
+    return fragments
+
+
 def preprocessed(files: dict, path: str, defined: Optional[set] = None) -> str:
     """The text a unit that includes `path` reads, with the #ifdef/#ifndef conditions on macros
     evaluated in reading order as the preprocessor does (a variant's `#if`/`#elif` takes its first
@@ -1672,6 +1677,42 @@ class TreeCompileTests(unittest.TestCase):
             self.assertEqual(generate.compile_tree(toolchain, ['arm64'], '15.4', {'include/a.h': ''},
                                                    pathlib.Path(folder) / 'tree', None, runner), [])
         self.assertEqual(commands, [])
+
+    def test_every_fragment_but_the_indirect_only_is_compiled_by_itself(self):
+        # The class: a fragment that does not stand alone as its SDK header does, reached only through
+        # an umbrella or a wrapper that includes what it lacks (IOHIDBase.h without CoreFoundation).
+        import types
+        graph = fragments_module().Graph()
+        graph.indirect = {SDK + 'Inner.h': '__OUTER_INCLUDED__'}
+        run = types.SimpleNamespace(placed={('arm64', 'c'): {SDK + 'X.h': [], SDK + 'Inner.h': [], SDK + 'Y.h': []},
+                                            ('arm64', 'plain'): {SDK + 'X.h': []}},
+                                    keep={SDK + 'X.h', SDK + 'Inner.h'}, graphs={('arm64', 'c'): graph,
+                                                                               ('arm64', 'plain'): graph})
+        found = generate.Run.fragment_languages(run)
+        # Inner.h is indirect-only (its #error refuses it alone) and Y.h is not written: neither is compiled.
+        self.assertEqual(found, {'stxmac/sdk/include/X.h': (SDK + 'X.h', {'c', 'plain'})})
+        toolchain = probes.Toolchain('/llvm/bin/clang', '/sdk', '14.0', '/llvm/bin')
+        for sdk_alone, expected in ((0, 1), (1, 0)):
+            commands = []
+
+            def runner(command):
+                commands.append(command)
+                unit = pathlib.Path(command[-1]).read_text(encoding='utf-8')
+                if '-isysroot' in command and command[command.index('-isysroot') + 1] == '/the-sdk':
+                    return sdk_alone, ''  # the SDK's own header by itself
+                if 'stxmac/sdk/include/X.h' in unit and command[command.index('-x') + 1] == 'c':
+                    return 1, "%s:2:10: error: unknown type name 'CFIndex'\n" % command[-1]
+                return 0, ''
+            with tempfile.TemporaryDirectory() as folder:
+                failures = generate.compile_tree(toolchain, ['arm64'], '15.4', {}, pathlib.Path(folder) / 'tree',
+                                                 None, runner, fragments_alone=found, sdk='/the-sdk')
+            # Reported only where the SDK's header stands alone; the control: one that does not is not
+            # held against its fragment.
+            self.assertEqual(len(failures), expected, failures)
+            if expected:
+                self.assertTrue(failures[0].startswith('arm64 <stxmac/sdk/include/X.h> alone (c): '), failures)
+            self.assertEqual(sorted(c[c.index('-x') + 1] for c in commands if '/the-sdk' not in c),
+                             ['c', 'c++'])
 
     @unittest.skipUnless(os.environ.get('STXMAC_LLVM_BIN'), 'set STXMAC_LLVM_BIN to LLVM 23.1.7 bin (the M4)')
     def test_a_fragment_that_leaves_out_its_include_fails_compiled_alone(self):
@@ -2572,7 +2613,7 @@ class FragmentTests(unittest.TestCase):
             self.assertEqual(len(graph.cases), 1)
             self.assertIn('the include of include/CoreFoundation.h at line 2', graph.cases[0])
 
-    def guarded_include_case(self, condition: str = '__MACTYPES__'):
+    def guarded_include_case(self, condition: str = '__MACTYPES__', around: Optional[tuple] = None):
         """AIFF.h writes `#ifndef __MACTYPES__` / `#include <MacTypes.h>` (line 4), and every reading
         reaches AIFF.h through Umb.h, which includes MacTypes.h first: no listing shows the include.
         (graph, files, keep)."""
@@ -2583,8 +2624,8 @@ class FragmentTests(unittest.TestCase):
         umb = (SDK + 'Umb.h', [('include', 'MacTypes.h', mactypes), ('include', 'AIFF.h', aiff)])
         sources = {SDK + 'MacTypes.h': '#ifndef __MACTYPES__\n#define __MACTYPES__\ntypedef unsigned int UInt32;\n'
                                        '#endif\n',
-                   SDK + 'AIFF.h': '#ifndef __AIFF__\n#define __AIFF__\n#ifndef %s\n#include <MacTypes.h>\n#endif\n'
-                                   'extern UInt32 aiff_size;\n#endif\n' % condition,
+                   SDK + 'AIFF.h': '#ifndef __AIFF__\n#define __AIFF__\n%s\n#include <MacTypes.h>\n%s\n'
+                                   'extern UInt32 aiff_size;\n#endif\n' % (around or ('#ifndef %s' % condition, '#endif')),
                    SDK + 'Umb.h': '#include <MacTypes.h>\n#include <AIFF.h>\n'}
         graph = self.order_case({'Umb.h': umb, 'MacTypes.h': mactypes}, ('/w/umbrella.h', [('include', 'Umb.h', umb)]),
                                 self.no_probe, sources=sources,
@@ -2614,10 +2655,29 @@ class FragmentTests(unittest.TestCase):
         # ...and the umbrella reads MacTypes.h once (the guard holds after it).
         umbrella = preprocessed(files, 'include/Umb.h')
         self.assertEqual(umbrella.count('UInt32;'), 1)
-        # The negative control: an #ifndef of a macro that is not the target's guard is no such include.
+        # The negative control: an #ifndef of a macro that is not the target's guard is not kept as
+        # written; it folds as any condition does (SOME_SETTING is undefined in every reading).
         graph, files, _ = self.guarded_include_case('SOME_SETTING')
-        self.assertNotIn('MacTypes.h', files['include/stxmac/sdk/include/AIFF.h'])
+        self.assertNotIn('SOME_SETTING', files['include/stxmac/sdk/include/AIFF.h'])
+        self.assertIn('\n#include <MacTypes.h>\n', files['include/stxmac/sdk/include/AIFF.h'])
         self.assertEqual(graph.text_guarded, {})
+
+    def test_an_include_every_reading_had_already_read_is_written_where_it_can_hold(self):
+        # IOHIDBase.h: a plain include of CoreFoundation.h, which every reading has read before, so
+        # no listing records it; the fragment alone needs it as the SDK header alone does.
+        for around, written in ((('/* plain */', '/* end */'), '\n#include <MacTypes.h>\n'),
+                                (('#if 1', '#endif'), '\n#include <MacTypes.h>\n')):
+            graph, files, _ = self.guarded_include_case(around=around)
+            self.assertEqual(graph.cases, [])
+            aiff = files['include/stxmac/sdk/include/AIFF.h']
+            self.assertIn(written, aiff, around)
+            self.assertNotIn('#ifndef __MACTYPES__\n#include', aiff)  # a plain include stays plain
+            self.assertEqual(graph.text_guarded, {})
+            alone = preprocessed(files, 'include/stxmac/sdk/include/AIFF.h')
+            self.assertLess(alone.index('UInt32;'), alone.index('aiff_size'))
+        # The negative control: under a condition that folds false the SDK header never includes it.
+        graph, files, _ = self.guarded_include_case(around=('#if 0', '#endif'))
+        self.assertNotIn('MacTypes.h', files['include/stxmac/sdk/include/AIFF.h'])
 
     # --- the SDK's own directive, read from its text --------------------------------------------------
     def no_probe(self, header, macros):
