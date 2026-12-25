@@ -3,6 +3,7 @@
    regenerate, do not edit. */
 #ifndef STXMAC_SDK_FRAMEWORKS_IOKIT_HID_IOHIDBASE_H
 #define STXMAC_SDK_FRAMEWORKS_IOKIT_HID_IOHIDBASE_H
+// stxmac not alone: read through <stxmac/sdk/frameworks/IOKit/hid/IOHIDDevice.h>, which includes it as <stxmac/sdk/frameworks/IOKit/hid/IOHIDBase.h>
 
 #include <stxmac/supplement.h>
 
