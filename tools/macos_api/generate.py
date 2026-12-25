@@ -1023,8 +1023,12 @@ class Run:
                 try:
                     forms[name] = expander.form(name)
                 except expansion.Failure as failure:
-                    self.form_failures.append('macro %s on %s %s: its expansion form fails (%s)'
-                                              % (name, variant[0], variant[1], failure))
+                    line = 'macro %s on %s %s: its expansion form fails (%s)' % (name, variant[0], variant[1], failure)
+                    if name in self.classes:
+                        # An object candidate: a failure only if it turns out no exported object.
+                        self.__dict__.setdefault('object_form_failures', {}).setdefault(name, []).append(line)
+                    else:
+                        self.form_failures.append(line)
             done = set(forms)
             while expander.support - done:
                 name = sorted(expander.support - done)[0]
@@ -1286,6 +1290,7 @@ class Run:
             if entry['kind'] == 'object' and \
                     settled_kind(entry, [values[arch].get('macro:' + name) for arch in values]) != 'object':
                 self.report.append('macro %s: no exported object; the expression form' % name)
+                self.form_failures += self.__dict__.get('object_form_failures', {}).get(name, [])
                 del self.classes[name]
 
     def select(self) -> None:
