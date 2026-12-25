@@ -826,12 +826,12 @@ class CensusTests(unittest.TestCase):
     """census.py's classes, from headers' text alone: every construct gets a class, and what fits
     none is `unclassified`."""
 
-    def rows(self, sources: dict) -> dict:
+    def rows(self, sources: dict, includes: dict = None, active: dict = None) -> dict:
         import census
         texts = {path: census.HeaderText(path, text.split('\n')) for path, text in sources.items()}
-        index = census.Index(texts, {'__x86_64__'})
+        index = census.Index(texts, {'__x86_64__'}, includes)
         found: dict = {}
-        for kind, file, line, name, detail in census.text_rows(texts, index):
+        for kind, file, line, name, detail in census.text_rows(texts, index, active):
             found.setdefault(kind, set()).add((file, line, name))
         return found
 
@@ -850,7 +850,8 @@ class CensusTests(unittest.TestCase):
         self.assertEqual(found['once-macro-shared'], {('include/b.h', 6, 'ONCE_T'), ('include/c.h', 2, 'ONCE_T')})
         self.assertEqual(found['cond-compound-config+guard'], {('include/b.h', 10, '_A_H_,__x86_64__')})
         self.assertEqual(found['undef-redefine'], {('include/b.h', 13, 'M')})
-        self.assertEqual(found['macro-multi-site-differ'], {('include/b.h', 14, 'M'), ('include/c.h', 6, 'M')})
+        self.assertEqual(found['macro-multi-site-differ-after-undef'], {('include/b.h', 14, 'M')})
+        self.assertEqual(found['macro-multi-site-differ-single-open'], {('include/c.h', 6, 'M')})
         self.assertEqual(found['pragma-once'], {('include/b.h', 1, '')})
         self.assertEqual(found['include-need-selection'], {('include/b.h', 16, '__need_size_t')})
         self.assertEqual(found['include-next'], {('include/b.h', 17, 'b.h')})
@@ -859,6 +860,86 @@ class CensusTests(unittest.TestCase):
         # The negative control: a directive no class knows is unclassified, never dropped.
         found = self.rows({SDK + 'd.h': '#assert machine(x86)\n#pragma stxmac_unknown\nint d;\n'})
         self.assertEqual(found['unclassified'], {('include/d.h', 1, '#assert'), ('include/d.h', 2, 'pragma stxmac_unknown')})
+
+    def test_every_class_has_a_rule_and_unknown_ones_none(self):
+        import census
+        found = self.rows({
+            SDK + 'a.h': '#ifndef _A_H_\n#define _A_H_\n#include <b.h>\n#endif\n',
+            SDK + 'b.h': ('#pragma once\n#ifdef _A_H_\nint after_a;\n#endif\n#ifndef ONCE_T\n#define ONCE_T\n'
+                          'typedef int once_t;\n#endif\n#if defined(_A_H_) && __x86_64__\nint both;\n#endif\n'
+                          '#pragma enumsalwaysint on\n#pragma warning(disable: 4)\n#pragma pack(push, 2)\n'),
+            SDK + 'c.h': '#ifndef ONCE_T\n#define ONCE_T\ntypedef int once_t;\n#endif\n#ifdef NOWHERE\nint n;\n#endif\n'})
+        self.assertEqual(found['pragma-no-effect'], {('include/b.h', 12, 'enumsalwaysint'), ('include/b.h', 13, 'warning')})
+        self.assertEqual(found['cond-defined-undefined'], {('include/c.h', 5, 'NOWHERE')})
+        for kind in found:
+            self.assertIsNotNone(census.rule_of(kind), kind)
+        self.assertEqual(census.rule_of('cond-compound-config+guard')[1][:3], 'F4c')
+        self.assertEqual(census.rule_of('cond-defined-cross-nested')[1][:3], 'F4b')
+        self.assertEqual(census.rule_of('cond-value-config+self')[0], 'F1')
+        # The negative control: what no rule covers stays uncovered.
+        for kind in ('unclassified', 'macro-multi-site-differ-open', 'pragma-push-pop-macro', 'diff-line-no-directive',
+                     'graph-include-unresolved', 'header-unreadable', 'decl-kind-NamespaceDecl', 'line-directive',
+                     'include-computed', 'stxmac-unknown-class'):
+            self.assertIsNone(census.rule_of(kind), kind)
+
+    def test_a_setting_is_no_once_block(self):
+        # ConditionalMacros.h's `#ifndef TYPE_LONGLONG / #define TYPE_LONGLONG 1 / #endif`, a comment
+        # and a continuation allowed; the negative control: a block with anything else is a once-block.
+        found = self.rows({SDK + 's.h': ('#ifndef TYPE_X\n/* default */\n#define TYPE_X \\\n  1\n#endif\n'
+                                         '#ifndef ONCE_Y\n#define ONCE_Y\ntypedef int y;\n#endif\n'
+                                         '#ifndef ELSE_Z\n#define ELSE_Z 1\n#else\n#define OTHER 2\n#endif\n'),
+                           SDK + 't.h': '#if TYPE_X\nint x;\n#endif\n'})
+        self.assertEqual(found['setting-default'], {('include/s.h', 1, 'TYPE_X')})
+        self.assertEqual(found['once-block'], {('include/s.h', 6, 'ONCE_Y'), ('include/s.h', 10, 'ELSE_Z')})
+        # A setting is no once-macro: a header that tests it without reaching it reads it as cross.
+        self.assertEqual(found['cond-value-cross'], {('include/t.h', 1, 'TYPE_X')})
+
+    def test_a_macro_the_headers_own_includes_define_is_fixed(self):
+        # t.h includes h.h (which always defines M) before it tests M: fixed in every order. The
+        # negative controls: u.h tests M without that include; v.h includes h.h only under a cross
+        # condition; w.h tests M before its include; x.h reaches g.h, whose M is under a cross test.
+        sources = {
+            SDK + 'h.h': '#ifndef _H_H_\n#define _H_H_\n#define M 1\n#endif\n',
+            SDK + 'g.h': '#ifdef OTHER_SET\n#define M 1\n#endif\n',
+            SDK + 'o.h': '#define OTHER_SET 1\n',
+            SDK + 't.h': '#include <h.h>\n#ifdef M\nint t;\n#endif\n',
+            SDK + 'u.h': '#ifdef M\nint u;\n#endif\n',
+            SDK + 'v.h': '#ifdef OTHER_SET\n#include <h.h>\n#endif\n#ifdef M\nint v;\n#endif\n',
+            SDK + 'w.h': '#ifdef M\nint w;\n#endif\n#include <h.h>\n',
+            SDK + 'x.h': '#include <g.h>\n#ifdef M\nint x;\n#endif\n'}
+        includes = {SDK + 't.h': {(1, SDK + 'h.h')}, SDK + 'v.h': {(2, SDK + 'h.h')},
+                    SDK + 'w.h': {(4, SDK + 'h.h')}, SDK + 'x.h': {(1, SDK + 'g.h')}}
+        found = self.rows(sources, includes)
+        self.assertEqual(found['cond-defined-self'], {('include/t.h', 2, 'M')})
+        cross = found['cond-defined-cross'] | found.get('cond-defined-cross-nested', set())
+        for header, line in (('u', 1), ('v', 4), ('w', 1), ('x', 2)):
+            self.assertIn(('include/%s.h' % header, line, 'M'), cross)
+
+    def test_multi_site_macros_by_what_decides_them(self):
+        found = self.rows({
+            # One #if chain's branches: exclusive.
+            SDK + 'n.h': '#if A_SET\n#define N 1\n#elif B_SET\n#define N 2\n#else\n#define N 3\n#endif\n',
+            # Own #ifndef: protected; the open one alone meets only protected sites.
+            SDK + 'p.h': '#ifndef P\n#define P (a)\n#endif\nint p;\n',
+            SDK + 'q.h': '#define P (b)\n',
+            # The negative control: two unprotected, different bodies.
+            SDK + 'r.h': '#define R 1\n',
+            SDK + 's.h': '#define R 2\n',
+            # Different variants only: exclusive.
+            SDK + 'x.h': '#if __x86_64__\n#define X 1\n#endif\n',
+            SDK + 'y.h': '#if __x86_64__\n#define X 2\n#endif\n#define Z 1\n',
+            SDK + 'z.h': '#if __x86_64__\n#define Z 1\n#endif\n'},
+            active={'arm64': {(SDK + 'x.h', 2), (SDK + 'r.h', 1), (SDK + 's.h', 1), (SDK + 'q.h', 1),
+                              (SDK + 'y.h', 4)},
+                    'x86_64': {(SDK + 'y.h', 2), (SDK + 'r.h', 1), (SDK + 's.h', 1), (SDK + 'q.h', 1),
+                               (SDK + 'y.h', 4), (SDK + 'z.h', 2)}})
+        self.assertEqual({item for item in found['macro-multi-site-exclusive'] if item[2] in ('N', 'X')},
+                         {('include/n.h', 2, 'N'), ('include/n.h', 4, 'N'), ('include/n.h', 6, 'N'),
+                          ('include/x.h', 2, 'X'), ('include/y.h', 2, 'X')})
+        self.assertEqual(found['macro-multi-site-differ-own-ifndef'], {('include/p.h', 2, 'P')})
+        self.assertEqual(found['macro-multi-site-differ-single-open'], {('include/q.h', 1, 'P')})
+        self.assertEqual(found['macro-multi-site-differ-open'], {('include/r.h', 1, 'R'), ('include/s.h', 1, 'R')})
+        self.assertEqual(found['macro-multi-site-same'], {('include/y.h', 4, 'Z'), ('include/z.h', 2, 'Z')})
 
     def test_include_cycles(self):
         import census
