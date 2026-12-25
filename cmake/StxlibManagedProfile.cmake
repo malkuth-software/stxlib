@@ -21,7 +21,10 @@
 # STXLIB_MANAGED_PROFILE_LTO_BACKEND (built-in form only): under LTO,
 # instrument in the LTO backend, after cross-unit inlining, instead of at
 # the end of each unit's pre-link pipeline (pass.cpp, "Which functions, and
-# when"). The linker's LTO backend must be our toolchain's.
+# when"). The linker's LTO backend must be our toolchain's, and it runs the
+# pass only when given -managed-safepoints-enable, so the target's link gets
+# it too, in the form of the linker CMake reports: /mllvm: for lld-link,
+# -mllvm for ld.lld and ld64.
 include_guard(GLOBAL)
 include(CheckCXXSourceCompiles)
 
@@ -53,6 +56,25 @@ if(NOT STXLIB_MANAGED_SAFEPOINTS_PLUGIN)
     endforeach()
 endif()
 
+# The link option that turns the pass on in the linker's LTO backend, chosen
+# by the linker CMake found (CMAKE_CXX_COMPILER_LINKER_ID and the linker's
+# name; CMake 3.29 or later reports them).
+function(_stxlib_managed_backend_link_option out)
+    set(stxlib_managed_linker_id "${CMAKE_CXX_COMPILER_LINKER_ID}")
+    get_filename_component(stxlib_managed_linker_name "${CMAKE_CXX_COMPILER_LINKER}" NAME_WE)
+    if(stxlib_managed_linker_name STREQUAL "lld-link"
+       OR (stxlib_managed_linker_id STREQUAL "LLD" AND CMAKE_CXX_COMPILER_LINKER_FRONTEND_VARIANT STREQUAL "MSVC"))
+        set(${out} "LINKER:/mllvm:-managed-safepoints-enable" PARENT_SCOPE)
+    elseif(stxlib_managed_linker_id STREQUAL "LLD" OR stxlib_managed_linker_id STREQUAL "AppleClang")
+        set(${out} "LINKER:-mllvm,-managed-safepoints-enable" PARENT_SCOPE)
+    else()
+        message(FATAL_ERROR "STXLIB_MANAGED_PROFILE_LTO_BACKEND: the LTO backend must be our toolchain's (lld or "
+                            "lld-link) or ld64, and CMake reports the linker as '${stxlib_managed_linker_id}' "
+                            "(${CMAKE_CXX_COMPILER_LINKER}); without the switch the backend would leave the "
+                            "content uninstrumented. Link with lld, or turn the option off.")
+    endif()
+endfunction()
+
 function(stxlib_managed_profile target)
     if(NOT TARGET ${target})
         message(FATAL_ERROR "stxlib_managed_profile: no target ${target}")
@@ -61,6 +83,10 @@ function(stxlib_managed_profile target)
         target_compile_options(${target} PRIVATE "SHELL:-mllvm -managed-safepoints-enable")
         if(STXLIB_MANAGED_PROFILE_LTO_BACKEND)
             target_compile_options(${target} PRIVATE "SHELL:-mllvm -managed-safepoints-lto=backend")
+            # PUBLIC: a library's objects reach the LTO backend at its
+            # consumer's link.
+            _stxlib_managed_backend_link_option(stxlib_managed_link_option)
+            target_link_options(${target} PUBLIC "${stxlib_managed_link_option}")
         endif()
         target_compile_definitions(${target} PRIVATE STXLIB_MANAGED_PROFILE=1)
         return()

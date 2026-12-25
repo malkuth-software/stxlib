@@ -48,8 +48,9 @@ enum class Form { plugin, built_in };
 
 // Registers both passes at their extension points (the start of every
 // pipeline, the end of every unit's and pre-link pipeline and of ThinLTO's
-// backend, the end of full LTO), and their names
-// (stxlib-managed-boundaries, stxlib-managed-safepoints) for -passes=.
+// backend, the end of full LTO; the built-in form only under
+// -managed-safepoints-enable), and their names (stxlib-managed-boundaries,
+// stxlib-managed-safepoints) for -passes= and printed pipelines.
 void register_passes(llvm::PassBuilder& builder, Form form);
 
 } // namespace stxlib_managed
