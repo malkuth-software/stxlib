@@ -6,6 +6,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import shutil
 import stat
 import subprocess
@@ -735,6 +736,39 @@ add_library(a ${sources})
             contexts = cmake.contexts(os.path.join(root, name))
             self.assertTrue(any(census_builds.Classifier.selects(traced[0], words) for words in contexts), name)
             self.assertFalse(any(census_builds.Classifier.selects(linux, words) for words in contexts), name)
+
+    def test_every_backend_the_audio_stream_names_is_in_its_familys_build(self):
+        # src/audio/stream.cpp makes each host's backend under its host macro; the file defining it
+        # must be in that family's sources (audio_haiku.cpp was in none, so a Haiku link lacked it).
+        import census_builds
+        root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        families = {'__HAIKU__': 'haiku', '__FreeBSD__': 'freebsd', '__APPLE__': 'macos', '__linux__': 'glibc',
+                    '_WIN32': 'windows', '__EMSCRIPTEN__': 'emscripten'}
+        stream = pathlib.Path(root, 'src/audio/stream.cpp').read_text(encoding='utf-8')
+        made = {}
+        for macro, body in re.findall(r'#if defined\((\w+)\)[^\n]*\n(.*?)#endif', stream, re.DOTALL):
+            for function in re.findall(r'return (make_\w+_backend)\(\)', body):
+                made[function] = families[macro]
+        self.assertIn('make_haiku_backend', made)
+        cmake = census_builds.CMakeText(root, census_builds.cmake_files(root))
+
+        def named_for(function, family, text):
+            definers = [path for path in pathlib.Path(root, 'src').rglob('*.cpp')
+                        if re.search(r'\b%s\(\) noexcept \{' % function, path.read_text(encoding='utf-8',
+                                                                                         errors='replace'))]
+            return bool(definers) and all(any(family in {word.lower() for word in words}
+                                              for words in text.contexts(str(path))) for path in definers)
+        for function, family in sorted(made.items()):
+            self.assertTrue(named_for(function, family, cmake), function)
+        # The control: with the Haiku branch gone from the CMake text, its backend is named for no family.
+        top = pathlib.Path(root, 'CMakeLists.txt').read_text(encoding='utf-8')
+        cut = top.replace('    list(APPEND STXLIB_AUDIO_SOURCES src/hosted/haiku/audio_haiku.cpp)\n', '')
+        self.assertNotEqual(cut, top)
+        with tempfile.TemporaryDirectory() as folder:
+            pathlib.Path(folder, 'CMakeLists.txt').write_text(cut, encoding='utf-8')
+            without = census_builds.CMakeText(root, [os.path.join(folder, 'CMakeLists.txt')])
+            without.root = os.path.realpath(root)
+            self.assertFalse(named_for('make_haiku_backend', 'haiku', without))
 
     def test_freebsd_and_haiku_say_what_their_toolchains_need(self):
         # Their toolchain files are template_harness's (at the commit harness.lock pins); what a
