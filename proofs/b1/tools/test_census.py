@@ -243,8 +243,11 @@ class BuildFlagsTests(unittest.TestCase):
     def test_the_plan_and_the_flags(self):
         with tempfile.TemporaryDirectory() as folder:
             root, database, reach = self.tree(folder)
-            databases = census.load_databases([f'linux-x64={database}', f'missing={folder}/absent.json'])
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):  # the report of the absent one stays in the test
+                databases = census.load_databases([f'linux-x64={database}', f'missing={folder}/absent.json'])
             self.assertEqual([label for label, _ in databases], ['linux-x64'])
+            self.assertIn('absent.json (missing): that build was not configured', printed.getvalue())
             plan = census.BuildPlan(databases, 'clang++-23', reach)
             real = lambda name: os.path.realpath(root / name)  # noqa: E731
             source, why = plan.entry_for(root / 'src/a.cpp')
@@ -261,6 +264,24 @@ class BuildFlagsTests(unittest.TestCase):
                              (None, 'no configured build compiles it (configured: linux-x64)'))
             self.assertEqual(plan.entry_for(root / 'src/b.hpp'),
                              (None, 'no configured build compiles a source that includes it (configured: linux-x64)'))
+            # A header no source reaches is compiled by itself with an entry whose include path holds
+            # it (a public header only a test's add_test command compiles); the control: b.hpp is
+            # under src/, which no entry's include path names.
+            (root / 'generated').mkdir(exist_ok=True)
+            (root / 'generated/only_tests.hpp').write_text('int t;\n', encoding='utf-8')
+            self.assertEqual(plan.alone_entry(root / 'generated/only_tests.hpp').label, 'linux-x64')
+            self.assertIsNone(plan.alone_entry(root / 'src/b.hpp'))
+            # A settings variant's database adds only the files its build's own lacks.
+            variant = pathlib.Path(folder, 'variant.json')
+            variant.write_text(json.dumps([{'directory': str(root), 'file': 'src/a.cpp', 'arguments':
+                                            ['clang++', '-DVARIANT=1', '-c', 'src/a.cpp']},
+                                           {'directory': str(root), 'file': 'src/c.cpp', 'arguments':
+                                            ['clang++', '-DVARIANT=1', '-c', 'src/c.cpp']}]), encoding='utf-8')
+            both = census.BuildPlan(census.load_databases([f'linux-x64={database}', f'linux-x64+settings1={variant}']),
+                                    'clang++-23', reach, variants={'linux-x64+settings1'})
+            self.assertEqual(both.entry_for(root / 'src/c.cpp')[0].label, 'linux-x64+settings1')
+            self.assertEqual(both.entry_for(root / 'src/a.cpp')[0].label, 'linux-x64')
+            self.assertEqual(both.labels, ['linux-x64'])
             web = census.Entry('web', {'directory': str(root), 'file': 'src/c.cpp',
                                        'arguments': ['/emsdk/upstream/emscripten/em++', '-c', 'src/c.cpp']})
             self.assertEqual(web.compiler('clang++-23'), '/emsdk/upstream/emscripten/em++')
@@ -313,6 +334,16 @@ class BuildFlagsTests(unittest.TestCase):
             self.assertEqual(plan.entry_for(root / 'src/shared.hpp')[0].file, os.path.realpath(root / 'src/x.cpp'))
             # The control: a header behind a false condition is not reached.
             self.assertIsNone(plan.entry_for(root / 'src/b.hpp')[0])
+            # A tree directory added as a system one (STXlib's math.h, SYSTEM BEFORE) is reached too.
+            (root / 'system').mkdir()
+            (root / 'system/sys_math.h').write_text('int m;\n', encoding='utf-8')
+            (root / 'src/x.cpp').write_text('#include <sys_math.h>\n', encoding='utf-8')
+            entries = json.loads(database.read_text(encoding='utf-8'))
+            for item in entries:
+                item['arguments'][1:1] = ['-isystem', str(root / 'system')]
+            database.write_text(json.dumps(entries), encoding='utf-8')
+            plan = census.BuildPlan(census.load_databases([f'linux-x64={database}']), clang)
+            self.assertEqual(plan.entry_for(root / 'system/sys_math.h')[0].file, os.path.realpath(root / 'src/x.cpp'))
 
 
 # A stand-in for clang that fails one unit: answers -print-resource-dir, prints a minimal AST, and
@@ -347,11 +378,23 @@ if(STXLIB_ODD)
     endif()
     add_subdirectory(src/win)
 endif()
+check_cxx_compiler_flag(-fstx-trace HAVE_TRACE)
+if(HAVE_TRACE)
+    list(APPEND sources src/traced.cpp)
+endif()
+set(odd_dir "${CMAKE_CURRENT_SOURCE_DIR}/src/one")
+set(odd_dir "${CMAKE_CURRENT_SOURCE_DIR}/src/two")
+list(APPEND sources "${odd_dir}/twice.cpp")
 """
 
     def tree(self, folder: str) -> pathlib.Path:
         root = pathlib.Path(folder, 'tree')
-        files = {'CMakeLists.txt': self.CMAKE, 'src/win/CMakeLists.txt': 'add_library(w STATIC w.cpp)\n',
+        files = {'CMakeLists.txt': self.CMAKE,
+                 'src/win/CMakeLists.txt': ('add_library(w STATIC w.cpp)\nget_filename_component(shared_dir '
+                                            '"${CMAKE_CURRENT_SOURCE_DIR}/../shared" ABSOLUTE)\n'
+                                            'target_sources(w PRIVATE "${shared_dir}/w_shared.cpp")\n'),
+                 'src/shared/w_shared.cpp': 'int ws;\n', 'src/traced.cpp': 'int tr;\n', 'src/one/twice.cpp': 'int o;\n',
+                 'src/two/twice.cpp': 'int t;\n',
                  'src/win/w.cpp': 'int w;\n', 'src/hosted/freebsd/x.cpp': '#include "x.hpp"\nint x;\n',
                  'src/hosted/freebsd/x.hpp': 'int y;\n', 'src/a.cpp': 'int a;\n', 'src/broken_linux.cpp': 'int b;\n',
                  'src/missing_linux.cpp': 'int m;\n', 'src/dead.cpp': 'int d;\n'}
@@ -395,7 +438,10 @@ endif()
             results, arguments = self.census(folder, root)
             for name, build, words in (('src/hosted/freebsd/x.cpp', 'freebsd-x64', 'llvm-freebsd-x64.cmake'),
                                        ('src/hosted/freebsd/x.hpp', 'freebsd-x64', 'llvm-freebsd-x64.cmake'),
-                                       ('src/win/w.cpp', 'windows-x64-msvc-own', 'GUI_FORMS_OWN_RUNTIME_SOURCE')):
+                                       ('src/win/w.cpp', 'windows-x64-msvc-own', 'GUI_FORMS_OWN_RUNTIME_SOURCE'),
+                                       # Named through a variable its file sets to one path.
+                                       ('src/shared/w_shared.cpp', 'windows-x64-msvc-own',
+                                        'GUI_FORMS_OWN_RUNTIME_SOURCE')):
                 self.assertEqual(results[name].get('builds'), [build], results[name])
                 self.assertIn(words, results[name]['not_configurable'])
                 self.assertIn('not configurable here: ', census.summary_line(results[name]))
@@ -406,11 +452,20 @@ endif()
             self.assertNotIn('not_configurable', results['src/broken_linux.cpp'])
             self.assertIn('no configured build compiles it', results['src/missing_linux.cpp']['error'])
             self.assertIn('no configured build compiles it', results['src/dead.cpp']['error'])
+            # Why: where CMake names it and under what, a check's own words included; or nothing.
+            self.assertIn('no CMake file names it', results['src/dead.cpp']['error'])
+            self.assertIn('named at CMakeLists.txt:5 under CMAKE_SYSTEM_NAME STREQUAL "Linux"',
+                          results['src/missing_linux.cpp']['error'])
+            self.assertIn('HAVE_TRACE: check_cxx_compiler_flag(-fstx-trace)', results['src/traced.cpp']['error'])
+            # The control: a variable set to two paths names no file, and both stay unexplained.
+            for name in ('src/one/twice.cpp', 'src/two/twice.cpp'):
+                self.assertIn('no CMake file names it', results[name]['error'])
             unconfigurable = [result for result in results.values() if 'not_configurable' in result]
             failed = [result for result in results.values()
                       if not census.censused(result) and 'not_configurable' not in result]
             self.assertEqual(sorted(result['file'] for result in failed),
-                             ['src/broken_linux.cpp', 'src/dead.cpp', 'src/missing_linux.cpp'])
+                             ['src/broken_linux.cpp', 'src/dead.cpp', 'src/missing_linux.cpp', 'src/one/twice.cpp',
+                              'src/traced.cpp', 'src/two/twice.cpp'])
             printed = io.StringIO()
             with contextlib.redirect_stdout(printed):
                 self.assertEqual(census.finish(failed, arguments, unconfigurable), 1)
@@ -418,7 +473,7 @@ endif()
                 self.assertEqual(census.finish([], arguments, unconfigurable), 0)
             self.assertIn('not configurable here: src/win/w.cpp: windows-x64-msvc-own: GUI_FORMS_OWN_RUNTIME_SOURCE '
                           'is not set', printed.getvalue())
-            self.assertIn('not configurable here (3): ', printed.getvalue())
+            self.assertIn('not configurable here (4): ', printed.getvalue())
             # The class comes from the configure results: with the FreeBSD build configured (its
             # database compiles nothing), its file is an error again.
             builds = json.loads(pathlib.Path(folder, 'builds.json').read_text(encoding='utf-8'))
@@ -456,6 +511,94 @@ endif()
             written = json.loads(pathlib.Path(folder, 'out', 'builds.json').read_text(encoding='utf-8'))
             self.assertEqual(written, results)
 
+    SETTINGS = """option(WITH_FEATURE "a feature's sources" OFF)
+option(WITH_BROKEN "a setting that refuses this target" OFF)
+option(WITH_FLAGS "flags only" OFF)
+set(BACKEND native CACHE STRING "the backend")
+set_property(CACHE BACKEND PROPERTY STRINGS native host other also_host)
+set(sources src/a.cpp)
+if(WITH_FEATURE)
+    list(APPEND sources src/feature.cpp)
+endif()
+if(WITH_BROKEN)
+    message(FATAL_ERROR "not for this target")
+    list(APPEND sources src/broken.cpp)
+endif()
+if(WITH_FLAGS)
+    add_compile_options(-DFLAGS)
+endif()
+if(BACKEND STREQUAL "host" OR BACKEND STREQUAL "also_host")
+    list(APPEND sources src/host.cpp)
+elseif(BACKEND STREQUAL "other")
+    list(APPEND sources src/other.cpp)
+else()
+    list(APPEND sources src/native.cpp)
+endif()
+add_library(a ${sources})
+"""
+
+    def test_each_setting_that_selects_a_source_gets_a_configure(self):
+        # The class: sources behind an option() or a cache entry's value that no configured build
+        # takes (the exception and trace runtimes, wasmfs, the host allocator), read from CMake.
+        import census_builds
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder, 'tree')
+            for relative in ('src/a.cpp', 'src/feature.cpp', 'src/broken.cpp', 'src/host.cpp', 'src/other.cpp',
+                             'src/native.cpp'):
+                (root / relative).parent.mkdir(parents=True, exist_ok=True)
+                (root / relative).write_text('int x;\n', encoding='utf-8')
+            (root / 'CMakeLists.txt').write_text(self.SETTINGS, encoding='utf-8')
+            commands = []
+
+            def run(command, **_):
+                commands.append(command)
+                given = dict(argument[2:].split('=', 1) for argument in command if argument.startswith('-D'))
+                if given.get('WITH_BROKEN') == 'ON':
+                    return subprocess.CompletedProcess(command, 1, 'CMake Error at CMakeLists.txt:11 (message):\n'
+                                                       '  not for this target\n', '')
+                backend = given.get('BACKEND', 'native')
+                names = ['a.cpp', {'host': 'host.cpp', 'also_host': 'host.cpp', 'other': 'other.cpp'}.get(backend,
+                                                                                                         'native.cpp')]
+                if given.get('WITH_FEATURE') == 'ON':
+                    names.append('feature.cpp')
+                directory = command[command.index('-B') + 1]
+                os.makedirs(directory, exist_ok=True)
+                pathlib.Path(directory, 'compile_commands.json').write_text(json.dumps(
+                    [{'directory': str(root), 'file': f'src/{name}', 'arguments': ['clang++', '-c', f'src/{name}']}
+                     for name in names]), encoding='utf-8')
+                pathlib.Path(directory, 'CMakeCache.txt').write_text(
+                    f'BACKEND:STRING={backend}\nWITH_FEATURE:BOOL={given.get("WITH_FEATURE", "OFF")}\n'
+                    f'WITH_BROKEN:BOOL=OFF\nWITH_FLAGS:BOOL=OFF\n', encoding='utf-8')
+                return subprocess.CompletedProcess(command, 0, '', '')
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                results = census_builds.configure({'builds': [{'label': 'linux-x64', 'selects': ['linux']}]},
+                                                  os.path.join(folder, 'out'), str(root), {}, run)
+            compiled = set()
+            for result in results:
+                if result['configured']:
+                    compiled |= {os.path.basename(path) for path in census_builds.database_files(result['database'])}
+            # Every source a setting selects is in some configured database but the refused one, whose
+            # variant was split until the refusing setting stood alone.
+            self.assertEqual(compiled, {'a.cpp', 'native.cpp', 'feature.cpp', 'host.cpp', 'other.cpp'})
+            failed = [result for result in results if not result['configured']]
+            self.assertTrue(failed and all(result['variant_of'] == 'linux-x64' for result in failed))
+            self.assertIn({'WITH_BROKEN': 'ON'}, [result['settings'] for result in failed])
+            given = [dict(argument[2:].split('=', 1) for argument in command if argument.startswith('-D'))
+                     for command in commands]
+            # The controls: a setting that selects no source (WITH_FLAGS), the build's own value
+            # (native), and a second value selecting the same files (also_host) get no configure.
+            self.assertFalse(any('WITH_FLAGS' in item for item in given))
+            backends = sorted({item['BACKEND'] for item in given if 'BACKEND' in item})
+            self.assertNotIn('native', backends)
+            self.assertEqual(len(backends), 2, backends)  # host or also_host (one of the two), and other
+            self.assertIn('other', backends)
+            # The census reads a variant's database for the files the build's own lacks, and a
+            # variant that did not configure makes nothing "not configurable here".
+            classifier = census_builds.Classifier(str(root), results, [], census_builds.CMakeText(
+                str(root), [str(root / 'CMakeLists.txt')]))
+            self.assertEqual([build['label'] for build in classifier.failed], [])
+
     def test_the_windows_startup_is_configured_as_its_own_project(self):
         # windows_msvc_startup is built by src/hosted/windows/own_runtime in the toolchain's
         # bootstrap: configured from that directory with the inputs it names; the control, without
@@ -488,7 +631,7 @@ endif()
             self.assertIn('-DGUI_FORMS_OWN_RUNTIME_SOURCE=' + root, command)
             self.assertIn('-DGUI_FORMS_LIBCXX_PREFIX=/libcxx/windows', command)
             self.assertTrue(os.path.isfile(os.path.join(root, 'src/hosted/windows/own_runtime/CMakeLists.txt')))
-            self.assertEqual(len(commands), 1)
+            self.assertEqual(len([c for c in commands if '+settings' not in c[c.index('-B') + 1]]), 1)
             self.assertFalse(missing[0]['configured'])
             self.assertIn('GUI_FORMS_LIBCXX_PREFIX is not set (libc++ for the MSVC target', missing[0]['reason'])
 
@@ -559,7 +702,7 @@ endif()
             self.assertTrue(given[0]['configured'], given)
             self.assertIn('-DSTXMAC_RUNTIMES_PREFIX=/runtimes/macos', commands[0])
             self.assertTrue(any(argument.endswith('cmake/macos-from-linux.cmake') for argument in commands[0]))
-            self.assertEqual(len(commands), 1)
+            self.assertEqual(len([c for c in commands if '+settings' not in c[c.index('-B') + 1]]), 1)
             self.assertFalse(missing[0]['configured'])
             self.assertIn('STXMAC_RUNTIMES_PREFIX is not set', missing[0]['reason'])
 

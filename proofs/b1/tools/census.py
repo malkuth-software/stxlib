@@ -1367,9 +1367,11 @@ def load_databases(specifications):
 
 
 def dependencies(entry, census_clang):
-    """The files the entry's preprocessing reaches (clang -MM -MG), as real
-    paths; empty when its preprocessor cannot run."""
-    command = [entry.compiler(census_clang), *entry.flags(entry.file), '-MM', '-MG', entry.file]
+    """The files the entry's preprocessing reaches (clang -M -MG), as real
+    paths; empty when its preprocessor cannot run. -M, not -MM: a tree
+    directory the build adds as a system one (src/hosted/c_library/include,
+    SYSTEM BEFORE) holds headers too."""
+    command = [entry.compiler(census_clang), *entry.flags(entry.file), '-M', '-MG', entry.file]
     try:
         result = subprocess.run(command, capture_output=True, text=True, check=False, cwd=entry.directory,
                                 timeout=300)
@@ -1390,9 +1392,15 @@ class BuildPlan:
     database's that has one), a header the first entry whose preprocessing
     reaches it, the entry of the header's own .cpp before any other."""
 
-    def __init__(self, databases, census_clang, reach=None):
+    def __init__(self, databases, census_clang, reach=None, variants=None):
         reach = reach or dependencies
-        self.labels = [label for label, _ in databases]
+        # A settings variant's database is read for the files its build's own lacks: the rest it
+        # compiles as its build does.
+        own = {entry.file for label, entries in databases if label not in (variants or {}) for entry in entries}
+        databases = [(label, [entry for entry in entries if label not in (variants or {}) or entry.file not in own])
+                     for label, entries in databases]
+        self.labels = [label for label, _ in databases if label not in (variants or {})]
+        self.entries = [entry for _, entries in databases for entry in entries]
         self.sources = {}
         for _, entries in databases:
             for entry in entries:
@@ -1421,6 +1429,26 @@ class BuildPlan:
         own = [entry for entry in reaching if os.path.splitext(entry.file)[0] == stem]
         return (own or reaching)[0], None
 
+    def alone_entry(self, path):
+        """For a header no configured source reaches (a public header only a test's add_test
+        command compiles): the first entry whose include path holds it, to compile it by itself
+        with; None when none does."""
+        path = os.path.realpath(path)
+        for entry in self.entries:
+            arguments = entry.arguments
+            for index, argument in enumerate(arguments):
+                folder = None
+                for option in ('-I', '-isystem', '-iquote', '-idirafter'):
+                    if argument == option and index + 1 < len(arguments):
+                        folder = arguments[index + 1]
+                    elif argument.startswith(option) and len(argument) > len(option) and option == '-I':
+                        folder = argument[2:]
+                if folder:
+                    folder = os.path.realpath(os.path.join(entry.directory, folder))
+                    if path.startswith(folder.rstrip('/') + '/'):
+                        return entry
+        return None
+
 
 def census_tree(sources, arguments):
     root = sources.root(SOURCE_KEY[0])
@@ -1438,9 +1466,12 @@ def census_tree(sources, arguments):
         builds = census_builds.load_builds(arguments.builds)
         specifications = [f'{build["label"]}={build["database"]}' for build in builds if build.get('configured')] + \
             specifications
+        variants = {build['label'] for build in builds if build.get('variant_of')}
         classifier = census_builds.Classifier(root, builds, tree_files(root, exclude))
+    else:
+        variants = set()
     if specifications or classifier is not None:
-        plan = BuildPlan(load_databases(specifications), arguments.clang)
+        plan = BuildPlan(load_databases(specifications), arguments.clang, variants=variants)
     for relative in tree_files(root, exclude):
         with open(os.path.join(root, relative), 'r', encoding='utf-8', errors='surrogateescape') as handle:
             body = handle.read()
@@ -1473,8 +1504,14 @@ def census_tree(sources, arguments):
                                     'not_configurable': census_builds.reason_text(reasons),
                                     'builds': [build['label'] for build in reasons]})
                     continue
-                results.append({'row': identifier, 'error': why, 'file': relative, 'first_error': ''})
-                continue
+                entry = plan.alone_entry(os.path.join(root, relative)) if relative.endswith(HEADER_SUFFIXES) else None
+                if entry is None:
+                    if classifier is not None:
+                        # Where CMake names it and under what (a check no compiler here passes, a
+                        # setting no variant took), or that nothing names it.
+                        why += '; ' + classifier.cmake.why(os.path.join(root, relative))
+                    results.append({'row': identifier, 'error': why, 'file': relative, 'first_error': ''})
+                    continue
             includes = []
             flags = entry.flags(os.path.realpath(os.path.join(root, relative)))
             compiler, cwd, build = entry.compiler(arguments.clang), entry.directory, entry.label
