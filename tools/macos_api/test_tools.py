@@ -822,6 +822,51 @@ def preprocessed(files: dict, path: str, defined: Optional[set] = None) -> str:
     return '\n'.join(out + ['= %s' % text for name, text in sorted(values.items())])
 
 
+class CensusTests(unittest.TestCase):
+    """census.py's classes, from headers' text alone: every construct gets a class, and what fits
+    none is `unclassified`."""
+
+    def rows(self, sources: dict) -> dict:
+        import census
+        texts = {path: census.HeaderText(path, text.split('\n')) for path, text in sources.items()}
+        index = census.Index(texts, {'__x86_64__'})
+        found: dict = {}
+        for kind, file, line, name, detail in census.text_rows(texts, index):
+            found.setdefault(kind, set()).add((file, line, name))
+        return found
+
+    def test_each_construct_gets_its_class(self):
+        clang = '/toolchain/lib/clang/23/include/'
+        found = self.rows({
+            SDK + 'a.h': '#ifndef _A_H_\n#define _A_H_\n#include <b.h>\n#endif\n',
+            SDK + 'b.h': ('#pragma once\nint b;\n#ifdef _A_H_\nint after_a;\n#endif\n#ifndef ONCE_T\n#define ONCE_T\n'
+                          'typedef int once_t;\n#endif\n#if defined(_A_H_) && __x86_64__\nint both;\n#endif\n'
+                          '#undef M\n#define M 2\n#define __need_size_t\n#include <stddef.h>\n#include_next <b.h>\n'),
+            SDK + 'c.h': 'int c;\n#ifndef ONCE_T\n#define ONCE_T\ntypedef int once_t;\n#endif\n#define M 1\n',
+            clang + 'stddef.h': '#if defined(__need_size_t)\ntypedef unsigned long size_t;\n#endif\n'})
+        self.assertEqual(found['include-guard'], {('include/a.h', 1, '_A_H_')})
+        self.assertEqual(found['guard-tested-elsewhere'], {('include/a.h', 1, '_A_H_')})
+        self.assertEqual(found['cond-defined-guard'], {('include/b.h', 3, '_A_H_')})
+        self.assertEqual(found['once-macro-shared'], {('include/b.h', 6, 'ONCE_T'), ('include/c.h', 2, 'ONCE_T')})
+        self.assertEqual(found['cond-compound-config+guard'], {('include/b.h', 10, '_A_H_,__x86_64__')})
+        self.assertEqual(found['undef-redefine'], {('include/b.h', 13, 'M')})
+        self.assertEqual(found['macro-multi-site-differ'], {('include/b.h', 14, 'M'), ('include/c.h', 6, 'M')})
+        self.assertEqual(found['pragma-once'], {('include/b.h', 1, '')})
+        self.assertEqual(found['include-need-selection'], {('include/b.h', 16, '__need_size_t')})
+        self.assertEqual(found['include-next'], {('include/b.h', 17, 'b.h')})
+        self.assertEqual(found['resource-need-selection'], {('stddef.h', 1, '__need_size_t')})
+        self.assertNotIn('unclassified', found)
+        # The negative control: a directive no class knows is unclassified, never dropped.
+        found = self.rows({SDK + 'd.h': '#assert machine(x86)\n#pragma stxmac_unknown\nint d;\n'})
+        self.assertEqual(found['unclassified'], {('include/d.h', 1, '#assert'), ('include/d.h', 2, 'pragma stxmac_unknown')})
+
+    def test_include_cycles(self):
+        import census
+        rows = census.cycle_rows({SDK + 'a.h': {SDK + 'b.h'}, SDK + 'b.h': {SDK + 'a.h'}, SDK + 'c.h': {SDK + 'a.h'}})
+        self.assertEqual(sorted((row[0], row[1]) for row in rows), [('include-cycle', 'include/a.h'),
+                                                                    ('include-cycle', 'include/b.h')])
+
+
 class FragmentTests(unittest.TestCase):
     def graphs(self, trees: dict) -> dict:
         import fragments

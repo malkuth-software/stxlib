@@ -88,6 +88,9 @@ class Toolchain:
                  '-Wno-everything', '-ferror-limit=0']
         if language == 'objc':
             flags = ['-x', 'objective-c++', '-std=gnu++20', '-fobjc-arc'] + flags
+        elif language == 'c':
+            # C, for the census (census.py) only: the SDK read as a C unit reads it.
+            flags = ['-x', 'c', '-std=gnu17'] + [flag for flag in flags if flag != '-nostdinc++']
         else:
             flags = ['-x', 'c++', '-std=gnu++20'] + flags
         return flags
