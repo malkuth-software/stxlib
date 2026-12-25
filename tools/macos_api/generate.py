@@ -220,6 +220,13 @@ FORMS = {
                              'record': 'struct __darwin_pthread_handler_rec'},
     # Written with pthread_cleanup_push, whose block holds both.
     'pthread_cleanup_pop': {'family': 'cleanup-close'},
+    # Beyond roots.txt (Q9): written wherever an emitted SDK header defines them. `minmax` by the
+    # order its result keeps and how often it evaluates the argument it yields; `null` by the null
+    # pointer its value is and, in C++, whether its type is nullptr's.
+    'MIN': {'family': 'minmax', 'operator': '<', 'beyond_roots': True},
+    'MAX': {'family': 'minmax', 'operator': '>', 'beyond_roots': True},
+    'nil': {'family': 'null', 'beyond_roots': True},
+    'Nil': {'family': 'null', 'beyond_roots': True},
 }
 # The format and argument every oslog probe logs with, and the format the section probe logs.
 LOG_SAMPLE = ('"stxmac %d"', '7')
@@ -482,6 +489,17 @@ class Run:
         self.condition_values: dict[tuple, dict] = {}
         self.census_document: dict = {}
         self.coverage_failures: list[str] = []
+        # Q9: the SDK macros of the emitted headers beyond roots.txt that we classify and write
+        # where they have a form of ours; and the macros our sources name that have none (failures).
+        self.extra_macros: set = set()
+        self.form_failures: list[str] = []
+        self.macro_info: dict = {}
+        self.predefined: set = set()
+        self.macro_declared: set = set()
+
+    def wants_form(self, name: str) -> bool:
+        """Whether a FORMS entry is written: our sources name it, or it goes beyond roots.txt (Q9)."""
+        return name in FORMS and (name in self.tokens or bool(FORMS[name].get('beyond_roots')))
 
     @property
     def link_flags(self) -> list:
@@ -797,11 +815,17 @@ class Run:
             for name, info in probes.macro_names(self.toolchain, arch, self.umbrella, self.work).items():
                 self.macro_info.setdefault(name, info)
         predefined = probes.predefined_macros(self.toolchain, self.pin['architectures'])
-        for name in sorted(self.tokens & set(self.macro_info) - predefined - set(FORMS) - declared):
+        self.predefined = predefined
+        self.macro_declared = declared
+        # Q9: every SDK macro the headers we emit define, beyond roots.txt, is classified too; one
+        # with a form of ours is written at its sites (emit), one without is a report line.
+        self.extra_macros = self.emitted_header_macros() - self.tokens - predefined - declared - set(FORMS)
+        asked = self.tokens | self.extra_macros
+        for name in sorted(asked & set(self.macro_info) - predefined - set(FORMS) - declared):
             if self.macro_info[name]['function_like'] and model_module.domain_of(self.macro_info[name]['file']) != 'resource':
                 self.report.append('macro %s: function-like, and FORMS has none of ours' % name)
         candidates = sorted(name for name, info in self.macro_info.items()
-                            if name in self.tokens and name not in predefined and not info['function_like'] and name not in declared
+                            if name in asked and name not in predefined and not info['function_like'] and name not in declared
                             and model_module.domain_of(info['file']) != 'resource' and name not in FORMS)
         typed, types, strings, aliases, lvalues = self.classify_candidates(candidates)
         work = self.work
@@ -878,6 +902,29 @@ class Run:
             self.classes[name] = {'domain': model_module.domain_of(self.macro_info[name]['file']),
                                   'kind': 'member', 'record': '%s %s' % (record.tag, record.name),
                                   'record_name': record.name, 'type': '', 'canonical': ''}
+
+    def emitted_header_macros(self) -> set:
+        """The macros the SDK headers we emit define (Q9): the headers that hold a site of what the
+        roots select, read in any variant; less the macros their structure writes (include guards,
+        once-macros and __need_ selections, which conditions.py places)."""
+        names: set = set()
+        for variant, built in self.models.items():
+            selection = model_module.select(built, self.tokens)
+            chosen = {'typedef': selection.typedefs, 'record': selection.records, 'fwd-tag': selection.records,
+                      'enum': selection.enums, 'fwd-enum': selection.enums, 'function': selection.functions,
+                      'variable': selection.variables}
+            files = {entry[0] for (kind, key), entries in built.sites.items() if key in chosen.get(kind, ())
+                     for entry in entries}
+            files |= {entry[0] for (kind, key), entries in built.objc_nodes.items()
+                      if key in {'class': selection.classes, 'protocol': selection.protocols}.get(kind, ())
+                      for entry in entries}
+            graph = self.graphs[variant]
+            structural = set(graph.guards.values()) | {macro for _, macro in graph.once}
+            for file in files:
+                for _, name, _ in graph.defines.get(file, []):
+                    if name not in structural and not name.startswith('__need_'):
+                        names.add(name)
+        return names
 
     def classify_candidates(self, candidates: list) -> tuple:
         """(typed, types, strings, aliases, lvalues) of the candidate macros, each classified on the
@@ -1027,7 +1074,8 @@ class Run:
             differ = len({site[2] for site in block.sites}) > 1
             for file, line, digest in [site[:3] for site in block.sites]:
                 text, deps = block.text, None
-                if differ and digest != final.get(block.name):
+                if differ and digest != final.get(block.name) and not FORMS.get(block.name, {}).get('beyond_roots'):
+                    # (A form beyond roots.txt (Q9) is ours at every site: never the SDK's body.)
                     parameters, body = graph.bodies.get(digest, ('', ''))
                     text = ('#define %s%s %s' % (block.name, parameters, body)).rstrip()
                     deps = set()
@@ -1071,6 +1119,10 @@ class Run:
         for arch in self.pin['architectures']:
             values = self.facts[arch]['values']
             for name, entry in self.classes.items():
+                if name in self.extra_macros:
+                    # Q9's macros select nothing of their own: one whose form needs a declaration
+                    # nothing else selects is a report line (emit).
+                    continue
                 value = values.get('macro:' + name)
                 if entry['kind'] in ('alias', 'pointer', 'object') and value and value[0] == 'pointer' and value[2]:
                     entry.setdefault('symbols', {})[arch] = value[2]
@@ -1187,9 +1239,19 @@ class Run:
     def form_statements(self) -> list:
         statements = []
         for name, form in sorted(FORMS.items()):
-            if name not in self.tokens:
+            if not self.wants_form(name):
                 continue
-            if form['family'] in ('bits', 'predicate'):
+            if form['family'] == 'minmax':
+                # The result both orders keep (3 for MIN, 5 for MAX); the yielded n++ counts its evaluations.
+                kept, other = ('3', '9') if form['operator'] == '<' else ('5', '-9')
+                statements.append('{ int n = 0; int ok = %s(3, 5) == %s && %s(5, 3) == %s; (void)%s(n++, %s); '
+                                  'stxmac_u("form:%s", (__UINT64_TYPE__)(ok | (n << 1)), 0); }'
+                                  % (name, kept, name, kept, name, other, name))
+            elif form['family'] == 'null':
+                statements.append('stxmac_u("form:%s", (__UINT64_TYPE__)(((const void *)(%s) == 0) | (sizeof(%s) << 1) | '
+                                  '((__UINT64_TYPE__)__is_same(__typeof__(%s), decltype(nullptr)) << 8)), 0);'
+                                  % (name, name, name, name))
+            elif form['family'] in ('bits', 'predicate'):
                 statements.append(
                     '{ static unsigned short t[65536]; for (unsigned int x = 0; x < 65536; ++x) { %s v = (%s)x; '
                     't[x] = (unsigned short)(%s(v)); } stxmac_b("form:%s", t, sizeof t); }'
@@ -1399,9 +1461,17 @@ class Run:
         values = self.facts[arch]['values']
         out = {}
         for name, form in sorted(FORMS.items()):
-            if name not in self.tokens:
+            if not self.wants_form(name):
                 continue
-            if form['family'] in ('bits', 'predicate'):
+            if form['family'] in ('minmax', 'null'):
+                observed = values.get('form:' + name)
+                text = (minmax_text if form['family'] == 'minmax' else null_text)(name, form, observed, language)
+                if text is None:
+                    self.report.append('form %s on %s: %s' % (name, arch, 'not observed' if observed is None else
+                                                              'the observed behaviour is not the family\'s'))
+                    continue
+                out[name] = {'text': text, 'domain': 'system'}
+            elif form['family'] in ('bits', 'predicate'):
                 table = values.get('form:' + name)
                 if table is None:
                     self.report.append('form %s on %s: not observed' % (name, arch))
@@ -1602,13 +1672,21 @@ class Run:
                     item['path'] = path
                 facts['macros'][name] = item
             graph = self.graphs[(arch, language)]
+            sites = fragments.macro_sites(graph)
+            for name in sorted(set(facts['macros']) & self.extra_macros):
+                if differing_sites(name, sites):
+                    gaps.add('macro %s on %s %s: the SDK defines it differently at its sites; not written beyond '
+                             'roots.txt' % (name, arch, language))
+                    del facts['macros'][name]
             emitter = emit.Emitter(self.models[(arch, language)], self.selections[(arch, language)], facts, arch,
-                                   language, self.helper_table(arch, language), self.forms(arch, language),
-                                   fragments.macro_sites(graph))
+                                   language, self.helper_table(arch, language), self.forms(arch, language), sites)
             emitter.build()
+            gaps.update('%s (%s %s)' % (line, arch, language)
+                        for line in drop_unready_macros(emitter.blocks, self.extra_macros))
             variant_blocks[(arch, language)] = emitter.blocks
             gaps.update(emitter.gaps)
         self.report.extend(sorted(gaps))
+        self.form_failures = self.unformed_macros(variant_blocks)
         self.guarded = {}
         site_failures = set()
         for variant, blocks in variant_blocks.items():
@@ -1644,6 +1722,23 @@ class Run:
             if path.startswith('include/') or path.startswith('check/'):
                 emit.check_text(text)
         return files
+
+    def unformed_macros(self, variant_blocks: dict) -> list:
+        """The SDK macros our sources name (roots.txt) that no variant writes in a form of ours (Q9):
+        each fails the run. The compiler's own macros, clang's headers' and the names the SDK also
+        declares are not ours to write."""
+        written = {block.name for blocks in variant_blocks.values() for block in blocks.values()
+                   if block.kind in fragments.MACRO_KINDS}
+        # assert is written by <assert.h> itself; a pair's closing macro by its opening one's block.
+        written |= {name for name in FORMS if self.wants_form(name) and FORMS[name]['family'] in ('assert', 'cleanup-close')}
+        written |= {FORMS[name]['close'] for name in written if name in FORMS and FORMS[name].get('close')}
+        failures = []
+        for name in sorted(self.tokens & set(self.macro_info) - self.predefined - self.macro_declared - written):
+            if model_module.domain_of(self.macro_info[name]['file']) == 'resource':
+                continue
+            failures.append('macro %s: roots.txt names it and no form of ours writes it (%s)'
+                            % (name, 'function-like' if self.macro_info[name]['function_like'] else 'object-like'))
+        return failures
 
     def domain_headers(self, domain: str) -> list:
         return sorted(header for header in self.headers if self.header_domain(header) == domain)
@@ -2112,6 +2207,50 @@ def layout_spelled_in(spelled: str, known: set) -> bool:
     return '::' not in spelled and '<' not in spelled
 
 
+def differing_sites(name: str, sites: dict) -> bool:
+    """Whether the SDK defines a macro differently at its sites: beyond roots.txt (Q9) it is then
+    not written, since our one form would stand for another body at another site."""
+    return len({site[2] for site in sites.get(name, [])}) > 1
+
+
+def drop_unready_macros(blocks: dict, extras: set) -> list:
+    """Removes from one variant's blocks each macro beyond roots.txt (Q9) whose form needs a
+    declaration the variant does not write (they select nothing of their own); the report lines."""
+    lines = []
+    for key, block in sorted(blocks.items()):
+        if block.kind in ('macro-value', 'macro-symbol') and block.name in extras:
+            missing = sorted('%s %s' % dep for dep in block.deps if dep not in blocks)
+            if missing:
+                lines.append('macro %s: its form needs %s, which nothing else selects' % (block.name, ', '.join(missing)))
+                del blocks[key]
+    return lines
+
+
+def minmax_text(name: str, form: dict, observed, language: str) -> Optional[str]:
+    """MIN or MAX: the conditional that evaluates the argument it yields twice, as sys/param.h's
+    does, or once (Foundation's), by what the probe observed: bit 0 the order kept, the count above."""
+    if observed is None or observed[0] != 'int' or not observed[1] & 1:
+        return None
+    count, op = observed[1] >> 1, form['operator']
+    if count == 2:
+        return '#define %s(a, b) (((a) %s (b)) ? (a) : (b))' % (name, op)
+    if count == 1:
+        a, b = 'stxmac_%s_a' % name.lower(), 'stxmac_%s_b' % name.lower()
+        return ('#define %s(a, b) ({ __typeof__(a) %s = (a); __typeof__(b) %s = (b); %s %s %s ? %s : %s; })'
+                % (name, a, b, a, op, b, a, b))
+    return None
+
+
+def null_text(name: str, form: dict, observed, language: str) -> Optional[str]:
+    """nil or Nil: a null pointer the size of one; in C++ nullptr where the probe saw its type, in C
+    and Objective-C the null pointer constant."""
+    if observed is None or observed[0] != 'int' or not observed[1] & 1 or (observed[1] >> 1) & 0x7f != 8:
+        return None
+    if language in emit.CXX_LANGUAGES:
+        return '#define %s %s' % (name, 'nullptr' if observed[1] >> 8 & 1 else '__null')
+    return '#define %s ((void *)0)' % name
+
+
 def umbrella_header(guard: str, domain: str, headers: list, languages: dict, includes: list) -> str:
     """system.h or frameworks.h: every public header of the domain, each under the test of the
     languages that read it by itself ({header: {language}}; Objective-C's in Objective-C only)."""
@@ -2216,7 +2355,7 @@ def readme_text(features: dict, pin: dict, document: Optional[dict] = None) -> s
              '(GENERATION.json); regenerate, do not edit.', '',
              '## The configuration it holds for', '',
              'The SDK\'s headers decide some of what they declare by configuration macros. The text here holds '
-             'for our pinned configuration only: SDK %s, %s, minimum macOS %s, C, C++ and Objective-C++ as '
+             'for our pinned configuration only: SDK %s, %s, minimum macOS %s, C, Objective-C, C++ and Objective-C++ as '
              'tools/macos_api compiles them, with no -D of the build\'s own. A macro whose value differs between '
              'those variants is a condition in the text; every other one is fixed at its value below.'
              % (pin['sdk'], ' and '.join(pin['architectures']),
@@ -2346,6 +2485,10 @@ def main() -> int:
     if run_.coverage_failures:
         print('generate: %d census rows have no rule (macos-census-rules.md):\n  %s'
               % (len(run_.coverage_failures), '\n  '.join(run_.coverage_failures)), file=sys.stderr)
+        return 1
+    if run_.form_failures:
+        print('generate: %d macros our sources name have no form of ours (Q9):\n  %s'
+              % (len(run_.form_failures), '\n  '.join(run_.form_failures)), file=sys.stderr)
         return 1
     if run_.fragment_failures:
         print('generate: %d fragment guards failed (a name where the SDK does not declare it, or out of order):\n  %s'

@@ -1162,6 +1162,55 @@ class LanguageTests(unittest.TestCase):
             self.assertFalse(generate.layout_spelled_in(spelled, known), spelled)
 
 
+class BeyondRootsTests(unittest.TestCase):
+    def test_min_max_and_nil_take_the_form_the_probe_observed(self):
+        import generate
+        minimum = generate.FORMS['MIN']
+        # Ordered, the yielded argument evaluated twice (sys/param.h) or once (Foundation).
+        self.assertEqual(generate.minmax_text('MIN', minimum, ('int', 1 | 2 << 1), 'c'),
+                         '#define MIN(a, b) (((a) < (b)) ? (a) : (b))')
+        self.assertIn('__typeof__(a) stxmac_min_a = (a);', generate.minmax_text('MIN', minimum, ('int', 1 | 1 << 1), 'c'))
+        self.assertIn('> (b)', generate.minmax_text('MAX', generate.FORMS['MAX'], ('int', 1 | 2 << 1), 'objc'))
+        nil = generate.FORMS['nil']
+        self.assertEqual(generate.null_text('nil', nil, ('int', 1 | 8 << 1 | 1 << 8), 'objc'), '#define nil nullptr')
+        self.assertEqual(generate.null_text('nil', nil, ('int', 1 | 8 << 1), 'plain'), '#define nil __null')
+        self.assertEqual(generate.null_text('nil', nil, ('int', 1 | 8 << 1 | 1 << 8), 'objc-c'), '#define nil ((void *)0)')
+        # The negative controls: an order not kept, three evaluations, not a null pointer, not observed.
+        self.assertIsNone(generate.minmax_text('MIN', minimum, ('int', 2 << 1), 'c'))
+        self.assertIsNone(generate.minmax_text('MIN', minimum, ('int', 1 | 3 << 1), 'c'))
+        self.assertIsNone(generate.null_text('nil', nil, ('int', 8 << 1), 'c'))
+        self.assertIsNone(generate.null_text('nil', nil, None, 'c'))
+
+    def test_a_macro_beyond_roots_is_written_only_in_a_form_that_needs_nothing_new(self):
+        import generate
+        blocks = {}
+        for block in (emit.Block('macro-value', 'EXTRA_VALUE', '#define EXTRA_VALUE 1'),
+                      emit.Block('macro-symbol', 'EXTRA_ALIAS', '#define EXTRA_ALIAS other', {('variable', 'other')}),
+                      emit.Block('macro-symbol', 'ROOT_ALIAS', '#define ROOT_ALIAS other', {('variable', 'other')}),
+                      emit.Block('macro-symbol', 'EXTRA_ENUM', '#define EXTRA_ENUM ((e_t)1)', {('typedef', 'e_t')}),
+                      emit.Block('typedef', 'e_t', 'typedef int e_t;')):
+            blocks[block.key] = block
+        lines = generate.drop_unready_macros(blocks, {'EXTRA_VALUE', 'EXTRA_ALIAS', 'EXTRA_ENUM'})
+        self.assertEqual(lines, ['macro EXTRA_ALIAS: its form needs variable other, which nothing else selects'])
+        self.assertEqual({block.name for block in blocks.values()}, {'EXTRA_VALUE', 'EXTRA_ENUM', 'ROOT_ALIAS', 'e_t'})
+        # One body at every site, or none of ours: the negative control differs at a site.
+        self.assertFalse(generate.differing_sites('M', {'M': [('a.h', 1, 'x'), ('b.h', 2, 'x')]}))
+        self.assertTrue(generate.differing_sites('M', {'M': [('a.h', 1, 'x'), ('b.h', 2, 'y')]}))
+
+    def test_a_macro_our_sources_name_without_a_form_fails(self):
+        import generate
+        run_ = generate.Run.__new__(generate.Run)
+        run_.tokens = {'WRITTEN', 'NO_FORM', 'COMPILERS', 'clang_own', 'declared_too', '__END_DECLS', 'assert'}
+        run_.macro_info = {name: {'file': SDK + 'a.h', 'function_like': name == 'NO_FORM'} for name in run_.tokens}
+        run_.macro_info['clang_own'] = {'file': '/toolchain/lib/clang/23/include/stddef.h', 'function_like': False}
+        run_.predefined = {'COMPILERS'}
+        run_.macro_declared = {'declared_too'}
+        blocks = {emit.VARIANTS[0]: {('macro-value', 'WRITTEN'): emit.Block('macro-value', 'WRITTEN', '#define WRITTEN 1'),
+                                     ('form', '__BEGIN_DECLS'): emit.Block('form', '__BEGIN_DECLS', '')}}
+        self.assertEqual(run_.unformed_macros(blocks), ['macro NO_FORM: roots.txt names it and no form of ours writes it '
+                                                        '(function-like)'])
+
+
 class LayoutPragmaTests(unittest.TestCase):
     def test_a_mac68k_record_is_written_under_the_pragma(self):
         # F12: `#pragma options align=mac68k` reaches us as AlignMac68kAttr; the negative control: a

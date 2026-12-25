@@ -84,8 +84,16 @@ Outputs, `src/hosted/macos/api/`:
   a call to the library function behind it (`MB_CUR_MAX`), a bit set from the bit
   each index changes (`FD_SET`), or clang's builtin where the macro answers as it
   does (`isnan`, in C; C++ has functions of the name). `generate.py FORMS`
-  lists them, and the report names each one our sources use that has no form.
-  `<assert.h>` follows `NDEBUG` at every inclusion.
+  lists them. A macro our sources name that has no form of ours fails the
+  run. `<assert.h>` follows `NDEBUG` at every inclusion.
+- **Macros beyond roots.txt**: every other macro the emitted SDK headers
+  define is classified the same way. It is written at its sites, under
+  their conditions, when it has a form of ours. That form must need no
+  declaration the roots do not select, and the SDK must define the macro
+  alike at every site. Every other such macro is a report line. `MIN`, `MAX`,
+  `nil` and `Nil` have forms of their own: `MIN` and `MAX` by the order they
+  keep and how often they evaluate the argument they yield; `nil` and `Nil`
+  by the null pointer they are.
 - **Never declared**: what clang predefines or declares itself (`__APPLE__`,
   and `id`, `SEL`, `Class` in Objective-C), and libunwind's headers, which the
   runtimes install (`tools/macos_runtimes`).
