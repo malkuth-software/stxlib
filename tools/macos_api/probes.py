@@ -173,10 +173,10 @@ def parse_macro_definitions(text: str) -> dict:
 
 
 def predefined_macros(toolchain: Toolchain, architectures: Iterable[str]) -> set:
-    """What the compiler defines before any header, in either language: never ours to define."""
+    """What the compiler defines before any header, in any of our four languages: never ours to define."""
     names = set()
     for arch in architectures:
-        for language in ('objc', 'plain'):
+        for language in ('objc', 'plain', 'c', 'objc-c'):
             output = run([toolchain.clangxx] + toolchain.compile_flags(arch, language) + ['-E', '-dM', '/dev/null']).stdout
             names |= {line.split()[1].split('(')[0] for line in output.decode('utf-8').splitlines() if line.startswith('#define ')}
     return names

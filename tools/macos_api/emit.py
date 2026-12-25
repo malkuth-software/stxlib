@@ -10,8 +10,11 @@ declaration. Each block carries its sites: every SDK header and line that
 declares it (model.Model.sites, and the macro listings for macros), so that
 fragments.py writes it in the fragment of each header that declares it, in
 the header's order, under a condition on the architecture (`__aarch64__`,
-`__x86_64__`) and the language (`__OBJC__`) where the variants' texts
-differ. `merge` orders blocks by their dependencies alone.
+`__x86_64__`) and the language (`__OBJC__`, `__cplusplus`) where the
+variants' texts differ. `merge` orders blocks by their dependencies alone.
+
+The languages: `objc` (Objective-C++), `plain` (C++), `c` (C) and `objc-c`
+(Objective-C), each on both architectures: eight variants.
 """
 
 import re
@@ -19,9 +22,24 @@ from typing import Iterable, Optional
 
 import model as model_module
 
-VARIANTS = (('arm64', 'objc'), ('arm64', 'plain'), ('x86_64', 'objc'), ('x86_64', 'plain'))
+LANGUAGES = ('objc', 'plain', 'c', 'objc-c')
+VARIANTS = tuple((arch, language) for arch in ('arm64', 'x86_64') for language in LANGUAGES)
 ARCH_CONDITION = {'arm64': 'defined(__aarch64__)', 'x86_64': 'defined(__x86_64__)'}
-LANGUAGE_CONDITION = {'objc': 'defined(__OBJC__)', 'plain': '!defined(__OBJC__)'}
+# The languages Objective-C is read in, and those C++ is.
+OBJC_LANGUAGES = frozenset({'objc', 'objc-c'})
+CXX_LANGUAGES = frozenset({'objc', 'plain'})
+LANGUAGE_CONDITION = {'objc': 'defined(__OBJC__) && defined(__cplusplus)',
+                      'plain': '!defined(__OBJC__) && defined(__cplusplus)',
+                      'c': '!defined(__OBJC__) && !defined(__cplusplus)',
+                      'objc-c': 'defined(__OBJC__) && !defined(__cplusplus)'}
+# A set of languages one test names.
+LANGUAGE_SETS = {frozenset(LANGUAGES): None,
+                 OBJC_LANGUAGES: 'defined(__OBJC__)', frozenset({'plain', 'c'}): '!defined(__OBJC__)',
+                 CXX_LANGUAGES: 'defined(__cplusplus)', frozenset({'c', 'objc-c'}): '!defined(__cplusplus)',
+                 frozenset({'objc', 'plain', 'c'}): '!(defined(__OBJC__) && !defined(__cplusplus))',
+                 frozenset({'objc', 'plain', 'objc-c'}): '(defined(__OBJC__) || defined(__cplusplus))',
+                 frozenset({'objc', 'c', 'objc-c'}): '(defined(__OBJC__) || !defined(__cplusplus))',
+                 frozenset({'plain', 'c', 'objc-c'}): '!(defined(__OBJC__) && defined(__cplusplus))'}
 RANK = {'fwd-tag': 0, 'fwd-enum': 0, 'fwd-class': 0, 'fwd-protocol': 0, 'macro-value': 1, 'typedef': 2, 'enum': 2,
         'record': 2, 'function': 3, 'variable': 3, 'protocol': 4, 'class': 5, 'category': 6,
         'macro-symbol': 7, 'helper': 8, 'form': 8}
@@ -408,7 +426,7 @@ class Emitter:
                 self.add(Block('fwd-tag', key, '%s %s;' % (record.tag, record.name), (), domain(record.file),
                                framework(record.file)), self.sites('fwd-tag', key))
         for name in sorted(selection.typedefs):
-            if self.language == 'objc' and name in OBJC_BUILTIN_TYPES:
+            if self.language in OBJC_LANGUAGES and name in OBJC_BUILTIN_TYPES:
                 continue
             typedef = model.typedefs[name]
             tag_id = typedef['tag_id']
@@ -459,7 +477,7 @@ class Emitter:
             self.function_block(name)
         for name in sorted(selection.variables):
             self.variable_block(name)
-        if self.language == 'objc':
+        if self.language in OBJC_LANGUAGES:
             self.objc_blocks()
         for name, classification in sorted(self.facts['macros'].items()):
             self.macro_block(name, classification)
@@ -487,7 +505,7 @@ class Emitter:
                 text = 'extern %s;' % function_declarator(function['type'], name)
             elif name in self.helpers:
                 helper = self.helpers[name]
-                if self.language not in helper.get('languages', ('objc', 'plain')):
+                if self.language not in helper.get('languages', LANGUAGES):
                     return
                 text = helper_text(name, function['type'], helper)
                 deps |= {('typedef', item) for item in helper.get('needs', ()) if item in self.selection.typedefs}
@@ -706,7 +724,7 @@ def nested_alias_lines(nested: model_module.Record, indent: str) -> list:
 def object_macro_text(name: str, spelling: str, symbol: str, language: str) -> str:
     """An exported Objective-C object's macro: its address as the object type, bridged in
     Objective-C (where the type is an object pointer), a plain cast in C and C++."""
-    cast = '(__bridge %s)(void *)' % spelling if language == 'objc' else '(%s)' % spelling
+    cast = '(__bridge %s)(void *)' % spelling if language in OBJC_LANGUAGES else '(%s)' % spelling
     return '#define %s (%s&%s)' % (name, cast, symbol)
 
 
@@ -785,18 +803,34 @@ def helper_text(name: str, spelling: str, helper: dict) -> str:
 
 
 # --- merging the variants -------------------------------------------------------------------------------
-def condition_for(variants: set) -> Optional[str]:
-    if set(variants) == set(VARIANTS):
-        return None
-    arches = {arch for arch, _ in variants}
-    languages = {language for _, language in variants}
-    if len(variants) == 2 and len(arches) == 1:
-        return ARCH_CONDITION[next(iter(arches))]
-    if len(variants) == 2 and len(languages) == 1:
+def language_condition(languages: Iterable[str]) -> Optional[str]:
+    """The test that holds in exactly these languages (None: in every one)."""
+    languages = frozenset(languages)
+    if languages in LANGUAGE_SETS:
+        return LANGUAGE_SETS[languages]
+    if len(languages) == 1:
         return LANGUAGE_CONDITION[next(iter(languages))]
-    terms = ['(%s && %s)' % (ARCH_CONDITION[arch], LANGUAGE_CONDITION[language])
-             for arch, language in VARIANTS if (arch, language) in variants]
-    return ' || '.join(terms)
+    return ' || '.join('(%s)' % LANGUAGE_CONDITION[language] for language in LANGUAGES if language in languages)
+
+
+def condition_for(variants: set) -> Optional[str]:
+    """The test that holds in exactly these variants: a language test, an architecture test, or
+    per architecture both."""
+    variants = set(variants)
+    if variants == set(VARIANTS):
+        return None
+    by_arch = {arch: frozenset(language for other, language in variants if other == arch)
+               for arch in ARCH_CONDITION if any(other == arch for other, _ in variants)}
+    if len(by_arch) == len(ARCH_CONDITION) and len(set(by_arch.values())) == 1:
+        return language_condition(next(iter(by_arch.values())))
+    terms = []
+    for arch, languages in by_arch.items():
+        language = language_condition(languages)
+        if language is None:
+            terms.append(ARCH_CONDITION[arch])
+        else:
+            terms.append('%s && %s' % (ARCH_CONDITION[arch], '(%s)' % language if ' || ' in language else language))
+    return terms[0] if len(terms) == 1 else ' || '.join('(%s)' % term for term in terms)
 
 
 def topological(blocks: dict) -> list:

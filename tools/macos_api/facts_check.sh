@@ -46,6 +46,13 @@ cross)
         -x objective-c++ -std=gnu++20 -fobjc-arc -fno-objc-msgsend-class-selector-stubs -Wno-everything"
     # shellcheck disable=SC2086
     "$llvm_bin/clang++" $flags -fsyntax-only "$api/check/layout_check.mm"
+    # The same layout read as C and as Objective-C (generate.py layout_check).
+    c_flags="--no-default-config -target $arch-apple-macos14.0 -isysroot $work -nostdinc \
+        -isystem $resource/include -isystem $api/include -Wno-everything"
+    # shellcheck disable=SC2086
+    "$llvm_bin/clang" $c_flags -x c -std=gnu17 -fsyntax-only "$api/check/layout_check.c"
+    # shellcheck disable=SC2086
+    "$llvm_bin/clang" $c_flags -x objective-c -std=gnu17 -fobjc-arc -fsyntax-only "$api/check/layout_check.m"
     # shellcheck disable=SC2086
     "$llvm_bin/clang++" $flags -c "$api/check/facts_check.mm" -o "$work/facts_check.o"
     python3 -I "$here/link_by_name.py" --table "$api/install_names.json" --arch "$arch" --minimum 14.0 \
@@ -55,7 +62,7 @@ cross)
         "$STXMAC_RUNTIMES_PREFIX/lib/libc++.a" "$STXMAC_RUNTIMES_PREFIX/lib/libc++abi.a" \
         "$STXMAC_RUNTIMES_PREFIX/lib/libunwind.a" "$STXMAC_RUNTIMES_PREFIX/lib/libclang_rt.osx.a" -o "$exe"
     rm -rf "$work"
-    echo "facts_check: cross $arch -> $exe (layout_check.mm compiled)"
+    echo "facts_check: cross $arch -> $exe (layout_check.mm, .c and .m compiled)"
     ;;
 run)
     exe=$2; out=$3

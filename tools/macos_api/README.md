@@ -29,8 +29,8 @@ Outputs, `src/hosted/macos/api/`:
 - `include/stxmac/sdk/include/<path>`, `include/stxmac/sdk/frameworks/<Name>/<path>`:
   one fragment per SDK header, holding the declarations that header holds,
   in its order, and including the fragments of the headers it includes, at
-  the lines it includes them; one text for arm64 and x86_64, Objective-C++
-  and C++, with `#if` where they differ;
+  the lines it includes them; one text for arm64 and x86_64, Objective-C++,
+  C++, C and Objective-C, with `#if` where they differ;
 - `include/<header>`: one header per SDK header name our sources include,
   each including the fragment of the SDK file it names, so a unit sees the
   names the SDK's header declares and no others;
@@ -39,7 +39,8 @@ Outputs, `src/hosted/macos/api/`:
 - `include/stxmac/supplement.h`: hand-written compiler glue (nil, YES/NO
   through clang's keywords, the nullability pragmas, CFSTR, Block_copy); no fact;
 - `install_names.json`, `frameworks/<Name>.framework/INSTALL_NAME`;
-- `check/layout_check.mm`, `check/facts_check.mm`, `facts.json`;
+- `check/layout_check.mm`, `check/layout_check.c`, `check/layout_check.m`,
+  `check/facts_check.mm`, `facts.json`;
 - `GENERATION.json` (SDK version, generator commit, command, triples, minimum
   macOS, input and output hashes), `generated_report.txt` (what was asked for
   and not emitted).
@@ -47,8 +48,9 @@ Outputs, `src/hosted/macos/api/`:
 ## What is generated, and how
 
 - **Declarations** come from clang's JSON AST of an umbrella of the headers
-  our sources include, dumped four times (arm64 and x86_64, Objective-C++
-  and C++). Only what the roots reach is emitted: a root name selects its
+  our sources include, dumped eight times (arm64 and x86_64, each as
+  Objective-C++, C++, C and Objective-C; C and Objective-C read their own
+  umbrella of the headers that compile by themselves there). Only what the roots reach is emitted: a root name selects its
   typedef, record, enum, function, variable, class or protocol, and each
   selected declaration brings the types it spells. Objective-C classes keep
   only the methods and properties whose name is a root, and protocols

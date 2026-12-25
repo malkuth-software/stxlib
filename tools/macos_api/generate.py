@@ -147,9 +147,9 @@ HELPERS = {
     'NSWidth': {'body': 'return {0}.size.width;'},
     'NSHeight': {'body': 'return {0}.size.height;'},
     'NSIsEmptyRect': {'body': 'return ({result})!({0}.size.width > 0 && {0}.size.height > 0);'},
-    'CFBridgingRetain': {'body': 'return (__bridge_retained CFTypeRef){0};', 'languages': ('objc',),
+    'CFBridgingRetain': {'body': 'return (__bridge_retained CFTypeRef){0};', 'languages': ('objc', 'objc-c'),
                          'condition': '__has_feature(objc_arc)'},
-    'CFBridgingRelease': {'body': 'return (__bridge_transfer id){0};', 'languages': ('objc',),
+    'CFBridgingRelease': {'body': 'return (__bridge_transfer id){0};', 'languages': ('objc', 'objc-c'),
                           'condition': '__has_feature(objc_arc)'},
     'dispatch_get_main_queue': {'address': 'helper:dispatch_get_main_queue'},
 }
@@ -505,9 +505,19 @@ class Run:
         self.umbrella = self.work / 'umbrella.h'
         self.plain_headers = probes.self_contained(self.toolchain, self.headers, self.work, 'plain')
         self.umbrella.write_text(probes.umbrella_text(self.headers, self.plain_headers), encoding='utf-8')
+        # C and Objective-C (Q1): the headers each reads by itself, and their umbrella.
+        self.c_headers = probes.self_contained(self.toolchain, self.plain_headers, self.work, 'c')
+        self.objc_c_headers = probes.self_contained(self.toolchain, self.headers, self.work, 'objc-c')
+        self.c_umbrella = self.work / 'umbrella-c.h'
+        self.c_umbrella.write_text(probes.umbrella_text(self.objc_c_headers, set(self.c_headers) & set(self.objc_c_headers)),
+                                   encoding='utf-8')
+        self.umbrellas = {'objc': self.umbrella, 'plain': self.umbrella, 'c': self.c_umbrella, 'objc-c': self.c_umbrella}
+        for header in sorted(set(self.plain_headers) - set(self.c_headers)):
+            self.report.append('header %s: read in C++ only (not by itself in C)' % header)
+        for header in sorted(set(self.headers) - set(self.objc_c_headers)):
+            self.report.append('header %s: read in Objective-C++ only (not by itself in Objective-C)' % header)
         for arch, language in emit.VARIANTS:
-            dump = probes.ast_dump(self.toolchain, arch, 'objc' if language == 'objc' else 'plain',
-                                   self.umbrella, self.work / 'ast.json')
+            dump = probes.ast_dump(self.toolchain, arch, language, self.umbrellas[language], self.work / 'ast.json')
             text = dump.read_text(encoding='utf-8', errors='replace')
             built = model_module.Model()
             for node, file, line in ast_stream.iter_located(text, model_module.Model.wants):
@@ -520,7 +530,16 @@ class Run:
 
     def variant_headers(self, language: str) -> list:
         """The public headers a unit of this language includes (the umbrella's)."""
-        return sorted(self.headers if language == 'objc' else self.plain_headers)
+        return sorted({'objc': self.headers, 'plain': self.plain_headers, 'c': self.c_headers,
+                       'objc-c': self.objc_c_headers}[language])
+
+    def header_languages(self) -> dict:
+        """{public header: the languages that read it by itself}."""
+        found: dict[str, set] = {}
+        for language in emit.LANGUAGES:
+            for header in self.variant_headers(language):
+                found.setdefault(header, set()).add(language)
+        return found
 
     def include_graph(self, arch: str, language: str) -> fragments.Graph:
         """The SDK's include graph and macro definitions for one variant, from each public header's
@@ -557,7 +576,7 @@ class Run:
         come from that header's own dump; each difference gets the guard condition that decides
         it, or is a case for the owner."""
         graph = self.graphs[(arch, language)]
-        umbrella = self.listing(arch, language, str(self.umbrella))
+        umbrella = self.listing(arch, language, str(self.umbrellas[language]))
         for header, files in sorted(fragments.standalone_lines(graph, umbrella).items()):
             unit = self.work / ('alone-%s-%s.h' % (arch, language))
             unit.write_text('#include <%s>\n' % header, encoding='utf-8')
@@ -975,7 +994,7 @@ class Run:
         return [statements[int(key)] for key in sorted(kept)]
 
     def umbrella_listing(self, variant: tuple):
-        return self.listing(variant[0], variant[1], str(self.umbrella))
+        return self.listing(variant[0], variant[1], str(self.umbrellas[variant[1]]))
 
     def site_body_names(self, variant: tuple) -> set:
         """The names the SDK's other definitions of our macros use (_stdlib.h's `#define MB_CUR_MAX
@@ -1599,10 +1618,11 @@ class Run:
         files, placed, keep = fragments.render(self.graphs, variant_blocks)
         self.fragment_failures = sorted(site_failures) + self.fragment_guards(variant_blocks, placed)
         self.fragment_failures += fragments.guard_failures(files, self.graphs)
+        languages = self.header_languages()
         files['include/stxmac/system.h'] = umbrella_header('STXMAC_SYSTEM_H', 'system', self.domain_headers('system'),
-                                                           self.plain_headers, [])
+                                                           languages, [])
         files['include/stxmac/frameworks.h'] = umbrella_header('STXMAC_FRAMEWORKS_H', 'frameworks',
-                                                               self.domain_headers('frameworks'), self.plain_headers,
+                                                               self.domain_headers('frameworks'), languages,
                                                                ['stxmac/system.h'])
         for header in self.headers:
             wrapper = fragments.wrapper_text(header, self.graphs, keep)
@@ -1613,6 +1633,9 @@ class Run:
         for framework, path in sorted(self.install_table()['frameworks'].items()):
             files['frameworks/%s.framework/INSTALL_NAME' % framework] = path + '\n'
         files['check/layout_check.mm'] = self.layout_check()
+        # The same layout, read as C and as Objective-C (Q1): the types each language declares.
+        files['check/layout_check.c'] = self.layout_check('c')
+        files['check/layout_check.m'] = self.layout_check('objc-c')
         files['check/facts_check.mm'] = self.facts_check()
         files['facts.json'] = json.dumps(self.facts_document(), indent=1, sort_keys=True) + '\n'
         files['generated_report.txt'] = '\n'.join(['# tools/macos_api/generate.py: what was asked for and not emitted.']
@@ -1643,7 +1666,8 @@ class Run:
                 failures.add('%s (%s %s)' % (line, arch, language))
             for line in fragments.unsited(graph, blocks):
                 failures.add('%s: no SDK header %s reaches declares it (%s %s)'
-                             % (line, 'a public header' if language == 'objc' else 'a C++ unit', arch, language))
+                             % (line, 'a public header' if language == 'objc' else
+                                'a %s unit' % {'plain': 'C++', 'c': 'C', 'objc-c': 'Objective-C'}[language], arch, language))
         return sorted(failures)
 
     def macro_guards(self, variant: tuple, blocks: dict) -> dict:
@@ -1686,7 +1710,7 @@ class Run:
                 value = self.facts[arch]['values'].get(helper['address'])
                 if not value or value[0] != 'pointer' or not value[2]:
                     continue
-                cast = '(__bridge {result})(void *)' if language == 'objc' else '({result})'
+                cast = '(__bridge {result})(void *)' if language in emit.OBJC_LANGUAGES else '({result})'
                 table[name] = {'body': 'return %s&%s;' % (cast, value[2]), 'deps': {('variable', value[2])}}
             else:
                 table[name] = helper
@@ -1704,25 +1728,44 @@ class Run:
                     table['frameworks'][framework] = path
         return table
 
-    def layout_check(self) -> str:
+    def layout_check(self, language: str = 'objc') -> str:
+        """Every observed size, alignment and offset as static assertions, in one language: in C and
+        Objective-C only the types that language's model declares (C names no C++ record)."""
+        cxx = language in emit.CXX_LANGUAGES
+        name = {'objc': 'Objective-C++', 'c': 'C', 'objc-c': 'Objective-C'}[language]
         lines = ['// Generated by tools/macos_api/generate.py: every observed size, alignment and offset.',
-                 '// Compiled syntax-only as Objective-C++ for both targets against include/ (facts_check.sh layout).',
-                 '#include <AppKit/AppKit.h>' if any(h.startswith('AppKit/') for h in self.headers) else '',
+                 '// Compiled syntax-only as %s for both targets against include/ (facts_check.sh layout).' % name,
+                 '#include <AppKit/AppKit.h>' if language in emit.OBJC_LANGUAGES and
+                 any(h.startswith('AppKit/') for h in self.variant_headers(language)) else '',
                  '#include <stxmac/frameworks.h>']
+        assertion, alignment = ('static_assert', 'alignof') if cxx else ('_Static_assert', '_Alignof')
         for arch in self.pin['architectures']:
+            known = self.layout_names(arch, language) if not cxx else None
             lines.append('#if %s' % emit.ARCH_CONDITION[arch])
             for key, value in sorted(self.facts[arch]['values'].items()):
                 if value[0] != 'int':
                     continue
+                spelled = key.split(':', 1)[1].rsplit(':', 1)[0] if key.startswith('offset:') else key.split(':', 1)[1]
+                if known is not None and not layout_spelled_in(spelled, known):
+                    continue
                 if key.startswith('size:'):
-                    lines.append('static_assert(sizeof(%s) == %d, "size");' % (key[5:], value[1]))
+                    lines.append('%s(sizeof(%s) == %d, "size");' % (assertion, key[5:], value[1]))
                 elif key.startswith('align:'):
-                    lines.append('static_assert(alignof(%s) == %d, "alignment");' % (key[6:], value[1]))
+                    lines.append('%s(%s(%s) == %d, "alignment");' % (assertion, alignment, key[6:], value[1]))
                 elif key.startswith('offset:'):
                     spelled, path = key[7:].rsplit(':', 1)
-                    lines.append('static_assert(__builtin_offsetof(%s, %s) == %d, "offset");' % (spelled, path, value[1]))
+                    lines.append('%s(__builtin_offsetof(%s, %s) == %d, "offset");' % (assertion, spelled, path, value[1]))
             lines.append('#endif')
         return '\n'.join(line for line in lines if line is not None) + '\n'
+
+    def layout_names(self, arch: str, language: str) -> set:
+        """The type names a language's model of one architecture declares: typedefs, and tags as
+        `struct X` (layout_spelled_in)."""
+        built = self.models[(arch, language)]
+        names = set(built.typedefs)
+        names |= {'%s %s' % (record.tag, record.name) for record in built.records.values() if record.name and record.complete}
+        names |= {'enum %s' % enum['name'] for enum in built.enums.values() if enum.get('name')}
+        return names
 
     def facts_check(self) -> str:
         """The facts program: the probe's statements (pointers by symbol only), our helpers on sample
@@ -2047,21 +2090,45 @@ def classify_text(name: str, form: dict, observed: bytes) -> str:
     return '#ifndef __cplusplus\n#define %s(stxmac_x) %s(stxmac_x)\n#endif' % (name, form['builtin'])
 
 
-def umbrella_header(guard: str, domain: str, headers: list, plain: Iterable[str], includes: list) -> str:
-    """system.h or frameworks.h: every public header of the domain, those that hold Objective-C
-    in Objective-C only (the probes' umbrella order)."""
+LAYOUT_WORDS = {'struct', 'union', 'enum', 'unsigned', 'signed', 'char', 'short', 'int', 'long', 'float', 'double',
+                'void', 'const', 'volatile', '_Bool', 'bool'}
+
+
+def layout_spelled_in(spelled: str, known: set) -> bool:
+    """Whether a type spelling names only what `known` declares (a tag as `struct X`, a typedef by
+    name) and the language's own words: `struct stat`, `NSRect`, `unsigned long`."""
+    words = re.findall(r'[A-Za-z_][A-Za-z0-9_]*', spelled)
+    index = 0
+    while index < len(words):
+        word = words[index]
+        if word in ('struct', 'union', 'enum') and index + 1 < len(words):
+            if '%s %s' % (word, words[index + 1]) not in known:
+                return False
+            index += 2
+            continue
+        if word not in LAYOUT_WORDS and word not in known:
+            return False
+        index += 1
+    return '::' not in spelled and '<' not in spelled
+
+
+def umbrella_header(guard: str, domain: str, headers: list, languages: dict, includes: list) -> str:
+    """system.h or frameworks.h: every public header of the domain, each under the test of the
+    languages that read it by itself ({header: {language}}; Objective-C's in Objective-C only)."""
     what = {'system': 'the C library, POSIX, Mach, dyld, libdispatch, Blocks and the Objective-C runtime',
             'frameworks': 'the macOS frameworks'}[domain]
-    plain = set(plain)
     lines = ['/* STXlib\'s declarations of %s,' % what,
              '   as GUI.Forms and STXlib use them on macOS: every public header of ours. Generated by',
              '   tools/macos_api/generate.py from facts observed on a Mac (GENERATION.json); regenerate, do not edit. */',
              '#ifndef %s' % guard, '#define %s' % guard, '']
     lines += ['#include <%s>' % item for item in includes]
-    lines += ['#include <%s>' % header for header in headers if header in plain and header != 'assert.h']
-    objc = [header for header in headers if header not in plain and header != 'assert.h']
-    if objc:
-        lines += ['#ifdef __OBJC__'] + ['#include <%s>' % header for header in objc] + ['#endif']
+    groups: dict = {}
+    for header in headers:
+        if header != 'assert.h' and languages.get(header):
+            groups.setdefault(emit.language_condition(languages[header]), []).append(header)
+    lines += ['#include <%s>' % header for header in groups.pop(None, [])]
+    for condition in sorted(groups):
+        lines += ['#if %s' % condition] + ['#include <%s>' % header for header in groups[condition]] + ['#endif']
     lines += ['', '#endif']
     return '\n'.join(lines) + '\n'
 

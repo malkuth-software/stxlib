@@ -324,15 +324,31 @@ class MergeTests(unittest.TestCase):
             arch_only = emit.Block('typedef', 'long_t', 'typedef %s long_t;' % ('long' if arch == 'arm64' else 'long long'))
             blocks[same.key] = same
             blocks[arch_only.key] = arch_only
-            if language == 'objc':
+            if language in emit.OBJC_LANGUAGES:
                 objc = emit.Block('class', 'NSObject', '@interface NSObject\n@end')
                 blocks[objc.key] = objc
+            if language == 'c':
+                c = emit.Block('typedef', 'c_t', 'typedef _Bool c_t;')
+                blocks[c.key] = c
+            if (arch, language) == ('x86_64', 'plain'):
+                one = emit.Block('typedef', 'one_t', 'typedef int one_t;')
+                blocks[one.key] = one
             variants[(arch, language)] = blocks
         text = '\n'.join(emit.merge(variants)['system'])
         self.assertIn('typedef int same_t;', text)
         self.assertNotIn('#if defined(__aarch64__)\ntypedef int same_t', text)
         self.assertIn('#if defined(__aarch64__)\ntypedef long long_t;\n#elif defined(__x86_64__)\ntypedef long long long_t;', text)
+        # Eight variants: Objective-C in both its languages, C alone, one variant alone.
         self.assertIn('#if defined(__OBJC__)\n@interface NSObject', text)
+        self.assertIn('#if !defined(__OBJC__) && !defined(__cplusplus)\ntypedef _Bool c_t;', text)
+        self.assertIn('#if defined(__x86_64__) && !defined(__OBJC__) && defined(__cplusplus)\ntypedef int one_t;', text)
+        for languages, condition in emit.LANGUAGE_SETS.items():
+            if condition is None:
+                continue
+            for language in emit.LANGUAGES:
+                self.assertEqual(language in languages, holds_in(condition, language), (condition, language))
+
+
 
     def test_order_puts_every_dependency_first(self):
         blocks = {}
@@ -739,6 +755,15 @@ def listing_text(tree: tuple) -> str:
 FACTS = {'values': {}, 'macros': {}, 'canonical': {}, 'spellings': {}, 'weak': set(), 'exported': set()}
 
 
+def holds_in(condition: str, language: str) -> bool:
+    """Whether a language test holds in one language (__OBJC__ and __cplusplus as it sets them)."""
+    import census
+    text = condition.replace('defined(__OBJC__)', str(int(language in emit.OBJC_LANGUAGES)))
+    text = text.replace('defined(__cplusplus)', str(int(language in emit.CXX_LANGUAGES)))
+    tokens = [int(token) if token.isdigit() else token for token in re.findall(r'\d+|&&|\|\||[!()]', text)]
+    return bool(census.evaluate(tokens))
+
+
 def emitted(built: model.Model, tokens: set, macro_sites: dict = None) -> dict:
     """{variant: blocks} of one model, the same in every variant."""
     selection = model.select(built, tokens)
@@ -1110,6 +1135,31 @@ class CensusTests(unittest.TestCase):
         rows = census.cycle_rows({SDK + 'a.h': {SDK + 'b.h'}, SDK + 'b.h': {SDK + 'a.h'}, SDK + 'c.h': {SDK + 'a.h'}})
         self.assertEqual(sorted((row[0], row[1]) for row in rows), [('include-cycle', 'include/a.h'),
                                                                     ('include-cycle', 'include/b.h')])
+
+
+class LanguageTests(unittest.TestCase):
+    def test_umbrella_headers_test_the_languages_that_read_each_header(self):
+        # Q1: a header every language reads stands bare; one C++ reads only, one Objective-C reads
+        # only, under their tests. The negative control: no header is written twice or dropped.
+        import generate
+        languages = {'stdio.h': set(emit.LANGUAGES), 'cxxonly.h': {'objc', 'plain'},
+                     'Foundation/Foundation.h': {'objc', 'objc-c'}, 'objcxx.h': {'objc'}}
+        text = generate.umbrella_header('G', 'system', sorted(languages), languages, [])
+        self.assertIn('#define G\n\n#include <stdio.h>\n', text)
+        self.assertIn('#if defined(__cplusplus)\n#include <cxxonly.h>\n#endif', text)
+        self.assertIn('#if defined(__OBJC__)\n#include <Foundation/Foundation.h>\n#endif', text)
+        self.assertIn('#if defined(__OBJC__) && defined(__cplusplus)\n#include <objcxx.h>\n#endif', text)
+        for header in languages:
+            self.assertEqual(text.count('<%s>' % header), 1)
+
+    def test_a_layout_check_names_only_what_its_language_declares(self):
+        import generate
+        known = {'struct stat', 'NSRect', 'size_t'}
+        for spelled in ('struct stat', 'NSRect', 'unsigned long', 'const size_t'):
+            self.assertTrue(generate.layout_spelled_in(spelled, known), spelled)
+        # The negative controls: a C++ record, a class C does not declare, a template.
+        for spelled in ('struct kinfo_proc::eproc', 'NSObject', 'struct other', 'atomic<int>'):
+            self.assertFalse(generate.layout_spelled_in(spelled, known), spelled)
 
 
 class LayoutPragmaTests(unittest.TestCase):
