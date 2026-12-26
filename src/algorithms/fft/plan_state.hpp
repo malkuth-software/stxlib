@@ -134,12 +134,12 @@ struct Kernels final {
 };
 
 // The tiers this build compiles: scalar everywhere; vector128 on x86-64
-// (SSE2) and arm64 (NEON); avx2_fma on x86-64. wasm's SIMD128 has no
-// kernels here and runs the scalar tier.
+// (SSE2), arm64 (NEON) and wasm built with -msimd128 (SIMD128); avx2_fma on
+// x86-64.
 #if defined(__x86_64__) || defined(_M_X64)
 #define STXLIB_FFT_TIER_V128 1
 #define STXLIB_FFT_TIER_AVX2 1
-#elif defined(__aarch64__) || defined(_M_ARM64)
+#elif defined(__aarch64__) || defined(_M_ARM64) || defined(__wasm_simd128__)
 #define STXLIB_FFT_TIER_V128 1
 #endif
 

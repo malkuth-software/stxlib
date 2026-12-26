@@ -5,8 +5,10 @@
 // namespace and its target attribute; the intrinsic headers are included
 // there first.
 //
-//   V2   two doubles  (SSE2 __m128d, NEON float64x2_t; scalar: two lanes)
-//   V4F  four floats  (SSE __m128,   NEON float32x4_t;  scalar: four lanes)
+//   V2   two doubles  (SSE2 __m128d, NEON float64x2_t, wasm f64x2;
+//                      scalar: two lanes)
+//   V4F  four floats  (SSE __m128,   NEON float32x4_t,  wasm f32x4;
+//                      scalar: four lanes)
 //   V4D  four doubles (AVX __m256d)                      STXLIB_FFT_LEVEL == 2
 //
 // The scalar tier (STXLIB_FFT_LEVEL 0) has V2 and V4F too, as plain arrays
@@ -162,6 +164,50 @@ inline V4F v4f_ziplo(V4F a, V4F b) noexcept { return vzip1q_f32(a, b); }
 inline V4F v4f_ziphi(V4F a, V4F b) noexcept { return vzip2q_f32(a, b); }
 inline V4F v4f_swap_pairs(V4F a) noexcept { return vrev64q_f32(a); }
 inline V4F v4f_swap_halves(V4F a) noexcept { return vextq_f32(a, a, 2); }
+
+#elif STXLIB_FFT_LEVEL >= 1 && defined(STXLIB_FFT_WASM)
+
+// wasm's v128_t is one type for every lane shape, so V2 and V4F are vectors
+// of their own lane type (distinct types, whose operators, if the kernels
+// used any, would be their lanes' arithmetic), and each operation reads
+// and returns them through v128_t, a bit cast.
+using V2 = double __attribute__((vector_size(16)));
+using V4F = float __attribute__((vector_size(16)));
+inline v128_t as_v128(V2 a) noexcept { return std::bit_cast<v128_t>(a); }
+inline v128_t as_v128(V4F a) noexcept { return std::bit_cast<v128_t>(a); }
+inline V2 as_v2(v128_t a) noexcept { return std::bit_cast<V2>(a); }
+inline V4F as_v4f(v128_t a) noexcept { return std::bit_cast<V4F>(a); }
+
+inline V2 v2_ld(const double* p) noexcept { check_lane_extent(p, 2 * sizeof(*p)); return as_v2(wasm_v128_load(p)); }
+inline void v2_st(double* p, V2 a) noexcept { check_lane_extent(p, 2 * sizeof(*p)); wasm_v128_store(p, as_v128(a)); }
+inline V2 v2_add(V2 a, V2 b) noexcept { return as_v2(wasm_f64x2_add(as_v128(a), as_v128(b))); }
+inline V2 v2_sub(V2 a, V2 b) noexcept { return as_v2(wasm_f64x2_sub(as_v128(a), as_v128(b))); }
+inline V2 v2_mul(V2 a, V2 b) noexcept { return as_v2(wasm_f64x2_mul(as_v128(a), as_v128(b))); }
+inline V2 v2_set1(double x) noexcept { return as_v2(wasm_f64x2_splat(x)); }
+inline V2 v2_setlh(double l, double h) noexcept { return as_v2(wasm_f64x2_make(l, h)); }
+inline V2 v2_unplo(V2 a, V2 b) noexcept { return as_v2(wasm_i64x2_shuffle(as_v128(a), as_v128(b), 0, 2)); }
+inline V2 v2_unphi(V2 a, V2 b) noexcept { return as_v2(wasm_i64x2_shuffle(as_v128(a), as_v128(b), 1, 3)); }
+inline V2 v2_dup0(V2 a) noexcept { return as_v2(wasm_i64x2_shuffle(as_v128(a), as_v128(a), 0, 0)); }
+inline V2 v2_dup1(V2 a) noexcept { return as_v2(wasm_i64x2_shuffle(as_v128(a), as_v128(a), 1, 1)); }
+inline V2 v2_neghi(V2 a) noexcept { return as_v2(wasm_v128_xor(as_v128(a), wasm_f64x2_make(0.0, -0.0))); }
+inline V2 v2_swap(V2 a) noexcept { return as_v2(wasm_i64x2_shuffle(as_v128(a), as_v128(a), 1, 0)); }
+inline double v2_lane0(V2 a) noexcept { return wasm_f64x2_extract_lane(as_v128(a), 0); }
+inline double v2_lane1(V2 a) noexcept { return wasm_f64x2_extract_lane(as_v128(a), 1); }
+
+inline V4F v4f_ld(const float* p) noexcept { check_lane_extent(p, 4 * sizeof(*p)); return as_v4f(wasm_v128_load(p)); }
+inline void v4f_st(float* p, V4F a) noexcept { check_lane_extent(p, 4 * sizeof(*p)); wasm_v128_store(p, as_v128(a)); }
+inline V4F v4f_add(V4F a, V4F b) noexcept { return as_v4f(wasm_f32x4_add(as_v128(a), as_v128(b))); }
+inline V4F v4f_sub(V4F a, V4F b) noexcept { return as_v4f(wasm_f32x4_sub(as_v128(a), as_v128(b))); }
+inline V4F v4f_mul(V4F a, V4F b) noexcept { return as_v4f(wasm_f32x4_mul(as_v128(a), as_v128(b))); }
+inline V4F v4f_set1(float x) noexcept { return as_v4f(wasm_f32x4_splat(x)); }
+inline V4F v4f_set4(float a, float b, float c, float d) noexcept { return as_v4f(wasm_f32x4_make(a, b, c, d)); }
+// SSE's movelh(a, b) and movehl(b, a): the low or high halves of a and b.
+inline V4F v4f_catlo(V4F a, V4F b) noexcept { return as_v4f(wasm_i64x2_shuffle(as_v128(a), as_v128(b), 0, 2)); }
+inline V4F v4f_cathi(V4F a, V4F b) noexcept { return as_v4f(wasm_i64x2_shuffle(as_v128(a), as_v128(b), 1, 3)); }
+inline V4F v4f_ziplo(V4F a, V4F b) noexcept { return as_v4f(wasm_i32x4_shuffle(as_v128(a), as_v128(b), 0, 4, 1, 5)); }
+inline V4F v4f_ziphi(V4F a, V4F b) noexcept { return as_v4f(wasm_i32x4_shuffle(as_v128(a), as_v128(b), 2, 6, 3, 7)); }
+inline V4F v4f_swap_pairs(V4F a) noexcept { return as_v4f(wasm_i32x4_shuffle(as_v128(a), as_v128(a), 1, 0, 3, 2)); }
+inline V4F v4f_swap_halves(V4F a) noexcept { return as_v4f(wasm_i32x4_shuffle(as_v128(a), as_v128(a), 2, 3, 0, 1)); }
 
 #endif
 

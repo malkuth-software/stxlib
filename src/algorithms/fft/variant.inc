@@ -1,8 +1,8 @@
 // One SIMD tier of stx_fft's kernels. kernels_scalar.cpp, kernels_v128.cpp
 // and kernels_avx2_fma.cpp each define STXLIB_FFT_LEVEL (BFFT's BRUUN_LEVEL:
-// 0 scalar, 1 SSE2 or NEON, 2 AVX2) and STXLIB_FFT_VARIANT (the namespace),
-// then include this file, which compiles the plain mode's two classic
-// kernels for that tier (DIF, DIT) into namespace
+// 0 scalar, 1 SSE2, NEON or wasm SIMD128, 2 AVX2) and STXLIB_FFT_VARIANT (the
+// namespace), then include this file, which compiles the plain mode's two
+// classic kernels for that tier (DIF, DIT) into namespace
 // stxlib::fft::detail::STXLIB_FFT_VARIANT and defines its Kernels table
 // (plan_state.hpp).
 //
@@ -42,8 +42,14 @@
 #elif defined(__aarch64__) || defined(_M_ARM64)
 #define STXLIB_FFT_NEON 1
 #include <arm_neon.h>
+#elif defined(__wasm_simd128__) && STXLIB_FFT_LEVEL == 1
+// WebAssembly SIMD128 (Clang defines __wasm_simd128__ under -msimd128):
+// f64x2 and f32x4 arithmetic is IEEE 754 correctly rounded with no fused
+// multiply-add, so each lane computes what SSE2's lane computes.
+#define STXLIB_FFT_WASM 1
+#include <wasm_simd128.h>
 #else
-#error "STXLIB_FFT_LEVEL >= 1 needs x86-64 or arm64"
+#error "STXLIB_FFT_LEVEL >= 1 needs x86-64, arm64 or wasm SIMD128 (vector128 only)"
 #endif
 #endif
 
