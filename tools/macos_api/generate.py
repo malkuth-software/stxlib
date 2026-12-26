@@ -1972,8 +1972,9 @@ class Run:
             deps, missing = expansion.resolve_with_support([item for item in names if item != name], keys, words,
                                                            expander, added)
             if missing and (name in self.expansion_support or name not in self.tokens):
-                self.report.append('macro %s on %s %s: a support macro naming %s, which we do not declare; left out'
-                                   % (name, variant[0], variant[1], ', '.join(missing)))
+                self.report.append('macro %s on %s %s: %s naming %s, which we do not declare; left out'
+                                   % (name, variant[0], variant[1], 'a support macro' if name in self.expansion_support
+                                      else 'beyond the roots, its SDK definition', ', '.join(missing)))
                 del blocks[('form', name)]
                 continue
             if missing:
