@@ -1385,6 +1385,16 @@ option(STXLIB_MATH_DISPATCH "Build the x86-64 v128 and avx2_fma math variants an
 # chosen at run time from what the CPU has; off (GUI.Forms' high-integrity
 # build), the path is fixed at build time by the compiler's target.
 option(STXLIB_CRC32C_DISPATCH "Detect the CRC-32C instructions at run time" ON)
+# The SIMD path a process runs when nothing requests one (include/stxlib/simd.hpp,
+# Path): each kernel family's autovectorized portable form, or its hand-written
+# intrinsics. stx_skia takes the same cache entry, so the stx root sets both.
+set(STX_SIMD_DEFAULT_PATH "autovectorized" CACHE STRING
+    "The default SIMD path: autovectorized or intrinsics (STX_SIMD_PATH overrides it at run time)")
+set_property(CACHE STX_SIMD_DEFAULT_PATH PROPERTY STRINGS autovectorized intrinsics)
+if(NOT STX_SIMD_DEFAULT_PATH MATCHES "^(autovectorized|intrinsics)$")
+    message(FATAL_ERROR "STX_SIMD_DEFAULT_PATH must be autovectorized or intrinsics, not "
+        "'${STX_SIMD_DEFAULT_PATH}'")
+endif()
 # The kernels' bit-identical results need floating-point contraction off.
 # Every target here has it (stxlib_fp_options above); the math targets name
 # it again so that a change to the directory option cannot reach them
@@ -1566,6 +1576,9 @@ target_compile_definitions(stxlib_algorithms PRIVATE $<$<BOOL:${stxlib_shadow_on
 target_compile_options(stxlib_algorithms PRIVATE ${stxlib_math_options})
 if(STXLIB_CRC32C_DISPATCH)
     set_property(SOURCE src/algorithms/crc32c.cpp APPEND PROPERTY COMPILE_DEFINITIONS STXLIB_CRC32C_DISPATCH=1)
+endif()
+if(STX_SIMD_DEFAULT_PATH STREQUAL "intrinsics")
+    set_property(SOURCE src/algorithms/simd.cpp APPEND PROPERTY COMPILE_DEFINITIONS STXLIB_SIMD_DEFAULT_INTRINSICS=1)
 endif()
 if(STXLIB_MATH_DISPATCH)
     target_compile_definitions(stxlib_algorithms PRIVATE STXLIB_MATH_VARIANT=v128 STXLIB_MATH_DISPATCH_X86=1)
@@ -2201,6 +2214,15 @@ if(STXLIB_TESTS)
         if(NOT test_name MATCHES "^(conv|drape|precedence|settings)$")
             add_test(NAME stxlib_${test_name}_tests COMMAND stxlib_${test_name}_tests)
         endif()
+    endforeach()
+    # The SIMD path's environment value (simd_tests.cpp): each run sets
+    # STX_SIMD_PATH itself before the first selection and checks what is
+    # selected; the plain run above makes a request instead.
+    if(STX_SIMD_DEFAULT_PATH STREQUAL "intrinsics")
+        target_compile_definitions(stxlib_simd_tests PRIVATE STXLIB_SIMD_DEFAULT_INTRINSICS=1)
+    endif()
+    foreach(path_case IN ITEMS intrinsics autovectorized unknown)
+        add_test(NAME stxlib_simd_path_${path_case}_tests COMMAND stxlib_simd_tests --path-environment ${path_case})
     endforeach()
     # precedence in 4 parts (cases dealt, tests/shard.hpp; lifecycle, the
     # longest chain, alone in its part): 61 s on the web tree (NUC,

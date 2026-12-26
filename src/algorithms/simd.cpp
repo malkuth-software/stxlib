@@ -14,6 +14,11 @@
 // the kernel emulates, so it too is an instruction; the helpers keep the
 // result, so it is read once per module rather than on each call. The
 // SSE4.2 and arm64 CRC32 flags (for crc32c.hpp) are read the same ways.
+// The path (simd.hpp, Path) is selected beside the level, in its own word
+// (ProcessState::simd_path_selection, layout 22), by the same
+// compare-exchange; STX_SIMD_PATH is read through read_variable as
+// STX_SIMD_LEVEL is, and the build's default comes from CMake's
+// STX_SIMD_DEFAULT_PATH (STXLIB_SIMD_DEFAULT_INTRINSICS on this unit).
 
 #include "stxlib/simd.hpp"
 
@@ -173,6 +178,48 @@ i32 level_from_environment() noexcept {
     return unset;
 }
 
+// The path's selection state, in ProcessState::simd_path_selection: `unset`,
+// a request (requested_offset + path) or the selected path itself (0 or 1),
+// with the level's encoding.
+bool is_selected_path(const i32 value) noexcept {
+    const bool result =
+        value >= static_cast<i32>(Path::autovectorized) && value <= static_cast<i32>(Path::intrinsics);
+    return result;
+}
+
+bool is_requested_path(const i32 value) noexcept {
+    const bool result = value >= requested_offset + static_cast<i32>(Path::autovectorized) &&
+                        value <= requested_offset + static_cast<i32>(Path::intrinsics);
+    return result;
+}
+
+// The build's default path (CMake STX_SIMD_DEFAULT_PATH).
+#if defined(STXLIB_SIMD_DEFAULT_INTRINSICS)
+constexpr Path default_path = Path::intrinsics;
+#else
+constexpr Path default_path = Path::autovectorized;
+#endif
+
+// STX_SIMD_PATH, read as STX_SIMD_LEVEL is.
+i32 path_from_environment() noexcept {
+    constexpr usize value_limit = 15;
+    const OperationResult<Utf8String> value = read_variable("STX_SIMD_PATH", value_limit);
+    if (value.failed()) return unset;
+    const TextView text = (*value.value()).view();
+    if (text == TextView("autovectorized")) return static_cast<i32>(Path::autovectorized);
+    if (text == TextView("intrinsics")) return static_cast<i32>(Path::intrinsics);
+    return unset;
+}
+
+// The intrinsics rule of variant_for (simd.hpp), which the autovectorized
+// path falls back to when the family offers no autovectorized form.
+Variant intrinsics_variant(const Level level, const Offer offer) noexcept {
+    if (level == Level::avx2_fma && offer.intrinsics_avx2_fma) return Variant::intrinsics_avx2_fma;
+    if (offer.intrinsics128) return Variant::intrinsics128;
+    if (offer.autovectorized128) return Variant::autovectorized128;
+    return Variant::scalar;
+}
+
 } // namespace
 
 Features detected_features_t::operator()() const noexcept {
@@ -241,6 +288,76 @@ TextView level_name_t::operator()(const Level level) const noexcept {
 #endif
     case Level::avx2_fma:
         return "avx2-fma-256";
+    }
+    return "scalar";
+}
+
+Path selected_path_t::operator()() const noexcept {
+    std::atomic<i32>& selection = state::current_process().simd_path_selection;
+    i32 current = selection.load(std::memory_order_acquire);
+    // Loops only when another thread changed the state in between: a newer
+    // request is honoured, a selection is adopted.
+    while (!is_selected_path(current)) {
+        const i32 wanted = is_requested_path(current) ? current - requested_offset : path_from_environment();
+        const i32 chosen = wanted == unset ? static_cast<i32>(default_path) : wanted;
+        if (selection.compare_exchange_weak(current, chosen, std::memory_order_acq_rel, std::memory_order_acquire)) {
+            return static_cast<Path>(chosen);
+        }
+    }
+    return static_cast<Path>(current);
+}
+
+bool request_path_t::operator()(const Path path) const noexcept {
+    const i32 value = static_cast<i32>(path);
+    if (!is_selected_path(value)) return false; // not a Path enumerator
+    std::atomic<i32>& selection = state::current_process().simd_path_selection;
+    i32 current = selection.load(std::memory_order_acquire);
+    while (!is_selected_path(current)) {
+        if (selection.compare_exchange_weak(current, requested_offset + value, std::memory_order_acq_rel,
+                                            std::memory_order_acquire)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+TextView path_name_t::operator()(const Path path) const noexcept {
+    switch (path) {
+    case Path::autovectorized:
+        return "autovectorized";
+    case Path::intrinsics:
+        return "intrinsics";
+    }
+    return "autovectorized";
+}
+
+Variant variant_for_t::operator()(const Level level, const Path path, const Offer offer) const noexcept {
+    if (level == Level::scalar) return Variant::scalar;
+    if (path == Path::autovectorized) {
+        if (level == Level::avx2_fma && offer.autovectorized_avx2_fma) return Variant::autovectorized_avx2_fma;
+        if (offer.autovectorized128) return Variant::autovectorized128;
+    }
+    const Variant result = intrinsics_variant(level, offer);
+    return result;
+}
+
+Variant select_variant_t::operator()(const Offer offer) const noexcept {
+    const Variant result = variant_for(selected_level(), selected_path(), offer);
+    return result;
+}
+
+TextView variant_name_t::operator()(const Variant variant) const noexcept {
+    switch (variant) {
+    case Variant::scalar:
+        return "scalar";
+    case Variant::intrinsics128:
+        return level_name(Level::vector128);
+    case Variant::intrinsics_avx2_fma:
+        return "avx2-fma-256";
+    case Variant::autovectorized128:
+        return "autovec-128";
+    case Variant::autovectorized_avx2_fma:
+        return "autovec-avx2-fma-256";
     }
     return "scalar";
 }

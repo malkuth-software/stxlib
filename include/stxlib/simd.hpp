@@ -23,6 +23,11 @@
 // Every variant of a kernel gives the same bits as the scalar reference,
 // or stays within the bound its design certifies; the forced levels exist so
 // that tests run every variant on one machine and compare them.
+//
+// Beside the level, the path (Path, below) chooses between a family's two
+// forms at that level: the hand-written intrinsics and the autovectorized
+// portable code, which is the default. It is fixed once per process in the
+// same way, and select_variant combines the two with what a family offers.
 
 #include "stxlib/text_view.hpp"
 #include "stxlib/types.hpp"
@@ -145,5 +150,102 @@ struct level_name_t final {
     [[nodiscard]] TextView operator()(Level level) const noexcept;
 };
 inline constexpr level_name_t level_name{};
+
+// Which form of a kernel runs at the selected level. Orthogonal to Level: at
+// scalar there is one form; at vector128 and avx2_fma each family offers the
+// hand-written intrinsics (SSE2, NEON or wasm SIMD128; AVX2) and the
+// autovectorized portable code (plain loops and plain-lane structs the
+// compiler vectorizes, with no intrinsic). Every form gives the same bits,
+// or stays within a bound its family documents.
+enum class Path : u8 {
+    // The default (CMake STX_SIMD_DEFAULT_PATH).
+    autovectorized = 0,
+    intrinsics = 1,
+};
+
+// The path every library uses for the rest of the process: the build's
+// default (STX_SIMD_DEFAULT_PATH), replaced by a request. Fixed at the first
+// call, in any module, independently of the level.
+//
+// Requests, in order: request_path() before the first call, then the
+// environment variable STX_SIMD_PATH (autovectorized or intrinsics) read at
+// the first call through stxlib::read_variable. An unrecognised or
+// unreadable value is ignored. stx_skia, which does not link STXlib, reads
+// the same variable for its own selection, so one override drives both.
+struct selected_path_t final {
+    [[nodiscard]] Path operator()() const noexcept;
+};
+inline constexpr selected_path_t selected_path{};
+
+// Asks for `path` before selection happens; a later request replaces an
+// earlier one. Returns false, and changes nothing, once selected_path() has
+// fixed the path (a request racing the first selection either lands before
+// it and is honoured, or is refused), or for a value outside Path. For tests
+// and benchmarks; libraries never call it.
+struct request_path_t final {
+    [[nodiscard]] bool operator()(Path path) const noexcept;
+};
+inline constexpr request_path_t request_path{};
+
+// "autovectorized" or "intrinsics".
+struct path_name_t final {
+    [[nodiscard]] TextView operator()(Path path) const noexcept;
+};
+inline constexpr path_name_t path_name{};
+
+// The kernel forms one family compiled into this build.
+struct Offer final {
+    // SSE2, NEON or wasm SIMD128.
+    bool intrinsics128{false};
+    // AVX2 with FMA, x86-64 only.
+    bool intrinsics_avx2_fma{false};
+    // Portable code at the build's baseline.
+    bool autovectorized128{false};
+    // Portable code under target("avx2,fma"), x86-64 only.
+    bool autovectorized_avx2_fma{false};
+};
+
+// One form of one family.
+enum class Variant : u8 {
+    scalar = 0,
+    intrinsics128 = 1,
+    intrinsics_avx2_fma = 2,
+    autovectorized128 = 3,
+    autovectorized_avx2_fma = 4,
+};
+
+// The form a family offering `offer` runs at `level` on `path`:
+//   level scalar                  -> scalar
+//   path autovectorized           -> autovectorized_avx2_fma if level is
+//                                    avx2_fma and it is offered, else
+//                                    autovectorized128 if offered, else as
+//                                    for intrinsics
+//   path intrinsics (or fallback) -> intrinsics_avx2_fma if level is
+//                                    avx2_fma and it is offered, else
+//                                    intrinsics128 if offered, else
+//                                    autovectorized128 if offered, else
+//                                    scalar
+// The path is honoured before the width: at avx2_fma, a family with no
+// autovectorized_avx2_fma runs autovectorized128 on the autovectorized path.
+// A pure function, for tests; families call select_variant.
+struct variant_for_t final {
+    [[nodiscard]] Variant operator()(Level level, Path path, Offer offer) const noexcept;
+};
+inline constexpr variant_for_t variant_for{};
+
+// variant_for(selected_level(), selected_path(), offer): the form a family
+// runs in this process. A family resolves it once and keeps its table, so no
+// call checks again.
+struct select_variant_t final {
+    [[nodiscard]] Variant operator()(Offer offer) const noexcept;
+};
+inline constexpr select_variant_t select_variant{};
+
+// "scalar", "sse2-128", "neon-128", "wasm-simd-128", "avx2-fma-256",
+// "autovec-128" or "autovec-avx2-fma-256".
+struct variant_name_t final {
+    [[nodiscard]] TextView operator()(Variant variant) const noexcept;
+};
+inline constexpr variant_name_t variant_name{};
 
 } // namespace stxlib::simd
