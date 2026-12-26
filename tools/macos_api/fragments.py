@@ -895,7 +895,8 @@ def guard_failures(files: dict, graphs: dict) -> list:
                 continue
             for holder in holders:
                 text = files.get('include/' + fragment_path(holder), '')
-                if not re.search(r'^#define %s(\s|$)' % re.escape(macro), text, re.MULTILINE):
+                # Object-like or function-like (makedev, a holder of its own name's test).
+                if not re.search(r'^#define %s(\s|\(|$)' % re.escape(macro), text, re.MULTILINE):
                     failures.add('condition on %s: the fragment of %s does not define it' % (macro, label(holder)))
     return sorted(failures)
 
