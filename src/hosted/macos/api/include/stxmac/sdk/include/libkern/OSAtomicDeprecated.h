@@ -42,13 +42,44 @@ extern "C" {
 #define OSATOMIC_DEPRECATED_REPLACE_WITH(_r) __attribute__ ( ( availability ( macosx , deprecated = 10.12 , message = "Use " "_r" "_explicit(memory_order_relaxed) from <stdatomic.h> instead" ) ) ) __attribute__ ( ( availability ( ios , deprecated = 10.0 , message = "Use " "_r" "_explicit(memory_order_relaxed) from <stdatomic.h> instead" ) ) ) __attribute__ ( ( availability ( tvos , deprecated = 10.0 , message = "Use " "_r" "_explicit(memory_order_relaxed) from <stdatomic.h> instead" ) ) ) __attribute__ ( ( availability ( watchos , deprecated = 3.0 , message = "Use " "_r" "_explicit(memory_order_relaxed) from <stdatomic.h> instead" ) ) )
 #endif
 typedef int64_t OSAtomic_int64_aligned64_t;
+extern int32_t OSAtomicAdd32(int32_t, volatile int32_t *);
+extern int32_t OSAtomicAdd32Barrier(int32_t, volatile int32_t *);
+extern int32_t OSAtomicIncrement32(volatile int32_t *);
+extern int32_t OSAtomicIncrement32Barrier(volatile int32_t *);
+extern int32_t OSAtomicDecrement32(volatile int32_t *);
+extern int32_t OSAtomicDecrement32Barrier(volatile int32_t *);
+extern int64_t OSAtomicAdd64(int64_t, volatile OSAtomic_int64_aligned64_t *);
+extern int64_t OSAtomicAdd64Barrier(int64_t, volatile OSAtomic_int64_aligned64_t *);
+extern int64_t OSAtomicIncrement64(volatile OSAtomic_int64_aligned64_t *);
+extern int64_t OSAtomicIncrement64Barrier(volatile OSAtomic_int64_aligned64_t *);
+extern int64_t OSAtomicDecrement64(volatile OSAtomic_int64_aligned64_t *);
+extern int64_t OSAtomicDecrement64Barrier(volatile OSAtomic_int64_aligned64_t *);
+extern int32_t OSAtomicOr32(uint32_t, volatile uint32_t *);
+extern int32_t OSAtomicOr32Barrier(uint32_t, volatile uint32_t *);
+extern int32_t OSAtomicOr32Orig(uint32_t, volatile uint32_t *);
+extern int32_t OSAtomicOr32OrigBarrier(uint32_t, volatile uint32_t *);
+extern int32_t OSAtomicAnd32(uint32_t, volatile uint32_t *);
+extern int32_t OSAtomicAnd32Barrier(uint32_t, volatile uint32_t *);
+extern int32_t OSAtomicAnd32Orig(uint32_t, volatile uint32_t *);
+extern int32_t OSAtomicAnd32OrigBarrier(uint32_t, volatile uint32_t *);
+extern int32_t OSAtomicXor32(uint32_t, volatile uint32_t *);
+extern int32_t OSAtomicXor32Barrier(uint32_t, volatile uint32_t *);
+extern int32_t OSAtomicXor32Orig(uint32_t, volatile uint32_t *);
+extern int32_t OSAtomicXor32OrigBarrier(uint32_t, volatile uint32_t *);
 extern bool OSAtomicCompareAndSwap32(int32_t, int32_t, volatile int32_t *);
+extern bool OSAtomicCompareAndSwap32Barrier(int32_t, int32_t, volatile int32_t *);
 extern bool OSAtomicCompareAndSwapPtr(void *, void *, void *volatile *);
+extern bool OSAtomicCompareAndSwapPtrBarrier(void *, void *, void *volatile *);
 extern bool OSAtomicCompareAndSwapInt(int, int, volatile int *);
+extern bool OSAtomicCompareAndSwapIntBarrier(int, int, volatile int *);
 extern bool OSAtomicCompareAndSwapLong(long, long, volatile long *);
+extern bool OSAtomicCompareAndSwapLongBarrier(long, long, volatile long *);
 extern bool OSAtomicCompareAndSwap64(int64_t, int64_t, volatile OSAtomic_int64_aligned64_t *);
+extern bool OSAtomicCompareAndSwap64Barrier(int64_t, int64_t, volatile OSAtomic_int64_aligned64_t *);
 extern bool OSAtomicTestAndSet(uint32_t, volatile void *);
+extern bool OSAtomicTestAndSetBarrier(uint32_t, volatile void *);
 extern bool OSAtomicTestAndClear(uint32_t, volatile void *);
+extern bool OSAtomicTestAndClearBarrier(uint32_t, volatile void *);
 typedef struct {
     void *opaque1;
     void *opaque2;
