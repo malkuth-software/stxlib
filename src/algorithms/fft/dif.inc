@@ -1,6 +1,6 @@
 // stx_fft's plain mode: BFFT's DIF kernel (src/detail/bruun_dif_kernel.hpp
 // at edf5f01, MIT, the owner's own; NOTICE.md), the residue engine for both
-// precisions. Included only by variant.inc, inside one SIMD tier's
+// precisions. Included only by classic.inc, inside one SIMD tier's
 // namespace; the tier is STXLIB_FFT_LEVEL (BFFT's BRUUN_LEVEL).
 //
 // Copied, not redesigned (brief, step 2). The streaming kernels (binomial

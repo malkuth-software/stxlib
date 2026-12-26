@@ -79,6 +79,7 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
+#include <algorithm>
 #include <vector>
 
 namespace {
@@ -98,6 +99,7 @@ using stxlib::fft::detail::Engine;
 using stxlib::fft::detail::Engines;
 using stxlib::fft::detail::PlanAccess;
 using stxlib::simd::Level;
+using stxlib::simd::Path;
 
 constexpr long double pi_long = 3.141592653589793238462643383279502884L;
 constexpr double epsilon64 = DBL_EPSILON;
@@ -498,7 +500,7 @@ void round_trip_and_parseval(const Mode mode, const usize smallest) {
 void exact_cases() {
     for (usize n = 4; n <= 1024; n <<= 1) {
         // An impulse at 0: every plain bin is 1, every half bin 1.
-        std::vector<double> impulse(n, 0.0);
+        std::vector<double> impulse(n);
         impulse[0] = 1.0;
         const Mode modes[2] = {Mode::plain, Mode::shifted};
         for (const Mode mode : modes) {
@@ -509,7 +511,8 @@ void exact_cases() {
             CHECK(ones);
         }
         // A constant: plain puts N in X[0] and nothing elsewhere.
-        const std::vector<double> constant(n, 1.0);
+        std::vector<double> constant(n);
+        std::fill(constant.begin(), constant.end(), 1.0);
         Plan64 plan = plan64(n, Mode::plain);
         const std::vector<Complex64> spectrum = forward64(plan, constant);
         CHECK(spectrum[0].re == static_cast<double>(n) && spectrum[0].im == 0.0);
@@ -625,8 +628,10 @@ void refusals() {
 
     Plan64 plan = plan64(16, Mode::plain);
     CHECK(plan.size() == 16 && plan.bins() == 9 && plan.mode() == Mode::plain && !plan.empty());
-    std::vector<double> x(16, 1.0);
-    std::vector<Complex64> spectrum(9, Complex64{.re = 5.0, .im = 5.0});
+    std::vector<double> x(16);
+    std::fill(x.begin(), x.end(), 1.0);
+    std::vector<Complex64> spectrum(9);
+    std::fill(spectrum.begin(), spectrum.end(), Complex64{.re = 5.0, .im = 5.0});
     // Wrong counts write nothing.
     CHECK(plan.rfft(View<double>(x.data(), 15), MutableView<Complex64>(spectrum.data(), 9)).failed());
     CHECK(plan.rfft(View<double>(x.data(), 16), MutableView<Complex64>(spectrum.data(), 8)).failed());
@@ -634,7 +639,7 @@ void refusals() {
     CHECK(plan.irfft(View<Complex64>(spectrum.data(), 8), MutableView<double>(x.data(), 16)).failed());
     CHECK(x[0] == 1.0);
     // Overlap: the output inside the input's bytes.
-    std::vector<double> shared(64, 0.0);
+    std::vector<double> shared(64);
     CHECK(plan.rfft(View<double>(shared.data(), 16),
                     MutableView<Complex64>(reinterpret_cast<Complex64*>(shared.data() + 8), 9)).failed());
     // The empty and the moved-from plan.
@@ -652,7 +657,8 @@ void refusals() {
 
     Plan32 narrow = plan32(8, Mode::shifted);
     CHECK(narrow.bins() == 4);
-    std::vector<float> xf(8, 1.0F);
+    std::vector<float> xf(8);
+    std::fill(xf.begin(), xf.end(), 1.0F);
     std::vector<Complex32> spectrum32(4);
     CHECK(narrow.rfft(View<float>(xf.data(), 8), MutableView<Complex32>(spectrum32.data(), 3)).failed());
     CHECK(narrow.rfft(View<float>(xf.data(), 8), MutableView<Complex32>(spectrum32.data(), 4)).succeeded());
@@ -706,7 +712,8 @@ void subnormal_inputs64(const Mode mode) {
 
     // Every sample tiny: bin 0 would be 64 * 2^-1026 = 2^-1020, normal, if
     // the inputs were read as they are. Read as zeros, every bin is zero.
-    const std::vector<double> constant(n, tiny);
+    std::vector<double> constant(n);
+    std::fill(constant.begin(), constant.end(), tiny);
     CHECK(all_zero(forward64(plan, constant)));
 
     // A normal signal with subnormals of both signs at some samples gives
@@ -736,7 +743,8 @@ void subnormal_inputs64(const Mode mode) {
     const std::vector<Complex64> bins_kept = bins;
     CHECK(same(inverse64(plan, bins), inverse64(plan, bins_zeroed)));
     CHECK(same(bins, bins_kept));
-    const std::vector<Complex64> faint(plan.bins(), Complex64{.re = tiny, .im = tiny});
+    std::vector<Complex64> faint(plan.bins());
+    std::fill(faint.begin(), faint.end(), Complex64{.re = tiny, .im = tiny});
     const std::vector<double> samples = inverse64(plan, faint);
     bool zeros = true;
     for (const double sample : samples) zeros = zeros && sample == 0.0;
@@ -748,7 +756,8 @@ void subnormal_inputs32(const Mode mode) {
     const float tiny = FLT_MIN / 16.0F; // 2^-130, subnormal
     Plan32 plan = plan32(n, mode);
 
-    const std::vector<float> constant(n, tiny);
+    std::vector<float> constant(n);
+    std::fill(constant.begin(), constant.end(), tiny);
     CHECK(all_zero(forward32(plan, constant)));
 
     std::vector<float> mixed = rounded_signal(random_signal(n, 93));
@@ -772,7 +781,8 @@ void subnormal_inputs32(const Mode mode) {
     const std::vector<Complex32> bins_kept = bins;
     CHECK(same(inverse32(plan, bins), inverse32(plan, bins_zeroed)));
     CHECK(same(bins, bins_kept));
-    const std::vector<Complex32> faint(plan.bins(), Complex32{.re = tiny, .im = tiny});
+    std::vector<Complex32> faint(plan.bins());
+    std::fill(faint.begin(), faint.end(), Complex32{.re = tiny, .im = tiny});
     const std::vector<float> samples = inverse32(plan, faint);
     bool zeros = true;
     for (const float sample : samples) zeros = zeros && sample == 0.0F;
@@ -787,12 +797,12 @@ void subnormal_rule() {
     // is subnormal too: x[0] - x[1] cos(pi/32) and x[1] sin(pi/32).)
     const Mode modes[2] = {Mode::plain, Mode::shifted};
     for (const Mode mode : modes) {
-        std::vector<double> x(64, 0.0);
+        std::vector<double> x(64);
         x[0] = DBL_MIN / 16.0;
         Plan64 plan = plan64(64, mode);
         CHECK(all_zero(forward64(plan, x)));
         if (mode != Mode::shifted) {
-            std::vector<double> pair(64, 0.0);
+            std::vector<double> pair(64);
             pair[0] = DBL_MIN + DBL_MIN * DBL_EPSILON;
             pair[1] = -DBL_MIN;
             const std::vector<Complex64> spectrum = forward64(plan, pair);
@@ -801,7 +811,7 @@ void subnormal_rule() {
         }
         subnormal_inputs64(mode);
     }
-    std::vector<float> xf(64, 0.0F);
+    std::vector<float> xf(64);
     xf[0] = FLT_MIN / 16.0F;
     Plan32 narrow = plan32(64, Mode::plain);
     CHECK(all_zero(forward32(narrow, xf)));
@@ -949,26 +959,48 @@ void dit_round_trip_and_parseval() {
     }
 }
 
-// F6 for DIT: every tier gives the scalar tier's values.
-void dit_tiers_agree() {
+// F6 explicitly exercises both classic engines. Most ordinary plans use
+// the PSFT from N = 16, even on a machine with both DIF/DIT forms.
+void classic_tiers_agree(const Engine engine) {
     const Level hardware = stxlib::simd::hardware_level();
     const Level levels[2] = {Level::vector128, Level::avx2_fma};
+    constexpr Path paths[] = {Path::intrinsics, Path::autovectorized};
+    const Engines engines{.forward = engine, .inverse = engine};
+    const usize first = engine == Engine::dit ? 16U : 4U;
+#if defined(STXLIB_FFT_TIER_V128) && defined(__clang__)
+    const stxlib::fft::detail::Kernels& native = stxlib::fft::detail::kernels_for(Level::vector128, Path::intrinsics);
+    const stxlib::fft::detail::Kernels& portable =
+        stxlib::fft::detail::kernels_for(Level::vector128, Path::autovectorized);
+    CHECK(&native == &stxlib::fft::detail::v128::kernels);
+    CHECK(&portable == &stxlib::fft::detail::autovec128::kernels);
+#endif
     for (const Level level : levels) {
         if (static_cast<int>(level) > static_cast<int>(hardware)) continue;
-        for (usize n = 16; n <= (usize{1} << 18); n <<= 1) {
+        for (usize n = first; n <= (usize{1} << 18); n <<= 1) {
             if (!stxlib_tests::next_case()) continue;
             const std::vector<double> x = random_signal(n, 7 * n + 5);
-            Plan64 reference = engine_plan64(n, Level::scalar, dit_engines);
-            Plan64 tier = engine_plan64(n, level, dit_engines);
+            Plan64 reference = engine_plan64(n, Level::scalar, engines);
+            Plan64 tier = engine_plan64(n, level, engines);
             const std::vector<Complex64> want = forward64(reference, x);
-            CHECK(same64(forward64(tier, x), want));
-            CHECK(same_samples(inverse64(tier, want), inverse64(reference, want)));
+            const std::vector<double> inverse = inverse64(reference, want);
             const std::vector<float> xf = rounded_signal(x);
-            Plan32 reference32 = engine_plan32(n, Level::scalar, dit_engines);
-            Plan32 tier32 = engine_plan32(n, level, dit_engines);
+            Plan32 reference32 = engine_plan32(n, Level::scalar, engines);
+            Plan32 tier32 = engine_plan32(n, level, engines);
             const std::vector<Complex32> want32 = forward32(reference32, xf);
-            CHECK(same32(forward32(tier32, xf), want32));
-            CHECK(same_samples(inverse32(tier32, want32), inverse32(reference32, want32)));
+            const std::vector<float> back32 = inverse32(reference32, want32);
+            const Path selected = stxlib::simd::selected_path();
+            const stxlib::fft::detail::Kernels& chosen = stxlib::fft::detail::kernels_for(level, selected);
+            const stxlib::fft::detail::PlanState* const state = PlanAccess::state(tier);
+            CHECK(state != nullptr && (*state).kernels == &chosen);
+            for (const Path path : paths) {
+                const stxlib::fft::detail::Kernels& table = stxlib::fft::detail::kernels_for(level, path);
+                PlanAccess::use_kernels(tier, table);
+                PlanAccess::use_kernels(tier32, table);
+                CHECK(same64(forward64(tier, x), want));
+                CHECK(same_samples(inverse64(tier, want), inverse));
+                CHECK(same32(forward32(tier32, xf), want32));
+                CHECK(same_samples(inverse32(tier32, want32), back32));
+            }
         }
     }
 }
@@ -1136,7 +1168,8 @@ int main(const int argc, char** const argv) {
     if (stxlib_tests::next_case()) dit_engine_choice();
     dit_against_direct_sum();
     dit_round_trip_and_parseval();
-    dit_tiers_agree();
+    classic_tiers_agree(Engine::dif);
+    classic_tiers_agree(Engine::dit);
     plan_bytes_match_make();
     const Worst& record = worst();
     std::printf("worst relative L2 error in epsilons: plain64 %.3f shifted64 %.3f plain32 %.3f shifted32 %.3f\n",

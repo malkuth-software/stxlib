@@ -6,7 +6,7 @@
 // (json.hpp) reads through it, so do stx_json (the standard-typed package)
 // and the appliance's web interface (runtime/web/json.h), which links these
 // sources alone. So this header needs nothing but stxlib/types.hpp, and the
-// sources behind it (src/algorithms/json/tape_reader.cpp, number.cpp) call
+// core sources (src/algorithms/json/tape_reader.cpp, number.cpp) call
 // no allocator, no host and no STXlib state. Design and proofs:
 // src/algorithms/json/DESIGN.md.
 //
@@ -27,10 +27,10 @@
 //   2. read(): one pass over the input with an explicit stack of at most
 //      JsonLimits::depth frames, kept in the node block, writing nodes,
 //      decoding strings into the arena and checking every rule and limit.
-// The string scanner has a scalar reference and a 128-bit vector form
-// (SSE2, NEON); the caller picks one (json.hpp picks by
-// stxlib::simd::selected_level). Both give the same tape for every input;
-// the fuzz targets compare them.
+// The string scanner has a scalar reference and two 128-bit forms:
+// intrinsics (SSE2, NEON or wasm SIMD128) and portable Clang vectors.
+// prepare_selected is the hosted entry in document.cpp. The freestanding
+// prepare takes its choice from the caller and reads no process state.
 //
 // The rules, beyond RFC 8259's grammar:
 // - the input is UTF-8; a byte order mark is refused (byte_order_mark), as
@@ -131,8 +131,7 @@ enum class JsonDuplicates : u8 {
 };
 
 enum class JsonScan : u8 {
-    // The kernels of the process's SIMD level (json.hpp's readers ask
-    // stxlib::simd; JsonTapeReader takes the choice as an argument).
+    // The kernels of the process's SIMD level and path in a hosted read.
     selected = 0,
     // The scalar reference kernels, for differential tests and benchmarks.
     scalar = 1,
@@ -345,11 +344,16 @@ public:
     // Step 1. `text` (`text_bytes` bytes) must stay valid and unchanged
     // until read() returns (the read takes its bytes from it, and failures
     // quote positions in it); `arena` holds at least `text_bytes` bytes and
-    // does not overlap it. `vector_scan` picks the kernels (options.scan is
-    // the caller's to resolve).
+    // does not overlap it. The freestanding caller resolves options.scan
+    // itself. True takes the platform vector form when present.
     [[nodiscard]] JsonFailure prepare(const char* text, usize text_bytes, const JsonLimits& limits,
                                       const JsonOptions& options, bool vector_scan, char* arena,
                                       usize arena_bytes) noexcept;
+
+    // Hosted readers only (stxlib::algorithms). Same inputs and failure
+    // rule, with the scanner resolved from options and the process at prepare.
+    [[nodiscard]] JsonFailure prepare_selected(const char* text, usize text_bytes, const JsonLimits& limits,
+                                               const JsonOptions& options, char* arena, usize arena_bytes) noexcept;
 
     // Step 2: the node block's size (a multiple of json_block_alignment, at
     // most json_node_block_bound), known after prepare; then read into it.
@@ -368,7 +372,8 @@ private:
     usize text_bytes_{0};
     JsonLimits limits_{};
     JsonOptions options_{};
-    bool vector_scan_{false};
+    enum class Scan : u8 { scalar, intrinsics, autovectorized };
+    Scan scan_{Scan::scalar};
     char* arena_{nullptr};
     usize node_capacity_{0};
     usize name_scratch_capacity_{0};

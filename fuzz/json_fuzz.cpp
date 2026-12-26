@@ -30,6 +30,8 @@
 #include <cstdlib>
 
 #if defined(STXLIB_JSON_FUZZ_STANDALONE)
+#include "stxlib/simd.hpp"
+
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -61,11 +63,19 @@ void require(const bool condition) {
     if (!condition) std::abort();
 }
 
+// FNV-1a keeps the low 64 bits of the product by definition.
+std::uint64_t mix_byte(const std::uint64_t state, const std::uint64_t byte) {
+    std::uint64_t next = 0;
+    const std::uint64_t mixed = state ^ byte;
+    static_cast<void>(__builtin_mul_overflow(mixed, 0x100000001b3ULL, &next));
+    return next;
+}
+
 // FNV-1a over `count` bytes, from `state`: the outcome digest that the
 // standalone run prints with --digest.
 std::uint64_t mix_bytes(std::uint64_t state, const char* const bytes, const usize count) {
     for (usize index = 0; index < count; ++index) {
-        state = (state ^ static_cast<unsigned char>(bytes[index])) * 0x100000001b3ULL;
+        state = mix_byte(state, static_cast<unsigned char>(bytes[index]));
     }
     return state;
 }
@@ -73,7 +83,7 @@ std::uint64_t mix_bytes(std::uint64_t state, const char* const bytes, const usiz
 // The same over the eight bytes of `word`, low byte first.
 std::uint64_t mix_word(std::uint64_t state, const std::uint64_t word) {
     for (unsigned shift = 0; shift < 64U; shift += 8U) {
-        state = (state ^ ((word >> shift) & 0xFFU)) * 0x100000001b3ULL;
+        state = mix_byte(state, (word >> shift) & 0xFFU);
     }
     return state;
 }
@@ -194,8 +204,20 @@ std::uint64_t next_random(std::uint64_t& state) {
 
 int main(const int argument_count, char** const arguments) {
     const bool digests = argument_count == 2 && std::strcmp(arguments[1], "--digest") == 0;
-    if (argument_count > 1 && !digests) {
-        std::fprintf(stderr, "usage: stxlib_json_fuzz_standalone [--digest]\n");
+    if (argument_count == 3 && std::strcmp(arguments[1], "--path") == 0) {
+        stxlib::simd::Path path = stxlib::simd::Path::autovectorized;
+        if (std::strcmp(arguments[2], "intrinsics") == 0) {
+            path = stxlib::simd::Path::intrinsics;
+        } else if (std::strcmp(arguments[2], "autovectorized") != 0) {
+            return 2;
+        }
+        if (!stxlib::simd::request_level(stxlib::simd::Level::vector128)) return 1;
+        if (!stxlib::simd::request_path(path)) return 1;
+        if (stxlib::simd::selected_path() != path) return 1;
+        if (stxlib::simd::selected_level() == stxlib::simd::Level::vector128 &&
+            !stxlib::json_vector_scan(stxlib::JsonOptions{})) return 1;
+    } else if (argument_count > 1 && !digests) {
+        std::fprintf(stderr, "usage: stxlib_json_fuzz_standalone [--digest | --path autovectorized|intrinsics]\n");
         return 2;
     }
     std::uint64_t digest = digest_start;

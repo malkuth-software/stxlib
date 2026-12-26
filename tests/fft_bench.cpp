@@ -456,9 +456,30 @@ void print_times(const char* const label, const stxlib::TextView tier, const usi
 // The per-size winners at each tier, for the engine table at the end.
 struct Winners final {
     usize n{0};
-    bool valid[3]{false, false, false};
-    bool dit[3][4]{};   // [tier][forward64, inverse64, forward32, inverse32]
+    bool valid[3] = {};
+    bool dit[3][4] = {};   // [tier][forward64, inverse64, forward32, inverse32]
 };
+
+// A level can fall back to narrower lanes on the requested path. Report
+// the table that actually runs the two classic transforms.
+[[nodiscard]] stxlib::TextView classic_name(const Level level) {
+#if defined(STXLIB_FFT_TIER_V128) && defined(__clang__)
+    const Kernels& kernels = stxlib::fft::detail::kernels_for(level);
+    if (&kernels == &stxlib::fft::detail::autovec128::kernels) return "autovec-128";
+#endif
+    const stxlib::TextView name = stxlib::simd::level_name(level);
+    return name;
+}
+
+[[nodiscard]] stxlib::TextView walk_name(const Level level) {
+    using stxlib::fft::detail::WalkTier;
+    switch (stxlib::fft::detail::walk_tier_for(level)) {
+        case WalkTier::exact_portable: return "exact-portable";
+        case WalkTier::exact128: return "exact-128";
+        case WalkTier::fused128: return "fused-128";
+    }
+    return "unknown";
+}
 
 void bench_plain(const int repetitions) {
     const Level hardware = stxlib::simd::hardware_level();
@@ -482,7 +503,7 @@ void bench_plain(const int repetitions) {
         for (int tier = 0; tier < 3; ++tier) {
             const Level level = levels[tier];
             if (static_cast<int>(level) > static_cast<int>(hardware)) continue;
-            const stxlib::TextView name = stxlib::simd::level_name(level);
+            const stxlib::TextView name = classic_name(level);
             std::vector<Complex64> dif_bins;
             std::vector<Complex32> dif_bins32;
             std::vector<Complex64> dit_bins;
@@ -506,7 +527,7 @@ void bench_plain(const int repetitions) {
                 std::vector<Complex32> fused_bins32;
                 const Times dif_fused =
                     time_plain(n, level, Engine::dif, &fused_kernels(), signal, fused_bins, fused_bins32, repetitions);
-                print_times("dif+fma", name, n, dif_fused);
+                print_times("dif+fma", stxlib::simd::level_name(level), n, dif_fused);
                 std::printf("  fma: dif f64 %+.1f%% f32 %+.1f%% time, bins move %.3f / %.3f eps\n",
                             100.0 * (dif_fused.forward64 / dif.forward64 - 1.0),
                             100.0 * (dif_fused.forward32 / dif.forward32 - 1.0),
@@ -514,7 +535,7 @@ void bench_plain(const int repetitions) {
                             distance(fused_bins32, dif_bins32, static_cast<double>(FLT_EPSILON)));
                 const Times dit_fused =
                     time_plain(n, level, Engine::dit, &fused_kernels(), signal, fused_bins, fused_bins32, repetitions);
-                print_times("dit+fma", name, n, dit_fused);
+                print_times("dit+fma", stxlib::simd::level_name(level), n, dit_fused);
                 std::printf("  fma: dit f64 %+.1f%% f32 %+.1f%% time, bins move %.3f / %.3f eps\n",
                             100.0 * (dit_fused.forward64 / dit.forward64 - 1.0),
                             100.0 * (dit_fused.forward32 / dit.forward32 - 1.0),
@@ -560,7 +581,7 @@ void bench_plain(const int repetitions) {
     // engine for forward64, inverse64, forward32, inverse32.
     std::printf("engine table (forward64 inverse64 forward32 inverse32):\n");
     for (int tier = 0; tier < 3; ++tier) {
-        const stxlib::TextView name = stxlib::simd::level_name(levels[tier]);
+        const stxlib::TextView name = classic_name(levels[tier]);
         for (const Winners& row : table) {
             if (!row.valid[tier]) continue;
             std::printf("  %-10.*s N=%-8zu %s %s %s %s\n", static_cast<int>(name.count()), name.data(), row.n,
@@ -584,7 +605,7 @@ void bench_mode(const Mode mode, const int repetitions) {
         const double scale = static_cast<double>(n) * log2_of(n);
         for (const Level level : levels) {
             if (static_cast<int>(level) > static_cast<int>(hardware)) continue;
-            const stxlib::TextView name = stxlib::simd::level_name(level);
+            const stxlib::TextView name = walk_name(level);
             OperationResult<Plan64> made = PlanAccess::make64(n, mode, level);
             if (!made.succeeded()) continue;
             Plan64 plan = static_cast<OperationResult<Plan64>&&>(made).take_value();

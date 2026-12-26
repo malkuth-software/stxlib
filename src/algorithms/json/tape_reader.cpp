@@ -178,31 +178,38 @@ constexpr usize largest_input = static_cast<usize>(u32_max) - 1;
     return same;
 }
 
+// Only the low 64 bits of the product contribute to the table index.
+[[nodiscard]] inline std::uint64_t mix_name_bits(const std::uint64_t bits) noexcept {
+    constexpr std::uint64_t multiplier = 0x9E3779B97F4A7C15U;
+    std::uint64_t low = 0;
+    static_cast<void>(__builtin_mul_overflow(bits, multiplier, &low));
+    return low;
+}
+
 // A name's hash for the large-object check: every byte counts (eight at a
 // time, the last eight overlapping), so names differing anywhere spread.
 // An input can still choose colliding names; the check's probe budget
 // (check_large_object) turns that into its sorted form, never into
 // quadratic work.
 [[nodiscard]] inline std::uint64_t name_hash(const char* const bytes, const std::size_t count) noexcept {
-    constexpr std::uint64_t multiplier = 0x9E3779B97F4A7C15U;
-    std::uint64_t mixed = (static_cast<std::uint64_t>(count) + 1U) * multiplier;
+    std::uint64_t mixed = mix_name_bits(static_cast<std::uint64_t>(count) + 1U);
     if (count >= 8U) {
         std::size_t at = 0U;
         while (count - at > 8U) {
-            mixed = (mixed ^ load_8(bytes + at)) * multiplier;
+            mixed = mix_name_bits(mixed ^ load_8(bytes + at));
             mixed ^= mixed >> 32U;
             at += 8U;
         }
-        mixed = (mixed ^ load_8(bytes + count - 8U)) * multiplier;
+        mixed = mix_name_bits(mixed ^ load_8(bytes + count - 8U));
     } else if (count >= 4U) {
         const std::uint64_t word =
             static_cast<std::uint64_t>(load_4(bytes)) | (static_cast<std::uint64_t>(load_4(bytes + count - 4U)) << 32U);
-        mixed = (mixed ^ word) * multiplier;
+        mixed = mix_name_bits(mixed ^ word);
     } else if (count > 0U) {
         const std::uint64_t word = static_cast<std::uint64_t>(static_cast<unsigned char>(bytes[0])) |
                                    (static_cast<std::uint64_t>(static_cast<unsigned char>(bytes[count / 2U])) << 8U) |
                                    (static_cast<std::uint64_t>(static_cast<unsigned char>(bytes[count - 1U])) << 16U);
-        mixed = (mixed ^ word) * multiplier;
+        mixed = mix_name_bits(mixed ^ word);
     }
     mixed ^= mixed >> 29U;
     return mixed;
@@ -1008,7 +1015,7 @@ JsonFailure JsonTapeReader::prepare(const char* const text, const usize text_byt
     text_bytes_ = input.size();
     limits_ = limits;
     options_ = options;
-    vector_scan_ = vector_scan;
+    scan_ = vector_scan ? Scan::intrinsics : Scan::scalar;
     arena_ = arena;
     node_capacity_ = detail::json_node_capacity(input.size(), limits);
     name_scratch_capacity_ = detail::json_scratch_capacity(input.size(), limits, options.duplicates);
@@ -1033,7 +1040,10 @@ JsonFailure JsonTapeReader::read(void* const node_block, const usize node_block_
     JsonNode* const nodes = storage_as<JsonNode, json_block_alignment>(base + layout.nodes_offset);
     u32* const scratch = storage_as<u32, json_block_alignment>(base + layout.scratch_offset);
     TapeOutcome outcome{};
-    if (vector_scan_) {
+    if (scan_ == Scan::autovectorized) {
+        outcome = write_tape<detail::AutovectorizedScan>(text_, arena_, text_bytes_, limits_, options_, frames,
+                                                         nodes, node_capacity_, scratch, name_scratch_capacity_);
+    } else if (scan_ == Scan::intrinsics) {
         outcome = write_tape<detail::VectorScan>(text_, arena_, text_bytes_, limits_, options_, frames, nodes,
                                                  node_capacity_, scratch, name_scratch_capacity_);
     } else {

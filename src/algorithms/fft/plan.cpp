@@ -33,7 +33,7 @@
 // 3 size + 4 for DIF and DIT (their work, N; DIF's native spectrum, N + 2;
 // the spectrum magnitude reads, N + 2), the larger of the plan's engines'.
 //
-// Tiers. A plan takes its kernels from simd::selected_level() when it is
+// Tiers. A plan takes its kernels from the SIMD level and path when it is
 // made and keeps the pointer, so no transform checks the CPU (simd.hpp:
 // "a library resolves its kernel table from it once"). The plan's pointer is
 // the plan's own field, not process-wide state.
@@ -60,15 +60,34 @@
 
 namespace stxlib::fft::detail {
 
-const Kernels& kernels_for(const simd::Level level) noexcept {
+const Kernels& kernels_for(const simd::Level level, const simd::Path path) noexcept {
+    simd::Offer offer{};
 #if defined(STXLIB_FFT_TIER_AVX2)
-    if (level == simd::Level::avx2_fma) return avx2_fma::kernels;
+    offer.intrinsics_avx2_fma = true;
 #endif
 #if defined(STXLIB_FFT_TIER_V128)
-    if (level == simd::Level::avx2_fma || level == simd::Level::vector128) return v128::kernels;
+    offer.intrinsics128 = true;
+#if defined(__clang__)
+    offer.autovectorized128 = true;
 #endif
-    (void)level;
+#endif
+    const simd::Variant variant = simd::variant_for(level, path, offer);
+#if defined(STXLIB_FFT_TIER_AVX2)
+    if (variant == simd::Variant::intrinsics_avx2_fma) return avx2_fma::kernels;
+#endif
+#if defined(STXLIB_FFT_TIER_V128)
+    if (variant == simd::Variant::intrinsics128) return v128::kernels;
+#if defined(__clang__)
+    if (variant == simd::Variant::autovectorized128) return autovec128::kernels;
+#endif
+#endif
+    (void)variant;
     return scalar::kernels;
+}
+
+const Kernels& kernels_for(const simd::Level level) noexcept {
+    const Kernels& kernels = kernels_for(level, simd::selected_path());
+    return kernels;
 }
 
 namespace {
@@ -297,7 +316,8 @@ struct NativeScratch final {
     // of pair pi is kept in back0[pi]'s place once it has been read (the
     // walk reads each pair's back pointers before overwriting them).
     u8 choose = better(s.max0[pairs - 1], s.sum0[pairs - 1], s.max1[pairs - 1], s.sum1[pairs - 1]) ? u8{0} : u8{1};
-    for (usize rr = pairs; rr-- > 0;) {
+    for (usize rr = pairs; rr != 0;) {
+        --rr;
         const u8 previous = choose == 0 ? s.back0[rr] : s.back1[rr];
         s.back0[rr] = choose;
         choose = previous;
@@ -1367,9 +1387,9 @@ const PlanState* PlanAccess::state(const Plan64& plan) noexcept { return plan.st
 
 const PlanState* PlanAccess::state(const Plan32& plan) noexcept { return plan.state_; }
 
-usize PlanAccess::bytes(const Plan64& plan) noexcept { return plan.state_ == nullptr ? 0 : plan.state_->bytes; }
+usize PlanAccess::bytes(const Plan64& plan) noexcept { return plan.state_ == nullptr ? 0 : (*plan.state_).bytes; }
 
-usize PlanAccess::bytes(const Plan32& plan) noexcept { return plan.state_ == nullptr ? 0 : plan.state_->bytes; }
+usize PlanAccess::bytes(const Plan32& plan) noexcept { return plan.state_ == nullptr ? 0 : (*plan.state_).bytes; }
 
 usize PlanAccess::requested_bytes(const Plan64& plan) noexcept {
     return plan.state_ == nullptr ? 0 : (*plan.state_).requested;

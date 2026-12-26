@@ -1,18 +1,22 @@
 #pragma once
 
-// The resampler's kernels (resampler.hpp), one table per SIMD tier
-// (stxlib/simd.hpp): scalar, plain lanes everywhere (the reference);
-// vector128, SSE2 on x86-64 and NEON on arm64; avx2_fma, AVX2 on x86-64
-// (eight lanes; compiled for that target by an attribute, never by a
-// command-line -mavx2). wasm runs the scalar tier, as stx_fft does.
+// The resampler's kernels (resampler.hpp), one table per SIMD tier and
+// form (stxlib/simd.hpp): scalar, plain lanes everywhere (the reference);
+// vector128, in intrinsics SSE2 on x86-64, NEON on arm64 and SIMD128 on
+// wasm; avx2_fma, in intrinsics AVX2 on x86-64 (eight lanes; compiled for
+// that target by an attribute, never by a command-line -mavx2). Under Clang
+// each vector tier also has an autovectorized form, portable code with no
+// intrinsic (resampler_lanes_autovec.inc): four lanes on every vector128
+// target, eight under the avx2 attribute on x86-64. The path
+// (simd::selected_path) chooses the form; autovectorized is the default.
 //
 // Bit identity. Every kernel computes each output value by the same
 // operations in the same order on every tier: a lane is one output, the
 // taps are applied one after the other, the multiply and the add are
 // separate operations (no fused multiply-add, and the build has
-// contraction off: CODE_STYLE_APPENDIX.md, A1 rules 1 and 6). A tier only
-// changes how many outputs are computed side by side. So every tier gives
-// the scalar tier's bits, and tests/audio_resampler_tests.cpp compares them
+// contraction off: CODE_STYLE_APPENDIX.md, A1 rules 1 and 6). A tier or a
+// form only changes how many outputs are computed side by side. So every
+// tier and form gives the scalar tier's bits, and tests/audio_resampler_tests.cpp compares them
 // on one machine. A NaN is the one exception: which operand's payload and
 // sign a NaN result carries is the hardware's choice and the operand
 // order's (IEEE 754 leaves it open, and a compiler may commute an add), so
@@ -93,13 +97,15 @@ struct ResamplerKernels final {
     simd::Level level{simd::Level::scalar};
 };
 
-// The tiers this build compiles: scalar everywhere; vector128 on x86-64
-// and arm64; avx2_fma on x86-64. The tier sources and
-// resampler_kernels_for() test the same architecture macros.
+// The tables this build compiles: scalar everywhere; vector128 in
+// intrinsics on x86-64, arm64 and wasm SIMD128; avx2_fma in intrinsics on
+// x86-64; under Clang, the autovectorized vector128 wherever the intrinsics
+// one exists and the autovectorized avx2_fma on x86-64. The tier sources
+// and resampler_kernels_for() test the same macros.
 namespace resampler_scalar {
 extern const ResamplerKernels kernels;
 } // namespace resampler_scalar
-#if defined(__x86_64__) || defined(_M_X64) || defined(__aarch64__) || defined(_M_ARM64)
+#if defined(__x86_64__) || defined(_M_X64) || defined(__aarch64__) || defined(_M_ARM64) || defined(__wasm_simd128__)
 namespace resampler_v128 {
 extern const ResamplerKernels kernels;
 } // namespace resampler_v128
@@ -109,9 +115,25 @@ namespace resampler_avx2 {
 extern const ResamplerKernels kernels;
 } // namespace resampler_avx2
 #endif
+#if defined(__clang__) &&                                                                                              \
+    (defined(__x86_64__) || defined(_M_X64) || defined(__aarch64__) || defined(_M_ARM64) || defined(__wasm_simd128__))
+namespace resampler_autovec128 {
+extern const ResamplerKernels kernels;
+} // namespace resampler_autovec128
+#endif
+#if defined(__clang__) && (defined(__x86_64__) || defined(_M_X64))
+namespace resampler_autovec_avx2 {
+extern const ResamplerKernels kernels;
+} // namespace resampler_autovec_avx2
+#endif
 
-// The kernels of `level`, or of the highest tier below it this build has.
-// The caller makes sure the machine runs `level` (simd::hardware_level).
+// The kernels simd::variant_for(level, path, offer) names, where the offer
+// is the tables above: the form `path` asks for at `level`, or at the
+// highest tier below it this build has. The caller makes sure the machine
+// runs `level` (simd::hardware_level).
+[[nodiscard]] const ResamplerKernels& resampler_kernels_for(simd::Level level, simd::Path path) noexcept;
+
+// The same on the process's path, simd::selected_path().
 [[nodiscard]] const ResamplerKernels& resampler_kernels_for(simd::Level level) noexcept;
 
 #if defined(STXLIB_AUDIO_LANE_CHECK)

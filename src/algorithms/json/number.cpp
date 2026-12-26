@@ -2,6 +2,7 @@
 #include "stxlib/json_tape.hpp"
 #include "stxlib/types.hpp"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
@@ -504,10 +505,13 @@ std::optional<std::uint64_t> read_unsigned(const std::string_view text) noexcept
 [[nodiscard]] std::uint64_t eight_digit_value(std::uint64_t chunk) noexcept {
     chunk -= 0x3030303030303030U;
     chunk = (chunk * 10U) + (chunk >> 8U);
-    chunk = (((chunk & 0x000000FF000000FFU) * 0x000F424000000064U) +
-             (((chunk >> 16U) & 0x000000FF000000FFU) * 0x0000271000000001U)) >>
-            32U;
-    return chunk;
+    // The two cross-products above bit 63 are intentionally discarded.
+    std::uint64_t even = 0U;
+    std::uint64_t odd = 0U;
+    static_cast<void>(__builtin_mul_overflow(chunk & 0x000000FF000000FFU, 0x000F424000000064U, &even));
+    static_cast<void>(__builtin_mul_overflow((chunk >> 16U) & 0x000000FF000000FFU, 0x0000271000000001U, &odd));
+    const std::uint64_t value = (even + odd) >> 32U;
+    return value;
 }
 
 // The same for four bytes.
@@ -545,28 +549,31 @@ struct ShortForm final {
         at += 1U;
     }
     std::uint64_t w = 0U;
+    // A 19-digit significand fits in uint64_t. Bound each run before
+    // accumulating, including the wide reads of the fraction. Leave a
+    // twentieth digit for the general conversion below.
+    constexpr std::size_t capacity = 19U;
     const std::size_t integer_start = at;
-    while (at < size && decimal_digit(bytes[at])) {
+    const std::size_t integer_end = std::min(size, integer_start + capacity);
+    while (at < integer_end && decimal_digit(bytes[at])) {
         w = w * 10U + static_cast<std::uint64_t>(bytes[at] - '0');
         at += 1U;
     }
-    std::size_t digits = at - integer_start;
+    const std::size_t digits = at - integer_start;
     std::size_t fraction = 0U;
     if (at < size && bytes[at] == '.') {
         at += 1U;
         const std::size_t fraction_start = at;
+        const std::size_t fraction_end = std::min(size, fraction_start + capacity - digits);
         if constexpr (std::endian::native == std::endian::little) {
-            // Unsigned wrap is harmless: a text past 19 digits is not taken.
-            while (size - at >= 8U) {
+            while (fraction_end - at >= 8U) {
                 std::uint64_t chunk = 0U;
                 std::memcpy(&chunk, bytes + at, sizeof(chunk));
                 if (!eight_digits(chunk)) break;
                 w = w * 100000000U + eight_digit_value(chunk);
                 at += 8U;
             }
-        }
-        if constexpr (std::endian::native == std::endian::little) {
-            if (size - at >= 4U) {
+            if (fraction_end - at >= 4U) {
                 std::uint32_t quad = 0U;
                 std::memcpy(&quad, bytes + at, sizeof(quad));
                 if (four_digits(quad)) {
@@ -575,14 +582,13 @@ struct ShortForm final {
                 }
             }
         }
-        while (at < size && decimal_digit(bytes[at])) {
+        while (at < fraction_end && decimal_digit(bytes[at])) {
             w = w * 10U + static_cast<std::uint64_t>(bytes[at] - '0');
             at += 1U;
         }
         fraction = at - fraction_start;
-        digits += fraction;
     }
-    if (digits > 19U) return form;
+    if (at < size && decimal_digit(bytes[at])) return form;
     std::int64_t written_exponent = 0;
     if (at < size && (bytes[at] == 'e' || bytes[at] == 'E')) {
         at += 1U;

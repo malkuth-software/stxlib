@@ -56,6 +56,25 @@ variant of a kernel gives the scalar reference's bits, or stays within the
 bound its design certifies; forced levels let tests run every variant on one
 machine.
 
+Beside the level, the path chooses which form of a kernel runs at it:
+`autovectorized`, portable code the compiler vectorizes on every target (the
+default), or `intrinsics`, the hand-written SSE2, NEON, wasm SIMD128 or AVX2
+code. The CMake cache entry `STX_SIMD_DEFAULT_PATH` sets the build's default,
+and stx_skia takes the same entry. The environment variable `STX_SIMD_PATH`
+or a `request_path()` before the first selection replaces it, and the choice
+is fixed once per process, as the level is. A family states the forms it
+compiled in an `Offer`, and `select_variant` names the one it runs
+(`variant_for` gives the rule: the path comes before the width, and a family
+without an autovectorized form runs its intrinsics). Both forms give the same
+bits, or stay within a bound the family documents.
+
+The classic FFT uses the portable 128-bit kernels under Clang on the
+autovectorized path, including at AVX2. Its intrinsic path can use AVX2.
+The PSFT keeps fused 128-bit arithmetic whenever the machine and level
+admit it, regardless of path. Elsewhere the autovectorized path runs
+the exact portable walk. Hosted JSON resolves its scanner once per read
+and the audio resampler keeps its kernel table from construction.
+
 ## Deterministic heap (`heap.hpp`)
 
 A binary heap and `PriorityQueue` whose removal order is a function of the

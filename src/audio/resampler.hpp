@@ -34,8 +34,8 @@
 // - one arithmetic, the exact one (the accepted source's RS_UNFUSED):
 //   multiply then add, never a fused multiply-add;
 // - the kernels are tiered (resampler_kernels.hpp): scalar, vector128
-//   (SSE2, NEON) and avx2_fma (AVX2, eight lanes), chosen once, at
-//   create(), from simd::selected_level(), which is fixed for the process;
+//   (SSE2, NEON, wasm SIMD128) and avx2_fma (AVX2, eight lanes), chosen
+//   once at create() from the process's SIMD level and path;
 //   every tier gives the scalar tier's bits;
 // - stereo is real: a FIFO holds interleaved frames, and each kernel call
 //   filters both channels in one pass (each tap loaded once), so a stereo
@@ -132,6 +132,10 @@ public:
     // Requirement: the machine runs `tier` (simd::hardware_level()).
     [[nodiscard]] static ResamplerRefusal create_at(const ResamplerConfig& config, simd::Level tier,
                                                     Resampler& result) noexcept;
+
+    // Compare forms within one process without changing the process path.
+    [[nodiscard]] static ResamplerRefusal create_at(const ResamplerConfig& config, simd::Level tier,
+                                                    simd::Path path, Resampler& result) noexcept;
 
     [[nodiscard]] bool ready() const noexcept { return ready_; }
     [[nodiscard]] bool ended() const noexcept { return ended_; }

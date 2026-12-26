@@ -114,14 +114,14 @@ inline constexpr i32 radix4_depth_limit = 15;
 static_assert(usize{1} << (2 * radix4_depth_limit) == max_size, "radix4_depth_limit is log4(max_size)");
 
 // One SIMD tier's kernels (kernels_scalar.cpp, kernels_v128.cpp,
-// kernels_avx2_fma.cpp). Each reads its tables, the input and its work
-// buffer, and writes only the work buffer and the output; requirements
-// (checked by plan.cpp before the call): counts match the tables' size,
-// input and output do not overlap. The plain mode's DIF and DIT kernels take
-// their work buffers as arguments (N reals; DIF's float64 forward also the
-// native spectrum, N/2 + 1 values, from N = 32), so a call may run on the
-// plan's own buffers or on a caller's workspace. The shifted mode runs the
-// PSFT (WalkKernels), never these.
+// kernels_avx2_fma.cpp). Each reads its tables, the
+// input and its work buffer, and writes only the work buffer and the output;
+// requirements (checked by plan.cpp before the call): counts match the
+// tables' size, input and output do not overlap. The plain mode's DIF and
+// DIT kernels take their work buffers as arguments (N reals; DIF's float64
+// forward also the native spectrum, N/2 + 1 values, from N = 32), so a call
+// may run on the plan's own buffers or on a caller's workspace. The shifted
+// mode runs the PSFT (WalkKernels), never these.
 struct Kernels final {
     void (*dif_forward64)(const DifTables&, const double*, Complex64*, double*, Complex64*) noexcept = nullptr;
     void (*dif_inverse64)(const DifTables&, const Complex64*, double*) noexcept = nullptr;
@@ -134,12 +134,15 @@ struct Kernels final {
 };
 
 // The tiers this build compiles: scalar everywhere; vector128 on x86-64
-// (SSE2) and arm64 (NEON); avx2_fma on x86-64. wasm's SIMD128 has no
-// kernels here and runs the scalar tier.
+// (SSE2), arm64 (NEON) and wasm built with -msimd128 (SIMD128); avx2_fma on
+// x86-64. Wherever vector128 exists and the compiler is Clang, the tier has
+// a second form, autovec128 (kernels_v128.cpp): the same kernels on
+// lanes_autovec.inc's portable vector extensions, with the
+// intrinsics form's bits (a NaN's sign and payload aside, lanes.inc).
 #if defined(__x86_64__) || defined(_M_X64)
 #define STXLIB_FFT_TIER_V128 1
 #define STXLIB_FFT_TIER_AVX2 1
-#elif defined(__aarch64__) || defined(_M_ARM64)
+#elif defined(__aarch64__) || defined(_M_ARM64) || defined(__wasm_simd128__)
 #define STXLIB_FFT_TIER_V128 1
 #endif
 
@@ -151,14 +154,21 @@ namespace v128 {
 extern const Kernels kernels;
 } // namespace v128
 #endif
+#if defined(STXLIB_FFT_TIER_V128) && defined(__clang__)
+namespace autovec128 {
+extern const Kernels kernels;
+} // namespace autovec128
+#endif
 #if defined(STXLIB_FFT_TIER_AVX2)
 namespace avx2_fma {
 extern const Kernels kernels;
 } // namespace avx2_fma
 #endif
 
-// The kernels of `level`, or of the highest tier below it that this build
-// has. The caller makes sure the machine runs `level` (simd::hardware_level).
+// Prefer the requested path, then the widest available tier on that path.
+// The caller checks that the machine can run level. Plans use the process
+// path, while differential tests can select each table explicitly.
+[[nodiscard]] const Kernels& kernels_for(simd::Level level, simd::Path path) noexcept;
 [[nodiscard]] const Kernels& kernels_for(simd::Level level) noexcept;
 
 // ---------------------------------------------------------------------------
@@ -170,7 +180,7 @@ extern const Kernels kernels;
 // 1, the PSFT's exception; owner, 2026-11-23). Each is bit-identical on every
 // target of its family; the two differ from each other.
 //   exact_portable  the exact build on plain lanes (every target; the scalar
-//                   tier, and wasm without SIMD128)
+//                   tier and the unfused autovectorized path)
 //   exact128        the exact build on 128-bit vectors: SSE2 on x86-64
 //                   without FMA3, SIMD128 on wasm (and NEON, for tests)
 //   fused128        the fused build on 128-bit vectors: NEON on arm64, SSE
@@ -361,8 +371,8 @@ extern const WalkKernels kernels;
 #endif
 
 // The PSFT tier a plan made at `level` runs: fused128 where
-// simd::fma128_at(level), else exact128 where this build has it and the
-// level is above scalar, else exact_portable.
+// simd::fma128_at(level), else exact128 for vector intrinsics and
+// exact_portable for scalar or autovectorized.
 [[nodiscard]] WalkTier walk_tier_for(simd::Level level) noexcept;
 // Whether this build has `tier` and this machine runs it.
 [[nodiscard]] bool walk_tier_runs(WalkTier tier) noexcept;
@@ -506,10 +516,8 @@ struct PlanAccess final {
     // for the empty plan.
     [[nodiscard]] static Engines engines(const Plan64& plan) noexcept;
     [[nodiscard]] static Engines engines(const Plan32& plan) noexcept;
-    // For the benchmark only: run `kernels` (a measuring variant compiled
-    // into the benchmark, tests/fft_fused_*.cpp) in place of the plan's
-    // tier. Requirement: the machine runs the variant's instructions. The
-    // empty plan is left as it is.
+    // For differential tests and the benchmark. The machine must support
+    // the variant, and the table must outlive the plan. Empty plans stay empty.
     static void use_kernels(Plan64& plan, const Kernels& kernels) noexcept;
     static void use_kernels(Plan32& plan, const Kernels& kernels) noexcept;
 };
