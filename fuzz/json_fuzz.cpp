@@ -30,6 +30,8 @@
 #include <cstdlib>
 
 #if defined(STXLIB_JSON_FUZZ_STANDALONE)
+#include "stxlib/simd.hpp"
+
 #include <array>
 #include <cstdio>
 #include <cstring>
@@ -194,8 +196,20 @@ std::uint64_t next_random(std::uint64_t& state) {
 
 int main(const int argument_count, char** const arguments) {
     const bool digests = argument_count == 2 && std::strcmp(arguments[1], "--digest") == 0;
-    if (argument_count > 1 && !digests) {
-        std::fprintf(stderr, "usage: stxlib_json_fuzz_standalone [--digest]\n");
+    if (argument_count == 3 && std::strcmp(arguments[1], "--path") == 0) {
+        stxlib::simd::Path path = stxlib::simd::Path::autovectorized;
+        if (std::strcmp(arguments[2], "intrinsics") == 0) {
+            path = stxlib::simd::Path::intrinsics;
+        } else if (std::strcmp(arguments[2], "autovectorized") != 0) {
+            return 2;
+        }
+        if (!stxlib::simd::request_level(stxlib::simd::Level::vector128)) return 1;
+        if (!stxlib::simd::request_path(path)) return 1;
+        if (stxlib::simd::selected_path() != path) return 1;
+        if (stxlib::simd::selected_level() == stxlib::simd::Level::vector128 &&
+            !stxlib::json_vector_scan(stxlib::JsonOptions{})) return 1;
+    } else if (argument_count > 1 && !digests) {
+        std::fprintf(stderr, "usage: stxlib_json_fuzz_standalone [--digest | --path autovectorized|intrinsics]\n");
         return 2;
     }
     std::uint64_t digest = digest_start;

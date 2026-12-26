@@ -1476,7 +1476,7 @@ set(STXLIB_ALGORITHMS_SOURCES
     src/algorithms/hash_map.cpp
     src/algorithms/ordered_map.cpp
     # stx_fft (include/stxlib/fft.hpp): the plans, and BFFT's DIF and DIT
-    # kernels (the plain mode's) compiled once per SIMD tier (src/algorithms/fft/variant.inc; the
+    # kernels compiled per SIMD tier (kernels_v128.cpp builds both forms; the
     # vector128 and avx2_fma files are empty where the tier does not exist,
     # and avx2_fma's code is compiled for that target by an attribute, never
     # by a command-line -mavx2).
@@ -2340,14 +2340,6 @@ if(STXLIB_TESTS)
         target_include_directories(stxlib_json_number_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         target_compile_options(stxlib_json_number_tests PRIVATE ${stxlib_test_warnings})
         add_test(NAME stxlib_json_number_tests COMMAND stxlib_json_number_tests)
-        # The reader core's fuzz target (fuzz/json_fuzz.cpp): the two kernel
-        # sets agree on every input; read, write, read again is stable.
-        add_executable(stxlib_json_fuzz_standalone fuzz/json_fuzz.cpp)
-        target_link_libraries(stxlib_json_fuzz_standalone PRIVATE stxlib::algorithms)
-        target_compile_definitions(stxlib_json_fuzz_standalone PRIVATE STXLIB_JSON_FUZZ_STANDALONE)
-        target_compile_options(stxlib_json_fuzz_standalone PRIVATE ${stxlib_test_warnings})
-        add_test(NAME stxlib_json_fuzz_standalone COMMAND stxlib_json_fuzz_standalone)
-        set_tests_properties(stxlib_json_fuzz_standalone PROPERTIES TIMEOUT 600)
         option(STXLIB_JSON_FUZZ "Build stxlib::json's libFuzzer driver (Clang)" OFF)
         if(STXLIB_JSON_FUZZ)
             add_executable(stxlib_json_fuzz fuzz/json_fuzz.cpp)
@@ -2359,6 +2351,20 @@ if(STXLIB_TESTS)
         target_include_directories(stxlib_mcp_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
         set_tests_properties(stxlib_mcp_tests PROPERTIES TIMEOUT 120)
     endif()
+    # The reader core's fuzz target (fuzz/json_fuzz.cpp): the two kernel
+    # sets agree on every input; read, write, read again is stable.
+    add_executable(stxlib_json_fuzz_standalone fuzz/json_fuzz.cpp)
+    target_link_libraries(stxlib_json_fuzz_standalone PRIVATE stxlib::algorithms)
+    target_compile_definitions(stxlib_json_fuzz_standalone PRIVATE STXLIB_JSON_FUZZ_STANDALONE)
+    target_compile_options(stxlib_json_fuzz_standalone PRIVATE ${stxlib_test_warnings})
+    add_test(NAME stxlib_json_fuzz_standalone COMMAND stxlib_json_fuzz_standalone)
+    set_tests_properties(stxlib_json_fuzz_standalone PROPERTIES TIMEOUT 600)
+    # Each process fixes its path once. Compare each form against the
+    # same scalar document and refusal oracle in its own process.
+    foreach(path IN ITEMS autovectorized intrinsics)
+        add_test(NAME stxlib_json_fuzz_${path} COMMAND stxlib_json_fuzz_standalone --path ${path})
+        set_tests_properties(stxlib_json_fuzz_${path} PROPERTIES TIMEOUT 600)
+    endforeach()
     # stxlib::audio by class (tests/audio_*_tests.cpp): the resampler against
     # its accepted error bounds over every rate pair; the Pulse protocol's
     # encoder and decoder against sessions written from the protocol's

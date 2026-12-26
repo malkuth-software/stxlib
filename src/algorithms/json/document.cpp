@@ -4,8 +4,11 @@
 
 #include "stxlib/json.hpp"
 
+#include "algorithms/json/scan.hpp"
 #include "stxlib/require.hpp"
 #include "stxlib/simd.hpp"
+
+#include <type_traits>
 
 namespace stxlib {
 
@@ -111,10 +114,37 @@ ErrorRecord json_failure_record_t::operator()(const JsonFailure& failure) const 
     return record;
 }
 
+namespace {
+
+simd::Variant selected_scan(const JsonOptions& options) noexcept {
+    if (options.scan == JsonScan::scalar) return simd::Variant::scalar;
+    // On targets without a vector form the scan header aliases it to
+    // the fallback. Only offer distinct implementations to dispatch.
+    constexpr simd::Offer offer{
+        .intrinsics128 = !std::is_same_v<detail::VectorScan, detail::ScalarScan>,
+        .autovectorized128 = !std::is_same_v<detail::AutovectorizedScan, detail::VectorScan>,
+    };
+    const simd::Variant variant = simd::select_variant(offer);
+    return variant;
+}
+
+} // namespace
+
 bool json_vector_scan_t::operator()(const JsonOptions& options) const noexcept {
-    if (options.scan == JsonScan::scalar) return false;
-    const bool vector = simd::selected_level() >= simd::Level::vector128;
+    const bool vector = selected_scan(options) != simd::Variant::scalar;
     return vector;
+}
+
+JsonFailure JsonTapeReader::prepare_selected(const char* const text, const usize text_bytes, const JsonLimits& limits,
+                                             const JsonOptions& options, char* const arena,
+                                             const usize arena_bytes) noexcept {
+    const simd::Variant variant = selected_scan(options);
+    const bool vector = variant != simd::Variant::scalar;
+    const JsonFailure failure = prepare(text, text_bytes, limits, options, vector, arena, arena_bytes);
+    if (failure.error == JsonError::none && variant == simd::Variant::autovectorized128) {
+        scan_ = Scan::autovectorized;
+    }
+    return failure;
 }
 
 // ---- the document -------------------------------------------------------------
@@ -361,8 +391,8 @@ JsonReadResult JsonReadResult::from_failure(const JsonFailure& failure) noexcept
 JsonFailure JsonReader::prepare(const View<char> bytes, const JsonLimits& limits, const JsonOptions& options,
                                 const MutableView<char> arena) noexcept {
     input_bytes_ = bytes.count();
-    const JsonFailure failure = tape_reader_.prepare(bytes.data(), bytes.count(), limits, options,
-                                                     json_vector_scan(options), arena.data(), arena.count());
+    const JsonFailure failure = tape_reader_.prepare_selected(bytes.data(), bytes.count(), limits, options,
+                                                              arena.data(), arena.count());
     return failure;
 }
 

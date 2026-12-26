@@ -39,7 +39,7 @@ JsonReadResult JsonDocument::read(const View<char> bytes, const JsonLimits& limi
     char* const arena = static_cast<char*>(memory::allocate(arena_bytes, 1));
     if (arena == nullptr) return JsonReadResult::from_failure(failure_of(JsonError::out_of_memory));
     const JsonFailure prepared =
-        reader.prepare(bytes.data(), bytes.count(), limits, options, json_vector_scan(options), arena, arena_bytes);
+        reader.prepare_selected(bytes.data(), bytes.count(), limits, options, arena, arena_bytes);
     if (prepared.error != JsonError::none) {
         release_block(arena);
         return JsonReadResult::from_failure(prepared);

@@ -1,7 +1,7 @@
 // BFFT's real DIT kernel (src/detail/bruun_dit_kernel.hpp at edf5f01): the
 // mirrored-lane walk in the normalised (unit-frame) basis, BFFT's live
 // forward_simd / inverse_simd and their float32 forms. Included only by
-// variant.inc, after lanes.inc.
+// classic.inc, after the lane definitions.
 //
 // The walk. Seed nodes are gathered from the input in bit-reversed order,
 // radix-4 merges reduce children modulo the real quadratic factors of

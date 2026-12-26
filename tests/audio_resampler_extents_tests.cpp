@@ -163,7 +163,7 @@ void read_extents(const ResamplerKernels& kernels, const i32 channels) {
     // Cells as the reader plans them: non-decreasing, steps up to the
     // largest whole step.
     const i32 plans[][4] = {{2, 2, 2, 2}, {2, 3, 4, 5}, {2, 7, 19, 40}, {5, 5, 6, 30}, {2, 42, 82, 122}};
-    for (const auto& cells : plans) {
+    for (const i32 (&cells)[4] : plans) {
         const i32 history = RS_HIST_READ;
         const i32 last = cells[3] + 3;
         Arena arena{};
@@ -193,13 +193,23 @@ int main() {
                                           stxlib::simd::Level::avx2_fma};
     for (const stxlib::simd::Level tier : tiers) {
         if (static_cast<unsigned>(tier) > static_cast<unsigned>(top)) continue;
-        const ResamplerKernels& kernels = stxlib::audio::detail::resampler_kernels_for(tier);
-        // A tier this build lacks falls back to a lower one: run it anyway.
-        for (i32 channels = 1; channels <= 2; ++channels) {
-            up_extents(kernels, channels);
-            decimate_extents(kernels, channels);
-            read_extents(kernels, channels);
+        constexpr stxlib::simd::Path paths[] = {stxlib::simd::Path::intrinsics, stxlib::simd::Path::autovectorized};
+        for (const stxlib::simd::Path path : paths) {
+            const ResamplerKernels& kernels = stxlib::audio::detail::resampler_kernels_for(tier, path);
+            CHECK(kernels.level == tier);
+            for (i32 channels = 1; channels <= 2; ++channels) {
+                up_extents(kernels, channels);
+                decimate_extents(kernels, channels);
+                read_extents(kernels, channels);
+            }
         }
+#if defined(__clang__)
+        if (tier != stxlib::simd::Level::scalar) {
+            const ResamplerKernels& native = stxlib::audio::detail::resampler_kernels_for(tier, paths[0]);
+            const ResamplerKernels& portable = stxlib::audio::detail::resampler_kernels_for(tier, paths[1]);
+            CHECK(&native != &portable);
+        }
+#endif
     }
     return stxlib_tests::finish("stxlib_audio_resampler_extents_tests");
 }

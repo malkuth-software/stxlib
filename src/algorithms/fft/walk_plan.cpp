@@ -858,7 +858,8 @@ WalkTier walk_tier_for(const simd::Level level) noexcept {
     if (simd::fma128_at(level)) return WalkTier::fused128;
 #endif
 #if defined(STXLIB_FFT_WALK_EXACT128)
-    return WalkTier::exact128;
+    if (simd::selected_path() == simd::Path::intrinsics) return WalkTier::exact128;
+    return WalkTier::exact_portable;
 #else
     return WalkTier::exact_portable;
 #endif

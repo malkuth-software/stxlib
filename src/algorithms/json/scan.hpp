@@ -7,9 +7,7 @@
 // Where neither exists the vector forms are the reference. The reader is a
 // template over the kernel set, chosen once per read (tape_reader.cpp), so
 // the kernel is never called through a pointer and never decides its form
-// inside its loop. json_scan_offer() is the forms this build has, and
-// json_autovectorized_scan() says which vector form the SIMD path selects
-// (simd::select_variant).
+// inside its loop. document.cpp resolves the hosted path before a read.
 //
 // skip_space finds, from `at`, the first byte that is not JSON whitespace
 // (' ', '\t', '\n', '\r'), or end. Pretty-printed input is mostly runs of
@@ -34,7 +32,6 @@
 // compare the tapes.
 
 #include "stxlib/casts.hpp"
-#include "stxlib/simd.hpp"
 
 #include <bit>
 #include <cstddef>
@@ -301,7 +298,7 @@ struct AutovectorizedScan final {
         const SignedBytes plain_floor = SignedBytes(static_cast<signed char>(0x20));
         CopiedRun run{read, write};
         while (end - run.read >= 16U) {
-            Bytes block;
+            Bytes block{};
             std::memcpy(&block, text + run.read, sizeof(block));
             std::memcpy(arena + run.write, &block, sizeof(block));
             const Lanes stops =
@@ -328,7 +325,7 @@ struct AutovectorizedScan final {
         const Bytes line_feed = Bytes(static_cast<unsigned char>('\n'));
         const Bytes carriage_return = Bytes(static_cast<unsigned char>('\r'));
         while (end - at >= 16U) {
-            Bytes block;
+            Bytes block{};
             std::memcpy(&block, text + at, sizeof(block));
             const Lanes blank = (block == space) | (block == tab) | (block == line_feed) | (block == carriage_return);
             const u32 other = ~lane_mask(blank) & 0xFFFFU;
@@ -343,35 +340,11 @@ struct AutovectorizedScan final {
     }
 };
 
-// The forms this build has, for simd::select_variant.
-[[nodiscard]] constexpr simd::Offer json_scan_offer() noexcept {
-    simd::Offer offer{};
-    offer.intrinsics128 = true;
-    offer.autovectorized128 = true;
-    return offer;
-}
-
 #else
 
 // No autovectorized form: the intrinsics form, or the reference, serves.
 using AutovectorizedScan = VectorScan;
 
-[[nodiscard]] constexpr simd::Offer json_scan_offer() noexcept {
-    simd::Offer offer{};
-#if defined(__SSE2__) || defined(_M_X64) || defined(__ARM_NEON) || defined(_M_ARM64) || defined(__wasm_simd128__)
-    offer.intrinsics128 = true;
 #endif
-    return offer;
-}
-
-#endif
-
-// Whether a reader that takes a vector form takes AutovectorizedScan (the
-// default path) rather than VectorScan: simd::select_variant on this
-// build's forms, fixed for the process once the level and the path are.
-[[nodiscard]] inline bool json_autovectorized_scan() noexcept {
-    const bool autovectorized = simd::select_variant(json_scan_offer()) == simd::Variant::autovectorized128;
-    return autovectorized;
-}
 
 } // namespace stxlib::detail

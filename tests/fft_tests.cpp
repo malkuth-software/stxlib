@@ -98,6 +98,7 @@ using stxlib::fft::detail::Engine;
 using stxlib::fft::detail::Engines;
 using stxlib::fft::detail::PlanAccess;
 using stxlib::simd::Level;
+using stxlib::simd::Path;
 
 constexpr long double pi_long = 3.141592653589793238462643383279502884L;
 constexpr double epsilon64 = DBL_EPSILON;
@@ -949,26 +950,48 @@ void dit_round_trip_and_parseval() {
     }
 }
 
-// F6 for DIT: every tier gives the scalar tier's values.
-void dit_tiers_agree() {
+// F6 explicitly exercises both classic engines. Most ordinary plans use
+// the PSFT from N = 16, even on a machine with both DIF/DIT forms.
+void classic_tiers_agree(const Engine engine) {
     const Level hardware = stxlib::simd::hardware_level();
     const Level levels[2] = {Level::vector128, Level::avx2_fma};
+    constexpr Path paths[] = {Path::intrinsics, Path::autovectorized};
+    const Engines engines{.forward = engine, .inverse = engine};
+    const usize first = engine == Engine::dit ? 16U : 4U;
+#if defined(STXLIB_FFT_TIER_V128) && defined(__clang__)
+    const stxlib::fft::detail::Kernels& native = stxlib::fft::detail::kernels_for(Level::vector128, Path::intrinsics);
+    const stxlib::fft::detail::Kernels& portable =
+        stxlib::fft::detail::kernels_for(Level::vector128, Path::autovectorized);
+    CHECK(&native == &stxlib::fft::detail::v128::kernels);
+    CHECK(&portable == &stxlib::fft::detail::autovec128::kernels);
+#endif
     for (const Level level : levels) {
         if (static_cast<int>(level) > static_cast<int>(hardware)) continue;
-        for (usize n = 16; n <= (usize{1} << 18); n <<= 1) {
+        for (usize n = first; n <= (usize{1} << 18); n <<= 1) {
             if (!stxlib_tests::next_case()) continue;
             const std::vector<double> x = random_signal(n, 7 * n + 5);
-            Plan64 reference = engine_plan64(n, Level::scalar, dit_engines);
-            Plan64 tier = engine_plan64(n, level, dit_engines);
+            Plan64 reference = engine_plan64(n, Level::scalar, engines);
+            Plan64 tier = engine_plan64(n, level, engines);
             const std::vector<Complex64> want = forward64(reference, x);
-            CHECK(same64(forward64(tier, x), want));
-            CHECK(same_samples(inverse64(tier, want), inverse64(reference, want)));
+            const std::vector<double> inverse = inverse64(reference, want);
             const std::vector<float> xf = rounded_signal(x);
-            Plan32 reference32 = engine_plan32(n, Level::scalar, dit_engines);
-            Plan32 tier32 = engine_plan32(n, level, dit_engines);
+            Plan32 reference32 = engine_plan32(n, Level::scalar, engines);
+            Plan32 tier32 = engine_plan32(n, level, engines);
             const std::vector<Complex32> want32 = forward32(reference32, xf);
-            CHECK(same32(forward32(tier32, xf), want32));
-            CHECK(same_samples(inverse32(tier32, want32), inverse32(reference32, want32)));
+            const std::vector<float> back32 = inverse32(reference32, want32);
+            const Path selected = stxlib::simd::selected_path();
+            const stxlib::fft::detail::Kernels& chosen = stxlib::fft::detail::kernels_for(level, selected);
+            const stxlib::fft::detail::PlanState* const state = PlanAccess::state(tier);
+            CHECK(state != nullptr && (*state).kernels == &chosen);
+            for (const Path path : paths) {
+                const stxlib::fft::detail::Kernels& table = stxlib::fft::detail::kernels_for(level, path);
+                PlanAccess::use_kernels(tier, table);
+                PlanAccess::use_kernels(tier32, table);
+                CHECK(same64(forward64(tier, x), want));
+                CHECK(same_samples(inverse64(tier, want), inverse));
+                CHECK(same32(forward32(tier32, xf), want32));
+                CHECK(same_samples(inverse32(tier32, want32), back32));
+            }
         }
     }
 }
@@ -1136,7 +1159,8 @@ int main(const int argc, char** const argv) {
     if (stxlib_tests::next_case()) dit_engine_choice();
     dit_against_direct_sum();
     dit_round_trip_and_parseval();
-    dit_tiers_agree();
+    classic_tiers_agree(Engine::dif);
+    classic_tiers_agree(Engine::dit);
     plan_bytes_match_make();
     const Worst& record = worst();
     std::printf("worst relative L2 error in epsilons: plain64 %.3f shifted64 %.3f plain32 %.3f shifted32 %.3f\n",

@@ -1,7 +1,6 @@
-// stx_fft's vector128 tier (BFFT's BRUUN_LEVEL 1) in its intrinsics form:
-// SSE2 on x86-64, NEON on arm64, SIMD128 on wasm built with -msimd128, each
-// the architecture's 128-bit baseline. Empty elsewhere. The same tier's
-// autovectorized form is kernels_autovec128.cpp.
+// Both forms of the vector128 tier use the same level-1 DIF and DIT
+// kernels. variant.inc provides the baseline instructions and the level's
+// inlining policy. Only the lane definitions vary between the forms.
 
 #include "plan_state.hpp"
 
@@ -9,4 +8,16 @@
 #define STXLIB_FFT_LEVEL 1
 #define STXLIB_FFT_VARIANT v128
 #include "variant.inc"
+
+#if defined(__clang__)
+namespace stxlib::fft::detail::autovec128 {
+
+namespace {
+#include "lanes_autovec.inc"
+} // namespace
+
+#include "classic.inc"
+
+} // namespace stxlib::fft::detail::autovec128
+#endif
 #endif

@@ -1008,7 +1008,7 @@ JsonFailure JsonTapeReader::prepare(const char* const text, const usize text_byt
     text_bytes_ = input.size();
     limits_ = limits;
     options_ = options;
-    vector_scan_ = vector_scan;
+    scan_ = vector_scan ? Scan::intrinsics : Scan::scalar;
     arena_ = arena;
     node_capacity_ = detail::json_node_capacity(input.size(), limits);
     name_scratch_capacity_ = detail::json_scratch_capacity(input.size(), limits, options.duplicates);
@@ -1033,7 +1033,10 @@ JsonFailure JsonTapeReader::read(void* const node_block, const usize node_block_
     JsonNode* const nodes = storage_as<JsonNode, json_block_alignment>(base + layout.nodes_offset);
     u32* const scratch = storage_as<u32, json_block_alignment>(base + layout.scratch_offset);
     TapeOutcome outcome{};
-    if (vector_scan_) {
+    if (scan_ == Scan::autovectorized) {
+        outcome = write_tape<detail::AutovectorizedScan>(text_, arena_, text_bytes_, limits_, options_, frames,
+                                                         nodes, node_capacity_, scratch, name_scratch_capacity_);
+    } else if (scan_ == Scan::intrinsics) {
         outcome = write_tape<detail::VectorScan>(text_, arena_, text_bytes_, limits_, options_, frames, nodes,
                                                  node_capacity_, scratch, name_scratch_capacity_);
     } else {

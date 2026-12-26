@@ -32,7 +32,7 @@ Nobody streams: every consumer reads a whole message and then walks it.
   interface compiles these two sources into its static program.
 - `include/stxlib/json.hpp`, `document.cpp`, `allocating.cpp`, `writer.cpp`:
   `JsonDocument` (queries in STXlib's types), `JsonReader` (caller blocks;
-  picks the kernels by `stxlib::simd::selected_level`), the allocating
+  picks the kernels by the SIMD level and path), the allocating
   `read()` (two blocks from STXlib's allocator) and `JsonWriter`.
 - stx_json (the stx repository): the same queries in standard types; its
   `read()` allocates its blocks with `new` so its bounded-memory test can
@@ -55,10 +55,12 @@ Nobody streams: every consumer reads a whole message and then walks it.
    prepare() sizes the blocks from the input's size alone, and the read
    copies each string's plain runs and each number's text into the arena as
    it scans them. The two places where bytes are consumed in bulk are
-   kernels with a scalar reference and a 128-bit form (SSE2, NEON), picked by
-   `stxlib::simd::selected_level()`: the string run (copying as it scans)
-   and the whitespace skip. Both forms give identical documents; the fuzz
-   targets compare them on every input.
+   the string run (copying as it scans) and whitespace skip. Each has a
+   scalar reference and 128-bit forms (SSE2, NEON, wasm SIMD128 and
+   portable Clang vectors). Hosted reads resolve the level and path once
+   in `prepare_selected`. The appliance passes its choice to `prepare`
+   directly and links no SIMD selection code. The standalone fuzz target
+   compares each available path against the scalar reference.
 
    Measured (`stx_json_bench`, M4, best of 101 interleaved rounds, MB/s,
    2026-12-06; the earlier two-pass reader in brackets): read twitter 1707

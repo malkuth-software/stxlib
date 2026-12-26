@@ -68,6 +68,13 @@ compiled in an `Offer`, and `select_variant` names the one it runs
 without an autovectorized form runs its intrinsics). Both forms give the same
 bits, or stay within a bound the family documents.
 
+The classic FFT uses the portable 128-bit kernels under Clang on the
+autovectorized path, including at AVX2. Its intrinsic path can use AVX2.
+The PSFT keeps fused 128-bit arithmetic whenever the machine and level
+admit it, regardless of path. Elsewhere the autovectorized path runs
+the exact portable walk. Hosted JSON resolves its scanner once per read
+and the audio resampler keeps its kernel table from construction.
+
 ## Deterministic heap (`heap.hpp`)
 
 A binary heap and `PriorityQueue` whose removal order is a function of the

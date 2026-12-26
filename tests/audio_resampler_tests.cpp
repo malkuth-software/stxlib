@@ -369,6 +369,7 @@ void tiers_bit_identical() {
     const stxlib::simd::Level top = stxlib::simd::hardware_level();
     const stxlib::simd::Level tiers[3] = {stxlib::simd::Level::scalar, stxlib::simd::Level::vector128,
                                           stxlib::simd::Level::avx2_fma};
+    constexpr stxlib::simd::Path paths[] = {stxlib::simd::Path::intrinsics, stxlib::simd::Path::autovectorized};
     for (const Pair& pair : pairs) {
         for (u32 channels = 1; channels <= 2; ++channels) {
             // Each rate pair and channel count is a case (`--shard K/N`).
@@ -384,16 +385,19 @@ void tiers_bit_identical() {
             const std::vector<float> expected = convert(reference, input, channels, pair.input / pair.output, true);
             for (const stxlib::simd::Level tier : tiers) {
                 if (static_cast<u32>(tier) > static_cast<u32>(top) || tier == stxlib::simd::Level::scalar) continue;
-                Resampler tiered;
-                CHECK(Resampler::create_at(config, tier, tiered) == ResamplerRefusal::none);
-                if (!tiered.ready()) continue;
-                const std::vector<float> got = convert(tiered, input, channels, pair.input / pair.output, true);
-                const bool same = same_bits(expected, got);
-                if (!same) {
-                    std::fprintf(stderr, "  tier %u differs on %g -> %g, %u channels\n", static_cast<u32>(tiered.level()),
-                                 pair.input, pair.output, channels);
+                for (const stxlib::simd::Path path : paths) {
+                    Resampler tiered{};
+                    CHECK(Resampler::create_at(config, tier, path, tiered) == ResamplerRefusal::none);
+                    if (!tiered.ready()) continue;
+                    const std::vector<float> got = convert(tiered, input, channels, pair.input / pair.output, true);
+                    const bool same = same_bits(expected, got);
+                    if (!same) {
+                        std::fprintf(stderr, "  tier %u path %u differs on %g -> %g, %u channels\n",
+                                     static_cast<u32>(tiered.level()), static_cast<u32>(path), pair.input,
+                                     pair.output, channels);
+                    }
+                    CHECK(same);
                 }
-                CHECK(same);
             }
         }
     }
@@ -573,6 +577,18 @@ void chunking_and_clock() {
     retuned_ratio(44100.0, 48000.0);
 }
 
+template <usize Index>
+void run_tones() {
+    static_assert(Index < tone_parts);
+    tones_part(Index);
+}
+
+template <usize Index>
+void run_whole_buffer() {
+    static_assert(Index < whole_buffer_parts);
+    whole_buffer_part(Index);
+}
+
 struct Part final {
     const char* name;
     void (*run)();
@@ -581,15 +597,15 @@ struct Part final {
 constexpr Part parts[] = {
     {"tiers", tiers_bit_identical},
     {"stereo", stereo_and_floor},
-    {"tones-1", [] { tones_part(0); }},
-    {"tones-2", [] { tones_part(1); }},
-    {"tones-3", [] { tones_part(2); }},
-    {"tones-4", [] { tones_part(3); }},
+    {"tones-1", run_tones<0>},
+    {"tones-2", run_tones<1>},
+    {"tones-3", run_tones<2>},
+    {"tones-4", run_tones<3>},
     {"snr", snr_part},
     {"chunking", chunking_and_clock},
-    {"whole-1", [] { whole_buffer_part(0); }},
-    {"whole-2", [] { whole_buffer_part(1); }},
-    {"whole-3", [] { whole_buffer_part(2); }},
+    {"whole-1", run_whole_buffer<0>},
+    {"whole-2", run_whole_buffer<1>},
+    {"whole-3", run_whole_buffer<2>},
 };
 
 } // namespace

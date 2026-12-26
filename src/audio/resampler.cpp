@@ -395,6 +395,12 @@ simd::Level Resampler::level() const noexcept {
 
 ResamplerRefusal Resampler::create_at(const ResamplerConfig& config, const simd::Level tier,
                                       Resampler& result) noexcept {
+    const ResamplerRefusal refusal = create_at(config, tier, simd::selected_path(), result);
+    return refusal;
+}
+
+ResamplerRefusal Resampler::create_at(const ResamplerConfig& config, const simd::Level tier,
+                                      const simd::Path path, Resampler& result) noexcept {
     result = Resampler();
     if (config.channels != 1 && config.channels != 2) return ResamplerRefusal::channels;
     const double fin = config.input_rate;
@@ -405,7 +411,7 @@ ResamplerRefusal Resampler::create_at(const ResamplerConfig& config, const simd:
     if (!(config.target_db >= -150.0 && config.target_db <= -40.0)) return ResamplerRefusal::target;
 
     Resampler built;
-    built.kernels_ = &resampler_kernels_for(tier);
+    built.kernels_ = &resampler_kernels_for(tier, path);
     built.channels_ = config.channels;
     while (built.halving_ < maximum_halving_stages && fin / static_cast<double>(2 << built.halving_) >= fout) {
         ++built.halving_;

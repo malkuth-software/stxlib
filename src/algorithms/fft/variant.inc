@@ -1,5 +1,5 @@
 // One SIMD tier of stx_fft's kernels. kernels_scalar.cpp, kernels_v128.cpp,
-// kernels_autovec128.cpp and kernels_avx2_fma.cpp each define
+// and kernels_avx2_fma.cpp each define
 // STXLIB_FFT_LEVEL (BFFT's BRUUN_LEVEL: 0 scalar, 1 SSE2, NEON or wasm
 // SIMD128, 2 AVX2) and STXLIB_FFT_VARIANT (the namespace), then include this
 // file, which compiles the plain mode's two classic kernels for that tier
@@ -7,10 +7,8 @@
 // defines its Kernels table (plan_state.hpp).
 //
 // The vector128 tier has two forms. The intrinsics form is the
-// architecture's own (STXLIB_FFT_X86, STXLIB_FFT_NEON, STXLIB_FFT_WASM).
-// The autovectorized form (kernels_autovec128.cpp also defines
-// STXLIB_FFT_VEC) is lanes.inc's portable vector extensions, with no
-// intrinsic header, which the compiler lowers to the same 128-bit vectors.
+// architecture's own (SSE2, NEON or wasm SIMD128). kernels_v128.cpp also
+// instantiates classic.inc over portable lanes in a separate namespace.
 // Both give the same bits, except a NaN's sign and payload (lanes.inc).
 //
 // The avx2_fma tier's code is compiled for that target through an attribute
@@ -40,11 +38,7 @@
 #include <cstddef>
 
 #if STXLIB_FFT_LEVEL >= 1
-#if defined(STXLIB_FFT_VEC)
-#if STXLIB_FFT_LEVEL != 1 || defined(STXLIB_FFT_FUSED)
-#error "STXLIB_FFT_VEC is the unfused vector128 tier only"
-#endif
-#elif defined(__x86_64__) || defined(_M_X64)
+#if defined(__x86_64__) || defined(_M_X64)
 #define STXLIB_FFT_X86 1
 #include <emmintrin.h>
 #if STXLIB_FFT_LEVEL >= 2
@@ -57,7 +51,6 @@
 // WebAssembly SIMD128 (Clang defines __wasm_simd128__ under -msimd128):
 // f64x2 and f32x4 arithmetic is IEEE 754 correctly rounded with no fused
 // multiply-add, so each lane computes what SSE2's lane computes.
-#define STXLIB_FFT_WASM 1
 #include <wasm_simd128.h>
 #else
 #error "STXLIB_FFT_LEVEL >= 1 needs x86-64, arm64 or wasm SIMD128 (vector128 only)"
@@ -92,69 +85,11 @@ namespace stxlib::fft::detail::STXLIB_FFT_VARIANT {
 
 namespace {
 
-// BFFT's ilog2_pow2 and bfft_ctz_u32 (n and x are powers of two here).
-inline i32 ilog2_pow2(i32 n) noexcept { return std::countr_zero(static_cast<u32>(n)); }
-inline u32 ctz_u32(u32 x) noexcept { return static_cast<u32>(std::countr_zero(x)); }
-
 #include "lanes.inc"
-
-#include "dif.inc"
-
-#include "dit.inc"
-
-void dif_forward64(const DifTables& tables, const double* input, Complex64* output, double* work,
-                   Complex64* native) noexcept {
-    const DifKernel kernel(tables);
-    kernel.forward_standard(input, output, work, native);
-}
-
-void dif_inverse64(const DifTables& tables, const Complex64* input, double* output) noexcept {
-    const DifKernel kernel(tables);
-    kernel.inverse(input, output);
-}
-
-void dif_forward32(const DifTables& tables, const float* input, Complex32* output, float* work) noexcept {
-    const DifKernel kernel(tables);
-    kernel.forward_standard_f32(input, output, work);
-}
-
-void dif_inverse32(const DifTables& tables, const Complex32* input, float* output) noexcept {
-    const DifKernel kernel(tables);
-    kernel.inverse_f32(input, output);
-}
-
-void dit_forward64(const DitTables& tables, const double* input, Complex64* output, double* work) noexcept {
-    const DitKernel kernel(tables);
-    kernel.forward64(input, output, work);
-}
-
-void dit_inverse64(const DitTables& tables, const Complex64* input, double* output, double* work) noexcept {
-    const DitKernel kernel(tables);
-    kernel.inverse64(input, output, work);
-}
-
-void dit_forward32(const DitTables& tables, const float* input, Complex32* output, float* work) noexcept {
-    const DitKernel kernel(tables);
-    kernel.forward32(input, output, work);
-}
-
-void dit_inverse32(const DitTables& tables, const Complex32* input, float* output, float* work) noexcept {
-    const DitKernel kernel(tables);
-    kernel.inverse32(input, output, work);
-}
 
 } // namespace
 
-const Kernels kernels = {
-    .dif_forward64 = &dif_forward64,
-    .dif_inverse64 = &dif_inverse64,
-    .dif_forward32 = &dif_forward32,
-    .dif_inverse32 = &dif_inverse32,
-    .dit_forward64 = &dit_forward64,
-    .dit_inverse64 = &dit_inverse64,
-    .dit_forward32 = &dit_forward32,
-    .dit_inverse32 = &dit_inverse32,
-};
+#include "classic.inc"
 
 } // namespace stxlib::fft::detail::STXLIB_FFT_VARIANT
 
