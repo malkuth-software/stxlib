@@ -3216,21 +3216,45 @@ class FragmentTests(unittest.TestCase):
             self.assertEqual(fragments.guard_failures(files, {emit.VARIANTS[0]: graph}), failures)
 
     def test_a_holder_defines_a_tested_macro_in_our_form(self):
-        # A holder's definition at its SDK line: an integer value, or the bare definition a `defined`
-        # test reads; never the SDK's body (the negative control: an attribute body is not copied).
+        # A holder's definition at its SDK line: an integer value, the definition's tokens where
+        # its body is not empty (NULL was written `#define NULL`, for the SDK's `__DARWIN_NULL`),
+        # and the bare definition only where the SDK's is bare (the negative control: a guard).
         import fragments
         graph = fragments.Graph()
-        graph.defines = {SDK + 'a.h': [(1, 'DONE', 'd1'), (2, 'CF_CONSUMED', 'd2'), (3, 'F', 'd3')]}
-        graph.bodies = {'d1': ('', '(0x10)'), 'd2': ('', '__attribute__((cf_consumed))'), 'd3': ('(x)', '1')}
+        graph.defines = {SDK + 'a.h': [(1, 'DONE', 'd1'), (2, 'CF_CONSUMED', 'd2'), (3, 'F', 'd3'),
+                                       (4, 'NULL', 'd4'), (5, 'A_H_GUARD', 'd5'), (6, 'G', 'd6')]}
+        graph.bodies = {'d1': ('', '(0x10)'), 'd2': ('', '__attribute__((cf_consumed))'), 'd3': ('(x)', '1'),
+                        'd4': ('', '__DARWIN_NULL'), 'd5': ('', ''), 'd6': ('(x)', '')}
         self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 1, 'DONE'), '#define DONE 16')
-        self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 2, 'CF_CONSUMED'), '#define CF_CONSUMED')
-        self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 3, 'F'), '#define F')
-        # Read as a value where its definitions differ between orders (graph.value_read): the
-        # definition's meaning, its tokens normalized.
-        graph.value_read = {'CF_CONSUMED', 'F'}
         self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 2, 'CF_CONSUMED'),
                          '#define CF_CONSUMED __attribute__ ( ( cf_consumed ) )')
         self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 3, 'F'), '#define F(x) 1')
+        self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 4, 'NULL'), '#define NULL __DARWIN_NULL')
+        self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 5, 'A_H_GUARD'), '#define A_H_GUARD')
+        self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 6, 'G'), '#define G(x)')
+        # Read as a value where its definitions differ between orders (graph.value_read): even an
+        # integer body is written as its tokens.
+        graph.value_read = {'DONE'}
+        self.assertEqual(fragments.macro_text(graph, SDK + 'a.h', 1, 'DONE'), '#define DONE ( 0x10 )')
+
+    def test_no_macro_is_written_empty_where_the_sdks_body_is_not(self):
+        # The class: an object-like macro whose SDK body is not empty, written `#define X` by any
+        # path (a holder, or a block of ours), in any variant, is a generator fault. The negative
+        # control: a guard, whose SDK body is empty, written bare, is none.
+        import types
+        import fragments
+        graph = fragments.Graph()
+        graph.defines = {SDK + 'n.h': [(3, 'NULL', 'd1'), (1, 'N_H', 'd2'), (5, 'VALUE', 'd3')]}
+        graph.bodies = {'d1': ('', '__DARWIN_NULL'), 'd2': ('', ''), 'd3': ('', '( 7 )')}
+        variant = emit.VARIANTS[0]
+        placed = {variant: {SDK + 'n.h': [(1, 'define', 'N_H', None), (3, 'define', 'NULL', None),
+                                          (5, 'macro-value', ('macro', 'VALUE'), None)]}}
+        written = types.SimpleNamespace(site_texts={}, text='#define VALUE 7')
+        self.assertEqual(fragments.empty_body_failures({variant: graph}, placed, {variant: {('macro', 'VALUE'): written}}),
+                         [])
+        dropped = types.SimpleNamespace(site_texts={}, text='#define VALUE')
+        self.assertEqual(fragments.empty_body_failures({variant: graph}, placed, {variant: {('macro', 'VALUE'): dropped}}),
+                         ["macro VALUE at line 5 of include/n.h: the SDK's body is not empty and ours is (%s %s)" % variant])
 
     def test_a_tested_macro_is_held_by_clangs_header_or_by_our_own_block(self):
         # gen22: `condition on NULL` (clang's stddef.h defines it) and `condition on nil` (a FORMS

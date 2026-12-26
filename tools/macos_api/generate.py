@@ -234,6 +234,10 @@ FORMS = {
     'MAX': {'family': 'minmax', 'operator': '>', 'beyond_roots': True},
     'nil': {'family': 'null', 'beyond_roots': True},
     'Nil': {'family': 'null', 'beyond_roots': True},
+    # The C library's null pointer, which NULL is defined as (sys/_types/_null.h): __null in C++,
+    # whose type is long, so the facts (read in Objective-C++) would class it an integer, and
+    # ((void *)0) in C, as the SDK's sys/_types.h has.
+    '__DARWIN_NULL': {'family': 'null', 'beyond_roots': True},
 }
 # The format and argument every oslog probe logs with, and the format the section probe logs.
 LOG_SAMPLE = ('"stxmac %d"', '7')
@@ -1901,6 +1905,7 @@ class Run:
         self.report.extend('written once per condition: %s' % line for line in fragments.condition_splits(placed))
         self.fragment_failures = sorted(site_failures) + self.fragment_guards(variant_blocks, placed)
         self.fragment_failures += fragments.guard_failures(files, self.graphs)
+        self.fragment_failures += fragments.empty_body_failures(self.graphs, placed, variant_blocks)
         languages = self.header_languages()
         files['include/stxmac/system.h'] = umbrella_header('STXMAC_SYSTEM_H', 'system', self.domain_headers('system'),
                                                            languages, [])
@@ -2101,7 +2106,22 @@ class Run:
                 elif key.startswith('offset:'):
                     spelled, path = key[7:].rsplit(':', 1)
                     lines.append('%s(__builtin_offsetof(%s, %s) == %d, "offset");' % (assertion, spelled, path, value[1]))
+                elif key.startswith('macro:') and spelled not in FORMS and re.fullmatch(r'[A-Za-z_]\w*', spelled):
+                    # Each written integer macro in an expression, at its observed value: one whose
+                    # body was dropped (`#define X`) or changed fails here, not in a consumer's build.
+                    lines.extend(['#ifdef %s' % spelled, '%s((%s) == %s, "macro value");'
+                                  % (assertion, spelled, macro_value_literal(value[1])), '#endif'])
             lines.append('#endif')
+        # Each null pointer in a pointer comparison, as a consumer's `p == NULL` reads it: NULL (a
+        # holder's definition, fragments.macro_text) and the null forms.
+        nulls = ['NULL'] + [name for name, form in sorted(FORMS.items())
+                            if form['family'] == 'null' and form.get('beyond_roots')]
+        if nulls:
+            lines.append('static inline int stxmac_null_uses(const void *pointer) {')
+            lines.append('    int found = 0;')
+            for null in nulls:
+                lines.extend(['#ifdef %s' % null, '    found += pointer == (%s);' % null, '#endif'])
+            lines += ['    return found;', '}']
         return '\n'.join(line for line in lines if line is not None) + '\n'
 
     def layout_names(self, arch: str, language: str) -> set:
@@ -2564,6 +2584,15 @@ def drop_unready_macros(blocks: dict, extras: set) -> list:
                 lines.append('macro %s: its form needs %s, which nothing else selects' % (block.name, ', '.join(missing)))
                 del blocks[key]
     return lines
+
+
+def macro_value_literal(value: int) -> str:
+    """An integer macro's observed value as a literal of a type that holds it."""
+    if value > 0x7fffffffffffffff:
+        return '%dull' % value
+    if value < -0x7fffffffffffffff:
+        return '(-%dll - 1)' % (-value - 1)
+    return '%dll' % value if abs(value) > 0x7fffffff else '%d' % value
 
 
 def minmax_text(name: str, form: dict, observed, language: str) -> Optional[str]:
