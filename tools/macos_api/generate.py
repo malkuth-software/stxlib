@@ -2094,6 +2094,13 @@ class Run:
                 if value[0] != 'int':
                     continue
                 spelled = key.split(':', 1)[1].rsplit(':', 1)[0] if key.startswith('offset:') else key.split(':', 1)[1]
+                if key.startswith('macro:'):
+                    if spelled not in FORMS and re.fullmatch(r'[A-Za-z_]\w*', spelled):
+                        # Each written integer macro in an expression, at its observed value: one whose
+                        # body was dropped (`#define X`) or changed fails here, not in a consumer's build.
+                        lines.extend(['#ifdef %s' % spelled, '%s((%s) == %s, "macro value");'
+                                      % (assertion, spelled, macro_value_literal(value[1])), '#endif'])
+                    continue
                 if known is not None and not layout_spelled_in(spelled, known):
                     continue
                 if not cxx and c_layout_differs(spelled, self.models[(arch, 'objc')]):
@@ -2106,11 +2113,6 @@ class Run:
                 elif key.startswith('offset:'):
                     spelled, path = key[7:].rsplit(':', 1)
                     lines.append('%s(__builtin_offsetof(%s, %s) == %d, "offset");' % (assertion, spelled, path, value[1]))
-                elif key.startswith('macro:') and spelled not in FORMS and re.fullmatch(r'[A-Za-z_]\w*', spelled):
-                    # Each written integer macro in an expression, at its observed value: one whose
-                    # body was dropped (`#define X`) or changed fails here, not in a consumer's build.
-                    lines.extend(['#ifdef %s' % spelled, '%s((%s) == %s, "macro value");'
-                                  % (assertion, spelled, macro_value_literal(value[1])), '#endif'])
             lines.append('#endif')
         # Each null pointer in a pointer comparison, as a consumer's `p == NULL` reads it: NULL (a
         # holder's definition, fragments.macro_text) and the null forms.

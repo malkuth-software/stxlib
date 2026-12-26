@@ -1839,6 +1839,26 @@ class TreeAgreementTests(unittest.TestCase):
         blocks[('typedef', 'CGColorRef')] = None
         self.assertIn('sizeof(CGColorRef) == 8', self.run_with_blocks(built, blocks).layout_check('c'))
 
+    def test_each_layout_check_uses_the_written_value_macros_in_expressions(self):
+        # The class: a value macro written with its body dropped (`#define NULL`) compiles until an
+        # expression uses it. Each integer macro the facts observed is asserted at its value, and
+        # NULL and the null forms are compared with a pointer, in every language. The negative
+        # control: a macro observed as no integer (a string) and a FORMS one are not asserted.
+        built = self.models()
+        run = self.run_with_blocks(built, {})
+        run.variant_blocks[('arm64', 'plain')] = {}
+        run.facts['arm64']['values'].update({'macro:EDOM': ('int', 33), 'macro:WIDE': ('int', 1 << 63),
+                                             'macro:SOME_NAME': ('string', 'x'), 'macro:__DARWIN_NULL': ('int', 0)})
+        for language in ('c', 'plain'):
+            text = run.layout_check(language)
+            assertion = 'static_assert' if language == 'plain' else '_Static_assert'
+            self.assertIn('#ifdef EDOM\n%s((EDOM) == 33, "macro value");\n#endif' % assertion, text)
+            self.assertIn('%s((WIDE) == 9223372036854775808ull, "macro value");' % assertion, text)
+            self.assertIn('#ifdef NULL\n    found += pointer == (NULL);\n#endif', text)
+            self.assertIn('    found += pointer == (__DARWIN_NULL);', text)
+            self.assertNotIn('SOME_NAME', text)
+            self.assertNotIn('(__DARWIN_NULL) ==', text)
+
     def test_a_field_alias_is_the_sdks_designator(self):
         built = self.models()
         xucred = built.records['struct xucred']
