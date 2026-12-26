@@ -316,7 +316,8 @@ struct NativeScratch final {
     // of pair pi is kept in back0[pi]'s place once it has been read (the
     // walk reads each pair's back pointers before overwriting them).
     u8 choose = better(s.max0[pairs - 1], s.sum0[pairs - 1], s.max1[pairs - 1], s.sum1[pairs - 1]) ? u8{0} : u8{1};
-    for (usize rr = pairs; rr-- > 0;) {
+    for (usize rr = pairs; rr != 0;) {
+        --rr;
         const u8 previous = choose == 0 ? s.back0[rr] : s.back1[rr];
         s.back0[rr] = choose;
         choose = previous;

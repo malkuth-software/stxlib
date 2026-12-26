@@ -31,6 +31,7 @@
 #include "test_support.hpp"
 
 #include <cstdio>
+#include <algorithm>
 #include <vector>
 
 namespace stxlib::audio::detail {
@@ -100,8 +101,10 @@ const i32 counts[] = {4, 8, 12, 16, 20, 28, 32, 36, 60, 64};
 
 void up_extents(const ResamplerKernels& kernels, const i32 channels) {
     for (const i32 n : degrees) {
-        std::vector<float> even(static_cast<usize>(n) + 1, 0.25F);
-        std::vector<float> odd(static_cast<usize>(n), 0.125F);
+        std::vector<float> even(static_cast<usize>(n) + 1);
+        std::fill(even.begin(), even.end(), 0.25F);
+        std::vector<float> odd(static_cast<usize>(n));
+        std::fill(odd.begin(), odd.end(), 0.125F);
         for (const bool full : {false, true}) {
             const UpTaps taps{even.data(), odd.data(), 0.5F, n, full};
             for (const i32 k : counts) {
@@ -110,8 +113,7 @@ void up_extents(const ResamplerKernels& kernels, const i32 channels) {
                 arena.input_offset = history * static_cast<usize>(channels);
                 const usize input_end = arena.input_offset + static_cast<usize>(k) * static_cast<usize>(channels);
                 arena.output_offset = input_end + 64;
-                arena.floats.assign(arena.output_offset + 2U * static_cast<usize>(k) * static_cast<usize>(channels) + 64U,
-                                    0.0F);
+                arena.floats.resize(arena.output_offset + 2U * static_cast<usize>(k) * static_cast<usize>(channels) + 64U);
                 reset(arena);
                 kernels.up[channels - 1](taps, arena.floats.data() + arena.input_offset, k,
                                          arena.floats.data() + arena.output_offset);
@@ -131,8 +133,10 @@ void up_extents(const ResamplerKernels& kernels, const i32 channels) {
 void decimate_extents(const ResamplerKernels& kernels, const i32 channels) {
     for (const i32 n : degrees) {
         const usize far = 2U * static_cast<usize>(n) + 1U;
-        std::vector<float> even(far + 1U, 0.25F);
-        std::vector<float> odd(far + 1U, 0.125F);
+        std::vector<float> even(far + 1U);
+        std::fill(even.begin(), even.end(), 0.25F);
+        std::vector<float> odd(far + 1U);
+        std::fill(odd.begin(), odd.end(), 0.125F);
         odd[0] = 0.0F;
         for (const bool full : {false, true}) {
             const DecimatorTaps taps{even.data(), odd.data(), odd[static_cast<usize>(n) + 1U], n, full};
@@ -142,7 +146,7 @@ void decimate_extents(const ResamplerKernels& kernels, const i32 channels) {
                 arena.input_offset = history * static_cast<usize>(channels);
                 const usize input_end = arena.input_offset + 2U * static_cast<usize>(k) * static_cast<usize>(channels);
                 arena.output_offset = input_end + 64;
-                arena.floats.assign(arena.output_offset + static_cast<usize>(k) * static_cast<usize>(channels) + 64U, 0.0F);
+                arena.floats.resize(arena.output_offset + static_cast<usize>(k) * static_cast<usize>(channels) + 64U);
                 reset(arena);
                 kernels.decimate[channels - 1](taps, arena.floats.data() + arena.input_offset, k,
                                                arena.floats.data() + arena.output_offset);
@@ -169,7 +173,7 @@ void read_extents(const ResamplerKernels& kernels, const i32 channels) {
         Arena arena{};
         arena.input_offset = static_cast<usize>(history) * static_cast<usize>(channels);
         arena.output_offset = arena.input_offset + static_cast<usize>(last + 1) * static_cast<usize>(channels) + 64U;
-        arena.floats.assign(arena.output_offset + 4U * static_cast<usize>(channels) + 64U, 0.0F);
+        arena.floats.resize(arena.output_offset + 4U * static_cast<usize>(channels) + 64U);
         const float fractions[4] = {0.0F, 0.25F, 0.5F, 0.999F};
         reset(arena);
         kernels.read[channels - 1](arena.floats.data() + arena.input_offset, cells, fractions,

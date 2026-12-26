@@ -79,6 +79,7 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
+#include <algorithm>
 #include <vector>
 
 namespace {
@@ -499,7 +500,7 @@ void round_trip_and_parseval(const Mode mode, const usize smallest) {
 void exact_cases() {
     for (usize n = 4; n <= 1024; n <<= 1) {
         // An impulse at 0: every plain bin is 1, every half bin 1.
-        std::vector<double> impulse(n, 0.0);
+        std::vector<double> impulse(n);
         impulse[0] = 1.0;
         const Mode modes[2] = {Mode::plain, Mode::shifted};
         for (const Mode mode : modes) {
@@ -510,7 +511,8 @@ void exact_cases() {
             CHECK(ones);
         }
         // A constant: plain puts N in X[0] and nothing elsewhere.
-        const std::vector<double> constant(n, 1.0);
+        std::vector<double> constant(n);
+        std::fill(constant.begin(), constant.end(), 1.0);
         Plan64 plan = plan64(n, Mode::plain);
         const std::vector<Complex64> spectrum = forward64(plan, constant);
         CHECK(spectrum[0].re == static_cast<double>(n) && spectrum[0].im == 0.0);
@@ -626,8 +628,10 @@ void refusals() {
 
     Plan64 plan = plan64(16, Mode::plain);
     CHECK(plan.size() == 16 && plan.bins() == 9 && plan.mode() == Mode::plain && !plan.empty());
-    std::vector<double> x(16, 1.0);
-    std::vector<Complex64> spectrum(9, Complex64{.re = 5.0, .im = 5.0});
+    std::vector<double> x(16);
+    std::fill(x.begin(), x.end(), 1.0);
+    std::vector<Complex64> spectrum(9);
+    std::fill(spectrum.begin(), spectrum.end(), Complex64{.re = 5.0, .im = 5.0});
     // Wrong counts write nothing.
     CHECK(plan.rfft(View<double>(x.data(), 15), MutableView<Complex64>(spectrum.data(), 9)).failed());
     CHECK(plan.rfft(View<double>(x.data(), 16), MutableView<Complex64>(spectrum.data(), 8)).failed());
@@ -635,7 +639,7 @@ void refusals() {
     CHECK(plan.irfft(View<Complex64>(spectrum.data(), 8), MutableView<double>(x.data(), 16)).failed());
     CHECK(x[0] == 1.0);
     // Overlap: the output inside the input's bytes.
-    std::vector<double> shared(64, 0.0);
+    std::vector<double> shared(64);
     CHECK(plan.rfft(View<double>(shared.data(), 16),
                     MutableView<Complex64>(reinterpret_cast<Complex64*>(shared.data() + 8), 9)).failed());
     // The empty and the moved-from plan.
@@ -653,7 +657,8 @@ void refusals() {
 
     Plan32 narrow = plan32(8, Mode::shifted);
     CHECK(narrow.bins() == 4);
-    std::vector<float> xf(8, 1.0F);
+    std::vector<float> xf(8);
+    std::fill(xf.begin(), xf.end(), 1.0F);
     std::vector<Complex32> spectrum32(4);
     CHECK(narrow.rfft(View<float>(xf.data(), 8), MutableView<Complex32>(spectrum32.data(), 3)).failed());
     CHECK(narrow.rfft(View<float>(xf.data(), 8), MutableView<Complex32>(spectrum32.data(), 4)).succeeded());
@@ -707,7 +712,8 @@ void subnormal_inputs64(const Mode mode) {
 
     // Every sample tiny: bin 0 would be 64 * 2^-1026 = 2^-1020, normal, if
     // the inputs were read as they are. Read as zeros, every bin is zero.
-    const std::vector<double> constant(n, tiny);
+    std::vector<double> constant(n);
+    std::fill(constant.begin(), constant.end(), tiny);
     CHECK(all_zero(forward64(plan, constant)));
 
     // A normal signal with subnormals of both signs at some samples gives
@@ -737,7 +743,8 @@ void subnormal_inputs64(const Mode mode) {
     const std::vector<Complex64> bins_kept = bins;
     CHECK(same(inverse64(plan, bins), inverse64(plan, bins_zeroed)));
     CHECK(same(bins, bins_kept));
-    const std::vector<Complex64> faint(plan.bins(), Complex64{.re = tiny, .im = tiny});
+    std::vector<Complex64> faint(plan.bins());
+    std::fill(faint.begin(), faint.end(), Complex64{.re = tiny, .im = tiny});
     const std::vector<double> samples = inverse64(plan, faint);
     bool zeros = true;
     for (const double sample : samples) zeros = zeros && sample == 0.0;
@@ -749,7 +756,8 @@ void subnormal_inputs32(const Mode mode) {
     const float tiny = FLT_MIN / 16.0F; // 2^-130, subnormal
     Plan32 plan = plan32(n, mode);
 
-    const std::vector<float> constant(n, tiny);
+    std::vector<float> constant(n);
+    std::fill(constant.begin(), constant.end(), tiny);
     CHECK(all_zero(forward32(plan, constant)));
 
     std::vector<float> mixed = rounded_signal(random_signal(n, 93));
@@ -773,7 +781,8 @@ void subnormal_inputs32(const Mode mode) {
     const std::vector<Complex32> bins_kept = bins;
     CHECK(same(inverse32(plan, bins), inverse32(plan, bins_zeroed)));
     CHECK(same(bins, bins_kept));
-    const std::vector<Complex32> faint(plan.bins(), Complex32{.re = tiny, .im = tiny});
+    std::vector<Complex32> faint(plan.bins());
+    std::fill(faint.begin(), faint.end(), Complex32{.re = tiny, .im = tiny});
     const std::vector<float> samples = inverse32(plan, faint);
     bool zeros = true;
     for (const float sample : samples) zeros = zeros && sample == 0.0F;
@@ -788,12 +797,12 @@ void subnormal_rule() {
     // is subnormal too: x[0] - x[1] cos(pi/32) and x[1] sin(pi/32).)
     const Mode modes[2] = {Mode::plain, Mode::shifted};
     for (const Mode mode : modes) {
-        std::vector<double> x(64, 0.0);
+        std::vector<double> x(64);
         x[0] = DBL_MIN / 16.0;
         Plan64 plan = plan64(64, mode);
         CHECK(all_zero(forward64(plan, x)));
         if (mode != Mode::shifted) {
-            std::vector<double> pair(64, 0.0);
+            std::vector<double> pair(64);
             pair[0] = DBL_MIN + DBL_MIN * DBL_EPSILON;
             pair[1] = -DBL_MIN;
             const std::vector<Complex64> spectrum = forward64(plan, pair);
@@ -802,7 +811,7 @@ void subnormal_rule() {
         }
         subnormal_inputs64(mode);
     }
-    std::vector<float> xf(64, 0.0F);
+    std::vector<float> xf(64);
     xf[0] = FLT_MIN / 16.0F;
     Plan32 narrow = plan32(64, Mode::plain);
     CHECK(all_zero(forward32(narrow, xf)));

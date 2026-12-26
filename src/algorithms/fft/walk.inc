@@ -1162,7 +1162,8 @@ void walk_inverse(const WalkTables& tables, const T* const X, T* const out, T* c
         inverse_terminal_rows<H, T, false, false>(tables, X, t, 0, tables.terminal.direct_rows);
         inverse_terminal_rows<H, T, true, false>(tables, X, t, tables.terminal.direct_rows, tables.terminal.row_count);
     }
-    for (u32 index = tables.segment_count; index-- > 0;) {
+    for (u32 index = tables.segment_count; index != 0;) {
+        --index;
         const WalkSegment& g = tables.segments[index];
         const WalkPass& p = tables.passes[g.pass];
         const T* const s = b.buffer[static_cast<u32>(p.destination)];
