@@ -2,9 +2,9 @@
 
 // The resampler's kernels (resampler.hpp), one table per SIMD tier
 // (stxlib/simd.hpp): scalar, plain lanes everywhere (the reference);
-// vector128, SSE2 on x86-64 and NEON on arm64; avx2_fma, AVX2 on x86-64
-// (eight lanes; compiled for that target by an attribute, never by a
-// command-line -mavx2). wasm runs the scalar tier, as stx_fft does.
+// vector128, SSE2 on x86-64, NEON on arm64 and SIMD128 on wasm; avx2_fma,
+// AVX2 on x86-64 (eight lanes; compiled for that target by an attribute,
+// never by a command-line -mavx2).
 //
 // Bit identity. Every kernel computes each output value by the same
 // operations in the same order on every tier: a lane is one output, the
@@ -93,13 +93,13 @@ struct ResamplerKernels final {
     simd::Level level{simd::Level::scalar};
 };
 
-// The tiers this build compiles: scalar everywhere; vector128 on x86-64
-// and arm64; avx2_fma on x86-64. The tier sources and
+// The tiers this build compiles: scalar everywhere; vector128 on x86-64,
+// arm64 and wasm SIMD128; avx2_fma on x86-64. The tier sources and
 // resampler_kernels_for() test the same architecture macros.
 namespace resampler_scalar {
 extern const ResamplerKernels kernels;
 } // namespace resampler_scalar
-#if defined(__x86_64__) || defined(_M_X64) || defined(__aarch64__) || defined(_M_ARM64)
+#if defined(__x86_64__) || defined(_M_X64) || defined(__aarch64__) || defined(_M_ARM64) || defined(__wasm_simd128__)
 namespace resampler_v128 {
 extern const ResamplerKernels kernels;
 } // namespace resampler_v128

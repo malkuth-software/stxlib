@@ -26,7 +26,7 @@ const ResamplerKernels& resampler_kernels_for(const simd::Level level) noexcept 
 #if defined(__x86_64__) || defined(_M_X64)
     if (level == simd::Level::avx2_fma) return resampler_avx2::kernels;
 #endif
-#if defined(__x86_64__) || defined(_M_X64) || defined(__aarch64__) || defined(_M_ARM64)
+#if defined(__x86_64__) || defined(_M_X64) || defined(__aarch64__) || defined(_M_ARM64) || defined(__wasm_simd128__)
     if (level == simd::Level::avx2_fma || level == simd::Level::vector128) return resampler_v128::kernels;
 #endif
     static_cast<void>(level);
