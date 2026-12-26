@@ -20,10 +20,19 @@
 // first range in it that holds an aligned run of its size, before it moves
 // the break; the pieces before and after that run stay in the list.
 // Nothing is given back to the host, since linear memory cannot shrink.
-// The reservation is then zeroed whole, because a range from the list was
-// used before (and memory above the break may have been, if Emscripten's
-// dlmalloc ever lowered it), and os.hpp promises that committed pages read
-// as zero.
+//
+// os.hpp promises that committed pages read as zero. Memory above the
+// break has never been written: linear memory grows zeroed (memory.grow),
+// and nothing lowers the break once raised (Emscripten builds its dlmalloc
+// with MORECORE_CANNOT_TRIM, system/lib/dlmalloc.c at 7.0.3, and this file
+// never gives memory back). So a range is zeroed only when it may have been
+// written: each range of the free list says whether it may (`written`), a
+// range the allocator released may, the pieces the break's alignment left
+// over may not, and two merged ranges may when either may. A reservation
+// from the break, or from a range never written, is used as it is; one
+// from a written range is zeroed once, whole. Zeroing untouched memory cost
+// no linear memory, but it made every reserved page resident in the
+// browser's process (each region was 64 MiB then).
 //
 // Why not Emscripten's allocator, as this file first did (dlmalloc's
 // emscripten_builtin_memalign, which Emscripten's mmap uses): regions and
@@ -86,19 +95,23 @@ namespace stxlib::stx_minmallocpp::os {
 
 namespace {
 
-// A run of linear memory taken from sbrk and not in use: [begin, end).
+// A run of linear memory taken from sbrk and not in use: [begin, end);
+// `written` when any byte of it may be nonzero (above).
 struct FreeRange final {
     uptr begin{0};
     uptr end{0};
+    bool written{false};
 };
 
 inline constexpr usize free_capacity = 256;
 
-// The free list, sorted by begin, no two ranges touching, and its lock.
+// The free list, sorted by begin, no two ranges touching, and its lock;
+// and what reserve has done (reserve_counts).
 struct Space final {
     std::atomic<bool> locked{false};
     FreeRange ranges[free_capacity]{};
     usize count{0};
+    ReserveCounts counts{};
 };
 
 constinit Space space{};
@@ -126,9 +139,10 @@ void remove_range(const usize index) noexcept {
     space.count = space.count - 1;
 }
 
-// Puts [begin, end) in the free list, merged with the ranges it touches;
-// left out when the list is full and it touches none. Under the lock.
-void give_range(const uptr begin, const uptr end) noexcept {
+// Puts [begin, end) in the free list, merged with the ranges it touches
+// (written when either is); left out when the list is full and it touches
+// none. Under the lock.
+void give_range(const uptr begin, const uptr end, const bool written) noexcept {
     if (begin >= end) return;
     usize index = 0;
     while (index < space.count && space.ranges[index].begin < begin) index = index + 1;
@@ -136,36 +150,46 @@ void give_range(const uptr begin, const uptr end) noexcept {
     const bool joins_after = index < space.count && space.ranges[index].begin == end;
     if (joins_before && joins_after) {
         space.ranges[index - 1].end = space.ranges[index].end;
+        space.ranges[index - 1].written = space.ranges[index - 1].written || written || space.ranges[index].written;
         remove_range(index);
         return;
     }
     if (joins_before) {
         space.ranges[index - 1].end = end;
+        space.ranges[index - 1].written = space.ranges[index - 1].written || written;
         return;
     }
     if (joins_after) {
         space.ranges[index].begin = begin;
+        space.ranges[index].written = space.ranges[index].written || written;
         return;
     }
     if (space.count == free_capacity) return;
     for (usize slot = space.count; slot > index; --slot) space.ranges[slot] = space.ranges[slot - 1];
-    space.ranges[index] = FreeRange{.begin = begin, .end = end};
+    space.ranges[index] = FreeRange{.begin = begin, .end = end, .written = written};
     space.count = space.count + 1;
 }
 
+// A run of linear memory placed for a reservation: its start (0 for none)
+// and whether it may hold nonzero bytes.
+struct Placed final {
+    uptr start{0};
+    bool written{false};
+};
+
 // An aligned run of `bytes` from the free list, the rest of its range left
-// there; 0 when no range holds one. Under the lock.
-[[nodiscard]] uptr take_listed(const usize bytes, const usize alignment) noexcept {
+// there; start 0 when no range holds one. Under the lock.
+[[nodiscard]] Placed take_listed(const usize bytes, const usize alignment) noexcept {
     for (usize index = 0; index < space.count; ++index) {
         const FreeRange range = space.ranges[index];
         const uptr start = aligned_at_or_after(range.begin, alignment);
         if (start == 0 || start > range.end || range.end - start < bytes) continue;
         remove_range(index);
-        give_range(range.begin, start);
-        give_range(start + bytes, range.end);
-        return start;
+        give_range(range.begin, start, range.written);
+        give_range(start + bytes, range.end, range.written);
+        return Placed{.start = start, .written = range.written};
     }
-    return 0;
+    return Placed{};
 }
 
 // A range taken from the break: [begin, end); begin 0 when the memory
@@ -189,11 +213,11 @@ struct Taken final {
 [[nodiscard]] uptr place_in(const Taken taken, const usize bytes, const usize alignment) noexcept {
     const uptr placed = aligned_at_or_after(taken.begin, alignment);
     if (placed != 0 && placed <= taken.end && taken.end - placed >= bytes) {
-        give_range(taken.begin, placed);
-        give_range(placed + bytes, taken.end);
+        give_range(taken.begin, placed, false);
+        give_range(placed + bytes, taken.end, false);
         return placed;
     }
-    give_range(taken.begin, taken.end);
+    give_range(taken.begin, taken.end, false);
     return 0;
 }
 
@@ -210,43 +234,61 @@ struct Taken final {
 // aligned run wherever it starts. So the run is refused only when the
 // memory cannot grow, never because of another sbrk; what is left over
 // goes to the free list.
-[[nodiscard]] uptr take_from_break(const usize bytes, const usize alignment) noexcept {
+[[nodiscard]] Placed take_from_break(const usize bytes, const usize alignment) noexcept {
     const uptr top = reinterpret_cast<uptr>(::sbrk(0));
     const uptr start = aligned_at_or_after(top, alignment);
-    if (start == 0 || bytes > usize_max - (start - top)) return 0;
+    if (start == 0 || bytes > usize_max - (start - top)) return Placed{};
     const Taken first = take_break(static_cast<usize>(start - top) + bytes);
-    if (first.begin == 0) return 0;
+    if (first.begin == 0) return Placed{};
     const uptr placed = place_in(first, bytes, alignment);
-    if (placed != 0) return placed;
+    if (placed != 0) return Placed{.start = placed, .written = false};
     const uptr inside = aligned_at_or_after(first.begin, alignment);
     if (inside != 0 && bytes <= usize_max - inside && inside + bytes > first.end) {
         const Taken more = take_break(static_cast<usize>(inside + bytes - first.end));
-        if (more.begin != 0) give_range(more.begin, more.end);
+        if (more.begin != 0) give_range(more.begin, more.end, false);
         if (more.begin == first.end) {
-            const uptr joined = take_listed(bytes, alignment);
-            if (joined != 0) return joined;
+            // The two pieces merge in the list; written only if a written
+            // neighbour joined them.
+            const Placed joined = take_listed(bytes, alignment);
+            if (joined.start != 0) return joined;
         }
     }
     // reserve has made sure that bytes + alignment does not overflow.
     const Taken sure = take_break(bytes + alignment);
-    if (sure.begin == 0) return 0;
+    if (sure.begin == 0) return Placed{};
     const uptr result = place_in(sure, bytes, alignment);
-    return result;
+    return Placed{.start = result, .written = false};
 }
 
 } // namespace
 
 void* reserve(const usize bytes, const usize alignment) noexcept {
     if (bytes == 0 || bytes > usize_max - alignment) return nullptr;
-    uptr start = 0;
+    Placed placed{};
     {
         const SpaceLock scope;
-        start = take_listed(bytes, alignment);
-        if (start == 0) start = take_from_break(bytes, alignment);
+        placed = take_listed(bytes, alignment);
+        if (placed.start == 0) placed = take_from_break(bytes, alignment);
+        if (placed.start != 0) {
+            space.counts.reservations = space.counts.reservations + 1;
+            space.counts.reserved_bytes = space.counts.reserved_bytes + bytes;
+            if (bytes > space.counts.largest_reservation) space.counts.largest_reservation = bytes;
+            if (placed.written) {
+                space.counts.zeroed_reservations = space.counts.zeroed_reservations + 1;
+                space.counts.zeroed_bytes = space.counts.zeroed_bytes + bytes;
+            }
+        }
     }
-    if (start == 0) return nullptr;
-    void* const result = reinterpret_cast<void*>(start);
-    std::memset(result, 0, bytes);
+    if (placed.start == 0) return nullptr;
+    void* const result = reinterpret_cast<void*>(placed.start);
+    // The run is ours alone now, so it is zeroed outside the lock.
+    if (placed.written) std::memset(result, 0, bytes);
+    return result;
+}
+
+ReserveCounts reserve_counts() noexcept {
+    const SpaceLock scope;
+    const ReserveCounts result = space.counts;
     return result;
 }
 
@@ -264,7 +306,7 @@ bool release(void* const address, const usize bytes, const usize alignment) noex
     static_cast<void>(alignment);
     const uptr begin = reinterpret_cast<uptr>(address);
     const SpaceLock scope;
-    give_range(begin, begin + bytes);
+    give_range(begin, begin + bytes, true);
     return true;
 }
 

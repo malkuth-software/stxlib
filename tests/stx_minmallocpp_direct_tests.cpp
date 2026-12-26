@@ -35,6 +35,7 @@
 
 #include "state/stx_minmallocpp/allocator.hpp"
 #include "state/stx_minmallocpp/layout.hpp"
+#include "state/stx_minmallocpp/os.hpp"
 #include "state/stx_minmallocpp/region.hpp"
 
 #include "test_support.hpp"
@@ -47,6 +48,10 @@
 #include <functional>
 #include <thread>
 #include <vector>
+
+#if defined(__EMSCRIPTEN__)
+#include <unistd.h>
+#endif
 
 namespace {
 
@@ -282,7 +287,7 @@ void large_alignments() {
     bool all_good = true;
     bool beyond_refused = true;
     for (const usize alignment : alignments) {
-        // Above a region (64 MiB with 32-bit addresses) an alignment is
+        // Above a region (16 MiB with 32-bit addresses) an alignment is
         // refused.
         if (alignment > stxlib::stx_minmallocpp::alignment_limit) {
             if (allocate(1, alignment) != nullptr) beyond_refused = false;
@@ -545,9 +550,9 @@ void growth_rules() {
         CHECK(grown >= 80000000 && grown - 80000000 < 65536 && usable_size(big) == grown);
         mark(big, mapped.bytes, grown);
     } else {
-        // Narrow addresses: a block this size is a page of one block in a
-        // shared region (below singleton_limit), and 80 MB is past that
-        // limit, so it cannot grow in place.
+        // Narrow addresses: a block this size is past singleton_limit, a
+        // mapping that reserves just the bytes it commits (region.cpp,
+        // huge_reservation), so it cannot grow in place to 80 MB.
         CHECK(resize_in_place(big, 80000000) == 0 && usable_size(big) == mapped.bytes);
     }
     const usize shrunk = resize_in_place(big, 34000000);
@@ -959,6 +964,70 @@ void trim_then_use() {
     CHECK(release(block) == Release::released);
 }
 
+#if defined(__EMSCRIPTEN__)
+// wasm32 (minmallocpp_os_emscripten.cpp): every reserved byte is linear
+// memory for the program's life. A region's reservation is exactly
+// region_bytes (16 MiB), never more; memory fresh from the break is never
+// zeroed (it has never been written); a range the allocator released is
+// zeroed when it is reserved again, once and whole, and then reads zero.
+void reservations_zeroed_once() {
+    namespace os = stxlib::stx_minmallocpp::os;
+    using stxlib::stx_minmallocpp::region_bytes;
+    using stxlib::stx_minmallocpp::singleton_limit;
+    using stxlib::stx_minmallocpp::slice_bytes;
+    // Pages of one block (1 MiB, past the largest class) until regions are
+    // added: each reservation is one region.
+    const os::ReserveCounts start = os::reserve_counts();
+    std::vector<void*> pages{};
+    for (usize index = 0; index < 512 && os::reserve_counts().reservations == start.reservations; ++index) {
+        void* const page = allocate(static_cast<usize>(1) << 20, 16);
+        CHECK(page != nullptr);
+        if (page != nullptr) pages.push_back(page);
+    }
+    const os::ReserveCounts regions = os::reserve_counts();
+    const usize added = regions.reservations - start.reservations;
+    CHECK(added >= 1);
+    CHECK(regions.reserved_bytes - start.reserved_bytes == added * region_bytes);
+    CHECK(region_bytes == static_cast<usize>(16) * 1024 * 1024);
+    for (void* const page : pages) CHECK(release(page) == Release::released);
+
+    // A mapping of its own (past singleton_limit). When it comes from the
+    // break (the break moved past it), it is not zeroed; earlier tests may
+    // have left a written range that holds it, which is zeroed.
+    const usize bytes = static_cast<usize>(48) * 1024 * 1024 + 4 * slice_bytes;
+    static_assert(static_cast<usize>(48) * 1024 * 1024 > singleton_limit, "the block is a mapping");
+    const os::ReserveCounts before = os::reserve_counts();
+    const std::uintptr_t top = reinterpret_cast<std::uintptr_t>(::sbrk(0));
+    void* const first = allocate(bytes, 16);
+    CHECK(first != nullptr);
+    if (first == nullptr) return;
+    const os::ReserveCounts fresh = os::reserve_counts();
+    CHECK(fresh.reservations == before.reservations + 1);
+    if (reinterpret_cast<std::uintptr_t>(first) >= top) {
+        CHECK(fresh.zeroed_reservations == before.zeroed_reservations && fresh.zeroed_bytes == before.zeroed_bytes);
+    } else {
+        CHECK(fresh.zeroed_reservations == before.zeroed_reservations + 1);
+    }
+    std::memset(first, 0x5a, bytes);
+    CHECK(release(first) == Release::released);
+    // Again: the written range comes back from the free list, zeroed once.
+    void* const again = allocate(bytes, 16);
+    CHECK(again != nullptr);
+    if (again == nullptr) return;
+    const os::ReserveCounts reused = os::reserve_counts();
+    CHECK(reused.reservations == fresh.reservations + 1);
+    CHECK(reused.zeroed_reservations == fresh.zeroed_reservations + 1);
+    CHECK(reused.zeroed_bytes - fresh.zeroed_bytes == reused.reserved_bytes - fresh.reserved_bytes);
+    const unsigned char* const read = static_cast<const unsigned char*>(again);
+    bool zero = true;
+    for (usize at = 0; at < bytes; at += 4093) {
+        if (read[at] != 0) zero = false;
+    }
+    CHECK(zero && read[bytes - 1] == 0);
+    CHECK(release(again) == Release::released);
+}
+#endif
+
 } // namespace
 
 int main() {
@@ -978,6 +1047,9 @@ int main() {
     growth_sequences();
     growth_across_threads();
     mapping_traffic_never_refused();
+#if defined(__EMSCRIPTEN__)
+    reservations_zeroed_once();
+#endif
     const int status = stxlib_tests::finish("stxlib stx_minmallocpp");
     return status;
 }
