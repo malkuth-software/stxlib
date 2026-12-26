@@ -2611,10 +2611,17 @@ def differing_sites(name: str, sites: dict) -> bool:
 
 
 def pasted_macros(tokens: set, macro_info: dict, known: set) -> set:
-    """The SDK macros a root that is a paste's prefix begins: a root ending in `_` that is no name
-    itself (compiler-rt's `arm_thread_state64_get_##r` leaves `arm_thread_state64_get_`)."""
-    prefixes = sorted(token for token in tokens if token.endswith('_') and token not in macro_info and token not in known)
-    return {name for name in macro_info for prefix in prefixes if name.startswith(prefix) and name != prefix}
+    """The SDK macros a root that is a paste's prefix begins (compiler-rt's
+    `arm_thread_state64_get_##r` leaves the root `arm_thread_state64_get_`): a root ending in `_`,
+    of six characters or more, that is no name itself, and that another root naming an SDK macro
+    begins too (arm_thread_state64_get_sp). The roots hold many names with a trailing `_` (members,
+    `_`, `E_`) that begin thousands of SDK macros and are no paste; the sibling root is the
+    evidence of one."""
+    macros = set(macro_info)
+    prefixes = sorted(token for token in tokens if token.endswith('_') and len(token) >= 6 and token not in macros
+                      and token not in known and any(other.startswith(token) and other != token and other in macros
+                                                     for other in tokens))
+    return {name for name in macros for prefix in prefixes if name.startswith(prefix) and name != prefix}
 
 
 def drop_unready_macros(blocks: dict, extras: set) -> list:

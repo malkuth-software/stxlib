@@ -1471,16 +1471,20 @@ class ConstantProofTests(unittest.TestCase):
         import types
         run_ = generate.Run.__new__(generate.Run)
         info = {'arm_thread_state64_get_fp': {'file': SDK + 'mach/arm/thread_status.h', 'function_like': True},
+                'arm_thread_state64_get_sp': {'file': SDK + 'mach/arm/thread_status.h', 'function_like': True},
                 'arm_thread_state64_get_lr': {'file': SDK + 'mach/arm/thread_status.h', 'function_like': True},
                 '__darwin_arm_thread_state64_get_sp': {'file': SDK + 'mach/arm/_structs.h', 'function_like': True},
                 'OTHER_MACRO': {'file': SDK + 'o.h', 'function_like': True},
                 'KEEP_OUT': {'file': SDK + 'o.h', 'function_like': True}}
-        run_.tokens = {'arm_thread_state64_get_', '__darwin_arm_thread_state64_get_sp'}
+        run_.tokens = {'arm_thread_state64_get_', 'arm_thread_state64_get_sp', '__darwin_arm_thread_state64_get_sp'}
         pasted = generate.pasted_macros(run_.tokens, info, set())
         # A root that is a paste's prefix reaches what it begins; the negative control: a whole name
         # (no trailing `_`) reaches nothing beyond itself.
-        self.assertEqual(pasted, {'arm_thread_state64_get_fp', 'arm_thread_state64_get_lr'})
+        self.assertEqual(pasted, {'arm_thread_state64_get_fp', 'arm_thread_state64_get_lr', 'arm_thread_state64_get_sp'})
         self.assertEqual(generate.pasted_macros({'OTHER'}, info, set()), set())
+        # Nor does a trailing-`_` root with no sibling root naming a macro it begins (a member
+        # name, `_`): the evidence of a paste is a root of the same family.
+        self.assertEqual(generate.pasted_macros({'arm_thread_state64_get_', '_', 'OTHER_'}, info, set()), set())
         run_.tokens |= pasted
         run_.macro_info, run_.predefined, run_.macro_declared, run_.graphs = info, set(), set(), {}
         run_.classes = {}
@@ -1488,7 +1492,8 @@ class ConstantProofTests(unittest.TestCase):
         # The negative control: the function-like macro FORMS covers keeps our form, never the SDK's.
         self.assertIn('__darwin_arm_thread_state64_get_sp', generate.FORMS)
         self.assertEqual(run_.expansion_targets(),
-                         {'arm_thread_state64_get_fp', 'arm_thread_state64_get_lr', 'OTHER_MACRO'})
+                         {'arm_thread_state64_get_fp', 'arm_thread_state64_get_lr', 'arm_thread_state64_get_sp',
+                          'OTHER_MACRO'})
         arm = [variant for variant in emit.VARIANTS if variant[0] == 'arm64']
         listings = {variant: types.SimpleNamespace(final={'arm_thread_state64_get_fp': 'a', 'arm_thread_state64_get_lr': 'b'}
                                                    if variant in arm else {})
