@@ -1,10 +1,17 @@
-// One SIMD tier of stx_fft's kernels. kernels_scalar.cpp, kernels_v128.cpp
-// and kernels_avx2_fma.cpp each define STXLIB_FFT_LEVEL (BFFT's BRUUN_LEVEL:
-// 0 scalar, 1 SSE2, NEON or wasm SIMD128, 2 AVX2) and STXLIB_FFT_VARIANT (the
-// namespace), then include this file, which compiles the plain mode's two
-// classic kernels for that tier (DIF, DIT) into namespace
-// stxlib::fft::detail::STXLIB_FFT_VARIANT and defines its Kernels table
-// (plan_state.hpp).
+// One SIMD tier of stx_fft's kernels. kernels_scalar.cpp, kernels_v128.cpp,
+// kernels_autovec128.cpp and kernels_avx2_fma.cpp each define
+// STXLIB_FFT_LEVEL (BFFT's BRUUN_LEVEL: 0 scalar, 1 SSE2, NEON or wasm
+// SIMD128, 2 AVX2) and STXLIB_FFT_VARIANT (the namespace), then include this
+// file, which compiles the plain mode's two classic kernels for that tier
+// (DIF, DIT) into namespace stxlib::fft::detail::STXLIB_FFT_VARIANT and
+// defines its Kernels table (plan_state.hpp).
+//
+// The vector128 tier has two forms. The intrinsics form is the
+// architecture's own (STXLIB_FFT_X86, STXLIB_FFT_NEON, STXLIB_FFT_WASM).
+// The autovectorized form (kernels_autovec128.cpp also defines
+// STXLIB_FFT_VEC) is lanes.inc's portable vector extensions, with no
+// intrinsic header, which the compiler lowers to the same 128-bit vectors.
+// Both give the same bits, except a NaN's sign and payload (lanes.inc).
 //
 // The avx2_fma tier's code is compiled for that target through an attribute
 // pushed after the last #include of a header and popped at the end, as the
@@ -33,7 +40,11 @@
 #include <cstddef>
 
 #if STXLIB_FFT_LEVEL >= 1
-#if defined(__x86_64__) || defined(_M_X64)
+#if defined(STXLIB_FFT_VEC)
+#if STXLIB_FFT_LEVEL != 1 || defined(STXLIB_FFT_FUSED)
+#error "STXLIB_FFT_VEC is the unfused vector128 tier only"
+#endif
+#elif defined(__x86_64__) || defined(_M_X64)
 #define STXLIB_FFT_X86 1
 #include <emmintrin.h>
 #if STXLIB_FFT_LEVEL >= 2
