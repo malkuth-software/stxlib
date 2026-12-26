@@ -63,11 +63,19 @@ void require(const bool condition) {
     if (!condition) std::abort();
 }
 
+// FNV-1a keeps the low 64 bits of the product by definition.
+std::uint64_t mix_byte(const std::uint64_t state, const std::uint64_t byte) {
+    std::uint64_t next = 0;
+    const std::uint64_t mixed = state ^ byte;
+    static_cast<void>(__builtin_mul_overflow(mixed, 0x100000001b3ULL, &next));
+    return next;
+}
+
 // FNV-1a over `count` bytes, from `state`: the outcome digest that the
 // standalone run prints with --digest.
 std::uint64_t mix_bytes(std::uint64_t state, const char* const bytes, const usize count) {
     for (usize index = 0; index < count; ++index) {
-        state = (state ^ static_cast<unsigned char>(bytes[index])) * 0x100000001b3ULL;
+        state = mix_byte(state, static_cast<unsigned char>(bytes[index]));
     }
     return state;
 }
@@ -75,7 +83,7 @@ std::uint64_t mix_bytes(std::uint64_t state, const char* const bytes, const usiz
 // The same over the eight bytes of `word`, low byte first.
 std::uint64_t mix_word(std::uint64_t state, const std::uint64_t word) {
     for (unsigned shift = 0; shift < 64U; shift += 8U) {
-        state = (state ^ ((word >> shift) & 0xFFU)) * 0x100000001b3ULL;
+        state = mix_byte(state, (word >> shift) & 0xFFU);
     }
     return state;
 }

@@ -66,11 +66,18 @@ double decibels(const double value) {
     return 20.0 * std::log10(floor_value);
 }
 
+// Widen the product before reducing the recurrence modulo 2^32.
+u32 advance_generator(const u32 state) {
+    const u64 next = static_cast<u64>(state) * 1664525U + 1013904223U;
+    const u32 result = static_cast<u32>(next);
+    return result;
+}
+
 // A 32-bit linear congruential generator: deterministic call sizes.
 struct Calls final {
     u32 state{11U};
     usize next(const usize limit) {
-        state = state * 1664525U + 1013904223U;
+        state = advance_generator(state);
         const usize result = 1U + static_cast<usize>(state >> 8U) % limit;
         return result;
     }
@@ -337,7 +344,7 @@ std::vector<float> hard_input(const usize frames, const u32 channels) {
     u32 state = 7U;
     for (usize index = 0; index < frames; ++index) {
         for (u32 channel = 0; channel < channels; ++channel) {
-            state = state * 1664525U + 1013904223U;
+            state = advance_generator(state);
             const double noise = static_cast<double>(state >> 8U) / 16777216.0 - 0.5;
             double value = 0.6 * std::sin(0.0137 * static_cast<double>(index) * (1.0 + channel)) + 0.3 * noise;
             const usize stretch = (index / 997U) % 4U;

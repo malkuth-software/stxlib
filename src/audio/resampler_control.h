@@ -69,6 +69,11 @@ typedef struct {
 /* a + b modulo 2^64 and its carry. The wrap is the point (it is the carry into the cell), so this one addition
  * is exempt from the unsigned-overflow check; every other unsigned operation in this file is checked. */
 static inline uint64_t rs_add_carry(uint64_t a, uint64_t b, int32_t* carry) {
+#if defined(__clang__) && !defined(__CPROVER) && !defined(__CPROVER__)
+    uint64_t sum = 0;
+    *carry = __builtin_add_overflow(a, b, &sum) ? 1 : 0;
+    return sum;
+#else
 #if defined(__CPROVER) || defined(__CPROVER__)
 #pragma CPROVER check push
 #pragma CPROVER check disable "unsigned-overflow"
@@ -79,6 +84,7 @@ static inline uint64_t rs_add_carry(uint64_t a, uint64_t b, int32_t* carry) {
 #endif
     *carry = s < a ? 1 : 0;
     return s;
+#endif
 }
 static inline int rs_reader_ok(const rs_reader* r) {
     return (*r).cell >= 0 && (*r).cell <= RS_CAPMAX + 64 && (*r).step_i >= 0 && (*r).step_i <= RS_STEPMAX;
