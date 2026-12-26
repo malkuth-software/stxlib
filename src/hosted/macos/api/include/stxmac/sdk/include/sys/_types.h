@@ -12,10 +12,10 @@
 extern "C" {
 #endif
 #if defined(__cplusplus)
-#define __DARWIN_NULL 0l
+#define __DARWIN_NULL __null
 #endif
 #if !defined(__cplusplus)
-#define __DARWIN_NULL 0l
+#define __DARWIN_NULL ((void *)0)
 #endif
 typedef __int64_t __darwin_blkcnt_t;
 typedef __int32_t __darwin_blksize_t;

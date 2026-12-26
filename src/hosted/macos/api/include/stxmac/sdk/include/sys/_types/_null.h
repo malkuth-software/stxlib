@@ -11,7 +11,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-#define NULL
+#define NULL __DARWIN_NULL
 #ifdef __cplusplus
 }
 #endif
