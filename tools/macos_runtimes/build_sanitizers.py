@@ -20,7 +20,11 @@ headers of --runtimes only, with compiler-rt's flags (no RTTI or exceptions
 but in ubsan's C++ ABI part, hidden visibility, no builtins), and linked by
 name (tools/macos_api/link_by_name.py) with ld64.lld, the hooks a program
 may define left undefined as compiler-rt leaves them (its weak_symbols.txt
-lists), install name @rpath/<name>. Nothing from Apple is read.
+lists), the system libc++ functions tsan interposes looked up at load (our
+programs link their own libc++), install name @rpath/<name>. The link is
+strict: every symbol an object leaves undefined is defined by another input,
+allowed by one of those -U, or exported by a generated library, or the build
+stops naming each. Nothing from Apple is read.
 
 A source that does not compile fails the build and is named: the sanitizers
 reach Mach, dyld and malloc-zone interfaces, so a missing declaration is a
@@ -81,6 +85,32 @@ NOT_FOR_MACOS = re.compile(r'(_win|_fuchsia|_rtems|_solaris|_netbsd|_preinit|dll
 CXXABI_VARIABLE = 'UBSAN_CXXABI_SOURCES'
 
 
+# The architecture an assembly source is for, by the tag in its name; a name with no tag is for every
+# architecture (asan_interceptors_vfork.S selects inside). An assembly list is set once per
+# architecture under conditions this reader does not evaluate, so its items are the union of every
+# set() of it, and the tag picks the one for the target.
+ASM_TAGS = {'aarch64', 'arm64', 'amd64', 'x86_64', 'i386', 'arm', 's390x', 'ppc64', 'mips64', 'riscv64',
+            'loongarch64', 'hexagon', 'sparc'}
+OWN_ASM_TAGS = {'arm64': {'aarch64', 'arm64'}, 'x86_64': {'amd64', 'x86_64'}}
+ASM_LIST_VARIABLES = {'TSAN_ASM_SOURCES'}
+
+
+def assembly_for(item: str, arch: str) -> bool:
+    tags = set(re.split(r'[_.]', item)) & ASM_TAGS
+    return not tags or bool(tags & OWN_ASM_TAGS[arch])
+
+
+def every_set(text: str, variable: str) -> list:
+    """The items of every set(<variable> ...) in a CMake file, in order, once each."""
+    text = re.sub(r'#[^\n]*', '', text)
+    items: list[str] = []
+    for body in re.findall(r'\bset\(\s*%s\b([^)]*)\)' % re.escape(variable), text):
+        for token in body.split():
+            if re.fullmatch(r'[A-Za-z0-9_./+-]+\.S', token) and token not in items:
+                items.append(token)
+    return items
+
+
 def sources_of(lib: pathlib.Path, runtime: str, arch: str) -> list:
     """[(path, rtti)] in link order, each source once."""
     chosen: dict[str, bool] = {}
@@ -88,22 +118,40 @@ def sources_of(lib: pathlib.Path, runtime: str, arch: str) -> list:
         listing = lib / directory / cmake
         if not listing.is_file():
             raise SystemExit('build_sanitizers: no %s' % listing)
-        lists = build_builtins.source_lists(listing.read_text(encoding='utf-8'))
+        text = listing.read_text(encoding='utf-8')
+        lists = build_builtins.source_lists(text)
         for variable in variables:
-            items = lists.get(variable, [])
+            items = every_set(text, variable) if variable in ASM_LIST_VARIABLES else lists.get(variable, [])
             if not items and variable != 'TSAN_ASM_SOURCES':
                 raise SystemExit('build_sanitizers: %s lists no %s (compiler-rt changed its lists)'
                                  % (listing, variable))
             for item in items:
                 if NOT_FOR_MACOS.search(item):
                     continue
-                if item.endswith('.S') and not (('aarch64' in item) == (arch == 'arm64')):
+                if item.endswith('.S') and not assembly_for(item, arch):
                     continue
                 path = lib / directory / item
                 if not path.is_file():
                     raise SystemExit('build_sanitizers: %s lists %s, which is absent' % (listing, item))
                 chosen.setdefault(str(path), variable == CXXABI_VARIABLE)
     return list(chosen.items())
+
+
+# The system libc++ functions tsan interposes (STDCXX_INTERCEPTOR in tsan_interceptors_mac.cpp): our
+# programs link their own libc++ statically, so the dylib imports no system libc++; each is looked up
+# when the image loads (-U), and binds where a process has loaded the system's libc++.
+STDCXX_INTERCEPTORS = {'tsan': 'tsan/rtl/tsan_interceptors_mac.cpp'}
+
+
+def stdcxx_lookup_flags(lib: pathlib.Path, runtime: str) -> list:
+    if runtime not in STDCXX_INTERCEPTORS:
+        return []
+    source = (lib / STDCXX_INTERCEPTORS[runtime]).read_text(encoding='utf-8')
+    names = re.findall(r'^STDCXX_INTERCEPTOR\(\s*[^,]+,\s*([A-Za-z_][A-Za-z0-9_]*)', source, re.M)
+    if not names:
+        raise SystemExit('build_sanitizers: %s has no STDCXX_INTERCEPTOR (compiler-rt changed)'
+                         % STDCXX_INTERCEPTORS[runtime])
+    return ['-Wl,-U,_' + name for name in sorted(set(names))]
 
 
 def weak_flags(lib: pathlib.Path, runtime: str) -> list:
@@ -186,11 +234,12 @@ def main() -> int:
         dylib = out / name
         link = [sys.executable, '-I', str(HERE.parent / 'macos_api/link_by_name.py'),
                 '--table', str(api / 'install_names.json'), '--arch', arguments.arch, '--minimum', '14.0',
-                '--nm', str(bin_dir / 'llvm-nm'), '--work', str(work / runtime / 'requests'), '--',
+                '--nm', str(bin_dir / 'llvm-nm'), '--work', str(work / runtime / 'requests'), '--strict', '--',
                 clang] + driver + ['-dynamiclib', '-nostdlib', '-fuse-ld=lld',
                                    '--ld-path=' + str(bin_dir / 'ld64.lld'), '-Wl,-adhoc_codesign',
                                    '-Wl,-headerpad_max_install_names', '-install_name', '@rpath/' + name,
                                    '-o', str(dylib)] + objects + weak_flags(lib, runtime) + \
+            stdcxx_lookup_flags(lib, runtime) + \
             [str(runtimes / 'lib/libc++abi.a'), str(runtimes / 'lib/libunwind.a'),
              str(runtimes / 'lib/libclang_rt.osx.a'), '-lSystem']
         _, status, stderr = run_one(link)

@@ -3551,6 +3551,94 @@ class ConsumerRequestTests(unittest.TestCase):
         kept = link_by_name.strip_system_libraries(command)
         self.assertEqual(kept, ['ld64.lld', '-arch', 'arm64', 'a.o', '-lc++', '-o', 'out'])
 
+    def test_a_strict_link_refuses_every_symbol_no_library_exports(self):
+        # The class: an object's undefined symbol is defined by another input, allowed by -U, or
+        # mapped by the table; anything else is named before the linker runs.
+        undefined = {'_stat', '__dyld_get_image_slide', '___asan_hook', '_own_helper', '_malloc_zones',
+                     '___dso_handle', 'section$start$__DATA$__sancov_guards'}
+        defined = {'_own_helper'}
+        command = ['clang', '-Wl,-U,___asan_hook', '-Xlinker', '-U', '-Xlinker', '___other', 'a.o']
+        allowed = link_by_name.allowed_undefined(command)
+        self.assertEqual(allowed, {'___asan_hook', '___other'})
+        self.assertEqual(link_by_name.uncovered(self.TABLE, 'arm64', undefined, defined, allowed),
+                         ['__dyld_get_image_slide', '_malloc_zones'])
+        table = json.loads(json.dumps(self.TABLE))
+        table['symbols']['arm64'].update({'__dyld_get_image_slide': '/usr/lib/libSystem.B.dylib',
+                                          '_malloc_zones': '/usr/lib/libSystem.B.dylib'})
+        self.assertEqual(link_by_name.uncovered(table, 'arm64', undefined, defined, allowed), [])
+        # Negative control: without the -U the hook is refused too.
+        self.assertEqual(link_by_name.uncovered(table, 'arm64', undefined, defined, set()), ['___asan_hook'])
+
+
+class SystemExportTests(unittest.TestCase):
+    """The names libSystem's stub and its re-exported libraries' stubs list, and the roots they select."""
+    STUBS = {
+        '/usr/lib/libSystem.B.dylib': """--- !tapi-tbd
+tbd-version:     4
+targets:         [ x86_64-macos, arm64e-macos ]
+install-name:    '/usr/lib/libSystem.B.dylib'
+reexported-libraries:
+  - targets:         [ x86_64-macos, arm64e-macos ]
+    libraries:       [ '/usr/lib/system/libsystem_c.dylib',
+                       '/usr/lib/system/libsystem_malloc.dylib' ]
+exports:
+  - targets:         [ x86_64-macos ]
+    symbols:         [ 'R8289209$_close' ]
+  - targets:         [ x86_64-macos, arm64e-macos ]
+    symbols:         [ ___crashreporter_info__ ]
+...
+""",
+        '/usr/lib/system/libsystem_c.dylib': """--- !tapi-tbd
+tbd-version:     4
+targets:         [ x86_64-macos, arm64e-macos ]
+install-name:    '/usr/lib/system/libsystem_c.dylib'
+exports:
+  - targets:         [ arm64e-macos, x86_64-macos ]
+    symbols:         [ _realpath, '_realpath$DARWIN_EXTSN', _tsearch,
+                       _tdelete ]
+  - targets:         [ x86_64-macos ]
+    symbols:         [ '_realpath$UNIX2003' ]
+reexports:
+  - targets:         [ arm64e-macos ]
+    symbols:         [ _arm_only ]
+...
+""",
+        '/usr/lib/system/libsystem_malloc.dylib': """--- !tapi-tbd
+tbd-version:     4
+targets:         [ x86_64-macos, arm64e-macos ]
+install-name:    '/usr/lib/system/libsystem_malloc.dylib'
+exports:
+  - targets:         [ x86_64-macos, arm64e-macos ]
+    symbols:         [ _malloc_num_zones, _malloc_zones ]
+    thread-local-symbols: [ _tls_thing ]
+...
+""",
+    }
+
+    def test_exports_follow_the_reexported_libraries_per_architecture(self):
+        arm = probes.tbd_exports(self.STUBS.__getitem__, 'arm64')
+        self.assertEqual(arm, {'___crashreporter_info__', '_realpath', '_realpath$DARWIN_EXTSN', '_tsearch',
+                               '_tdelete', '_arm_only', '_malloc_num_zones', '_malloc_zones', '_tls_thing'})
+        intel = probes.tbd_exports(self.STUBS.__getitem__, 'x86_64')
+        self.assertIn('_realpath$UNIX2003', intel)
+        self.assertIn('R8289209$_close', intel)
+        self.assertNotIn('_arm_only', intel)
+
+    def test_roots_libsystem_exports_enter_the_symbols_probe(self):
+        exported = probes.tbd_exports(self.STUBS.__getitem__, 'arm64')
+        # __munmap is a root no SDK header declares; realpath one a header spells with $DARWIN_EXTSN.
+        tokens = {'realpath', 'tsearch', 'malloc_zones', 'malloc_num_zones', 'tls_thing', 'NSView', 'stxlib_own'}
+        self.assertEqual(generate.exported_roots(tokens, exported),
+                         ['_malloc_num_zones', '_malloc_zones', '_realpath', '_tls_thing', '_tsearch'])
+        # Negative control: a root no stub lists is not asked for.
+        self.assertEqual(generate.exported_roots({'stxlib_own', '__munmap'}, exported), [])
+
+    def test_a_stub_of_another_install_name_is_not_read_as_the_library(self):
+        stubs = dict(self.STUBS)
+        stubs['/usr/lib/system/libsystem_malloc.dylib'] = stubs['/usr/lib/system/libsystem_malloc.dylib'].replace(
+            "install-name:    '/usr/lib/system/libsystem_malloc.dylib'", "install-name:    '/usr/lib/other.dylib'")
+        self.assertNotIn('_malloc_zones', probes.tbd_exports(stubs.__getitem__, 'arm64'))
+
 
 if __name__ == '__main__':
     unittest.main()

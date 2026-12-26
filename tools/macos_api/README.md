@@ -20,7 +20,7 @@ text, text stub, module map, library or SDK-built object leaves the Mac.
 | `probes.py` | the probes: AST dumps, trial compiles, the values, symbols and Objective-C runtime programs |
 | `ast_stream.py`, `model.py`, `emit.py` | the dump reader, the declaration model and selection, the writer and the per-variant merge |
 | `fragments.py` | one fragment per SDK header: the include graph from each header's listing, the declarations in each header's order, the repeat and reach guards |
-| `link_by_name.py` | the link launcher: the consumer request (one text stub per library, our imports only) |
+| `link_by_name.py` | the link launcher: the consumer request (one text stub per library, our imports only); `--strict` refuses a link that leaves a symbol in no library |
 | `facts_check.sh` | builds `check/` on both sides and compares |
 | `test_tools.py` | unit tests of the rules on synthetic data (any host) |
 
@@ -132,7 +132,14 @@ Outputs, `src/hosted/macos/api/`:
 - **Symbols**: each function's and variable's spelling per architecture from
   the relocations of a table of their addresses; weak imports from the
   object's symbol table (introduced after 14.0); install names and library
-  versions from a native link's bind table and load commands.
+  versions from a native link's bind table and load commands. The same link
+  also asks for `_<name>` of every root name that libSystem's text stub, or
+  a stub of a library it re-exports, lists for the architecture: a name our
+  sources declare themselves, which no SDK header holds (compiler-rt's
+  `__munmap`, `malloc_zones`, `dyld_shared_cache_iterate_text`), and the
+  plain spelling beside a header's decorated one (`realpath` beside
+  `realpath$DARWIN_EXTSN`). Only the stubs' symbol names are read, and only
+  to choose what the link asks for.
 
 A name the roots ask for and the SDK lacks falls away; one the SDK has and
 the generator cannot express is listed in `generated_report.txt`.
