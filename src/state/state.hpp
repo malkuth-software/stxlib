@@ -60,6 +60,8 @@
 // Layout 21 (2026-12-23) gives the process state the ManagedThread exit
 // mark's key (managed_exit_key; hosted/posix/managed_thread_posix.cpp), so
 // a run started from any module arms the one key.
+// Layout 22 (2026-12-25) gives the process state the SIMD path selection
+// (simd_path_selection; include/stxlib/simd.hpp, Path), beside the level's.
 //
 // Why (the GUI.Forms coordinator's constraint, 2026-11-13): on Windows each
 // module that links the static C++ runtime and STXlib statically has its
@@ -113,7 +115,7 @@
 namespace stxlib::state {
 
 // Raised whenever a structure below changes shape.
-inline constexpr u32 layout_version = 21;
+inline constexpr u32 layout_version = 22;
 
 // The build type's part of the layout: development builds (STXLIB_SHADOW)
 // lay ThreadState out differently from release builds, so the key the
@@ -129,7 +131,8 @@ inline constexpr usize shadow_records_kept = 1;
 #endif
 inline constexpr u32 layout_key = layout_version | layout_build_type;
 
-// ProcessState::simd_selection before any request or selection.
+// ProcessState::simd_selection and simd_path_selection before any request or
+// selection.
 inline constexpr i32 simd_unset = -1;
 
 // One shadow record: the logical stack and, when TraceCapacity is not 0,
@@ -455,6 +458,9 @@ struct ProcessState final {
     // The SIMD level (algorithms simd.cpp): simd_unset, a request (16 plus
     // the level) or the selected level (0 to 2); a selection is final.
     std::atomic<i32> simd_selection{simd_unset};
+    // The SIMD path (layout 22; algorithms simd.cpp): simd_unset, a request
+    // (16 plus the path) or the selected path (0 or 1); a selection is final.
+    std::atomic<i32> simd_path_selection{simd_unset};
     // The debugger registry (layout 13; stxlib/debugger_anchor.hpp): one
     // entry per registered live thread, found by a debugger through the
     // `.stxshdw` descriptor (state.cpp). Aligned so that each entry's
